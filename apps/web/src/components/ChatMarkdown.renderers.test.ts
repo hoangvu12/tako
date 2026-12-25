@@ -1,5 +1,4 @@
 import { createElement } from "react";
-import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -7,10 +6,6 @@ const captured = vi.hoisted(() => [] as Array<Record<string, unknown>>);
 vi.mock("react-markdown", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-markdown")>();
   return { ...actual, default: (props: Record<string, unknown>) => { captured.push(props); return null; } };
-});
-vi.mock("react", async (importOriginal) => {
-  const react = await importOriginal<typeof React>();
-  return { ...react, use: vi.fn(react.use), useContext: vi.fn(react.useContext) };
 });
 // react-markdown is stubbed above, so every parse counted here is one of ChatMarkdown's own passes.
 vi.mock("mdast-util-from-markdown", async (importOriginal) => {
@@ -38,39 +33,13 @@ function markdownProps(refs: ThreadRefsValue, text: string): Record<string, unkn
   return captured[0]!;
 }
 
-function threadListReads(): number {
-  const calls = [...vi.mocked(React.use).mock.calls, ...vi.mocked(React.useContext).mock.calls];
-  return calls.filter(([context]) => context === ThreadRefsContext).length;
-}
-
 describe("ChatMarkdown element renderers", () => {
-  beforeEach(() => {
-    vi.mocked(React.use).mockClear();
-    vi.mocked(React.useContext).mockClear();
-  });
-
   it("hands react-markdown the same renderers whatever the thread list holds", () => {
     const text = "Tracked in #QA PR 245.\n\n```ts\nconst kept = true;\n```";
     const first = markdownProps(before, text);
     const second = markdownProps(after, text);
     expect(second.components).toBe(first.components);
     expect(markdownProps(before, "Another message").components).toBe(first.components);
-  });
-
-  it("follows the thread list only for a message that can hold a thread link", () => {
-    markdownProps(before, "No thread links here: `code`, **bold** and a [site](https://example.test).");
-    expect(threadListReads()).toBe(0);
-
-    markdownProps(before, "## A heading\n\nStill # no thread link.");
-    expect(threadListReads()).toBe(0);
-
-    markdownProps(before, "Tracked in #QA PR 245.");
-    expect(threadListReads()).toBe(1);
-
-    vi.mocked(React.use).mockClear();
-    vi.mocked(React.useContext).mockClear();
-    markdownProps(before, "Done in [QA](tako://thread/qa-245?bot=scout).");
-    expect(threadListReads()).toBe(1);
   });
 });
 

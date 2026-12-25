@@ -53,9 +53,9 @@ export function createSetupRequestRoutes(deps: SetupRequestRouteDeps): RouteHand
       const sent = await deps.send(auth, botId, threadId, picked);
       return json(res, 200, { ok: true, ...(sent.message ? { message: sent.message } : {}) });
     } catch (error) {
+      deps.store.patchTask(botId, threadId, { setupRequest: undefined });
       const status = (error as { status?: unknown } | null)?.status;
       if (typeof status !== "number") throw error;
-      deps.store.patchTask(botId, threadId, { setupRequest: undefined });
       return json(res, status, { error: error instanceof Error ? error.message : String(error) });
     } finally {
       picking.delete(key);

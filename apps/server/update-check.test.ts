@@ -134,6 +134,14 @@ describe("changelog reader", () => {
     expect((await read()).map((release) => release.version)).toEqual(["0.2.32"]);
   });
 
+  it.each([["no JSON", () => new Response("<html>")], ["no list", () => Response.json({ message: "later" })], ["only releases it can't read", () => Response.json([null, { name: "no version" }])]])("keeps the last good list when the answer holds %s", async (_case, broken) => {
+    let at = 0, bad = false;
+    const read = createChangelogReader({ fetch: (async () => bad ? broken() : answer(200, list)) as unknown as typeof fetch, now: () => at });
+    await read();
+    bad = true; at = 2 * 60 * 60_000;
+    expect(await read()).toHaveLength(1);
+  });
+
   it("keeps the last good list when a read fails, and never throws", async () => {
     let at = 0, fail = false;
     const fetchImpl = async () => { if (fail) throw new Error("offline"); return answer(200, list); };

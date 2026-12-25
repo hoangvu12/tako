@@ -2,16 +2,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { Check, KeyRound, Loader2, RefreshCw } from "../icons";
 
-import { ApiError, useStore, type InstanceInfo } from "@/state/store";
+import { useStore, type InstanceInfo } from "@/state/store";
 import { EngineCard, engineReady } from "./EngineLibrary";
 import { disconnectedAi, useConnectedBefore } from "@/lib/ai-connected-before";
 import { cn } from "@/lib/cn";
 import { inAiOrder, useAiOrder } from "@/lib/ai-order";
 import { activeLocale, t } from "@/lib/i18n";
-import { ApiKeyEngineManage, EngineSetup, EngineUpdateNotice, EngineWarningNotice, isApiKeyEngine } from "./EngineSetup";
+import { ApiKeyEngineManage, EngineSetup, EngineUpdateNotice, EngineWarningNotice } from "./EngineSetup";
+import { isApiKeyEngine } from "@/lib/engine-needs";
 import { AppCopyNotice } from "./EngineAppCopy";
 import { forgetAppCopySwitches } from "@/state/engine-install";
-import { AccountsCard, AddAccount, accountGroupOf, accountsReady, type AccountGroup } from "./EngineAccounts";
+import { AccountsCard, AddAccount, accountGroupOf, type AccountGroup } from "./EngineAccounts";
 import { DEVICE_SIGN_IN_COPY, deviceSignInProvider } from "./DeviceSignIn";
 import { AntigravityFreeSpace } from "./AntigravityFreeSpace";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -27,8 +28,6 @@ import { useDeviceApi, useOtherDevice } from "@/lib/other-device";
 import { AiCards, aiCardTiles } from "./onboarding/AiCards";
 import { connectedCards, readConnectedCache } from "./onboarding/ai-connected-cache";
 import type { AiTileId } from "./onboarding/funnel";
-
-const RowsCard = Card;
 
 interface ProbeResult {
   ok: boolean;
@@ -85,7 +84,7 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
       method: "PATCH",
       body: JSON.stringify({ cli: committed }),
     })
-      .then(() => Promise.resolve(onSaved()).catch(() => {}))
+      .then(onSaved)
       .then(onClose)
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSaving(false));
@@ -107,7 +106,6 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
       .finally(() => setProbing(false));
   };
 
-  // a failed test can still be kept: the dialog's Save becomes Save anyway, and editing the path clears the verdict
   const failed = probe !== null && !probe.ok;
   return (
     <FormDialog
@@ -158,7 +156,6 @@ function CustomPicker({ instance, cliDefault, onClose, onSaved }: {
   );
 }
 
-/** The executable behind an engine: its path, Claude's self-update, and a reset to the default. */
 function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
   const api = useDeviceApi();
   const { refreshInstances } = useStore();
@@ -184,7 +181,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
       method: "PATCH",
       body: JSON.stringify({ cli: "" }),
     })
-      .then(() => Promise.resolve(refreshInstances()).catch(() => {}))
+      .then(() => refreshInstances())
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setSwitching(false));
   };
@@ -200,7 +197,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
     })
       .then(async ({ version }: { version: string }) => {
         setUpdatedVersion(version);
-        await Promise.resolve(refreshInstances()).catch(() => {});
+        await refreshInstances();
       })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setUpdating(false));
@@ -208,7 +205,7 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
 
   const path = instance.cli ?? instance.cliDefault;
   return (
-    <RowsCard label={t("engines.library.advanced")}>
+    <Card label={t("engines.library.advanced")}>
       <ItemRow title={t("settings.s2.engine.program")} hint={[path, instance.snapshot.version].filter(Boolean).join(" · ") || t("settings.s2.engine.programDefault")}>
         {instance.driverKind === "claudeAgent" && (
           <button type="button" className="ui-button" onClick={updateClaude} disabled={switching || updating}>
@@ -232,14 +229,13 @@ function EngineAdvanced({ instance }: { instance: InstanceInfo }) {
           onSaved={refreshInstances}
         />
       )}</AnimatePresence>
-    </RowsCard>
+    </Card>
   );
 }
 
-/** Remove drops an added account; Sign out forgets a signed-in account's Google sign-in, the first one too. */
 function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo; action: "remove" | "signOut" }) {
   const api = useDeviceApi();
-  const { state, dispatch, refreshInstances } = useStore();
+  const { state, dispatch } = useStore();
   const [confirming, setConfirming] = useState(false);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -253,8 +249,7 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
     try {
       const path = `/api/instances/${encodeURIComponent(instance.instanceId)}${remove ? "" : "/auth/sign-out"}`;
       const { instances } = await api(path, { method: remove ? "DELETE" : "POST" });
-      if (Array.isArray(instances)) dispatch({ type: "instances", instances });
-      else await refreshInstances();
+      dispatch({ type: "instances", instances });
     } catch (cause) {
       setError(friendlyError(cause));
     } finally {
@@ -275,7 +270,6 @@ function AntigravityAccountAction({ instance, action }: { instance: InstanceInfo
   </>;
 }
 
-/** A provider Tako found here by itself: it is offered, never used, until the person says so. */
 export function FoundProvider({ instance }: { instance: InstanceInfo }) {
   const api = useDeviceApi();
   const { refreshInstances } = useStore();
@@ -286,24 +280,22 @@ export function FoundProvider({ instance }: { instance: InstanceInfo }) {
     setBusy(true);
     setError(null);
     api(`/api/instances/${encodeURIComponent(instance.instanceId)}`, { method: "PATCH", body: JSON.stringify({ chosen: true }) })
-      .then(() => Promise.resolve(refreshInstances()).catch(() => {}))
+      .then(() => refreshInstances())
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(false));
   };
   return (
-    <RowsCard>
+    <Card>
       <ItemRow title={t("engines.found.title")} hint={t("engines.found.hint", { name: instance.displayName })}>
         <button type="button" className="ui-button ui-button-primary" data-use-found={instance.instanceId} disabled={busy} onClick={use}>
           <SteadyLabel words={[t("engines.found.using"), t("engines.found.use")]}>{busy ? t("engines.found.using") : t("engines.found.use")}</SteadyLabel>
         </button>
       </ItemRow>
       {error && <NoteRow tone="danger">{error}</NoteRow>}
-    </RowsCard>
+    </Card>
   );
 }
 
-/** Out of every list and every automatic choice until Reconnect; bots on it move to another AI. Where Tako can sign
- * out of it, Disconnect does that too, so a signed-in app on this computer cannot bring it back; Keep sign-in only hides it. */
 export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
   const api = useDeviceApi();
   const { refreshInstances } = useStore();
@@ -328,7 +320,7 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
     }
   };
   return (
-    <RowsCard>
+    <Card>
       <ItemRow title={t("engines.disconnect")} hint={t("engines.disconnectHint")}>
         <button type="button" className="ui-button" data-disconnect-engine={instance.instanceId} aria-label={t("engines.disconnectName", { name: instance.displayName })}
           disabled={busy} onClick={() => setConfirming(true)}>
@@ -341,7 +333,7 @@ export function DisconnectProvider({ instance }: { instance: InstanceInfo }) {
         confirmLabel={t("engines.disconnect")} tone="neutral" pending={busy}
         alternative={signsOut ? { label: t("engines.disconnectKeepSignIn"), onClick: () => void disconnect(false) } : undefined}
         onCancel={() => { if (!busy) setConfirming(false); }} onConfirm={() => void disconnect(signsOut)} />
-    </RowsCard>
+    </Card>
   );
 }
 
@@ -358,20 +350,19 @@ function EngineRow({ instance, autoSignIn = false, onAutoSignIn, onAntigravityAd
   return (
     <EngineCard instance={instance}>
       <FoundProvider instance={instance} />
-      {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} unframed rows autoSignIn={autoSignIn} onAutoSignIn={onAutoSignIn} />}
-      {engineReady(instance) && <ApiKeyEngineManage instance={instance} rows />}
-      {/* The setup panel that first said so is gone once the engine is Ready. */}
+      {!engineReady(instance) && <EngineSetup instance={instance} intent={instance.access === "custom" ? "inject" : "cloud"} rows autoSignIn={autoSignIn} onAutoSignIn={onAutoSignIn} />}
+      {engineReady(instance) && <ApiKeyEngineManage instance={instance} />}
       {engineReady(instance) && <AppCopyNotice instance={instance} className="px-3.5" />}
       {(signedIn || instance.snapshot.update || instance.snapshot.warning) && (
-        <RowsCard>
+        <Card>
           {signedIn && <ItemRow title={signedIn} value={<Check size={13} className="text-success" aria-label={t("onboarding.engines.ready")} />} />}
-          {instance.snapshot.update && <EngineUpdateNotice update={instance.snapshot.update} instance={instance} quiet rows />}
-          {instance.snapshot.warning && <EngineWarningNotice warning={instance.snapshot.warning} rows />}
-        </RowsCard>
+          {instance.snapshot.update && <EngineUpdateNotice update={instance.snapshot.update} instance={instance} />}
+          {instance.snapshot.warning && <EngineWarningNotice warning={instance.snapshot.warning} />}
+        </Card>
       )}
       {instance.freeUpSpace && <AntigravityFreeSpace instance={instance} />}
       {instance.driverKind === "antigravityAgent" && (
-        <RowsCard>
+        <Card>
           {instance.snapshot.authenticated && <ItemRow title={instance.snapshot.account?.email ?? t("engineSetup.antigravity.emailUnavailable")} />}
           <AddAccount label={t("engineSetup.antigravity.addAccount")} endpoint="/api/instances/antigravity-accounts" extra={{ sourceInstanceId: instance.instanceId }}
             onAdded={(instanceId, displayName) => {
@@ -380,7 +371,7 @@ function EngineRow({ instance, autoSignIn = false, onAutoSignIn, onAntigravityAd
             }} />
           {instance.snapshot.authenticated === true && instance.authentication?.signOut === true && <AntigravityAccountAction instance={instance} action="signOut" />}
           {instance.instanceId.startsWith("antigravity-") && <AntigravityAccountAction instance={instance} action="remove" />}
-        </RowsCard>
+        </Card>
       )}
       <EngineAdvanced instance={instance} />
       <DisconnectProvider instance={instance} />
@@ -538,10 +529,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
     setFailed(false);
     api<{ instances?: HiddenEngine[] } | undefined>("/api/instances/hidden")
       .then((result) => { if (alive) setHidden(Array.isArray(result?.instances) ? result.instances : []); })
-      .catch((cause: unknown) => {
-        const olderServerWithoutTheList = cause instanceof ApiError && cause.status === 404;
-        if (alive && !olderServerWithoutTheList) setFailed(true);
-      });
+      .catch(() => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [state.instances, attempt]);
   if (rows.length === 0) return failed ? <Card><LoadFailedRow text={t("engines.disconnected.failed")} onRetry={() => setAttempt((n) => n + 1)} /></Card> : null;
@@ -551,7 +539,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
     api(`/api/instances/${encodeURIComponent(instanceId)}`, { method: "PATCH", body: JSON.stringify({ hidden: false }) })
       .then(() => {
         setBack((ids) => new Set([...ids, instanceId]));
-        return Promise.resolve(refreshInstances()).catch(() => {});
+        return refreshInstances();
       })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(null));
@@ -563,7 +551,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
     api(`/api/instances/${encodeURIComponent(entry.instanceId)}`, { method: "DELETE" })
       .then(() => {
         setHidden((rows) => rows.filter((row) => row.instanceId !== entry.instanceId));
-        return Promise.resolve(refreshInstances()).catch(() => {});
+        return refreshInstances();
       })
       .catch((e: unknown) => setError(friendlyError(e)))
       .finally(() => setBusy(null));
@@ -587,7 +575,7 @@ export function HiddenEngines({ onReconnected }: { onReconnected?: (ids: Readonl
       {error && <NoteRow tone="danger">{error}</NoteRow>}
     </Card>
     <ConfirmDialog open={removing !== null} art={<KeyRound size={24} className="text-ink-secondary" />} title={t("accounts.removeTitle", { name: removing?.displayName ?? "" })}
-      body={t("confirm.accountRemove")} confirmLabel={t("accounts.remove")} tone="neutral" pending={false}
+      body={t("confirm.accountRemove")} confirmLabel={t("accounts.remove")} tone="neutral"
       onCancel={() => setRemoving(null)} onConfirm={() => { if (removing) remove(removing); }} /></div>
   );
 }
@@ -596,7 +584,6 @@ function listedEngines(instances: readonly InstanceInfo[]): InstanceInfo[] {
   return instances.filter((i) => i.cli !== undefined || i.cliDefault !== undefined || i.snapshot.state === "unavailable" || isApiKeyEngine(i));
 }
 
-/** The Settings page that shows `instance`: its account group's page (named after the group's first account), or its own. */
 export function enginePageOf(instances: readonly InstanceInfo[], instance: InstanceInfo): { page: string; title: string } {
   const group = accountGroupOf(instance);
   const row = (group && listedEngines(instances).find((each) => accountGroupOf(each) === group)) || instance;
@@ -607,10 +594,8 @@ export function EnginesSettings() {
   const { state } = useStore();
   const [autoSignInId, setAutoSignInId] = useState<string | null>(null);
   const { order: aiOrder } = useAiOrder();
-  // Leaving Settings ends the "now uses the copy Tako installed" lines.
   useEffect(() => forgetAppCopySwitches, []);
   const listed = listedEngines(state.instances);
-  // A provider's accounts share one card, which takes the place of its first account.
   const groups = new Map<AccountGroup, InstanceInfo[]>();
   for (const instance of listed) {
     const group = accountGroupOf(instance);
@@ -621,7 +606,7 @@ export function EnginesSettings() {
     return group && groups.get(group)?.[0] === instance ? group : null;
   };
   const rows = inAiOrder(listed.filter((instance) => !accountGroupOf(instance) || groupOf(instance)), aiOrder);
-  const isReady = (instance: InstanceInfo) => { const group = groupOf(instance); return group ? accountsReady(groups.get(group)!) : engineReady(instance); };
+  const isReady = (instance: InstanceInfo) => { const group = groupOf(instance); return group ? groups.get(group)!.some(engineReady) : engineReady(instance); };
   const renderEngine = (instance: InstanceInfo) => {
     const group = groupOf(instance);
     return group

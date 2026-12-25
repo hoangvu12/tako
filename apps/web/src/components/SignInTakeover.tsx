@@ -10,7 +10,6 @@ import { api, useStore } from "@/state/store";
 import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useComputerTakeover } from "./computer-takeover";
 
-
 /** A computer can sleep while its card waits for the person (idle sleep): it is woken before its screen is asked for. */
 const WAKE_TIMEOUT_MS = 180_000;
 
@@ -66,7 +65,7 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     dispatch({ type: "computerControl", botId, held: snap?.held === true, helpReason: snap?.helpReason ?? null, help: parseComputerHelp(snap?.help) });
     return { held: snap?.held === true, owned: snap?.owned === true };
   }, [botId, dispatch]);
-  const takeover = useComputerTakeover({ botId, session: `${target ?? ""}:${threadId}`, held, request, viewerClose: null });
+  const takeover = useComputerTakeover({ botId, session: `${target ?? ""}:${threadId}`, held, request });
 
   const take = useCallback(async () => {
     wanted.current = false;

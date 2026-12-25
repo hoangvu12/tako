@@ -10,7 +10,8 @@ const DAY = 24 * HOUR;
 export function previousPersonMessageAt(messages: ReadonlyArray<Pick<WireMessage, "id" | "role" | "kind" | "at">>, currentId: string): number | null {
   let latest: number | null = null;
   for (const message of messages) {
-    if (message.id === currentId || message.role !== "user" || message.kind !== "text") continue;
+    if (message.id === currentId) break;
+    if (message.role !== "user" || message.kind !== "text") continue;
     if (Number.isFinite(message.at) && (latest === null || message.at > latest)) latest = message.at;
   }
   return latest;
@@ -36,7 +37,9 @@ export function greetingFits(previousAt: number | null, now: number): boolean {
   return previousAt === null || !Number.isFinite(previousAt) || now - previousAt >= GREETING_GAP_MS;
 }
 
-const DAY_GREETING = /^\s*(?:good\s+(?:morning|afternoon|evening)|(?:morning|evening)(?=\s*[,.!]))(?:\s+to\s+you)?(?:\s*,?\s*[\p{L}'-]{1,30}(?=\s*[,.!]))?\s*[,.!]*\s*/iu;
+const DAY_GREETING = /^\s*(?:good\s+(?:morning|afternoon|evening)|(?:morning|evening)(?=\s*[,.!]))(?:\s+to\s+you)?/i;
+const CALLED = /^\s*,?\s*(\p{Lu}[\p{L}'-]{0,29}|everyone|everybody|all|there|team|folks)(?=\s*[,.!])/u;
+const ANSWERED = /^(?:yes|yep|yeah|no|nope|not|never|none|right|correct|exactly|absolutely|definitely|sure|ok|okay|done)$/i;
 const GREETED_BY_DAY = /\bgood\s+(?:morning|afternoon|evening)\b|^\s*(?:morning|evening)\b/i;
 
 /** A reply without its opening "Good morning" / "Good evening" mid-conversation: kept on a new chat, after a long gap, when
@@ -45,7 +48,9 @@ export function withoutStaleGreeting(text: string, input: { previousAt: number |
   if (greetingFits(input.previousAt, input.now) || GREETED_BY_DAY.test(input.personText ?? "")) return text;
   const match = DAY_GREETING.exec(text);
   if (!match) return text;
-  const rest = text.slice(match[0].length);
+  const greeted = text.slice(match[0].length);
+  const called = CALLED.exec(greeted);
+  const rest = greeted.slice(called && !ANSWERED.test(called[1]!) ? called[0].length : 0).replace(/^\s*[,.!]*\s*/, "");
   if (!/[\p{L}\p{N}]/u.test(rest)) return text;
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }

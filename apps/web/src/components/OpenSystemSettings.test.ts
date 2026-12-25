@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// A refused permission's line comes with the way to the pane that grants it, where the desktop app can open one.
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";

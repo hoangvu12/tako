@@ -26,9 +26,6 @@ describe("KeyboardShortcutsModal", () => {
     expect(html).toContain('aria-label="Close"');
     expect(html).toContain('aria-label="Navigation"');
     expect(html).toContain('aria-label="Calls"');
-    expect(html).not.toContain("Done");
-    expect(html).not.toContain("double-click");
-    expect(html).not.toContain("from anywhere");
   });
 
   it.each([

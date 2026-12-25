@@ -178,6 +178,20 @@ describe("mobile link", () => {
     unread = 0;
   });
 
+  it("sends the test notification the way real ones go: drawn by the Android app, its text sealed to that phone, with the count", async () => {
+    const mobile = link({ unreadCount: () => 3 });
+    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
+    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0211", device: { name: "p", platform: "android" } })).body as MobileRedeemResponse;
+    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
+    const keys = generateKeyPairSync("x25519");
+    await call(mobile, auth, "PUT", "/api/mobile/push", { service: "fcm", token: "fcm-token-0123456789", previewKey: keys.publicKey.export({ format: "jwk" }).x!, draws: true });
+    expect((await call(mobile, auth, "POST", "/api/mobile/push/test")).body.results).toMatchObject([{ outcome: "sent" }]);
+    const [{ target, message }] = sent;
+    expect(target).toEqual({ service: "fcm", token: "fcm-token-0123456789", draws: true });
+    expect(message.badge).toBe(3);
+    expect(message.sealed && openPreview(keys.privateKey, message.sealed)).toBe("Test notification");
+  });
+
   it("shows what a bot said, and for an ask what it is with its detail", () => {
     expect(pushPreview({ kind: "done", title: "Nova finished", body: "All  set\nfor Friday" })).toBe("All set for Friday");
     expect(pushPreview({ kind: "approval", title: "Nova needs your OK", body: "Send the invoice" })).toBe("Nova needs your OK: Send the invoice");
@@ -241,6 +255,23 @@ describe("mobile link", () => {
     await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
     vi.useRealTimers();
     expect(sent.at(-1)?.message).toMatchObject({ kind: "approval", requestId: "req-1" });
+  });
+
+  it("asks an iPhone to start a Live Activity no more once its token for that is dead", async () => {
+    const starts: string[] = [];
+    const mobile = link({ push: { configured: ["apns"], send: async () => "sent", sendActivity: async (target) => { starts.push(target.token); return "gone"; } } });
+    const answer = (await call(mobile, owner, "POST", "/api/mobile/pairing")).body as MobilePairingResponse;
+    const phone = (await redeem(mobile, { secret: answer.payload.grant.secret, attemptId: "attempt-0006", device: { name: "p", platform: "ios" } })).body as MobileRedeemResponse;
+    const auth: RequestAuth = { kind: "session", session: sessions.authenticate(phone.token)!, via: "bearer", scopes: phone.scopes };
+    const ask = (requestId: string) => mobile.turnActivity("t1", { type: "ask", kind: "approve", requestId }, { attributes: { botId: "b1", botName: "Nova", threadId: "t1", color: "#fff", body: "tako" } });
+    await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "cd".repeat(16) });
+    ask("req-1");
+    await vi.waitFor(() => expect(mobile.state().devices[0]!.activityStart).toBeNull());
+    ask("req-2");
+    expect(starts).toEqual(["cd".repeat(16)]);
+    await call(mobile, auth, "PUT", "/api/mobile/activity-start", { token: "ef".repeat(16) });
+    ask("req-3");
+    expect(starts).toEqual(["cd".repeat(16), "ef".repeat(16)]);
   });
 
   describe("away phones", () => {
@@ -323,6 +354,20 @@ describe("mobile link", () => {
       expect(sent[0].message).toMatchObject({ botName: "Nova", badge: 1 });
       mobile.read(["n1", "n2"]);
       expect(sent).toHaveLength(2);
+    });
+
+    it("stops pushing to a phone whose service says its token is dead when it is told of a read", async () => {
+      vi.useFakeTimers();
+      const mobile = link({ push: { configured: ["apns"], send: async (target, message) => { sent.push({ target, message }); return message.kind === "read" ? "gone" : "sent"; } } });
+      const auth = await pushPhone(mobile, "attempt-0114");
+      await mobile.notify(note("n1"));
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      mobile.read(["n1"]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect((await call(mobile, auth, "GET", "/api/mobile/device")).body.device.push).toBeNull();
+      await mobile.notify(note("n2"));
+      await vi.advanceTimersByTimeAsync(PUSH_GRACE_MS);
+      expect(sent.map((one) => one.message.id)).toEqual(["n1", "n1"]);
     });
 
     it("tells each iPhone its new count once a read anywhere changes it, so its icon never keeps a number nothing is behind", async () => {

@@ -29,7 +29,7 @@ import { labelFromUserAgent, ownerOrAdmin, requestSource, type RequestAuth } fro
 import type { Scope, SessionRegistry } from "../sessions.ts";
 import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
 import { createDesktopPresence, createPhonePresence } from "./presence.ts";
-import { createPushSender, READ_KIND, type PushMessage, type PushSender } from "./push.ts";
+import { createPushSender, READ_KIND, TEST_KIND, type PushMessage, type PushOutcome, type PushSender } from "./push.ts";
 import { pushDigest, reportPushedTo, type NotifyPhonesOptions } from "./pushed-to.ts";
 import { createTurnActivities, sealToPhone } from "./turn-activity.ts";
 import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../../packages/shared/phone-activity.ts";
@@ -219,6 +219,9 @@ export function createMobileLink(deps: MobileLinkDeps) {
     const thread = shown.get(device.id)?.get(message.threadId) ?? { ids: [], botId: message.botId, botName: message.botName };
     setShown(device.id, message.threadId, { ...thread, ids: [...thread.ids.filter((id) => id !== message.id), message.id].slice(-20) });
   }
+  function dropDead(device: DeviceRecord, registration: DeviceRecord["push"], outcome: PushOutcome) {
+    if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+  }
   /** a conversation read anywhere clears its notification on every phone that was shown it, even with the app closed: a
    * `read` push naming the newest line it got (data only on Android, a background push on an iPhone) */
   function clearElsewhere(done: ReadonlySet<string>) {
@@ -239,7 +242,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
         }, {
           id: thread.ids[thread.ids.length - 1], ids: thread.ids, kind: READ_KIND, title: "", botId: thread.botId, botName: thread.botName, threadId,
           ...(badge !== undefined ? { badge } : {}),
-        }).catch(() => "failed" as const);
+        }).catch(() => "failed" as const).then((outcome) => dropDead(device, registration, outcome));
       }
     }
   }
@@ -259,7 +262,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
           .catch(() => "failed" as const)
           .then((outcome) => {
             if (outcome === "sent") iconShows.set(device.id, count);
-            if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+            dropDead(device, registration, outcome);
           });
       }
     }, BADGE_SYNC_MS);
@@ -275,7 +278,12 @@ export function createMobileLink(deps: MobileLinkDeps) {
   }
   const activities = createTurnActivities({
     now,
-    send: (target, message) => push.sendActivity?.({ service: "apns", ...target }, message) ?? Promise.resolve("skipped"),
+    send: async (target, message) => {
+      const outcome = await (push.sendActivity?.({ service: "apns", ...target }, message) ?? "skipped");
+      const device = message.event === "start" && outcome === "gone" && devices.find((one) => one.activityStart?.token === target.token);
+      if (device) { device.activityStart = null; persist(); }
+      return outcome;
+    },
     startTargets: () => {
       const live = new Set(deps.sessions.list().map((session) => session.id));
       return devices.flatMap((device) => device.activityStart && live.has(device.sessionId) && presence.away(device.id)
@@ -295,10 +303,7 @@ export function createMobileLink(deps: MobileLinkDeps) {
     return { ...message, ...(environmentId ? { environmentId } : {}), ...(sealed ? { sealed } : {}), ...(badge !== undefined ? { badge } : {}) };
   }
 
-  /** sends now; a push the service could not take goes again at 10 s, 60 s and 5 min while it is still news to the phone */
-  function deliver(device: DeviceRecord, message: PushMessage, preview: string, attempt = 0): Promise<void> {
-    const registration = device.push;
-    if (!registration) return Promise.resolve();
+  function sendNow(device: DeviceRecord, registration: NonNullable<DeviceRecord["push"]>, message: PushMessage, preview: string): Promise<PushOutcome> {
     const shown = forPhone(registration, message, preview);
     return push.send({
       service: registration.service, token: registration.token,
@@ -307,7 +312,17 @@ export function createMobileLink(deps: MobileLinkDeps) {
       .catch(() => "failed" as const)
       .then((outcome) => {
         if (outcome === "sent" && registration.service === "apns" && shown.badge !== undefined) iconShows.set(device.id, shown.badge);
-        if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+        dropDead(device, registration, outcome);
+        return outcome;
+      });
+  }
+
+  /** sends now; a push the service could not take goes again at 10 s, 60 s and 5 min while it is still news to the phone */
+  function deliver(device: DeviceRecord, message: PushMessage, preview: string, attempt = 0): Promise<void> {
+    const registration = device.push;
+    if (!registration) return Promise.resolve();
+    return sendNow(device, registration, message, preview)
+      .then((outcome) => {
         if (outcome === "sent" && withdraws(registration)) remember(device, message);
         const wait = PUSH_RETRY_MS[attempt];
         if (outcome !== "failed" || wait === undefined) return;
@@ -495,9 +510,8 @@ export function createMobileLink(deps: MobileLinkDeps) {
       const registration = device.push;
       const base = { id: device.id, name: device.name, platform: device.platform, service: registration?.service ?? null };
       if (!registration) return { ...base, outcome: "unregistered" as const };
-      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: "test", title: "Test notification", botId: "tako", botName: "Tako", threadId: "push-test" };
-      const outcome = await push.send({ service: registration.service, token: registration.token, ...(registration.environment ? { environment: registration.environment } : {}) }, message).catch(() => "failed" as const);
-      if (outcome === "gone" && device.push === registration) { device.push = null; persist(); }
+      const message: PushMessage = { id: `push-test-${randomUUID()}`, kind: TEST_KIND, title: "Test notification", botId: "tako", botName: "Tako", threadId: "push-test" };
+      const outcome = await sendNow(device, registration, message, message.title);
       return { ...base, outcome: outcome === "refused" ? "failed" as const : outcome };
     }));
     return { results };

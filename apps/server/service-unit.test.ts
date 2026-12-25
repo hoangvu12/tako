@@ -26,7 +26,7 @@ describe("service units", () => {
     const unit = systemdUnit(spec);
     expect(unit).toContain("Description=Tako (agentada)");
     expect(unit).toContain("User=milo");
-    expect(unit).toContain("Environment=TAKO_DATA_DIR=/home/milo/.tako");
+    expect(unit).toContain('Environment="TAKO_DATA_DIR=/home/milo/.tako"');
     expect(unit).toContain("ExecStart=/usr/bin/node /usr/lib/node_modules/tako/cli.js serve --port 8799 --data-dir /home/milo/.tako --domain milo.example.com --no-pair");
     expect(unit).toContain("Restart=always");
     expect(unit).toContain("AmbientCapabilities=CAP_NET_BIND_SERVICE");
@@ -34,6 +34,12 @@ describe("service units", () => {
     const local = systemdUnit({ ...spec, bindsLowPorts: false, serveArgs: ["--port", "8799", "--data-dir", "/home/milo/.tako"] });
     expect(local).not.toContain("CAP_NET_BIND_SERVICE");
     expect(systemdUnit({ ...spec, dataDir: "/home/milo/My Data", serveArgs: ["--data-dir", "/home/milo/My Data"] })).toContain('ExecStart=/usr/bin/node /usr/lib/node_modules/tako/cli.js serve --data-dir "/home/milo/My Data"');
+  });
+
+  it("gives the service its whole home and data folder when their path has a space", () => {
+    const unit = systemdUnit({ ...spec, home: "/home/my milo", dataDir: "/home/my milo/.tako" });
+    expect(unit).toContain('Environment="HOME=/home/my milo"\n');
+    expect(unit).toContain('Environment="TAKO_DATA_DIR=/home/my milo/.tako"\n');
   });
 
   it("renders a launchd agent that keeps the server alive and logs under the data dir", () => {
@@ -57,6 +63,14 @@ describe("service units", () => {
     expect(mac?.installed).toBe("/Users/milo/Library/LaunchAgents/io.github.hoangvu12.tako.serve.plist");
     expect(mac?.activate.join("\n")).toContain("launchctl bootstrap gui/$(id -u)");
     expect(servicePlan("win32", "C:\\x")).toBeNull();
+  });
+
+  it("prints commands that keep a folder with a space in one piece", () => {
+    expect(servicePlan("linux", "/home/my milo/.tako")?.activate[0]).toBe("sudo install -m 644 '/home/my milo/.tako/tako.service' /etc/systemd/system/tako.service");
+    const plist = "io.github.hoangvu12.tako.serve.plist", installed = `'/Users/my milo/Library/LaunchAgents/${plist}'`;
+    const mac = servicePlan("darwin", "/Users/my milo/.tako", "/Users/my milo");
+    expect(mac?.activate).toEqual([`mkdir -p '/Users/my milo/Library/LaunchAgents' && cp '/Users/my milo/.tako/${plist}' ${installed}`, `launchctl bootstrap gui/$(id -u) ${installed}`]);
+    expect(mac?.deactivate[1]).toBe(`rm ${installed}`);
   });
 
   it("renders Sentinel as a launchd agent on an interval, under its own label, logging outside the data dir", () => {

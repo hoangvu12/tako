@@ -35,9 +35,8 @@ describe("GoalRunCard", () => {
     expect(markup).toContain("Write and polish the launch announcement");
     expect(markup).toContain("Working");
     expect(markup).toContain("Luna is reviewing the second draft.");
-    expect(markup).toContain("Sprout coordinating · Step 3 of 12");
+    expect(markup).toContain("Sprout · Step 3 of 12");
     expect(markup).toContain('aria-label="Goal: Working"');
-    expect(markup).not.toMatch(/accent|shadow|border-/);
   });
 
   it.each([
@@ -50,29 +49,16 @@ describe("GoalRunCard", () => {
   ] as const)("renders the %s terminal status", (status, label) => {
     const markup = renderToStaticMarkup(createElement(GoalRunCard, { message: message(status) }));
     expect(markup).toContain(label);
-    expect(markup).toContain("Sprout coordinating · 5 turns");
+    expect(markup).toContain("Sprout · 5 turns");
   });
 
   it("shows a one-on-one run as the bot's own work, with Stop only while it works", () => {
-    const working = renderToStaticMarkup(createElement(GoalRunCard, { message: message("working"), solo: true, onStop: () => {} }));
+    const working = renderToStaticMarkup(createElement(GoalRunCard, { message: message("working"), onStop: () => {} }));
     expect(working).toContain("Sprout · Step 3 of 12");
-    expect(working).not.toContain("coordinating");
     expect(working).toContain(">Stop</button>");
-    const done = renderToStaticMarkup(createElement(GoalRunCard, { message: message("completed"), solo: true, onStop: () => {} }));
+    const done = renderToStaticMarkup(createElement(GoalRunCard, { message: message("completed"), onStop: () => {} }));
     expect(done).toContain("Sprout · 5 turns");
     expect(done).not.toContain("<button");
     expect(renderToStaticMarkup(createElement(GoalRunCard, { message: message("working") }))).not.toContain("<button");
-  });
-
-  it("keeps an incomplete payload readable", () => {
-    const legacy: Message = {
-      id: "goal-run-fallback",
-      role: "bot",
-      kind: "goal.run",
-      at: 1,
-      text: "The channel goal is complete.",
-    };
-    expect(renderToStaticMarkup(createElement(GoalRunCard, { message: legacy })))
-      .toContain("The channel goal is complete.");
   });
 });

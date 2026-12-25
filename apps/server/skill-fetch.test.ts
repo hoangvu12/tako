@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseSkillSource } from "./skill-fetch.ts";
+import { fetchSkillFromSource, parseSkillSource } from "./skill-fetch.ts";
+
+describe("fetchSkillFromSource", () => {
+  const github = (folders: Record<string, unknown>): typeof fetch => async (input) => {
+    const path = new URL(String(input)).pathname.replace("/repos/o/r/contents/", "");
+    return path in folders ? Response.json(folders[path]) : new Response("", { status: path === "skills" ? 403 : 404 });
+  };
+  const dir = (path: string) => ({ type: "dir", name: path.split("/").at(-1), path });
+
+  it("says GitHub refused when a folder could not be listed, instead of finding no skills", async () => {
+    expect(await fetchSkillFromSource("o/r", github({ "": [dir("skills")] }))).toEqual({ error: expect.stringContaining("GitHub API 403") });
+  });
+
+  it("goes on past a folder that isn't there", async () => {
+    expect(await fetchSkillFromSource("o/r", github({ "": [dir(".claude")] }))).toEqual({ error: expect.stringContaining("no SKILL.md found there") });
+  });
+});
 
 describe("parseSkillSource", () => {
   it("accepts the shapes users paste", () => {

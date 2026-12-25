@@ -1,37 +1,28 @@
 import { useEffect, useRef, useState } from "react";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { LoaderCircle } from "../icons";
 import { fileGone, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
 import { t } from "@/lib/i18n";
 
-/** A preview limit, not a download limit. */
 export const PDF_PREVIEW_MAX_BYTES = 30 * 1024 * 1024;
-/** Pages drawn at first; the rest follow a page at a time as they scroll near. */
 const FIRST_PAGES = 2;
 
-type PdfDocument = { numPages: number; getPage(n: number): Promise<PdfPage> };
-/** pdfjs-dist 6: the document has no destroy(); its loading task frees the document and its worker side. */
-type PdfLoading = { promise: Promise<PdfDocument>; destroy(): Promise<void> };
-type PdfPage = {
-  getViewport(options: { scale: number }): { width: number; height: number };
-  render(options: { canvas: HTMLCanvasElement; viewport: { width: number; height: number } }): { promise: Promise<void>; cancel(): void };
-};
-
-async function openPdf(data: ArrayBuffer): Promise<PdfLoading> {
+async function openPdf(data: ArrayBuffer): Promise<PDFDocumentLoadingTask> {
   const [pdfjs, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?worker")]);
   // a bundled .js worker: the app's own file server (Capacitor 8) types each file by its extension
   pdfjs.GlobalWorkerOptions.workerPort ??= new worker.default();
-  return pdfjs.getDocument({ data }) as unknown as PdfLoading;
+  return pdfjs.getDocument({ data });
 }
 
-const closePdf = (loading: PdfLoading | null) => { void loading?.destroy().catch(() => {}); };
+const closePdf = (loading: PDFDocumentLoadingTask | null) => { void loading?.destroy().catch(() => {}); };
 
-function PdfPageCanvas({ doc, number, width, eager }: { doc: PdfDocument; number: number; width: number; eager: boolean }) {
+function PdfPageCanvas({ doc, number, width, eager }: { doc: PDFDocumentProxy; number: number; width: number; eager: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [near, setNear] = useState(eager);
   const [ratio, setRatio] = useState(1.294);
   useEffect(() => {
     const el = canvas.current;
-    if (near || !el || typeof IntersectionObserver === "undefined") return setNear(true);
+    if (near || !el) return;
     const observer = new IntersectionObserver(([entry]) => { if (entry?.isIntersecting) { setNear(true); observer.disconnect(); } }, { rootMargin: "600px 0px" });
     observer.observe(el);
     return () => observer.disconnect();
@@ -59,16 +50,15 @@ function PdfPageCanvas({ doc, number, width, eager }: { doc: PdfDocument; number
     className="block w-full rounded-[6px] bg-white shadow-[0_1px_4px_rgb(0_0_0/0.12)]" style={{ aspectRatio: String(1 / ratio) }} />;
 }
 
-/** A PDF a bot sent, its pages drawn one under another at the width of the preview. */
 export function PdfFileContent({ path, message }: { path: string; message: MessageAttachmentContext }) {
   const box = useRef<HTMLDivElement>(null);
-  const [doc, setDoc] = useState<PdfDocument | null>(null);
+  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<"gone" | "size" | "load" | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    let loading: PdfLoading | null = null;
+    let loading: PDFDocumentLoadingTask | null = null;
     setError(null);
     setDoc(null);
     void (async () => {
@@ -92,9 +82,9 @@ export function PdfFileContent({ path, message }: { path: string; message: Messa
     if (!el) return;
     const read = () => setWidth(el.clientWidth);
     read();
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(read) : null;
-    observer?.observe(el);
-    return () => observer?.disconnect();
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
   return (
     <div ref={box} data-pdf-preview="" className="flex flex-col gap-3 pb-4">

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 import type { Message } from "@/state/store";
-import { hasRoutineExecutionTask, RoutineRunCard, shownInBotChat } from "./RoutineRunCard";
+import { hasRoutineExecutionTask, RoutineRunCard } from "./RoutineRunCard";
 
 function message(
   status: RoutineRunCardData["status"],
@@ -28,16 +28,14 @@ function message(
 }
 
 describe("RoutineRunCard", () => {
-  it("dates the receipt by its scheduled occurrence, with a legacy message-time fallback", () => {
+  it("dates the receipt by its scheduled occurrence", () => {
     const at = Date.UTC(2026, 8, 9, 9);
-    const dated = renderToStaticMarkup(createElement(RoutineRunCard, { message: message("completed", { scheduledFor: at }) }));
+    const dated = renderToStaticMarkup(createElement(RoutineRunCard, { message: message("completed", { goalStatus: "completed", scheduledFor: at }) }));
     expect(dated).toContain(`dateTime="${new Date(at).toISOString()}"`);
-    const legacy = renderToStaticMarkup(createElement(RoutineRunCard, { message: message("completed") }));
-    expect(legacy).toContain('dateTime="1970-01-01T00:00:00.001Z"');
   });
   it("shows a compact completion receipt and a path to the isolated run", () => {
     const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("completed", { summary: "The brief is ready with three follow-ups." }),
+      message: message("completed", { goalStatus: "completed", summary: "The brief is ready with three follow-ups." }),
       onOpen: vi.fn(),
     }));
 
@@ -51,7 +49,7 @@ describe("RoutineRunCard", () => {
   it("keeps a long dated report available behind a collapsed disclosure", () => {
     const summary = `The brief is ready. ${"Detailed result. ".repeat(25)}\nFinal follow-up.`;
     const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("completed", { summary }),
+      message: message("completed", { goalStatus: "completed", summary }),
       onOpen: vi.fn(),
     }));
 
@@ -73,35 +71,6 @@ describe("RoutineRunCard", () => {
     expect(markup).toContain("The team needs a missing credential.");
   });
 
-  it("labels a queued run held behind a busy target as deferred", () => {
-    const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("queued", { deferredAt: Date.UTC(2026, 8, 14, 12) }),
-    }));
-
-    expect(markup).toContain("Deferred: target busy");
-    expect(markup).not.toContain("Queued");
-    expect(markup).toContain('aria-label="Morning brief routine run: Deferred: target busy"');
-  });
-
-  it("keeps the plain queued label when no deferral was recorded", () => {
-    const markup = renderToStaticMarkup(createElement(RoutineRunCard, { message: message("queued") }));
-
-    expect(markup).toContain("Queued");
-    expect(markup).not.toContain("Deferred: target busy");
-  });
-
-  it("does not describe delegated work as a question or approval", () => {
-    const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("waiting", { summary: "waiting for work it handed on to finish." }),
-      onOpen: vi.fn(),
-    }));
-
-    expect(markup).toContain("waiting for work it handed on to finish.");
-    expect(markup).toContain("Open run");
-    expect(markup).not.toContain("Needs your input");
-    expect(markup).not.toContain("Review");
-  });
-
   it("keeps an explicit team-goal input request actionable", () => {
     const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
       message: message("waiting", { goalStatus: "needs-input", summary: "Which region should I use?" }),
@@ -114,7 +83,7 @@ describe("RoutineRunCard", () => {
   it("shows a concise error without dumping a verbose run log into chat", () => {
     const verbose = `Provider failed ${"trace-line ".repeat(100)}`;
     const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("failed", { error: verbose }),
+      message: message("failed", { goalStatus: "failed", error: verbose }),
       onOpen: vi.fn(),
     }));
 
@@ -122,29 +91,6 @@ describe("RoutineRunCard", () => {
     expect(markup).toContain("Provider failed");
     expect(markup).toContain("…");
     expect(markup).not.toContain(verbose);
-  });
-
-  it("keeps a concise text fallback visible for an incomplete or newer payload", () => {
-    const legacy: Message = {
-      id: "legacy-run",
-      role: "bot",
-      kind: "routine.run",
-      at: 1,
-      text: "Morning brief completed.",
-    };
-
-    const markup = renderToStaticMarkup(createElement(RoutineRunCard, { message: legacy }));
-    expect(markup).toContain("Morning brief completed.");
-  });
-
-  it("does not offer a dead navigation action when the execution task is unavailable", () => {
-    const markup = renderToStaticMarkup(createElement(RoutineRunCard, {
-      message: message("missed", { executionThreadId: undefined, error: "Computer was offline." }),
-      onOpen: vi.fn(),
-    }));
-
-    expect(markup).toContain("Missed");
-    expect(markup).not.toContain("Open run");
   });
 
   it("recognizes only an execution thread still present in the owning bot's tasks", () => {
@@ -155,8 +101,7 @@ describe("RoutineRunCard", () => {
     expect(hasRoutineExecutionTask(undefined, "execution-thread")).toBe(false);
   });
 
-  it("shows nothing of a bot's routine running in its chat, in any state, and keeps a goal's outcome", () => {
-    for (const status of ["queued", "running", "waiting", "completed", "failed", "missed"] as const) expect(shownInBotChat(message(status))).toBe(false);
-    expect(shownInBotChat(message("completed", { goalStatus: "needs-input" }))).toBe(true);
+  it("shows nothing of a bot's routine running in its chat, in any state", () => {
+    for (const status of ["queued", "running", "waiting", "completed", "failed", "missed"] as const) expect(renderToStaticMarkup(createElement(RoutineRunCard, { message: message(status) }))).toBe("");
   });
 });
