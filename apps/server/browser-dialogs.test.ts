@@ -75,6 +75,32 @@ describe("a page question a bot call brought up", () => {
     expect(withoutDialogAnswer({ name: "agent_browser_click", arguments: { selector: "#c", dialog: "accept" } })).toEqual({ name: "agent_browser_click", arguments: { selector: "#c" } });
   });
 
+  function page() {
+    let listeners: CdpListeners = {};
+    const sent: string[] = [];
+    const connect = async (_url: string, _timeout: number, given: CdpListeners): Promise<Cdp> => {
+      listeners = given;
+      return { send: async (method: string) => {
+        sent.push(method);
+        if (method === "Target.setAutoAttach") given.event?.({ method: "Target.attachedToTarget", params: { sessionId: "page-1", targetInfo: { type: "page" } } });
+        return {};
+      }, close: () => {} } as unknown as Cdp;
+    };
+    const asks = (type: string, message: string) => listeners.event?.({ method: "Page.javascriptDialogOpening", sessionId: "page-1", params: { type, message, defaultPrompt: "" } });
+    return { dialogs: new BotDialogs(() => false, connect), devTools: async () => "ws://127.0.0.1:9222/devtools/browser/x", sent, asks };
+  }
+
+  it("is left to agent_browser_dialog when the bot answers with that, its text included", async () => {
+    const { dialogs, devTools, sent, asks } = page();
+    const done = { content: [{ type: "text", text: "ok" }] };
+    await dialogs.during("s", { name: "agent_browser_snapshot", arguments: {} }, devTools, async () => done);
+    asks("prompt", "Your name?");
+    const answer = { name: "agent_browser_dialog", arguments: { accept: true, promptText: "Ada" } };
+    await expect(dialogs.during("s", answer, devTools, async () => done)).resolves.toBe(done);
+    expect(sent).not.toContain("Page.handleJavaScriptDialog");
+    expect(withoutDialogAnswer(answer)).toEqual(answer);
+  });
+
   it("tells the bot what was asked and how to say yes, without agent-browser's warning that the dialog is open", () => {
     const dialog = { type: "confirm" as const, message: "sure?", defaultValue: "" };
     expect(dialogNote(dialog, { accept: false })).toBe('The page asked "sure?" (a confirm dialog) and Tako answered Cancel so the page would not stay stuck, so it did not get a yes. To answer OK instead, make this same call again with "dialog": "accept".');

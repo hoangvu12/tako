@@ -3,6 +3,7 @@
 // it; it must enable the Page domain before the dialog opens, since a page blocked by one answers nothing. On Windows
 // alerts stay open too: agent-browser logs each one first, to a pipe nobody reads any more, and that ends its answering.
 import { connectCdp, type Cdp, type CdpListeners } from "./browser-sites.ts";
+import { BROWSER_DIALOG_TOOL } from "./browser-relayed-tools.ts";
 import { answerJson } from "./browser-tool-shape.ts";
 
 export interface PageDialog {
@@ -152,9 +153,9 @@ export function dialogAnswerOf(params: unknown): DialogAnswer {
 
 /** The call's params without the dialog answer, which is Tako's and never reaches the engine. */
 export function withoutDialogAnswer(params: unknown): unknown {
-  const record = params as { arguments?: unknown } | null;
+  const record = params as { name?: unknown; arguments?: unknown } | null;
   const args = record?.arguments;
-  if (!args || typeof args !== "object" || Array.isArray(args) || !("dialog" in args || "promptText" in args)) return params;
+  if (record?.name === BROWSER_DIALOG_TOOL || !args || typeof args !== "object" || Array.isArray(args) || !("dialog" in args || "promptText" in args)) return params;
   const { dialog: _dialog, promptText: _promptText, ...rest } = args as Record<string, unknown>;
   return { ...record, arguments: rest };
 }
@@ -242,7 +243,7 @@ export class BotDialogs {
     const name = (params as { name?: unknown } | null)?.name;
     const watched = devTools ? await this.#watch(session, devTools) : null;
     const call = { ...dialogAnswerOf(params), asked: [] as PageDialog[] };
-    if (watched) {
+    if (watched && name !== BROWSER_DIALOG_TOOL) {
       watched.call = call;
       const open = watched.watch.dialog;
       if (open && !this.#personHolds(session)) { call.asked.push(open); void watched.watch.answer(call.accept, call.promptText); }
