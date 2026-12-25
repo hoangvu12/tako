@@ -405,9 +405,11 @@ describe("encrypted full workspace backups", () => {
     writeFileSync(join(source, "attachments", "user-note.txt"), "A user-pasted secret is not silently redacted.");
     writeFileSync(join(source, "vm-home", "project.txt"), "ordinary managed VM file");
     json(join(source, "config.json"), { xai: { key: "SOURCE_SAVED_SECRET", url: "https://source.example" }, language: "ja" });
-    json(join(source, "webhooks.json"), { webhooks: [{ id: "same", endpointId: "same-endpoint", secretHash: "a".repeat(64), sealedSecret: "SOURCE_SAVED_SECRET", enabled: true, verificationPending: true }] });
+    json(join(source, "webhooks.json"), { webhooks: [{ id: "same", endpointId: "same-endpoint", secretHash: "a".repeat(64), sealedSecret: "SOURCE_SAVED_SECRET", signing: { scheme: "github", sealed: "SOURCE_SIGNING" }, enabled: true, verificationPending: true },
+      { id: "unsigned-here", endpointId: "unsigned-endpoint", secretHash: "a".repeat(64), signing: { scheme: "github", sealed: "SOURCE_SIGNING" }, enabled: true }] });
     json(join(target, "config.json"), { xai: { key: "DESTINATION_SAVED_SECRET", url: "https://destination.example" }, language: "en" });
-    json(join(target, "webhooks.json"), { webhooks: [{ id: "same", endpointId: "same-endpoint", secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED" }] });
+    json(join(target, "webhooks.json"), { webhooks: [{ id: "same", endpointId: "same-endpoint", secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED", signing: { scheme: "github", sealed: "DESTINATION_SIGNING" } },
+      { id: "unsigned-here", endpointId: "unsigned-endpoint", secretHash: "b".repeat(64) }] });
     const exported = await createWorkspaceBackup(source, { password: PASSWORD });
     const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
     const staging = join(target, ".backups", staged.id, "staged");
@@ -422,7 +424,8 @@ describe("encrypted full workspace backups", () => {
     expect(readFileSync(join(target, "vm-home", "project.txt"), "utf8")).toBe("ordinary managed VM file");
     expect(readFileSync(join(target, "attachments", "user-note.txt"), "utf8")).toBe("A user-pasted secret is not silently redacted.");
     expect(readJson(join(target, "config.json"))).toEqual({ xai: { key: "DESTINATION_SAVED_SECRET", url: "https://destination.example" }, language: "ja" });
-    expect(readJson(join(target, "webhooks.json")).webhooks[0]).toMatchObject({ secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED", enabled: false, verificationPending: false });
+    expect(readJson(join(target, "webhooks.json")).webhooks[0]).toMatchObject({ secretHash: "b".repeat(64), sealedSecret: "DESTINATION_SEALED", signing: { scheme: "github", sealed: "DESTINATION_SIGNING" }, enabled: false, verificationPending: false });
+    expect(readJson(join(target, "webhooks.json")).webhooks[1]).toEqual({ id: "unsigned-here", endpointId: "unsigned-endpoint", secretHash: "b".repeat(64), enabled: false, verificationPending: false });
     for (const path of authPaths) expect(readFileSync(join(source, path), "utf8")).toBe("SOURCE_SAVED_SECRET");
     expect(readJson(join(source, "webhooks.json")).webhooks[0].secretHash).toBe("a".repeat(64));
   });
