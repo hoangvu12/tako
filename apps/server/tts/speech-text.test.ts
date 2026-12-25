@@ -55,6 +55,7 @@ describe("speakable", () => {
 
   it("drops emphasis markers, emoji and checkboxes", () => {
     expect(speakable("**Done** ✅ — [x] shipped the _thing_")).toBe("Done — shipped the thing");
+    expect(speakable("Copy user_id_token into __max_len__")).toBe("Copy user_id_token into max_len");
   });
 
   it("gives a heading a full stop so the voice breathes", () => {

@@ -16,6 +16,11 @@ describe("personOnly", () => {
     ]) expect(personOnly(question), question).toBe(true);
   });
 
+  it("tells a sign-in from a log file or a signature", () => {
+    for (const question of ["Should I sign into the shop first?", "Can you log in to the portal?", "Are you signed in?", "Do you want to sign-on with Google?", "Which of your sign-ins should I use?", "Which log-ins may I use?"]) expect(personOnly(question), question).toBe(true);
+    for (const question of ["Should the log include timestamps?", "What log interval do you want?", "Which signing algorithm should the export use?"]) expect(personOnly(question), question).toBe(false);
+  });
+
   it("leaves to a bot what it can decide", () => {
     for (const question of ["CSV or Excel?", "Which region should I deploy to?", "Which format should the report use?", "Welche Formulierung?",
       "Which section of the account statement should I summarise first?", "Welchen Teil des Kontoauszugs soll ich zusammenfassen?"]) expect(personOnly(question), question).toBe(false);

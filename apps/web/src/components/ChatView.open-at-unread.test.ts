@@ -5,14 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { Action, AppState, Bot, InstanceInfo, Message } from "@/state/store";
 
-const renders = vi.hoisted(() => ({ botText: 0 }));
-vi.mock("./ChatMarkdown", async (importOriginal) => ({
-  ...await importOriginal<typeof import("./ChatMarkdown")>(),
-  ChatMarkdown: ({ text }: { text: string }) => {
-    renders.botText++;
-    return createElement("p", null, text);
-  },
-}));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { dictation: { available: false }, host: { packaged: true, platform: "other" } }, ready: true }),
@@ -46,10 +38,8 @@ async function draw() {
   await vi.advanceTimersByTimeAsync(0);
 }
 async function apply(action: Action) {
-  renders.botText = 0;
   state = reducer(state, action);
   await draw();
-  return renders.botText;
 }
 const divider = () => document.querySelector<HTMLElement>('[role="separator"][data-unread-divider]');
 

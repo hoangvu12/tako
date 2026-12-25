@@ -135,13 +135,13 @@ describe("redactSecrets", () => {
     expect(out.keys).toContain("redacted");
   });
 
-  it("survives cycles-adjacent depth and non-objects", () => {
+  it("masks a secret however deep it is nested, and leaves non-objects alone", () => {
     expect(redactSecrets("plain")).toBe("plain");
     expect(redactSecrets(null)).toBe(null);
     expect(redactSecrets(42)).toBe(42);
     let deep: Record<string, unknown> = { token: "deep-secret" };
     for (let i = 0; i < 20; i++) deep = { nested: deep };
-    expect(() => redactSecrets(deep)).not.toThrow();
+    expect(JSON.stringify(redactSecrets(deep))).not.toContain("deep-secret");
   });
 });
 
@@ -391,6 +391,27 @@ describe("tako's own credentials in text", () => {
     expect((out.match(/«redacted/g) ?? []).length).toBe(5);
     expect(out).toContain("tako://pair?m=«redacted");
     expect(out).toContain("&c=«redacted");
+  });
+
+  it("masks the typed code in a phone's address link, and keeps the address", () => {
+    const out = redactSecretsInText("tako://pair?address=10.0.0.4%3A8799&code=482913&name=Mini");
+    expect(out).toBe("tako://pair?address=10.0.0.4%3A8799&code=«redacted 6 chars»&name=Mini");
+  });
+
+  it("masks the code in a server's sign-in link, and keeps the address", () => {
+    expect(redactSecretsInText("web browser: https://mini.example/pair#code=ABCD-EFGH-JKLM (5 minutes)"))
+      .toBe("web browser: https://mini.example/pair#code=«redacted 14 chars» (5 minutes)");
+    expect(redactSecretsInText("https://mini.example/pair#code=%41BCD%2DEFGH+JKLM&name=Mini")).toBe("https://mini.example/pair#code=«redacted 18 chars»&name=Mini");
+    expect(redactSecretsInText("https://docs.example/repair?code=ABCD-EFGH-JKLM")).toBe("https://docs.example/repair?code=ABCD-EFGH-JKLM");
+  });
+
+  it("masks a sign-in link after a very long run of links without holding up the app", () => {
+    const links = "https://a/".repeat(25_000);
+    const started = performance.now();
+    const out = redactSecretsInText(`${links} ${links}mini.example/pair#code=ABCD-EFGH-JKLM`);
+    const took = performance.now() - started;
+    expect(out === `${links} ${links}mini.example/pair#code=«redacted 14 chars»`).toBe(true);
+    expect(took).toBeLessThan(1_000);
   });
 });
 

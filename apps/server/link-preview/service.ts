@@ -33,7 +33,7 @@ interface Entry { at: number; ok: boolean; preview: LinkPreview }
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
 
-/** The address a preview is kept under: http(s), no fragment, no credentials. */
+/** The address a preview is kept under: http(s), no fragment. */
 export function normalizeLinkUrl(raw: unknown): URL | null {
   if (typeof raw !== "string" || !raw.trim() || raw.length > URL_MAX) return null;
   let url: URL;
@@ -84,12 +84,13 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
   let building = 0;
   const waiting: Array<() => void> = [];
   const gated = async <T>(run: () => Promise<T>): Promise<T> => {
-    if (building >= MAX_BUILDING) await new Promise<void>((admit) => waiting.push(admit));
-    building += 1;
+    if (building >= MAX_BUILDING) await new Promise<void>((takeSlot) => waiting.push(takeSlot));
+    else building += 1;
     try { return await run(); }
     finally {
-      building -= 1;
-      waiting.shift()?.();
+      const takeSlot = waiting.shift();
+      if (takeSlot) takeSlot();
+      else building -= 1;
     }
   };
 
@@ -126,11 +127,9 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
 
   function registerImage(url: string): string {
     const id = hash(`image:${url}`);
-    if (!imageSources.has(id)) {
-      imageSources.set(id, url);
-      if (imageSources.size > MEMORY_ENTRIES * 2) imageSources.delete(imageSources.keys().next().value!);
-      write(join(imagesDir, `${id}.src`), url);
-    }
+    imageSources.set(id, url);
+    if (imageSources.size > MEMORY_ENTRIES * 2) imageSources.delete(imageSources.keys().next().value!);
+    write(join(imagesDir, `${id}.src`), url);
     return id;
   }
 
@@ -139,7 +138,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     const plan = sitePlan(url);
     const userAgent = plan.userAgent ?? UNFURL_USER_AGENT;
     const fromSources = Promise.all(plan.sources.map(async (source) => {
-      const got = await fetchJson(source.url, UNFURL_USER_AGENT, signal).catch(() => null);
+      const got = await fetchJson(source.url, UNFURL_USER_AGENT, signal);
       return got ? source.read(got.json, got.base) : EMPTY_META;
     }));
     const fromPage = plan.page
@@ -148,21 +147,20 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
         accept: (type) => isHtml(type) || isImage(type),
         headers: { accept: "text/html,application/xhtml+xml;q=0.9,image/*;q=0.5", "accept-language": "en;q=0.9,*;q=0.5", "user-agent": userAgent },
         signal,
-      }, net).catch(() => null)
+      }, net)
       : Promise.resolve(null);
     const [sourceMetas, page] = await Promise.all([fromSources, fromPage]);
     let finalUrl = url;
     let meta = sourceMetas.reduce(mergeMeta, EMPTY_META);
     if (page?.ok) {
       finalUrl = page.url;
-      // a link straight to a picture is its own preview
       const pageMeta: PageMeta = isImage(page.type)
         ? { ...EMPTY_META, title: fileTitle(page.url), image: { url: page.url.href, width: null, height: null } }
         : parsePageMeta(decodeHtml(page.body, page.type), page.url);
       meta = mergeMeta(meta, pageMeta);
     }
     if (isThin(meta) && meta.oembed) {
-      const got = await fetchJson(meta.oembed, userAgent, signal).catch(() => null);
+      const got = await fetchJson(meta.oembed, userAgent, signal);
       if (got) meta = mergeMeta(meta, parseOembed(got.json, got.base));
     }
     meta = plan.finish(meta);
@@ -206,8 +204,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     const entry = await build(url).catch(() => ({ at: now(), ok: false, preview: emptyPreview(url) }));
     remember(key, entry);
     write(file, JSON.stringify(entry));
-    void prune().catch(() => undefined);
-    // warm the image so the card's picture is ready when it asks
+    void prune();
     const imageId = entry.preview.image?.src.slice(LINK_PREVIEW_IMAGE_PATH.length);
     if (imageId) void image(imageId).catch(() => null);
     return entry.preview;
@@ -227,7 +224,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
       limit: MAX_IMAGE_BYTES, partial: false, accept: isImage,
       headers: { accept: "image/webp,image/png,image/jpeg,image/gif;q=0.9", "user-agent": UNFURL_USER_AGENT },
       signal: AbortSignal.timeout(DEADLINE_MS),
-    }, net).catch(() => null);
+    }, net);
     const sniffed = got?.ok ? sniffImage(got.body) : null;
     if (!got?.ok || !sniffed) return null;
     write(bodyFile, got.body);

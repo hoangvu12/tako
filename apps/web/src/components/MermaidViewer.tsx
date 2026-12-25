@@ -6,7 +6,6 @@ import { Download, RotateCcw, Scan } from "../icons";
 
 import { activeLocale, t } from "@/lib/i18n";
 import { Icon } from "./Icon";
-import { MotionDiv } from "./ui/SheetMotion";
 
 export interface DiagramView { scale: number; x: number; y: number }
 
@@ -14,14 +13,12 @@ const MIN_SCALE = 0.1, MAX_SCALE = 8, STEP = 1.25, FIT_MAX = 3, FIT_PAD = 48, PN
 
 export const clampScale = (scale: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
 
-/** Zoom to `scale` keeping the point (`px`, `py`), measured from the stage's centre, where it is on screen. */
 export function zoomAt(view: DiagramView, scale: number, px: number, py: number): DiagramView {
   const next = clampScale(scale);
   const k = next / view.scale;
   return { scale: next, x: px - (px - view.x) * k, y: py - (py - view.y) * k };
 }
 
-/** The scale that shows the whole diagram in the stage with a margin, never blown up past 3x. */
 export function fitScale(width: number, height: number, stageWidth: number, stageHeight: number): number {
   if (!width || !height) return 1;
   return clampScale(Math.min(FIT_MAX, (stageWidth - FIT_PAD * 2) / width, (stageHeight - FIT_PAD * 2) / height));
@@ -48,7 +45,6 @@ function saveBlob(blob: Blob, name: string) {
   }
 }
 
-/** The diagram at up to twice its size on the viewer's own background, so the theme's text stays readable. */
 async function diagramPng(svg: SVGSVGElement, width: number, height: number, background: string): Promise<Blob> {
   const copy = svg.cloneNode(true) as SVGSVGElement;
   copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
@@ -121,7 +117,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialogRef.current?.focus();
-    // taken first, on the window's capture phase, so a sheet or panel under the viewer never sees this Escape
     const onKey = (event: KeyboardEvent) => {
       if (event.isComposing) return;
       if (event.key === "Escape") {
@@ -192,7 +187,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
     const spread = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, Math.hypot(b0.x - a0.x, b0.y - a0.y));
     const mid = fromCentre((a.x + b.x) / 2, (a.y + b.y) / 2), mid0 = fromCentre((a0.x + b0.x) / 2, (a0.y + b0.y) / 2);
     const scale = clampScale(start.view.scale * spread), k = scale / start.view.scale;
-    // the diagram point under the fingers' first midpoint follows the midpoint as it moves
     setView({ scale, x: mid.x - (mid0.x - start.view.x) * k, y: mid.y - (mid0.y - start.view.y) * k });
   };
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -214,7 +208,6 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
   };
 
   const percent = new Intl.NumberFormat(activeLocale(), { style: "percent", maximumFractionDigits: 0 }).format(view.scale);
-  const transition = { duration: 0 };
 
   return createPortal(
     <div
@@ -237,15 +230,12 @@ export function MermaidViewer({ svg, onClose }: { svg: string; onClose: () => vo
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
       >
-        <MotionDiv
+        <div
           className="shrink-0"
-          style={{ width: size?.width, height: size?.height, opacity: size ? 1 : 0 }}
-          initial={false}
-          animate={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
-          transition={transition}
+          style={{ width: size?.width, height: size?.height, opacity: size ? 1 : 0, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
         >
           <div ref={contentRef} dir="ltr" className="[&_svg]:block" dangerouslySetInnerHTML={markup} />
-        </MotionDiv>
+        </div>
       </div>
       <div data-viewer-controls="" className="absolute end-[calc(var(--safe-area-inset-right,env(safe-area-inset-right,0px))+12px)] mr-[calc(max(12px,var(--caption-room,0px))-12px)] top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top,0px))+12px)] z-[1] flex items-center gap-2">
         <div className={GROUP}>

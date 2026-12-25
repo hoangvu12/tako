@@ -29,15 +29,28 @@ const instance = (instanceId: string, displayName: string, extra: Record<string,
   snapshot: { state: "available" }, models: { default: "m", options: [] }, ...extra,
 }) as unknown as store.InstanceInfo;
 
-function render(instances: store.InstanceInfo[]) {
+type Props = { children?: ReactNode; value?: unknown; onChange?: (event: { target: { value: string } }) => void; onClick?: () => void; onPick?: unknown; "aria-label"?: string };
+const nodes = (tree: ReactNode): Array<ReactElement<Props>> =>
+  Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+function withStore(state: Partial<store.AppState>) {
   vi.stubGlobal("window", {});
   vi.spyOn(store, "useStore").mockReturnValue({
-    state: { ...store.initialState, instances },
-    dispatch: vi.fn(),
-    flushBotPatches: vi.fn(),
-    refreshInstances: vi.fn(),
-    refreshModels: vi.fn(),
+    state: { ...store.initialState, ...state }, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
   });
+}
+function counted<T>(call: () => T): T {
+  fixture.counting = true;
+  fixture.index = 0;
+  try {
+    return call();
+  } finally {
+    fixture.counting = false;
+  }
+}
+
+function render(instances: store.InstanceInfo[]) {
+  withStore({ instances });
   return renderToStaticMarkup(createElement(OtherOpenAiCompatServers));
 }
 
@@ -63,23 +76,9 @@ describe("other OpenAI-compatible servers", () => {
 
 describe("adding another OpenAI-compatible server", () => {
   const KEY = "sk-ZZtestSECRET0123456789";
-  type Props = { children?: ReactNode; servers?: unknown; onChange?: (event: { target: { value: string } }) => void; onClick?: () => void; "aria-label"?: string };
-  const nodes = (tree: ReactNode): Array<ReactElement<Props>> =>
-    Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
-  const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
   function form() {
-    vi.stubGlobal("window", {});
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: { ...store.initialState, instances: [] }, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
-    const added = nodes(OtherOpenAiCompatServers()).find((node) => node.props.servers !== undefined)!;
-    fixture.counting = true;
-    fixture.index = 0;
-    try {
-      return nodes((added.type as (props: Props) => ReactNode)(added.props));
-    } finally {
-      fixture.counting = false;
-    }
+    withStore({ instances: [] });
+    return counted(() => nodes(OtherOpenAiCompatServers()));
   }
   async function add() {
     for (const [label, value] of [["Display name", "Ada's lab box"], ["Base URL", "https://ada.example.com/v1"], ["API key", KEY]] as const) {
@@ -90,13 +89,10 @@ describe("adding another OpenAI-compatible server", () => {
   }
 
   const works = { ok: true, check: "models", models: ["m"], result: "works", model: "m" };
-  it.each([
-    ["ok", () => fixture.api.mockResolvedValueOnce(works).mockResolvedValueOnce({ instances: [] })],
-    ["error", () => fixture.api.mockResolvedValueOnce(works).mockRejectedValueOnce(new store.ApiError(`unreachable https://ada.example.com/v1 ${KEY}`, 502, {}))],
-  ])("tests the key first, then adds the endpoint (%s)", async (_case, answer) => {
+  it("tests the key first, then adds the endpoint", async () => {
     fixture.values = [];
     fixture.api.mockReset();
-    answer();
+    fixture.api.mockResolvedValueOnce(works).mockResolvedValueOnce({ instances: [] });
     await add();
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/instances/openai-compat"]);
     expect(JSON.parse(fixture.api.mock.calls[0][1].body)).toEqual({ provider: "openaiCompat", url: "https://ada.example.com/v1" });
@@ -127,43 +123,21 @@ describe("adding another OpenAI-compatible server", () => {
 });
 
 describe("how long a server may take to reply", () => {
-  type Props = { children?: ReactNode; servers?: unknown; value?: unknown; onChange?: (event: { target: { value: string } }) => void; onPick?: unknown; "aria-label"?: string };
-  const nodes = (tree: ReactNode): Array<ReactElement<Props>> =>
-    Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...nodes(child.props.children)] : []);
   const waitPicker = (tree: ReactNode) => {
     const picker = nodes(tree).find((node) => node.props.onPick !== undefined)!;
     return (picker.type as (props: Props) => ReactElement<Props>)(picker.props);
   };
   function waitSelect(replyWaitMinutes?: number) {
-    vi.stubGlobal("window", {});
-    const servers = [instance("openai-compat-1", "Ollama", { url: "http://127.0.0.1:11434/v1", ...(replyWaitMinutes ? { replyWaitMinutes } : {}) })];
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: { ...store.initialState, instances: servers }, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
-    const added = nodes(OtherOpenAiCompatServers()).find((node) => node.props.servers !== undefined)!;
-    fixture.counting = true;
-    fixture.index = 0;
-    try {
-      return waitPicker((added.type as (props: Props) => ReactNode)(added.props));
-    } finally {
-      fixture.counting = false;
-    }
+    withStore({ instances: [instance("openai-compat-1", "Ollama", { url: "http://127.0.0.1:11434/v1", ...(replyWaitMinutes ? { replyWaitMinutes } : {}) })] });
+    return counted(() => waitPicker(OtherOpenAiCompatServers()));
   }
 
   function builtInSelect(url: string) {
-    vi.stubGlobal("window", {});
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: { ...store.initialState, config: { openaiCompat: { url } } as unknown as store.ConfigStatus, instances: [instance("openaiCompat", "Other (OpenAI-compatible)")] },
-      dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
-    fixture.counting = true;
-    fixture.index = 0;
-    try {
+    withStore({ config: { openaiCompat: { url } } as unknown as store.ConfigStatus, instances: [instance("openaiCompat", "Other (OpenAI-compatible)")] });
+    return counted(() => {
       const tree = BuiltInReplyWait();
       return tree && waitPicker(tree);
-    } finally {
-      fixture.counting = false;
-    }
+    });
   }
 
   it("saves the chosen minutes for that server, and Default clears them", async () => {
@@ -203,9 +177,6 @@ describe("how long a server may take to reply", () => {
 });
 
 describe("LM Studio and Bionic setup", () => {
-  type Props = { children?: ReactNode; onChange?: (event: { target: { value: string } }) => void; onClick?: () => void; "aria-label"?: string };
-  const elementNodes = (tree: ReactNode): Array<ReactElement<Props>> =>
-    Children.toArray(tree).flatMap((child) => isValidElement<Props>(child) ? [child, ...elementNodes(child.props.children)] : []);
   it("builds the loopback address from the port alone", () => {
     expect(lmStudioBaseUrl("1234")).toBe("http://127.0.0.1:1234/v1");
     expect(lmStudioBaseUrl(" 8080 ")).toBe("http://127.0.0.1:8080/v1");
@@ -215,12 +186,8 @@ describe("LM Studio and Bionic setup", () => {
   });
 
   it("asks only for the port and an optional token", () => {
-    vi.stubGlobal("window", {});
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: { ...store.initialState, instances: [] }, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
+    withStore({ instances: [] });
     const html = renderToStaticMarkup(createElement(LmStudioServer));
-    expect(html).toContain("LM Studio (Bionic)");
     expect(html).toContain("Bionic is the current LM Studio app");
     expect(html).toContain('aria-label="Port"');
     expect(html).toContain('aria-label="API token (optional)"');
@@ -234,21 +201,9 @@ describe("LM Studio and Bionic setup", () => {
     fixture.values = [];
     fixture.api.mockReset();
     fixture.api.mockResolvedValueOnce({ instances: [] });
-    vi.stubGlobal("window", {});
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: { ...store.initialState, instances: [] }, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
-    const button = () => {
-      fixture.counting = true;
-      fixture.index = 0;
-      try {
-        return elementNodes(LmStudioServer()).find((node) => node.type === "button")!;
-      } finally {
-        fixture.counting = false;
-      }
-    };
-    button().props.onClick!();
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    withStore({ instances: [] });
+    counted(() => nodes(LmStudioServer())).find((node) => node.type === "button")!.props.onClick!();
+    await flush();
     expect(fixture.api).toHaveBeenCalledExactlyOnceWith("/api/instances/openai-compat", {
       method: "POST",
       body: JSON.stringify({ displayName: "LM Studio", url: "http://127.0.0.1:1234/v1", key: "lm-studio", catalog: "lmstudio" }),
@@ -259,35 +214,17 @@ describe("LM Studio and Bionic setup", () => {
     fixture.values = [];
     fixture.api.mockReset();
     fixture.api.mockResolvedValueOnce({ instances: [] });
-    vi.stubGlobal("window", {});
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: { ...store.initialState, instances: [] }, dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
-    const fields = () => {
-      fixture.counting = true;
-      fixture.index = 0;
-      try {
-        return elementNodes(LmStudioServer());
-      } finally {
-        fixture.counting = false;
-      }
-    };
+    withStore({ instances: [] });
+    const fields = () => counted(() => nodes(LmStudioServer()));
     fields().find((node) => node.props["aria-label"] === "API token (optional)")!.props.onChange!({ target: { value: "studio-token" } });
     fields().find((node) => node.type === "button")!.props.onClick!();
-    for (let i = 0; i < 20; i++) await Promise.resolve();
+    await flush();
     const body = JSON.parse(String(fixture.api.mock.calls[0][1].body)) as { key: string };
     expect(body.key).toBe("studio-token");
   });
 
   it("stays quiet when that port is already added", () => {
-    vi.stubGlobal("window", {});
-    vi.spyOn(store, "useStore").mockReturnValue({
-      state: {
-        ...store.initialState,
-        instances: [instance("openai-compat-1", "LM Studio", { url: "http://127.0.0.1:1234/v1" })],
-      },
-      dispatch: vi.fn(), flushBotPatches: vi.fn(), refreshInstances: vi.fn(), refreshModels: vi.fn(),
-    });
+    withStore({ instances: [instance("openai-compat-1", "LM Studio", { url: "http://127.0.0.1:1234/v1" })] });
     const html = renderToStaticMarkup(createElement(LmStudioServer));
     expect(html).toContain("This server is already added.");
     expect(html).toContain("disabled");

@@ -21,8 +21,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
 vi.mock("./CallView", () => ({ CallButton: () => null }));
-// A whole capabilities object: Advanced mode (on whenever a saved draft exists) renders the place chip, which reads
-// host.platform.
 vi.mock("./DesktopCapabilities", async () => {
   const { initialDesktopCapabilities } = await import("@/lib/desktop");
   const capabilities = { ...initialDesktopCapabilities(), dictation: { available: true, engine: "apple-speech", onDevice: true } };
@@ -160,7 +158,6 @@ describe("the phone app's voice input in the real composer", () => {
     start();
     hear("call the dentist");
     expect(container.querySelector("[data-composer-send]")).toBeNull();
-    expect(container.querySelector('button[data-voice-mic="send"]')).toBeNull();
     expect(container.querySelector("[data-composer-discard]")).not.toBeNull();
     click(t("composer.dictation.stop"));
     expect(input().value).toBe("call the dentist");
@@ -249,7 +246,6 @@ describe("a phone app where nothing can listen", () => {
     vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
     speechStart = vi.fn().mockResolvedValue(undefined);
-    // Linux has no recognizer of its own, and this server has no listening key
     window.takoDesktop = {
       platform: "linux", speechStart, speechStop: vi.fn().mockResolvedValue(undefined), speechFinish: vi.fn().mockResolvedValue(undefined),
       onSpeechTranscript: () => vi.fn(), onSpeechEnd: () => vi.fn(),

@@ -331,6 +331,7 @@ describe("nearLimitNote", () => {
   it("tells the turn when its engine is at 90% or more, with the reset", () => {
     const limit = engineLimitFromUsage(claude([92, Date.UTC(2026, 9, 19, 15, 40)], [10, NOW + 90 * HOUR]))!;
     expect(nearLimitNote(limit, "Claude", "UTC")).toBe(" Claude's usage limit is 92% used; it resets Mon 3:40 PM (UTC).");
+    expect(nearLimitNote({ ...limit, window: "monthly", resetsAt: Date.UTC(2026, 10, 12, 15, 40) }, "Claude", "UTC")).toContain("resets Thu, Nov 12, 3:40 PM (UTC)");
     expect(nearLimitNote({ ...limit, usedPercent: 89 }, "Claude", "UTC")).toBe("");
     expect(nearLimitNote(undefined, "Claude", "UTC")).toBe("");
   });
@@ -356,6 +357,26 @@ describe("LimitResetClock and the turns that follow a refusal", () => {
     expect(instance.blockedUntil("claude")).toBeNull();
     expect(instance.report().engines).toEqual([]);
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the hold when a turn that began before the refusal ends well", () => {
+    let now = NOW;
+    const instance = new LimitResetClock({ accounts: () => accounts, now: () => now });
+    instance.noteRuntimeEvent("claude", started("long"));
+    now += 60_000;
+    instance.noteRuntimeEvent("claude", started("refused"));
+    instance.noteRuntimeEvent(undefined, refused("refused", NOW + HOUR));
+    now += 60_000;
+    instance.noteRuntimeEvent(undefined, completed("long", true));
+    expect(instance.blockedUntil("claude")).toBe(NOW + HOUR);
+  });
+
+  it.each([["in the same millisecond", true], ["at a time nobody saw", false]])("keeps the hold when the turn that ends well began %s", (_when, seenStarting) => {
+    const { instance } = clock();
+    if (seenStarting) instance.noteRuntimeEvent("claude", started("long"));
+    instance.noteRuntimeEvent("claude", refused("t2", NOW + HOUR));
+    instance.noteRuntimeEvent("claude", completed("long", true));
+    expect(instance.blockedUntil("claude")).toBe(NOW + HOUR);
   });
 
   it("keeps the hold through a failed turn, a working turn on another engine, or a turn whose engine is unknown", () => {

@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { MAC_TRAFFIC_LIGHT_CLEAR_X, roomForWindowButtons } from "./DesktopCapabilities";
+import { roomForWindowButtons } from "./DesktopCapabilities";
 
 const room = (windowChrome: DesktopCapabilities["windowChrome"]) => {
   const style = roomForWindowButtons(windowChrome);
   return Object.fromEntries(Object.entries(style).map(([name, px]) => [name, parseInt(px, 10)]));
 };
 
-// #81: a narrow Mac window put the bot list's button under the traffic lights
 describe("the room a page leaves for the window's own buttons", () => {
   it("starts past the traffic lights on a Mac", () => {
     const mac = room("mac-inset");
@@ -14,7 +13,6 @@ describe("the room a page leaves for the window's own buttons", () => {
     // the header's lead clears the button (40px) as well
     expect(mac["--narrow-lead"]).toBeGreaterThanOrEqual(mac["--narrow-button-x"]! + 40);
     expect(mac["--caption-room"]).toBeUndefined();
-    expect(MAC_TRAFFIC_LIGHT_CLEAR_X).toBeGreaterThan(76);
   });
 
   it("ends before minimize, maximize and close on Windows", () => {

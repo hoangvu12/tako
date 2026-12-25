@@ -91,6 +91,11 @@ describe("withoutStaleGreeting", () => {
     expect(withoutStaleGreeting("Good evening, Sid. here's the list:\n- one", recent)).toBe("Here's the list:\n- one");
     expect(withoutStaleGreeting("Good afternoon everyone, done.", recent)).toBe("Done.");
     expect(withoutStaleGreeting("Morning, the build passed.", recent)).toBe("The build passed.");
+    expect(withoutStaleGreeting("Good morning, no, it has not shipped.", recent)).toBe("No, it has not shipped.");
+    expect(withoutStaleGreeting("Good morning, correct, it shipped.", recent)).toBe("Correct, it shipped.");
+    expect(withoutStaleGreeting("Good morning, never, it stays off.", recent)).toBe("Never, it stays off.");
+    expect(withoutStaleGreeting("Good morning, unfortunately, it failed.", recent)).toBe("Unfortunately, it failed.");
+    expect(withoutStaleGreeting("Good morning Sid, partly, two of three passed.", recent)).toBe("Partly, two of three passed.");
   });
 
   it("keeps it on a new chat, after a long gap, when they greeted first, or when it is the whole reply", () => {
@@ -115,6 +120,9 @@ describe("withoutStaleGreetingIn", () => {
   ];
   it("strips it from the reply to a message sent minutes after the last one", () => {
     expect(withoutStaleGreetingIn(path, "c", "Good evening! Two hotels fit.")).toBe("Two hotels fit.");
+  });
+  it("keeps it on the first message when a second one arrived during the reply", () => {
+    expect(withoutStaleGreetingIn(path, "a", "Good morning! Three flights.")).toBe("Good morning! Three flights.");
   });
   it("keeps it on the first message and on a turn that answers no message of theirs", () => {
     expect(withoutStaleGreetingIn(path.slice(0, 1), "a", "Good morning! Three flights.")).toBe("Good morning! Three flights.");

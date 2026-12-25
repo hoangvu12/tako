@@ -10,7 +10,6 @@ export const addressPreview = (value: string): string => {
   return `${value.slice(0, 10)}…${value.slice(-6)}`;
 };
 
-/** A Grok row: the label, the address half hidden until revealed, and its copy button. */
 export function ConnectionDetail({ label, value }: { label: string; value: string }) {
   const [revealed, setRevealed] = useState(false);
   const { state: copyState, copy } = useCopyFeedback(value);

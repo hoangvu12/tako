@@ -10,6 +10,7 @@ export interface FakeOAuthOptions {
   /** Deterministic barriers for cancellation/revocation races. */
   beforeRegister?: () => Promise<void>;
   beforeToken?: () => Promise<void>;
+  beforeRevoke?: () => Promise<void>;
   /** omit registration_endpoint from the metadata */
   noRegistration?: boolean;
   /** advertise client_id_metadata_document_supported */
@@ -190,6 +191,7 @@ export async function startFakeOAuth(options: FakeOAuthOptions = {}): Promise<Fa
       }
       if (req.method === "POST" && url.pathname === "/revoke") {
         counts.revoke += 1;
+        await options.beforeRevoke?.();
         const form = new URLSearchParams(await readBody(req));
         if (!authenticate(req, form)) return json(res, 401, { error: "invalid_client" });
         access.delete(form.get("token") ?? "");

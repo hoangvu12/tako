@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Picking a bot from the @ list sends its id with the words, so the bot picked is the one reached even when another
-// bot has the same name. Typed names carry no ids. The desktop app and the web app share this composer.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";

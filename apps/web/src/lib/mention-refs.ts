@@ -70,7 +70,7 @@ export function useReferenceFiles(threadId: string, query: string | null): Refer
     const timer = setTimeout(() => {
       api<{ files?: ReferenceFile[] }>(`/api/threads/${encodeURIComponent(threadId)}/reference-files?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal })
         .then((found) => setAnswer({ key, files: Array.isArray(found.files) ? found.files : [] }))
-        .catch(() => setAnswer({ key, files: [] }));
+        .catch(() => { if (!controller.signal.aborted) setAnswer({ key, files: [] }); });
     }, FILES_DELAY_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [key]);

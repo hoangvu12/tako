@@ -777,6 +777,8 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       const kept = record(previous) && typeof previous.secretHash === "string" && /^[a-f0-9]{64}$/.test(previous.secretHash);
       webhook.secretHash = kept ? previous.secretHash : randomBytes(32).toString("hex");
       if (kept && typeof previous.sealedSecret === "string" && previous.sealedSecret) webhook.sealedSecret = previous.sealedSecret;
+      if (kept && previous.signing) webhook.signing = previous.signing;
+      else if (kept) delete webhook.signing;
     }
   });
   changeJson("messenger-state.json", (value) => {

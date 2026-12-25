@@ -112,13 +112,11 @@ export function createCopyFeedback({
   };
 }
 
-export function useCopyFeedback(text: string, copy: (text: string) => Promise<CopyResult> = copyText) {
+export function useCopyFeedback(text: string) {
   const [state, setState] = useState<CopyFeedback>("idle");
   const controller = useRef<ReturnType<typeof createCopyFeedback> | null>(null);
-  const copier = useRef(copy);
-  copier.current = copy;
   useEffect(() => {
-    const next = createCopyFeedback({ copy: (value) => copier.current(value), onChange: setState });
+    const next = createCopyFeedback({ copy: copyText, onChange: setState });
     controller.current = next;
     return () => {
       next.dispose();

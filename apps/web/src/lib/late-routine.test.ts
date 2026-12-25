@@ -14,7 +14,7 @@ describe("a routine that ran late or not at all on this computer", () => {
   });
 
   it("finds a run missed while the computer was off, with no time it ran", () => {
-    expect(lateRoutineRun([routine], [run({ status: "missed", startedAt: undefined, error: "This computer was offline for more than 12 hours after the scheduled time" })], NOW))
+    expect(lateRoutineRun([routine], [run({ status: "missed", startedAt: undefined, failedFor: "missed" })], NOW))
       .toMatchObject({ ranAt: null });
   });
 
@@ -22,7 +22,7 @@ describe("a routine that ran late or not at all on this computer", () => {
     for (const patch of [
       { startedAt: NOW - 4 * 3_600_000 + LATE_MS - 1 }, { manual: true }, { triggerSource: "webhook" }, { dryRun: true }, { retried: "crash" },
       { runOn: "cloud" }, { scheduledFor: NOW - RECENT_MS - 1, startedAt: NOW - RECENT_MS - 1 + LATE_MS },
-      { status: "missed", error: "Skipped because the previous run of this routine is still waiting" },
+      { status: "missed", failedFor: "unanswered" },
     ]) expect(lateRoutineRun([routine], [run(patch)], NOW), JSON.stringify(patch)).toBeNull();
   });
 

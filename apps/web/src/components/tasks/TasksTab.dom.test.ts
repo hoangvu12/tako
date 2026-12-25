@@ -66,6 +66,7 @@ beforeEach(() => {
       }
       return answer;
     }
+    if (path.endsWith("/api/auth/session")) return json({ kind: "loopback" });
     return json(path.endsWith("/api/devices") ? { devices: [] } : {});
   });
   screen = document.createElement("div");

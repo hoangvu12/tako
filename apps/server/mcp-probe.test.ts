@@ -49,6 +49,24 @@ function watch<T>(pending: Promise<T>): { done: boolean; value?: T } {
 afterEach(() => { vi.useRealTimers(); });
 
 describe("custom MCP probe", () => {
+  it("says at once that a server refused the handshake", async () => {
+    const refuses = 'process.stdin.once("data", () => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32600, message: "no" } }) + "\\n")); setInterval(() => {}, 1000);';
+    await expect(probeMcpServer({ command: process.execPath, args: ["-e", refuses], env: {}, enabled: true }))
+      .resolves.toEqual({ ok: false, error: "The command did not return a valid MCP tools list." });
+  });
+
+  it("lists the tools of a command that writes its log to the same stream", async () => {
+    const logs = `const say = (frame) => console.log(JSON.stringify(frame));
+      say({ level: "info", error: null });
+      require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+        const { id, method } = JSON.parse(line);
+        if (method === "initialize") say({ jsonrpc: "2.0", id, result: {} });
+        if (method === "tools/list") say({ jsonrpc: "2.0", id, result: { tools: [{ name: "read_notes" }] } });
+      });`;
+    await expect(probeMcpServer({ command: process.execPath, args: ["-e", logs], env: {}, enabled: true }))
+      .resolves.toEqual({ ok: true, tools: [{ name: "read_notes" }] });
+  });
+
   it("performs an MCP handshake and returns the bounded public tool list", async () => {
     await expect(probeMcpServer({
       command: process.execPath,

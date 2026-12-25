@@ -345,6 +345,15 @@ describe("instant events", { timeout: 60_000 }, () => {
     expect(await world.afterMinutes(20)).toContain("Missed lamp");
   });
 
+  it("doesn't look again with the script when the person stopped the run for what it missed", async () => {
+    await moveFromScriptToInstant();
+    expect(await world.afterMinutes(2)).toBeNull();
+    world.addNote("Missed lamp");
+    restartHome();
+    expect(await world.afterMinutes(1, { stopped: true })).toContain("Missed lamp");
+    expect(await world.afterMinutes(20)).toBeNull();
+  });
+
   it("looks once with the script after Home was cut off from the internet", async () => {
     await moveFromScriptToInstant();
     expect(await world.afterMinutes(2)).toBeNull();

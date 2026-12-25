@@ -192,6 +192,16 @@ describe("trace recorder", () => {
     expect(t1.find((span) => span.kind === "tool")).toMatchObject({ status: "ended", endedAt: T0 + 500 });
   });
 
+  it("counts one step before and one after a tool whose receipt came before the engine's own report", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 1_000 });
+    recorder.observe(started("bot", "t1", 0));
+    recorder.receipt("bot", { name: "list_bots", startedAt: T0 + 100, endedAt: T0 + 200, ok: true });
+    recorder.observe(tool("bot", "t1", 210, "a", "mcp__agents__list_bots"));
+    recorder.observe(done("bot", "t1", 220, "a"));
+    recorder.observe(completed("bot", "t1", 500));
+    expect(recorder.settle("bot")).toMatchObject({ steps: 2, tools: 1 });
+  });
+
   it("takes each Codex turn's share of the thread's running total", () => {
     const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
     recorder.observe(started("codex", "t1", 0, "codex"));
@@ -202,6 +212,30 @@ describe("trace recorder", () => {
     recorder.observe(usage("codex", "t2", 2_500, { input: 1_800, output: 160, cachedInput: 900, reasoning: 50 }, "codex"));
     const live = recorder.liveTurns().find((turn) => turn.turnId === "t2")!;
     expect(live.spans.find((span) => span.kind === "step")).toMatchObject({ running: true, tokens: { input: 800, output: 60, cachedInput: 700, reasoning: 20 } });
+  });
+
+  it("gives a new Codex thread's first call its tokens, and books nothing for a thread whose earlier total is unknown", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
+    recorder.observe(started("new", "t1", 0, "codex"));
+    recorder.observe(usage("new", "t1", 500, { input: 1_000, output: 100, reasoning: 30, contextTokens: 1_000 }, "codex"));
+    recorder.observe(started("old", "t9", 0, "codex"));
+    recorder.observe(usage("old", "t9", 500, { input: 50_000, output: 900, contextTokens: 2_000 }, "codex"));
+    const step = (threadId: string) => recorder.liveTurns().find((turn) => turn.threadId === threadId)!.spans.find((span) => span.kind === "step");
+    expect(step("new")).toMatchObject({ tokens: { input: 1_000, output: 100, reasoning: 30 } });
+    expect(step("old")).not.toHaveProperty("tokens");
+  });
+
+  it("gives a Codex chat's first call after its count started over that call's own tokens", () => {
+    const recorder = createTraceRecorder({ dataDir: dataDir(), now: () => T0 + 3_000 });
+    const tokensOfTurn = (turnId: string, ms: number, input: number, output: number) => {
+      recorder.observe(started("codex", turnId, ms, "codex"));
+      recorder.observe(usage("codex", turnId, ms + 100, { input, output, contextTokens: input }, "codex"));
+      return recorder.liveTurns().find((turn) => turn.turnId === turnId)!.spans.find((span) => span.kind === "step");
+    };
+    tokensOfTurn("t1", 0, 5_000, 100);
+    expect(tokensOfTurn("t2", 1_000, 1_200, 40)).toMatchObject({ tokens: { input: 1_200, output: 40 } });
+    expect(tokensOfTurn("t3", 2_000, 9_000, 60)).toMatchObject({ tokens: { input: 9_000, output: 60 } });
+    expect(tokensOfTurn("t4", 2_500, 9_000, 80)).toMatchObject({ tokens: { input: 9_000, output: 80 } });
   });
 
   it("records 2,000 tool calls in one turn without holding up the event loop", async () => {

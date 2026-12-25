@@ -15,7 +15,6 @@ import type { GroupGoalRunCardData } from "../../../../packages/shared/group-goa
 
 const DETAIL_LIMIT = 280;
 
-// a status word in its semantic colour beside its icon; working and stopped stay neutral
 const COPY = {
   working: { label: "chat.activity.working", tone: "text-ink-secondary" },
   completed: { label: "routines.goal.completed", tone: "text-success" },
@@ -55,18 +54,8 @@ function StatusIcon({ status }: { status: GroupGoalRunCardData["status"] }) {
   }
 }
 
-/** `solo` is a one-on-one chat's run, where the bot works alone; `onStop` ends a working run from the card. */
-export function GoalRunCard({ message, solo = false, onStop }: { message: Message; solo?: boolean; onStop?: () => void }) {
-  const run = message.goalRun;
-  if (!run) {
-    const fallback = compact(message.text, DETAIL_LIMIT);
-    return fallback ? (
-      <div className="w-fit max-w-[min(var(--chat-bubble-max),var(--chat-card-pct))] rounded-2xl bg-card px-4 py-2.5 text-[14px] leading-relaxed text-ink">
-        {fallback}
-      </div>
-    ) : null;
-  }
-
+export function GoalRunCard({ message, onStop }: { message: Message; onStop?: () => void }) {
+  const run = message.goalRun!;
   const copy = COPY[run.status];
   const label = t(copy.label);
   const goal = compact(run.goal, 180);
@@ -93,7 +82,7 @@ export function GoalRunCard({ message, solo = false, onStop }: { message: Messag
           </div>
           {detail && <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-secondary">{detail}</p>}
           <p className="mt-1 text-[12px] text-ink-tertiary">
-            {solo ? run.coordinatorName : t("goalRun.coordinating", { name: run.coordinatorName })} · {turns}
+            {run.coordinatorName} · {turns}
           </p>
         </div>
         {onStop && run.status === "working" && (
@@ -114,7 +103,7 @@ export function GoalRunRow({ botId, threadId, message }: { botId: string; thread
   const { dispatch } = useStore();
   return (
     <div className="flex justify-start">
-      <GoalRunCard message={message} solo onStop={() => dispatch({ type: "interrupt", botId, threadId })} />
+      <GoalRunCard message={message} onStop={() => dispatch({ type: "interrupt", botId, threadId })} />
     </div>
   );
 }

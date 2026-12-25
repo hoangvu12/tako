@@ -36,7 +36,7 @@ export interface AppsHostDeps {
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
   outsideDriven(threadId: string): boolean;
-  unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "refusesConnecting">;
+  unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "claimDraft" | "refusesConnecting">;
   attachableFolders(botId: string, threadId: string): string[];
   language(threadId: string): string | undefined;
   waitingThreads(): Iterable<string>;

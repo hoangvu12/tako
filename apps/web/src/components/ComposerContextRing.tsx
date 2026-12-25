@@ -104,7 +104,6 @@ export function ComposerContextRing({ threadId, usage, hiddenUnderDictation = fa
           ref={cardRef}
           id={id}
           role="tooltip"
-          data-context-card=""
           data-state="open"
           className="link-preview popover-surface fixed z-50 flex w-64 origin-bottom flex-col rounded-[16px] border-[0.5px] border-ink/10 p-3 text-[13px] leading-5 text-ink shadow-(--shadow-popover)"
           style={{ left: 0, top: 0, visibility: "hidden" }}
