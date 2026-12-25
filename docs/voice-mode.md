@@ -58,8 +58,9 @@ A bot keeps one voice per service (`voices`), so going to another service and ba
 keeps each choice. Before anyone picks a service, the first one with a key is used.
 
 Limits: the microphone needs a secure page, so a linked desktop at a plain `http://`
-address has none. The phone app's page can open the sound socket, but has no screen
-for these calls yet and keeps the built-in voice.
+address has none. The phone app's page can open the voice sockets (a call's sound and
+`GET /api/voice/dictation`), but has no screen for these calls yet and keeps the
+built-in voice.
 
 ## Reading aloud
 

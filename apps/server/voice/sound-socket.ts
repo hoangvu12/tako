@@ -2,11 +2,12 @@ import { WebSocketServer, type RawData } from "ws";
 import { z } from "zod";
 
 import type { CallFrame } from "../../../packages/shared/voice-call.ts";
-import { CALL_SOUND_SOCKET, isMobileOrigin, mobileBearer } from "../mobile/request.ts";
+import { isMobileOrigin, mobileBearer } from "../mobile/request.ts";
 import { isSameOrigin, type RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
 
+const CALL_SOUND_SOCKET = /^\/api\/voice\/call\/([\w-]{1,120})\/sound$/;
 const LARGEST_FRAME_BYTES = 24_000 * Int16Array.BYTES_PER_ELEMENT;
 const PING_MS = 15_000;
 /** What a browser sends when its page is closed or reloaded. */

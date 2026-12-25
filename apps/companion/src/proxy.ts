@@ -6,7 +6,7 @@ import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
 import type { TLSSocket } from "node:tls";
 
-import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin, takeCallSoundToken } from "./app-origin.ts";
+import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin, takeVoiceSocketToken } from "./app-origin.ts";
 import { bearerToken } from "./devices.ts";
 import type { createMobileSessions } from "./mobile.ts";
 import { createMobileAdmission, NOT_HERE, sessionEndedHere } from "./mobile-admit.ts";
@@ -932,7 +932,7 @@ export function createProxyHandler(options: ProxyOptions) {
   };
 
   handle.upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
-    const token = req.headers.origin ? takeCallSoundToken(req) : bearerToken(req.headers.authorization);
+    const token = req.headers.origin ? takeVoiceSocketToken(req) : bearerToken(req.headers.authorization);
     if (token === null) {
       socket.destroy();
       return;
