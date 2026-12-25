@@ -618,8 +618,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
   async create(input: DriverCreateInput<ClaudeConfig>): Promise<ProviderInstance> {
     const { instanceId, config } = input;
+    const fixedModels = config.managed || config.managedModels !== undefined;
     const environment = (model?: string | null) =>
-      claudeEnvironment(config.managed ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
+      claudeEnvironment(fixedModels ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
     const catalogEnv = environment();
     if (inheritsUserConfig(catalogEnv)) {
       console.error(`claude (${instanceId}): TAKO_CLAUDE_INHERIT_USER_CONFIG=1, bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
@@ -632,7 +633,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       models = catalog;
       return orgBlocks.refresh(true).then(() => true, () => false);
     };
-    const fixedModels = config.managed || config.managedModels !== undefined;
     const readModels = async () => !fixedModels && useModels(await modelList.read());
     const refreshModels = async () => {
       if (fixedModels) return;
@@ -900,8 +900,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (cliVersionChecked && claudeCliSupports(cliVersion, "--system-prompt-snapshot")) {
         args.push("--system-prompt-snapshot", "off");
       }
-      const turnModel = config.managed ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment);
-      const injected = config.managed ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
+      const turnModel = fixedModels ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment);
+      const injected = fixedModels ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
       if (injected.model) args.push("--model", injected.model);
       const effortControl = effortByControl();
       if (turn.effort && !effortControl) args.push("--effort", turn.effort);
