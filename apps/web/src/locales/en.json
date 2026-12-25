@@ -5191,7 +5191,7 @@
   "keys.section.apps": "Apps and tools",
   "keys.section.apps.purpose": "Connected apps and research.",
   "keys.section.connected": "{count} connected",
-  "keys.purpose.openai": "OpenAI's models, voices and speech to text",
+  "keys.purpose.openaiModels": "OpenAI's models, voices and speech to text",
   "keys.purpose.anthropic": "Claude models, billed per token",
   "keys.purpose.xai": "Grok models",
   "keys.purpose.openrouter": "Hundreds of models through one key",

@@ -3786,7 +3786,7 @@
   "keys.section.apps": "应用与工具",
   "keys.section.apps.purpose": "已连接的应用与调研。",
   "keys.section.connected": "已连接 {count} 项",
-  "keys.purpose.openai": "OpenAI 的模型、语音与语音转文字",
+  "keys.purpose.openaiModels": "OpenAI 的模型、语音与语音转文字",
   "keys.purpose.anthropic": "Claude 模型，按 token 计费",
   "keys.purpose.xai": "Grok 模型",
   "keys.purpose.openrouter": "一把密钥即可使用数百个模型",

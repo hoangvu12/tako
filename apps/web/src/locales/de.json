@@ -4575,7 +4575,7 @@
   "keys.section.apps": "Apps und Tools",
   "keys.section.apps.purpose": "Verbundene Apps und Recherche.",
   "keys.section.connected": "{count} verbunden",
-  "keys.purpose.openai": "Modelle, Stimmen und Spracherkennung von OpenAI",
+  "keys.purpose.openaiModels": "Modelle, Stimmen und Spracherkennung von OpenAI",
   "keys.purpose.anthropic": "Claude-Modelle, Abrechnung pro Token",
   "keys.purpose.xai": "Grok-Modelle",
   "keys.purpose.openrouter": "Hunderte Modelle mit einem Schlüssel",
