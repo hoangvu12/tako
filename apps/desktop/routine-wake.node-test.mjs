@@ -279,3 +279,25 @@ test("a wake the server did not hear says why, so a sleep during the request is 
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.deepEqual(lines, ['routine wake: the server did not hear "suspend" after 3 tries (fetch failed: ECONNREFUSED)']);
 });
+
+test("a sleep the server did not hear is dropped once the computer woke, so it never lands after the wake", async () => {
+  const { watchWake } = await import("./routine-wake.mjs");
+  const listeners = {};
+  const told = [];
+  let isDown = true;
+  const wake = watchWake({
+    powerMonitor: { on: (event, listener) => { listeners[event] = listener; } },
+    isOnline: () => true,
+    notify: async (event) => { if (isDown) throw new Error("asleep"); told.push(event); },
+    onlinePollMs: 1,
+    retryMs: 30,
+    log: () => {},
+  });
+  wake.watch();
+  listeners.suspend();
+  await new Promise((resolve) => setImmediate(resolve));
+  isDown = false;
+  listeners.resume();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.deepEqual(told, ["resume", "online"]);
+});
