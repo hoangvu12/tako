@@ -39,7 +39,7 @@ export interface World {
   slack?: { channels: Record<string, { topic?: string; members?: string[]; messages: unknown[] }> };
   github?: { repos: unknown[] };
   notes?: unknown[];
-  shop?: { orders?: unknown[]; products?: unknown[]; customers?: unknown[] };
+  shop?: { orders?: unknown[]; products?: unknown[] };
   crm?: { contacts?: unknown[]; deals?: unknown[] };
   /** files in the person's home folder, path relative to home → text */
   files?: Record<string, string>;
@@ -140,7 +140,7 @@ export function connectorState(world: World, base: number): Record<string, unkno
   const github = { repos: (w.github?.repos ?? []).map((r: any) => ({ default_branch: "main", issues: [], pulls: [], ...r })) };
   return {
     profile: w.profile, mail, sent: [], drafts: [], events: fill(w.events, "ev"), cancelled: [],
-    slack, github, notes: fill(w.notes, "n"), shop: { orders: [], products: [], customers: [], ...w.shop }, crm: { contacts: [], deals: [], ...w.crm },
+    slack, github, notes: fill(w.notes, "n"), shop: { orders: [], products: [], ...w.shop }, crm: { contacts: [], deals: [], ...w.crm },
     faults: {}, calls: [], errors: [], log: [],
   };
 }

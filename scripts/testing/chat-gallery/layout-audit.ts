@@ -328,7 +328,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
   };
   for (const element of inScope) {
     if (!Array.from(element.childNodes).some((node) => node.nodeType === 3 && (node.textContent ?? "").trim())) continue;
-    if (!visible(element) || hiddenByAncestor(element) || element.closest("pre, code, .shiki, [aria-disabled=true], :disabled, [data-gallery-allow-contrast]")) continue;
+    if (!visible(element) || hiddenByAncestor(element) || element.closest("pre, code, .shiki, [aria-disabled=true], :disabled")) continue;
     const style = getComputedStyle(element);
     const ink = parse(style.color), paper = behind(element);
     if (!ink || !paper) continue;

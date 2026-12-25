@@ -34,7 +34,7 @@ export const CASES: Case[] = [
   { id: "atlas-launch-now", category: "update-current", bot: "Forge", ask: "When does Atlas launch?", expect: [["2026-12-03"]], stale: ["launches on 2026-11-15"] },
   { id: "gym-april", category: "update-past", bot: "Scout", ask: "Which day did I go to the gym back in April?", expect: [["Wednesday"]] },
   { id: "atlas-old-host", category: "update-past", bot: "Forge", ask: "Where did Atlas deploy before the move, and why did we move?", expect: [["Fly.io"], ["outage"]] },
-  { id: "trips-this-year", category: "aggregation", bot: "Scout", ask: "List every trip I've taken this year.", expect: [["Tokyo"], ["Marrakech"], ["Copenhagen"], ["Mexico City"]], stale: [] },
+  { id: "trips-this-year", category: "aggregation", bot: "Scout", ask: "List every trip I've taken this year.", expect: [["Tokyo"], ["Marrakech"], ["Copenhagen"], ["Mexico City"]] },
   { id: "restaurants-liked", category: "aggregation", bot: "Scout", ask: "Which restaurants have I liked so far?", expect: [["Ao 26"], ["Arkhe"], ["Musa da Bica"], ["Ain Soph"]] },
   { id: "atlas-decisions", category: "aggregation", bot: "Forge", ask: "Summarise every decision we've made on Atlas this year.", expect: [["MongoDB"], ["Railway"], ["pnpm"], ["passkey"], ["2026-12-03"]] },
   { id: "family", category: "aggregation", bot: "Scout", ask: "Who's in my family, and where do they live?", expect: [["Ana"], ["Tomi"], ["Lagos"]] },

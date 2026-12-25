@@ -56,7 +56,7 @@ const TURN_TIMEOUT_MS = 10 * 60_000;
 const MAX_ROUTINE_STOPS = 8;
 const AUTOMATION_PROMPT = /^\[(?:Scheduled routine|Routine|Webhook|App event)\b/;
 
-type ApiMsg = { id: string; at: number; role: string; kind?: string; text?: string; card?: any; turnSucceeded?: boolean; digest?: { durationMs?: number; toolCalls?: number; usage?: { input?: number; output?: number; costUsd?: number | null } } };
+type ApiMsg = { id: string; at: number; role: string; kind?: string; text?: string; card?: any; turnSucceeded?: boolean; digest?: { toolCalls?: number; usage?: { input?: number; output?: number; costUsd?: number | null } } };
 
 interface TurnMetric { latencyMs: number; ttftMs: number | null; state: string; botTexts: number; early: boolean }
 
@@ -176,7 +176,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
   };
   const launch = async (): Promise<StressServer> => {
     for (let attempt = 0; ; attempt++) {
-      try { return await launchServer(values.repo!, root, gateway, [values.model!], config, undefined, { env: { NODE_OPTIONS: preload, TZ_SHIFT_FILE: shiftFile, TZ: tz, TAKO_IDLE_SWEEP_MS: "20000", ...(s.computer ? { TAKO_SELF_HOSTED: "1" } : {}), PATH: `${bin}:${process.env.PATH ?? ""}` }, ...(codex ? { engine: "codex" as const } : {}) }); }
+      try { return await launchServer(values.repo!, root, gateway, [values.model!], config, undefined, { env: { NODE_OPTIONS: preload, TZ_SHIFT_FILE: shiftFile, TZ: tz, ...(s.computer ? { TAKO_SELF_HOSTED: "1" } : {}), PATH: `${bin}:${process.env.PATH ?? ""}` }, ...(codex ? { engine: "codex" as const } : {}) }); }
       catch (error) { if (attempt >= 3) throw error; await sleep(2_000 + Math.random() * 5_000); }
     }
   };
@@ -338,7 +338,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
     for (const [name, b] of bots) memory[name] = Object.values(await api.botMemory(b.id).catch(() => ({}))).join("\n");
     const aboutMe = await api.aboutMe().catch(() => "");
     const state = JSON.parse(readFileSync(statePath, "utf8"));
-    const evidence: Evidence = { state, routines: ours, runs: (runs as any[]).filter((r) => botIds.has(r.botId)), chats, messages: msgs, stepAt, memory, aboutMe, home: srv.dataDir, mainBot: world.botName, tools };
+    const evidence: Evidence = { state, routines: ours, runs: (runs as any[]).filter((r) => botIds.has(r.botId)), chats, messages: msgs, stepAt, memory, aboutMe, home: srv.dataDir, tools };
     const checks = s.checks.map((c) => runCheck(c, evidence));
 
     const chatThreads = new Set(chats.map((c) => c.threadId));

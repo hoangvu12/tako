@@ -76,7 +76,7 @@ const STREAM_ENV = {
 
 interface Tally { cpu: { user: number; system: number }; memory: { rss: number; heapUsed: number }; fired: Record<string, number>; intervals: Record<string, number>; writes: Record<string, { bytes: number; calls: number }>; fsyncs: number; renames: number; spawns: number; spawned?: Record<string, number> }
 interface Fixture {
-  url: string; dataDir: string; pid: number; readyMs: number; logPath: string;
+  url: string; dataDir: string; readyMs: number;
   api(method: string, path: string, body?: unknown): Promise<{ status: number; ms: number; bytes: number; body: any }>;
   tally(): Promise<Tally>;
   close(keepData?: boolean): Promise<void>;
@@ -127,7 +127,7 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
   }
   let closed = false;
   const fixture: Fixture = {
-    url, dataDir, pid: child.pid!, readyMs, logPath,
+    url, dataDir, readyMs,
     async api(method, path, body) {
       const at = performance.now();
       const response = await fetch(`${url}${path}`, { method, headers: { origin: url, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

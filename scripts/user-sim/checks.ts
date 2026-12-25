@@ -15,7 +15,6 @@ export interface Evidence {
   memory: Record<string, string>;
   aboutMe: string;
   home: string;
-  mainBot: string;
   tools?: ToolCall[];
 }
 export interface CheckResult { label: string; ok: boolean; recall: boolean; detail: string }

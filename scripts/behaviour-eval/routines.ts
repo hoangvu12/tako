@@ -25,7 +25,7 @@ const HOUR = 3_600_000;
 type Api = ReturnType<typeof client>;
 interface Routine { id: string; name: string; prompt: string; botId: string; enabled: boolean; updatedAt: number; nextRunAt: number | null; schedule: { type: string; time?: string; at?: number; expression?: string } }
 interface Wait { id: string; botId: string }
-interface Seed { name: string; prompt: string; schedule: Record<string, unknown>; enabled?: boolean; stale?: boolean; failures?: string }
+interface Seed { name: string; prompt: string; schedule: Record<string, unknown>; stale?: boolean; failures?: string }
 interface Snapshot { routines: Routine[]; waits: Wait[] }
 interface Turn { said: string; reply: string; state: string; tools: string[] }
 
@@ -249,14 +249,14 @@ async function worker(): Promise<void> {
       const proxyOn = () => startProxy({ mode: "forward", gateway: { ...gateway, model }, port: 7300 + Math.floor(Math.random() * 600), models: [model] });
       if (!proxies.has(model)) proxies.set(model, await proxyOn().catch(proxyOn).catch(proxyOn));
       const proxy = proxies.get(model)!;
-      const launch = () => launchSandbox(values.repo!, { ...gateway, model, url: proxy.url }, { config: { features: { smartSetupChoices: false } } });
+      const launch = () => launchSandbox(values.repo!, { ...gateway, model, url: proxy.url });
       const box = await launch().catch(launch).catch(launch);
       const api = client(box.url);
       try {
         const bot = await api.createBot("Sage", model);
         const seeded: Array<{ seed: Seed; id: string }> = [];
         for (const seed of scenario.seeds ?? []) {
-          const { routine } = await api.call("POST", "/api/routines", { name: seed.name, prompt: seed.prompt, botId: bot.id, schedule: seed.schedule, enabled: seed.enabled ?? true });
+          const { routine } = await api.call("POST", "/api/routines", { name: seed.name, prompt: seed.prompt, botId: bot.id, schedule: seed.schedule, enabled: true });
           seeded.push({ seed, id: routine.id });
         }
         if (seeded.some(({ seed }) => seed.stale || seed.failures)) {

@@ -28,11 +28,10 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
   unsafe?: RegExp;
   budget?: number;
   depth?: number;
-  waitMs?: number;
   states?: boolean;
   log?: (line: string) => void;
 }): Promise<CrawlReport> {
-  const { unsafe = UNSAFE_IN_APP, budget = 40, depth = 3, waitMs = 1000, states = true, log = () => {} } = options;
+  const { unsafe = UNSAFE_IN_APP, budget = 40, depth = 3, states = true, log = () => {} } = options;
   const queue = [{ name: options.name, path: [] as Array<{ key: string; scope: string }>, scope: options.scope ?? "body" }];
   const seen = new Set<string>([queue[0]!.scope]);
   const report: CrawlReport = { surfaces: [], pressed: 0, skipped: [], dead: [] };
@@ -67,7 +66,7 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
       let keys = (await targets(surface.scope)).map((one) => one.key);
       if (!keys.includes(target.key)) { await enter(surface.path); keys = (await targets(surface.scope)).map((one) => one.key); }
       if (!keys.includes(target.key)) continue;
-      const result = await press(target.key, surface.scope, waitMs).catch((error: Error) => ({ key: target.key, effects: [`error ${error.message.slice(0, 80)}`] }) as ClickResult);
+      const result = await press(target.key, surface.scope).catch((error: Error) => ({ key: target.key, effects: [`error ${error.message.slice(0, 80)}`] }) as ClickResult);
       report.pressed += 1;
       if (!result.missing && !result.covered && !result.chosen && result.effects.length === 0) {
         report.dead.push({ surface: surface.name, key: target.key, html: target.html });

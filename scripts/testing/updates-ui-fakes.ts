@@ -40,7 +40,8 @@ const readOptions = (params: URLSearchParams) => ({
   needsNewerPhoneApp: params.get("old") === "1",
 });
 
-export function installUpdateFakes(params: URLSearchParams, own = "0.2.31") {
+export function installUpdateFakes(params: URLSearchParams) {
+  const own = "0.2.31";
   const { server, feed, hasChangelog, needsNewerPhoneApp } = readOptions(params);
   const check = server === "desktop" ? { current: own, install: "desktop", available: false }
     : server === "newer" ? { current: "0.2.32", install: "npm", available: false, latest: "0.2.32" }
