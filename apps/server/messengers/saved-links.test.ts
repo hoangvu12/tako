@@ -24,15 +24,14 @@ describe("chat apps connected before", () => {
     expect(now.link("nova", "telegram")).toEqual({ ...link, platform: "telegram" });
   });
 
-  it("keeps where Telegram was read up to and which conversations are earlier chats, and drops the text-message leftovers", () => {
+  it("keeps where Telegram was read up to, and drops the text-message leftovers", () => {
     const file = join(dataDir, MESSENGER_STATE_FILE);
-    writeFileSync(file, JSON.stringify({ version: 1, conversations: { "telegram:nova:501": { botId: "nova", threadId: "t-old", chatId: "501" } }, offsets: { nova: 42 },
+    writeFileSync(file, JSON.stringify({ version: 1, offsets: { nova: 42 },
       pending: [{ sendId: "x", platform: "sms" }],
       knocks: [{ botId: "nova", platform: "telegram", id: "777", kind: "person", name: "Mallory", at: 1 }, { botId: "nova", platform: "telegram", id: "-5", kind: "chat", name: "Team", at: 1 }],
       offers: [{ id: "o", botId: "nova", platform: "sms", chatId: "+351", threadId: "t", requestId: "r", cardMessageId: "c", labels: [], at: 1 }] }));
     const state = new MessengerState(dataDir);
     expect(state.offset("nova")).toBe(42);
-    expect(state.isEarlierThread("t-old")).toBe(true);
     expect(state.knocks("nova", "telegram").map((one) => one.name)).toEqual(["Team"]);
     expect(state.offers()).toEqual([]);
     state.setListening("telegram:nova:-5", true);

@@ -1,6 +1,5 @@
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { localDay } from "../local-time.ts";
-import type { PriceList } from "../prices.ts";
 import {
   flushUsageLedger,
   parseUsageRange,
@@ -17,8 +16,6 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 export interface UsageRouteDeps {
   dataDir: string;
-  prices(): PriceList | null;
-  currency(): string;
   recorder: TraceServiceDeps["recorder"];
   messages: TraceServiceDeps["messages"];
   liveBot: TraceServiceDeps["liveBot"];
@@ -60,14 +57,13 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
     if (!range) return json(res, 400, { error: "from and to must be YYYY-MM-DD, from no later than to, at most a year apart" });
     await flushUsageLedger(deps.dataDir);
     const rows = await readUsageAsync(deps.dataDir, range);
-    const prices = deps.prices();
     if (path === "/api/usage.csv") {
       res.writeHead(200, {
         "content-type": "text/csv; charset=utf-8",
         "content-disposition": `attachment; filename="usage-${localDay(range.from.getTime())}-${localDay(range.to.getTime())}.csv"`,
         "cache-control": "no-store",
       });
-      res.end(usageCsv(rows, prices));
+      res.end(usageCsv(rows));
       return;
     }
     const requested = url.searchParams.get("groupBy") ?? "bot";
@@ -80,8 +76,7 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
       from: range.from.toISOString(),
       to: range.to.toISOString(),
       groupBy,
-      ...summarizeUsage(rows, groupBy, prices),
-      billing: prices ? { currency: deps.currency() } : null,
+      ...summarizeUsage(rows, groupBy),
     });
   };
 }

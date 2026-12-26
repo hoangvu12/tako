@@ -17,7 +17,6 @@ const offerSchema = z.object({
 const knockSchema = z.object({ botId: z.string(), platform, id: z.string(), kind: z.literal("chat"), name: z.string(), at: z.number() });
 const schema = z.object({
   version: z.literal(1),
-  conversations: z.record(z.string(), z.object({ botId: z.string(), threadId: z.string() })).default({}),
   /** Telegram getUpdates offset per bot. */
   offsets: z.record(z.string(), z.number()),
   knocks: z.array(knockSchema),
@@ -55,7 +54,7 @@ export class MessengerState {
   }
 
   private load(): Data {
-    const empty: Data = { version: 1, conversations: {}, offsets: {}, knocks: [], offers: [], listening: [] };
+    const empty: Data = { version: 1, offsets: {}, knocks: [], offers: [], listening: [] };
     const text = readFileIfPresent(this.path)?.toString("utf8");
     if (text === undefined) return empty;
     try {
@@ -65,10 +64,6 @@ export class MessengerState {
       console.warn("Chat apps: the saved state could not be read. Starting empty.");
       return empty;
     }
-  }
-
-  isEarlierThread(threadId: string): boolean {
-    return Object.values(this.data.conversations).some((one) => one.threadId === threadId);
   }
 
   offset(botId: string): number {
@@ -128,7 +123,6 @@ export class MessengerState {
   }
 
   removeThread(threadId: string): void {
-    this.data.conversations = Object.fromEntries(Object.entries(this.data.conversations).filter(([, one]) => one.threadId !== threadId));
     this.data.offers = this.data.offers.filter((one) => one.threadId !== threadId);
     this.save();
   }

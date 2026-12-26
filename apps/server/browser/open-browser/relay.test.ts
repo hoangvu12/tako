@@ -294,7 +294,7 @@ async function purchaseCheckAfterLooking(folder: string, lastSeenAt: string) {
   const unread = await seeTabsOrSayWhyNot(session, {
     async call(tool, args, signal) {
       await setupFor(PAINTER.id, tool, { open: () => { throw new Error("not asked for"); }, defaultBrowser: async () => null });
-      return call({ bot: { ...PAINTER, color: "#c4a1ff" }, chat: PAINTER.id, turn: "turn-1" }, tool, args, signal);
+      return call({ bot: { ...PAINTER, color: "#c4a1ff" }, chat: PAINTER.id, turn: "turn-1" }, tool, args, signal, async () => {});
     },
   }, new AbortController().signal);
   return { unread, atCheckout: purchaseGate.atCheckout(session) };

@@ -50,6 +50,7 @@ function notesOf({ email, messageReview }: DraftCardData): ReactNode {
   if (messageReview) {
     return (
       <>
+        {messageReview.account && <Note>{messageReview.account}</Note>}
         {messageReview.from && <Note label={t("emailReview.from")}>{messageReview.from}</Note>}
         {messageReview.reply && <Note>{t("messageReview.reply")}</Note>}
       </>

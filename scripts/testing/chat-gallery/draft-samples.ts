@@ -11,7 +11,7 @@ const bot = (text: string) => next({ text, turnTerminal: true });
 const card = (requestId: string, tool: string, app: string, extra: Partial<Card>) =>
   next({ kind: "options", card: { title: "", subtitle: "", options: [], requestId, tool, outboundRequest: { tool, app }, ...extra } });
 
-const LAUNCH = { app: "Slack", to: "#launch", text: "Hi all, from today’s launch review: the date moves to 14 January, and the photo list is due this Friday. Shout if that doesn’t work for you." };
+const LAUNCH = { app: "Slack", account: "Harrow Studio", to: "#launch", text: "Hi all, from today’s launch review: the date moves to 14 January, and the photo list is due this Friday. Shout if that doesn’t work for you." };
 const PORTO = {
   app: "Gmail", from: "sam@harrowstudio.example", to: ["ana@lumen.example"], subject: "Porto, Friday to Monday",
   body: "Hi Ana,\n\nwe stay near Ribeira from Friday to Monday. Breakfast is until 10:30, and the walking tour starts at the hotel on Saturday at 11.\n\nSam",
@@ -20,7 +20,7 @@ const CROWDED = {
   ...PORTO, to: ["ana@lumen.example", "a-very-long-address-that-has-to-wrap-somewhere@a-very-long-domain-name.example"], cc: ["lee@lumen.example"], bcc: ["archive@harrowstudio.example"],
   inReplyTo: "Porto dates · ana@lumen.example", files: [{ name: "porto-plan.pdf", size: 482_133 }, { name: "walking-tour-map-with-a-long-file-name.png", size: 2_204_511 }],
 };
-const POST = { app: "X", to: "", text: "Harrow Studio moves the launch to 14 January. The photo list is due this Friday.", post: true as const, attachments: 2 };
+const POST = { app: "X", account: "@harrowstudio", to: "", text: "Harrow Studio moves the launch to 14 January. The photo list is due this Friday.", post: true as const, attachments: 2 };
 const TEXT_MESSAGE = { app: "SMS", from: "+15550002222", to: "+15550001111", text: "The launch moves to 14 January.", reply: true as const };
 const TEAMS = { app: "Microsoft Teams", to: "19:launch", subject: "Launch date", text: "The launch moves to 14 January.", fixed: true as const };
 

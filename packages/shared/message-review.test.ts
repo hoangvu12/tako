@@ -24,6 +24,13 @@ describe("messageReviewOf", () => {
     expect(one("microsoft_teams/microsoft_teams_post_channel_message", { teamId: "t", channelId: "c", content: "Done", subject: "Launch" })).toMatchObject({ subject: "Launch", text: "Done" });
   });
 
+  it("names the connected account a send goes out from, and leaves it out when the app did not say", () => {
+    const target = { id: "slack", action: "slack_post_message", label: "Post Message", effect: "write" as const, account: "acc_1", connectedAt: 1, version: "1.0.0" };
+    const send = (app: typeof target & { from?: string }) => messageReviewOf([{ slug: "slack/slack_post_message", arguments: { channel: "launch", text: "Hi" }, app }]);
+    expect(send({ ...target, from: "Harrow Studio" })).toEqual({ app: "Slack", account: "Harrow Studio", to: "#launch", text: "Hi" });
+    expect(send(target)).toEqual({ app: "Slack", to: "#launch", text: "Hi" });
+  });
+
   it("shows HTML as plain text and marks it fixed", () => {
     expect(one("microsoft_teams/microsoft_teams_post_chat_message", { chatId: "19:abc", content: "<p>Hi <b>team</b></p>", contentType: "html" }))
       .toEqual({ app: "Microsoft Teams", to: "19:abc", text: "Hi team", fixed: true });

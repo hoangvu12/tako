@@ -429,20 +429,11 @@ describe("resolveRequestAuth", () => {
     const watch = (headers: Record<string, string>) => resolveRequestAuth(request(headers), {
       sessions, cookieName, streamPath: "/api/events", url: new URL("/api/bots/bot-1/browser/live?threadId=t1", "http://x"), loopbackMutationToken: owner, linkPersonToken: secret,
     });
-    const signIn = () => {
-      const { credential } = sessions.openPairing({ scopes: ["client"], browser: true });
-      const signedIn = sessions.exchange({ code: credential, label: "browser", source: "1.2.3.4", browser: true });
-      if (!signedIn.ok) throw new Error(signedIn.error);
-      return signedIn.token;
-    };
     const here = { host: "127.0.0.1:8799" }, away = { host: "bots.example.com" }, ownPage = { "sec-fetch-site": "same-origin", "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" };
     expect(watch({ ...here, ...ownPage, "x-tako-desktop-owner": owner }).auth?.kind).toBe("loopback");
     expect(watch({ ...here, "x-tako-desktop-owner": owner, "x-tako-link-person": secret }).auth).toMatchObject({ kind: "loopback", fromPerson: true });
     expect(watch({ ...away, authorization: `Bearer ${pairedToken(["client"])}` }).auth?.kind).toBe("session");
     expect(watch({ ...away, ...ownPage, cookie: `${cookieName}=${pairedToken(["client"])}` }).auth?.kind).toBe("session");
-    const signedIn = { ...away, cookie: `${cookieName}=${signIn()}` };
-    expect(watch({ ...signedIn, ...ownPage }).auth?.kind).toBe("session");
-    expect(watch({ ...signedIn, "sec-fetch-site": "cross-site" }).status).toBe(403);
     expect(watch(here).status).toBe(403);
   });
 
@@ -477,29 +468,7 @@ describe("resolveRequestAuth", () => {
     expect(csrf.error).toBe("forbidden: cross-origin request");
   });
 
-  it("lets a browser sign-in's session make changes only when the browser says the request is its own page's", () => {
-    const { credential } = sessions.openPairing({ browser: true, owner: "ada@example.test" });
-    const signedIn = sessions.exchange({ code: credential, label: "Chrome on Mac", source: "1.2.3.4", browser: true });
-    if (!signedIn.ok) throw new Error(signedIn.error);
-    const cookie = `${cookieName}=${signedIn.token}`;
-    const cloud = { host: "tako-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie };
-    expect(resolve(cloud).auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, origin: "https://tako-u-0123456789ab.fly.dev" }, "/api/bots", "POST").auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, "/api/bots", "DELETE").auth?.kind).toBe("session");
-    for (const [headers, method] of [[{}, "POST"], [{}, "PUT"], [{}, "PATCH"], [{}, "DELETE"], [{ "sec-fetch-site": "none" }, "POST"], [{ "sec-fetch-site": "cross-site" }, "POST"],
-      [{ "sec-fetch-site": "same-site" }, "POST"], [{ origin: "https://evil.example", "sec-fetch-site": "same-origin" }, "POST"]] as const) {
-      const refused = resolve({ ...cloud, ...headers }, "/api/bots", method);
-      expect(refused.auth, `${method} ${JSON.stringify(headers)}`).toBeNull();
-      expect(refused.status).toBe(403);
-    }
-    expect(resolve(cloud, "/api/bots", "POST").error).toBe("forbidden: this browser's session makes changes only from its own page");
-    const connectorRefresh = "/api/bots/bot-1/connector-cards/card-1/status";
-    const notItsPage: Record<string, string>[] = [{}, { "sec-fetch-site": "same-site" }, { "sec-fetch-site": "cross-site" }, { origin: "https://evil.example" }];
-    for (const headers of notItsPage) {
-      expect(resolve({ ...cloud, ...headers }, connectorRefresh, "GET").auth, JSON.stringify(headers)).toBeNull();
-    }
-    expect(resolve({ ...cloud, "sec-fetch-site": "same-origin" }, connectorRefresh, "GET").auth?.kind).toBe("session");
-    expect(resolve({ ...cloud, "sec-fetch-site": "same-site" }, "/api/bots", "GET").auth?.kind).toBe("session");
+  it("lets a paired browser make changes without an origin, and takes an origin or the browser's own word as proof of the same page", () => {
     const paired = pairedToken();
     expect(resolve({ host: "tako-u-0123456789ab.fly.dev", "x-forwarded-proto": "https", cookie: `${cookieName}=${paired}` }, "/api/bots", "POST").auth?.kind).toBe("session");
     expect(provesSameOrigin(request({ host: "a.example", origin: "http://a.example" }))).toBe(true);

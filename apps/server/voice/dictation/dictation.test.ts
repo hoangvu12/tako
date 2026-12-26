@@ -229,7 +229,7 @@ describe("dictation", () => {
   it("knows a picked model's languages from the list read when the server started", async () => {
     const service = serviceNamed("deepgram"), key = STAND_IN_KEYS.good;
     readPickedLists({ services: [{ id: "deepgram", models: {} }], dictation: [service], key: () => key, picks: () => ({ hearing: "nova-3-medical" }) });
-    await expect.poll(() => service.models!.find("nova-3-medical", key)).toHaveProperty("languages");
+    await expect.poll(() => service.models!.lastReadOrAsIs("nova-3-medical", key)).toHaveProperty("languages");
     const page = await take(await pageAt(() => ({ service, key, language: "auto", vocabulary: [], personWroteWords: false, picked: "nova-3-medical" })));
     await page.sees(() => page.frames).toEqual([{ type: "open" }]);
     expect(standIn.asked[0]!.query.get("language")).toBe("en");

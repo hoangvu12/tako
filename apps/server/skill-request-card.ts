@@ -28,7 +28,7 @@ export function skillCardCopy(staged: {
 
 export function previousSkillVersion(staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
   const skill = staged.action === "update" ? appSkill(staged.name) : undefined, text = skill && appSkillText(skill.id);
-  return text ? { preview: text.skillMd, source: skill.source, revision: skill.revision } : undefined;
+  return text ? { preview: text.skillMd, revision: skill.revision } : undefined;
 }
 
 export function skillRequestReferences(staged: { files: WrittenFile[]; referencesSha256?: string }): Pick<SkillRequestCardData, "references" | "referencesSha256"> {

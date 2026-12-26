@@ -5,12 +5,13 @@ import { z } from "zod";
 
 import { agentBrowserIntegration, browserEngineEncryptionKey, closeBrowserSession, inRunningBrowser, prepareBrowserSessionState } from "../../browser-engine.ts";
 import { BrowserLive } from "../../browser-live.ts";
-import { relayCommand, relayDevTools, relayFrame, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
+import { phaseOf, pointsAt, spotInView } from "../../browser-steps.ts";
+import { relay, relayCommand, relayDevTools, relayFrame, relayInput, relayPorts, relayTarget } from "../../browser-relay.ts";
 import { BROWSER_UPLOAD_TOOL } from "../../browser-relayed-tools.ts";
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../browser-runtime.ts";
 import { BrowserGone, BrowserRefusal, connectCdp, type Cdp, type CdpEvent } from "../../browser-sites.ts";
 import { uploadableFiles } from "../../browser-upload.ts";
-import type { DeviceBrowser } from "../../computers/device-control/device-control.ts";
+import type { DeviceBrowser, PageSpot } from "../../computers/device-control/device-control.ts";
 import { inWords, type DesktopAnswer } from "../../computers/device-control/desktop-session.ts";
 import { DeviceLinkError, type WebAddresses } from "../../device-link/route.ts";
 import { augmentedPath } from "../../env-path.ts";
@@ -30,6 +31,7 @@ import { TAB_ADDRESSES_TOOL, tabAddresses } from "./tab-addresses.ts";
 
 const CONNECT_MS = 5_000;
 const CLOSE_MS = 5_000;
+const LOOK_MS = 1_000;
 const NEW_ADDRESSES_MS = 1_000;
 const LIVE_PICTURE_LIMIT = { AGENT_BROWSER_STREAM_MAX_WIDTH: "1600", AGENT_BROWSER_STREAM_MAX_HEIGHT: "900" };
 const SCRIPT_TOOL = "agent_browser_eval";
@@ -50,6 +52,7 @@ const isAway = (error: unknown) => error instanceof BrowserGone || error instanc
 class NothingRan extends Error {}
 const nothingRan = (error: Error): never => { throw error instanceof NothingRan ? error : new NothingRan(`${error.message} Nothing ran.`); };
 
+interface Tab { targetId: string; url: string; title: string; inFront?: boolean }
 interface Engine { spec: BrowserSpawnSpec; tabs: Cdp }
 interface Work {
   chat: string;
@@ -120,7 +123,7 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
 
   const sessionOf = (chat: string) => sessions + shortHash(chat, 12);
   const closeEngine = (session: string, { command, env }: BrowserSpawnSpec) => closeBrowserSession(command, browserRuntimeEnv({ ...env, AGENT_BROWSER_SESSION: session }), CLOSE_MS);
-  const tabsOf = async ({ tabs }: Engine) => (await tabs.send("Target.getTargets")).targetInfos as Array<{ targetId: string }>;
+  const tabsOf = async ({ tabs }: Engine) => (await tabs.send("Target.getTargets")).targetInfos as Tab[];
 
   /** Security: a page of Tako takes orders from whoever shows it, so no bot's tab gets to one. */
   const keepFromTako = ({ tabs }: Engine) => tabs.send("Tako.closeAddresses", takosAddresses());
@@ -249,7 +252,16 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     }
   }
 
-  async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer> {
+  async function spotOn(session: string, engine: Engine, tool: string, args: Record<string, unknown>): Promise<PageSpot | null> {
+    const port = pointsAt(tool) ? await relayPorts.attachedPort(relayTarget(engine.spec, session)) : null;
+    const spot = port && await spotInView((command) => relay(port, command, { timeoutMs: LOOK_MS }).catch(() => null), args);
+    if (!spot) return null;
+    const { x, y, page: { url, title, vw: width, vh: height } } = spot;
+    const isInFront = title && (await tabsOf(engine)).some((tab) => tab.inFront && tab.url === url && tab.title === title);
+    return { x: Math.round(x), y: Math.round(y), phase: phaseOf(tool), pageInFront: isInFront ? { title, width, height } : null };
+  }
+
+  async function run(chat: string, botName: string, tool: string, args: Record<string, unknown>, signal: AbortSignal, pointed: (spot: PageSpot) => Promise<void>): Promise<DesktopAnswer> {
     if (tool === TAB_ADDRESSES_TOOL) {
       return { content: [], isError: false, structuredContent: { addresses: await addressesOf(chat, botName) } satisfies z.infer<typeof tabAddresses> };
     }
@@ -269,8 +281,13 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     const keeping = setInterval(() => { keepFromTako(engine).catch(() => {}); }, NEW_ADDRESSES_MS);
     const letUp = () => clearInterval(keeping);
     if (tool === DEVICE_LOGIN_TOOL) return fillLogin(work, engine, args, signal).finally(letUp);
+    const spot = await spotOn(work.session, engine, tool, args).catch(() => null);
+    const showing = spot && pointed(spot).catch(() => {});
     const answer = await runtime.agentRpc(work.session, engine.spec, "tools/call", { name: tool, arguments: tool === SCRIPT_TOOL ? asBotsScript(args) : args }, () => signal.throwIfAborted()).finally(letUp);
+    await showing;
     const { content, isError } = answer as { content: DesktopAnswer["content"]; isError?: boolean };
+    const spotAfterScroll = spot || isError ? null : await spotOn(work.session, engine, tool, args).catch(() => null);
+    if (spotAfterScroll) await pointed(spotAfterScroll).catch(() => {});
     const news = [...(hearAboutEdge.delete(chat) ? [EDGE_ASKS] : []), ...work.news.tell()];
     return { content: [...content, ...news.map((text) => ({ type: "text" as const, text }))], isError: isError === true };
   }
@@ -302,10 +319,10 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
         notSetUp.set(chat, lastFailure!.message);
       };
     },
-    async call({ bot, chat }, tool, args, signal) {
+    async call({ bot, chat }, tool, args, signal, pointed) {
       const stopped = new Promise<never>((_resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); });
       try {
-        return await Promise.race([run(chat, bot.name, tool, args, signal), stopped]);
+        return await Promise.race([run(chat, bot.name, tool, args, signal, pointed), stopped]);
       } catch (error) {
         if (error instanceof NothingRan) return inWords(error.message);
         throw error;

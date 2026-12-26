@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 const src = join(dirname(fileURLToPath(import.meta.url)), "..");
-const css = ["styles.css", "styles/motion.css", "styles/connect.css"].map((file) => readFileSync(join(src, file), "utf8")).join("\n");
+const css = ["styles.css", "styles/motion.css", "styles/connect.css", "styles/composer.css"].map((file) => readFileSync(join(src, file), "utf8")).join("\n");
 
 function computedInChrome(tag: "div" | "button", styleNames: string[], readInPage: string, ...flags: string[]): Record<string, Record<string, string>> {
   const folder = mkdtempSync(join(tmpdir(), "tako-styles-"));
@@ -33,6 +33,15 @@ it("fades Connect an AI in and out under reduced motion, without moving anything
   expect(style).toMatchObject({
     "connect-stage-in": fadeIn, "connect-check-in": fadeIn, "connect-label-in": fadeIn,
     "connect-stage-out": { animation: "tako-fade-out 0.14s" }, "connect-reveal": { transition: "opacity 0.2s" },
+  });
+}, 60_000);
+
+it("keeps the message box's button fades under reduced motion", () => {
+  const style = computedInChrome("div", ["composer-glyph-out", "composer-mic-out", "dictation-pill"],
+    "{ animation: style.animationName + ' ' + style.animationDuration }", "--force-prefers-reduced-motion");
+  expect(style).toEqual({
+    "composer-glyph-out": { animation: "composer-glyph-fade-out 0.2s" },
+    "composer-mic-out": { animation: "composer-glyph-fade-out 0.15s" }, "dictation-pill": { animation: "composer-glyph-fade 0.18s" },
   });
 }, 60_000);
 

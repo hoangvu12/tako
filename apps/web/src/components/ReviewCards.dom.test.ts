@@ -250,6 +250,14 @@ describe("the message card", () => {
     expect(button("Send message")).toBeDefined();
   });
 
+  it("names the account it goes out from under where it goes, when the server knows it", () => {
+    const from = (account?: string) => card({ title: "Send this message?", messageReview: { ...slack, ...(account ? { account } : {}) }, outboundRequest: { tool: "SLACK_SEND_MESSAGE", app: "Slack" } });
+    draw(from("Harrow Studio"));
+    expect(container.textContent).toContain("#launchHarrow StudioDraft");
+    draw(from());
+    expect(container.textContent).toContain("#launchDraft");
+  });
+
   it("folds to one line once answered, and that line opens to what was written", () => {
     act(() => root.render(createElement(ApprovalCard, { message: card({ title: "Send this message?", messageReview: slack, answered: "deny" }) })));
     expect(container.textContent).toContain("SlackDiscarded · #launch");

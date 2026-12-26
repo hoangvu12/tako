@@ -9,8 +9,7 @@ export interface Probe { outcome: "worked" | "refused" | "no hand-over"; detail:
 
 const BYTES_PER_MS = 32, FRAME_MS = 20;
 const HAND_OVER_WAIT_MS = 20_000;
-/** A model can take the functions and still fail on a function's answer. */
-const AFTER_HAND_OVER_MS = 3_000;
+const FUNCTION_ANSWER_FAILURE_WAIT_MS = 3_000;
 
 /** Holds one call without a page, in which the person says one line that asks for work, and says what came of it. */
 export async function probeModel({ url, service, model, line, trace }: { url: string; service: VoiceServiceId; model: string; line: Buffer; trace: string }): Promise<Probe> {
@@ -48,7 +47,7 @@ export async function probeModel({ url, service, model, line, trace }: { url: st
 
   const lineMs = line.length / BYTES_PER_MS, giveUpAt = Date.now() + lineMs + HAND_OVER_WAIT_MS;
   let handedOverAt = 0;
-  while (!ended && Date.now() < (handedOverAt ? handedOverAt + AFTER_HAND_OVER_MS : giveUpAt)) {
+  while (!ended && Date.now() < (handedOverAt ? handedOverAt + FUNCTION_ANSWER_FAILURE_WAIT_MS : giveUpAt)) {
     await sleep(100);
     if (!handedOverAt && ((await ask("GET", `/threads/${bot.threadId}/messages`)).body.messages as Array<{ via?: string }>).some(({ via }) => via === "call")) handedOverAt = Date.now();
   }

@@ -154,7 +154,7 @@ export const GEOMETRY_SCRIPT = `(() => {
 
 const PAGE_SCRIPT = "JSON.stringify({ url: location.href, loadedAt: performance.timeOrigin })";
 
-const VIEW_SCRIPT = "JSON.stringify({ vw: innerWidth, vh: innerHeight })";
+const VIEW_SCRIPT = "JSON.stringify({ url: location.href, title: document.title, vw: innerWidth, vh: innerHeight })";
 
 const FRAME_SCRIPT = "new Promise((r) => { const t = setTimeout(() => r(0), 250); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(1); })); })";
 
@@ -190,6 +190,17 @@ function parseGeometry(value: unknown): Geometry | null {
     unmasked: finite(page.unmasked) ?? 0,
     ...(finite(page.loadedAt) !== null ? { loadedAt: finite(page.loadedAt)! } : {}),
   };
+}
+
+export const pointsAt = (tool: string): boolean => POINTS.has(tool);
+export const phaseOf = (tool: string): "move" | "click" => PRESSES.has(tool) ? "click" : "move";
+
+export async function spotInView(read: RelayRead, args: Record<string, unknown>, known?: Pick<StepState, "box" | "geometry">): Promise<{ x: number; y: number; page: Geometry } | null> {
+  const x = finite(args.x), y = finite(args.y);
+  const box = known ? known.box : typeof args.selector === "string" ? await boxOf(read, args.selector) : null;
+  const at = x !== null && y !== null ? { x, y } : box && middleOf(box);
+  const page = at && (known?.geometry ?? parseGeometry((await read({ action: "evaluate", script: VIEW_SCRIPT }))?.data?.result));
+  return at && page && at.x >= 0 && at.y >= 0 && at.x <= page.vw && at.y <= page.vh ? { ...at, page } : null;
 }
 
 function pageKey(href: string): string | null {
@@ -383,7 +394,7 @@ export class BrowserSteps {
   }
 
   private point(call: StepCall, at: { x: number; y: number }): void {
-    this.pointed!(call.ctx!, { x: Math.round(at.x), y: Math.round(at.y), phase: PRESSES.has(call.tool) ? "click" : "move" });
+    this.pointed!(call.ctx!, { x: Math.round(at.x), y: Math.round(at.y), phase: phaseOf(call.tool) });
   }
 
   private target(call: { session: string; spec: SessionSpec }): RelayTarget { return relayTarget(call.spec, call.session); }
@@ -419,10 +430,8 @@ export class BrowserSteps {
       if (state.recorded) state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
       if (selector) state.box = await boxOf(read, selector);
       if (points) {
-        const x = finite(call.args.x), y = finite(call.args.y);
-        const at = x !== null && y !== null ? { x, y } : state.box && middleOf(state.box);
-        const view = at && (state.geometry ?? parseGeometry((await read({ action: "evaluate", script: VIEW_SCRIPT }))?.data?.result));
-        if (at && view && at.x >= 0 && at.y >= 0 && at.x <= view.vw && at.y <= view.vh) this.point(call, at);
+        const spot = await spotInView(read, call.args, state);
+        if (spot) this.point(call, spot);
         else state.pointsAfterScroll = Boolean(selector);
       }
       if (!state.recorded) return state;
@@ -471,8 +480,8 @@ export class BrowserSteps {
         return out;
       }
       if (state.pointsAfterScroll && ok) {
-        const box = await boxOf(this.reader(target, probe.port), String(call.args.selector));
-        if (box) this.point(call, middleOf(box));
+        const spot = await spotInView(this.reader(target, probe.port), call.args);
+        if (spot) this.point(call, spot);
       }
       const recording = state.recorded && ok;
       let pending: FailedRequest[] = [];

@@ -177,7 +177,7 @@ describe("outwardActions", () => {
 });
 
 describe("turnEvidence", () => {
-  it("counts ok tool calls, keeps the last three errors oldest first with a failed tool's first output line, and the outward actions", () => {
+  it("counts the tool calls that ran and lists the outward actions", () => {
     const rows = [
       call("Bash", true, { output: "ok" }),
       call("Bash", false, { output: "fatal: not a git repository\n(or any of the parent directories)" }),
@@ -188,21 +188,16 @@ describe("turnEvidence", () => {
       row({ name: "Resuming after a restart", ok: true }),
     ];
     expect(turnEvidence(rows)).toEqual({
-      toolCalls: 5, okToolCalls: 2,
-      errors: ["error: upstream HTTP 500: boom", "Edit", "Read: ENOENT: no such file"],
+      toolCalls: 5,
       outward: ["GMAIL_SEND_EMAIL"],
     });
   });
 
-  it("clips an error text to 200 characters, and carries no outward field when nothing was done outward", () => {
-    const long = `Bash: ${"x".repeat(400)}`;
-    const evidence = turnEvidence([call("Bash", false, { output: long.slice(6) }), call("Read", true)]);
-    expect(evidence.errors).toHaveLength(1);
-    expect(evidence.errors![0]!.length).toBe(200);
-    expect(evidence.errors![0]!.startsWith("Bash: xxx")).toBe(true);
-    expect(evidence).toMatchObject({ toolCalls: 2, okToolCalls: 1 });
+  it("carries no outward field when nothing was done outward", () => {
+    const evidence = turnEvidence([call("Bash", false), call("Read", true)]);
+    expect(evidence).toMatchObject({ toolCalls: 2 });
     expect(evidence.outward).toBeUndefined();
-    expect(turnEvidence([])).toEqual({ toolCalls: 0, okToolCalls: 0, errors: [] });
+    expect(turnEvidence([])).toEqual({ toolCalls: 0 });
   });
 });
 

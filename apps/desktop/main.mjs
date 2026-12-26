@@ -34,7 +34,7 @@ import { bringToFront, windowToReveal } from "./single-instance.mjs";
 import { createWindowPlacement, workAreasOf } from "./window-placement.mjs";
 import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TIMEOUT_MS, SERVER_LISTENING_GRACE_MS, SERVER_STARTING_GRACE_MS } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
-import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs"; import { addComputerUse, agentDesktopEnv } from "./computer-use/computer-use.mjs"; import { isInUseBar } from "./computer-use/bar.mjs";
+import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs"; import { addComputerUse, agentDesktopEnv } from "./computer-use/computer-use.mjs"; import { isInUseBar } from "./computer-use/bar.mjs"; import { isBotMouse } from "./computer-use/mouse.mjs";
 import { createBrowsersFlush, installSessionEndFlush } from "./browser-flush.mjs";
 import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHarnessProxy } from "./harness-proxy.mjs";
 import { waitForLocalStartup } from "./local-startup.mjs";
@@ -119,7 +119,7 @@ let desktopViewerWindow = null;
 let desktopViewerOwner = null;
 let desktopViewerContextId = null;
 function appWindows() {
-  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win) && !isInUseBar(win));
+  return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win) && !isInUseBar(win) && !isBotMouse(win));
 }
 let pendingPackageInstallUrl = packageUrlFromCommandLine(process.argv);
 let pendingChatLink = chatLinkFromCommandLine(process.argv);

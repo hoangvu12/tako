@@ -100,8 +100,6 @@ const READERS = new Set(["cat", "grep", "ls", "head", "tail", "wc", "diff", "cd"
 const GIT_READERS = new Set(["log", "show", "diff", "status", "blame", "ls-files"]);
 const FIND_TEST = /^-(?:i?name|i?path|type|maxdepth|mindepth|not|o|or|a|and|size|mtime|newer|print0?)$/;
 const PRINTED_LINES = /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/;
-const ERROR_CHARS = 200;
-const ERRORS_KEPT = 3;
 
 const toolRows = (rows: readonly Message[]) =>
   rows.filter((row) => row.role === "bot" && row.kind === "activity" && row.tool !== undefined);
@@ -155,14 +153,8 @@ export function outwardActions(rows: readonly Message[]): string[] {
 
 export function turnEvidence(rows: readonly Message[]): TurnEvidence {
   const tools = toolRows(rows);
-  const errors = tools.filter((row) => row.tool!.ok === false).map((row) => {
-    const tool = row.tool!;
-    const output = tool.itemId && typeof tool.output === "string" ? tool.output.split("\n").find((line) => line.trim()) : undefined;
-    return oneLine(output ? `${tool.name}: ${output}` : tool.name, ERROR_CHARS);
-  }).slice(-ERRORS_KEPT);
-  const okToolCalls = tools.filter((row) => row.tool!.ok !== false && row.tool!.itemId !== undefined).length;
   const outward = outwardActions(rows);
-  return { toolCalls: tools.filter((row) => row.tool!.itemId !== undefined).length, okToolCalls, errors, ...(outward.length ? { outward } : {}) };
+  return { toolCalls: tools.filter((row) => row.tool!.itemId !== undefined).length, ...(outward.length ? { outward } : {}) };
 }
 
 function sentence(text: string): string {

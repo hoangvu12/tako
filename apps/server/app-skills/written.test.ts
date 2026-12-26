@@ -135,7 +135,7 @@ describe("a skill no bot wrote", () => {
     expect(appSkill("travel")).toMatchObject({ id: travel.id, description: "Plans trips and checks prices.", source: travel.source, origins: travel.origins });
     expect(appSkillText("travel")!.files.map((file) => file.path).sort()).toEqual(["references/Old Notes.md", "scripts/prices.py"]);
     expect([uses(nova.id), uses(quill.id)]).toEqual([[], ["travel"]]);
-    expect(undoSkillWrite({ stagedId: staged.id, action: "update", previous: { skillMd: skillMd("travel"), source: travel.source, revision: travel.revision } })).toMatchObject({ revision: travel.revision });
+    expect(undoSkillWrite({ stagedId: staged.id, action: "update", previous: { revision: travel.revision } })).toMatchObject({ revision: travel.revision });
     expect(appSkillText("travel")).toMatchObject({ skillMd: skillMd("travel"), files: [{}, {}] });
   });
 });
@@ -152,7 +152,7 @@ describe("Undo of a skill a bot saved", () => {
   it("puts the text and references an update replaced back, once, and never over a later change", () => {
     const { newBot, write } = writers(), nova = newBot();
     write(nova.id, "create", [md(), reference("edge-cases")]);
-    const previous = { skillMd: md().content, source: "learn:file-expense", references: [reference("edge-cases")] };
+    const previous = { revision: appSkill("file-expense")!.revision };
     const update = write(nova.id, "update", [md("Moved.")]);
     expect(undoSkillWrite({ stagedId: update.id, action: "update", previous })).toMatchObject({ name: "file-expense" });
     expect(botWritableFiles("file-expense")).toEqual([md(), reference("edge-cases")]);
