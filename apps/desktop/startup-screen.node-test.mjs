@@ -3,6 +3,14 @@ import test from "node:test";
 import { TAKO_BODY, paintTako } from "./tako-still.mjs";
 import { ARRIVE_AT, CREW, PACE, crewArrivals, expectedLoadMs, progressAt, rememberLoad, startupDark, startupScreenHtml } from "./startup-screen.mjs";
 
+test("the card comes in the theme it was asked for, with try again, quit and close", () => {
+  for (const [dark, scheme] of [[false, "light"], [true, "dark"]]) {
+    const html = startupScreenHtml({ dark });
+    assert.ok(html.includes(`<meta name="color-scheme" content="${scheme}">`), scheme);
+    for (const act of ["retry", "quit", "close"]) assert.ok(html.includes(`data-act="${act}"`), act);
+  }
+});
+
 test("the card is dark for a dark system, unless the last skin went against the system on purpose", () => {
   assert.equal(startupDark({ systemDark: true, saved: null }), true);
   assert.equal(startupDark({ systemDark: false, saved: { light: false } }), false);

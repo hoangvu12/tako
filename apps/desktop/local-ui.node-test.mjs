@@ -29,7 +29,8 @@ test("a place's pages are paused once its server answered, its files before they
   assert.equal(pausesFetch(`${CLOUD}/assets/canvaskit-D3.wasm`), true);
   assert.equal(pausesFetch(`${CLOUD}/api/bots`), false);
   assert.equal(pausesFetch(`${CLOUD}/.well-known/tako/environment`), false);
-  assert.equal(patterns.find((pattern) => pattern.resourceType === "Media").urlPattern, `${CLOUD}/assets/*`);
+  assert.deepEqual(patterns.filter((pattern) => pattern.resourceType === "Media").map((pattern) => pattern.urlPattern),
+    ["/assets/*", "/src/*", "/@fs/*", "/node_modules/*"].map((at) => `${CLOUD}${at}`));
   assert.deepEqual(uiPatterns([]), []);
 });
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { pageWithPreload } from "./fixtures/preload-page.mjs";
 
 // Node tests run without Electron: satisfy preload's require("electron") from the require cache; the real preload still runs.
 const require = createRequire(import.meta.url);
@@ -99,4 +100,12 @@ test("native Settings requests never pass a renderer a destination", () => {
   emit("app:open-settings", { section: "cloud", url: "https://other.example" });
   assert.deepEqual(calls, [[], []]);
   unsubscribe();
+});
+
+test("a server's page may show notifications, and only the chosen place's page hears this app's update", () => {
+  const other = pageWithPreload("https://bots.example.test").bridge;
+  const chosen = pageWithPreload("https://bots.example.test", { placePage: true }).bridge;
+  assert.equal(typeof other.desktopNotifications.show, "function");
+  assert.equal(other.appUpdate, undefined);
+  assert.equal(typeof chosen.appUpdate.restart, "function");
 });

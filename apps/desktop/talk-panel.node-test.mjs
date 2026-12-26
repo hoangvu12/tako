@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
 import test, { mock } from "node:test";
+import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { createTalkPanel, isTalkPanel, replyPreview, talkPanelBounds, talkPanelHtml } from "./talk-panel.mjs";
 
@@ -97,9 +98,19 @@ test("the page shows reply text as plain text, never HTML", () => {
   assert.ok(cut.length <= 400 && cut.endsWith("…") && !cut.endsWith(" …") && !cut.includes("wor…"));
   const html = talkPanelHtml("AAAA");
   assert.match(html, /default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"/);
+  assert.match(html, /textContent/);
+  assert.doesNotMatch(html, /innerHTML|insertAdjacentHTML|outerHTML|https?:\/\//);
 });
 
 test("the page's bridge is open and dismiss, and they count only from this box", async () => {
+  const sent = [];
+  let bridge;
+  runInNewContext(readFileSync(new URL("./talk-panel-preload.cjs", import.meta.url), "utf8"), {
+    require: () => ({ contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } }, ipcRenderer: { send: (...args) => sent.push(args) } }),
+  });
+  assert.deepEqual(Object.keys(bridge), ["open", "dismiss"]);
+  bridge.open("evil:other"); bridge.dismiss();
+  assert.deepEqual(sent, [["talk-panel:open"], ["talk-panel:dismiss"]]);
   const { panel, made, opened, dismissed } = harness();
   panel.render({ state: "reply", text: "Hi" });
   made[0].webContents.emit("ipc-message", {}, "talk-panel:open");

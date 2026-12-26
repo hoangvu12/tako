@@ -43,6 +43,8 @@ function world() {
 test("the accounts sheet holds this app's page over the whole window, and letting go takes it away again", () => {
   const w = world();
   w.rail.attach(w.win);
+  w.rail.refresh();
+  assert.deepEqual([w.made.length, w.children.length, w.rail.shown()], [0, 0, false], "no view until the sheet is asked for");
   w.rail.holdOpen(true);
   const [view] = w.made;
   assert.deepEqual([w.children, w.rail.shown()], [[view], true]);
