@@ -5,11 +5,7 @@ import { humanCheckState, type HumanCheckPage } from "./human-check-watch.ts";
 export const LADDER_WAIT_MS = 45_000;
 export const LADDER_RELOAD_AT_MS = 20_000;
 /** A hard block (403, "access denied", a captcha) does not clear by waiting: one reload and a short look. */
-export const HARD_BLOCK_WAIT_MS = 8_000;
-/** Chromium rereads its policy folder a few seconds after it changes, so the new route applies to the next load. */
-export const HOME_SETTLE_MS = 7_000;
-export const HOME_WAIT_MS = 25_000;
-const HOME_RELOAD_AT_MS = 12_000;
+const HARD_BLOCK_WAIT_MS = 8_000;
 export const LADDER_POLL_MS = 2_500;
 /** Two clear reads in a row, so the gap while the site swaps documents is not taken for the end of the wall. */
 const CLEAR_READS = 2;
@@ -24,16 +20,15 @@ export function wallState(page: HumanCheckPage): WallState {
 export interface LadderDeps {
   read(): Promise<HumanCheckPage | null>;
   reload(): Promise<unknown>;
-  homeRoute?(): Promise<boolean>;
   sleep?(ms: number): Promise<void>;
   now?(): number;
 }
 
 export type LadderResult =
-  | { outcome: "cleared"; via: "wait" | "home"; waitedMs: number }
+  | { outcome: "cleared"; waitedMs: number }
   | { outcome: "none" }
   | { outcome: "unreadable" }
-  | { outcome: "check" | "blocked"; homeTried: boolean; waitedMs: number };
+  | { outcome: "check" | "blocked"; waitedMs: number };
 
 export async function runSiteBlockLadder(deps: LadderDeps, { quick = false }: { quick?: boolean } = {}): Promise<LadderResult> {
   const now = deps.now ?? Date.now;
@@ -42,8 +37,8 @@ export async function runSiteBlockLadder(deps: LadderDeps, { quick = false }: { 
   const first = await deps.read().catch(() => null);
   if (!first) return { outcome: "unreadable" };
   let last = wallState(first);
-  if (last === "clear") return quick ? { outcome: "cleared", via: "wait", waitedMs: 0 } : { outcome: "none" };
-  if (quick) return { outcome: last === "blocked" ? "blocked" : "check", homeTried: false, waitedMs: 0 };
+  if (last === "clear") return quick ? { outcome: "cleared", waitedMs: 0 } : { outcome: "none" };
+  if (quick) return { outcome: last === "blocked" ? "blocked" : "check", waitedMs: 0 };
 
   async function watch(limitMs: number, reloadAtMs: number): Promise<boolean> {
     const from = now();
@@ -72,16 +67,9 @@ export async function runSiteBlockLadder(deps: LadderDeps, { quick = false }: { 
 
   const interstitial = last === "checking";
   if (await watch(interstitial ? LADDER_WAIT_MS : HARD_BLOCK_WAIT_MS, interstitial ? LADDER_RELOAD_AT_MS : 0)) {
-    return { outcome: "cleared", via: "wait", waitedMs: now() - started };
+    return { outcome: "cleared", waitedMs: now() - started };
   }
-  let homeTried = false;
-  if (deps.homeRoute && await deps.homeRoute().catch(() => false)) {
-    homeTried = true;
-    await sleep(HOME_SETTLE_MS);
-    await deps.reload().catch(() => undefined);
-    if (await watch(HOME_WAIT_MS, HOME_RELOAD_AT_MS)) return { outcome: "cleared", via: "home", waitedMs: now() - started };
-  }
-  return { outcome: last === "blocked" ? "blocked" : "check", homeTried, waitedMs: now() - started };
+  return { outcome: last === "blocked" ? "blocked" : "check", waitedMs: now() - started };
 }
 
 const SITE_ROUTES: ReadonlyArray<[RegExp, string]> = [
