@@ -1,6 +1,5 @@
 import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
-import { useBotPanel } from "@/hooks/use-bot-panel";
 import { useCall, type CallView } from "@/lib/call/link";
 import type { Bot, Message } from "@/state/store";
 import { formatCallDuration } from "../../../../../../packages/shared/live-call";
@@ -44,8 +43,7 @@ export function useAwaitedLine(shown: ShownCall | null, messages: readonly Messa
   return awaited !== undefined;
 }
 
-export type CallPlace = "name" | "message-box" | "over-picture" | "elsewhere";
-export type BarRests = "message-box" | "name";
+type CallPlace = "message-box" | "over-picture" | "elsewhere";
 
 const PICTURE = "[data-media-viewer]";
 const pictureOpen = () => document.querySelector(PICTURE) !== null;
@@ -57,17 +55,11 @@ function watchPictures(changed: () => void): () => void {
 }
 const never = () => () => {};
 
-export function useBarsPlace(rests: BarRests = "message-box"): BarRests {
-  const side = useBotPanel().shown;
-  return rests === "name" && !side ? "name" : "message-box";
-}
-
-export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView | undefined, rests?: BarRests): CallPlace | null {
-  const barsPlace = useBarsPlace(rests);
+export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView | undefined): CallPlace | null {
   const picture = useSyncExternalStore(call ? watchPictures : never, pictureOpen, () => false);
   if (!call) return null;
   if (call.botId !== bot.id || call.threadId !== bot.threadId) return "elsewhere";
-  return picture ? "over-picture" : barsPlace;
+  return picture ? "over-picture" : "message-box";
 }
 
 export function useCallClock(since: number | undefined): string | null {

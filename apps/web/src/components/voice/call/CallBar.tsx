@@ -13,7 +13,7 @@ import { useMenuMotion } from "../../MenuMotion";
 import { VoiceCallWave, type WaveFrame, type WaveSource } from "../../VoiceCallWave";
 import { CallGear } from "../choose/CallGear";
 import { CallLines } from "./CallLines";
-import { CallShape, type CallSeat, type Shape } from "./morph";
+import { CallShape } from "./morph";
 import { useCallClock } from "./shown-call";
 import "./call.css";
 
@@ -56,22 +56,19 @@ export function CallFace({ bot, size, mood, faceRef }: { bot: Bot; size: number;
 
 const MOODS = { connecting: "curious", person: "listening", bot: "happy" } as const;
 
-export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, className, style }: {
+export function CallBar({ bot, call, foldingAway, bubbleStyle, className, style }: {
   bot: Bot;
   call: CallView;
-  seat: Exclude<CallSeat, "pill">;
   foldingAway: boolean;
-  nameShape?: () => Shape | null;
   bubbleStyle?: CSSProperties;
   className?: string;
   style?: CSSProperties;
 }) {
   const [open, setOpen] = useState(NONE_OPEN);
-  const docked = seat === "dock";
   const root = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLDivElement>(null);
   const lean = useRef({ bob: 0, tilt: 0, last: 0 });
-  const clock = useCallClock(docked ? call.startedAt : undefined);
+  const clock = useCallClock(call.startedAt);
   const isMac = isMacPlatform();
   const botWorksInTurns = call.phase === "quiet" && !call.service;
   const waiting = call.phase === "connecting" || call.phase === "ending" || botWorksInTurns;
@@ -81,7 +78,7 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
   useEffect(() => {
     if (!anyOpen) return;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen((was) => (docked ? { ...was, gear: false } : NONE_OPEN));
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen((was) => ({ ...was, gear: false }));
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -94,7 +91,7 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("keydown", escape, true);
     };
-  }, [anyOpen, docked]);
+  }, [anyOpen]);
 
   const sound = useCallback<WaveSource>(() => {
     const { person, bot: voice } = currentLink()?.levels() ?? QUIET;
@@ -116,46 +113,33 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
     el.style.transform = `translateY(${(-state.bob * 3.2).toFixed(2)}px) rotate(${(-7 * state.tilt).toFixed(2)}deg) scale(${(1 + state.bob * 0.05).toFixed(3)}, ${(1 - state.bob * 0.035).toFixed(3)})`;
   }, []);
 
-  const toggle = (which: Tray) => setOpen((was) => ({ ...(docked ? was : NONE_OPEN), [which]: !was[which] }));
+  const toggle = (which: Tray) => setOpen((was) => ({ ...was, [which]: !was[which] }));
   const link = currentLink();
-  const words = <LiveWords call={call} bubbleStyle={bubbleStyle} />;
-  const gear = <CallTray open={open.gear} seat={seat} label={t("call.gear.title")} className="p-3">{link && <CallGear bot={bot} link={link} />}</CallTray>;
   return (
     <div ref={root} className="contents">
       <CallShape
-        seat={seat}
-        nameShape={nameShape}
+        seat="dock"
         foldingAway={foldingAway}
         className={className}
         style={style}
-        shapeClassName={docked ? "absolute inset-x-0 bottom-0 flex-col items-stretch justify-end rounded-[26px]" : "h-14 gap-1.5 p-2"}
+        shapeClassName="absolute inset-x-0 bottom-0 flex-col items-stretch justify-end rounded-[26px]"
         role="region"
         aria-label={t("chat.callRecord.title", { name: bot.name })}
         data-call-phase={call.phase}
-        beside={!docked && <>
-          <CallTray open={open.words} seat={seat} label={t("call.transcript")} className="overflow-hidden">{words}</CallTray>
-          {gear}
-        </>}
       >
-        {docked && gear}
-        {docked && (
-          <div role="group" aria-label={t("call.transcript")} data-call-words="" data-open={open.words ? "" : undefined} inert={!open.words} className="call-words whitespace-normal">
-            <div className="min-h-0 overflow-hidden">{words}</div>
-          </div>
-        )}
-        <div className={docked ? "flex h-[52px] shrink-0 items-center gap-1.5 p-1.5" : "contents"}>
+        <GearTray open={open.gear}>{link && <CallGear bot={bot} link={link} />}</GearTray>
+        <div role="group" aria-label={t("call.transcript")} data-call-words="" data-open={open.words ? "" : undefined} inert={!open.words} className="call-words whitespace-normal">
+          <div className="min-h-0 overflow-hidden"><LiveWords call={call} bubbleStyle={bubbleStyle} /></div>
+        </div>
+        <div className="flex h-[52px] shrink-0 items-center gap-1.5 p-1.5">
           <CallFace bot={bot} size={40} mood={MOODS[call.phase as keyof typeof MOODS] ?? "idle"} faceRef={face} />
-          <div data-call-line="" style={{ color: botColorOf(bot) }} className={cn("flex h-10 shrink-0 items-center px-2", docked ? "min-w-[196px] justify-start" : "min-w-[166px] justify-center")}>
+          <div data-call-line="" style={{ color: botColorOf(bot) }} className="flex h-10 min-w-[196px] shrink-0 items-center justify-start px-2">
             {waiting
               ? <span className="call-slide" role="status" aria-label={t(botWorksInTurns ? "call.progress.working" : "call.live.connecting")} />
               : <span className="flex text-ink" title={call.phase === "your-turn" ? t("call.yourTurn") : undefined}><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
           </div>
-          {docked && (
-            <>
-              <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>
-              <span className="min-w-0 flex-1" />
-            </>
-          )}
+          <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>
+          <span className="min-w-0 flex-1" />
           <RoundButton label={t("call.gear.title")} look={open.gear ? "open" : "rest"} aria-expanded={open.gear} onClick={() => toggle("gear")}><Settings size={18} /></RoundButton>
           <RoundButton label={t("call.transcript")} look={open.words ? "open" : "rest"} aria-expanded={open.words} onClick={() => toggle("words")}><MessageSquare size={18} /></RoundButton>
           <RoundButton label={muteLabel} hint={liveCallChord("mute", isMac)} look={call.muted ? "solid" : "rest"} aria-pressed={call.muted} onClick={() => currentLink()?.mute(!call.muted)}>
@@ -168,12 +152,12 @@ export function CallBar({ bot, call, seat, foldingAway, nameShape, bubbleStyle, 
   );
 }
 
-function CallTray({ open, seat, label, className, children }: { open: boolean; seat: Exclude<CallSeat, "pill">; label: string; className: string; children: ReactNode }) {
+function GearTray({ open, children }: { open: boolean; children: ReactNode }) {
   const motion = useMenuMotion(open);
   if (!motion.shown) return null;
   return (
-    <div role="group" aria-label={label} data-call-tray=""
-      className={cn("call-tray absolute z-10 w-[412px] max-w-[calc(100vw-24px)] whitespace-normal rounded-[22px] text-ink", seat === "dock" ? "bottom-full right-0 mb-1.5" : "left-1/2 top-full mt-1.5 -translate-x-1/2", className, motion.className)} {...motion.exitProps}>
+    <div role="group" aria-label={t("call.gear.title")} data-call-tray=""
+      className={cn("call-tray absolute bottom-full right-0 z-10 mb-1.5 w-[412px] max-w-[calc(100vw-24px)] whitespace-normal rounded-[22px] p-3 text-ink", motion.className)} {...motion.exitProps}>
       {children}
     </div>
   );

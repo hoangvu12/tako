@@ -55,7 +55,7 @@ import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThre
 import { LiveConnectionStrip } from "./LiveConnectionStrip";
 import { ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests } from "@/lib/chat-find";
-import { CallElsewhere, CallInName, CallOnMessageBox } from "./voice/call/places";
+import { CallElsewhere, CallOnMessageBox } from "./voice/call/places";
 import { effectivePlace } from "@/lib/place";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -461,13 +461,11 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : HEAD_COLUMNS)}>
         <FrameReadout />
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1 justify-center" : "col-start-2 justify-self-center")} style={headerNoDragStyle}>
-          <CallInName bot={bot} bubbleStyle={bubbleStyle}>
-            <ChatHeadPill
-              bot={bot}
-              avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
-              onToggle={botPanel.toggle}
-            />
-          </CallInName>
+          <ChatHeadPill
+            bot={bot}
+            avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
+            onToggle={botPanel.toggle}
+          />
           <ParentThreadShortcut bot={bot} />
           <span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>
         </div>

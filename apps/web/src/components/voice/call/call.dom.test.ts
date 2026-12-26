@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -7,13 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import type { Bot } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
 
-const { CallElsewhere, CallInName, CallOnMessageBox } = await import("./places");
+const { CallElsewhere, CallOnMessageBox } = await import("./places");
 const { BoxCallButton } = await import("../box/BoxCallButton");
 const { useOnCall } = await import("@/lib/call");
 const { currentLink } = await import("@/lib/call/link");
 const { openStandInCall } = await import("@/lib/call/stand-in");
 const { BotEditorStore, initialState } = await import("@/state/store");
-const { emptyRightSide, reduceRightSide } = await import("@/state/right-side");
 
 const bot = (id: string, name: string): Bot => ({
   id, threadId: `thread-${id}`, name, title: "", description: "", color: "green",
@@ -43,12 +42,11 @@ function CallButtonOfTheMessageBox({ bot }: { bot: Bot }) {
   return createElement(BoxCallButton, { bot, fill: "#000000", ink: "#ffffff", plain: false, onCall: useOnCall() === bot.id });
 }
 
-function chat(open: Bot, { liveCall = null as LiveCallState | null, sideOpen = false, rests = undefined as "name" | undefined } = {}) {
-  const value = { state: { ...initialState, bots: [ada, bea], selectedId: open.id, liveCall, rightSide: sideOpen ? reduceRightSide(emptyRightSide, { type: "showSide" }, open.id) : emptyRightSide }, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
-  const children: ReactNode = [
-    createElement(CallInName, { key: "name", bot: open, rests, children: createElement("button", { "data-chathead-pill": "" }, open.name) }),
+function chat(open: Bot, liveCall: LiveCallState | null = null) {
+  const value = { state: { ...initialState, bots: [ada, bea], selectedId: open.id, liveCall }, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  const children = [
     createElement(CallElsewhere, { key: "elsewhere", bot: open }),
-    createElement(CallOnMessageBox, { key: "box", bot: open, messages: [], rests }),
+    createElement(CallOnMessageBox, { key: "box", bot: open, messages: [] }),
     createElement(CallButtonOfTheMessageBox, { key: "call", bot: open }),
   ];
   flushSync(() => root.render(createElement(BotEditorStore, { value, children })));
@@ -81,7 +79,7 @@ describe("a call that cannot go on", () => {
     ["allowance", "deepgram", "Pick another service"],
     ["service", "deepgram", "Try again"],
     ["busy", undefined, "Try again"],
-  ] as const)("says why on the message box, with the bot's name still there, and offers one thing to do: %s", async (trouble, service, remedy) => {
+  ] as const)("says why and offers one thing to do: %s", async (trouble, service, remedy) => {
     answers["/api/voice/call/start"] = () => json({ error: "no", trouble, service }, 409);
     chat(ada);
     press("Call Ada");
@@ -89,7 +87,6 @@ describe("a call that cannot go on", () => {
     await vi.waitFor(() => expect(named(remedy)).toBeDefined());
     expect(text()).not.toMatch(/[{}]/);
     if (service) expect(text()).toContain("Deepgram");
-    expect(named("Ada")).toBeDefined();
     press(remedy);
     if (remedy === "Try again") await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
     else expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true }));
@@ -136,16 +133,12 @@ describe("a call that cannot go on", () => {
 });
 
 describe("a running call", () => {
-  it("where the bar rests in the name's place: takes the place of the bot's name, shows what was said on request, mutes, and gives the name back on hang-up", async () => {
+  it("shows the call's time, turns the call button off, mutes, and goes on hang-up", async () => {
     const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
-    chat(ada, { rests: "name" });
+    chat(ada);
     flushSync(() => call.show({ phase: "bot", startedAt: Date.now() - 65_000, turns: SAID }));
-    expect(named("Ada")).toBeUndefined();
+    expect(text()).toContain("1:05");
     expect(named("On a call")).toHaveProperty("disabled", true);
-    expect(text()).not.toContain("Two meetings.");
-    press("What was said");
-    expect(text()).toContain("What is on today?");
-    expect(text()).toContain("Two meetings.");
     press("Mute");
     expect(call.view().muted).toBe(true);
     press("Unmute");
@@ -153,7 +146,7 @@ describe("a running call", () => {
     press("Hang up");
     expect(currentLink()).toBeNull();
     expect(named("Mute")).toBeUndefined();
-    await vi.waitFor(() => expect(named("Ada")).toBeDefined());
+    await vi.waitFor(() => expect(named("Call Ada")).toHaveProperty("disabled", false));
   });
 
   it("says the bot is working while a call in turns waits for it, and not on a call where the voice goes on talking", () => {
@@ -167,27 +160,7 @@ describe("a running call", () => {
     expect(host.querySelector("[role=status]")).toBeNull();
   });
 
-  it("sits on the message box with the call's time, and the name stays", () => {
-    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
-    chat(ada);
-    flushSync(() => call.show({ phase: "quiet", startedAt: Date.now() - 65_000 }));
-    expect(text()).toContain("1:05");
-    expect(named("Ada")).toBeDefined();
-    expect(named("Hang up")).toBeDefined();
-  });
-
-  it("where the bar rests in the name's place: moves onto the message box while a tab is open beside the chat", () => {
-    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
-    chat(ada, { rests: "name" });
-    flushSync(() => call.show({ phase: "quiet", startedAt: Date.now() - 65_000 }));
-    expect(text()).not.toContain("1:05");
-    chat(ada, { rests: "name", sideOpen: true });
-    expect(text()).toContain("1:05");
-    expect(named("Ada")).toBeDefined();
-    expect(named("Hang up")).toBeDefined();
-  });
-
-  it("opens what was said inside the bar on the message box, keeps it open beside the call's settings and through a press elsewhere, and closes it by its own button", () => {
+  it("opens what was said inside the bar, keeps it open beside the call's settings and through a press elsewhere, and closes it by its own button", () => {
     const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
     chat(ada);
     flushSync(() => call.show({ phase: "bot", startedAt: Date.now() - 65_000, turns: SAID }));
@@ -210,7 +183,6 @@ describe("a running call", () => {
     const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
     chat(bea);
     flushSync(() => call.show({ phase: "quiet", startedAt: Date.now() - 65_000 }));
-    expect(named("Bea")).toBeDefined();
     expect(named("Mute")).toBeUndefined();
     expect(named("Back to the call with Ada")?.textContent).toBe("1:05");
     press("Back to the call with Ada");
@@ -236,7 +208,7 @@ describe("a running call", () => {
   });
 
   it("names the device another call runs on and hangs it up from here", () => {
-    chat(ada, { liveCall: { ...CALL, client: "desktop" } });
+    chat(ada, { ...CALL, client: "desktop" });
     expect(text()).toContain("Ada is on a live call from another window");
     press("Hang up");
     expect(sent("/api/voice/call/end")).toEqual([{ callId: "c1" }]);
