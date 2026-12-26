@@ -426,7 +426,7 @@ describe("PiDriver turns (fake CLI)", () => {
     const dir = mkdtempSync(join(tmpdir(), "tako-pi-image-"));
     const dump = join(dir, "dump.jsonl");
     const imagePath = join(dir, "tiny.png");
-    const bytes = Buffer.from("private-image-bytes".repeat(100));
+    const bytes = Buffer.from("private-image-bytes");
     const base64 = bytes.toString("base64");
     writeFileSync(imagePath, bytes);
     await create(undefined, { FAKE_PI_DUMP: dump });
