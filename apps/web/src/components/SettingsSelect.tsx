@@ -1,4 +1,4 @@
-import { Children, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -9,7 +9,15 @@ import { useMenuMotion } from "./MenuMotion";
 import { Segmented } from "./ui/Segmented";
 import { useCloseWhenOff } from "./OfflineDevice";
 
-export type SettingsSelectOption = { value: string; label: ReactNode; disabled?: boolean; preview?: ReactNode; underMore?: boolean };
+export type SettingsSelectOption = {
+  value: string;
+  label: ReactNode;
+  disabled?: boolean;
+  preview?: ReactNode;
+  underMore?: boolean;
+  note?: string;
+  startsGroup?: { label: string; end?: string };
+};
 
 type Props = {
   value: string;
@@ -17,6 +25,7 @@ type Props = {
   options?: readonly SettingsSelectOption[];
   children?: ReactNode;
   disabled?: boolean;
+  reportsSamePick?: boolean;
   className?: string;
   "aria-label"?: string;
   "data-settings-select"?: string;
@@ -58,7 +67,7 @@ export function SettingsSelect({ variant = "menu", ...props }: Props) {
   return <SelectMenu {...props} />;
 }
 
-function SelectMenu({ value, onChange, options: given, children, disabled, className, "aria-label": label, ...rest }: Omit<Props, "variant">) {
+function SelectMenu({ value, onChange, options: given, children, disabled, reportsSamePick, className, "aria-label": label, ...rest }: Omit<Props, "variant">) {
   const options = given ?? optionsFrom(children);
   const selected = options.find((option) => option.value === value);
   const [open, setOpen] = useState(false);
@@ -71,7 +80,8 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
-  const plain = options.every((option) => typeof option.label === "string" && !option.preview);
+  const plain = options.every((option) => typeof option.label === "string" && !option.preview && !option.note && !option.startsGroup);
+  const headings = options.filter((option) => option.startsGroup).length;
   const system = useSystemControl(
     trigger,
     plain
@@ -110,7 +120,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
       return;
     }
     close();
-    if (option.value !== value) onChange({ target: { value: option.value } });
+    if (reportsSamePick || option.value !== value) onChange({ target: { value: option.value } });
   };
   const pressed = useRef(false);
   const show = () => {
@@ -138,16 +148,20 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
     if (!open) { if (!motion.shown) setPlace(null); return; }
     if (!trigger.current) return;
     const box = trigger.current.getBoundingClientRect();
-    const height = Math.min(MENU_TALLEST, options.length * 32 + 10);
+    const height = Math.min(MENU_TALLEST, (options.length + headings) * 32 + 10);
     const below = window.innerHeight - WINDOW_EDGE - box.bottom - GAP, above = box.top - GAP - WINDOW_EDGE;
     const up = below < height && above > below;
     setPlace({ right: window.innerWidth - box.right, up, maxHeight: Math.min(MENU_TALLEST, up ? above : below), ...(up ? { bottom: window.innerHeight - box.top + GAP } : { top: box.bottom + GAP }) });
-  }, [open, options.length, motion.shown]);
+  }, [open, options.length, headings, motion.shown]);
 
   const placed = place !== null;
   useEffect(() => {
     if (open && placed) list.current?.focus({ preventScroll: true });
   }, [open, placed]);
+
+  useEffect(() => {
+    if (open && placed && active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, placed, active, id]);
 
   useEffect(() => {
     if (!open) return;
@@ -240,30 +254,42 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
             else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(listed[active]); }
           }}
           style={{ top: place.top, bottom: place.bottom, right: place.right, minWidth: MENU_MIN, maxHeight: place.maxHeight, transformOrigin: place.up ? "right bottom" : "right top" }}
-          className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
+          className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu pt-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]",
+            headings ? "scroll-pb-10" : "pb-1.5")}
         >
           {listed.map((option, index) => (
-            <div
-              key={option.value}
-              id={`${id}-${index}`}
-              role="option"
-              aria-selected={option.value === value}
-              aria-disabled={option.disabled || undefined}
-              data-highlighted={index === active ? "" : undefined}
-              onPointerMove={() => !option.disabled && setActive(index)}
-              onClick={() => choose(option)}
-              className={cn(
-                "relative flex min-h-[30px] shrink-0 cursor-pointer select-none items-center gap-2 px-3.5 py-1.5",
-                "before:pointer-events-none before:absolute before:inset-y-0 before:inset-x-1.5 before:rounded-[10px] before:content-[''] data-highlighted:before:bg-ink/[0.06]",
-                "aria-disabled:cursor-default aria-disabled:opacity-50",
+            <Fragment key={option.value}>
+              {option.startsGroup && (
+                <div role="presentation" data-select-heading="" style={{ zIndex: listed.length - index }}
+                  className={cn("flex h-7 shrink-0 items-center justify-between gap-4 bg-menu px-4 text-[12px] leading-4 text-ink-tertiary",
+                    index > 0 && "sticky bottom-1.5 shadow-[0_-0.5px_0_var(--color-edge)]")}>
+                  <span>{option.startsGroup.label}</span>
+                  {option.startsGroup.end && <span className="tabular-nums">{option.startsGroup.end}</span>}
+                </div>
               )}
-            >
-              {option.preview && <span data-select-preview="" className="relative flex shrink-0 items-center">{option.preview}</span>}
-              <span className="relative min-w-0 flex-1 truncate">{option.label}</span>
-              {option.value === value && <Icon name="check" size={12} className="relative shrink-0" />}
-              {option.value === MORE && <Icon name="chevron-down" size={10} className="relative shrink-0 text-ink-secondary" />}
-            </div>
+              <div
+                id={`${id}-${index}`}
+                role="option"
+                aria-selected={option.value === value}
+                aria-disabled={option.disabled || undefined}
+                data-highlighted={index === active ? "" : undefined}
+                onPointerMove={() => !option.disabled && setActive(index)}
+                onClick={() => choose(option)}
+                className={cn(
+                  "relative flex min-h-[30px] shrink-0 cursor-pointer select-none items-center gap-2 px-3.5 py-1.5",
+                  "before:pointer-events-none before:absolute before:inset-y-0 before:inset-x-1.5 before:rounded-[10px] before:content-[''] data-highlighted:before:bg-ink/[0.06]",
+                  "aria-disabled:cursor-default aria-disabled:opacity-50",
+                )}
+              >
+                {option.preview && <span data-select-preview="" className="relative flex shrink-0 items-center">{option.preview}</span>}
+                <span className="relative min-w-0 flex-1 truncate">{option.label}</span>
+                {option.note && <span data-select-note="" className={cn("relative shrink-0 text-[12px] leading-4 text-ink-tertiary", option.value !== value && "me-5")}>{option.note}</span>}
+                {option.value === value && <Icon name="check" size={12} className="relative shrink-0" />}
+                {option.value === MORE && <Icon name="chevron-down" size={10} className="relative shrink-0 text-ink-secondary" />}
+              </div>
+            </Fragment>
           ))}
+          {headings > 0 && <div role="presentation" style={{ zIndex: listed.length + 1 }} className="sticky bottom-0 -mt-0.5 h-1.5 shrink-0 bg-menu" />}
         </div>,
         document.body,
       )}

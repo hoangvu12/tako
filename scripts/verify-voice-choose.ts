@@ -7,7 +7,11 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { STAND_IN_KEYS } from "../apps/server/voice/stand-in/call.ts";
+import { startDictationStandIn } from "../apps/server/voice/stand-in/dictation.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "../apps/server/voice/stand-in/elevenlabs.ts";
+import { startGeminiStandIn } from "../apps/server/voice/stand-in/gemini.ts";
+import { startOpenAiStandIn } from "../apps/server/voice/stand-in/openai.ts";
+import { startXaiStandIn } from "../apps/server/voice/stand-in/xai.ts";
 import type { ElevenLabsAgent, ElevenLabsAgentNeed, ElevenLabsAgentState, KeyVerdict, SpeedChoice, Voice, VoiceServiceStatus, VoiceSettings } from "../packages/shared/voice-services.ts";
 import { launchVerificationServer } from "./control-tako.ts";
 import { openHeadlessChrome } from "./testing/headless-chrome.ts";
@@ -18,6 +22,7 @@ const { values: flags } = parseArgs({ options: {
   only: { type: "string" },
   "run-before-page": { type: "string" },
   "probe-each-state": { type: "string" },
+  width: { type: "string", default: "1706" },
 } });
 const shots = resolve(flags.out);
 const only = flags.only ? new RegExp(flags.only) : null;
@@ -44,7 +49,7 @@ interface Scene {
 }
 
 const service = (id: VoiceServiceStatus["id"], calls: boolean, dictation: boolean, configured = false, speeds: SpeedChoice = RANGE): VoiceServiceStatus =>
-  ({ id, calls, dictation, configured, ...(configured ? { last4: "9f2c" } : {}), speeds });
+  ({ id, calls, dictation, configured, ...(configured ? { last4: "9f2c" } : {}), speeds, models: [], acts: { pause: true, wordsInCalls: true, wordsInDictation: true } });
 
 function scene(change: Partial<Scene> & { configured?: readonly string[] } = {}): Scene {
   const configured = change.configured ?? [];
@@ -55,7 +60,7 @@ function scene(change: Partial<Scene> & { configured?: readonly string[] } = {})
       service("openai", true, true, has("openai"), WORDS), service("xai", true, false, has("xai")), service("groq", false, true, has("groq")),
       service("assemblyai", false, true, has("assemblyai")), service("sarvam", false, true), service("soniox", false, true), service("own-server", false, true),
     ],
-    voice: { callService: has("deepgram") ? "deepgram" : null, dictationService: has("deepgram") ? "deepgram" : null, language: "auto", readTypedReplies: true, idleMinutes: 5, ownServerUrl: "", ownServerModel: "" } as VoiceSettings,
+    voice: { callService: has("deepgram") ? "deepgram" : null, dictationService: has("deepgram") ? "deepgram" : null, language: "auto", readTypedReplies: true, idleMinutes: 5, models: {}, pause: "normal", words: [], ownServerUrl: "", ownServerModel: "" },
     local: { available: true, size: 185 * MB, model: { phase: "missing" }, speeds: { kind: "range", min: 0.7, max: 1.4, step: 0.05 }, voices: [{ id: "bm_george", name: "George", languages: ["en"] }], defaultVoice: "bm_george" },
     ownAgents: ["Front desk", "Booking helper", "Order status", "Night line", "Survey caller"].map((name) => ({ id: name.toLowerCase().replace(" ", "-"), name })),
     agent: { agent: null, takoAgent: false },
@@ -71,6 +76,7 @@ const DOWNLOADING = { phase: "downloading", received: 74 * MB, total: 185 * MB }
 const CUT_SHORT = { phase: "unfinished", received: 74 * MB, total: 185 * MB } as const;
 
 const closers: Array<() => Promise<void>> = [];
+const answer = (res: ServerResponse, status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 const elevenLabs = await startElevenLabsStandIn();
 closers.push(elevenLabs.stop);
 const elevenLabsApi = elevenLabs.env.TAKO_ELEVENLABS_CALLS_API!;
@@ -80,13 +86,32 @@ const savedKeyCheck = createServer((req, res) => {
 });
 await new Promise<void>((listening) => savedKeyCheck.listen(0, "127.0.0.1", listening));
 closers.push(() => new Promise((closed) => { savedKeyCheck.closeAllConnections(); savedKeyCheck.close(() => closed()); }));
+const DEEPGRAM_ANSWERS_WITH = [
+  ["anthropic", "claude-haiku-5-5", "Claude Haiku 5.5"], ["open_ai", "gpt-6-luna", "GPT-6 Luna"], ["open_ai", "gpt-5.6-luna", "GPT-5.6 Luna"], ["open_ai", "gpt-5.4-nano", "GPT-5.4 Nano"],
+  ["open_ai", "gpt-5.4-mini", "GPT-5.4 Mini"], ["open_ai", "gpt-4.1-mini", "GPT-4.1 Mini"], ["open_ai", "gpt-4o-mini", "GPT-4o Mini"], ["anthropic", "claude-haiku-4-5", "Claude Haiku 4.5"],
+  ["google", "gemini-3.8-flash", "Gemini 3.8 Flash"], ["anthropic", "claude-sonnet-5-5", "Claude Sonnet 5.5"], ["open_ai", "gpt-6.1-terra", "GPT-6.1 Terra"], ["open_ai", "gpt-5.5", "GPT-5.5"],
+  ["open_ai", "gpt-4.1", "GPT-4.1"], ["open_ai", "gpt-9-new", "GPT-9 New"],
+].map(([provider, id, name]) => ({ provider, id, name }));
+const deepgramNoLongerLists = new Set<string>();
+const deepgramModelList = createServer((req, res) => {
+  if (req.url === "/v1/auth/token") return answer(res, 200, {});
+  if (req.url !== "/v1/agent/settings/think/models") return answer(res, 404, {});
+  answer(res, 200, { models: DEEPGRAM_ANSWERS_WITH.filter(({ id }) => !deepgramNoLongerLists.has(id)) });
+});
+await new Promise<void>((listening) => deepgramModelList.listen(0, "127.0.0.1", listening));
+closers.push(() => new Promise((closed) => { deepgramModelList.closeAllConnections(); deepgramModelList.close(() => closed()); }));
+const gemini = await startGeminiStandIn(), openAi = await startOpenAiStandIn(), xai = await startXaiStandIn(), dictation = await startDictationStandIn();
+closers.push(gemini.stop, openAi.stop, xai.stop, dictation.stop);
+const otherServices = {
+  ...gemini.env, ...openAi.env, ...xai.env, TAKO_DICTATION_API: dictation.url,
+  TAKO_DEEPGRAM_AGENT_URL: `ws://127.0.0.1:${(deepgramModelList.address() as AddressInfo).port}/v1/agent/converse`, TAKO_DEEPGRAM_API: `http://127.0.0.1:${(deepgramModelList.address() as AddressInfo).port}/v1`,
+};
 process.env.TAKO_TEST_SERVER_ENTRY = fileURLToPath(new URL("./testing/server-on-this-computer-only.ts", import.meta.url));
-const fixture = await launchVerificationServer({ ...process.env, ...elevenLabs.env, TAKO_ELEVENLABS_API: `http://127.0.0.1:${(savedKeyCheck.address() as AddressInfo).port}` });
+const fixture = await launchVerificationServer({ ...process.env, ...elevenLabs.env, ...otherServices, TAKO_ELEVENLABS_API: `http://127.0.0.1:${(savedKeyCheck.address() as AddressInfo).port}` });
 const outsideAddressesTried = () => {
   const tried = join(fixture.info.dataDir, "outside-addresses-tried.log");
   return existsSync(tried) ? [...new Set(readFileSync(tried, "utf8").trim().split("\n"))] : [];
 };
-const answer = (res: ServerResponse, status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 const bodyOf = async (req: IncomingMessage): Promise<any> => {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
@@ -130,7 +155,8 @@ const standIn: PreviewRoute[] = [
   } },
 ];
 
-const WINDOW = { width: 1706, height: 1010, deviceScaleFactor: 1.5, mobile: false };
+const narrow = Number(flags.width) < 600;
+const WINDOW = narrow ? { width: Number(flags.width), height: 844, deviceScaleFactor: 2, mobile: true } : { width: Number(flags.width), height: 1010, deviceScaleFactor: 1.5, mobile: false };
 const report: Record<string, unknown> = {};
 
 try {
@@ -144,8 +170,8 @@ try {
     return preview.previewUrl;
   };
   const wanted = (name: string) => !only || only.test(name);
-  const withMyAnswers = ["setup", "settings", "bot", "gear"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
-  const withTheServersAnswers = ["elevenlabs", "gone", "microphone"].some(wanted) ? await mount("/__voice-real.html", []) : "";
+  const withMyAnswers = ["setup", "settings", "bot", "gear", "options"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
+  const withTheServersAnswers = ["elevenlabs", "gone", "microphone", "options", "elevenlabs-narrow"].some(wanted) ? await mount("/__voice-real.html", []) : "";
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-voice-choose-chrome-"));
   // Chrome 131 on Linux refuses to start as root with its sandbox on
@@ -185,6 +211,21 @@ try {
       await delay(200);
     };
     const measure = (expression: string) => page.evaluate(`JSON.stringify((() => { const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; }; return ${expression}; })())`).then(JSON.parse);
+    const point = async (selector: string, text?: string) => {
+      const at = await measure(`(() => {
+        const all = [...document.querySelectorAll(${JSON.stringify(selector)})].filter((one) => one.getClientRects().length);
+        const el = ${text === undefined ? "all[0]" : `all.find((one) => one.textContent.trim() === ${JSON.stringify(text)})`};
+        if (!el) return null;
+        el.scrollIntoView({ block: "nearest" });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (!at) throw new Error(`nothing to point at: ${selector}${text ? ` "${text}"` : ""}`);
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+        await page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
+      }
+      await delay(700);
+    };
     const SETUP = `({ list: box(document.querySelector("[data-voice-setup-list]")), button: box(document.querySelector("[data-voice-continue], [data-voice-skip]")), rowButtons: [...document.querySelectorAll("[data-voice-setup-list] .ui-button:not([data-voice-local-clear])")].map(box),
       searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length, grid: (() => { const grid = document.querySelector("[data-voice-grid]"); return grid ? { ...box(grid), scrollbar: getComputedStyle(grid).scrollbarWidth, voices: grid.querySelectorAll("[data-voice]").length } : null; })() })`;
     const SLIDER = `(() => { const slider = document.querySelector("[data-speed-slider]"); if (!slider) return null; return { bar: box(slider.firstElementChild), knob: box(slider.querySelector("[data-speed-knob]")), dots: slider.querySelectorAll("[data-speed-dot]").length, value: slider.querySelector("[data-speed-value]").textContent }; })()`;
@@ -335,7 +376,7 @@ try {
       await press('[data-voice-use="calls"] .ui-button');
       await delay(600);
       await save("choose-84-agent-cannot-take-calls", PAGE);
-      report.sentence84 = await page.evaluate(`document.querySelector('[data-voice-use="calls"] [role="alert"]')?.textContent ?? null`);
+      report.sentence84 = await page.evaluate(`document.querySelector('[data-settings-block="voice-use-calls"] [role="alert"]')?.textContent ?? null`);
 
       now = scene({ configured: ["deepgram"] });
       await open("settings", "[data-voice-add]");
@@ -399,7 +440,7 @@ try {
       addOwnAgent(account, "Order status");
       const inTheAccount = () => ({ agents: [...account.agents.values()].map((agent) => agent.name as string).sort(), tools: account.tools.size });
       const saved = async () => ({ agent: (await api("GET", "/api/voice/elevenlabs/agent") as ElevenLabsAgentState).agent, calls: (await api("GET", "/api/config")).voice?.callService ?? null });
-      const callsRow = `(() => { const row = document.querySelector('[data-voice-use="calls"]'); return { inUse: row.hasAttribute("data-in-use"), says: row.textContent, warns: row.querySelector('[role="alert"]')?.textContent ?? null, room: (() => { const alert = row.querySelector('[role="alert"]'); if (!alert) return null; const onOneLine = alert.cloneNode(true); onOneLine.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;width:max-content"; alert.parentElement.append(onOneLine); const needs = onOneLine.getBoundingClientRect().width; onOneLine.remove(); return { has: alert.getBoundingClientRect().width, needs, height: alert.getBoundingClientRect().height, button: box(row.querySelector(".ui-button")), row: box(row) }; })() }; })()`;
+      const callsRow = `(() => { const group = document.querySelector('[data-settings-block="voice-use-calls"]'), row = group.querySelector('[data-voice-use="calls"]'); return { inUse: row.hasAttribute("data-in-use"), says: group.textContent, warns: group.querySelector('[role="alert"]')?.textContent ?? null, room: (() => { const alert = group.querySelector('[role="alert"]'); if (!alert) return null; const onOneLine = alert.cloneNode(true); onOneLine.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;width:max-content"; alert.parentElement.append(onOneLine); const needs = onOneLine.getBoundingClientRect().width; onOneLine.remove(); return { has: alert.getBoundingClientRect().width, needs, height: alert.getBoundingClientRect().height, button: box(row.querySelector(".ui-button")), row: box(row) }; })() }; })()`;
       const seen: Record<string, unknown> = {};
       report.elevenLabsOnTheRealRoutes = seen;
 
@@ -421,13 +462,13 @@ try {
       seen.takoMadeForYou = { account: inTheAccount(), saved: await saved(), calls: await measure(callsRow) };
 
       await press('[data-voice-agent="' + frontDesk + '"] [role="radio"]');
-      await page.until(`Boolean(document.querySelector('[data-voice-use="calls"] [role="alert"]'))`, 30_000);
+      await page.until(`Boolean(document.querySelector('[data-settings-block="voice-use-calls"] [role="alert"]'))`, 30_000);
       await delay(500);
       await save("real-84-agent-cannot-take-calls", PAGE);
       seen.cannotTakeCalls = { account: inTheAccount(), saved: await saved(), calls: await measure(callsRow) };
 
       await press("[data-voice-agent] [role=radio]", "Booking helper");
-      await page.until(`document.querySelector('[data-voice-use="calls"]').textContent.includes("Booking helper")`, 30_000);
+      await page.until(`document.querySelector('[data-settings-block="voice-use-calls"]').textContent.includes("Booking helper")`, 30_000);
       await delay(500);
       await save("real-82b-own-agent-in-use", PAGE);
       seen.ownAgent = { saved: await saved(), calls: await measure(callsRow) };
@@ -495,21 +536,6 @@ try {
       };
       const takoAtTheService = () => [...account.agents].find(([, agent]) => agent.name === "Tako")?.[0];
       const agentsNamedTako = () => [...account.agents.values()].filter((agent) => agent.name === "Tako").length;
-      const point = async (selector: string, text?: string) => {
-        const at = await measure(`(() => {
-          const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
-          const el = ${text === undefined ? "all[0]" : `all.find((one) => one.textContent.trim() === ${JSON.stringify(text)})`};
-          if (!el) return null;
-          el.scrollIntoView({ block: "nearest" });
-          const r = el.getBoundingClientRect();
-          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-        })()`);
-        if (!at) throw new Error(`nothing to point at: ${selector}${text ? ` "${text}"` : ""}`);
-        for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
-          await page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
-        }
-        await delay(700);
-      };
       const PICKER = '[data-settings-select="voice-calls"]';
       const picker = () => page.evaluate(`document.querySelector(${JSON.stringify(PICKER)}).textContent`);
       const inUse = `document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`;
@@ -519,16 +545,18 @@ try {
         await page.until(`Boolean(document.querySelector('[data-voice-agent="tako"]'))`, 30_000);
         await delay(800);
       };
-      const CALLS = `(() => { const row = document.querySelector('[data-voice-use="calls"]'); const alert = row.querySelector('[role="alert"]');
+      const CALLS = `(() => { const group = document.querySelector('[data-settings-block="voice-use-calls"]'), row = group.querySelector('[data-voice-use="calls"]'); const alert = group.querySelector('[role="alert"]');
         const lines = (() => { if (!alert) return 0; const range = document.createRange(); range.selectNodeContents(alert); const tops = [...range.getClientRects()].filter((one) => one.width > 0).map((one) => one.top).sort((a, b) => a - b); return tops.filter((top, at) => at === 0 || top - tops[at - 1] > 6).length; })();
         return { inUse: row.hasAttribute("data-in-use"), warns: alert?.textContent ?? null, lines, button: row.querySelector(".ui-button")?.textContent.trim() ?? null,
           takoRow: document.querySelector('[data-voice-agent="tako"]').textContent, removeButtons: document.querySelectorAll("[data-voice-agent-remove]").length }; })()`;
       const PLACES = `(() => { const scroll = document.querySelector("[data-settings-scroll]");
         const place = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scroll.scrollTop, r.right, r.bottom + scroll.scrollTop]; };
         const words = (el) => { const range = document.createRange(); range.selectNodeContents(el); return place(range); };
-        const calls = document.querySelector('[data-voice-use="calls"]'), dictation = document.querySelector('[data-voice-use="dictation"]');
-        return { "the Calls row": place(calls), "the word Calls": words(calls.firstElementChild.firstElementChild), "the Calls row's button": place(calls.querySelector(".ui-button")),
-          "the Dictation row": place(dictation), "the Dictation row's button": place(dictation.querySelector(".ui-button")),
+        const group = (kind) => document.querySelector('[data-settings-block="voice-use-' + kind + '"]');
+        const calls = group("calls"), dictation = group("dictation");
+        return { "the Calls heading": place(calls.querySelector("[data-settings-group-head]")), "the word Calls": words(calls.querySelector("[data-settings-heading]")), "the Calls button": place(calls.querySelector(".ui-button")),
+          ...Object.fromEntries([...calls.querySelectorAll("[data-setting-row]")].map((row) => ["the row " + row.querySelector("[data-row-title]").textContent, place(row)])),
+          "the Dictation heading": place(dictation.querySelector("[data-settings-group-head]")), "the Dictation button": place(dictation.querySelector(".ui-button")),
           ...Object.fromEntries([...document.querySelectorAll("[data-voice-agent]")].flatMap((row) => { const name = row.querySelector("[role=radio]").firstElementChild; return [["the radio of " + name.textContent, place(row.firstElementChild)], ["the name " + name.textContent, words(name)]]; })) }; })()`;
       type Places = Record<string, [number, number, number, number]>;
       const places: Record<string, Places> = {};
@@ -551,9 +579,9 @@ try {
       await delay(500);
       await look("in use", "steady-2-in-use");
       for (const [count, id] of Object.entries(reasons)) {
-        const before = await page.evaluate(`document.querySelector('[data-voice-use="calls"] [role="alert"]')?.textContent ?? ""`);
+        const before = await page.evaluate(`document.querySelector('[data-settings-block="voice-use-calls"] [role="alert"]')?.textContent ?? ""`);
         await point(`[data-voice-agent="${id}"] [role="radio"]`);
-        await page.until(`(document.querySelector('[data-voice-use="calls"] [role="alert"]')?.textContent ?? "") !== ${JSON.stringify(before)}`, 30_000);
+        await page.until(`(document.querySelector('[data-settings-block="voice-use-calls"] [role="alert"]')?.textContent ?? "") !== ${JSON.stringify(before)}`, 30_000);
         await delay(500);
         await look(`${count} reason${count === "one" ? "" : "s"}`, `steady-3-${count}`);
       }
@@ -584,6 +612,273 @@ try {
       await delay(500);
       gone.afterChoosingElevenLabs = { picker: await picker(), agentsNamedTako: agentsNamedTako(), trouble: await page.evaluate(`document.querySelector("[data-voice-calls-trouble]")?.textContent ?? null`) };
       await save("gone-4-calls-picker-made-it-again", PAGE);
+    }
+
+    if (wanted("options")) {
+      const places: Record<string, Record<string, number[]>> = report.optionsPlaces = {};
+      const said: Record<string, unknown> = report.optionsSaid = {};
+      const PLACES = `(() => { const scroll = document.querySelector("[data-settings-scroll]"); const scrolled = scroll ? scroll.scrollTop : 0;
+        const place = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrolled, r.right, r.bottom + scrolled].map((edge) => Math.round(edge * 100) / 100); };
+        const shown = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length && !el.closest('[role="listbox"]'));
+        const out = {};
+        const put = (name, el) => { let key = name; for (let again = 2; key in out; again++) key = name + " #" + again; out[key] = place(el); };
+        for (const row of shown("[data-setting-row]")) put("row: " + row.querySelector("[data-row-title]").textContent, row);
+        for (const head of shown("[data-settings-group-head]")) put("heading: " + (head.querySelector("[data-settings-heading]")?.textContent ?? ""), head);
+        for (const select of shown("[data-settings-select]")) put("select: " + select.getAttribute("data-settings-select"), select);
+        for (const service of shown("[data-voice-service], [data-voice-add]")) put("service row: " + (service.getAttribute("data-voice-service") ?? "add"), service);
+        for (const agent of shown("[data-voice-agent]")) put("agent row: " + agent.querySelector("[role=radio]").firstElementChild.textContent, agent);
+        for (const button of shown(".ui-button")) {
+          const head = button.closest("[data-settings-group-head]"), row = button.closest("[data-setting-row]");
+          if (head) put("button of heading: " + head.querySelector("[data-settings-heading]").textContent, button);
+          else if (row && !button.hasAttribute("data-voice-models-again")) put("button of row: " + row.querySelector("[data-row-title]").textContent, button);
+          else put("button: " + button.textContent.trim(), button);
+        }
+        return out; })()`;
+      const look = async (state: string, picture: string) => {
+        await page.evaluate(`(() => { const scroll = document.querySelector("[data-settings-scroll]"); if (scroll) scroll.scrollTop = 0; })()`);
+        await delay(250);
+        places[state] = await measure(PLACES);
+        await save(picture);
+      };
+      const good = STAND_IN_KEYS.good;
+      const saved = async () => (await api("GET", "/api/config")).voice as VoiceSettings;
+      const toVoice = async () => { await open("settings", '[data-settings-select="voice-pause"]', "server"); await delay(600); };
+      const toService = async (id: string) => {
+        await toVoice();
+        await point(`[data-voice-service="${id}"]`);
+        await page.until(`Boolean(document.querySelector('[data-voice-page="${id}"] ~ [data-settings-block^="voice-use"] [data-voice-use]'))`, 30_000);
+        await delay(1200);
+      };
+      const select = (name: string) => `[data-settings-select="${name}"]`;
+      const selectSays = (name: string): Promise<string | null> => page.evaluate(`document.querySelector(${JSON.stringify(select(name))})?.textContent ?? null`);
+      const rowSays = (title: string): Promise<string | null> => page.evaluate(`[...document.querySelectorAll("[data-setting-row]")].find((row) => row.getClientRects().length && row.querySelector("[data-row-title]").textContent === ${JSON.stringify(title)})?.querySelector("[data-row-hint]")?.textContent ?? null`);
+      const OPTION = '[role="listbox"]:not([inert]) [role="option"]';
+      const pick = async (name: string, label: string) => { await point(select(name)); await point(OPTION, label); await delay(500); };
+      const typed = async (text: string) => { await page.send("Input.insertText", { text }); await delay(250); };
+      const key = async (name: string, code: number, more: object = {}) => {
+        for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: name, code: name, windowsVirtualKeyCode: code, ...more });
+        await delay(200);
+      };
+      const clearTyped = async () => {
+        await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2, commands: ["selectAll"] });
+        await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "a", code: "KeyA", windowsVirtualKeyCode: 65, modifiers: 2 });
+        await key("Backspace", 8);
+      };
+      const LIST = `(() => { const list = document.querySelector('[role="listbox"]:not([inert])'); const edge = list.getBoundingClientRect();
+        return { list: box(list), longerThanItShows: list.scrollHeight > list.clientHeight, scrollbar: getComputedStyle(list).scrollbarWidth, searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length,
+          headings: [...list.querySelectorAll("[data-select-heading]")].map((heading) => ({ says: [...heading.children].map((part) => part.textContent).join(" | "), fromTheListsBottom: edge.bottom - heading.getBoundingClientRect().bottom })),
+          options: [...list.querySelectorAll('[role="option"]')].map((option) => ({ says: option.textContent, ticked: option.getAttribute("aria-selected") === "true" })) }; })()`;
+
+      await api("PUT", "/api/config", { tts: { deepgramKey: good } });
+      await toService("deepgram");
+      await look("deepgram, dictation not in use", "options-01a-deepgram-dictation-not-in-use");
+      await point('[data-voice-use="dictation"] .ui-button', "Use for dictation");
+      await page.until(`document.querySelector('[data-voice-use="dictation"]').hasAttribute("data-in-use")`, 15_000);
+      await look("deepgram, as saved", "options-01-deepgram-page");
+      await point(select("voice-model-answering"));
+      said.deepgramAnsweringList = await measure(LIST);
+      await look("deepgram, answering list open", "options-02-deepgram-answering-list-open");
+      await page.evaluate(`document.querySelector('[role="listbox"]:not([inert])').scrollTop = 99999`);
+      await delay(400);
+      said.deepgramAnsweringListAtItsEnd = await measure(LIST);
+      await save("options-02b-deepgram-answering-list-at-its-end");
+      await point(OPTION, "GPT-4o Mini");
+      said.modelPicked = { rowShows: await selectSays("voice-model-answering"), saved: (await saved()).models };
+      await look("deepgram, another model picked", "options-01b-deepgram-another-model-picked");
+      await pick("voice-model-hearing", "Nova-2 General");
+      said.hearingPicked = { rowShows: await selectSays("voice-model-hearing"), saved: (await saved()).models };
+      await pick("voice-model-hearing", "Nova-3Recommended");
+      deepgramNoLongerLists.add("gpt-4o-mini");
+      await toService("deepgram");
+      said.dropped = { rowSays: await rowSays("Answering model"), rowShows: await selectSays("voice-model-answering"), saved: (await saved()).models };
+      await look("deepgram, saved model dropped", "options-10-saved-model-no-longer-offered");
+      await pick("voice-model-answering", "Claude Haiku 5.5Recommended");
+      said.pickedAgain = { rowSays: await rowSays("Answering model"), rowShows: await selectSays("voice-model-answering"), saved: (await saved()).models };
+      await look("deepgram, picked again", "options-10b-picked-again");
+      deepgramNoLongerLists.clear();
+
+      await toVoice();
+      await look("voice page, no words", "options-08a-voice-page-no-words-yet");
+      await point("[data-voice-words-edit]");
+      for (const word of ["Nova", "Quill", "Brightwater", "Pell Street", "Kestrel CI"]) await typed(`${word},`);
+      await typed("nightly build");
+      await key("Enter", 13);
+      await typed("Marlow");
+      said.wordsWhileTyping = { saved: (await saved()).words, rowSays: await rowSays("Words to know") };
+      await look("voice page, words being filled in", "options-09-voice-page-words-to-know-being-filled-in");
+      await clearTyped();
+      await point("[data-voice-words-edit]");
+      said.wordsDone = { saved: (await saved()).words, rowSays: await rowSays("Words to know"), count: await page.evaluate(`document.querySelector("[data-voice-words-count]")?.textContent ?? null`) };
+      await look("voice page, Deepgram in use", "options-08-voice-page-shared-settings");
+      await point(select("voice-pause"));
+      await save("options-08d-voice-page-pause-list-open");
+      await point(OPTION, "Long");
+      said.pauseLong = { rowShows: await selectSays("voice-pause"), saved: (await saved()).pause };
+      await pick("voice-pause", "Short");
+      said.pauseShort = { rowShows: await selectSays("voice-pause"), saved: (await saved()).pause };
+      await pick("voice-pause", "Normal");
+
+      await api("PUT", "/api/config", { xai: { key: good } });
+      await toService("xai");
+      await look("grok, not in use", "options-07-grok-xai-page");
+      await toVoice();
+      await pick("voice-calls", "Grok (xAI)");
+      said.grokInUse = { pause: await rowSays("Pause before it answers"), words: await rowSays("Words to know") };
+      await look("voice page, Grok in use, two services", "options-08b-voice-page-note-when-grok-is-in-use");
+      await api("PUT", "/api/config", { openai: { key: good } });
+      await toService("openai");
+      await look("openai, not in use", "options-06-openai-page");
+      await toVoice();
+      await look("voice page, Grok in use", "options-08b2-voice-page-grok-in-use-three-services");
+      await pick("voice-calls", "OpenAI");
+      said.openAiInUse = { pause: await rowSays("Pause before it answers"), words: await rowSays("Words to know") };
+      await look("voice page, OpenAI in use", "options-08c-voice-page-note-when-openai-is-in-use");
+      await pick("voice-calls", "Deepgram");
+      said.deepgramInUse = { pause: await rowSays("Pause before it answers"), words: await rowSays("Words to know") };
+      await look("voice page, Deepgram in use, three services", "options-08e-voice-page-deepgram-in-use-three-services");
+
+      await api("PUT", "/api/config", { tts: { geminiKey: good } });
+      await toService("gemini");
+      await look("gemini, not in use", "options-05-google-gemini-page");
+      await pick("voice-model-answering", "Gemini 4 Live");
+      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 15_000);
+      await look("gemini, in use", "options-05b-google-gemini-in-use");
+      gemini.answerGoodKeyWith(401);
+      await toService("gemini");
+      said.listUnread = { rowSays: await rowSays("Model"), rowShows: await selectSays("voice-model-answering"), saved: (await saved()).models };
+      await look("gemini, list not read", "options-11-model-list-not-read");
+      await point(select("voice-model-answering"));
+      said.listUnreadOffers = await measure(LIST);
+      await save("options-11a-model-list-not-read-list-open");
+      await key("Escape", 27);
+      gemini.answerGoodKeyWith(null);
+      await point("[data-voice-models-again]");
+      await page.until(`!document.querySelector("[data-voice-models-again]")`, 15_000);
+      await delay(400);
+      said.listReadAgain = { rowSays: await rowSays("Model"), rowShows: await selectSays("voice-model-answering") };
+      await look("gemini, list read again", "options-11b-model-list-read-again");
+
+      const frontDesk = addOwnAgent(elevenLabs.account, "Front desk");
+      addOwnAgent(elevenLabs.account, "Booking helper");
+      await api("PUT", "/api/config", { tts: { key: good } });
+      const toElevenLabs = async () => { await toService("elevenlabs"); await page.until(`Boolean(document.querySelector("[data-voice-agent]"))`, 30_000); await delay(800); };
+      const callsFootnote = (): Promise<string | null> => page.evaluate(`document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')?.textContent ?? null`);
+      await toElevenLabs();
+      await look("elevenlabs, key saved", "options-03a-elevenlabs-key-saved");
+      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
+      await delay(600);
+      said.takoAgent = { answering: await selectSays("voice-model-answering"), voice: await selectSays("voice-model-voice"), hearing: await selectSays("voice-model-hearing"), under: await callsFootnote() };
+      await look("elevenlabs, Tako's agent in use", "options-03-elevenlabs-tako-agent");
+      await open("bot", '[data-panel-tab="advanced"]', "server");
+      await point('[data-panel-tab="advanced"]');
+      await page.until(`Boolean(document.querySelector("[data-voice-open]"))`, 30_000);
+      await delay(600);
+      await point("[data-voice-open]");
+      said.voiceList = await measure(`({ voices: [...document.querySelectorAll("[data-voice-grid] [data-voice]")].map((voice) => ({ says: voice.textContent, play: Boolean(voice.querySelector("[aria-pressed]")), emptySeat: Boolean(voice.querySelector("[data-voice-no-sample]")) })), scrollbar: getComputedStyle(document.querySelector("[data-voice-grid]")).scrollbarWidth, searchBoxes: document.querySelectorAll('input[type="search"], [role="searchbox"]').length })`);
+      await save("options-12-voice-picker-list-elevenlabs");
+      await toElevenLabs();
+      await point(`[data-voice-agent="${frontDesk}"] [role="radio"]`);
+      await page.until(`(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')?.textContent ?? "").includes("Front desk")`, 30_000);
+      await delay(600);
+      said.ownAgent = {
+        pickers: await page.evaluate(`JSON.stringify(["answering", "voice", "hearing"].map((use) => document.querySelector('[data-settings-select="voice-model-' + use + '"]')?.textContent ?? null))`).then(JSON.parse),
+        setIn: await page.evaluate(`JSON.stringify([...document.querySelectorAll("[data-voice-model-set-in]")].map((el) => el.textContent))`).then(JSON.parse), under: await callsFootnote(),
+      };
+      await look("elevenlabs, own agent in use", "options-04-elevenlabs-own-agent");
+
+      await toVoice();
+      await point("[data-voice-words-edit]");
+      await typed("x".repeat(51));
+      said.wordTooLong = { rowSays: await rowSays("Words to know"), saved: (await saved()).words.length };
+      await save("options-09b-voice-page-word-over-fifty-letters");
+      await clearTyped();
+      await typed(`${Array.from({ length: 94 }, (_, at) => `place ${at + 1}`).join(",")},`);
+      await typed("one more");
+      await key("Enter", 13);
+      said.listFull = { rowSays: await rowSays("Words to know"), saved: (await saved()).words.length, count: await page.evaluate(`document.querySelector("[data-voice-words-count]")?.textContent ?? null`) };
+      await save("options-09c-voice-page-hundred-words");
+      await clearTyped();
+      await point("[data-voice-words-edit]");
+
+      const staged = async (state: string, picture: string, calls: string, dictation: string, ignores: Record<string, Partial<VoiceServiceStatus["acts"]>> = {}) => {
+        now = scene({ configured: ["deepgram", "openai", "xai", "groq"] });
+        now.local.model = { phase: "ready" };
+        now.services.push({ ...service("deepgram", true, true), id: "local", acts: { pause: false, wordsInCalls: false, wordsInDictation: false } } as unknown as VoiceServiceStatus);
+        for (const [id, acts] of Object.entries(ignores)) Object.assign(found(id)!.acts, acts);
+        now.voice = { ...now.voice, callService: calls, dictationService: dictation, words: ["Nova", "Quill", "Brightwater"] } as VoiceSettings;
+        await open("settings", '[data-settings-select="voice-pause"]');
+        await delay(600);
+        said[state] = { pause: await rowSays("Pause before it answers"), words: await rowSays("Words to know") };
+        await look(state, picture);
+      };
+      await staged("staged, every setting acts", "options-13-staged-every-setting-acts", "deepgram", "deepgram");
+      await staged("staged, the pause has no effect", "options-13a-staged-pause-note", "xai", "deepgram", { xai: { pause: false } });
+      await staged("staged, the words have no effect on calls", "options-13b-staged-words-note-calls", "openai", "deepgram", { openai: { wordsInCalls: false } });
+      await staged("staged, the words have no effect on dictation", "options-13c-staged-words-note-dictation", "deepgram", "groq", { groq: { wordsInDictation: false } });
+      await staged("staged, the words have no effect on either", "options-13d-staged-words-one-note-for-both", "openai", "groq", { openai: { wordsInCalls: false }, groq: { wordsInDictation: false } });
+      await staged("staged, calls with the voice on this computer", "options-13e-staged-this-computer-calls", "local", "deepgram");
+      await staged("staged, calls and dictation on this computer", "options-13f-staged-this-computer-both", "local", "local");
+    }
+
+    if (narrow && wanted("elevenlabs-narrow")) {
+      const { account } = elevenLabs;
+      const widths: Record<string, unknown> = report.elevenLabsRowWidths = {};
+      const WIDTHS = `(() => {
+        const wide = (el) => Math.round(el.getBoundingClientRect().width * 10) / 10;
+        const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size; };
+        const key = document.querySelector("[data-voice-key-saved]"), last = key.querySelector("[data-voice-key-last4]"), keyRow = key.parentElement.getBoundingClientRect();
+        const note = document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]');
+        const sentence = note.querySelector('[role="alert"] span:last-child') ?? note.firstElementChild;
+        return {
+          window: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth,
+          key: { row: wide(key.parentElement), lastFour: last.textContent, lastFourInsideTheRow: last.getBoundingClientRect().width > 0 && last.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 && key.getBoundingClientRect().right <= keyRow.right },
+          headings: [...document.querySelectorAll("[data-settings-heading]")].map((heading) => ({ heading: heading.textContent, lines: lines(heading) })),
+          underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
+          modelRows: [...document.querySelectorAll('[data-settings-block^="voice-use"] [data-setting-row]')].map((row) => ({ row: row.querySelector("[data-row-title]").textContent, width: wide(row), text: wide(row.querySelector("[data-row-title]").parentElement) })),
+          agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector(".ui-button");
+            return { agent: text.firstElementChild.textContent, row: wide(row), text: wide(text), lines: Math.round(text.getBoundingClientRect().height / 18), ...(button ? { button: button.textContent.trim(), buttonUnderTheText: button.getBoundingClientRect().top >= text.getBoundingClientRect().bottom } : {}) }; }),
+        }; })()`;
+      const toElevenLabs = async () => {
+        await open("settings", '[data-settings-select="voice-pause"]', "server");
+        await point('[data-voice-service="elevenlabs"]');
+        await page.until(`Boolean(document.querySelector("[data-voice-agent]"))`, 30_000);
+        await delay(1200);
+      };
+      const look = async (state: string) => {
+        widths[state] = await measure(WIDTHS);
+        await save(`phone-${flags.width}-elevenlabs-${state}`);
+        await page.evaluate(`document.querySelector("[data-settings-scroll], .settings-pane")?.scrollTo?.(0, 99999); window.scrollTo(0, 99999); for (const el of document.querySelectorAll("*")) if (el.scrollHeight > el.clientHeight + 40 && getComputedStyle(el).overflowY !== "visible") el.scrollTop = 99999;`);
+        await delay(400);
+        await save(`phone-${flags.width}-elevenlabs-${state}-lower-part`);
+      };
+      const faulty = addOwnAgent(account, "Old line");
+      const old = account.agents.get(faulty)!, mayBeSet = old.platform_settings.overrides.conversation_config_override;
+      old.platform_settings.auth.enable_auth = false;
+      mayBeSet.tts.voice_id = mayBeSet.agent.prompt.prompt = false;
+      account.tools.set(old.conversation_config.agent.prompt.tool_ids[0], { tool_config: { type: "client", name: "look_up", expects_response: true } });
+      old.conversation_config.tts.agent_output_audio_format = "ulaw_8000";
+      const frontDesk = addOwnAgent(account, "Front desk");
+      await api("PUT", "/api/config", { tts: { key: STAND_IN_KEYS.good } });
+      await toElevenLabs();
+      await look("1-not-used");
+      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
+      await delay(800);
+      await look("2-used");
+      account.agents.delete([...account.agents].find(([, agent]) => agent.name === "Tako")![0]);
+      await toElevenLabs();
+      await look("3-agent-gone");
+      const pickAgent = async (id: string, shows: string) => {
+        await point(`[data-voice-agent="${id}"] [role="radio"]`);
+        await page.until(`(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')?.textContent ?? "").includes(${JSON.stringify(shows)})`, 30_000);
+        await delay(800);
+      };
+      await pickAgent(frontDesk, "Front desk");
+      await look("4-own-agent");
+      await pickAgent(faulty, "Old line");
+      await look("5-own-agent-with-five-faults");
     }
 
     if (wanted("microphone")) {
@@ -630,13 +925,42 @@ try {
       for (const { what, px } of movesFrom("key saved", state)) wrong.push(`from key saved to ${state}, ${what} moved ${px} px`);
     }
     report.callsRowMovesWithMoreReasons = Object.fromEntries(["three", "four", "five"].map((count) => [count, { lines: saidOf[`${count} reasons`].lines, moved: movesFrom("key saved", `${count} reasons`) }]));
-    if (saidOf["one reason"].lines !== 1 || saidOf["two reasons"].lines !== 2) wrong.push(`the sentence takes ${saidOf["one reason"].lines} line(s) with one reason and ${saidOf["two reasons"].lines} with two, so the two-line case was not measured`);
+    for (const count of ["three", "four", "five"]) for (const { what, px } of movesFrom("key saved", `${count} reasons`)) wrong.push(`from key saved to ${count} reasons, ${what} moved ${px} px`);
     if (saidOf["two reasons"].warns !== "“Front desk” can't take calls yet: it is public and has no tool that hands a job to your bot.") wrong.push(`sentence 84 reads: ${saidOf["two reasons"].warns}`);
     const gonePage = saidOf["Tako's agent gone"], again = saidOf["Tako's agent made again"];
     if (gone.picker !== "Not set") wrong.push(`with Tako's agent deleted at ElevenLabs itself, the Calls picker says "${gone.picker}"`);
     if (gonePage.removeButtons || gonePage.button !== "Set up again" || gonePage.warns !== "The agent “Tako” is no longer in your ElevenLabs account.") wrong.push(`with Tako's agent deleted at ElevenLabs itself, its page shows ${JSON.stringify(gonePage)}`);
     if (gone.afterChoosingTako.agentsNamedTako !== 1 || !again.inUse || again.removeButtons !== 1) wrong.push(`choosing “Tako (made for you)” did not make the agent again: ${JSON.stringify({ ...gone.afterChoosingTako, ...again })}`);
     if (gone.pickerSecondTime !== "Not set" || gone.afterChoosingElevenLabs.picker !== "ElevenLabs" || gone.afterChoosingElevenLabs.agentsNamedTako !== 1) wrong.push(`choosing ElevenLabs in the Calls picker did not make the agent again: ${JSON.stringify(gone)}`);
+  }
+  const optionsPlaces = report.optionsPlaces as Record<string, Record<string, number[]>> | undefined;
+  if (optionsPlaces) {
+    const WORDS_ROW = "row: Words to know";
+    const moved = (from: string, to: string, underTheWordsBox = false) => Object.entries(optionsPlaces[from]!).flatMap(([what, was]) => {
+      const now = optionsPlaces[to]![what];
+      if (!now) return [];
+      if (underTheWordsBox && was[1]! > optionsPlaces[from]![WORDS_ROW]![1]!) return [];
+      const edges = what.startsWith("select:") ? [1, 2, 3] : underTheWordsBox && what === WORDS_ROW ? [0, 1, 2] : [0, 1, 2, 3];
+      const px = Math.max(...edges.map((edge) => Math.abs(now[edge]! - was[edge]!)));
+      return px < 0.01 ? [] : [{ what, px }];
+    });
+    const pairs: Array<[string, string, boolean?]> = [
+      ["deepgram, dictation not in use", "deepgram, as saved"], ["deepgram, as saved", "deepgram, answering list open"], ["deepgram, as saved", "deepgram, another model picked"],
+      ["deepgram, as saved", "deepgram, saved model dropped"], ["deepgram, as saved", "deepgram, picked again"],
+      ["voice page, no words", "voice page, Deepgram in use"], ["voice page, Deepgram in use", "voice page, words being filled in", true],
+      ["voice page, Grok in use", "voice page, OpenAI in use"], ["voice page, Grok in use", "voice page, Deepgram in use, three services"],
+      ...["the pause has no effect", "the words have no effect on calls", "the words have no effect on dictation", "the words have no effect on either", "calls with the voice on this computer", "calls and dictation on this computer"]
+        .map((state): [string, string] => ["staged, every setting acts", `staged, ${state}`]),
+      ["gemini, not in use", "gemini, in use"], ["gemini, in use", "gemini, list not read"], ["gemini, in use", "gemini, list read again"],
+      ["elevenlabs, key saved", "elevenlabs, Tako's agent in use"], ["elevenlabs, Tako's agent in use", "elevenlabs, own agent in use"],
+    ];
+    const moves: Record<string, unknown> = {};
+    report.optionsMoves = moves;
+    for (const [from, to, underTheWordsBox] of pairs) {
+      const compared = Object.keys(optionsPlaces[from]!).filter((what) => what in optionsPlaces[to]!).length;
+      moves[`${from} -> ${to}`] = { compared, moved: moved(from, to, underTheWordsBox) };
+      if (!narrow) for (const { what, px } of moved(from, to, underTheWordsBox)) wrong.push(`from "${from}" to "${to}", ${what} moved ${px} px`);
+    }
   }
   const outside = report.outsideAddressesTried as string[];
   if (outside.length) wrong.push(`the server tried to reach ${outside.join(", ")}`);

@@ -26,8 +26,9 @@ export function computerPermissions(dataDir: string) {
       const { bots, chats } = read();
       if (bots[bot] === "never") return "never";
       const said = chats[chat]?.bot === bot ? chats[chat] : undefined;
-      if (said?.stopped) return said.stopped.turn === turn ? { stopped: said.stopped.why } : "ask";
-      return said || bots[bot] === "always" ? null : "ask";
+      if (said?.stopped?.turn === turn) return { stopped: said.stopped.why };
+      const allowedInChat = said !== undefined && !said.stopped;
+      return allowedInChat || bots[bot] === "always" ? null : "ask";
     },
     allow(bot: string, chat: string, answer: Exclude<ComputerAnswer, "deny">): void {
       const { bots, chats } = read();

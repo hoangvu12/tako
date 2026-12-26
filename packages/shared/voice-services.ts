@@ -32,6 +32,53 @@ export interface Voice {
   sampleUrl?: string;
 }
 
+/** "answering": talks with the person on a call. "voice": speaks for it, where the service keeps the two apart. "hearing": writes down a dictation. */
+export const MODEL_USES = ["answering", "voice", "hearing"] as const;
+export type ModelUse = (typeof MODEL_USES)[number];
+
+/** The model picked for each use of each service; one that is absent is the recommended one. */
+export type ModelChoices = Partial<Record<VoiceServiceId, Partial<Record<ModelUse, string>>>>;
+
+export interface VoiceModel {
+  id: string;
+  name: string;
+  /** Only where the service bills its models in groups. */
+  price?: { group: string; usdPerMinute: number };
+}
+
+/** The answer to GET /api/voice/services/:id/models/:use. */
+export type VoiceModels =
+  | {
+    /** The recommended one first. When `trouble` is there, only the recommended one and the picked one. */
+    models: readonly VoiceModel[];
+    recommended: string;
+    /** What the person picked; null while they go with the recommended one. */
+    picked: string | null;
+    /** What the next call or dictation uses. */
+    inUse: string;
+    /** The picked model is no longer in the service's list, so the recommended one is used until the person picks again. */
+    dropped?: true;
+    /** Why the service's own list could not be read; the picked model stays in use. */
+    trouble?: "key" | "network" | "service";
+  }
+  /** Calls go to an ElevenLabs agent of the person's own, and its models are set there. */
+  | { setInAgent: ElevenLabsAgent };
+
+/** A model its service would not start with. The pick stays saved; `{ models: { [service]: { [use]: null } } }` goes back to the recommended one. */
+export interface RefusedModel {
+  service: VoiceServiceId;
+  use: ModelUse;
+  id: string;
+  name: string;
+}
+
+/** How long a call waits before it answers a person who paused. */
+export const PAUSE_STEPS = ["patient", "normal", "eager"] as const;
+export type PauseStep = (typeof PAUSE_STEPS)[number];
+
+export const MOST_WORDS_TO_KNOW = 100;
+export const LONGEST_WORD_TO_KNOW = 50;
+
 /** What GET /api/config and PATCH /api/voice/settings say about calls and dictation. Never a key. */
 export interface VoiceSettings {
   /** null while no service has a key and none was picked. */
@@ -40,6 +87,10 @@ export interface VoiceSettings {
   language: string;
   readTypedReplies: boolean;
   idleMinutes: number;
+  models: ModelChoices;
+  pause: PauseStep;
+  /** Names and words to hear right, the most important first. */
+  words: readonly string[];
   ownServerUrl: string;
   ownServerModel: string;
 }
@@ -54,6 +105,10 @@ export interface VoiceServiceStatus {
   last4?: string;
   speeds?: SpeedChoice;
   languages?: readonly string[] | "auto";
+  /** The uses a model can be picked for. */
+  models: readonly ModelUse[];
+  /** Where the settings for every service act with this one, as it is set up now. */
+  acts: { pause: boolean; wordsInCalls: boolean; wordsInDictation: boolean };
 }
 
 export type KeyVerdict =
@@ -86,7 +141,7 @@ export interface ElevenLabsAgentState {
   agent: (ElevenLabsAgent & { whose: "tako" | "own" }) | null;
   /** Whether that agent can take a call now. */
   check?: ElevenLabsAgentCheck;
-  /** Tako made the agent in use before it knew every language or voice model of today; choosing it again makes it anew. */
+  /** Tako made the agent in use before it knew every language of today; choosing it again makes it anew. */
   outdated?: true;
   /** Whether Tako made an agent that ElevenLabs has not said is gone, used or not: it can be removed. */
   takoAgent: boolean;
