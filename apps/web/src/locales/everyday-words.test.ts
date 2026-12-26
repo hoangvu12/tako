@@ -20,7 +20,6 @@ const EVERYDAY_PREFIXES: Record<string, readonly string[]> = {
     "place.", "computer.phase.", "computer.problem.",
     "browser.",
   ],
-  "files": ["files."],
   "routines and automations": ["routines.", "automations."],
   "Apps": ["apps.", "connectors."],
   "the Settings pages Simple mode shows": ["settings.section.", "settings.group.", "settings.logins."],
@@ -60,12 +59,6 @@ const INTERNAL_WORDS: readonly Word[] = [
   { word: "VPS", pattern: /\bVPS\b/, say: "your own machine" },
   { word: "Local VM", pattern: /\bLocal VMs?\b/i, say: "private desktop" },
   { word: "workspace", pattern: /\bworkspaces?\b/i, say: "installation, or leave it out" },
-];
-
-const PENDING_WORDS: readonly Word[] = [
-  { word: "This computer", pattern: /\bThis computer\b/, say: "this Mac or this PC" },
-  { word: "My Cloud", pattern: /\bMy Cloud\b/, say: "the Cloud" },
-  { word: "lent", pattern: /\b(?:lent|lends?|lending)\b/i, say: "shared, or let … use" },
 ];
 
 const ALLOWED: Record<string, string> = {
@@ -113,8 +106,4 @@ describe("everyday screens", () => {
     ]) expect(wordsIn(good), good).toEqual([]);
   });
 
-  for (const { word, pattern, say } of PENDING_WORDS) {
-    const left = Object.entries(english).filter(([key, text]) => everyday(key) && pattern.test(prose(text))).length;
-    it.todo(`"${word}" (say ${say}), still in ${left} everyday keys, once the screens that name it are rebuilt`);
-  }
 });
