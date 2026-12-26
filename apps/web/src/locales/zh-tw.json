@@ -4086,7 +4086,7 @@
   "call.trouble.micRefused": "Tako 的麥克風權限已關閉。",
   "call.trouble.openWindowsSettings": "開啟 Windows 設定",
   "call.trouble.micMissing": "找不到麥克風。請連接一個以繼續通話。",
-  "call.trouble.allowance": "你的 {service} 免費額度已用完。",
+  "call.trouble.allowance": "你的 {service} 額度已用完。",
   "call.trouble.pickAnother": "選擇其他服務",
   "call.trouble.service": "{service} 出了問題。請重新撥打。",
   "call.trouble.theService": "語音服務",

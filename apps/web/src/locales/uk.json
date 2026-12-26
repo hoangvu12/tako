@@ -2888,7 +2888,7 @@
   "call.trouble.micRefused": "Доступ до мікрофона для Tako вимкнено.",
   "call.trouble.openWindowsSettings": "Відкрити налаштування Windows",
   "call.trouble.micMissing": "Мікрофон не знайдено. Під'єднай його, щоб говорити далі.",
-  "call.trouble.allowance": "Безкоштовний баланс {service} вичерпано.",
+  "call.trouble.allowance": "Баланс {service} вичерпано.",
   "call.trouble.pickAnother": "Вибрати інший сервіс",
   "call.trouble.service": "{service}: сталася проблема. Спробуй подзвонити ще раз.",
   "call.trouble.theService": "Голосовий сервіс",

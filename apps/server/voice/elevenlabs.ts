@@ -18,6 +18,9 @@ const STILL_HERE_MS = 5_000;
 /** No more sound by then: an agent need not say when its turn is over. */
 const TURN_OVER_MS = 1_200;
 const TALKING = 0.7;
+/** ElevenLabs' code for an agent it does not connect; an account without credits gets it too (seen 2026-12-26, in no docs). */
+const AGENT_NOT_AVAILABLE = 3000;
+const CREDITS_ANSWER_MS = 5_000;
 const QUIET_MS = 1_500;
 
 export interface ElevenLabsOptions {
@@ -228,6 +231,16 @@ async function checkKey(apiUrl: string, key: string, signal: AbortSignal): Promi
   }));
 }
 
+async function creditsAreSpent(apiUrl: string, key: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch(`${apiUrl}/user/subscription`, { headers: { "xi-api-key": key }, redirect: "error", signal: AbortSignal.any([signal, AbortSignal.timeout(CREDITS_ANSWER_MS)]) });
+    const { character_count: used, character_limit: limit } = await response.json() as { character_count?: number; character_limit?: number };
+    return used !== undefined && limit !== undefined && used >= limit;
+  } catch {
+    return false;
+  }
+}
+
 async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promise<readonly Voice[]> {
   try {
     return (await listVoices(key, apiUrl)).map(({ id, label, description }) => ({ id, name: label, ...(description ? { line: description } : {}) }));
@@ -259,12 +272,16 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
       });
       if (facts.needs.length) throw new CallRefused("service", `agent lacks ${facts.needs.join(", ")}`);
       const first = JSON.stringify(firstMessage(input, used.whose, facts));
+      let notAvailable = false;
       return openSocket({
         // Security: the address is signed and lets anyone who has it into this call, so it never reaches a log.
         url: address,
         signal,
         log,
-        closedBy,
+        closedBy: (code, reason) => {
+          notAvailable = code === AGENT_NOT_AVAILABLE;
+          return closedBy(code, reason);
+        },
         line: {
           greet: (ws) => ws.send(first),
           onMessage: (data, _binary, ws) => {
@@ -279,6 +296,10 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
             };
           },
         },
+      }).catch(async (error: unknown) => {
+        if (!notAvailable || !await creditsAreSpent(apiUrl, input.key, signal)) throw error;
+        log("refused allowance no credits left");
+        throw new CallRefused("allowance", "no credits left");
       });
     },
   };

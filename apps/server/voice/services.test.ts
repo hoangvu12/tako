@@ -328,6 +328,16 @@ describe("what one service does on its own", () => {
     await sees(talk).toEqual(["person: hello", "voice: Hello there."]);
   });
 
+  it.each([
+    ["no credits are left", "allowance", { credits: { character_count: 64_469, character_limit: 64_469 } }],
+    ["credits remain", "service", { agentsAvailable: false }],
+    ["the key may not read the credits", "service", { agentsAvailable: false, credits: "key-may-not-read-them" }],
+  ] as const)("when ElevenLabs does not connect the agent and %s, the call is refused with %s", async (_when, why, account) => {
+    const { standIn, service } = await elevenLabsWithItsAgent();
+    Object.assign(standIn.account, account);
+    await expect(service.open(asked(service), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ name: "CallRefused", why });
+  });
+
   it("ElevenLabs starts no call through an own agent that lost the tool for jobs", async () => {
     const standIn = await using(startElevenLabsStandIn());
     const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", "job-tool"), setsSpeed: true });

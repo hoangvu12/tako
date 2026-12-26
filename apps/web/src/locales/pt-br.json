@@ -3720,7 +3720,7 @@
   "call.trouble.micRefused": "O acesso ao microfone está desativado para o Tako.",
   "call.trouble.openWindowsSettings": "Abrir as configurações do Windows",
   "call.trouble.micMissing": "Nenhum microfone encontrado. Conecte um para continuar falando.",
-  "call.trouble.allowance": "Seu crédito gratuito do {service} acabou.",
+  "call.trouble.allowance": "Seu crédito do {service} acabou.",
   "call.trouble.pickAnother": "Escolher outro serviço",
   "call.trouble.service": "{service} teve um problema. Tente a chamada de novo.",
   "call.trouble.theService": "O serviço de voz",

@@ -6632,7 +6632,7 @@
   "call.trouble.micRefused": "Der Mikrofonzugriff ist für Tako deaktiviert.",
   "call.trouble.openWindowsSettings": "Windows-Einstellungen öffnen",
   "call.trouble.micMissing": "Kein Mikrofon gefunden. Schließ eines an, um weiterzusprechen.",
-  "call.trouble.allowance": "Dein kostenloses Guthaben bei {service} ist aufgebraucht.",
+  "call.trouble.allowance": "Dein Guthaben bei {service} ist aufgebraucht.",
   "call.trouble.pickAnother": "Anderen Dienst wählen",
   "call.trouble.service": "{service} hatte ein Problem. Versuch den Anruf noch einmal.",
   "call.trouble.theService": "Der Sprachdienst",

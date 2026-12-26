@@ -3793,7 +3793,7 @@
   "call.trouble.micRefused": "Dostęp do mikrofonu jest wyłączony dla Tako.",
   "call.trouble.openWindowsSettings": "Otwórz ustawienia Windows",
   "call.trouble.micMissing": "Nie znaleziono mikrofonu. Podłącz go, aby mówić dalej.",
-  "call.trouble.allowance": "Twoje darmowe środki w {service} się skończyły.",
+  "call.trouble.allowance": "Twoje środki w {service} się skończyły.",
   "call.trouble.pickAnother": "Wybierz inną usługę",
   "call.trouble.service": "{service}: wystąpił problem. Zadzwoń jeszcze raz.",
   "call.trouble.theService": "Usługa głosowa",

@@ -3274,7 +3274,7 @@
   "call.trouble.micRefused": "Quyền dùng micrô đang tắt đối với Tako.",
   "call.trouble.openWindowsSettings": "Mở cài đặt Windows",
   "call.trouble.micMissing": "Không tìm thấy micrô. Hãy kết nối một micrô để nói tiếp.",
-  "call.trouble.allowance": "Bạn đã dùng hết tín dụng {service} miễn phí.",
+  "call.trouble.allowance": "Bạn đã dùng hết tín dụng {service}.",
   "call.trouble.pickAnother": "Chọn dịch vụ khác",
   "call.trouble.service": "{service} gặp sự cố. Hãy thử gọi lại.",
   "call.trouble.theService": "Dịch vụ giọng nói",

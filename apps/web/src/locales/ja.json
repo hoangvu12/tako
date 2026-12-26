@@ -3805,7 +3805,7 @@
   "call.trouble.micRefused": "Tako のマイクへのアクセスがオフになっています。",
   "call.trouble.openWindowsSettings": "Windows の設定を開く",
   "call.trouble.micMissing": "マイクが見つかりません。話を続けるにはマイクを接続してください。",
-  "call.trouble.allowance": "{service} の無料クレジットを使い切りました。",
+  "call.trouble.allowance": "{service} のクレジットを使い切りました。",
   "call.trouble.pickAnother": "別のサービスを選ぶ",
   "call.trouble.service": "{service} で問題が起きました。もう一度電話してください。",
   "call.trouble.theService": "音声サービス",

@@ -2661,7 +2661,7 @@
   "call.trouble.micRefused": "Tako के लिए माइक्रोफ़ोन की अनुमति बंद है.",
   "call.trouble.openWindowsSettings": "Windows सेटिंग खोलें",
   "call.trouble.micMissing": "कोई माइक्रोफ़ोन नहीं मिला. बात जारी रखने के लिए एक जोड़ें.",
-  "call.trouble.allowance": "आपका मुफ़्त {service} क्रेडिट खत्म हो गया.",
+  "call.trouble.allowance": "आपका {service} क्रेडिट खत्म हो गया.",
   "call.trouble.pickAnother": "दूसरी सेवा चुनें",
   "call.trouble.service": "{service} में समस्या हुई. फिर से कॉल करें.",
   "call.trouble.theService": "आवाज़ सेवा",
