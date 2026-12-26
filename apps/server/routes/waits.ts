@@ -17,8 +17,6 @@ const EVERY_CHAT = "/api/internal/waits/all";
 export const WAIT_MESSAGES = {
   notYours: "This conversation is not yours.",
   notPerson: "Only the person can set up or stop a wait, in their own chat with you; work handed to you by a bot, a routine or an outside event cannot.",
-  guest: "File and program waits are only for the owner of this computer. Use url_contains, url_missing or bot_idle.",
-  guestFollowUp: "Guests can be told when something happens, but can't set a follow-up. Make the wait without follow_up.",
   otherComputer: "You work on another computer this turn (a cloud desktop), and file and program waits look at the one Tako runs on. Use url_contains, url_missing or bot_idle.",
   noPeer: "No bot you can reach goes by that name. Use a name or id from list_bots.",
   self: "You cannot wait for yourself to finish. Tell the person yourself when you are done.",
@@ -149,16 +147,15 @@ function timeOf(at: unknown, minutes: unknown, now: number): number | string {
 }
 
 export function waitSourceRefusal(turn: {
-  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean; guest: boolean;
+  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean;
 }): string | null {
   if (!turn.owned) return WAIT_MESSAGES.notYours;
-  if (turn.depth > 0 || turn.handedOff || turn.routineRun || turn.outsideDriven || !(turn.personStarted || turn.guest)) return WAIT_MESSAGES.notPerson;
+  if (turn.depth > 0 || turn.handedOff || turn.routineRun || turn.outsideDriven || !turn.personStarted) return WAIT_MESSAGES.notPerson;
   return null;
 }
 
-export function hostWaitRefusal(turn: { guest: boolean; place: Surface | null }): string | null {
-  if (turn.guest) return WAIT_MESSAGES.guest;
-  if (turn.place === "cloud") return WAIT_MESSAGES.otherComputer;
+export function hostWaitRefusal(place: Surface | null): string | null {
+  if (place === "cloud") return WAIT_MESSAGES.otherComputer;
   return null;
 }
 
@@ -183,8 +180,6 @@ export interface WaitRouteContext {
   readBody: () => Promise<unknown>;
   sourceRefusal: () => string | null;
   hostRefusal: () => string | null;
-  /** A Cloud guest's turn: its follow-up would run later as the owner's, so a guest's wait only tells. */
-  guest: () => boolean;
   peer: (nameOrId: string) => { id: string; name: string } | "self" | null;
   /** A follow-up would work in this chat, as any turn here does; else its run works apart. */
   followUpHere?: () => boolean;
@@ -224,7 +219,6 @@ export function createWaitRoutes(deps: { waits: Pick<WaitManager, "create" | "li
     const parsed = parseWaitRequest(body, home());
     if (!parsed.ok) return void json(res, 400, { error: parsed.error });
     const { request } = parsed;
-    if (request.followUp && ctx.guest()) return void json(res, 403, { error: WAIT_MESSAGES.guestFollowUp });
     if (request.kind.startsWith("file_") || request.kind.startsWith("process_")) {
       const away = ctx.hostRefusal();
       if (away) return void json(res, 403, { error: away });

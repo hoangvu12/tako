@@ -5,7 +5,7 @@ import type { ComputerAtWork } from "@/hooks/use-computer-card";
 import { usePictureFlight } from "@/hooks/use-picture-flight";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { canWatchScreens, useThisDeviceId } from "@/lib/devices";
+import { useIsThisPc } from "@/lib/devices";
 import { motionReduced } from "@/lib/ghost-exit";
 import { usePageVisible } from "@/lib/page-visible";
 import { Monitor } from "../icons";
@@ -25,9 +25,8 @@ function workTitle({ device, surface }: ComputerAtWork, isThisPc: boolean): stri
 
 export function useWorkInView(work: ComputerAtWork): Pick<ComputerAtWork, "opens" | "liveIsShown"> & { title: string } {
   const { device, opens, liveIsShown } = work;
-  const thisDevice = useThisDeviceId();
-  const isThisPc = canWatchScreens() && device !== null && device.deviceId === thisDevice;
-  const isScreenInFront = isThisPc && device.watch !== "tab";
+  const isThisPc = useIsThisPc(device?.deviceId);
+  const isScreenInFront = isThisPc && device?.watch !== "tab";
   return { title: workTitle(work, isThisPc), ...(isScreenInFront ? { opens: undefined, liveIsShown: false } : { opens, liveIsShown }) };
 }
 

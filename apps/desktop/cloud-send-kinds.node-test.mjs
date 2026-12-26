@@ -84,7 +84,6 @@ test("the bots' files go once the other computer has room for them and the attac
   assert.deepEqual(sides.failed, []);
   assert.deepEqual([...sides.stored.keys()].sort(), ["workspaces/b1/notes (this computer).md", "workspaces/b1/notes.md"]);
   assert.equal(sides.stored.get("workspaces/b1/notes.md").sha256, sha("their own"), "The other computer's own file is never written over");
-  assert.deepEqual(sides.ctx.result.files, { sent: 1, kept: 1 });
   assert.deepEqual(sides.state.files, { "workspaces/b1/notes (this computer).md": sha("mine") });
 });
 

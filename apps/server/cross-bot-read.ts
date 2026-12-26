@@ -3,7 +3,6 @@ import type { Routine, RoutineRun, RoutineRunTrigger } from "./routines.ts";
 
 export interface CrossReadTurn {
   owned: boolean;
-  guest: boolean;
   depth: number;
   handedOff: boolean;
   routineRun: boolean;
@@ -33,7 +32,7 @@ export function crossReadRefusal(input: { enabled: boolean; turn: CrossReadTurn;
   if (input.self) return CROSS_READ_REFUSALS.self;
   if (!input.enabled) return CROSS_READ_REFUSALS.off;
   const { turn } = input;
-  if (!turn.owned || turn.guest || turn.depth > 0 || turn.handedOff || turn.outsideDriven || !(turn.routineRun ? turn.ownScheduledRun : turn.personStarted)) return CROSS_READ_REFUSALS.turn;
+  if (!turn.owned || turn.depth > 0 || turn.handedOff || turn.outsideDriven || !(turn.routineRun ? turn.ownScheduledRun : turn.personStarted)) return CROSS_READ_REFUSALS.turn;
   return null;
 }
 

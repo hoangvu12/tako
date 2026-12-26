@@ -77,8 +77,8 @@ export function CallBar({ bot, call, foldingAway, bubbleStyle, className, style 
   const anyOpen = open.words || open.gear;
   useEffect(() => {
     if (!anyOpen) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen((was) => ({ ...was, gear: false }));
+    const outside = ({ target }: PointerEvent) => {
+      if (target instanceof Element && !root.current?.contains(target) && !target.closest("[role=listbox]")) setOpen((was) => ({ ...was, gear: false }));
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;

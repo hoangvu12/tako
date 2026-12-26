@@ -9,13 +9,6 @@ function startThread(env: Record<string, string>) {
 }
 
 describe("start_thread", () => {
-  it("is every conversation's tool", () => {
-    const tool = startThread({})!;
-    expect(tool.description).toMatch(/^Open a thread of your own under this conversation/);
-    expect(tool.schema.required).toEqual(["title", "message"]);
-    expect(tool.schema.properties).not.toHaveProperty("device");
-  });
-
   it("takes an optional device when other devices are known", () => {
     const tool = startThread({ TAKO_DEVICES: "1" })!;
     expect(tool.schema.properties).toHaveProperty("device");

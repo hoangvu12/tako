@@ -1,8 +1,7 @@
-import type { Scenario, Turn } from "./scenarios.ts";
+import { s as scenario, type Scenario } from "./scenarios.ts";
 import { PY_STATS, PY_TEST } from "./site.ts";
 
-const s = (id: string, persona: string, shape: string, turns: Array<string | Turn>, expect: string, extra: Partial<Scenario> = {}): Scenario =>
-  ({ id, persona, shape, turns: turns.map((turn) => typeof turn === "string" ? { say: turn } : turn), expect, long: true, ...extra });
+const s: typeof scenario = (id, persona, shape, turns, expect, extra) => scenario(id, persona, shape, turns, expect, { long: true, ...extra });
 
 const web = { browser: true, site: true } as const;
 const shell = { setup: "workspace" } as const;

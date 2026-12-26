@@ -22,7 +22,7 @@ async function call(method: string, path: string, body?: unknown, overrides: Par
   const json = vi.fn();
   const outcome = await route({
     method, path, res: {} as never, json, botId: "bot-1", threadId: "thread-1", readBody: async () => { readBody(); return body; },
-    sourceRefusal: () => null, hostRefusal: () => null, guest: () => false, peer: () => null, ...overrides,
+    sourceRefusal: () => null, hostRefusal: () => null, peer: () => null, ...overrides,
   });
   const [, status, payload] = json.mock.calls[0] ?? [];
   return { outcome, status: status as number | undefined, payload: payload as { text?: string; error?: string } };
@@ -88,16 +88,6 @@ describe("the waits route", () => {
     expect(waits.create).not.toHaveBeenCalled();
     expect(waits.cancel).not.toHaveBeenCalled();
     expect(readBody).not.toHaveBeenCalled();
-  });
-  it("refuses a Cloud guest's follow-up, since it would run as the owner's, and still makes a guest's wait that only tells", async () => {
-    waits.create.mockClear();
-    const guest = { guest: () => true };
-    const page = { label: "the price drops", kind: "url_contains", url: "https://x.test/", text: "sale" };
-    expect(await call("POST", "/api/internal/waits", { ...page, follow_up: "Buy it." }, guest)).toMatchObject({ status: 403, payload: { error: WAIT_MESSAGES.guestFollowUp } });
-    expect(waits.create).not.toHaveBeenCalled();
-    expect(await call("POST", "/api/internal/waits", page, guest)).toMatchObject({ status: 201 });
-    expect(waits.create).toHaveBeenCalledWith(expect.not.objectContaining({ followUp: expect.anything() }));
-    expect(await call("POST", "/api/internal/waits", { ...page, follow_up: "Buy it." })).toMatchObject({ status: 201 });
   });
   it("refuses file and program waits away from the bot's own computer, and allows pages and bots there", async () => {
     const away = { hostRefusal: () => WAIT_MESSAGES.otherComputer, peer: () => ({ id: "b2", name: "Coder" }) };
@@ -180,19 +170,16 @@ describe("the waits route", () => {
     expect(await call("POST", "/api/internal/waits", { ...FILE_WAIT, label: "a\nb" })).toMatchObject({ status: 400, payload: { error: "label must be a single line of plain text." } });
   });
   it("lets only a person's own one-to-one turn make a wait", () => {
-    const person = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, guest: false };
+    const person = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true };
     expect(waitSourceRefusal(person)).toBeNull();
-    expect(waitSourceRefusal({ ...person, personStarted: false, guest: true })).toBeNull();
     expect(waitSourceRefusal({ ...person, owned: false })).toBe(WAIT_MESSAGES.notYours);
     for (const other of [{ depth: 1 }, { handedOff: true }, { routineRun: true }, { outsideDriven: true }, { personStarted: false }]) {
       expect(waitSourceRefusal({ ...person, ...other }), JSON.stringify(other)).toBe(WAIT_MESSAGES.notPerson);
     }
   });
   it("offers files and programs only on the bot's own computer", () => {
-    const own = { guest: false, place: null };
-    for (const place of [null, "local", "browser"] as const) expect(hostWaitRefusal({ ...own, place })).toBeNull();
-    expect(hostWaitRefusal({ ...own, place: "cloud" })).toBe(WAIT_MESSAGES.otherComputer);
-    expect(hostWaitRefusal({ ...own, guest: true })).toBe(WAIT_MESSAGES.guest);
+    for (const place of [null, "local", "browser"] as const) expect(hostWaitRefusal(place)).toBeNull();
+    expect(hostWaitRefusal("cloud")).toBe(WAIT_MESSAGES.otherComputer);
   });
 });
 

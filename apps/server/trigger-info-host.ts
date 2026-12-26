@@ -22,7 +22,6 @@ export interface InternalTriggerContext {
   from: Bot;
   threadId: string;
   ownsThread: (botId: string, threadId: string) => boolean;
-  guestDriven: boolean;
   outsideDriven: () => boolean;
   triggerTarget: (forBotId: unknown) => Promise<TriggerTarget>;
   everywhere: () => Promise<Record<string, unknown>>;
@@ -56,7 +55,7 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
     if (method !== "GET" || (path !== "/api/internal/triggers" && path !== "/api/internal/trigger-usage")) return PASS;
     if (!context.ownsThread(context.from.id, context.threadId)) return json(res, 403, { error: "source conversation does not belong to sender" });
     if (path === "/api/internal/trigger-usage") {
-      if (context.guestDriven || context.outsideDriven()) return json(res, 403, { error: "Only the person's own conversation reads what automations used. Tell them to ask there." });
+      if (context.outsideDriven()) return json(res, 403, { error: "Only the person's own conversation reads what automations used. Tell them to ask there." });
       const bots = new Map([context.from, ...deps.bots().filter((bot) => bot.id !== context.from.id && canReach(context.from, bot))].map((bot) => [bot.id, bot.name]));
       const elsewhere = await context.usageElsewhere();
       const parts = [usageParts(new Set(bots.keys())), ...elsewhere.parts];
@@ -79,7 +78,7 @@ export function createTriggerInfoHost(deps: TriggerInfoHostDeps) {
     if (!includeAddress || !shown) return json(res, 200, listing);
     const owner = deps.store.bot(ownerId);
     if (!owner) return json(res, 200, listing);
-    const ask = { from: context.from, owner, guestDriven: context.guestDriven, outsideDriven: context.outsideDriven() };
+    const ask = { from: context.from, owner, outsideDriven: context.outsideDriven() };
     if (shown.kind === "schedule") {
       const refused = addressRefusal(ask);
       if (refused) return json(res, 200, { ...listing, trigger: { ...shown, addressRefused: refused } });

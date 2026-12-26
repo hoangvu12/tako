@@ -194,6 +194,15 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
     expect([clicks(desk), clicks(home)]).toEqual([3, 1]);
   });
 
+  it("asks for a sign-in on the computer it picked during the turn, by that computer's name", async () => {
+    const bot = await scriptedBot("Ivo");
+    await alwaysAllow(bot, desk);
+    await askToCall(bot, [pick("desktop-d"), click, { name: "request_sign_in", server: "agents", input: { site: "https://example.com/login", reason: "The invoices are behind it." } }]);
+    await soon(async () => (await threadOf(bot)).find(({ kind }) => kind === "signin")?.signIn)
+      .toEqual(expect.objectContaining({ site: "example.com", place: "local", computer: { deviceId: desk.id, name: "desktop-d" } }));
+    await soon(() => isBusy(bot)).toEqual(false);
+  });
+
   it("can't pick one the person keeps from it, or one nobody has", async () => {
     const kept = await scriptedBot("Noa");
     expect((await api(home, "PUT", `computer-use/${desk.id}/bots/${kept.id}`, { may: "never" }, await signInAsPerson(home.url))).status).toBe(200);
