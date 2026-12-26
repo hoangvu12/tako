@@ -5,7 +5,7 @@ import { normalizeLoudness, normalizePeak } from "./wav.ts";
 import { createG2p, type LexiconTable } from "./g2p.ts";
 import { RUNTIME_ADDON, type HearModel, type ModelStore } from "./models.ts";
 import { loadOnnxRuntime, type OnnxRuntime, type Session } from "./onnx-runtime.ts";
-import { joinTokens, parseVocab, tdtGreedy } from "./parakeet.ts";
+import { argmax, joinTokens, parseVocab, tdtGreedy } from "./parakeet.ts";
 
 export const KOKORO_RATE = 24_000;
 export const MOONSHINE_RATE = 16_000;
@@ -185,8 +185,7 @@ export class LocalVoiceEngine {
     return this.moonshine;
   }
 
-  /** Loads both models so the first turn of a call does not pay for it. */
-  async warm(halves: { hear: boolean; speak: boolean } = { hear: true, speak: true }): Promise<void> {
+  async warm(halves: { hear: boolean; speak: boolean }): Promise<void> {
     await Promise.all([halves.speak ? this.kokoroReady() : null, halves.hear ? this.moonshineReady() : null]);
     if (halves.speak) await this.speak("Hi.", DEFAULT_VOICE, 1);
   }
@@ -199,10 +198,6 @@ export class LocalVoiceEngine {
       this.styles.set(voice, table);
     }
     return table;
-  }
-
-  phonemes(text: string): Promise<string> {
-    return this.kokoroReady().then(({ g2p }) => g2p(text));
   }
 
   /** Mono float samples at KOKORO_RATE. */
@@ -256,8 +251,7 @@ export class LocalVoiceEngine {
           ...past,
         });
         const logits = out.logits!.data as Float32Array;
-        let best = 0;
-        for (let i = 1; i < logits.length; i += 1) if (logits[i]! > logits[best]!) best = i;
+        const best = argmax(logits);
         if (best === 2) break;
         tokens.push(best);
         next = best;

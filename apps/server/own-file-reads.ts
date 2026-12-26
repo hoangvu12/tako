@@ -3,8 +3,9 @@
 // read them only stalls. Only plain reads count: one of the reading commands below made of plain words alone, or a read
 // tool's own paths, with every path inside the bot's own folders once every link is followed.
 import { realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
+import { isInside } from "./sentinel/paths.ts";
 
 /** Commands that only read the files they name, with the flags that keep them that way: none that follows links out
  * (grep -R, rg -L), runs a program (rg --pre), follows a file forever (tail -f) or writes (sed -i). */
@@ -86,11 +87,6 @@ export function acpReadPaths(toolCall: { kind?: unknown; locations?: unknown; ra
   return paths.length && paths.every((path) => isAbsolute(path)) ? [...new Set(paths)] : undefined;
 }
 
-const inside = (path: string, root: string) => {
-  const rel = relative(root, path);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-};
-
 function real(path: string): string | null {
   try { return realpathSync(path); } catch { return null; }
 }
@@ -107,7 +103,7 @@ export function readsOnly(paths: readonly string[], cwd: string, roots: readonly
   if (!paths.length || !roots.length) return false;
   return paths.every((path) => {
     const full = real(resolve(cwd, path));
-    return full !== null && roots.some((root) => inside(full, root));
+    return full !== null && roots.some((root) => isInside(full, root));
   });
 }
 

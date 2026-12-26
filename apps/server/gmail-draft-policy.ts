@@ -1,7 +1,7 @@
+import { isRecord } from "../../packages/shared/json.ts";
 import type { AppCall } from "../../packages/shared/app-calls.ts";
 
 const CREATE = "gmail_create_draft";
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 /** Gmail's send can save a draft instead, but doesn't name the thread it goes in. */
 export function draftDetour(call: AppCall): string | null {

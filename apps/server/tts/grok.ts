@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Audio, Voice } from "./elevenlabs.ts";
+import { readAudio } from "./http-audio.ts";
 
 const API = (process.env.TAKO_XAI_TTS_API || "https://api.x.ai/v1").replace(/\/+$/, "");
 const voicesSchema = z.object({
@@ -55,17 +56,5 @@ export async function synthesize(text: string, voiceId: string, key: string): Pr
     body: JSON.stringify({ text, voice_id: voiceId, language: "auto", output_format: { codec: "mp3" } }),
     signal: AbortSignal.timeout(60_000),
   });
-  const mime = (response.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-  if (mime !== "audio/mpeg" && mime !== "audio/mp3") {
-    await response.body?.cancel();
-    throw new Error("Grok returned an unexpected audio format. Try again later.");
-  }
-  let bytes: Uint8Array;
-  try {
-    bytes = new Uint8Array(await response.arrayBuffer());
-  } catch {
-    throw new Error("Grok audio download was interrupted. Try again.");
-  }
-  if (!bytes.byteLength) throw new Error("Grok returned empty audio. Try again.");
-  return { bytes, mime: "audio/mpeg" };
+  return readAudio(response, "Grok");
 }

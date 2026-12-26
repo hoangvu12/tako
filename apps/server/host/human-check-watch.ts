@@ -8,12 +8,12 @@ export const HUMAN_CHECK_PAGE = `JSON.stringify(${PROBE_EXPRESSION})`;
 
 export type HumanCheckPage = PageProbe;
 
-export function humanCheckState(page: HumanCheckPage, frameUrls: readonly string[] = []): "check" | "clear" | "blocked" {
-  const challenge = classifyChallenge(page, frameUrls);
+export function humanCheckState(page: HumanCheckPage): "check" | "clear" | "blocked" {
+  const challenge = classifyChallenge(page);
   if (challenge?.state === "blocked") return "blocked";
   if (challenge) return "check";
   // an invisible reCAPTCHA sits on many ordinary pages and never asks anyone anything
-  return widgetShown([...page.iframes, ...frameUrls]) && !page.answered ? "check" : "clear";
+  return widgetShown(page.iframes) && !page.answered ? "check" : "clear";
 }
 
 export function parseHumanCheckPage(value: unknown): HumanCheckPage | null {

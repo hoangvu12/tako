@@ -44,7 +44,7 @@ export interface LocalVoiceDeps {
 
 const MISSING: HearState = { phase: "missing" };
 
-async function readCapped(req: IncomingMessage, max: number): Promise<Buffer | null> {
+export async function readCapped(req: IncomingMessage, max: number): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let received = 0;
@@ -172,10 +172,6 @@ export function createLocalVoiceRoutes(deps: LocalVoiceDeps): RouteHandler {
       if (!isHearModel(model)) {
         req.resume();
         return json(res, 400, { error: "unknown hearing model" });
-      }
-      if (Number(req.headers["content-length"] ?? 0) > LOCAL_TRANSCRIBE_MAX_BYTES) {
-        req.resume();
-        return json(res, 413, { error: `audio exceeds ${LOCAL_TRANSCRIBE_MAX_BYTES} bytes` });
       }
       const audio = await readCapped(req, LOCAL_TRANSCRIBE_MAX_BYTES);
       if (!audio) return json(res, 413, { error: `audio exceeds ${LOCAL_TRANSCRIBE_MAX_BYTES} bytes` });

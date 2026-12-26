@@ -2,8 +2,7 @@ import { toolPhrase } from "../../../packages/shared/spoken-progress.ts";
 
 function describeCodeBlock(fence: string): string {
   const lang = fence.trim().split(/\s+/)[0]?.replace(/[^a-z0-9+#]/gi, "") ?? "";
-  type SpokenLanguages = Record<string, string>;
-  const spoken: SpokenLanguages = {
+  const spoken: Record<string, string> = {
     ts: "TypeScript",
     tsx: "TypeScript",
     js: "JavaScript",
@@ -98,8 +97,7 @@ const BOUNDARY = /(?<!\b(?:e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|No|approx))(?<![.\d])([
 
 export function toUtterances(
   input: string,
-  { minChars = 12, maxChars = 320, firstBlockMaxChars }: {
-    minChars?: number;
+  { maxChars = 320, firstBlockMaxChars }: {
     maxChars?: number;
     firstBlockMaxChars?: number;
   } = {},
@@ -119,7 +117,7 @@ export function toUtterances(
     const parts = piece.length <= maxChars ? [piece] : splitLong(piece, maxChars);
     for (const part of parts) {
       const prev = out[out.length - 1];
-      if (prev && (prev.length < minChars || part.length < minChars)) {
+      if (prev && (prev.length < 12 || part.length < 12)) {
         out[out.length - 1] = `${prev} ${part}`;
       } else {
         out.push(part);

@@ -22,8 +22,6 @@ function underThousand(n: number): string {
 }
 
 export function cardinal(n: number): string {
-  if (!Number.isFinite(n)) return "";
-  if (n < 0) return `minus ${cardinal(-n)}`;
   n = Math.floor(n);
   if (n < 20) return ONES[n]!;
   const groups: string[] = [];

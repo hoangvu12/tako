@@ -3,7 +3,6 @@ import type { IncomingMessage } from "node:http";
 
 import type { ConnectorCardData } from "../../../packages/shared/connector-card.ts";
 import type { WireMessage as Message } from "../../../packages/shared/wire.ts";
-import { mcpSignInCardDescription, mcpSignInCardText } from "../connector-card-text.ts";
 import { cardOwner, McpOAuthError, McpSignInError, mcpCallbackOrigin, type McpOAuthManager, type McpSignInBrowser, type McpSignInPhase } from "../mcp-oauth.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredRemoteMcpServer } from "../mcp-registry.ts";
 import { isLoopbackHost, isProxied, provesSameOrigin, requestOrigin, type RequestAuth } from "../request-auth.ts";
@@ -97,10 +96,6 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     }
   }
 
-  function authorizeRefusal(auth: RequestAuth, label: string, language: string | undefined): string | null {
-    return auth.scopes.includes("admin") ? null : serverLine(language, "server.mcp.signIn.adminOnly", { label });
-  }
-
   function browserFor(auth: RequestAuth, req: IncomingMessage, label: string, language: string | undefined): McpSignInBrowser | Refusal {
     if (auth.kind === "loopback" && auth.companionDevice) {
       // A phone paired to this computer reaches it only through the companion, so its browser can never reach a loopback port.
@@ -115,8 +110,7 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
     const { slug: name, label } = card.connector;
     const language = deps.language(threadId);
     if (card.connector.dismissed) return { status: 409, body: { error: "This sign-in request was set aside. Ask the bot again." } };
-    const denied = authorizeRefusal(auth, label, language);
-    if (denied) return { status: 409, body: { error: denied } };
+    if (!auth.scopes.includes("admin")) return { status: 409, body: { error: serverLine(language, "server.mcp.signIn.adminOnly", { label }) } };
     const server = current(name);
     if ("reason" in server) return unreachable(threadId, card, server);
     const browser = browserFor(auth, req, label, language);
@@ -190,10 +184,10 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
   }
 
   return {
-    request(at: { bot: { name: string }; threadId: string; from?: Message["from"] }, name: string, server: StoredRemoteMcpServer): { posted: true } | Refusal {
+    request(at: { bot: { name: string }; threadId: string }, name: string, server: StoredRemoteMcpServer): { posted: true } | Refusal {
       const replaced: string[] = [];
       for (const old of store.messagesFor(at.threadId)) {
-        if (!isMcpSignInCard(old) || old.connector.slug !== name || old.from?.botId !== at.from?.botId) continue;
+        if (!isMcpSignInCard(old) || old.connector.slug !== name) continue;
         if (old.connector.dismissed || old.connector.stopped || old.connector.status === "connected") continue;
         patch(at.threadId, old.id, { dismissed: true, superseded: true });
         cancel(name, at.threadId, old.id);
@@ -201,11 +195,10 @@ export function createMcpSignInCards(deps: McpSignInCardDeps) {
       }
       const language = deps.language(at.threadId), label = appLabel(name);
       const card = store.appendMessage(at.threadId, {
-        role: "bot", kind: "connector", text: mcpSignInCardText(label, language),
-        ...(at.from ? { from: at.from } : {}),
+        role: "bot", kind: "connector", text: serverLine(language, "server.mcp.signIn.card", { label }),
         connector: {
           source: "mcp", slug: name, label, status: "required", resumeKey: `mcp-${randomUUID()}`,
-          description: mcpSignInCardDescription(at.bot.name, label, new URL(server.url).host, language),
+          description: serverLine(language, "server.mcp.signIn.description", { bot: at.bot.name, label, host: new URL(server.url).host }),
         },
       });
       for (const old of replaced) deps.followCard(at.threadId, old, card.id);

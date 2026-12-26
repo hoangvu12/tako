@@ -87,15 +87,13 @@ export function traceRuntimeEvents(bus: { subscribe(listener: (event: RuntimeEve
           trail("bot.card.resolved", { ...base, request: event.requestId });
           break;
         case "runtime.error":
-          trailError("bot.runtime", (event as { message?: string }).message ?? "", base);
+          trailError("bot.runtime", event.message, base);
           break;
         case "session.exited":
           trail("bot.session.exit", { ...base, reason: event.reason });
           break;
         case "cap.exhausted":
           trail("bot.turn.cap", { ...base });
-          break;
-        default:
           break;
       }
     } catch { /* the trail never breaks the bus */ }

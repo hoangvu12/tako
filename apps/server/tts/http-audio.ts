@@ -27,6 +27,20 @@ export async function readAudio(response: Response, service: string): Promise<Au
   return { bytes, mime: "audio/mpeg" };
 }
 
+export async function speakWith(service: string, url: string, init: RequestInit): Promise<Audio> {
+  let response: Response;
+  try {
+    response = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(60_000), ...init });
+  } catch {
+    throw new Error(`Couldn't reach ${service} to generate speech: check your connection.`);
+  }
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(voiceRefusal(service, response.status, `Check the ${service} key in Settings.`));
+  }
+  return readAudio(response, service);
+}
+
 /** A cheap authenticated GET: `rejects` lists the statuses that mean the key itself is wrong, `accepts` the non-2xx ones that prove it genuine. */
 export async function verifyWith(
   service: string,

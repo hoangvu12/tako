@@ -31,7 +31,7 @@ function gh(args: string[], deadline: number): Promise<Answer> {
   }));
 }
 
-export function plainDescription(body: string): string {
+function plainDescription(body: string): string {
   const text = body
     .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
     .replace(/```[\s\S]*?(?:```|$)/g, " ")

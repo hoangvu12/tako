@@ -23,9 +23,6 @@ export class RepeatStreak<C extends { readonly key: string }> {
 
   constructor(opts: { maxPending?: number } = {}) {
     this.maxPending = opts.maxPending ?? 256;
-    if (!Number.isInteger(this.maxPending) || this.maxPending < 1) {
-      throw new Error("maxPending must be a positive integer");
-    }
   }
 
   started(threadId: string, itemId: string | undefined, call: C | null): void {

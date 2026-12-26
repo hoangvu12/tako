@@ -30,7 +30,7 @@ const ordinal = (position: number): string => {
 };
 
 export function computerWaitingText(holder?: ComputerHolder | null, queue?: WaitQueueFact): string {
-  const position = queue?.position && queue.position > 0 ? queue.position : undefined;
+  const position = queue?.position;
   const place = position ? `, ${ordinal(position)} in queue` : "";
   const estimate = queue?.estimateMs !== undefined ? `; recent waits here have taken ${computerWaitDuration(queue.estimateMs)}` : "";
   const starts = position && position > 1
