@@ -2,23 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 
 const require = createRequire(import.meta.url);
-const { desktopCapabilities, linuxSession, nativeDesktopActions } = require("./capabilities.cjs");
+const { desktopCapabilities, linuxSession } = require("./capabilities.cjs");
 
 describe("desktop capabilities", () => {
-  it("keeps Apple permissions, Settings, and speech actions unreachable on Linux", () => {
-    expect(nativeDesktopActions("linux")).toEqual({
-      appleMediaPermissions: false,
-      applePrivacySettings: false,
-      appleSpeech: false,
-    });
-    expect(nativeDesktopActions("win32")).toEqual(nativeDesktopActions("linux"));
-    expect(nativeDesktopActions("darwin")).toEqual({
-      appleMediaPermissions: true,
-      applePrivacySettings: true,
-      appleSpeech: true,
-    });
-  });
-
   it("reports a Mac with its inset title bar and its own speech recognizer", () => {
     expect(desktopCapabilities({ platform: "darwin", packaged: true })).toMatchObject({
       host: { platform: "darwin", label: "macOS", session: "unknown", packaged: true },

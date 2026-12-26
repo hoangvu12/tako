@@ -70,7 +70,6 @@ export function createWorkspaceReconnect(deps) {
     if (answers) {
       log(`workspace: ${entry.name} answers again; opening it`);
       const win = window();
-      // its page loading is what ends the wait (loaded()); a load that fails comes back through lost()
       if (win && !win.isDestroyed()) await Promise.resolve(win.loadURL(entry.origin)).catch(() => {});
       if (lost === entry) schedule();
       return;

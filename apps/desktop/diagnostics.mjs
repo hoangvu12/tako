@@ -117,12 +117,12 @@ export function decodeLogTail(buffer, truncated = false) {
 }
 
 /** The pre/post-open identity check closes the Windows gap where O_NOFOLLOW is unavailable. */
-export function readSafeLogTail(logPath, maxBytes = 256 * 1024, platform = process.platform) {
+export function readSafeLogTail(logPath, maxBytes = 256 * 1024) {
   let handle = null;
   try {
     const before = fs.lstatSync(logPath);
     if (!before.isFile() || before.nlink !== 1) return null;
-    const flags = fs.constants.O_RDONLY | (platform === "win32" ? 0 : fs.constants.O_NOFOLLOW);
+    const flags = fs.constants.O_RDONLY | (process.platform === "win32" ? 0 : fs.constants.O_NOFOLLOW);
     handle = fs.openSync(logPath, flags);
     const after = fs.fstatSync(handle);
     if (!after.isFile() || after.nlink !== 1) return null;
@@ -243,11 +243,6 @@ export function installDesktopCrashListeners({
   processTarget.on("uncaughtExceptionMonitor", onMainFailure);
   appTarget.on("render-process-gone", onRendererGone);
   appTarget.on("child-process-gone", onChildGone);
-  return () => {
-    processTarget.off("uncaughtExceptionMonitor", onMainFailure);
-    appTarget.off("render-process-gone", onRendererGone);
-    appTarget.off("child-process-gone", onChildGone);
-  };
 }
 
 const APP_INFO_KEYS = ["version", "platform", "arch", "electron", "node", "packaged", "uptimeSeconds"];

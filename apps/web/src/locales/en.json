@@ -7368,7 +7368,7 @@
   "call.trouble.micRefused": "Microphone access is off for Tako.",
   "call.trouble.openWindowsSettings": "Open Windows settings",
   "call.trouble.micMissing": "No microphone found. Connect one to keep talking.",
-  "call.trouble.allowance": "Your free {service} credit is used up.",
+  "call.trouble.allowance": "Your {service} credit is used up.",
   "call.trouble.pickAnother": "Pick another service",
   "call.trouble.service": "{service} had a problem. Try the call again.",
   "call.trouble.theService": "The voice service",

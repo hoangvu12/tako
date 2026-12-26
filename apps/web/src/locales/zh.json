@@ -4895,7 +4895,7 @@
   "call.trouble.micRefused": "Tako 的麦克风权限已关闭。",
   "call.trouble.openWindowsSettings": "打开 Windows 设置",
   "call.trouble.micMissing": "没有找到麦克风。请连接一个以继续通话。",
-  "call.trouble.allowance": "你的 {service} 免费额度已用完。",
+  "call.trouble.allowance": "你的 {service} 额度已用完。",
   "call.trouble.pickAnother": "选择其他服务",
   "call.trouble.service": "{service} 出了问题。请重新呼叫。",
   "call.trouble.theService": "语音服务",

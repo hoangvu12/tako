@@ -5,8 +5,10 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
+import { isRecord } from "../../../../packages/shared/json.ts";
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
+import { withoutJsonComments, withoutTrailingCommas } from "../../setup-import.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { applyStandaloneSpawnEnv } from "../../engine-install.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
@@ -58,9 +60,7 @@ function validModelSlug(value: string): boolean {
 }
 
 function localModelRecord(record: Record<string, unknown>): boolean {
-  const api = record.api && typeof record.api === "object" && !Array.isArray(record.api)
-    ? record.api as Record<string, unknown>
-    : {};
+  const api = isRecord(record.api) ? record.api : {};
   if (typeof api.url !== "string") return false;
   try {
     const host = new URL(api.url).hostname.replace(/^\[|\]$/gu, "");
@@ -111,33 +111,25 @@ function parseOpenCodeModels(stdout: string): ParsedModels {
     const raw = jsonLines.join("\n").trim();
     if (raw) {
       try {
-        const parsed = JSON.parse(raw) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          record = parsed as Record<string, unknown>;
-        }
+        const parsed: unknown = JSON.parse(raw);
+        if (isRecord(parsed)) record = parsed;
       } catch {}
     }
     if (record.status === "deprecated") return;
-    const cost = record.cost && typeof record.cost === "object" && !Array.isArray(record.cost)
-      ? record.cost as Record<string, unknown>
-      : null;
+    const cost = isRecord(record.cost) ? record.cost : null;
     if (cost && typeof cost.input === "number" && typeof cost.output === "number") {
       (cost.input === 0 && cost.output === 0 ? free : paid).push(slug);
     }
     const name = typeof record.name === "string" && record.name.trim()
       ? record.name.trim()
       : labelForModel(model);
-    const limit = record.limit && typeof record.limit === "object" && !Array.isArray(record.limit)
-      ? record.limit as Record<string, unknown>
-      : {};
+    const limit = isRecord(record.limit) ? record.limit : {};
     const contextWindow = typeof limit.context === "number" && Number.isFinite(limit.context) && limit.context > 0
       ? Math.floor(limit.context)
       : undefined;
-    const variants = record.variants && typeof record.variants === "object" && !Array.isArray(record.variants)
-      ? Object.entries(record.variants).filter(([, settings]) => (
-          settings && typeof settings === "object" && !Array.isArray(settings)
-          && (settings as Record<string, unknown>).disabled !== true
-        )).map(([id]) => ({ id, label: labelForModel(id) }))
+    const variants = isRecord(record.variants)
+      ? Object.entries(record.variants).filter(([, settings]) => isRecord(settings) && settings.disabled !== true)
+        .map(([id]) => ({ id, label: labelForModel(id) }))
       : undefined;
     seen.add(slug);
     options.push({
@@ -304,14 +296,12 @@ export function surveyOpenCodeEfforts(
   return surveyModelVariants(request, session, budgetMs);
 }
 
-export async function probeOpenCodeSession(
+async function probeOpenCodeSession(
   cli: string,
   environment: Record<string, string | undefined>,
-  folder?: string,
-  timeoutMs = DISCOVERY_TIMEOUT_MS,
 ): Promise<OpenCodeSessionProbe> {
-  const cwd = folder ?? await discoveryDirectory();
-  const deadline = Date.now() + timeoutMs;
+  const cwd = await discoveryDirectory();
+  const deadline = Date.now() + DISCOVERY_TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     let child: ReturnType<typeof spawnCli>;
     try {
@@ -346,7 +336,7 @@ export async function probeOpenCodeSession(
     };
     const timer = setTimeout(
       () => finish(Object.assign(new Error("OpenCode did not list its models in time"), { timedOut: true })),
-      timeoutMs,
+      DISCOVERY_TIMEOUT_MS,
     );
     timer.unref?.();
     child.on("error", (error) => finish(error));
@@ -417,7 +407,7 @@ function withEfforts(
  * shared background service that keeps the env it started with, and its first answer is empty. */
 export async function discoverOpenCodeModels(
   environment: Record<string, string | undefined>,
-  cli = "opencode",
+  cli: string,
   options: { refresh?: boolean } = {},
 ): Promise<ModelCatalog> {
   const account = accountKey(cli, environment);
@@ -496,10 +486,9 @@ function opencodeConfigDir(env: Record<string, string | undefined>): string {
   return join(env.XDG_CONFIG_HOME || join(home, ".config"), "opencode");
 }
 
-/** Upsert an openai-compatible provider so OpenCode can select host/model. */
 export function ensureOpenCodeInjectModel(
   modelId: string,
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined>,
 ): string {
   const inject = decodeInjectId(modelId);
   if (!inject) return modelId;
@@ -519,30 +508,13 @@ export function ensureOpenCodeInjectModel(
       throw new Error(`OpenCode's settings file ${path} has comments or trailing commas, or is not valid JSON, so this model could not be added without losing what is in it. Take those out of the file, then try again.`);
     }
   }
-  const providers =
-    config.provider && typeof config.provider === "object" && !Array.isArray(config.provider)
-      ? { ...(config.provider as Record<string, unknown>) }
-      : {};
+  const providers = isRecord(config.provider) ? { ...config.provider } : {};
   const previous = providers[inject.host];
-  const existing =
-    previous && typeof previous === "object" && !Array.isArray(previous)
-      ? { ...(previous as Record<string, unknown>) }
-      : {
-          npm: "@ai-sdk/openai-compatible",
-          name: host.label,
-          options: {},
-          models: {},
-        };
-  const options =
-    existing.options && typeof existing.options === "object" && !Array.isArray(existing.options)
-      ? { ...(existing.options as Record<string, unknown>) }
-      : {};
+  const existing = isRecord(previous) ? previous : {};
+  const options = isRecord(existing.options) ? { ...existing.options } : {};
   options.baseURL = host.baseUrl;
   if (!options.apiKey) options.apiKey = hostApiKey(host, env);
-  const models =
-    existing.models && typeof existing.models === "object" && !Array.isArray(existing.models)
-      ? { ...(existing.models as Record<string, unknown>) }
-      : {};
+  const models = isRecord(existing.models) ? { ...existing.models } : {};
   if (!models[inject.model]) {
     models[inject.model] = { name: `${inject.model} (${host.label})` };
   }
@@ -580,9 +552,7 @@ function storedAuthPaths(env: Record<string, string | undefined>): string[] {
 
 function usableAuthEntry(parsed: Record<string, unknown>): boolean {
   return Object.values(parsed).some((auth) => {
-    if (!auth || typeof auth !== "object" || Array.isArray(auth)) return false;
-    const entry = auth as { key?: unknown; access?: unknown; refresh?: unknown };
-    return Boolean(entry.key || entry.access || entry.refresh);
+    return isRecord(auth) && Boolean(auth.key || auth.access || auth.refresh);
   });
 }
 
@@ -659,30 +629,9 @@ export function openCodeOwnedDirectories(botId?: string, cwd?: string): string[]
   return cwd ? directories.filter((directory) => !withinFolder(cwd, directory)) : directories;
 }
 
-/** JSON with comments and trailing commas, as OpenCode reads its config. */
 function parseJsonc(text: string): unknown {
-  let plain = "";
-  let inString = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index]!;
-    if (inString) {
-      plain += character;
-      if (character === "\\") plain += text[++index] ?? "";
-      else if (character === '"') inString = false;
-    } else if (character === '"') {
-      inString = true;
-      plain += character;
-    } else if (character === "/" && text[index + 1] === "/") {
-      while (index < text.length && text[index] !== "\n") index += 1;
-      plain += "\n";
-    } else if (character === "/" && text[index + 1] === "*") {
-      index += 2;
-      while (index < text.length && !(text[index] === "*" && text[index + 1] === "/")) index += 1;
-      index += 1;
-    } else plain += character;
-  }
   try {
-    return JSON.parse(plain.replace(/,(\s*[}\]])/gu, "$1"));
+    return JSON.parse(withoutTrailingCommas(withoutJsonComments(text)));
   } catch {
     return undefined;
   }
@@ -813,7 +762,7 @@ function openCodeLoginsFingerprint(env: Record<string, string | undefined>): str
 }
 
 /** `ownAccess` hears, per instance, whether its last sign-in read found access of the person's own. */
-const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string, boolean>()): AcpSupport => ({
+const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess: Map<string, boolean>): AcpSupport => ({
   driverKind: "opencodeGo",
   displayName: "OpenCode",
   models: NO_MODELS,
@@ -882,7 +831,6 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
     await loadCatalog(environment, config.cli, { refresh: fresh === true }),
     environment,
   ),
-  buildPromptText: (turn) => turn.system ? `${turn.system}\n\n${turn.text}` : turn.text,
 });
 
 /** OpenCode 1.18 reports a provider's account refusal as a JSON-RPC internal error wrapping an APIError:
@@ -900,14 +848,7 @@ export function classifyOpenCodeError(error: unknown): ProviderErrorCode | undef
   const value = error && typeof error === "object" ? error as Record<string, unknown> : {};
   const code = value.code;
   if (code === -32000) return "invalid_credentials";
-  if (code === "AUTH_REQUIRED" || code === "INVALID_API_KEY" || code === "UNAUTHORIZED") return "invalid_credentials";
-  if (code === "SUBSCRIPTION_INACTIVE") return "inactive_subscription";
-  if (code === "QUOTA_EXCEEDED" || code === "REGION_RESTRICTED") return "quota_or_region_restriction";
-  if (code === "UPSTREAM_UNAVAILABLE" || code === "SERVICE_UNAVAILABLE") return "upstream_outage";
-  if (code === "MODEL_CATALOG_UNAVAILABLE") return "model_catalog_outage";
-  const data = value.data && typeof value.data === "object" && !Array.isArray(value.data)
-    ? value.data as Record<string, unknown>
-    : {};
+  const data = isRecord(value.data) ? value.data : {};
   if (code === -32603 && data.errorName === "APIError") {
     const text = [value.message, data.message, data.details].filter((part) => typeof part === "string").join(" ");
     return ACCOUNT_ERROR_TEXT.find(([pattern]) => pattern.test(text))?.[1];
@@ -915,7 +856,6 @@ export function classifyOpenCodeError(error: unknown): ProviderErrorCode | undef
   return undefined;
 }
 
-/** Its status says `freeFallback` while only Zen's free no-login models make it ready (contracts.ts). */
 export function createOpenCodeDriver(loadCatalog: OpenCodeCatalogLoader = discoverOpenCodeModels): ProviderDriver<AcpConfig> {
   const ownAccess = new Map<string, boolean>();
   const driver = createAcpDriver(support(loadCatalog, ownAccess));

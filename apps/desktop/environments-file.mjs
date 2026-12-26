@@ -18,9 +18,7 @@ function readableEnvironments(raw) {
  */
 export function createEnvironmentsFile({ file, fs, path, log = () => {}, now = Date.now }) {
   let keptAside = null;
-  // an unreadable list (damaged, or written by a newer version) reads as no saved servers, and the next save writes
-  // over it: keep it beside itself first, once, so the person's servers can come back
-  const keepAside = (raw) => {
+  const keepUnreadableCopy = (raw) => {
     if (keptAside === raw) return;
     keptAside = raw;
     const aside = `${file()}.unreadable-${now()}`;
@@ -35,7 +33,7 @@ export function createEnvironmentsFile({ file, fs, path, log = () => {}, now = D
     read() {
       try {
         const raw = fs.readFileSync(file(), "utf8");
-        if (!readableEnvironments(raw)) keepAside(raw);
+        if (!readableEnvironments(raw)) keepUnreadableCopy(raw);
         return parseEnvironments(raw);
       } catch {
         return { environments: [], activeId: LOCAL_ID };

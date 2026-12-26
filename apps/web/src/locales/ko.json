@@ -4039,7 +4039,7 @@
   "call.trouble.micRefused": "Tako의 마이크 접근이 꺼져 있어요.",
   "call.trouble.openWindowsSettings": "Windows 설정 열기",
   "call.trouble.micMissing": "마이크를 찾지 못했어요. 계속 말하려면 마이크를 연결하세요.",
-  "call.trouble.allowance": "{service} 무료 크레딧을 다 썼어요.",
+  "call.trouble.allowance": "{service} 크레딧을 다 썼어요.",
   "call.trouble.pickAnother": "다른 서비스 고르기",
   "call.trouble.service": "{service}에 문제가 생겼어요. 다시 전화해 보세요.",
   "call.trouble.theService": "음성 서비스",
