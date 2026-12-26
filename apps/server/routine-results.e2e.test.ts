@@ -199,7 +199,6 @@ it("runs a routine in the starred chat, never a conversation of its own, and fol
 async function resultsFixture() {
   const fixture = await launchVerificationServer();
   const { dataDir, url, logPath } = fixture.info;
-  let server: ChildProcess | undefined;
   const api = async (method: string, path: string, body?: unknown, status = 200) => {
     const response = await fetch(`${url}${path}`, {
       method, headers: { "content-type": "application/json", origin: url },
@@ -223,30 +222,10 @@ async function resultsFixture() {
       { timeout: 20_000 }).toBe("completed");
     return run.resultsThreadId as string;
   };
-  const restart = async (edit?: (file: any) => void, stopped?: (dataDir: string) => void) => {
-    await waitForExit(server ?? fixture.child, { signal: "SIGTERM" });
-    const path = join(dataDir, "routines.json");
-    if (edit) {
-      const file = JSON.parse(readFileSync(path, "utf8"));
-      edit(file);
-      writeFileSync(path, JSON.stringify(file));
-    }
-    stopped?.(dataDir);
-    const log = openSync(logPath, "a", 0o600);
-    server = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
-      cwd: fileURLToPath(new URL("../..", import.meta.url)),
-      env: verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), stdio: ["ignore", log, log],
-    });
-    closeSync(log);
-    await expect.poll(async () => {
-      try { return (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
-    }, { timeout: 20_000 }).toBe(true);
-  };
   const close = async () => {
-    await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
   };
-  return { api, control, messages, savedBot, destination, routine, report, restart, close };
+  return { api, control, messages, savedBot, destination, routine, report, close };
 }
 
 it("runs in the chat /new starred while the person writes in another, and in the one they star next", async () => {

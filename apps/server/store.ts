@@ -1052,7 +1052,6 @@ export class Store {
     // Persist removal before deleting data: a failed save must leave the bot recoverable.
     this.saveBots(nextBots);
     this.bots = nextBots;
-    this.legacyActivities.delete(id);
     for (const threadId of new Set([bot.threadId, ...(bot.tasks ?? []).map((t) => t.threadId)])) {
       this.deleteThreadRecord(threadId);
     }

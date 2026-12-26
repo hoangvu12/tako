@@ -1991,7 +1991,7 @@ describe("Store bot activity state", () => {
       ["idle", false],
       ["dead", false],
     ] as const) {
-      store.setActivity(bot.id, state);
+      store.setTaskActivity(bot.id, bot.threadId, state);
       expect(store.bot(bot.id)?.activity).toBe(state);
       expect(Boolean(store.bot(bot.id)?.busy)).toBe(busy);
     }
@@ -2002,16 +2002,16 @@ describe("Store bot activity state", () => {
     const bot = store.createBot();
     const seen: string[] = [];
     store.onChange((c) => seen.push(c.type));
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "idle");
+    store.setTaskActivity(bot.id, bot.threadId, "working");
+    store.setTaskActivity(bot.id, bot.threadId, "working");
+    store.setTaskActivity(bot.id, bot.threadId, "idle");
     expect(seen).toEqual(["bot", "bot"]);
   });
 
   it("neither activity nor busy survives a restart", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.setActivity(bot.id, "waiting-on-you");
+    store.setTaskActivity(bot.id, bot.threadId, "waiting-on-you");
     const again = new Store(selection);
     expect(again.bot(bot.id)?.activity).toBe("idle");
     expect(Boolean(again.bot(bot.id)?.busy)).toBe(false);
