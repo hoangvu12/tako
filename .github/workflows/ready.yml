@@ -90,7 +90,7 @@ jobs:
             echo "parts=[1, 2, 3, 4, 5, 6, 7, 8]" >> "$GITHUB_OUTPUT"
             exit
           fi
-          git diff --name-only --no-renames --diff-filter=d "$BASE...HEAD" > "$RUNNER_TEMP/changed"
+          git diff --name-only --no-renames "$BASE...HEAD" > "$RUNNER_TEMP/changed"
           mapfile -t files < <(grep -E '^(apps|packages|scripts)/.*\.([cm]?[jt]sx?|json)$' "$RUNNER_TEMP/changed")
           if grep -qx apps/server/index.ts "$RUNNER_TEMP/changed"; then
             files+=(apps/server/turn-watchdog.test.ts apps/server/turn-cleanup.test.ts apps/server/routes/sign-in.test.ts)
@@ -102,7 +102,7 @@ jobs:
           fi
           mapfile -t together < <(node scripts/testing/changed-together.mjs "$BASE" HEAD)
           echo "End-to-end tests that often changed together with this: ${together[*]:-none}"
-          node scripts/testing/ready-parts.ts "${files[@]}" "${together[@]}"
+          node scripts/testing/ready-parts.ts "${files[@]}" -- "${together[@]}"
 
   tests:
     name: tests (${{ matrix.shard }}/${{ strategy.job-total }})

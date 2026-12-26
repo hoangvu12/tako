@@ -44,7 +44,7 @@ export interface CallDeps {
   personKey(auth: RequestAuth): string | undefined;
   activity(botId: string, threadId: string): CallActivity;
   broadcast(frame: { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }): void;
-  service(): { service: CallService; key: string } | { trouble: CallTrouble } | { next: "turns" };
+  service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
   opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history">;
@@ -195,10 +195,10 @@ export class CallController {
       && (running.state.paused === true || running.state.callId === input.callId);
     if (running && !resumes) throw new CallBusyError({ ...running.state });
     if (input.device && this.revokedDevices.has(input.device)) throw new CallSignedOutError();
-    const chosen = this.deps.service();
+    const chosen = this.deps.service(input.botId);
     if (running && (!("service" in chosen) || chosen.service !== running.service)) this.finish(running, "hung-up");
     if ("next" in chosen) return chosen;
-    if ("trouble" in chosen) throw new CallTroubleError(chosen.trouble);
+    if ("trouble" in chosen) throw new CallTroubleError(chosen.trouble, undefined, chosen.language);
     const { service, key } = chosen;
     if (service.sound === "direct" && !input.offer) return { next: "offer" };
     const resumed = this.call;
