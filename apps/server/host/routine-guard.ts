@@ -119,7 +119,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       }
       const hit = deps.spendOver(run.botId, run.routineId);
       if (!hit) return null;
-      const routine = deps.routine(run.routineId);
+      const routine = deps.routine(hit.id);
       if (hit.kind === "routine" && routine) pause(routine, { by: "cap", capUsd: hit.capUsd, at: now() });
       return `Not started: ${hit.kind === "routine" ? "this routine" : "its bot"} reached its weekly cap`;
     },

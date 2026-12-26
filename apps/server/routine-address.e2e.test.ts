@@ -19,7 +19,7 @@ afterEach(async () => {
   for (const home of homes.splice(0)) await removeTempDir(home);
 });
 
-it("gives a routine an address that runs it with the posted data, refuses a wrong secret, and deletes it with the routine", async () => {
+async function startServer() {
   const home = mkdtempSync(join(tmpdir(), "tako-routine-address-"));
   homes.push(home);
   mkdirSync(join(home, "tmp"), { recursive: true });
@@ -41,7 +41,11 @@ it("gives a routine an address that runs it with the posted data, refuses a wron
     const response = await fetch(base + path, { ...init, headers: { origin: base, "content-type": "application/json", ...init.headers } });
     return { status: response.status, body: await response.json() as any };
   };
+  return call;
+}
 
+it("gives a routine an address that runs it with the posted data, refuses a wrong secret, and deletes it with the routine", async () => {
+  const call = await startServer();
   const [bot] = (await call("/api/bots?messages=0")).body.bots;
   const routine = (await call("/api/routines", { method: "POST", body: JSON.stringify({
     name: "Price watch", prompt: "Check the price and tell me if it dropped.", botId: bot.id, enabled: false, schedule: { type: "daily", time: "09:00", weekdays: [1] },
@@ -61,3 +65,26 @@ it("gives a routine an address that runs it with the posted data, refuses a wron
   expect((await call(`/api/routines/${routine.id}`, { method: "DELETE" })).status).toBeLessThan(300);
   await expect.poll(async () => (await call("/api/webhooks")).body.webhooks.length, { timeout: 5_000 }).toBe(0);
 }, 60_000);
+
+it("stops the runs its address starts once they reach the routine's weekly cap", async () => {
+  const call = await startServer();
+  const [bot] = (await call("/api/bots?messages=0")).body.bots;
+  const routine = (await call("/api/routines", { method: "POST", body: JSON.stringify({
+    name: "Price watch", prompt: "Check the price.", botId: bot.id, schedule: { type: "daily", time: "09:00", weekdays: [1] },
+  }) })).body.routine;
+  expect((await call("/api/usage/caps", { method: "PUT", body: JSON.stringify({ kind: "routine", id: routine.id, usd: 0.01 }) })).status).toBe(200);
+  const { url } = (await call("/api/webhooks", { method: "POST", body: JSON.stringify({ name: "Price watch", prompt: "", botId: bot.id, routineId: routine.id }) })).body.credential;
+  const post = async (key: string) => {
+    const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json", "idempotency-key": key }, body: "{}" });
+    return (await response.json() as { runId: string }).runId;
+  };
+  const settled = async (runId: string) => {
+    const ended = async () => (await call("/api/routines")).body.runs.find((one: any) => one.id === runId && one.finishedAt);
+    await expect.poll(ended, { timeout: 20_000 }).toBeTruthy();
+    return ended();
+  };
+
+  expect(await settled(await post("d1"))).toMatchObject({ status: "completed" });
+  expect((await call("/api/routines")).body.routines.find((one: any) => one.id === routine.id)).toMatchObject({ enabled: false, pausedFor: { by: "cap" } });
+  expect(await settled(await post("d2"))).toMatchObject({ status: "missed", error: expect.stringContaining("this routine reached its weekly cap") });
+}, 90_000);
