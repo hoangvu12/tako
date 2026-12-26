@@ -63,9 +63,10 @@ export interface BrowserHostDeps {
     depth: number; skillAuthoring: boolean; createdBots: number;
   }): string;
   DESKTOP_MANAGED: boolean;
+  /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
   PORT: number;
   engineMemory?: { useBrowsers(browsers: EngineBrowsers): void };
-  boxChrome(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
+  boxChrome?(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
   onVirtualComputer?(turn: BrowserTurn): boolean;
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
@@ -141,7 +142,9 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   browserRuntime.refusedSignIn = REFUSED_SIGN_IN;
   const browserLive = new BrowserLive({ runtime: browserRuntime, devTools: relayDevTools });
   const idleMs = () => browserIdleMs(cfg);
+  // A tool call that would open Reddit from Tako cloud is refused before it reaches the browser.
   const browserToolCall = gatedAgentRpc(browserRuntime, {
+    refusal: (spec, params) => (attachesToChrome(spec.env) ? null : browserEgress.callRefusal(params)),
     annotate: passkeyAnnotation(DESKTOP_MANAGED ? "desktop" : "server"),
   });
   const usedBrowserSessions = new Map<string, Spec>();
@@ -158,6 +161,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     },
   });
   const egressHost = DESKTOP_MANAGED ? "desktop" : "server";
+  const sitesSwitch = egressHost === "server";
   browserEgress.configure({ host: egressHost, config: () => cfg.browserEngine?.egress });
   const belongs = (session: string) => isTemporaryBrowserSession(session) || store.bots.some((bot) => browserSessionId(bot.id, "") === session)
     || (cfg.browserProfiles ?? []).some((profile) => browserSessionId("", browserProfilePartitionId(profile)) === session);
@@ -233,6 +237,10 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     attachedTo.set(session, next);
     return next.free;
   }
+  async function boxChromeOf(botId: string, turn?: BrowserTurn): Promise<string | false | null> {
+    if (!deps.boxChrome) return null;
+    return deps.boxChrome(botId, turn);
+  }
   const xAgentBrowsers = new Map<string, BrowserSitesTarget>();
   async function xSessionTarget(botId: string): Promise<XSessionTarget | null> {
     const bot = store.bot(botId);
@@ -301,7 +309,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
   }
   async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec } | null> {
-    const inBox = await deps.boxChrome(botId);
+    const inBox = await boxChromeOf(botId);
     if (inBox === false) return null;
     if (!inBox && !(builtInBrowserEnabled(cfg) && hostBrowserUsable())) return null;
     const engine = browserEngineStatus();
@@ -351,12 +359,19 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     },
   };
   deps.engineMemory?.useBrowsers(engineBrowsers);
+  /**
+   * The agent-browser whose saved sessions a deletion erases: the one Tako installed, or on a Cloud home the
+   * image's own. Another one on PATH may be a wrapper whose failing close would hold the cleanup journal forever, so
+   * it only closes the running browser.
+   */
+  function cleanupEngine(): { binaryPath: string } | null {
+    const managed = browserEngineStatus({ managedOnly: true });
+    return managed.kind === "ready" ? managed : null;
+  }
   async function eraseDeletedBrowser(request: BrowserCleanupWireRequest): Promise<boolean> {
     const session = request.type === "tako:browser-bot-deleted" && request.botId ? browserSessionId(request.botId, "")
       : request.partitionId ? browserSessionId("", request.partitionId) : null;
-    // Only the managed engine erases: a wrapper on PATH whose close fails would hold the cleanup journal forever.
-    const managed = browserEngineStatus({ managedOnly: true });
-    const engine = managed.kind === "ready" ? managed : null;
+    const engine = cleanupEngine();
     const erased = async (name: string) => {
       if (!engine) {
         const used = browserEngineStatus();
@@ -392,7 +407,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     return { binaryPath: engine.binaryPath, session, env: browserSessionSpec(engine.binaryPath, session, profile, await browserEgress.open(session)).env, encryptionKey: browserEngineEncryptionKey() };
   }
   function engineSummary<T extends object>(engine: T): T & { serverSites?: boolean } {
-    return { ...engine, ...(!DESKTOP_MANAGED ? { serverSites: cfg.browserEngine?.egress?.localNetwork === true } : {}) };
+    return { ...engine, ...(sitesSwitch ? { serverSites: cfg.browserEngine?.egress?.localNetwork === true } : {}) };
   }
 
   return {

@@ -66,6 +66,7 @@ const listSchema = z.object({ action: z.literal("list") }).strict();
 const requestSchema = z.discriminatedUnion("action", [startSchema, stopSchema, logsSchema, listSchema]);
 
 export interface JobsHostDeps extends Omit<LaunchDeps, "secret"> {
+  file?: string;
   store: Pick<Store, "bot" | "appendMessage" | "patchTask" | "messagesFor" | "patchMessage">;
   openCards?(tool: string): Array<{ threadId: string; messageId: string }>;
   secret(label: string, botId: string): Promise<string | null>;
@@ -76,6 +77,7 @@ export interface JobsHostDeps extends Omit<LaunchDeps, "secret"> {
   notify(notification: Notification | null): void;
   routines(): Pick<RoutineManager, "enqueueWebhook" | "mergeIntoQueuedRun">;
   limits?: Partial<JobLimits>;
+  now?: () => number;
   log?: (line: string) => void;
   changed?(): void;
 }
@@ -137,7 +139,7 @@ export function processStamp(pid: number): string | null {
 const TELLS_KEPT = 50;
 
 export function createJobsHost(deps: JobsHostDeps) {
-  const now = Date.now;
+  const now = deps.now ?? Date.now;
   const log = deps.log ?? ((line: string) => console.warn(line));
   const launch = createJobLauncher(deps);
   const pendingTells: Array<{ job: JobRecord; text: string }> = [];
@@ -196,7 +198,7 @@ export function createJobsHost(deps: JobsHostDeps) {
   };
 
   const supervisor = new JobSupervisor({
-    file: join(deps.dataDir, "jobs.json"),
+    file: deps.file ?? join(deps.dataDir, "jobs.json"),
     logDir: join(deps.dataDir, "job-logs"),
     launch,
     deliver,

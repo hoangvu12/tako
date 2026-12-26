@@ -13,7 +13,7 @@ export function frameThreads(frame: Frame): string[] {
   switch (frame.kind) {
     case "message": case "message.patch": case "thread": return [frame.threadId];
     case "runtime": return [frame.event?.threadId];
-    case "bot": return [frame.bot?.threadId, ...(Array.isArray(frame.bot?.tasks) ? frame.bot.tasks.map((task: Frame) => task.threadId) : [])];
+    case "bot": return own(frame.bot);
     default: return [];
   }
 }
