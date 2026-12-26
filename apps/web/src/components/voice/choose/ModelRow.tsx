@@ -38,7 +38,7 @@ function optionsOf({ models, recommended }: Listed): SettingsSelectOption[] {
     label: model.name,
     ...(model.id === recommended ? { note: t("voice.models.recommended") } : {}),
     ...(groups.length && (index === 0 || place(model) !== place(grouped[index - 1]!))
-      ? { heading: model.price ? { label: model.price.group, end: t("voice.models.aMinute", { price: usd(model.price.usdPerMinute) }) } : { label: t("voice.models.otherGroup") } }
+      ? { startsGroup: model.price ? { label: model.price.group, end: t("voice.models.aMinute", { price: usd(model.price.usdPerMinute) }) } : { label: t("voice.models.otherGroup") } }
       : {}),
   }));
 }
@@ -74,7 +74,7 @@ export function ModelRow({ id, use }: { id: VoiceServiceId; use: ModelUse }) {
   return (
     <SettingRow title={title} subtitle={warning ? <Warning>{warning}</Warning> : t(words.hint)}>
       {list.trouble && <button type="button" data-voice-models-again="" className="ui-button ui-button-pill shrink-0" disabled={reading} aria-busy={reading || undefined} onClick={() => void readAgain()}>{t("common.tryAgain")}</button>}
-      <SettingsSelect data-settings-select={`voice-model-${use}`} aria-label={title} value={list.inUse} options={optionsOf(list)} pickAgain={list.dropped}
+      <SettingsSelect data-settings-select={`voice-model-${use}`} aria-label={title} value={list.inUse} options={optionsOf(list)} reportsSamePick={list.dropped}
         className={list.trouble ? "opacity-50" : undefined} onChange={(event) => void pick(event.target.value)} />
     </SettingRow>
   );

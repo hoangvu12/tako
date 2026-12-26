@@ -15,10 +15,8 @@ export type SettingsSelectOption = {
   disabled?: boolean;
   preview?: ReactNode;
   underMore?: boolean;
-  /** A quiet word at the row's end, before the tick. */
   note?: string;
-  /** The group that starts with this option, with what is said at the heading's end. */
-  heading?: { label: string; end?: string };
+  startsGroup?: { label: string; end?: string };
 };
 
 type Props = {
@@ -27,8 +25,7 @@ type Props = {
   options?: readonly SettingsSelectOption[];
   children?: ReactNode;
   disabled?: boolean;
-  /** Choosing the option already shown reports a change too. */
-  pickAgain?: boolean;
+  reportsSamePick?: boolean;
   className?: string;
   "aria-label"?: string;
   "data-settings-select"?: string;
@@ -70,7 +67,7 @@ export function SettingsSelect({ variant = "menu", ...props }: Props) {
   return <SelectMenu {...props} />;
 }
 
-function SelectMenu({ value, onChange, options: given, children, disabled, pickAgain, className, "aria-label": label, ...rest }: Omit<Props, "variant">) {
+function SelectMenu({ value, onChange, options: given, children, disabled, reportsSamePick, className, "aria-label": label, ...rest }: Omit<Props, "variant">) {
   const options = given ?? optionsFrom(children);
   const selected = options.find((option) => option.value === value);
   const [open, setOpen] = useState(false);
@@ -83,8 +80,8 @@ function SelectMenu({ value, onChange, options: given, children, disabled, pickA
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
-  const plain = options.every((option) => typeof option.label === "string" && !option.preview && !option.note && !option.heading);
-  const headings = options.filter((option) => option.heading).length;
+  const plain = options.every((option) => typeof option.label === "string" && !option.preview && !option.note && !option.startsGroup);
+  const headings = options.filter((option) => option.startsGroup).length;
   const system = useSystemControl(
     trigger,
     plain
@@ -123,7 +120,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, pickA
       return;
     }
     close();
-    if (pickAgain || option.value !== value) onChange({ target: { value: option.value } });
+    if (reportsSamePick || option.value !== value) onChange({ target: { value: option.value } });
   };
   const pressed = useRef(false);
   const show = () => {
@@ -262,12 +259,12 @@ function SelectMenu({ value, onChange, options: given, children, disabled, pickA
         >
           {listed.map((option, index) => (
             <Fragment key={option.value}>
-              {option.heading && (
+              {option.startsGroup && (
                 <div role="presentation" data-select-heading="" style={{ zIndex: listed.length - index }}
                   className={cn("flex h-7 shrink-0 items-center justify-between gap-4 bg-menu px-4 text-[12px] leading-4 text-ink-tertiary",
                     index > 0 && "sticky bottom-1.5 shadow-[0_-0.5px_0_var(--color-edge)]")}>
-                  <span>{option.heading.label}</span>
-                  {option.heading.end && <span className="tabular-nums">{option.heading.end}</span>}
+                  <span>{option.startsGroup.label}</span>
+                  {option.startsGroup.end && <span className="tabular-nums">{option.startsGroup.end}</span>}
                 </div>
               )}
               <div

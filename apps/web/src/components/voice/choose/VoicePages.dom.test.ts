@@ -23,7 +23,6 @@ const DEEPGRAM_ANSWERING: VoiceModel[] = [
 ];
 const NOVA: VoiceModel[] = [{ id: "nova-3", name: "Nova-3" }, { id: "nova-2", name: "Nova 2" }];
 
-/** What the home server answers: the stand-in for everything the page asks across /api. */
 interface Home {
   voice: VoiceSettings;
   services: VoiceServiceStatus[];
