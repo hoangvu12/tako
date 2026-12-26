@@ -52,8 +52,7 @@ function publish(threadId: string, work: ComputerAtWork | null) {
   for (const watcher of watchers) watcher();
 }
 
-/** The work the open chat of this thread shows in its computer card and pill, for a view outside that chat. */
-export function useComputerAtWork(threadId: string | undefined): ComputerAtWork | null {
+export function useWorkShownInOpenChat(threadId: string | undefined): ComputerAtWork | null {
   return useSyncExternalStore(watch, () => (threadId && atWork.get(threadId)) || null, () => null);
 }
 
