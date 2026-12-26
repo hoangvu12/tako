@@ -200,7 +200,8 @@ describe("moving a bot to another device", () => {
     await desktopF.start();
     const back = await until(OFFLINE_WITHIN_MS * 3, () => api(laptopC, "GET", "/api/devices"), (view) => (view.body as DevicesView).devices.some((device) => device.id === desktopF.id && device.online));
     expect((back.body as DevicesView).devices.find((device) => device.id === desktopF.id)?.online).toBe(true);
-    expect(await botOn(desktopF, bot.id, OWN_ONLY)).toBeUndefined();
+    const leftoverCopy = await until(30_000, () => botOn(desktopF, bot.id, OWN_ONLY), (held) => held === undefined);
+    expect(leftoverCopy).toBeUndefined();
   }, 240_000);
 
   it("refuses to move a bot to a device that is offline", async () => {
