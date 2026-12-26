@@ -3,8 +3,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { until } from "../app.mjs";
-import { BROWSER_SIZE, walkthrough } from "./recorder.mjs";
+import { connectCdp, until } from "../app.mjs";
 
 const CANDIDATES = [
   process.env.TAKO_SMOKE_CHROME,
@@ -19,25 +18,7 @@ export function chromeBinary() {
   return found;
 }
 
-function connect(url) {
-  const socket = new WebSocket(url);
-  let next = 0;
-  const waiting = new Map();
-  socket.onmessage = (event) => {
-    const message = JSON.parse(String(event.data));
-    if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
-  };
-  const ready = new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error("browser devtools socket failed")); });
-  const send = (method, params = {}) => new Promise((done, fail) => {
-    const id = ++next;
-    const timer = setTimeout(() => { waiting.delete(id); fail(new Error(`${method} timed out`)); }, 60_000);
-    waiting.set(id, (message) => { clearTimeout(timer); if (message.error) fail(new Error(`${method}: ${message.error.message}`)); else done(message.result); });
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  return { ready, send, close: () => socket.close() };
-}
-
-export async function launchBrowser({ width = BROWSER_SIZE.width, height = BROWSER_SIZE.height } = {}) {
+export async function launchBrowser({ width, height }) {
   const profile = mkdtempSync(join(process.env.TMPDIR || "/tmp", "tako-flow-chrome-"));
   const child = spawn(chromeBinary(), [
     "--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--use-mock-keychain", "--password-store=basic",
@@ -49,23 +30,14 @@ export async function launchBrowser({ width = BROWSER_SIZE.width, height = BROWS
   process.once("exit", kill);
   const port = await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(output)?.[1], { timeout: 30_000, what: "headless Chrome" });
   const page = await until(async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"), { what: "a Chrome page" });
-  const cdp = connect(page.webSocketDebuggerUrl);
+  const cdp = connectCdp(page.webSocketDebuggerUrl);
   await cdp.ready;
   await cdp.send("Page.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-  const evaluate = async (expression) => {
-    const reply = await cdp.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description?.split("\n")[0] ?? reply.exceptionDetails.text);
-    return reply.result?.value;
-  };
-  const browser = {
-    profile,
-    wsUrl: page.webSocketDebuggerUrl,
+  return {
     send: cdp.send,
-    evaluate,
-    async goto(url) { await cdp.send("Page.navigate", { url }); await until(() => evaluate("document.readyState === 'complete'"), { what: `${new URL(url).origin} to load` }); },
-    async close() { await walkthrough.detachBrowser().catch(() => {}); cdp.close(); kill(); rmSync(profile, { recursive: true, force: true }); },
+    evaluate: cdp.evaluate,
+    async goto(url) { await cdp.send("Page.navigate", { url }); await until(() => cdp.evaluate("document.readyState === 'complete'"), { what: `${new URL(url).origin} to load` }); },
+    async close() { cdp.close(); kill(); rmSync(profile, { recursive: true, force: true }); },
   };
-  walkthrough.attachBrowser(browser);
-  return browser;
 }

@@ -117,20 +117,30 @@ const cleanup = () => {
   }
 };
 
-const deadline = Date.now() + 45_000;
-let listening = false;
-while (Date.now() < deadline) {
-  if (child.exitCode !== null) break;
-  try {
-    const res = await fetch(`http://127.0.0.1:${port}/api/health`);
-    if (res.ok) {
-      listening = true;
-      break;
+async function servesHealth(server, serverPort) {
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline && server.exitCode === null) {
+    try {
+      if ((await fetch(`http://127.0.0.1:${serverPort}/api/health`, { signal: AbortSignal.timeout(2_000) })).ok) return true;
+    } catch {
     }
-  } catch {
+    await new Promise((resolve) => setTimeout(resolve, 300));
   }
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  return false;
 }
+
+async function exitWithin(server, exited, ms) {
+  let timer;
+  const exit = await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(() => resolve({ timeout: true }), ms); })]);
+  clearTimeout(timer);
+  if (exit.timeout) {
+    server.kill("SIGKILL");
+    await exited;
+  }
+  return exit;
+}
+
+const listening = await servesHealth(child, port);
 
 let versionReport = null;
 if (listening) {
@@ -259,18 +269,7 @@ if (listening) {
   // drain, id 3 will be missing.
   mcp.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "ping" })}\n`);
   const closed = new Promise((resolve) => mcp.once("close", (code, signal) => resolve({ code, signal })));
-  let timeout;
-  const exit = await Promise.race([
-    closed,
-    new Promise((resolve) => {
-      timeout = setTimeout(() => resolve({ timeout: true }), 10_000);
-    }),
-  ]);
-  clearTimeout(timeout);
-  if (exit.timeout) {
-    mcp.kill("SIGKILL");
-    await closed;
-  }
+  const exit = await exitWithin(mcp, closed, 10_000);
   try {
     const responses = stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
     mcpReport = { exit, responses, stderr };
@@ -352,12 +351,7 @@ if (listening) {
       entry.stdout.on("data", (chunk) => (entryOutput += chunk));
       entry.stderr.on("data", (chunk) => (entryOutput += chunk));
       const exited = new Promise((resolve) => entry.once("exit", (code, signal) => resolve({ code, signal })));
-      let served = false;
-      const until = Date.now() + 45_000;
-      while (Date.now() < until && entry.exitCode === null && !served) {
-        try { served = (await fetch(`http://127.0.0.1:${entryPort}/api/health`, { signal: AbortSignal.timeout(2_000) })).ok; } catch { /* not up yet */ }
-        if (!served) await new Promise((resolve) => setTimeout(resolve, 300));
-      }
+      const served = await servesHealth(entry, entryPort);
       // The bootstrap writes the cache about 10 s after the server starts.
       const written = Date.now() + 30_000;
       while (served && round === 0 && Date.now() < written && entry.exitCode === null && cacheEntries().length === 0) {
@@ -365,10 +359,7 @@ if (listening) {
       }
       const cached = cacheEntries();
       entry.kill("SIGTERM");
-      let timer;
-      await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(resolve, 20_000); })]);
-      clearTimeout(timer);
-      if (entry.exitCode === null) entry.kill("SIGKILL");
+      await exitWithin(entry, exited, 20_000);
       desktopEntryReport.starts.push({ served, cached, output: served ? undefined : entryOutput.slice(-2_000) });
     }
   } catch (error) {
@@ -424,8 +415,7 @@ if (wordFileWords !== "Agenda: budget review") {
 if (!proxyReport || proxyReport.error || proxyReport.missing.length > 0) {
   console.error("spawned proxy paths do not resolve inside the packaged server dir:");
   console.error(JSON.stringify(proxyReport, null, 2));
-  console.error("\nthe server would still answer /api/health — and every one of these");
-  console.error("features would be dead: permission prompts, computer use, dweb, peer comms.");
+  console.error("\nthe server would still answer /api/health, and every feature behind a missing path would be dead.");
   process.exit(1);
 }
 

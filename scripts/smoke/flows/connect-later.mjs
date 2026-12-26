@@ -46,7 +46,7 @@ await runFlow(flow, async () => {
     if (connect) flow.facts.gmailOpenMs = first ? first.at - pressed : null;
     const links = flow.opened(since).map((url) => { try { const u = new URL(url); return u.host + u.pathname; } catch { return url; } });
     flow.facts.gmailOpened = links;
-    await walkthrough.capture("app");
+    await walkthrough.capture();
     const after = connect && first ? ` ${((first.at - pressed) / 1000).toFixed(1)} s after the press` : "";
     return `${connect ? `pressed ${connect}; ` : ""}${links.length ? `the app opened ${links.join(", ")} in the browser${after}` : "nothing opened in the browser"}`;
   });
@@ -74,7 +74,7 @@ await runFlow(flow, async () => {
     if (!picked) throw flow.skip("no AI to open on the Models page");
     walkthrough.did(`clicks "${picked}"`);
     await sleep(2500);
-    await walkthrough.capture("app");
+    await walkthrough.capture();
     const opened = flow.opened(Date.now() - 4000).map((url) => { try { return new URL(url).host; } catch { return url; } });
     return `${picked}${opened.length ? `; opened ${opened.join(", ")} in the browser` : ""}`;
   });
