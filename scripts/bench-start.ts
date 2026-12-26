@@ -22,7 +22,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { becomesHealthy, buildApp, medianLow, newDataDir, spawnServer, STORAGE, waitIdle, type BotRow } from "./bench-common.ts";
+import { becomesHealthy, buildApp, medianLow, newDataDir, spawnServer, PAST_ONBOARDING_STORAGE, waitIdle, type BotRow } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { launchChrome, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
@@ -203,7 +203,7 @@ const pageScript = (want: { composer: boolean; lastMessageId?: string; rows?: nu
 interface Opened { marks: Record<string, number>; settledMs: number; apiRequests: string[]; allRequests: number }
 
 async function open(chrome: Chrome, url: string, want: Parameters<typeof pageScript>[0], phone: boolean, waitFor: string): Promise<Opened> {
-  const page: Page = await chrome.newPage({ storage: STORAGE }, phone ? 390 : 1440, phone ? 844 : 900);
+  const page: Page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE }, phone ? 390 : 1440, phone ? 844 : 900);
   try {
     if (phone) {
       await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });

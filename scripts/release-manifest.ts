@@ -1,5 +1,3 @@
-// SHA256SUMS over a release's installers, and latest.json, whose signature (TAKO_RELEASE_SIGNING_KEY, the release
-// environment only) vouches for the version and the sums.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";

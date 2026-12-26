@@ -1,5 +1,4 @@
-// runs electron-builder for windows. electron-builder signs with WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD (a .pfx) when they
-// are set; without them the build is unsigned.
+// electron-builder signs with WIN_CSC_LINK + WIN_CSC_KEY_PASSWORD (a .pfx) when they are set; without them the build is unsigned.
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";

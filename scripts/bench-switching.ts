@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { becomesHealthy, buildApp, medianHigh, newDataDir, round, spawnServer, STORAGE } from "./bench-common.ts";
+import { becomesHealthy, buildApp, medianHigh, newDataDir, round, spawnServer, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { launchChrome, type Page } from "./testing/bench-desktop-page.ts";
 import { liveEngineEnvironment, livePasses, STREAM_HANDLE } from "./testing/bench-switching-live.ts";
@@ -136,7 +136,7 @@ async function run() {
     for (const latency of [0, Number(values.latency)]) {
       const condition = latency ? `latency${latency}ms` : "local";
       log(`${condition}: cold page`);
-      const page = await chrome.newPage({ storage: STORAGE });
+      const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
       await page.send("Page.addScriptToEvaluateOnNewDocument", { source: STREAM_HANDLE });
       await page.send("Network.enable", {});
       await page.send("Storage.clearDataForOrigin", { origin: url, storageTypes: "indexeddb,cache_storage" });

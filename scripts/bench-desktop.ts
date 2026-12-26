@@ -26,7 +26,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { becomesHealthy, buildApp, medianHigh, newDataDir, percentile, round, spawnServer, STORAGE } from "./bench-common.ts";
+import { becomesHealthy, buildApp, medianHigh, newDataDir, percentile, round, spawnServer, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { runControlTako, verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { FRAMES_START, FRAMES_STOP, launchChrome, switchExpression, TRANSCRIPT_BOX, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
@@ -556,7 +556,7 @@ async function main() {
     log("small workspace: start, screens, idle, stream");
     const fixture = await startFixture({ staticDir: dist, fake: STREAM_ENV });
     const botId = await newBot(fixture, "Pepper");
-    const page = await chrome.newPage({ storage: STORAGE });
+    const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     if (only.has("start")) {
       const loads = [];
       for (let i = 0; i < 3; i++) loads.push(await pageLoad(page, fixture.url));
@@ -574,7 +574,7 @@ async function main() {
         for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog"]) {
           const file = assets.find((asset) => asset.startsWith(`${name}-`) && asset.endsWith(".js"));
           if (!file) throw new Error(`the build has no chunk for the screen ${name}`);
-          const open = await chrome.newPage({ storage: STORAGE });
+          const open = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
           await pageLoad(open, fixture.url);
           await sleep(2_500);
           if (cpu) await open.send("Emulation.setCPUThrottlingRate", { rate: cpu });
@@ -587,7 +587,7 @@ async function main() {
           await open.close();
         }
       }
-      const pair = await chrome.newPage({ storage: STORAGE });
+      const pair = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
       await pair.send("Page.navigate", { url: `${fixture.url}/pair` });
       await sleep(2_000);
       const signIn = await pair.evaluate<Record<string, unknown>>(`(() => ({
@@ -597,7 +597,7 @@ async function main() {
       result.screens = { firstOpenMs: firstOpen, signInPage: signIn };
     }
     if (only.has("idle")) {
-      const rail = await chrome.newPage({ storage: STORAGE, railBridge: true }, 72, 900);
+      const rail = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE, railBridge: true }, 72, 900);
       await rail.send("Page.navigate", { url: `${fixture.url}/rail` });
       await sleep(5_000);
       const railMetrics = await rail.metrics();
@@ -612,7 +612,7 @@ async function main() {
     await page.close();
     if (only.has("stream")) {
       const preview = await serveDist(profileDist, fixture.url);
-      const profiled = await chrome.newPage({ storage: STORAGE });
+      const profiled = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
       await pageLoad(profiled, preview.url);
       await profiled.evaluate(`document.querySelector('[data-sidebar-bot-row="${botId}"]')?.click()`);
       await sleep(1_500);
@@ -636,7 +636,7 @@ async function main() {
   if (chrome && only.has("interactions")) {
     const { dataDir, seeded } = seedWorkspace();
     const sample = await startFixture({ dataDir, staticDir: profileDist, fake: STREAM_ENV });
-    const browser = await chrome.newPage({ storage: STORAGE });
+    const browser = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     await pageLoad(browser, sample.url);
     result.interactions = await interactions(browser, seeded, async () => {
       const reply = await streamTurn(chrome!, browser, sample, seeded.bigBotId);
@@ -674,7 +674,7 @@ async function main() {
       afterStartupRoutes: { rss: round(after.memory.rss / 1048576), heap: round(after.memory.heapUsed / 1048576) } };
 
     log("big workspace: page");
-    const page = await chrome.newPage({ storage: STORAGE });
+    const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     const load = await pageLoad(page, fixture.url);
     const lastDrawn = await page.waitFor(`document.querySelector('[data-mid="${seeded.bigLastMessageId}"]')`, 30_000);
     big.load = { ...load, bigConversationShown: lastDrawn, rendererRssMb: Math.max(...await chrome.rendererRssMb()) };
@@ -745,7 +745,7 @@ async function main() {
     await page.close();
     log("big workspace: profiling build");
     const preview = await serveDist(profileDist, fixture.url);
-    const profiled = await chrome.newPage({ storage: STORAGE });
+    const profiled = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     await pageLoad(profiled, preview.url);
     await profiled.waitFor(`document.querySelector('[data-mid="${seeded.bigLastMessageId}"]')`, 30_000);
     await sleep(1_500);

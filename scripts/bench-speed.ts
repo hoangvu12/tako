@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { becomesHealthy, fillDataDir, medianLow, round, STORAGE, waitIdle } from "./bench-common.ts";
+import { becomesHealthy, fillDataDir, medianLow, round, PAST_ONBOARDING_STORAGE, waitIdle } from "./bench-common.ts";
 import { verificationServerEnvironment } from "./control-tako.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -155,7 +155,7 @@ async function ui() {
     const routes = new Map<string, number[]>();
     for (let run = 0; run < Number(opts.runs); run += 1) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-      await context.addInitScript((storage: Record<string, string>) => { for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value); }, STORAGE);
+      await context.addInitScript((storage: Record<string, string>) => { for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value); }, PAST_ONBOARDING_STORAGE);
       const page = await context.newPage();
       const started = new Map<any, number>();
       page.on("request", (request: any) => started.set(request, performance.now()));

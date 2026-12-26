@@ -1,7 +1,3 @@
-// The walkthrough's recorder (walkthrough.mjs): with TAKO_WALKTHROUGH_DIR set, a flow smoke shoots every visible state
-// change of the smoke app's window, as a new person would see it, and records it as a short video (devtools screencast frames, joined by ffmpeg). Unset, every call here is a no-op,
-// so the flows run exactly as before.
-//
 // A state is the page's visible text (digits folded, so a ticking timer is one state), its address and its few state
 // attributes; a new one that holds still for a moment is shot. The app's window is its page plus, when it is up, the rail
 // of places (a view of its own over the page's left edge), put together as the window shows them. Each shot carries the
@@ -13,7 +9,6 @@ import { join } from "node:path";
 import { connectCdp } from "../app.mjs";
 
 const DIR = process.env.TAKO_WALKTHROUGH_DIR || null;
-/** the app's normal window (apps/desktop/window-state.cjs DEFAULT_BOUNDS) */
 export const APP_SIZE = { width: 1040, height: 760 };
 const POLL_MS = 350, SETTLE_MS = 650, CHURN_MS = 2_600, MAX_SHOTS = 260;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -68,7 +63,6 @@ function makeRecorder(dir) {
     try { writeFileSync(join(dir, "manifest.json"), `${JSON.stringify({ ...meta, seconds: Math.round((Date.now() - t0) / 1000), steps, captures, warnings, videos }, null, 2)}\n`); } catch {}
   };
 
-  /** a surface: the app's window; `resolve()` finds its devtools page target's socket */
   function surface(name, resolve, cdpPort) {
     const s = { name, resolve, cdpPort, cdp: null, socket: null, key: null, pending: null, pendingAt: 0, churnAt: 0, lastShotAt: 0, action: null, frames: [], lastFrameAt: 0, activeUntil: Date.now() + 4_000, polling: false, timer: null, closed: false };
     surfaces.set(name, s);
@@ -181,7 +175,6 @@ function makeRecorder(dir) {
     /** the flow's step: shots after this belong to it */
     step(id, title) { step = { id, title, status: "running", startedMs: Date.now() - t0 }; steps.push(step); save(); },
     stepDone(id, status, note) { const found = [...steps].reverse().find((entry) => entry.id === id); if (found) { found.status = status; found.note = note; found.endedMs = Date.now() - t0; } if (status === "fail") rec.warn("broken", found?.title ?? id, note); save(); },
-    /** what the person did: the caption of the next shot */
     did(text) {
       const s = surfaces.get("app");
       if (s) { s.action = { text, at: Date.now() }; s.activeUntil = Date.now() + 4_000; }

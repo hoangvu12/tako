@@ -1,7 +1,3 @@
-// the `tako` package is not on the npm registry (scripts/build-npm-package.mjs marks it private), so any doc, page or
-// message that says `npx tako`, `npm install -g tako` or `tako@latest` sends people to a 404. installs go
-// through the release tarball (tako.tgz on GitHub releases) and updates through `tako update`. if the package is
-// ever published to npm, delete this check.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

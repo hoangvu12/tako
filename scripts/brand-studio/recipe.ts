@@ -47,7 +47,6 @@ export interface CaptureRecipe extends CaptureView {
   scale?: number;
 }
 
-/** The least and the most each may be. */
 export const SIZE_LIMITS = { width: [320, 3840], height: [320, 2400], scale: [1, 3] } as const;
 
 export const WORD = /^[a-z0-9][a-z0-9-]*$/;
