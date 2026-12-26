@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Reorder } from "motion/react";
 import { cn } from "@/lib/cn";
 import { escapeIsUnclaimed, leaveCaretInComposer } from "@/lib/composer-focus";
@@ -73,13 +73,27 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
     for (const sized of [strip, ...strip.children]) keepFrontInView.observe(sized);
     return () => keepFrontInView.disconnect();
   }, [frontId]);
+  const whatTakesRoom = [frontId, bot?.name, ...tabs.map((tab) => `${tabId(tab)} ${kindOf(tab).title(tab, bot)}`)].join("\n");
+  useLayoutEffect(() => {
+    const strip = list.current!;
+    const tablist = strip.parentElement!;
+    const overflowsWith = (named: "all" | "front" | "none") => {
+      tablist.dataset.tabsNamed = named;
+      return strip.scrollWidth > strip.clientWidth;
+    };
+    const nameAsManyAsFit = () => { if (overflowsWith("all") && overflowsWith("front")) overflowsWith("none"); };
+    nameAsManyAsFit();
+    const whenTheRowResizes = new ResizeObserver(nameAsManyAsFit);
+    whenTheRowResizes.observe(tablist.parentElement!);
+    return () => whenTheRowResizes.disconnect();
+  }, [whatTakesRoom]);
   return (
     <div {...dragProps} data-side-strip className="@container flex h-[60px] shrink-0 items-center gap-1 p-3 pr-[var(--caption-room,0.75rem)]">
       <div
         role="tablist"
         aria-label={t("side.tabs")}
         style={noDragStyle}
-        className="flex min-w-0 items-center gap-1"
+        className="group/tabs flex min-w-0 items-center gap-1 not-data-[tabs-named=all]:flex-1"
         onKeyDown={(event) => {
           if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
           event.preventDefault();
@@ -90,7 +104,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
       >
         {loading && <LoadingPill />}
         {tabs.filter((tab) => tab.kind === "bot").map((tab) => <Pill key="bot" tab={tab} bot={bot} isFront={frontId === tabId(tab)} isTabStop={tabStopId === tabId(tab)} />)}
-        <div ref={list} role="presentation" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] empty:hidden">
+        <div ref={list} role="presentation" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] empty:hidden group-not-data-[tabs-named=all]/tabs:flex-1">
           <MovablePills tabs={own} bot={bot} frontId={frontId} tabStopId={tabStopId} />
           <MovablePills tabs={apps} bot={bot} frontId={frontId} tabStopId={tabStopId} />
         </div>
@@ -130,10 +144,11 @@ function MovablePills({ tabs, bot, frontId, tabStopId }: { tabs: SideTab[]; bot:
   const group = useRef<HTMLDivElement>(null);
   if (!tabs.length) return null;
   return (
-    <Reorder.Group ref={group} as="div" role="presentation" axis="x" values={tabs.map(tabId)} onReorder={(ids) => dispatch({ type: "orderTabs", ids })} className="flex items-center gap-1">
+    <Reorder.Group ref={group} as="div" role="presentation" axis="x" values={tabs.map(tabId)} onReorder={(ids) => dispatch({ type: "orderTabs", ids })}
+      className={cn("flex shrink-0 items-center gap-1", tabs.some((tab) => tabId(tab) === frontId) && "group-data-[tabs-named=front]/tabs:min-w-0 group-data-[tabs-named=front]/tabs:shrink")}>
       {tabs.map((tab) => (
         <Reorder.Item as="div" role="presentation" key={tabId(tab)} value={tabId(tab)} dragConstraints={group} dragElastic={0} onDragStart={() => setDragging(true)} onDragEnd={() => setDragging(false)}
-          transition={dragging ? undefined : { layout: { duration: 0 } }} className="shrink-0">
+          transition={dragging ? undefined : { layout: { duration: 0 } }} className={cn("shrink-0", frontId === tabId(tab) && "group-data-[tabs-named=front]/tabs:min-w-24 group-data-[tabs-named=front]/tabs:shrink")}>
           <Pill tab={tab} bot={bot} isFront={frontId === tabId(tab)} isTabStop={tabStopId === tabId(tab)} />
         </Reorder.Item>
       ))}
@@ -157,6 +172,7 @@ function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undef
     <div
       role="presentation"
       data-side-tab={tab.kind}
+      data-front={isFront ? "" : undefined}
       onMouseDown={leaveCaretInComposer}
       onAuxClick={(event) => { if (event.button === 1 && closes) close(); }}
       className={cn("group/tab relative flex h-9 shrink-0 items-center rounded-full text-[14px] leading-5", isFront ? "bg-ink/[0.1] text-ink" : "text-ink-secondary hover:bg-ink/[0.05] hover:text-ink")}
@@ -168,20 +184,20 @@ function Pill({ tab, bot, isFront, isTabStop }: { tab: SideTab; bot: Bot | undef
         tabIndex={isTabStop ? 0 : -1}
         onPointerDown={(event) => { if (event.button === 0) bringToFront(); }}
         onClick={bringToFront}
-        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7 @max-[320px]:w-9 @max-[320px]:justify-center @max-[320px]:px-0" : "pe-3.5")}
+        className={cn("flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-full ps-3 focus-visible:outline-none focus-visible:inset-ring-2 focus-visible:inset-ring-focus", closes ? "pe-7 icon-tab:w-9 icon-tab:justify-center icon-tab:px-0" : "pe-3.5")}
       >
         {Icon === "two-faces" ? tab.kind === "dm" && <DmFaces botId={tab.botId} withBotId={tab.withBotId} size={20} />
           : typeof Icon !== "string" ? <Icon size={16} aria-hidden="true" className="shrink-0" /> : face && <BotAvatar bot={face} state="idle" size={20} animated={false} />}
-        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)] @max-[320px]:absolute @max-[320px]:inset-0 @max-[320px]:max-w-none @max-[320px]:px-5 @max-[320px]:opacity-0" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
+        <span dir="auto" data-tip-clipped={title} className={cn("truncate", closes ? "max-w-[min(180px,25cqw)] group-data-[tabs-named=front]/tabs:max-w-[180px] icon-tab:absolute icon-tab:inset-0 icon-tab:max-w-none icon-tab:px-4.5 icon-tab:opacity-0" : "max-w-[min(180px,18cqw)] @max-[416px]:absolute @max-[416px]:inset-0 @max-[416px]:max-w-none @max-[416px]:px-5 @max-[416px]:opacity-0")}>{title}</span>
       </button>
       {closes && (
         <button type="button" data-side-close tabIndex={isFront ? 0 : -1} aria-label={t("side.closeTab", { name: title })} title={t("side.closeTab", { name: title })} onClick={close}
-          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", isFront ? "@max-[320px]:inset-0 @max-[320px]:size-9 @max-[320px]:bg-raised @max-[320px]:hover:bg-raised" : "touch:hidden @max-[320px]:hidden")}>
+          className={cn("peer pointer-events-none absolute end-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full text-ink-secondary opacity-0 hover:bg-ink/[0.08] hover:text-ink group-hover/tab:pointer-events-auto group-hover/tab:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus touch:pointer-events-auto touch:opacity-100", isFront ? "icon-tab:inset-0 icon-tab:size-9 icon-tab:bg-raised icon-tab:hover:bg-raised" : "touch:hidden icon-tab:end-0 icon-tab:top-0 icon-tab:size-4 icon-tab:bg-raised icon-tab:hover:bg-raised")}>
           <X size={12} aria-hidden="true" />
         </button>
       )}
       {isWorking && (
-        <span className={cn("pointer-events-none absolute end-2.5 @max-[320px]:end-0.5 @max-[320px]:bottom-0.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
+        <span className={cn("pointer-events-none absolute end-2.5 icon-tab:end-0.5 icon-tab:bottom-0.5 text-success group-hover/tab:opacity-0 peer-focus-visible:opacity-0 touch:opacity-0", !isFront && "touch:opacity-100")}>
           <Loader2 size={12} role="img" aria-label={t("chat.activity.working")} className="motion-safe:animate-spin" />
         </span>
       )}

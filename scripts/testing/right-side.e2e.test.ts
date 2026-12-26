@@ -160,12 +160,22 @@ describe.skipIf(!enabled)("the right side", () => {
     await same("the bot in front");
     const plus = await app.box(PLUS);
     const widths = () => app.evaluate(`[...document.querySelectorAll("[data-side-tab]")].map((one) => [one.dataset.sideTab, one.getBoundingClientRect().width])`);
-    const resting = await widths();
+    const strip = await app.box(`${SIDE} [role=tablist]`);
     for (const kind of ["document", "helper", "design"]) {
       await bring(kind);
       expect((await tabs()).front).toBe(kind);
       await same(`the ${kind} in front`);
-      expect(await widths(), `the ${kind} in front, under the pointer`).toEqual(resting);
+      const underThePointer = await widths();
+      const pill = await app.box(`[data-side-tab="${kind}"]`);
+      const cut: string[] = await app.evaluate(`[...document.querySelectorAll("[data-side-tab]")].filter((one) => { const { left, right } = one.getBoundingClientRect(); return left < ${strip.x} || right > ${strip.x + strip.width}; }).map((one) => one.dataset.sideTab)`);
+      expect(cut, `the ${kind} in front is whole`).not.toContain(kind);
+      if (width === 1440) {
+        expect(cut, `no tab is cut with the ${kind} in front`).toEqual([]);
+        expect(await app.evaluate(`getComputedStyle(document.querySelector('${tab(kind)} span')).opacity`), `the ${kind} in front shows its name`).toBe("1");
+      }
+      await app.move(strip.x, strip.y + 200);
+      expect(await widths(), `the pointer left the ${kind}`).toEqual(underThePointer);
+      await app.move(pill.x + pill.width / 2, pill.y + pill.height / 2);
       expect(await app.box(PLUS), `the ${kind} in front`).toEqual(plus);
       expect(await app.evaluate(`getComputedStyle(document.querySelector('[data-side-tab="${kind}"] [data-side-close]')).opacity`), `the ${kind}'s X`).toBe("1");
     }
