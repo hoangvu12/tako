@@ -1731,7 +1731,7 @@ const {
   ...(sharedComputerTurns.get(capability.threadId) ? { sharedComputerId: sharedComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
 }), DESKTOP_MANAGED, PORT, signingIn: (botId) => computerControl.snapshot(botId).help?.place === "browser",
-  onDevice: (turn) => deviceComputers.target(turn) !== null });
+  onDevice: (turn) => deviceComputers.target(turn) !== null, broadcast: (frame) => broadcast(frame) });
 
 const emailIntegration = (bot: BotRecord, turn: { threadId: string; generation: string }) => emailHost.integration(bot, () => mintInternalCapability({ botId: bot.id, ...turn, kind: "email", depth: 0, skillAuthoring: false, createdBots: 0 }), `http://127.0.0.1:${PORT}`);
 

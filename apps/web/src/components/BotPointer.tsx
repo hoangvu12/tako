@@ -1,35 +1,42 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { useBotPointer } from "@/lib/bot-pointer";
+import { letterbox } from "./browser/StreamSurface";
 import "./bot-pointer.css";
 
 const IDLE_MS = 15_000;
 
 interface Fit { left: number; top: number; scale: number }
 
-function fitOf(host: HTMLElement): Fit | null {
+function fitOf(host: HTMLElement, pageWidth: number | undefined): Fit | null {
   const canvas = host.querySelector("canvas");
   if (!canvas?.width || !canvas.clientWidth) return null;
   const outer = host.getBoundingClientRect();
   const inner = canvas.getBoundingClientRect();
-  return { left: inner.left - outer.left, top: inner.top - outer.top, scale: inner.width / canvas.width };
+  if (pageWidth === undefined) return { left: inner.left - outer.left, top: inner.top - outer.top, scale: inner.width / canvas.width };
+  const shown = letterbox(inner, canvas);
+  return { left: inner.left - outer.left + shown.left, top: inner.top - outer.top + shown.top, scale: shown.width / pageWidth };
 }
 
-export function BotPointer({ host, botId }: { host: RefObject<HTMLElement | null>; botId: string }) {
-  const pointer = useBotPointer(botId);
+export function BotPointer({ host, botId, pageWidth }: {
+  host: RefObject<HTMLElement | null>; botId: string;
+  /** The picture is a browser page this many CSS pixels wide, fitted inside its canvas. */
+  pageWidth?: number;
+}) {
+  const pointer = useBotPointer(botId, pageWidth === undefined ? "desktop" : "browser");
   const [fit, setFit] = useState<Fit | null>(null);
   const [idleSequence, setIdleSequence] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
-    const measure = () => setFit(fitOf(element));
+    const measure = () => setFit(fitOf(element, pageWidth));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     const canvas = element.querySelector("canvas");
     if (canvas) observer.observe(canvas);
     return () => observer.disconnect();
-  }, [host]);
+  }, [host, pageWidth]);
 
   useEffect(() => {
     if (!pointer) return;
@@ -46,7 +53,7 @@ export function BotPointer({ host, botId }: { host: RefObject<HTMLElement | null
     <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true">
       {pointer.phase === "click" && (
         <span key={pointer.sequence} className="absolute left-0 top-0" style={{ transform: `translate3d(${x}px, ${y}px, 0)` }}>
-          <span className="bot-pointer-press -ml-[7px] -mt-[7px] block size-3.5 rounded-full border-[1.5px] border-[rgb(20_20_20/0.55)] shadow-[0_0_0_1px_rgb(250_250_250/0.5)]" />
+          <span className="bot-pointer-press -ml-5 -mt-5 block size-10 rounded-full border-2 border-[rgb(20_20_20/0.55)] shadow-[0_0_0_1px_rgb(250_250_250/0.5)]" />
         </span>
       )}
       <div data-bot-pointer={pointer.phase} className="bot-pointer absolute left-0 top-0"

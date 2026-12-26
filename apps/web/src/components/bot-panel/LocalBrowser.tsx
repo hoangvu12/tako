@@ -16,6 +16,7 @@ import { withBrowserScope } from "@/lib/team-browser";
 import { api, useStore, type Bot } from "@/state/store";
 import { BROWSER_HELD_ELSEWHERE } from "../../../../../packages/shared/browser-held";
 import type { ComputerInUse } from "../../../../../packages/shared/computer-use";
+import { BotPointer } from "../BotPointer";
 import { StreamSurface, type StreamSurfaceHandle, type SurfaceConnect } from "../browser/StreamSurface";
 import { SignInBanner } from "../SignInRequestCard";
 import { COMPUTER_SCREEN_ASPECT } from "./ComputerScreenMascot";
@@ -96,7 +97,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const [connected, setConnected] = useState(false);
   const [painted, setPainted] = useState(false);
   const [wasLive, setWasLive] = useState(false);
-  const [ownShape, setOwnShape] = useState(COMPUTER_SCREEN_ASPECT);
+  const [page, setPage] = useState<{ width: number; height: number } | null>(null);
   const [tabs, setTabs] = useState<readonly StripTab[]>(() => fixtureTabs() ?? (from ? [] : keptView(key).tabs ?? []));
   // the tabs this connection's browser announced: until then a tab id may be the last session's, which it refuses
   const [heard, setHeard] = useState(false);
@@ -119,6 +120,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
   const controlRef = useRef<PreviewStreamControl | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
+  const pageRef = useRef<HTMLDivElement | null>(null);
   const insideRef = useRef<HTMLDivElement | null>(null);
   const resume = useRef<LiveResume & { key: string }>({ key: "", viewer: "" });
   const keepNow = useRef(false);
@@ -296,7 +298,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               if (url) send({ type: "navigate", url });
               else if (text.trim()) setError(t("browser.panel.enterAddress"));
             }} />
-          <div data-local-browser-page="" style={computerInUse && { aspectRatio: String(ownShape) }}
+          <div ref={pageRef} data-local-browser-page="" style={computerInUse && { aspectRatio: String(page ? page.width / page.height : COMPUTER_SCREEN_ASPECT) }}
             className={cn("relative m-1 overflow-hidden rounded-[12px] bg-composer", computerInUse ? "max-h-[70dvh]" : phone ? "h-[46dvh] min-h-[300px] max-h-[480px]" : "aspect-[16/10]")}>
             {fixture ? <FixturePage tab={shown.find((tab) => tab.tabId === selected) ?? null} /> : pageVisible ? (
               <div data-local-browser-surface={painted ? "painted" : "waiting"} className={cn("absolute inset-0 flex flex-col transition-opacity duration-150 ease-out", !interactive && "pointer-events-none", !painted && "opacity-0")} inert={!interactive || undefined}>
@@ -311,12 +313,13 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
                   onMessage={onMessage}
                   quietNotice={() => { if (!opening.current.quiet) return false; opening.current.quiet = false; return true; }}
                   onFirstFrame={() => { setPainted(true); setWasLive(true); }}
-                  onViewport={({ width, height }) => setOwnShape(width / height)}
+                  onViewport={({ width, height }) => setPage((last) => (last?.width === width && last.height === height ? last : { width, height }))}
                   onConnectedChange={(next) => { setConnected(next); if (!next) { keepPicture(); setHeard(false); setPainted(false); } if (next) { connectedAt.current = Date.now(); setError(""); } }}
                   onGone={(refusal) => { setConnected(false); latest.current.onEnded(latest.current.painted, refusal); }}
                 />
               </div>
             ) : null}
+            {painted && page && <BotPointer host={pageRef} botId={bot.id} pageWidth={page.width} />}
             {!fixture && !painted && lastFrame && (
               <img src={lastFrame} alt="" aria-hidden="true" data-local-browser-kept="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
             )}

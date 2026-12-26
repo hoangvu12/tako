@@ -68,6 +68,8 @@ interface StepState {
 
 const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "upload", "hover", "dialog", "close"]
   .map((name) => `agent_browser_${name}`));
+const PRESSES = new Set(["click", "check", "uncheck"].map((name) => `agent_browser_${name}`));
+const POINTS = new Set([...PRESSES, ...["fill", "type", "select", "hover", "upload"].map((name) => `agent_browser_${name}`)]);
 const REFS_RESET = new Set(["open", "tab_new", "tab_switch", "tab_close", "close"].map((name) => `agent_browser_${name}`));
 
 const PASS_MS = 1_000;
@@ -326,6 +328,7 @@ export class BrowserSteps {
   private sessions = new Map<string, SessionSteps>();
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
+  pointed?: (ctx: StepContext, pointer: { x: number; y: number; phase: "move" | "click" }) => void;
 
   constructor(options: { ports: RelayPorts; evidence: BrowserEvidence | null; health?: PageHealthReader; now?: () => number; sleep?: (ms: number) => Promise<void> }) {
     this.ports = options.ports;
@@ -396,15 +399,23 @@ export class BrowserSteps {
       const read = this.reader(target, probe.port);
       state.late = await this.health.read(call.session, read, call.ctx?.threadId ?? null);
       await this.health.clear(call.session, read);
-      if (!state.recorded) return state;
-      state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
       const selector = typeof call.args.selector === "string" ? call.args.selector : "";
+      const points = call.ctx && this.pointed && POINTS.has(call.tool);
+      if (!state.recorded && !points) return state;
+      if (state.recorded) state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
       if (selector) {
-        const ref = steps.refs.get(selector);
-        state.target = { selector: sanitizePageText(selector, 200), ...(ref ? { role: ref.role, name: sanitizePageText(ref.name, 120) } : {}), inFrame: ref?.inFrame ?? false };
         const box = (await read({ action: "boundingbox", selector }))?.data;
         const x = finite(box?.x), y = finite(box?.y), w = finite(box?.width), h = finite(box?.height);
         if (x !== null && y !== null && w !== null && h !== null) state.box = { x, y, w, h };
+      }
+      if (points) {
+        const x = finite(call.args.x) ?? (state.box && state.box.x + state.box.w / 2), y = finite(call.args.y) ?? (state.box && state.box.y + state.box.h / 2);
+        if (x !== null && y !== null) this.pointed!(call.ctx!, { x: Math.round(x), y: Math.round(y), phase: PRESSES.has(call.tool) ? "click" : "move" });
+      }
+      if (!state.recorded) return state;
+      if (selector) {
+        const ref = steps.refs.get(selector);
+        state.target = { selector: sanitizePageText(selector, 200), ...(ref ? { role: ref.role, name: sanitizePageText(ref.name, 120) } : {}), inFrame: ref?.inFrame ?? false };
       } else if (call.tool === "agent_browser_press" && state.geometry?.focus && !state.geometry.focus.frame) {
         state.box = state.geometry.focus.rect;
       }
