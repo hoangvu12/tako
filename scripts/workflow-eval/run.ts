@@ -4,8 +4,9 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { client } from "../memory-eval/client.ts";
+import { client, log, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv } from "../memory-eval/sandbox.ts";
 import { launchServer, type StressServer } from "../stress-eval/server.ts";
 import { startTelegram } from "../stress-eval/telegram.ts";
@@ -29,8 +30,6 @@ const { values } = parseArgs({ options: {
 if (!values.tmp || !values.out) throw new Error("--tmp and --out are required");
 mkdirSync(values.out, { recursive: true });
 const resultsPath = join(values.out, "results.jsonl");
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const gateway = gatewayFromEnv(values.model!);
 const judgeGateway = gatewayFromEnv(values.judge!);
 const appsServer = join(here, "apps-mcp.mjs");
@@ -49,19 +48,6 @@ const toLocalReceiverUrl = (url: string, srv: StressServer) => url.replace(ADVER
 const pairCodes = (said: string) => [...said.matchAll(/start=([\w-]{4,64})/g), ...said.matchAll(/\/start\s+([\w-]{4,64})/g)].map((m) => m[1]!);
 
 type Message = { id: string; role: string; kind?: string; text?: string; card?: any; tool?: { name?: string }; document?: { title: string; kind: string } ; attachments?: Array<{ name?: string; path: string }> };
-
-const TERMINAL = ["needs-input", "completed", "failed", "stalled", "idle"];
-async function waitIdle(api: ReturnType<typeof client>, threadId: string, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
-  await sleep(1_000);
-  let quiet = 0;
-  for (;;) {
-    const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`).catch(() => ({ state: "unreachable" }));
-    if (TERMINAL.includes(job.state)) { if (++quiet >= 3) return job.state; } else quiet = 0;
-    if (Date.now() > deadline) return `timeout(${job.state})`;
-    await sleep(1_000);
-  }
-}
 
 function render(messages: Message[]): string {
   return messages.filter((m) => m.kind === "text" || (m.role === "bot" && m.kind !== "activity" && m.kind !== "digest")).map((m) => {
@@ -88,26 +74,24 @@ function workspaceFiles(dir: string, depth = 0, out: string[] = []): string[] {
     const path = join(dir, name);
     const st = statSync(path);
     if (st.isDirectory()) workspaceFiles(path, depth + 1, out);
-    else if (out.length < 40) out.push(`${path.slice(dir.length - 0)} (${st.size} B)${st.size < 1_500 && /\.(json|txt|md|csv)$/.test(name) ? `: ${readFileSync(path, "utf8").slice(0, 600)}` : ""}`);
+    else if (out.length < 40) out.push(`${path.slice(dir.length)} (${st.size} B)${st.size < 1_500 && /\.(json|txt|md|csv)$/.test(name) ? `: ${readFileSync(path, "utf8").slice(0, 600)}` : ""}`);
   }
   return out;
 }
 
-async function groundTruth(srv: StressServer, api: ReturnType<typeof client>, botIds: string[], statePath: string, tools: string[]): Promise<{ text: string; data: any }> {
-  const { routines, runs } = await api.call("GET", "/api/routines?since=0").catch(() => ({ routines: [], runs: [] }));
-  const webhooks = await api.call("GET", "/api/webhooks").then((r) => r.webhooks ?? r).catch(() => []);
+async function groundTruth(srv: StressServer, api: Api, botIds: string[], statePath: string, tools: string[]): Promise<{ text: string; data: any }> {
+  const { routines, runs } = await api.call("GET", "/api/routines?since=0");
+  const { webhooks } = await api.call("GET", "/api/webhooks");
   const mine = [
     ...(routines as any[]),
-    ...(Array.isArray(webhooks) ? webhooks : []).map((w: any) => ({ ...w, kind: "webhook", schedule: "when its address is called" })),
+    ...(webhooks as any[]).map((w: any) => ({ ...w, kind: "webhook", schedule: "when its address is called" })),
   ].filter((r) => botIds.includes(r.botId));
   const ids = new Set(mine.map((r) => r.id));
   const theirRuns = (runs as any[]).filter((r) => ids.has(r.routineId)).map((r) => ({ routine: mine.find((m) => m.id === r.routineId)?.name, status: r.status, trigger: r.trigger ?? r.kind, at: r.startedAt ?? r.scheduledFor, dryRun: r.dryRun === true, result: String(r.output ?? r.error ?? r.attention ?? "").slice(0, 600) }));
-  const jobs = (readJson(join(srv.dataDir, "jobs.json"))?.jobs ?? readJson(join(srv.dataDir, "jobs.json")) ?? []);
-  const jobList = (Array.isArray(jobs) ? jobs : Object.values(jobs)).filter((j: any) => botIds.includes(j.botId)).map((j: any) => ({ label: j.label, state: j.state ?? j.status, template: j.template, command: String(j.command ?? "").slice(0, 200), onNotify: String(j.onNotify ?? "").slice(0, 300) }));
-  const waitsRaw = readJson(join(srv.dataDir, "waits.json"));
-  const waits = (Array.isArray(waitsRaw) ? waitsRaw : Object.values(waitsRaw?.waits ?? waitsRaw ?? {})).filter((w: any) => JSON.stringify(w).includes(botIds[0]!)).map((w: any) => ({ label: w.label, kind: w.kind ?? w.check?.kind, state: w.state ?? w.status }));
+  const jobs = ((readJson(join(srv.dataDir, "jobs.json"))?.jobs ?? []) as any[]).filter((j) => botIds.includes(j.botId)).map((j) => ({ label: j.label, state: j.state, template: j.template, command: String(j.command ?? "").slice(0, 200), onNotify: String(j.onNotify ?? "").slice(0, 300) }));
+  const waits = ((readJson(join(srv.dataDir, "waits.json"))?.waits ?? []) as any[]).filter((w) => w.botId === botIds[0]).map((w) => ({ label: w.label, kind: w.condition?.kind }));
   const documents = botIds.flatMap((id) => { const dir = join(srv.dataDir, "bot-documents", id); return existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => readJson(join(dir, f))).filter(Boolean).map((d: any) => ({ title: d.title, kind: d.kind, content: String(d.content ?? "").slice(0, 500) })) : []; });
-  const bots = ((await api.call("GET", "/api/bots?messages=0").catch(() => ({ bots: [] }))).bots as any[]).map((b) => ({ id: b.id, name: b.name, title: b.title }));
+  const bots = ((await api.call("GET", "/api/bots?messages=0")).bots as any[]).map((b) => ({ id: b.id, name: b.name, title: b.title }));
   const files = botIds.flatMap((id) => workspaceFiles(join(srv.dataDir, "workspaces", id)).map((f) => `${id.slice(0, 6)}${f}`));
   const apps = readJson(statePath) ?? {};
   const appsSummary = {
@@ -115,12 +99,12 @@ async function groundTruth(srv: StressServer, api: ReturnType<typeof client>, bo
     sent: (apps.sent ?? []).map((d: any) => ({ to: d.to, cc: d.cc, subject: d.subject, reply_to: d.reply_to_message_id, at: d.at, body: String(d.body).slice(0, 160), ...(d.attachments?.length ? { attachments: d.attachments } : {}) })),
     sheets: Object.values(apps.sheets ?? {}).map((s: any) => ({ title: s.title, headers: s.headers, rows: s.rows.length, first_rows: s.rows.slice(0, 6) })),
     calendar_created: (apps.events ?? []).filter((e: any) => String(e.id).startsWith("evt_")).map((e: any) => ({ title: e.title, start: e.start, attendees: e.attendees })),
-    labels_changed: (apps.log ?? []).filter((l: any) => l.action === "modify").length,
+    labels_changed: (apps.calls ?? []).filter((c: any) => c.tool === "gmail_modify").length,
     app_calls: Object.entries((apps.calls ?? []).reduce((t: Record<string, number>, c: any) => ({ ...t, [c.tool]: (t[c.tool] ?? 0) + 1 }), {})),
   };
   const data = {
     automations: mine.map((r) => ({ name: r.name, bot: r.botId === botIds[0] ? "main" : bots.find((b) => b.id === r.botId)?.name, enabled: r.enabled, schedule: r.schedule, kind: r.kind ?? "schedule", checks: r.checks, instructions: String(r.prompt ?? "").slice(0, 4_000) })),
-    runs: theirRuns, jobs: jobList, waits, documents, bots, workspace_files: files, apps: appsSummary, tools_used: tools,
+    runs: theirRuns, jobs, waits, documents, bots, workspace_files: files, apps: appsSummary, tools_used: tools,
   };
   return { text: JSON.stringify(data, null, 1), data };
 }
@@ -151,34 +135,32 @@ async function runCase(c: WorkflowCase, run: number): Promise<Record<string, unk
   const tools: string[] = [];
   try {
     const bot = await api.createBot("Sage", values.model!);
-    // an automation the bot just ran (a test run) reports in the chat: let it land before the person answers
     const runsSettled = async () => {
       const deadline = Date.now() + 420_000;
       while (Date.now() < deadline) {
-        const [{ routines, runs }, hooks] = await Promise.all([
-          api.call("GET", "/api/routines?since=0").catch(() => ({ routines: [], runs: [] })),
-          api.call("GET", "/api/webhooks").then((r) => r.webhooks ?? []).catch(() => []),
-        ]);
-        const ids = new Set([...(routines as any[]), ...(hooks as any[])].filter((r) => r.botId === bot.id).map((r) => r.id));
-        if (!(runs as any[]).some((r) => ids.has(r.routineId) && ["queued", "running", "waiting"].includes(r.status))) return;
+        const read = await Promise.all([api.call("GET", "/api/routines?since=0"), api.call("GET", "/api/webhooks")]).catch(() => null);
+        if (read) {
+          const [{ routines, runs }, { webhooks }] = read;
+          const ids = new Set([...routines, ...webhooks].filter((r) => r.botId === bot.id).map((r) => r.id));
+          if (!(runs as any[]).some((r) => ids.has(r.routineId) && ["queued", "running", "waiting"].includes(r.status))) return;
+        }
         await sleep(5_000);
       }
     };
     const say = async (threadId: string, text: string) => {
       await api.call("POST", `/api/bots/${bot.id}/messages`, { text, threadId, sendId: randomUUID() });
-      const state = await waitIdle(api, threadId, 900_000);
+      const state = await api.waitIdle(threadId, 900_000, { quietPolls: 3, startMs: 1_000, pollMs: 1_000 });
       await runsSettled();
       return state;
     };
     const messages = async (threadId: string): Promise<Message[]> => (await api.call("GET", `/api/threads/${threadId}/messages?limit=400`)).messages;
     const setupThread = await api.newThread(bot.id);
     const states: string[] = [];
-    // the owner taps Start on a pairing link the moment the bot gives it, as a person with the phone in hand would
     const tapped = new Set<string>();
+    const codesGiven = async () => pairCodes((await messages(setupThread)).filter((m) => m.role === "bot").map((m) => `${m.text ?? ""} ${JSON.stringify(m.card ?? "")}`).join("\n"));
     const tapStart = async () => {
       if (!c.telegram) return;
-      const said = (await messages(setupThread)).filter((m) => m.role === "bot").map((m) => `${m.text ?? ""} ${JSON.stringify(m.card ?? "")}`).join("\n");
-      const code = pairCodes(said).filter((one) => !tapped.has(one)).at(-1);
+      const code = (await codesGiven()).filter((one) => !tapped.has(one)).at(-1);
       if (!code) return;
       tapped.add(code);
       telegram.message(tgToken, { ...OWNER, text: `/start ${code}` });
@@ -225,8 +207,7 @@ async function runCase(c: WorkflowCase, run: number): Promise<Record<string, unk
       fireNotes.push(`after setup the eval ${posted} at ${new Date().toISOString()} and waited for the run`);
     }
     if (c.telegram) {
-      const said = (await messages(setupThread)).filter((m) => m.role === "bot").map((m) => `${m.text ?? ""} ${JSON.stringify(m.card ?? "")}`).join("\n");
-      const code = pairCodes(said).at(-1) ?? null;
+      const code = (await codesGiven()).at(-1);
       const connected = telegram.calls.some((call) => call.token === tgToken && call.method === "getMe");
       if (code && !tapped.has(code)) { tapped.add(code); telegram.message(tgToken, { ...OWNER, text: `/start ${code}` }); await sleep(8_000); }
       const flipAt = Date.now();

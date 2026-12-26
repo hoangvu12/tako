@@ -14,7 +14,6 @@ export const APPS = ["gmail", "google_calendar", "slack", "github", "notes", "sh
 export type App = typeof APPS[number];
 
 export interface Persona {
-  id: string;
   name: string;
   email: string;
   tz: string;

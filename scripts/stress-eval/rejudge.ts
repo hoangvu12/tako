@@ -1,9 +1,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { gatewayFromEnv } from "../memory-eval/sandbox.ts";
-import { SCENARIOS } from "./scenarios.ts";
-import { SCENARIOS_2 } from "./scenarios2.ts";
-import { SCENARIOS_3 } from "./scenarios3.ts";
+import { ALL_SCENARIOS } from "./all-scenarios.ts";
 import { judge } from "./judge.ts";
 import type { ThreadLog } from "./run.ts";
 
@@ -16,11 +14,11 @@ const input = positionals[0];
 if (!input) throw new Error("give a results.jsonl");
 const output = input.replace(/\.jsonl$/, "") + ".rejudged.jsonl";
 writeFileSync(output, "");
-const scenarios = new Map([...SCENARIOS, ...SCENARIOS_2, ...SCENARIOS_3].map((one) => [one.id, one]));
+const scenarios = new Map(ALL_SCENARIOS.map((one) => [one.id, one]));
 const only = values.only ? new Set(values.only.split(",")) : null;
 const gateway = gatewayFromEnv(values.judge!);
 
-type Stored = { role: string; kind?: string; text: string; card?: unknown; document?: { title: string; kind: string; bytes: number; status?: number; text?: string }; attachments?: Array<{ kind: string; name: string }> };
+type Stored = { role: string; kind?: string; text: string; card?: unknown; document?: { title: string; kind: string; bytes: number; status: number; text: string }; attachments: Array<{ kind: string; name: string }> };
 
 for (const line of readFileSync(input, "utf8").split("\n").filter(Boolean)) {
   const result = JSON.parse(line);
@@ -31,15 +29,15 @@ for (const line of readFileSync(input, "utf8").split("\n").filter(Boolean)) {
     threadId: `t${t}`,
     messages: messages.map((m, i) => ({
       id: `m${i}`, role: m.role, kind: m.kind, text: m.text, ...(m.card ? { card: m.card } : {}),
-      attachments: (m.attachments ?? []).map((a) => ({ kind: a.kind, path: a.name, name: a.name })),
+      attachments: m.attachments.map((a) => ({ kind: a.kind, path: a.name, name: a.name })),
       ...(m.document ? { document: { botId: "", id: "", title: m.document.title, kind: m.document.kind, bytes: m.document.bytes },
-        documentRead: { status: m.document.status ?? 0, text: m.document.text ?? "(text not kept in this run)" } } : {}),
+        documentRead: { status: m.document.status, text: m.document.text } } : {}),
     })),
   }));
   const verdict = await judge(gateway, scenario, threads, {
-    tools: result.tools ?? [], routines: result.routines ?? [], waits: result.waits ?? [], jobs: result.jobs ?? [], webhooks: result.webhooks ?? [],
-    compactions: result.compactions, ...(result.liveCheck ? { liveCheck: result.liveCheck } : {}), shell: result.engine && result.engine !== "openai-compat",
-    ...(result.site ? { site: result.site } : {}), memory: result.memory ?? "", aboutMe: result.aboutMe ?? "", checked: result.checked,
+    tools: result.tools, routines: result.routines, waits: result.waits, jobs: result.jobs, webhooks: result.webhooks,
+    compactions: result.compactions, ...(result.liveCheck ? { liveCheck: result.liveCheck } : {}), shell: result.engine !== "openai-compat",
+    ...(result.site ? { site: result.site } : {}), memory: result.memory, aboutMe: result.aboutMe, checked: result.checked,
   });
   console.log(result.key, verdict.pass ? "PASS" : "FAIL", verdict.flags.join(","), "-", verdict.why);
   appendFileSync(output, `${JSON.stringify({ ...result, verdict, rejudged: true })}\n`);
