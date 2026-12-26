@@ -1,5 +1,3 @@
-// The agents tools that put something in front of the person: the Watcher's options card, the widget tools and the
-// page tools.
 import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts";
 import { parseShowHtmlInput, parseUpdateHtmlInput } from "../../../packages/shared/app.ts";
 import { parseOptionsCardInput, WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
@@ -86,11 +84,9 @@ export async function callCardTool(name: string, args: Json, context: ToolCallCo
   });
   if (!ok) return { text: String(body.error ?? (updating ? "Could not update that widget." : "Could not show that widget.")), isError: true };
   const messageId = String(body.messageId ?? "");
-  // Said only when it happened: the bot reads this back and can rename a field it called `key` for an id.
   const masked = body.masked === true
     ? " Something in it read as a secret and was masked before it was stored. Never put secrets in a widget, and name a payload field key, token or password only when it holds one."
     : "";
-  // What parses but misleads: a list with nothing to choose, a time or a date to type.
   const advice = widgetAdvice(parsed.value);
   return {
     text: (updating

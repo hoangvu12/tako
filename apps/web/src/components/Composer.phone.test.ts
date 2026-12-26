@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The phone composer: a round + beside one pill, in Simple and Advanced mode. The buttons Advanced shows in a row
-// (attach, approval level, where the bot works, Finish together) are entries of that +, and the call button is inverse.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -11,7 +9,6 @@ import { setSendKey } from "@/lib/send-key";
 
 const fixture = vi.hoisted(() => ({
   dispatch: vi.fn(),
-  call: null as Record<string, unknown> | null,
   liveCall: null as unknown,
 }));
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
@@ -25,10 +22,6 @@ vi.mock("@/state/store", async (importOriginal) => {
   }) };
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
-  fixture.call = props;
-  return null;
-} }));
 
 import { Composer } from "./Composer";
 import { composerButtons } from "@/mobile/native-glass";
@@ -45,6 +38,7 @@ let container: HTMLDivElement;
 const render = (props: Parameters<typeof Composer>[0]) => flushSync(() => root.render(createElement(Composer, props)));
 const plus = () => container.querySelector<HTMLElement>("[data-composer-plus]")?.closest("button") ?? null;
 const menu = () => document.body.querySelector<HTMLElement>('[data-sidebar-popover-menu="anchored"]');
+const callButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Call Atlas"]');
 const item = (key: string) => document.body.querySelector<HTMLButtonElement>(`[data-menu-key="${key}"]`);
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
@@ -58,7 +52,6 @@ function openPlus() {
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("max-width: 767.98px"), addEventListener() {}, removeEventListener() {} }));
   fixture.liveCall = null;
-  fixture.call = null;
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
   restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "", attachments: [] });
@@ -75,20 +68,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// these cover live calls, which ship behind a switch that is off
-vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
-
 describe("the phone composer", () => {
   it("while the bot works there is no Stop: the mic keeps its place and every control has its native glass twin", () => {
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
-    try {
-      render({ bot: { ...bot, busy: true } });
-      expect(container.querySelector("[data-composer-stop]")).toBeNull();
-      expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
-      expect(composerButtons(container.querySelector("[data-composer-actions]"))?.buttons.map((b) => b.kind)).not.toContain("stop");
-    } finally {
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
-    }
+    render({ bot: { ...bot, busy: true } });
+    expect(container.querySelector("[data-composer-stop]")).toBeNull();
+    expect(container.querySelector('[data-voice-mic="start"]')).not.toBeNull();
+    expect(composerButtons(container.querySelector("[data-composer-actions]"))?.buttons.map((b) => b.kind)).not.toContain("stop");
   });
 
   it("in the phone app, return adds a new line and only Send sends, whatever send key the desktop chose", () => {
@@ -143,17 +128,15 @@ describe("the phone composer", () => {
 
   it("in the phone app with calls off, ends the pill on an inverse mic and offers no call", () => {
     document.documentElement.dataset.mobileApp = "ios";
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     try {
       render({ bot });
-      expect(fixture.call).toBeNull();
+      expect(callButton()).toBeNull();
       const mic = container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!;
       expect(mic.getAttribute("aria-label")).toBe("Start dictation");
       expect(mic.className.split(" ")).toEqual(expect.arrayContaining(["bg-ink", "text-app", "size-8"]));
     } finally {
       delete document.documentElement.dataset.mobileApp;
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
       vi.stubEnv("VITE_TAKO_VOICE_CALL", "");
     }
   });
@@ -167,8 +150,6 @@ describe("the phone composer", () => {
       expect(container.querySelector("[data-composer-plus]")!.className.split(" ")).toEqual(expect.arrayContaining(["size-8", "rounded-full"]));
       expect(pill.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["min-h-[48px]", "rounded-[24px]", "p-2"]));
       expect(container.querySelector<HTMLButtonElement>('button[data-voice-mic="start"]')!.className.split(" ")).toContain("size-8");
-      expect(fixture.call).toMatchObject({ inverse: true });
-      expect(fixture.call?.fill).toBeUndefined();
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }

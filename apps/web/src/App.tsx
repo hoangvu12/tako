@@ -12,7 +12,6 @@ import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { useBehindWelcome, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { AmbientPublisher } from "@/ambient/AmbientPublisher";
 import { MacEmptyMain, useMacEmptyPrompt } from "@/components/MacEmptyMain";
 import { PlaceSetupHost } from "@/components/PlaceSetupHost";
@@ -329,7 +328,7 @@ function Application({ children }: { children?: ReactNode }) {
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />
         <IslandIntroHost />
-        {liveCallEnabled() && <LiveCallHost />}
+        <LiveCallHost />
         <AmbientPublisher />
         {children}
       </StoreProvider>

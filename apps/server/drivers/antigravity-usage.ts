@@ -3,6 +3,7 @@
 import { mkdir, readlink, rm, symlink } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 
+import { compareVersions } from "../../../packages/shared/update-guard.ts";
 import { DATA_DIR } from "../config.ts";
 import { augmentedPath } from "../env-path.ts";
 import { parseJson } from "../plan-usage-types.ts";
@@ -10,14 +11,13 @@ import { execCli } from "../procs.ts";
 import {
   ANTIGRAVITY_APP_DATA_DIR,
   ANTIGRAVITY_CLI_TOKEN_FILE,
-  ANTIGRAVITY_LEGACY_TOKEN_FILE,
   antigravityProfileAuthenticated,
   antigravityProfileDirectory,
   prepareAntigravityProfile,
   validateAntigravityRuntime,
   withAntigravityHome,
 } from "./antigravity-acp.ts";
-import { compareSemver, fetchAntigravityCliRelease } from "./antigravity-release.ts";
+import { fetchAntigravityCliRelease } from "./antigravity-release.ts";
 import { installAntigravityRuntime, resolveAntigravityRuntime, type AntigravityRuntime } from "./antigravity-runtime.ts";
 import { whileAntigravityCliRuns } from "./antigravity-signin.ts";
 import { scheduleAntigravityTempSweep } from "./antigravity-temp.ts";
@@ -34,7 +34,6 @@ const UNSUPPORTED_OUTPUT = /unexpected argument ["']?usage|flags? provided but n
 const SIGNED_OUT_OUTPUT = /please sign in|not signed in|sign in again|invalid_grant|unauthenticated/iu;
 const RATE_LIMITED_OUTPUT = /\b429\b|resource[_ ]exhausted|too many requests|rate[- ]?limit/iu;
 
-/** `unsupported`: no runtime, or one without `agy usage`; such an instance shows no usage at all. */
 export type AntigravityUsageRead =
   | { kind: "ok"; body: unknown }
   | { kind: "unsupported" }
@@ -128,7 +127,7 @@ export function managedRuntimeUpdater(deps: {
   const install = deps.install ?? installAntigravityRuntime;
   return async (dataDir) => {
     const asset = await fetchRelease();
-    if (!asset || compareSemver(asset.version, ANTIGRAVITY_USAGE_MIN_VERSION) < 0) return null;
+    if (!asset || compareVersions(asset.version, ANTIGRAVITY_USAGE_MIN_VERSION) < 0) return null;
     return install({ baseDir: dataDir, asset, validate: validateAntigravityRuntime });
   };
 }
@@ -154,7 +153,6 @@ export interface AntigravityUsageReaderOptions {
   env?: NodeJS.ProcessEnv;
   dataDir?: string;
   platform?: NodeJS.Platform;
-  timeoutMs?: number;
   resolveRuntime?: (binaryPath: string | undefined, env: NodeJS.ProcessEnv, baseDir: string) => Promise<AntigravityRuntime>;
   run?: AntigravityCliRunner;
   updateRuntime?: AntigravityRuntimeUpdater;
@@ -165,15 +163,13 @@ export function createAntigravityUsageReader(options: AntigravityUsageReaderOpti
   const platform = options.platform ?? process.platform;
   const resolveRuntime = options.resolveRuntime ?? resolveAntigravityRuntime;
   const run = options.run ?? runAntigravityCli;
-  const timeoutMs = options.timeoutMs ?? USAGE_TIMEOUT_MS;
   const updateRuntime = options.updateRuntime ?? managedRuntimeUpdater();
   const reading = new Map<string, Promise<AntigravityUsageRead>>();
 
   const read = async (account: AntigravityUsageAccount): Promise<AntigravityUsageRead> => {
     const directory = antigravityProfileDirectory(account.id, dataDir);
     const tokenPath = join(directory, ANTIGRAVITY_APP_DATA_DIR, ANTIGRAVITY_CLI_TOKEN_FILE);
-    const legacyTokenPath = join(directory, ANTIGRAVITY_APP_DATA_DIR, ANTIGRAVITY_LEGACY_TOKEN_FILE);
-    if (!(await antigravityProfileAuthenticated({ tokenPath, legacyTokenPath }))) return { kind: "signed-out" };
+    if (!(await antigravityProfileAuthenticated({ tokenPath }))) return { kind: "signed-out" };
 
     const environment: NodeJS.ProcessEnv = { ...(options.env ?? process.env), ...account.environment, PATH: augmentedPath() };
     let runtime: AntigravityRuntime;
@@ -182,7 +178,7 @@ export function createAntigravityUsageReader(options: AntigravityUsageReaderOpti
     } catch {
       return { kind: "unsupported" };
     }
-    if (runtime.version && compareSemver(runtime.version, ANTIGRAVITY_USAGE_MIN_VERSION) < 0) {
+    if (runtime.version && compareVersions(runtime.version, ANTIGRAVITY_USAGE_MIN_VERSION) < 0) {
       if (runtime.source === "managed") startRuntimeUpdate(dataDir, updateRuntime);
       return { kind: "unsupported" };
     }
@@ -191,7 +187,7 @@ export function createAntigravityUsageReader(options: AntigravityUsageReaderOpti
     if (profile.tempDirectory) scheduleAntigravityTempSweep(account.id, { dataDir });
     const home = await antigravityCliHome(profile.directory, platform);
     const result = await whileAntigravityCliRuns(profile.tokenPath, () =>
-      run(runtime.executablePath, ["usage", "--json"], { cwd: home, env: withAntigravityHome(profile.environment, home), timeoutMs }));
+      run(runtime.executablePath, ["usage", "--json"], { cwd: home, env: withAntigravityHome(profile.environment, home), timeoutMs: USAGE_TIMEOUT_MS }));
     const outcome = classifyAntigravityUsage(result);
     if (outcome.kind === "failed") console.warn(`antigravity: usage read failed (exit ${result.exitCode ?? "none"})`);
     return outcome;

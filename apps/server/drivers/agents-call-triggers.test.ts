@@ -16,7 +16,6 @@ function context(answers: { api?: unknown; response?: { ok: boolean; status: num
 }
 
 describe("a schedule's confirmation, in the person's words", () => {
-  // tomorrow at 9:00 in India, from today's date there
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(Date.now());
   const nextRunAt = Date.parse(`${today}T03:30:00Z`) + 86_400_000;
   const applied = (action: string) => context({ response: { ok: true, status: 201, body: {

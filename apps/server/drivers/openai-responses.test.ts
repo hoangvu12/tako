@@ -15,7 +15,7 @@ import { forgetKey, keyRejected } from "../key-rejections.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
 import { toolBudgetOf } from "../tool-budgets.ts";
-import { isOpenAIChatModel, OpenAICompatDriver } from "./openai-compat.ts";
+import { OpenAICompatDriver } from "./openai-compat.ts";
 import { createModelRoutes, isOpenAIAddress, responsesRequest, routeRefusal } from "./openai-responses.ts";
 
 const OPENAI = "https://api.openai.com/v1";
@@ -107,7 +107,6 @@ async function fixture(script: Script, apiUrl = OPENAI) {
       return;
     }
     let data = "";
-    // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).
     if (request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const part of request) data += part.toString();
     const call = { path: request.url ?? "", body: JSON.parse(data) as Record<string, any> };
@@ -378,10 +377,6 @@ describe("tool rounds over Responses", () => {
     expect(end).toMatchObject({ ok: true });
     expect(JSON.stringify(f.calls[3]!.body.input)).not.toContain("Earlier question");
     expect(f.calls[3]!.body.input).toEqual(expect.arrayContaining([reasoningItem(), callItem()]));
-  });
-
-  it("is offered in the model picker", () => {
-    expect(isOpenAIChatModel(MODEL)).toBe(true);
   });
 });
 

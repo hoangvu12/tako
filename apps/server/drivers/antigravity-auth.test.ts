@@ -77,7 +77,6 @@ async function setup(mode = "") {
   const signedIn = vi.fn();
   const controller = new AntigravityAuthController(signedIn);
   controllers.push(controller);
-  /** The person finishes the Google page of the link with this state: Google shows a code bound to that login. */
   const finishPage = (authorizationUrl: string) => {
     const state = new URL(authorizationUrl).searchParams.get("state")!;
     const code = `4/0A${state.replaceAll("-", "")}Xy_z-${Object.keys(JSON.parse(readFileSync(join(google, "codes"), "utf8"))).length}`;

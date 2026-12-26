@@ -1,7 +1,7 @@
 import { SERVER_CHILD_DIR as DELEGATED_CHILD_DIR, SERVER_LEASE_NAME as LEASE_NAME } from "./app-names.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname, uptime } from "node:os";
 import { join } from "node:path";
 
@@ -539,37 +539,6 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
 
 export function acquireDataDirLease(dataDir) {
   return acquireDataDirLeaseInternal(dataDir);
-}
-
-/**
- * For a data directory only one machine or container uses at a time (a Cloud home's volume, which its launcher holds
- * locked: server/cloud-home-start.ts), where a record another one wrote can never belong to a live process: removes every
- * lease, delegated-child lease and recovery record held by another machine or container and returns their holders.
- * Records from this one are left as they are: acquireDataDirLease() refuses a live one and recovers a dead one. Never
- * for a folder several computers share.
- */
-export function clearRecordsFromOtherMachines(dataDir) {
-  validateDataDir(dataDir);
-  let entries;
-  try {
-    entries = readdirSync(dataDir);
-  } catch (error) {
-    if (error?.code === "ENOENT") return [];
-    throw leaseError("Tako cannot read its data directory.", error);
-  }
-  const paths = [
-    join(dataDir, LEASE_NAME),
-    join(dataDir, DELEGATED_CHILD_DIR, LEASE_NAME),
-    ...entries.filter((name) => name.startsWith(`${LEASE_NAME}.reap-`)).map((name) => join(dataDir, name)),
-  ];
-  const cleared = [];
-  for (const path of paths) {
-    const record = readOwner(path);
-    if (!record || sameMachine(record)) continue;
-    unlinkExact(path, "Tako could not remove the data-directory record another machine left.");
-    cleared.push({ path, host: record.host, pid: record.pid });
-  }
-  return cleared;
 }
 
 export function acquireDataDirLeaseForProcess(dataDir, environment = process.env) {

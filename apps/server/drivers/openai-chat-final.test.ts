@@ -1,4 +1,3 @@
-// A chat-completions turn never ends silently: empty, cut or tool-only replies get one nudged retry, then a plain failure.
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
@@ -17,7 +16,6 @@ const EMPTY = frame({ role: "assistant", content: "" }) + frame({}, "stop") + do
 
 interface Sent { messages: Array<{ role: string; content: unknown }>; tools?: unknown[] }
 
-/** one turn against a fake OpenAI-compatible server answering each chat completion with the next body */
 async function turn(bodies: string[], extra: Partial<SendTurnInput> = {}) {
   const sent: Sent[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {

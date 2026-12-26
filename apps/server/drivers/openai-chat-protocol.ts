@@ -1,4 +1,3 @@
-// Structured chat-completions calls. Assistant content becomes a tool call only for a local model, in chat-text-tool-calls.ts.
 export interface ChatToolCall {
   id: string;
   type: "function";
@@ -8,12 +7,10 @@ export interface ChatToolCall {
   extra_content?: Record<string, unknown>;
 }
 
-/** Calls one model reply may carry (its index bound). */
 const MAX_REPLY_TOOL_CALLS = 128;
 const MAX_ARGUMENT_CHARS = 256_000;
 
 export class ChatProtocolError extends Error {
-  /** a bare code for usage reasons ("stream_cut", "no_reply:empty_reply"); the message stays the person's words */
   readonly code?: string;
   constructor(message: string, code?: string) { super(message); this.code = code; }
 }

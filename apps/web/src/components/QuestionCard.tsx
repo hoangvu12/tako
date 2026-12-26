@@ -1,7 +1,7 @@
 // A bot's question to the person, whatever asked it: a pick from its choices, its own words, or both. The same card
 // answers in the chat and in the inbox panel.
 import { useMemo, useState } from "react";
-import { Check } from "../icons";
+import { Check, Mic } from "../icons";
 import { useStore, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -264,7 +264,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   );
 }
 
-export function AnsweredQuestion({ question, answer, letter, color, own }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean }) {
+export function AnsweredQuestion({ question, answer, letter, color, own, byVoice = false }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean; byVoice?: boolean }) {
   const fill = color ? GROK_BOT_FILLS[color].button : undefined;
   return (
     <div role="group" aria-label={t("question.aria.card")} data-ask-card="answered" className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
@@ -273,6 +273,7 @@ export function AnsweredQuestion({ question, answer, letter, color, own }: { que
         <ChoiceLetter letter={letter} fill={fill ?? "var(--color-ink)"} />
         <span className="sr-only">{t(own ? "ask.settled.answered" : "ask.settled.chose")} </span>
         <span dir="auto" className="min-w-0 flex-1 break-words text-[14px] leading-5 text-ink [unicode-bidi:plaintext]">{answer}</span>
+        {byVoice && <span data-answered-by-voice="" className="relative top-px flex shrink-0 items-center gap-[5px] text-[12px] leading-4 text-ink-secondary"><Mic size={12} aria-hidden="true" />{t("call.answeredByVoice")}</span>}
       </div>
     </div>
   );
@@ -312,7 +313,7 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   const many = questions.length > 1;
   if (!many && line.value && !questions[0]!.multiSelect) {
     const at = choices.indexOf(line.value);
-    return <AnsweredQuestion question={questions[0]!.question} answer={line.value} letter={choiceLetter(at < 0 ? choices.length : at)} color={asker?.color} own={at < 0} />;
+    return <AnsweredQuestion question={questions[0]!.question} answer={line.value} letter={choiceLetter(at < 0 ? choices.length : at)} color={asker?.color} own={at < 0} byVoice={card.answeredBy?.via === "call"} />;
   }
   return (
     <AskSettledLine

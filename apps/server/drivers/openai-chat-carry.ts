@@ -1,6 +1,3 @@
-// A chat turn that a usage or rate limit cut off after it ran tools: the limit is reported the way every engine reports
-// one, so the turn waits for the reset (or a backup the person chose takes it) through the shared limit hold, and the
-// steps it ran ride into the turn that carries it on, on this engine or a chat-engine backup, instead of starting over.
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +14,6 @@ export interface CarriedMessage {
   tool_call_id?: string;
 }
 
-/** a limit reached by the turn's last request, as runtime.error's limit facts; null for any other failure */
 export function chatLimitFacts(error: unknown, now = Date.now()): { limit: "engine"; limitResetsAt?: number } | null {
   const reason = classifyError(error instanceof Error ? error : { text: String(error) }).reason;
   if (reason !== "rate_limited" && reason !== "quota") return null;
@@ -31,7 +27,6 @@ const CARRY_MAX = 48_000;
 const KEEP_MS = 8 * 24 * 60 * 60_000;
 const THREADS_MAX = 64;
 
-/** the tool calls and their results after `from`, whole pairs only, bounded: past the bound the newest pairs stay */
 export function carriedSteps(messages: ReadonlyArray<{ role: string; content?: unknown; tool_calls?: ChatToolCall[]; tool_call_id?: string }>, from: number): CarriedMessage[] {
   const pairs: CarriedMessage[][] = [];
   for (let index = from + 1; index < messages.length; index++) {
@@ -54,9 +49,8 @@ export function carriedSteps(messages: ReadonlyArray<{ role: string; content?: u
   return pairs.slice(first).flat();
 }
 
-/** where the steps wait: next to the held turns (limit-held-turns.json), so a restart during the wait keeps them */
-export function carriedWorkFile(env: NodeJS.ProcessEnv = process.env): string {
-  return join(dataDirFor(env.TAKO_DATA_DIR, homedir()), "limit-carried-steps.json");
+export function carriedWorkFile(): string {
+  return join(dataDirFor(process.env.TAKO_DATA_DIR, homedir()), "limit-carried-steps.json");
 }
 
 type Kept = { at: number; steps: CarriedMessage[]; next?: true };
@@ -74,9 +68,6 @@ function load(file: string | undefined): Map<string, Kept> {
   }
 }
 
-/** Per conversation, the steps a limited turn ran. The next chat-engine turn there takes them once: only the turn that
- * carries the limited one on, or the person's message that ended its wait, gets them; any other turn (a backup already
- * finished the work) clears them. */
 export function createCarriedWork(options: { file?: string; now?: () => number } = {}) {
   const now = options.now ?? Date.now;
   const kept = load(options.file);
@@ -96,7 +87,6 @@ export function createCarriedWork(options: { file?: string; now?: () => number }
       if (kept.size > THREADS_MAX) kept.delete(kept.keys().next().value!);
       save();
     },
-    /** the person wrote while the limited turn waited: their next turn carries the steps on */
     forNextTurn(threadId: string): void {
       const entry = kept.get(threadId);
       if (!entry || entry.next) return;
@@ -117,14 +107,12 @@ export type CarriedWork = ReturnType<typeof createCarriedWork>;
 
 const sharedWork = new Map<string, CarriedWork>();
 
-/** one store per file for every chat engine, so a backup takes the steps and no engine's save drops another's */
 export function sharedCarriedWork(file: string): CarriedWork {
   let work = sharedWork.get(file);
   if (!work) sharedWork.set(file, work = createCarriedWork({ file }));
   return work;
 }
 
-/** the person's message ended a limit wait in this conversation: the steps the held turn ran go into that message's turn */
-export function carryIntoNextTurn(threadId: string, file = carriedWorkFile()): void {
-  sharedCarriedWork(file).forNextTurn(threadId);
+export function carryIntoNextTurn(threadId: string): void {
+  sharedCarriedWork(carriedWorkFile()).forNextTurn(threadId);
 }

@@ -79,7 +79,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "applySkin", "setUnreadCount", "permStatus", "workspaces", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
@@ -127,8 +127,6 @@ const bridge = {
   workspaces: {
     state: () => ipcRenderer.invoke("workspaces:state"),
     menu: () => ipcRenderer.invoke("workspaces:menu"),
-    // line, makeHome: stubs for pages of a server on an older release.
-    line: () => Promise.resolve(null),
     places: () => ipcRenderer.invoke("workspaces:places"),
     open: (id) => fromClick("Choose a place to open it.", () => ipcRenderer.invoke("workspaces:open", String(id))),
     add: (choice, link) => fromClick("Choose what to add.", () => ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link] : []))),
@@ -139,7 +137,6 @@ const bridge = {
     recolor: (id, swatch) => fromClick("Choose a color.", () => ipcRenderer.invoke("workspaces:recolor", String(id), swatch === null ? null : String(swatch))),
     // Remove from list, for a Cloud the window's rail lists as removable, from a click on the rail's own page (main refuses any other page).
     remove: (id) => fromClick("Choose Remove from list.", () => ipcRenderer.invoke("workspaces:remove", String(id))),
-    makeHome: () => Promise.reject(new Error("Moving every bot to a server at once is no longer available.")),
     onChanged: subscribe("workspaces:changed", () => undefined),
     onSwitching: subscribe("workspaces:switching", (on) => on === true),
     handLook: (look) => ipcRenderer.send("workspaces:switch-look", look),
@@ -148,19 +145,10 @@ const bridge = {
   },
   // The sheet's page (this app's /rail, over the window while the accounts sheet is open) asks for the keyboard and hears
   // the skin of the page under it.
-  // `state`, `drawsFrame`, `setHidden`, `onState` and `onFramed` are stubs for pages of older releases:
-  // there is never a rail to hide, and the window has no frame to draw.
-  rail: {
-    state: () => Promise.resolve({ available: false, hidden: false }),
-    drawsFrame: () => Promise.resolve(),
-    setHidden: () => Promise.resolve({ available: false, hidden: false }),
-    onState: () => () => {},
-    ...(isLocalPage ? {
-      expand: (on) => ipcRenderer.invoke("rail:expand", on === true),
-      onSkin: subscribe("rail:skin", String),
-      onFramed: () => () => {},
-    } : {}),
-  },
+  rail: isLocalPage ? {
+    expand: (on) => ipcRenderer.invoke("rail:expand", on === true),
+    onSkin: subscribe("rail:skin", String),
+  } : undefined,
   // The notch island and the bot dock (apps/desktop/ambient-main.mjs): whichever place the window shows sums up its bots for
   // them and carries out their asks; a server's page changes the choices only from the person's click.
   ambient: {
@@ -217,12 +205,6 @@ const bridge = {
   },
   /** While held, the reload and menu shortcuts go to the page. */
   holdKeys: (held) => ipcRenderer.send("keys:hold", held === true),
-  // stub: the android device tab is gone, kept for pages of older releases
-  androidDevice: {
-    status: () => Promise.resolve({ available: false, reasonCode: "adb-unavailable", devices: [] }),
-    frame: () => Promise.reject(new Error("android device view was removed")),
-    input: () => Promise.reject(new Error("android device view was removed")),
-  },
   speechStart: (options) => ipcRenderer.invoke("speech:start", options),
   /** Whether this computer's spelling dictionary knows a word (lowercase); null where it cannot tell. */
   spellingKnows: (word) => {
@@ -323,7 +305,6 @@ const bridge = {
     toggleMaximize: () => ipcRenderer.invoke("window:toggle-maximize"),
     close: () => ipcRenderer.invoke("window:close"),
     state: () => ipcRenderer.invoke("window:state"),
-    resizeWidthBy: (deltaWidth) => ipcRenderer.invoke("window:resize-width-by", deltaWidth),
     onMaximizedChanged: subscribe("window:maximized-changed"),
   },
   onPackageInstall: (cb) => {
@@ -390,8 +371,6 @@ const bridge = {
     finish: () => ipcRenderer.invoke("start-fresh:finish"),
     onChanged: subscribe("start-fresh:changed"),
   },
-  // lending this computer to a server is gone: a stub for pages of older releases.
-  computerSharing: Object.fromEntries(["state", "chooseFolder", "save", "revoke", "activity"].map(name => [name, () => Promise.reject(new Error("Lending this computer is no longer available."))])),
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
   /** The OS's own check that a person is at this computer (Touch ID, Windows Hello, polkit), else an in-app confirm.
    * Resolves true only when they pass; never rejects for a failed check. */
@@ -407,13 +386,6 @@ const bridge = {
   desktopProfile: {
     systemName: () => ipcRenderer.invoke("desktop-profile:system-name"),
     loginName: () => ipcRenderer.invoke("desktop-profile:login-name"),
-  },
-  desktopNotices: {
-    state: () => ipcRenderer.invoke("desktop-notices:state"),
-    seen: id => ipcRenderer.invoke("desktop-notices:seen", String(id)),
-    // A Cloud or server page on 0.1.135 or older calls this as its Cloud Pro popup opens, and the whole page went blank
-    // when it was missing. Nothing asks main any more: never the first showing today, so that page reports nothing.
-    shown: () => Promise.resolve(false),
   },
   desktopNotifications: {
     show: (note) => ipcRenderer.invoke("desktop-notifications:show", note),
