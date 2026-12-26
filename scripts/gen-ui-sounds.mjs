@@ -77,21 +77,16 @@ const bell = [[1, 1], [2, 0.18], [3, 0.05]];
 const wood = [[1, 1], [2.76, 0.12]];
 
 const SOUNDS = {
-  // a round bubble that lifts a fifth as it pops
   "open-blip": render(0.26, -24, [note({ at: 0, freq: 587.33, decay: 0.07, glide: 300, partials: [[1, 1], [2, 0.12]] })]),
-  // one soft wooden tap
   tick: render(0.22, -33, [note({ at: 0, freq: 1318.5, decay: 0.022, attack: 0.002, partials: wood, wave: triangle })]),
-  // two taps, the second a step higher
   "double-tick": render(0.33, -26, [
     note({ at: 0, freq: 1174.7, decay: 0.022, attack: 0.002, partials: wood, wave: triangle }),
     note({ at: 0.105, freq: 1318.5, decay: 0.026, attack: 0.002, partials: wood, wave: triangle, gain: 0.9 }),
   ]),
-  // a gentle rising third
   "chime-a": render(0.34, -23, [
     note({ at: 0, freq: 783.99, decay: 0.09, partials: bell, gain: 0.8 }),
     note({ at: 0.085, freq: 987.77, decay: 0.12, partials: bell }),
   ]),
-  // three quick notes up a major triad
   "chime-b": render(0.35, -23.5, [
     note({ at: 0, freq: 659.25, decay: 0.07, partials: bell, gain: 0.7 }),
     note({ at: 0.065, freq: 830.61, decay: 0.08, partials: bell, gain: 0.8 }),
