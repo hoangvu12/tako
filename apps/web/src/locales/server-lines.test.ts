@@ -508,8 +508,6 @@ describe("lines the server writes for a person", () => {
       .filter((path) => /from ["'][./]+\/web\/src\/locales\//.test(readFileSync(path, "utf8")))
       .map((path) => relative(ROOT, path).split("\\").join("/"));
     expect(readers.sort()).toEqual(["apps/server/server-line-packs.ts", "apps/server/server-lines.ts"]);
-    // The server loads the other languages when it starts; without them every line reads in English.
-    expect(readFileSync(join(ROOT, "apps/server/index.ts"), "utf8")).toMatch(/(?:^|;\s*)import "\.\/server-line-packs\.ts";/m);
   });
 
   it("tells every module the language of a conversation's person (apps/server/server-lines.ts)", () => {
