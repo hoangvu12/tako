@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { callTool, type ToolCallContext } from "./agents-call.ts";
 import { availableTools, catalogProfileFromEnv, fullInputSchema } from "./agents-catalog.ts";
 import { isRecord } from "../../../packages/shared/json.ts";
@@ -8,8 +7,8 @@ import type { Json } from "./agents-client.ts";
 import { advertisedSchema, ENFORCED_KEYWORDS, outOfBounds } from "./agents-schema.ts";
 
 const LISTED = availableTools(catalogProfileFromEnv({
-  TAKO_BOT_ID: WATCHER_OPTIONS_CARD_BOT_ID, TAKO_CHIEF_OF_STAFF: "1", TAKO_SKILL_AUTHORING_ENABLED: "1",
-  TAKO_VOICE_NOTES: "1", TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1", TAKO_TEAM_PEOPLE: "1", TAKO_DEFAULT_BOT: "1", TAKO_READS_OTHER_CHATS: "1",
+  TAKO_CHIEF_OF_STAFF: "1", TAKO_SKILL_AUTHORING_ENABLED: "1",
+  TAKO_VOICE_NOTES: "1", TAKO_X_RESEARCH: "1", TAKO_RESEARCH: "1", TAKO_DEFAULT_BOT: "1", TAKO_READS_OTHER_CHATS: "1",
 }));
 
 function omitted(full: unknown, listed: unknown, path: string, out: Array<{ path: string; keyword: string; value: unknown }>) {

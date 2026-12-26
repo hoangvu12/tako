@@ -1,15 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { Check, Clock, CreditCard, MapPin, Store, TriangleAlert, X } from "../icons";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { OptionCardData } from "@/state/store";
 import type { EmailEdits, EmailReview } from "../../../../packages/shared/email-review";
 import type { MessageEdits, MessageReview } from "../../../../packages/shared/message-review";
 import type { PurchaseSummary } from "../../../../packages/shared/purchase";
-import { formatAppBytes } from "./app/AppChrome";
 import { AskDetail } from "./AskCard";
 
-const FIELD = "w-full min-w-0 rounded-[10px] bg-(--card-fill) px-2.5 py-1.5 text-[14px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const ADDRESS = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/u;
 
 export interface EmailDraft { to: string; cc: string; bcc: string; subject: string; body: string }
@@ -65,72 +62,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function EditRow({ label, dir, value, onChange }: { label: string; dir: "ltr" | "auto"; value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="flex min-w-0 items-center gap-3 text-[13px] leading-5">
-      <span className="w-16 shrink-0 text-ink-tertiary">{label}</span>
-      <input aria-label={label} dir={dir} value={value} onChange={(event) => onChange(event.target.value)} className={FIELD} />
-    </label>
-  );
-}
-
-export function EmailReviewView({ email, editKey }: { email: EmailReview; editKey?: string }) {
-  const [draft, setDraft] = useEmailDraft(editKey ?? "");
-  const editing = editKey ? draft : null;
-  const line = (name: "to" | "cc" | "bcc", edits: boolean) => {
-    const label = t(`emailReview.${name}`);
-    if (editing && edits) return <EditRow label={label} dir="ltr" value={editing[name]} onChange={(value) => setDraft({ ...editing, [name]: value })} />;
-    return email[name]?.length ? <Row label={label}>{listOf(email[name])}</Row> : null;
-  };
-  return (
-    <div data-email-review="" className="space-y-1.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
-      {email.from && <Row label={t("emailReview.from")}>{email.from}</Row>}
-      {email.inReplyTo && <Row label={t("emailReview.inReplyTo")}>{email.inReplyTo}</Row>}
-      {email.reply && !email.to.length ? <Row label={t("emailReview.to")}>{t(email.toEveryone ? "emailReview.everyoneThere" : "emailReview.itsSender")}</Row> : line("to", !email.reply)}
-      {line("cc", Boolean(email.cc?.length))}
-      {line("bcc", Boolean(email.bcc?.length))}
-      {editing && !email.reply
-        ? <EditRow label={t("emailReview.subject")} dir="auto" value={editing.subject} onChange={(subject) => setDraft({ ...editing, subject })} />
-        : email.subject && <Row label={t("emailReview.subject")}><span className="font-medium">{email.subject}</span></Row>}
-      {editing
-        ? <textarea aria-label={t("emailReview.body")} dir="auto" rows={8} value={editing.body} onChange={(event) => setDraft({ ...editing, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />
-        : <p dir="auto" tabIndex={0} aria-label={t("emailReview.body")} className="max-h-96 overflow-auto whitespace-pre-wrap break-words pt-1.5 text-[14px] leading-[21px] text-ink">{email.body}</p>}
-      {email.files?.length ? (
-        <Row label={t("emailReview.files")}>
-          {email.files.map((file, index) => (
-            <span key={index} className="block">{file.name}{file.size !== undefined && <span className="tabular-nums text-ink-tertiary"> · {formatAppBytes(file.size)}</span>}</span>
-          ))}
-        </Row>
-      ) : null}
-    </div>
-  );
-}
-
 export function EmailProblemLine({ problem }: { problem: NonNullable<OptionCardData["emailProblem"]> }) {
   return (
     <p role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-warning">
       <TriangleAlert size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
       <span className="min-w-0 break-words">{problem.kind === "failed" ? t("emailReview.refused", { reason: problem.reason }) : t(problem.kind === "gone" ? "emailReview.fileGone" : "emailReview.changed", { what: problem.what })}</span>
     </p>
-  );
-}
-
-export function MessageReviewView({ message, requestId, editable }: { message: MessageReview; requestId?: string; editable?: boolean }) {
-  const [draft, setDraft] = useEmailDraft(requestId ?? "");
-  const editing = editable && draft;
-  return (
-    <div data-message-review="" className="space-y-1.5 rounded-[14px] bg-(--card-code-fill) px-3.5 py-3">
-      {message.from && <Row label={t("emailReview.from")}>{message.from}</Row>}
-      {message.to ? <Row label={t("messageReview.to")}>{message.to}</Row> : <Row label={t("messageReview.on")}>{message.app}</Row>}
-      {message.subject && <Row label={t("emailReview.subject")}>{message.subject}</Row>}
-      {message.reply && <p className="text-[13px] leading-5 text-ink-tertiary">{t("messageReview.reply")}</p>}
-      {editing ? (
-        <textarea aria-label={t("messageReview.text")} dir="auto" rows={6} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} className={cn(FIELD, "max-h-72 resize-y")} />
-      ) : (
-        <p dir="auto" tabIndex={0} aria-label={t("messageReview.text")} className="max-h-60 overflow-auto whitespace-pre-wrap break-words pt-1.5 text-[14px] leading-[21px] text-ink">{message.text}</p>
-      )}
-      {message.attachments ? <p className="text-[13px] leading-5 text-ink-secondary">{t(message.attachments === 1 ? "messageReview.attachments.one" : "messageReview.attachments", { count: message.attachments })}</p> : null}
-    </div>
   );
 }
 
@@ -172,7 +109,7 @@ type Outcome = { mark: "done" | "not-done" | "waiting" | "warning"; line: string
 
 const appOf = ({ email, messageReview, outboundRequest }: OptionCardData): string => email?.app ?? messageReview?.app ?? outboundRequest?.app ?? "";
 
-function sendOutcome({ sendResult, ...card }: OptionCardData): Outcome {
+export function sendOutcome({ sendResult, ...card }: OptionCardData): Outcome {
   switch (sendResult?.state) {
     case undefined: return { mark: "done", line: t("emailReview.approved") };
     case "sending": return { mark: "waiting", line: t("emailReview.sending") };
@@ -202,18 +139,12 @@ const OUTCOME_MARK = {
   warning: <TriangleAlert size={14} className="shrink-0 text-warning" aria-hidden="true" />,
 };
 
-function recordTitle(card: OptionCardData): string {
-  if (card.purchase) return t("purchase.recordTitle", { merchant: card.purchase.merchant });
-  if (card.messageReview) return t(card.messageReview.post ? "messageReview.postRecordTitle" : "messageReview.recordTitle", { app: card.messageReview.app });
-  return card.email && card.email.app === card.email.from ? t("email.title") : t("emailReview.recordTitle", { app: appOf(card) });
-}
-
 export function ReviewRecord({ card }: { card: OptionCardData }) {
   const outcome = reviewOutcome(card);
   return (
-    <div data-review-record={card.purchase ? "purchase" : card.messageReview ? "message" : "email"} className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
-      <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{recordTitle(card)}</p>
-      {card.purchase ? <PurchaseSummaryView purchase={card.purchase} /> : card.email ? <EmailReviewView email={card.email} /> : card.messageReview ? <MessageReviewView message={card.messageReview} /> : <AskDetail text={card.subtitle} />}
+    <div data-review-record={card.purchase ? "purchase" : "email"} className="w-full max-w-[460px] space-y-2 rounded-[20px] bg-panel p-3">
+      <p className="px-1 text-[14px] font-semibold leading-5 text-ink">{card.purchase ? t("purchase.recordTitle", { merchant: card.purchase.merchant }) : t("emailReview.recordTitle", { app: appOf(card) })}</p>
+      {card.purchase ? <PurchaseSummaryView purchase={card.purchase} /> : <AskDetail text={card.subtitle} />}
       <p className="flex items-center gap-1.5 px-1 text-[13px] text-ink-secondary">
         {OUTCOME_MARK[outcome.mark]}
         <span className="min-w-0 break-words">{outcome.line}</span>

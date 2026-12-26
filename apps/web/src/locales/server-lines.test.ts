@@ -383,20 +383,6 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/store.ts", "reached its turn limit"],
   ],
   "AI engines and limits": [
-    ["apps/server/computer-engine-removal.ts", "The Computer choice in the model list was removed."],
-    ["apps/server/computer-engine-removal.ts", "This conversation now uses  … ."],
-    ["apps/server/computer-engine-removal.ts", "…  now uses  … ; this conversation keeps its own model."],
-    ["apps/server/computer-engine-removal.ts", "…  now uses  … ."],
-    ["apps/server/computer-engine-removal.ts", "…  can't use a desktop, so"],
-    ["apps/server/computer-engine-removal.ts", "…  still works on its cloud desktop."],
-    ["apps/server/computer-engine-removal.ts", "It still works on  … 's cloud desktop."],
-    ["apps/server/computer-engine-removal.ts", "…  no longer works on its"],
-    ["apps/server/computer-engine-removal.ts", "it no longer works on  … 's"],
-    ["apps/server/computer-engine-removal.ts", "cloud desktop. To use it again, choose a model that can use a desktop."],
-    ["apps/server/computer-engine-removal.ts", "…   …  can't reply here while this conversation is pinned to its cloud"],
-    ["apps/server/computer-engine-removal.ts", "Choose a model that can use a desktop, or start a new conversation."],
-    ["apps/server/computer-engine-removal.ts", "… 's permissions are now Ask, but this conversation's stay as they wer"],
-    ["apps/server/computer-engine-removal.ts", "Its permissions are now Ask."],
     ["apps/server/drivers/acp/cursor.ts", "…  isn't available here, so this chat uses  … ."],
     ["apps/server/drivers/acp/cursor.ts", "…  isn't available here, so this chat uses  … . Pick another model to s"],
     ["apps/server/drivers/acp/cursor.ts", "the default model"],
@@ -522,8 +508,6 @@ describe("lines the server writes for a person", () => {
       .filter((path) => /from ["'][./]+\/web\/src\/locales\//.test(readFileSync(path, "utf8")))
       .map((path) => relative(ROOT, path).split("\\").join("/"));
     expect(readers.sort()).toEqual(["apps/server/server-line-packs.ts", "apps/server/server-lines.ts"]);
-    // The server loads the other languages when it starts; without them every line reads in English.
-    expect(readFileSync(join(ROOT, "apps/server/index.ts"), "utf8")).toMatch(/(?:^|;\s*)import "\.\/server-line-packs\.ts";/m);
   });
 
   it("tells every module the language of a conversation's person (apps/server/server-lines.ts)", () => {

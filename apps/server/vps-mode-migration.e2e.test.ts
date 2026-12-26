@@ -1,76 +1,36 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vite-plus/test";
-import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
-import { workerPort } from "./testing/worker-port.ts";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vite-plus/test";
+import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
-const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
-const PORT = workerPort();
-const BASE = `http://127.0.0.1:${PORT}`;
-const homes: string[] = [];
-
-async function boot(home: string): Promise<ChildProcess> {
-  let stderr = "";
-  const env: NodeJS.ProcessEnv = { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), TAKO_VPS_DOCKER: "ssh" };
-  if (process.env.PATH) env.PATH = process.env.PATH;
-  if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-  const child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], { cwd: join(SERVER_DIR, "..", ".."), env, stdio: ["ignore", "ignore", "pipe"] });
-  child.stderr!.on("data", (chunk) => (stderr += chunk));
-  const deadline = Date.now() + 20_000;
-  for (;;) {
-    try { if ((await fetch(`${BASE}/api/health`)).ok) return child; } catch { /* not listening yet */ }
-    if (child.exitCode !== null || Date.now() > deadline) {
-      await waitForExit(child, { signal: "SIGTERM" });
-      throw new Error(`server never came up. stderr:\n${stderr.slice(-2000)}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  }
-}
-
-function freshHome(config: object): { home: string; configFile: string } {
-  const home = mkdtempSync(join(tmpdir(), "tako-vps-mode-"));
-  homes.push(home);
-  mkdirSync(join(home, ".tako"), { recursive: true });
-  const configFile = join(home, ".tako", "config.json");
-  writeFileSync(configFile, JSON.stringify(config));
-  return { home, configFile };
-}
-
-const savedVps = (configFile: string) => JSON.parse(readFileSync(configFile, "utf8")).vps;
-
-afterAll(async () => { for (const home of homes) await removeTempDir(home); });
+const launch = (config: Record<string, unknown> = {}) => launchRestartableServer({ config, env: { TAKO_VPS_DOCKER: "ssh" } });
+const configFile = (server: RestartableServer) => join(server.dataDir, "config.json");
+const savedConfig = (server: RestartableServer) => JSON.parse(readFileSync(configFile(server), "utf8"));
 
 describe.skipIf(process.platform === "win32")("the VPS computer mode on the first start of this version", () => {
   it("gives a fresh install with a VPS the shared default", async () => {
-    const { home, configFile } = freshHome({ vps: { sshAlias: "fresh-vps" } });
-    const child = await boot(home);
-    try { expect(savedVps(configFile)).toEqual({ sshAlias: "fresh-vps", mode: "shared" }); }
-    finally { await waitForExit(child, { signal: "SIGTERM" }); }
+    const server = await launch({ vps: { sshAlias: "fresh-vps" } });
+    try { expect(savedConfig(server).vps).toEqual({ sshAlias: "fresh-vps", mode: "shared" }); }
+    finally { await server.close(); }
   }, 40_000);
 
   it("keeps an upgraded VPS whose bots had their own computers per-bot, and never overrides that choice", async () => {
-    const { home, configFile } = freshHome({});
-    let child = await boot(home);
+    const server = await launch();
     try {
-      const created = await fetch(`${BASE}/api/bots`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      const created = await fetch(`${server.url}/api/bots`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
       expect(created.status).toBe(201);
-      expect(savedVps(configFile)).toEqual({ mode: "shared" });
-    } finally { await waitForExit(child, { signal: "SIGTERM" }); }
+      expect(savedConfig(server).vps).toEqual({ mode: "shared" });
+      await server.stop();
 
-    const configWithoutMode = JSON.parse(readFileSync(configFile, "utf8"));
-    configWithoutMode.vps = { sshAlias: "existing-vps", autoStart: false };
-    writeFileSync(configFile, JSON.stringify(configWithoutMode));
-    child = await boot(home);
-    try {
-      expect(savedVps(configFile)).toEqual({ sshAlias: "existing-vps", autoStart: false, mode: "per-bot" });
-      const changed = await fetch(`${BASE}/api/config`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ vps: { mode: "shared" } }) });
+      writeFileSync(configFile(server), JSON.stringify({ ...savedConfig(server), vps: { sshAlias: "existing-vps", autoStart: false } }));
+      await server.start();
+      expect(savedConfig(server).vps).toEqual({ sshAlias: "existing-vps", autoStart: false, mode: "per-bot" });
+      const changed = await fetch(`${server.url}/api/config`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ vps: { mode: "shared" } }) });
       expect(changed.status).toBe(200);
-    } finally { await waitForExit(child, { signal: "SIGTERM" }); }
-    child = await boot(home);
-    try { expect(savedVps(configFile).mode).toBe("shared"); }
-    finally { await waitForExit(child, { signal: "SIGTERM" }); }
+      await server.stop();
+
+      await server.start();
+      expect(savedConfig(server).vps.mode).toBe("shared");
+    } finally { await server.close(); }
   }, 90_000);
 });

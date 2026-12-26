@@ -200,6 +200,12 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
+    because: "every device has the same choice",
+    routes: [
+      "GET /api/main-bot",
+    ],
+  },
+  {
     because: "asks Home itself",
     routes: [
       "GET /api/instant-events", "PUT /api/instant-events",

@@ -11,14 +11,13 @@ import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
 import { ATTACHMENTS_DIR } from "../attachments.ts";
 import type { AutoChoice } from "../computers/auto-computer.ts";
 import type { MovingBot } from "../device-bots/moving-bots.ts";
-import { deviceSupports, ONE_SKILL_LIST } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
 import { pressedByPerson } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
-import { moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
+import { moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS } from "./link-routes.ts";
 import { chatsToCarry, pagesShown } from "./chats.ts";
 import { stageMainBot } from "./main-bot-parcel.ts";
 import { memoryRowsOf } from "./memory-rows.ts";
@@ -51,7 +50,6 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store"> {
   notify(bot: { id: string; name: string; threadId: string }, text: string): void;
 }
 
-const VERSION_MS = 10_000;
 const PART_BYTES = 512 * 1024;
 const REQUEST_MS = 120_000;
 const FILES_MS = 15 * 60_000;
@@ -80,7 +78,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   const outcomes = new Map<string, MoveView>();
   const running = new Map<string, Promise<void>>();
   const takoStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
-  const moves = createBotMoves({ ...deps, takoMoves: true });
+  const moves = createBotMoves(deps);
 
   const whileThere: typeof deps.link.call = async (to, route, input, options) => {
     let watch: ReturnType<typeof setInterval> | undefined;
@@ -241,9 +239,6 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   }
 
   type Team = { id: string; name: string };
-  async function refuseOlder(team: Team): Promise<void> {
-    if (!await deviceSupports(deps.link, team.id, ONE_SKILL_LIST, VERSION_MS)) throw new Error(updateFirst(team.name));
-  }
 
   type MoveSession = ReturnType<typeof failFastSession>;
 
@@ -341,8 +336,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
       await running.get(abandonKey(bot, move.to));
-      await refuseOlder(team);
-      await whileThere(move.to, moveBegin, { bot, into: move.into, carriesSkills: true }, { timeoutMs: REQUEST_MS });
+      await whileThere(move.to, moveBegin, { bot, into: move.into }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
       const { parcel, folder } = move.into ? await joinedParcel(bot, team, link, self, told) : await copiedParcel(bot, team, link, self, told);
       await link.stage(PARCEL_UPLOAD, Buffer.from(JSON.stringify(parcel)));
@@ -435,7 +429,6 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     };
     const early = refusal();
     if (early) return json(res, early.status, { error: early.error });
-    try { await refuseOlder(deps.link.devices().find((candidate) => candidate.id === deviceId)!); } catch (error) { return json(res, 409, { error: sentence(error) }); }
     const plan = movePlan(await deps.staysBehind(deps.store.bot(bot)!, deviceId));
     if (plans) return json(res, 200, plan);
     const late = refusal();

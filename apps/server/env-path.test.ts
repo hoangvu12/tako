@@ -17,8 +17,8 @@ import {
   splitCliString,
   throwawayWorkspace,
   userHome,
+  resolveCliSpawn,
 } from "./env-path.ts";
-import { resolveCli } from "./procs.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 vi.mock("node:child_process", async (original) => {
@@ -456,13 +456,13 @@ IF EXIST "%NPM_PREFIX_${upper}_CLI_JS%" (
 `.replaceAll("\n", "\r\n");
 };
 
-describe("resolveCli", () => {
+describe("resolveCliSpawn", () => {
   it.skipIf(process.platform === "win32")("is identity off Windows: the kernel already resolves PATH and #!", () => {
-    expect(resolveCli("claude", ["-p", "hi"])).toEqual({ command: "claude", args: ["-p", "hi"] });
+    expect(resolveCliSpawn("claude", ["-p", "hi"])).toEqual({ command: "claude", args: ["-p", "hi"] });
   });
 });
 
-winOnly("resolveCli (Windows)", () => {
+winOnly("resolveCliSpawn (Windows)", () => {
   let dir: string;
   const onPath = () => {
     process.env.TAKO_EXTRA_PATH = dir;
@@ -488,7 +488,7 @@ winOnly("resolveCli (Windows)", () => {
   it("parses an npm .cmd shim down to the .exe it wraps", () => {
     shimWith("takofake.cmd", EXE_SHIM, "takofake.exe", "MZ-not-really");
     onPath();
-    expect(resolveCli("takofake", ["-p", "hi"])).toEqual({
+    expect(resolveCliSpawn("takofake", ["-p", "hi"])).toEqual({
       command: join(dir, "node_modules", "pkg", "bin", "takofake.exe"),
       args: ["-p", "hi"],
     });
@@ -496,18 +496,18 @@ winOnly("resolveCli (Windows)", () => {
 
   it("uses the supplied PATH and PATHEXT without depending on the app environment", () => {
     shimWith("takofake.cmd", EXE_SHIM, "takofake.exe", "MZ-not-really");
-    expect(resolveCli("takofake", ["acp"], { Path: dir, PATHEXT: ".CMD" })).toEqual({
+    expect(resolveCliSpawn("takofake", ["acp"], { Path: dir, PATHEXT: ".CMD" })).toEqual({
       command: join(dir, "node_modules", "pkg", "bin", "takofake.exe"),
       args: ["acp"],
     });
     onPath();
-    expect(resolveCli("takofake", [], { PATH: "", PATHEXT: ".CMD" })).toEqual({ command: "takofake", args: [] });
+    expect(resolveCliSpawn("takofake", [], { PATH: "", PATHEXT: ".CMD" })).toEqual({ command: "takofake", args: [] });
   });
 
   it("parses an npm .cmd shim down to `node <cli.js>`, never the shim's own node.exe", async () => {
     shimWith("takofake.cmd", JS_SHIM, "takofake.js", "console.log('js target ' + process.argv.slice(2).join(','));\n");
     onPath();
-    const r = resolveCli("takofake", ["-p", "hi"]);
+    const r = resolveCliSpawn("takofake", ["-p", "hi"]);
     expect(r.args).toEqual([join(dir, "node_modules", "pkg", "bin", "takofake.js"), "-p", "hi"]);
     expect(r.command.toLowerCase()).toMatch(/node\.exe$/);
     const stdout = await new Promise<string>((resolve, reject) =>
@@ -519,7 +519,7 @@ winOnly("resolveCli (Windows)", () => {
   it("parses an npm .cmd shim down to the extensionless node script it wraps (#3594)", async () => {
     shimWith("takofake.cmd", EXTENSIONLESS_SHIM, "takofake", "#!/usr/bin/env node\nconsole.log('shim target ' + process.argv.slice(2).join(','));\n");
     onPath();
-    const r = resolveCli("takofake", ["-p", "hi"]);
+    const r = resolveCliSpawn("takofake", ["-p", "hi"]);
     expect(r.command.toLowerCase()).toMatch(/node(\.exe)?$/);
     expect(r.args).toEqual([join(dir, "node_modules", "pkg", "bin", "takofake"), "-p", "hi"]);
     const stdout = await new Promise<string>((resolve, reject) =>
@@ -535,7 +535,7 @@ winOnly("resolveCli (Windows)", () => {
     writeFileSync(join(bin, "npm-prefix.js"), "console.log('prefix helper');\n");
     writeFileSync(join(bin, `${name}-cli.js`), `console.log('${name} entry ' + process.argv.slice(2).join(','));\n`);
     onPath();
-    const r = resolveCli(name, ["-y", "mcp-remote"]);
+    const r = resolveCliSpawn(name, ["-y", "mcp-remote"]);
     expect(r.args).toEqual([join(bin, `${name}-cli.js`), "-y", "mcp-remote"]);
     expect(r.command.toLowerCase()).toMatch(/node\.exe$/);
     const stdout = await new Promise<string>((resolve, reject) =>
@@ -548,13 +548,13 @@ winOnly("resolveCli (Windows)", () => {
     shimWith("takofake.cmd", EXE_SHIM, "takofake.exe", "MZ-not-really");
     writeFileSync(join(dir, "takofake"), "#!/bin/sh\n# the POSIX shim — unrunnable here\n");
     onPath();
-    expect(resolveCli("takofake", []).command).toBe(join(dir, "node_modules", "pkg", "bin", "takofake.exe"));
+    expect(resolveCliSpawn("takofake", []).command).toBe(join(dir, "node_modules", "pkg", "bin", "takofake.exe"));
   });
 
   it("runs a #!node script through node: Windows has no shebang support", async () => {
     const script = join(dir, "takofake-cli.ts");
     writeFileSync(script, "#!/usr/bin/env node\nconsole.log('shebang ' + process.argv.slice(2).join(','));\n");
-    const r = resolveCli(script, ["a", "b"]);
+    const r = resolveCliSpawn(script, ["a", "b"]);
     expect(r.command.toLowerCase()).toMatch(/node(\.exe)?$/);
     expect(r.args).toEqual([script, "a", "b"]);
 
@@ -577,7 +577,7 @@ winOnly("resolveCli (Windows)", () => {
     ].join("\r\n"));
     onPath();
     const root = process.env.SystemRoot || process.env.WINDIR || "";
-    const resolved = resolveCli("cursor-agent", ["--version"]);
+    const resolved = resolveCliSpawn("cursor-agent", ["--version"]);
     expect(resolved.command.toLowerCase()).toBe(join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe").toLowerCase());
     expect(resolved.args).toEqual(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ps1, "--version"]);
     const stdout = await new Promise<string>((resolve, reject) => {
@@ -593,7 +593,7 @@ winOnly("resolveCli (Windows)", () => {
     writeFileSync(ps1, 'Write-Output ("tool " + ($args -join ","))\r\n');
     writeFileSync(join(dir, "tool.cmd"), 'powershell.exe -NoProfile -File "%SCRIPT_DIR%\\tool.ps1" %*\r\n');
     onPath();
-    const resolved = resolveCli("tool", ["--version"]);
+    const resolved = resolveCliSpawn("tool", ["--version"]);
     expect(resolved.command.toLowerCase()).toMatch(/powershell\.exe$/);
     expect(resolved.args).toEqual(["-NoProfile", "-File", ps1, "--version"]);
   });
@@ -612,10 +612,10 @@ winOnly("resolveCli (Windows)", () => {
     writeFileSync(mixedSlash, 'powershell.exe /c "Write-Output hi" -File "%SCRIPT_DIR%\\ok.ps1"\r\n');
     onPath();
     try {
-      expect(resolveCli("escaped", ["--version"]).command.toLowerCase()).toBe(escaped.toLowerCase());
-      expect(resolveCli("commanded", []).command.toLowerCase()).toBe(commanded.toLowerCase());
-      expect(resolveCli("mixed-command", []).command.toLowerCase()).toBe(mixedCommand.toLowerCase());
-      expect(resolveCli("mixed-c", []).command.toLowerCase()).toBe(mixedSlash.toLowerCase());
+      expect(resolveCliSpawn("escaped", ["--version"]).command.toLowerCase()).toBe(escaped.toLowerCase());
+      expect(resolveCliSpawn("commanded", []).command.toLowerCase()).toBe(commanded.toLowerCase());
+      expect(resolveCliSpawn("mixed-command", []).command.toLowerCase()).toBe(mixedCommand.toLowerCase());
+      expect(resolveCliSpawn("mixed-c", []).command.toLowerCase()).toBe(mixedSlash.toLowerCase());
     } finally {
       rmSync(outside, { force: true });
     }
@@ -634,14 +634,14 @@ winOnly("resolveCli (Windows)", () => {
         },
       },
     });
-    const resolved = resolveCli("takofake", ["--mcp-config", payload]);
+    const resolved = resolveCliSpawn("takofake", ["--mcp-config", payload]);
     expect(resolved.command.toLowerCase()).toBe(shim.toLowerCase());
     expect(resolved.args).toEqual(["--mcp-config", payload]);
   });
 
   it("hands an unknown CLI back untouched so spawn reports its own ENOENT", () => {
     onPath();
-    expect(resolveCli("definitely-not-installed", ["-p"])).toEqual({
+    expect(resolveCliSpawn("definitely-not-installed", ["-p"])).toEqual({
       command: "definitely-not-installed",
       args: ["-p"],
     });
@@ -664,15 +664,15 @@ describe("splitCliString", () => {
   });
 });
 
-describe("resolveCli with wrapper commands", () => {
+describe("resolveCliSpawn with wrapper commands", () => {
   posixIt("puts wrapper subcommands BEFORE invocation args", () => {
-    const resolved = resolveCli("/usr/local/bin/ag claude agp", ["--help"]);
+    const resolved = resolveCliSpawn("/usr/local/bin/ag claude agp", ["--help"]);
     expect(resolved.command).toBe("/usr/local/bin/ag");
     expect(resolved.args).toEqual(["claude", "agp", "--help"]);
   });
 
   posixIt("strips quotes from a single-token quoted path", () => {
-    expect(resolveCli('"/opt/my tools/claude"', ["--help"])).toEqual({
+    expect(resolveCliSpawn('"/opt/my tools/claude"', ["--help"])).toEqual({
       command: "/opt/my tools/claude",
       args: ["--help"],
     });
@@ -686,12 +686,12 @@ describe("resolveCli with wrapper commands", () => {
     mkdirSync(spacedDir, { recursive: true });
     const spaced = join(spacedDir, "myclaude");
     writeFileSync(spaced, "#!/bin/sh\n");
-    expect(resolveCli(spaced, ["--version"])).toEqual({
+    expect(resolveCliSpawn(spaced, ["--version"])).toEqual({
       command: spaced,
       args: ["--version"],
     });
     // a NONEXISTENT spaced string still splits (wrapper interpretation)
-    expect(resolveCli(join(spacedDir, "nope two words"), ["--version"])).toEqual({
+    expect(resolveCliSpawn(join(spacedDir, "nope two words"), ["--version"])).toEqual({
       command: join(bin, "tako"),
       args: ["space", "dir/nope", "two", "words", "--version"],
     });

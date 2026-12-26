@@ -27,6 +27,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { boundedText } from "../bounded-text.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { dataFileText } from "../packed-file.ts";
 import { SERVER_ROOT } from "../proxy-paths.ts";
@@ -270,7 +271,7 @@ export class ModelCatalogStore {
         void response.body?.cancel().catch(() => {});
         throw new Error(`models.dev sent more than ${maxBytes} bytes`);
       }
-      const text = await readCapped(response, maxBytes);
+      const text = await boundedText(response, maxBytes, () => new Error(`models.dev sent more than ${maxBytes} bytes`));
       return { status: 200, text, etag: safeEtag(response.headers.get("etag")) };
     } catch (error) {
       if (controller.signal.aborted) throw new Error("models.dev did not answer in time");
@@ -279,23 +280,4 @@ export class ModelCatalogStore {
       clearTimeout(timer);
     }
   }
-}
-
-async function readCapped(response: Response, maxBytes: number): Promise<string> {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let total = 0;
-  let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new Error(`models.dev sent more than ${maxBytes} bytes`);
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-  return text + decoder.decode();
 }

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { BootReply } from "../../../packages/shared/boot.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
+import { DATA_DIR } from "../config.ts";
 import { json, readBody } from "../harness/http.ts";
+import { closeMessageDb, insertNotificationLog } from "../message-db.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { createBootRoutes } from "./boot.ts";
 import { createNotificationRoutes } from "./notifications.ts";
@@ -43,11 +45,15 @@ const oldRoutes: RouteHandler = async ({ res, url, path, method, auth, json }) =
 };
 
 async function serve() {
+  closeMessageDb();
+  rmSync(DATA_DIR, { recursive: true, force: true });
+  mkdirSync(DATA_DIR, { recursive: true });
+  for (const entry of notifications) insertNotificationLog(entry);
   const dataDir = mkdtempSync(join(tmpdir(), "tako-boot-"));
   cleanups.push(() => { rmSync(dataDir, { recursive: true, force: true }); });
   const routes = [
     createBootRoutes((req, res) => handle(req, res)),
-    createNotificationRoutes({ recent: () => notifications, markRead: () => [] }),
+    createNotificationRoutes(() => {}),
     oldRoutes,
   ];
   const handle = async (req: IncomingMessage, res: ServerResponse) => {

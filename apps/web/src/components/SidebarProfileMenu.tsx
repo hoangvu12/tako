@@ -32,7 +32,6 @@ import { ShortcutHint } from "./ShortcutHint";
 import { useSidebarPhoneConnected } from "./SidebarPhoneButton";
 import { api, useStore } from "@/state/store";
 import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
-import type { SyncedAccountFace } from "../../../../packages/shared/user-avatar";
 import { cloudColor } from "@/lib/cloud-look";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -54,14 +53,8 @@ import { friendlyError } from "@/lib/plain-error";
 
 export type PersonFace = { id: string; avatarUrl?: string; avatar?: string };
 
-export function personFace(profile: { name?: string; email?: string; avatarUrl?: string; accountFace?: SyncedAccountFace | null } | undefined): PersonFace | null {
-  const saved = profile?.accountFace;
-  const own = profile?.email?.trim().toLowerCase();
-  if (saved && (saved.avatar || !profile?.avatarUrl) && (!own || !saved.email || own === saved.email.trim().toLowerCase())) {
-    const photo = saved.avatarUrl || profile?.avatarUrl;
-    return { id: saved.id, ...(photo ? { avatarUrl: photo } : {}), ...(saved.avatar ? { avatar: saved.avatar } : {}) };
-  }
-  const seed = own || profile?.name?.trim() || profile?.avatarUrl;
+export function personFace(profile: { name?: string; email?: string; avatarUrl?: string } | undefined): PersonFace | null {
+  const seed = profile?.email?.trim().toLowerCase() || profile?.name?.trim() || profile?.avatarUrl;
   return seed ? { id: seed, ...(profile?.avatarUrl ? { avatarUrl: profile.avatarUrl, avatar: "photo" } : {}) } : null;
 }
 

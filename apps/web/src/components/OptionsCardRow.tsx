@@ -6,7 +6,7 @@ import { MessageBoundary } from "./MessageBoundary";
 import { OptionCard, shouldHideOnboardingCard, typedPast } from "./OptionCard";
 import { QuestionCard } from "./QuestionCard";
 import { OpenApproval } from "./OpenApproval";
-import { openApproval } from "./PendingApproval";
+import { inTheChat, openApproval } from "./PendingApproval";
 import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
 
@@ -37,7 +37,7 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
       followup={transcript.find((entry) => entry.helperFollowup)} />
   ) : isQuestionCard(m.card) ? (
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />
-  ) : (m.card?.waits || m.card?.computer) && openApproval(m) ? (
+  ) : inTheChat(m) && openApproval(m) ? (
     <div className="w-full max-w-[560px]"><OpenApproval message={m} threadId={threadId} bot={asker} name={botName} /></div>
   ) : openSuggestion(m) ? (
     <SuggestedRoutineCard threadId={threadId} botName={botName} message={m} />

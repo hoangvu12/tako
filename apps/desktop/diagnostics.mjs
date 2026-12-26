@@ -28,7 +28,6 @@ export const CREDENTIAL_ENV_NAMES = [
   "TAKO_TREG_KEY",
   "COMPOSIO_API_KEY",
   "TAKO_COMPOSIO_BROKER_TOKEN",
-  "TAKO_CLOUD_CONNECTED_APPS_GRANT",
   // Private even though they are not traditional API credentials.
   "TAKO_BROWSER_CONNECTION",
   "TAKO_USER_DATA",

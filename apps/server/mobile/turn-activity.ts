@@ -11,7 +11,7 @@ import type { ActivityPush, PushOutcome } from "./push.ts";
 const ACTIVITY_MAX_MS = 8 * 60 * 60_000;
 export const STEP_PUSH_GAP_MS = 5_000;
 const MAX_PER_THREAD = 8;
-const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/;
+export const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/;
 const TURN_KEPT_MS = 10 * 60_000;
 const PHONE_CLOCK_SLACK_MS = 2_000;
 

@@ -319,7 +319,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
                 />
               </div>
             ) : null}
-            {painted && page && <BotPointer host={pageRef} botId={bot.id} color={bot.color} pageWidth={page.width} />}
+            {painted && page && <BotPointer host={pageRef} botId={bot.id} color={bot.color} surface="browser" surfaceWidth={page.width} />}
             {!fixture && !painted && lastFrame && (
               <img src={lastFrame} alt="" aria-hidden="true" data-local-browser-kept="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
             )}

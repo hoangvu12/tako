@@ -5,22 +5,15 @@ const MAX_RECENT = 1_000;
 
 export function createUploadOwners() {
   const recent = new Map<string, string>();
-  return {
-    note(uploader: string, name: string): void {
-      recent.delete(name);
-      recent.set(name, uploader);
-      if (recent.size > MAX_RECENT) recent.delete(recent.keys().next().value!);
-    },
-    owns(uploader: string, name: string): boolean {
-      return recent.get(name) === uploader;
-    },
-  };
-}
-
-export function uploadsFor(owners: ReturnType<typeof createUploadOwners>) {
   const uploaderOf = (auth: RequestAuth) => auth.kind === "session" ? personKey(auth.session) : "local";
   return {
-    note: (auth: RequestAuth, name: string) => owners.note(uploaderOf(auth), name),
-    owns: (auth: RequestAuth, name: string) => owners.owns(uploaderOf(auth), name),
+    note(auth: RequestAuth, name: string): void {
+      recent.delete(name);
+      recent.set(name, uploaderOf(auth));
+      if (recent.size > MAX_RECENT) recent.delete(recent.keys().next().value!);
+    },
+    owns(auth: RequestAuth, name: string): boolean {
+      return recent.get(name) === uploaderOf(auth);
+    },
   };
 }

@@ -2,14 +2,14 @@
 export const KEEP_WORDS: ReadonlySet<string> = new Set([
   "Tako",
   // companies and products
-  "Activepieces", "Agentcard", "Android", "AssemblyAI", "Cartesia", "Deepgram", "Whisper", "Anthropic", "Antigravity", "Apple", "Azure", "Bionic", "Caddy", "Cerebras", "Chatterbox", "Chrome",
-  "Claude", "Clef", "Cloudflare", "Codex", "Copilot", "Cursor", "Debian", "Discord", "Docker", "Dropbox", "Electron", "Entra", "Firefox",
-  "Foundry", "Gemini", "Gmail", "Google", "Greenference", "Grok", "Groq", "Kimi", "Linux", "Mac", "Markdown",
-  "Mermaid", "Meta", "Microsoft", "Mistral", "Moonshot", "Muse", "Node", "Notion", "Ollama", "OpenClaw", "Outlook", "Pi", "Podman",
-  "PowerShell", "Qwen", "Reddit", "Safari", "Slack", "Soniox", "Stripe", "Tailscale", "Telegram", "Terminal", "Twitter", "Ubuntu",
-  "Unsloth", "Venice", "Vercel", "Wayland", "Whop", "Windows", "Windsurf", "Xorg", "Zoom", "Access", "Accessibility", "Downloads", "Applications",
-  // people and places
-  "Karan", "Bansal", "Europe", "Lisbon", "Norway",
+  "Activepieces", "Agentcard", "Android", "AssemblyAI", "Cartesia", "Deepgram", "Whisper", "Anthropic", "Antigravity", "Bionic", "Cerebras", "Chatterbox", "Chrome",
+  "Claude", "Codex", "Copilot", "Cursor", "Discord", "Docker", "Dropbox", "Entra",
+  "Gemini", "Gmail", "Google", "Greenference", "Grok", "Groq", "Kimi", "Linux", "Mac", "Markdown",
+  "Mermaid", "Meta", "Microsoft", "Mistral", "Moonshot", "Muse", "Node", "Ollama", "Pi",
+  "Qwen", "Slack", "Soniox", "Tailscale", "Telegram", "Terminal", "Twitter",
+  "Whop", "Windows", "Windsurf", "Zoom", "Access", "Downloads", "Applications",
+  // places
+  "Europe", "Lisbon", "Norway",
   // days, months, languages
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
@@ -22,15 +22,15 @@ export const KEEP_WORDS: ReadonlySet<string> = new Set([
 /** names of more than one word, or words that are only a name in one context */
 export const KEEP_PHRASES: readonly string[] = [
   "System Settings → Privacy & Security → Microphone", "System Settings → Keyboard", "System Settings", "Privacy & Security",
-  "Screen Recording", "Speech Recognition", "Microphone and Speech Recognition", "Dictation in System Settings → Keyboard", "Dictation in System Settings",
-  "Authorization: Bearer", "Authorization, with Bearer", "Gmail, Calendar",
-  "Home Screen", "App Store", "Google Play", "Apple Pay", "Google Pay", "G Pay", "Mac mini",
-  "Claude Code", "Hermes Agent", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio", "Hacker News", "Vercel AI Gateway",
-  "Cloudflare Workers AI", "OpenCode Zen, Go", "OpenCode Zen and Go", "DeepSeek Harness", "Grok Imagine", "Grok Bot", "Muse Wonder", "Wispr Flow",
-  "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
+  "Dictation in System Settings → Keyboard", "Dictation in System Settings",
+  "Authorization, with Bearer",
+  "App Store",
+  "Claude Code", "Kimi Code", "Fish Audio", "LM Studio", "Google AI Studio",
+  "OpenCode Zen and Go", "DeepSeek Harness", "Grok Bot", "Muse Wonder",
+  "VS Code", "Node.js", "Wi-Fi",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
-  "1Password", "“Shop”", "“Use computer”", "“All computers”", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
-  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
+  "1Password", "“Shop”", "“Use computer”", "“All computers”", "“Connect apps”", "Google Meet", "Microsoft Teams",
+  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Scan a QR code", "New code", "Chime A", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
 ];
 
 /** whole strings left alone: the remote desktop's key caps, drawn as keys, and the viewer's line that starts with noVNC's own name */
@@ -73,22 +73,18 @@ export function brandCase(text: string): string {
   return out + caseRun(text.slice(last));
 }
 
-export function brandCaseEntry(key: string, value: string): string {
-  return EXEMPT_KEYS.some((pattern) => pattern.test(key)) ? value : brandCase(value);
-}
-
 /** the pieces the app fills into the middle of another line ("on a live call from {device}", "your {list}", "turn {name} {state}");
  * they stay lowercase so the line around them reads as one sentence. Everything else starts with a capital. */
 const FRAGMENT_KEYS = new RegExp(`^(${[
   "chat\\.line\\.(skills?Named|skillsCounted|everyBot)", "appSkills\\.folder",
-  "chat\\.event\\.(and|andMore|for|peerReplied|threadFinished|threadFailed|startedThis|startedThisFrom|sentFrom)", "approval\\.voice\\.action\\w+", "helperIntro\\.followup\\.(botsNone|botOne|bots|routinesNone|routineOne|routines|more)",
-  "call\\.live\\.device\\.\\w+", "vm\\.confirm\\.orphanVps", "vm\\.idle\\.minutes", "mcp\\.state\\.(on|off)", "sidebar\\.preview\\.aBot",
-  "vpsLink\\.yourServer", "mobile\\.connection\\.your(Cloud|Computer)", "mobile\\.entry\\.legalAnd", "signIn\\.legal\\.(and|after)", "remote\\.client\\.fallbackName", "remote\\.time\\.justNow", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",
-  "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "browser\\.panel\\.tab", "cloudBuy\\.team\\.unnamed", "bring\\.topic\\w+", "cloudTrial\\.yourPlan",
-  "room\\.(hint|responder)\\.leadFallback", "call\\.questionOptions", "inbox\\.recommendedInline", "activity\\.(approvalIn|to)", "files\\.countMore", "voice\\.provider",
-  "botMove\\.memory", "storage\\.total\\.(where|everywhere|measuring)", "teamShare\\.skip\\.\\w+", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
-  "automations\\.(time|source|skip)\\.\\w+", "automations\\.app\\.(from|about|labeled|mentioning|in)", "cloudSetup\\.ready\\.(today|tomorrow)",
-  "connectApps\\.account\\.fallback", "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
+  "approval\\.voice\\.action\\w+", "helperIntro\\.followup\\.(botsNone|botOne|bots|routinesNone|routineOne|routines|more)",
+  "call\\.live\\.device\\.\\w+", "mcp\\.state\\.(on|off)",
+  "mobile\\.connection\\.your(Cloud|Computer)", "app\\.sentFrom", "botAccess\\.(theAdmins|folder\\.home)",
+  "palette\\.also\\.[\\w-]+", "advanced\\.target\\.(screen|page)", "bring\\.topic\\w+",
+  "call\\.questionOptions", "inbox\\.recommendedInline", "voice\\.provider",
+  "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
+  "automations\\.(time|source|skip)\\.\\w+",
+  "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "automations\\.does\\.default",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
   "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or", "voice\\.settings\\.agent\\.need\\.\\w+",
   "server\\.(connect\\.thisApp|rooms\\.sameName\\.chief|teammates\\.(room|handedWork)|mcp\\.card\\.(newKey|newClientSecret))",

@@ -1,5 +1,5 @@
 import type { ListedModel, ModelShelf } from "./contract.ts";
-import { everyPage, liveShelf, type SeenFailing } from "./models.ts";
+import { everyPage, liveShelf, type ListedButFailsCalls } from "./models.ts";
 
 const MOST_ON_A_PAGE = 1_000;
 const HOLDS_CALLS = "bidiGenerateContent";
@@ -8,10 +8,10 @@ const HOLDS_CALLS = "bidiGenerateContent";
  * (ai.google.dev/gemini-api/docs/live-api/capabilities, read 2026-12-26); each of these lacks one of the three. */
 const LACKS_WHAT_A_CALL_NEEDS = /translate|transcribe|extended-thinking|native-audio|^gemini-(2|3\.1)/;
 
-const FAIL_CALLS: SeenFailing = {
-  "gemini-live-duplex-1": { seen: "2026-12-26", what: "1007 This model only supports Interactions API." },
-  "gemini-robotics-er-2-streaming-preview": { seen: "2026-12-26", what: "The requested combination of response modalities (AUDIO) is not supported by the model." },
-  "gemini-3.8-live": { seen: "2026-12-26", what: "asked for no function within 20 s, and gave no error" },
+const FAIL_CALLS: ListedButFailsCalls = {
+  "gemini-live-duplex-1": { seenOn: "2026-12-26", whatHappened: "1007 This model only supports Interactions API." },
+  "gemini-robotics-er-2-streaming-preview": { seenOn: "2026-12-26", whatHappened: "The requested combination of response modalities (AUDIO) is not supported by the model." },
+  "gemini-3.8-live": { seenOn: "2026-12-26", whatHappened: "asked for no function within 20 s, and gave no error" },
 };
 
 /** The only models that take `customVocabulary` (the same page, read 2026-12-26). */

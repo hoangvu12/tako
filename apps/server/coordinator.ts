@@ -1,4 +1,3 @@
-import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
@@ -220,8 +219,4 @@ export interface CoordinatorOptions {
   log?: (line: string) => void;
   /** After every write to the assignment store, so a host that ticks only when work is due can tick again. */
   wrote?: () => void;
-}
-
-export function createCoordinator(options: CoordinatorOptions): Coordinator {
-  return new RuntimeCoordinator(options);
 }

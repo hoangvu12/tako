@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useState } from "react";
 
 import { t } from "@/lib/i18n";
 import { useStore, type Bot } from "@/state/store";
@@ -6,6 +6,7 @@ import type { useBotSettingsDerived } from "../bot-settings/useBotSettingsDerive
 import { SelectPill } from "../ui/SelectPill";
 import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
+import { CheckInRow } from "../check-in/CheckInRow";
 import { BotDmsCard } from "../BotDms";
 import { OffWhileOffline } from "../OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
@@ -19,6 +20,16 @@ import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
 import { BotSpeed, BotVoicePicker, languageOptions, useBotVoice } from "../voice/choose/BotVoice";
 import { serviceName } from "../voice/choose/services";
+import { MESSENGER_LABELS, MESSENGER_PLATFORMS, type MessengerPlatform } from "../../../../../packages/shared/messengers";
+import { openBotSettings } from "@/lib/open-settings";
+import { wakeSystemControls } from "@/lib/system-control";
+import { appLogo } from "../connect-apps/logos";
+import { ServiceTile } from "../ServiceIcon";
+import { SteadyLabel } from "../ui/SteadyLabel";
+import { ChatAppsModal } from "./modals/ChatAppsModal";
+import { PhoneSettingsPage } from "./PhoneSettingsPage";
+import { buttonCls } from "./rows";
+import { stateLine, useChatApps } from "./use-chat-apps";
 
 type Derived = ReturnType<typeof useBotSettingsDerived>;
 
@@ -94,6 +105,45 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   );
 }
 
+export function ChannelsCard({ bot }: { bot: Bot }) {
+  const { dispatch } = useStore();
+  const { apps, failed, load } = useChatApps(bot);
+  const [onPhone, setOnPhone] = useState<{ app: MessengerPlatform; open: boolean } | null>(null);
+  const open = (app: MessengerPlatform) => {
+    if (!phoneApp()) return dispatch(openBotSettings({ id: bot.id, row: "chatApps", chatApp: app }));
+    wakeSystemControls();
+    setOnPhone({ app, open: true });
+  };
+  const closeOnPhone = () => setOnPhone((shown) => shown && { ...shown, open: false });
+  const actions = [t("placeSetup.connect"), t("connectApps.manageApp"), t("common.tryAgain")];
+  return (
+    <Card label={t("botPanel.section.channels")} anchor="channels">
+      {MESSENGER_PLATFORMS.map((platform) => {
+        const name = MESSENGER_LABELS[platform];
+        const logo = appLogo(platform);
+        const app = apps?.find((one) => one.platform === platform);
+        const unread = !app && failed;
+        const action = unread ? t("common.tryAgain") : t(!app || app.state === "not_connected" ? "placeSetup.connect" : "connectApps.manageApp");
+        return (
+          <div key={platform} data-panel-row={platform} className={cn(rowCls, "gap-2.5")}>
+            <ServiceTile size={28} card={{ label: name, image: logo?.src, padded: logo?.padded }} />
+            <RowText title={name} hint={<span className={cn((unread || app?.state === "error") && "text-danger")}>{(app && stateLine(app)) || unread || "\u00a0"}</span>} />
+            <button type="button" data-panel-action={platform} aria-label={`${action}: ${name}`} disabled={!app && !unread} className={cn(buttonCls, "min-w-20 px-3 disabled:invisible")}
+              onClick={() => (unread ? void load() : open(platform))}>
+              <SteadyLabel words={actions}>{action}</SteadyLabel>
+            </button>
+          </div>
+        );
+      })}
+      {onPhone && (
+        <PhoneSettingsPage open={onPhone.open} pageId={`chatApps:${onPhone.app}`} onClose={closeOnPhone}>
+          <ChatAppsModal bot={bot} only={onPhone.app} />
+        </PhoneSettingsPage>
+      )}
+    </Card>
+  );
+}
+
 /** Grok's Details tab (routines or the line saying what one is, then Voice chat), with the few native rows Grok has no
  * home for: the bot's conversations, Work until done, its model and how much it asks first. */
 export function DetailsTab({ bot }: {
@@ -103,10 +153,11 @@ export function DetailsTab({ bot }: {
 }) {
   return (
     <PanelSections data-panel-tabpanel="details">
+      <CheckInRow bot={bot} />
       <BotRoutines bot={bot} />
       <ConversationsCard bot={bot} />
       <BotDmsCard bot={bot} />
-
+      <OffWhileOffline><ChannelsCard bot={bot} /></OffWhileOffline>
       <OffWhileOffline><ModelCard bot={bot} /></OffWhileOffline>
     </PanelSections>
   );

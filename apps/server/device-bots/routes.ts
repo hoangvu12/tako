@@ -34,8 +34,8 @@ import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
 import { createPlaces, type Holders } from "./places.ts";
-import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
-import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
+import { policyFor, type MergedAnswer } from "./policy.ts";
+import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
 type Wire = Record<string, unknown> & { id: string };
 interface Chat { bots?: Wire[]; sections?: string[]; computerControl?: Record<string, unknown> }
@@ -402,22 +402,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     while (madeThere.size > KEPT_NEW) madeThere.delete(madeThere.keys().next().value!);
   }
 
-  async function whyNotThere(deviceId: string, { feature, olderOnes }: NeededThere): Promise<{ status: number; error: string } | null> {
-    try {
-      if (await deviceSupports(link, deviceId, feature, READ_MS)) return null;
-    } catch {
-      const device = link.devices().find((one) => one.id === deviceId);
-      return { status: 503, error: device && !device.online ? whyNotOnline(device) : `${nameOf(deviceId)} did not answer, so nothing was changed.` };
-    }
-    return { status: 409, error: `${nameOf(deviceId)} runs an older version of Tako that ${olderOnes}` };
-  }
-
   async function forward(deviceId: string, ctx: RouteContext): Promise<void> {
     const { req, res, url, method, auth } = ctx;
-    const policy = policyFor(method, ctx.path)?.policy;
-    const needs = policy?.to === "several" ? policy.needs : undefined;
-    const refusal = needs && (await bodyOf(req))[needs.whenBodyHas] !== undefined ? await whyNotThere(deviceId, needs) : null;
-    if (refusal) return ctx.json(res, refusal.status, { error: refusal.error });
     try {
       const hasBody = method !== "GET" && method !== "HEAD";
       const message = hasBody && url.pathname.endsWith("/messages") && String(req.headers["content-type"]).startsWith("application/json");
@@ -426,11 +412,6 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const body = sent ? Readable.from(sent) : hasBody ? req : undefined;
       const answer = await sendStream(deviceId, method, `${url.pathname}${url.search}`, sent ? { ...req.headers, "content-length": String(sent.length) } : req.headers, body, deps.person(auth));
       if (hasBody) reads.changedThere(deviceId);
-      const older = answer.statusCode === 404 && policy?.to === "owner" && policy.whenNotFound ? await whyNotThere(deviceId, policy.whenNotFound) : null;
-      if (older) {
-        answer.resume();
-        return ctx.json(res, older.status, { error: older.error });
-      }
       const livesOn = (message || !hasBody) && answer.statusCode === 409 && link.devices().find((device) => device.id === answer.headers[LIVES_ON_HEADER]);
       if (livesOn) {
         answer.resume();

@@ -123,43 +123,6 @@ describe.skipIf(process.platform === "win32")("what a bot keeps when it moves", 
     expect(await hook()).toBe(true);
   }, 240_000);
 
-  it("refuses a bot from a device whose version cannot send all of it, before anything changes on either one", async () => {
-    const bot = await made("Siskin");
-    const { routine } = await ok(laptopC, "POST", "/api/routines", { name: "Morning", prompt: "Hi", botId: bot.id, schedule: { type: "once", at: Date.now() + 3_600_000 } });
-    const asItWas = async () => {
-      const { name, threadId, movedTo } = await recordOn(laptopC, bot);
-      const { routines } = await ok(laptopC, "GET", "/api/routines", undefined, OWN_ONLY);
-      return { name, threadId, movedTo, routineOn: (routines as any[]).find((one) => one.id === routine.id).enabled };
-    };
-    const before = await asItWas();
-    const senderIsCurrentAgain = linked.wires[1]!.replaceInput(({ route }) => route === "bot-move-begin", ({ bot: id }) => ({ bot: id }));
-    try {
-      await ok(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id });
-      await expect.poll(async () => (await moveOf(laptopC, bot)).state, POLL).not.toBe("moving");
-      expect(await moveOf(laptopC, bot)).toMatchObject({ state: "failed", error: "Update Tako on laptop-c first. Its version would lose some of what this bot has." });
-      expect(await recordOn(desktopF, bot)).toBeUndefined();
-      expect(await asItWas()).toEqual(before);
-    } finally {
-      senderIsCurrentAgain();
-    }
-    await moved(bot, laptopC, desktopF);
-  }, 120_000);
-
-  it("refuses at once, on the plan and on the move, to send a bot to a device whose version would lose some of it", async () => {
-    const bot = await made("Dunlin");
-    const receiverIsCurrentAgain = linked.wires[1]!.answerInstead(({ route }) => route === "app-features", { status: 404, error: "No such device link route." });
-    try {
-      const refused = { status: 409, body: { error: "Update Tako on desktop-f first. Its version would lose some of what this bot has." } };
-      expect(await api(laptopC, "GET", `/api/device-moves/${bot.id}/plan?deviceId=${desktopF.id}`)).toEqual(refused);
-      expect(await api(laptopC, "POST", `/api/device-moves/${bot.id}`, { deviceId: desktopF.id })).toEqual(refused);
-      expect(await moveOf(laptopC, bot)).toBeNull();
-      expect((await recordOn(laptopC, bot)).movedTo).toBeUndefined();
-      expect(await recordOn(desktopF, bot)).toBeUndefined();
-    } finally {
-      receiverIsCurrentAgain();
-    }
-  }, 60_000);
-
   it("keeps every wait on the device it was leaving when the move stops halfway, they still fire there, and the person hears why it did not move", async () => {
     const bot = await made("Osprey");
     const report = join(scratch, "report.txt");

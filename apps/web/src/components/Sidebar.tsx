@@ -69,13 +69,14 @@ import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
 import { RowFaces, createFaceFill, useRowFaceDrawn } from "./sidebar-face-fill";
-import { AvatarMark, FadedWhenOffline, RowStatusText, rowSurface, type RowMark } from "./SidebarRowMarkers";
+import { AvatarMark, FadedWhenOffline, RowEndMark, RowStatusText, rowSurface, type RowMark } from "./SidebarRowMarkers";
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
 import { MASCOT_INK } from "@/lib/mascot";
 import { OnCallMark, useBotOnCall } from "./voice/call/places";
-import { myDefaultBot } from "@/lib/default-bot";
+import { useMainBot } from "@/lib/main-bot";
+import { ReplaceMainBot } from "./ReplaceMainBot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
 import { archiveBotWithNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
@@ -272,7 +273,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           />
         </FadedWhenOffline>
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
-        {simpleRow && rowMark && <AvatarMark mark={rowMark} />}
+        {simpleRow && rowMark && !main && <AvatarMark mark={rowMark} />}
         {!simpleRow && working && (
           <span
             data-testid="working-dot"
@@ -288,7 +289,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-accent", iconOnly ? "size-3" : "size-2.5")} />}
         {!simpleRow && !teammateWait && !waiting && !working && queued && <span data-testid="queued-dot" role="status" aria-label={t("task.queued")}
           className={cn("absolute -right-0.5 -bottom-0.5 rounded-full border-2 border-panel bg-ink-secondary", iconOnly ? "size-3" : "size-2.5")} />}
-        {main && simpleRow && !rowMark && (
+        {main && simpleRow && (
           <span data-testid="main-bot-star" className="absolute bottom-0 right-0 flex size-[9.6px] items-center justify-center rounded-full bg-[#f59312] text-white shadow-none ring-[1.6px] ring-[var(--row)]">
             <Icon name="star" variant="filled" size={4.8} aria-label={t("sidebar.grok.mainBot")} />
           </span>
@@ -356,6 +357,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
             </span>
           )}
 
+          {simpleRow && main && rowMark && <RowEndMark mark={rowMark} />}
           {!simpleRow && unread && <span className="size-2 shrink-0 rounded-full bg-accent" aria-label={t("sidebar.unread")} />}
         </div>
         {simpleRow && <RowStatusText working={working} unread={unread} />}
@@ -446,6 +448,8 @@ export function Sidebar({ open, onClose, beside }: {
   const [confirm, setConfirm] = useState<{ kind: BotConfirmKind; bot: Bot } | null>(null);
   const cancelConfirm = useCallback(() => setConfirm(null), []);
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const mainBot = useMainBot();
+  const [replacingMain, setReplacingMain] = useState(false);
   const [renameRequest, setRenameRequest] = useState<{ botId: string; nonce: number } | null>(null);
   const teamSettingsAllowed = useOwnerOrAdmin();
   const teamMenuReturn = useRef<HTMLElement | null>(null);
@@ -569,7 +573,7 @@ export function Sidebar({ open, onClose, beside }: {
     .filter((b) => !b.hidden)
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
   const parts = partitionSidebarBots(botDrag.preview(matchingBots));
-  const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
+  const mainBotId = mainBot?.id;
   const placed = simpleDesk || rail
     ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
     : { ...parts, primary: null };
@@ -862,10 +866,12 @@ export function Sidebar({ open, onClose, beside }: {
           menu={menu}
           onClose={() => setMenu(null)}
           onArchive={requestArchive}
+          onReplaceMain={() => setReplacingMain(true)}
           onDelete={(bot) => setConfirm({ kind: "delete", bot })}
           onRename={(botId) => setRenameRequest((current) => ({ botId, nonce: (current?.nonce ?? 0) + 1 }))}
           onNewSection={density === "icons" ? undefined : (botId) => botDrag.startNew([botId])}
         />
+      <ReplaceMainBot open={replacingMain} onClose={() => setReplacingMain(false)} />
       <ConfirmDialog {...botConfirmProps(confirm, state.bots, { archive: (bot) => { setConfirm(null); void archiveBot(bot); }, remove: (bot) => { setConfirm(null); dispatch({ type: "deleteBot", botId: bot.id }); },
         archiveInstead: (chief) => { setConfirm(null); void archiveBotWithNotice(chief, { bots: state.bots, selectedId: state.selectedId, dispatch, notify: setTeamFeedback }); } })}
         onCancel={cancelConfirm} returnFocusRef={sidebarRef} />

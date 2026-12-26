@@ -11,7 +11,7 @@ import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 import { PHONE_SECRET_INFO, phoneSecretAAD, type PhoneSecretContext } from "./phone-secret.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
-import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readJsonFileWhenReady } from "./testing/http-fixture.ts";
+import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readEventLog, readJsonFileWhenReady } from "./testing/http-fixture.ts";
 
 const PHONE_SECRET_TEST_IDENTITY = {
   type: "tako:phone-secret-key",
@@ -380,10 +380,9 @@ describe("harness HTTP API", () => {
       expect(siblingMessages.some((message) => (message.tool?.name ?? "").startsWith("Waiting for its turn on this computer")), "the wait stays one line").toBe(false);
       const parkedChip = siblingMessages.find((message) => (message.tool?.name ?? "").startsWith("Computer still busy after "));
       expect(parkedChip?.tool?.ok).toBe(true);
-      const readWaitEvents = async () => ((await isolatedApi("GET", `/api/threads/${sibling.threadId}/events`)).body.entries as Array<{ kind: string; data: any }>)
-        .filter((entry) => entry.kind === "runtime").map((entry) => entry.data);
-      await expect.poll(async () => (await readWaitEvents()).some((event) => event.type === "turn.wait_ended"), { timeout: 5_000 }).toBe(true);
-      const waitEvents = await readWaitEvents();
+      const readWaitEvents = () => readEventLog(isolatedData, sibling.threadId);
+      await expect.poll(() => readWaitEvents().some((event) => event.type === "turn.wait_ended"), { timeout: 5_000 }).toBe(true);
+      const waitEvents = readWaitEvents();
       expect(waitEvents.find((event) => event.type === "turn.wait_started")).toMatchObject({
         holder: { name: "Park holder" },
         resource: expect.stringMatching(/^computer:/),
@@ -410,10 +409,8 @@ describe("harness HTTP API", () => {
       await expect.poll(async () => (await peerState())?.activity, { timeout: 5_000 }).toBe("parked.computer");
       const peerMessages = (await isolatedApi("GET", `/api/threads/${peer.threadId}/messages`)).body.messages;
       expect(peerMessages.filter((message: any) => message.tool?.ok === false && /Computer still busy|Parked/.test(message.tool.name))).toHaveLength(0);
-      await expect.poll(async () => {
-        const peerEvents = (await isolatedApi("GET", `/api/threads/${peer.threadId}/events`)).body.entries;
-        return peerEvents.filter((entry: any) => entry.kind === "runtime" && entry.data.type === "turn.wait_ended");
-      }, { timeout: 5_000 }).toMatchObject([{ data: { outcome: "parked" } }]);
+      await expect.poll(() => readEventLog(isolatedData, peer.threadId).filter((event) => event.type === "turn.wait_ended"),
+        { timeout: 5_000 }).toMatchObject([{ outcome: "parked" }]);
 
       expect((await isolatedApi("POST", `/api/bots/${botId}/interrupt`, { threadId: sibling.threadId })).status).toBe(200);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(5);

@@ -1,0 +1,214 @@
+// @vitest-environment happy-dom
+import { act, createElement, useReducer } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import { noteConnectedAccounts } from "@/lib/connected-apps";
+import { setLocale } from "@/lib/i18n";
+import { emptyRightSide, frontTab } from "@/state/right-side";
+import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
+import type { CheckInLook, CheckInOutcome, CheckInStatus, CheckInView } from "../../../../../packages/shared/check-in";
+import { CheckInTab } from "../right-side/CheckInTab";
+import { CheckInRow } from "./CheckInRow";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const HOUR = 3_600_000;
+const now = Date.now();
+const bot = (id: string, name: string, extra: object = {}): Bot => ({ id, threadId: `${id}-main`, name, title: "", description: "", color: "blue", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+  notifications: true, unread: false, messages: [], tasks: [], ...extra }) as unknown as Bot;
+const tako = bot("tako", "Tako", { defaultBot: {} });
+const planner = bot("planner", "Planner");
+
+const OFF: CheckInStatus = { enabled: false, looksPerDay: 3 };
+const ON: CheckInStatus = { enabled: true, looksPerDay: 3 };
+const look = (id: string, outcome: CheckInOutcome, extra: Partial<CheckInLook> = {}): CheckInLook => ({ id, at: now - HOUR, botId: "tako", wokeBy: [], read: [], outcome, costUsd: 0, refused: [], ...extra });
+const view = (status: CheckInStatus, looks: CheckInLook[] = []): CheckInView => ({ status, looks, weekUsd: looks.reduce((sum, one) => sum + (one.costUsd ?? 0), 0) });
+const inDays = (days: number) => {
+  const day = new Date(now + days * 24 * HOUR);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
+
+let root: Root;
+let state: AppState;
+let kept: CheckInView;
+let refusal: string | null;
+let writes: Array<[string, unknown]>;
+
+function App({ start }: { start: AppState }) {
+  const [current, dispatch] = useReducer(reducer, start);
+  state = current;
+  const tab = frontTab(current.rightSide!, current.selectedId);
+  const shown = current.bots.find((one) => one.id === current.selectedId)!;
+  const value = { state: current, dispatch: (action: Action) => dispatch(action), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  return createElement(BotEditorStore, { value, children: tab?.kind === "checkIn" ? createElement(CheckInTab) : createElement(CheckInRow, { bot: shown }) });
+}
+
+beforeEach(() => {
+  setLocale("en");
+  writes = [];
+  refusal = null;
+  kept = view(OFF);
+  noteConnectedAccounts([]);
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path, init) => {
+    const ask = `${init?.method ?? "GET"} ${String(path)}`;
+    if (ask === "GET /api/check-in") return new Response(JSON.stringify(kept));
+    if (ask !== "PATCH /api/check-in") return new Response("{}");
+    const change = JSON.parse(String(init!.body)) as Partial<CheckInStatus>;
+    writes.push([ask, change]);
+    if (refusal) return new Response(JSON.stringify({ error: refusal }), { status: 400 });
+    const { pausedAt: _, ...status } = { ...kept.status, ...change };
+    kept = { ...kept, status };
+    return new Response(JSON.stringify(status));
+  }));
+});
+afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+
+const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); });
+const said = (one: Element) => one.getAttribute("aria-label") ?? one.textContent?.trim() ?? "";
+const named = (name: string) => {
+  const one = [...document.querySelectorAll<HTMLElement>("button")].find((each) => said(each).startsWith(name));
+  if (!one) throw new Error(`Nothing here is called "${name}": ${[...document.querySelectorAll("button")].map(said).join(" | ")}`);
+  return one;
+};
+const press = async (name: string) => { await act(async () => named(name).click()); await settle(); };
+const text = () => document.body.textContent ?? "";
+const alerts = () => [...document.querySelectorAll("[role=alert]")].map((one) => one.textContent);
+const isOn = () => document.querySelector("[role=switch]")!.getAttribute("aria-checked") === "true";
+const lines = () => [...document.querySelectorAll("li")].map((one) => one.querySelector("button")!.textContent);
+
+async function show(given: Partial<AppState> = {}) {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const start: AppState = { ...initialState, hydrated: true, connected: true, bots: [tako, planner], selectedId: "tako", rightSide: emptyRightSide, ...given };
+  await act(async () => root.render(createElement(App, { start })));
+  await settle();
+}
+async function openPage(given: Partial<AppState> = {}) {
+  await show(given);
+  await press("Check-in,");
+}
+
+describe("the check-in's row on a bot's first tab", () => {
+  it("stands only on the main bot and opens the check-in beside the chat", async () => {
+    await show();
+    expect(said(named("Check-in,"))).toBe("Check-in, Up to 3 looks a day when on");
+    await press("Check-in,");
+    expect(frontTab(state.rightSide!, "tako")?.kind).toBe("checkIn");
+    expect(text()).toContain("Tako looks at what's new for you and writes first when something matters.");
+    act(() => root.unmount());
+    await show({ selectedId: "planner" });
+    expect(text()).not.toContain("Check-in");
+  });
+
+  it("moves to the bot the person made the main one", async () => {
+    await show({ selectedId: "planner", config: { ...initialState.config!, mainBotId: "planner" } });
+    expect(said(named("Check-in,"))).toContain("Up to 3 looks a day");
+  });
+
+  it("switches the check-in on from the row and says a look count without 'when on'", async () => {
+    await show();
+    await act(async () => document.querySelector<HTMLElement>("[role=switch]")!.click());
+    await settle();
+    expect(writes).toEqual([["PATCH /api/check-in", { enabled: true }]]);
+    expect(said(named("Check-in,"))).toBe("Check-in, Up to 3 looks a day");
+  });
+});
+
+describe("the check-in's page", () => {
+  it("says the price while off, and Turn on switches it on", async () => {
+    await openPage();
+    expect(text()).toContain("A look is skipped, at no cost, when nothing changed.");
+    expect(text()).toContain("No looks yet.");
+    expect(isOn()).toBe(false);
+    await press("Turn on");
+    expect(writes).toEqual([["PATCH /api/check-in", { enabled: true }]]);
+    expect(isOn()).toBe(true);
+    expect(text()).not.toContain("A look is skipped, at no cost, when nothing changed.");
+    expect(alerts()).toEqual([]);
+  });
+
+  it("saves how often it looks", async () => {
+    kept = view(ON);
+    await openPage();
+    await press("Once a day");
+    expect(writes).toEqual([["PATCH /api/check-in", { looksPerDay: 1 }]]);
+    expect(named("Once a day").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("says why and stays off when the change is refused", async () => {
+    await openPage();
+    refusal = "The check-in can't start without a main bot";
+    await press("Turn on");
+    expect(alerts()).toEqual(["The check-in can't start without a main bot"]);
+    expect(isOn()).toBe(false);
+    expect(text()).toContain("A look is skipped, at no cost, when nothing changed.");
+  });
+
+  it("says it paused itself, and Turn on starts it again", async () => {
+    kept = view({ enabled: false, looksPerDay: 3, pausedAt: now - HOUR }, [look("p", { kind: "paused" })]);
+    await openPage();
+    expect(document.querySelector("[role=status]")!.textContent).toContain("Paused itself after 2 weeks without an answer");
+    expect(text()).not.toContain("A look is skipped, at no cost, when nothing changed.");
+    await press("Turn on");
+    expect(isOn()).toBe(true);
+    expect(document.querySelector("[role=status]")).toBeNull();
+  });
+
+  it("lists three looks with the week's cost, then all of them, each with what came out", async () => {
+    kept = view(ON, [
+      look("a", { kind: "told", about: "your flight to SF is delayed", threadId: "tako-main", messageId: "m1" }, { costUsd: 0.06 }),
+      look("b", { kind: "skipped", why: "nothing-new" }),
+      look("c", { kind: "quiet" }, { costUsd: 0.03 }),
+      look("d", { kind: "skipped", why: "limit" }),
+      look("e", { kind: "failed", error: "Gmail didn't answer" }, { costUsd: null }),
+    ]);
+    await openPage();
+    expect(lines()).toHaveLength(3);
+    expect(text()).toContain("$0.09 in 7 days");
+    await press("Show all 5");
+    expect(lines().map((line) => line!.replace(/^.*?(AM|PM|\d)(?=[A-Z])/, ""))).toEqual([
+      "Told you: your flight to SF is delayed$0.06",
+      "Nothing changed, skipped$0.00",
+      "Looked, nothing worth telling you$0.03",
+      "Message limit reached, skipped$0.00",
+      "Failed: Gmail didn't answer-",
+    ]);
+  });
+
+  it("opens a look on what woke it, what it read and what it was refused", async () => {
+    kept = view(ON, [
+      look("a", { kind: "told", about: "the deck is due", threadId: "tako-main", messageId: "m1" }, {
+        wokeBy: [{ kind: "app", app: "gmail", name: "Gmail", from: "Skyline Air", at: now - 2 * HOUR }, { kind: "chat", botId: "planner", name: "Planner", at: now - 2 * HOUR }, { kind: "promise", text: "Send Dana the deck", due: inDays(2) }],
+        read: [{ kind: "app", app: "gmail", name: "Gmail" }, { kind: "promises" }, { kind: "chat", botId: "planner", name: "Planner" }, { kind: "memory" }],
+        refused: [{ app: "Gmail", action: "Send email" }],
+      }),
+      look("b", { kind: "skipped", why: "nothing-new" }),
+    ]);
+    await openPage();
+    await press(lines()[0]!);
+    const opened = [...document.querySelectorAll("dt")].map((name) => [name.textContent, [...name.nextElementSibling!.children].map((line) => line.textContent!.replace(/ at .*$/, ""))]);
+    expect(opened).toEqual([
+      ["Woke it", ["New in Gmail from Skyline Air", "You wrote to Planner", "A promise on your list is due in 2 days"]],
+      ["Read", ["Gmail, What I'm keeping track of, Your chat with Planner, What it remembers"]],
+      ["Refused", ["Send email in Gmail"]],
+    ]);
+    await press(lines()[1]!);
+    expect([...document.querySelectorAll("dd")].map((one) => one.textContent)).toEqual(["Nothing, no AI turn ran"]);
+  });
+
+  it("names the connected apps it reads, or says there are none yet", async () => {
+    await openPage();
+    expect(text()).toContain("Connected appsNone yet");
+    expect(document.querySelector("[role=img][aria-label='Tako, Planner']")).not.toBeNull();
+    await act(async () => { noteConnectedAccounts([{ id: "1", app: "slack", label: "Work", way: "key", connectedAt: 1 }, { id: "2", app: "gmail", label: "Me", way: "key", connectedAt: 1 }]); });
+    expect(text()).not.toContain("None yet");
+    expect(document.querySelector("[role=img][aria-label='gmail, slack']")).not.toBeNull();
+  });
+
+  it("opens what the main bot remembers from What to tell me about", async () => {
+    await openPage();
+    await press("What to tell me about");
+    expect(state.settingsOpen).toBe(true);
+    expect(frontTab(state.rightSide!, "tako")?.kind).toBe("bot");
+  });
+});

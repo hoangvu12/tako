@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection, ProviderAdapter, ProviderSnapshot } from "./contracts.ts";
-import { createCoordinator, type Coordinator, type HostTurnResult } from "./coordinator.ts";
+import type { Coordinator, HostTurnResult } from "./coordinator.ts";
+import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import { PROBE_TIMEOUT_MS } from "./engine-install.ts";
 import { closeMessageDb } from "./message-db.ts";
 import { createQuotaSwitch, NOT_NOW, quotaSwitchEnabled, turnFailureRow, type QuotaRequest, type QuotaSwitch, type QuotaSwitchDeps, type QuotaSwitchEngine } from "./quota-switch.ts";
@@ -120,7 +121,7 @@ describe("quota switch", () => {
     teammateSays = undefined;
     parked = () => {};
     timers = [];
-    coordinator = createCoordinator({
+    coordinator = new RuntimeCoordinator({
       dataDir: ":memory:", log: () => {},
       host: {
         validate: () => undefined, busy: () => teammateSays === undefined, run: async () => teammateSays!,

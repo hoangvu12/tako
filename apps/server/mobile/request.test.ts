@@ -130,15 +130,6 @@ it("does not accept query tokens on ordinary HTTP routes or use cookies after a 
   }
 });
 
-it("refuses browser-only sessions as viewer query tokens", () => {
-  const { credential } = sessions.openPairing({ browser: true });
-  const browser = sessions.exchange({ code: credential, browser: true, label: "Browser", source: "127.0.0.1" });
-  if (!browser.ok) throw new Error(browser.error);
-  const { req, options } = request({ origin: origins[0], upgrade: "websocket" }, "GET", `${viewer}?access_token=${browser.token}`);
-  expect(resolveRequestAuth(req, options)).toMatchObject({ auth: null, status: 401,
-    error: "unauthorized: this session belongs to a browser; sign in with a pairing code" });
-});
-
 it("keeps CORS on an authenticated SSE response over a local socket", async () => {
   const server = createServer((req, res) => {
     const url = new URL(req.url!, "http://localhost");

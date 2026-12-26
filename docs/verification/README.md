@@ -141,8 +141,7 @@ comms capability from `external-runtimes.json` against a disposable server and
 the fake engine: scope, on-demand token reads, `coordinate_bots` roots polled
 through `assignment_status`, and immediate dispatch to a free teammate.
 
-The [shared VPS recipe](teams.md) covers target isolation and private migration of
-retired provider settings.
+The [shared VPS recipe](teams.md) covers target isolation.
 
 The [VPS recovery fixtures](vps-recovery.md) reproduce preview/startup contention
 and Docker-over-SSH timeout cleanup without contacting a real server.

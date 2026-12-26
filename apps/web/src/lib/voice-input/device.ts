@@ -71,14 +71,14 @@ const DESKTOP_SYSTEM: Record<string, SystemEngine | undefined> = {
 };
 
 export function currentVoiceDevice(): VoiceDevice {
-  if (phone) return { kind: "phone", os: phone.os, system: phone.speech ? "phone-native" : null, providers: true };
+  if (phone) return { kind: "phone", os: phone.os, system: phone.speech ? "phone-native" : null };
   const desktop = typeof window === "undefined" ? undefined : window.takoDesktop;
   if (desktop?.platform) {
     const capabilities = desktopCapabilitiesNow();
     const os = desktop.platform === "darwin" ? "mac" : desktop.platform === "win32" ? "windows" : "linux";
     const system = capabilities.dictation.available ? DESKTOP_SYSTEM[capabilities.dictation.engine] ?? null : null;
-    return { kind: "desktop", os, system, providers: Boolean(desktop.voiceInput), ownServer: !capabilities.remote };
+    return { kind: "desktop", os, system };
   }
   // Electron's own Web Speech needs Google keys it does not ship, so only a real browser offers it
-  return { kind: "browser", system: webRecognition() ? "web-speech" : null, providers: false };
+  return { kind: "browser", system: webRecognition() ? "web-speech" : null };
 }

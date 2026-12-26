@@ -1,5 +1,5 @@
 import { CallRefused, type ListedModel, type ModelShelf } from "./contract.ts";
-import { everyPage, liveShelf, type SeenFailing } from "./models.ts";
+import { everyPage, liveShelf, type ListedButFailsCalls } from "./models.ts";
 
 const STANDARD = { group: "Standard", usdPerMinute: 0.075 };
 const ADVANCED = { group: "Advanced", usdPerMinute: 0.163 };
@@ -26,13 +26,13 @@ export const companyOf = (model: string): string | undefined => COMPANIES.find((
 const REASONS_UNLESS_TOLD = /^gpt-(5\.[5-9]|[6-9])/;
 export const reasoningFor = (model: string): { reasoning_mode?: "none" } => REASONS_UNLESS_TOLD.test(model) ? { reasoning_mode: "none" } : {};
 
-const NO_FUNCTION_ASKED = { seen: "2026-12-26", what: "asked for no function within 20 s, and gave no error" };
-const FAIL_CALLS: SeenFailing = {
+const NO_FUNCTION_ASKED = { seenOn: "2026-12-26", whatHappened: "asked for no function within 20 s, and gave no error" };
+const FAIL_CALLS: ListedButFailsCalls = {
   "gpt-5.1": NO_FUNCTION_ASKED,
   "gpt-5.4": NO_FUNCTION_ASKED,
   "gpt-5.6-luna": NO_FUNCTION_ASKED,
   "gpt-5.6-terra": NO_FUNCTION_ASKED,
-  "gpt-6.1-terra": { seen: "2026-12-26", what: 'asked for no function within 20 s, and gave no error; its page at OpenAI says "Tool calling requires the Responses API."' },
+  "gpt-6.1-terra": { seenOn: "2026-12-26", whatHappened: 'asked for no function within 20 s, and gave no error; its page at OpenAI says "Tool calling requires the Responses API."' },
 };
 
 export const DEEPGRAM_ANSWERS_WITH = { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", price: STANDARD };
