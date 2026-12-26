@@ -1991,7 +1991,7 @@ describe("Store bot activity state", () => {
       ["idle", false],
       ["dead", false],
     ] as const) {
-      store.setActivity(bot.id, state);
+      store.setTaskActivity(bot.id, bot.threadId, state);
       expect(store.bot(bot.id)?.activity).toBe(state);
       expect(Boolean(store.bot(bot.id)?.busy)).toBe(busy);
     }
@@ -2002,16 +2002,16 @@ describe("Store bot activity state", () => {
     const bot = store.createBot();
     const seen: string[] = [];
     store.onChange((c) => seen.push(c.type));
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "idle");
+    store.setTaskActivity(bot.id, bot.threadId, "working");
+    store.setTaskActivity(bot.id, bot.threadId, "working");
+    store.setTaskActivity(bot.id, bot.threadId, "idle");
     expect(seen).toEqual(["bot", "bot"]);
   });
 
   it("neither activity nor busy survives a restart", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.setActivity(bot.id, "waiting-on-you");
+    store.setTaskActivity(bot.id, bot.threadId, "waiting-on-you");
     const again = new Store(selection);
     expect(again.bot(bot.id)?.activity).toBe("idle");
     expect(Boolean(again.bot(bot.id)?.busy)).toBe(false);
@@ -2238,34 +2238,6 @@ describe("Store task usage", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     expect(store.addTaskUsage(bot.id, bot.threadId, { costUsd: null })).toMatchObject({ input: 0, output: 0, costUsd: null, turns: 1 });
-  });
-});
-
-describe("Store askedAt from before builds kept it", () => {
-  beforeEach(() => {
-    rmSync(DATA_DIR, { recursive: true, force: true });
-  });
-
-  it("fills a thread's askedAt from the newest line a person sent there, once per data directory", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({ name: "Upgraded" });
-    const first = bot.threadId;
-    const later = store.createTask(bot.id, "Later")!.threadId;
-    const run = store.createTask(bot.id, "Run")!.threadId;
-    store.patchTask(bot.id, run, { routineRunId: "run-1" });
-    const asked = store.appendMessage(first, { role: "user", kind: "text", text: "Good morning.", sendId: "send-1" });
-    store.appendMessage(first, { role: "bot", kind: "text", text: "Morning!" });
-    store.appendMessage(later, { role: "user", kind: "text", text: "Report this run's state." });
-    store.appendMessage(run, { role: "user", kind: "text", text: "Go.", sendId: "send-2" });
-    expect(existsSync(join(DATA_DIR, "asked-at-filled"))).toBe(true);
-    rmSync(join(DATA_DIR, "asked-at-filled"));
-    const upgraded = new Store(selection);
-    expect(upgraded.taskByThread(bot.id, first)?.askedAt).toBe(asked.at);
-    expect(upgraded.taskByThread(bot.id, later)).not.toHaveProperty("askedAt");
-    expect(upgraded.taskByThread(bot.id, run)).not.toHaveProperty("askedAt");
-    expect(toWireTask(upgraded.taskByThread(bot.id, first)!, selection())).not.toHaveProperty("askedAt");
-    upgraded.appendMessage(later, { role: "user", kind: "text", text: "Hello.", sendId: "send-3" });
-    expect(new Store(selection).taskByThread(bot.id, later)).not.toHaveProperty("askedAt");
   });
 });
 

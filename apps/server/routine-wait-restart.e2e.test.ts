@@ -1,12 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { readHandoffs } from "./testing/handoff-rows.ts";
+import { readHandoffs, saveHandoffs } from "./testing/handoff-rows.ts";
 
 it("keeps a routine waiting through a restart, reruns its cut teammate once, and completes it", async () => {
   const fixture = await launchVerificationServer();
@@ -23,11 +23,14 @@ it("keeps a routine waiting through a restart, reruns its cut teammate once, and
       id: "cut-run", routineId: "cut-routine", routineName: "Weekly export", botId: chief.id, target: "bot", runOn: "here",
       threadId: chief.activeTaskId, status: "running", prompt: "Have Engineering build the export", createdAt: at, scheduledFor: at, startedAt: at,
     }] }));
-    const node = { result: "", executions: 0, approvalGranted: false, kind: "work", restarts: 0, rootId: "cut-root" };
-    writeFileSync(join(dataDir, "room-handoffs.json"), JSON.stringify([
-      { ...node, id: "cut-root", key: "root", botId: chief.id, threadId: chief.activeTaskId, text: "Have Engineering build the export", createdAt: at, status: "source", reported: true, executions: 1 },
-      { ...node, id: "cut-work", parentId: "cut-root", key: "build", botId: mate.id, threadId: mate.activeTaskId, text: "Build the export", createdAt: at + 1, startedAt: at + 2, status: "running", reported: false },
-    ]));
+    saveHandoffs(dataDir, [
+      { id: "cut-root", rootId: "cut-root", requester: { kind: "person", threadId: chief.activeTaskId, botId: chief.id },
+        assignee: { botId: chief.id, destination: { kind: "standing_thread", threadId: chief.activeTaskId } },
+        brief: "Have Engineering build the export", status: "running", executions: 1, createdAt: at },
+      { id: "cut-work", rootId: "cut-root", parentId: "cut-root", requester: { kind: "bot_turn", botId: chief.id, threadId: chief.activeTaskId },
+        assignee: { botId: mate.id, destination: { kind: "work_thread", threadId: mate.activeTaskId } },
+        brief: "Build the export", status: "running", executions: 0, createdAt: at + 1, startedAt: at + 2 },
+    ]);
     const log = openSync(logPath, "a", 0o600);
     restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
       cwd: fileURLToPath(new URL("../..", import.meta.url)),
@@ -41,7 +44,6 @@ it("keeps a routine waiting through a restart, reruns its cut teammate once, and
     }, { timeout: 10_000, interval: 150 }).toBe(true);
     const run = async () => ((await request("/api/routines", {}, url) as any).runs as any[]).find((r) => r.id === "cut-run");
     const nodes = () => readHandoffs(dataDir);
-    expect(existsSync(join(dataDir, "room-handoffs.json.migrated"))).toBe(true);
     // the restart kept the run: waiting for its cut teammate, or, on a busy machine, already finished by the time the
     // server answers (the resumed fake turn takes no time); never failed by the restart
     expect(["waiting", "completed"]).toContain((await run()).status);

@@ -219,8 +219,7 @@ requester with routine lineage (docs/runtime-contract.md §9). They verify a
 busy peer delaying completion until its result resumes the same run as a
 routine turn, a denied hand-off refused with that outcome and no assignment
 written, a run that stays waiting through a restart while its cut teammate
-turn runs again once (§5), and the one-time import of a pre-runtime
-`delegations.json` at boot (`apps/server/routines-startup.test.ts`). They print
+turn runs again once (§5), and saved hand-offs finishing after a restart (`apps/server/routines-startup.test.ts`). They print
 retained server-log and JSON evidence paths. These complement the scheduler,
 proposal and renderer tests; they do not prove real-provider tool selection,
 actual desktop work, or packaged Electron behavior.
