@@ -370,8 +370,6 @@ import { currentTrailId, startServerTrail, trail, withRequestTrail } from "./tra
 import { agentsProxyLaunch, agentsToolBridgeEnv, applyAgentsBridge, bridgedToolTitle, modelPlace, turnEngine } from "./agents-bridge-switch.ts"; import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type TurnKind } from "./agents-turn.ts";
 import {
   loadBundledSkills,
-  loadUserSkills,
-  mergeSkills,
   renderSkillInstructions,
   selectBundledSkills,
 } from "./skill-library.ts";
@@ -808,7 +806,6 @@ const mcpOAuth = new McpOAuthManager({
 const firstEngineRead = holdUntilFirstEngineRead();
 await registry.load(instanceConfigs(cfg));
 const bundledSkills = loadBundledSkills();
-const availableSkills = () => mergeSkills(bundledSkills, loadUserSkills(join(DATA_DIR, "skills")));
 
 type DesktopPrivateMessage = BrowserCleanupWireRequest | BrowsersFlushReply | CompanionEndpointsRequest | import("./login-handoff.ts").LoginHandoffResult | { type: "tako:settings-changed" } | {
   type: "tako:browser-control";
@@ -2184,7 +2181,7 @@ const { stopThreadForPerson, stopOnTypedCommand, restartForPerson } = createPers
 }); const placeInbox = createPlaceInbox({ dataDir: DATA_DIR, store, openCards: openCardRows, waiting: () => personWaits.waiting(), send: (notification) => { broadcast({ kind: "notify", notification: logNotification(notification), ...phoneFrame(notification), ...pushedFrame() }); }, mayAnswer: (auth, threadId, requestId) => cardAnswerRefusal(auth, threadId, requestId, "allow") === null, handedBy: (threadId) => { const bot = store.botByThread(threadId), task = bot && store.taskByThread(bot.id, threadId); return task && betweenBots(task) ? task.openedBy!.botId : null; } });
 const botNameClash = createBotNameClash({ store, profileName: () => cfg.profile?.name });
 const refusedHandoffs = createRefusedHandoffs({ bots: () => store.bots, runOf: (threadId) => (routines?.isActiveThread(threadId) ? routines.runForThread(threadId) ?? undefined : undefined), language: conversationLanguage });
-const skillsHost = createAppSkillsHost({ device: ENVIRONMENT_ID, store, bundled: availableSkills, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
+const skillsHost = createAppSkillsHost({ device: ENVIRONMENT_ID, store, bundled: () => bundledSkills, engineConfig: (instanceId) => instanceConfigs(cfg)[instanceId], instanceOf: (instanceId) => { const instance = registry.get(instanceId); return instance ? { instanceId, driverKind: instance.driverKind } : undefined; } });
 const { listBotSkills } = skillsHost; const cloudConnections = createCloudConnectionsHost({ config: () => cfg, mcpOAuth, connectedApps: () => appsHost.connectedApps(), connectorSync: () => connectorSyncRef, vaultSecrets: () => savedSecrets.movable() });
 const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id, threadId) => botWithLimitsHere(id, threadId), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), ...createMessengerChats({ store, mainThread: botMainThread, threadBusy, accept: acceptDirectSend, typedAnswer: (...line) => askCards.typed(...line), typedOverHeldCards, emailCards: () => emailCards, respond: respondToCard }), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, clear: clearConversation, toolRefusal: (botId, threadId) => lockedThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => lockedThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
 let updateState: UpdateState | null = null;
@@ -6777,11 +6774,10 @@ async function beginTurn(
 
       const integrations: NonNullable<Parameters<typeof instance.adapter.sendTurn>[0]["integrations"]> = {};
       let browser: Awaited<ReturnType<typeof browserIntegration>> = null; let browserMissing: BrowserMissing | null = null;
-      const skills = availableSkills();
       const selectedSkills = selectBundledSkills(
         providerText,
         skillAuthoring ? ["skillAuthoring"] : [],
-        skills,
+        bundledSkills,
       );
       const vaultRead = vaultLines(bot.id);
       const appBot = instance.adapter.capabilities.appsMcp === true ? botWithLimitsHere(bot.id, threadId) : null;
