@@ -34,8 +34,6 @@ export interface EnvironmentDescriptor {
     /** A Cloud home, or a server one person owns, that takes the one-time move from that person's computer: by-row chats,
      * the manifest, and the chats check. Whether a session is that person, /api/auth/session says (`own`). */
     move?: 1;
-    /** Who can update the server: the desktop app that runs it, or the operator. */
-    selfUpdate: "desktop-managed" | "operator";
     /** GET /api/threads/:id/job answers, long-polled (the headless CLI needs it). */
     jobs: true;
   };
@@ -127,7 +125,7 @@ export function serverVersion(root = SERVER_ROOT): string {
 
 export const environmentLabel = (): string => process.env.TAKO_ENVIRONMENT_LABEL?.trim() || hostname();
 
-export function environmentDescriptor(input: { environmentId: string; desktopManaged: boolean }): EnvironmentDescriptor {
+export function environmentDescriptor(input: { environmentId: string }): EnvironmentDescriptor {
   return {
     environmentId: input.environmentId,
     label: environmentLabel(),
@@ -138,7 +136,6 @@ export function environmentDescriptor(input: { environmentId: string; desktopMan
       minMobile: MIN_MOBILE_APP_LEVEL,
       remoteSessions: true,
       move: 1,
-      selfUpdate: input.desktopManaged ? "desktop-managed" : "operator",
       jobs: true,
     },
   };

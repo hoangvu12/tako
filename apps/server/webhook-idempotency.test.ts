@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { commandReceipt, runCommand } from "./commands.ts";
+import { runCommand } from "./commands.ts";
 import { DATA_DIR } from "./config.ts";
-import { appendMessage, closeMessageDb, readThread } from "./message-db.ts";
+import { appendMessage, closeMessageDb, readCommandReceipt, readThread } from "./message-db.ts";
 import { RoutineManager } from "./routines.ts";
 import { WebhookManager } from "./webhooks.ts";
 
@@ -43,7 +43,7 @@ it("recovers a committed webhook post when the webhook receipt could not be save
     enqueue: () => ({ id: "unused" }),
     resolvePostThread: () => "fixture-thread",
     post: (_botId: string, _threadId: string, _text: string, endpointId: string, deliveryId: string) => { commit(endpointId, deliveryId); },
-    findPost: (endpointId: string, deliveryId: string) => commandReceipt("webhook.post", `${endpointId}:${deliveryId}`) !== null,
+    findPost: (endpointId: string, deliveryId: string) => readCommandReceipt("webhook.post", `${endpointId}:${deliveryId}`) !== null,
   };
   const manager = new WebhookManager(options);
   const { webhook, secret } = manager.create({ name: "Fixture", prompt: "", botId: "fixture-bot", delivery: "post" });

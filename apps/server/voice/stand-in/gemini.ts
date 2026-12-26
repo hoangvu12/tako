@@ -4,10 +4,11 @@ import { GEMINI_LANGUAGES } from "../languages.ts";
 import { answer, ON_IT, serveCalls, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const CALL = ["generateContent", "bidiGenerateContent"];
-/** Two pages of its list: what a call can be held with, and what it cannot (as an account's list had them on 2026-12-26, and one it may get). */
-const MODELS = [
+const INVENTED_NEWER_MODEL = ["gemini-9-live-new", "Gemini 9 Live New", CALL] as const;
+/** Two pages of its list: what a call can be held with, and what it cannot (as an account's list had them on 2026-12-26). */
+const MODEL_LIST_PAGES = [
   [["gemini-4-live", "Gemini 4 Live", CALL], ["gemini-3.8-flash", "Gemini 3.8 Flash", ["generateContent"]], ["gemini-live-duplex-1", "Gemini Live Duplex 1", CALL], ["gemini-live-1", "Gemini Live 1", CALL]],
-  [["gemini-3.8-live", "Gemini 3.8 Live", CALL], ["gemini-robotics-er-2-streaming-preview", "Gemini Robotics-ER 2 Streaming Preview", CALL], ["gemini-9-live-new", "Gemini 9 Live New", CALL], ["gemini-4-live-translate", "Gemini 4 Live Translate", CALL], ["gemini-3.1-flash-live-preview", "Gemini 3.1 Flash Live Preview", CALL]],
+  [["gemini-3.8-live", "Gemini 3.8 Live", CALL], ["gemini-robotics-er-2-streaming-preview", "Gemini Robotics-ER 2 Streaming Preview", CALL], INVENTED_NEWER_MODEL, ["gemini-4-live-translate", "Gemini 4 Live Translate", CALL], ["gemini-3.1-flash-live-preview", "Gemini 3.1 Flash Live Preview", CALL]],
 ] as const;
 const TAKE_WORDS = ["models/gemini-live-1", "models/gemini-4-live"];
 
@@ -62,7 +63,7 @@ export class GeminiStandInCall extends StandInCall {
 
   protected take({ setup, realtimeInput, clientContent, toolResponse }: Message): void {
     if (setup) {
-      const id = String(setup.model).replace("models/", ""), listed = MODELS.flat().find(([one]) => one === id);
+      const id = String(setup.model).replace("models/", ""), listed = MODEL_LIST_PAGES.flat().find(([one]) => one === id);
       if (!listed) return this.ws.close(1008, `${setup.model} is not found for API version v1beta, or is not supported for bidiGenerateContent.`);
       // Seen on 2026-12-26 for gemini-live-duplex-1.
       if (id === "gemini-live-duplex-1" || this.listedButRefused.has(id)) return this.ws.close(1007, "This model only supports Interactions API.");
@@ -107,9 +108,9 @@ export const startGeminiStandIn = (script: readonly ScriptedTurn[] = [], listedB
   http: (_request, response, url) => {
     if (url.pathname === "/v1beta/models") {
       const at = Number(url.searchParams.get("pageToken") ?? 0);
-      return answer(response, 200, { models: MODELS[at]!.map(([id, displayName, supportedGenerationMethods]) => ({ name: `models/${id}`, displayName, supportedGenerationMethods })), ...(at + 1 < MODELS.length ? { nextPageToken: String(at + 1) } : {}) });
+      return answer(response, 200, { models: MODEL_LIST_PAGES[at]!.map(([id, displayName, supportedGenerationMethods]) => ({ name: `models/${id}`, displayName, supportedGenerationMethods })), ...(at + 1 < MODEL_LIST_PAGES.length ? { nextPageToken: String(at + 1) } : {}) });
     }
-    answer(response, MODELS.flat().some(([id]) => url.pathname === `/v1beta/models/${id}`) ? 200 : 404);
+    answer(response, MODEL_LIST_PAGES.flat().some(([id]) => url.pathname === `/v1beta/models/${id}`) ? 200 : 404);
   },
   wrongKey: [400, { error: { code: 400, message: WRONG_KEY, status: "INVALID_ARGUMENT" } }],
   opens: (url) => url.pathname === "/live",

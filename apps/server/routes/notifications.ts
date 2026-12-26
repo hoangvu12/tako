@@ -10,10 +10,7 @@ export function readThreadNotifications(threadId: string, broadcast: (payload: R
 }
 
 /** `broadcast`: a read on one device clears the badge on the person's others, one frame per conversation. */
-export function createNotificationRoutes(deps = {
-  recent: recentNotificationLog,
-  markRead: markNotificationLogRead,
-}, broadcast: (payload: Record<string, unknown>) => void = () => {}): RouteHandler {
+export function createNotificationRoutes(broadcast: (payload: Record<string, unknown>) => void): RouteHandler {
   const announce = (entries: readonly NotificationLogEntry[]) => {
     const byThread = new Map<string, string[]>();
     for (const entry of entries) byThread.set(entry.threadId, [...(byThread.get(entry.threadId) ?? []), entry.id]);
@@ -21,7 +18,7 @@ export function createNotificationRoutes(deps = {
   };
   const visible = (auth: RequestAuth) => {
     const admin = ownerOrAdmin(auth);
-    return deps.recent().filter((entry) => entry.kind !== "spend" || admin);
+    return recentNotificationLog().filter((entry) => entry.kind !== "spend" || admin);
   };
   return async ({ res, path, method, auth, json }) => {
     if (method === "GET" && path === "/api/notifications") {
@@ -31,7 +28,7 @@ export function createNotificationRoutes(deps = {
     if (path === "/api/notifications/read-all") {
       const unread = visible(auth).filter((entry) => !entry.read);
       if (unread.length) {
-        deps.markRead(unread.map((entry) => entry.id));
+        markNotificationLogRead(unread.map((entry) => entry.id));
         announce(unread);
       }
       return json(res, 200, { ok: true });
@@ -41,7 +38,7 @@ export function createNotificationRoutes(deps = {
     const entry = visible(auth).find((candidate) => candidate.id === m[1]);
     if (!entry) return json(res, 404, { error: "no such notification" });
     if (!entry.read) {
-      deps.markRead([entry.id]);
+      markNotificationLogRead([entry.id]);
       announce([entry]);
     }
     return json(res, 200, { ok: true });

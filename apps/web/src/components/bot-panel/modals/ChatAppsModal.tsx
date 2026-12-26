@@ -10,7 +10,7 @@ import { useAskOnBotDevice } from "../../AskConfirm";
 import { Card, CopyRow, fieldRowCls, FormDialog, FormField, ItemRow, NavRow, NoteRow, pillCls, SheetPane, useSubPage } from "../../ListRows";
 import { textFieldCls } from "../../ui/GrokDialog";
 import { SteadyLabel } from "../../ui/SteadyLabel";
-import { useChatApps, type ChatAppChange } from "../use-chat-apps";
+import { stateLine, useChatApps, type ChatAppChange } from "../use-chat-apps";
 
 const READ_EVERY_MS = 2_500;
 
@@ -23,25 +23,18 @@ const KEY_EXAMPLE: Record<MessengerPlatform, string> = { telegram: "123456789:AA
 type Change = (what: ChatAppChange) => Promise<string | null>;
 interface AppProps { bot: Bot; app: MessengerStatus; change: Change }
 
-function stateLine(app: MessengerStatus): string {
-  if (app.state === "not_connected") return t("chatApps.notConnected");
-  if (app.state === "error") return t("chatApps.notWorking");
-  if (!app.owner) return t("chatApps.notFinished");
-  return app.waiting.length > 0 ? t("chatApps.groupsWaiting", { count: app.waiting.length }) : app.handle ?? "";
-}
-
-export function ChatAppsModal({ bot }: { bot: Bot }) {
+export function ChatAppsModal({ bot, only }: { bot: Bot; only?: MessengerPlatform }) {
   return (
-    <SheetPane data-panel-modal="chatApps" title={t("chatApps.title")}>
-      <ChatApps bot={bot} />
+    <SheetPane data-panel-modal="chatApps" title={only ? MESSENGER_LABELS[only] : t("chatApps.title")}>
+      <ChatApps bot={bot} only={only} />
     </SheetPane>
   );
 }
 
-function ChatApps({ bot }: { bot: Bot }) {
+function ChatApps({ bot, only }: { bot: Bot; only?: MessengerPlatform }) {
   const { at, open } = useSubPage();
   const { apps, failed, load, change } = useChatApps(bot, READ_EVERY_MS);
-  const opened = apps?.find((app) => app.platform === at);
+  const opened = apps?.find((app) => app.platform === (only ?? at));
   if (opened) return <ChatApp key={opened.platform} bot={bot} app={opened} change={(what) => change(opened.platform, what)} />;
   return (
     <Card data-sheet-group="chat-apps" footnote={t("chatApps.about", { name: bot.name })}>

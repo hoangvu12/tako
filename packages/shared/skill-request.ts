@@ -28,7 +28,7 @@ export interface SkillRequestCardData {
   createdAt: number;
   /** An update that applied without a person: the SKILL.md it replaced, so
    * Undo can put it back while the skill is unchanged since. */
-  previous?: { preview: string; source: string; references?: Array<{ path: string; content: string }>; revision?: string };
+  previous?: { preview: string; revision: string };
   /** On cards in older chats: a review after the work wrote this change, not the bot mid-turn. */
   learnedBy?: "review";
 }

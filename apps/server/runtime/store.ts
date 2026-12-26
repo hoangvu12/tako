@@ -13,10 +13,9 @@ const level = z.enum(APPROVAL_MODES);
 
 export const originSchema = z.object({
   kind: z.enum(["person", "routine", "outside"]),
-  source: z.enum(["chat", "routine", "webhook", "relay", "external_runtime", "guest", "peer", "api"]),
+  source: z.enum(["chat", "routine", "webhook", "relay", "external_runtime", "peer", "api"]),
   ref: z.string().optional(),
   quote: z.string().optional(),
-  onBehalfOf: z.string().optional(),
 });
 
 export const stoppedBySchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]);

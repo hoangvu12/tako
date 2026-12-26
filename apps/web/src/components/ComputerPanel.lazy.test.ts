@@ -10,7 +10,6 @@ const fixture = vi.hoisted(() => ({
   container: "missing" as string,
   configured: true,
   imageMatches: true,
-  keepsFiles: true,
   posts: [] as string[],
   actions: [] as Action[],
   shared: false,
@@ -54,7 +53,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
       return { surface: "cloud", backend: "vps", configured: fixture.configured, ready: fixture.container === "running" && fixture.imageMatches && !fixture.screenStopped,
         ...(fixture.screenStopped ? { state: "stopped", viewerKey: "unallocated" } : {}),
         ...(fixture.shared ? { sharedComputer: { id: "shared", name: "Shared desktop" } } : {}),
-        container: fixture.container, managed: fixture.container !== "missing", imageMatches: fixture.imageMatches, keepsFiles: fixture.keepsFiles, problem: "Fixture desktop is not running",
+        container: fixture.container, managed: fixture.container !== "missing", imageMatches: fixture.imageMatches, problem: "Fixture desktop is not running",
         ...(fixture.outdated ? { outdated: true } : {}), ...(fixture.updating ? { updating: true } : {}), ...(fixture.daemonUp ? { daemonUp: true } : {}) };
     }
     return {};
@@ -104,7 +103,6 @@ afterEach(() => {
   fixture.container = "missing";
   fixture.configured = true;
   fixture.imageMatches = true;
-  fixture.keepsFiles = true;
   fixture.looks = 0;
   fixture.instancesLoaded = true;
   fixture.owner = true;
@@ -318,23 +316,6 @@ describe("VPS computer preparation", () => {
     await settle();
     expect(fixture.posts).toEqual(["/api/bots/scout/computer/remove", "/api/bots/scout/computer/provision"]);
     expect(fixture.actions.some((action) => action.type === "toggleAppSettings")).toBe(false);
-  });
-
-  it("asks before a Fix that would lose an older desktop's files, and changes nothing on No", async () => {
-    fixture.container = "running";
-    fixture.imageMatches = false;
-    fixture.keepsFiles = false;
-    const confirm = vi.fn(() => false);
-    const before = window.confirm;
-    window.confirm = confirm;
-    try {
-      await open(makeBot({ computer: SERVER }));
-      expect(document.querySelector("[data-panel-problem]")?.textContent).toContain("Files saved inside it are removed.");
-      flushSync(() => document.querySelector<HTMLButtonElement>('[data-panel-action="fix"]')!.click());
-      await settle();
-      expect(confirm).toHaveBeenCalledOnce();
-      expect(fixture.posts).toEqual([]);
-    } finally { window.confirm = before; }
   });
 
   it("opens settings for a shared incompatible desktop without changing it", async () => {

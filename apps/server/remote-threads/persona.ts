@@ -5,9 +5,8 @@ import { livesOn, type MovedOutEntries } from "../device-move/moved-out.ts";
 import type { McpServerSpec, RemoteMcpSpec } from "../contracts.ts";
 import { onlineDevice, whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
-import { aboutOwner } from "../memory-facts.ts";
 import { THREADS_USE, type ThreadsUse } from "../../../packages/shared/wire.ts";
-import { botScope, userScope } from "../memory-library.ts";
+import { ABOUT_OWNER, botScope, userScope } from "../memory-library.ts";
 import { memoryProjection, memoryRecall, memoryUpdate, type MemoryTurn } from "../memory-library-tools.ts";
 import type { WriteTrust } from "../memory-trust.ts";
 import { threadSkillsBlock, type AppSkillsHost } from "../host/app-skills.ts";
@@ -74,7 +73,7 @@ const PLAIN: TurnPersona = { persona: "You run one task another device sent here
 
 const statusOf = (result: Record<string, unknown>) => result.ok === true ? 200 : 400;
 const hostedTurn = (bot: Pick<BotRecord, "id" | "name">, trust: WriteTrust): MemoryTurn =>
-  ({ scope: botScope(bot.id), shared: userScope(aboutOwner()), writer: { id: bot.id, name: bot.name }, trust, profileWrites: false });
+  ({ scope: botScope(bot.id), shared: userScope(ABOUT_OWNER), writer: { id: bot.id, name: bot.name }, trust, profileWrites: false });
 
 const outOfReach = (error: unknown) => error instanceof DeviceLinkError && (error.status === 503 || error.status === 504);
 

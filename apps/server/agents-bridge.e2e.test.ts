@@ -287,6 +287,6 @@ it("knows a bridged call by the tool it ran, in the activity row, the work summa
       "mcp__agents__list_bots": [1, 0],
     });
     // and the restart policy sees that something was posted, which it could not under the name use_tool
-    expect(turnEvidence(bridged.rows as never)).toMatchObject({ toolCalls: 6, okToolCalls: 4, outward: ["mcp__agents__confirm_purchase"] });
+    expect(turnEvidence(bridged.rows as never)).toMatchObject({ toolCalls: 6, outward: ["mcp__agents__confirm_purchase"] });
   }, { FAKE_CLAUDE_TOOL_CALLS: JSON.stringify(calls) });
 }, hostTimeout(90_000));

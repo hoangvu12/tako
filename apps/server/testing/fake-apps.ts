@@ -39,6 +39,10 @@ const APPS: Record<string, { label: string; actions: Record<string, [label: stri
     slack_delete_message: ["Delete Message", "delete", "ts"],
     [RAW]: ["Custom API Call", "write"],
   } },
+  twitter: { label: "X", actions: {
+    "create-tweet": ["Create Tweet", "write", "text"],
+    [RAW]: ["Custom API Call", "write"],
+  } },
 };
 
 export interface FakeAppCall { app: string; action: string; input: Record<string, unknown> }

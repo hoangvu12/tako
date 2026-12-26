@@ -1,5 +1,4 @@
 import type { WireEvent } from "../../../packages/shared/bot-work.ts";
-import { computerEngineMoveText } from "../computer-engine-removal.ts";
 import { computerFreeAfterText, computerParkedText, computerStoppedWaitingText, computerWaitingText, type ComputerHolder, type WaitQueueFact } from "../computer-wait.ts";
 import { buildNoticeNotification, type Notification } from "../notify.ts";
 import { retryLine } from "../retry-line.ts";
@@ -114,10 +113,6 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
     limitWait: (threadId: string, line: AppLine) => { say(threadId, "notice", line); },
     threadModelGone: (threadId: string, gone: string, bot: string, model: string) =>
       say(threadId, "notice", appLine({ kind: "ai", state: "switched", name: model, pickModel: true }, `This thread's model (${gone}) isn't available, so it now uses ${bot}'s model (${model}).`)),
-    movedOffAi(move: Parameters<typeof computerEngineMoveText>[0] & { threadId: string }, bot: string, ai: string) {
-      const { english, event } = appLine({ kind: "ai", state: "switched", name: ai }, computerEngineMoveText(move, bot, ai));
-      return store.appendMessage(move.threadId, row({ name: english, ok: true }, { event }));
-    },
 
     tell(botId: string, threadId: string | undefined, line: string | AppLine, quiet?: boolean) {
       const bot = store.bot(botId);

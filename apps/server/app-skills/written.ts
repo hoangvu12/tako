@@ -195,11 +195,10 @@ function updateWritten(staged: StagedSkillWrite, text: SkillText): AppSkill | { 
   return replaceAppSkill(held.id, { skillMd: text.skillMd, files: [...text.files, ...others] }, { ...(learned(held) ? { source: staged.source } : {}), appliedStageId: staged.id, trusted: true });
 }
 
-export function undoSkillWrite(write: { stagedId: string; action: StagedSkillAction; previous?: { skillMd: string; source: string; references?: readonly WrittenFile[]; revision?: string } }): AppSkill | { error: string } | null {
+export function undoSkillWrite(write: { stagedId: string; action: StagedSkillAction; previous?: { revision: string } }): AppSkill | { error: string } | null {
   const held = appliedBy(write.stagedId);
   if (!held) return null;
   if (write.action === "create") return removeAppSkill(held.id);
   if (!write.previous) return { error: "This change can't be undone here." };
-  const { skillMd, source, references = [], revision } = write.previous;
-  return revision ? putBackAppSkill(held.id, revision, held) : replaceAppSkill(held.id, { skillMd, files: asSkillFiles(references) }, { source, trusted: true });
+  return putBackAppSkill(held.id, write.previous.revision, held);
 }

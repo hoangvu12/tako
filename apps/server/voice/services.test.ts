@@ -300,7 +300,7 @@ describe("the settings of a call", () => {
 
   it.each([["deepgram", "gpt-6-luna"], ["gemini", "gemini-4-live"], ["elevenlabs", "claude-sonnet-5-5"]] as const)("start %s with the picked model while its list of models never comes", async (id, model) => {
     const { standIn, service } = await kits[id]();
-    standIn.silentOn = /\/(models|list)$/;
+    standIn.neverAnswersPath = /\/(models|list)$/;
     const { remote } = await call({ standIn, service }, { picks: { answering: model } });
     expect(String(SETTINGS_SENT[id](remote, standIn).model)).toContain(model);
   });

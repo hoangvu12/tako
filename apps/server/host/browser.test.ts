@@ -3,8 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { BUILT_IN_BROWSER_SYSTEM_PROMPT, browserEngineStatus, clearBrowserSessionState, closeBrowserSession, runningBrowserSessionNames } from "../browser-engine.ts";
-import { LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
+import { browserEngineStatus, clearBrowserSessionState, closeBrowserSession, runningBrowserSessionNames } from "../browser-engine.ts";
 import { browserEgress } from "../browser/egress/registry.ts";
 import type { AppConfig } from "../config.ts";
 import type { Store } from "../store.ts";
@@ -80,16 +79,6 @@ describe("the bots' browser host", () => {
     expect(browser?.integration).toMatchObject({ command: process.execPath, env: { TAKO_HARNESS_URL: "http://127.0.0.1:4100" } });
     expect(minted).toEqual([expect.objectContaining({ botId: "scout", browserSession: "bot-scout", kind: "browser", ...turn })]);
     expect(host.usedBrowserSessions.get("bot-scout")).toEqual(browser?.spec);
-  });
-
-  it("gives a model on this computer or network the short browser guide", () => {
-    const { host } = setup();
-    expect(host.browserSystemPrompt({ localModel: true })).toBe(LOCAL_MODEL_BROWSER_PROMPT);
-    expect(LOCAL_MODEL_BROWSER_PROMPT.length).toBeLessThan(1_600);
-    expect(host.browserSystemPrompt()).toBe(BUILT_IN_BROWSER_SYSTEM_PROMPT);
-    for (const kept of ["untrusted", "refs", "never repeat", "human_check true", "fill_login", "request_credential", "request_sign_in", "once"]) {
-      expect(LOCAL_MODEL_BROWSER_PROMPT, kept).toContain(kept);
-    }
   });
 
   it("offers the owner's local-sites switch on a self-hosted server", () => {

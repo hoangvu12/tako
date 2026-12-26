@@ -178,7 +178,7 @@ export const Composer = memo(function Composer({
   const unsentUpload = attachments.some((attachment) => attachment.kind !== "paste" && attachment.uploading);
   const failedSends = useFailedComposerSends(draftId); const picks = mentionPicksFor(draftId);
   const [channelMode, setChannelMode] = useComposerChannelMode(draftId);
-  const { noteInput, allows: typedYesAllows } = useTypedYes({ pending: approval ?? asks.inChat, threadId, botId: bot?.id, draftId, text });
+  const { noteInput, allows: typedYesAllows } = useTypedYes({ pending: approval ?? asks.inChat ?? asks.draft, threadId, botId: bot?.id, draftId, text });
   const editText = useCallback(
     (next: string) => {
       markDraftEdited(draftId);
