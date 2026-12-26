@@ -4007,7 +4007,7 @@ const checkIn = createCheckIn({
   }),
   carryIntoNextTurn: markTaskContextExternallyUpdated,
   notify: (bot, threadId, text) => notify(buildNotification("done", bot, threadId, text, { avatarUrl: bot.avatarUrl })),
-  postJobOffers: () => {},
+  postJobOffers: (botId, threadId, offers) => { jobOffers.post(botId, threadId, offers); },
   changed: (what) => { listChanged("check-in"); if (what === "status") listChanged("settings"); },
 });
 const autoVmClaims: AutoVmClaimTable = new Map();
@@ -5732,7 +5732,7 @@ const checklistRoutes = createChecklistRoutes({ taskDir: (botId, threadId) => ch
 
 const toolsFirst = createToolFirst(); const turnWorkers = createTurnWorkers({ generations: (threadId) => directRequestOwners.get(threadId)?.generations, stopThread: async (worker) => { if (worker.queuedId) cancelSteeredMessage(worker.botId, worker.queuedId, worker.threadId); if (threadBusy(worker.botId, worker.threadId)) await stopThreadForPerson(worker.botId, worker.threadId); }, stopJob: (worker) => { jobs.supervisor.stop(worker.jobId, worker.botId, "stopped with the chat that started it"); } }); store.onChange((change) => { if (change.type === "thread.deleted" && change.threadId) turnWorkers.forget(change.threadId); });
 const cutOffContinue = createCutOffContinue({ botOf: (threadId) => (batchContinue.active(threadId) ? null : oneOnOne(threadId)), cannotStartNow: (threadId) => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId); }, carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), carryOnSettled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); } });
-const jobOffers = createJobOffers({ file: join(DATA_DIR, "job-offers.json"), store, chatFree: (botId, threadId) => !threadBusy(botId, threadId), onAnswered: () => {},
+const jobOffers = createJobOffers({ file: join(DATA_DIR, "job-offers.json"), store, chatFree: (botId, threadId) => !threadBusy(botId, threadId), onAnswered: checkIn.answered,
   startJob: (botId, threadId, job, engineRefused) => { clearUnattended(threadId); turnWordsFrom.set(threadId, "person"); return startTurn(botId, job.note, { threadId, cardContinuation: true, origin: { kind: "user", request: job.title }, onDispatchError: engineRefused }); } });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) jobOffers.onEvent(event); });
 ROUTES.push(createJobOfferRoutes({ offers: jobOffers, refusal: (auth, threadId, press) => cardAnswerRefusal(auth, threadId, "", press === "start" ? "allow" : "deny") }));

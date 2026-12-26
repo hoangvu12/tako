@@ -13,7 +13,7 @@ const offset = (10 - new Date().getUTCHours() + 24) % 24;
 const ZONE_WHERE_IT_IS_10_AM = `Etc/GMT${offset > 14 ? `+${24 - offset}` : `-${offset}`}`;
 
 const scratch = mkdtempSync(join(tmpdir(), "check-in-"));
-const callsFile = join(scratch, "calls.json"), dump = join(scratch, "dump.json"), release = join(scratch, "release");
+const callsFile = join(scratch, "calls.json"), dump = join(scratch, "dump.json"), release = join(scratch, "release"), prompts = join(scratch, "prompts.jsonl");
 const google = new FakeGoogle();
 let apps: FakeApps, server: RestartableServer;
 let main: { id: string; threadId: string }, planner: { id: string; threadId: string };
@@ -63,7 +63,7 @@ beforeAll(async () => {
   apps.answer = (call) => (call.action === "custom_api_call" ? google.answer(call) : { ok: true });
   inALook([]);
   server = await launchRestartableServer({ env: {
-    TZ: ZONE_WHERE_IT_IS_10_AM, TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release,
+    TZ: ZONE_WHERE_IT_IS_10_AM, TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release, FAKE_CLAUDE_PROMPTS: prompts,
   } });
   const bots = (await api("GET", "/api/bots")).bots;
   const tako = bots.find((bot: any) => bot.defaultBot);
@@ -139,7 +139,7 @@ it("app news wakes a look that may only read: every change is refused and listed
     app("gmail", "gmail_send_email", { receiver: ["ada@example.test"], subject: "Re: Q3", body: "Here" }),
     app("slack", "slack_post_message", { channel: "general", text: "hi" }),
     { name: "send_message", server: "agents", input: { text: "Hello from a look" } },
-    tell("Ada needs the Q3 numbers by Friday.", "Ada needs the Q3 numbers", { offers: [{ title: "Reply to Ada", reason: "She asked for Friday", instructions: "Draft it" }] }),
+    tell("Ada needs the Q3 numbers by Friday.", "Ada needs the Q3 numbers", { offers: [{ title: "Reply to Ada", reason: "She asked for Friday", instructions: "Draft the answer to Ada from the sheet" }] }),
     tell("One more thing.", "One more thing"),
   ]);
   apps.calls.length = 0;
@@ -154,11 +154,17 @@ it("app news wakes a look that may only read: every change is refused and listed
   expect((await said()).join("\n")).not.toMatch(/One more thing|Hello from a look|hello from fake claude/);
 }, 90_000);
 
-it("writes a second time only after an answer, and never a third time on one day", async () => {
+it("writes a second time only after an answer, which pressing Start on an offered job is, and never a third time on one day", async () => {
   inALook([tell("Second.", "Second")]);
   await write(planner, "Book a room.");
   expect(await nextLook()).toMatchObject({ outcome: { kind: "skipped", why: "limit" }, costUsd: 0 });
-  await write(main, "Thanks, I saw it.");
+  const chat = await messages(main.threadId), card = chat.find((message) => message.card?.jobOffer), typed = chat.filter((message) => message.role === "user").length;
+  expect(card.card.jobOffer.offers).toEqual([{ id: "offer-1", state: "open", title: "Reply to Ada", reason: "She asked for Friday" }]);
+  const replies = (await said()).length;
+  expect((await api("POST", `/api/threads/${main.threadId}/job-offers/${card.id}/offer-1/start`)).offer.state).toBe("started");
+  await expect.poll(async () => (await said()).length, { timeout: 30_000 }).toBeGreaterThan(replies);
+  expect(readFileSync(prompts, "utf8")).toContain("Draft the answer to Ada from the sheet");
+  expect((await messages(main.threadId)).filter((message) => message.role === "user")).toHaveLength(typed);
   expect((await nextLook()).outcome).toMatchObject({ kind: "told", about: "Second" });
   await write(main, "Thanks again.");
   expect((await nextLook()).outcome).toEqual({ kind: "skipped", why: "limit" });
