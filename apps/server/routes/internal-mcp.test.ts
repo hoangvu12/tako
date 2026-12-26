@@ -51,12 +51,10 @@ function fixture(options: Options = {}) {
   const mcpOAuth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json") });
   let busy = false;
   const config = createMcpConfig({
-    cfg, sessions: { isLive: () => true }, mcpOAuth,
-    fallbackPublicUrl: null,
+    cfg, mcpOAuth,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     mcpServerResponse: () => ({ servers: listMcpServers(cfg.mcpServers) }),
     persistMcpServers: (next) => { cfg.mcpServers = next; },
-    savedCustomDomain: () => null,
     changed: () => {},
   });
   let clock = Date.now();

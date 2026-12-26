@@ -167,7 +167,7 @@ import {
 } from "./mcp-registry.ts"; import { sharedServerJoins } from "./mcp-shared-join.ts";
 import { attachCustomMcp } from "./mcp-result-budget.ts";
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthManager } from "./mcp-oauth.ts";
-import { groupGoalCompletionTurnId, parseGroupGoalDecision } from "./group-goal-run.ts";
+import { parseGroupGoalDecision } from "./group-goal-run.ts";
 import { createGoalTurns } from "./host/goal-turns.ts";
 import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
@@ -5020,7 +5020,7 @@ bus.subscribe((event: RuntimeEvent) => {
   const ambiguousCoordinatorText = !event.turnId && goalTurns.count(event.threadId) > 1;
   const goalCoordinatorTurn = goalTurns.forEvent(event);
   const completedTurnId = event.type === "turn.completed"
-    ? groupGoalCompletionTurnId(event.turnId, goalCoordinatorTurn?.turnId)
+    ? event.turnId ?? goalCoordinatorTurn?.turnId
     : event.turnId;
   if (goalCoordinatorTurn?.discard && retiredProviderTurns.has(event.turnId)) {
     goalTurns.remove(event.threadId, goalCoordinatorTurn);
@@ -9325,10 +9325,9 @@ ROUTES.push(createAntigravityAccountRoutes({
   },
 }));
 const mcpConfig = createMcpConfig({
-  cfg, sessions, mcpOAuth,
-  fallbackPublicUrl: FALLBACK_PUBLIC_URL,
+  cfg, mcpOAuth,
   mcpConfigBusy: { get: () => mcpConfigBusy, set: (busy) => { mcpConfigBusy = busy; } },
-  mcpServerResponse, persistMcpServers, savedCustomDomain, appCatalog: chatAppsMcp, health: mcpServersHost.health,
+  mcpServerResponse, persistMcpServers, appCatalog: chatAppsMcp, health: mcpServersHost.health,
   probeAs: mcpServersHost.probeAs,
   changed: () => broadcast({ kind: "mcp.changed" }) });
 const tokenApps = createTokenApps({ dataDir: DATA_DIR, origin: () => `http://127.0.0.1:${PORT}`, reconnected: (server) => reconnectResume.reconnected(server), servers: {
@@ -9461,7 +9460,7 @@ ROUTES.push(createStatusRoutes({
 }));
 
 ROUTES.push(desktopViewer.route);
-ROUTES.push(createBrowserViewerRoutes({ authorize: async () => null, viewers: browserLive, person: (auth) => (auth.kind === "session" ? actorKey(auth) : "local-owner"),
+ROUTES.push(createBrowserViewerRoutes({ viewers: browserLive, person: (auth) => (auth.kind === "session" ? actorKey(auth) : "local-owner"),
   browser: async (botId) => {
     const bot = store.bot(botId);
     if (!bot) return { status: 404, error: "no such bot" };
