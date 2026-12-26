@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { openHeadlessChrome } from "./testing/headless-chrome.ts";
+import { openHeadlessChrome, PHOTO_RECIPE } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const shots = resolve(process.argv[2] ?? "panel-resize-shots");
@@ -20,7 +20,7 @@ try {
   ui = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__threads.html", title: "Panel resize", logLevel: "warn" });
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-panel-resize-chrome-"));
-  const chrome = await openHeadlessChrome(profile);
+  const chrome = await openHeadlessChrome(profile, [], PHOTO_RECIPE);
   const mouse = (type: string, x: number, y: number, clickCount = 1) =>
     chrome.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount });
   const shoot = async (file: string) => writeFileSync(file, await chrome.capture({ x: 0, y: 0, width: WIDTH, height: HEIGHT }));

@@ -5,7 +5,7 @@ import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-composer-lists-ui.ts /path/to/fixture/ui.json");
-const { ui, evaluate, poll } = driveUi(handle);
+const { ui, evaluate, poll } = driveUi(handle, { pollMs: 5_000 });
 const field = `document.querySelector('textarea[aria-label="Message Pepper"]')`;
 const value = () => evaluate(`${field}.value`);
 const caret = () => evaluate(`${field}.selectionStart`);

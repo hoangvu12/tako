@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_BROWSER_INSTALLED, type LaunchedUi } from "./launched-ui.ts";
 import { clickByName, settled } from "./grok-nav.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 
@@ -76,4 +76,4 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
   } finally {
     await launched?.close();
   }
-}, UI_LAUNCH_MS + 120_000);
+}, UI_BROWSER_INSTALLED ? 300_000 : 720_000);

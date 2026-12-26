@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { replyPreview, TALK_PANEL, talkPanelHtml } from "../apps/desktop/talk-panel.mjs";
-import { openHeadlessChrome } from "./testing/headless-chrome.ts";
+import { CHROME_PATH, openHeadlessChrome } from "./testing/headless-chrome.ts";
 import { TALK_TEXT } from "../apps/desktop/talk-session.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -38,7 +38,7 @@ function mascot() {
   }
 }
 
-const page = await openHeadlessChrome(join(scratch, "profile"));
+const page = await openHeadlessChrome(join(scratch, "profile"), [], { chromePath: process.argv[2] ?? process.env.CHROME ?? CHROME_PATH, gpu: true, lcdText: true, startMs: 30_000 });
 try {
   await page.send("Page.enable");
   const url = `data:text/html;charset=utf-8,${encodeURIComponent(talkPanelHtml(mascot()))}`;

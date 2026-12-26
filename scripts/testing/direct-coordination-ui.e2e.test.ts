@@ -3,14 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
-import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS } from "./launched-ui.ts";
-
+import { startUi, UI_E2E_ENABLED } from "./launched-ui.ts";
 
 (UI_E2E_ENABLED ? it : it.skip)("coordinates from the real composer and opens the job and its answer from the line that says who replied", async () => {
   const temporary = mkdtempSync(join(tmpdir(), "tako-direct-ui-plan-"));
   const planPath = join(temporary, "plan.json");
   writeFileSync(planPath, "{}");
-  const launched = await startUi([], { FAKE_CLAUDE_ROOM_PLAN: planPath });
+  const launched = await startUi([], { launchMs: 180_000, env: { FAKE_CLAUDE_ROOM_PLAN: planPath } });
   const { info, ui, snapshot } = launched;
   try {
     const api = async (path: string, body?: unknown, method = "POST") => {
@@ -53,4 +52,4 @@ import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS } from "./launched-ui.ts";
     await launched.close();
     await removeTempDir(temporary);
   }
-}, UI_LAUNCH_MS + 60_000);
+}, 240_000);

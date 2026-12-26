@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { agentBrowser, ensureUiBrowser, sessionEnv } from "./testing/control-tako-ui.ts";
+import { agentBrowser, ensureUiBrowser } from "./testing/control-tako-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 import { startFakeOAuth } from "../apps/server/testing/fake-oauth-server.ts";
 import { startFakeHttpMcp } from "../apps/server/testing/fake-http-mcp-server.ts";
@@ -44,7 +44,14 @@ try {
     }],
   });
   const { binary, chrome } = await ensureUiBrowser(process.env);
-  const env = { ...sessionEnv({ home: fixture.info.dataDir, session: `mcp-oauth-${process.pid}`, chrome }), AGENT_BROWSER_SOCKET_DIR: sockets };
+  const temp = join(fixture.info.dataDir, "browser-tmp");
+  mkdirSync(temp, { recursive: true });
+  const env = {
+    HOME: fixture.info.dataDir, USERPROFILE: fixture.info.dataDir, PATH: process.env.PATH,
+    TMPDIR: temp, TEMP: temp, TMP: temp, AGENT_BROWSER_SESSION: `mcp-oauth-${process.pid}`, AGENT_BROWSER_SOCKET_DIR: sockets,
+    AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_NO_WEBMCP: "1",
+    ...(chrome ? { AGENT_BROWSER_EXECUTABLE_PATH: chrome } : {}),
+  };
   const command = (...args: string[]): Promise<Record<string, any>> => agentBrowser(binary, env, args);
   closeBrowser = () => command("close");
   const clickButton = async (name: string) => {

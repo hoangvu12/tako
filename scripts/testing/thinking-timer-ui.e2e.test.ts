@@ -5,11 +5,12 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vite-plus/test";
 
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
-import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 if (!UI_E2E_ENABLED) console.log("skipping thinking-timer ui e2e: set TAKO_UI_E2E=1 to install the pinned browser");
+const LAUNCH_MS = process.env.TAKO_UI_E2E === "1" ? 600_000 : 180_000;
 const run = UI_E2E_ENABLED ? it : it.skip;
 
 const evidenceDir = process.env.TAKO_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.TAKO_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "tako-ui-evidence-"));
@@ -48,10 +49,12 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     launched = undefined;
     if (!current) return;
     try {
-      const state = await fixtureApi(current.info.url)("GET", "/api/bots").catch(error => ({ error: String(error) }));
-      const snapshot = await current.ui("snapshot").catch(error => ({ error: String(error) }));
-      writeFileSync(`${current.info.logPath}.thinking-timer.json`, JSON.stringify({ info: current.info, state, snapshot }, null, 2), { mode: 0o600 });
-      console.log("Thinking timer fixture evidence saved.");
+      if (current.running()) {
+        const state = await fixtureApi(current.info.url)("GET", "/api/bots").catch(error => ({ error: String(error) }));
+        const snapshot = await current.ui("snapshot").catch(error => ({ error: String(error) }));
+        writeFileSync(`${current.info.logPath}.thinking-timer.json`, JSON.stringify({ info: current.info, state, snapshot }, null, 2), { mode: 0o600 });
+        console.log("Thinking timer fixture evidence saved.");
+      }
     } finally {
       await current.close();
       expect(existsSync(current.info.dataDir)).toBe(false);
@@ -63,7 +66,7 @@ describe("the thinking timer stays anchored across a thread switch", () => {
   });
 
   run("keeps the working line on the server's turn-start stamp across a re-selection, and never counts seconds", async () => {
-    launched = await startUi(["--mode", "hang"]);
+    launched = await startUi(["--mode", "hang"], { launchMs: LAUNCH_MS, ownGroup: true });
     const { info, ui, evaluate } = launched;
     const api = fixtureApi(info.url);
     const rowOf = (botId: string) => `[data-sidebar-bot-row="${botId}"]`;
@@ -116,5 +119,5 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     launched = undefined;
     expect(await close()).toBe(0);
     expect(existsSync(info.dataDir)).toBe(false);
-  }, UI_LAUNCH_MS + 120_000);
+  }, LAUNCH_MS + 120_000);
 });

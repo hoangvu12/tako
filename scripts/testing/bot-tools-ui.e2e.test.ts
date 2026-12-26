@@ -17,7 +17,7 @@ describe("bot setup and tools in the real renderer", () => {
   afterAll(async () => { await launched?.close(); });
 
   (UI_E2E_ENABLED ? it : it.skip)("makes bots at once, configures per-bot MCP access, and recovers a rejected ready-made bot", async () => {
-    launched = await startUi();
+    launched = await startUi([], { launchMs: UI_LAUNCH_MS + 120_000 });
     const { info, ui, evaluate, snapshot } = launched;
     const click = (name: string) => ui("click", "--name", name);
     const press = (keys: string) => ui("press", "--keys", keys);

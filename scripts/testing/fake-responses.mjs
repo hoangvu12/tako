@@ -2,18 +2,20 @@ import { createServer } from "node:http";
 
 export const messageItem = (text, n) => ({ id: `msg_${n}`, type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] });
 
-export async function startFakeResponses(reply) {
+const listNoModels = (res) => {
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify({ models: [] }));
+};
+
+export async function startFakeResponses(reply, { isTurn = (req) => req.method === "POST", answerOther = listNoModels } = {}) {
   const captures = [];
   const server = createServer(async (req, res) => {
-    if (req.method !== "POST") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ models: [] }));
-      return;
-    }
+    if (!isTurn(req)) return answerOther(res);
     let raw = "";
     for await (const chunk of req) raw += chunk;
-    const body = JSON.parse(raw);
-    captures.push({ body, authorization: req.headers.authorization });
+    let body;
+    try { body = JSON.parse(raw); } catch { body = { raw }; }
+    captures.push({ url: req.url, body, authorization: req.headers.authorization });
     const n = captures.length;
     const item = reply(body, n);
     res.writeHead(200, { "content-type": "text/event-stream" });

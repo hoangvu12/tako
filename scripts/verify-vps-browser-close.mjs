@@ -31,7 +31,7 @@ try {
   const cdp = async () => {
     const info = await (await fetch(relay.url + "/json/version")).json();
     const endpoint = new URL(info.webSocketDebuggerUrl); endpoint.host = new URL(relay.url).host;
-    return connect(endpoint.href, 3_000);
+    return connect(endpoint.href, { answerMs: 3_000 });
   };
   const before = await cdp();
   await before.request("Storage.setCookies", { cookies: [{ name: "lifecycle-proof", value: "retained", domain: "fixture.invalid", path: "/", expires: Math.floor(Date.now() / 1000) + 86400 }] });

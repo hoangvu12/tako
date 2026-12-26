@@ -23,7 +23,7 @@ describe("trust controls in the real renderer", () => {
   afterAll(async () => { await launched?.close(); });
 
   (UI_E2E_ENABLED ? it : it.skip)("saves outbound limits, app limits and backup AIs from the bot's settings pages", async () => {
-    launched = await startUi();
+    launched = await startUi([], { launchMs: 300_000 });
     const { info, ui, evaluate, snapshot } = launched;
 
     const click = (name: string) => ui("click", "--name", name);

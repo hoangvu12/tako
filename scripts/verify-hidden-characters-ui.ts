@@ -7,7 +7,7 @@ import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-hidden-characters-ui.ts /path/to/fixture/ui.json");
-const { ui, evaluate, snapshot, poll, visible } = driveUi(handle);
+const { ui, evaluate, snapshot, poll, visible } = driveUi(handle, { pollEveryMs: 150 });
 const evidenceDir = resolve(".tako-scratch/verify-evidence/hidden-characters");
 mkdirSync(evidenceDir, { recursive: true });
 const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidenceDir, `${name}.png`));

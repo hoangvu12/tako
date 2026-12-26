@@ -9,7 +9,7 @@ import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-onboarding-ui.ts /path/to/fixture/ui.json");
-const { ui, evaluate, snapshot, poll, visible } = driveUi(handle);
+const { ui, evaluate, snapshot, poll, visible } = driveUi(handle, { pollMs: 15_000 });
 const click = async (name: string) => {
   await delay(400);
   return ui("click", "--name", name);

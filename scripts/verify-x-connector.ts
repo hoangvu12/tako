@@ -47,7 +47,7 @@ const state = (card: any, value: string) => card.locator(`xpath=self::*[@data-x-
 try {
   fixture = await launchVerificationServer({ ...process.env, TAKO_TREG_URL: stub.url });
   ui = await mountPreview(fixture, { entry: "/scripts/testing/whop-preview.tsx", route: "/__x.html", title: "Isolated X card" });
-  const { page, errors } = await openPairedPage(browser, fixtureApi(fixture.info.url), ui.previewUrl, 900);
+  const { page, errors } = await openPairedPage(browser, fixtureApi(fixture.info.url), ui.previewUrl, { height: 900, label: "X card fixture" });
   const card = page.locator('[data-app-tile="x"]');
   await showX(page, card);
   await state(card, "none");

@@ -21,7 +21,7 @@ if (!enabled) console.log("skipping web app UI: build the UI and set TAKO_UI_E2E
     fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, [], build);
     const { url, dataDir, logPath } = fixture.info;
     const { bot } = await runControlTako(["new-bot", "--name", "Pepper", "--url", url]) as { bot: { id: string; activeTaskId: string } };
-    tab = await openChromeTab(tools.chrome, join(dataDir, "chrome"), dataDir, []);
+    tab = await openChromeTab(tools.chrome, join(dataDir, "chrome"), dataDir, [], { startMs: 20_000, answerMs: 30_000, rejectOnClose: true });
     const { request, evaluate } = tab;
     await request("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.setItem('tako-email-gate','skipped');localStorage.setItem('grok-move-2026-11','1');" });
     await request("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });

@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_BROWSER_INSTALLED, type LaunchedUi } from "./launched-ui.ts";
 
 if (!UI_E2E_ENABLED) console.info("skipping rich table composer UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
 
@@ -48,7 +48,7 @@ const PROBE = `(() => {
 (UI_E2E_ENABLED ? it : it.skip)("the sticky table header yields to the message entry field", async () => {
   let launched: LaunchedUi | undefined;
   try {
-    launched = await startUi([], { FAKE_CLAUDE_REPLIES: JSON.stringify([REPLY]), FAKE_CLAUDE_TOOL_CALLS: "[]" });
+    launched = await startUi([], { env: { FAKE_CLAUDE_REPLIES: JSON.stringify([REPLY]), FAKE_CLAUDE_TOOL_CALLS: "[]" } });
     const { ui, evaluate } = launched;
 
     await expect.poll(() => evaluate(`Boolean(document.querySelector('${ENTRY}'))`), { timeout: 15_000 }).toBe(true);
@@ -66,4 +66,4 @@ const PROBE = `(() => {
   } finally {
     await launched?.close();
   }
-}, UI_LAUNCH_MS + 180_000);
+}, UI_BROWSER_INSTALLED ? 360_000 : 720_000);

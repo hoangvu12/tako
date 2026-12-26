@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { openHeadlessChrome, type HeadlessPage } from "./testing/headless-chrome.ts";
+import { openHeadlessChrome, PHOTO_RECIPE, type HeadlessPage } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const at = process.argv.indexOf("--shots");
@@ -73,7 +73,7 @@ try {
   } else {
     mkdirSync(shots, { recursive: true });
     const profile = mkdtempSync(join(tmpdir(), "tako-groups-chrome-"));
-    const chrome = await openHeadlessChrome(profile);
+    const chrome = await openHeadlessChrome(profile, [], PHOTO_RECIPE);
     try {
       for (const view of VIEWS.filter((entry) => !only || only.has(entry.name))) for (const skin of view.skins ?? ["daylight"]) {
         const file = join(shots, `${view.name}-${skin}.png`);

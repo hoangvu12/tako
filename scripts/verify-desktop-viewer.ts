@@ -223,7 +223,42 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     assert.equal(await evaluate("window.liveComputerFixture.requests.filter(request => request.method === 'POST' && request.url.includes('/computer/join')).length"), 1);
     assert.equal(await evaluate("window.liveComputerFixture.requests.filter(request => request.method === 'GET' && request.url.includes('/desktop-viewer/')).length"), 0);
   };
-  if (process.argv.includes("--live-only")) {
+  if (process.argv.includes("--linger-only")) {
+    await runControlTako(["new-bot", "--name", "Linger fixture", "--url", fixture.info.url]);
+    const { bots } = await api("GET", "/api/bots?messages=0");
+    const bot = bots.find((candidate: { name: string }) => candidate.name === "Linger fixture");
+    await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });
+    await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" });
+    await api("POST", `/api/bots/${bot.id}/computer/join?viewer=proxy`, {});
+    preview = await mountPreview(fixture, { entry: "/scripts/testing/live-computer-preview.tsx", route: "/__live-computer.html", title: "Isolated live computer", logLevel: "silent", hmr: false });
+    const evidence = process.env.TAKO_UI_EVIDENCE_DIR ?? dirname(fixture.info.logPath);
+    mkdirSync(evidence, { recursive: true });
+    const label = process.env.TAKO_LINGER_LABEL ?? "run";
+    const shot = async (name: string) => { const path = join(evidence, `${label}-${name}.png`); await command("screenshot", path); return path; };
+    await command("set", "viewport", "1100", "850");
+    if (process.argv.includes("--asleep")) await api("POST", `/api/bots/${bot.id}/computer/sleep`, {});
+    await command("open", `${preview.previewUrl}?bot=${bot.id}&inline=1`);
+    await command("wait", "[data-panel-tab=computer]");
+    await evaluate(`(() => { window.entryStages = []; new MutationObserver(() => { const s = document.querySelector("[data-inline-computer]")?.dataset.stage ?? (document.querySelector("[data-panel-screen]")?.dataset.stage ? "fallback-" + document.querySelector("[data-panel-screen]").dataset.stage : "none"); if (window.entryStages.at(-1) !== s) window.entryStages.push(s); }).observe(document.body, { subtree: true, childList: true, attributes: true }); })()`);
+    await command("click", "[data-panel-tab=computer]");
+    const entry = await shot("1-entered");
+    await command("wait", "--fn", "document.querySelector('[data-live-desktop][data-state=connected] canvas') !== null && document.querySelector('[data-computer-waking]') === null");
+    const live = await shot("2-live");
+    const connections = desktop.connections();
+    await command("click", "[data-panel-tab=advanced]");
+    await command("wait", "--fn", "document.querySelector('[data-panel-tab=advanced]').getAttribute('aria-selected') === 'true'");
+    const away = await shot("3-advanced");
+    await evaluate(`(() => { window.lingerFlash = []; const note = () => { const stage = document.querySelector('[data-inline-computer]')?.dataset.stage; if (document.querySelector('[data-computer-waking]') || (stage && stage !== 'screen')) window.lingerFlash.push(stage ?? 'none'); }; new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true }); })()`);
+    await command("click", "[data-panel-tab=computer]");
+    const back = await shot("4-back");
+    await evaluate("new Promise(done => setTimeout(done, 1500))");
+    const settled = await shot("5-back-settled");
+    const stages = await evaluate<string[]>("window.entryStages");
+    assert.ok(!stages.includes("asleep"), `opening the tab woke the computer with no click: ${stages.join(" > ")}`);
+    assert.deepEqual(await evaluate<string[]>("window.lingerFlash"), []);
+    assert.equal(desktop.connections(), connections);
+    console.log(JSON.stringify({ ok: true, entry: stages, checks: ["the tab wakes its computer on open", "back from Advanced: same RFB connection, no waking card"], screenshots: [entry, live, away, back, settled] }));
+  } else if (process.argv.includes("--live-only")) {
     await runControlTako(["new-bot", "--name", "Live watch fixture", "--url", fixture.info.url]);
     const { bots } = await api("GET", "/api/bots?messages=0");
     const bot = bots.find((candidate: { name: string }) => candidate.name === "Live watch fixture");
@@ -411,9 +446,11 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await verifyLiveComputer(vpsBot.id);
   await command("open", `${fixture.info.url}${joined.joinUrl}`);
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
+  const beforeLogout = desktop.connections();
   assert.equal(await evaluate("fetch('/api/auth/session').then(r=>r.json()).then(s=>s.kind)"), "session");
   assert.equal(await evaluate("fetch('/api/auth/logout',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(r=>r.status)"), 200);
   await command("wait", "--fn", "document.getElementById('status').textContent.includes('disconnected')");
+  assert.ok(beforeLogout >= 2);
   console.log(JSON.stringify({ ok: true, checks: ["built noVNC renders RFB pixels", "paired join uses app URL", "keyboard, Unicode and Ctrl-Alt-Del", "clipboard sync without Send, including clearing", "matching desktop backgrounds in both themes", "Foundry accent text", "95% fit, full-height fullscreen and fit restoration", "balanced collapsed margins and compact panel header", "native tooltips and reduced-motion panels", "phone and landscape viewports", "reconnect", "page exit aborts pending connection and restore reconnects", "VPS join, synthetic SSH forward and reconnect", "live ComputerPanel watch sends no input; take and handback reuse its RFB connection", "logout closes socket"], logPath: fixture.info.logPath, screenshots: [desktopScreenshot, clipboardScreenshot, phoneScreenshot, lightScreenshot, foundryScreenshot] }));
   }
 } catch (error) {

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { openHeadlessChrome } from "./testing/headless-chrome.ts";
+import { openHeadlessChrome, PHOTO_RECIPE } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const out = resolve(process.argv[2] ?? "");
@@ -82,7 +82,7 @@ try {
   ui = await mountPreview(fixture, { entry: "/scripts/testing/sidebar-groups-preview.tsx", route: "/__sidebar-motion.html", title: "Isolated sidebar motion", logLevel: "warn" });
   mkdirSync(out, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-sidebar-motion-chrome-"));
-  const chrome = await openHeadlessChrome(profile, [], { gpu: true });
+  const chrome = await openHeadlessChrome(profile, [], { ...PHOTO_RECIPE, gpu: true });
   const shot = async (file: string, scale = 2) => {
     await chrome.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: scale, mobile: false });
     writeFileSync(file, await chrome.capture({ x: 0, y: 0, width: WIDTH, height: HEIGHT }));

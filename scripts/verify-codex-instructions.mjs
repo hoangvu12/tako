@@ -7,19 +7,21 @@ import { messageItem, startFakeResponses } from './testing/fake-responses.mjs';
 const root = mkdtempSync(join(tmpdir(), 'tako-native-instructions-'));
 process.env.TAKO_DATA_DIR = join(root, 'tako');
 const { codexDeveloperInstructions, syncCodexInstructions } = await import('../apps/server/drivers/codex-instructions.ts');
-const responses = await startFakeResponses((_body, n) => messageItem('Fixture reply; remembered code ALPHA.', n));
+const responses = await startFakeResponses((_body, n) => messageItem('Fixture reply; remembered code ALPHA.', n), { isTurn: () => true });
 const { captures } = responses;
 const home = join(root, 'home');
 const cwd = join(root, 'cwd');
 mkdirSync(home);
 mkdirSync(cwd);
 writeFileSync(join(home, 'config.toml'), `developer_instructions="NATIVE_RULE: Preserve configured instructions."\nmodel="gpt-5.6-sol"\nmodel_provider="fixture"\napproval_policy="never"\nsandbox_mode="read-only"\n[model_providers.fixture]\nname="Fixture"\nbase_url="${responses.url}"\nwire_api="responses"\nrequires_openai_auth=false\n`);
-let codex;
+let child, codex;
 const start = () => startCodexAppServer({
     env: { HOME: root, CODEX_HOME: home },
+    clientInfo: { name: 'tako-instruction-probe', version: '1' },
+    onSpawn: started => { child = started; },
     onStderr: c => writeFileSync(join(root, 'stderr.log'), c, { flag: 'a' }),
 });
-const timeout = setTimeout(() => { console.error('probe timeout', root); process.exit(1); }, 60000);
+const timeout = setTimeout(() => { child?.kill(); console.error('probe timeout', root); process.exit(1); }, 60000);
 let cursor;
 try {
     for (const [index, instructions] of [...Array(5).fill('BOT_RULE_A: You are Testy. Always answer briefly.'), 'BOT_RULE_B: You are Renamed. Use new rules.', 'BOT_RULE_B: You are Renamed. Use new rules.', '', ''].entries()) {

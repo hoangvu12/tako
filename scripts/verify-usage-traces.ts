@@ -7,7 +7,7 @@ const fixture = await launchVerificationServer(process.env, undefined, undefined
 let ui: MountedPreview | undefined;
 const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
 const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
-const until = <T>(check: () => T | Promise<T>) => untilFixture(fixture, check);
+const until = <T>(check: () => T | Promise<T>) => untilFixture(fixture, check, 60_000, 200);
 
 try {
   const bot = async (name: string, section: string) => (await control(["new-bot", "--name", name, "--section", section])).bot;

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer } from "./control-tako.ts";
-import { openHeadlessChrome, type HeadlessPage } from "./testing/headless-chrome.ts";
+import { openHeadlessChrome, PHOTO_RECIPE, type HeadlessPage } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const shots = resolve(process.argv[2] ?? "key-check-shots");
@@ -67,7 +67,7 @@ try {
   ui = await mountPreview(fixture, { entry: "/scripts/testing/key-check-preview.tsx", route: "/__key-check.html", title: "Key check", logLevel: "warn" });
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-key-check-chrome-"));
-  const chrome = await openHeadlessChrome(profile);
+  const chrome = await openHeadlessChrome(profile, [], PHOTO_RECIPE);
   try {
     for (const view of VIEWS) for (const skin of ["daylight", "midnight"]) {
       await api("PUT", "/api/config", { openaiCompat: { url: view.url ?? providerUrl, key: "" } });

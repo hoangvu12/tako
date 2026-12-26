@@ -13,6 +13,11 @@ import { connect, type Cdp } from "./chat-gallery/cdp.ts";
 type Params = Record<string, unknown>;
 const CDP_ANSWER_MS = 120_000;
 
+const namingTheMethod = (cdp: Cdp): Cdp => ({
+  ...cdp,
+  request: (method, params, sessionId) => cdp.request(method, params, sessionId).catch((error: Error) => { throw new Error(`${method}: ${error.message}`); }),
+});
+
 export interface ProbeOptions {
   storage: Record<string, string>;
   railBridge?: boolean;
@@ -256,7 +261,7 @@ export async function launchChrome(executable: string): Promise<Chrome> {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
-  const cdp = await connect(`ws://127.0.0.1:${port}${path}`, CDP_ANSWER_MS);
+  const cdp = namingTheMethod(await connect(`ws://127.0.0.1:${port}${path}`, { answerMs: CDP_ANSWER_MS, rejectOnClose: true }));
   const processes = async () => ((await cdp.request("SystemInfo.getProcessInfo")) as { processInfo: Array<{ type: string; id: number; cpuTime: number }> }).processInfo;
   return {
     

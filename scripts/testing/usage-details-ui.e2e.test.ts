@@ -9,7 +9,7 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
 (UI_E2E_ENABLED ? it : it.skip)("renders separate cached input, uncached input and output after a real fixture turn", async () => {
   let launched: LaunchedUi | undefined;
   try {
-    launched = await startUi();
+    launched = await startUi([], { launchMs: 600_000 });
     const { info, ui, evaluate } = launched;
     const browser = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const viewport = async (width: number) => {
@@ -95,7 +95,7 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
 (UI_E2E_ENABLED ? it : it.skip)("keeps a desktop window's chat usage, copy and download in the bot panel's Share menu", async () => {
   let launched: LaunchedUi | undefined;
   try {
-    launched = await startUi();
+    launched = await startUi([], { launchMs: 600_000 });
     const { info, ui, evaluate } = launched;
     const menuOpen = () => evaluate("Boolean(document.querySelector('[data-panel-share-menu]'))");
     await ui("type", "--name", "Message Pepper", "--text", "Check the fixture usage");

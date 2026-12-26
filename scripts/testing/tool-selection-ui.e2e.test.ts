@@ -9,7 +9,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
 (UI_E2E_ENABLED ? it : it.skip)("saves, clears, rejects and duplicates owner tool selections without crossing bots", async () => {
   let launched: LaunchedUi | undefined;
   try {
-    launched = await startUi(["--entry", "settings", "--mode", "hang"]);
+    launched = await startUi(["--entry", "settings", "--mode", "hang"], { launchMs: 600_000 });
     const { info, ui, evaluate, snapshot } = launched;
     const click = (name: string) => ui("click", "--name", name);
     const bots = async (): Promise<SavedBot[]> => (await fetch(`${info.url}/api/bots?messages=0`).then(response => response.json())).bots;

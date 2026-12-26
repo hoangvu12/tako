@@ -53,7 +53,7 @@ try {
     } }],
   });
   browser = await launchPlaywright();
-  const { page, errors } = await openPairedPage(browser, api, ui.previewUrl, 1000);
+  const { page, errors } = await openPairedPage(browser, api, ui.previewUrl, { height: 1000, label: "Whop fixture", before: () => { window.open = () => null; } });
   const row = page.locator('[data-app-tile="whop"]');
   const connected = (card: typeof row, name: string) => card.getByRole("button", { name: `Disconnect ${name}`, exact: true });
   const search = page.getByRole("searchbox");

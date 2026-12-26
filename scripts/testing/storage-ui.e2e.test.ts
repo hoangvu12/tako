@@ -20,7 +20,7 @@ function file(path: string, bytes: number): void {
 (UI_E2E_ENABLED ? it : it.skip)("shows each bot's files biggest first, cleans up one chat's folder and refuses the rest", async () => {
   let launched: LaunchedUi | undefined;
   try {
-    launched = await startUi([], { FAKE_CLAUDE_SCRIPT: JSON.stringify([{ text: "On it." }, { waitMs: 900_000 }, { text: "Done." }]) });
+    launched = await startUi([], { launchMs: 600_000, env: { FAKE_CLAUDE_SCRIPT: JSON.stringify([{ text: "On it." }, { waitMs: 900_000 }, { text: "Done." }]) } });
     const { info, ui, evaluate } = launched;
     const browser = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const request = async (method: string, path: string, body?: unknown) => {

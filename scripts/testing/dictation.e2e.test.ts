@@ -1,14 +1,13 @@
 import { afterAll, describe, expect, it } from "vite-plus/test";
 import { runControlTako } from "../control-tako.ts";
-import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
-
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 
 describe("dictation in the isolated real browser", () => {
   let launched: LaunchedUi | undefined;
   afterAll(async () => { await launched?.close(); });
 
   (UI_E2E_ENABLED ? it : it.skip)("writes the words into the message, faint until they settle, and sends them on Enter once the last ones are in", async () => {
-    launched = await startUi(["--entry", "dictation"]);
+    launched = await startUi(["--entry", "dictation"], { launchMs: 180_000 });
     const { info, ui, evaluate } = launched;
     const input = () => evaluate('document.querySelector("textarea")?.value');
     const faint = () => evaluate('document.querySelector("[data-dictation-loose]")?.textContent ?? null');
@@ -32,5 +31,5 @@ describe("dictation in the isolated real browser", () => {
     await evaluate('window.dictation.take().done("架空の一文目。 架空の二文目。"); true');
     await expect.poll(input).toBe("");
     await expect.poll(sent, { timeout: 20_000 }).toEqual(["架空の一文目。 架空の二文目。"]);
-  }, UI_LAUNCH_MS + 60_000);
+  }, 240_000);
 });

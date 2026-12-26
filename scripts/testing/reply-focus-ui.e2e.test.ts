@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_BROWSER_INSTALLED, type LaunchedUi } from "./launched-ui.ts";
 
 if (!UI_E2E_ENABLED) console.info("skipping reply focus UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
 
@@ -27,4 +27,4 @@ if (!UI_E2E_ENABLED) console.info("skipping reply focus UI e2e: set TAKO_UI_E2E=
   } finally {
     await launched?.close();
   }
-}, UI_LAUNCH_MS + 60_000);
+}, UI_BROWSER_INSTALLED ? 240_000 : 720_000);

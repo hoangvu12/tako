@@ -66,7 +66,7 @@ const CARD_TOOLS = [
       page = targets.find((target) => target.type === "page" && target.url.startsWith(`http://127.0.0.1:${uiPort}`));
       return Boolean(page);
     }, { timeout: 120_000, message: () => log.slice(-3000) }).toBe(true);
-    devtools = await connect(page!.webSocketDebuggerUrl);
+    devtools = await connect(page!.webSocketDebuggerUrl, { answerMs: null });
     const send = devtools.request;
     const evaluate = (expression: string) => evaluateWith(send, expression);
     await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);

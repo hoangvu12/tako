@@ -50,7 +50,7 @@ const COPY = `[data-code-plate] button[aria-label="Copy code"],[data-code-plate]
     preview = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__mobile-blocks.html", title: "Isolated mobile code blocks", logLevel: "warn" });
     // Any touch-emulation call, even one that turns it off, swaps the mouse pointer for the host's own, so the desktop pass
     // below runs before touch emulation is ever touched.
-    tab = await openChromeTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, [MOUSE_POINTER]);
+    tab = await openChromeTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, [MOUSE_POINTER], { openMs: 20_000, answerMs: 30_000, rejectOnClose: true });
     const { request, evaluate } = tab;
     const screenshot = async (name: string) => {
       const shot = await request("Page.captureScreenshot", { format: "png" });

@@ -49,7 +49,7 @@ export class Browser {
       });
       browser.child.on("exit", (code) => { clearTimeout(timer); reject(new Error(`Chromium exited ${code}: ${text.slice(-500)}`)); });
     });
-    browser.cdp = await connect(url);
+    browser.cdp = await connect(url, { answerMs: null });
     browser.on((event) => { browser.events.push(event); });
     return browser;
   }

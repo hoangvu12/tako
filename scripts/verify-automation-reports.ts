@@ -19,7 +19,7 @@ const evidence: unknown[] = [];
 const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url }, observe: (call) => { if (call.method !== "GET") evidence.push(call); } });
 const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
 const say = (line: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
-const until = <T>(check: () => T | Promise<T>, timeoutMs = 120_000) => untilFixture(fixture, check, timeoutMs);
+const until = <T>(check: () => T | Promise<T>, timeoutMs = 120_000) => untilFixture(fixture, check, timeoutMs, 250);
 let botId = "";
 let main = "";
 let routineId = "";

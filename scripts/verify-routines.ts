@@ -14,7 +14,7 @@ const api = fixtureApi(fixture.info.url, {
   headers: { origin: fixture.info.url },
   observe: (call) => { if (call.method !== "GET") evidence.push(call); },
 });
-const until = (check: () => boolean | Promise<boolean>) => untilFixture(fixture, check, 20_000);
+const until = (check: () => boolean | Promise<boolean>) => untilFixture(fixture, check, 20_000, 100);
 try {
   const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]);
   await control(["doctor"]);

@@ -5,7 +5,7 @@ import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-command-allowlist-ui.ts /path/to/fixture/ui.json");
-const { ui, evaluate, snapshot, poll, visible } = driveUi(handle);
+const { ui, evaluate, snapshot, poll, visible } = driveUi(handle, { pollMs: 15_000 });
 const click = (name: string) => ui("click", "--name", name);
 const type = (name: string, text: string) => ui("type", "--name", name, "--text", text);
 const press = (keys: string) => ui("press", "--keys", keys);

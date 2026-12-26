@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createInterface } from "node:readline";
 
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-
-export async function startCodexAppServer({ args = [], env, onStderr }) {
+export async function startCodexAppServer({ args = [], env, clientInfo, onSpawn, onStderr }) {
   const child = spawn(process.env.PROBE_CODEX ?? "codex", ["app-server", ...args], { env: { PATH: process.env.PATH, ...env }, stdio: ["pipe", "pipe", "pipe"] });
+  onSpawn(child);
   const pending = new Map();
   const seen = [];
   const waiters = [];
@@ -28,7 +28,17 @@ export async function startCodexAppServer({ args = [], env, onStderr }) {
     pending.set(id, { resolve, reject });
     send({ id, method, params });
   });
-  await rpc("initialize", { clientInfo: { name: "tako", title: "Tako", version: "fixture" } });
+  const stop = async () => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    child.kill("SIGTERM");
+    await once(child, "exit");
+  };
+  try {
+    await rpc("initialize", { clientInfo });
+  } catch (error) {
+    await stop();
+    throw error;
+  }
   send({ method: "initialized" });
   return {
     rpc,
@@ -36,6 +46,6 @@ export async function startCodexAppServer({ args = [], env, onStderr }) {
       const at = seen.findIndex((message) => message.method === method);
       return at === -1 ? new Promise((resolve) => { waiters.push({ method, resolve }); }) : Promise.resolve(seen.splice(at, 1)[0]);
     },
-    stop: () => waitForExit(child, { signal: "SIGTERM" }),
+    stop,
   };
 }

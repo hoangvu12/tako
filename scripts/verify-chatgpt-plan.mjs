@@ -12,20 +12,25 @@ const home = join(root, "home");
 const cwd = join(root, "workspace");
 mkdirSync(home); mkdirSync(cwd);
 const token = "synthetic-chatgpt-plan-token";
-const responses = await startFakeResponses((_body, n) => messageItem("Synthetic plan reply.", n));
+const responses = await startFakeResponses((_body, n) => messageItem("Synthetic plan reply.", n), {
+  isTurn: (req) => req.url === "/v1/responses",
+  answerOther: (res) => res.writeHead(404).end(),
+});
 const { captures } = responses;
-let codex;
+let child, codex;
 let stderr = "";
 const start = () => startCodexAppServer({
   args: [...chatgptPlanCodexArgs(), "-c", `model_providers.openai_chatgpt_plan.base_url=${JSON.stringify(responses.url)}`],
   env: { HOME: home, CODEX_HOME: home, TAKO_CHATGPT_TOKEN: token },
+  clientInfo: { name: "tako", title: "Tako", version: "fixture" },
+  onSpawn: (started) => { child = started; },
   onStderr: (chunk) => { stderr = (stderr + chunk).slice(-8000); },
 });
 async function turn(threadId) {
   await codex.rpc("turn/start", { threadId, input: [{ type: "text", text: "Reply with the fixture greeting." }] });
   assert.equal((await codex.takeNextEvent("turn/completed")).params.turn.status, "completed");
 }
-const timeout = setTimeout(() => { console.error("Native plan fixture timed out", root, stderr); process.exitCode = 1; void codex?.stop(); void responses.close(); }, 45_000);
+const timeout = setTimeout(() => { child?.kill("SIGKILL"); console.error("Native plan fixture timed out", root, stderr); process.exitCode = 1; void responses.close(); }, 45_000);
 try {
   codex = await start();
   const selection = { model: "gpt-6.1-sol", modelProvider: "openai_chatgpt_plan", cwd, approvalPolicy: "never", sandbox: "read-only" };
