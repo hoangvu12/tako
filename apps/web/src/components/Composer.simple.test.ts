@@ -7,7 +7,8 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
-import { currentCall, endCall } from "@/lib/call";
+import { currentCall } from "@/lib/call";
+import { currentLink } from "@/lib/call/link";
 import { restoreComposerDraft } from "@/lib/drafts";
 import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
 
@@ -29,9 +30,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 
 import { Composer, SEND_HOLD_MAX_MS } from "./Composer";
-
-// these cover live calls, which ship behind a switch that is off
-vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 
 const bot: Bot = {
   id: "atlas", threadId: "atlas-thread", name: "Atlas", title: "", description: "",
@@ -83,28 +81,26 @@ afterEach(() => {
 
 describe("the Simple composer in a bot chat", () => {
   it("starts a call with the bot from its round button, which is then off until the call ends", () => {
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
+    vi.stubGlobal("fetch", () => new Promise<Response>(() => {}));
+    render({ bot });
     try {
-      render({ bot });
       click(callButton());
       expect(currentCall()).toBe("atlas");
       expect(container.querySelector<HTMLButtonElement>('button[aria-label="On a call"]')?.disabled).toBe(true);
       expect(container.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]')?.disabled).toBe(true);
     } finally {
-      flushSync(() => endCall("atlas"));
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
+      flushSync(() => { currentLink()?.hangUp(); });
     }
+    expect(callButton()?.disabled).toBe(false);
   });
 
   it("with calls off, offers no call and keeps the microphone", () => {
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     try {
       render({ bot });
       expect(callButton()).toBeNull();
       expect(container.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]')?.disabled).toBe(false);
     } finally {
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
       vi.stubEnv("VITE_TAKO_VOICE_CALL", "");
     }
   });

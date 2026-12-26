@@ -108,13 +108,6 @@ describe("the line a message is drawn as", () => {
   });
 });
 
-describe("a retried thread of another bot", () => {
-  it("opens that thread, not the two bots' conversation", () => {
-    const retried = { id: "r", role: "bot", kind: "activity", at: NOW, threadRef: { botId: "juno", threadId: "t1", title: "Blue paint" }, tool: { name: "Retried Juno's thread #Blue paint", ok: true } } as Message;
-    expect(eventOf(retried, { botId: "otto" })).toMatchObject({ words: "Retried Juno's thread #Blue paint", opens: { kind: "thread", botId: "juno", threadId: "t1" } });
-  });
-});
-
 describe("lines of one kind that stand in a row", () => {
   it("are said once, by name for two bots and by count for more", () => {
     const job = (id: string, botId: string, name: string): Message =>

@@ -42,6 +42,7 @@ describe("a phone learning where its place is now", () => {
     save.mockClear();
     await learnRoutes(record([oldWifi]), onWifi, save, (async () => new Response("{}", { status: 404 })) as typeof fetch);
     await learnRoutes(record([oldWifi]), onWifi, save, (async () => { throw new TypeError("offline"); }) as typeof fetch);
+    await learnRoutes(record([oldWifi]), { ...onWifi, asleep: true }, save, (async () => new Response(JSON.stringify(answer))) as typeof fetch);
     expect(save).not.toHaveBeenCalled();
   });
 });

@@ -20,7 +20,7 @@ import { TranscriptCardSlot } from "./TranscriptCardSlot";
 import { WorkingMascot } from "./WorkingMascot";
 import { BrowserPartLine } from "./BrowserPartLine";
 import { browserPartFor } from "@/lib/browser-part";
-import { advancedFeature, liveCallEnabled, voiceCallsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
+import { advancedFeature, showToolCallsEnabled } from "@/lib/feature-flags";
 import { threadParent } from "@/lib/child-threads";
 import { peerLine } from "@/lib/peer-message";
 import { lineBackAfterReplyMs, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "@/lib/turn-tail";
@@ -55,8 +55,7 @@ import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThre
 import { LiveConnectionStrip } from "./LiveConnectionStrip";
 import { ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests } from "@/lib/chat-find";
-import { CallOverlay } from "./CallView";
-import { CallElsewhere, CallInName, CallOnMessageBox } from "./voice/call/places";
+import { CallElsewhere, CallOnMessageBox } from "./voice/call/places";
 import { effectivePlace } from "@/lib/place";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -449,9 +448,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
     <ThreadLinkContext value={threadLink}>
     <PictureMarking bot={bot} canWrite={canWrite && !bot.awaitingThreadSnapshot}>
     <main ref={root} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
-      {!besideTheChat && (liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
-      {/* z-[25]: below the CallOverlay (z-30). */}
       <GlassBar edge="top" fade className="z-[25]">
       {!besideTheChat && <div
         {...headerDragProps}
@@ -464,13 +461,11 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div data-chathead-row className={cn("relative items-center justify-between", phone ? "flex gap-2" : HEAD_COLUMNS)}>
         <FrameReadout />
         <div data-chathead-identity className={cn("flex min-w-0 items-center gap-2", phone ? "flex-1 justify-center" : "col-start-2 justify-self-center")} style={headerNoDragStyle}>
-          <CallInName bot={bot}>
-            <ChatHeadPill
-              bot={bot}
-              avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
-              onToggle={botPanel.toggle}
-            />
-          </CallInName>
+          <ChatHeadPill
+            bot={bot}
+            avatar={{ state: "idle", motion: mascotMotion?.kind ?? "none", motionKey: mascotMotion?.nonce ?? 0, animated: false }}
+            onToggle={botPanel.toggle}
+          />
           <ParentThreadShortcut bot={bot} />
           <span role="status" className="sr-only" data-chathead-status>{bot.busy ? t("sidebar.preview.working") : ""}</span>
         </div>
@@ -629,7 +624,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {!besideTheChat && <CallOnMessageBox bot={bot} />}
+      {!besideTheChat && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} messages={messages} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (

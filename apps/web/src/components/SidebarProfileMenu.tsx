@@ -177,7 +177,7 @@ export function useServerUpdateItem(): UpdateEntry {
   };
 }
 
-function useConnectPhoneEntry(menuOpen: boolean): ConnectPhoneEntry | null {
+function useConnectPhoneEntry(): ConnectPhoneEntry | null {
   const target = currentPhonePairingTarget();
   const offered = phoneAppEnabled();
   const [access, setAccess] = useState<PhonePairingAccess | null>(null);
@@ -190,7 +190,7 @@ function useConnectPhoneEntry(menuOpen: boolean): ConnectPhoneEntry | null {
     return () => {
       alive = false;
     };
-  }, [offered, target, menuOpen]);
+  }, [offered, target]);
   return offered ? connectPhoneEntry(target, access) : null;
 }
 
@@ -323,8 +323,7 @@ export function SidebarProfileMenu({ simple: account, named = false, nameHidden 
   const { state, dispatch } = useStore();
   const simple = account !== undefined;
   const phoneConnected = useSidebarPhoneConnected();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const connectPhone = useConnectPhoneEntry(menuOpen);
+  const connectPhone = useConnectPhoneEntry();
   const update = useServerUpdateItem();
   const [aboutOpen, setAboutOpen] = useState(false);
   const [phoneAppOpen, setPhoneAppOpen] = useState(false);
@@ -382,7 +381,6 @@ export function SidebarProfileMenu({ simple: account, named = false, nameHidden 
   return (
     <>
       <SidebarPopoverMenu
-        onOpenChange={setMenuOpen}
         items={items}
         grok={simple}
         ariaLabel={name}

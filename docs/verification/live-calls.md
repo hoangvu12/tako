@@ -35,8 +35,17 @@ Both whole-server tests are POSIX-only: their fakes are shebang scripts.
 ## The page
 
 ```sh
-pnpm exec vp test run apps/web/src/components/LiveCallBar.dom.test.ts apps/web/src/lib/call-record.test.ts apps/web/src/components/ChatView.via-call.test.ts
+pnpm exec vp test run apps/web/src/components/voice/call/call.dom.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts
 ```
+
+```sh
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/call-bar.e2e.test.ts --maxWorkers=1
+```
+
+The bar on the message box in the whole app, in headless Chrome with a real mouse and wheel and a
+stand-in call: what was said can be scrolled back and follows the newest line again from the
+bottom, and from hang-up to the call's line in the chat the bar fades where it is and the last
+message moves once, with its position read on every frame.
 
 ## Sound, in Google Chrome
 
@@ -44,7 +53,7 @@ pnpm exec vp test run apps/web/src/components/LiveCallBar.dom.test.ts apps/web/s
 node --experimental-strip-types scripts/voice-call-check.ts
 ```
 
-Builds the page with calls on, opens it in headless Chrome with a recording as its
+Builds the page, opens it in headless Chrome with a recording as its
 microphone (spoken by `espeak-ng`, or `--recording FILE.wav`), and holds one call of
 about a minute: a greeting, a job for the bot, a question while it works whose answer
 ends just before the person speaks again, a long story, and the job's result. Two seconds
@@ -54,8 +63,8 @@ each message came and fails when the voice is audible more than 200 ms after the
 said stop, a voice is stopped after its end, or what left the speaker does not fit the
 milliseconds the page says were heard, give or take 100. Those count all the sound that
 played, the near silence around speech too.
-`--ui DIR` takes a page already built with `VITE_TAKO_LIVE_CALL=1`, and
-`--service deepgram|gemini|elevenlabs` picks the service (Deepgram without it).
+`--ui DIR` takes a page that is already built, and `--service deepgram|gemini|elevenlabs`
+picks the service (Deepgram without it).
 
 ```sh
 node --experimental-strip-types scripts/voice-sound-check.ts
@@ -85,8 +94,8 @@ agent named Tako, and fails with the agent's id when one is left.
 ## By hand
 
 ```sh
-# terminal 1: a server and a page with calls on
-VITE_TAKO_LIVE_CALL=1 node --experimental-strip-types scripts/control-tako.ts ui launch
+# terminal 1: a server and a page
+node --experimental-strip-types scripts/control-tako.ts ui launch
 ```
 
 Without a key, pressing the call button says nothing is set up, with a way to the keys. With

@@ -213,7 +213,6 @@ export class CallController {
       throw new CallTroubleError("service");
     }
     call.line = line;
-    call.wentLive = service.sound === "direct";
     call.state.status = "live";
     call.state.startedAt = this.now();
     this.touch(call);
