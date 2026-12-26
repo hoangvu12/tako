@@ -52,3 +52,14 @@ export function generalForPrompt(raw: string, budget = GENERAL_LOAD_CHARS): { te
   const drop = new Set(omitted.map((entry) => entry.line));
   return { text: text.split("\n").filter((_, index) => !drop.has(index)).join("\n"), omitted };
 }
+
+export type HistoryReason = "duplicate" | "replaced" | "trimmed";
+
+export interface HistoryEntry {
+  id: string;
+  line: string;
+  fact: string;
+  reason: HistoryReason;
+  by?: string;
+  at: number;
+}
