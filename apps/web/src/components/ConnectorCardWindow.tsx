@@ -1,4 +1,6 @@
+import { appPlace, pathInWords } from "../../../../packages/shared/app-places";
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import { Icon, type IconName } from "./Icon";
 import { ServiceTile, type TileArt } from "./ServiceIcon";
 import { GrokDialog, mdPrimaryCls } from "./ui/GrokDialog";
@@ -15,6 +17,10 @@ const PROMISES: Array<[IconName, "connectors.window.password" | "connectors.wind
 
 export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt; onContinue: () => void; onClose: () => void }) {
   const name = app.label;
+  const apps = appPlace("connect-apps");
+  const whereToManage = phoneApp() && apps.phonePath
+    ? t("connectors.window.managePhone", { place: pathInWords(apps, apps.phonePath, t, "") })
+    : t("connectors.window.manage", { place: pathInWords(apps, apps.path, t, "") });
   return (
     <GrokDialog
       width={400}
@@ -38,7 +44,7 @@ export function ConnectorCardWindow({ app, onContinue, onClose }: { app: TileArt
           </li>
         ))}
       </ul>
-      <p className="m-0 mt-4 text-center text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56] text-pretty">{t("connectors.window.manage")}</p>
+      <p className="m-0 mt-4 text-center text-[12px] leading-4 tracking-[0.01em] text-ink/[0.56] text-pretty">{whereToManage}</p>
       <button type="button" data-autofocus onClick={onContinue} className={cn(mdPrimaryCls, "mb-2 mt-4 w-full text-[14px] font-medium leading-5")}>{t("connectors.action.continue")}</button>
     </GrokDialog>
   );
