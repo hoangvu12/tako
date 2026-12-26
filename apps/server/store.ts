@@ -18,7 +18,7 @@ import { moveToTheOpenBrowser } from "./own-chrome-removal.ts";
 import * as mdb from "./message-db.ts";
 import { pruneScreenFrames } from "./screen-frames.ts";
 import { truncateLeaf } from "./truncate-branch.ts";
-import { forgetBotMemoryJournal, journalFile, rotatedJournalFile } from "./memory-journal.ts";
+import { forgetBotMemoryJournal, journalFile } from "./memory-journal.ts";
 import { botScope, forgetLibrary } from "./memory-library.ts";
 import { runCommand, type Command } from "./commands.ts";
 import { workspaceDir } from "./workspace.ts";
@@ -1085,7 +1085,6 @@ export class Store {
     } catch {}
     try {
       rmSync(journalFile(id), { force: true });
-      rmSync(rotatedJournalFile(id), { force: true });
     } catch {}
     mdb.deleteBotMemoryFiles(id);
     deleteBotTrackedTasks(id);

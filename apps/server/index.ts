@@ -97,8 +97,6 @@ import { createConnectedReads } from "./connected-reads.ts";
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot } from "./default-bot.ts";
 import { recallThreadIds } from "./recall.ts";
 import { aboutOwner } from "./memory-facts.ts";
-import { migrateMemory, repairBotWrittenLines } from "./memory-migrate.ts";
-import { keepLegacyWaitingImports } from "./import-distill.ts";
 import { ownersOwnAsk, personsOwnWords, readOutsideContent, saidByPerson, type WriteTrust } from "./memory-trust.ts"; import { skillAppliesNow, skillTrustWarnings } from "./skill-write-trust.ts";
 import { computerFailuresToResolve, RESOLVE_SCAN } from "./computer-failure-resolution.ts";
 import { takesTurnClock, withTurnClock } from "./turn-clock.ts";
@@ -11396,14 +11394,6 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   limitClock.start(); limitHold.start(); deviceMoves.start(); emailCards.start();
   const sweepScratch = () => sweepScratchFolders({ conversationExists: (botId, threadId) => Boolean(store.taskByThread(botId, threadId)) });
   sweepScratch(); setInterval(sweepScratch, 24 * 60 * 60_000).unref();
-  try {
-    const migrated = migrateMemory(DATA_DIR, { botIds: store.bots.map((bot) => bot.id), aboutMe: cfg.profile?.aboutMe ?? "" });
-    if (migrated) console.log(`memory: fact store built from ${migrated.lines} lines in ${migrated.files} files (${migrated.facts} facts); the files as they were are kept in ${migrated.backup}`);
-  } catch (error) {
-    console.warn(`memory: could not build the fact store now; recall builds it as it goes: ${(error as Error).message}`);
-  }
-  try { keepLegacyWaitingImports(DATA_DIR, (id) => store.bots.some((bot) => bot.id === id)); } catch (error) { console.warn(`memory: could not keep the imported notes still waiting: ${(error as Error).message}`); }
-  try { repairBotWrittenLines(DATA_DIR); } catch (error) { console.warn(`memory: could not label the lines bots wrote themselves: ${(error as Error).message}`); }
   try {
     const imported = importLegacyMemory({ dataDir: DATA_DIR, layers: store.bots.map((bot) => bot.id), today: memoryDate(),
       profile: { owner: aboutOwner(), aboutMe: { read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); } }, writerByName: (name) => store.bots.find((bot) => bot.name === name)?.id } });
