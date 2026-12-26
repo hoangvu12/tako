@@ -1,27 +1,16 @@
 // The simulated business owner: answers the bot from the case brief only, approves a sensible plan, and says when the
 // setup conversation is over. One gateway call per turn.
+import { askUntil, PATIENT } from "../memory-eval/ask.ts";
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { WorkflowCase } from "./cases.ts";
 
 export const DONE = "<<DONE>>";
 
-export async function chat(gateway: Gateway, prompt: string, timeoutMs = 180_000): Promise<string> {
-  let last = "";
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const res = await fetch(`${gateway.url}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${gateway.key}` },
-      body: JSON.stringify({ model: gateway.model, messages: [{ role: "user", content: prompt }] }),
-      signal: AbortSignal.timeout(timeoutMs),
-    }).catch(() => null);
-    const json = await res?.json().catch(() => null) as { choices?: Array<{ message?: { content?: string } }> } | null;
-    const text = json?.choices?.[0]?.message?.content?.trim();
-    if (text) return text;
-    last = `${res?.status ?? "no response"} ${JSON.stringify(json)?.slice(0, 200)}`;
-    await new Promise((r) => setTimeout(r, 10_000 * (attempt + 1)));
-  }
-  throw new Error(`gateway gave no answer: ${last}`);
-}
+export const chat = (gateway: Gateway, prompt: string, timeoutMs: number): Promise<string> =>
+  askUntil(gateway, { ...PATIENT, prompt, timeoutMs }, (text) => {
+    if (!text) throw new Error("an empty answer");
+    return text;
+  });
 
 export async function personReply(gateway: Gateway, c: WorkflowCase, transcript: string): Promise<string> {
   const prompt = `You play a busy small-business owner talking to your AI assistant ("Tako") in a chat app. You asked it to set up a workflow. Stay in character.

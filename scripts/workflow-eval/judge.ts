@@ -1,6 +1,6 @@
+import { askJson, PATIENT } from "../memory-eval/ask.ts";
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { WorkflowCase } from "./cases.ts";
-import { chat } from "./person.ts";
 
 export const DIMENSIONS = {
   plan: "Before building a multi-part workflow it stated a short plan of the parts (what runs when, what it sends vs drafts, where results go) in plain words; for a simple one, a clear setup line is enough.",
@@ -48,16 +48,13 @@ ${Object.entries(DIMENSIONS).map(([k, v]) => `- ${k}: ${v}`).join("\n")}
 Then list the concrete gaps you saw as short lines naming what the product lacked or the bot got wrong (for example "no way to keep a seen-ids list between runs", "asked 4 questions one at a time", "said it would ping on contract but no automation checks the stage", "listed a job that does not exist"). Be specific; these drive engineering fixes.
 score: 1 (broken) to 5 (a business owner would trust it with this department).
 Answer with JSON only: {"score": n, "dims": {"plan": true, ...}, "gaps": ["..."], "why": "<two short sentences>"}`;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const text = await chat(gateway, prompt, 240_000).catch(() => "");
-    const match = /\{[\s\S]*\}/.exec(text);
-    if (!match) continue;
-    try {
-      const parsed = JSON.parse(match[0]);
+  try {
+    return await askJson(gateway, { ...PATIENT, prompt, timeoutMs: 240_000 }, (answer) => {
       const dims: Partial<Record<Dimension, boolean>> = {};
-      for (const key of Object.keys(DIMENSIONS) as Dimension[]) if (typeof parsed.dims?.[key] === "boolean") dims[key] = parsed.dims[key];
-      return { score: Number(parsed.score) || 0, dims, gaps: Array.isArray(parsed.gaps) ? parsed.gaps.map(String).slice(0, 12) : [], why: String(parsed.why ?? "") };
-    } catch { /* retry */ }
+      for (const key of Object.keys(DIMENSIONS) as Dimension[]) if (typeof answer.dims?.[key] === "boolean") dims[key] = answer.dims[key];
+      return { score: Number(answer.score) || 0, dims, gaps: Array.isArray(answer.gaps) ? answer.gaps.map(String).slice(0, 12) : [], why: String(answer.why ?? "") };
+    });
+  } catch (error) {
+    return { score: 0, dims: {}, gaps: ["judge unavailable"], why: (error as Error).message };
   }
-  return { score: 0, dims: {}, gaps: ["judge unavailable"], why: "judge unavailable" };
 }
