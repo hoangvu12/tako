@@ -37,10 +37,18 @@ export function registerDockRider(part: HTMLElement, heightBefore: number, timin
   return () => { riders.delete(part); };
 }
 
+export function setDockRiderTiming(part: HTMLElement, timing: SpringTiming): void {
+  const rider = riders.get(part);
+  if (rider) rider.timing = timing;
+}
+
 function rideTranscript(view: HTMLElement, movedPx: number, timing: SpringTiming): void {
   const rows = view.querySelector<HTMLElement>(`[${DOCK_PAD_ATTR}]`), clip = rows?.parentElement;
   const ride = rows && rideFrom(rows, "y", movedPx, timing);
   if (!ride || !clip) return;
+  for (const begunThisFrame of rows.getAnimations()) {
+    if (begunThisFrame.playState === "running" && begunThisFrame.startTime === null) begunThisFrame.startTime = ride.startTime;
+  }
   clip.style.overflowY = "clip";
   ride.addEventListener("finish", () => {
     if (rows.getAnimations().length === 0) clip.style.overflowY = "";

@@ -632,7 +632,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {!besideTheChat && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} />}
+      {!besideTheChat && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} messages={messages} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (

@@ -44,7 +44,7 @@ function chat(open: Bot, { liveCall = null as LiveCallState | null, sideOpen = f
   const children: ReactNode = [
     createElement(CallInName, { key: "name", bot: open, children: createElement("button", { "data-chathead-pill": "" }, open.name) }),
     createElement(CallElsewhere, { key: "elsewhere", bot: open }),
-    createElement(CallOnMessageBox, { key: "box", bot: open }),
+    createElement(CallOnMessageBox, { key: "box", bot: open, messages: [] }),
     createElement(CallButton, { key: "call", bot: open }),
   ];
   flushSync(() => root.render(createElement(BotEditorStore, { value, children })));

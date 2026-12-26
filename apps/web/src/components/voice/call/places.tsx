@@ -1,20 +1,21 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { FOLLOW } from "@/hooks/use-arrival-flow";
 import { useCall, type CallView } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
-import { registerDockRider } from "@/lib/composer-dock";
+import { registerDockRider, setDockRiderTiming } from "@/lib/composer-dock";
 import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
-import { openThread, useStore, type Bot } from "@/state/store";
+import { openThread, useStore, type Bot, type Message } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
 import { Icon } from "../../Icon";
 import { useMotionReduced } from "../../ui/SheetMotion";
 import { botColorOf, CallBar, CallFace } from "./CallBar";
 import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "./CallNotice";
 import { CallShape, ONTO_MESSAGE_BOX, shapeOf, type CallSeat, type Shape } from "./morph";
-import { useCallClock, useCallPlace, useShownCall } from "./shown-call";
+import { useAwaitedLine, useCallClock, useCallPlace, useShownCall } from "./shown-call";
 import "./call.css";
 
 function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallView; bubbleStyle?: CSSProperties; seat: Exclude<CallSeat, "pill">; foldingAway: boolean; nameShape?: () => Shape | null; className?: string; style?: CSSProperties }) {
@@ -72,11 +73,13 @@ function useMessageBoxSpan(slot: RefObject<HTMLDivElement | null>, watching: boo
   return span;
 }
 
-export function CallOnMessageBox({ bot, bubbleStyle }: { bot: Bot; bubbleStyle?: CSSProperties }) {
+export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bubbleStyle?: CSSProperties; messages: readonly Message[] }) {
   const slot = useRef<HTMLDivElement>(null);
   const shown = useShownCall();
   const place = useCallPlace(bot, shown?.call);
   const docked = shown && place === "message-box" ? shown : null;
+  const onCall = docked !== null && !docked.foldingAway;
+  const awaitsLine = useAwaitedLine(docked, messages);
   const span = useMessageBoxSpan(slot, shown !== null && place !== "elsewhere");
   const reduced = useMotionReduced();
   useLayoutEffect(() => {
@@ -84,11 +87,14 @@ export function CallOnMessageBox({ bot, bubbleStyle }: { bot: Bot; bubbleStyle?:
     if (!room || reduced) return;
     return registerDockRider(room, room.offsetHeight, ONTO_MESSAGE_BOX);
   }, [reduced]);
+  useLayoutEffect(() => {
+    if (slot.current) setDockRiderTiming(slot.current, onCall ? ONTO_MESSAGE_BOX : FOLLOW);
+  }, [onCall]);
   if (!liveCallEnabled()) return null;
   return (
     <>
-      <div ref={slot} data-call-dock-slot="" data-open={docked && !docked.foldingAway ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
-        {docked && <CallHere bot={bot} call={docked.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={docked.foldingAway} className="absolute top-0 z-10 h-[52px]" style={span ?? { left: 20, right: 20 }} />}
+      <div ref={slot} data-call-dock-slot="" data-open={onCall || awaitsLine ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
+        {docked && <CallHere bot={bot} call={docked.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={docked.foldingAway} className="absolute bottom-2 z-10 h-[52px]" style={span ?? { left: 20, right: 20 }} />}
       </div>
       {shown && place === "over-picture" && createPortal(
         <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,

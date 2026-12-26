@@ -38,6 +38,15 @@ Both whole-server tests are POSIX-only: their fakes are shebang scripts.
 pnpm exec vp test run apps/web/src/components/voice/call/call.dom.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts
 ```
 
+```sh
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/call-bar.e2e.test.ts --maxWorkers=1
+```
+
+The bar on the message box in the whole app, in headless Chrome with a real mouse and wheel and a
+stand-in call: what was said can be scrolled back and follows the newest line again from the
+bottom, and from hang-up to the call's line in the chat the bar fades where it is and the last
+message moves once, with its position read on every frame.
+
 ## Sound, in Google Chrome
 
 ```sh

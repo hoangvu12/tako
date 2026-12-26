@@ -598,7 +598,7 @@ export const MessagesList = memo(function MessagesList({
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
             case "call":
-              return m.call ? <CallRecordRow message={m} botName={botName} threadId={threadId} bubbleStyle={bubbleStyle} /> : null;
+              return m.call ? <CallRecordRow message={m} botName={botName} threadId={threadId} bubbleStyle={bubbleStyle} isArriving={m.at > openedAt} /> : null;
             case "activity": {
               return <ActivityChip message={m} place={place} />;
             }

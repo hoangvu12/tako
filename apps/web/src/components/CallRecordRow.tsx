@@ -11,13 +11,15 @@ import "./voice/call/call.css";
 
 type Words = "loading" | "failed" | readonly CallTurn[];
 
-export function CallRecordRow({ message, botName, threadId, bubbleStyle }: {
+export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriving = false }: {
   message: Message;
   botName: string;
   threadId: string;
   bubbleStyle?: CSSProperties;
+  isArriving?: boolean;
 }) {
   const [stage, setStage] = useState<"line" | "opening" | "open" | "closing">("line");
+  const [wasOpened, setWasOpened] = useState(false);
   const [words, setWords] = useState<Words>("loading");
   const call = message.call;
   const callId = call?.callId;
@@ -52,10 +54,14 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle }: {
       <button
         type="button"
         data-testid="call-record"
+        data-arrival={isArriving && !wasOpened ? "start" : undefined}
         aria-expanded={false}
         aria-label={t("chat.callRecord.open", { title })}
         title={new Date(call.endedAt).toLocaleString()}
-        onClick={() => setStage(reducedMotion() ? "open" : "opening")}
+        onClick={() => {
+          setWasOpened(true);
+          setStage(reducedMotion() ? "open" : "opening");
+        }}
         className="mx-auto flex h-[34px] w-fit max-w-[90%] items-center gap-2 rounded-2xl bg-panel pl-3.5 pr-3 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         {head}

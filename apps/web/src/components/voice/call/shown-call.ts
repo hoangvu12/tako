@@ -1,8 +1,8 @@
-import { useEffect, useReducer, useRef, useSyncExternalStore } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
 
 import { useBotPanel } from "@/hooks/use-bot-panel";
 import { useCall, type CallView } from "@/lib/call/link";
-import type { Bot } from "@/state/store";
+import type { Bot, Message } from "@/state/store";
 import { formatCallDuration } from "../../../../../../packages/shared/live-call";
 import { FOLD_MS } from "./morph";
 
@@ -26,6 +26,22 @@ export function useShownCall(): ShownCall | null {
   }, [live]);
   const call = live ?? last.current;
   return call ? { call, foldingAway: !live } : null;
+}
+
+const LINE_WAIT_MS = 1_000;
+
+export function useAwaitedLine(shown: ShownCall | null, messages: readonly Message[]): boolean {
+  const [waitedOut, setWaitedOut] = useState<string>();
+  const ended = useRef<string>(undefined);
+  if (shown) ended.current = shown.foldingAway && shown.call.startedAt !== undefined ? shown.call.callId : undefined;
+  const callId = ended.current;
+  const awaited = callId !== undefined && callId !== waitedOut && !messages.findLast((message) => message.call?.callId === callId) ? callId : undefined;
+  useEffect(() => {
+    if (awaited === undefined) return;
+    const timer = setTimeout(() => setWaitedOut(awaited), LINE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [awaited]);
+  return awaited !== undefined;
 }
 
 export type CallPlace = "name" | "message-box" | "over-picture" | "elsewhere";
