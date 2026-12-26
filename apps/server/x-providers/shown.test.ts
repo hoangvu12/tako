@@ -68,7 +68,7 @@ describe("a post as its card shows it", () => {
     });
     expect(post?.counts).not.toHaveProperty("reposts");
     expect(post?.counts).not.toHaveProperty("views");
-    expect(asked).toHaveLength(2);
+    expect(asked.slice(2)).toEqual([`${MIRROR_URL}/harrowbayferry/status/2136000000000000002`]);
   });
 
   it("reads the face and the business mark from x.com's own page", async () => {

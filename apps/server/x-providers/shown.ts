@@ -173,8 +173,7 @@ const postFromOembed: PostReader = async ({ id, handle }, get) => {
 };
 
 /** api.fxtwitter.com is FxEmbed's public mirror of X, run by volunteers: {user} for an account, {tweet} for a post,
- * times in seconds, a 404 or a 5xx on its bad days (seen December 2026). Whatever it gives that is not the account
- * or post asked for counts as nothing. */
+ * times in seconds, and on its bad days a 404 "User not found" for an account that exists, or a 5xx (seen December 2026). */
 export const MIRROR_URL = "https://api.fxtwitter.com";
 const MIRROR_PAGE = "https://fxtwitter.com";
 const VIEWS_WITHIN_MS = 2_500;
@@ -232,12 +231,11 @@ const postFromMirror: PostReader = async (ref, get, readAt) => {
   });
 };
 
-/** The post as X gave it, with the mirror's view count when the mirror answers in what is left of the time a card may take. */
 async function fillViewsFromMirror(post: XPost, id: string, get: XGet, readAt: number, spentMs: number): Promise<XPost> {
   const withinMs = Math.min(VIEWS_WITHIN_MS, A_CARD_MAY_TAKE_MS - spentMs);
   if (withinMs <= 0) return post;
   let giveUp: NodeJS.Timeout | undefined;
-  const tooLate = new Promise<undefined>((resolve) => { giveUp = setTimeout(resolve, withinMs); });
+  const tooLate = new Promise<undefined>((resolve) => { giveUp = setTimeout(() => resolve(undefined), withinMs); });
   const tweet = await Promise.race([mirrorPost({ id, handle: post.author.handle }, get).catch(() => undefined), tooLate]).finally(() => clearTimeout(giveUp));
   const views = tweet && firstCount(tweet.views);
   if (views === undefined) return post;

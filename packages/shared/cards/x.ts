@@ -29,8 +29,6 @@ export interface XPostCounts {
   reposts?: number;
   likes?: number;
   views?: number;
-  /** Where views was read, when that is not the source of the other counts. */
-  viewsSource?: Source;
 }
 export interface XProfileCounts { following?: number; followers?: number }
 
@@ -46,7 +44,8 @@ export interface XPost {
   photos?: XPhoto[];
   quoted?: XQuotedPost;
   linkBox?: XLinkBox;
-  counts?: Sourced<XPostCounts>;
+  /** viewsSource is where views was read, when that is not the source of the other counts. */
+  counts?: Sourced<XPostCounts> & { viewsSource?: Source };
 }
 
 export interface XProfile {
