@@ -32,7 +32,7 @@ it("makes Tako a new install's first bot, never deleted, hidden by its switch, w
 
     const refused = await api("DELETE", `/api/bots/${milo.id}`);
     expect(refused.status).toBe(409);
-    expect(refused.body.error).toBe(`${milo.name} is your Chief of Staff. Make another bot the Chief of Staff first.`);
+    expect(refused.body.error).toBe(`${milo.name} is your main bot. Replace it with a different bot first, then delete it.`);
     expect((await api("PATCH", `/api/bots/${milo.id}`, { hidden: true })).status).toBe(400);
     expect((await api("PATCH", `/api/bots/${milo.id}`, { sidebarHidden: true })).status).toBe(200);
     expect((await bots()).find((bot) => bot.id === milo.id)?.sidebarHidden).toBe(true);
@@ -60,6 +60,7 @@ it("makes Tako a new install's first bot, never deleted, hidden by its switch, w
     expect(after.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([clive.id]);
     expect(after.filter((bot) => bot.defaultBot).map((bot) => bot.id)).toEqual([milo.id]);
     await control(["interrupt", "--bot", milo.id]);
+    expect((await api("PUT", "/api/main-bot", { botId: clive.id })).status).toBe(200);
     await expect.poll(async () => (await api("DELETE", `/api/bots/${milo.id}`)).status, { timeout: 20_000 }).toBe(200);
     expect((await bots()).some((bot) => bot.id === milo.id || bot.defaultBot)).toBe(false);
   } finally {
