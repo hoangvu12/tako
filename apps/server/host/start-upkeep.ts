@@ -1,11 +1,9 @@
 import { cleanupStaleAttachmentPartials } from "../attachments.ts";
-import { pruneRetiredFacts } from "../memory-facts.ts";
 import type { BotRecord } from "../store.ts";
 import { trimThreadLogs } from "../thread-log-rotation.ts";
 import { sweepThreadEventLogs } from "../thread-retention.ts";
 
 export const DAILY_SWEEP_MS = 24 * 60 * 60 * 1000;
-export const RETIRED_FACTS_KEEP_MS = 180 * 24 * 60 * 60_000;
 
 export interface StartUpkeepDeps {
   bots: () => ReadonlyArray<Pick<BotRecord, "id" | "tasks">>;
@@ -18,14 +16,6 @@ export interface StartUpkeepDeps {
 }
 
 const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
-
-function pruneForgottenFacts(): void {
-  try {
-    pruneRetiredFacts(RETIRED_FACTS_KEEP_MS);
-  } catch (error) {
-    console.warn(`memory: could not prune forgotten facts: ${reason(error)}`);
-  }
-}
 
 export function startUpkeep(deps: StartUpkeepDeps): void {
   const sweepLogsNow = () => {
@@ -61,11 +51,9 @@ export function startUpkeep(deps: StartUpkeepDeps): void {
     } catch (error) {
       console.warn(`thread event log retention sweep failed: ${reason(error)}`);
     }
-    pruneForgottenFacts();
     void trimLogsNow();
   });
   setInterval(() => {
-    pruneForgottenFacts();
     sweepLogsNow();
     void trimLogsNow();
   }, DAILY_SWEEP_MS).unref();

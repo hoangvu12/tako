@@ -118,7 +118,7 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     estimate: (threadId, usage) => {
       const run = deps.routines()?.runForThread(threadId);
       const model = run ? deps.model(run.botId) : undefined;
-      return model ? ledgerCost({ ...model, input: usage.input, output: usage.output, ...(usage.cachedInput !== undefined ? { cachedInput: usage.cachedInput } : {}), costUsd: null }, null).costUsd : null;
+      return model ? ledgerCost({ ...model, input: usage.input, output: usage.output, ...(usage.cachedInput !== undefined ? { cachedInput: usage.cachedInput } : {}), costUsd: null }).costUsd : null;
     },
     stop: (run: RoutineRun, reason) => {
       void deps.routines()?.cancelRun(run.id, reason);

@@ -49,7 +49,7 @@ describe("peer approval card lifecycle", () => {
     const card = pendingCard(store, from);
     expect(card).toBeTruthy();
 
-    expect(resolvePeerComms(bus, card!.card!.requestId!, "allow")).toBe(true);
+    expect(resolvePeerComms(card!.card!.requestId!, "allow")).toBe(true);
     expect(await verdict).toBe("allow");
 
     const settled = store.messagesFor(from.threadId).find((m) => m.id === card!.id);
@@ -66,7 +66,7 @@ describe("peer approval card lifecycle", () => {
   it("settles the card on deny too", async () => {
     const verdict = requestPeerApproval(bus, from, target, "ping", "delegate_bot");
     const card = pendingCard(store, from)!;
-    resolvePeerComms(bus, card.card!.requestId!, "deny");
+    resolvePeerComms(card.card!.requestId!, "deny");
     expect(await verdict).toBe("deny");
     expect(store.messagesFor(from.threadId).find((m) => m.id === card.id)?.card?.answered).toBe("deny");
   });
@@ -77,9 +77,9 @@ describe("peer approval card lifecycle", () => {
     const card = pendingCard(store, from)!;
     await vi.advanceTimersByTimeAsync(72 * 60 * 60_000);
     expect(pendingCard(store, from)?.id).toBe(card.id);
-    expect(resolvePeerComms(bus, card.card!.requestId!, "allow")).toBe(true);
+    expect(resolvePeerComms(card.card!.requestId!, "allow")).toBe(true);
     expect(await verdict).toBe("allow");
-    expect(resolvePeerComms(bus, card.card!.requestId!, "deny")).toBe(false);
+    expect(resolvePeerComms(card.card!.requestId!, "deny")).toBe(false);
   });
 
   it("tells the person the bot is waiting on them: a waiting state and a notification", async () => {
@@ -101,7 +101,7 @@ describe("peer approval card lifecycle", () => {
     expect(frames[0]?.body).toContain("@Asker wants to contact @Helper");
     expect(frames[0]?.body).toContain("Helper, can you take the deploy?");
 
-    resolvePeerComms(bus, card.card!.requestId!, "allow");
+    resolvePeerComms(card.card!.requestId!, "allow");
     expect(await verdict).toBe("allow");
     expect(store.bot(from.id)?.activity).toBe("working");
     expect(frames).toHaveLength(1);
@@ -119,7 +119,7 @@ describe("peer approval card lifecycle", () => {
     expect(store.taskByThread(from.id, threadA)?.activity).toBe("waiting-on-you");
     expect(store.taskByThread(from.id, taskB.threadId)?.activity).toBe("waiting-on-you");
 
-    resolvePeerComms(bus, cardA.card!.requestId!, "allow");
+    resolvePeerComms(cardA.card!.requestId!, "allow");
     await expect(answerA).resolves.toBe("allow");
     expect(store.taskByThread(from.id, threadA)?.activity).toBe("working");
     expect(store.taskByThread(from.id, taskB.threadId)?.activity).toBe("waiting-on-you");
@@ -157,12 +157,12 @@ describe("peer approval card lifecycle", () => {
     const pending = requestPeerApproval(bus, from, target, "ask sibling", "ask_bot", askThread);
     const card = store.messagesFor(askThread).find(message => message.card?.requestId)!.card!;
     expect(card.answered).toBeUndefined();
-    resolvePeerComms(bus, card.requestId!, "deny");
+    resolvePeerComms(card.requestId!, "deny");
     await expect(pending).resolves.toBe("deny");
   });
 
   it("answers an unknown requestId as not-ours, so provider cards still route", () => {
-    expect(resolvePeerComms(bus, "not-a-peer-request", "allow")).toBe(false);
+    expect(resolvePeerComms("not-a-peer-request", "allow")).toBe(false);
   });
 
   it("keys persistent grants by target identity, not mutable or duplicate names", async () => {
@@ -188,7 +188,7 @@ describe("peer approval card lifecycle", () => {
     cancelPeerApprovalsFor(side === "from" ? from.id : target.id);
 
     expect(await verdict).toBe("cancelled");
-    expect(resolvePeerComms(bus, card.card!.requestId!, "allow")).toBe(false);
+    expect(resolvePeerComms(card.card!.requestId!, "allow")).toBe(false);
     const settled = store.messagesFor(from.threadId).find((m) => m.id === card.id);
     expect(settled?.card?.answered).toBe("deny");
     expect(settled?.card?.dismissed).toBe(true);
@@ -201,7 +201,7 @@ describe("peer approval card lifecycle", () => {
     cancelPeerApprovalsForThread(from.threadId);
 
     expect(await verdict).toBe("cancelled");
-    expect(resolvePeerComms(bus, card.card!.requestId!, "allow")).toBe(false);
+    expect(resolvePeerComms(card.card!.requestId!, "allow")).toBe(false);
     const settled = store.messagesFor(from.threadId).find((m) => m.id === card.id);
     expect(settled?.card?.answered).toBe("deny");
     expect(settled?.card?.dismissed).toBe(true);

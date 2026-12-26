@@ -1,7 +1,6 @@
 import { nameIsCommand } from "../../packages/shared/tool-name.ts";
 import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { SCRIPTABLE_TOOL_NAMES, TAKO_SCRIPT_TOOL } from "./drivers/agents-script-tool.ts";
-import type { FactSource } from "./memory-facts.ts";
 import { previewIsPartial } from "./tool-summary.ts";
 
 // Memory loads into every later turn, so it is where a planted instruction would persist (SpAIware, 2024; MINJA,
@@ -171,7 +170,7 @@ export function saidByPerson(text: string, said: readonly string[]): boolean {
 }
 
 export type WriteTrust = { from: "person" }
-  | { from: "outside"; source: Extract<FactSource, "tool" | "web" | "other-bot">; personSaid?: readonly string[] };
+  | { from: "outside"; source: "tool" | "web" | "other-bot"; personSaid?: readonly string[] };
 
 export function ownersOwnAsk(path: readonly PathMessage[]): boolean {
   const asked = path.findLast((message) => message.role === "user" && message.kind === "text");

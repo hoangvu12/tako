@@ -25,9 +25,6 @@ import {
   VPS_VIEWER_LABEL,
   vpsComputerAction,
   vpsComputerJoin,
-  vpsDesktopConnection,
-  closeVpsDesktopTunnel,
-  closeAllVpsDesktopTunnels,
   vpsComputerScreenshot,
   vpsComputerStatus,
   vpsDesktop,
@@ -42,6 +39,7 @@ import {
   type VpsCommandOptions,
   type VpsCommandRunner,
 } from "./vps-computer.ts";
+import { closeAllVpsDesktopTunnels, closeVpsDesktopTunnel, vpsDesktopConnection } from "./vps-connections.ts";
 
 beforeAll(() => { vpsTransportTiming.retryDelays = [0, 0]; });
 
@@ -81,7 +79,6 @@ function fixture({
   restartPolicyName = "no",
   hostConfig = {},
   cgroupnsMode = "private",
-  keepsFiles = true,
   imageLabelsMatch = true,
   environmentId = null,
   startedAt = new Date(++fixtureBootMs).toISOString(),
@@ -110,7 +107,6 @@ function fixture({
   restartPolicyName?: string;
   hostConfig?: Record<string, unknown>;
   cgroupnsMode?: string;
-  keepsFiles?: boolean;
   imageLabelsMatch?: boolean;
   environmentId?: string | null;
   startedAt?: unknown;
@@ -143,7 +139,7 @@ function fixture({
             Labels: {
               [VPS_MANAGED_LABEL]: managed ? "1" : "0",
               [VPS_CONTAINER_LABEL]: managed ? name : "other-container",
-              ...(keepsFiles ? { [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION, [BOT_DESKTOP_MODE_LABEL]: "strict" } : {}),
+              [BOT_DESKTOP_LABEL]: BOT_DESKTOP_VERSION, [BOT_DESKTOP_MODE_LABEL]: "strict",
               [VPS_VIEWER_LABEL]: "1",
               ...(environmentId ? { [VPS_ENVIRONMENT_LABEL]: environmentId } : {}),
             },
@@ -177,7 +173,7 @@ function fixture({
           NetworkSettings: {
             Networks: { [networkMode]: { IPAddress: "172.17.0.5" } },
           },
-          Mounts: [...(keepsFiles ? [home] : []), ...(mounts ? [{ Type: "bind", Source: "/host", Destination: "/container" }] : [])],
+          Mounts: [home, ...(mounts ? [{ Type: "bind", Source: "/host", Destination: "/container" }] : [])],
           State: { Running: state.running, StartedAt: state.startedAt },
         }]),
         stderr: "",
@@ -1060,18 +1056,6 @@ describe("VPS computer", () => {
       expect(attempts).toBe(1);
     },
   );
-
-  it("never swaps or wakes a computer that has no home volume, says a new one is needed, and makes it once that one is removed", async () => {
-    const old = fixture({ keepsFiles: false, running: false });
-    expect(await vpsComputerStatus(CONFIG, BOT_ID, old.runner)).toMatchObject({ outdated: false, keepsFiles: false, problem: expect.stringMatching(/older image.*a new one is needed.*files stay/) });
-    for (const action of ["provision", "update"] as const) await vpsComputerAction(action, CONFIG, BOT_ID, old.runner).catch(() => {});
-    await expect(vpsComputerAction("provision", CONFIG, BOT_ID, old.runner)).rejects.toThrow(/a new one is needed/);
-    expect(old.calls.some(({ args }) => ["rename", "rm", "run", "start", "stop"].includes(args[2]!))).toBe(false);
-
-    expect((await vpsComputerAction("remove", CONFIG, BOT_ID, old.runner)).container).toBe("missing");
-    await vpsComputerAction("provision", CONFIG, BOT_ID, old.runner);
-    expect(old.calls.filter(({ args }) => creates(args))).toHaveLength(1);
-  });
 
   it("never removes a container Tako did not create", async () => {
     const unowned = fixture({ managed: false });

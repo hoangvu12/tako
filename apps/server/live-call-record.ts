@@ -50,6 +50,7 @@ export async function titleLiveCall(deps: LiveCallTitleDeps, input: { threadId: 
     const current = deps.messagesFor(input.threadId).find((message) => message.id === input.row.id);
     if (!current?.call) return;
     deps.patchMessage(input.threadId, input.row.id, { call: { ...current.call, title: deps.scrub(title) } });
-  } catch {
+  } catch (error) {
+    console.warn(`call title failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

@@ -22,7 +22,7 @@ function world(status: RoutineRun["status"] | null = "waiting") {
   const bus: ApprovalBus = { store };
   const approvals = createRunApprovals({ store, now: () => now, denyEngineAsk: () => {},
     runs: () => status ? [{ threadId: bot.threadId, status }] : [],
-    denyOwnAsk: (requestId) => resolvePeerComms(bus, requestId, "deny") || resolveAskFirst(requestId, "deny") });
+    denyOwnAsk: (requestId) => resolvePeerComms(requestId, "deny") || resolveAskFirst(requestId, "deny") });
   const answers: string[] = [];
   const ended = new AbortController();
   void requestPeerApproval(bus, bot, teammate, "Send Olive the numbers", "ask_bot").then((answer) => answers.push(`teammate ${answer}`));
@@ -33,7 +33,7 @@ function world(status: RoutineRun["status"] | null = "waiting") {
     pass: async (minutes: number) => { now += minutes * MINUTE; approvals.tick(); await Promise.resolve(); },
     answers: async () => { await Promise.resolve(); return answers; },
     typed: () => approvals.typedOver(bot.threadId),
-    answerFirst: () => resolvePeerComms(bus, cards()[0]!.requestId!, "allow"),
+    answerFirst: () => resolvePeerComms(cards()[0]!.requestId!, "allow"),
   };
 }
 
