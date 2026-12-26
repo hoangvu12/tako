@@ -47,8 +47,8 @@ needless questions, recall, turns, tool steps, time to first text, turn latency,
 With one model run per scenario, expect a scenario or two to flip between runs on noise alone; use `--repeat 2` or
 more before trusting a single flip.
 
-Run it on the Mac (never on contabo). The gateway key comes from `TAKO_EVAL_KEY` or the mchat `.env`
-(`scripts/memory-eval/sandbox.ts`). A rerun into the same `--out` skips scenarios already in `results.jsonl`.
+Run it on the Mac (never on contabo). The gateway key comes from `TAKO_EVAL_KEY` or the file
+`TAKO_EVAL_ENV_FILE` names (`scripts/memory-eval/sandbox.ts`). A rerun into the same `--out` skips scenarios already in `results.jsonl`.
 `--out` gets `results.jsonl`, `summary.json`, `summary.md` and one transcript per scenario in `transcripts/`.
 A scenario takes 3 to 12 minutes; `--parallel 4` runs the library in about an hour.
 

@@ -15,7 +15,7 @@ export interface Evidence {
   memory: Record<string, string>;
   aboutMe: string;
   home: string;
-  tools?: ToolCall[];
+  tools: ToolCall[];
 }
 export interface CheckResult { label: string; ok: boolean; recall: boolean; detail: string }
 
@@ -83,15 +83,12 @@ export function runCheck(c: Check, ev: Evidence): CheckResult {
     }
     if ("tool" in c) {
       const chats = c.tool.step ? ev.chats.filter((one) => one.label === c.tool.step) : null;
-      const pool = (ev.tools ?? []).filter((t) => !chats || chats.some((one) => one.threadId === t.threadId && t.at >= one.start && t.at <= one.end + 1_000));
+      const pool = ev.tools.filter((t) => !chats || chats.some((one) => one.threadId === t.threadId && t.at >= one.start && t.at <= one.end + 1_000));
       const hits = pool.filter((t) => re(c.tool.match).test(`${t.name} ${t.input}`));
       return { ...base, ok: count(hits.length, c.min, c.max), detail: `${hits.length} of ${pool.length} tool calls match (want ${range(c.min, c.max)}); used: ${[...new Set(pool.map((t) => t.name))].join(", ") || "none"}` };
     }
-    if ("gone" in c) {
-      const ok = !existsSync(join(ev.home, c.gone.path));
-      return { ...base, ok, detail: ok ? "gone" : `${c.gone.path} still there` };
-    }
-    return { ...base, ok: false, detail: "unknown check kind" };
+    const ok = !existsSync(join(ev.home, c.gone.path));
+    return { ...base, ok, detail: ok ? "gone" : `${c.gone.path} still there` };
   } catch (error) {
     return { ...base, ok: false, detail: `check error: ${(error as Error).message}` };
   }

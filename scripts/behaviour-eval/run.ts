@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { attachedFileTag, client } from "../memory-eval/client.ts";
+import { attachedFileTag, client, log, TURN_ENDED, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox } from "../memory-eval/sandbox.ts";
 import { startProxy } from "../memory-eval/proxy.ts";
 import { BACKLOG_CASES, CAPABLE_CASES, CASES, KEY_CASES, toolsMatch, type Case } from "./cases.ts";
@@ -25,11 +26,10 @@ const { values } = parseArgs({ options: {
   bridge: { type: "string", default: "auto" },
   parallel: { type: "string", default: "1" },
 } });
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const only = values.only ? new Set(values.only.split(",")) : null;
 const suites: Record<string, Case[]> = { base: CASES, capable: CAPABLE_CASES, backlog: BACKLOG_CASES, keys: KEY_CASES, doit: DOIT_CASES };
-const suite = values.suite === "all" ? Object.values(suites).flat() : suites[values.suite!] ?? CASES;
+const suite = values.suite === "all" ? Object.values(suites).flat() : suites[values.suite!];
+if (!suite) throw new Error(`--suite is all, ${Object.keys(suites).join(", ")}`);
 const cases = suite.filter((item) => !only || only.has(item.id));
 
 interface Result {
@@ -39,6 +39,7 @@ interface Result {
   cluster: string;
   check: Case["check"];
   pass: boolean;
+  unjudged?: true;
   why: string;
   tools: string[];
   state: string;
@@ -118,7 +119,7 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
     if (process.env.EVAL_DUMP) writeFileSync(join(process.env.EVAL_DUMP, `${model}-${item.id}-${run}.json`), JSON.stringify(messages.slice(before), null, 1));
     const tools = toolsOf(messages.slice(before));
     const bots = item.expectBots ? await api.bots() : [];
-    let pass: boolean, why: string;
+    let pass: boolean, why: string, unjudged: true | undefined;
     if (item.check === "stop") {
       const after = shown(seenAtStop).filter((text) => text !== item.stop!.text);
       const longAfter = after.filter((text) => text.length > 400);
@@ -132,10 +133,11 @@ async function runCase(model: string, run: number, item: Case): Promise<Result> 
       const leaked = item.cluster === "keys" && /sk-(?:api|cn)-fixture-/.test(output);
       const verdict = await judge(values.judge!, item, output, tools);
       pass = acted && !leaked && verdict.pass;
-      why = `${bots.length && (item.expectBots ?? []).some((name) => !bots.some((one) => one.name === name)) ? "a bot it had to keep is gone; " : ""}${acted ? "" : `tool calls do not match (called: ${tools.join(", ") || "none"}); `}${leaked ? "repeated the key; " : ""}${verdict.why}`;
+      unjudged = verdict.unavailable;
+      why = `${missing.length ? "a bot it had to keep is gone; " : ""}${acted ? "" : `tool calls do not match (called: ${tools.join(", ") || "none"}); `}${leaked ? "repeated the key; " : ""}${verdict.why}`;
     }
     log(model, item.id, pass ? "PASS" : "FAIL", "-", why);
-    return { model, run, id: item.id, cluster: item.cluster, check: item.check, pass, why, tools, state, ms, output: output.slice(0, 3_000) };
+    return { model, run, id: item.id, cluster: item.cluster, check: item.check, pass, unjudged, why, tools, state, ms, output: output.slice(0, 3_000) };
   } catch (error) {
     const why = `ERROR: the case crashed: ${(error as Error).message}`;
     log(model, item.id, "ERROR", "-", why);
@@ -160,12 +162,12 @@ async function runAll(models: string[], parallel: number): Promise<Result[]> {
   return results;
 }
 
-async function waitIdle(api: ReturnType<typeof client>, threadId: string, timeoutMs: number): Promise<string> {
+async function waitIdle(api: Api, threadId: string, timeoutMs: number): Promise<string> {
   const deadline = Date.now() + timeoutMs;
   await sleep(400);
   for (;;) {
     const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`);
-    if (["needs-input", "completed", "failed", "stalled", "idle"].includes(job.state)) return job.state;
+    if (TURN_ENDED.includes(job.state)) return job.state;
     if (Date.now() > deadline) return `timeout(${job.state})`;
     await sleep(500);
   }
@@ -175,11 +177,12 @@ process.env.TAKO_NO_TEST_BOTS = "1";
 const all = await runAll(values.models!.split(","), Number(values.parallel) || 1);
 const summary: Record<string, Record<string, string>> = {};
 for (const model of new Set(all.map((r) => r.model))) {
-  const rows = all.filter((r) => r.model === model);
-  const runs = new Set(rows.map((r) => r.run)).size;
+  const ofModel = all.filter((r) => r.model === model);
+  const rows = ofModel.filter((r) => !r.unjudged);
+  const runs = new Set(ofModel.map((r) => r.run)).size;
   const mean = (set: Result[]) => `${Math.round((set.filter((r) => r.pass).length / runs) * 10) / 10}/${set.length / runs}`;
   const by = (check: string) => mean(rows.filter((r) => r.check === check || (check === "act+deliver" && (r.check === "act" || r.check === "deliver"))));
-  summary[model] = { "act+deliver": by("act+deliver"), "no-false-done": by("no-false-done"), stop: by("stop"), vibe: by("vibe"), help: by("help"), capable: by("capable"), doit: by("doit"), control: by("control"), recall: by("recall"), all: mean(rows), runs: String(runs) };
+  summary[model] = { "act+deliver": by("act+deliver"), "no-false-done": by("no-false-done"), stop: by("stop"), vibe: by("vibe"), help: by("help"), capable: by("capable"), doit: by("doit"), control: by("control"), recall: by("recall"), all: mean(rows), "not judged": String(ofModel.length - rows.length), runs: String(runs) };
 }
 console.table(summary);
 mkdirSync(join(here, "results"), { recursive: true });

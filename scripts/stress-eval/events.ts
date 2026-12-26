@@ -20,14 +20,13 @@ export function listen(base: string, onFrame: (frame: Frame) => void): { close()
             buffer = buffer.slice(cut + 2);
             const data = chunk.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
             if (!data) continue;
-            try {
-              const parsed = JSON.parse(data);
-              const threadId = parsed.threadId ?? parsed.event?.threadId;
-              onFrame({ at: Date.now(), kind: parsed.kind, threadId, data: parsed });
-            } catch { /* a partial or non-JSON frame */ }
+            const parsed = JSON.parse(data);
+            onFrame({ at: Date.now(), kind: parsed.kind, threadId: parsed.threadId ?? parsed.event?.threadId, data: parsed });
           }
         }
-      } catch { /* aborted or dropped: reconnect */ }
+      } catch (error) {
+        if (!closed) console.error("the event stream dropped, connecting again:", error);
+      }
       if (!closed) await new Promise((r) => setTimeout(r, 500));
     }
   };
