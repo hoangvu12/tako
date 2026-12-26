@@ -46,6 +46,7 @@ async function show(answer: typeof platforms, of = nova) {
   await act(async () => root.render(createElement(Window, { of })));
   await act(() => vi.waitFor(() => expect(buttons().length).toBe(2)));
 }
+const settings = () => document.querySelector("[data-settings-sheet]");
 const card = () => document.querySelector("section")!;
 const buttons = () => [...card().querySelectorAll("button")].filter((button) => !button.disabled);
 const rows = () => buttons().map((button) => `${button.parentElement!.textContent!.replace(button.textContent!, "").trim()} [${button.getAttribute("aria-label")}]`);
@@ -72,12 +73,12 @@ it("offers to read again when the states could not be read", async () => {
   platforms = neither;
   await act(async () => buttons()[0]!.click());
   await act(() => vi.waitFor(() => expect(rows()).toEqual(["TelegramNot connected [Connect: Telegram]", "DiscordNot connected [Connect: Discord]"])));
+  expect(settings()).toBeNull();
 });
 
 it("opens that app's own page from its row", async () => {
   await show(neither);
   await act(async () => buttons()[1]!.click());
-  const settings = () => document.querySelector("[data-settings-sheet]");
   await act(() => vi.waitFor(() => expect(settings()?.textContent).toContain("Make a bot on Discord")));
   expect(settings()!.textContent).not.toContain("Make a bot on Telegram");
 });
