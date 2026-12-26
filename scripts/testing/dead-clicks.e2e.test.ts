@@ -20,6 +20,8 @@ const log = (line: string) => console.log(`[dead-clicks ${Math.round((Date.now()
 const ALLOWED: Record<string, string> = {
   "gallery cards-settled button:Manage#": "opens the Connect apps window, not mounted in the gallery",
   "gallery cards-settled button:manage#": "opens the Connect apps window, not mounted in the gallery",
+  "gallery connect-connected button:Manage#": "opens the Connect apps window, not mounted in the gallery",
+  "gallery connect-long button:Connect#": "an app the catalogue does not list opens its page in the Connect apps window, not mounted in the gallery",
 };
 const allowed = (dead: DeadClick) => Object.keys(ALLOWED).some((pattern) => `${dead.surface} ${dead.key}`.includes(pattern));
 
