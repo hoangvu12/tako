@@ -735,6 +735,8 @@ export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailC
   undone?: boolean;
   /** A durable chat-created routine proposal. */
   routineRequest?: RoutineRequestCardData;
+  /** Jobs the check-in offers, each with Skip and Start. */
+  jobOffer?: import("./check-in.ts").JobOfferCardData;
   /** A webhook trigger a bot made or changed from chat. */
   webhookRequest?: WebhookRequestCardData;
   /** A durable profile-change proposal (propose_profile). */
