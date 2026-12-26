@@ -1,5 +1,7 @@
 const SEPARATOR = ", ".length;
 
+export const wordsIn = (text: string): string[] => [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)].filter(({ isWordLike }) => isWordLike).map(({ segment }) => segment);
+
 export function eachOnce(words: readonly string[]): string[] {
   const spelled = words.map((word) => word.toLowerCase());
   return words.filter((_, at) => spelled.indexOf(spelled[at]!) === at);

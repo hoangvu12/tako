@@ -1,7 +1,7 @@
 import { CALL_ALIVE_MS, type CallFrame, type CallPageFrame } from "../../../../../packages/shared/voice-call";
 import { openCallSocket } from "./call-socket";
 import { CallFailed, type OpenSound } from "./link";
-import { openMicrophone } from "./microphone";
+import { openMutedMicrophone } from "./microphone";
 import { loudness, VoicePlayer } from "./player";
 
 function pcm16(samples: Float32Array): ArrayBuffer {
@@ -10,12 +10,12 @@ function pcm16(samples: Float32Array): ArrayBuffer {
   return out.buffer;
 }
 
-export const openRelaySound: OpenSound = async (host, started, muted) => {
+export const openRelaySound: OpenSound = async (host, started) => {
   if (!("sound" in started) || started.sound.kind !== "relay") throw new CallFailed("service");
   let person = 0;
   let speaking = false;
   let socket: WebSocket | null = null;
-  const mic = await openMicrophone(host, muted, (frame) => {
+  const mic = await openMutedMicrophone(host, (frame) => {
     person = loudness(frame);
     if (socket?.readyState === WebSocket.OPEN) socket.send(pcm16(frame));
   });

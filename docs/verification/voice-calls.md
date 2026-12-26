@@ -51,8 +51,6 @@ Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have 
   harness, and every played clip (read-aloud too) goes through a soft
   compressor and a -1.5 dBFS limiter. A quiet microphone turn is raised before
   it is heard.
-- Soft connect and hang-up chimes (`apps/web/src/lib/voice-call/chime.ts`), where the
-  app's sounds are on; the first words wait for the connect chime.
 
 ## Recipe
 

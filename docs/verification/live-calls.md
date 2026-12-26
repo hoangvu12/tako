@@ -35,7 +35,7 @@ Both whole-server tests are POSIX-only: their fakes are shebang scripts.
 ## The page
 
 ```sh
-pnpm exec vp test run apps/web/src/components/voice/call/call.dom.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts
+pnpm exec vp test run apps/web/src/lib/call apps/web/src/components/voice/call/call.dom.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts
 ```
 
 ```sh

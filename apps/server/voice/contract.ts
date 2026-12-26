@@ -39,6 +39,8 @@ export interface OpenCall {
   speed: Speed;
   /** "auto" or a language code. */
   language: string;
+  /** Codes of the languages the person probably speaks, the likeliest first; for "auto". */
+  likely: readonly string[];
   instructions: string;
   history: ReadonlyArray<{ who: "person" | "bot"; text: string }>;
   picks: Picks;

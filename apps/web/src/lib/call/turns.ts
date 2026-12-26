@@ -57,7 +57,7 @@ const voiceOf = (botId: string) => {
   return voice === ACCOUNT_VOICE ? "af_heart" : voice;
 };
 
-export const openBuiltInVoiceSound: OpenSound = async (host, _started, muted) => {
+export const openBuiltInVoiceSound: OpenSound = async (host) => {
   const store = callChat();
   const { botId, threadId } = host.target;
   const botNow = (): Bot | undefined => {
@@ -92,7 +92,7 @@ export const openBuiltInVoiceSound: OpenSound = async (host, _started, muted) =>
     },
   );
   session.skipSteps(visibleMessages(bot).filter(({ kind }) => kind === "activity").map(({ id }) => id));
-  session.setMuted(muted);
+  session.setMuted(true);
   await session.start();
   if (session.state.error) {
     session.close();

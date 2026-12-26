@@ -5,6 +5,7 @@ import type { RefusedModel, VoiceServiceId } from "../../../../../packages/share
 import type { LiveCallState, LiveClient } from "../../../../../packages/shared/wire";
 import { api, ApiError } from "@/state/api";
 import { endCall, startCall } from "../call";
+import { playEnded, playMuted, startRinging, stopRinging } from "./call-sounds";
 import { SOUND_PATHS } from "./sound-paths";
 
 export type { CallTrouble };
@@ -62,7 +63,7 @@ export interface SoundPath {
   close(pausing?: boolean): void;
 }
 
-export type OpenSound = (host: CallHost, started: CallStart, muted: boolean) => Promise<SoundPath>;
+export type OpenSound = (host: CallHost, started: CallStart) => Promise<SoundPath>;
 
 export class CallFailed extends Error {
   constructor(readonly trouble: CallTrouble, readonly service?: VoiceServiceId, readonly refusedLanguage?: string, readonly refusedModel?: RefusedModel) {
@@ -71,6 +72,7 @@ export class CallFailed extends Error {
 }
 
 const START_MS = 35_000;
+const RING_FADES_FROM_ROOM_MS = 200;
 const QUIET = { person: 0, bot: 0 };
 
 let current: CallLink | null = null;
@@ -128,6 +130,7 @@ export function openCall(target: CallTarget): CallLink {
   };
   const closeSound = (pausing = false) => {
     attempt += 1;
+    stopRinging();
     sound?.close(pausing);
     sound = null;
   };
@@ -140,6 +143,7 @@ export function openCall(target: CallTarget): CallLink {
     const held = why === "network" && view.callId !== undefined;
     if (held) hold();
     else closeSound();
+    playEnded();
     set({ phase: "trouble", trouble: why, serviceLineLost, refusedLanguage, refusedModel, ...(service ? { service } : {}) });
     if (!held) endCall(target.botId);
   };
@@ -147,6 +151,7 @@ export function openCall(target: CallTarget): CallLink {
   const leave = () => {
     window.removeEventListener("online", backOnline);
     closeSound();
+    if (view.phase !== "trouble") playEnded();
     endCall(target.botId);
     if (current === link) setCurrentLink(null);
   };
@@ -156,6 +161,7 @@ export function openCall(target: CallTarget): CallLink {
     const mine = attempt;
     const live = () => mine === attempt;
     startCall(target.botId);
+    startRinging();
     set({ phase: "connecting", trouble: undefined, serviceLineLost: undefined, refusedLanguage: undefined, refusedModel: undefined });
     const host: CallHost = {
       target,
@@ -187,10 +193,11 @@ export function openCall(target: CallTarget): CallLink {
       if (!live()) return;
       const open = SOUND_PATHS["next" in answer ? answer.next : answer.sound.kind];
       if (!open) throw new CallFailed("service");
-      const opened = await open(host, answer, view.muted);
+      const opened = await open(host, answer);
       if (!live()) return opened.close();
       sound = opened;
-      opened.mute(view.muted);
+      stopRinging();
+      setTimeout(() => { if (live()) opened.mute(view.muted); }, RING_FADES_FROM_ROOM_MS);
       set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt === undefined ? Date.now() : view.startedAt + (heldAt && Date.now() - heldAt) });
       heldAt = 0;
     } catch (error) {
@@ -223,6 +230,7 @@ export function openCall(target: CallTarget): CallLink {
     levels: () => sound?.levels() ?? QUIET,
     mute: (muted) => {
       sound?.mute(muted);
+      playMuted(muted);
       set({ muted });
     },
     change: ({ voice, speed, language }) => {

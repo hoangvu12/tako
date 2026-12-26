@@ -54,7 +54,7 @@ export interface CallDeps {
   service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
-  opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history">;
+  opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history" | "likely">;
   language(threadId: string, choice: string): string | undefined;
   speakable(text: string): string[];
   gist(botId: string, answer: string): Promise<string>;
@@ -173,9 +173,9 @@ export class CallController {
     const opening = call.opening;
     let line: CallLine;
     try {
-      const { instructions, history } = this.deps.opening(input.botId, input.threadId);
+      const { history, ...opened } = this.deps.opening(input.botId, input.threadId);
       line = await service.open(
-        { key, ...call.choice, instructions, history: [...history, ...call.said.slice(-RESUME_HISTORY_TURNS)], ...(input.offer ? { offer: input.offer } : {}) },
+        { key, ...call.choice, ...opened, history: [...history, ...call.said.slice(-RESUME_HISTORY_TURNS)], ...(input.offer ? { offer: input.offer } : {}) },
         (event) => this.countingErrors(call, () => { if (call.opening === opening) this.onService(call, event); }),
         opening.signal,
       );

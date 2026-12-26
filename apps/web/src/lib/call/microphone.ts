@@ -9,12 +9,12 @@ export const MIC_TROUBLE: Record<MicError["reason"], CallTrouble> = {
   "microphone-failed": "mic-refused",
 };
 
-export async function openMicrophone(host: CallHost, muted: boolean, onFrame: (frame: Float32Array) => void): Promise<CallMic> {
+export async function openMutedMicrophone(host: CallHost, onFrame: (frame: Float32Array) => void): Promise<CallMic> {
   // A page that is not on a secure address has no microphone to ask for.
   if (!navigator.mediaDevices) throw new CallFailed("mic-refused");
   try {
     const mic = await openCallMic(onFrame, (reason) => host.ended(MIC_TROUBLE[reason]));
-    mic.setMuted(muted);
+    mic.setMuted(true);
     return mic;
   } catch (error) {
     throw new CallFailed(error instanceof MicError ? MIC_TROUBLE[error.reason] : "mic-refused");

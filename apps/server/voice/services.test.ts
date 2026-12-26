@@ -64,7 +64,7 @@ const CHATTER: Record<VoiceServiceId, Message> = {
 };
 
 const asked = (service: CallService, more: Partial<OpenCall> = {}): OpenCall => ({
-  key: STAND_IN_KEYS.good, voice: "", speed: service.speeds({ language: "auto", voice: "" }).kind === "words" ? "normal" : 1, language: "auto",
+  key: STAND_IN_KEYS.good, voice: "", speed: service.speeds({ language: "auto", voice: "" }).kind === "words" ? "normal" : 1, language: "auto", likely: [],
   instructions: "You are Ada.", history: [{ who: "person", text: "Check the release notes" }, { who: "bot", text: "Done: two fixes." }],
   picks: {}, pause: "normal", words: [],
   ...(service.sound === "direct" ? { offer: OFFER } : {}), ...more,
@@ -294,6 +294,57 @@ describe("the language of a call", () => {
     const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", closed), setsSpeed: true });
     await expect(service.open(asked(service, { language }), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ name: "CallRefused", language });
     expect(standIn.calls).toEqual([]);
+  });
+});
+
+describe("a call on Automatic", () => {
+  const VOICE_OF = (message: Message) => message.speak.provider.model as string;
+
+  async function onDeepgram(likely: readonly string[]) {
+    const standIn = await using(startDeepgramStandIn());
+    const { remote, sees, talk } = await call({ standIn, service: serviceAt("deepgram", standIn) }, { likely });
+    const hears = async (language: string, words: string) => {
+      remote.hearsLanguage = language;
+      remote.person(words, { say: "Mm." });
+      await sees(() => talk().slice(-2)).toEqual([`person: ${words}`, "voice: Mm."]);
+    };
+    return { settings: remote.settings!.agent as Message, hears, voices: () => remote.said("UpdateSpeak").map(VOICE_OF), listens: () => remote.said("UpdateListen").map(({ listen }) => listen.provider) };
+  }
+
+  it("has Deepgram listen for the likely languages it knows and start with a voice of the likeliest", async () => {
+    const { settings } = await onDeepgram(["vi", "en-US", "is", "zh-TW"]);
+    expect(settings.listen.provider).toMatchObject({ model: "flux-general-multi-v1.5", language_hints: ["vi", "en", "zh-CN"] });
+    expect(VOICE_OF(settings)).toMatch(/^flux-\w+-vi$/);
+  });
+
+  it("keeps Deepgram's voice through short words heard in a language that is not likely, and changes at once between the likely ones", async () => {
+    const { hears, voices, listens } = await onDeepgram(["vi", "en-US"]);
+    await hears("gu", "હેલો");
+    await hears("gu", "હેલો");
+    expect(voices()).toEqual([]);
+    await hears("en", "hello");
+    expect(voices()).toEqual([expect.stringMatching(/-en$/)]);
+    expect(listens()).toEqual([]);
+  });
+
+  it.each([["one whole sentence", ["Bonjour, est-ce que tu peux m'aider ?"]], ["short turns in a row", ["Oui, bonjour", "Tu vas bien ?"]]])("follows a person on Deepgram who changes to a language that was not likely: %s", async (_how, turns) => {
+    const { hears, voices, listens } = await onDeepgram(["vi", "en-US"]);
+    for (const words of turns) await hears("fr", words);
+    expect(voices()).toEqual([expect.stringMatching(/-fr$/)]);
+    expect(listens()).toEqual([{ type: "deepgram", version: "v2", model: "flux-general-multi-v1.5", language_hints: ["fr", "vi", "en"] }]);
+  });
+
+  it.each(VOICE_SERVICE_IDS)("tells the voice of %s which languages are likely, and nothing of them once a language is chosen", async (id) => {
+    const kit = await kits[id](), told = async (language: string) => (await call(kit, { language, likely: ["vi", "en-US"] })).remote.openingInstructions;
+    expect(await told("auto")).toContain("the likeliest first: Vietnamese, English.");
+    expect(await told("de")).not.toContain("Vietnamese");
+  });
+
+  it("starts Tako's ElevenLabs agent in the likeliest language it speaks, and an own agent as its owner set it up", async () => {
+    const { standIn, service } = await elevenLabsWithItsAgent(), likely = ["is", "vi", "en"];
+    expect(LANGUAGE_SENT.elevenlabs.in((await call({ standIn, service }, { likely })).remote.received[0]!)).toBe("vi");
+    const own = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception"), setsSpeed: true });
+    expect(LANGUAGE_SENT.elevenlabs.in((await call({ standIn, service: own }, { likely: ["de"] })).remote.received[0]!)).toBeUndefined();
   });
 });
 

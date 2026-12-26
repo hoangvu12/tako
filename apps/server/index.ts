@@ -228,7 +228,7 @@ import {
   toWireTask,
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
-import { CallController } from "./voice/controller.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE } from "./voice/opening.ts"; import { taskFromCall } from "./voice/call-task.ts";
+import { CallController } from "./voice/controller.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE } from "./voice/opening.ts"; import { taskFromCall } from "./voice/call-task.ts"; import { likelyLanguages } from "./voice/likely-languages.ts";
 import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
@@ -9517,8 +9517,11 @@ const calls = new CallController({
     return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
   },
   opening: (botId, threadId) => {
-    const bot = store.bot(botId);
-    return { instructions: callInstructions({ name: bot?.name ?? "", title: bot?.title, description: bot?.description }), history: callHistory(store.activePath(threadId)) };
+    const bot = store.bot(botId), chat = store.activePath(threadId);
+    return {
+      instructions: callInstructions({ name: bot?.name ?? "", title: bot?.title, description: bot?.description }), history: callHistory(chat),
+      likely: likelyLanguages(chat, [threadLanguage(threadId), Intl.DateTimeFormat().resolvedOptions().locale]),
+    };
   },
   language: (threadId, choice) => choice === "auto" ? threadLanguage(threadId) : choice.toLowerCase(),
   speakable: (text) => toUtterances(text),

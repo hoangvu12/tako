@@ -6,7 +6,7 @@ import { CallRefused, ModelRefused, type CallService, type CloseReason, type Key
 import { AgentTrouble, factsOf, renewJobTool, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering } from "./elevenlabs-models.ts";
 import { briefOf, END_CALL, ENDING, RECEIPT, requestIn, wasSent } from "./job-tools.ts";
-import { codeForCall, ELEVENLABS_LANGUAGES } from "./languages.ts";
+import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
@@ -57,8 +57,8 @@ const troubleIn = (text: string): Exclude<CloseReason, "done"> | null =>
 const closedBy = (code: number, reason: string): Exclude<CloseReason, "done"> => troubleIn(reason) ?? (code === 1006 ? "network" : "service");
 
 /** An agent refuses a call that sets what its owner did not open to calls. */
-const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages }: AgentFacts) => {
-  const spoken = codeForCall(callLanguages, input.language);
+const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages }: AgentFacts, whose: AgentInUse["whose"]) => {
+  const spoken = codeForCall(callLanguages, input.language) ?? (whose === "tako" ? publishedCodes(callLanguages, input.likely)[0] : undefined);
   const tts = {
     ...(input.voice ? { voice_id: input.voice } : {}),
     ...(setsSpeed && typeof input.speed === "number" ? { speed: input.speed } : {}),
@@ -293,7 +293,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
       });
       const [address, facts] = await fromAgent(Promise.all([signedAddress(apiUrl, input.key, used.id, signal), factsOf(apiUrl, input.key, used.id, signal)]));
       if (facts.needs.length) throw new CallRefused("service", `agent lacks ${facts.needs.join(", ")}`);
-      const first = JSON.stringify(firstMessage(input, facts));
+      const first = JSON.stringify(firstMessage(input, facts, used.whose));
       if (models) {
         const setup = { answering: models.answering.id, voice: models.voice.id, pause: input.pause, words: input.words };
         if (!isDeepStrictEqual(setup, facts.setup)) await fromAgent(setUpTakoAgent(apiUrl, input.key, used.id, facts, setup, signal));

@@ -208,6 +208,28 @@ posixOnly("a call through a voice service", () => {
     expect(await hangUp()).toMatchObject({ status: 200, body: { call: { status: "ended", endReason: "hung-up" } } });
   }, 60_000);
 
+  it("on Automatic goes by the languages of the chat, not by one short word heard in another, and still follows a real change", async () => {
+    const bot = await createBot();
+    for (const text of ["bạn kiểm tra lịch của mình ngày mai nhé", "please check what the weather is", "cảm ơn, còn cuối tuần thì sao?"]) {
+      expect((await post(`/api/bots/${bot.id}/messages`, { text })).status).toBe(202);
+      await expect.poll(() => isBusy(bot.id), { timeout: 20_000 }).toBe(false);
+    }
+    const { line, page } = await startCall(bot);
+    const { listen, speak } = line.settings!.agent;
+    expect(listen.provider.language_hints?.slice(0, 2)).toEqual(["vi", "en"]);
+    expect(speak.provider.model).toMatch(/-vi$/);
+
+    line.hearsLanguage = "gu";
+    line.person("હેલો", { say: "Chào bạn." });
+    await page.hearsToTheEnd("Chào bạn.");
+    expect(line.said("UpdateSpeak")).toEqual([]);
+
+    line.hearsLanguage = "fr";
+    line.person("Est-ce qu'on peut parler français maintenant ?", { say: "Bien sûr." });
+    await page.hearsToTheEnd("Bien sûr.");
+    expect(line.said("UpdateSpeak").map((message) => message.speak.provider.model)).toEqual([expect.stringMatching(/-fr$/)]);
+  }, 90_000);
+
   it("says what comes back from a background thread of the bot, long after the turn that was asked for ended", async () => {
     const bot = await createBot();
     const { body: hook } = await post("/api/webhooks", { name: "Laptop watch", prompt: "", botId: bot.id, delivery: "post" });

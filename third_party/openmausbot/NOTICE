@@ -112,6 +112,14 @@ WebAssembly files, are in third_party/canvaskit, third_party/taffy,
 third_party/design-fonts, third_party/design-icons, third_party/image-encoders
 and third_party/fontkit (server/designs/licenses in a package).
 
+The sounds of a call (apps/web/src/assets/sounds/call-*.mp3) are by Kenney,
+https://kenney.nl, dedicated to the public domain under CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/, and were found through
+soundcn, https://github.com/kapishdima/soundcn: confirmation-001 (ringing),
+minimize-009 (mute), maximize-009 (unmute) and question-002 (the call ended),
+from the pack Interface Sounds. They are made quieter, and the ringing sound is
+struck twice with a rest after it.
+
 The iOS companion app bundles a prebuilt WebRTC library for Live calls
 (stasel/WebRTC), built from the WebRTC project, Copyright (c) 2011, The WebRTC
 project authors, used under the BSD 3-Clause License. WebRTC includes
