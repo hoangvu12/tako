@@ -79,8 +79,8 @@ or taller than the card shows a box the app never draws.
 7. **Voice already in use.** During a voice call, and while composer dictation
    is on: "Voice is in use in Tako"; the call or dictation carries on.
 8. **Mic indicator off after every speech use (scoped speech stop).** Start and
-   stop composer dictation, take one push-to-talk call turn and one Live call
-   turn: after each, the orange microphone indicator in the menu bar is off.
+   stop composer dictation and take one turn on a call: after each, the orange
+   microphone indicator in the menu bar is off.
 9. **Chat recreated.** Delete the Quick asks chat, ask again: a new Quick asks
    chat.
 10. **Other key presets.** Switch to ⌃⇧Space: ⌃⌥Space does nothing in Tako

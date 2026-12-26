@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, RUNTIME_FILES, TOTAL_BYTES, type ModelFile } from "./models.ts";
+import { defaultModelDir, groupOf, MODEL_FILES, ModelStore, TOTAL_BYTES, type ModelFile } from "./models.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -88,21 +88,6 @@ describe("ModelStore", () => {
     expect(store.has(file.path)).toBe(false);
   }, 20_000);
 
-  it("keeps the multilingual hearing model out of the built-in set", () => {
-    const builtIn = new Set(MODEL_FILES.map((entry) => entry.path));
-    const own = PARAKEET_FILES.filter((entry) => !RUNTIME_FILES.includes(entry));
-    for (const entry of own) {
-      expect(builtIn.has(entry.path)).toBe(false);
-      expect(groupOf(entry)).toBe("hear");
-      expect(entry.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
-      expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
-    }
-    expect(own.map((entry) => path.basename(entry.path)).sort()).toEqual(["decoder_joint-model.int8.onnx", "encoder-model.int8.onnx", "nemo128.onnx", "vocab.txt"]);
-    expect(TOTAL_BYTES).toBe(MODEL_FILES.reduce((sum, entry) => sum + entry.bytes, 0));
-    expect(isHearModel("parakeet-v3")).toBe(true);
-    expect(isHearModel("whisper")).toBe(false);
-  });
-
   it("keeps the one file it needs from an archive, and counts the archive's own bytes", async () => {
     const dir = scratch();
     const library = Buffer.from("a native library ".repeat(500));
@@ -135,42 +120,36 @@ describe("ModelStore", () => {
     await Promise.all([unplugged, quiet].map((store) => expect(store.ensure()).rejects.toThrow(/no connection/)));
     for (const store of [unplugged, quiet]) expect(store.status()).toMatchObject({ phase: "failed", offline: true });
     expect(quiet.has(`${file.path}.part`)).toBe(true);
-    quiet.remove({ keepRuntime: "nothing" });
+    quiet.remove();
     expect(quiet.has(`${file.path}.part`)).toBe(false);
     expect(quiet.status()).toMatchObject({ phase: "missing" });
   }, 20_000);
 
-  it("downloads the runtime once when both hearing models are asked for together, and leaves it when one is removed", async () => {
+  it("cannot hear once its runtime is gone, though the hearing model is still here", async () => {
     const dir = scratch();
-    const shared: ModelFile = { ...file, path: "runtime/shared.bin" };
-    const { fetchImpl, calls } = server();
-    const one = new ModelStore({ dir, fetchImpl, files: [shared, { ...file, path: "moonshine/a.bin" }] });
-    const other = new ModelStore({ dir, fetchImpl, files: [shared, { ...file, path: "parakeet/b.bin" }] });
-    await Promise.all([one.ensure(), other.ensure()]);
-    expect(calls).toHaveLength(3);
-    other.remove({ keepRuntime: "whole-folder" });
-    expect(other.ready("hear")).toBe(false);
-    expect(one.ready("hear")).toBe(true);
-    rmSync(path.join(dir, shared.path));
-    expect(one.status()).toMatchObject({ phase: "unfinished", hear: false });
+    const runtime: ModelFile = { ...file, path: "runtime/library.bin" };
+    const store = new ModelStore({ dir, fetchImpl: server().fetchImpl, files: [runtime, { ...file, path: "moonshine/a.bin" }] });
+    await store.ensure();
+    rmSync(path.join(dir, runtime.path));
+    expect(store.status()).toMatchObject({ phase: "unfinished", hear: false });
   });
 
   it("removes a store's files, part files included, but not while it downloads", async () => {
     const dir = scratch();
     const { fetchImpl } = server();
-    const hearing: ModelFile = { ...file, path: "parakeet/test.bin" };
+    const hearing: ModelFile = { ...file, path: "moonshine/test.bin" };
     const store = new ModelStore({ dir, fetchImpl, files: [hearing] });
     await store.ensure();
     expect(store.ready("hear")).toBe(true);
     writeFileSync(path.join(dir, `${hearing.path}.part`), "x");
-    store.remove({ keepRuntime: "whole-folder" });
+    store.remove();
     expect(store.ready("hear")).toBe(false);
     expect(store.has(`${hearing.path}.part`)).toBe(false);
     expect(store.status()).toEqual({ phase: "missing", hear: false, speak: true });
     let release: (value: Response) => void = () => {};
     const slow = new ModelStore({ dir, files: [hearing], fetchImpl: () => new Promise<Response>((resolve) => { release = resolve; }) });
     const running = slow.ensure();
-    expect(() => slow.remove({ keepRuntime: "whole-folder" })).toThrow(/still running/);
+    expect(() => slow.remove()).toThrow(/still running/);
     release(new Response(body, { status: 200 }));
     await running;
   });

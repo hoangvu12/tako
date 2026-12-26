@@ -121,17 +121,15 @@
 @media (prefers-reduced-motion: reduce) {
   .upload-ring[data-indeterminate] .upload-ring-stroke { animation: none; stroke-dasharray: none; opacity: 0.4; }
   .composer-pill {
-    transition-duration: 120ms, 120ms, 150ms !important;
+    transition-duration: 120ms, 120ms, 150ms;
     transition-timing-function: ease;
   }
   .composer-press:active:not(:disabled), .composer-press[data-composer-send]:active:not(:disabled) { transform: none; }
-  [data-glyph-swap] .composer-glyph { animation: composer-glyph-fade 200ms var(--composer-glyph-ease) !important; }
-  [data-glyph-from-held] :is([data-voice-mic], [data-composer-stop="slot"]) { animation: composer-fill-in 200ms var(--composer-glyph-ease) !important; }
-  .composer-pill[data-snap] { transition-duration: 0s, 120ms, 150ms !important; }
-  .composer-glyph-out { animation: composer-glyph-fade-out 200ms var(--composer-glyph-ease) forwards !important; }
-  [data-glyph-swap] .composer-stop-glyph { animation: composer-glyph-fade 260ms var(--composer-glyph-ease) !important; }
-  .composer-mic-in { animation: composer-glyph-fade 420ms var(--composer-glyph-ease) 40ms backwards !important; }
-  .composer-mic-out { animation: composer-glyph-fade-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards !important; }
+  [data-glyph-swap] .composer-glyph { animation-name: composer-glyph-fade; }
+  .composer-pill[data-snap] { transition-duration: 0s, 120ms, 150ms; }
+  .composer-glyph-out { animation-name: composer-glyph-fade-out; }
+  [data-glyph-swap] .composer-stop-glyph, .composer-mic-in { animation-name: composer-glyph-fade; }
+  .composer-mic-out { animation-name: composer-glyph-fade-out; }
 }
 :root[data-reduced-motion="true"] .composer-pill {
   transition-duration: 120ms, 120ms, 150ms;
@@ -160,7 +158,7 @@
   to { clip-path: inset(0 round 999px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dictation-pill { animation: composer-glyph-fade 180ms var(--composer-glyph-ease) !important; }
+  .dictation-pill { animation-name: composer-glyph-fade; }
 }
 :root[data-reduced-motion="true"] .dictation-pill { animation-name: composer-glyph-fade; }
 
