@@ -173,7 +173,6 @@ const SESSION_MESSAGES: Record<string, unknown> = {
   "m-late": { threadId: "thread-old", messageId: "m-late", at: Date.UTC(2026, 8, 16, 20, 30), role: "bot", text: "Filed the report.", task: "Site audit" },
 };
 
-/** What each POST route records from its body and answers. */
 const POSTS: Record<string, (body: any) => [status: number, body: unknown]> = {
   "/api/internal/tool-output": (body) => {
     savedResultWrites++;

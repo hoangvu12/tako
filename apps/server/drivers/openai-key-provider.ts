@@ -1,4 +1,3 @@
-// What the providers that take an API key over the OpenAI chat contract share: their settings and their live model list.
 import { z } from "zod";
 import type { ModelCatalog } from "../contracts.ts";
 import { requireHttpsOrLoopback } from "../provider-key-check.ts";
@@ -21,7 +20,6 @@ export function keyProviderConfig(defaultUrl: string, label: string) {
 
 export const listedRows = (answer: unknown): unknown[] => z.object({ data: z.array(z.unknown()) }).parse(answer).data;
 
-/** The built-in list until the account's own `/models` answers, with the configured model always on it. */
 export function keyProviderModels({ config, apiKey, defaults, read, preferred, configuredLabel }: {
   config: KeyProviderConfig;
   apiKey: string;

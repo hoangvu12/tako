@@ -145,7 +145,6 @@ function startupHint(line: string): string | undefined {
   return undefined;
 }
 
-/** Google announces the link through $BROWSER: our helper re-emits it on stderr, JSON-encoded behind a private marker. */
 export function authorizationUrlFromLine(line: string): string | null {
   if (!line.startsWith(BROWSER_MARKER)) return null;
   try {

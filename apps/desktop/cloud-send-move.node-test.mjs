@@ -251,20 +251,22 @@ test("a bot's fields only a move carries go over the other computer's move route
   assert.deepEqual(fields.map((body) => [body.key, body.record]), [["bot:ember", { pinned: true, projects: null }]]);
 });
 
-test("a check fails while an attachment or a chat's row is missing on the other computer", async () => {
-  const manifest = (side) => ({ v: 1, appVersion: "0.1.140", items: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })],
-    conversations: [{ threadId: "t-b1", bot: "b1", rows: 1, newest: "t-b1-1", settings: {} }, { threadId: "t-b2", bot: "b2", rows: 1, newest: "t-b2-1", settings: {} }],
+for (const { name, missingRow, missingAttachment, ok } of [
+  { name: "a check passes once every row and attachment is on the other computer", ok: true },
+  { name: "a check fails while a chat's row is missing on the other computer", missingRow: true, ok: false },
+  { name: "a check fails while an attachment is missing on the other computer", missingAttachment: true, ok: false },
+]) test(name, async () => {
+  const manifest = (side) => ({ v: 1, appVersion: "0.1.140", items: [bot("b1", { soul: "s" })],
+    conversations: [{ threadId: "t-b1", bot: "b1", rows: 1, newest: "t-b1-1", settings: {} }],
     attachments: side === "here" ? ["0b6c9f2e-1d4a.mp3"] : [], files: [], runs: [] });
-  const s = sides({ here: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], there: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], onCall: (method, route, body) => {
+  const s = sides({ here: [bot("b1", { soul: "s" })], there: [bot("b1", { soul: "s" })], onCall: (method, route, body) => {
     if (route === "/api/cloud-send/manifest") return reply(200, manifest("there"));
-    if (route === "/api/cloud-send/chats/verify") {
-      const threadId = body.conversations[0].threadId;
-      return reply(200, { v: 1, conversations: [{ threadId, missing: threadId === "t-b1" ? body.conversations[0].ids : [], unstamped: 0, path: { holds: true, at: null, leaf: `${threadId}-1`, length: 1 } }] });
-    }
-    if (route === "/api/cloud-send/chats/attachments") return reply(200, { missing: body.names });
+    if (route === "/api/cloud-send/chats/verify") return reply(200, { v: 1, conversations: [{ threadId: "t-b1", missing: missingRow ? body.conversations[0].ids : [], unstamped: 0,
+      path: { holds: true, at: null, leaf: "t-b1-1", length: 1 } }] });
+    if (route === "/api/cloud-send/chats/attachments") return reply(200, { missing: missingAttachment ? body.names : [] });
     return null;
   } });
   const local = s.deps.local;
   s.deps.local = async (route, init) => (unscoped(route) === "/api/cloud-send/manifest" ? json(manifest("here")) : local(route, init));
-  assert.deepEqual(await createCloudSend(s.deps).check(), { ok: false });
+  assert.deepEqual(await createCloudSend(s.deps).check(), { ok });
 });

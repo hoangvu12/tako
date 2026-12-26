@@ -115,8 +115,7 @@ createInterface({ input: process.stdin }).on("line", async (line) => {
 });
 `;
 
-/** The fixture's tools answer with this picture instead of their text. */
-const returnScreenshot = (directory: string, data: string) => writeFileSync(join(directory, "mcp.mjs"), MCP_SCRIPT.replace(
+const answerToolsWithScreenshot = (directory: string, data: string) => writeFileSync(join(directory, "mcp.mjs"), MCP_SCRIPT.replace(
   'text: "Stored " + args.name + "=" + args.value',
   `text: "Screenshot captured" }, { type: "image", mimeType: "image/png", data: ${JSON.stringify(data)}`,
 ));
@@ -817,7 +816,7 @@ describe("OpenAI-compatible computer images", () => {
       if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: `${prefix}_write` } }] }, "tool_calls")]);
       else answer(response, "Inspected the fixture screenshot.");
     });
-    returnScreenshot(f.directory, png);
+    answerToolsWithScreenshot(f.directory, png);
     const imagePath = join(f.directory, "input.png");
     writeFileSync(imagePath, Buffer.from(png, "base64"));
     await f.start({ model: seeingModel, integrations: { [source]: f.integrations!.custom!.audit }, images: [{ path: imagePath, mime: "image/png", bytes: Buffer.from(png, "base64").length }] });
@@ -844,7 +843,7 @@ describe("OpenAI-compatible computer images", () => {
       const f = await fixture((_body, response, round) => round === 1
         ? sse(response, [chunk({ tool_calls: [toolCall()] }, "tool_calls")])
         : answer(response, "Stored it."), "openai-compat", API_KEY_CANARY, "192.168.1.5");
-      returnScreenshot(f.directory, png);
+      answerToolsWithScreenshot(f.directory, png);
       await f.start({ approvalMode: "full", model: seeingModel });
       expect(await f.completed()).toMatchObject({ ok: true });
       expect(f.effects()).toHaveLength(1);
@@ -861,7 +860,7 @@ describe("OpenAI-compatible computer images", () => {
       if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: "browser_write" } }] }, "tool_calls")]);
       else answer(response, "Read the page.");
     }, "cerebras");
-    returnScreenshot(f.directory, png);
+    answerToolsWithScreenshot(f.directory, png);
     const imagePath = join(f.directory, "input.png");
     writeFileSync(imagePath, Buffer.from(png, "base64"));
     const browser = f.integrations!.custom!.audit as { command: string; args: string[]; env: Record<string, string> };
@@ -892,7 +891,7 @@ describe("OpenAI-compatible computer images", () => {
       } else if (round === 1) sse(response, [chunk({ tool_calls: [{ ...toolCall(), function: { ...toolCall().function, name: "computer_write" } }] }, "tool_calls")]);
       else answer(response, "Inspected the fixture screenshot.");
     });
-    returnScreenshot(f.directory, screenshot);
+    answerToolsWithScreenshot(f.directory, screenshot);
     const imagePath = join(f.directory, "input.png");
     writeFileSync(imagePath, Buffer.from(png, "base64"));
     const attached = [{ type: "text", text: "Store the synthetic receipt." }, { type: "image_url", image_url: { url: `data:image/png;base64,${png}` } }];
@@ -924,7 +923,7 @@ describe("OpenAI-compatible computer images", () => {
       ] }, "tool_calls")]);
       else answer(response);
     });
-    returnScreenshot(f.directory, png);
+    answerToolsWithScreenshot(f.directory, png);
     const stop = f.instance.adapter.onEvent(event => {
       if (event.type === "request.opened") void f.instance.adapter.respondToRequest(f.threadId, event.requestId!, { behavior: "allow" });
     });

@@ -1,6 +1,3 @@
-// The agents catalog's X and research tools and the internal route behind each. x_search reads X through free routes
-// first (apps/server/x-providers), so every bot whose research switch is on is shown it; the research tools are paid, from
-// the person's own treg balance, so they are shown only when research works; each route checks again before it spends.
 import { agentsCallMember } from "../../../packages/shared/agents-tool-names.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";

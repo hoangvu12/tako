@@ -1,5 +1,3 @@
-// The Google sign-in URLs Antigravity CLI 1.5+ prints, and the code or redirect a person pastes back.
-
 export const ANTIGRAVITY_CODE_REDIRECT_URI = "https://antigravity.google/oauth-callback";
 
 export interface AntigravityAuthorizationUrl {

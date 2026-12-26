@@ -341,3 +341,14 @@ describe("assignment_status", () => {
     expect(result.text).toContain('It is parked on a question for the person: "Which of your accounts?".');
   });
 });
+
+describe("message_person", () => {
+  const answered = (ok: boolean, body: Record<string, unknown>) => callTool("message_person", { message: "The report is ready." },
+    context({ client: { api: async () => ({}), apiResponse: async () => ({ ok, status: ok ? 200 : 409, body }) } }));
+
+  it("marks a refusal as a failed call, with the reason when there is one", async () => {
+    expect(await answered(false, { error: "At most 10 an hour." })).toEqual({ text: "At most 10 an hour.", isError: true });
+    expect(await answered(false, {})).toEqual({ text: "The message could not be passed on. Try again shortly.", isError: true });
+    expect(await answered(true, {})).toEqual({ text: "Passed on." });
+  });
+});

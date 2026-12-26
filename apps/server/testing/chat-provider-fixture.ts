@@ -9,7 +9,6 @@ export const stream = (res: ServerResponse, chunks: unknown[]) => {
   res.end(chunks.map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join("") + "data: [DONE]\n\n");
 };
 
-/** A provider's `/models` and `/chat/completions` on loopback, new for each test. Set `models` or `reply` to change an answer. */
 export function chatProviderFixture(driver: AnyProviderDriver, keyEnv: string, fixtureKey: string, listed: unknown[]) {
   const server = createServer(async (req, res) => {
     const request = { path: req.url ?? "", authorization: req.headers.authorization, body: undefined as ChatBody | undefined };

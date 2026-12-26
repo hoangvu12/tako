@@ -58,11 +58,12 @@ export function antigravityFallbackModel(sessionConfig: unknown, catalogDefault:
   return offered[0] ?? null;
 }
 
-/** The mode Antigravity CLI 1.5+ offers for this turn; it stays in `default` while the harness answers permission requests. */
+const HARNESS_ANSWERS_MODE = "default";
+
 export function antigravityPermissionMode(approvalMode: ApprovalMode | undefined, offeredModes: readonly string[]): string {
   if (approvalMode === "edits" && offeredModes.includes("accept-edits")) return "accept-edits";
   if (approvalMode === "auto" && offeredModes.includes("auto")) return "auto";
-  return "default";
+  return HARNESS_ANSWERS_MODE;
 }
 
 // Antigravity CLI 1.5+ parses slash commands anywhere in `session/prompt` text
