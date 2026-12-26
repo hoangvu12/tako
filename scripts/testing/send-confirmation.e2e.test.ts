@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { performance } from "node:perf_hooks";
 import { expect, it, vi } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { publishLiveFrame } from "../../apps/web/src/lib/live-events.ts";
