@@ -27,6 +27,11 @@ export function AvatarMark({ mark }: { mark: RowMark }) {
   return <span aria-hidden="true" data-testid={testId} title={label()} className={cn("absolute bottom-0.5 right-0.5 size-2 rounded-full ring-2 ring-[var(--row)]", tone)} />;
 }
 
+export function RowEndMark({ mark }: { mark: RowMark }) {
+  const { tone, label, testId } = MARKS[mark];
+  return <span aria-hidden="true" data-testid={testId} title={label()} className={cn("me-1.5 size-2 shrink-0 rounded-full", tone)} />;
+}
+
 export function RowStatusText({ working = false, unread }: { working?: boolean; unread: boolean }) {
   const text = [working ? t("chat.activity.working") : "", unread ? t("task.unread") : ""].filter(Boolean).join(", ");
   return text ? <span className="sr-only">{text}</span> : null;

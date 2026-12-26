@@ -72,12 +72,12 @@ export function AmbientPublisher() {
     if (timer.current || !bridge) return;
     timer.current = setTimeout(() => {
       timer.current = null;
-      const { bots, instances, selectedId, hydrated } = latest.current;
+      const { bots, instances, selectedId, hydrated, config } = latest.current;
       if (!hydrated) return;
       const focused = document.hasFocus() && document.visibilityState === "visible";
       const snapshot = awayNow.current
         ? { bots: [], labels: {}, lang: activeLocale(), away: true as const }
-        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current);
+        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current, config?.mainBotId);
       const key = JSON.stringify(snapshot);
       if (key === sent.current) return;
       sent.current = key;
@@ -89,7 +89,7 @@ export function AmbientPublisher() {
     if (!wanted) { sent.current = ""; return; }
     if (!state.hydrated) return;
     schedule();
-  }, [wanted, away, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
+  }, [wanted, away, state.hydrated, state.bots, state.instances, state.selectedId, state.config?.mainBotId, schedule]);
   useEffect(() => (wanted ? onAnyTurnLive(schedule) : undefined), [wanted, schedule]);
   useEffect(() => (wanted ? onAnyLiveReply(() => { if (viewing.current) schedule(); }) : undefined), [wanted, schedule]);
   const asked = useRef("");

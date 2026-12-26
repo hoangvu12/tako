@@ -16,10 +16,6 @@ import { basename } from "node:path";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
 
-export function resolveCli(cli: string, args: string[] = [], env?: NodeJS.ProcessEnv): ResolvedSpawn {
-  return resolveCliSpawn(cli, args, env);
-}
-
 /** Headroom below CreateProcess' 32,767 UTF-16 code-unit limit for libuv's quoting and executable expansion. */
 export const WINDOWS_SAFE_COMMAND_LINE_CHARS = 30_000;
 
@@ -166,7 +162,7 @@ export function spawnCli(
   opts: CliSpawnOptions,
   owner: CliOwner = "tako",
 ): ChildProcessByStdio<Writable, Readable, Readable> {
-  const resolved = resolveCli(cli, args);
+  const resolved = resolveCliSpawn(cli, args);
   assertSafeCliArgv(resolved);
   const { botWork, ...spawnOpts } = opts;
   const start = () => spawn(resolved.command, resolved.args, {
@@ -200,7 +196,7 @@ export function execCli(
   opts: ExecFileOptions,
   cb: (err: Error | null, stdout: string, stderr?: string) => void,
 ): void {
-  const resolved = resolveCli(cli, args);
+  const resolved = resolveCliSpawn(cli, args);
   try {
     assertSafeCliArgv(resolved);
   } catch (error) {

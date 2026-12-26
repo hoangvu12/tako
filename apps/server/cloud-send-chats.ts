@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import type { ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
-import { ATTACHMENTS_DIR, FILE_MAX_BYTES, saveNamedAttachment } from "./attachments.ts";
+import { ATTACHMENTS_DIR, saveNamedAttachment } from "./attachments.ts";
 import { activePath, addSentChats, attachmentNames, ATTACHMENT_NAME, type ChatStore, type SentConversation } from "./cloud-chat-merge.ts";
+import { pick } from "./cloud-send-kinds.ts";
 import { threadHeads, threadRowNumbers, threadRowsFrom } from "./message-db.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { RouteContext } from "./routes/table.ts";
@@ -84,8 +86,6 @@ function sentTask(task: TaskRecord): TaskRecord {
   const { busy: _busy, activity: _activity, turnStartedAt: _started, resumeCursors: _cursors, ...kept } = task as TaskRecord & Record<string, unknown>;
   return kept as unknown as TaskRecord;
 }
-const pick = <T extends object>(source: T, keys: readonly string[]) => Object.fromEntries(keys.filter((key) => (source as Record<string, unknown>)[key] !== undefined)
-  .map((key) => [key, (source as Record<string, unknown>)[key]]));
 /** A conversation's own settings a move carries: its model, approval, snooze and project. Custom approval never leaves the computer that granted it. */
 const BOT_SETTINGS = ["modelSelection", "approvalMode", "autoApprove", "snoozedUntil", "projectId"] as const;
 export function conversationSettings(store: Pick<ChatStore, "bot">, head: Pick<ChatHead, "bot" | "threadId">): Record<string, unknown> {

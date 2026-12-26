@@ -24,10 +24,10 @@ function sides({ here = [], bots = {}, there = [], conversations = [], onCall = 
       const intercepted = await onCall(method, route, body, cloud);
       if (intercepted) return intercepted;
       if (route.startsWith("/api/cloud-send?item=")) {
-        const key = decodeURIComponent(route.slice("/api/cloud-send?item=".length).replace(/&move=1$/u, ""));
+        const key = decodeURIComponent(route.slice("/api/cloud-send?item=".length));
         return reply(200, summary([...cloud.values()].filter((item) => item.key === key)));
       }
-      if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return reply(200, summary([...cloud.values()]));
+      if (route === "/api/cloud-send") return reply(200, summary([...cloud.values()]));
       if (method === "GET" && route === "/api/cloud-send/files") return reply(200, { v: 1, files: [], space: { freeBytes: 1e12, volumeBytes: 1e12 } });
       if (method === "GET" && route === "/api/cloud-send/chats") return reply(200, { v: 1, conversations: [] });
       if (method === "POST" && route === "/api/bots") {
@@ -50,7 +50,7 @@ function sides({ here = [], bots = {}, there = [], conversations = [], onCall = 
     bot: "ember",
     local: async (scopedRoute) => {
       const route = unscoped(scopedRoute);
-      if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return json(summary(here));
+      if (route === "/api/cloud-send") return json(summary(here));
       if (route.startsWith("/api/cloud-send/memory?bot=")) return json({ v: 1, files: [], journal: [] });
       if (route === "/api/cloud-send/memory") return json({ v: 1, about: { learned: [], removed: [] } });
       if (route === "/api/cloud-send/files") return json({ v: 1, files: [] });
@@ -107,12 +107,12 @@ test("each item is recorded from the other computer's own answer as soon as it w
   const move = sides({ here: [bot("juno", { team: "p2" })], bots: { juno: { peers: ["ember"] } }, there: [bot("juno", { team: "p1" })],
     onCall: (method, route, _body, cloud) => {
       if (method === "PATCH" && route === "/api/bots/juno") { cloud.get(itemKey.bot("juno")).parts.team = "p3"; return reply(200, {}); }
-      if (cutAtEnd && method === "GET" && route === "/api/cloud-send?move=1" && cloud.get(itemKey.bot("juno")).parts.team === "p3") throw new TypeError("fetch failed");
+      if (cutAtEnd && method === "GET" && route === "/api/cloud-send" && cloud.get(itemKey.bot("juno")).parts.team === "p3") throw new TypeError("fetch failed");
     } });
   move.deps.store = store;
   const send = createCloudSend(move.deps);
   await assert.rejects(send.send(), /fetch failed/u);
-  assert.ok(move.calls.includes(`GET /api/cloud-send?item=${encodeURIComponent(itemKey.bot("juno"))}&move=1`));
+  assert.ok(move.calls.includes(`GET /api/cloud-send?item=${encodeURIComponent(itemKey.bot("juno"))}`));
   cutAtEnd = false;
   const patches = () => move.calls.filter((call) => call.startsWith("PATCH /api/bots/juno")).length;
   const before = patches();

@@ -10,22 +10,9 @@ export type EventRunReceipt = z.infer<typeof receiptSchema>;
 export const EVENT_RETRY_WINDOW_MS = 7 * 24 * 60 * 60_000;
 export const MAX_EVENT_RECEIPTS = 20_000;
 
-export function loadEventReceipts(
-  saved: unknown,
-  runs: ReadonlyArray<{ id: string; webhookId?: string; deliveryId?: string; createdAt: number }>,
-  now: number,
-): EventRunReceipt[] {
-  const receipts = Array.isArray(saved) ? saved.flatMap((receipt) => {
+export function loadEventReceipts(saved: unknown): EventRunReceipt[] {
+  return Array.isArray(saved) ? saved.flatMap((receipt) => {
     const parsed = receiptSchema.safeParse(receipt);
     return parsed.success ? [parsed.data] : [];
   }) : [];
-  const known = new Set(receipts.map((receipt) => JSON.stringify([receipt.webhookId, receipt.deliveryId])));
-  for (const run of runs) {
-    if (!run.webhookId || !run.deliveryId || run.createdAt < now - EVENT_RETRY_WINDOW_MS) continue;
-    const key = JSON.stringify([run.webhookId, run.deliveryId]);
-    if (known.has(key)) continue;
-    receipts.push({ webhookId: run.webhookId, deliveryId: run.deliveryId, runId: run.id, acceptedAt: run.createdAt });
-    known.add(key);
-  }
-  return receipts;
 }

@@ -1,6 +1,8 @@
 import type { SettingChange } from "../../../packages/shared/settings-change.ts";
 
-export type SettingStore = "bot" | "device" | "home" | "instant-events" | "bot-device" | "config" | "screen";
+export type SettingStore =
+  | "main-bot"
+  | "bot" | "device" | "home" | "instant-events" | "bot-device" | "config" | "screen";
 
 export const SETTINGS_BY_PATH: Readonly<Record<string, { store: SettingStore; idField?: string }>> = {
   "/api/bots/:id": { store: "bot", idField: "id" },
@@ -9,6 +11,7 @@ export const SETTINGS_BY_PATH: Readonly<Record<string, { store: SettingStore; id
   "/api/devices/:id": { store: "device", idField: "id" },
   "/api/device-moves/:botId": { store: "bot-device", idField: "botId" },
   "/api/home": { store: "home" },
+  "/api/main-bot": { store: "main-bot" },
   "/api/instant-events": { store: "instant-events" },
   "/api/config": { store: "config" },
   "/api/settings-sync/ui": { store: "screen" },
@@ -34,6 +37,7 @@ function writeOf(row: SettingChange): SettingWrite {
   if (store === "bot-device") return { path: `/api/device-moves/${row.owner!.id}`, method: "POST", body: { deviceId: value } };
   if (store === "device") return { path: `/api/devices/${row.owner!.id}`, method: "PATCH", body: { [path[0]!]: value } };
   if (store === "home") return { path: "/api/home", method: "PUT", body: { home: value } };
+  if (store === "main-bot") return { path: "/api/main-bot", method: "PUT", body: { botId: value } };
   if (store === "instant-events") return { path: "/api/instant-events", method: "PUT", body: { on: value } };
   if (store === "screen") return { path: SCREEN_PATH, method: "PUT", body: { name: path[0], value, at: Date.now() } };
   if (store === "config") return { path: "/api/config", method: "PATCH", body: { [path[0]!]: path[1] ? { [path[1]]: value } : value } };

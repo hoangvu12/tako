@@ -17,7 +17,7 @@ export interface RoutineRunCardData {
    * is busy. The status stays queued; this is the surfaced deferral fact. */
   deferredAt?: number;
   /** How the goal ended, when this run works on one. */
-  goalStatus?: "completed" | "needs-input" | "blocked" | "limit-reached" | "paused" | "stopped" | "failed";
+  goalStatus?: "completed" | "needs-input" | "blocked" | "limit-reached" | "stopped" | "failed";
   executionThreadId?: string;
   summary?: string;
   error?: string;

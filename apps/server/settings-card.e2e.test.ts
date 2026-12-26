@@ -268,6 +268,18 @@ it("asks before instant events opens a public address, and passes on why it coul
   expect(await api("GET", "/api/instant-events")).toMatchObject({ on: false, address: null });
 }, 60_000);
 
+it("asks before it replaces the main bot, and Undo goes back to the automatic one", async () => {
+  const replacing = act({ action: "main-bot.set", input: { botId: bot.id } });
+  const card = await asked();
+  expect(rowsOf(card)).toEqual([["main-bot.botId", null, bot.id]]);
+  expect(card.subtitle).toContain("Scout");
+  await answer(card, "allow");
+  await replacing;
+  expect(await api("GET", "/api/main-bot")).toEqual({ botId: bot.id });
+  await undo(card);
+  expect(await api("GET", "/api/main-bot")).toEqual({ botId: null });
+}, 60_000);
+
 it("does not undo over a later change", async () => {
   await act({ action: "bot.set-title", input: { id: bot.id, title: "Writer" } });
   const titled = (await cards()).at(-1)!;

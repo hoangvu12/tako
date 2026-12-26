@@ -1,6 +1,8 @@
-import { lstat, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+import { folderBytes } from "./drivers/antigravity-temp.ts";
 
 export interface InstallProgress {
   phase: "download" | "setup";
@@ -38,22 +40,6 @@ export function downloadMeter(total: number | null, sink: ProgressSink | undefin
       sink?.({ phase: "setup", received: total ?? received, total });
     },
   };
-}
-
-export async function treeBytes(dir: string): Promise<number> {
-  let total = 0;
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return 0;
-  }
-  for (const entry of entries) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) total += await treeBytes(path);
-    else if (entry.isFile()) total += (await lstat(path).catch(() => null))?.size ?? 0;
-  }
-  return total;
 }
 
 /** `add <name> <version>` lines from `npm install --dry-run`: the exact packages npm would put on this computer. */
@@ -104,7 +90,7 @@ export interface FolderWatch {
   stop(): void;
 }
 
-export function watchFolder(folder: string, baseline: number, total: Promise<number | null>, sink: ProgressSink, intervalMs = 750, measure: (dir: string) => Promise<number> = treeBytes): FolderWatch {
+export function watchFolder(folder: string, baseline: number, total: Promise<number | null>, sink: ProgressSink, intervalMs = 750, measure: (dir: string) => Promise<number> = async (dir) => (await folderBytes(dir)).bytes): FolderWatch {
   let known: number | null = null;
   let stopped = false;
   let settingUp = false;

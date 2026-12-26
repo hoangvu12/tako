@@ -12,8 +12,6 @@ import { agentToolsDir } from "./tool-output.ts";
 import { SPILL_BYTES } from "./tool-output-file.ts";
 import { TOOL_SCHEMA_PROFILE_ENV, type ToolSchemaProfileId } from "./tool-schema-profile.ts";
 
-export type { AppMount } from "./mcp-app-observer.ts";
-
 export function appMountFor(name: string, turn: Pick<SendTurnInput, "integrations">): AppMount | undefined {
   const app = turn.integrations?.mcpApps?.[name];
   const agents = turn.integrations?.agents?.env;

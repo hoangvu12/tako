@@ -1,4 +1,5 @@
-import { parseBotPackage, type BotPackageDefinition, type BotPackagePlaybook, type BotPackageSkill, type ParsedBotPackage } from "./bot-package.ts";
+import { parsePackageV1, type PackageDocumentV1 } from "../../packages/shared/package-format.ts";
+import { type BotPackageDefinition, type BotPackagePlaybook, type BotPackageSkill } from "./bot-package.ts";
 import type { Routine } from "./routines.ts";
 import type { BotRecord } from "./store.ts";
 import type { InstalledPlaybook } from "../../packages/shared/wire.ts";
@@ -103,7 +104,7 @@ export function createBotPackageExport(input: {
   bots: BotRecord[];
   routines: Routine[];
   skillsByBot?: ReadonlyMap<string, readonly ExportablePackageSkill[]>;
-}): ParsedBotPackage {
+}): PackageDocumentV1 {
   const { bots } = input;
 
   const packageKeys = new Set<string>();
@@ -180,7 +181,7 @@ export function createBotPackageExport(input: {
       entries: [...packageSkills.values()].map((skill) => ({ ...skill })),
     };
   }
-  return parseBotPackage({
+  return parsePackageV1({
     format: "tako.package",
     version: 1,
     package: definition,

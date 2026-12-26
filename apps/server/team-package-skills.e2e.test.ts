@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { request } from "../../scripts/mcp-server.ts";
-import { parseBotPackage } from "./bot-package.ts";
+import { parsePackageV1 } from "../../packages/shared/package-format.ts";
 
 it("transfers only selected skills disabled, preserves originals, and rolls back failed installation", async () => {
   const fixture = await launchVerificationServer();
@@ -54,7 +54,7 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     for (const skillIds of [undefined, []]) {
       const exported = await post("/api/teams/export", { format: "package", skillIds });
       expect(exported.markdown).not.toContain("SKILL_FIXTURE_MARKER");
-      expect(parseBotPackage(exported.markdown).package.skills).toBeUndefined();
+      expect(parsePackageV1(exported.markdown).package.skills).toBeUndefined();
     }
     for (const skillIds of [["missing"], ["source-check", "source-check"], ["../private"], Array(21).fill("source-check")]) {
       await expect(post("/api/teams/export", { format: "package", skillIds })).rejects.toThrow();
@@ -62,7 +62,7 @@ it("transfers only selected skills disabled, preserves originals, and rolls back
     const exported = await post("/api/teams/export", { format: "package", skillIds: ["source-check"] });
     expect(exported.markdown).toContain("SHARED_SKILL_FIXTURE_MARKER");
     expect(exported.markdown).not.toContain("PRIVATE_SKILL_FIXTURE_MARKER");
-    const parsed = parseBotPackage(exported.markdown);
+    const parsed = parsePackageV1(exported.markdown);
     expect(parsed.package.skills?.entries).toEqual([{
       name: "source-check", description: "Fixture instructions.", source: "package:fixture", instructions: sharedText,
     }]);

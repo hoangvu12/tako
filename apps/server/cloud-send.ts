@@ -22,15 +22,10 @@ export interface CloudSendSummary { v: 1; appVersion: string; items: CloudSendIt
 export interface CloudSendSources {
   appVersion: string;
   bots(): readonly BotRecord[];
-  /** The conversation holds only the greeting a new bot starts with, still under this name. */
-  greetingOnly(threadId: string, name: string): boolean;
-  automated?(botId: string): boolean;
-  /** The bot's memory holds notes (notes brought in from other AI apps among them), which a move takes only with their bot. */
-  remembers?(botId: string): boolean;
   /** The person has written in one of the bot's chats. */
   talked?(bot: BotRecord): boolean;
   picture(avatarUrl: string): Uint8Array | null;
-  move?: { items(bots: ReadonlySet<string>, only?: BotRecord): CloudSendItem[]; botParts(bot: BotRecord): Record<string, string> };
+  move?: { items(bot: BotRecord): CloudSendItem[]; botParts(bot: BotRecord): Record<string, string> };
 }
 
 /** What a bot's move into a team never carries: being someone's Chief of Staff (the team has its own). */
@@ -74,28 +69,13 @@ export function botParts(bot: BotRecord, picture: (avatarUrl: string) => Uint8Ar
   return parts;
 }
 
-export function unused(bot: BotRecord, greetingOnly: (threadId: string, name: string) => boolean, 
-  automated: (botId: string) => boolean = () => false, remembers: (botId: string) => boolean = () => false): boolean {
-  return !bot.soul?.trim() && !bot.title && !bot.description && !bot.avatarUrl && !bot.sidebarHidden && !bot.welcomed && !bot.skillsOn?.length && (bot.tasks?.length ?? 1) <= 1 && greetingOnly(bot.threadId, bot.name)
-    && !automated(bot.id) && !remembers(bot.id);
-}
-
-export function cloudSendSummary(sources: CloudSendSources, { move = false, bot: only }: { move?: boolean; bot?: string } = {}): CloudSendSummary {
-  const items: CloudSendItem[] = [];
-  const carried = new Set<string>();
-  for (const bot of sources.bots()) {
-    if (only !== undefined && bot.id !== only) continue;
-    if (only === undefined && unused(bot, sources.greetingOnly, move ? sources.automated : undefined, move ? sources.remembers : undefined)) continue;
-    carried.add(bot.id);
-    const parts: Record<string, string> = { ...botParts(bot, sources.picture), ...(move && sources.move ? sources.move.botParts(bot) : {}) };
-    if (only !== undefined) for (const part of TEAM_HELD_PARTS) delete parts[part];
-    items.push({ key: itemKey.bot(bot.id), kind: "bot", label: bot.name, id: bot.id, parts, ...(move && sources.talked?.(bot) ? { talked: true as const } : {}) });
-  }
-  if (only !== undefined) {
-    const bot = sources.bots().find((candidate) => candidate.id === only);
-    if (move && sources.move && bot) items.push(...sources.move.items(carried, bot));
-    return { v: 1, appVersion: sources.appVersion, items };
-  }
-  if (move && sources.move) items.push(...sources.move.items(carried));
-  return { v: 1, appVersion: sources.appVersion, items };
+export function cloudSendSummary(sources: CloudSendSources, id: string): CloudSendSummary {
+  const bot = sources.bots().find((candidate) => candidate.id === id);
+  if (!bot) return { v: 1, appVersion: sources.appVersion, items: [] };
+  const parts: Record<string, string> = { ...botParts(bot, sources.picture), ...sources.move?.botParts(bot) };
+  for (const part of TEAM_HELD_PARTS) delete parts[part];
+  return { v: 1, appVersion: sources.appVersion, items: [
+    { key: itemKey.bot(id), kind: "bot", label: bot.name, id, parts, ...(sources.talked?.(bot) ? { talked: true as const } : {}) },
+    ...sources.move?.items(bot) ?? [],
+  ] };
 }
