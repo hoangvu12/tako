@@ -2222,7 +2222,6 @@
   "backup.bytes": "Taille",
   "backup.replace": "Tout remplacer ici",
   "common.tryAgain": "Réessayer",
-  "settings.voice.fellBack": "{service} n'est pas encore configuré, le service intégré est donc utilisé pour l'instant.",
   "settings.voice.noRecognizer": "Rien sur cet appareil ne peut encore transformer la voix en texte. Choisis un service et configure-le.",
   "settings.voice.noneHere": "Rien ici ne peut encore transformer la voix en texte. Sur l'ordinateur où tournent tes bots, ajoute une clé OpenAI ou Groq dans les paramètres, sous Models.",
   "settings.voice.language": "Langue que tu parles",

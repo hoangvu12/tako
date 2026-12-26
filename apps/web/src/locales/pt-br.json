@@ -3943,7 +3943,6 @@
   "settings.point.taken": "Outro programa usa este atalho. Escolha outro.",
   "settings.import.rowTitle": "Trazer de outros apps",
   "settings.import.rowHint": "Bots, memória e skills dos seus outros apps de IA",
-  "settings.voice.fellBack": "{service} ainda não está configurado, então o integrado é usado por enquanto.",
   "settings.voice.noRecognizer": "Nada neste dispositivo consegue transformar fala em texto ainda. Escolha um serviço e configure-o.",
   "settings.voice.noneHere": "Nada aqui consegue transformar fala em texto ainda. No computador onde seus bots rodam, adicione uma chave da OpenAI ou da Groq nas configurações, em Models.",
   "settings.voice.language": "Idioma que você fala",
