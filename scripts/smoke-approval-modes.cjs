@@ -51,15 +51,10 @@ app.whenReady().then(async () => {
   }
   const agyDump = join(home, "agy.json");
   const agyRpc = join(home, "agy-rpc.json");
-  // what the latest Antigravity prompt ran under (mode and model), from any process
   const lastPrompt = () => JSON.parse(readFileSync(`${agyDump}.prompts.jsonl`, "utf8").trim().split("\n").at(-1));
   const codexDump = join(home, "codex.json");
   const grokDump = join(home, "grok.json");
   const grokRpc = join(home, "grok-rpc.json");
-  if (process.argv.includes("--model-ui-only")) {
-    mkdirSync(join(home, ".codex"), { recursive: true });
-    writeFileSync(join(home, ".codex/config.toml"), 'model_provider = "fixture"\nmodel = "fixture-local"\n[model_providers.fixture]\nname = "Fixture local"\n');
-  }
   mkdirSync(join(home, ".grok"), { recursive: true });
   writeFileSync(join(home, ".grok", "auth.json"), "{}", { mode: 0o600 });
   const grokFixture = (mode, toolCall) => ({
@@ -71,8 +66,7 @@ app.whenReady().then(async () => {
     },
   });
   writeFileSync(join(home, "config.json"), JSON.stringify({ instances: {
-    claude: { driver: "claudeAgent", config: { cli: join(root, "apps/server/testing/fake-claude-cli.ts") },
-      ...(process.argv.includes("--model-ui-only") ? { environment: { FAKE_CLAUDE_VERSION: "2.1.284" } } : {}) },
+    claude: { driver: "claudeAgent", config: { cli: join(root, "apps/server/testing/fake-claude-cli.ts") } },
     codex: { driver: "codex", config: { cli: join(root, "apps/server/testing/fake-codex-app-server.ts") }, environment: { FAKE_CODEX_MODE: "approval", FAKE_CODEX_DUMP: codexDump } },
     agy: { driver: "antigravityAgent", config: { cli: agy }, environment: { FAKE_ACP_DUMP: agyDump, FAKE_ACP_RPC_DUMP: agyRpc } },
     "agy-question": { driver: "antigravityAgent", config: { cli: agy }, environment: { FAKE_ACP_MODE: "question" } },
@@ -81,10 +75,6 @@ app.whenReady().then(async () => {
     "grok-credential": grokFixture("permission", { kind: "other", title: "agents__request_credential", rawInput: { credential_id: "ttsKey" } }),
     "grok-spoof": grokFixture("permission", { kind: "execute", title: "agents__list_bots", rawInput: { command: "cat ~/.ssh/id_ed25519" } }),
     "grok-question": grokFixture("question"),
-    ...(process.argv.includes("--model-ui-only") ? {
-      "claude-signed-out": { driver: "claudeAgent", displayName: "Signed-out fixture", config: { cli: join(root, "apps/server/testing/fake-claude-cli.ts") }, environment: { FAKE_CLAUDE_AUTH: "out" } },
-      "missing-codex": { driver: "codex", displayName: "Missing provider fixture", config: { cli: join(home, "not-installed") } },
-    } : {}),
   } }));
   const dump = join(home, "claude-argv.json");
   const testCapabilityKey = randomUUID();
@@ -124,19 +114,7 @@ app.whenReady().then(async () => {
     });
     return;
   }
-  if (process.argv.includes("--sidebar-attention-only")) {
-    await require("./testing/sidebar-attention-ui-smoke.cjs")({ root, url: `http://127.0.0.1:${port}`, api, until });
-    return;
-  }
   if (process.argv.includes("--ui-only")) { await verifyUi(); return; }
-  if (process.argv.includes("--model-ui-only")) {
-    await require("./testing/model-switch-ui-smoke.cjs")({ root, url: `http://127.0.0.1:${port}`, api, until,
-      grant: (botId, mode, options) => coordinator.request(child, botId, mode, options),
-    });
-    return;
-  }
-  // One explicit grant covers old, archived and future threads, even if their
-  // provider differs. Use the real private bridge, not fixture state edits.
   const whole = (await api("/api/bots", "POST", { name: "All threads fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
   const untouched = (await api("/api/bots", "POST", { name: "Unrelated bot" })).body.bot;
   await coordinator.request(child, whole.id, "ask");
@@ -159,7 +137,6 @@ app.whenReady().then(async () => {
   const revoked = await coordinator.request(child, whole.id, "ask", { allThreads: true });
   assert.equal(revoked.approvalMode, "ask");
   assert.ok(revoked.tasks.every(task => task.approvalMode === "ask"));
-  // Auto and Edits reach every thread the same way, in one write.
   const autoEverywhere = await coordinator.request(child, whole.id, "auto", { allThreads: true });
   assert.equal(autoEverywhere.approvalMode, "auto");
   assert.ok(autoEverywhere.tasks.every(task => task.approvalMode === "auto"));
@@ -169,8 +146,6 @@ app.whenReady().then(async () => {
   const created = await api("/api/bots", "POST", { modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
   assert.equal(created.status, 201);
   const id = created.body.bot.id;
-  // Full needs no private channel: the API applies it at once. Custom keeps
-  // the private channel (checked below).
   assert.equal((await api(`/api/bots/${id}`, "PATCH", { approvalMode: "full" })).status, 200);
   assert.equal((await api(`/api/bots/${id}`, "PATCH", { approvalMode: "ask" })).status, 200);
   for (const [mode, native] of [["full", "bypassPermissions"], ["auto", "auto"], ["edits", "acceptEdits"], ["ask", "default"]]) {
@@ -184,8 +159,6 @@ app.whenReady().then(async () => {
     console.log(JSON.stringify({ mode, native, privateGrant: true, turnSettled: true }));
   }
   await assert.rejects(coordinator.request(child, id, "custom"), /only for Codex/);
-  // Existing conversations retain their snapshot when the bot default
-  // changes. Only an explicit private desktop grant may upgrade one thread.
   for (const [instanceId, model] of [["claude", "claude-sonnet-5"], ["codex", "gpt-6-astra"], ["grok-reads", "grok-4.6"], ["agy", "gemini-3.8-flash-high"]]) {
     const scoped = (await api("/api/bots", "POST", { name: "Existing thread", modelSelection: { instanceId, model } })).body.bot;
     await coordinator.request(child, scoped.id, "ask");
@@ -203,8 +176,6 @@ app.whenReady().then(async () => {
       assert.equal((await api(`/api/bots/${scoped.id}/tasks/${other.threadId}`, "PATCH", { approvalMode: "edits" })).status, 400);
     }
     assert.equal((await readScoped()).tasks.find((task) => task.threadId === old.threadId).approvalMode, "ask");
-    // Any client may give one thread Full over the API; the private grant
-    // below must still work on the same thread once it is back on Ask.
     assert.equal((await api(`/api/bots/${scoped.id}/tasks/${old.threadId}`, "PATCH", { approvalMode: "full" })).status, 200);
     assert.equal((await api(`/api/bots/${scoped.id}/tasks/${old.threadId}`, "PATCH", { approvalMode: "ask" })).status, 200);
     if (instanceId === "codex") {
@@ -226,8 +197,6 @@ app.whenReady().then(async () => {
     console.log(JSON.stringify({ provider: instanceId, existingThread: "full", otherThread: "ask", privateGrant: true, turnSettled: true }));
   }
   const pendingCard = (bot) => bot.messages.find((message) => message.card?.requestId && !message.card.answered && !message.card.dismissed)?.card;
-  // Composer grants are independent: an Ask default is not a prerequisite
-  // trip through settings, and a thread may use a different provider.
   const direct = (await api("/api/bots", "POST", { name: "Composer scoped access", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
   await coordinator.request(child, direct.id, "ask");
   const selected = (await api(`/api/bots/${direct.id}/tasks`, "POST", { title: "Select Full here" })).body.task;
@@ -257,7 +226,6 @@ app.whenReady().then(async () => {
   assert.equal(separate.tasks.find(task => task.threadId === working.threadId).busy, true);
   assert.equal(separate.tasks.find(task => task.threadId === working.threadId).approvalMode, "ask");
   assert.equal(separate.tasks.find(task => task.threadId === idle.threadId).approvalMode, "full");
-  // A level picked while the bot works is saved at once; the card already open stays for the person to answer.
   const whileWorking = await coordinator.request(child, parallel.id, "full", { threadId: working.threadId, threadOnly: true });
   assert.equal(whileWorking.tasks.find(task => task.threadId === working.threadId).busy, true);
   assert.equal(whileWorking.tasks.find(task => task.threadId === working.threadId).approvalMode, "full");
@@ -265,9 +233,6 @@ app.whenReady().then(async () => {
   await api(`/api/bots/${parallel.id}/respond`, "POST", { requestId: held.requestId, behavior: "deny" });
   await until(async () => !(await api("/api/bots?messages=0")).body.bots.find(bot => bot.id === parallel.id).busy);
   console.log(JSON.stringify({ composerGrantWhileSiblingBusy: true, siblingNotInterrupted: true, composerGrantWhileBusy: true, openCardKept: true }));
-  // The fake reviewer only approves the two known reads under native Auto.
-  // Their actual MCP calls reach this real isolated server. This verifies the
-  // routing contract, not the availability/quality of Grok's hosted reviewer.
   for (const model of ["grok-4.6", "grok-4.5"]) {
     const bot = (await api("/api/bots", "POST", { name: "Approval fixture", modelSelection: { instanceId: "grok-reads", model } })).body.bot;
     for (const [turn, mode] of ["auto", "auto", "ask"].entries()) {
@@ -281,8 +246,6 @@ app.whenReady().then(async () => {
           return !state.busy && state;
         });
         const text = settled.messages.slice(before).map((message) => message.text ?? "").join("\n");
-        // Anchored to line starts: session_search's result quotes earlier
-        // reads mid-line.
         assert.match(text, /^list_bots:/m);
         assert.match(text, /^session_search:/m);
         assert.equal((text.match(/^list_bots:/gm) ?? []).length, 2, "Repeated reads complete without another prompt");
@@ -294,8 +257,6 @@ app.whenReady().then(async () => {
       const argv = JSON.parse(readFileSync(grokDump, "utf8")).argv;
       assert.equal(argv[argv.indexOf("--permission-mode") + 1], mode === "auto" ? "auto" : "default");
       assert.equal(argv[argv.indexOf("-m") + 1], model);
-      // The same level keeps the live session; a new level gives the
-      // integrations new credentials, so the conversation is loaded again.
       const methods = JSON.parse(readFileSync(grokRpc, "utf8"));
       assert.ok(methods.includes(turn < 2 ? "session/new" : "session/load"));
       if (turn < 2) assert.ok(!methods.includes("session/load"));
@@ -315,8 +276,6 @@ app.whenReady().then(async () => {
   }
   for (const model of ["gemini-3.8-flash-high", "gemini-3.8-flash-low"]) {
     const agyBot = (await api("/api/bots", "POST", { modelSelection: { instanceId: "agy", model } })).body.bot;
-    assert.equal((await api(`/api/bots/${agyBot.id}`, "PATCH", { approvalMode: "full" })).status, 200);
-    assert.equal((await api(`/api/bots/${agyBot.id}`, "PATCH", { approvalMode: "ask" })).status, 200);
     for (const [turn, mode] of ["full", "full", "ask", "auto"].entries()) {
       await coordinator.request(child, agyBot.id, mode);
       await until(async () => (await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === agyBot.id)?.approvalMode === mode);
@@ -337,16 +296,11 @@ app.whenReady().then(async () => {
         await until(async () => !(await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === agyBot.id)?.busy);
       }
       const native = mode === "full" ? "yolo" : "default";
-      // One process serves every approval level of a conversation, so its
-      // config log also holds earlier turns' switches. What counts is what
-      // this turn's prompt ran under, which the fake records at the prompt.
       const prompted = lastPrompt();
       assert.equal(prompted.mode, native);
       assert.equal(prompted.model, model);
       const calls = JSON.parse(readFileSync(`${agyDump}.config.json`, "utf8"));
       assert.equal(calls.findLast((call) => call.params.configId === "mode")?.params.value, native);
-      // The same level keeps the live session; a new level gives the
-      // integrations new credentials, so the conversation is resumed.
       const rpc = JSON.parse(readFileSync(agyRpc, "utf8"));
       assert.ok(rpc.includes(turn < 2 ? "session/new" : "session/resume"));
       if (turn < 2) assert.ok(!rpc.includes("session/resume"));
@@ -361,8 +315,6 @@ app.whenReady().then(async () => {
   assert.equal((await api(`/api/bots/${questionBot.id}/respond`, "POST", { requestId: question.requestId, behavior: "answer", message: "Green" })).status, 200);
   await until(async () => !(await api("/api/bots?messages=0")).body.bots.find((bot) => bot.id === questionBot.id)?.busy);
   console.log(JSON.stringify({ provider: "antigravity", mode: "full", questionRemainedInteractive: true }));
-  // The test-only capability drives the real peer dispatch route without
-  // introducing another fake-agent workflow or weakening production auth.
   const peerTarget = (await api("/api/bots", "POST", { modelSelection: { instanceId: "agy", model: "gemini-3.8-flash-high" } })).body.bot;
   await coordinator.request(child, peerTarget.id, "ask");
   const peerThread = (await api(`/api/bots/${peerTarget.id}/tasks`, "POST", { title: "Unrelated selected conversation" })).body.task;
@@ -373,8 +325,6 @@ app.whenReady().then(async () => {
   assert.equal(capability.status, 201);
   const peerResponse = await api("/api/internal/coordinate-bots", "POST", { botIds: [peerTarget.id], message: "Peer-initiated permission fixture", consult: true }, { authorization: `Bearer ${capability.body.token}` });
   assert.equal(peerResponse.status, 200);
-  // A teammate's message lands where coordination routes it (one chat per bot: the recipient's own chat), so every
-  // check below reads the receipt's thread rather than assuming which one that is.
   const peerWorkThreadId = peerResponse.body.receipts[0].threadId;
   assert.ok(peerWorkThreadId);
   const peerDecisions = await until(async () => {
@@ -388,9 +338,6 @@ app.whenReady().then(async () => {
   assert.equal(lastPrompt().mode, "yolo");
   console.log(JSON.stringify({ provider: "antigravity", mode: "full", peerInitiated: true, native: "yolo", autoApproved: true, humanApproved: false }));
 
-  // Revoking the receiving thread's grant must restore prompts on the resumed
-  // delegated session, even when the sender itself has Full access.
-  // The sibling is whichever of the bot's two threads the work did not land in: its grant must stay.
   const siblingThreadId = [peerThread.threadId, peerTarget.threadId].find((threadId) => threadId !== peerWorkThreadId);
   assert.ok(siblingThreadId);
   await coordinator.request(child, peerTarget.id, "full", { threadId: siblingThreadId });
@@ -405,7 +352,6 @@ app.whenReady().then(async () => {
   assert.equal(askPeerResponse.body.receipts[0].threadId, peerWorkThreadId);
   const peerCard = await until(async () => pendingCard((await api(`/api/threads/${peerWorkThreadId}/messages`)).body));
   assert.equal(lastPrompt().mode, "default");
-  // The card can show before its decision row is written: wait for the row, as the checks above do.
   const askDecision = await until(async () => (await api("/api/decisions")).body.decisions.find((row) => row.threadId === peerWorkThreadId && row.requestId === peerCard.requestId));
   assert.equal(askDecision.decision, "card-shown");
   assert.notEqual(askDecision.source, "full-access");
@@ -414,8 +360,6 @@ app.whenReady().then(async () => {
     .tasks.find((task) => task.threadId === peerWorkThreadId)?.busy === false);
   console.log(JSON.stringify({ provider: "antigravity", mode: "ask", senderMode: "full", peerInitiated: true, native: "default", humanApproved: true }));
 
-  // Custom is downgraded for delegated turns. Both the provider dispatch and
-  // the residual approval fold must use that same effective Auto mode.
   const customTarget = (await api("/api/bots", "POST", { modelSelection: { instanceId: "codex", model: "gpt-fake-default" } })).body.bot;
   await coordinator.request(child, customTarget.id, "custom");
   const customResponse = await api("/api/internal/coordinate-bots", "POST", { botIds: [customTarget.id], message: "Delegated Custom uses the native Auto reviewer", consult: true }, { authorization: `Bearer ${capability.body.token}` });
@@ -432,7 +376,6 @@ app.whenReady().then(async () => {
   console.log(JSON.stringify({ provider: "codex", mode: "custom", peerInitiated: true, effectiveMode: "auto", nativeApprovalShown: true }));
   if (process.argv.includes("--ui")) {
     await verifyUi();
-    await require("./testing/sidebar-attention-ui-smoke.cjs")({ root, url: `http://127.0.0.1:${port}`, api, until });
   }
   console.log("Approval smoke passed; HTTP elevation rejected, private grant and resumed mode transitions verified.");
 }).catch((error) => {

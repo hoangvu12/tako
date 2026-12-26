@@ -1,5 +1,3 @@
-// Real renderer, server and native Claude permission socket against an explicit control-tako UI fixture handle
-// launched with `--mode hang`. No response is substituted.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";

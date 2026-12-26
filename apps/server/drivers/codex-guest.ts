@@ -1,7 +1,4 @@
-const plainRecord = (value: unknown): Record<string, unknown> | null =>
-  value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
+import { plainRecord } from "./codex-app-approval.ts";
 
 /** A guest-driven turn's app-server: shell, unified exec and image reads (codex-cli 0.159.0
  * `features`) off, web search too. */

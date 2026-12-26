@@ -31,13 +31,11 @@ export function colorDotIcons(nativeImage) {
   return color => {
     if (!Object.hasOwn(PLACE_COLOR_HEX, color)) return null;
     if (!made.has(color)) {
-      try {
-        const image = nativeImage.createEmpty();
-        for (const scaleFactor of [1, 2]) image.addRepresentation({ scaleFactor, dataURL: colorDotPng(PLACE_COLOR_HEX[color], 14 * scaleFactor) });
-        made.set(color, image.isEmpty() ? null : image);
-      } catch { made.set(color, null); }
+      const image = nativeImage.createEmpty();
+      for (const scaleFactor of [1, 2]) image.addRepresentation({ scaleFactor, dataURL: colorDotPng(PLACE_COLOR_HEX[color], 14 * scaleFactor) });
+      made.set(color, image);
     }
-    return made.get(color) ?? null;
+    return made.get(color);
   };
 }
 

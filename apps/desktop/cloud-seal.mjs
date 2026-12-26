@@ -2,11 +2,11 @@
 // its server process, so a move seals them as the app's pages do: for the key the other computer's identity signed, for one
 // purpose and target. No identity is pinned for the other computer, the same trust its pages get.
 
+import { record } from "./cloud-send-parts.mjs";
+
 // the sources when they are there (dev, tests), else the bundle package:prepare made (the packaged app has no .ts)
 let loaded = null;
 const deps = () => (loaded ??= import("./seal/deps.ts").catch(() => import("./seal/deps.bundle.mjs")));
-
-const record = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 /**
  * Seals for `session` (`{ call(method, route, body?) }`, answering `{ ok, status, body }`). The key is fetched once;
@@ -43,30 +43,8 @@ export function cloudSealer(session) {
       return send("POST", "/api/saved-secrets", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
         (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));
     },
-    vaultSecret(secret, bots) {
-      return send("POST", "/api/cloud-send/vault/secret", "vault.secret", [String(secret.label).trim().toLowerCase()], { value: secret.value },
-        (sealed) => ({ label: secret.label, bots, ...(sealed ? { sealed } : {}) }));
-    },
     onePassword(token) {
       return send("POST", "/api/logins/1password", "onepassword.connect", [], { token }, (sealed) => (sealed ? { sealed } : {}));
     },
-    async config(method, patch) {
-      const { configSecrets } = await deps();
-      const secrets = configSecrets(patch);
-      if (!secrets.size) return session.call(method, "/api/config", patch);
-      const paths = [...secrets.keys()].sort();
-      const rest = withoutPaths(patch, paths);
-      return send(method, "/api/config", "config", paths, Object.fromEntries(secrets), (sealed) => ({ ...rest, sealed, sealedPaths: paths }));
-    },
   };
-}
-
-function withoutPaths(patch, paths) {
-  const copy = structuredClone(patch);
-  for (const path of paths) {
-    const parts = path.split(".");
-    const parent = parts.slice(0, -1).reduce((node, part) => node?.[part], copy);
-    if (record(parent)) delete parent[parts.at(-1)];
-  }
-  return copy;
 }

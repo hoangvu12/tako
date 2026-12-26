@@ -6,23 +6,13 @@ import { titleCaseModelId } from "../../contracts.ts";
 import { execCli } from "../../procs.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 import type { DeviceSignIn } from "../device-auth.ts";
+import { record } from "./config-options.ts";
 import { discoverAcpModels } from "./custom-model-catalog.ts";
 import type { AcpQuestionRequest } from "./question-requests.ts";
 import {
   capAnswerEcho, formatQuestionAnswers, MAX_QUESTIONS, parseChoices, parseProtocolAskQuestions, pickedOptionLabels, questionAnswersById,
   repeatsQuestionText,
 } from "../../../../packages/shared/ask-question.ts";
-
-/** Cursor keeps two model namespaces: `cursor-agent models` and `--model` use flat slugs (`auto`,
- * `gpt-5.3-codex`), while the ACP session advertises parameterised ids (`default[]`,
- * `grok-4.7[context=256k,reasoning_effort=high,fast=true]`) and set_model accepts only those (-32602
- * otherwise). `auto` is `default[]`. Null when nothing matches. */
-export function resolveCursorAcpModelId(
-  available: Array<{ modelId?: string; name?: string }>,
-  wanted: string,
-): string | null {
-  return matchCursorAcpModel(available, wanted)?.modelId ?? null;
-}
 
 const EFFORT_SLUG = /^(.+)-(minimal|low|medium|high|xhigh|max)$/;
 
@@ -36,7 +26,11 @@ function cursorAcpParams(id: string): Map<string, string> {
   return params;
 }
 
-/** `exact` is false when an effort slug settled for another variant: the session advertises one per base. */
+/** Cursor keeps two model namespaces: `cursor-agent models` and `--model` use flat slugs (`auto`,
+ * `gpt-5.3-codex`), while the ACP session advertises parameterised ids (`default[]`,
+ * `grok-4.7[context=256k,reasoning_effort=high,fast=true]`) and set_model accepts only those (-32602
+ * otherwise). `auto` is `default[]`. Null when nothing matches; `exact` is false when
+ * an effort slug settled for another variant: the session advertises one per base. */
 export function matchCursorAcpModel(
   available: Array<{ modelId?: string; name?: string }>,
   wanted: string,
@@ -90,7 +84,7 @@ export function matchCursorAcpModel(
   return null;
 }
 
-export const STATIC_CURSOR_MODELS: ModelCatalog = {
+const STATIC_CURSOR_MODELS: ModelCatalog = {
   default: "auto",
   options: [
     { id: "auto", label: "Auto" },
@@ -135,10 +129,6 @@ function firstJsonValue(text: string): unknown {
   return null;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
 function labelFor(id: string, explicit?: string): string {
   const trimmed = explicit?.trim();
   return trimmed || titleCaseModelId(id, /[-_./]+/);
@@ -149,11 +139,10 @@ function pushModel(
   seen: Set<string>,
   id: string,
   label?: string,
-  custom = false,
 ): void {
   if (!SLUG.test(id) || seen.has(id)) return;
   seen.add(id);
-  options.push({ id, label: labelFor(id, label), ...(custom ? { custom: true as const } : {}) });
+  options.push({ id, label: labelFor(id, label) });
 }
 
 function withUnseen(first: ModelCatalog["options"], rest: ModelCatalog["options"]): ModelCatalog["options"] {
@@ -165,46 +154,6 @@ function withUnseen(first: ModelCatalog["options"], rest: ModelCatalog["options"
     merged.push(option);
   }
   return merged;
-}
-
-export function decodeCursorModelCatalog(payload: unknown): ModelCatalog | null {
-  const records: unknown[] = Array.isArray(payload)
-    ? payload
-    : Array.isArray(asRecord(payload)?.models)
-      ? (asRecord(payload)!.models as unknown[])
-      : Array.isArray(asRecord(payload)?.data)
-        ? (asRecord(payload)!.data as unknown[])
-        : Array.isArray(asRecord(payload)?.modelIds)
-          ? (asRecord(payload)!.modelIds as unknown[])
-          : [];
-  if (!records.length) return null;
-
-  const options: ModelCatalog["options"] = [];
-  const seen = new Set<string>();
-  for (const row of records) {
-    if (typeof row === "string") {
-      pushModel(options, seen, row);
-      continue;
-    }
-    const rec = asRecord(row);
-    if (!rec) continue;
-    const id = rec.id ?? rec.modelId ?? rec.slug ?? rec.name;
-    if (typeof id !== "string") continue;
-    const label =
-      (typeof rec.label === "string" && rec.label) ||
-      (typeof rec.displayName === "string" && rec.displayName) ||
-      (typeof rec.name === "string" && rec.name !== id ? rec.name : undefined);
-    pushModel(options, seen, id, label || undefined);
-  }
-  if (!options.length) return null;
-
-  const defaultId =
-    (typeof asRecord(payload)?.default === "string" && seen.has(asRecord(payload)!.default as string)
-      ? (asRecord(payload)!.default as string)
-      : undefined) ??
-    (seen.has(STATIC_CURSOR_MODELS.default) ? STATIC_CURSOR_MODELS.default : options[0]!.id);
-
-  return { default: defaultId, options: withUnseen(STATIC_CURSOR_MODELS.options, options) };
 }
 
 function stripModelMarkers(label: string): { label: string; isDefault: boolean; isCurrent: boolean } {
@@ -262,9 +211,9 @@ function truthyAuthFlag(value: unknown): boolean | null {
 }
 
 export function decodeCursorAuthStatus(payload: unknown): boolean | null {
-  const rec = asRecord(payload);
+  const rec = record(payload);
   if (!rec) return null;
-  const auth = asRecord(rec.auth);
+  const auth = record(rec.auth);
   const candidates = [
     rec.isAuthenticated,
     rec.authenticated,
@@ -291,13 +240,12 @@ export function decodeCursorAuthText(text: string): boolean | null {
 }
 
 function execText(
-  run: typeof execCli,
   cli: string,
   args: string[],
   env: Record<string, string | undefined>,
 ): Promise<string | null> {
   return new Promise((resolve) => {
-    run(cli, args, { timeout: cursorProbeTimeouts().status, env: env as NodeJS.ProcessEnv }, (err, stdout) => {
+    execCli(cli, args, { timeout: cursorProbeTimeouts().status, env: env as NodeJS.ProcessEnv }, (err, stdout) => {
       if (err) return resolve(null);
       resolve(String(stdout ?? ""));
     });
@@ -307,11 +255,10 @@ function execText(
 export async function probeCursorAuth(
   cli: string,
   env: Record<string, string | undefined>,
-  run: typeof execCli = execCli,
 ): Promise<boolean> {
   if (nonBlank(env.CURSOR_API_KEY) || nonBlank(env.CURSOR_AUTH_TOKEN)) return true;
   for (const args of [["status", "--format", "json"], ["status"]] as const) {
-    const stdout = await execText(run, cli, [...args], env);
+    const stdout = await execText(cli, [...args], env);
     if (stdout == null) continue;
     const decoded = decodeCursorAuthStatus(firstJsonValue(stdout)) ?? decodeCursorAuthText(stdout);
     if (decoded !== null) return decoded;
@@ -338,19 +285,16 @@ export function cursorCatalogFromSession(advertised: ModelCatalog["options"]): M
 export async function fetchCursorModels(
   cli: string,
   env: Record<string, string | undefined>,
-  run: typeof execCli = execCli,
 ): Promise<ModelCatalog> {
   const fromSession = await discoverAcpModels(env, cli, ["acp"], { variants: false, clientCapabilitiesMeta: CURSOR_CLIENT_META })
     .then((catalog) => cursorCatalogFromSession(catalog.options), () => null);
   if (fromSession) return fromSession;
   // Live CLI prints plain text (`slug - Label`); `--format json` is not supported yet.
   for (const args of [["models"], ["--list-models"]] as const) {
-    const stdout = await execText(run, cli, [...args], env);
+    const stdout = await execText(cli, [...args], env);
     if (stdout == null) continue;
     const fromText = decodeCursorModelText(stdout);
     if (fromText) return fromText;
-    const fromJson = decodeCursorModelCatalog(firstJsonValue(stdout));
-    if (fromJson) return fromJson;
   }
   return STATIC_CURSOR_MODELS;
 }
@@ -459,7 +403,7 @@ export const CURSOR_SIGN_IN: DeviceSignIn = {
   confirmedByExit: true,
 };
 
-const support = (run: typeof execCli): AcpSupport => ({
+const support: AcpSupport = {
   driverKind: "cursorAgent",
   questionRequests: { "cursor/ask_question": CURSOR_ASK_QUESTION }, askTool: "AskQuestion",
   displayName: "Cursor",
@@ -497,7 +441,7 @@ const support = (run: typeof execCli): AcpSupport => ({
     env.NO_OPEN_BROWSER = "1";
   },
 
-  resolveModels: (environment, config) => fetchCursorModels(config.cli || "cursor-agent", environment, run),
+  resolveModels: (environment, config) => fetchCursorModels(config.cli || "cursor-agent", environment),
 
   // A key in the env already authenticates the session, and Cursor's cursor_login handler would then
   // delete the saved login and open a browser once the token expired, so it is not sent.
@@ -505,7 +449,7 @@ const support = (run: typeof execCli): AcpSupport => ({
     nonBlank(env.CURSOR_API_KEY) || nonBlank(env.CURSOR_AUTH_TOKEN) ? null
       : methods.some((m) => m.id === "cursor_login") ? "cursor_login" : null,
   authFailure: "continue",
-  isAuthenticated: (env, config) => probeCursorAuth(config.cli || "cursor-agent", env, run),
+  isAuthenticated: (env, config) => probeCursorAuth(config.cli || "cursor-agent", env),
   classifyError: classifyCursorError,
 
   clientCapabilitiesMeta: CURSOR_CLIENT_META,
@@ -515,7 +459,7 @@ const support = (run: typeof execCli): AcpSupport => ({
     const fastOption = configOptions.some((option) => option?.id === "fast");
     const wantsFast = /-fast$/i.test(turn.model);
     const wanted = fastOption && wantsFast ? turn.model.slice(0, -"-fast".length) : turn.model;
-    const match = matchCursorAcpModel(sessionModels ?? [], wanted);
+    const match = matchCursorAcpModel(sessionModels, wanted);
     const modelId = match?.modelId ?? wanted;
     try {
       await request("session/set_model", { sessionId, modelId });
@@ -524,11 +468,11 @@ const support = (run: typeof execCli): AcpSupport => ({
       }
     } catch (e) {
       const err = e as Error & { code?: unknown };
-        // -32601: no set_model, so the argv pin holds. -32602: not in this namespace; current CLIs
-        // ignore argv `--model` in ACP, so the session keeps its starting model.
+      // -32601: no set_model, so the argv pin holds. -32602: not in this namespace; current CLIs
+      // ignore argv `--model` in ACP, so the session keeps its starting model.
       if (err.code === -32601) return;
       if (err.code === -32602) {
-        const current = sessionModels?.find((m) => m.modelId === currentModelId);
+        const current = sessionModels.find((m) => m.modelId === currentModelId);
         const running = current?.name ?? currentModelId;
         notice(
           `${turn.model} isn't available here, so this chat uses ${running ?? "the default model"}. Pick another model to stop seeing this.`,
@@ -542,12 +486,6 @@ const support = (run: typeof execCli): AcpSupport => ({
     }
     if (fastOption) await setCursorFast(request, sessionId, wantsFast);
   },
+};
 
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
-});
-
-export function createCursorAgentDriver(run: typeof execCli = execCli) {
-  return createAcpDriver(support(run));
-}
-
-export const CursorAgentDriver = createCursorAgentDriver();
+export const CursorAgentDriver = createAcpDriver(support);

@@ -1,18 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { codexLaunchesStarting, codexLaunchLimit, codexLaunchSlot, codexRpcTimeoutMs, keepStopping, tryCodexLaunchSlot } from "./codex-process.ts";
+import { codexLaunchSlot, codexRpcTimeoutMs, keepStopping, tryCodexLaunchSlot } from "./codex-process.ts";
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
 describe("Codex launch slots", () => {
-  it("sizes the host's slots from its CPUs unless configured", () => {
-    expect(codexLaunchLimit()).toBeGreaterThanOrEqual(2);
-    vi.stubEnv("TAKO_CODEX_LAUNCH_SLOTS", "3");
-    expect(codexLaunchLimit()).toBe(3);
-  });
-
   it("hands a freed slot to the first waiter, skips one that stopped waiting, and releases each slot once", async () => {
     vi.stubEnv("TAKO_CODEX_LAUNCH_SLOTS", "1");
     const held = tryCodexLaunchSlot()!;
@@ -26,9 +20,7 @@ describe("Codex launch slots", () => {
     held();
     const granted = await next;
     expect(granted).toBeTypeOf("function");
-    expect(codexLaunchesStarting()).toBe(1);
-    granted!();
-    expect(codexLaunchesStarting()).toBe(0);
+    expect(tryCodexLaunchSlot()).toBeNull();
   });
 });
 

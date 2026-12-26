@@ -75,8 +75,6 @@ describe("pinned desktop browser preparation", () => {
     await expect(releaseBytes(asset, root)).resolves.toEqual(bytes);
     expect(fetch).not.toHaveBeenCalled();
     writeFileSync(join(root, asset.asset), Buffer.alloc(bytes.length));
-    // Same-size tampering is a cache miss, never a dead end: the pinned
-    // download repairs the entry.
     await expect(releaseBytes(asset, root)).resolves.toEqual(bytes);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(readFileSync(join(root, asset.asset))).toEqual(bytes);

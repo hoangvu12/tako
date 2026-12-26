@@ -18,15 +18,6 @@ const OWN_FOLDERS = /^(cloud-sync(-.+)?|vps-backups)$/;
 
 const errorText = (error) => String(error?.message ?? error ?? "failed").slice(0, 200);
 
-/**
- * @param {{
- *   removeAiKeys(): Promise<void>,
- *   markLocal(): void,
- *   relaunch(): void,
- *   changed?(view: any): void,
- *   log?(line: string): void,
- * }} deps
- */
 export function createStartFresh(deps) {
   const { changed = () => {}, log = () => {} } = deps;
   let steps = [];
@@ -36,24 +27,20 @@ export function createStartFresh(deps) {
   const view = () => ({ phase, steps: steps.map(({ run: _run, ...step }) => ({ ...step })) });
   const publish = () => { const next = view(); changed(next); return next; };
 
-  function plan() {
-    const list = [];
-    list.push({ id: "ai", kind: "ai", label: "", run: () => deps.removeAiKeys() });
-    list.push({ id: "local", kind: "local", label: "", run: async () => {} });
-    return list;
-  }
+  const plan = () => [
+    { id: "ai", kind: "ai", label: "", run: () => deps.removeAiKeys() },
+    { id: "local", kind: "local", label: "", run: async () => {} },
+  ];
 
   async function runStep(step) {
-    step.status = "running"; delete step.error; delete step.code; delete step.note;
+    step.status = "running"; delete step.error;
     publish();
     try {
-      const note = await step.run();
+      await step.run();
       step.status = "done";
-      if (note) step.note = note;
     } catch (error) {
       step.status = "failed";
       step.error = errorText(error);
-      if (typeof error?.code === "string") step.code = error.code;
       log(`start fresh: ${step.id} failed (${step.error})`);
     }
     publish();
@@ -75,7 +62,6 @@ export function createStartFresh(deps) {
 
   return {
     view,
-    /** the list the dialog shows before anything is deleted */
     preview: () => (phase === "idle" ? { phase, steps: plan().map(({ run: _run, ...step }) => ({ ...step, status: "pending" })) } : view()),
     /** runs every step once; `typed` must be the confirm phrase, whatever the page let through */
     run: (typed) => once(async () => {
@@ -86,12 +72,10 @@ export function createStartFresh(deps) {
       deps.markLocal();
       return pass(null);
     }),
-    /** runs again only what failed */
     retry: () => once(async () => {
       if (phase !== "partial") return view();
       return pass(new Set(steps.filter((step) => step.status === "failed").map((step) => step.id)));
     }),
-    /** this computer's data goes at the next start (marked when the run began): the app starts again into its first run */
     finish: () => once(async () => {
       if (phase !== "done" && phase !== "partial") return view();
       phase = "restarting";
@@ -106,7 +90,6 @@ export function createStartFresh(deps) {
  * At start, before anything reads them: when a start-fresh is pending, this computer's data folder and Tako's own files
  * in userData are deleted. True when it ran, so the caller clears the window's storage too. The marker goes last, so a
  * start cut off halfway deletes again.
- * @param {{ userData: string, dataDir: string, fs?: typeof nodeFs, log?: (line: string) => void }} input
  */
 export function applyPendingDesktopStartFresh({ userData, dataDir, fs = nodeFs, log = () => {} }) {
   const marker = path.join(userData, DESKTOP_MARKER);

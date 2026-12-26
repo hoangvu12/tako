@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { hostname } from "node:os";
 
-import { interfaceTable, lanAddresses } from "../../server/device-link/network-addresses.ts";
+import { interfaceTable } from "../../server/device-link/network-addresses.ts";
 
 const MDNS_ADDRESS = "224.0.0.251";
 const MDNS_PORT = 5353;
@@ -62,7 +62,6 @@ export const SERVICE_ENUMERATION = "_services._dns-sd._udp.local";
 export interface Question {
   name: string;
   type: number;
-  /** the QU bit, the asker wants a unicast reply */
   unicast: boolean;
 }
 
@@ -163,15 +162,10 @@ function encodeRecord(record: ResourceRecord, ttlOverride: number | undefined, f
   let rdata: Buffer;
   let ttl: number;
   switch (record.type) {
-    case TYPE.A: {
-      const octets = record.data.split(".").map(Number);
-      if (octets.length !== 4 || octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) {
-        throw new Error(`not an IPv4 address: ${record.data}`);
-      }
-      rdata = Buffer.from(octets);
+    case TYPE.A:
+      rdata = Buffer.from(record.data.split(".").map(Number));
       ttl = TTL_HOST;
       break;
-    }
     case TYPE.PTR:
       rdata = encodeName(record.data);
       ttl = TTL_SERVICE;
@@ -239,7 +233,6 @@ export function encodeResponse(
 
 
 export interface ServiceInfo {
-  /** what a picker on the phone shows */
   name: string;
   /** e.g. "_tako._tcp" */
   type: string;
@@ -327,14 +320,14 @@ export function answersFor(
 
 
 /** No dots, no control characters, at most 63 bytes of UTF-8. */
-export function dnsLabel(text: string, fallback = "Tako"): string {
+export function dnsLabel(text: string): string {
   let label = text
     // oxlint-disable-next-line no-control-regex -- control characters are not valid in a DNS label
     .replace(/[\u0000-\u001f\u007f]/g, "")
     .replace(/\./g, " ")
     .trim();
   while (Buffer.byteLength(label, "utf8") > 63) label = label.slice(0, -1).trimEnd();
-  return label || fallback;
+  return label || "Tako";
 }
 
 /** DNS-SD limits are bytes (63 per label, 255 per TXT entry), not UTF-16 code
@@ -357,11 +350,6 @@ export function defaultHostName(machine = hostname()): string {
   const digest = createHash("sha256").update(machine).digest("hex").slice(0, 8);
   return `${MDNS_HOST_PREFIX}${digest}.local`;
 }
-
-export function advertisableAddresses(): string[] {
-  return lanAddresses();
-}
-
 
 export interface ResponderSocket {
   on(event: "error", listener: (error: Error) => void): void;
@@ -473,7 +461,7 @@ export class MdnsResponder {
     // RFC 6762 §8.3: announce more than once, spaced out.
     for (const delay of [0, 1000, 3000]) {
       const timer = setTimeout(() => this.announce(), delay);
-      timer.unref?.();
+      timer.unref();
       this.timers.push(timer);
     }
     return true;
@@ -493,22 +481,16 @@ export class MdnsResponder {
       // `close` does not flush a queued send, so wait for the goodbye to
       // leave; bounded so shutdown cannot hang on a network that is gone.
       await new Promise<void>((resolve) => {
-        let settled = false;
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          resolve();
-        };
-        const timer = setTimeout(finish, GOODBYE_FLUSH_MS);
-        timer.unref?.();
+        const timer = setTimeout(resolve, GOODBYE_FLUSH_MS);
+        timer.unref();
         try {
           this.send(socket, encodeResponse(announcement(service), [], { ttl: 0 }), service.addresses, () => {
             clearTimeout(timer);
-            finish();
+            resolve();
           });
         } catch {
           clearTimeout(timer);
-          finish();
+          resolve();
         }
       });
     }

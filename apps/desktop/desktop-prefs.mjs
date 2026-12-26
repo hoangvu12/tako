@@ -19,12 +19,6 @@ export function jsonFile(file, files = fs) {
   return {
     read: () => JSON.parse(files.readFileSync(file, "utf8").replace(/^\uFEFF/, "")),
     write: value => writeFileDurably(file, JSON.stringify(value), files),
-    /** Keeps an unreadable file beside itself so the next write cannot destroy what it held. */
-    setAside: (now = Date.now()) => {
-      const aside = `${file}.unreadable-${now}`;
-      files.renameSync(file, aside);
-      return aside;
-    },
   };
 }
 
@@ -57,8 +51,7 @@ function parse(raw) {
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
   const pointChatSize = parsePointChatSize(record.pointChatSize);
-  return { seen, ...(typeof record.analytics === "boolean" ? { analytics: record.analytics } : {}),
-    ...(isLanguage(record.language) ? { language: record.language } : {}),
+  return { seen, ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
     ...(typeof record.pointShortcut === "boolean" ? { pointShortcut: record.pointShortcut } : {}),
@@ -128,7 +121,6 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
     if (!pages.includes(asking)) throw new Error(`${channel} is only available in this app's window`);
     return handler(asking, ...args);
   };
-  // This computer's workspace record counts on every page, before This computer's page has loaded.
   const state = async () => {
     let hints = [];
     try { hints = onboardingHints(localConfig()); } catch {}
@@ -138,9 +130,7 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
   const ANY = ["local", "server"];
   ipcMain.handle("desktop-notices:state", from("desktop-notices:state", ANY, state));
   ipcMain.handle("desktop-notices:seen", from("desktop-notices:seen", ANY, (_, id) => store().markSeen(id)));
-  // A first run's default name for the profile: this computer's own page only, never a server's.
   ipcMain.handle("desktop-profile:system-name", from("desktop-profile:system-name", ["local"], () => systemName()));
-  // the footer avatar's fallback when the account has no full name: the login's short name, as grok shows it
   ipcMain.handle("desktop-profile:login-name", from("desktop-profile:login-name", ["local"], () => { try { return String(loginName() ?? "").trim() || null; } catch { return null; } }));
   ipcMain.on("desktop-language:read", event => {
     try { event.returnValue = page(event) ? store().language() : null; } catch { event.returnValue = null; }
@@ -155,5 +145,4 @@ export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page,
     }
     return store().language() === language;
   });
-  return null;
 }

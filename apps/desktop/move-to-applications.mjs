@@ -1,25 +1,14 @@
 // macOS: a copy opened from the mounted disk image (or Downloads) offers to move itself into Applications first. run from
 // the disk image it cannot update itself, and it stops when the image is ejected.
-
-const node = (name) => globalThis.process.getBuiltinModule(name);
-// macOS paths: always POSIX, whichever host reads them
-const posix = () => node("node:path").posix;
+import { posix as path } from "node:path";
 
 export function bundleOf(execPath) {
-  const path = posix();
   const app = path.resolve(execPath, "..", "..", "..");
   return app.endsWith(".app") ? app : null;
 }
 
-export function inApplications(bundle, home) {
-  if (!bundle) return false;
-  const path = posix();
-  return [path.join("/", "Applications"), path.join(home, "Applications")].some((dir) => bundle.startsWith(`${dir}${path.sep}`));
-}
-
-export function shouldOfferMove({ platform, packaged, bundle, home, isInApplicationsFolder, automated = false, atLogin = false, declined = false, fromDiskImage = false }) {
+export function shouldOfferMove({ platform, packaged, bundle, isInApplicationsFolder, automated = false, atLogin = false, declined = false, fromDiskImage = false }) {
   if (platform !== "darwin" || !packaged || automated || atLogin || !bundle) return false;
-  if (inApplications(bundle, home)) return false;
   try { if (isInApplicationsFolder()) return false; } catch {}
   return fromDiskImage || !declined;
 }
@@ -43,12 +32,12 @@ export function moveDialog({ fromDiskImage }) {
  * electron's moveToApplicationsFolder replaces an older copy already there (a running one is focused instead), then quits
  * and opens the moved copy. true when the app is about to relaunch.
  */
-export async function offerMoveToApplications({ app, ask, memory, home, execPath, platform = process.platform, automated = false, atLogin = false, log = () => {} }) {
+export async function offerMoveToApplications({ app, ask, memory, execPath, platform = process.platform, automated = false, atLogin = false, log = () => {} }) {
   const bundle = bundleOf(execPath);
   const fromDiskImage = Boolean(bundle?.startsWith("/Volumes/"));
   let declined = false;
   try { declined = memory.read()?.declined === true; } catch {}
-  if (!shouldOfferMove({ platform, packaged: app.isPackaged, bundle, home, isInApplicationsFolder: () => app.isInApplicationsFolder(), automated, atLogin, declined, fromDiskImage })) return false;
+  if (!shouldOfferMove({ platform, packaged: app.isPackaged, bundle, isInApplicationsFolder: () => app.isInApplicationsFolder(), automated, atLogin, declined, fromDiskImage })) return false;
   const { response, checkboxChecked } = await ask(moveDialog({ fromDiskImage }));
   if (response !== 0) {
     if (checkboxChecked) { try { memory.write({ declined: true }); } catch {} }

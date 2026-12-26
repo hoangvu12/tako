@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 export interface CdpEvent { method: string; params: Record<string, unknown>; sessionId?: string }
 
-export function findChromium(): string {
+function findChromium(): string {
   const fromEnv = process.env.CHROMIUM_PATH;
   if (fromEnv) return fromEnv;
   const cache = join(homedir(), "Library", "Caches", "ms-playwright");
@@ -36,13 +36,13 @@ export class Browser {
   private child!: ChildProcess;
   private profile = "";
 
-  static async launch(extraArgs: string[] = []): Promise<Browser> {
+  static async launch(): Promise<Browser> {
     const browser = new Browser();
     browser.profile = mkdtempSync(join(tmpdir(), "tako-artifacts-e2e-"));
     browser.child = spawn(findChromium(), [
       "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${browser.profile}`, "--no-first-run",
       "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--disable-background-networking",
-      "--disable-component-update", "--disable-sync", "--metrics-recording-only", ...extraArgs, "about:blank",
+      "--disable-component-update", "--disable-sync", "--metrics-recording-only", "about:blank",
     ], { stdio: ["ignore", "ignore", "pipe"] });
     const url = await new Promise<string>((resolve, reject) => {
       let text = "";
@@ -87,26 +87,8 @@ export class Browser {
     this.listeners.add(listener);
   }
 
-  waitFor(test: (event: CdpEvent) => boolean, ms = 10_000): Promise<CdpEvent> {
-    const seen = this.events.find(test);
-    if (seen) return Promise.resolve(seen);
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.listeners.delete(listener); reject(new Error("timed out waiting for a browser event")); }, ms);
-      const listener = (event: CdpEvent) => {
-        if (!test(event)) return;
-        clearTimeout(timer);
-        this.listeners.delete(listener);
-        resolve(event);
-      };
-      this.listeners.add(listener);
-    });
-  }
-
-  /** A fresh page with every frame, worker and request reported, including out-of-process frames. `isolated`: in its own
-   * browser context, with cookies and storage no other page shares, as a second person on another computer. */
-  async newPage(options: { isolated?: boolean } = {}): Promise<Page> {
-    const context = options.isolated ? (await this.send("Target.createBrowserContext", { disposeOnDetach: true }) as { browserContextId: string }).browserContextId : undefined;
-    const { targetId } = await this.send("Target.createTarget", { url: "about:blank", ...(context ? { browserContextId: context } : {}) }) as { targetId: string };
+  async newPage(): Promise<Page> {
+    const { targetId } = await this.send("Target.createTarget", { url: "about:blank" }) as { targetId: string };
     const { sessionId } = await this.send("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };
     const page = new Page(this, sessionId, targetId);
     await page.instrument(sessionId);
@@ -144,7 +126,6 @@ export class Page {
     await send("Runtime.runIfWaitingForDebugger").catch(() => {});
   }
 
-  /** Children (out-of-process frames, workers) attach paused; each is instrumented, then let go. */
   watchChildren(): void {
     this.browser.on((event: CdpEvent) => {
       if (event.method !== "Target.attachedToTarget" || !event.sessionId || !this.sessions.has(event.sessionId)) return;
@@ -157,13 +138,6 @@ export class Page {
     return this.browser.send("Page.navigate", { url }, this.sessionId);
   }
 
-  async evaluate<T>(expression: string, sessionId = this.sessionId): Promise<T> {
-    const result = await this.browser.send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId) as { result: { value: T }; exceptionDetails?: { text: string; exception?: { description?: string } } };
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
-    return result.result.value;
-  }
-
-  /** Console text from this page and every frame and worker in it. */
   consoleLines(): string[] {
     const lines: string[] = [];
     for (const event of this.browser.events) {
@@ -180,26 +154,4 @@ export class Page {
     return lines;
   }
 
-  /** Every URL a frame of this page committed to, the top included. */
-  navigations(): string[] {
-    return this.browser.events
-      .filter((event) => event.method === "Page.frameNavigated" && event.sessionId && this.sessions.has(event.sessionId))
-      .map((event) => String((event.params.frame as { url: string }).url));
-  }
-
-  /** Requests the browser let out: Network.requestWillBeSent also fires for one CSP or the sandbox stopped (Chromium
-   * 159), which then ends in Network.loadingFailed with a blockedReason. */
-  requestsLetOut(): string[] {
-    const mine = this.browser.events.filter((event) => event.sessionId && this.sessions.has(event.sessionId));
-    const blocked = new Set(mine.filter((event) => event.method === "Network.loadingFailed" && event.params.blockedReason).map((event) => String(event.params.requestId)));
-    return mine
-      .filter((event) => event.method === "Network.requestWillBeSent" && !blocked.has(String(event.params.requestId)))
-      .map((event) => String((event.params.request as { url: string }).url));
-  }
-
-  requestUrls(): string[] {
-    return this.browser.events
-      .filter((event) => event.method === "Network.requestWillBeSent" && event.sessionId && this.sessions.has(event.sessionId))
-      .map((event) => String((event.params.request as { url: string }).url));
-  }
 }

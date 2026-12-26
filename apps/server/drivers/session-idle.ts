@@ -14,9 +14,6 @@ function usableMilliseconds(raw: string | undefined): number | null {
   return Number.isFinite(value) && value > 0 && value <= MAX_TIMER_MS ? value : null;
 }
 
-/** Per-harness names (TAKO_CLAUDE_SESSION_IDLE_*, TAKO_ACP_SESSION_IDLE_*) win over TAKO_SESSION_IDLE_MS /
- *  TAKO_SESSION_IDLE_MIN_MS, which win over the box's default; the floor is the greater of ten seconds and any configured
- *  minimum. */
 export function sessionIdleMs(
   driverPrefix: string,
   env: Record<string, string | undefined> = process.env,
@@ -39,7 +36,6 @@ const GB = 1024 ** 3;
 const DESKTOP_MIN_IDLE_ENGINES = 2;
 const DESKTOP_MAX_IDLE_ENGINES = 4;
 
-/** How many idle engines may stay warm simultaneously; capped on desktop too so idle Claude/Codex trees do not grow unbounded. */
 export function idleEnginesAllowed(
   box: Pick<BoxMemory, "bytes">,
   availableBytes: number,
@@ -55,15 +51,12 @@ export function idleEnginesAllowed(
 }
 
 export interface WarmEngine {
-  /** Still idle and free to close: no turn running, no hold keeping it up. */
   idle: () => boolean;
   close: () => void;
 }
 
-/** Idle engines of every driver, the longest idle first. */
 const warmEngines = new Map<string, WarmEngine>();
 
-/** An engine went idle: when the box allows fewer idle engines than are up, the ones idle longest close now. */
 export function keepWarm(key: string, engine: WarmEngine, box: Pick<BoxMemory, "bytes"> = boxMemory(),
   available: () => number = availableMemory, env: Record<string, string | undefined> = process.env): void {
   warmEngines.delete(key);
@@ -77,7 +70,6 @@ export function keepWarm(key: string, engine: WarmEngine, box: Pick<BoxMemory, "
   }
 }
 
-/** Closes an idle engine after `ms`, or sooner on a small box once another engine goes idle after it. */
 export function armIdleClose(key: string, ms: number, engine: WarmEngine): ReturnType<typeof setTimeout> {
   const timer = setTimeout(engine.close, ms);
   timer.unref?.();

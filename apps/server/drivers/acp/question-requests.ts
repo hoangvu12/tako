@@ -1,6 +1,7 @@
-import type { RequestOutcome, RuntimeEvent } from "../../contracts.ts";
+import type { RuntimeEvent } from "../../contracts.ts";
 import { newId } from "../../contracts.ts";
 import { askQuestionSummary, MAX_QUESTIONS, questionChoices, type AskQuestion } from "../../../../packages/shared/ask-question.ts";
+import type { AcpAskFinish } from "./turn-state.ts";
 
 /** A vendor request that blocks the agent until a person answers structured questions. No approval level answers it. */
 export interface AcpQuestionRequest {
@@ -9,8 +10,6 @@ export interface AcpQuestionRequest {
   /** The reply when nobody answered: the turn ended or it arrived between turns. */
   cancelled: unknown;
 }
-
-type QuestionFinish = (behavior: string, source?: "user" | "timeout" | "system", message?: string) => RequestOutcome;
 
 /** Own keys only: a method named like an Object.prototype member is not one. */
 export function questionRequestFor(
@@ -25,7 +24,7 @@ export function questionRequestFor(
 export function openQuestionRequest(
   msg: { id?: unknown; params?: unknown },
   request: AcpQuestionRequest,
-  turn: { asks: Map<string, QuestionFinish>; flushAssistantText: () => void },
+  turn: { asks: Map<string, AcpAskFinish>; flushAssistantText: () => void },
   send: (message: unknown) => void,
   emit: (event: RuntimeEvent) => void,
   base: () => Pick<RuntimeEvent, "eventId" | "provider" | "threadId" | "turnId" | "createdAt">,
@@ -37,7 +36,7 @@ export function openQuestionRequest(
   }
   turn.flushAssistantText();
   const requestId = newId();
-  const finish: QuestionFinish = (behavior, source = "user", message) => {
+  const finish: AcpAskFinish = (behavior, source = "user", message) => {
     if (!turn.asks.delete(requestId)) return "unavailable";
     const reply = behavior === "answer" && source === "user" && typeof message === "string" && message.trim()
       ? parsed.answered(message)
@@ -54,7 +53,6 @@ export function openQuestionRequest(
     type: "request.opened",
     requestId,
     requestType: "question",
-    // the name the ASKS_A_PERSON backstop knows
     tool: "ask_user",
     summary: askQuestionSummary(parsed.questions),
     questions: parsed.questions,

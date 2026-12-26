@@ -10,8 +10,8 @@ const left = { x: -1600, y: 0, width: 1600, height: 900 };
 describe("desktop window state", () => {
   it("rejects corrupt and incomplete saved state", () => {
     expect(parseWindowState("not json")).toBeNull();
-    expect(parseWindowState({ bounds: { x: 1, y: 2, width: 0, height: 700 } })).toBeNull();
-    expect(parseWindowState({ bounds: { x: 1, y: 2, width: 1000 } })).toBeNull();
+    expect(parseWindowState(JSON.stringify({ bounds: { x: 1, y: 2, width: 0, height: 700 } }))).toBeNull();
+    expect(parseWindowState(JSON.stringify({ bounds: { x: 1, y: 2, width: 1000 } }))).toBeNull();
   });
 
   it("restores a reachable window on the display where it was saved", () => {
@@ -48,12 +48,9 @@ describe("desktop window state", () => {
   });
 
   it("keeps a window whole after its display goes away or shrinks", () => {
-    // was on the left display, now unplugged: centred on what is left
     expect(fitBounds({ x: -1500, y: 40, width: 1200, height: 760 }, [primary])).toEqual({ x: 360, y: 160, width: 1200, height: 760 });
-    // the resolution dropped under the window: it shrinks to the work area, not under it
     const lower = { x: 0, y: 25, width: 1280, height: 775 };
     expect(fitBounds({ x: 600, y: 300, width: 1400, height: 900 }, [lower])).toEqual({ x: 0, y: 25, width: 1280, height: 775 });
-    // never smaller than the window's minimum while the display has room
     expect(fitBounds({ x: 0, y: 25, width: 300, height: 200 }, [lower])).toEqual({ x: 0, y: 25, width: 768, height: 520 });
   });
 

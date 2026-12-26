@@ -12,7 +12,6 @@ const BOTS = {
   ],
 };
 
-/** A stand-in for the VPS: a real HTTP server on loopback that can go down (closed, connection refused) and come back on its port. */
 async function fakeServer() {
   const served = [];
   const handler = (req, res) => {
@@ -50,7 +49,6 @@ function world(remote) {
     timers: { set: (work, ms) => { const timer = { work, at: w.clock + ms }; w.timers.push(timer); return timer; }, clear: (timer) => { w.timers = w.timers.filter((entry) => entry !== timer); } },
     now: () => w.clock,
   });
-  /** Moves the clock on and runs what is due, then lets the real fetches settle. */
   w.later = async (ms) => {
     w.clock += ms;
     const due = w.timers.filter((timer) => timer.at <= w.clock);
@@ -73,7 +71,6 @@ test("a server that stops answering stays chosen: its last-seen chats, Reconnect
   const remote = await fakeServer();
   t.after(() => remote.down().catch(() => {}));
   const w = world(remote);
-  // its page loaded once: the frame is kept
   w.reconnect.loaded(`${remote.origin}/`);
   for (let i = 0; i < 50 && !w.saved.vps; i++) await new Promise((done) => setTimeout(done, 10));
   assert.equal(w.saved.vps?.bots[0].chats[0].title, "Flights to Goa");
@@ -157,7 +154,6 @@ test("a server added by hand that never opened says so, with nothing kept to sho
   assert.equal(w.reconnect.remove(), true);
   assert.deepEqual(w.removed, ["vps"]);
 
-  // once its page has loaded it has connected: a later outage is a reconnect, not "can't reach it yet"
   await remote.up();
   w.reconnect.loaded(`${remote.origin}/`);
   await remote.down();

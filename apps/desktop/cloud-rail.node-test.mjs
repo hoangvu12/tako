@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import vm from "node:vm";
 
 import { installCloudRail, railPlaces } from "./cloud-rail.mjs";
+import { LOCAL, pageWithPreload } from "./fixtures/preload-page.mjs";
 
-const VPS = "https://bots.example.test", LOCAL = "http://127.0.0.1:8799";
+const VPS = "https://bots.example.test";
 const saved = (activeId = "vps") => ({ activeId, environments: [
   { id: "vps", kind: "remote", name: "Office", origin: VPS, color: "teal" },
   { id: "box", kind: "remote", name: "Box", origin: "https://box.example.test" },
@@ -72,20 +71,8 @@ test("Remove from list: main forgets a server it listed, never this computer or 
   assert.deepEqual(await rail({ forget: async () => false }).call("workspaces:remove", "vps"), { outcome: "failed" });
 });
 
-const PRELOAD = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
-function preload(origin, { activation = false } = {}) {
-  let bridge; const invoked = [];
-  vm.runInNewContext(PRELOAD, {
-    process: { platform: "darwin", argv: [`--tako-local-origin=${LOCAL}`] },
-    location: { origin }, navigator: { userActivation: { isActive: activation } }, TextEncoder, localStorage: { getItem: () => null }, queueMicrotask,
-    require: () => ({ webUtils: {}, contextBridge: { exposeInMainWorld: (_name, value) => { bridge = value; } },
-      ipcRenderer: { on() {}, removeListener() {}, send() {}, sendSync: () => null, invoke: (...args) => { invoked.push(args); return Promise.resolve(); } } }),
-  });
-  return { bridge, invoked };
-}
-
 test("a server's page gets the rail's narrow bridge; a circle and ＋ open only from the person's click", async () => {
-  const page = preload(VPS);
+  const page = pageWithPreload(VPS);
   assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "line", "places", "open", "add", "look", "color", "recolor", "remove", "makeHome", "onChanged", "onSwitching", "handLook", "takeLook", "arrived"]);
   await page.bridge.workspaces.places();
   await assert.rejects(page.bridge.workspaces.open("a"), /Choose a place/);
@@ -95,13 +82,13 @@ test("a server's page gets the rail's narrow bridge; a circle and ＋ open only 
   await assert.rejects(page.bridge.workspaces.remove("old"), /Choose Remove from list/, "Remove from list only from the person's click");
   await page.bridge.workspaces.look();
   assert.deepEqual(page.invoked.at(-1), ["workspaces:look"]);
-  const clicked = preload(VPS, { activation: true });
+  const clicked = pageWithPreload(VPS, { activation: true });
   await clicked.bridge.workspaces.open({ toString: () => "a" });
   await clicked.bridge.workspaces.add("link");
   await clicked.bridge.workspaces.color("rose");
   await clicked.bridge.workspaces.color(null);
   assert.deepEqual(clicked.invoked, [["workspaces:open", "a"], ["workspaces:add", "link"], ["workspaces:color", "rose"], ["workspaces:color", null]]);
-  const local = preload(LOCAL);
+  const local = pageWithPreload(LOCAL);
   await local.bridge.workspaces.open("a");
   assert.deepEqual(local.invoked, [["workspaces:open", "a"]], "this app's own page needs no click check");
 });

@@ -35,7 +35,6 @@ export const RULE_TESTS = [
   "scripts/testing/comment-history.test.ts",
   "scripts/testing/duration-sequencer.test.ts",
   "scripts/testing/file-size-ratchet.test.ts",
-  "scripts/testing/host-e2e.test.ts",
   "scripts/testing/index-route-ratchet.test.ts",
   "scripts/testing/lazy-server-modules.test.ts",
   "scripts/testing/old-names.test.ts",

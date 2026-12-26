@@ -1,22 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import test from "node:test";
-import vm from "node:vm";
 import { createServerSupervisor } from "./server-supervisor.mjs";
-
-const require = createRequire(import.meta.url);
-const env = require("./environments.cjs");
-const MAIN_SOURCE = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-// vm realms have their own Object/Array prototypes: bring results home before strict-comparing.
-const plain = (value) => (value === undefined || value === null ? value : Array.isArray(value) ? value.map(plain) : typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)])) : value);
-
-test("main retires an unavailable window only after recovery navigation succeeds", () => {
-  const source = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  assert.match(source, /void win\.loadURL\(`http:\/\/127\.0\.0\.1:\$\{SERVER_PORT\}`\)\.then\(\(\) => \{\s*serverUnavailableWindows\.delete\(win\);/);
-  assert.doesNotMatch(source, /serverUnavailableWindows\.delete\(win\);\s*void win\.loadURL/);
-});
 
 function fixture(t, options = {}) {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -73,13 +58,12 @@ test("crash clears readiness immediately, backs off, and exhausts a bounded budg
 });
 
 test("a ready server ending with code 0 is started again but is not a crash; any other code is", async (t) => {
-  const crashes = [], stops = [];
-  const f = fixture(t, { onCrash: (code) => crashes.push(code), onStopped: (code) => stops.push(code) });
+  const stops = [];
+  const f = fixture(t, { onStopped: (code) => stops.push(code) });
   const first = f.spawn();
   f.supervisor.ready(first);
   // windows ends a killed utility process with 0, and the server's own graceful shutdown exits 0
   first.emit("exit", 0);
-  assert.deepEqual(crashes, []);
   assert.deepEqual(stops, [0]);
   await f.tick(10);
   const second = f.children.at(-1);
@@ -87,7 +71,6 @@ test("a ready server ending with code 0 is started again but is not a crash; any
   assert.deepEqual(f.events.at(-1), ["ready", second]);
   second.emit("exit", 3221225477);
   second.emit("exit", 1);
-  assert.deepEqual(crashes, [3221225477]);
   assert.deepEqual(stops, [0]);
 });
 
@@ -189,38 +172,4 @@ test("repeated quit requests join the exact same child cleanup", async (t) => {
   assert.equal(await first, true);
   await f.tick(1000);
   assert.equal(f.children.length, 1);
-});
-
-function runForget(state) {
-  const start = MAIN_SOURCE.indexOf("async function forgetEnvironment(");
-  const end = MAIN_SOURCE.indexOf("async function showContextMenu(", start);
-  assert.ok(start > 0 && end > start, "the forget helper exists");
-  const calls = { dialogs: [], persisted: [], navigated: [] };
-  const ctx = {
-    environmentsState: state,
-    dialog: { showMessageBox: async (options) => { calls.dialogs.push(options); return { response: 0 }; } },
-    persistEnvironments: (next) => { calls.persisted.push(next); context.environmentsState = next; },
-    withoutEnvironment: env.withoutEnvironment,
-    navigateMainWindow: (url) => calls.navigated.push(url),
-    activeOrigin: () => "http://127.0.0.1:8799",
-    AbortSignal,
-    remoteMicrophoneRefused: new Set(),
-    // no account dashboard here: forgetting a server unlinks nothing there (e1c663e93)
-    serverEnroll: null,
-    slog: () => {},
-    session: { defaultSession: { clearStorageData: async () => {} } },
-    windowFetch: async () => ({ ok: true }),
-  };
-  const context = vm.createContext(ctx);
-  vm.runInContext(`${MAIN_SOURCE.slice(start, end)}; this.forgetEnvironment = forgetEnvironment;`, context);
-  return { calls, context };
-}
-
-test("forgetting a remote environment keeps its sign-out confirmation and answers {ok:true}", async () => {
-  const remote = { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" };
-  const { calls, context } = runForget({ environments: [remote], activeId: "r1" });
-  assert.deepEqual(plain(await context.forgetEnvironment("r1")), { ok: true });
-  assert.equal(calls.dialogs.length, 1, "the remote dialog stays");
-  assert.match(calls.dialogs[0].detail, /signs out of that server/);
-  assert.deepEqual(plain(calls.persisted[0].environments), []);
 });

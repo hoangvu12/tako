@@ -87,9 +87,7 @@ subscribe("tracing:net.server.listen:asyncEnd", ({ server }) => {
   report();
 });
 
-/** Tells a server that has just become ready which ports this app listens on, and tells it again as more open. */
-export function reportOwnListeners(proc, ports = []) {
-  for (const port of ports) ownPorts.add(port);
+export function reportOwnListeners(proc) {
   reportTo = proc;
   report();
 }

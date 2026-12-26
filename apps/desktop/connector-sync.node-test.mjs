@@ -9,7 +9,6 @@ const URL_A = "https://mcp.notion.example/mcp", URL_B = "https://mcp.notes.examp
 const digest = (access) => createHash("sha256").update(`tako-connector:${access}`).digest("hex");
 const settingsOf = (server) => createHash("sha256").update(`settings:${server.enabled !== false}`).digest("hex");
 
-/** One place as apps/server/connector-sync.ts answers it, in memory: its servers, sign-ins and times, every call recorded. */
 function place(kind, label, { servers = {}, removed = {}, signedOut = {}, refreshEvery = false, names = [] } = {}) {
   const calls = [];
   const state = { servers: structuredClone(servers), removed: { ...removed }, signedOut: { ...signedOut } };
@@ -60,7 +59,6 @@ test("a server signed in on this computer arrives on Home VPS, which holds it, a
   assert.equal(cloud.state.servers.notion.signIn.refresh, "r-a1");
   assert.equal(mac.state.servers.notion.signIn.role, "lent");
   assert.equal(mac.state.servers.notion.signIn.refresh, undefined);
-  // level now: another pass changes nothing
   const again = await run([mac, cloud]);
   assert.deepEqual([again.added, again.moved, again.lent, again.failed], [[], [], [], []]);
 });

@@ -3,6 +3,7 @@ import type { ModelCatalog } from "../contracts.ts";
 import { spawnCli } from "../procs.ts";
 import { mergeLocalInject } from "./local-inject.ts";
 import { enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
+import { OFFICIAL_CLAUDE_ID } from "./claude-model-extras.ts";
 import { CLAUDE_MODEL_PROBE_ARGS } from "./claude-model-probe-args.ts";
 
 interface ClaudeListedModel {
@@ -98,8 +99,6 @@ function withListedClaudeModels(catalog: ModelCatalog, listed: readonly ClaudeLi
   }
   return { ...catalog, options };
 }
-
-const OFFICIAL_CLAUDE_ID = /^claude-[a-z0-9.-]+$/;
 
 const listedClaudeModelsOf = (catalog: ModelCatalog): ClaudeListedModel[] => catalog.options
   .filter((option) => OFFICIAL_CLAUDE_ID.test(option.id))

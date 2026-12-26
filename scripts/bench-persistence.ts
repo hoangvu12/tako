@@ -32,8 +32,6 @@ try {
     db.importThread(`thread-${thread}`, messages, "seed-999");
   }
   if (checkpointSeed) {
-    // Finish fixture construction I/O before timing. This is not a change to
-    // production checkpoint policy; retain uncheckpointed runs for comparison.
     const checkpoint = new DatabaseSync(join(directory, "messages.db"));
     try { checkpoint.exec("PRAGMA wal_checkpoint(TRUNCATE)"); }
     finally { checkpoint.close(); }

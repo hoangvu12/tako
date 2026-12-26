@@ -3,7 +3,6 @@ import {
 } from "../../../packages/shared/ask-question.ts";
 import { newId, type RequestOutcome, type SteerOutcome } from "../contracts.ts";
 
-/** A pending ask on a Codex turn; an async question's answer settles only once the steer does. */
 export type CodexAsk = (
   behavior: "allow" | "deny" | "answer", message?: string, source?: "user" | "timeout" | "system",
 ) => void | Promise<RequestOutcome>;

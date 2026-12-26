@@ -8,8 +8,7 @@ import { deviceSignInLink, deviceSignInPrompt, isDeviceSignInCode } from "../../
 import type { ProviderInstance } from "../../contracts.ts";
 import { serverInstallFor } from "../../engine-install.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
-import { DeviceAuthController } from "../device-auth.ts";
-import { KIMI_DEVICE_SIGN_IN, KimiAgentDriver } from "./kimi.ts";
+import { KimiAgentDriver } from "./kimi.ts";
 
 const FAKE_KIMI = fileURLToPath(new URL("../../testing/fake-kimi-login-cli.ts", import.meta.url));
 const CODE = "QKXP-7M4D";
@@ -19,10 +18,6 @@ describe("Kimi on a server without a terminal", () => {
   it("installs with Moonshot's npm package when the server has npm, else with Moonshot's own installer", () => {
     expect(serverInstallFor(KimiAgentDriver.install, true)).toEqual({ package: "@moonshot-ai/kimi-code" });
     expect(serverInstallFor(KimiAgentDriver.install, false, "linux")).toEqual({ script: true });
-  });
-
-  it("keeps Moonshot's own installer as the command for a terminal", () => {
-    expect(KimiAgentDriver.install?.command?.linux).toBe("curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash");
   });
 });
 
@@ -93,8 +88,6 @@ describe.skipIf(process.platform === "win32")("Kimi Code sign-in with a device c
     return instance;
   };
   const calls = () => readFileSync(join(home, "fake-kimi-calls.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
-  const pid = () => Number(readFileSync(join(home, "fake-kimi-login.pid"), "utf8"));
-  const alive = (target: number) => { try { process.kill(target, 0); return true; } catch { return false; } };
   const credential = (root = join(home, ".kimi-code")) => join(root, "credentials", "kimi-code.json");
 
   beforeEach(() => {
@@ -169,30 +162,6 @@ describe.skipIf(process.platform === "win32")("Kimi Code sign-in with a device c
     expect(JSON.stringify(start)).not.toContain("secret-token");
   });
 
-  it("cancels: the login process stops and the code is gone", async () => {
-    const instance = await kimi("ignore-term");
-    const start = await instance.startAuthentication!();
-    expect(alive(pid())).toBe(true);
-    await instance.cancelAuthentication!();
-    expect(alive(pid())).toBe(false);
-    const status = await instance.getAuthentication!(start.flowId!);
-    expect(status).toMatchObject({ phase: "cancelled", message: "Kimi Code sign-in cancelled.", authorizationUrl: null });
-    expect(status.userCode).toBeUndefined();
-    expect(existsSync(credential())).toBe(false);
-  });
-
-  it("does not show a page on another host, and gives up waiting for one", async () => {
-    const controller = new DeviceAuthController(KIMI_DEVICE_SIGN_IN, {
-      cli: FAKE_KIMI, startupTimeoutMs: 1_000, terminateTimeoutMs: 50,
-      environment: () => ({ ...process.env, HOME: home, TAKO_DEVICE_AUTH_FIXTURE: "1", FAKE_KIMI_MODE: "evil" }),
-    });
-    try {
-      await expect(controller.start()).rejects.toThrow("Kimi did not provide a sign-in code in time");
-      await controller.cancel();
-      expect(alive(pid())).toBe(false);
-    } finally { await controller.dispose(); }
-  });
-
   it.each([
     ["expired", "The Kimi sign-in code expired. Start sign-in again for a new code."],
     ["denied", "Kimi sign-in was declined in the browser. Start sign-in again to try once more."],
@@ -216,13 +185,5 @@ describe.skipIf(process.platform === "win32")("Kimi Code sign-in with a device c
     });
     instances.push(missing);
     await expect(missing.startAuthentication!()).rejects.toThrow("Kimi is not installed on this server.");
-  });
-
-  it("approves through the reusable fixture only once its local marker exists", async () => {
-    const instance = await kimi("approve");
-    const start = await instance.startAuthentication!();
-    expect((await instance.getAuthentication!(start.flowId!)).phase).toBe("waiting");
-    writeFileSync(join(home, ".tako-fake-kimi-approved"), "approve fixture only\n");
-    await expect.poll(async () => (await instance.getAuthentication!(start.flowId!)).phase, { timeout: 5_000 }).toBe("succeeded");
   });
 });

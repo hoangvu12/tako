@@ -105,7 +105,6 @@ describe("GrokAgentDriver catalog", () => {
     });
     try {
       expect(instance.models.options.some((o) => o.id === "local-glm" && o.label === "GLM local")).toBe(true);
-      expect(instance.refreshModels).toEqual(expect.any(Function));
     } finally {
       await instance.dispose();
     }

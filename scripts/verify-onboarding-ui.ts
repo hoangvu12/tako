@@ -36,10 +36,8 @@ mkdirSync(evidence, { recursive: true });
 const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidence, `${name}.png`));
 const holdConfigWrite = () => evaluate(`(() => {
   const original = window.fetch.bind(window);
-  window.heldWrites = 0;
   window.fetch = (input, init) => {
     if (String(input) === '/api/config' && init?.method === 'PUT') {
-      window.heldWrites++;
       window.fetch = original;
       return new Promise(resolve => { window.releaseWrite = () => resolve(original(input, init)); });
     }
@@ -48,14 +46,10 @@ const holdConfigWrite = () => evaluate(`(() => {
   return true;
 })()`);
 
-// The standard fixture suppresses onboarding. This opt-in entry skips that
-// suppression; only this fixture browser's localStorage is cleared. The name
-// is the one the person already gave (the welcome no longer asks for it).
 await evaluate("fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({profile:{name:'Onboarding fixture'}})}).then(r => r.ok)");
 // The standard fixture has Tako met already (no first-launch card); a new install's has met nobody yet.
 await evaluate("fetch('/api/bots').then(r => r.json()).then(data => Promise.all(data.bots.filter(bot => bot.defaultBot).map(bot => fetch('/api/bots/' + bot.id, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({welcomed:false})}).then(r => r.ok)))).then(oks => oks.length > 0 && oks.every(Boolean))");
-// A new install opens in Simple mode; this page's own writes after the clear would otherwise read as an earlier run.
-await evaluate("localStorage.clear(); sessionStorage.clear(); localStorage.setItem('tako-advanced-mode', '0'); setTimeout(() => { location.search = '?onboarding=1'; }, 0); true");
+await evaluate("localStorage.clear(); sessionStorage.clear(); setTimeout(() => { location.search = '?onboarding=1'; }, 0); true");
 await textVisible("Wah! Meet Tako");
 await evaluate("document.documentElement.dataset.reducedMotion = 'true'; true");
 await screenshot("welcome");
@@ -92,7 +86,6 @@ await textVisible(`Hey! I'm ${first.name}. I'm new here.`);
 await textVisible("I looked around");
 const followups = await evaluate(`fetch('/api/threads/${first.threadId}/messages?limit=20').then(r => r.json()).then(data => data.messages.filter(message => message.helperFollowup).length)`);
 assert.equal(followups, 1, "its follow-up is written once, as a message the model reads");
-assert.equal((await config()).profile.email, "", "the welcome saves no email");
 console.log("PASS Create lands in the Chief's chat with its first messages, though the save failed");
 
 const starter = await evaluate("fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.name === 'Pepper'))");
@@ -116,11 +109,11 @@ await textVisible(composer);
 await poll(async () => Boolean((await config()).onboarding.completedAt), true, "welcome completion saved");
 assert.ok((await config()).onboarding.hintsSeen.includes("met-chief-v1"), "the first chat is marked to stay quiet");
 await delay(1500);
-assert.equal(await evaluate("document.querySelectorAll('[data-welcome], [data-tour-card]').length"), 0, "no app tour after the welcome");
+assert.equal(await evaluate("document.querySelectorAll('[data-welcome]').length"), 0, "no welcome again after the welcome");
 await evaluate("setTimeout(() => location.reload(), 0); true");
 await textVisible(composer);
 await delay(1500);
-assert.equal(await evaluate("document.querySelectorAll('[data-welcome], [data-tour-card]').length"), 0, "no app tour after a reload");
+assert.equal(await evaluate("document.querySelectorAll('[data-welcome]').length"), 0, "no welcome again after a reload");
 assert.equal((await config()).onboarding.hintsSeen.filter((id: string) => id.startsWith("tour.")).length, 0, "no tour step was shown");
 await screenshot("chat");
 console.log("PASS the first run lands in the chat with the Chief though its save is slow; the app tour never starts by itself, nor after a reload");

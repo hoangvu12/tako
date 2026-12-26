@@ -11,7 +11,6 @@ export interface StartFreshStep {
   label: string;
   status: StartFreshStatus;
   error?: string;
-  code?: string;
 }
 export interface StartFreshView {
   phase: "idle" | "running" | "done" | "partial" | "restarting";

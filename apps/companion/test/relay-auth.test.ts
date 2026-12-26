@@ -1,23 +1,10 @@
-import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import { once } from "node:events";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 import { afterEach, expect, it } from "vite-plus/test";
 import { createProxyHandler } from "../src/proxy.ts";
+import { testServers } from "./servers.ts";
 
-const servers: Server[] = [];
-async function listen(server: Server): Promise<number> {
-  servers.push(server);
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no test port");
-  return address.port;
-}
-afterEach(async () => {
-  for (const server of servers.splice(0).reverse()) {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
+const { listen, close } = testServers();
+afterEach(close);
 
 it("adds the private capability only after authenticating and authorizing, never from client headers", async () => {
   const received: IncomingHttpHeaders[] = [];

@@ -247,7 +247,6 @@ class Shazam:
 
         self.recognizer = Recognizer(segment_duration_seconds=WINDOW)
         self.last = 0.0
-        self.requests = 0
 
     def _post(self, signature):
         body = json.dumps({
@@ -283,7 +282,6 @@ class Shazam:
             if wait > 0:
                 time.sleep(wait)
             self.last = time.monotonic()
-            self.requests += 1
             try:
                 return self._post(signature)
             except urllib.error.HTTPError as error:

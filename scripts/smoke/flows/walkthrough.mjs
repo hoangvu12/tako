@@ -41,7 +41,6 @@ function runSection(section) {
       logFile.write(chunk);
       for (const line of String(chunk).split("\n").filter(Boolean)) if (/PASS|FAIL|SKIP|friction|stopped|deleted|pass:|FAIL:/.test(line)) console.log(`  ${section.id}| ${line.slice(0, 220)}`);
     });
-    // a flow that hangs past an hour is stopped; its own handlers delete its machine
     const limit = setTimeout(() => { log(`${section.id}: over an hour, stopping it`); child.kill("SIGTERM"); setTimeout(() => child.kill("SIGKILL"), 60_000).unref(); }, 60 * 60_000);
     child.once("exit", (code) => {
       clearTimeout(limit); logFile.end();
@@ -52,9 +51,7 @@ function runSection(section) {
 }
 
 async function runAll() {
-  // the long ones first, so the short ones fill in beside them
-  const order = ["3", "1", "6"];
-  const queue = [...chosen].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  const queue = [...chosen];
   const results = [];
   await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, async () => {
     while (queue.length) results.push(await runSection(queue.shift()));
@@ -79,14 +76,11 @@ const clock = (ms) => `${String(Math.floor(ms / 60_000)).padStart(2, "0")}:${Str
 
 function applyNotes(sectionId, captures) {
   const notes = readJson(join(here, "walkthrough-notes.json")) ?? [];
-  const used = [];
   for (const note of notes.filter((entry) => entry.section === sectionId)) {
     const pattern = new RegExp(note.match, "i");
     const hits = captures.filter((capture) => (!note.surface || capture.surface === note.surface) && pattern.test(`${capture.headline}\n${capture.url}\n${capture.text}`));
     for (const capture of note.every ? hits : hits.slice(0, 1)) capture.notes.push(note.note);
-    if (hits.length) used.push(note);
   }
-  return used;
 }
 
 function buildPage(cleanupItems, ownerProblems) {

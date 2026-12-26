@@ -391,12 +391,13 @@ export function recordSourceHashes(directory = LOCALES_DIR) {
   console.error(`${SOURCE_HASH_FILE}: recorded ${recorded} missing hashes (${stale} already stale), dropped ${dropped} for removed keys`);
 }
 
-/** Up to `count` of the pack's own translations of English that speaks to the person, so new strings keep its register
- * (German's du, not Sie). */
-export function registerExamples(source, existing, count = 12) {
+const MAX_REGISTER_EXAMPLES = 12;
+const addressesReader = /\byou(r|rs)?\b/i;
+
+export function registerExamples(source, existing) {
   return Object.fromEntries(Object.keys(existing)
-    .filter((key) => Object.hasOwn(source, key) && /\byou(r|rs)?\b/i.test(source[key]))
-    .slice(0, count)
+    .filter((key) => Object.hasOwn(source, key) && addressesReader.test(source[key]))
+    .slice(0, MAX_REGISTER_EXAMPLES)
     .map((key) => [source[key], existing[key]]));
 }
 

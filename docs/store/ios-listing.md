@@ -20,7 +20,7 @@ Apple's; the count beside each field is the draft's length.
 | Copyright | 2026 [legal entity name] |
 | Support URL | https://dusk.bot/docs |
 | Marketing URL | https://dusk.bot |
-| Privacy Policy URL | https://dusk.bot/privacy |
+| Privacy Policy URL | TODO: no privacy policy is published; Apple requires an address |
 | Devices | iPhone only (runs on iPad as an iPhone app) |
 | Minimum iOS | 17.0 |
 

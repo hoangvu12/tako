@@ -54,7 +54,7 @@ const json = (response: ServerResponse, body: unknown) => {
 
 const agentsServer = (url: string) => ({
   command: process.execPath, args: [SPAWNED_PROXIES.agents],
-  env: { TAKO_HARNESS_URL: url, TAKO_BOT_ID: "bot-a", TAKO_THREAD_ID: "thread-a", TAKO_COMMS_TOKEN: "turn-token", TAKO_TURN_DEPTH: "0" },
+  env: { TAKO_HARNESS_URL: url, TAKO_BOT_ID: "bot-a", TAKO_THREAD_ID: "thread-a", TAKO_COMMS_TOKEN: "turn-token" },
 });
 
 async function mount(integrations: Parameters<typeof mountChatTools>[0], computerUse = false) {
@@ -90,7 +90,7 @@ describe("Tako's own servers on the chat runtime", () => {
     expect(stub.seen.every((entry) => entry.url === "/api/internal/email/mcp" && entry.authorization === "Bearer email-token")).toBe(true);
   });
 
-  it("ends a call still running at the harness when the session closes, as ending the proxy did", async () => {
+  it("ends a call still running at the harness when the session closes", async () => {
     let release: (() => void) | undefined;
     const stub = await harness((request, _body, response) => {
       if (request.url?.startsWith("/api/internal/agents")) release = () => json(response, { bots: [] });

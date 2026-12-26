@@ -1,13 +1,11 @@
 // apps/server/index.ts may not gain request-path guards; new routes go in apps/server/routes (see its README).
-// Counted per occurrence. A count may not go above its number here; scripts/tighten-ratchets.mjs lowers the numbers
-// at each release, so a PR that moves a route out leaves them alone.
+// Counted per occurrence. A count may not go above its number here, so a PR that moves a route out leaves it alone.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 
 const INDEX = readFileSync(new URL("../../apps/server/index.ts", import.meta.url), "utf8");
 
 const EXACT: Record<string, number> = {
-  // Internal harness routes have no apps/server/routes module yet; moving them out is the follow-up that lowers this.
   'path === "/': 62,
   "path.match(": 19,
   "path.startsWith(": 5,

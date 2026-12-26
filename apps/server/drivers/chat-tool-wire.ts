@@ -1,13 +1,10 @@
-// The tool list one chat-completions request carries. The model reads these schemas; the server still checks every call
-// against the tool's full schema, so a provider's narrower schema dialect only loses hints, never validation.
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { ChatToolDefinition } from "./chat-mcp-tools.ts";
 import type { OpenAIChatMessage } from "./openai-chat.ts";
 import { UnsupportedChatToolsError } from "./openai-chat-refusals.ts";
 import { classifyError } from "./retry.ts";
 
 type Json = Record<string, unknown>;
-
-const isObject = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 function hostOf(url: string): string {
   try { return new URL(url).hostname.toLowerCase(); } catch { return ""; }
@@ -23,10 +20,6 @@ export function wantsStrictToolSchemas(url: string, model: string): boolean {
   return host !== "openrouter.ai" && /^(?:models\/|google\/)?gemini-/i.test(model);
 }
 
-/** Keywords Gemini's Schema has a field for; anything else is left out. */
-const KEPT = new Set(["type", "format", "title", "description", "nullable", "enum", "maxItems", "minItems", "properties", "required",
-  "minProperties", "maxProperties", "minLength", "maxLength", "pattern", "default", "anyOf", "propertyOrdering", "items",
-  "minimum", "maximum"]);
 const TYPES = new Set(["string", "number", "integer", "boolean", "object", "array"]);
 const STRING_FORMATS = new Set(["enum", "date-time"]);
 const NUMBER_FORMATS = new Set(["float", "double", "int32", "int64"]);
@@ -37,7 +30,7 @@ function pointer(root: Json, ref: string): unknown {
   let current: unknown = root;
   for (const raw of ref.slice(2).split("/")) {
     const part = raw.replaceAll("~1", "/").replaceAll("~0", "~");
-    if (!isObject(current) || !Object.hasOwn(current, part)) return undefined;
+    if (!isRecord(current) || !Object.hasOwn(current, part)) return undefined;
     current = current[part];
   }
   return current;
@@ -49,10 +42,10 @@ const valueType = (value: unknown): string =>
 /** One subschema in Gemini's dialect: local refs inlined (a cycle or a ref too deep becomes a free string), `const` an
  * enum, a type list one type plus `nullable`, `oneOf`/`allOf` read as `anyOf`, exclusive bounds as inclusive ones. */
 function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<string>): Json {
-  if (!isObject(node) || depth > MAX_DEPTH) return { type: "string" };
+  if (!isRecord(node) || depth > MAX_DEPTH) return { type: "string" };
   if (typeof node.$ref === "string") {
     const target = refs.has(node.$ref) ? undefined : pointer(root, node.$ref);
-    if (!isObject(target)) return { type: "string", ...(typeof node.description === "string" ? { description: node.description } : {}) };
+    if (!isRecord(target)) return { type: "string", ...(typeof node.description === "string" ? { description: node.description } : {}) };
     const { $ref: _ref, ...siblings } = node;
     return strict({ ...target, ...siblings }, root, depth, new Set([...refs, node.$ref]));
   }
@@ -61,9 +54,9 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
   if (typeof source.exclusiveMinimum === "number" && source.minimum === undefined) source.minimum = source.exclusiveMinimum;
   if (typeof source.exclusiveMaximum === "number" && source.maximum === undefined) source.maximum = source.exclusiveMaximum;
   const alternatives = [source.anyOf, source.oneOf].flatMap((list) => (Array.isArray(list) ? list : []));
-  const merged = Array.isArray(source.allOf) ? source.allOf.filter(isObject) : [];
+  const merged = Array.isArray(source.allOf) ? source.allOf.filter(isRecord) : [];
   for (const part of merged) {
-    if (isObject(part.properties)) source.properties = { ...part.properties, ...(isObject(source.properties) ? source.properties : {}) };
+    if (isRecord(part.properties)) source.properties = { ...part.properties, ...(isRecord(source.properties) ? source.properties : {}) };
     if (Array.isArray(part.required)) source.required = [...new Set([...(Array.isArray(source.required) ? source.required : []), ...part.required])];
     if (source.type === undefined && part.type !== undefined) source.type = part.type;
   }
@@ -74,19 +67,19 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
   let type: string | undefined = real[0];
   if (listed.includes("null")) out.nullable = true;
   if (!type && !alternatives.length) {
-    type = isObject(source.properties) ? "object" : "items" in source ? "array"
+    type = isRecord(source.properties) ? "object" : "items" in source ? "array"
       : Array.isArray(source.enum) && source.enum.length ? valueType(source.enum.find((value) => value !== null)) : undefined;
     if (type && !TYPES.has(type)) type = undefined;
   }
 
-  const nonNull = alternatives.filter((branch) => !(isObject(branch) && branch.type === "null"));
+  const nonNull = alternatives.filter((branch) => !(isRecord(branch) && branch.type === "null"));
   if (nonNull.length < alternatives.length) out.nullable = true;
   if (nonNull.length === 1 && !type) return { ...strict({ ...source, anyOf: undefined, oneOf: undefined, ...(nonNull[0] as Json) }, root, depth, refs), ...(out.nullable ? { nullable: true } : {}) };
   if (nonNull.length > 0 && !type) out.anyOf = nonNull.map((branch) => strict(branch, root, depth + 1, refs));
   if (type) out.type = type;
 
   for (const key of ["title", "description", "minItems", "maxItems", "minProperties", "maxProperties", "minLength", "maxLength", "minimum", "maximum"]) {
-    if (KEPT.has(key) && source[key] !== undefined && (typeof source[key] === "string" || typeof source[key] === "number")) out[key] = source[key];
+    if (source[key] !== undefined && (typeof source[key] === "string" || typeof source[key] === "number")) out[key] = source[key];
   }
   if (typeof source.pattern === "string" && type === "string") out.pattern = source.pattern;
   if (typeof source.format === "string" && ((type === "string" && STRING_FORMATS.has(source.format)) || ((type === "number" || type === "integer") && NUMBER_FORMATS.has(source.format)))) out.format = source.format;
@@ -101,8 +94,8 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
       delete out.minimum; delete out.maximum; delete out.format;
     }
   }
-  if (out.type === "object" || (!out.type && isObject(source.properties))) {
-    const properties = isObject(source.properties) ? source.properties : {};
+  if (out.type === "object" || (!out.type && isRecord(source.properties))) {
+    const properties = isRecord(source.properties) ? source.properties : {};
     const kept: Json = {};
     for (const [key, child] of Object.entries(properties)) kept[key] = strict(child, root, depth + 1, refs);
     if (Object.keys(kept).length) {
@@ -114,15 +107,14 @@ function strict(node: unknown, root: Json, depth: number, refs: ReadonlySet<stri
       out.description = `${typeof out.description === "string" ? `${out.description} ` : ""}(an object with any fields)`.trim();
     }
   }
-  if (out.type === "array") out.items = isObject(source.items) ? strict(source.items, root, depth + 1, refs) : Array.isArray(source.prefixItems) && isObject(source.prefixItems[0]) ? strict(source.prefixItems[0], root, depth + 1, refs) : { type: "string" };
+  if (out.type === "array") out.items = isRecord(source.items) ? strict(source.items, root, depth + 1, refs) : Array.isArray(source.prefixItems) && isRecord(source.prefixItems[0]) ? strict(source.prefixItems[0], root, depth + 1, refs) : { type: "string" };
   return out;
 }
 
-/** A tool's parameters in Gemini's dialect; the root is always an object. */
 export function strictToolParameters(parameters: unknown): Json {
-  const root = isObject(parameters) ? parameters : {};
+  const root = isRecord(parameters) ? parameters : {};
   const fitted = strict({ ...root, type: "object" }, root, 0, new Set());
-  return { ...fitted, type: "object", properties: isObject(fitted.properties) ? fitted.properties : {} };
+  return { ...fitted, type: "object", properties: isRecord(fitted.properties) ? fitted.properties : {} };
 }
 
 const strictCache = new WeakMap<ChatToolDefinition, ChatToolDefinition>();
@@ -136,17 +128,12 @@ function strictDefinition(definition: ChatToolDefinition): ChatToolDefinition {
   return fitted;
 }
 
-/** How one model takes tools, learned from the provider's refusals; kept for the runtime's life. */
 export interface ToolWire {
-  /** Sent no tools: the provider said this model can't take them. */
   none: boolean;
-  /** Sent schemas in Gemini's narrower dialect. */
   strict: boolean;
-  /** Tools the provider refused by name, left out. */
   dropped: Set<string>;
 }
 
-/** Each model's wire on one provider, learned once for the runtime's life. */
 export function toolWiresFor(url: string): (model: string) => ToolWire {
   const wires = new Map<string, ToolWire>();
   return (model) => {
@@ -171,7 +158,6 @@ export function refusesToolSchema(status: number, text: string): boolean {
   return (status === 400 || status === 422) && SCHEMA_REFUSAL.test(text);
 }
 
-/** The tool a schema refusal names: by name ("function 'x'"), or by its place in the list that was sent. */
 export function refusedToolName(text: string, sent: readonly ChatToolDefinition[]): string | undefined {
   const named = /\b(?:function|tool)s?\s*['"`]([\w.:-]{1,128})['"`]/i.exec(text)?.[1];
   if (named && sent.some((definition) => definition.function.name === named)) return named;
@@ -193,7 +179,6 @@ export function refusesToolsInWords(status: number, text: string): boolean {
 export const answeredWithoutTools = (model: string): string =>
   `${model} can't use tools, so it answered without them. Pick a model that can use tools for steps like browsing or files.`;
 
-/** The provider refused the tools' schemas; `tool` is the one it named, when it named one that was sent. */
 export class ToolSchemaRefusedError extends Error {
   readonly tool: string | undefined;
   constructor(message: string, tool: string | undefined) {
@@ -206,8 +191,6 @@ const MAX_REFUSED_TOOL_DROPS = 8;
 export const TOOLS_REFUSED = "takes no tools; answering without them";
 export const STRICT_RESEND = "refused a tool schema; resending in the strict schema dialect";
 
-/** How the next request's tools change after `error`, or null when the refusal is not about them. A model that already
- * took tools in this conversation's calls is not one without tool support, and a key refusal is never read as one. */
 export function adaptToolWire(error: unknown, wire: ToolWire, messages: readonly OpenAIChatMessage[], drops: number): string | null {
   if (error instanceof UnsupportedChatToolsError && !wire.none && classifyError(error).reason !== "auth"
     && !messages.some((message) => message.tool_calls?.length)) {
@@ -226,8 +209,6 @@ export function adaptToolWire(error: unknown, wire: ToolWire, messages: readonly
 
 const NO_TOOLS_NOTE = "[Tako app: this model can't use tools, so nothing can be run, opened, fetched or checked in this reply. Answer from what you know and from the conversation, and say plainly when the request needs a step you can't take here. Never say or imply you ran a tool or looked something up.]";
 
-/** The conversation as one request carries it: a Gemini call's `extra_content` only to Google's endpoints, and a model
- * sent no tools told it has none, so it never answers as if it had looked. */
 export function messagesOnWire(messages: OpenAIChatMessage[], { google, toolsWithheld }: { google: boolean; toolsWithheld: boolean }): OpenAIChatMessage[] {
   let out = messages;
   if (!google && out.some((message) => message.tool_calls?.some((call) => call.extra_content))) {

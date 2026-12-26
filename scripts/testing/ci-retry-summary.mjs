@@ -1,6 +1,3 @@
-// Puts the known-flaky tests that needed a retry in this job's summary
-// ($GITHUB_STEP_SUMMARY) with a warning annotation each, from the lines in
-// TAKO_VITEST_RETRY_LOG; no log means no retries.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";

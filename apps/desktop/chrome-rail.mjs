@@ -45,7 +45,6 @@ export function createChromeRail({ createView, preload, args, url, log = () => {
     return view;
   };
   const rail = {
-    /** The window the sheet goes over: its size sizes the sheet. */
     attach(next) {
       win = next;
       shown = false; held = false;
@@ -55,7 +54,6 @@ export function createChromeRail({ createView, preload, args, url, log = () => {
         view = null; win = null; shown = false; held = false;
       });
     },
-    /** Up while the sheet is held open, over the whole window; gone otherwise. */
     refresh() {
       const on = alive() && held;
       if (view && unloaded && on) { unloaded = false; load(view.webContents); }
@@ -66,12 +64,10 @@ export function createChromeRail({ createView, preload, args, url, log = () => {
         layout();
       } else if (view) win.contentView.removeChildView(view);
     },
-    /** The accounts sheet, shown on this page over the page in the window. */
     holdOpen(on) {
       held = on === true;
       rail.refresh();
     },
-    /** The sheet is open: the keyboard goes with it, and back to the page once it closes. */
     expand(on) {
       if (on === true && shown) view?.webContents.focus();
       else page()?.focus?.();
@@ -85,7 +81,6 @@ export function createChromeRail({ createView, preload, args, url, log = () => {
         rail.expand(on === true);
       });
     },
-    /** Tells this page something (the accounts changed, the skin of the page in the window). */
     send(channel, ...values) {
       if (view && !view.webContents.isDestroyed()) view.webContents.send(channel, ...values);
     },

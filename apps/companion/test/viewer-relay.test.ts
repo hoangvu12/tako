@@ -1,23 +1,18 @@
 import { once } from "node:events";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { createConnection, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CompanionViewerRelay } from "../src/viewer-relay.ts";
+import { testServers } from "./servers.ts";
 
-const servers: Server[] = [];
 const sockets: Duplex[] = [];
-
-const listen = (server: Server): Promise<number> =>
-  new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
+const { listen, close } = testServers();
 
 afterEach(async () => {
   for (const socket of sockets.splice(0)) socket.destroy();
-  await Promise.all(servers.splice(0).map((server) => new Promise<void>((resolve) => {
-    server.closeAllConnections?.();
-    server.close(() => resolve());
-  })));
+  await close();
 });
 
 const viewerFixture = async () => {
@@ -34,7 +29,6 @@ const viewerFixture = async () => {
     );
     resolveUpstream(socket);
   });
-  servers.push(viewer);
   const viewerPort = await listen(viewer);
   const relay = new CompanionViewerRelay();
   const rewritten = relay.rewriteJoinResponse(
@@ -46,7 +40,6 @@ const viewerFixture = async () => {
   const device = { id: "device-1", cloudDesktopAccess: true };
   const sidecar = createServer();
   sidecar.on("upgrade", (req, socket, head) => relay.handleUpgrade(req, socket, head, device));
-  servers.push(sidecar);
   const sidecarPort = await listen(sidecar);
   return { relay, sessionPath, sidecar, sidecarPort, upstream };
 };
@@ -117,7 +110,6 @@ describe("VPS companion viewer relay", () => {
           + "viewer-ready",
       );
     });
-    servers.push(viewer);
     const viewerPort = await listen(viewer);
 
     const relay = new CompanionViewerRelay();
@@ -132,7 +124,6 @@ describe("VPS companion viewer relay", () => {
 
     const sidecar = createServer((req, res) => relay.handleHttp(req, res, device));
     sidecar.on("upgrade", (req, socket, head) => relay.handleUpgrade(req, socket, head, device));
-    servers.push(sidecar);
     const sidecarPort = await listen(sidecar);
 
     const asset = await fetch(`http://127.0.0.1:${sidecarPort}${sessionPath}`);
@@ -141,36 +132,15 @@ describe("VPS companion viewer relay", () => {
 
     const wrongDevice = createServer((req, res) =>
       relay.handleHttp(req, res, { id: "device-2", cloudDesktopAccess: true }));
-    servers.push(wrongDevice);
     const wrongPort = await listen(wrongDevice);
     expect((await fetch(`http://127.0.0.1:${wrongPort}${sessionPath}`)).status).toBe(404);
 
-    let clientSocket: Socket | null = null;
-    const received = await new Promise<string>((resolve, reject) => {
-      clientSocket = createConnection({ host: "127.0.0.1", port: sidecarPort });
-      sockets.push(clientSocket);
-      let text = "";
-      clientSocket.setEncoding("utf8");
-      clientSocket.once("connect", () => clientSocket?.write(
-        `GET /vps-viewer/${sessionId}/websockify HTTP/1.1\r\n`
-          + `Host: 127.0.0.1:${sidecarPort}\r\n`
-          + "Connection: Upgrade\r\n"
-          + "Upgrade: websocket\r\n"
-          + "Sec-WebSocket-Key: dGVzdA==\r\n"
-          + "Sec-WebSocket-Version: 13\r\n\r\n",
-      ));
-      clientSocket.on("data", (chunk) => {
-        text += chunk;
-        if (text.includes("viewer-ready")) resolve(text);
-      });
-      clientSocket.once("error", reject);
-      clientSocket.setTimeout(2_000, () => reject(new Error("viewer WebSocket timed out")));
-    });
+    const { client, response: received } = await openViewer(sidecarPort, `/vps-viewer/${sessionId}/websockify`, "viewer-ready");
     expect(received).toContain("101 Switching Protocols");
     expect(received).toContain("viewer-ready");
     expect(upgradedPath).toBe("/websockify");
 
-    const closed = new Promise<void>((resolve) => clientSocket?.once("close", () => resolve()));
+    const closed = new Promise<void>((resolve) => client.once("close", () => resolve()));
     relay.closeDevice("device-1");
     await expect(Promise.race([
       closed,
@@ -191,7 +161,6 @@ describe("VPS companion viewer relay", () => {
 
     const sidecar = createServer((req, res) => relay.handleHttp(req, res, device));
     sidecar.on("upgrade", (req, socket, head) => relay.handleUpgrade(req, socket, head, device));
-    servers.push(sidecar);
     const sidecarPort = await listen(sidecar);
     expect((await fetch(`http://127.0.0.1:${sidecarPort}${sessionPath}//[`)).status).toBe(404);
 
@@ -233,7 +202,6 @@ describe("VPS companion viewer relay", () => {
       relay.closeAll();
       sidecar.close(() => resolve());
     });
-    servers.splice(servers.indexOf(sidecar), 1);
     await expect(Promise.race([
       Promise.all([listenerClosed, clientClosed]),
       new Promise((_, fail) => setTimeout(() => fail(new Error("a viewer WebSocket kept the listener open")), 2_000)),
@@ -249,10 +217,7 @@ describe("VPS companion viewer relay", () => {
     viewer.on("upgrade", (_req, socket) => {
       sockets.push(socket);
       handshakeStarted?.();
-      // Deliberately leave the handshake unanswered until the device is
-      // removed. A late 101 must never resurrect this session.
     });
-    servers.push(viewer);
     const viewerPort = await listen(viewer);
 
     const relay = new CompanionViewerRelay();
@@ -269,31 +234,12 @@ describe("VPS companion viewer relay", () => {
       head,
       { id: "device-1", cloudDesktopAccess: true },
     ));
-    servers.push(sidecar);
     const sidecarPort = await listen(sidecar);
 
-    const client = createConnection({ host: "127.0.0.1", port: sidecarPort });
-    sockets.push(client);
-    let response = "";
-    client.setEncoding("utf8");
-    client.on("data", (chunk) => {
-      response += chunk;
-    });
-    client.once("connect", () => client.write(
-      `GET /vps-viewer/${sessionId}/websockify HTTP/1.1\r\n`
-        + `Host: 127.0.0.1:${sidecarPort}\r\n`
-        + "Connection: Upgrade\r\n"
-        + "Upgrade: websocket\r\n"
-        + "Sec-WebSocket-Key: dGVzdA==\r\n"
-        + "Sec-WebSocket-Version: 13\r\n\r\n",
-    ));
+    const pending = openViewer(sidecarPort, `/vps-viewer/${sessionId}/websockify`);
     await handshake;
-    const closed = new Promise<void>((resolve) => client.once("close", () => resolve()));
     relay.closeDevice("device-1");
-    await expect(Promise.race([
-      closed,
-      new Promise((_, reject) => setTimeout(() => reject(new Error("pending viewer stayed open")), 2_000)),
-    ])).resolves.toBeUndefined();
+    const { response } = await pending;
     expect(response).not.toContain("101 Switching Protocols");
   });
 });

@@ -264,8 +264,6 @@ try {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const url = `http://127.0.0.1:${server.address().port}/`;
-  // The bundled Chrome browses through the egress gate, as every bot browser does; desktop rules let it reach this
-  // local page, like a dev server.
   const { openGate } = await import("../apps/server/browser/egress/gate.ts");
   const { refusalFor } = await import("../apps/server/browser/egress/policy.ts");
   const rules = { host: "desktop", ownPort: () => false, botPort: async () => false, localNetwork: true, allowed: () => false };
@@ -276,8 +274,6 @@ try {
       encryptionKey: randomBytes(32).toString("hex"), persistent: false, env, egressPort: gate.port });
     assert.equal(resolve(integration.env.AGENT_BROWSER_EXECUTABLE_PATH ?? ""), resolve(paths.chrome), "MCP did not receive bundled Chromium");
     assert.equal(integration.env.AGENT_BROWSER_RESTORE_SAVE, "never");
-    // Use the production preparation path. Guest preparation creates only
-    // managed config; it must not prewarm a daemon and mask cold-start bugs.
     await prepareBrowserSessionState(integration.command, integration.env.AGENT_BROWSER_SESSION,
       { env: { ...env, ...integration.env }, persistent: false });
     await assert.rejects(readFile(join(env.AGENT_BROWSER_SOCKET_DIR, `${integration.env.AGENT_BROWSER_SESSION}.pid`)), { code: "ENOENT" });
@@ -294,8 +290,6 @@ try {
   await alpha.tool("agent_browser_fill", { selector: "#message", text: "Bundled browser works" });
   await alpha.tool("agent_browser_click", { selector: "#submit" });
   assert.equal((await alpha.tool("agent_browser_get_text", { selector: "#result" })).data.text, "Bundled browser works");
-  // The harness reads, sizes and pictures a bot's browser over the engine's own
-  // loopback relay: page health, step evidence, preview frames and login typing.
   phase = "relay contract";
   const { RelayPorts, relay } = await import("../apps/server/browser-relay.ts");
   const relayTarget = { session: alpha.integration.env.AGENT_BROWSER_SESSION, binaryPath: alpha.integration.command, env: { ...env, ...alpha.integration.env } };

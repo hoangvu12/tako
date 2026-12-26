@@ -1,30 +1,19 @@
-import { createServer, type RequestListener, type Server } from "node:http";
-import { once } from "node:events";
+import { createServer, type RequestListener } from "node:http";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createMobileSessions } from "../src/mobile.ts";
 import { createProxyHandler } from "../src/proxy.ts";
+import { DATA_DIR } from "../src/state.ts";
+import { testServers } from "./servers.ts";
 
 const TOKEN = `tako_sess_${"a".repeat(43)}`;
-const servers: Server[] = [];
-
-async function listen(server: Server): Promise<number> {
-  servers.push(server);
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  return (server.address() as { port: number }).port;
-}
-
-afterEach(async () => {
-  for (const server of servers.splice(0).reverse()) {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
-});
+const { listen, close } = testServers();
+afterEach(close);
 
 async function fixture(listener: RequestListener) {
   const reached = vi.fn(listener);
   const harnessPort = await listen(createServer(reached));
-  const mobile = createMobileSessions({ file: null });
+  const mobile = createMobileSessions({ file: join(DATA_DIR, "mobile-sessions.json") });
   mobile.remember(TOKEN, "phone");
   const port = await listen(createServer(createProxyHandler({
     harnessPort,
