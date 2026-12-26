@@ -15,7 +15,6 @@ export interface ChatCardProps<Kind extends CardKind> {
   openItem(item: CardItem): boolean;
   /** Absent where the person cannot write. */
   sendAsPerson?(text: string): void;
-  /** Absent where the card is not shown in a bot's chat. */
   botColor?: TakoColor;
 }
 

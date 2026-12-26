@@ -13,7 +13,6 @@ export interface Hotel {
   /** The part of town, or the town. */
   place?: string;
   address?: string;
-  /** Where its price shows on the card's map. */
   position?: Position;
   perNight?: Sourced<Money>;
   /** For the whole stay. */

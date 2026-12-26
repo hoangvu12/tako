@@ -66,8 +66,8 @@ describe("what the app adds to a places card", () => {
 
   it("gives each of two branches with one name the phone and times of the branch at its own position", async () => {
     const branch = (id: number, lat: number, phone: string, hours: string) => ({ type: "node", id, lat, lon: -9.14, tags: { name: "Pingo Doce", shop: "supermarket", phone, opening_hours: hours } });
-    const { help } = services({ ...ANSWERS, "overpass-api.de": { elements: [branch(1, 38.71, "+351 21 111 1111", "Mo-Su 08:00-21:00"), branch(2, 38.74, "+351 21 222 2222", "Mo-Su 09:00-22:00")] } });
-    const card = await fillPlaces(places.parse({ places: [{ name: "Pingo Doce", position: { lat: 38.7401, lon: -9.14 } }, { name: "Pingo Doce", position: { lat: 38.7101, lon: -9.14 } }] }, NOW), help);
+    const { help } = services({ ...ANSWERS, "overpass-api.de": { elements: [branch(1, 38.71, "+351 21 111 1111", "Mo-Su 08:00-21:00"), branch(2, 38.714, "+351 21 222 2222", "Mo-Su 09:00-22:00")] } });
+    const card = await fillPlaces(places.parse({ places: [{ name: "Pingo Doce", position: { lat: 38.7141, lon: -9.14 } }, { name: "Pingo Doce", position: { lat: 38.7101, lon: -9.14 } }] }, NOW), help);
     expect(card.places).toMatchObject([
       { id: "0", phone: "+351 21 222 2222", hours: { week: expect.arrayContaining([[[540, 1_320]]]), source: { url: "https://www.openstreetmap.org/node/2" } } },
       { id: "1", phone: "+351 21 111 1111", hours: { source: { url: "https://www.openstreetmap.org/node/1" } } },
