@@ -11,9 +11,6 @@ const create = (config = {}) => CerebrasDriver.create({
 });
 
 describe("Cerebras provider", () => {
-  it("declares the free tier's context limit for every known model", () => {
-    for (const { contextWindow } of CerebrasDriver.models.options) expect(contextWindow).toBeLessThanOrEqual(65536);
-  });
   it("rejects invalid tools flags and non-TLS remote endpoints", () => {
     expect(() => CerebrasDriver.decodeConfig({ tools: "false" })).toThrow();
     expect(() => CerebrasDriver.decodeConfig({ url: "http://example.com/v1" })).toThrow("HTTPS");

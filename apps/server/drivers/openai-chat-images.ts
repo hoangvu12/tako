@@ -23,7 +23,6 @@ export const TEXT_ONLY_SCREENSHOT_NOTE = "[Screenshot not shown: this model cann
 export const carriesImages = (messages: readonly OpenAIChatMessage[]) =>
   messages.some((message) => Array.isArray(message.content) && message.content.some((part) => part.type === "image_url"));
 
-/** The same messages as words only, each picture replaced by a note saying the model cannot see it; returns the bytes freed. */
 export function dropImages(messages: OpenAIChatMessage[], request: OpenAIChatMessage): number {
   let freed = 0;
   for (const [index, message] of messages.entries()) {

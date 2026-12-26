@@ -1,16 +1,10 @@
-// The agents catalog's checklist tool: the bot's progress list for one job over many items. The internal route
-// (apps/server/routes/checklist.ts) keeps it in the conversation's task workspace; the harness reads it to carry the rest on.
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
+import { postTool } from "./agents-client.ts";
 
 export const CHECKLIST_TOOL = "checklist";
 
-export async function callChecklistTool(args: Record<string, unknown>, context: ToolCallContext): Promise<ToolCallResult> {
-  const { ok, body } = await context.client.apiResponse("/api/internal/checklist", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(args),
-  });
-  return ok ? { text: String(body.text ?? "") } : { text: String(body.error ?? "The checklist could not be updated. Try again shortly."), isError: true };
+export function callChecklistTool(args: Record<string, unknown>, context: ToolCallContext): Promise<ToolCallResult> {
+  return postTool(context.client, "/api/internal/checklist", args, "The checklist could not be updated. Try again shortly.");
 }
 
 export const CHECKLIST_TOOL_DEFINITION = {
