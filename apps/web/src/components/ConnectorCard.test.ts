@@ -19,19 +19,32 @@ const view = (connector: Partial<NonNullable<Message["connector"]>>) => renderTo
 }));
 
 describe("ConnectorCard ask card", () => {
-  it("asks for the sign-in in Grok's connector card, the app its 14px medium title in clear ink", () => {
+  it("asks with Connect alone, and says under the card that it can be disconnected", () => {
     const html = view({});
     expect(html).toContain('data-ask-card="pending"');
     expect(html).toContain('data-tour="connector"');
     expect(html).toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
-    expect(html).toContain(`aria-label="${t("connectors.card.notNow")}"`);
+    expect(html).not.toContain(t("connectors.card.notNow"));
+    expect(html).toContain(t("connectors.card.disconnectAnytime"));
+  });
+
+  it("gives the bot's own reason in place of the stock line", () => {
+    const html = view({ reason: "So I can watch for the invoice." });
+    expect(html).toContain("So I can watch for the invoice.");
+    expect(html).not.toContain("read pull requests");
+  });
+
+  it("names what did not finish when a failed sign-in gave no reason, and offers to try again", () => {
+    const html = view({ status: "failed" });
+    expect(html).toContain(t("connectors.card.didNotFinish", { name: "GitHub" }).replace("'", "&#x27;"));
+    expect(html).toMatch(new RegExp(`<button[^>]*>${t("connectors.card.tryAgain")}</button>`));
   });
 
   it("folds into one line once connected and the bot is continuing", () => {
     const html = view({ status: "connected", resumed: true });
     expect(html).toContain('data-ask-card="settled"');
     expect(html).toContain(t("connectors.card.connected"));
-    expect(html).toContain(t("connectors.card.continuing"));
+    expect(html).toMatch(new RegExp(`<button[^>]*>${t("connectApps.manageApp")}</button>`));
     expect(html).not.toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
     expect(html).not.toContain(t("connectors.card.notNow"));
   });
@@ -48,6 +61,7 @@ describe("ConnectorCard ask card", () => {
     expect(mcp).toMatch(/<button[^>]*>(?:(?!<\/button>)[^])*Sign in<\/button>/);
     expect(mcp).not.toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
     expect(mcp).toContain(t("connectors.card.mcpSignInHint"));
+    expect(mcp).toContain(`aria-label="${t("connectors.card.notNow")}"`);
     const app = view({});
     expect(app).toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
     expect(app).not.toContain("sign in to");

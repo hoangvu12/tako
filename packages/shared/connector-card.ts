@@ -5,6 +5,8 @@ export interface ConnectorCardData {
   slug: string;
   label: string;
   description: string;
+  /** The bot's own line for why it needs the app; the card shows it in place of `description`. */
+  reason?: string;
   status: "required" | "authorizing" | "connected" | "failed";
   /** Cards created by one agent request resume together after all connect. */
   resumeKey: string;
