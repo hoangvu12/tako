@@ -5,10 +5,13 @@ import { decodeWav } from "../../local-voice/wav.ts";
 import { CallRefused } from "../contract.ts";
 import { publishedCode, ISO_639_1, SARVAM_LANGUAGES, SONIOX_LANGUAGES } from "../languages.ts";
 import { refusedBy } from "../service-socket.ts";
+import { wordsWithin } from "../words.ts";
 import type { Transcribe } from "./pieces.ts";
 
 const RATE = 16_000;
 const SONIOX_ASK_MS = 300;
+/** Whisper reads only the last 224 tokens of a prompt. */
+const PROMPT_LIMIT = { chars: 600 };
 
 async function answerOf<Answer>(url: string, init: RequestInit): Promise<Answer> {
   const response = await fetch(url, { ...init, redirect: "error" }).catch(() => { throw new CallRefused("network", "no answer"); });
@@ -27,7 +30,7 @@ const recording = (wav: Uint8Array, fields: Record<string, string>): FormData =>
 };
 
 export const openAiStyle = (server: () => { url: string; model: string }): Transcribe => async (wav, { key, language, vocabulary }, signal) => {
-  const { url, model } = server(), spoken = publishedCode(ISO_639_1, language);
+  const { url, model } = server(), spoken = publishedCode(ISO_639_1, language), words = wordsWithin(vocabulary, PROMPT_LIMIT);
   const { text = "" } = await answerOf<{ text?: string }>(`${url.replace(/\/+$/, "")}/audio/transcriptions`, {
     method: "POST", signal,
     headers: key ? { authorization: `Bearer ${key}` } : {},
@@ -35,7 +38,7 @@ export const openAiStyle = (server: () => { url: string; model: string }): Trans
       model, response_format: "json",
       ...(spoken ? { language: spoken } : {}),
       // Whisper reads the prompt as what was said before, so names come out spelled this way.
-      ...(vocabulary.length ? { prompt: `${vocabulary.join(", ")}.` } : {}),
+      ...(words.length ? { prompt: `${words.join(", ")}.` } : {}),
     }),
   });
   return text;

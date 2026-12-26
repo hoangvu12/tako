@@ -1,0 +1,16 @@
+const SEPARATOR = ", ".length;
+
+export function eachOnce(words: readonly string[]): string[] {
+  const spelled = words.map((word) => word.toLowerCase());
+  return words.filter((_, at) => spelled.indexOf(spelled[at]!) === at);
+}
+
+export function wordsToHear(words: ReadonlyArray<string | undefined>): string[] {
+  const clean = words.map((word) => word?.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim());
+  return eachOnce(clean.filter((word): word is string => Boolean(word)));
+}
+
+export function wordsWithin(words: readonly string[], { most = Infinity, longest = Infinity, chars = Infinity }: { most?: number; longest?: number; chars?: number }): string[] {
+  let left = chars;
+  return words.filter((word) => word.length <= longest).slice(0, most).filter((word) => (left -= word.length + SEPARATOR) >= 0);
+}

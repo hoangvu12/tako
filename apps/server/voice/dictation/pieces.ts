@@ -1,7 +1,6 @@
 import { encodeWav } from "../../local-voice/wav.ts";
-import { CallRefused } from "../contract.ts";
 import type { DictationLine, DictationService, DictationServiceId, OpenDictation } from "./contract.ts";
-import { joined, type Trouble, troubleOf } from "./live-line.ts";
+import { failureIn, joined } from "./live-line.ts";
 import { createPauseCutter } from "./pauses.ts";
 
 const RATE = 16_000;
@@ -13,11 +12,10 @@ export type Transcribe = (wav16kMono: Uint8Array, input: OpenDictation, signal: 
 const wavOf = (pcm: Buffer): Uint8Array =>
   encodeWav(Float32Array.from({ length: pcm.length / 2 }, (_, index) => pcm.readInt16LE(index * 2) / 32_768), RATE);
 
-const whyOf = (error: unknown): Trouble => error instanceof CallRefused ? troubleOf(error.why) : "service";
-
-export const createPieceDictation = (id: DictationServiceId, transcribe: Transcribe): DictationService => ({
+export const createPieceDictation = (id: DictationServiceId, transcribe: Transcribe, takesVocabulary = false): DictationService => ({
   id,
   words: "pauses",
+  takesVocabulary: () => takesVocabulary,
   open: async (input, on): Promise<DictationLine> => {
     const texts: Array<string | null> = [], queue: Array<() => Promise<void>> = [];
     const stop = new AbortController();
@@ -43,7 +41,7 @@ export const createPieceDictation = (id: DictationServiceId, transcribe: Transcr
         }, (error) => {
           if (stop.signal.aborted) return;
           stop.abort();
-          on({ type: "failed", why: whyOf(error) });
+          on(failureIn(error));
         });
       }
     };
