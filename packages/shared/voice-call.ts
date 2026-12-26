@@ -4,6 +4,10 @@ import type { VoiceServiceId } from "./voice-services.ts";
 /** Why a call cannot start or go on, as a person can act on it. */
 export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy";
 
+/** How often the home server sends `alive` on a call's sound socket. A page that has had one and then gets none for
+ * three of these takes its line for lost: a browser's page cannot see the socket's own pings. */
+export const CALL_ALIVE_MS = 4_000;
+
 /** The sound socket's text frames to the page. Its binary frames are the voice: 16-bit mono PCM of the last `voice` frame's turn. */
 export type CallFrame =
   | { type: "open" }
@@ -15,7 +19,8 @@ export type CallFrame =
   | { type: "voice-end"; turn: string }
   /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
-  | { type: "ended"; trouble?: CallTrouble };
+  | { type: "ended"; trouble?: CallTrouble }
+  | { type: "alive" };
 
 /** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
  * `heard` says how much of a turn was played, once it has played to its end or was stopped.

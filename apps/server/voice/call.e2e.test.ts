@@ -395,6 +395,12 @@ posixOnly("a call through a voice service", () => {
     await expect.poll(async () => (await lines(bot.threadId)).filter(({ kind }) => kind === "call").map((row) => row.call?.callId), { timeout: 5_000 }).toEqual([call.callId]);
   }, 30_000);
 
+  it("tells the page its line is alive as soon as it joins", async () => {
+    const { page, hangUp } = await startCall(await createBot());
+    await expect.poll(() => page.of("alive").length, { timeout: 2_000 }).toBeGreaterThan(0);
+    await hangUp();
+  }, 30_000);
+
   it("tells a working key from a refused and an empty one, saved or pasted", async () => {
     const check = async (key?: string) => (await post("/api/voice/services/deepgram/check", key ? { key } : {})).body;
     expect(await check()).toEqual({ ok: true });

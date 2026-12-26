@@ -1,7 +1,7 @@
 import type { RawData } from "ws";
 import { z } from "zod";
 
-import type { CallFrame } from "../../../packages/shared/voice-call.ts";
+import { CALL_ALIVE_MS, type CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
@@ -61,7 +61,14 @@ export function createSoundSocket({ upgrades, call }: SoundSocketDeps): RouteHan
         if (frame?.type === "heard") joined.heard(frame.turn, frame.ms);
         else if (frame) joined.pause();
       });
-      ws.on("close", (code) => joined.gone(code === GOING_AWAY));
+      const sayAlive = () => ws.send(JSON.stringify({ type: "alive" } satisfies CallFrame));
+      sayAlive();
+      const alive = setInterval(sayAlive, CALL_ALIVE_MS);
+      alive.unref();
+      ws.on("close", (code) => {
+        clearInterval(alive);
+        joined.gone(code === GOING_AWAY);
+      });
     });
   };
 }
