@@ -391,13 +391,10 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-sh
 }
 .tako-mobile [data-phone-call] [data-call-seat="dock"] [data-call-face] { zoom: .8; }
 .tako-mobile [data-phone-call] [data-call-line] {
-  flex: 1 1 auto;
-  min-width: 0;
+  max-width: none;
   height: 32px;
   padding: 0;
-  overflow: hidden;
 }
-.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > span:empty { display: none; }
 .tako-mobile [data-phone-call] .call-slide { width: 120px; }
 .tako-mobile [data-phone-call] [data-call-shape] > button[aria-label],
 .tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button {

@@ -2,11 +2,15 @@ import type { DictationProblem } from "@/lib/dictation/use-dictation";
 import { t } from "@/lib/i18n";
 import { phoneApp } from "@/lib/store-app";
 import { phoneVoice } from "@/lib/voice-input/device";
+import { VOICE_COMPANIES, type DictationServiceId } from "../../../../../../packages/shared/voice-services";
 import { OpenVoiceSettings } from "../../OpenVoiceSettings";
 
 const FIX = "shrink-0 rounded text-[13px] leading-[18px] text-accent-text hover:underline";
 
-function words({ why, service = t("call.trouble.theService") }: DictationProblem): string {
+const SERVICE_NAMES: Partial<Record<DictationServiceId, { name: string }>> = VOICE_COMPANIES;
+
+function words({ why, service: id }: DictationProblem): string {
+  const service = (id && SERVICE_NAMES[id]?.name) ?? t("call.trouble.theService");
   switch (why) {
     case "nothing-set-up": return t("dictation.needsVoice");
     case "english-only": return t("voice.local.englishOnly");
@@ -30,7 +34,7 @@ export function BoxTroubleLine({ problem, onLeave, onRetry, onThisDevice }: { pr
     <div role="alert" data-dictation-trouble={problem.why} onClick={(event) => { if ((event.target as Element).closest("[data-open-voice-settings]")) onLeave(); }}
       className="flex items-center justify-between gap-x-3 px-2 pb-[9px] text-[13px] leading-[18px] text-danger">
       <span dir="auto" className="min-w-0">{words(problem)}</span>
-      {fix && <OpenVoiceSettings labelKey={fix} className={FIX} />}
+      {fix && <OpenVoiceSettings labelKey={fix} className={FIX} service={problem.why === "refused" && phoneApp() ? problem.service : undefined} />}
       {phoneSettings && <button type="button" data-dictation-fix="settings" className={FIX} onClick={() => void phoneVoice()?.openSettings?.()}>{t("settings.voice.mic.openSettings")}</button>}
       {unreachable && (onRetry || onThisDevice) && (
         <span className="ms-auto flex gap-x-4">

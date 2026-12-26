@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { BoxTroubleLine } from "@/components/voice/box/BoxTroubleLine";
 import { t } from "@/lib/i18n";
 import { PlatformContext, webPlatform } from "../platform";
 import { closeTopSheet } from "../Sheet";
@@ -38,12 +39,12 @@ afterEach(() => {
   host.remove();
 });
 
-const openSettings = async () => {
+const openSettings = async (page?: string) => {
   const onClose = vi.fn();
   await act(async () => {
     root.render(createElement(PlatformContext, { value: { ...webPlatform(), native: false, kind: "web" } },
       createElement("div", { className: "tako-mobile" },
-        createElement(SettingsSheet, { sheet: { kind: "settings" }, open: true, onClose, onOpenSheet: vi.fn(), onOpenChat: vi.fn() }))));
+        createElement(SettingsSheet, { sheet: { kind: "settings", page }, open: true, onClose, onOpenSheet: vi.fn(), onOpenChat: vi.fn() }))));
   });
   await settle();
   return onClose;
@@ -88,5 +89,23 @@ describe("Android's back in Settings", () => {
 
     await act(async () => { closeTopSheet(); });
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Check the key, pressed on the phone under a take the service refused", () => {
+  afterEach(() => { delete document.documentElement.dataset.mobileApp; });
+
+  it("opens Voice settings on that service's own page, where the phone replaces the key", async () => {
+    document.documentElement.dataset.mobileApp = "android";
+    const answers: Record<string, unknown> = {
+      "/api/voice/services": { services: [{ id: "deepgram", calls: true, dictation: true, configured: true, last4: "1234" }] },
+      "/api/voice/local": { available: false, model: { phase: "missing" }, size: 0, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" },
+    };
+    fetchSpy.mockImplementation(async (input: RequestInfo | URL) => new Response(JSON.stringify(answers[new URL(String(input), "http://tako.test").pathname] ?? {}), { status: 200 }));
+    await act(async () => { root.render(createElement(BoxTroubleLine, { problem: { why: "refused", service: "deepgram" }, onLeave: vi.fn() })); });
+    await press(t("call.trouble.checkKey"));
+
+    await openSettings("voice");
+    expect([...document.querySelectorAll("button")].map((button) => button.textContent)).toContain(t("settings.voice.keyReplace"));
   });
 });

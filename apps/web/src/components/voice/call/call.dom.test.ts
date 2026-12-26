@@ -92,6 +92,20 @@ describe("a call that cannot go on", () => {
     else expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true }));
   });
 
+  it("leads from a refused key to Voice settings on the phone, which has no page of keys", async () => {
+    document.documentElement.dataset.mobileApp = "android";
+    try {
+      answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "key", service: "deepgram" }, 409);
+      chat(ada);
+      press("Call Ada");
+      await vi.waitFor(() => expect(named("Check the key")).toBeDefined());
+      press("Check the key");
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
+  });
+
   it("names the service and the language when the service holds no call in the chosen language, and leads to where both are chosen", async () => {
     answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", service: "deepgram", language: "ar-EG" }, 409);
     chat(ada);
