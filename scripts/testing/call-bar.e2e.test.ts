@@ -11,7 +11,7 @@ if (!enabled) console.log("skipping the call bar on the message box: set TAKO_UI
 
 const BAR = `[data-call-seat="dock"]`;
 const HANG_UP = `${BAR} button[aria-label="Hang up"]`;
-const WHAT_WAS_SAID = `[data-call-seat] button[aria-label="What was said"]`;
+const WHAT_WAS_SAID = `${BAR} button[aria-label="What was said"]`;
 const SAID = "[data-call-turns]";
 const LINE = `[data-testid="call-record"]`;
 const SMOOTH_STEP_PX = 8;
@@ -55,7 +55,6 @@ const IN_THE_PAGE = `
   beforeAll(async () => {
     const tools = await ensureUiBrowser();
     if (!tools.chrome) throw new Error("needs the pinned Chrome for Testing");
-    process.env.VITE_TAKO_LIVE_CALL = "1";
     fixture = await launchVerificationServer(process.env);
     api = fixtureApi(fixture.info.url);
     await api("PATCH", "/api/config", { language: "en" });
@@ -91,7 +90,6 @@ const IN_THE_PAGE = `
     tab.request("Input.dispatchMouseEvent", { type: "mouseWheel", ...await middleOf(selector), deltaX: 0, deltaY });
   const motion = (value: "no-preference" | "reduce") => tab.request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value }] });
   const atRest = () => expect.poll(() => tab.evaluate(`document.getAnimations().some((one) => one.timeline === document.timeline && one.playState === "running" && one.effect?.getComputedTiming().iterations !== Infinity)`), { timeout: 15_000 }).toBe(false);
-  const dispatch = (action: unknown) => tab.evaluate(`window.callBar.dispatch(${js(action)}); true`);
   const arrives = (message: { id: string }) => `window.callBar.dispatch({ type: "messageAdded", threadId: ${js(bot.threadId)}, message: { ...${js({ ...message, parentId: newest })}, at: Date.now() } })`;
   const lineOf = (callId: string) => {
     const message = { id: `line-${callId}`, role: "bot", kind: "call", text: "call · 12s", call: { callId, botId: bot.id, client: "desktop", startedAt: Date.now() - 12_000, endedAt: Date.now(), seconds: 12, endReason: "hung-up" } };
@@ -106,7 +104,7 @@ const IN_THE_PAGE = `
     await call(`show(${js({ phase: "quiet", callId, startedAt: Date.now() - 12_000 })})`);
     return callId;
   };
-  const openAFullChat = async (sidePanel: "open" | "closed") => {
+  const openAFullChat = async () => {
     newest = (await api("GET", `/api/threads/${bot.threadId}/messages?limit=50`)).activeLeafId ?? null;
     await tab.request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => isShown(`[data-sidebar-bot-row="${bot.id}"]`), { timeout: 60_000 }).toBe(true);
@@ -119,7 +117,6 @@ const IN_THE_PAGE = `
       newest = message.id;
     }
     await expect.poll(() => tab.evaluate(`document.querySelectorAll("[data-message-row]").length`), { message: "the chat's messages" }).toBeGreaterThanOrEqual(16);
-    if (sidePanel === "open") await dispatch({ type: "showSide" });
     await tab.evaluate("document.fonts.ready.then(() => true)");
     await atRest();
     await tab.evaluate("(() => { const chat = window.chatScroller(); chat.scrollTop = chat.scrollHeight; return true; })()");
@@ -147,44 +144,36 @@ const IN_THE_PAGE = `
         await new Promise((done) => setTimeout(done, 150));
       }
     };
-    const scrollsBack = async (place: string) => {
-      await call(`show(${js({ turns: lines(14) })})`);
-      await pressWithTheMouse(WHAT_WAS_SAID);
-      await expect.poll(() => isShown(SAID), { message: `${place}: what was said opens` }).toBe(true);
-      await atRest();
-      expect((await said()).fromNewest, `${place}: opens at the newest line`).toBeLessThan(2);
 
-      await turnTheWheelOver(SAID, -160);
-      await expect.poll(async () => (await said()).fromNewest, { message: `${place}: the wheel scrolls back` }).toBeGreaterThan(100);
-      const whereThePersonPutIt = await whereTheWheelLeavesIt();
-      await new Promise((done) => setTimeout(done, A_SECOND_OF_THE_CALLS_CLOCK_MS));
-      expect((await said()).top, `${place}: stays there with nothing new said`).toBe(whereThePersonPutIt);
-      await call(`show(${js({ turns: lines(15) })})`);
-      await atRest();
-      expect((await said()).top, `${place}: stays there when a line is said`).toBe(whereThePersonPutIt);
-
-      await turnTheWheelOver(SAID, 2_000);
-      await expect.poll(async () => (await said()).fromNewest, { message: `${place}: the wheel scrolls to the bottom` }).toBeLessThan(2);
-      await call(`show(${js({ turns: lines(17) })})`);
-      await expect.poll(async () => (await said()).top, { message: `${place}: follows the newest line again` }).toBeGreaterThan(whereThePersonPutIt + 100);
-      expect((await said()).fromNewest, `${place}: rests at the newest line`).toBeLessThan(2);
-    };
-
-    await openAFullChat("open");
+    await openAFullChat();
     await startACall();
     await expect.poll(() => isShown(BAR)).toBe(true);
-    await scrollsBack("on the message box");
-    await dispatch({ type: "closeSide" });
-    await expect.poll(() => isShown(`[data-call-seat="top"]`)).toBe(true);
+    await call(`show(${js({ turns: lines(14) })})`);
+    await pressWithTheMouse(WHAT_WAS_SAID);
     await atRest();
-    await scrollsBack("in the name's place");
+    expect((await said()).fromNewest, "opens at the newest line").toBeLessThan(2);
+
+    await turnTheWheelOver(SAID, -160);
+    await expect.poll(async () => (await said()).fromNewest, { message: "the wheel scrolls back" }).toBeGreaterThan(100);
+    const whereThePersonPutIt = await whereTheWheelLeavesIt();
+    await new Promise((done) => setTimeout(done, A_SECOND_OF_THE_CALLS_CLOCK_MS));
+    expect((await said()).top, "stays there with nothing new said").toBe(whereThePersonPutIt);
+    await call(`show(${js({ turns: lines(15) })})`);
+    await atRest();
+    expect((await said()).top, "stays there when a line is said").toBe(whereThePersonPutIt);
+
+    await turnTheWheelOver(SAID, 2_000);
+    await expect.poll(async () => (await said()).fromNewest, { message: "the wheel scrolls to the bottom" }).toBeLessThan(2);
+    await call(`show(${js({ turns: lines(17) })})`);
+    await expect.poll(async () => (await said()).top, { message: "follows the newest line again" }).toBeGreaterThan(whereThePersonPutIt + 100);
+    expect((await said()).fromNewest, "rests at the newest line").toBeLessThan(2);
     await call("hangUp()");
     expect(errors).toEqual([]);
   }, 180_000);
 
   it.each([0, 150])("fades the bar where it is at hang-up and moves the chat once, smoothly, to the call's line that arrives %i ms later", async (lineAfterMs) => {
     await motion("no-preference");
-    await openAFullChat("open");
+    await openAFullChat();
     const callId = await startACall();
     await expect.poll(() => isShown(HANG_UP)).toBe(true);
     await atRest();
@@ -206,7 +195,7 @@ const IN_THE_PAGE = `
 
   it("with reduced motion, steps the chat once to the call's line and keeps the bar in place", async () => {
     await motion("reduce");
-    await openAFullChat("open");
+    await openAFullChat();
     const callId = await startACall();
     await expect.poll(() => isShown(HANG_UP)).toBe(true);
     await atRest();
@@ -223,7 +212,7 @@ const IN_THE_PAGE = `
 
   it("glides the chat to the line of a call whose connection dropped, while the notice stays", async () => {
     await motion("no-preference");
-    await openAFullChat("open");
+    await openAFullChat();
     const callId = await startACall();
     await expect.poll(() => isShown(HANG_UP)).toBe(true);
     await call(`show(${js({ phase: "trouble", trouble: "network" })})`);

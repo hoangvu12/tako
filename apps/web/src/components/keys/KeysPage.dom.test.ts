@@ -31,8 +31,6 @@ vi.mock("@/lib/sealed-send", () => ({
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
 }));
 
-// these cover live calls, which ship behind a switch that is off
-vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 const { KeysPage } = await import("./KeysPage");
 const { openKeySettings } = await import("./key-focus");
 

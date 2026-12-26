@@ -21,7 +21,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 vi.mock("./ModelPicker", () => ({ ModelPicker: () => createElement("span") }));
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: () => createElement("span") }));
 
-vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 const { ChatView } = await import("./ChatView");
 const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
 const { resetLandedReplies } = await import("@/hooks/use-landed-reply");

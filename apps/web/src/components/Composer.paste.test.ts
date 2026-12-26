@@ -24,7 +24,6 @@ vi.mock("@/state/store", async (importOriginal) => {
   }), api: fixture.api };
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("./CallView", () => ({ CallButton: () => null }));
 
 import { Composer } from "./Composer";
 

@@ -68,6 +68,7 @@ export function CallShape({ seat, nameShape, foldingAway, className, style, shap
     const left = takeLeftBehind();
     const from = left?.shape ?? nameShapeOf.current?.();
     if (from) fly(box, el, from, null, left ? { duration: travelMs(left.seat, seat), easing: HEAVY } : OPENING);
+    else fade(el, "in");
     return () => { lastSeatShape = folded.current ? null : { seat, shape: shapeOf(el) }; };
   }, [seat]);
 
@@ -105,16 +106,18 @@ function held(box: HTMLElement, el: HTMLElement, natural: Shape | null): void {
 
 const IN_ITS_SEAT = { width: "100%", height: "100%", transform: "none" };
 
+function fade(el: HTMLElement, way: "in" | "out"): void {
+  if (typeof el.animate !== "function") return;
+  el.animate(way === "in" ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: "linear", fill: way === "in" ? "none" : "forwards" });
+}
+
 function fly(box: HTMLElement, el: HTMLElement, from: Shape, to: Shape | "gone" | null, timing: { duration: number; easing: string }): void {
   if (typeof el.animate !== "function" || typeof el.getAnimations !== "function") return;
   const face = el.querySelector<HTMLElement>(FACE);
   for (const running of [...el.getAnimations(), ...(face?.getAnimations() ?? [])]) running.cancel();
   const stays = to !== null;
   const fill = stays ? "forwards" as const : "none" as const;
-  if (reducedMotion() || to === "gone") {
-    el.animate(stays ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "linear", fill });
-    return;
-  }
+  if (reducedMotion() || to === "gone") return fade(el, stays ? "out" : "in");
   held(box, el, null);
   const natural = shapeOf(el);
   held(box, el, natural);

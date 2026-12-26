@@ -45,6 +45,7 @@ export function useAwaitedLine(shown: ShownCall | null, messages: readonly Messa
 }
 
 export type CallPlace = "name" | "message-box" | "over-picture" | "elsewhere";
+export type BarRests = "message-box" | "name";
 
 const PICTURE = "[data-media-viewer]";
 const pictureOpen = () => document.querySelector(PICTURE) !== null;
@@ -56,12 +57,17 @@ function watchPictures(changed: () => void): () => void {
 }
 const never = () => () => {};
 
-export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView | undefined): CallPlace | null {
+export function useBarsPlace(rests: BarRests = "message-box"): BarRests {
   const side = useBotPanel().shown;
+  return rests === "name" && !side ? "name" : "message-box";
+}
+
+export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView | undefined, rests?: BarRests): CallPlace | null {
+  const barsPlace = useBarsPlace(rests);
   const picture = useSyncExternalStore(call ? watchPictures : never, pictureOpen, () => false);
   if (!call) return null;
   if (call.botId !== bot.id || call.threadId !== bot.threadId) return "elsewhere";
-  return picture ? "over-picture" : side ? "message-box" : "name";
+  return picture ? "over-picture" : barsPlace;
 }
 
 export function useCallClock(since: number | undefined): string | null {

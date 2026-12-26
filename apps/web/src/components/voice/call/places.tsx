@@ -6,7 +6,6 @@ import { useCall, type CallView } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
 import { registerDockRider, setDockRiderTiming } from "@/lib/composer-dock";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, type Bot, type Message } from "@/state/store";
 import type { LiveCallState } from "../../../../../../packages/shared/wire";
@@ -15,7 +14,7 @@ import { useMotionReduced } from "../../ui/SheetMotion";
 import { botColorOf, CallBar, CallFace } from "./CallBar";
 import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "./CallNotice";
 import { CallShape, ONTO_MESSAGE_BOX, shapeOf, type CallSeat, type Shape } from "./morph";
-import { useAwaitedLine, useCallClock, useCallPlace, useShownCall } from "./shown-call";
+import { useAwaitedLine, useBarsPlace, useCallClock, useCallPlace, useShownCall, type BarRests, type CallPlace, type ShownCall } from "./shown-call";
 import "./call.css";
 
 function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallView; bubbleStyle?: CSSProperties; seat: Exclude<CallSeat, "pill">; foldingAway: boolean; nameShape?: () => Shape | null; className?: string; style?: CSSProperties }) {
@@ -23,28 +22,35 @@ function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallV
 }
 
 const IN_NAME = "absolute left-1/2 top-1/2 z-10 w-max -translate-x-1/2 -translate-y-1/2";
+const ON_MESSAGE_BOX = "absolute bottom-2 z-10 h-[52px]";
 
-export function CallInName({ bot, bubbleStyle, children }: { bot: Bot; bubbleStyle?: CSSProperties; children: ReactNode }) {
+function useNoticeInBarsPlace(bot: Bot, shown: ShownCall | null, place: CallPlace | null): { switchFrom?: string; onOtherDevice: LiveCallState | null } {
   const { state } = useStore();
-  const name = useRef<HTMLDivElement>(null);
-  const shown = useShownCall();
-  const place = useCallPlace(bot, shown?.call);
   const wanted = useCallAwaitingSwitch();
   const heldHere = useRef<string>(undefined);
   if (shown?.call.callId) heldHere.current = shown.call.callId;
   const onServer = state.liveCall;
   const remote = onServer && onServer.status !== "ended" && onServer.botId === bot.id && onServer.threadId === bot.threadId && onServer.callId !== heldHere.current ? onServer : null;
+  const switchFrom = shown && place === "elsewhere" && wanted?.botId === bot.id && wanted.threadId === bot.threadId
+    ? state.bots.find((other) => other.id === shown.call.botId)?.name
+    : undefined;
+  return { switchFrom, onOtherDevice: shown ? null : remote };
+}
+
+export function CallInName({ bot, bubbleStyle, rests, children }: { bot: Bot; bubbleStyle?: CSSProperties; rests?: BarRests; children: ReactNode }) {
+  const name = useRef<HTMLDivElement>(null);
+  const shown = useShownCall();
+  const place = useCallPlace(bot, shown?.call, rests);
+  const noticesHere = useBarsPlace(rests) === "name";
+  const { switchFrom, onOtherDevice } = useNoticeInBarsPlace(bot, shown, place);
   const nameShape = () => {
     const pill = name.current?.querySelector("[data-chathead-group], [data-chathead-pill]");
     return pill ? shapeOf(pill, pill.querySelector("[data-chathead-pill] > :first-child") ?? pill.firstElementChild) : null;
   };
-  const from = shown && place === "elsewhere" && wanted?.botId === bot.id && wanted.threadId === bot.threadId
-    ? state.bots.find((other) => other.id === shown.call.botId)?.name
-    : undefined;
-  const inName = !liveCallEnabled() ? null
-    : shown && place === "name" ? <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
-    : from !== undefined ? <SwitchNotice bot={bot} from={from} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
-    : !shown && remote ? <OtherDeviceNotice bot={bot} remote={remote} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+  const inName = shown && place === "name" ? <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
+    : !noticesHere ? null
+    : switchFrom !== undefined ? <SwitchNotice bot={bot} from={switchFrom} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+    : onOtherDevice ? <OtherDeviceNotice bot={bot} remote={onOtherDevice} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
     : null;
   return (
     <div ref={name} className="relative flex min-w-0 max-w-full">
@@ -73,14 +79,17 @@ function useMessageBoxSpan(slot: RefObject<HTMLDivElement | null>, watching: boo
   return span;
 }
 
-export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bubbleStyle?: CSSProperties; messages: readonly Message[] }) {
+export function CallOnMessageBox({ bot, bubbleStyle, messages, rests }: { bot: Bot; bubbleStyle?: CSSProperties; messages: readonly Message[]; rests?: BarRests }) {
   const slot = useRef<HTMLDivElement>(null);
   const shown = useShownCall();
-  const place = useCallPlace(bot, shown?.call);
+  const place = useCallPlace(bot, shown?.call, rests);
+  const noticesHere = useBarsPlace(rests) === "message-box";
+  const { switchFrom, onOtherDevice } = useNoticeInBarsPlace(bot, shown, place);
   const docked = shown && place === "message-box" ? shown : null;
   const onCall = docked !== null && !docked.foldingAway;
   const awaitsLine = useAwaitedLine(docked, messages);
-  const span = useMessageBoxSpan(slot, shown !== null && place !== "elsewhere");
+  const noticeShown = !docked && noticesHere && (switchFrom !== undefined || onOtherDevice !== null);
+  const span = useMessageBoxSpan(slot, docked !== null || noticeShown);
   const reduced = useMotionReduced();
   useLayoutEffect(() => {
     const room = slot.current;
@@ -90,11 +99,14 @@ export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bub
   useLayoutEffect(() => {
     if (slot.current) setDockRiderTiming(slot.current, onCall ? ONTO_MESSAGE_BOX : FOLLOW);
   }, [onCall]);
-  if (!liveCallEnabled()) return null;
+  const placed = { bot, seat: "dock" as const, className: ON_MESSAGE_BOX, style: span ?? { left: 20, right: 20 } };
   return (
     <>
-      <div ref={slot} data-call-dock-slot="" data-open={onCall || awaitsLine ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
-        {docked && <CallHere bot={bot} call={docked.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={docked.foldingAway} className="absolute bottom-2 z-10 h-[52px]" style={span ?? { left: 20, right: 20 }} />}
+      <div ref={slot} data-call-dock-slot="" data-open={onCall || awaitsLine || noticeShown ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
+        {docked ? <CallHere {...placed} call={docked.call} bubbleStyle={bubbleStyle} foldingAway={docked.foldingAway} />
+          : !noticeShown ? null
+          : switchFrom !== undefined ? <SwitchNotice {...placed} from={switchFrom} foldingAway={false} />
+          : onOtherDevice && <OtherDeviceNotice {...placed} remote={onOtherDevice} foldingAway={false} />}
       </div>
       {shown && place === "over-picture" && createPortal(
         <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
@@ -110,7 +122,7 @@ export function CallElsewhere({ bot }: { bot: Bot }) {
   const place = useCallPlace(bot, shown?.call);
   const clock = useCallClock(place === "elsewhere" ? shown?.call.startedAt : undefined);
   const onCall = shown && state.bots.find((other) => other.id === shown.call.botId);
-  if (!liveCallEnabled() || !shown || !onCall || place !== "elsewhere") return null;
+  if (!shown || !onCall || place !== "elsewhere") return null;
   const label = t("call.backTo", { name: onCall.name });
   return (
     <CallShape seat="pill" foldingAway={shown.foldingAway} className="relative flex shrink-0" shapeClassName="h-10" data-flat="">

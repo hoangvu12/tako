@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { Bot } from "@/state/store";
-import { currentCall, endCall, startCall } from "../call";
-import { liveCallEnabled } from "../feature-flags";
+import { currentCall } from "../call";
 import { currentLink, openCall, useCall, type CallLink, type CallTarget } from "./link";
 
 let awaitingSwitch: { to: CallTarget; during: CallLink } | null = null;
@@ -34,10 +33,7 @@ export function answerSwitch(yes: boolean): void {
 
 export function pressCall(bot: Pick<Bot, "id" | "threadId">): void {
   const link = currentLink();
-  if (currentCall() === bot.id) {
-    if (link) link.hangUp();
-    else endCall(bot.id);
-  } else if (!liveCallEnabled()) startCall(bot.id);
+  if (currentCall() === bot.id) link?.hangUp();
   else if (link && link.view().phase !== "trouble") ask({ to: { botId: bot.id, threadId: bot.threadId }, during: link });
   else openCall({ botId: bot.id, threadId: bot.threadId });
 }

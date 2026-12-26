@@ -1,5 +1,4 @@
 import { t } from "./i18n";
-import { phoneApp } from "./store-app";
 import { ADVANCED_FEATURES, advancedFeatureOn, type AdvancedFeatureKey } from "../../../../packages/shared/advanced-features";
 
 export interface FeatureFlagConfig {
@@ -21,11 +20,6 @@ export function phoneAppPrompted(): boolean {
   return !phoneAppHiddenByBuild();
 }
 
-export function liveCallEnabled(): boolean {
-  return import.meta.env?.VITE_TAKO_LIVE_CALL === "1" && !phoneApp();
-}
-
-/** Voice calls with the built-in voice: on unless a build sets `VITE_TAKO_VOICE_CALL=0`. */
 export function voiceCallsEnabled(): boolean {
   return import.meta.env?.VITE_TAKO_VOICE_CALL !== "0";
 }

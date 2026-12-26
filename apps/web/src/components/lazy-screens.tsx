@@ -3,7 +3,6 @@ import { lazyScreen } from "./lazy-screen";
 export { lazyScreen, type LazyScreen } from "./lazy-screen";
 export { BotSettingsDialog } from "./BotSettingsDialog";
 
-export const VoiceSetupDialog = lazyScreen("VoiceSetupDialog", async () => (await import("./VoiceSetupDialog")).VoiceSetupDialog);
 export const EngineSetupCard = lazyScreen("EngineSetup", async () => (await import("./EngineSetup")).EngineSetup);
 
 // Rarely opened, so never fetched ahead. The team library is what brings the YAML parser in.
