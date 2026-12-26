@@ -49,5 +49,6 @@ describe("incident wording", () => {
     expect(incidentChip(incident, "de")).toBe("Ada hatte ein Problem: Die Ausführung im Thread #Invoice reconciliation ist fehlgeschlagen: „exit_before_result“");
     expect(incidentChip({ ...incident, kind: "stalled", detail: "" }, "de"))
       .toBe("Ada hatte ein Problem: Die Ausführung im Thread #Invoice reconciliation wurde gestoppt, weil sie keine Aktivität mehr zeigte");
+    expect(incidentChip({ ...incident, title: null, detail: "" }, "de")).toBe("Ada hatte ein Problem: Die Ausführung in der Hauptunterhaltung ist fehlgeschlagen");
   });
 });

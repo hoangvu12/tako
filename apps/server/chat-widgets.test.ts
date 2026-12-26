@@ -275,6 +275,15 @@ describe("update_widget", () => {
   });
 });
 
+describe("a card request that is not an object", () => {
+  it("is refused and posts nothing", () => {
+    const fake = fakeStore();
+    expect(createAgentCard({ store: fake.store, bot: SCOUT, threadId: THREAD, input: null }))
+      .toEqual({ ok: false, status: 400, error: "Send an object that names its tool." });
+    expect(fake.appendMessage).not.toHaveBeenCalled();
+  });
+});
+
 describe("prepareWidgetPress", () => {
   const SEND = "send-0123456789abcdef";
 
