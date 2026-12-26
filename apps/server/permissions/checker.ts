@@ -17,6 +17,8 @@ const RULE_MAX_CHARS = 1_000;
 const DETAIL_MAX_CHARS = 300;
 const NO_KEY = /\bsave an? .{1,40} API key\b|\bno .{1,40}\bkey\b|\bneeds a .{1,20} account\b|authentication required/i;
 
+const CODE_FENCE = /^```(?:json)?\s*([\s\S]*?)\s*```$/i;
+
 const Answer = z.object({
   decision: z.enum(["allow", "ask"]),
   why: z.string().trim().min(1),
@@ -26,7 +28,7 @@ const Answer = z.object({
 function readAnswer(text: string): CheckResult {
   let answer: z.infer<typeof Answer>;
   try {
-    answer = Answer.parse(JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)));
+    answer = Answer.parse(JSON.parse(text.trim().replace(CODE_FENCE, "$1")));
   } catch {
     return { outcome: "failed", cause: "unreadable answer" };
   }
@@ -53,7 +55,8 @@ export async function checkStep(reviewer: PermissionReviewer | null, check: Perm
       stop.abort();
     }, limitMs);
   });
-  const answered = reviewer.review(checkQuestion(check), { signal: stop.signal, timeoutMs: limitMs }).then(readAnswer, failed);
+  const ask = async () => reviewer.review(checkQuestion(check), { signal: stop.signal, timeoutMs: limitMs });
+  const answered = ask().then(readAnswer, failed);
   try {
     return await Promise.race([answered, tooSlow]);
   } finally {

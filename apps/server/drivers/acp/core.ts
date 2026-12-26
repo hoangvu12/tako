@@ -1712,25 +1712,36 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             clientCapabilitiesMeta: support.clientCapabilitiesMeta,
             sanitizePromptText: support.sanitizePromptText,
             ...(rung && support.selectModel ? {
-              configure: async ({ request, sessionId }) => {
-                const picked = await request("session/set_config_option", { sessionId, configId: support.selectModel!.configId, value: model });
-                const effort = acpVariantOption(picked);
+              configure: async ({ request, sessionId, session }) => {
+                let state = session;
+                const selected = await new SessionModelControls({
+                  selection: support.selectModel, variants: false, displayName: support.displayName,
+                  model: () => model, reportedModel: () => rung.model, state: () => state, store: (result) => { state = result; }, report: () => undefined,
+                }).select(async (method, params, _limit, receive) => {
+                  const result = await request(method, params);
+                  receive?.(result);
+                }, sessionId, 0);
+                const effort = acpVariantOption(state);
                 if (rung.variant && effort?.options.some((entry) => entry.id === rung.variant)) {
                   await request("session/set_config_option", { sessionId, configId: effort.configId, value: rung.variant });
                 }
+                return selected;
               },
             } : support.configureSession ? {
-              configure: ({ request, sessionId, session }) => support.configureSession!({
-                request,
-                sessionId,
-                env: spawnEnv,
-                config: turnConfig,
-                turn,
-                sessionModels: Array.isArray(session?.models?.availableModels) ? session.models.availableModels : [],
-                currentModelId: session?.models?.currentModelId,
-                configOptions: Array.isArray(session?.configOptions) ? session.configOptions : [],
-                notice: () => undefined,
-              }),
+              configure: async ({ request, sessionId, session }) => {
+                await support.configureSession!({
+                  request,
+                  sessionId,
+                  env: spawnEnv,
+                  config: turnConfig,
+                  turn,
+                  sessionModels: Array.isArray(session?.models?.availableModels) ? session.models.availableModels : [],
+                  currentModelId: session?.models?.currentModelId,
+                  configOptions: Array.isArray(session?.configOptions) ? session.configOptions : [],
+                  notice: () => undefined,
+                });
+                return rung?.model;
+              },
             } : {}),
             options,
           });

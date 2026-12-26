@@ -629,7 +629,7 @@ export interface ProviderInstance {
   generateText?(prompt: string, options?: TextGenerationOptions): Promise<string>;
   /** One-shot text for background steps only, on engines whose turns are whole agent processes; never for titles or compaction. */
   generateMemoryText?(prompt: string, options?: TextGenerationOptions): Promise<string>;
-  /** One permission check on the named model, the quickest way this engine has: no tools of Tako's, nothing kept, nothing in a chat. */
+  /** One permission check on the named model, in a call of its own: no tools of Tako's, nothing shown in a chat. */
   reviewPermission?(review: PermissionReview, options: TextGenerationOptions & { model: string }): Promise<string>;
   dispose(): Promise<void>;
 }

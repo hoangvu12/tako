@@ -949,7 +949,10 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     reviewPermission: async ({ instructions, question }, { model, signal, onUsage }) => {
       if (!options.apiKey) throw new Error(options.missingKeyError);
       const messages: OpenAIChatMessage[] = [{ role: "system", content: instructions }, { role: "user", content: question }];
-      return (await complete(messages, model, false, signal, undefined, [], onUsage, "low")).text;
+      const { text, toolCalls, finishReason } = await complete(messages, model, false, signal, undefined, [], onUsage, "low");
+      if (toolCalls.length) throw new ChatProtocolError("provider returned tool calls to a permission check");
+      if (finishReason !== "stop") throw new ChatProtocolError(`provider did not finish the permission check's answer (${finishReason ?? "no finish reason"})`);
+      return text;
     },
     dispose: async () => {
       await stopAll();

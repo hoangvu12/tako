@@ -3769,6 +3769,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(argv).not.toContain("the step");
   });
 
+  it("reviews a step on a bot's local model under the name that model's server knows", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296", UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret" });
+    const dump = join(scratch, "local-review.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    await instance.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "unsloth::local-model" });
+    const { argv, env } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; env: Record<string, string> };
+    expect(argv[argv.indexOf("--model") + 1]).toBe("local-model");
+    expect(env.ANTHROPIC_BASE_URL).toBe("http://127.0.0.1:8888");
+  });
+
   it("reads the CLI version before a helper call, so an older CLI gets no --tools", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.250" });
     const dump = join(scratch, "older-helper.json");

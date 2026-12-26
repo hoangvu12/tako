@@ -21,7 +21,7 @@ export interface AcpOneShotInput {
   auth: AuthenticateRetryPolicy;
   clientCapabilitiesMeta?: Record<string, unknown>;
   sanitizePromptText?: (text: string, availableCommands: readonly string[], cwd?: string) => string;
-  configure?: (ctx: { request: (method: string, params: unknown) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
+  configure?: (ctx: { request: (method: string, params: unknown) => Promise<any>; sessionId: string; session: any }) => Promise<string | null | undefined>;
   options?: TextGenerationOptions;
 }
 
@@ -174,7 +174,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       sessionId = session.sessionId;
       model = typeof session?.models?.currentModelId === "string" ? session.models.currentModelId
         : typeof init?._meta?.modelState?.currentModelId === "string" ? init._meta.modelState.currentModelId : undefined;
-      await input.configure?.({ request: (method, params) => request(method, params), sessionId: session.sessionId, session });
+      model = await input.configure?.({ request: (method, params) => request(method, params), sessionId: session.sessionId, session }) ?? model;
       const promptText = input.sanitizePromptText
         ? input.sanitizePromptText(input.prompt, availableCommands, input.cwd)
         : neutralizeLeadingSlashCommand(input.prompt);

@@ -1,7 +1,7 @@
 import type { ModelCatalog } from "../contracts.ts";
 
-const MID_SIZE = /(?:^|[^a-z])(?:sonnet|terra|flash|medium)(?=$|[^a-z])/i;
-const SPECIAL_BUILD = /(?:^|[^a-z])(?:lite|thinking|pro|fast|image|audio|tts|live|free)(?=$|[^a-z])/i;
+const MID_SIZE = /(?:^|[^a-z])(?:sonnet|terra|flash|[a-z]*stral-medium)(?=$|[^a-z])/i;
+const SPECIAL_BUILD = /(?:^|[^a-z])(?:lite|thinking|high|xhigh|max|pro|fast|image|audio|tts|live|free)(?=$|[^a-z])/i;
 const FREE = /(?:^|[^a-z])free(?=$|[^a-z])/i;
 
 const billedTo = (id: string): string => /^.*(?:::|\/)/.exec(id)?.[0] ?? "";

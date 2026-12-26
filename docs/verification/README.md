@@ -37,6 +37,17 @@ Pass the printed URL explicitly from a second terminal:
 pnpm control:tako doctor --url http://127.0.0.1:PORT
 ```
 
+The fixture starts with generated chat titles and setup suggestions off, because
+each is one more engine call that would use up a scripted reply. No title is
+generated until you switch them on, before you send the first message or create
+the bot:
+
+```sh
+curl -X PATCH http://127.0.0.1:PORT/api/config -H 'origin: http://127.0.0.1:PORT' \
+  -H 'content-type: application/json' \
+  -d '{"features":{"llmThreadTitles":true,"smartSetupChoices":true}}'
+```
+
 Mutating commands refuse silent port discovery. This prevents a verification
 recipe from sending messages to the user's running app by accident.
 

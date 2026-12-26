@@ -1853,7 +1853,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         const model = named ?? config.managedModels?.[0] ?? "claude-haiku-5-5";
         const env = environment(model);
-        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(toolFree ? { toolFree } : {}), instructions });
+        const args = backgroundCallArgs({ model: fixedModels ? model : decodeInjectId(model)?.model ?? model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(toolFree ? { toolFree } : {}), instructions });
         if (!args) {
           renewal.release();
           reject(new Error("This Claude Code cannot prove the call has no tools."));

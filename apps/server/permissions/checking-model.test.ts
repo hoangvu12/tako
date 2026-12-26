@@ -12,6 +12,8 @@ it.each([
   ["ChatGPT", "gpt-5.6-sol", ["gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna"], "gpt-5.6-terra"],
   ["Gemini", "gemini-3-pro", ["gemini-3-pro", "gemini-3-flash-lite", "gemini-2.5-flash", "gemini-3-flash"], "gemini-3-flash"],
   ["a router, on the bot's own vendor", "openai/gpt-5.6-sol", ["anthropic/claude-sonnet-5.6", "openai/gpt-5.6-sol", "openai/gpt-5.6-terra"], "openai/gpt-5.6-terra"],
+  ["an account that lists effort levels as models", "openai/gpt-5.6-sol", ["openai/gpt-5.6-sol", "openai/gpt-5.6-sol-medium", "openai/gpt-5.6-terra-high", "openai/gpt-5.6-terra"], "openai/gpt-5.6-terra"],
+  ["Mistral", "mistral-large-3", ["mistral-large-3", "mistral-medium-3", "mistral-small-4"], "mistral-medium-3"],
   ["an account without a mid-size model", "grok-5", ["grok-5", "grok-5-mini"], "grok-5"],
   ["a free model", "north/flash-free", ["north/flash-free", "north/flash-2"], "north/flash-free"],
 ])("picks the checking model for %s", (_account, own, ids, picked) => {

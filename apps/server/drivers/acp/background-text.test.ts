@@ -10,12 +10,13 @@ import { removeTempDir } from "../../testing/cleanup.ts";
 import * as procs from "../../procs.ts";
 import { createAcpDriver, type AcpConfig, type AcpSupport } from "./core.ts";
 import { CursorAgentDriver } from "./cursor.ts";
+import { CustomAcpDriver } from "./custom.ts";
 import { GeminiAgentDriver } from "./gemini.ts";
 import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_TEXT_REPLY_USAGE"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_TEXT_REPLY_USAGE", "FAKE_ACP_MODELS"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -96,6 +97,19 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(argv.join(" ")).toContain("grok-review-model");
     const sent = JSON.parse(readFileSync(`${process.env.FAKE_ACP_DUMP}.prompt.json`, "utf8"))[0].text as string;
     expect(sent).toMatch(/^Review the step\.[^]*the step$/);
+  });
+
+  it.each([
+    ["the engine's own default, which stays as it is", "agent-default", "house-large", undefined],
+    ["another model, which is switched to", "house-flash", "house-flash", [{ method: "session/set_config_option", params: expect.objectContaining({ configId: "model", value: "house-flash" }) }]],
+  ])("reviews a step on an engine added by hand with %s, and books the model that answered", async (_what, model, booked, switched) => {
+    Object.assign(process.env, { FAKE_ACP_TEXT_REPLY: "the verdict", FAKE_ACP_MODELS: "house-large,house-flash", FAKE_ACP_DUMP: join(scratch, "dump.json") });
+    const usage: TextGenerationUsage[] = [];
+    const engine = await create(CustomAcpDriver);
+    await expect(engine.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model, onUsage: (row) => usage.push(row) })).resolves.toBe("the verdict");
+    expect(usage).toEqual([expect.objectContaining({ model: booked })]);
+    const calls = `${process.env.FAKE_ACP_DUMP}.config.json`;
+    expect(existsSync(calls) ? JSON.parse(readFileSync(calls, "utf8")) : undefined).toEqual(switched);
   });
 
   it("fails closed when the agent reaches for a tool", async () => {
