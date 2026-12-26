@@ -1,7 +1,7 @@
 // A bot's Sign in card for an MCP server, end to end against a stand-in OAuth provider: the bot's mcp_server sign_in
 // posts the card, the card's routes start the provider's sign-in, the provider's callback settles the card and resumes
 // the bot, and the next turn mounts the server with the new token.
-import { MCP_OAUTH_PROXY_PATH } from "./mcp-oauth-proxy.ts";
+import { engineMcpSignIn, MCP_OAUTH_PROXY_PATH } from "./mcp-oauth-proxy.ts";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -12,7 +12,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { WireMessage as Message } from "../../packages/shared/wire.ts";
 import type { AppConfig } from "./config.ts";
 import type { McpServerSpec } from "./contracts.ts";
-import { createConnectionsHost } from "./host/connections-host.ts";
 import { createMcpSignInCards, isCardOwnerLive } from "./host/mcp-sign-in-cards.ts";
 import { resumableCards } from "./host/resumable-cards.ts";
 import { McpOAuthManager, type McpSignInPhase } from "./mcp-oauth.ts";
@@ -65,13 +64,10 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
   const isOwnerLive = (owner: string) => owner === "loopback" || isCardOwnerLive(store, owner);
   const onSettled = (name: string, phase: McpSignInPhase, owner: string) => cards.settled(name, phase, owner);
   const mcpOAuth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json"), isOwnerLive, onSettled, ...(options.lifetimeMs ? { lifetimeMs: options.lifetimeMs } : {}) });
-  const connections = createConnectionsHost({
-    mcpOAuth,
-    botMcp: () => Object.fromEntries(Object.entries(cfg.mcpServers ?? {}).map(([name, raw]) => {
-      const server = raw as { url: string; headers: Record<string, string> };
-      return [name, { type: "http", url: server.url, headers: server.headers } as McpServerSpec];
-    })),
-  });
+  const turnMcp = () => engineMcpSignIn(Object.fromEntries(Object.entries(cfg.mcpServers ?? {}).map(([name, raw]) => {
+    const server = raw as { url: string; headers: Record<string, string> };
+    return [name, { type: "http", url: server.url, headers: server.headers } as McpServerSpec];
+  })), mcpOAuth);
   const cards = createMcpSignInCards({
     store, addedOrOwnServer: (name) => cfg.mcpServers?.[name], mcpOAuth, followCard: () => {},
     publicOrigins: () => options.origins ?? [],
@@ -122,7 +118,7 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
   }
 
   const fixture = {
-    provider, url, cfg, store, mcpOAuth, connections, cards, answers, turn, signIn, current, route, authorize, approve,
+    provider, url, cfg, store, mcpOAuth, turnMcp, cards, answers, turn, signIn, current, route, authorize, approve,
     close: async () => {
       mcpOAuth.dispose();
       await provider.close();
@@ -373,12 +369,11 @@ describe("the Sign in card", () => {
 
   it("the next turn after sign-in has the server's tools", async () => {
     const f = await setup();
-    const kiwi = { id: "kiwi", name: "Kiwi" };
     f.mcpOAuth.markNeedsSignIn("linear", f.url);
-    expect(await f.connections.turnMcp(kiwi)).not.toHaveProperty("linear");
+    expect(await f.turnMcp()).not.toHaveProperty("linear");
     const { card } = await f.signIn();
     expect(await f.approve((await f.authorize(card)).body.url as string)).toBe(200);
-    const mounted = await f.connections.turnMcp(kiwi);
+    const mounted = await f.turnMcp();
     // Through this server's proxy: the engine never holds the token it was issued.
     expect(mounted.linear).toMatchObject({ url: expect.stringContaining(MCP_OAUTH_PROXY_PATH), headers: { Authorization: expect.stringMatching(/^Bearer /) } });
     expect(JSON.stringify(mounted.linear)).not.toContain(f.provider.issued[0]);

@@ -7,7 +7,7 @@ import type { OutputSchema } from "./output.ts";
 /** Where the work ultimately started. Immutable down the whole tree. */
 export type OriginKind = "person" | "routine" | "outside";
 /** The concrete source behind an outside origin. */
-export type OriginSource = "chat" | "routine" | "webhook" | "relay" | "external_runtime" | "guest" | "peer" | "api";
+export type OriginSource = "chat" | "routine" | "webhook" | "relay" | "external_runtime" | "peer" | "api";
 
 export interface Origin {
   kind: OriginKind;
@@ -16,8 +16,6 @@ export interface Origin {
   ref?: string;
   /** The person's own request, harness-quoted (at most 400 characters), when kind is "person". Never model text. */
   quote?: string;
-  /** Who the work is for when a bot acts for a named person. */
-  onBehalfOf?: string;
 }
 
 export type RequesterKind = "person" | "bot_turn" | "routine_run" | "external_runtime";
@@ -192,10 +190,6 @@ export interface Assignment {
 
 export interface TurnEvidence {
   toolCalls?: number;
-  /** Tool calls of this execution that returned ok. */
-  okToolCalls?: number;
-  /** The tool error texts of this execution, oldest first, at most 3, each clipped to 200 chars. */
-  errors?: string[];
   outward?: string[];
 }
 

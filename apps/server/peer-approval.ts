@@ -143,7 +143,6 @@ export function requestPeerApproval(
 }
 
 export function resolvePeerComms(
-  _bus: ApprovalBus,
   requestId: string,
   behavior: string | undefined,
 ): boolean {
