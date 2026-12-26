@@ -1,5 +1,5 @@
 // Security invariant: a run, a hand-off or a turn ends, but the words that came in from outside stay in the conversation,
-// so it stays marked, with everything it starts, retries, wakes, queues or schedules.
+// so it stays marked, with everything it starts, retries, wakes or queues.
 import { outsideDriven } from "../cloud-sharing.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { RoutineRun } from "../routines.ts";

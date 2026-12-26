@@ -3390,7 +3390,7 @@ async function answerRequest(
   let outcome: RequestOutcome = "unavailable";
   if (instance) {
     try {
-      // Only a card that offered "Always allow this session" can keep one: never a guest's turn, a sandbox widening or the person's own computer.
+      // Only a card that offered "Always allow this session" can keep one: never a chat app group's turn, a sandbox widening or the person's own computer.
       outcome = await instance.adapter.respondToRequest(threadId, requestId, { behavior, message: engineMessage ?? message, always: always && behavior === "allow" && card?.allowSession === true });
     } catch {
       outcome = "unavailable";
@@ -5189,20 +5189,19 @@ bus.subscribe((event: RuntimeEvent) => {
       // The provider's own mode already ran; only Full access, an exact saved command or an exact remembered MCP read tool answers here.
       if (bot && proactive.fence.answers(event, bot, pushMessage)) break; const decline = permission && event.sendKey ? sendDecline(store.activePath(event.threadId), event.sendKey) : undefined; if (decline === "refused-until-person-writes" && bot && event.requestId) { void answerRequest(event.threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, event.requestId, "deny", DECLINED_BEFORE); break; }
       const unattended = permission && bot && event.requestId ? isUnattended(bot.id, event.threadId) : false;
-      // No command the owner saved answers for a guest-driven turn.
-      const guestDriven = lockedThread(event.threadId);
+      const inChatAppGroup = lockedThread(event.threadId);
       const ownApprovalMode = (who: BotRecord) => liveApprovalMode(who, event.threadId, isInternalTurn(event.threadId));
-      const effectiveApprovalMode = !bot || guestDriven ? "ask"
+      const effectiveApprovalMode = !bot || inChatAppGroup ? "ask"
         : ownApprovalMode(bot);
       const notAsked = !permission && bot && event.requestId ? questionRouting.notAsked({ botId: bot.id, threadId: event.threadId, level: effectiveApprovalMode, question: event.summary, asked: event }) : undefined;
       if (notAsked !== undefined && bot && event.requestId) { void answerRequest(event.threadId, event.providerInstanceId ?? bot.modelSelection.instanceId, event.requestId, "answer", notAsked); pushMessage({ role: "bot", kind: "activity", tool: { name: serverLine(personLanguages.forLine(undefined), "server.questions.notAsked", { question: event.summary.slice(0, 160) }), ok: true } }); break; }
       // Shell descriptors are distinct from computer/MCP permissions: a local desktop must not disable an exact shell grant.
-      const command = permission && bot && event.requestId && !event.requiresExplicitApproval && event.command && !guestDriven
+      const command = permission && bot && event.requestId && !event.requiresExplicitApproval && event.command && !inChatAppGroup
         ? commandAllowlistCandidate({ ...event.command, providerInstanceId: event.providerInstanceId ?? bot.modelSelection.instanceId })
         : null;
       // Bound to provider and server config, so a switch or edit invalidates the grant; built-in or spoofed server names never get a durable key.
       const providerInstanceId = bot ? event.providerInstanceId ?? bot.modelSelection.instanceId : "";
-      const providerTool = permission && bot && event.requestId && !event.requiresExplicitApproval && !guestDriven
+      const providerTool = permission && bot && event.requestId && !event.requiresExplicitApproval && !inChatAppGroup
         ? providerMcpTool(event.tool)
         : null;
       const configuredMcp = providerTool && bot ? engineMcpServers(bot)[providerTool.server] : undefined;
@@ -5217,7 +5216,7 @@ bus.subscribe((event: RuntimeEvent) => {
         ? heldAtSafetyFloor(event, autoVerdict(effectiveApprovalMode, event.tool, {
           requiresExplicitApproval: event.requiresExplicitApproval, needsCardAfterDecline: decline === "needs-new-card",
           commandAllowed: Boolean(command && commandAllowlist.matches(bot.id, command)),
-          toolAllowed: Boolean(toolAllowKey && bot.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !guestDriven && readsOwnFiles(DATA_DIR, bot.id, event), // never in a guest's turn: the folder holds its owner's memory
+          toolAllowed: Boolean(toolAllowKey && bot.alwaysAllow?.includes(toolAllowKey)), ownFilesRead: !inChatAppGroup && readsOwnFiles(DATA_DIR, bot.id, event),
           readOnly,
         }))
         : null;
@@ -5305,9 +5304,8 @@ bus.subscribe((event: RuntimeEvent) => {
             : undefined,
           commandAllowlist: command ?? undefined,
           allowKey: toolAllowKey ?? undefined,
-          // Never on a guest's turn, whom an "always" would outlive, nor for a command a reviewer cannot fully see.
-          allowSession: permission && event.allowSession && !event.requiresExplicitApproval && !guestDriven && !hasHiddenCharacters(event.command?.command ?? "") ? true : undefined,
-          held: approvalHeldReason(heldContext) ?? (permission && guestDriven && routineRun ? ROUTINE_FROM_BEFORE : undefined),
+          allowSession: permission && event.allowSession && !event.requiresExplicitApproval && !inChatAppGroup && !hasHiddenCharacters(event.command?.command ?? "") ? true : undefined,
+          held: approvalHeldReason(heldContext) ?? (permission && inChatAppGroup && routineRun ? ROUTINE_FROM_BEFORE : undefined),
           heldCode: approvalHeldNote(heldContext),
           ...(permission && event.sendKey ? { send: { key: event.sendKey } } : {}),
         },
@@ -6529,8 +6527,8 @@ async function beginTurn(
     throw bot.modelSelection.instanceId ? Object.assign(new Error(`provider instance "${bot.modelSelection.instanceId}" is unavailable: pick another model in settings`), { status: 409 }) : noAiRefusal(threadId);
   }
   let toolScope = toolScopeForTurn(bot.id, threadId);
-  const guestConfined = lockedThread(threadId);
-  if (guestConfined && instance.adapter.capabilities.guestTurns !== "confined") {
+  const inChatAppGroup = lockedThread(threadId);
+  if (inChatAppGroup && instance.adapter.capabilities.guestTurns !== "confined") {
     throw Object.assign(new Error(GROUP_ENGINE_REFUSAL), { status: 409, code: "guest_engine" });
   }
   const resolvedImages = extractTurnImages(text);
@@ -6643,7 +6641,7 @@ async function beginTurn(
   const continuation = Boolean(opts?.cardContinuation || opts?.computerSelectionContinuation);
   const continued = previousRequest && !previousRequest.stopped &&
     (requestMessageId ? previousRequest.messageId === requestMessageId : opts?.cardContinuation) ? previousRequest.origin : undefined;
-  const requestKind = directTurnKind({ ...opts, peerAsk: opts?.peerAsk ?? userMessage.peerAsk }), requestOrigin = requestWorkOrigin({ trigger: opts?.automationSource, guest: guestConfined, handed: opts?.origin, continued,
+  const requestKind = directTurnKind({ ...opts, peerAsk: opts?.peerAsk ?? userMessage.peerAsk }), requestOrigin = requestWorkOrigin({ trigger: opts?.automationSource, guest: inChatAppGroup, handed: opts?.origin, continued,
     line: !continuation && requestMessageId === userMessage.id ? userMessage : undefined });
   directRequestOwners.set(threadId, { generation: dispatchClaimId, messageId: requestMessageId,
     gmailDrafts: opts?.coordination ? gmailDrafts.forNode(opts.coordination.id) :
@@ -6688,7 +6686,7 @@ async function beginTurn(
         if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) throw new DirectTurnSetupCancelled("turn stopped while the engine was read");
       }
       await remoteThreads.personas.read(threadId, opts?.personaRead);
-      const ownEngineSetup = !guestConfined && usesOwnEngineSetup(bot, threadId, instance.driverKind);
+      const ownEngineSetup = !inChatAppGroup && usesOwnEngineSetup(bot, threadId, instance.driverKind);
       toolScope = toolScopeForTurn(bot.id, threadId);
       const cloudSetup = opts?.runOn === "cloud" ? cloudRoutineOfflineChecks(botId, threadId) : null;
       if (cloudSetup && "reason" in cloudSetup) throw new Error(cloudSetup.reason);
@@ -6716,7 +6714,7 @@ async function beginTurn(
       if (contextReset) store.patchTask(bot.id, threadId, { resumeCursors: {} });
       // Engines keep a session in the folder it started in, so a thread that follows its bot to the bot's working folder starts a new one there.
       const settledFolder = settleChatFolder({ stored: task.cwd, botCwd: bot.cwd, botId: bot.id, threadId, dataDir: DATA_DIR, isBot: (id) => Boolean(store.bot(id)), worksInFolders: supportsWorkspaceFiles(instance.driverKind) }); if (settledFolder) store.patchTask(bot.id, threadId, { cwd: settledFolder.cwd, resumeCursors: {} });
-      const followed = folderToFollow(bot, threadId, task.cwd, { worksInFolders: supportsWorkspaceFiles(instance.driverKind), keepsPrivateFolder: guestConfined, dataDir: DATA_DIR }); if (followed) store.patchTask(bot.id, threadId, { cwd: followed, resumeCursors: {} });
+      const followed = folderToFollow(bot, threadId, task.cwd, { worksInFolders: supportsWorkspaceFiles(instance.driverKind), keepsPrivateFolder: inChatAppGroup, dataDir: DATA_DIR }); if (followed) store.patchTask(bot.id, threadId, { cwd: followed, resumeCursors: {} });
 
       // After a rewind the native session still holds the abandoned branch; the flag clears only once dispatched, or a failed dispatch loses the next attempt's history.
       const rewound = Boolean(task.rewound);
@@ -6800,7 +6798,7 @@ async function beginTurn(
         dispatchContext = { ...dispatchContext, recoveryText: undefined, handoff: undefined };
       }
 
-      const carried = remoteThreads.personas.of(threadId), persona = carried?.persona ?? botPersona(bot), mcpBot = mcpServersHost.turnBot(withThreadMcp(bot, threadId), { guest: guestConfined, ...(carried ? { carried } : {}) });
+      const carried = remoteThreads.personas.of(threadId), persona = carried?.persona ?? botPersona(bot), mcpBot = mcpServersHost.turnBot(withThreadMcp(bot, threadId), { guest: inChatAppGroup, ...(carried ? { carried } : {}) });
 
       {
         const drift = checkSoulDrift(bot.id, bot.soul ?? "", bot.soulHash ?? "");
@@ -6840,7 +6838,7 @@ async function beginTurn(
         includeRoot: worksInWorkspace,
       });
       const packagePlaybooks = installedPlaybookInstructions(providerText, bot.playbooks);
-      // A legacy task with a live provider session pins to null, since moving it breaks resume; a Cloud guest's conversation pins its own private folder.
+      // A legacy task with a live provider session pins to null, since moving it breaks resume; a chat app group's conversation pins its own private folder.
       const pinnedCwd =
         privateWorkspace
           ? store.pinTaskCwd(bot.id, threadId, privateWorkspace, { privateOnly: lockedThread(threadId) })
@@ -7046,7 +7044,7 @@ async function beginTurn(
           text: providerText,
         });
       if (liveBot && instance.adapter.capabilities.emailMcp === true) { const mail = emailIntegration(botWithLimitsHere(liveBot.id, threadId) ?? liveBot, { threadId, generation: dispatchClaimId }); if (mail) integrations.email = mail; }
-      if (mountsHostShell({ engineHasShell: worksInWorkspace, desktopApp: DESKTOP_MANAGED && desktopApp.running(), selfHosted: !DESKTOP_MANAGED && process.env[SELF_HOSTED_ENV] === "1", worksOn: [undefined, deviceLink.id].includes(onlyComputer(bot.computer)?.id) ? plan.computer : "off", remoteComputer: Boolean(sharedComputer) || Boolean(vpsSshAliasForBot(cfg, bot)), guest: guestConfined, testRun: routineGuard.dryRun(routines?.runForThread(threadId) ?? null), model: modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)), platform: process.platform, watched: (requestKind === "person" || requestKind === "continuation") && requestOrigin.kind === "user" })) { const shell = hostShellLaunch(messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR), [DATA_DIR, join(homedir(), ".ssh")], agentToolsDir({ botId: bot.id, threadId })); if (shell) integrations.shell = computerKind === "vps" ? shell : { ...shell, insteadOfVm: true }; }
+      if (mountsHostShell({ engineHasShell: worksInWorkspace, desktopApp: DESKTOP_MANAGED && desktopApp.running(), selfHosted: !DESKTOP_MANAGED && process.env[SELF_HOSTED_ENV] === "1", worksOn: [undefined, deviceLink.id].includes(onlyComputer(bot.computer)?.id) ? plan.computer : "off", remoteComputer: Boolean(sharedComputer) || Boolean(vpsSshAliasForBot(cfg, bot)), guest: inChatAppGroup, testRun: routineGuard.dryRun(routines?.runForThread(threadId) ?? null), model: modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)), platform: process.platform, watched: (requestKind === "person" || requestKind === "continuation") && requestOrigin.kind === "user" })) { const shell = hostShellLaunch(messageFileRootsForThread(bot.id, threadId).find((root) => root !== ATTACHMENTS_DIR), [DATA_DIR, join(homedir(), ".ssh")], agentToolsDir({ botId: bot.id, threadId })); if (shell) integrations.shell = computerKind === "vps" ? shell : { ...shell, insteadOfVm: true }; }
       const mountedComputer = surfaceOfComputerKind(computerKind);
       const picksComputers = agentsMounted && mountsComputerMcp && !proactive.fence.confines(threadId) && !lockedThread(threadId) && !computerSkipped && opts?.runOn !== "cloud" &&
         setting !== "off" && !onlyComputer(bot.computer) && computers.threadComputers.names(bot.id, threadId).length > 0;
@@ -7134,7 +7132,7 @@ async function beginTurn(
         { id: "assignment", label: "Job from another bot", text: coordinationNode?.job ? `\n${coordinationSystemInstructions()}` : "" },
         { id: "opened-thread", label: "Opened thread", text: openedThread(threadId) ? OPENED_THREAD_PROMPT : "" },
         { id: "credential", label: "Credentials", text: credentialPrompt + (integrations.agents ? vaultSays.secrets : "") },
-        { id: "own-files", label: "Details from their own files", text: integrations.agents ? ownFilesException({ guest: guestConfined, member: Boolean(userMessage.sender?.member), personAsked: requestOrigin.kind === "user" }) : "" }, { id: "just-do-it", label: "Just do it", text: liveApprovalMode(bot, threadId, commsDepth > 0) === "full" && !isUnattended(bot.id, threadId) && coordinationNode?.origin?.kind !== "outside" ? JUST_DO_IT_PROMPT : "" },
+        { id: "own-files", label: "Details from their own files", text: integrations.agents ? ownFilesException({ guest: inChatAppGroup, member: Boolean(userMessage.sender?.member), personAsked: requestOrigin.kind === "user" }) : "" }, { id: "just-do-it", label: "Just do it", text: liveApprovalMode(bot, threadId, commsDepth > 0) === "full" && !isUnattended(bot.id, threadId) && coordinationNode?.origin?.kind !== "outside" ? JUST_DO_IT_PROMPT : "" },
         { id: "recall", label: "Recall", text: recallPrompt },
         { id: "routine", label: "Routines", text: routinePrompt },
         { id: "routine-execution", label: "Routine execution", text: opts?.automationSource === "schedule" || opts?.automationSource === "manual" || opts?.automationSource === "startup" ? (confined ? READ_ONLY_ROUTINE_EXECUTION_PROMPT : ROUTINE_EXECUTION_PROMPT) + (opts?.automationSource === "schedule" && !confined && routineOfRun(threadId, runMaySaveScript) ? SAVE_SCRIPT_PROMPT : "") : "" },
@@ -7176,7 +7174,7 @@ async function beginTurn(
         approvalModeNow: () => liveApprovalMode(bot, threadId, commsDepth > 0),
         ...(activeRoutineRunForThread(threadId) && (opts?.automationSource !== undefined || opts?.commsDepth || opts?.cardContinuation) ? { approvalWaitMs: RUN_APPROVAL_WAIT_MS } : {}),
         toolScope,
-        ...(guestConfined ? { guestConfined: true, confinedWhy: GROUP_REFUSAL } : {}),
+        ...(inChatAppGroup ? { guestConfined: true, confinedWhy: GROUP_REFUSAL } : {}),
         model,
         effort,
         variant,
