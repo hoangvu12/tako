@@ -179,7 +179,6 @@ describe("thread control placement", () => {
   });
 
   it("calls from the composer beside dictation, not the header", () => {
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     const header = markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("data-composer-row"));
     expect(header).not.toContain("data-call-button");
@@ -187,7 +186,6 @@ describe("thread control placement", () => {
     const actions = markup.slice(markup.indexOf("data-composer-actions"));
     expect(actions).toContain('data-call-button="composer"');
     expect(markup.match(/data-call-button=/g)).toHaveLength(1);
-    vi.unstubAllEnvs();
   });
 
   it("keeps the composer inert until the deleted thread's replacement transcript arrives", () => {

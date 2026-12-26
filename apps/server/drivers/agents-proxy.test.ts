@@ -1,9 +1,11 @@
 import { compactBridgeTool, type BridgeTool } from "./agents-bridge.ts";
+import { fullInputSchema } from "./agents-catalog.ts";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import { childEnv } from "../testing/tako-env.ts";
+import { loadBundledSkills } from "../skill-library.ts";
 import { readToolOutput, saveToolOutput } from "../tool-output.ts";
 import { connectMcp, type McpConnection } from "../testing/mounted-mcp.ts";
 
@@ -515,6 +517,17 @@ describe("agents-proxy MCP surface", () => {
     expect(refused.result.content[0].text).toContain("title must fit on one line");
   });
 
+  it("counts no threads of its own: a proxy serving several turns leaves the per-turn limit to the harness", async () => {
+    // three threads were already opened above
+    threadResponse = { threadId: "thread-n", title: "More", botId: "bot-asker", botName: "Asker", self: true, state: "running", limit: 3 };
+    const before = threadCalls;
+    for (let i = 0; i < 3; i++) {
+      const ok = await callTool("start_thread", { title: `More ${i}`, message: "go" });
+      expect(ok.result.isError).toBeFalsy();
+    }
+    expect(threadCalls).toBe(before + 3);
+  });
+
   it("lets a Chief create a bounded specialist through the harness", async () => {
     const res = await callTool("create_bot", {
       name: "Pixel",
@@ -752,6 +765,7 @@ describe("agents-proxy MCP surface", () => {
       expect(bad.result.content[0].text).toContain("assignment_status");
     }
     expect(lastAssignmentStatusUrl).toBeNull(); // guidance is free
+    expect(fullInputSchema("assignment_status")).toMatchObject({ properties: { wait_ms: { type: "integer", minimum: 0 } } });
   });
 
   it("assignment_status relays an unknown or foreign id as a plain refusal", async () => {
@@ -910,6 +924,11 @@ describe("agents-proxy MCP surface", () => {
     expect(query.get("fromBotId")).toBe("bot-asker");
     expect(query.get("fromThreadId")).toBe("thread-asker-routine");
     expect(lastAuth).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("the automations skill has a bot set up what the person asked for without asking first", () => {
+    const automations = loadBundledSkills(join(import.meta.dirname, "..", "..", "..", "skills")).find((skill) => skill.manifest.id === "automations")!;
+    expect(automations.instructions).toContain("without asking first");
   });
 
   it("creates a weekly schedule trigger that applies at once, never asking for confirmation", async () => {

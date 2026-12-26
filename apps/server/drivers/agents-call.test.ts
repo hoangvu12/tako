@@ -33,6 +33,8 @@ describe("send_voice_note", () => {
     expect(result.isError).toBe(true);
     expect(result.text).toContain("1000 characters");
     expect(result.text).toContain("1001");
+    const emoji = await callTool("send_voice_note", { text: "🐙".repeat(501) }, context());
+    expect(emoji).toEqual({ text: "send_voice_note is limited to 1000 characters; this one is 1002. Shorten the note.", isError: true });
   });
 
   it("posts the trimmed verbatim note to the harness route", async () => {

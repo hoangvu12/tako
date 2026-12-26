@@ -88,6 +88,14 @@ describe("resolveInjectId", () => {
 });
 
 describe("loadedIdsFromPayloads", () => {
+  it("uses oMLX /health default_model when no per-model loaded flags exist", () => {
+    const loaded = loadedIdsFromPayloads(
+      { data: [{ id: "gemma-4-31b-it-bf16" }, { id: "GLM-5.2-fp8" }] },
+      { default_model: "gemma-4-31b-it-bf16", engine_pool: { loaded_count: 1 } },
+    );
+    expect([...loaded]).toEqual(["gemma-4-31b-it-bf16"]);
+  });
+
   it("pins the catalog id when /api/ps reports a tagged name", () => {
     const loaded = loadedIdsFromPayloads(
       { data: [{ id: "llama3.2" }, { id: "mistral" }] },

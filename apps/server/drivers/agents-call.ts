@@ -562,6 +562,9 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       return { text: "send_voice_note needs text: the short speakable note, at most 1000 characters.", isError: true };
     }
     const text = args.text.trim();
+    if (text.length > 1000) {
+      return { text: `send_voice_note is limited to 1000 characters; this one is ${text.length}. Shorten the note.`, isError: true };
+    }
     try {
       await api("/api/internal/voice-note", {
         method: "POST",

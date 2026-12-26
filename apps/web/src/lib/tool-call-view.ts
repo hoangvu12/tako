@@ -500,17 +500,14 @@ export const failedCount = (count: number) => plural("failed", count);
 
 export function formatDuration(ms: number | undefined): string | undefined {
   if (ms === undefined || !Number.isFinite(ms) || ms < 0) return undefined;
-  if (ms < 999.5) return `${Math.round(ms)}ms`;
-  if (ms < 9_950) return `${(ms / 1_000).toFixed(1)}s`;
+  if (ms < 1_000) return `${Math.round(ms)}ms`;
+  if (ms < 60_000) return `${(ms / 1_000).toFixed(ms < 10_000 ? 1 : 0)}s`;
   const seconds = Math.round(ms / 1_000);
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3_600) return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
-  const minutes = Math.round(ms / 60_000);
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, "0")}s`;
 }
 
 export function formatTokens(count: number): string {
-  if (count < 999.5) return String(Math.round(count));
-  if (count < 999_500) return `${Math.round(count / 1_000)}K`;
+  if (count < 1_000) return String(Math.round(count));
+  if (count < 1_000_000) return `${Math.round(count / 1_000)}K`;
   return `${(count / 1_000_000).toFixed(1)}M`;
 }

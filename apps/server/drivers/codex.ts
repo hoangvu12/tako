@@ -1568,7 +1568,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           if (refused) loginRefused(); else if (chatgptTurn && CODEX_MISSING_CREDENTIALS.test(raw)) loginCheck.forget();
           emit({
             ...base(threadId, turnId), type: "runtime.error",
-            message: earlyNotifications.some((event) => CODEX_TOOL_ITEMS.has(event.params?.item?.type))
+            message: earlyNotifications.some((event) => ["commandExecution", "fileChange", "mcpToolCall", "webSearch"].includes(event.params?.item?.type))
               ? `${message} A tool action may have run. Check its effects before trying again.` : message,
             ...(needsAuth ? { setup: true } : codexLimitFacts(raw, route)), ...codexRequestFailureCode(e, raw, message),
           });
