@@ -1,5 +1,4 @@
 // Never holds anything said on a call beyond the requests the bot already received.
-// steer-queue.ts imports this at runtime, so it stays light: store and title machinery arrive as injected deps.
 import { liveCallRowText } from "../../packages/shared/live-call.ts";
 import type { LineVia, LiveCallRecord } from "../../packages/shared/wire.ts";
 import type { Message } from "./store.ts";

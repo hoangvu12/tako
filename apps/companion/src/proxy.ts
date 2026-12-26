@@ -4,25 +4,18 @@
 import { request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { isIP } from "node:net";
 import type { Duplex } from "node:stream";
-import type { TLSSocket } from "node:tls";
 
-import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin } from "./app-origin.ts";
+import { admitPhoneAppRequest, answerPhoneAppPreflight, isPhoneAppOrigin, takeVoiceSocketToken } from "./app-origin.ts";
 import { bearerToken } from "./devices.ts";
 import type { createMobileSessions } from "./mobile.ts";
 import { createMobileAdmission, NOT_HERE, sessionEndedHere } from "./mobile-admit.ts";
-import {
-  COMPANION_ENDPOINT_KINDS,
-  MAX_COMPANION_ENDPOINTS,
-  type CompanionEndpoint,
-} from "./endpoints.ts";
 import {
   denyReason,
   isBrowserControlAccess,
   isCloudDesktopAccess,
   isMessageFileDownload,
 } from "../../server/device-link/companion-routes.ts";
-import { sendTunnelJson } from "./tunnel-gzip.ts";
-import { CompanionViewerRelay, requestTarget } from "./viewer-relay.ts";
+import { CompanionViewerRelay, handshakeHeaders, requestTarget } from "./viewer-relay.ts";
 import { createSseScrubber, isJson, scrub } from "./wire.ts";
 import { hasTokenPrefix } from "../../desktop/app-names.mjs";
 
@@ -41,11 +34,6 @@ export interface ProxyOptions {
     pairRequestId?: unknown,
   ) => { token: string; device: unknown } | { error: string };
   serverName: () => string;
-  /** Every host the phone could dial later, best first, sent with the pairing
-   * response as an advisory fallback list. */
-  hosts?: () => string[];
-  /** Complete connection URLs for mobile clients. */
-  endpoints?: () => CompanionEndpoint[];
   /** Register one authenticated, live event stream. The tracker can terminate
    * it synchronously on revoke; the returned disposer is called exactly once. */
   connected?: (deviceId: string, disconnect: () => void) => () => void;
@@ -81,23 +69,17 @@ function forwardHook(req: IncomingMessage, res: ServerResponse, port: number): v
 function hookHeaders(req: IncomingMessage): Record<string, string> {
   const kept: Record<string, string> = {};
   for (const name of ["content-type", "content-length", "user-agent", "idempotency-key", "x-webhook-id", "x-github-delivery", "webhook-id",
-    "x-github-event", "x-webhook-event", "x-event-type", "ce-type", "authorization", "x-tako-secret", "x-tako-mail-check"]) {
+    "x-github-event", "x-webhook-event", "x-event-type", "ce-type", "authorization", "x-tako-secret"]) {
     const value = req.headers[name];
     if (typeof value === "string") kept[name] = value;
   }
   return kept;
 }
 
-export interface CompanionEndpointSnapshot {
-  serverName: string;
-  endpoints: CompanionEndpoint[];
-}
-
 /** Headers only: an SSE stream deliberately never ends, so the body has no
  * deadline. */
 const HEADERS_TIMEOUT_MS = 30_000;
-// Must outlast the server's 90-second private-save deadline and stay inside
-// the hosted proxy's.
+// Must outlast the server's 90-second private-save deadline.
 const PHONE_SECRET_HEADERS_TIMEOUT_MS = 105_000;
 const PHONE_SECRET_PATH = /^\/api\/(?:bots\/[\w-]+\/secret-cards\/[\w-]+\/(?:provide|save)|email\/accounts)(?:\?|$)/;
 
@@ -110,45 +92,28 @@ const MAX_JSON_BODY_BYTES = 32 * 1024 * 1024;
 
 /** Bounded: an unbounded read on an unauthenticated route is a
  * memory-exhaustion vector. */
-const readJson = (req: IncomingMessage, limit = 64 * 1024): Promise<Record<string, unknown>> =>
-  new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > limit) {
-        reject(new Error("body too large"));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("error", reject);
-    req.on("end", () => {
-      const text = Buffer.concat(chunks).toString("utf8").trim();
-      if (!text) return resolve({});
-      try {
-        const parsed: unknown = JSON.parse(text);
-        resolve(parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {});
-      } catch {
-        reject(new Error("invalid JSON body"));
-      }
-    });
-  });
+const readJson = async (req: IncomingMessage): Promise<Record<string, unknown>> => {
+  const text = (await readBytes(req, 64 * 1024)).toString("utf8").trim();
+  if (!text) return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("invalid JSON body");
+  }
+  return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+};
 
 const isPlainValue = (value: unknown): value is string | number | null | undefined =>
   value == null || typeof value === "string" || typeof value === "number";
 
 const PRIVATE_RESPONSE_HEADERS = {
   "cache-control": "private, no-store",
-  "cdn-cache-control": "no-store",
-  "cloudflare-cdn-cache-control": "no-store",
   pragma: "no-cache",
   vary: "Authorization",
 } as const;
 
-/** Responses can cross a public CDN on the managed HTTPS endpoint, so none may
- * become a shared cache entry. Overrides the harness's own headers. */
+/** Overrides the harness's own cache headers. */
 const privateHeaders = (headers: IncomingMessage["headers"] = {}): IncomingMessage["headers"] => ({
   ...headers,
   ...PRIVATE_RESPONSE_HEADERS,
@@ -160,60 +125,12 @@ const sendJson = (res: ServerResponse, status: number, body: unknown): void => {
     return;
   }
   const text = JSON.stringify(body);
-  const headers = { "content-type": "application/json", ...PRIVATE_RESPONSE_HEADERS };
-  if (sendTunnelJson(res, status, headers, text)) return;
-  res.writeHead(status, { ...headers, "content-length": Buffer.byteLength(text) });
+  res.writeHead(status, { "content-type": "application/json", ...PRIVATE_RESPONSE_HEADERS, "content-length": Buffer.byteLength(text) });
   res.end(text);
 };
 
-/** Validated and capped at the network boundary so no producer can publish an
- * extra field, a path-bearing URL or an unbounded list. */
-const endpointSnapshot = (options: ProxyOptions): CompanionEndpointSnapshot => {
-  const endpoints: CompanionEndpoint[] = [];
-  const seen = new Set<string>();
-  for (const candidate of options.endpoints?.() ?? []) {
-    if (endpoints.length >= MAX_COMPANION_ENDPOINTS) break;
-    if (
-      !candidate ||
-      !COMPANION_ENDPOINT_KINDS.includes(candidate.kind) ||
-      typeof candidate.url !== "string" ||
-      !Number.isSafeInteger(candidate.priority) ||
-      candidate.priority < 0 ||
-      candidate.priority > 10_000 ||
-      Buffer.byteLength(candidate.url) > 2_048
-    ) {
-      continue;
-    }
-    let parsed: URL;
-    try {
-      parsed = new URL(candidate.url);
-    } catch {
-      continue;
-    }
-    if (
-      !["http:", "https:"].includes(parsed.protocol) ||
-      parsed.username ||
-      parsed.password ||
-      (parsed.pathname !== "" && parsed.pathname !== "/") ||
-      parsed.search ||
-      parsed.hash
-    ) {
-      continue;
-    }
-    const url = parsed.origin;
-    if (seen.has(url)) continue;
-    seen.add(url);
-    endpoints.push({
-      kind: candidate.kind,
-      priority: candidate.priority,
-      url,
-    });
-  }
-  return {
-    serverName: [...options.serverName()].slice(0, 200).join(""),
-    endpoints,
-  };
-};
+const sendNoAnswer = (res: ServerResponse, timedOut: boolean): void =>
+  sendJson(res, timedOut ? 504 : 502, { error: timedOut ? "Tako did not respond" : "Tako is not running on this computer" });
 
 export function companionIdentityHeaders(authenticatedDeviceId?: string, mutationToken?: string): Record<string, string> {
   const out: Record<string, string> = {
@@ -263,7 +180,7 @@ const forwardHeaders = (req: IncomingMessage, authenticatedDeviceId?: string, mu
 const redeemCalls: number[] = [];
 const remoteHeaders = (req: IncomingMessage): Record<string, string> => ({
   "x-forwarded-for": isIP(req.socket.remoteAddress ?? "") ? req.socket.remoteAddress! : "192.0.2.11",
-  "x-forwarded-proto": (req.socket as TLSSocket).encrypted || !req.socket.remoteAddress ? "https" : "http",
+  "x-forwarded-proto": "http",
 });
 
 const responseHeaders = (headers: IncomingMessage["headers"]): IncomingMessage["headers"] => {
@@ -343,7 +260,11 @@ function forwardMobile(req: IncomingMessage, res: ServerResponse, options: Proxy
             parsed = null;
           }
           if (typeof parsed?.token === "string" && typeof parsed?.device?.id === "string") {
-            options.mobile?.remember(parsed.token, parsed.device.id, typeof parsed.workspace?.environmentId === "string" ? parsed.workspace.environmentId : null);
+            try {
+              options.mobile?.remember(parsed.token, parsed.device.id, typeof parsed.workspace?.environmentId === "string" ? parsed.workspace.environmentId : null);
+            } catch {
+              console.warn("companion: could not save a paired phone");
+            }
           }
         }
         res.writeHead(harness.statusCode ?? 502, {
@@ -369,14 +290,12 @@ function forwardMobile(req: IncomingMessage, res: ServerResponse, options: Proxy
     timedOut = true;
     upstream.destroy();
   }, proxyHeadersTimeoutMs(req.url ?? "", options.headersTimeoutMs));
-  deadline.unref?.();
+  deadline.unref();
   upstream.on("close", () => clearTimeout(deadline));
   upstream.on("error", () => {
     clearTimeout(deadline);
     if (res.destroyed || res.writableEnded) return;
-    sendJson(res, timedOut ? 504 : 502, {
-      error: timedOut ? "Tako did not respond" : "Tako is not running on this computer",
-    });
+    sendNoAnswer(res, timedOut);
   });
   res.on("close", () => {
     if (!res.writableEnded) upstream.destroy();
@@ -399,11 +318,8 @@ function upgradeMobile(req: IncomingMessage, socket: Duplex, head: Buffer, optio
     upgrade: String(req.headers.upgrade ?? "websocket"),
     connection: "Upgrade",
     ...remoteHeaders(req),
+    ...handshakeHeaders(req),
   };
-  for (const name of ["sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
-    const value = req.headers[name];
-    if (value !== undefined) headers[name] = String(value);
-  }
   const writeHeaders = (harness: IncomingMessage, status: string, upgraded = true): void => {
     const lines = [`HTTP/1.1 ${status}`];
     if (upgraded) {
@@ -428,7 +344,7 @@ function upgradeMobile(req: IncomingMessage, socket: Duplex, head: Buffer, optio
     headers,
   });
   const deadline = setTimeout(() => upstream.destroy(), proxyHeadersTimeoutMs(req.url ?? "", options.headersTimeoutMs));
-  deadline.unref?.();
+  deadline.unref();
   upstream.on("upgrade", (harness, peer, harnessHead) => {
     clearTimeout(deadline);
     writeHeaders(harness, "101 Switching Protocols");
@@ -463,51 +379,6 @@ function upgradeMobile(req: IncomingMessage, socket: Duplex, head: Buffer, optio
   upstream.end();
 }
 
-/** Read-only (`action: "check"`); every failure is "no". */
-function harnessControlCheck(options: ProxyOptions) {
-  return (deviceId: string, botId: string, controlLeaseId: string): Promise<boolean> => new Promise((resolve) => {
-    const mutationToken = options.mutationToken?.();
-    if (options.mutationToken && !mutationToken) return resolve(false);
-    const body = JSON.stringify({ action: "check", controlLeaseId });
-    const headers: Record<string, string> = {
-      accept: "application/json",
-      "content-type": "application/json",
-      "content-length": String(Buffer.byteLength(body)),
-      "x-tako-companion": "1",
-      "x-tako-companion-device": deviceId,
-    };
-    if (mutationToken) headers["x-tako-companion-auth"] = mutationToken;
-    const request = httpRequest({
-      hostname: "127.0.0.1",
-      port: options.harnessPort,
-      path: `/api/bots/${encodeURIComponent(botId)}/computer/control`,
-      method: "POST",
-      headers,
-    }, (response) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      response.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 16_384) return request.destroy();
-        chunks.push(chunk);
-      });
-      response.once("end", () => {
-        try {
-          const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { owned?: unknown };
-          resolve(response.statusCode === 200 && parsed.owned === true);
-        } catch {
-          resolve(false);
-        }
-      });
-      response.once("error", () => resolve(false));
-    });
-    request.setTimeout(5_000, () => request.destroy());
-    request.once("error", () => resolve(false));
-    request.end(body);
-  });
-}
-
-/** an unremembered session: the harness says whether it is one of its phones, paired through the relay */
 async function admitMobile(options: ProxyOptions, admission: Admission, req: IncomingMessage, token: string): Promise<{ status: number; body: unknown } | "forward" | "not-phone"> {
   const verdict = await admission.admit(token, remoteHeaders(req), req.socket.remoteAddress ?? "");
   if (verdict.kind === "phone") {
@@ -526,7 +397,7 @@ async function admitMobile(options: ProxyOptions, admission: Admission, req: Inc
 
 export function createProxyHandler(options: ProxyOptions) {
   const admission = createMobileAdmission({ harnessPort: options.harnessPort });
-  const viewers = new CompanionViewerRelay({ checkControl: harnessControlCheck(options) });
+  const viewers = new CompanionViewerRelay();
   const capabilityStreams = new Map<string, Set<() => void>>();
   const handle = function handle(req: IncomingMessage, res: ServerResponse): void {
     const target = requestTarget(req.url);
@@ -547,12 +418,6 @@ export function createProxyHandler(options: ProxyOptions) {
     }
 
     if (method === "POST" && path === "/api/mobile/redeem") {
-      if (!options.mobile) {
-        const authenticated = Boolean(options.authenticate(token));
-        return sendJson(res, authenticated ? 404 : 401, {
-          error: authenticated ? `no route: ${method} ${path}` : "pair this device from Remote access settings on the host computer",
-        });
-      }
       const now = Date.now();
       while (redeemCalls.length && redeemCalls[0] <= now - 60_000) redeemCalls.shift();
       if (redeemCalls.length >= 20) return sendJson(res, 429, { error: "too many mobile pairing attempts" });
@@ -629,19 +494,7 @@ export function createProxyHandler(options: ProxyOptions) {
             body.pairRequestId,
           );
           if ("error" in result) return sendJson(res, 401, { error: result.error });
-          const hosts = options.hosts?.() ?? [];
-          const endpoints = options.endpoints?.() ?? [];
-          const response: typeof result & {
-            serverName: string;
-            hosts?: string[];
-            endpoints?: CompanionEndpoint[];
-          } = {
-            ...result,
-            serverName: options.serverName(),
-          };
-          if (hosts.length) response.hosts = hosts;
-          if (endpoints.length) response.endpoints = endpoints;
-          return sendJson(res, 201, response);
+          return sendJson(res, 201, { ...result, serverName: options.serverName() });
         },
         (error: Error) => sendJson(res, 400, { error: error.message }),
       ).catch((error: unknown) => {
@@ -649,12 +502,6 @@ export function createProxyHandler(options: ProxyOptions) {
         sendJson(res, 500, { error: "could not complete the pairing" });
       });
       return;
-    }
-
-    // Sidecar-owned state: answered here after the bearer and default-deny
-    // checks, never sent to the harness.
-    if (method === "GET" && path === "/api/companion/endpoints") {
-      return sendJson(res, 200, endpointSnapshot(options));
     }
 
     const mutationToken = device ? options.mutationToken?.() : undefined;
@@ -678,7 +525,7 @@ export function createProxyHandler(options: ProxyOptions) {
           return sendJson(res, refusal.status, { error: refusal.error });
         }
         // Health comes from the harness, read under a tiny bound and replaced
-        // whole so its pid/static fields never cross the public tunnel.
+        // whole so its pid/static fields never reach the phone.
         if (method === "GET" && path === "/api/health") {
           const chunks: Buffer[] = [];
           let size = 0;
@@ -707,8 +554,6 @@ export function createProxyHandler(options: ProxyOptions) {
               fail();
               return;
             }
-            // SAFETY: identity is untrusted JSON; the assertion only permits
-            // reading one optional property compared to a fixed literal.
             if (
               (harness.statusCode ?? 500) < 200 ||
               (harness.statusCode ?? 500) >= 300 ||
@@ -774,7 +619,7 @@ export function createProxyHandler(options: ProxyOptions) {
             connection: "keep-alive",
             "x-accel-buffering": "no",
           });
-          res.flushHeaders?.();
+          res.flushHeaders();
           res.socket?.setNoDelay(true);
           // TCP keepalive, so a vanished phone cannot leave the desktop
           // indicator green on a half-open connection.
@@ -851,8 +696,6 @@ export function createProxyHandler(options: ProxyOptions) {
           if (refusal) return sendJson(res, refusal.status, { error: refusal.error });
           const body = Buffer.concat(chunks).toString("utf8");
 
-          // A body that does not parse was never JSON (or an empty 204):
-          // forward it verbatim.
           let parsed: unknown;
           try {
             parsed = JSON.parse(body);
@@ -866,12 +709,7 @@ export function createProxyHandler(options: ProxyOptions) {
           // deep nesting throws RangeError where JSON.parse does not.
           let text: string;
           try {
-            parsed = viewers.rewriteJoinResponse(
-              path,
-              parsed,
-              device?.id,
-              target.searchParams.get("controlLeaseId"),
-            );
+            parsed = viewers.rewriteJoinResponse(path, parsed, device?.id);
             text = JSON.stringify(scrub(parsed));
           } catch {
             sendJson(res, 502, { error: "the response could not be prepared for this device" });
@@ -888,9 +726,7 @@ export function createProxyHandler(options: ProxyOptions) {
           delete headers["content-length"];
           delete headers["content-encoding"];
           delete headers["transfer-encoding"];
-          const reply = privateHeaders(headers);
-          if (sendTunnelJson(res, status, reply, text)) return;
-          res.writeHead(status, { ...reply, "content-length": Buffer.byteLength(text) });
+          res.writeHead(status, { ...privateHeaders(headers), "content-length": Buffer.byteLength(text) });
           res.end(text);
         }
       },
@@ -910,7 +746,7 @@ export function createProxyHandler(options: ProxyOptions) {
       timedOut = true;
       upstream.destroy(new Error("the harness sent no response headers"));
     }, headersTimeoutMs);
-    headersDeadline.unref?.();
+    headersDeadline.unref();
 
     upstream.on("error", () => {
       clearTimeout(headersDeadline);
@@ -920,23 +756,17 @@ export function createProxyHandler(options: ProxyOptions) {
         res.destroy();
         return;
       }
-      sendJson(
-        res,
-        timedOut ? 504 : 502,
-        timedOut
-          ? { error: "Tako did not respond" }
-          : { error: "Tako is not running on this computer" },
-      );
+      sendNoAnswer(res, timedOut);
     });
     req.pipe(upstream);
   };
 
   handle.upgrade = (req: IncomingMessage, socket: Duplex, head: Buffer): void => {
-    if (req.headers.origin) {
+    const token = req.headers.origin ? takeVoiceSocketToken(req) : bearerToken(req.headers.authorization);
+    if (token === null) {
       socket.destroy();
       return;
     }
-    const token = bearerToken(req.headers.authorization);
     if (hasTokenPrefix(token, "sess") && options.mobile?.has(token)) {
       if (!requestTarget(req.url)) {
         socket.destroy();

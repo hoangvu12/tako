@@ -16,7 +16,6 @@ import { backupFileName, type ChatBackup } from "./host/chat-backup.ts";
 import type { RequestAuth } from "./request-auth.ts";
 
 const PREFIX = "/api/workspace-backup";
-const MAX_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_UPLOAD_BYTES;
 const MAX_CLIENT_STATE_BYTES = 2 * 1024 ** 2;
 const EXPIRES_MS = 60 * 60_000;
 export const passwordSchema = z.string().min(12, "Use a password of at least 12 characters.").max(1024);
@@ -72,7 +71,6 @@ export function createWorkspaceBackupRoutes(options: {
     if (artifact.kind !== "upload") { try { removeWorkspaceBackupJob(options.dataDir, id); } catch {} }
     artifacts.delete(id);
   }
-  // Reclaim only old app-named jobs, never safety copies or pending/committed recovery state.
   function reclaimAbandoned() {
     const root = join(options.dataDir, ".backups");
     if (!existsSync(root) || lstatSync(root).isSymbolicLink()) return;
@@ -159,7 +157,7 @@ export function createWorkspaceBackupRoutes(options: {
       if (method === "POST" && path === `${PREFIX}/upload`) {
         await operate(async () => {
           const length = Number(req.headers["content-length"]);
-          if (!Number.isSafeInteger(length) || length <= 0 || length > MAX_UPLOAD_BYTES) throw failure("Select a backup containing no more than 10 GB of workspace data.", 413);
+          if (!Number.isSafeInteger(length) || length <= 0 || length > MAX_WORKSPACE_BACKUP_UPLOAD_BYTES) throw failure("Select a backup containing no more than 10 GB of workspace data.", 413);
           replacePrevious(auth, ["upload", "staged"]);
           if (artifacts.size >= 4) throw failure("There are already four backup files in progress. Restart or wait an hour before uploading another.", 409);
           const root = join(options.dataDir, ".backups");
@@ -174,7 +172,7 @@ export function createWorkspaceBackupRoutes(options: {
           try {
             const limit = new Transform({ transform(chunk, _encoding, callback) {
               bytes += chunk.length;
-              callback(bytes > MAX_UPLOAD_BYTES ? failure("The backup is too large.", 413) : null, chunk);
+              callback(bytes > MAX_WORKSPACE_BACKUP_UPLOAD_BYTES ? failure("The backup is too large.", 413) : null, chunk);
             } });
             await pipeline(req.iterator({ destroyOnReturn: false }), limit, createWriteStream(file, { flags: "wx", mode: 0o600 }));
             if (bytes !== length) throw failure("The upload was incomplete. Select the file again.");

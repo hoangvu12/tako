@@ -149,11 +149,5 @@ export function toneForSurface(hex: string, surface: string, min = 4.5): string 
     } else if (towardLight) lo = mid;
     else hi = mid;
   }
-  if (contrastRatio(best, surface) >= min) return best;
-  let nudged = best;
-  const toward = towardLight ? "#ffffff" : "#000000";
-  for (let step = 0; step < 24 && contrastRatio(nudged, surface) < min; step += 1) {
-    nudged = mixSrgb(toward, nudged, 0.08);
-  }
-  return nudged;
+  return best;
 }

@@ -3,33 +3,20 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { browserBundlePaths, browserBundleSpec, CHROME_VERSION, SUPPORTED_BROWSER_TARGETS } from "../apps/server/browser-bundle-release.ts";
+import { browserBundlePaths, browserBundleSpec, SUPPORTED_BROWSER_TARGETS } from "../apps/server/browser-bundle-release.ts";
 import { resolveAgentBrowserReleaseAsset } from "../apps/server/browser-engine-release.ts";
-import { BROWSER_LICENSE_FILES, browserExtractionCommand, bundleInventory, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
+import { BROWSER_LICENSE_FILES, browserExtractionCommand, bundleInventory, executableTarget, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
 
 const fixtures = [];
 function fixture() { const root = mkdtempSync(join(tmpdir(), "tako-browser-prepare-test-")); fixtures.push(root); return root; }
 afterEach(() => { vi.unstubAllGlobals(); for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe("pinned desktop browser preparation", () => {
-  it("pins the exact headless vendor archives for only shipped targets", () => {
-    expect(CHROME_VERSION).toBe("153.0.8010.47");
+  it("ships each target with the engine release the server uses", () => {
     expect(SUPPORTED_BROWSER_TARGETS).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"]);
-    const pins = {
-      "darwin-arm64": [98668949, "6d28839675b6f22dbd7ba8775dbdabcae7a5be37b482380b27b12f05b748b955"],
-      "darwin-x64": [103712919, "aa178547f9751fbcf413e0f57915ddb72e83064d4d1c4a29dc1719b169f9cc2f"],
-      "linux-arm64": [120245582, "af0931a58d6bab688112d5ca1f7abd6d95c0b8a296ef34637f272795787774d7"],
-      "linux-x64": [119695587, "7728775cf4a35464cd81c8eea2d44d6d32ccc0bd1edfa75aea7f32d146963d63"],
-      "win32-x64": [120466147, "9f405cfaf7bc08bf9e046e653cd3086c0faa1d4e25907de857f7e7f093a20122"],
-    };
     for (const target of SUPPORTED_BROWSER_TARGETS) {
-      const spec = browserBundleSpec(target);
-      expect([spec.chrome.bytes, spec.chrome.sha256]).toEqual(pins[target]);
-      expect(spec.chrome.url).toMatch(/^https:\/\/storage.googleapis.com\/chrome-for-testing-public\/153\.0\.8010\.47\/[^/]+\/chrome-headless-shell-[^/]+\.zip$/);
-      const [platform, arch] = target.split("-");
-      const engine = resolveAgentBrowserReleaseAsset(platform, arch);
-      expect(spec.engine).toMatchObject({ bytes: engine.bytes, sha256: engine.sha256, asset: engine.asset });
-      expect(spec.chrome.license).toMatch(/LICENSE\.headless_shell$/);
+      const { bytes, sha256, asset } = resolveAgentBrowserReleaseAsset(...target.split("-"));
+      expect(browserBundleSpec(target).engine).toMatchObject({ bytes, sha256, asset });
     }
   });
 
@@ -75,8 +62,6 @@ describe("pinned desktop browser preparation", () => {
     await expect(releaseBytes(asset, root)).resolves.toEqual(bytes);
     expect(fetch).not.toHaveBeenCalled();
     writeFileSync(join(root, asset.asset), Buffer.alloc(bytes.length));
-    // Same-size tampering is a cache miss, never a dead end: the pinned
-    // download repairs the entry.
     await expect(releaseBytes(asset, root)).resolves.toEqual(bytes);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(readFileSync(join(root, asset.asset))).toEqual(bytes);
@@ -137,5 +122,46 @@ describe("pinned desktop browser preparation", () => {
   it("ships exact upstream engine and embedded axe notices, not the dashboard license", () => {
     for (const name of BROWSER_LICENSE_FILES) expect(readFileSync(new URL(`../third_party/browser/${name}`, import.meta.url)).length).toBeGreaterThan(100);
     expect(readFileSync(new URL("../third_party/browser/agent-browser-LICENSE.txt", import.meta.url), "utf8")).toContain("Apache License");
+  });
+});
+
+function executableFixture(target) {
+  const bytes = Buffer.alloc(128);
+  if (target === "darwin-arm64" || target === "darwin-x64") {
+    bytes.writeUInt32LE(0xfeedfacf, 0);
+    bytes.writeUInt32LE(target === "darwin-arm64" ? 0x0100000c : 0x01000007, 4);
+  } else if (target === "linux-x64" || target === "linux-arm64") {
+    Buffer.from([0x7f, 0x45, 0x4c, 0x46, 2, 1]).copy(bytes);
+    bytes.writeUInt16LE(target === "linux-arm64" ? 183 : 62, 18);
+  } else if (target === "win32-x64") {
+    bytes.write("MZ", 0, "ascii");
+    bytes.writeUInt32LE(0x40, 0x3c);
+    bytes.write("PE\0\0", 0x40, "binary");
+    bytes.writeUInt16LE(0x8664, 0x44);
+  }
+  return bytes;
+}
+
+describe("executable headers", () => {
+  it("recognizes only the executable formats and architectures we ship", () => {
+    for (const target of SUPPORTED_BROWSER_TARGETS) {
+      expect(executableTarget(executableFixture(target))).toBe(target);
+    }
+    expect(() => executableTarget(Buffer.from("not an executable"))).toThrow(/unsupported/);
+  });
+
+  it("does not mistake 32-bit, big-endian, truncated or unsupported ELF files for ARM64", () => {
+    const arm32 = executableFixture("linux-arm64");
+    arm32[4] = 1;
+    const bigEndian = executableFixture("linux-arm64");
+    bigEndian[5] = 2;
+    bigEndian.writeUInt16BE(183, 18);
+    const EM_ARM = 40;
+    const arm32Machine = executableFixture("linux-arm64");
+    arm32Machine.writeUInt16LE(EM_ARM, 18);
+    const truncated = executableFixture("linux-arm64").subarray(0, 19);
+    for (const bytes of [arm32, bigEndian, arm32Machine, truncated]) {
+      expect(() => executableTarget(bytes)).toThrow(/unsupported/);
+    }
   });
 });

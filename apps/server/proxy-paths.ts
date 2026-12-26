@@ -20,9 +20,7 @@ export const SPAWNED_PROXIES = {
   hostShell: resolveProxy("host-shell-mcp"),
   mcpRemote: resolveProxy("mcp-remote-proxy"),
   hook: resolveProxy("hooks/tako-hook"),
-  ownHook: resolveProxy("hooks/own-hook"),
   secretRun: resolveProxy("secret-run"),
-  takoCli: resolveProxy("tako-cli"),
   piMcpExtension: resolveProxy("drivers/pi-mcp-extension"),
 } as const;
 

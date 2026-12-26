@@ -22,11 +22,6 @@ export const DNF_PACKAGES = [
   "cairo-gobject", "google-noto-cjk-fonts", "google-noto-emoji-color-fonts", "liberation-fonts", "unzip",
 ];
 
-export const YUM_PACKAGES = [
-  "nss", "nss-tools", "nspr", "atk", "at-spi2-atk", "cups-libs", "libdrm", "libXcomposite", "libXdamage", "libXrandr", "mesa-libgbm",
-  "pango", "alsa-lib", "libxkbcommon", "google-noto-cjk-fonts", "liberation-fonts", "unzip",
-];
-
 export interface LibraryInstallDeps {
   isRoot: boolean;
   has(command: string): boolean;
@@ -35,7 +30,7 @@ export interface LibraryInstallDeps {
   log(line: string): void;
 }
 
-/** Installs the libraries with apt-get, dnf or yum, as root or through sudo; throws with what to run by hand when it cannot. */
+/** Installs the libraries with apt-get or dnf, as root or through sudo; throws with what to run by hand when it cannot. */
 export async function installChromeLibraries(deps: LibraryInstallDeps): Promise<void> {
   const elevated = (command: string, args: readonly string[]): [string, string[]] => deps.isRoot ? [command, [...args]] : ["sudo", [command, ...args]];
   const run = (command: string, args: readonly string[], show = false) => deps.run(...elevated(command, args), { show });
@@ -52,11 +47,9 @@ export async function installChromeLibraries(deps: LibraryInstallDeps): Promise<
     if (removals) throw new Error(`apt would remove ${removals} package(s) to install Chrome's libraries, so nothing was installed; review it by hand: ${byHand}`);
     if ((await run("apt-get", ["install", "-y", ...packages], true)).code !== 0) throw new Error(`apt-get could not install Chrome's libraries; try: ${byHand}`);
   } else {
-    const manager = ["dnf", "yum"].find((name) => deps.has(name));
-    if (!manager) throw new Error("no supported package manager here (apt-get, dnf or yum): install Chrome's libraries and unzip with this system's own");
-    const packages = manager === "dnf" ? DNF_PACKAGES : YUM_PACKAGES;
-    deps.log(`installing Chrome's system libraries with ${manager}`);
-    if ((await run(manager, ["install", "-y", ...packages], true)).code !== 0) throw new Error(`${manager} could not install Chrome's libraries; try: sudo ${manager} install ${packages.join(" ")}`);
+    if (!deps.has("dnf")) throw new Error("no supported package manager here (apt-get or dnf): install Chrome's libraries and unzip with this system's own");
+    deps.log("installing Chrome's system libraries with dnf");
+    if ((await run("dnf", ["install", "-y", ...DNF_PACKAGES], true)).code !== 0) throw new Error(`dnf could not install Chrome's libraries; try: sudo dnf install ${DNF_PACKAGES.join(" ")}`);
   }
   deps.log("Chrome's system libraries are installed");
 }

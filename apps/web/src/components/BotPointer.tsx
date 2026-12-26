@@ -1,39 +1,39 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { useBotPointer } from "@/lib/bot-pointer";
+import { TAKO_COLORS, type TakoColor } from "@/lib/mascot";
+import { letterbox } from "./browser/StreamSurface";
 import "./bot-pointer.css";
 
-/** As long as the driver kept its own cursor up after the bot's last action. */
 const IDLE_MS = 15_000;
 
 interface Fit { left: number; top: number; scale: number }
 
-/** Where the desktop's picture sits inside `host`, and its scale from desktop pixels. */
-function fitOf(host: HTMLElement): Fit | null {
+function fitOf(host: HTMLElement, pageWidth: number | undefined): Fit | null {
   const canvas = host.querySelector("canvas");
   if (!canvas?.width || !canvas.clientWidth) return null;
   const outer = host.getBoundingClientRect();
   const inner = canvas.getBoundingClientRect();
-  return { left: inner.left - outer.left, top: inner.top - outer.top, scale: inner.width / canvas.width };
+  if (pageWidth === undefined) return { left: inner.left - outer.left, top: inner.top - outer.top, scale: inner.width / canvas.width };
+  const shown = letterbox(inner, canvas);
+  return { left: inner.left - outer.left + shown.left, top: inner.top - outer.top + shown.top, scale: shown.width / pageWidth };
 }
 
-/** The bot's pointer over its live computer: one small arrow that glides to wherever the bot acts, with a faint ring when
- * it presses. The desktop draws no pointer of its own, so this is the only one in view. */
-export function BotPointer({ host, botId }: { host: RefObject<HTMLElement | null>; botId: string }) {
-  const pointer = useBotPointer(botId);
+export function BotPointer({ host, botId, color, pageWidth }: { host: RefObject<HTMLElement | null>; botId: string; color: TakoColor; pageWidth?: number }) {
+  const pointer = useBotPointer(botId, pageWidth === undefined ? "desktop" : "browser");
   const [fit, setFit] = useState<Fit | null>(null);
   const [idleSequence, setIdleSequence] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
-    const measure = () => setFit(fitOf(element));
+    const measure = () => setFit(fitOf(element, pageWidth));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     const canvas = element.querySelector("canvas");
     if (canvas) observer.observe(canvas);
     return () => observer.disconnect();
-  }, [host]);
+  }, [host, pageWidth]);
 
   useEffect(() => {
     if (!pointer) return;
@@ -45,20 +45,18 @@ export function BotPointer({ host, botId }: { host: RefObject<HTMLElement | null
   if (!pointer || !fit) return null;
   const x = fit.left + pointer.x * fit.scale;
   const y = fit.top + pointer.y * fit.scale;
-  // the arrow shrinks with a small preview so it keeps the size a real pointer has on that screen, but never below
-  // half size, where it would be hard to see
+  const isIdle = idleSequence === pointer.sequence;
   const size = Math.min(1, Math.max(0.5, fit.scale * 1.15));
   return (
     <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true">
-      {/* the press ring waits at the spot for the arrow to arrive, then fades */}
-      {pointer.phase === "click" && (
+      {pointer.phase === "click" && !isIdle && (
         <span key={pointer.sequence} className="absolute left-0 top-0" style={{ transform: `translate3d(${x}px, ${y}px, 0)` }}>
-          <span className="bot-pointer-press -ml-[7px] -mt-[7px] block size-3.5 rounded-full border-[1.5px] border-[rgb(20_20_20/0.55)] shadow-[0_0_0_1px_rgb(250_250_250/0.5)]" />
+          <span className="bot-pointer-press -ml-5 -mt-5 block size-10 rounded-full border-[3px] shadow-[0_0_0_1.5px_rgb(250_250_250/0.9),0_0_0_2.5px_rgb(20_20_20/0.4)]"
+            style={{ borderColor: TAKO_COLORS[color], backgroundColor: `color-mix(in srgb, ${TAKO_COLORS[color]} 25%, transparent)` }} />
         </span>
       )}
       <div data-bot-pointer={pointer.phase} className="bot-pointer absolute left-0 top-0"
-        style={{ transform: `translate3d(${x}px, ${y}px, 0)`, opacity: idleSequence === pointer.sequence ? 0 : 1 }}>
-        {/* the tip is the hotspot: the arrow is drawn 1:1 in css pixels from the point (1, 1) */}
+        style={{ transform: `translate3d(${x}px, ${y}px, 0)`, opacity: isIdle ? 0 : 1 }}>
         <svg width={14 * size} height={21 * size} viewBox="0 0 14 21" className="absolute -left-px -top-px drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.35)]">
           <path d="M1 1v15.5l3.7-3.5 2.6 6 2.3-1-2.6-5.8H12z" fill="#141414" stroke="#fafafa" strokeWidth="1.6" strokeLinejoin="round" style={{ paintOrder: "stroke" }} />
         </svg>

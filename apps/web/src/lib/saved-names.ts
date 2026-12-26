@@ -11,7 +11,6 @@ export const SAVED_NAMES = {
   "tako-notification-sounds": "the person's choice",
   "tako-finished-notifications": "the person's choice",
   "tako-notification-sound": "the person's choice",
-  "tako.callMode.v1": "the person's choice",
   "tako.sidebarDensity": "the person's choice",
   "tako.sidebarCollapsedSections.v1": "the person's choice",
   "tako.sidebarSectionOrder.v1": "the person's choice",
@@ -29,6 +28,7 @@ export const SAVED_NAMES = {
   "tako.pinnedCircleOrder.v1": "the person's choice",
   "tako.rightSide.v1": "the person's choice",
   "tako.voiceCall.v1": "the person's choice",
+  "tako.weatherUnit": "the person's choice",
   "tako.voice-input.v1": "the person's choice",
   "tako.frameMeter": "the person's choice",
   "tako.mobile.textSize": "the person's choice",
@@ -71,13 +71,10 @@ export const SAVED_NAMES = {
   "tako.mobile.route.<id>": { own: "the address that last reached a place" },
   "tako.mobile.notificationAvatars": { own: "which bot pictures the phone's notifications have" },
 
-  "tako-egress-fallback-seen": { own: "a note already shown" },
   "tako-mac-empty-seen": { own: "a note already shown" },
-  "tako-elsewhere-dismissed": { own: "notes about bots elsewhere already closed" },
   "tako-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "tako-server-behind:<id>": { own: "a note about an older server already closed" },
   "tako-apk-line:<id>": { own: "a note about a new phone app already closed" },
-  "tako:chatgpt-plan-welcome:<id>": { own: "a welcome already closed" },
   "tako-whats-new:<id>": { own: "which update's news was shown" },
   "whats-new-2026-11": { own: "a notice already seen" },
   "grok-move-2026-11": { own: "a notice already seen" },
@@ -86,7 +83,6 @@ export const SAVED_NAMES = {
   "tako.launch.notice": { own: "the one notice this launch showed" },
   "tako.lastOpenedAt": { own: "when the app was last opened" },
 
-  "tako-places-chosen": { own: "the first-start question about bots elsewhere was answered" },
   "tako-email-gate": { own: "an older first start was finished" },
   "tako.welcomeSettled.v1": { own: "no welcome is due here" },
   "tako.onboarding.welcomeDraft": { own: "the welcome's step, to go on after a reload" },
@@ -105,6 +101,7 @@ export const SAVED_NAMES = {
   "tako.mobile.shortcut.held": { own: "a Siri or share request held over a reload" },
   "tako.mobile.phoneAction.held": { own: "a notification's tap held over a reload" },
 
+  "tako.seal.identity": { own: "the identity of the server this page is signed in to" },
   "tako.mobile.install": { own: "this app install's own id" },
   "tako.mobile.grantSeen.<id>": { own: "when a pairing code was first read" },
   "tako.mobile.attempt.<id>": { own: "the id of one pairing try" },
@@ -123,9 +120,6 @@ export const SAVED_NAMES = {
   "tako-show-threads": { own: "an older app's switch, read to tell a new install" },
   "tako.sidebarToolsLayout": { own: "an older app's switch, only carried in backups" },
   "tako-analytics-opt-out": { own: "an older app's switch, only carried in backups" },
-  "tako-connected-apps": { own: "left by the old app sign-ins, removed at start" },
-  "tako.composioConnect.apps": { own: "left by the old app sign-ins, removed at start" },
-  "tako.composioConnect.pending": { own: "left by the old app sign-ins, removed at start" },
 } as const satisfies Record<string, "the person's choice" | { own: string }>;
 
 type WithIds<Name> = Name extends `${infer Start}<id>${infer End}` ? `${Start}${string}${End}` : Name;

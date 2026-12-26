@@ -12,7 +12,6 @@ export function readSavedSecretsKey(credentials) {
   return typeof key === "string" && HEX_KEY.test(key) ? key : null;
 }
 
-/** The kept key, or a new one written through the serialized credential writer; null when it cannot be kept. */
 export async function ensureSavedSecretsKey(read, update) {
   const existing = readSavedSecretsKey(read());
   if (existing) return existing;

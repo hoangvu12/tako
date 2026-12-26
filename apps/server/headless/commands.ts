@@ -1,4 +1,3 @@
-// `--json` prints a tool's result unchanged; plain output is a line per item.
 import { type ConnectableInstance, instanceReady } from "../../../packages/shared/model-providers.ts";
 import { EXIT, flag, parseCount, parseDuration, requiredFlag, usageError } from "./args.ts";
 import { newSendId, readMessage, resolveTarget, type Target, type VerbContext, type VerbOutcome } from "./context.ts";
@@ -50,8 +49,6 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const warnings: string[] = [];
   const isTako = health.app === "tako";
   if (!isTako) problems.push(`${client.baseUrl} answered, but it is not Tako`);
-  const tooOld = Boolean(server) && server!.capabilities?.jobs !== true;
-  if (tooOld) problems.push(`Tako ${server!.version ?? "(unknown version)"} is too old for the headless commands: it cannot report a conversation's job`);
   if (isTako) (availableEngines.length ? warnings : problems).push(...brokenEngines.map((instance) => engineProblem(instance, botsOn.get(instance.instanceId)!)));
   if (isTako && !availableEngines.length && !brokenEngines.length) problems.push("no engine is available: set one up with `tako engine set KIND --key-env VAR`");
   if (session?.kind === "session" && typeof session.expiresAt === "number" && session.expiresAt - Date.now() < 14 * DAY) {
@@ -60,7 +57,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
   const browser = config?.browserEngine ?? null;
   if (browser && browser.kind !== "engine") warnings.push(`bots have no built-in browser here: ${browser.reason ?? "not installed"}${browser.installable ? " (install it with `tako browser install`)" : ""}`);
   if (browser?.kind === "engine" && browser.noBrowser === true) warnings.push("bots have no built-in browser here: the engine is installed, but there is no Chrome or Chromium for it to start (install one with `tako browser install` as the user running serve)");
-  const ok = isTako && !tooOld && availableEngines.length > 0;
+  const ok = isTako && availableEngines.length > 0;
   const who = !session ? "unknown" : session.kind === "loopback"
     ? `this computer${session.trust === "service" ? " (as a local service, not the owner)" : " (the owner)"}`
     : `session "${session.label || "unnamed"}" with ${Array.isArray(session.scopes) && session.scopes.includes("admin") ? "full access" : "chat access"}${typeof session.expiresAt === "number" ? `, until ${new Date(session.expiresAt).toISOString().slice(0, 10)}` : ""}`;
@@ -72,7 +69,7 @@ async function doctorOnce(ctx: VerbContext): Promise<VerbOutcome> {
         ...(session.expiresAt !== undefined ? { expiresAt: session.expiresAt } : {}), ...(session.trust ? { trust: session.trust } : {}) } : null,
       browser, problems, warnings,
     },
-    exitCode: ok ? EXIT.done : isTako && !tooOld ? EXIT.failed : EXIT.unreachable,
+    exitCode: ok ? EXIT.done : isTako ? EXIT.failed : EXIT.unreachable,
     human: [
       `${server ? `Tako ${server.version} ("${server.label}")` : "Tako"} at ${client.baseUrl}: ${ok ? "ready" : "not ready"}`,
       `You are: ${who}`,
@@ -196,12 +193,13 @@ export async function setModel(ctx: VerbContext): Promise<VerbOutcome> {
 
 export async function edit(ctx: VerbContext): Promise<VerbOutcome> {
   const explicit = flag(ctx.flags, "bot")?.trim();
+  const byThread = Boolean(flag(ctx.flags, "thread")?.trim());
   const [first, second] = ctx.positionals;
   const target: Target | undefined = explicit ? { id: explicit, ...(flag(ctx.flags, "task") ? { taskId: flag(ctx.flags, "task")!.trim() } : {}) } : undefined;
-  if (!target && !first) throw usageError("a bot is required", "tako edit BOT --message ID TEXT, or --bot ID");
+  if (!target && !byThread && !first) throw usageError("a bot is required", "tako edit BOT --message ID TEXT, or --bot ID or --thread ID");
   const messageId = requiredFlag(ctx.flags, "message");
-  const text = await readMessage(ctx, target ? first : second);
-  const resolved = target ?? await resolveTarget(ctx, first);
+  const text = await readMessage(ctx, target || byThread ? first : second);
+  const resolved = target ?? await resolveTarget(ctx, byThread ? undefined : first);
   const args = { bot_id: resolved.id, message_id: messageId, text, ...(resolved.taskId ? { task_id: resolved.taskId } : {}) };
   const preview = dryRun(ctx, "edit_bot_message", args);
   if (preview) return preview;

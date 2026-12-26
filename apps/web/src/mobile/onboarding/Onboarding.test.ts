@@ -8,7 +8,6 @@ import { Onboarding } from "./Onboarding";
 import { redeemPairing } from "../connection/pair";
 
 vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span"), BotAvatar: () => createElement("span") }));
-// steps swap without waiting on exit animations, so each choice lands on its screen at once
 vi.mock("motion/react", async (original) => {
   const actual = await original<typeof import("motion/react")>();
   const strip = ({ initial: _i, animate: _a, exit: _e, transition: _t, whileTap: _w, variants: _v, layout: _l, ...rest }: Record<string, unknown>) => rest;
@@ -21,6 +20,7 @@ vi.mock("../connection/pair", async (original) => ({
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `tako_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 let host: HTMLDivElement, root: Root, platform: MobilePlatform, prefs: Map<string, string>, secrets: Map<string, string>;
 let fetcher: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -35,7 +35,6 @@ beforeEach(() => {
     onAppUrl: () => () => {}, onResume: () => () => {}, openExternal: vi.fn(async () => {}), camera: undefined };
   fetcher = vi.fn<typeof fetch>(async () => response({})); vi.stubGlobal("fetch", fetcher);
 });
-// a test that queued a once-implementation it never reached must not hand it to the next one
 afterEach(async () => { await act(async () => root?.unmount()); host.remove(); vi.mocked(redeemPairing).mockReset(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const mount = (child: ReactNode) => act(async () => {
@@ -76,7 +75,6 @@ it("scan without a camera falls back to the link field", async () => {
 it("leads with scanning your own computer and offers pasting its link", async () => {
   await mount(onboarding());
   expect(entries().map((button) => button.textContent)).toEqual(["Scan a QR code", "Paste a link"]);
-  expect(host.textContent).not.toContain("demo");
 });
 
 it("a scan of the desktop's App Store qr says so, and the screen after a failed scan offers scanning again", async () => {
@@ -95,7 +93,6 @@ it("a scan of the desktop's App Store qr says so, and the screen after a failed 
 });
 
 describe("linking can always be left", () => {
-  const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `tako_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
   it("Cancel works while it links, stops the attempt, and a late answer is dropped", async () => {
     let finish: (value: unknown) => void = () => {};
     let seen: AbortSignal | undefined;
@@ -131,7 +128,17 @@ describe("linking can always be left", () => {
 });
 
 describe("the camera question comes up in place", () => {
-  it("asks the system right away, opens the scanner on yes, and on no stays with one line and Open settings", async () => {
+  it("asks the system right away, and on yes reads the code in front of the camera", async () => {
+    platform = { ...platform, camera: {
+      permission: async () => "prompt", request: async () => "granted",
+      start: async ({ onCode }: { onCode: (text: string) => void }) => { onCode("https://apps.apple.com/app/id6834725640"); return { stop: async () => {} }; },
+    } as unknown as MobilePlatform["camera"] };
+    await mount(onboarding());
+    await press("[data-entry=scan]");
+    await vi.waitFor(() => expect(host.querySelector("[role=alert]")?.textContent).toContain("That's the App Store code"), { timeout: 3_000 });
+  });
+
+  it("stays with one line and Open settings on no", async () => {
     const request = vi.fn(async () => "denied" as const);
     const openSettings = vi.fn(async () => {});
     platform = { ...platform, camera: { permission: async () => "prompt", request, openSettings, start: async () => ({ stop: async () => {} }) } as unknown as MobilePlatform["camera"] };
@@ -146,7 +153,6 @@ describe("the camera question comes up in place", () => {
 });
 
 describe("linking always ends within its deadline", () => {
-  const payload = { v: 1, transport: "https", origin: "https://mac.example.org", credential: `tako_pair_${"a".repeat(43)}`, name: "Studio Mac" } as const;
   const linkButton = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Link" || button.textContent === "Try again");
 
   it("a computer that never answers ends at 15 s with can't reach and Try again", async () => {
@@ -163,7 +169,7 @@ describe("linking always ends within its deadline", () => {
     expect(host.querySelector("main")?.getAttribute("aria-busy")).toBe("false");
     expect(host.querySelector("[role=alert]")?.textContent).toContain("Can't reach your computer");
     expect(linkButton()?.disabled, "its button links again").toBe(false);
-    expect(seen?.aborted ?? true).toBe(true);
+    expect(seen?.aborted).toBe(true);
     expect(onLinked).not.toHaveBeenCalled();
   });
 });

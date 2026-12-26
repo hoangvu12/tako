@@ -2,12 +2,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { agentBrowser, runControlTakoUi, sessionEnv, type UiHandle } from "../testing/control-tako-ui.ts";
 import { fixtureApi } from "../testing/preview-fixture.ts";
-import { dataFilePath, ENTRIES, fill, plannedShots, readRecipe, readSteps, WORD, type CaptureStep, type CaptureView } from "./recipe.ts";
+import { dataFilePath, ENTRIES, fill, plannedShots, readRecipe, readSteps, SIZE_LIMITS, WORD, type CaptureStep, type CaptureView } from "./recipe.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -22,7 +22,7 @@ const SEND_HELLO: CaptureStep[] = [
   { settle: 60 },
 ];
 
-export const VIEWS: Record<string, CaptureView> = {
+const VIEWS: Record<string, CaptureView> = {
   chat: { entry: "threads", steps: [] },
   "chat-draft": { entry: "threads", steps: [{ type: { name: "Message Pepper", text: "Check today's prices and save them" } }] },
   "chat-reply": { entry: "threads", script: REPLY_SCRIPT, steps: SEND_HELLO },
@@ -77,7 +77,7 @@ const STEADY_PAGE = "(document.getElementById('capture-steady') ?? document.head
 
 class UsageError extends Error {}
 
-export interface CaptureApp {
+interface CaptureApp {
   state: string;
   /** The checkout whose app this state shows. */
   root: string;
@@ -134,13 +134,12 @@ async function untilTrue(session: Session, js: string, what: string, steadyCheck
 
 const drawn = (session: Session, entry: CaptureView["entry"]) => untilTrue(session, READY[entry], "the app did not finish loading", 6, 60_000);
 
-/** Two fixtures stamp what they show with the minute it happened. Starting clear of a minute's end keeps a pair's stamps equal. */
-async function clearOfMinuteEnd(now: () => number = Date.now): Promise<void> {
-  const left = 60_000 - (now() % 60_000);
+async function clearOfMinuteEnd(): Promise<void> {
+  const left = 60_000 - (Date.now() % 60_000);
   if (left < 25_000) await pause(left + 500);
 }
 
-export async function capture(options: {
+async function capture(options: {
   view: CaptureView; slug: string; apps: CaptureApp[]; outDir: string; color: string; reducedMotion: boolean; width: number; height: number; scale: number;
 }): Promise<string[]> {
   const { view, slug, outDir } = options;
@@ -241,37 +240,30 @@ function readOptions(argv: string[]): Parameters<typeof capture>[0] | null {
   }
   const slug = values.slug ?? (values.recipe === undefined ? undefined : basename(values.recipe).replace(/\.capture\.json$/, ""));
   if (!slug || !WORD.test(slug)) throw new UsageError("--slug must be lowercase-with-hyphens; a recipe is named <slug>.capture.json");
-  const size = (name: "width" | "height" | "scale", fallback: number, min: number, max: number) => {
+  const size = (name: "width" | "height" | "scale", fallback: number) => {
+    const [min, max] = SIZE_LIMITS[name];
     const parsed = values[name] === undefined ? recipe?.[name] ?? fallback : Number(values[name]);
     if (!Number.isInteger(parsed) || parsed < min || parsed > max) throw new UsageError(`--${name} must be a whole number from ${min} to ${max}`);
     return parsed;
   };
-  const options = {
+  return {
     view, slug, apps: readApps(values.app, values.state),
     outDir: resolve(values["out-dir"] ?? (values.recipe === undefined ? "qa-assets" : dirname(values.recipe))),
     color: values.color ?? recipe?.color ?? "orange", reducedMotion: recipe?.reducedMotion ?? true,
-    width: size("width", 1280, 320, 3840), height: size("height", 800, 320, 2400), scale: size("scale", 2, 1, 3),
+    width: size("width", 1280), height: size("height", 800), scale: size("scale", 2),
   };
-  try {
-    plannedShots(view.steps, options.apps.map((app) => app.state), slug);
-  } catch (error) {
-    throw new UsageError(error instanceof Error ? error.message : String(error));
-  }
-  return options;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  try {
-    const options = readOptions(process.argv.slice(2));
-    if (!options) process.stdout.write(HELP);
-    else process.stdout.write(`${JSON.stringify({ ok: true, written: await capture(options) }, null, 2)}\n`);
-  } catch (error) {
-    if (error instanceof UsageError) {
-      process.stderr.write(`${error.message}\n\n${HELP}`);
-      process.exitCode = 2;
-    } else {
-      process.stderr.write(`${JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }, null, 2)}\n`);
-      process.exitCode = 1;
-    }
+try {
+  const options = readOptions(process.argv.slice(2));
+  if (!options) process.stdout.write(HELP);
+  else process.stdout.write(`${JSON.stringify({ ok: true, written: await capture(options) }, null, 2)}\n`);
+} catch (error) {
+  if (error instanceof UsageError) {
+    process.stderr.write(`${error.message}\n\n${HELP}`);
+    process.exitCode = 2;
+  } else {
+    process.stderr.write(`${JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }, null, 2)}\n`);
+    process.exitCode = 1;
   }
 }

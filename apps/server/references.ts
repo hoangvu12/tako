@@ -78,13 +78,13 @@ export const FILE_REFUSED = "That file is not one this chat can point at.";
 /** Security invariant: the one gate for a file ref, at send and again when the turn reads it. An absolute path only
  * (a relative one would resolve against the server's own folder), followed through links to where it really is, inside
  * a root, never in a hidden (.env, .ssh) or secret folder. The canonical path, or null. */
-export async function fileRefTarget(path: string, roots: readonly string[], platform: NodeJS.Platform = process.platform): Promise<string | null> {
+export async function fileRefTarget(path: string, roots: readonly string[]): Promise<string | null> {
   const tops = (await Promise.all(roots.map((root) => realpath(root).catch(() => null)))).filter((top): top is string => Boolean(top));
-  if (!fileRefShapeAllowed(path, [...roots, ...tops], platform)) return null;
+  if (!fileRefShapeAllowed(path, [...roots, ...tops])) return null;
   const target = await realpath(path).catch(() => null);
   if (!target) return null;
-  const top = tops.find((one) => insideRoot(one, target, platform));
-  return top && !hiddenOrSecret(top, target, platform) ? target : null;
+  const top = tops.find((one) => insideRoot(one, target));
+  return top && !hiddenOrSecret(top, target) ? target : null;
 }
 
 const pathsFor = (platform: NodeJS.Platform) => (platform === "win32" ? win32 : posix);
@@ -158,7 +158,6 @@ const shownPart = (text: string, room: number, rest: string): { text: string; no
   ? { text, note: "" }
   : { text: text.slice(0, room), note: ` Only its first ${room.toLocaleString("en-US")} of ${text.length.toLocaleString("en-US")} characters are shown; ${rest}.` };
 
-/** The refs the person's lines of one turn carry, each once. */
 export function refsOfTurn(lines: ReadonlyArray<Pick<Message, "refs"> | undefined>): MessageRef[] {
   const seen = new Map<string, MessageRef>();
   for (const ref of lines.flatMap((line) => line?.refs ?? [])) seen.set(messageRefKey(ref), ref);
@@ -174,7 +173,7 @@ export async function referenceContext(refs: readonly MessageRef[], sources: Ref
     const label = clean(ref.label, 120);
     const gone = ref.kind === "thread" ? sources.threadTitle(ref.threadId) === null
       : ref.kind === "document" ? !ref.botId || !sources.documentOwners.includes(ref.botId)
-        : ref.kind !== "file";
+        : false;
     if (gone) {
       blocks.push(`@${label} pointed at something this chat can no longer reach, so it is not here.`);
       continue;
@@ -210,7 +209,7 @@ export async function referenceContext(refs: readonly MessageRef[], sources: Ref
   return `The person's message points at these with @:\n${blocks.join("\n")}\n\n`;
 }
 
-export const REFERENCE_FILES_LISTED = 8;
+const REFERENCE_FILES_LISTED = 8;
 const SCAN_DEPTH = 4;
 const SCAN_ENTRIES = 4_000;
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([
@@ -236,7 +235,7 @@ export async function listReferenceFiles(roots: readonly string[], query: string
           if (++scanned > SCAN_ENTRIES) break;
           if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
           const path = join(folder, entry.name);
-          if (!insideRoot(top, path) || inSecretFolder(path)) continue;
+          if (inSecretFolder(path)) continue;
           if (entry.isDirectory()) {
             if (!SKIPPED_FOLDERS.has(entry.name)) next.push(path);
             continue;
@@ -258,7 +257,6 @@ export async function listReferenceFiles(roots: readonly string[], query: string
     .map(({ path, name, folder }) => ({ path, name, folder }));
 }
 
-/** What @ may reach on this server: `sources` for one send, `fileRoots` for the picker's file list. */
 export function createReferences(deps: {
   store: Pick<Store, "botByThread" | "taskByThread" | "activePath">;
   documentsDir: string;
@@ -272,7 +270,6 @@ export function createReferences(deps: {
   const documents = new BotDocuments(deps.documentsDir);
   const fileRoots = (threadId: string, botIds: readonly string[]): string[] =>
     [...new Set(botIds.flatMap((botId) => deps.messageFileRoots(botId, threadId)))].filter((root) => root !== deps.attachmentsDir);
-  /** `files`: the sender is the server's owner or an admin. Security invariant: nobody else reaches the bot's folders. */
   const sources = (threadId: string, documentOwners: readonly string[], files: boolean): ReferenceSources => ({
     threadId, documentOwners,
     threadTitle: (id) => {
@@ -285,8 +282,6 @@ export function createReferences(deps: {
     fileRoots: files ? fileRoots(threadId, documentOwners) : [],
   });
   return {
-    sources,
-    /** What the person sending as `auth` may point at. */
     forSend: (auth: RequestAuth, threadId: string, owners: readonly string[]) => sources(threadId, owners, deps.filesAllowed(auth)),
     /** The block for the refs `lines` carry, checked again now; files only when `sender` is no member. */
     turnContext: (threadId: string, owners: readonly string[], lines: ReadonlyArray<Pick<Message, "refs"> | undefined>, sender?: { member?: true }): Promise<string> => {

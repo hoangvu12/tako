@@ -16,7 +16,6 @@ function context(answers: { api?: unknown; response?: { ok: boolean; status: num
 }
 
 describe("a schedule's confirmation, in the person's words", () => {
-  // tomorrow at 9:00 in India, from today's date there
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(Date.now());
   const nextRunAt = Date.parse(`${today}T03:30:00Z`) + 86_400_000;
   const applied = (action: string) => context({ response: { ok: true, status: 201, body: {
@@ -98,14 +97,12 @@ describe("schedule triggers", () => {
     expect(JSON.stringify(calls[0]!.body)).not.toContain("timeZone");
   });
 
-  it("passes a weekly time in the zone the person named, and whether they named it, for the harness to check", async () => {
+  it("passes a weekly time in the zone the person named for the harness to check", async () => {
     const { calls, context: ctx } = context();
     const result = await callTool("create_trigger", { when: "schedule", name: "Invoice chaser", instructions: "Chase unpaid invoices",
-      schedule: { type: "weekly", time: "10:00", weekdays: ["mon", "tue", "wed", "thu", "fri"], timeZone: " Europe/London ", exact: true } }, ctx);
+      schedule: { type: "weekly", time: "10:00", weekdays: ["mon", "tue", "wed", "thu", "fri"], timeZone: " Europe/London " } }, ctx);
     expect(result.isError).toBeUndefined();
-    expect(JSON.stringify(calls[0]!.body)).toContain(JSON.stringify({ type: "weekly", time: "10:00", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"], timeZone: "Europe/London", exact: true }));
-    const bad = await callTool("create_trigger", { when: "schedule", name: "x", instructions: "y", schedule: { type: "daily", time: "10:00", exact: "yes" } }, ctx);
-    expect(bad.isError).toBe(true);
+    expect(JSON.stringify(calls[0]!.body)).toContain(JSON.stringify({ type: "weekly", time: "10:00", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"], timeZone: "Europe/London" }));
   });
 });
 
@@ -277,6 +274,50 @@ describe("an automation that is the bot's own idea", () => {
     }
     expect(calls).toEqual([]);
   });
+});
+
+describe("fields an AI sends as null because it does not use them", () => {
+  it("creates an interval automation as if they were left out", async () => {
+    const { calls, context: ctx } = context();
+    const made = await callTool("trigger", { action: "create", when: "schedule", name: "Inbox", instructions: "Check the inbox.", overlap: null, payload: null,
+      schedule: { type: "interval", every_minutes: 30, weekdays: null, starts_at: null, anchorAt: null, ends_at: null, endsAt: null } }, ctx);
+    expect(made.isError, made.text).toBeUndefined();
+    expect(calls[0]!.body).toMatchObject({ routine: { schedule: { type: "interval", everyMinutes: 30 } } });
+    expect(calls[0]!.body).not.toHaveProperty("routine.schedule.weekdays");
+    expect(calls[0]!.body).not.toHaveProperty("routine.overlap");
+  });
+
+  it.each([{ window: { start: null, end: null } }, { window: { start: null, end: null }, all_day: true }, { window_start: null, window_end: null, window: { start: null, end: null } }])("creates an interval automation that runs all day from %j", async (unused) => {
+    const { calls, context: ctx } = context();
+    const made = await callTool("trigger", { action: "create", when: "schedule", name: "Inbox", instructions: "Check the inbox.",
+      schedule: { type: "interval", every_minutes: 30, ...unused } }, ctx);
+    expect(made.isError, made.text).toBeUndefined();
+    expect((calls[0]!.body as { routine: { schedule: { window?: unknown } } }).routine.schedule.window ?? null).toBeNull();
+  });
+
+  it("still refuses a time window with only one end", async () => {
+    const { calls, context: ctx } = context();
+    const refused = await callTool("trigger", { action: "create", when: "schedule", name: "Inbox", instructions: "Check the inbox.",
+      schedule: { type: "interval", every_minutes: 30, window: { start: null, end: "17:00" } } }, ctx);
+    expect(refused).toMatchObject({ isError: true, text: expect.stringContaining('needs both "window_start" and "window_end"') });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([{ action: "pause" }, { action: "update", name: "Inbox" }, { action: "run_now" }])("runs $action without a sample", async (args) => {
+    const { calls, context: ctx } = context();
+    const done = await callTool("trigger", { ...args, trigger_id: "t-1", payload: null, overlap: null }, ctx);
+    expect(done.isError, done.text).toBeUndefined();
+    expect(calls[0]!.body).toMatchObject({ action: args.action, triggerId: "t-1" });
+    expect(calls[0]!.body).not.toHaveProperty("payload");
+  });
+});
+
+it("refuses webhook event names on an app event instead of dropping them", async () => {
+  const { calls, context: ctx } = context();
+  const refused = await callTool("trigger", { action: "create", when: "app_event", name: "Mail", instructions: "Draft a reply.",
+    event: { app: "gmail", event: "new_email" }, webhook_event_types: ["push"] }, ctx);
+  expect(refused).toMatchObject({ isError: true, text: "webhook_event_types applies only to when=webhook." });
+  expect(calls).toEqual([]);
 });
 
 describe("what looks wrong with a bot's automations", () => {

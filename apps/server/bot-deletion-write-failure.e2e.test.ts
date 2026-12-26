@@ -76,7 +76,6 @@ it("preserves conversations and scheduled work when deletion cannot save, then s
     expect(bots.some((item: any) => item.id === bot.id)).toBe(false);
     expect(bots.some((item: any) => item.id === guest.id)).toBe(true);
     const afterRetry = await schedules();
-    // A deleted bot's automations go with it.
     expect(afterRetry.routines.some((item: any) => item.id === routine.id)).toBe(false);
     expect(afterRetry.webhooks.some((item: any) => item.id === webhook.id)).toBe(false);
     evidence.push({ retryApplied: true, afterRetry, survivingGuest: guest.id });

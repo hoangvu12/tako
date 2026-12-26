@@ -36,7 +36,6 @@ function writeSectionContext(section: string, text: string) {
   writeFileSync(SECTION_CONTEXTS_FILE, JSON.stringify(file));
 }
 const readSectionContext = (section: string): { text: string } | null => legacyFile().contexts?.[section] ?? null;
-import { TeamComputers } from "./team-computers.ts";
 import { allowsTool } from "../../packages/shared/tool-scope.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
@@ -156,7 +155,7 @@ describe("Store", () => {
     expect(allowsTool((restored as unknown as { toolScope: unknown }).toolScope, { kind: "native", name: "read" })).toBe(false);
   });
 
-  it("renames populated teams without changing members, conversations, the Chief or computer identity", () => {
+  it("renames populated teams without changing members, conversations, or the Chief", () => {
     const store = new Store(selection);
     const chief = store.createBot({ section: "Delivery" });
     store.setChiefOfStaff(chief.id);
@@ -164,16 +163,12 @@ describe("Store", () => {
     store.patchBot(archived.id, { hidden: true });
     const message = store.appendMessage(chief.threadId, { role: "user", kind: "text", text: "Keep this conversation" });
     writeSectionContext("Delivery", "Shared team instructions");
-    const computers = new TeamComputers(join(DATA_DIR, "team-computers.json"), "5c57ceec-f5aa-4d79-a9c7-0e1f93875e70");
-    const computer = computers.create("Shared desktop");
-    computers.assign(computer.id, "Delivery");
-    expect(store.renameSection("Delivery", "Launch", computers)).toBeUndefined();
+    expect(store.renameSection("Delivery", "Launch")).toBeUndefined();
     expect(store.bot(chief.id)).toBe(chief);
     expect(chief).toMatchObject({ section: "Launch", chiefOfStaff: true });
     expect(archived).toMatchObject({ section: "Launch", hidden: true });
     expect(readSectionContext("Launch")?.text).toBe("Shared team instructions");
     expect(readSectionContext("Delivery")).toBeNull();
-    expect(computers.forSection("Launch")?.id).toBe(computer.id);
     const restored = new Store(selection);
     expect(restored.bot(chief.id)?.section).toBe("Launch");
     expect(restored.bot(chief.id)?.chiefOfStaff).toBe(true);
@@ -306,7 +301,7 @@ describe("Store", () => {
     expect(saved[0].tasks[0]).toMatchObject({ surface: "local", surfaceSource: "user" });
   });
 
-  it("clears only auto surface pins that conflict with a Works on change", () => {
+  it("clears only auto surface pins that conflict with a Use computer change", () => {
     const store = new Store(selection);
     const bot = store.createBot({}, { seedMessages: false });
     const autoMismatch = store.createTask(bot.id, "Auto mismatch", false)!;
@@ -316,27 +311,27 @@ describe("Store", () => {
     store.patchTask(bot.id, autoMismatch.threadId, { surface: "local", surfaceSource: "auto" });
     store.patchTask(bot.id, personMismatch.threadId, { surface: "local", surfaceSource: "user" });
     store.patchTask(bot.id, legacyMismatch.threadId, { surface: "local" });
-    store.patchTask(bot.id, autoMatch.threadId, { surface: "vm", surfaceSource: "auto" });
+    store.patchTask(bot.id, autoMatch.threadId, { surface: "cloud", surfaceSource: "auto" });
     const changes = vi.fn();
     store.onChange(changes);
-    expect(store.clearAutoSurfacePins(bot.id, "vm")).toBe(1);
+    expect(store.clearAutoSurfacePins(bot.id, "cloud")).toBe(1);
     const cleared = store.taskByThread(bot.id, autoMismatch.threadId)!;
     expect(cleared.surface).toBeUndefined();
     expect(cleared.surfaceSource).toBeUndefined();
     expect(store.taskByThread(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
     expect(store.taskByThread(bot.id, legacyMismatch.threadId)).toMatchObject({ surface: "local" });
-    expect(store.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "vm" });
+    expect(store.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "cloud" });
     expect(changes).toHaveBeenCalledTimes(1);
     const saved = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8")) as any[];
     const savedCleared = saved[0].tasks.find((task: any) => task.threadId === autoMismatch.threadId);
     expect(savedCleared).not.toHaveProperty("surface");
     expect(savedCleared).not.toHaveProperty("surfaceSource");
-    expect(store.clearAutoSurfacePins(bot.id, "vm")).toBe(0);
+    expect(store.clearAutoSurfacePins(bot.id, "cloud")).toBe(0);
     const reloaded = new Store(selection);
     expect(reloaded.taskByThread(bot.id, personMismatch.threadId)).toMatchObject({ surface: "local", surfaceSource: "user" });
     expect(reloaded.taskByThread(bot.id, legacyMismatch.threadId)).toMatchObject({ surface: "local" });
     expect(reloaded.taskByThread(bot.id, legacyMismatch.threadId)?.surfaceSource).toBeUndefined();
-    expect(reloaded.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "vm" });
+    expect(reloaded.taskByThread(bot.id, autoMatch.threadId)).toMatchObject({ surface: "cloud" });
     expect(reloaded.taskByThread(bot.id, autoMismatch.threadId)!.surface).toBeUndefined();
   });
 
@@ -443,7 +438,7 @@ describe("Store", () => {
     delete sibling.autoApprove;
     delete sibling.alwaysAllow;
     save.mockImplementationOnce(() => { throw new Error("disk full"); });
-    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("disk full");
+    expect(() => store.switchTaskModel(bot.id, first.threadId, next, true, true)).toThrow("Couldn't save the thread's AI");
     expect(bot).toMatchObject({ modelSelection: selection(), approvalMode: "full" });
     expect(sibling.modelSelection).toBeUndefined();
     store.switchTaskModel(bot.id, first.threadId, next, true, true);
@@ -988,12 +983,12 @@ describe("Store", () => {
     const raw: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     const saved = raw.find((entry) => entry.id === bot.id)!;
     saved.cloudBackend = "box";
-    saved.computer = "cloud";
+    saved.computer = "off";
     const absent = store.createBot();
     const all = [...raw, { ...absent, cloudBackend: undefined }];
     writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(all));
     const reloaded = new Store(selection);
-    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "cloud", section: "Private team" });
+    expect(reloaded.bot(bot.id)).toMatchObject({ cloudBackend: "vps", computer: "off", section: "Private team" });
     expect(reloaded.bot(absent.id)?.cloudBackend).toBe("vps");
     const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
     expect(persisted.every(entry => entry.cloudBackend === "vps")).toBe(true);
@@ -1035,24 +1030,23 @@ describe("Store", () => {
     expect(reloadedAgain.bot(caseVariant.id)?.browserProfile).toBe("work");
   });
 
-  it("moves the bots that browsed in the person's own Chrome to this computer, and keeps their profile as a plain one", () => {
+  it("lets the bots that browsed in the person's own Chrome use all computers, and keeps their profile as a plain one", () => {
     vi.stubEnv("TAKO_DESKTOP_PARENT", "1");
     try {
       const store = new Store(selection);
-      const [inTheirChrome, onVps, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
+      const [inTheirChrome, switchedOff, elsewhere] = [store.createBot(), store.createBot(), store.createBot()];
       const configFile = join(DATA_DIR, "config.json"), botsFile = join(DATA_DIR, "bots.json");
       writeFileSync(configFile, JSON.stringify({ browserProfiles: [{ id: "mine", name: "Mine", browser: "chrome" }, { id: "work", name: "Work" }] }));
       const bots: BotRecord[] = JSON.parse(readFileSync(botsFile, "utf8"));
       Object.assign(bots.find((bot) => bot.id === inTheirChrome.id)!, { browserProfile: "mine", computer: "browser" });
-      Object.assign(bots.find((bot) => bot.id === onVps.id)!, { browserProfile: "mine", computer: "cloud" });
-      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work", computer: "browser" });
+      Object.assign(bots.find((bot) => bot.id === switchedOff.id)!, { browserProfile: "mine", computer: "off" });
+      Object.assign(bots.find((bot) => bot.id === elsewhere.id)!, { browserProfile: "work" });
       writeFileSync(botsFile, JSON.stringify(bots));
 
       for (const reloaded of [new Store(selection), new Store(selection)]) {
-        expect(reloaded.bot(inTheirChrome.id)).toMatchObject({ computer: "local" });
-        expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty("browserProfile");
-        expect(reloaded.bot(onVps.id)).toMatchObject({ computer: "cloud" });
-        expect(reloaded.bot(elsewhere.id)).toMatchObject({ computer: "browser", browserProfile: "work" });
+        for (const gone of ["browserProfile", "computer"]) expect(reloaded.bot(inTheirChrome.id)).not.toHaveProperty(gone);
+        expect(reloaded.bot(switchedOff.id)).toMatchObject({ computer: "off" });
+        expect(reloaded.bot(elsewhere.id)).toMatchObject({ browserProfile: "work" });
         expect(JSON.parse(readFileSync(configFile, "utf8")).browserProfiles).toEqual([{ id: "mine", name: "Mine" }, { id: "work", name: "Work" }]);
       }
     } finally {
@@ -1484,6 +1478,19 @@ describe("Store", () => {
     expect(store.activePath(bot.threadId).map((m) => m.id)).toEqual(messages.map((m) => m.id));
   });
 
+  it("branchMessage leaves the conversation as it was when the edit can't be saved", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({ name: "Editor" }, { seedMessages: false });
+    const original = store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "v1" });
+    mdb.conversationsDb().exec("CREATE TEMP TRIGGER disk_full BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+    try {
+      expect(() => store.branchMessage(bot.threadId, original.id, "v2")).toThrow("disk full");
+    } finally {
+      mdb.conversationsDb().exec("DROP TRIGGER disk_full");
+    }
+    expect(store.activePath(bot.threadId).map((message) => message.text)).toEqual(["v1"]);
+  });
+
   it("branchMessage forks at the edited message and hides the old tail", () => {
     const store = new Store(selection);
     const bot = store.createBot();
@@ -1520,9 +1527,8 @@ describe("Store", () => {
       if (change.type === "thread") changes.push({ type: "thread", activeLeafId: change.activeLeafId });
     });
 
-    const edited = store.branchMessage(bot.threadId, original.id, "v2", "edit-send-id", undefined, { cardId: "c_1", draftSql: "select 1" })!;
+    const edited = store.branchMessage(bot.threadId, original.id, "v2", "edit-send-id")!;
     expect(edited.sendId).toBe("edit-send-id");
-    expect(edited.dataContext).toEqual({ cardId: "c_1", draftSql: "select 1" });
     expect(edited.text).toBe("v2");
     expect(changes).toEqual([
       { type: "message", messageId: edited.id },
@@ -1985,7 +1991,7 @@ describe("Store bot activity state", () => {
       ["idle", false],
       ["dead", false],
     ] as const) {
-      store.setActivity(bot.id, state);
+      store.setTaskActivity(bot.id, bot.threadId, state);
       expect(store.bot(bot.id)?.activity).toBe(state);
       expect(Boolean(store.bot(bot.id)?.busy)).toBe(busy);
     }
@@ -1996,16 +2002,16 @@ describe("Store bot activity state", () => {
     const bot = store.createBot();
     const seen: string[] = [];
     store.onChange((c) => seen.push(c.type));
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "working");
-    store.setActivity(bot.id, "idle");
+    store.setTaskActivity(bot.id, bot.threadId, "working");
+    store.setTaskActivity(bot.id, bot.threadId, "working");
+    store.setTaskActivity(bot.id, bot.threadId, "idle");
     expect(seen).toEqual(["bot", "bot"]);
   });
 
   it("neither activity nor busy survives a restart", () => {
     const store = new Store(selection);
     const bot = store.createBot();
-    store.setActivity(bot.id, "waiting-on-you");
+    store.setTaskActivity(bot.id, bot.threadId, "waiting-on-you");
     const again = new Store(selection);
     expect(again.bot(bot.id)?.activity).toBe("idle");
     expect(Boolean(again.bot(bot.id)?.busy)).toBe(false);
@@ -2028,15 +2034,10 @@ describe("Store redacts bot-authored secrets on write", () => {
       role: "bot",
       kind: "activity",
       tool: { name: `Bash: export TOKEN=${key}`, ok: true, summary: `export TOKEN=${key}` },
-      dataResult: { botId: bot.id, cardId: "c_1", title: `Revenue ${key}`, kind: "table", sql: `SELECT '${key}' AS token` },
     });
     expect(chip.tool?.name).not.toContain(key);
     expect(chip.tool?.summary).not.toContain(key);
     expect(chip.tool?.summary).toContain("«redacted");
-    expect(chip.dataResult?.title).not.toContain(key);
-    expect(chip.dataResult?.title).toContain("«redacted");
-    expect(chip.dataResult?.sql).not.toContain(key);
-    expect(chip.dataResult?.sql).toContain("«redacted");
     const card = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
@@ -2237,34 +2238,6 @@ describe("Store task usage", () => {
     const store = new Store(selection);
     const bot = store.createBot();
     expect(store.addTaskUsage(bot.id, bot.threadId, { costUsd: null })).toMatchObject({ input: 0, output: 0, costUsd: null, turns: 1 });
-  });
-});
-
-describe("Store askedAt from before builds kept it", () => {
-  beforeEach(() => {
-    rmSync(DATA_DIR, { recursive: true, force: true });
-  });
-
-  it("fills a thread's askedAt from the newest line a person sent there, once per data directory", () => {
-    const store = new Store(selection);
-    const bot = store.createBot({ name: "Upgraded" });
-    const first = bot.threadId;
-    const later = store.createTask(bot.id, "Later")!.threadId;
-    const run = store.createTask(bot.id, "Run")!.threadId;
-    store.patchTask(bot.id, run, { routineRunId: "run-1" });
-    const asked = store.appendMessage(first, { role: "user", kind: "text", text: "Good morning.", sendId: "send-1" });
-    store.appendMessage(first, { role: "bot", kind: "text", text: "Morning!" });
-    store.appendMessage(later, { role: "user", kind: "text", text: "Report this run's state." });
-    store.appendMessage(run, { role: "user", kind: "text", text: "Go.", sendId: "send-2" });
-    expect(existsSync(join(DATA_DIR, "asked-at-filled"))).toBe(true);
-    rmSync(join(DATA_DIR, "asked-at-filled"));
-    const upgraded = new Store(selection);
-    expect(upgraded.taskByThread(bot.id, first)?.askedAt).toBe(asked.at);
-    expect(upgraded.taskByThread(bot.id, later)).not.toHaveProperty("askedAt");
-    expect(upgraded.taskByThread(bot.id, run)).not.toHaveProperty("askedAt");
-    expect(toWireTask(upgraded.taskByThread(bot.id, first)!, selection())).not.toHaveProperty("askedAt");
-    upgraded.appendMessage(later, { role: "user", kind: "text", text: "Hello.", sendId: "send-3" });
-    expect(new Store(selection).taskByThread(bot.id, later)).not.toHaveProperty("askedAt");
   });
 });
 

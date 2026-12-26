@@ -4,8 +4,7 @@ import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { BotRecord } from "../store.ts";
 import { createDelegatedLevel, type DelegatedLevelDeps, type Hop } from "./delegated-level.ts";
 
-// Clive (a Chief) handed work to Ada, and Ada's turn hands work on: the chain is the hand-off nodes' parents.
-function world(levels: Record<string, ApprovalMode>, nodes: Record<string, Hop>, guest = new Set<string>(), outside = new Set<string>()) {
+function world(levels: Record<string, ApprovalMode>, nodes: Record<string, Hop>, outside = new Set<string>()) {
   const bots: Record<string, Partial<BotRecord>> = {
     clive: { id: "clive", name: "Clive", chiefOfStaff: true }, ada: { id: "ada", name: "Ada" }, bea: { id: "bea", name: "Bea" }, ola: { id: "ola", name: "Ola" },
   };
@@ -20,7 +19,7 @@ function world(levels: Record<string, ApprovalMode>, nodes: Record<string, Hop>,
   const level = (botId: string, threadId: string) => levels[`${botId}:${threadId}`] ?? levels[botId] ?? "ask";
   const delegated = createDelegatedLevel({
     store, node: id => nodes[id], active: () => [], sourceLevel: level, turnLevel: (bot, _peer, threadId) => level(bot.id, threadId),
-    driverKind: () => "claudeAgent", guestDriven: threadId => guest.has(threadId), handsNoLevel: threadId => outside.has(threadId),
+    driverKind: () => "claudeAgent", handsNoLevel: threadId => outside.has(threadId),
   });
   return { ...delegated, lines, bot: (id: string) => bots[id] as BotRecord };
 }
@@ -47,12 +46,12 @@ describe("a Chief's level, every hop down", () => {
   });
 
   it("brings nothing down from work that came in from outside: the other bot keeps its own level", () => {
-    const w = world({ "clive:clive-chat": "full" }, chain, new Set(), new Set(["clive-chat"]));
+    const w = world({ "clive:clive-chat": "full" }, chain, new Set(["clive-chat"]));
     w.handOffTurn(w.bot("ada"), "ada-work", "turn-1", chain.root, "job-1");
     expect(w.levelUnderJob(w.bot("ada"), "ada-work", "turn-1", "ask")).toBe("ask");
     expect(w.lines).toEqual([]);
     expect(w.levelOf({ botId: "ada", threadId: "ada-work" }, chain["to-ada"]).chief).toBeUndefined();
-    const below = world({ "clive:clive-chat": "full", "ada:ada-work": "ask" }, chain, new Set(), new Set(["ada-work"]));
+    const below = world({ "clive:clive-chat": "full", "ada:ada-work": "ask" }, chain, new Set(["ada-work"]));
     below.handOffTurn(below.bot("bea"), "bea-ada", "turn-1", chain["to-ada"], "job-1");
     expect(below.levelUnderJob(below.bot("bea"), "bea-ada", "turn-1", "ask")).toBe("ask");
   });
@@ -60,7 +59,6 @@ describe("a Chief's level, every hop down", () => {
   it("gives the runtime the Chief conversation's level only when the target runs at what the chain brought down", () => {
     const lifted = world({ "clive:clive-chat": "auto" }, chain);
     expect(lifted.levelOf({ botId: "bea", threadId: "bea-work" }, chain["to-ada"])).toEqual({ level: "auto", chief: "auto", driverKind: "claudeAgent" });
-    // Already higher than the chain: the record says what runs, and no Chief level.
     expect(world({ "clive:clive-chat": "auto", bea: "full" }, chain).levelOf({ botId: "bea", threadId: "bea-work" }, chain["to-ada"]))
       .toEqual({ level: "full", driverKind: "claudeAgent" });
   });

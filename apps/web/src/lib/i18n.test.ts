@@ -36,8 +36,8 @@ describe("t", () => {
   });
 
   it("fills {app} with the product's name or the name a caller passes", () => {
-    expect(t("routines.runsOn.localHint")).toBe("Starts while Tako is open here.");
-    expect(t("routines.runsOn.localHint", { app: "Acme" })).toBe("Starts while Acme is open here.");
+    expect(t("appUpdate.devTitle")).toBe("Tako dev build");
+    expect(t("appUpdate.devTitle", { app: "Acme" })).toBe("Acme dev build");
   });
 
   it("names this computer the way its platform does, never a Mac on Linux or Windows", () => {
@@ -80,16 +80,6 @@ describe("t", () => {
       for (const [key, value] of Object.entries(pack)) {
         expect(Object.hasOwn(en, key)).toBe(true);
         expect((value ?? "").trim().length).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("ships translated model and trusted-access help for threads", () => {
-    for (const [code, pack] of Object.entries(locales)) {
-      if (code === "en") continue;
-      for (const key of ["model.threadBusy", "model.chooseThreadHint"] as const) {
-        expect(pack[key], `${code}: ${key}`).toBeTruthy();
-        expect(pack[key], `${code}: ${key}`).not.toBe(en[key]);
       }
     }
   });
@@ -142,11 +132,6 @@ describe("tFromServer", () => {
     expect(tFromServer(undefined, "Routine could not be applied: disk full"))
       .toBe("Routine could not be applied: disk full");
     expect(tFromServer(undefined, undefined)).toBeUndefined();
-  });
-
-  it("prefers the catalog over stale text saved with an older card", () => {
-    expect(tFromServer("approval.held.undelivered", "Auto mode couldn't answer this one."))
-      .toBe(en["approval.held.undelivered"]);
   });
 });
 

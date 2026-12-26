@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { codexConfigMcp, codexConfigMcpServerNames, codexConfigRunsServer, mcpServerNamesInToml, mountedMcpServerName } from "./codex-mcp-names.ts";
+import { codexConfigMcp, codexConfigRunsServer, mcpServerNamesInToml, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { force: true, recursive: true }); });
@@ -33,7 +33,7 @@ trust_level = "trusted"
   });
 });
 
-describe("codexConfigMcpServerNames", () => {
+describe("the MCP servers in Codex's own config", () => {
   it("reads config.toml from CODEX_HOME, falling back to ~/.codex, and tolerates a missing file", () => {
     const home = mkdtempSync(join(tmpdir(), "tako-codex-names-"));
     dirs.push(home);
@@ -42,9 +42,9 @@ describe("codexConfigMcpServerNames", () => {
     const codexHome = join(home, "elsewhere");
     mkdirSync(codexHome);
     writeFileSync(join(codexHome, "config.toml"), '[mcp_servers.explicit]\nurl = "https://b.test"\n');
-    expect([...codexConfigMcpServerNames({ HOME: home })]).toEqual(["home_one"]);
-    expect([...codexConfigMcpServerNames({ HOME: home, CODEX_HOME: codexHome })]).toEqual(["explicit"]);
-    expect(codexConfigMcpServerNames({ HOME: home, CODEX_HOME: join(home, "missing") }).size).toBe(0);
+    expect([...codexConfigMcp({ HOME: home }).names]).toEqual(["home_one"]);
+    expect([...codexConfigMcp({ HOME: home, CODEX_HOME: codexHome }).names]).toEqual(["explicit"]);
+    expect(codexConfigMcp({ HOME: home, CODEX_HOME: join(home, "missing") }).names.size).toBe(0);
   });
 });
 

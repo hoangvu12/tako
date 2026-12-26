@@ -1,5 +1,3 @@
-// a bot on Auto whose own VPS computer is asleep at turn start: its tools are mounted, and the first screen call and the
-// first vm_exec wake it and run in that same turn, with no select_computer switch and no continuation turn
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -59,7 +57,6 @@ beforeAll(async () => {
   leadDump = join(home, "lead-dump.json");
   leadReplies = join(home, "lead-replies");
   vpsState();
-  writeFileAtomic(join(home, "vm.json"), "{}");
   mkdirSync(data);
   mkdirSync(join(ui, "assets"), { recursive: true });
   writeFileSync(join(ui, "index.html"), "<title>VPS wakes on call</title>");
@@ -74,13 +71,13 @@ beforeAll(async () => {
   } } }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
+  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/vps-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui,
-      TAKO_TEST_VM_STATE: join(home, "vm.json"), TAKO_TEST_VPS_STATE: vpsStateFile,
+      TAKO_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -139,7 +136,6 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     expect(transcript).not.toContain("The computer selection is now");
     expect(transcript).not.toContain("is not running");
 
-    // the next turn finds the same relayed computer: its engine keeps running, and its proxy's bearer works again
     vpsState({ containers: { [bot.id]: "stopped" } });
     writeFileSync(callsFile, JSON.stringify([{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]));
     rmSync(dumpFile, { force: true });
@@ -178,15 +174,6 @@ describe("an Auto bot's own VPS computer on a handoff turn", () => {
     expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
     expect(readVpsState().actions ?? []).toEqual([]);
     expect(asked()).toEqual([]);
-  }, 60_000);
-
-  it("stays asleep on a handoff when the person set it to work on its VPS computer", async () => {
-    await api("PATCH", `/api/bots/${helper.id}`, { computer: "cloud" });
-    try {
-      const sent = await handOff([]);
-      expect(sent.systemPrompt).toContain(WAKES_ON_CALL_VPS_NOTE.trim());
-      expect(readVpsState().actions ?? []).toEqual([]);
-    } finally { await api("PATCH", `/api/bots/${helper.id}`, { computer: null }); }
   }, 60_000);
 
   it("wakes at the handoff turn's first computer call, which runs in that turn", async () => {

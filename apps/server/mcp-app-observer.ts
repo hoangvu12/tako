@@ -1,11 +1,8 @@
-// What Tako's MCP plumbing sees of an MCP App. Only the innermost Tako component on a server's path (the gate,
-// the remote proxy or the Chat Completions client) observes it, so a call is reported once. A report never
-// delays or alters what is relayed to the engine. This module runs inside spawned proxies: it imports
-// nothing heavy.
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
 import { APP_EXTENSION_KEY, APP_MIME } from "../../packages/shared/app.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 export const APP_ONLY_REFUSAL = "This tool belongs to an app view.";
 export const APP_REPORT_MAX_BYTES = 900 * 1024;
@@ -23,13 +20,9 @@ export interface AppMount {
 }
 
 type Json = Record<string, unknown>;
-function isRecord(value: unknown): value is Json {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 const SERVER_NAME = /^[a-z][a-z0-9_-]{0,31}$/;
 
-/** Present but unreadable throws: a mount told to observe never silently stops observing. */
 export function parseAppMount(raw: string | undefined): AppMount | undefined {
   if (raw === undefined) return undefined;
   let value: unknown;
@@ -71,9 +64,18 @@ export function modelVisible(tool: unknown): boolean {
   return toolVisibility(tool).includes("model");
 }
 
-export function withoutAppOnlyTools<T>(result: T): T {
-  if (!isRecord(result) || !Array.isArray(result.tools) || result.tools.every(modelVisible)) return result;
-  return { ...result, tools: result.tools.filter(modelVisible) } as T;
+export function requestKey(id: unknown): string | undefined {
+  return typeof id === "string" || (typeof id === "number" && Number.isFinite(id)) ? `${typeof id}:${id}` : undefined;
+}
+
+export function keepModelVisible(tools: unknown[], appOnly: Set<string>): unknown[] {
+  for (const tool of tools) {
+    const name = (tool as { name?: unknown } | null)?.name;
+    if (typeof name !== "string") continue;
+    if (modelVisible(tool)) appOnly.delete(name);
+    else appOnly.add(name);
+  }
+  return tools.filter(modelVisible);
 }
 
 export function withUiExtension(params: unknown): Json {
@@ -99,7 +101,6 @@ export interface McpAppReport {
   definition: AppToolDefinitionReport;
   call: { arguments: Record<string, unknown>; toolUseId?: string };
   result: { content: unknown[]; structuredContent?: unknown; _meta?: Record<string, unknown>; isError?: boolean };
-  /** set when structuredContent was dropped to fit */
   oversized?: true;
 }
 
@@ -207,7 +208,6 @@ export class AppObserver {
     return tool !== undefined && !modelVisible(tool);
   }
 
-  /** Built now, from the result as the server sent it, before anything trims it. */
   returned(params: unknown, result: unknown): void {
     try {
       if (!isRecord(params) || typeof params.name !== "string" || !isRecord(result) || !Array.isArray(result.content)) return;
@@ -234,7 +234,6 @@ export class AppObserver {
       this.inFlight.add(sent);
       void sent.finally(() => this.inFlight.delete(sent));
     } catch (error) {
-      // An observer never breaks the relay.
       this.log(`could not report a call: ${String(error)}`);
     }
   }

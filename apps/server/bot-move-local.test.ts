@@ -18,7 +18,6 @@ function newHome() {
   return home;
 }
 
-/** Records every file opened and every folder listed. */
 function machineAt(home: string, env: Record<string, string> = {}): SetupMachine & { opened: string[]; listed: string[] } {
   const real = thisMachine();
   const opened: string[] = [];
@@ -67,17 +66,12 @@ describe("OpenClaw", () => {
     const [molty, scout] = app.bots;
     expect(molty).toMatchObject({ name: "Molty", title: "space lobster", description: "warm, a little dry" });
     expect(molty!.instructions).toContain("Have opinions.");
-    // AGENTS.md is still OpenClaw's template, and daily logs are history: neither is kept as memory
     expect(Object.keys(molty!.memoryFiles!).sort()).toEqual(["MEMORY.md", "memory/openclaw-setup.md", "memory/openclaw-tools.md"]);
-    // what it knew about the person is for About me, only the fields filled in; the rest of USER.md and the daily
-    // logs go to the bot's engine to condense
     expect(molty!.userFacts).toEqual(["Name: Sam", "Timezone: Europe/Lisbon"]);
     expect(molty!.distill!.join("\n")).toContain("Prefers short answers.");
     expect(molty!.distill!.join("\n")).toContain("Booked the dentist");
-    // its picture, from its own folder; Scout's points out of its folder and is left
     expect(molty!.avatar).toEqual({ mime: "image/png", data: PNG.toString("base64") });
     expect(scout!.avatar).toBeUndefined();
-    // the gateway's tools go with the main agent, a remote one with its address, a local one by name; no header or env value
     expect(molty!.apps).toEqual([
       { name: "linear", mcpUrl: "https://mcp.linear.app/mcp", transport: "", headerNames: ["Authorization"] },
       { name: "files", mcpUrl: "", transport: "stdio", headerNames: [] },
@@ -97,7 +91,6 @@ describe("OpenClaw", () => {
     expect(scout!.skills.map((skill) => skill.name)).toEqual(["sources", "weather"]);
     expect(scout!.routines[0]).toMatchObject({ name: "News sweep", paused: true, schedule: { type: "interval", everyMinutes: 60, anchorAt: NOW } });
 
-    // logins, keys, sessions and transcripts are never opened or listed, and nothing in the folder changes
     for (const secret of secrets) expect(machine.opened).not.toContain(secret);
     expect(machine.listed.some((path) => /credentials|sessions|agents[\\/]main/.test(path))).toBe(false);
     expect(JSON.stringify(look)).not.toContain(SENTINEL);
@@ -110,7 +103,6 @@ describe("OpenClaw", () => {
     const look = lookForBots(machineAt(home), { now: NOW });
     expect(look.apps).toHaveLength(1);
     const bots = look.apps[0]!.bots;
-    // named by its persona's own heading, since IDENTITY.md was never filled in
     expect(bots.map((bot) => bot.name)).toEqual(["Nova"]);
     const [nova] = bots;
     expect(nova!.instructions).toContain("You are Nova");
@@ -190,7 +182,6 @@ describe("Hermes Agent", () => {
       ["Standup", "30 13 * * 1-5", "Asia/Kolkata", false, ["standup"]], ["Ping", "", "", true, []],
     ]);
     expect(hermes!.routines[1]!.schedule).toEqual({ type: "interval", everyMinutes: 30, anchorAt: NOW });
-    // where a job sent its results, by app: the chat id stays there
     expect(hermes!.routines[0]!.details).toBe("sent to Telegram");
     expect(hermes!.apps).toEqual([
       { name: "github", mcpUrl: "", transport: "stdio", headerNames: [] },
@@ -245,6 +236,16 @@ describe("Claude Code's and Gemini CLI's own agents", () => {
   });
 });
 
+it("keeps a USER.md of plain sentences, without the lines of OpenClaw's template", () => {
+  const home = newHome();
+  const put = putter(home);
+  put(".openclaw/openclaw.json", "{}");
+  put(".openclaw/workspace/SOUL.md", "You are Claw.\n");
+  put(".openclaw/workspace/USER.md", "# USER.md - About Your Human\n\n_Learn about the person you're helping._\n\n- **Name:**\n\nSam likes short answers.\n\n---\n\nThe more you know, the better you can help. But remember: you're learning about a person.\n");
+  const [claw] = lookForBots(machineAt(home), { now: NOW }).apps[0]!.bots;
+  expect(claw!.distill).toEqual(["About me, from OpenClaw's USER.md:\nSam likes short answers."]);
+});
+
 it("answers nothing on a computer with none of these apps", () => {
   expect(lookForBots(machineAt(newHome())).apps).toEqual([]);
 });
@@ -252,6 +253,40 @@ it("answers nothing on a computer with none of these apps", () => {
 describe("chat apps that move along", () => {
   const TG = "7000001:AAH" + "x".repeat(32);
   const DC = `${"M".repeat(26)}.Gabcde.${"z".repeat(38)}`;
+
+  it("keeps who may message a Hermes bot whose token is in config.yaml", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".hermes/.env", "TELEGRAM_ALLOWED_USERS=501, 502\n");
+    put(".hermes/config.yaml", `telegram:\n  token: "${TG}"\n`);
+    expect(channelLinks(machineAt(home), `hermes:${join(home, ".hermes")}`)).toEqual([{ platform: "telegram", token: TG, allowed: ["501", "502"] }]);
+  });
+
+  it("leaves out a chat app that was switched off there", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { botToken: TG }, discord: { enabled: false, token: DC } } }));
+    put(".hermes/.env", `DISCORD_BOT_TOKEN=${DC}\n`);
+    put(".hermes/config.yaml", `telegram:\n  token: "${TG}"\ndiscord:\n  enabled: false\n`);
+    for (const ref of [`openclaw:${join(home, ".openclaw")}`, `hermes:${join(home, ".hermes")}`]) expect(channelLinks(machineAt(home), ref).map((link) => link.platform), ref).toEqual(["telegram"]);
+  });
+
+  it("leaves out an OpenClaw chat app whose accounts are all switched off, also with a token in .env", () => {
+    const home = newHome();
+    const put = putter(home);
+    put(".openclaw/.env", `TELEGRAM_BOT_TOKEN=${TG}\nDISCORD_BOT_TOKEN=${DC}\n`);
+    put(".openclaw/openclaw.json", JSON.stringify({ channels: { telegram: { accounts: { home: { enabled: false, botToken: TG }, work: { enabled: false } } }, discord: { accounts: { main: {} } } } }));
+    expect(channelLinks(machineAt(home), `openclaw:${join(home, ".openclaw")}`).map((link) => link.platform)).toEqual(["discord"]);
+  });
+
+  it("reads OpenClaw's settings from the place OPENCLAW_CONFIG_PATH names, as the look does", () => {
+    const home = newHome();
+    const put = putter(home);
+    put("elsewhere/claw.json", JSON.stringify({ channels: { telegram: { botToken: TG } } }));
+    put(".openclaw/workspace/SOUL.md", "You are Claw.\n");
+    const machine = { ...machineAt(home), env: { OPENCLAW_CONFIG_PATH: join(home, "elsewhere/claw.json") } };
+    expect(channelLinks(machine, `openclaw:${join(home, ".openclaw")}`)).toEqual([{ platform: "telegram", token: TG, allowed: [] }]);
+  });
 
   it("marks the bot without reading a token, and only the carry reads its Telegram and Discord bots", () => {
     const home = newHome();
@@ -274,6 +309,6 @@ describe("chat apps that move along", () => {
     expect(channelLinks(machine, "hermes:relative/path")).toEqual([]);
     expect(channelLinks(machine, `shell:${home}`)).toEqual([]);
     const setup = look.apps.find((app) => app.source === "openclaw")!.bots[0]!.memoryFiles!["memory/openclaw-setup.md"]!;
-    expect(setup).toContain("Telegram and Discord came along");
+    expect(setup).toContain("Telegram and Discord answer here only once connected to this bot in Tako.");
   });
 });

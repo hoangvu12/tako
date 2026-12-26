@@ -60,12 +60,24 @@ export const API_ANSWERS = answers(
     GET /api/bots/[\w-]+/computer-use
     GET /api/computer-use/([\w-]+)(?:/bots/([\w-]+))?
     PUT /api/computer-use/([\w-]+)(?:/bots/([\w-]+))?`)],
-  [person({ spot: "call-button" }, "a call needs the person's microphone"), ["POST /api/live/session"]],
+  [person({ spot: "call-button" }, "a call needs the person's microphone"), [
+    "POST /api/voice/call/start",
+    String.raw`GET /api/voice/call/([\w-]{1,120})/sound`,
+  ]],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["GET /api/voice/dictation"]],
+  [person({ place: "voice" }, "a key the person types"), [String.raw`POST /api/voice/services/([\w-]+)/check`]],
+  [person({ place: "voice" }, "it makes, picks or removes an agent in the person's own ElevenLabs account"), each(`
+    GET /api/voice/elevenlabs/agents
+    GET /api/voice/elevenlabs/agent
+    PUT /api/voice/elevenlabs/agent
+    DELETE /api/voice/elevenlabs/agent
+    DELETE /api/voice/elevenlabs/tako-agent`)],
+  [person({ spot: "call-button" }, "what was said on a call is for people only, never for a bot"), [String.raw`GET /api/voice/call/([\w-]{1,120})/words`]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(String.raw`
-    GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps/[\w-]+)/websockify
-    GET /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps/[\w-]+)(/websockify|/direct)?
+    GET /api/desktop-viewer/vps/[\w-]+/websockify
+    GET /api/desktop-viewer/(vps/[\w-]+)(/websockify|/direct)?
     GET /api/desktop-viewer/transport
-    POST /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps/[\w-]+)(/websockify|/direct)?
+    POST /api/desktop-viewer/(vps/[\w-]+)(/websockify|/direct)?
     POST /api/desktop-viewer/transport`)],
   [no("signing in or out the browser, app or phone it is sent from"), each(String.raw`
     GET /api/auth/session
@@ -81,7 +93,7 @@ export const API_ANSWERS = answers(
     GET /api/mobile/device
     GET /api/mobile/push
     GET /api/mobile/routes
-    POST /api/live/device-revoked
+    POST /api/voice/device-revoked
     POST /api/mobile/device
     PUT /api/mobile/activity
     PUT /api/mobile/activity-start
@@ -109,7 +121,6 @@ export const API_ANSWERS = answers(
     POST /api/cloud-send/chats/
     POST /api/cloud-send/chats/attachment/([^/]+)
     POST /api/cloud-send/chats/attachments
-    POST /api/cloud-send/chats/owner
     POST /api/cloud-send/chats/settings
     POST /api/cloud-send/chats/verify
     POST /api/cloud-send/files
@@ -119,8 +130,7 @@ export const API_ANSWERS = answers(
     GET /api/connector-sync
     GET /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
     POST /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
-    PUT /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
-    POST /api/computer/egress/agent`)],
+    PUT /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?`)],
   [no("the last step of an app's sign-in, in the browser page it opened"), each(String.raw`
     GET /api/app-tokens/callback
     GET /api/connectors/sign-in-page/([\w-]{43})
@@ -135,17 +145,12 @@ export const API_ANSWERS = answers(
     GET /api/health
     GET /api/page-files/${"${token}"}/
     GET /api/seal-key
-    GET /api/site-icon
     GET /api/threads/([\w-]+)/events
     GET /api/threads/([\w-]+)/messages/([\w-]+)/app
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request
     POST /api/bots/([\w-]+)/apps/([\w-]+)/(rpc|context)
     POST /api/bots/([\w-]+)/computer-use/picture
-    POST /api/threads/([\w-]+)/messages/([\w-]+)/app
-    GET /api/team-map`)],
-  [no("reads a data card's rows; it changes nothing"), each(String.raw`
-    GET /api/bots/([\w-]+)/data(?:/(.+))?
-    POST /api/bots/([\w-]+)/data(?:/(.+))?`)],
+    POST /api/threads/([\w-]+)/messages/([\w-]+)/app`)],
   [action("backup.make"), each(String.raw`
     GET /api/chat-backup/([\w-]+)
     GET /api/workspace-backup/download/([\w-]+)
@@ -161,15 +166,13 @@ export const API_ANSWERS = answers(
     POST /api/bots/([\w-]+)/intro`)],
   [no("the app, while the person types, dictates or sends"), each(String.raw`
     POST /api/bots/([\w-]+)/ui-input
-    POST /api/stop-line
     POST /api/tts/transcribe
     POST /api/voice/clean
     POST /api/voice/local/transcribe`)],
   [no("the app, when the person opens a run or the list of runs"), ["POST /api/routine-runs/seen-all", String.raw`POST /api/routine-runs/([\w-]+)/seen`]],
   [no("the updater on the server, not a person"), each(String.raw`
     GET /api/updates/busy
-    POST /api/updates/busy
-    POST /api/updates/compose/host`)],
+    POST /api/updates/busy`)],
   [no("another service's address, called by the server"), each(String.raw`
     ANY /api/opencode/run
     ANY /api/v1/key
@@ -241,6 +244,5 @@ export const OTHER_ANSWERS = answers(
     ^/\.well-known/tako/domain-check/([a-f0-9]{64})$ in index.ts
     /health in webhook-ingress.ts`)],
   [no("part of a link being checked, not an address of this server"), each(`
-    / in mobile/link.ts
-    / in team-library.ts`)],
+    / in mobile/link.ts`)],
 );

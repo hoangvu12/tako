@@ -123,7 +123,7 @@ function FileRow({ reference, age }: { reference: LibraryItems["shared"][number]
   const usable = file.private || file.linked;
   if (!usable) {
     return (
-      <div data-panel-row="file" title={t("attach.legacyFile", { name: file.name })} className={cn(rowCls, "opacity-60")}>
+      <div data-selectable="" data-panel-row="file" title={t("attach.legacyFile", { name: file.name })} className={cn(rowCls, "opacity-60")}>
         <RowBody lead={<FileKindIcon name={file.name} />} name={file.name} age={age} />
       </div>
     );
@@ -201,7 +201,7 @@ function useLibraryEntries(bot: Bot): Entry[] {
       key: `changed:${path}`,
       at: changedAt.get(path),
       render: (age) => (
-        <div data-panel-row="changed" title={t("computer.files.notSharedHint")} className={rowCls}>
+        <div data-selectable="" data-panel-row="changed" title={t("computer.files.notSharedHint")} className={rowCls}>
           <RowBody lead={<FileKindIcon name={fileName(path)} />} name={fileName(path)} age={age} />
         </div>
       ),

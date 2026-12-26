@@ -12,7 +12,6 @@ import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { useBehindWelcome, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { AmbientPublisher } from "@/ambient/AmbientPublisher";
 import { MacEmptyMain, useMacEmptyPrompt } from "@/components/MacEmptyMain";
 import { PlaceSetupHost } from "@/components/PlaceSetupHost";
@@ -29,13 +28,10 @@ import { usePhoneViewport } from "@/lib/phone-viewport";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { startKeptValues } from "@/lib/kept-values";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
-import {
-  KeyboardShortcutsModal, preloadScreens, SettingsModal,
-} from "@/components/lazy-screens";
+import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/components/desktop-screens";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
-import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useInboxLoader } from "@/state/inbox";
 import { needsYouVersion } from "@/lib/needs-you-version";
@@ -69,7 +65,6 @@ import { AppEmptyMain } from "@/components/AppEmptyMain";
 import { BootCover } from "@/components/BootCover";
 import { t } from "@/lib/i18n";
 import { BOOT_COVER_GRACE_MS, loadingLine, useElapsed, useLoadGaveUp, useWakingLine } from "@/lib/app-loading";
-import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { SESSION_ENDED_REASON, useSessionEnded } from "@/lib/session-ended";
 import { forgetMarkedPictures } from "@/lib/unsent-marks";
 import { PairPage } from "./pair/PairPage";
@@ -84,8 +79,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useEffect(startKeptValues, []);
   useDesktopOutbox();
   useInboxLoader(needsYouVersion(state.bots, state.notifications));
-  // A Switch AI pick lands once its stopped turn's chat is idle, wherever the person is by then.
-  useAiSwitchKeeper({ bots: state.bots, dispatch });
   useWarmChatImages(state.bots);
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
@@ -120,7 +113,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useExternalChatLinks(state, dispatch); useDesktopNotificationOpens(state, dispatch);
   useNotesReminder();
   useNotesFromDownloads();
-  usePresence(state, dispatch);
+  usePresence(state);
   useEffect(() => startDesktopPresence(), []);
   const [drawerOpen, setDrawerOpen] = useState(false);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));
@@ -245,7 +238,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const strips = <>
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-    <EgressFallbackNotice />
   </>;
   return (
     <div className="flex h-full flex-col">
@@ -272,7 +264,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         }}
       />
       <div data-canvas-stage className="relative flex min-w-0 flex-1">
-        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px" } as CSSProperties : undefined}>
+        <div className="contents" inert={sideCovers} style={sideOpen ? { "--caption-room": "0px", "--divider-room": "6px" } as CSSProperties : undefined}>
         {noEngines ? (
           <NoEngines />
         ) : bot ? (
@@ -334,7 +326,7 @@ function Application({ children }: { children?: ReactNode }) {
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />
         <IslandIntroHost />
-        {liveCallEnabled() && <LiveCallHost />}
+        <LiveCallHost />
         <AmbientPublisher />
         {children}
       </StoreProvider>

@@ -1,37 +1,26 @@
-// agent_browser_batch: a list of browser steps run in one tool call, each through the same tool code a single call uses.
 import { CHECKOUT_PAGE } from "../../../packages/shared/purchase.ts";
 import { couldFinishPurchaseOnUnreadCheckout } from "../purchase-gate.ts";
 import { BROWSER_CONTROL_REFUSAL, PersonHoldAnswer } from "../browser-refusals.ts";
 import { errorResult, type Content, type ToolResult } from "./shape.ts";
 
-/** The whole answer's text, so 200 steps cannot fill the conversation. */
 export const BATCH_TEXT_CHARS = 60_000;
 const ACTION_TEXT_CHARS = 2_000;
 const READ_TEXT_CHARS = 22_000;
-/** A step is not started with less than this left: it would only time out. */
 const STEP_FLOOR_MS = 1_000;
 
-/** What a batch needs of an engine: each step through that engine's own single-call path. */
 export interface StepRunner<Call> {
-  /** No step starts past this, and none starts with less than a second left. */
   readonly deadline: number;
   readonly limitMs: number;
-  /** One step as its engine's tool call, checked against that tool's schema. */
   parse(step: BatchStepOf): { ok: true; call: Call } | { ok: false; error: string };
   execute(call: Call, deadline: number): Promise<ToolResult>;
-  /** A thrown error as the step's answer; null for one the engine must handle itself. */
   failure(error: unknown): ToolResult | null;
   pageAddress(): Promise<ToolResult>;
-  /** The page's snapshot after a failure, or null when it cannot be read now. */
   pageAfter(): Promise<ToolResult | null>;
-  /** Throws once the call may no longer act; asked before each later step. */
   checkpoint?(): void;
 }
 
-/** A step as the bot wrote it: the tool's name without agent_browser_, and that tool's own arguments. */
 export type BatchStepOf = { do: string } & Record<string, unknown>;
 
-/** Steps whose answer is the page's content and so gets more room than an action's. */
 const READ_STEPS: ReadonlySet<string> = new Set(["read", "snapshot", "get_text"]);
 const STAYS_ON_PAGE: ReadonlySet<string> = new Set([...READ_STEPS, "screenshot", "fill", "type", "select", "check", "uncheck", "hover", "scroll"]);
 
@@ -109,7 +98,6 @@ export async function runSteps<Call>(steps: readonly BatchStepOf[], runner: Step
   return { isError: true, content: [lead, ...parts, ...await pageAfter(runner)] };
 }
 
-/** The page as the batch left it, so the next call can go on from its refs. */
 async function pageAfter(runner: StepRunner<unknown>): Promise<Content[]> {
   try {
     const snapshot = await runner.pageAfter();

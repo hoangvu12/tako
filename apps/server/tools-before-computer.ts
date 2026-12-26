@@ -28,7 +28,6 @@ export function connectedTools(bot: ToolsBot, sources: {
   return tools;
 }
 
-// a site goes by more than one name: a reader front end or an old domain is the same site
 const SITE_ALIASES: ReadonlyArray<{ asked: RegExp; names: RegExp }> = [
   { asked: /\b(?:x\.com|twitter(?:\.com)?|tweets?|nitter)\b/i, names: /(?:^|[^a-z0-9])(?:x|twitter|tweets?|nitter|xactions?)(?:$|[^a-z0-9])|x\.com|twitter\.com/i },
 ];
@@ -41,12 +40,11 @@ function siteMatchers(text: string): RegExp[] {
   for (const match of text.matchAll(DOMAIN)) {
     const labels = match[1]!.toLowerCase().split(".").filter((label) => label && !IGNORED_LABELS.has(label));
     const site = labels.at(-1);
-    if (site && site.length >= 3) out.push(new RegExp(`(?:^|[^a-z0-9])${site.replace(/[^a-z0-9-]/g, "")}(?:$|[^a-z0-9])`, "i"));
+    if (site && site.length >= 3) out.push(new RegExp(`(?:^|[^a-z0-9])${site}(?:$|[^a-z0-9])`, "i"));
   }
   return out;
 }
 
-/** The first connected tool that covers the site the person's message names, or null. */
 export function toolForTask(text: string, tools: readonly ConnectedTool[]): ConnectedTool | null {
   const matchers = siteMatchers(text);
   if (!matchers.length) return null;
@@ -55,7 +53,7 @@ export function toolForTask(text: string, tools: readonly ConnectedTool[]): Conn
 
 /** The person asked for a computer themselves, so nothing points them elsewhere. */
 export function asksForComputer(text: string): boolean {
-  return /\b(?:computer|vps|desktop|sandbox|local vm|vm|screen|cloud pc)\b/i.test(text);
+  return /\b(?:computer|vps|desktop|sandbox|vm|screen|cloud pc)\b/i.test(text);
 }
 
 export const TOOL_FIRST_STATUS = "use_tool_first";
@@ -69,7 +67,6 @@ export function createToolFirst() {
       const tool = toolForTask(ask, tools());
       if (!tool) return null;
       asked.set(threadId, generation);
-      if (asked.size > 500) asked.delete(asked.keys().next().value!);
       return { status: TOOL_FIRST_STATUS, tool: { kind: tool.kind, name: tool.name },
         message: `No computer was started. Your ${tool.kind} ${tool.name} covers this site: use it for this request. Call select_computer again only if it cannot do the job.` };
     },

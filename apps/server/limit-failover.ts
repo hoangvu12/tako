@@ -8,6 +8,7 @@ import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { writeFileAtomic } from "./atomic.ts";
 import type { InstanceConfig } from "./contracts.ts";
 import { appLine, type AppLine } from "./host/app-line.ts";
+import { intlLocale } from "./language.ts";
 import { serverLine } from "./server-lines.ts";
 import { hostTimeZone } from "./turn-clock.ts";
 
@@ -22,7 +23,7 @@ type Engine = { instanceId: string; driverKind: string };
 export function limitBackupAllowed(from: Engine, to: Engine, toConfig?: Pick<InstanceConfig, "environment" | "access">): boolean {
   if (to.instanceId === from.instanceId) return false;
   if (to.driverKind !== from.driverKind || !SUBSCRIPTION_DRIVERS.has(from.driverKind)) return true;
-  return billsEachUse(toConfig);
+  return toConfig?.access === "api" || PAY_PER_USE_KEYS.some((key) => Boolean(toConfig?.environment?.[key]?.trim()));
 }
 
 /** An engine instance that bills each use (a pay-per-use key, as its access or in its environment) instead of drawing on
@@ -31,18 +32,18 @@ export function billsEachUse(config?: Pick<InstanceConfig, "environment" | "acce
   return config?.access === "api" || PAY_PER_USE_KEYS.some((key) => Boolean(config?.environment?.[key]?.trim()));
 }
 
-export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now()): string {
+export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now(), language?: string): string {
   try {
     const sameDay = new Date(at).toDateString() === new Date(now).toDateString();
-    return new Date(at).toLocaleString("en-US", { ...(sameDay ? {} : { weekday: "short" }), hour: "numeric", minute: "2-digit", timeZone });
+    const weekdayIsUnclear = at - now > 6 * 24 * 60 * 60_000;
+    return new Date(at).toLocaleString(intlLocale(language), { ...(sameDay ? {} : { weekday: "short" }), ...(weekdayIsUnclear ? { month: "short", day: "numeric" } : {}), hour: "numeric", minute: "2-digit", timeZone });
   } catch {
     return new Date(at).toISOString().slice(11, 16) + " UTC";
   }
 }
 
-/** "Claude hit its limit until 3:40 PM, Codex is answering." */
 export function failoverLine(from: string, to: string, resetsAt: number | undefined, language?: string): string {
-  return resetsAt ? serverLine(language, "server.limitHold.carriedOn", { engine: from, backup: to, time: resetClock(resetsAt) })
+  return resetsAt ? serverLine(language, "server.limitHold.carriedOn", { engine: from, backup: to, time: resetClock(resetsAt, undefined, undefined, language) })
     : serverLine(language, "server.limitHold.carriedOnNoTime", { engine: from, backup: to });
 }
 
@@ -51,7 +52,6 @@ export function backLine(engine: string, why?: "signed-out"): AppLine {
     : `${engine}'s limit has reset, so this conversation is back on ${engine}.`);
 }
 
-/** "Claude is signed out, so Codex took over." */
 export function signedOutLine(from: string, to: string): string {
   return `${from} is signed out, so ${to} took over.`;
 }
@@ -65,7 +65,7 @@ export interface LimitFailover {
   resetsAt: number | null;
   at: number;
   /** `from` was signed out, not limited: the conversation goes back once it is signed in again. "provider": `from`'s
-   * provider failed a turn before it did anything; it goes back at `resetsAt`, the end of that model's hold. */
+   * provider failed a turn before it did anything; it goes back on the next turn. */
   why?: "signed-out" | "provider";
 }
 
@@ -83,7 +83,6 @@ export interface LimitFailoverDeps {
   threadModel: (botId: string, threadId: string) => ModelSelection | null;
   /** Switches the thread back; false when that is not allowed now (a busy thread, a permission change). */
   switchBack: (failover: LimitFailover) => boolean;
-  /** One plain line in the conversation. */
   note: (threadId: string, line: AppLine) => void;
   engineName: (engine: string) => string;
 }

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -82,7 +81,7 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-ac
     writeFileSync(join(this.dataDir, "config.json"), JSON.stringify({
       features: { smartSetupChoices: false, llmThreadTitles: false },
       instances: {
-        ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
+        ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi", "grok", "kimi", "droid", "antigravity", "opencodeGo"].map((id) => [id, { driver: "not-a-real-driver" }])),
         claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: claude } },
         heldAcp: { driver: "customAcp", displayName: "Held ACP", config: { cli: acp } },
       },
@@ -266,8 +265,7 @@ describe.skipIf(process.platform === "win32")("two threads wanting one bot's bro
   }, 90_000);
 });
 
-// one relay stands in for the admin's retired desktop provider proxy; a picture stands in for the desktop.
-describe("two threads of a bot on the team's shared computer", () => {
+describe("two threads of a bot on the shared computer", () => {
   let f: Fixture;
   let vps: Awaited<ReturnType<typeof createTeamVpsFixture>> | undefined;
   afterEach(async () => {
@@ -279,16 +277,11 @@ describe("two threads of a bot on the team's shared computer", () => {
   it("both run from the start, and only the one that reaches for the screen second waits, saying so", async () => {
     vps = await createTeamVpsFixture({ screens: true });
     f = new Fixture();
-    f.extraConfig = { vps: { sshAlias: "fixture-vps" } };
+    f.extraConfig = { vps: { sshAlias: "fixture-vps", mode: "shared" } };
     f.extraEnv = { TAKO_COMPUTER_CALL_WAIT_MS: "500", TAKO_EXTRA_PATH: vps.localVm.binDir, CONTAINER_HOST: vps.localVm.host, CONTAINER_SSHKEY: vps.localVm.sshKey };
     await f.start();
-    const requestId = randomUUID();
-    const made = await f.api("POST", "/api/team-computers", { requestId, name: "Ops desktop", acknowledgeCost: true });
-    expect(made.status, JSON.stringify(made.body)).toBe(201);
     const { botId, threads } = await botWithThreads(f, CLAUDE, 2);
-    expect((await f.api("PATCH", `/api/bots/${botId}`, { section: "Ops" })).status).toBe(200);
-    const assigned = await f.api("PATCH", `/api/team-computers/${requestId}`, { section: "Ops", acknowledgeSharedAccess: true });
-    expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
+    for (const threadId of threads) expect((await f.api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
 
     await send(f, botId, threads[0]!, "First job");
     await send(f, botId, threads[1]!, "Second job");

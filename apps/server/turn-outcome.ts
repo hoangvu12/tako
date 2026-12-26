@@ -3,8 +3,10 @@ import { isOutboundTool } from "../../packages/shared/outbound.ts";
 import { actionWordsWithoutAppName, usedActionName, usedAppAction } from "../../packages/shared/own-apps.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { buildTurnDigest, digestTools } from "./digest.ts";
+import { unwrappedCommand } from "./drivers/codex-commands.ts";
 import { stopCause } from "./drivers/engine-errors.ts";
 import { turnActed } from "./drivers/provider-failover.ts";
+import { oneLine } from "./host/text-clip.ts";
 import type { TurnEvidence } from "./runtime/types.ts";
 import type { Message } from "./store.ts";
 
@@ -16,10 +18,8 @@ export interface TurnStop {
   turnId?: string;
   cause?: string;
   error?: string;
-  /** The engine's own flags on that error (a setup or credit refusal, a stall, a usage limit and its reset). */
   flags?: Pick<RuntimeError, "setup" | "stalled" | "limitResetsAt" | "limit">;
   handoffPath?: string;
-  /** The turn wrote words of its reply, ran a tool or asked something. */
   acted?: boolean;
 }
 
@@ -60,7 +60,6 @@ export class TurnStops {
     return stop && (!turnId || !stop.turnId || stop.turnId === turnId) ? stop : undefined;
   }
 
-  /** The turn's own last error, else the provider's stop reason in words; undefined for a turn that did not fail. */
   failureCause(event: { threadId: string; turnId?: string; ok: boolean; stopReason?: string | null }): string | undefined {
     if (event.ok) return undefined;
     return this.read(event.threadId, event.turnId)?.error ?? stopCause(event.stopReason);
@@ -78,7 +77,7 @@ export function stoppedTurnOutcome(input: {
   turnId?: string;
   said?: string;
 }): string {
-  const parts = [sentence(clip(input.reason, REASON_CHARS))];
+  const parts = [sentence(oneLine(input.reason, REASON_CHARS))];
   if (input.turnId) {
     const digest = buildTurnDigest({
       turnId: input.turnId, botId: "", threadId: "", at: 0, durationMs: 0,
@@ -93,13 +92,47 @@ export function stoppedTurnOutcome(input: {
 }
 
 const SHELL_TOOL = /^(?:mcp__[\w-]+?__)?(?:bash|shell|exec|run_command|execute_command|run_shell_command|run_terminal_cmd|terminal)$/i;
-const GIT_OUTWARD = /\bgit\s+(commit|push)\b/g;
+const GIT_OUTWARD = /\bgit\s+(?:-[Cc]\s+\S+\s+)*(commit|push)\b/g;
 const MONEY_OUTWARD = /\b(pay|payment|charge|refund|transfer)\b/gi;
+const SHELL_PIECE = /[ \t]+|[\d&]?>(?:&\d| ?\/dev\/null)(?=[\s;|&]|$)|((?:'[^']*'|"(?:[^"\\$`]|\\[^\n]|\$(?=["|)\s]))*"|\\[^\n]|[^\s'"\\$`<>()|&;#{}])+)|(&&|\|\|?|[;\n])/gy;
+const QUOTING = /'([^']*)'|"((?:\\[^\n]|[^"\\])*)"|\\(.)/g;
+const READERS = new Set(["cat", "grep", "ls", "head", "tail", "wc", "diff", "cd", "pwd", "echo"]);
+const GIT_READERS = new Set(["log", "show", "diff", "status", "blame", "ls-files"]);
+const FIND_TEST = /^-(?:i?name|i?path|type|maxdepth|mindepth|not|o|or|a|and|size|mtime|newer|print0?)$/;
+const PRINTED_LINES = /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/;
 const ERROR_CHARS = 200;
 const ERRORS_KEPT = 3;
 
 const toolRows = (rows: readonly Message[]) =>
   rows.filter((row) => row.role === "bot" && row.kind === "activity" && row.tool !== undefined);
+
+function shellCommand(tool: NonNullable<Message["tool"]>): string {
+  try {
+    const { command } = JSON.parse(tool.input ?? "") as { command?: unknown };
+    if (typeof command === "string") return unwrappedCommand(command);
+  } catch {}
+  return unwrappedCommand(tool.input ?? tool.summary ?? "");
+}
+
+function plainCommands(script: string): string[][] | null {
+  const commands: string[][] = [[]];
+  let read = 0;
+  for (const match of script.matchAll(SHELL_PIECE)) {
+    read += match[0].length;
+    if (match[2]) commands.push([]);
+    else if (match[1]) commands.at(-1)!.push(match[1].replace(QUOTING, (_, single?: string, double?: string, escaped?: string) => single ?? double ?? escaped ?? ""));
+  }
+  return read === script.length ? commands : null;
+}
+
+function onlyReads([name, ...args]: string[]): boolean {
+  if (name === undefined || READERS.has(name)) return true;
+  const options = args.filter((arg) => arg.startsWith("-"));
+  if (name === "rg") return !options.some((option) => /^--(?:pre|hostname-bin)/.test(option));
+  if (name === "find") return options.every((option) => FIND_TEST.test(option));
+  if (name === "sed") return args[0] === "-n" && options.length === 1 && PRINTED_LINES.test(args[1] ?? "");
+  return name === "git" && GIT_READERS.has(args[0] ?? "") && !options.some((option) => /^--(?:ou|ext)/.test(option));
+}
 
 /** The one outward-action classifier: the restart policy uses it so a cut turn that already acted never reruns. */
 export function outwardActions(rows: readonly Message[]): string[] {
@@ -114,7 +147,8 @@ export function outwardActions(rows: readonly Message[]): string[] {
     if (!SHELL_TOOL.test(tool.name)) continue;
     const command = [tool.input, tool.summary].filter((text): text is string => typeof text === "string").join("\n");
     for (const git of command.matchAll(GIT_OUTWARD)) add(`git ${git[1]}`);
-    for (const money of command.matchAll(MONEY_OUTWARD)) add(money[1]!.toLowerCase());
+    const ran = shellCommand(tool);
+    if (!plainCommands(ran)?.every(onlyReads)) for (const money of ran.matchAll(MONEY_OUTWARD)) add(money[1]!.toLowerCase());
   }
   return labels;
 }
@@ -124,16 +158,11 @@ export function turnEvidence(rows: readonly Message[]): TurnEvidence {
   const errors = tools.filter((row) => row.tool!.ok === false).map((row) => {
     const tool = row.tool!;
     const output = tool.itemId && typeof tool.output === "string" ? tool.output.split("\n").find((line) => line.trim()) : undefined;
-    return clip(output ? `${tool.name}: ${output}` : tool.name, ERROR_CHARS);
+    return oneLine(output ? `${tool.name}: ${output}` : tool.name, ERROR_CHARS);
   }).slice(-ERRORS_KEPT);
   const okToolCalls = tools.filter((row) => row.tool!.ok !== false && row.tool!.itemId !== undefined).length;
   const outward = outwardActions(rows);
   return { toolCalls: tools.filter((row) => row.tool!.itemId !== undefined).length, okToolCalls, errors, ...(outward.length ? { outward } : {}) };
-}
-
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
 function sentence(text: string): string {
@@ -145,18 +174,16 @@ const PROGRESS_STEPS = 15;
 const STEP_DETAIL_CHARS = 100;
 const LAST_WORDS_CHARS = 300;
 
-/** What a turn a restart cut had already done, as lines for the turn that continues it: each tool step in order with how
- * it ended, then the last words it wrote. */
 export function cutTurnProgress(rows: readonly Message[]): string[] {
   const steps = toolRows(rows).filter((row) => row.tool!.itemId !== undefined).map((row) => {
     const tool = row.tool!;
     const detail = [tool.summary, tool.input].find((text): text is string => typeof text === "string" && text.trim() !== "");
     const state = tool.ok === false ? "failed" : tool.ok === true ? "done" : "cut off, may not have finished";
-    return `${tool.label ?? tool.name}${detail ? ` (${clip(detail, STEP_DETAIL_CHARS)})` : ""}: ${state}`;
+    return `${tool.label ?? tool.name}${detail ? ` (${oneLine(detail, STEP_DETAIL_CHARS)})` : ""}: ${state}`;
   });
   const shown = steps.slice(-PROGRESS_STEPS);
   const lines = steps.length > shown.length ? [`${steps.length - shown.length} earlier steps`, ...shown] : shown;
   const said = rows.findLast((row) => row.role === "bot" && row.kind === "text" && typeof row.text === "string" && row.text.trim() !== "");
-  if (said?.text) lines.push(`its last words: "${clip(said.text, LAST_WORDS_CHARS)}"`);
+  if (said?.text) lines.push(`its last words: "${oneLine(said.text, LAST_WORDS_CHARS)}"`);
   return lines;
 }

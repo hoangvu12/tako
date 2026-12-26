@@ -6,21 +6,19 @@ import { BotAvatar } from "./Avatar";
 import { ChildThreads, type SwitcherMenu } from "./ChildThreads";
 import { Card } from "./ListRows";
 import { MENU_LABEL } from "./menu-recipe";
-import { useOpenDm } from "./right-side/use-open-dm";
 import { stampClock, threadUpdatedLabel, useRelativeNow } from "./SidebarThreadRow";
 
 const FACE = 16;
 
 function BotDmRow({ bot, dm, now, menu }: { bot: Bot; dm: BotDm; now: number; menu?: SwitcherMenu }) {
-  const { state } = useStore();
-  const openDm = useOpenDm();
+  const { state, dispatch } = useStore();
   const peer = state.bots.find((candidate) => candidate.id === dm.withBot.botId);
   return (
     <>
       <div data-bot-dm={dm.withBot.botId} className="flex min-h-[34px] items-center rounded-[10px] hover:bg-ink/[0.06] has-[:focus-visible]:bg-ink/[0.06]">
         <button type="button" role={menu ? "menuitem" : undefined}
           onClick={() => {
-            openDm({ botId: bot.id, withBotId: dm.withBot.botId });
+            dispatch({ type: "openDm", botId: bot.id, withBotId: dm.withBot.botId });
             menu?.onOpened();
           }}
           className="flex min-h-[34px] min-w-0 flex-1 items-center gap-2 rounded-[10px] py-1 ps-2 pe-1 text-left text-[13px] leading-[18px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus touch:min-h-11">

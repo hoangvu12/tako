@@ -1,6 +1,3 @@
-// Credential env names and the strippers that keep them out of child processes. Lives apart from
-// config.ts so the lists can grow (one name per engine) without that file growing with them.
-
 /** Workspace credential env names; spawned engine CLIs must never inherit them. */
 export const WORKSPACE_CREDENTIAL_ENV = [
   "XAI_API_KEY",
@@ -24,7 +21,7 @@ export const WORKSPACE_CREDENTIAL_ENV = [
   "TAKO_DEEPGRAM_API_KEY",
   "TAKO_CARTESIA_API_KEY",
   "TAKO_ASSEMBLYAI_API_KEY",
-  "TAKO_OPENAI_LIVE_KEY", "TAKO_TREG_KEY",
+  "TAKO_TREG_KEY",
   "COMPOSIO_API_KEY",
   "TAKO_COMPOSIO_BROKER_TOKEN",
   "TAKO_CLOUD_CONNECTED_APPS_GRANT",
@@ -32,7 +29,6 @@ export const WORKSPACE_CREDENTIAL_ENV = [
   "TAKO_BROWSER_CONNECTION", "TAKO_USER_DATA",
 ] as const;
 
-/** Operator secrets only this process reads, plus every `TAKO_CLOUD_` var (the underscore leaves out TAKO_CLOUDFLARED_PATH). */
 export const CONTROL_PLANE_ENV = ["TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"] as const;
 export const CONTROL_PLANE_ENV_PREFIX = "TAKO_CLOUD_";
 

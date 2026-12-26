@@ -7,7 +7,6 @@ let enabled = true;
 const listeners = new Set<() => void>();
 const lastAt = new Map<HapticKind, number>();
 
-/** Every moment the phone answers with a tap, and the tap it plays. Scrolling, typing and passing taps play nothing. */
 export const HAPTICS = {
   openChat: "light",
   back: "light",
@@ -26,7 +25,6 @@ export const HAPTICS = {
   error: "error",
 } as const satisfies Record<string, HapticKind>;
 export type HapticAction = keyof typeof HAPTICS;
-/** The shared components ask the phone bridge for a tap by its kind. */
 export const KIND_ACTION: Record<HapticKind, HapticAction> = { light: "tap", soft: "reply", medium: "hold", selection: "pick", error: "error", success: "success" };
 
 export async function installHaptics(next: MobilePlatform): Promise<void> {
@@ -35,7 +33,6 @@ export async function installHaptics(next: MobilePlatform): Promise<void> {
   for (const listener of listeners) listener();
 }
 
-/** One tap of the device's taptic engine. Repeats of one kind inside 40 ms collapse: a burst of frames is one event. */
 export function haptic(action: HapticAction): void {
   if (!enabled || !platform) return;
   const kind = HAPTICS[action];

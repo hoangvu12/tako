@@ -185,7 +185,6 @@ describe("reviewed Chief team setup", () => {
     const h = harness();
     const card = h.propose([specialist("Mira", "Research"), { action: "update", botId: h.chief.id, fields: { chiefOfStaff: false } }], ["Research"]);
     expect(card.detail).toContain('Create sidebar sections: "Research"');
-    expect(card.detail).not.toContain("Authorize @Clive");
   });
   it("shows what stays owner-owned after creation on create cards, and keeps update cards lean", () => {
     const h = harness();
@@ -539,8 +538,8 @@ describe("team setup that applies on its own", () => {
 
   it("keeps shared-computer change guards and rechecks the grant before mutation", async () => {
     const h = harness(); h.autoApply.mockReturnValue("full-access");
-    h.validateChange.mockImplementation(() => { throw new TeamSetupError("Team computer is in use", 409); });
-    expect(await h.submit([{ action: "update", botId: h.peer.id, fields: { section: "Engineering" } }])).toMatchObject({ state: "cancelled", applied: false, result: { error: "Team computer is in use" } });
+    h.validateChange.mockImplementation(() => { throw new TeamSetupError("The shared computer is in use", 409); });
+    expect(await h.submit([{ action: "update", botId: h.peer.id, fields: { section: "Engineering" } }])).toMatchObject({ state: "cancelled", applied: false, result: { error: "The shared computer is in use" } });
     expect(h.validateChange).toHaveBeenCalledWith(h.peer, expect.objectContaining({ section: "Engineering" }), { botId: h.chief.id, threadId: h.chief.threadId });
     h.autoApply.mockReset().mockReturnValueOnce("level").mockReturnValue(null);
     expect(await h.submit([specialist("Mira", "Work")])).toMatchObject({ state: "cancelled", applied: false, result: { error: expect.stringContaining("on its own") } });
@@ -594,6 +593,24 @@ describe("team setup below Full access", () => {
     expect(h.store.bot(created.id)).toBeUndefined();
     expect(h.messages[0].card?.undone).toBe(true);
     expect(await undo(h, response.requestId)).toEqual({ claimed: true, state: "already_undone" });
+  });
+
+  it("finishes an Undo that stopped halfway because one bot could not be deleted", async () => {
+    const h = harness(); h.autoApply.mockReturnValue("level"); h.peer.title = "Analyst";
+    const response = await h.submit([specialist("Mira", "Work"), specialist("Noor", "Work"), { action: "update", botId: h.peer.id, fields: { title: "Lead" } }]);
+    const [first, second] = ["Mira", "Noor"].map((name) => h.store.bots.find((bot) => bot.name === name)!.id);
+    const deleteBot = h.deleteBot.getMockImplementation()!;
+    let busy = true;
+    h.deleteBot.mockImplementation(async (id: string, ...rest: any[]) => {
+      if (busy && id === second) throw new Error("Its computer is busy.");
+      return (deleteBot as any)(id, ...rest);
+    });
+    expect(await undo(h, response.requestId)).toMatchObject({ state: "invalid", error: "Its computer is busy." });
+    expect(h.store.bot(first!)).toBeUndefined();
+    busy = false;
+    expect(await undo(h, response.requestId)).toEqual({ claimed: true, state: "undone" });
+    expect(h.store.bot(second!)).toBeUndefined();
+    expect(h.peer.title).toBe("Analyst");
   });
 
   it("gives updated bots back what the card showed", async () => {

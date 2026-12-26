@@ -1,11 +1,11 @@
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffOptions, HandoffView, HostTurnResult, JobFromAway, LiveHandoffEdge, ConversationAddress } from "./coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
 import { composeChange, composeEnded, composeHelperResults, composeHelperToTell, composeOpen, composeOpenHelper, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { PARENT_NOT_ACTIVE, Runtime } from "./runtime/runtime.ts";
-import { importLegacyDelegations, importLegacyHandoffs, type LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import { checkOutput } from "./runtime/output-check.ts";
 import { NOT_ASKED_FOR_OUTPUT, OUTPUT_CORRECTIONS, OWED_OUTPUT_NOTE } from "./runtime/output.ts";
 import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
@@ -104,7 +104,6 @@ function announcingWrites(store: RuntimeStore, wrote: () => void): RuntimeStore 
     markDelivered: announced(store.markDelivered), prune: announced(store.prune) };
 }
 
-/** How often a request that joined another looks at it. */
 const JOIN_POLL_MS = 1_000;
 const JOINED_NOTE = "Another bot asked this a moment ago, so it was answered once, for both of you:";
 
@@ -112,21 +111,14 @@ export class RuntimeCoordinator implements Coordinator {
   private readonly host: CoordinatorHost;
   private readonly store: RuntimeStore;
   private readonly runtime: Runtime;
-  private readonly legacyFile: string | undefined;
-  private readonly legacyDir: string | undefined;
-  private readonly legacyThreads: LegacyThreadResolver | undefined;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
-  /** The person's stops, remembered: which bots' work on which request they stopped, and when. */
   private readonly stops: Array<{ at: number; request: string; bots: Set<string> }> = [];
   private opened = false;
   private prunedAt: number | undefined;
 
   constructor(options: CoordinatorOptions) {
     this.host = options.host;
-    this.legacyDir = options.dataDir === ":memory:" ? undefined : options.dataDir;
-    this.legacyFile = this.legacyDir === undefined ? undefined : join(this.legacyDir, "room-handoffs.json");
-    this.legacyThreads = options.legacyThreads;
     this.now = options.now ?? Date.now;
     this.log = options.log ?? ((line) => console.error("coordinator:", line));
     const store = openRuntimeStore(options.dataDir === ":memory:" ? ":memory:" : join(options.dataDir, "runtime.db"));
@@ -142,23 +134,6 @@ export class RuntimeCoordinator implements Coordinator {
   private ready(): void {
     if (this.opened) return;
     this.opened = true;
-    if (this.legacyFile) {
-      try {
-        const imported = importLegacyHandoffs(this.store, this.legacyFile, this.now());
-        if (imported) this.log(`imported ${imported} room-handoff rows from ${this.legacyFile}`);
-      } catch (error) {
-        this.log(`room-handoffs.json not imported: ${String(error)}`);
-      }
-    }
-    if (this.legacyDir) {
-      try {
-        const imported = importLegacyDelegations(this.store, this.legacyDir, this.now(),
-          { log: this.log, ...(this.legacyThreads ? { threads: this.legacyThreads } : {}) });
-        if (imported) this.log(`imported ${imported} delegation-ledger rows from ${this.legacyDir}`);
-      } catch (error) {
-        this.log(`delegations.json not imported: ${String(error)}`);
-      }
-    }
     this.runtime.open();
   }
 
@@ -242,6 +217,11 @@ export class RuntimeCoordinator implements Coordinator {
   change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean {
     this.ready();
     return this.runtime.change(id, change, inTurn);
+  }
+
+  changeNotRead(id: string, changeId: string): void {
+    this.ready();
+    this.runtime.changeNotRead(id, changeId);
   }
 
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string {
@@ -404,7 +384,7 @@ export class RuntimeCoordinator implements Coordinator {
     const end: EndResult = { ok: result.ok, text: result.text, ...(result.evidence ? { evidence: result.evidence } : {}),
       ...(cards ? { needsInput: { question: cards.question, cards: cards.ids } } : {}),
       ...(result.cap ? { continue: { note: result.cap.note, ...(result.cap.handoffPath ? { handoffPath: result.cap.handoffPath } : {}) } } : {}),
-      ...(result.stalled ? { stalled: true } : {}) };
+      ...(result.stalled ? { stalled: true } : {}), ...(result.hostError ? { hostError: true } : {}) };
     this.runtime.end(id, end);
   }
 
@@ -418,7 +398,6 @@ export class RuntimeCoordinator implements Coordinator {
     for (const n of this.live()) if (n.assignee.destination.threadId === threadId && n.cards?.includes(from)) this.runtime.followCard(n.id, from, to);
   }
 
-  /** Nothing can answer what this parked turn waits on any more. */
   releaseParked(id: string, reason: string): void {
     this.ready();
     if (this.store.get(id)?.status === "needs_input") this.runtime.cancel(id, reason);
@@ -557,11 +536,6 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.close();
   }
 
-  held(threadId: string, why: string): void {
-    this.ready();
-    for (const n of this.live()) if (n.status === "running" && n.assignee.destination.threadId === threadId) this.runtime.held(n.id, why);
-  }
-
   awaitingAnswer(threadId: string): boolean {
     this.ready();
     return this.parkedIn(threadId) !== undefined;
@@ -614,17 +588,20 @@ export class RuntimeCoordinator implements Coordinator {
     const working = input.helpers?.open ?? [], changed = (input.changes?.length ?? 0) > 0;
     const fromHelpers = composeHelperResults(a, names, input.helpers?.results ?? []);
     const news = [...(input.changes ?? []).map(change => composeChange(a, names, change)), ...(changed && working.length ? [working.map(composeHelperToTell).join("\n")] : []), ...(fromHelpers ? [fromHelpers] : [])];
+    const ended = settled.map(child => composeEnded(child, this.host.names(view(child), node)));
+    const questions = asked.map(child => composeQuestion(this.readable(child, node), this.host.names(view(child), node)));
+    const again = resumed && input.continuation ? `${continuationLine(input.continuation)}\n` : "";
     const body = resumed
-      ? composeResume(a, names,
-        [...(news.length ? [news.join("\n\n")] : []), ...settled.map(child => composeEnded(child, this.host.names(view(child), node)))],
-        asked.map(child => composeQuestion(this.readable(child, node), this.host.names(view(child), node))),
+      ? again + composeResume(a, names,
+        [...(news.length ? [news.join("\n\n")] : []), ...ended],
+        questions,
         [...awaited(this.store.children(a.id)).filter(child => !isTerminal(child) && !asked.some(one => one.id === child.id))
           .map(child => composeOpen(child, this.host.names(view(child), node))), ...(changed ? [] : working.map(composeOpenHelper))], changed && working.length > 0)
       : root
         ? composeRootTurn(a, { turn: input.turn === "resume" ? "first" : input.turn, restartNote: "", ...(input.answer !== undefined ? { answer: input.answer } : {}),
           ...(input.continuation ? { continuation: input.continuation } : {}) })
         : input.continuation ? `${continuationLine(input.continuation)}\n${input.envelope}` : input.envelope;
-    const alongside = resumed ? "" : news.map(one => `\n\n${one}`).join("");
+    const alongside = resumed ? "" : [...news, ...ended, ...questions].map(one => `\n\n${one}`).join("");
     const note = resumed || root ? body : envelopeNote(body);
     const evidence = (result: HostTurnResult) => result.evidence ? { evidence: result.evidence } : {};
     const result = await this.host.run(node, resumed, signal,
@@ -683,7 +660,7 @@ export class RuntimeCoordinator implements Coordinator {
     const at = rows.findIndex(o => o.id === a.id);
     return rows.slice(0, Math.max(at, 0))
       .filter(o => o.parentId !== undefined && o.parentId !== a.parentId && !o.redoOf && o.mode === a.mode
-        && o.level === a.level && o.doneWhen === a.doneWhen
+        && o.level === a.level && o.doneWhen === a.doneWhen && isDeepStrictEqual(o.folder, a.folder)
         && o.assignee.botId === a.assignee.botId
         && (o.status === "completed" || (!isTerminal(o) && o.assignee.destination.threadId !== a.assignee.destination.threadId))
         && sameRequest(o.brief, a.brief) && personSaid(o) === personSaid(a))
@@ -692,7 +669,6 @@ export class RuntimeCoordinator implements Coordinator {
 
   private async joinAnswer(a: Assignment, firstId: string, signal: AbortSignal): Promise<RunResult | undefined> {
     this.log(`${a.id} joins ${firstId}: the same request to ${a.assignee.botId}`);
-    // One listener for the whole wait, however long the first takes.
     const stopped = new Promise<void>(resolve => signal.addEventListener("abort", () => resolve(), { once: true }));
     for (;;) {
       if (signal.aborted) return { kind: "failed", outcome: "stopped", text: "" };

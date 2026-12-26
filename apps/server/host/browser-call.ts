@@ -5,6 +5,7 @@ import { landingSite, siteNotes, withSiteNotes } from "../browser-site-notes.ts"
 import { BROWSER_UPLOAD_TOOL } from "../browser-runtime.ts";
 import { BrowserUploadRefusal, eachUploadable, uploadableFiles } from "../browser-upload.ts";
 import { BROWSER_GUIDE_TOOL, browserGuide } from "../browser/guide.ts";
+import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
 import { withPasskeyNotice } from "../browser/passkey-notice.ts";
 import type { UploadInDevice } from "../browser/open-browser/device-uploads.ts";
 import { BATCH_TOOL } from "../browser/tools.ts";
@@ -23,9 +24,8 @@ import type { createBrowserSeats } from "./browser-seats.ts";
 import type { createBrowserHost } from "./browser.ts";
 import { maskHeld } from "./vault-placeholders.ts";
 
-export interface BrowserTurn extends TurnOwner { botId: string; depth: number; teamComputerId?: string; browserSession?: string }
+export interface BrowserTurn extends TurnOwner { botId: string; depth: number; sharedComputerId?: string; browserSession?: string }
 
-/** One request of the browser's tool server, as the engine's proxy sends it. */
 export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> } }
 
 type BrowserHost = Pick<ReturnType<typeof createBrowserHost>, "browserToolCall" | "browserIntegration" | "currentBrowserSession" | "uploadPaths">;
@@ -45,14 +45,13 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   botComputerControlSnapshot(botId: string, computerId?: string): { held: boolean };
   claimTurnResource(turn: TurnOwner, resource: string): boolean;
   noteVpsTurnActivity(turn: TurnOwner): void;
-  /** The person's computer this turn works on, whose open browser its calls go to. */
   device(turn: Turn): ComputerTarget | null;
   uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
   computerOfBrowser(turn: Turn): Promise<RunOnComputer | null>;
+  whyNoBrowser(turn: Turn): string | null;
   liveTurn(threadId: string): string | null;
   messageFileRootsForThread(botId: string, threadId: string): string[];
   attachmentNameInThread(threadId: string, path: string): string | null;
-  cloudGuestDriven(threadId: string): boolean;
   lockedThread(threadId: string): boolean;
   factLines(memoryId: string, needle: string, limit: number): string[];
 }
@@ -60,7 +59,7 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
 export function createBrowserCall<Turn extends BrowserTurn>({
   cfg, store, browserToolCall, browserIntegration, currentBrowserSession, uploadPaths, browserSeats, browserChat, browserLoops,
   withSecrets, requireActive, onVirtualComputer, wakeOrSayWhyNot, computerCallGate, computerResource, botComputerControlSnapshot, claimTurnResource, noteVpsTurnActivity, liveTurn,
-  device, uploadToDevice, computerOfBrowser, messageFileRootsForThread, attachmentNameInThread, cloudGuestDriven, lockedThread, factLines,
+  device, uploadToDevice, computerOfBrowser, whyNoBrowser, messageFileRootsForThread, attachmentNameInThread, lockedThread, factLines,
 }: BrowserCallDeps<Turn>) {
   const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
 
@@ -119,7 +118,11 @@ export function createBrowserCall<Turn extends BrowserTurn>({
       const waits = await browserSeats.take(turn, turn.browserSession, signal); requireActive(turn);
       if (waits) return refused(waits);
     }
-    const browser = await browserIntegration(bot.id, bot.browserProfile, { threadId: turn.threadId, generation: turn.generation }, { connect: frame.method === "tools/call" });
+    const calls = frame.method === "tools/call", owner = { threadId: turn.threadId, generation: turn.generation };
+    const own = await browserIntegration(bot.id, bot.browserProfile, owner, { connect: calls });
+    const nowhere = own ? null : whyNoBrowser(turn);
+    if (nowhere && calls) return { ...refused(nowhere), endsScript: true };
+    const browser = nowhere ? await browserIntegration(bot.id, bot.browserProfile, owner, { connect: false, listOnly: true }) : own;
     if (!browser && onVirtualComputer(turn)) throw Object.assign(new Error("The computer's browser can't be reached right now. Try again in a moment."), { status: 503 });
     if (!browser || browser.session !== turn.browserSession) throw Object.assign(new Error("this browser profile changed; start a new turn"), { status: 409 });
     let params = frame.params;
@@ -131,13 +134,13 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     const result = await browserToolCall(browser.session, browser.spec, frame.method, params, () => {
       requireActive(turn);
       const current = store.bot(bot.id);
-      if (!current || current.browser === false || current.computer === "off" || !browserToolsEnabled(cfg) ||
+      if (!current || !hasOwnBrowser(current) || !browserToolsEnabled(cfg) ||
           currentBrowserSession(current.id, current.browserProfile) !== browser.session) {
         throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
       }
       const resource = computerResource(turn, current);
       if (frame.method === "tools/call" && resource) {
-        const snapshot = botComputerControlSnapshot(bot.id, turn.teamComputerId);
+        const snapshot = botComputerControlSnapshot(bot.id, turn.sharedComputerId);
         if (snapshot.held || !claimTurnResource(turn, resource)) throw Object.assign(new Error("This computer is held by another person or turn; wait before browsing"), { status: 409 });
       }
       if (frame.method === "tools/call" && !claimTurnResource(turn, `browser:${browser.session}`)) {
@@ -155,7 +158,7 @@ export function createBrowserCall<Turn extends BrowserTurn>({
   return async function browserCall(internalCapability: Turn, frame: BrowserFrame, signal: AbortSignal): Promise<unknown> {
     const body = await withSecrets(internalCapability, frame);
     const bot = store.bot(internalCapability.botId);
-    if (!bot || bot.browser === false || bot.computer === "off" || !browserToolsEnabled(cfg)) {
+    if (!bot || !hasOwnBrowser(bot) || !browserToolsEnabled(cfg)) {
       throw Object.assign(new Error("browser tools are not enabled for this bot"), { status: 403 });
     }
     if (body?.method !== "tools/list" && body?.method !== "tools/call") throw Object.assign(new Error("unsupported browser method"), { status: 400 });
@@ -174,8 +177,8 @@ export function createBrowserCall<Turn extends BrowserTurn>({
     requireActive(internalCapability);
     if (name === "agent_browser_screenshot" || name === BATCH_TOOL) browserChat.screenshot(internalCapability.threadId, internalCapability.generation, result);
     const site = body.method === "tools/call" ? landingSite(name, args) : null;
-    // Security: notes are read for the capability's own bot only, and never into a guest's or a chat-app group's turn.
-    const notes = site && bot.memoryEnabled !== false && !cloudGuestDriven(internalCapability.threadId) && !lockedThread(internalCapability.threadId)
+    // Security: notes are read for the capability's own bot only, and never into a chat-app group's turn.
+    const notes = site && bot.memoryEnabled !== false && !lockedThread(internalCapability.threadId)
       ? siteNotes({ memoryIds: (id) => [id], lines: factLines }, internalCapability.botId, site) : null;
     const landed = withSiteNotes(result, notes);
     return maskHeld(body.method === "tools/call" && landed && typeof landed === "object" ? browserLoops.answer(internalCapability.threadId, name, args, landed) : landed);

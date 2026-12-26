@@ -1,4 +1,3 @@
-// Real server, fake Claude CLI, and an agent-browser stub that logs each command it gets and lists the daemons the test marks running.
 import { spawn, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,8 +19,6 @@ afterEach(async () => {
   for (const home of homes.splice(0)) await removeTempDir(home);
 });
 
-/** A home with the stub engine. A running daemon is a file in `running/`
- * plus the pid file agent-browser writes; `close` removes both. */
 function engineHome(config: Record<string, unknown> = {}) {
   const home = mkdtempSync(join(tmpdir(), "tako-browser-shutdown-"));
   homes.push(home);
@@ -43,7 +40,6 @@ function engineHome(config: Record<string, unknown> = {}) {
     instances: { claude: { driver: "claudeAgent", displayName: "Verification fixture", config: { cli: FAKE_CLI } } },
     ...config,
   }));
-  // Each start is a new daemon with a pid of its own, which no process has.
   let started = 0;
   const run = (session: string) => {
     writeFileSync(join(home, "running", session), "");
@@ -84,13 +80,12 @@ async function browserTurnThenQuit(config: Record<string, unknown> = {}, browser
   const fixture = engineHome(config);
   const { child, api } = await startServer(fixture.home, fixture.engine);
   const bot = (await api("POST", "/api/bots", { name: "Shutdown probe" })).body.bot;
-  expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true, ...(browserProfile ? { browserProfile } : {}) })).status).toBe(200);
+  expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: true, ...(browserProfile ? { browserProfile } : {}) })).status).toBe(200);
   expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Check the website." })).status).toBe(202);
   await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots
     .find((item: { id: string }) => item.id === bot.id)?.busy, { timeout: 20_000 }).toBe(false);
   const session = browserProfile ?? `bot-${bot.id}`;
   const turnCommands = fixture.commands();
-  // The bot's browser is open when the person quits.
   fixture.run(session);
   await beforeQuit?.(api, fixture);
   appendFileSync(fixture.log, "--- shutdown\n");

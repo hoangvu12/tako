@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
@@ -17,23 +17,12 @@ const savedSchema = z.object({
 });
 type Saved = z.infer<typeof savedSchema>;
 
-const oldRanks = z.record(z.string(), z.object({ rank: z.number() }));
-
 function load(dataDir: string): Saved {
-  let saved: Saved;
   try {
-    saved = savedSchema.parse(JSON.parse(readFileSync(join(dataDir, "index.json"), "utf8")));
+    return savedSchema.parse(JSON.parse(readFileSync(join(dataDir, "index.json"), "utf8")));
   } catch {
-    saved = savedSchema.parse({});
+    return savedSchema.parse({});
   }
-  const ranksFile = join(dataDir, "bot-order.json");
-  if (!saved.order && existsSync(ranksFile)) {
-    try {
-      const ranks = oldRanks.parse(JSON.parse(readFileSync(ranksFile, "utf8")));
-      saved.order = Object.keys(ranks).sort((a, b) => ranks[a]!.rank - ranks[b]!.rank || a.localeCompare(b));
-    } catch {}
-  }
-  return saved;
 }
 
 const firstById = <T extends { id: string }>(rows: T[]): T[] => {
@@ -70,8 +59,8 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
     sections: store.sections,
   }, link.hasLeft);
 
-  store.onChange((change) => { if (change.type === "sections" && deps.isHome()) bump(); });
-  link.onLeftChanged(() => { if (deps.isHome()) bump(); });
+  store.onChange((change) => { if (change.type === "sections") bump(); });
+  link.onLeftChanged(bump);
 
   const rowsOfBots = (rows: OwnRows, wanted: (botId: string) => boolean): OwnRows =>
     ({ bots: rows.bots.filter((bot) => wanted(bot.id)), threads: rows.threads.filter((thread) => !thread.hostedTask && wanted(thread.botId)) });
@@ -113,14 +102,14 @@ export function serveIndexOnHome(deps: { dataDir: string; link: DeviceLink; isHo
 
   link.handle(indexRead, async ({ after, waitMs }) => {
     homeOnly();
-    if (version <= after && waitMs > 0) {
+    if (version === after && waitMs > 0) {
       await new Promise<void>((resolve) => {
         const wake = () => { waiting.delete(wake); clearTimeout(timer); resolve(); };
         const timer = setTimeout(wake, waitMs);
         waiting.add(wake);
       });
     }
-    return view();
+    return version === after ? { unchanged: true as const } : view();
   });
 
   link.handle(indexOrder, async ({ botIds }) => {

@@ -1,9 +1,3 @@
-// One weekly allowance for the whole account, in dollars (allowance.json, 0600): Monday 12:00 AM to the next, on this
-// computer's clock. Set only by the person; none by default. One quiet app notice at 80% and one at 100%, never a line
-// in a chat: the amounts and the top two spenders live in Usage & Billing. At 100% the step in flight finishes and
-// what it went over is on us (never counted), new tasks and routine runs wait, the routines that will skip are listed,
-// and chat keeps working only in Saver mode, which is always the person's choice. Auto top-up is off by default and
-// needs a monthly ceiling. Nothing here applies while no allowance is set.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -45,7 +39,6 @@ const cents = (usd: number) => Math.round(usd * 100) / 100;
 const amount = (value: unknown, max = MAX_CAP_USD): number | null =>
   typeof value === "number" && Number.isFinite(value) && value > 0 && value <= max ? cents(value) : null;
 
-/** Monday 12:00 AM of this week, local time. */
 export function weekStartOf(at: number): number {
   const date = new Date(at);
   date.setHours(0, 0, 0, 0);
@@ -61,7 +54,6 @@ export function resetOf(weekStart: number): number {
 
 const monthOf = (at: number) => { const date = new Date(at); return date.getFullYear() * 12 + date.getMonth(); };
 
-/** "Monday 12:00 AM" and "in 2 days", in the person's language. */
 export function resetWords(resetAt: number, now: number, language?: string): { reset: string; left: string } {
   const lang = language ?? "en-US";
   let reset: string, left: string;
@@ -75,7 +67,6 @@ export function resetWords(resetAt: number, now: number, language?: string): { r
   return { reset, left };
 }
 
-/** The week's spenders by what they spent: each routine on its own, each bot's other work on its own. */
 export function topSpenders(entries: ReadonlyArray<Readonly<Entry>>, names: AllowanceDeps["names"], count = 2): AllowanceSpender[] {
   const groups = new Map<string, AllowanceSpender>();
   for (const entry of entries) {
@@ -130,7 +121,6 @@ export function createAllowance(deps: AllowanceDeps) {
     catch (error) { console.error(`allowance: could not save: ${error instanceof Error ? error.message : String(error)}`); }
   }
 
-  /** A new week starts clean: its own top-ups, notices, overrun and Saver mode. */
   function roll(): void {
     const week = weekStartOf(now());
     if (state.week === week) return;
@@ -142,9 +132,9 @@ export function createAllowance(deps: AllowanceDeps) {
 
   const limit = () => (state.weeklyUsd === undefined ? null : cents(state.weeklyUsd + state.extraUsd));
   const charged = (at: number) => deps.since(at).filter((entry) => !(entry.runId && deps.free?.(entry.runId)));
-  const spentTotal = () => state.weeklyUsd === undefined ? 0 : cents(charged(state.week).reduce((sum, entry) => sum + entry.usd, 0));
+  const spentTotal = () => state.weeklyUsd === undefined ? 0 : cents(charged(state.week).reduce((sum, entry) => sum + entry.usd, 0) - state.overrunUsd - state.saverUsd);
   const saverOn = () => state.saverUntil !== undefined && now() < state.saverUntil;
-  const monthUsd = () => { const month = monthOf(now()); return cents(state.topUps.filter((one) => monthOf(one.at) === month).reduce((sum, one) => sum + one.usd, 0)); };
+  const monthUsd = () => { const month = monthOf(now()); return cents(state.topUps.filter((one) => one.auto && monthOf(one.at) === month).reduce((sum, one) => sum + one.usd, 0)); };
 
   function levelOf(spent: number, cap: number | null): AllowanceReport["level"] {
     if (cap === null) return "off";
@@ -153,7 +143,6 @@ export function createAllowance(deps: AllowanceDeps) {
   }
 
   return {
-    /** After every booked turn, from apps/server/spend.ts's ledger. */
     booked(entry: Readonly<Entry>): void {
       roll();
       const cap = limit();
@@ -174,9 +163,8 @@ export function createAllowance(deps: AllowanceDeps) {
           if (spent < limit()!) return;
         }
         state.hitAt = now();
-        state.overrunUsd = Math.max(0, spent - limit()!);
+        state.overrunUsd += Math.max(0, spent - limit()!);
         delete state.dismissed;
-        save();
         state.notice = "over";
         return save();
       }
@@ -187,7 +175,6 @@ export function createAllowance(deps: AllowanceDeps) {
       }
     },
 
-    /** New work may not start: the allowance is set and used up. */
     over(): boolean {
       roll();
       const cap = limit();
@@ -195,12 +182,10 @@ export function createAllowance(deps: AllowanceDeps) {
     },
     saverOn(): boolean { roll(); return saverOn(); },
 
-    /** Why a routine run waits, or null. */
     held(language?: string): string | null {
       if (!this.over()) return null;
       return serverLine(language, "server.allowance.held", resetWords(resetOf(state.week), now(), language));
     },
-    /** Why a person's new task waits, or null; nothing while Saver mode is on. */
     refusal(language?: string): string | null {
       if (!this.over() || saverOn()) return null;
       return serverLine(language, "server.allowance.refused", resetWords(resetOf(state.week), now(), language));
@@ -213,7 +198,7 @@ export function createAllowance(deps: AllowanceDeps) {
         weeklyUsd: state.weeklyUsd ?? null,
         extraUsd: state.extraUsd,
         limitUsd: cap,
-        spentUsd: cap === null ? cents(spent) : cents(Math.min(spent, cap)),
+        spentUsd: cap === null ? spent : cents(Math.min(spent, cap)),
         overrunUsd: cents(state.overrunUsd),
         share: cap ? Math.min(1, spent / cap) : 0,
         level,
@@ -228,20 +213,18 @@ export function createAllowance(deps: AllowanceDeps) {
       };
     },
 
-    /** Null removes it. Setting one under this week's spend makes it used up at once, with no notice: the person just did it. */
     setWeekly(usd: number | null): void {
       roll();
       if (usd === null) delete state.weeklyUsd;
       else state.weeklyUsd = cents(usd);
       const cap = limit(), spent = spentTotal();
-      if (cap === null || spent < cap) { delete state.hitAt; state.overrunUsd = 0; }
+      if (cap === null || spent < cap) delete state.hitAt;
       else state.hitAt ??= now();
       if (cap === null || spent < cents(cap * NEAR_SHARE)) delete state.noticedNear;
       delete state.dismissed;
       save();
     },
 
-    /** Adds to this week only, at the price the person saw. */
     addForWeek(usd: number): void {
       roll();
       state.extraUsd = cents(state.extraUsd + usd);
@@ -263,7 +246,6 @@ export function createAllowance(deps: AllowanceDeps) {
       save();
     },
 
-    /** The app notice waiting to be shown once, or null; still due only while that level holds. */
     notice(): "near" | "over" | null {
       roll();
       const level = levelOf(spentTotal(), limit());
@@ -271,7 +253,6 @@ export function createAllowance(deps: AllowanceDeps) {
     },
     noticeSeen(): void { if (state.notice) { delete state.notice; save(); } },
 
-    /** "Leave it" or "Wait for Monday": this level's notice stays out of the way for the week. */
     dismiss(): void {
       const level = this.report().level;
       if (level === "near" || level === "over") { state.dismissed = level; save(); }
@@ -281,7 +262,6 @@ export function createAllowance(deps: AllowanceDeps) {
 
 export type Allowance = ReturnType<typeof createAllowance>;
 
-/** A request body's allowance change, or null when it is not one. */
 export function validWeekly(body: unknown): { usd: number | null } | null {
   const usd = (body as { usd?: unknown } | null)?.usd;
   if (usd === null) return { usd: null };

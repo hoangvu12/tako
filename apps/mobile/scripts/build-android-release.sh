@@ -30,13 +30,7 @@ elif [ -n "${ANDROID_UPLOAD_KEYSTORE_PATH:-}" ] && [ ! -f "$ANDROID_UPLOAD_KEYST
 fi
 
 cd "$repo"
-echo "== web bundle"
-pnpm --filter @tako/mobile build
-echo "== release gate"
-node apps/mobile/scripts/release-gate.mjs
-echo "== cap sync android"
-tako_google_services "$mobile"
-(cd "$mobile" && npx cap sync android)
+tako_android_web "$mobile"
 echo "== gradle bundleRelease"
 (cd "$mobile/android" && ./gradlew --no-daemon -q bundleRelease)
 

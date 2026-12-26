@@ -39,44 +39,15 @@ command without starting a turn.
   selected idle task, leaving other tasks unchanged.
 - `needs-user`, `failed`, and `stalled` are results, not successful settlement.
 
-## Surface gating: one place per turn
+## Use computer: all, one or off
 
-A turn mounts one place. An explicit Works on mounts only that computer, and
-web work happens in its own browser; Browser mounts only the built-in browser;
-Auto pins the conversation to whatever its first turn reached. A conversation
-pinned from the composer chip wins over the bot's Works on, except Off.
-
-```sh
-node --experimental-strip-types scripts/control-tako.ts launch
-pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
-curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
-  -H 'content-type: application/json' -d '{"computer":"cloud"}'
-pnpm control:tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
-pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-# pin this conversation to the browser, the way the composer chip does
-curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID/tasks/THREAD_ID" \
-  -H 'content-type: application/json' -d '{"surface":"browser"}'
-pnpm control:tako send --bot BOT_ID --text "compare shipping prices on two sites" --url http://127.0.0.1:PORT
-pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-```
-
-In `fake-claude-dump.json` the Cloud turn's `systemPrompt` must say everything
-on screen happens on the cloud computer, web pages included, carry the
-restate-first sentence, and hold no agent_browser paragraph; the pinned turn's
-prompt must name the built-in browser tab and no computer, and its `mcpConfig`
-must hold no computer server. The task in `GET /api/bots?messages=0` carries
-`surface: "browser"` after the pin and loses it after `{"surface": null}`.
-
-### Last exercised
-
-Not yet exercised against a live fixture. Covered by `apps/server/surface.test.ts`
-and the `pins where a conversation works` case in `apps/server/index.test.ts`.
-
-## Surface gating: Works on = Off
-
-Off withholds both surfaces. No other path may hand that bot the built-in
-browser, and the turn must tell the model it has no screen rather than leave
-it to narrate a browser it cannot call.
+A bot's Use computer setting is unset (all computers), `off`, or one
+computer's id. With all of them, a turn carries the computer and browser tools
+from its start, and they answer with the computers' names until the bot picks
+one with `select_computer`: a pick moves both there in the same turn. A bot
+limited to one computer is on it from the start, and the server refuses
+every other one. Off withholds both, and the turn must tell the model so rather
+than leave it to narrate a browser it cannot call.
 
 ```sh
 node --experimental-strip-types scripts/control-tako.ts launch
@@ -84,7 +55,7 @@ node --experimental-strip-types scripts/control-tako.ts launch
 pnpm control:tako new-bot --name Orbit --url http://127.0.0.1:PORT
 pnpm control:tako send --bot BOT_ID --text "list my calendar events" --url http://127.0.0.1:PORT
 pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
-# the fixture's own API sets the destination the Works on picker sets
+# the fixture's own API sets what the Use computer picker sets
 curl -s -X PATCH "http://127.0.0.1:PORT/api/bots/BOT_ID" \
   -H 'content-type: application/json' -d '{"computer":"off"}'
 pnpm control:tako send --bot BOT_ID --text "open a browser and check my calendar" --url http://127.0.0.1:PORT
@@ -93,9 +64,9 @@ pnpm control:tako wait --bot BOT_ID --timeout 40 --url http://127.0.0.1:PORT
 
 After each settled turn read `fake-claude-dump.json` in the fixture's printed
 `dataDir`: it holds the exact `systemPrompt` and `mcpConfig` that engine run
-received. The Auto turn must carry no Works-on sentence. The Off turn's prompt
-must say the setting is Off and that no computer and no built-in browser are
-mounted.
+received. The first turn's prompt names the computers to pick from, when there
+are any, and never says the setting is Off. The Off turn's prompt must say that
+Use computer is Off and that no computer and no built-in browser are mounted.
 
 Proving the browser server's own absence from `mcpConfig` needs a fixture with
 a real browser engine. The
@@ -104,8 +75,8 @@ dump above proves what the model was told, not what a native browser would do.
 ### Last exercised
 
 2026-09-12, isolated macOS fixture on port 21008. A bot on Auto settled with
-`mcpConfig` servers `agents` and `tako` and no Works-on sentence. The same bot
-patched to `computer: "off"` settled with the Works-on-Off sentence in its
+`mcpConfig` servers `agents` and `tako` and no Use-computer sentence. The same bot
+patched to `computer: "off"` settled with the Use-computer-Off sentence in its
 system prompt. The fixture and its
 temporary data directory were removed with Ctrl-C afterwards.
 
@@ -145,13 +116,11 @@ This does not prove resumption or cleanup of real provider sessions after a cras
 
 Every hand-off between bots is an assignment on the job runtime
 (docs/runtime-contract.md §9): `coordinate_bots` from a chat, a
-routine run, a webhook run, a goal run, a Cloud guest's turn or a standing
+routine run, a webhook run, a goal run, or a standing
 external runtime. There is no mailbox: a queued assignment is bounded by
 the runtime's queue clock (§6, 24 hours, `failed(expired)` and reported), its
 windows restart at boot, and nothing outside `apps/server/runtime/` holds hand-off
-state. The ledger the mailbox kept (`delegations.json`,
-`delegation-receipts.json`) is imported once at boot and renamed `*.migrated`
-(`apps/server/runtime/import-legacy.ts`). A routine run waiting on teammates is
+state. A routine run waiting on teammates is
 `waiting` while the runtime has outstanding assignments for its thread; the
 run's resume is a routine turn; a restart reruns a cut teammate turn once (§5)
 and keeps the run waiting instead of failing it. `assignment_status` reads an
@@ -159,7 +128,7 @@ assignment's status, outcome and result, or everything a conversation still
 waits on; it is read-only and refuses an id handed out in the same turn.
 
 ```sh
-pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/runtime/import-legacy.test.ts
+pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts
 pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "holds coordinated work behind a peer's approval"
 pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "unanswered|what became of each teammate approval"
 pnpm exec vp test run apps/server/comms.test.ts apps/server/thread-capacity-api.test.ts -t "free slot"
@@ -247,8 +216,8 @@ this POSIX group-based cancellation.
 
 ## Threads of one bot at the same time
 
-Different threads of one bot run at once. A saved `threads.maxConcurrentPerBot` sets how many. With none saved, a Cloud
-runs up to 16 and its memory gate decides; a machine without the gate runs one per 2 GB of memory, 3 to 16. The bot's main
+Different threads of one bot run at once. A saved `threads.maxConcurrentPerBot` sets how many. With none saved, a
+machine runs one per 2 GB of memory, 3 to 16. The bot's main
 chat always starts, and takes a slot. On a Starter Cloud a person's or routine's work runs one thread per bot whatever is
 saved; work a bot's own turn started goes through, so a turn can never wait on a child queued behind itself.
 `apps/server/parallel-threads.e2e.test.ts` holds a turn open in each thread with a gate only
@@ -259,5 +228,4 @@ engines. What stays one at a time, and what the person sees:
 - One bot's browser: a call from another thread waits, the row says who has it, and a holder quiet for a minute gives it
   to the waiter. The holder's next call is refused once, so nothing lands on a page it did not open.
 - One computer: a turn takes it at its first screen call, not when it starts, and keeps it until it ends.
-- Memory on a Linux Cloud: a turn that would run the machine out says "Waiting for memory", with what runs and what is ahead of it, and starts by itself. `TAKO_TEST_MEMORY_GATE=1` runs the gate in a fixture on any OS, on the memory `<data dir>/host-memory.json` says; `apps/server/memory-order.e2e.test.ts` shows whose turn goes next.
 - A Cloud that just woke: a hand-off starts at once. `TAKO_TEST_RESUME_CLOCK=1` lets a fixture move `Date.now()` on as a wake does, by writing milliseconds to `<data dir>/resume-clock-ms`; `apps/server/handoff-wake.e2e.test.ts` uses it.

@@ -1,12 +1,9 @@
-// session_search's whole-conversation calls as the bot reads them: the list of its chats and one chat a stretch at a time.
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { Json } from "./agents-client.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
-import { otherChatsNote } from "./other-chats-text.ts";
-
-const jsonRecord = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
+import { otherChatsNote, type Format } from "./other-chats-text.ts";
 
 type Api = ToolCallContext["client"]["api"];
-type Format = { when(at: unknown, dateOnly: boolean): string; speaker(hit: Json): string };
 type Caller = { botId: string; threadId: string };
 
 const word = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
@@ -21,7 +18,7 @@ export async function listChatsCall(api: Api, caller: Caller, format: Format, op
   if (typeof opts.bot === "string" && opts.bot.trim()) query.set("bot", opts.bot.trim());
   const r = await api(`/api/internal/session-search?${query.toString()}`);
   if (r.error) return { text: `Couldn't list conversations: ${String(r.error)}`, isError: true };
-  const chats = Array.isArray(r.chats) ? r.chats.filter(jsonRecord) : [];
+  const chats = Array.isArray(r.chats) ? r.chats.filter(isRecord) : [];
   const whose = typeof r.otherBot === "string" ? `@${r.otherBot}'s` : "Your";
   const asked = [opts.q && `about "${opts.q}"`, opts.since && `since ${opts.since}`, opts.until && `until ${opts.until}`].filter(Boolean).join(" ");
   if (!chats.length) return { text: `${whose} conversations: none ${asked || "with anything said in them yet"}.${opts.q ? " Try fewer or different words; every word must appear." : ""}` };
@@ -52,7 +49,7 @@ export async function readChatCall(api: Api, caller: Caller, format: Format, thr
     return { text: `Couldn't read conversation ${JSON.stringify(threadId.slice(0, 80))}: ${error instanceof Error ? error.message : String(error)}. Copy thread_id exactly from a session_search hit or chat.`, isError: true };
   }
   if (r.error) return { text: `Couldn't read that conversation: ${String(r.error)}`, isError: true };
-  const lines = Array.isArray(r.lines) ? r.lines.filter(jsonRecord) : [];
+  const lines = Array.isArray(r.lines) ? r.lines.filter(isRecord) : [];
   const total = Number(r.total) || 0;
   const first = Number(r.first) || 1;
   const title = typeof r.title === "string" && r.title ? `#${r.title}` : "an untitled chat";

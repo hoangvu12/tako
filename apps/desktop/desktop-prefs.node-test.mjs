@@ -1,54 +1,21 @@
 import assert from "node:assert/strict";
 import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { createDesktopPrefs, DESKTOP_NOTICES, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
-import { onboardingHints, WELCOME_VERSION } from "./onboarding-record.mjs";
+import { createDesktopPrefs, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
 
-const require = createRequire(import.meta.url);
-const environments = require("./environments.cjs");
-const localOrigin = require("./local-origin.cjs");
-
-const POPUP = "whats-new-2026-11", GROK = "grok-move-2026-11";
-const NOON = new Date(2026, 9, 16, 12).getTime();
 const LOCAL = "http://127.0.0.1:18799", CLOUD = "https://tako-u-1.fly.dev", VPS = "https://bots.example.test";
-
-test("What's new and the Grok Bot move are the notices a page can record; seen survives a restart; a broken record never stops the app", () => {
-  assert.deepEqual([...DESKTOP_NOTICES], [POPUP, GROK]);
-  let saved = null;
-  const writes = [];
-  const prefs = createDesktopPrefs({ read: () => saved, write: value => { writes.push(value); saved = structuredClone(value); } });
-  assert.deepEqual(prefs.seen(), []);
-  for (const id of ["other-notice", "__proto__", "", 42]) prefs.markSeen(id);
-  assert.equal(writes.length, 0, "nothing a page names outside the list is written");
-  prefs.markSeen(POPUP); prefs.markSeen(POPUP);
-  assert.deepEqual(prefs.seen(), [POPUP]); assert.equal(writes.length, 1);
-  prefs.markSeen(GROK);
-  assert.deepEqual(prefs.seen(), [POPUP, GROK]); assert.equal(writes.length, 2);
-  const restarted = createDesktopPrefs({ read: () => saved, write: value => { saved = value; } });
-  assert.deepEqual(restarted.seen(), [POPUP, GROK]);
-
-  const broken = createDesktopPrefs({ read: () => { throw new Error("unreadable"); }, write: () => { throw new Error("read-only disk"); } });
-  assert.deepEqual(broken.seen(), []);
-  broken.markSeen(POPUP);
-  assert.deepEqual(broken.seen(), [POPUP], "kept for this launch when the file cannot be written");
-  for (const record of ["nonsense", [POPUP], { seen: "all", shown: [] }, { seen: [POPUP, "<b>"], shown: { [POPUP]: "today" } }]) {
-    const prefs = createDesktopPrefs({ read: () => record, write: () => {} });
-    assert.ok(prefs.seen().every(id => id === POPUP), JSON.stringify(record));
-  }
-});
 
 test("a write reaches the disk before the new file takes the old one's name", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "desktop-prefs-"));
   try {
     const file = path.join(dir, "desktop-prefs.json"), order = [];
     const watched = { ...fs, fsyncSync: fd => { order.push("fsync"); fs.fsyncSync(fd); }, renameSync: (from, to) => { order.push("rename"); fs.renameSync(from, to); } };
-    jsonFile(file, watched).write({ seen: [] });
+    jsonFile(file, watched).write({ language: "en" });
     assert.deepEqual(order, ["fsync", "rename"]);
-    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { seen: [] });
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { language: "en" });
     assert.deepEqual(readdirSync(dir), ["desktop-prefs.json"]);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
@@ -57,50 +24,38 @@ test("a write that fails leaves the last whole record on disk", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "desktop-prefs-"));
   try {
     const file = path.join(dir, "desktop-prefs.json");
-    createDesktopPrefs(jsonFile(file)).markSeen(GROK);
-    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { seen: [GROK] });
+    createDesktopPrefs(jsonFile(file)).setLanguage("de");
+    assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { language: "de" });
     // As a full disk or a file-size limit does: the file is opened and emptied, then the write fails.
     const full = { ...fs, writeFileSync: target => { fs.writeFileSync(target, ""); throw Object.assign(new Error("file too large"), { code: "EFBIG" }); } };
     const launch = createDesktopPrefs({ ...jsonFile(file, full) });
-    launch.markSeen(POPUP);
-    assert.deepEqual(launch.seen(), [GROK, POPUP], "kept for this launch");
-    assert.throws(() => jsonFile(file, full).write({ seen: [] }), /file too large/);
+    launch.setLanguage("fr");
+    assert.equal(launch.language(), "fr", "kept for this launch");
+    assert.throws(() => jsonFile(file, full).write({ language: "" }), /file too large/);
     assert.deepEqual(readdirSync(dir), ["desktop-prefs.json"], "no temporary file is left behind");
     const next = createDesktopPrefs(jsonFile(file));
-    assert.deepEqual(next.seen(), [GROK], "the last whole record survives");
-    assert.deepEqual(createDesktopPrefs(jsonFile(path.join(dir, "missing.json"))).seen(), [], "no file yet");
+    assert.equal(next.language(), "de", "the last whole record survives");
+    assert.equal(createDesktopPrefs(jsonFile(path.join(dir, "missing.json"))).language(), null, "no file yet");
     const notepad = path.join(dir, "config.json");
-    fs.writeFileSync(notepad, `\uFEFF${JSON.stringify({ onboarding: { hintsSeen: [POPUP] } })}`);
-    assert.deepEqual(onboardingHints(jsonFile(notepad).read()), [POPUP], "a byte-order mark, as Notepad saves on Windows");
+    fs.writeFileSync(notepad, `\uFEFF${JSON.stringify({ language: "ja" })}`);
+    assert.deepEqual(jsonFile(notepad).read(), { language: "ja" }, "a byte-order mark, as Notepad saves on Windows");
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-const WELCOMED = { onboarding: { completedAt: "2026-10-01T09:00:00.000Z", version: WELCOME_VERSION, hintsSeen: [] } };
-function desktopMain({ page = event => event.page, config = () => WELCOMED, record = null } = {}) {
+function desktopMain({ page = event => event.page, record = null } = {}) {
   const handlers = new Map(), listeners = new Map(), told = [];
-  let saved = record, now = NOON;
+  let saved = record;
   registerDesktopPrefs({
     ipcMain: { handle: (channel, handler) => handlers.set(channel, handler), on: (channel, listener) => listeners.set(channel, listener) },
-    read: () => saved, write: value => { saved = structuredClone(value); }, page,
-    localConfig: () => config(),
+    prefs: createDesktopPrefs({ read: () => saved, write: value => { saved = structuredClone(value); } }), page,
     languageChanged: (language, sender) => told.push([language, sender]),
-    now: () => now,
     systemName: async () => "Ada Lovelace",
     loginName: () => "ada",
   });
   const ask = (channel, page, ...args) => handlers.get(channel)({ page, sender: `${page}-page` }, ...args);
   const answer = channel => page => { const event = { page }; listeners.get(channel)(event); return event.returnValue; };
-  return { ask, language: answer("desktop-language:read"), told, channels: [...handlers.keys()], saved: () => saved, later: ms => { now += ms; } };
+  return { ask, language: answer("desktop-language:read"), told, channels: [...handlers.keys()], saved: () => saved };
 }
-
-test("every page of this desktop's window reads and records the same notices; nothing else is answered", async () => {
-  const main = desktopMain();
-  assert.deepEqual(main.channels, ["desktop-notices:state", "desktop-notices:seen", "desktop-profile:system-name", "desktop-profile:login-name", "desktop-language:set"]);
-  for (const page of ["local", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [] });
-  await main.ask("desktop-notices:seen", "server", POPUP);
-  assert.deepEqual(await main.ask("desktop-notices:state", "local"), { seen: [POPUP] });
-  for (const channel of main.channels) assert.throws(() => main.ask(channel, null, POPUP), /only available in this app's window/, channel);
-});
 
 test("a first run's default name for the profile goes to this computer's own page only", async () => {
   const main = desktopMain();
@@ -108,28 +63,6 @@ test("a first run's default name for the profile goes to this computer's own pag
   for (const page of ["server"]) assert.throws(() => main.ask("desktop-profile:system-name", page), /only available in this app's window/, page);
   assert.equal(await main.ask("desktop-profile:login-name", "local"), "ada");
   for (const page of ["server"]) assert.throws(() => main.ask("desktop-profile:login-name", page), /only available in this app's window/, page);
-});
-
-test("This computer's own record counts on every page before its page loads on this build: an earlier close; any other hint does not", async () => {
-  const record = (onboarding) => () => ({ xai: { key: "" }, onboarding });
-  for (const [hint, seen] of [[POPUP, [POPUP]], ["onboarding-cloud-v1", []]]) {
-    const main = desktopMain({ config: record({ completedAt: "2026-10-01", version: 1, hintsSeen: ["tour-finished", hint] }) });
-    for (const page of ["local", "server"]) assert.deepEqual(await main.ask("desktop-notices:state", page), { seen }, `${hint} ${page}`);
-    assert.equal(main.saved(), null, "read, never written into this desktop's record");
-  }
-  assert.deepEqual(onboardingHints({ onboarding: { completedAt: "x", version: 2, hintsSeen: ["a", 1, null, "b"] } }), ["a", "b"]);
-});
-
-test("every desktop has What's new still to show, whatever This computer's welcome record says or lacks", async () => {
-  // An install from before the welcome kept a record, a welcome never finished, no config.json, or one main cannot read.
-  const records = [() => ({ onboarding: { completedAt: "", version: 0, hintsSeen: [] } }), () => ({ xai: {} }), () => null, () => "nonsense",
-    () => { throw new Error("ENOENT"); }, () => { throw new SyntaxError("Unexpected token"); }, () => ({ onboarding: { hintsSeen: POPUP } }), () => ({ onboarding: { hintsSeen: [{ id: POPUP }] } })];
-  for (const config of records) {
-    for (const page of ["local", "server"]) {
-      const main = desktopMain({ config }), name = `${String(config)} ${page}`;
-      assert.deepEqual(await main.ask("desktop-notices:state", page), { seen: [] }, name);
-    }
-  }
 });
 
 test("the app language picked on any page of the window is the one every page reads, and it outlives a restart", async () => {
@@ -178,20 +111,6 @@ function preload(origin, { activation = false, language = null } = {}) {
   return { bridge, invoked, synced, tell: (channel, ...args) => heard.get(channel)({}, ...args) };
 }
 
-test("the preload gives every page of the window the notices", async () => {
-  for (const origin of [CLOUD, VPS]) {
-    const page = preload(origin);
-    assert.equal(typeof page.bridge.desktopNotices.state, "function", origin);
-    await page.bridge.desktopNotices.state(); await page.bridge.desktopNotices.seen({ toString: () => POPUP });
-    assert.deepEqual(page.invoked, [["desktop-notices:state"], ["desktop-notices:seen", POPUP]]);
-    assert.deepEqual(Object.keys(page.bridge.desktopNotices), ["state", "seen", "shown"], "no page moves the window to this computer");
-  }
-  const local = preload(LOCAL, { activation: true });
-  assert.equal(typeof local.bridge.desktopNotices.state, "function");
-  const safe = PRELOAD.match(/const REMOTE_SAFE = new Set\(\[([^\]]*)\]\)/)[1];
-  assert.ok(safe.includes('"desktopNotices"'));
-});
-
 test("the preload gives every page of the window the app language this computer keeps", async () => {
   for (const origin of [LOCAL, CLOUD, VPS]) {
     const page = preload(origin, { language: "de" });
@@ -216,55 +135,6 @@ test("the preload gives every page of the window the app language this computer 
     assert.equal(page.bridge.desktopLanguage.choice(), "fr");
   }
   assert.equal(preload(VPS, { language: 7 }).bridge.desktopLanguage.choice(), null);
-  const safe = PRELOAD.match(/const REMOTE_SAFE = new Set\(\[([^\]]*)\]\)/)[1];
-  assert.ok(safe.includes('"desktopLanguage"'));
-});
-
-test("production wiring: main answers this computer's page and the active saved server's own page, and no other", async () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(main, /pickServerPort\(DESKTOP_PORTS\.filter\(/, "main tries the ports this module names, in order");
-  assert.deepEqual([...DESKTOP_PORTS], [8799, 18799, 28799]);
-  const start = main.indexOf("  desktopPrefs = createDesktopPrefs("), end = main.indexOf("\n", main.indexOf("page:", start));
-  assert.ok(start >= 0 && end > start, "main.mjs registers the desktop prefs");
-  let options = null;
-  const localFrame = { url: `${LOCAL}/` }, serverFrame = { url: `${VPS}/` };
-  const contents = { mainFrame: serverFrame };
-  const calls = [];
-  localOrigin.setLocalOrigin(LOCAL);
-  const sent = [], window = name => ({ isDestroyed: () => name === "closed", webContents: { send: (...message) => sent.push([name, ...message]) } });
-  const windows = [window("team"), window("home"), window("closed")];
-  let switched = async id => { calls.push(["switch", id]); }, loads = true;
-  const context = vm.createContext({
-    registerDesktopPrefs: value => { options = value; }, createDesktopPrefs: store => ({ store }), jsonFile: file => ({ read: () => file, write: () => {} }), ipcMain: {},
-    path: { join: (...parts) => parts.join("/") }, app: { getPath: () => "/user-data" }, desktopDataDir: () => "/home/.tako",
-    navigateMainWindow: async url => { calls.push(["navigate", url]); return loads; },
-    senderIsLocal: localOrigin.isLocalSender,
-    activePageOrigin: event => (environments.workspaceSenderAllowed(event, contents, { environments: [{ id: "vps", name: "VPS", origin: VPS }], activeId: "vps" }, LOCAL) ? VPS : null),
-    appWindows: () => windows, BrowserWindow: { getAllWindows: () => windows }, chromeRail: { send: (...told) => sent.push(["rail", ...told]) },
-    rendererOrigin: () => LOCAL,
-    serverReady: true, LOCAL_ID: "local", switchEnvironment: id => switched(id),
-    // main's own: a failed switch shows its dialog and resolves.
-    workspaceMenuAction: async action => { try { await action(); } catch { calls.push("dialog"); } },
-  });
-  vm.runInContext(main.slice(start, end), context);
-  assert.equal(options.prefs.store.read(), "/user-data/desktop-prefs.json");
-  assert.equal(options.localConfig(), "/home/.tako/config.json", "This computer's own workspace, whichever server the window shows");
-  assert.equal(options.page({ sender: { mainFrame: localFrame }, senderFrame: localFrame }), "local");
-  assert.equal(options.page({ sender: contents, senderFrame: serverFrame }), "server");
-  assert.equal(options.page({ sender: contents, senderFrame: { url: `${VPS}/` } }), null, "a frame inside the server's page");
-  assert.equal(options.page({ sender: {}, senderFrame: serverFrame }), null, "another window");
-  const evil = { url: "https://evil.example.test/" };
-  assert.equal(options.page({ sender: { mainFrame: evil }, senderFrame: evil }), null, "a page that is not the active server");
-  options.languageChanged("en", windows[0].webContents);
-  assert.deepEqual(sent, [["home", "desktop-language:changed", "en"], ["rail", "desktop-language:changed", "en"]], "every other open window hears the pick, and the window's rail");
-  const navigate = main.slice(main.indexOf("function navigateMainWindow(url) {"), main.indexOf("\n}\n", main.indexOf("function navigateMainWindow(url) {")) + 3);
-  const load = vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => false, mainWindow: { isDestroyed: () => false, loadURL: async url => { if (url.endsWith("fail")) throw new Error("ERR_CONNECTION_REFUSED"); } } });
-  assert.equal(await load(`${LOCAL}/ok`), true); assert.equal(await load(`${LOCAL}/fail`), false, "a failed load answers false, never throws");
-  assert.equal(await vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => false, mainWindow: null })(`${LOCAL}/`), false, "no window");
-  const held = [];
-  const early = vm.runInNewContext(`${navigate}; navigateMainWindow`, { servePlaceFrom: async () => {}, localPageNeedsServer: () => true,
-    openLocalPageWhenServed: async url => { held.push(url); return true; }, mainWindow: { isDestroyed: () => false, loadURL: async () => { throw new Error("loaded before the server was confirmed"); } } });
-  assert.equal(await early(`${LOCAL}/`), true); assert.deepEqual(held, [`${LOCAL}/`], "this computer's page waits until its server is confirmed, so it never opens unpaired");
 });
 
 test("the talk shortcut is off until turned on, with ⌃⌥Space as its key, and the choice survives a restart", () => {
@@ -293,13 +163,4 @@ test("each server keeps its own Quick asks chat; nothing malformed is read back"
   assert.equal(broken.quickAsksChat("a"), null);
   assert.equal(broken.quickAsksChat("b"), null);
   assert.deepEqual(broken.quickAsksChat("c"), { botId: "b", threadId: "t" });
-});
-
-test("registerDesktopPrefs works on the store main hands it", async () => {
-  const prefs = createDesktopPrefs({ read: () => null, write: () => {} });
-  const handlers = new Map();
-  registerDesktopPrefs({ prefs, ipcMain: { handle: (c, h) => handlers.set(c, h), on: () => {} }, read: () => null, write: () => {},
-    page: () => "local" });
-  await handlers.get("desktop-notices:seen")({}, POPUP);
-  assert.deepEqual(prefs.seen(), [POPUP]);
 });

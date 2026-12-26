@@ -36,7 +36,6 @@ describe("probe checks", () => {
     expect(changed.run?.prompt).toContain("[Records from example.com, a public web page");
     expect(changed.run?.prompt).toContain("hello world");
     expect(changed.run?.prompt).not.toContain("ignore()");
-    // while that run holds the change, checks read nothing
     expect(await h.probes.check(r, { manual: false })).toEqual({ held: true });
     h.probes.settled({ checkKey: changed.run!.key, status: "failed" } as RoutineRun);
     const again = await h.probes.check(r, { manual: false });

@@ -58,7 +58,6 @@ function writeFakeNpm(dir: string): void {
   chmodSync(join(dir, "npm"), 0o755);
 }
 
-/** A scratch data dir and a PATH holding only the stand-in npm. */
 function useFakeNpm() {
   const ctx = { scratch: "", binDir: "", base: "" };
   let originalPath: string | undefined;
@@ -167,8 +166,6 @@ describe.skipIf(process.platform === "win32")("installing with npm", () => {
     process.env.FAKE_NPM_MODE = "stubborn";
     const stopped = vi.spyOn(procs, "killCliTree");
     try {
-      // Enough headroom for the fixture's Node boot under load, so TERM
-      // arrives after the trap above is armed and only KILL can finish it.
       await expect(installNpmEngine("fake-engine", { baseDir: ctx.base, timeoutMs: 5000 })).rejects.toThrow("took too long and was stopped");
       expect(stopped.mock.calls[0]![0].signalCode).toBe("SIGKILL");
     } finally {

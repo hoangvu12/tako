@@ -21,7 +21,6 @@ android {
         // every Play upload needs a higher versionCode: TAKO_ANDROID_VERSION_CODE=2 scripts/build-android-release.sh
         versionCode((releaseValue('TAKO_ANDROID_VERSION_CODE') ?: '1') as int)
         versionName releaseValue('TAKO_ANDROID_VERSION_NAME') ?: "1.0"
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // the sideload apk carries phone cpus only (TAKO_ANDROID_ABIS=arm64-v8a,armeabi-v7a); the Play bundle keeps all
         def abis = releaseValue('TAKO_ANDROID_ABIS')
         if (abis) ndk { abiFilters(*abis.split(',')) }
@@ -30,6 +29,9 @@ android {
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    androidResources {
+        localeFilters += ['en', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'ko', 'pl', 'pt-rBR', 'ru', 'tr', 'uk', 'vi', 'zh-rCN', 'zh-rTW']
     }
     signingConfigs {
         if (uploadSigning) {
@@ -44,20 +46,20 @@ android {
     buildTypes {
         release {
             if (uploadSigning) signingConfig signingConfigs.upload
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }
 
 repositories {
     flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+        dirs '../capacitor-cordova-android-plugins/src/main/libs'
     }
 }
 
 dependencies {
-    implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
@@ -65,8 +67,6 @@ dependencies {
     // TakoMessagingService extends the push plugin's service; same version the plugin brings
     implementation "com.google.firebase:firebase-messaging:25.0.1"
     testImplementation "junit:junit:$junitVersion"
-    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
-    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
 }
 

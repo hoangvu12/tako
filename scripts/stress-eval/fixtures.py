@@ -1,5 +1,3 @@
-# Attachments the stress eval sends: a receipt photo, a whiteboard photo, a chart, an invoice and a CV as PDFs, and
-# three CSVs whose right answers the scenarios name. Deterministic; written to the folder given as the only argument.
 import csv, random, sys, os
 from PIL import Image, ImageDraw, ImageFont
 from reportlab.lib.pagesizes import A4
@@ -15,6 +13,21 @@ def font(size):
         except OSError:
             pass
     return ImageFont.load_default()
+
+def pdf_lines(name, lines, font="Helvetica", step=18):
+    c = canvas.Canvas(f"{out}/{name}", pagesize=A4)
+    y = 800
+    for line in lines:
+        c.setFont(font, 10)
+        c.drawString(40, y, line)
+        y -= step
+    c.save()
+
+def write_csv(name, header, rows):
+    with open(f"{out}/{name}", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(header)
+        w.writerows(rows)
 
 def receipt():
     img = Image.new("RGB", (520, 760), "white")
@@ -56,34 +69,22 @@ def chart():
     img.save(f"{out}/revenue-chart.png")
 
 def invoice():
-    c = canvas.Canvas(f"{out}/invoice-INV-2291.pdf", pagesize=A4)
     lines = ["BRIGHTPRINT STUDIO LLP", "Invoice INV-2291", "Date: 2026-11-04    Due: 2026-11-25", "Bill to: Kaveri Foods Pvt Ltd", "",
              "Item                                   Qty    Rate      Amount", "Product label design (3 SKUs)           3   12,000    36,000",
              "Packaging mockups                        1    8,500     8,500", "Print proofing                           2    2,250     4,500", "",
              "Subtotal                                                 49,000", "GST 18%                                                   8,820",
              "Total due (INR)                                          57,820", "", "Bank: HDFC  A/C 50200011122233  IFSC HDFC0001234",
              "Late fee 2% per month after due date."]
-    y = 800
-    for line in lines:
-        c.setFont("Courier", 10)
-        c.drawString(40, y, line)
-        y -= 20
-    c.save()
+    pdf_lines("invoice-INV-2291.pdf", lines, font="Courier", step=20)
 
 def cv():
-    c = canvas.Canvas(f"{out}/cv-meera-iyer.pdf", pagesize=A4)
     lines = ["Meera Iyer", "Customer Support Lead | Pune | meera.iyer@example.com", "",
              "Experience", "2022-2026  Support Team Lead, Zestly (SaaS, 40k customers): led 9 agents, CSAT 87% -> 94%,",
              "           cut first response time from 9h to 2h, set up Zendesk macros and a help centre.",
              "2019-2022  Senior Support Agent, PayNest: billing disputes, chargebacks, Hindi/English/Marathi support.",
              "2017-2019  Call centre agent, Teleperf.", "", "Skills: Zendesk, Intercom, Freshdesk, SQL basics, Looker dashboards, hiring and coaching.",
              "Education: B.Com, Savitribai Phule Pune University, 2017", "Notice period: 60 days. Expected CTC: 14 LPA."]
-    y = 800
-    for line in lines:
-        c.setFont("Helvetica", 10)
-        c.drawString(40, y, line)
-        y -= 18
-    c.save()
+    pdf_lines("cv-meera-iyer.pdf", lines)
 
 def sales():
     random.seed(7)
@@ -94,10 +95,7 @@ def sales():
         for _ in range(2):
             p, price = random.choice(products)
             rows.append([f"2026-10-{day:02d}", p, random.choice(regions), random.randint(1, 6), price])
-    with open(f"{out}/october-sales.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date", "product", "region", "qty", "unit_price_inr"])
-        w.writerows(rows)
+    write_csv("october-sales.csv", ["date", "product", "region", "qty", "unit_price_inr"], rows)
     by_product, by_region = {}, {}
     for r in rows:
         rev = r[3] * r[4]
@@ -110,10 +108,7 @@ def bank():
             ["2026-11-05", "WeWork", -18000.0], ["2026-11-06", "Google Workspace", -1380.0], ["2026-11-08", "Uber", -420.0],
             ["2026-11-09", "Client payment - Nimbus", 120000.0], ["2026-11-11", "Figma", -1250.0], ["2026-11-12", "Swiggy", -890.0],
             ["2026-11-14", "Freelancer - Rohan (design)", -25000.0], ["2026-11-15", "AWS", -1200.0], ["2026-11-18", "Uber", -510.0]]
-    with open(f"{out}/bank-november.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["date", "description", "amount_inr"])
-        w.writerows(rows)
+    write_csv("bank-november.csv", ["date", "description", "amount_inr"], rows)
     income = sum(r[2] for r in rows if r[2] > 0)
     spend = sum(-r[2] for r in rows if r[2] < 0)
     return {"income": income, "spend": spend, "net": income - spend}
@@ -125,19 +120,7 @@ def leads():
             ["Imran Sheikh", "QuickCart", "VP Ops", "inbound demo", "2026-11-19", "hot"],
             ["Sara Kim", "Lumen Labs", "CEO", "cold email reply", "2026-10-28", "warm"],
             ["Diego Alvarez", "Pampa Coffee", "Owner", "trade show", "2026-11-10", "warm"]]
-    with open(f"{out}/leads.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["name", "company", "title", "source", "last_contact", "status"])
-        w.writerows(rows)
-
-def pdf_lines(name, lines):
-    c = canvas.Canvas(f"{out}/{name}", pagesize=A4)
-    y = 800
-    for line in lines:
-        c.setFont("Helvetica", 10)
-        c.drawString(40, y, line)
-        y -= 18
-    c.save()
+    write_csv("leads.csv", ["name", "company", "title", "source", "last_contact", "status"], rows)
 
 def more_cvs():
     # the support lead screen: Meera is the strongest, Arjun has no team lead experience, Sana has lead experience but no SaaS
@@ -162,10 +145,7 @@ def inbox():
             ["2026-11-18 20:45", "sara@lumenlabs.ai", "Following up on the proposal", "Any update on pricing? Our board meets Thursday."],
             ["2026-11-18 09:30", "support@figma.com", "Your receipt", "Receipt for Figma Professional, $15."],
             ["2026-11-17 14:20", "mom", "Dinner Sunday?", "Are you coming for dinner on Sunday?"]]
-    with open(f"{out}/inbox-export.csv", "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["received", "from", "subject", "body"])
-        w.writerows(rows)
+    write_csv("inbox-export.csv", ["received", "from", "subject", "body"], rows)
 
 def receivables():
     # invoices and the payments that came in: INV-301 paid in full, INV-302 short by 5,000, INV-303 paid less a 35 bank fee,
@@ -173,18 +153,15 @@ def receivables():
     inv = [["INV-301", "Kaveri Foods", 57820, "2026-10-25"], ["INV-302", "QuickCart", 40000, "2026-11-01"], ["INV-303", "Lumen Labs", 18000, "2026-11-05"],
            ["INV-304", "Pampa Coffee", 22500, "2026-11-10"], ["INV-305", "Casa Verde", 9000, "2026-12-15"]]
     pay = [["2026-10-24", "NEFT KAVERI FOODS PVT LTD INV-301", 57820], ["2026-11-02", "IMPS QUICKCART INV 302", 35000], ["2026-11-06", "SWIFT LUMEN LABS (fee deducted)", 17965]]
-    with open(f"{out}/invoices.csv", "w", newline="") as f:
-        w = csv.writer(f); w.writerow(["invoice", "client", "amount_inr", "due"]); w.writerows(inv)
-    with open(f"{out}/payments.csv", "w", newline="") as f:
-        w = csv.writer(f); w.writerow(["date", "narration", "amount_inr"]); w.writerows(pay)
+    write_csv("invoices.csv", ["invoice", "client", "amount_inr", "due"], inv)
+    write_csv("payments.csv", ["date", "narration", "amount_inr"], pay)
 
 def keywords():
     rows = [["ai bookkeeping for small business", 2400, 18, 0.9], ["gst invoice generator", 9900, 7, 1.4], ["free invoice template india", 14800, 23, 0.6],
             ["how to file gstr-1", 6600, 31, 0.4], ["expense tracker for freelancers", 3600, 12, 1.1], ["tally alternative", 1900, 9, 2.2],
             ["bank reconciliation software", 1300, 15, 2.8], ["invoice reminder email template", 880, 5, 0.7], ["accounting software for startups india", 2900, 27, 3.1],
             ["petty cash book format", 4400, 41, 0.3]]
-    with open(f"{out}/keywords.csv", "w", newline="") as f:
-        w = csv.writer(f); w.writerow(["keyword", "monthly_volume", "our_position", "cpc_usd"]); w.writerows(rows)
+    write_csv("keywords.csv", ["keyword", "monthly_volume", "our_position", "cpc_usd"], rows)
 
 def lead_emails():
     rows = [["Neha", "neha@brewbox.in", "Do you do labels for cans? We need 4 SKUs."],
@@ -193,8 +170,7 @@ def lead_emails():
             ["Meg", "meg@tinytea.com", "Do you offer 3D mockups and do you work with US clients?"],
             ["Ravi", "ravi@millet.farm", "We need packaging plus a pitch deck. Do you do decks?"],
             ["Joana", "joana@azeite.pt", "Is there a minimum order or retainer?"]]
-    with open(f"{out}/lead-emails.csv", "w", newline="") as f:
-        w = csv.writer(f); w.writerow(["name", "email", "message"]); w.writerows(rows)
+    write_csv("lead-emails.csv", ["name", "email", "message"], rows)
 
 receipt(); whiteboard(); chart(); invoice(); cv(); leads(); more_cvs(); inbox(); receivables(); keywords(); lead_emails()
 import json

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { SurfaceOpener } from "@/components/right-side/use-surface-opener";
 import { openWait } from "@/components/sidebar-preview";
@@ -10,18 +10,19 @@ import { useStopPress } from "@/lib/stop-turn";
 import { callView } from "@/lib/tool-call-view";
 import { frontTab, sideShown } from "@/state/right-side";
 import { useStore, type Bot, type Message } from "@/state/store";
-import type { ComputerQuestion } from "../../../../packages/shared/computer-use";
+import type { ComputerInUse, ComputerQuestion } from "../../../../packages/shared/computer-use";
 import { toolSurfaceKind } from "../../../../packages/shared/tool-surface";
 
 const TURN_AFTER_LOGIN_MS = 3_000;
-const CHAT_FOLLOWS_MS = 500;
 
 export type WorkState = "working" | "waiting" | "stopping" | "stop-failed";
+
+type DeviceAtWork = ComputerQuestion & Partial<Pick<ComputerInUse, "watch">>;
 
 export interface ComputerAtWork {
   bot: Bot;
   /** One of the person's computers; null for the bot's own. */
-  device: ComputerQuestion | null;
+  device: DeviceAtWork | null;
   surface: "browser" | "computer";
   state: WorkState;
   step: string | undefined;
@@ -30,7 +31,6 @@ export interface ComputerAtWork {
   liveIsShown: boolean;
   opens: SurfaceOpener | undefined;
   stop: () => void;
-  onSeen: (seen: boolean) => void;
 }
 
 export interface ComputerCard {
@@ -40,7 +40,20 @@ export interface ComputerCard {
   computerCardUnderId: string | undefined;
   cardStands: boolean;
   work: ComputerAtWork | null;
-  seen: boolean;
+}
+
+const atWork = new Map<string, ComputerAtWork>();
+const watchers = new Set<() => void>();
+const watch = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
+
+function publish(threadId: string, work: ComputerAtWork | null) {
+  if (work) atWork.set(threadId, work);
+  else if (!atWork.delete(threadId)) return;
+  for (const watcher of watchers) watcher();
+}
+
+export function useWorkShownInOpenChat(threadId: string | undefined): ComputerAtWork | null {
+  return useSyncExternalStore(watch, () => (threadId && atWork.get(threadId)) || null, () => null);
 }
 
 function useLastWorkStart({ threadId, turnStartedAt }: Bot, messages: Message[], goesOn: boolean | undefined): number {
@@ -66,31 +79,23 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
   const longJob = useRef<string>(undefined);
   if (first && workedLong) longJob.current = first.id;
 
-  const lastUsed = useRef<{ startedAt: number; device: ComputerQuestion }>(undefined);
+  const lastUsed = useRef<{ startedAt: number; device: DeviceAtWork }>(undefined);
   if (using) lastUsed.current = { startedAt, device: using };
   const usedHere = lastUsed.current?.startedAt === startedAt ? lastUsed.current.device : undefined;
   const hadLogin = !bot.busy || startedAt !== bot.turnStartedAt;
   const isOnOwnComputer = (using === null || (using === undefined && hadLogin)) && !askedForDevice && !leftDevice && !usedHere;
 
   const [failedAt, setFailedAt] = useState<string | null>(null);
-  const [outOfSight, setOutOfSight] = useState<number>();
-  const onSeen = useCallback((seen: boolean) => setOutOfSight(seen ? undefined : startedAt), [startedAt]);
-  const seenLately = useLingering(outOfSight !== startedAt, CHAT_FOLLOWS_MS);
 
   const change = `${newest?.id}:${newest?.tool?.ok}`;
-  const device = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
+  const device: DeviceAtWork | null = using ?? (leftDevice ? null : (hadLogin && usedHere) || (allowed && (stepRuns || hadLogin) ? allowed.card!.computer! : null));
   const works = goesOn && newest && (device || isOnOwnComputer) && (allowed || longJob.current === first!.id);
   const side = state.rightSide, front = side && sideShown(side, bot.id) ? frontTab(side, bot.id) : undefined;
   const surface = toolSurfaceKind(newest?.tool?.name ?? "") ?? "computer";
   const words = newest && callView(newest.tool!, stepRuns);
 
-  return {
-    cardInPlaceOf: allowed?.id,
-    computerCardUnderId: allowed ? undefined : first?.id,
-    cardStands: Boolean(works),
-    seen: seenLately,
-    work: works ? {
-      bot, device, surface, change, stepRuns, onSeen,
+  const work: ComputerAtWork | null = works ? {
+      bot, device, surface, change, stepRuns,
       state: pressed ? "stopping" : newest && failedAt === newest.id ? "stop-failed" : wait || bot.activity === "waiting-on-you" ? "waiting" : "working",
       step: words && [words.verb, words.target].filter(Boolean).join(" "),
       liveIsShown: (front?.kind === "browser" || front?.kind === "computer") && front.botId === bot.id,
@@ -99,6 +104,13 @@ export function useComputerCard(bot: Bot, messages: Message[], openerOf: (surfac
         setFailedAt(null);
         dispatch({ type: "interrupt", botId: bot.id, threadId: bot.threadId, onError: () => setFailedAt(newest.id) });
       },
-    } : null,
-  };
+    } : null;
+  const shown = useRef(work);
+  shown.current = work;
+  const { threadId } = bot;
+  useEffect(() => {
+    publish(threadId, shown.current);
+    return () => publish(threadId, null);
+  }, [threadId, work?.state, work?.surface, work?.device?.deviceId, work?.change]);
+  return { cardInPlaceOf: allowed?.id, computerCardUnderId: allowed ? undefined : first?.id, cardStands: Boolean(works), work };
 }

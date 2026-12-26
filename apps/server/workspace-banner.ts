@@ -4,7 +4,9 @@
 // across and BANNER_MAX_BYTES, and with every chunk or segment that can carry metadata (camera, place, editor, colour
 // profile, text) taken out. No decoder runs on the server: the file is read only as far as its own structure.
 
-import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
+
+import { writeFileAtomic } from "./atomic.ts";
 
 export const BANNER_MAX_BYTES = 400 * 1024;
 export const BANNER_MAX_SIDE = 1600;
@@ -13,7 +15,6 @@ export interface CheckedBanner { bytes: Buffer; mime: BannerMime; width: number;
 export type BannerRefusal = "format" | "size" | "dimensions" | "animated" | "damaged";
 export type BannerCheck = ({ ok: true } & CheckedBanner) | { ok: false; refusal: BannerRefusal };
 
-/** The plain sentence each refusal is said in. */
 export const BANNER_REFUSALS: Readonly<Record<BannerRefusal, string>> = Object.freeze({
   format: "Use a PNG, JPEG or WebP picture.",
   size: "Use a picture of 400 KB or less.",
@@ -115,11 +116,12 @@ function cleanWebp(bytes: Buffer): CheckedBanner {
       kept.push(header);
     } else if (fourcc === "VP8 ") {
       if (size < 10 || data[3] !== 0x9d || data[4] !== 0x01 || data[5] !== 0x2a) throw new Damaged();
-      if (!width) { width = data.readUInt16LE(6) & 0x3fff; height = data.readUInt16LE(8) & 0x3fff; }
+      width = Math.max(width, data.readUInt16LE(6) & 0x3fff); height = Math.max(height, data.readUInt16LE(8) & 0x3fff);
       image = true; kept.push(bytes.subarray(at, Math.min(end, bytes.length)));
     } else if (fourcc === "VP8L") {
       if (size < 5 || data[0] !== 0x2f) throw new Damaged();
-      if (!width) { const bits = data.readUInt32LE(1); width = (bits & 0x3fff) + 1; height = ((bits >>> 14) & 0x3fff) + 1; }
+      const bits = data.readUInt32LE(1);
+      width = Math.max(width, (bits & 0x3fff) + 1); height = Math.max(height, ((bits >>> 14) & 0x3fff) + 1);
       image = true; kept.push(bytes.subarray(at, Math.min(end, bytes.length)));
     } else if (fourcc === "ALPH") {
       kept.push(bytes.subarray(at, Math.min(end, bytes.length)));
@@ -132,7 +134,6 @@ function cleanWebp(bytes: Buffer): CheckedBanner {
   return { bytes: Buffer.concat([header, body]), mime: "image/webp", width, height };
 }
 
-/** The upload as it may be kept, or why not, in words the person can act on. */
 export function checkBanner(bytes: Buffer): BannerCheck {
   const mime = bannerMime(bytes);
   if (!mime) return { ok: false, refusal: "format" };
@@ -147,13 +148,11 @@ export function checkBanner(bytes: Buffer): BannerCheck {
   return { ok: true, ...checked };
 }
 
-/** The banner a workspace keeps: its picture's name among the attachments, and its size. */
 export interface StoredBanner { name: string; width: number; height: number }
 /** A banner's picture is always one of these: a bare name in the attachments folder, never a path. */
 export const BANNER_NAME = /^[A-Za-z0-9-]+\.(?:png|jpg|webp)$/;
 const side = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0 && (value as number) <= BANNER_MAX_SIDE;
 
-/** Which attachment is the banner: workspace-banner.json in the data folder, beside the attachments (backed up with them). */
 export function bannerRecord(file: string) {
   let cached: StoredBanner | null | undefined;
   return {
@@ -168,9 +167,7 @@ export function bannerRecord(file: string) {
     },
     set(next: StoredBanner | null): void {
       if (next) {
-        const temporary = `${file}.${process.pid}.tmp`;
-        writeFileSync(temporary, JSON.stringify(next), { mode: 0o600 });
-        renameSync(temporary, file);
+        writeFileAtomic(file, JSON.stringify(next), { mode: 0o600 });
       } else rmSync(file, { force: true });
       cached = next;
     },

@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { isRecord } from "../../../../packages/shared/json.ts";
 import type { ModelCatalog } from "../../contracts.ts";
 import { qualifiedModelLabel } from "../../contracts.ts";
 import { harnessHome } from "../../env-path.ts";
@@ -11,10 +12,6 @@ import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../loca
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 
 const EMPTY: ModelCatalog = { default: "", options: [] };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 type QwenRoute = { id: string; model: string; label: string; provider: string; protocol: string; baseUrl?: string; envKey?: string };
 const PROTOCOLS = new Set(["openai", "anthropic", "gemini", "vertex-ai"]);
@@ -62,11 +59,9 @@ function readQwenRoutes(env: Record<string, string | undefined>): QwenRoute[] {
     const endpoint = route.baseUrl ?? (route.protocol === "openai" ? "https://api.openai.com/v1" : "");
     let publicEndpoint: string | null = null;
     if (endpoint) {
-      try {
-        const url = new URL(endpoint);
-        url.username = ""; url.password = ""; url.search = ""; url.hash = "";
-        publicEndpoint = url.href;
-      } catch { throw new Error("A Qwen model has an invalid endpoint. Fix its baseUrl in Qwen settings and refresh models."); }
+      const url = new URL(endpoint);
+      url.username = ""; url.password = ""; url.search = ""; url.hash = "";
+      publicEndpoint = url.href;
     }
     const identity = [route.id, route.label, route.envKey ?? null, route.baseUrl === undefined, publicEndpoint];
     route.id = `qwen-route:v1:${createHash("sha256").update(JSON.stringify(identity)).digest("base64url").slice(0, 16)}`;
@@ -108,23 +103,20 @@ export function ensureQwenInjectModel(
   const path = join(dir, "settings.json");
   let settings: Record<string, unknown> = {};
   if (existsSync(path)) {
+    const saved = readFileSync(path, "utf8");
     try {
-      settings = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    } catch {}
+      settings = JSON.parse(saved) as Record<string, unknown>;
+    } catch {
+      throw new Error(`Qwen's settings file ${path} is not valid JSON, so this model could not be added to it. Fix the file (comments and trailing commas are not allowed), then try again.`);
+    }
   }
   const keyName = envKeyFor(inject.host);
   const key = hostApiKey(host, env);
-  const envMap =
-    settings.env && typeof settings.env === "object" && !Array.isArray(settings.env)
-      ? { ...(settings.env as Record<string, unknown>) }
-      : {};
+  const envMap = isRecord(settings.env) ? { ...settings.env } : {};
   envMap[keyName] = key;
   settings.env = envMap;
 
-  const providers =
-    settings.modelProviders && typeof settings.modelProviders === "object" && !Array.isArray(settings.modelProviders)
-      ? { ...(settings.modelProviders as Record<string, unknown>) }
-      : {};
+  const providers: Record<string, unknown> = isRecord(settings.modelProviders) ? { ...settings.modelProviders } : {};
   const openai = Array.isArray(providers.openai) ? [...providers.openai] : [];
   const match = openai.find(
     (row) =>
@@ -231,7 +223,6 @@ const support: AcpSupport = {
   pickAuthMethod: () => null,
   authFailure: "continue",
   isAuthenticated: () => true,
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
   // Qwen says nothing over ACP while it retries or compresses, but its debug log does.
   transformEnv: (env) => {
     if (env.QWEN_DEBUG_LOG_FILE === undefined) env.QWEN_DEBUG_LOG_FILE = "1";

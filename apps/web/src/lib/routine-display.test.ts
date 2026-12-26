@@ -2,19 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { RoutineRun } from "./routines";
 import { automationStatus, runLine } from "./automations";
-import { isLimitSkip, routineRunLabel, routineRunTone, routineRunsOn } from "./routine-display";
-
-describe("where a routine runs", () => {
-  it("on a desktop, a routine starts while Tako is open there", () => {
-    expect(routineRunsOn({})).toEqual({
-      label: "This computer", hint: "Starts while Tako is open here.",
-    });
-    expect(routineRunsOn({ runOn: "cloud" })).toEqual({
-      label: "Cloud desktop", hint: "Runs the whole job on the bot's cloud desktop while Tako is open.",
-    });
-    expect(routineRunsOn({ computer: "vm" }).label).toBe("The bot's private desktop");
-  });
-});
+import { isLimitSkip, routineRunLabel, routineRunTone } from "./routine-display";
 
 describe("a run's status", () => {
   const run = (patch: Partial<RoutineRun>) => ({ id: "r", routineId: "x", routineName: "Brief", botId: "b", status: "failed", manual: false, scheduledFor: 0, createdAt: 0, ...patch }) as RoutineRun;
@@ -37,11 +25,11 @@ describe("a run the weekly limit skipped", () => {
     scheduledFor: 0, status: "missed", manual: false, createdAt: 0, ...extra });
 
   it("reads as skipped, never as a failure that needs the person", () => {
-    const skipped = run({ error: "Skipped: weekly limit reached. It resets Monday 12:00 AM, in 5 days." });
+    const skipped = run({ weeklyLimit: true, error: "週間上限に達したためスキップしました。" });
     expect(isLimitSkip(skipped)).toBe(true);
     expect(runLine(skipped)).toMatchObject({ mark: "–", text: "Skipped: weekly limit" });
     expect(automationStatus({ enabled: true, runs: [skipped] }).state).not.toBe("needs-you");
     expect(isLimitSkip(run({ error: "this computer was offline for more than 12 hours after the scheduled time" }))).toBe(false);
-    expect(isLimitSkip(run({ status: "failed", error: "Skipped: weekly limit reached. It resets Monday 12:00 AM, in 5 days." }))).toBe(false);
+    expect(isLimitSkip(run({ status: "failed", weeklyLimit: true }))).toBe(false);
   });
 });

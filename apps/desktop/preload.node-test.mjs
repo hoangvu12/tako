@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
+import { pageWithPreload } from "./fixtures/preload-page.mjs";
 
 // Node tests run without Electron: satisfy preload's require("electron") from the require cache; the real preload still runs.
 const require = createRequire(import.meta.url);
@@ -44,30 +45,10 @@ const emit = (channel, ...args) => {
 };
 const subscriberCount = (channel) => listeners.get(channel)?.size ?? 0;
 
-test("exposes the full local-shell bridge on window.takoDesktop", () => {
-  assert.equal(exposed.name, "takoDesktop");
-  assert.equal(typeof exposed.api, "object");
-  assert.equal(typeof exposed.api.onOpenAppSettings, "function");
-});
-
-test("desktopNotices keeps shown() for a Cloud page on an older release, and asks main nothing", async () => {
-  // 0.1.135's page calls desktopNotices.shown(...) as its Cloud Pro popup opens; without it the page threw and went blank.
-  const before = invocations.length;
-  assert.equal(await exposed.api.desktopNotices.shown("cloud-pro-update-2026-10"), false);
-  assert.deepEqual(invocations.slice(before), []);
-});
-
 test("openLogsFolder asks main for its own logs folder and names no path", async () => {
   const before = invocations.length;
   await exposed.api.openLogsFolder("C:\\Windows\\System32");
   assert.deepEqual(invocations.slice(before), [["desktop:open-logs"]]);
-});
-
-test("copyText forwards only the text over the explicit clipboard:write-text channel", async () => {
-  const before = invocations.length;
-  await exposed.api.copyText("hello");
-  assert.deepEqual(invocations.slice(before), [["clipboard:write-text", "hello"]]);
-  assert.equal("ipcRenderer" in exposed.api, false);
 });
 
 test("browser control forwards a separate per-device capability, not the cloud grant", async () => {
@@ -112,4 +93,12 @@ test("native Settings requests never pass a renderer a destination", () => {
   emit("app:open-settings", { section: "cloud", url: "https://other.example" });
   assert.deepEqual(calls, [[], []]);
   unsubscribe();
+});
+
+test("a server's page may show notifications, and only the chosen place's page hears this app's update", () => {
+  const other = pageWithPreload("https://bots.example.test").bridge;
+  const chosen = pageWithPreload("https://bots.example.test", { placePage: true }).bridge;
+  assert.equal(typeof other.desktopNotifications.show, "function");
+  assert.equal(other.appUpdate, undefined);
+  assert.equal(typeof chosen.appUpdate.restart, "function");
 });

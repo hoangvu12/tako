@@ -1,6 +1,3 @@
-// Before a page is read: a bot-check interstitial that clears by itself is waited out, and loading skeletons and spinners
-// get a moment to turn into content, so a read does not come back as a placeholder.
-
 const CHALLENGE_WAIT_MS = 15_000;
 /** A site whose check already cleared in this browser: its cookie usually lets the next page straight through. */
 const CHALLENGE_REPEAT_WAIT_MS = 3_000;
@@ -16,7 +13,6 @@ type ChallengeVendor = "Cloudflare" | "DataDome" | "PerimeterX" | "Imperva" | "A
 type ChallengeState = "checking" | "needs-user" | "blocked";
 interface Challenge { vendor: ChallengeVendor; state: ChallengeState }
 
-/** What the isolated world sees of the document, enough to tell an interstitial and a loading page apart. */
 export interface PageProbe {
   title: string;
   text: string;
@@ -27,10 +23,8 @@ export interface PageProbe {
   scripts: string[];
   iframes: string[];
   selectors: string[];
-  /** The document's HTTP status, 0 when unknown. */
   status?: number;
   host?: string;
-  /** A check widget on the page already holds its answer token. */
   answered?: boolean;
 }
 
@@ -67,7 +61,6 @@ const anyUrl = (urls: readonly string[], pattern: RegExp) => urls.some((url) => 
 const CHECK_WIDGET = /^https:\/\/(?:challenges\.cloudflare\.com\/|(?:www\.google\.com|www\.recaptcha\.net)\/recaptcha\/|(?:[\w-]+\.)?hcaptcha\.com\/)/u;
 export const widgetShown = (frames: readonly string[]) => frames.some((url) => CHECK_WIDGET.test(url) && !/[?&]size=invisible\b/u.test(url));
 
-/** The widget whose frame is the checkbox a person ticks ("verify you are human"), or null for any other frame. */
 export function checkboxVendor(url: string): string | null {
   if (/[?&]size=invisible\b/u.test(url)) return null;
   if (url.startsWith("https://challenges.cloudflare.com/")) return "Cloudflare Turnstile";
@@ -85,7 +78,6 @@ const BOT_WALL = new RegExp([
   "for your security,? this request could not be completed",
 ].join("|").replace(/'/gu, "['\u2019]?"), "iu");
 
-/** Which vendor's interstitial the page is, and whether it clears by itself; null for an ordinary page. */
 export function classifyChallenge(probe: PageProbe, frameUrls: readonly string[] = []): Challenge | null {
   const { title, text } = probe;
   const frames = [...probe.iframes, ...frameUrls];
@@ -134,11 +126,8 @@ export interface PageReader {
 }
 
 interface SettleReport {
-  /** The interstitial met first, how it ended, and how long it was waited out. */
   challenge?: Challenge & { cleared: boolean; waitedMs: number };
-  /** Skeletons or spinners were still showing when the wait ran out. */
   stillBusy?: boolean;
-  /** A "verify you are human" checkbox on the page, and whether it holds its answer token now. */
   checkbox?: { vendor: string; answered: boolean };
 }
 
@@ -156,14 +145,8 @@ const TOKEN_POLL_MS = 500;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const turnstileShown = (reader: PageReader, probe: PageProbe | null) => [...reader.frameUrls(), ...probe?.iframes ?? []].some((url) => url.startsWith("https://challenges.cloudflare.com/"));
-/** A nearly empty document with nothing to act on: an app that has not drawn itself yet. */
 const unpainted = (probe: PageProbe) => probe.controls === 0 && probe.textLength < 200;
 
-/**
- * Waits out a self-clearing check, then loading placeholders, never past `deadline`. A "verify you are human" checkbox
- * still waiting on someone gets a moment to answer itself. `cleared`: the hosts whose check already cleared in this
- * browser; a check there is waited out briefly, then reported.
- */
 export async function settlePage(reader: PageReader, options: SettleOptions): Promise<SettleReport> {
   const { report, probe } = await waitOut(reader, options);
   const check = report.challenge;
@@ -233,20 +216,16 @@ async function waitOut(reader: PageReader, { deadline, fresh = false, now = Date
   return { report, probe };
 }
 
-/** What a bot does about a check or block that did not clear: never solve it, let Tako's recovery run, ask last. */
 const BLOCKED_NEXT = "Never click it, solve it or try to hide that you are a bot. Do not wait or reload yourself: call request_sign_in with the site and human_check true now. " +
-  "Tako waits it out, reloads once and tries the person's own connection before anyone is asked, and tells you what to do next.";
+  "Tako waits it out and reloads once before anyone is asked, and tells you what to do next.";
 
-/** Where a page's bot check stands, as every page read reports it. */
 type CheckStatus = "cleared" | "checking" | "needs one click" | "needs you" | "blocked";
 
-/** The centre of a "verify you are human" checkbox in the page's viewport, in the CSS pixels the click tool takes. */
 interface CheckboxPoint {
   x: number;
   y: number;
 }
 
-/** The page's bot check, or null on a page that showed none. `point`: the one checkbox click offered, if any. */
 export function checkStatus(report: SettleReport, point: CheckboxPoint | null = null): { status: CheckStatus; vendor: string | null } | null {
   const check = report.challenge;
   const box = report.checkbox;
@@ -258,13 +237,11 @@ export function checkStatus(report: SettleReport, point: CheckboxPoint | null = 
   return { status: point ? "needs one click" : "needs you", vendor: named(check?.vendor) };
 }
 
-/** What a bot may do about a checkbox it was offered: one click on it, and nothing more. */
 function oneClick(point: CheckboxPoint): string {
   return `The checkbox is at ${Math.round(point.x)},${Math.round(point.y)}. You may click that point once with agent_browser_click (x and y), then read the page again. ` +
     "Never click it a second time, answer a puzzle it shows or try to hide that you are a bot: if the check is still there after that one click, call request_sign_in with the site and human_check true.";
 }
 
-/** The report as one line of a tool's answer, or null when there is nothing to say. `point`: the checkbox click offered. */
 export function settleNote(report: SettleReport, point: CheckboxPoint | null = null): string | null {
   const lines: string[] = [];
   const status = checkStatus(report, point);
@@ -279,7 +256,6 @@ export function settleNote(report: SettleReport, point: CheckboxPoint | null = n
   } else if (status?.status === "cleared") {
     lines.push("The page's checkbox ticked itself.");
   } else if (status) {
-    // a checkbox beside the page's own content, such as on a sign-up form: it stands only between the bot and submitting
     lines.push(`The page has a "verify you are human" checkbox, which matters only to submit its form. ${point && status.status === "needs one click"
       ? oneClick(point) : "If you must submit it, call request_sign_in with the site and human_check true; never solve it or try to hide that you are a bot."}`);
   }

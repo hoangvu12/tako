@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { AppActionListing, AppEventListing, AppListing } from "../../../packages/shared/connected-apps.ts";
+import { dataFileText } from "../packed-file.ts";
 import { SERVER_ROOT } from "../proxy-paths.ts";
 import type { AppSignInSpec } from "./contract.ts";
 
@@ -11,7 +11,6 @@ export interface CatalogApp extends AppListing {
   package: string;
   version: string;
   main: string;
-  logo: string;
   files: CatalogFile[];
   keyAuthType?: "SECRET_TEXT" | "CUSTOM_AUTH" | "BASIC_AUTH";
   signIn?: Omit<AppSignInSpec, "package">;
@@ -21,7 +20,7 @@ export interface CatalogApp extends AppListing {
 
 export interface Catalog { apps: CatalogApp[]; actions: Record<string, AppActionListing[]>; events: Record<string, AppEventListing[]> }
 
-const read = (name: string): unknown => JSON.parse(readFileSync(join(process.env.TAKO_APP_CATALOG_DIR ?? join(SERVER_ROOT, "app-actions", "catalog"), name), "utf8"));
+const read = (name: string): unknown => JSON.parse(dataFileText(join(process.env.TAKO_APP_CATALOG_DIR ?? join(SERVER_ROOT, "app-actions", "catalog"), name)));
 
 let kept: Catalog | null = null;
 export function builtInCatalog(): Catalog {

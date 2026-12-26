@@ -5,4 +5,3 @@ export const TALK_KEYS = Object.freeze({
 });
 export const DEFAULT_TALK_KEY = "ctrl-opt-space";
 export const isTalkKey = id => typeof id === "string" && Object.hasOwn(TALK_KEYS, id);
-export const talkKey = id => TALK_KEYS[isTalkKey(id) ? id : DEFAULT_TALK_KEY];

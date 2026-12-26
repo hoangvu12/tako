@@ -76,7 +76,7 @@ it("holds off right after a focus change, then a deliberate rest still works", (
   away();
   edge();
   tick(100);
-  intent.quiet(clock);
+  intent.quiet();
   tick(REVEAL.dwellMs * 2);
   expect(opened).toBe(0);
   tick(REVEAL.quietMs);
@@ -91,7 +91,6 @@ it("a click in the zone opens at once; outside it, a click does nothing", () => 
   edge();
   intent.press();
   expect(opened).toBe(1);
-  // the pending rest is dropped, so the column is not asked to open twice
   tick(REVEAL.dwellMs * 2);
   expect(opened).toBe(1);
 });

@@ -1,4 +1,5 @@
-import { execFile } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { delimiter, join } from "node:path";
@@ -16,11 +17,14 @@ import {
   splitCliString,
   throwawayWorkspace,
   userHome,
-  SYSTEM_PATH,
-  withSystemPath,
 } from "./env-path.ts";
 import { resolveCli } from "./procs.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
+
+vi.mock("node:child_process", async (original) => {
+  const real = await original<typeof import("node:child_process")>();
+  return { ...real, spawn: vi.fn(real.spawn) };
+});
 
 const posixIt = it.skipIf(process.platform === "win32");
 
@@ -136,12 +140,63 @@ describe("augmentedPath", () => {
 
       resetPathCache();
       expect(augmentedPath().split(delimiter)).toContain(rcOnlyBin);
+      await once(vi.mocked(spawn).mock.results.at(-1)!.value, "close");
     } finally {
       if (previousShell === undefined) delete process.env.SHELL;
       else process.env.SHELL = previousShell;
       if (previousVitest === undefined) delete process.env.VITEST;
       else process.env.VITEST = previousVitest;
       resetPathCacheForTests();
+    }
+  });
+
+  posixIt("keeps the process PATH when a rescan starts while the login shell is still being read", async () => {
+    const shell = join(homedir(), "slow-login-shell");
+    writeFileSync(shell, "#!/bin/sh\nprintf '__TAKO_PATH__/rc-only/bin'\n");
+    chmodSync(shell, 0o755);
+    vi.stubEnv("SHELL", shell);
+    vi.stubEnv("VITEST", undefined);
+    vi.stubEnv("PATH", ["/opt/only-in-process-path", process.env.PATH].join(delimiter));
+    try {
+      vi.mocked(spawn).mockClear();
+      augmentedPath();
+      resetPathCache();
+      await once(vi.mocked(spawn).mock.results[0]!.value, "close");
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(augmentedPath().split(delimiter)).toEqual(expect.arrayContaining(["/opt/only-in-process-path", "/rc-only/bin"]));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  posixIt("keeps the newest login-shell PATH when an older read of it ends last", async () => {
+    const shell = (name: string, body: string) => {
+      const path = join(homedir(), name);
+      writeFileSync(path, `#!/bin/sh\n${body}\n`);
+      chmodSync(path, 0o755);
+      return path;
+    };
+    const release = join(homedir(), "release-older-shell");
+    execFileSync("mkfifo", [release]);
+    const older = shell("older-login-shell", `read go < '${release}'\nprintf '__TAKO_PATH__/older/bin'`);
+    const newer = shell("newer-login-shell", "printf '__TAKO_PATH__/newer/bin'");
+    vi.stubEnv("VITEST", undefined);
+    try {
+      vi.mocked(spawn).mockClear();
+      vi.stubEnv("SHELL", older);
+      augmentedPath();
+      resetPathCache();
+      vi.stubEnv("SHELL", newer);
+      augmentedPath();
+      const [olderRead, newerRead] = vi.mocked(spawn).mock.results.map(({ value }) => value);
+      await once(newerRead, "close");
+      const olderClosed = once(olderRead, "close");
+      writeFileSync(release, "go\n");
+      await olderClosed;
+      resetPathCache();
+      expect(augmentedPath().split(delimiter)).toContain("/newer/bin");
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 
@@ -283,40 +338,6 @@ describe("augmentedPath", () => {
     }
   });
 
-  // MOCA-152: the Podman installer (and Podman Desktop's) puts podman.exe in %ProgramFiles%\RedHat\Podman.
-  it("finds Podman installed after launch on Windows", () => {
-    const realPlatform = process.platform;
-    const previous = { ProgramFiles: process.env.ProgramFiles, PATHEXT: process.env.PATHEXT };
-    const programFiles = mkdtempSync(join(tmpdir(), "tako-programfiles-"));
-    try {
-      Object.defineProperty(process, "platform", { value: "win32" });
-      process.env.ProgramFiles = programFiles;
-      process.env.PATHEXT = ".com;.exe;.bat;.cmd";
-      const podmanDir = join(programFiles, "RedHat", "Podman");
-      mkdirSync(podmanDir, { recursive: true });
-      writeFileSync(join(podmanDir, "podman.exe"), "");
-      resetPathCacheForTests();
-      expect(augmentedPath().split(delimiter)).toContain(podmanDir);
-      expect(findCliCandidates("podman").map((path) => path.toLowerCase())).toContain(join(podmanDir, "podman.exe").toLowerCase());
-    } finally {
-      Object.defineProperty(process, "platform", { value: realPlatform });
-      for (const [name, value] of Object.entries(previous)) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
-      resetPathCacheForTests();
-      rmSync(programFiles, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("withSystemPath", () => {
-  it("gives a process spawned with no PATH the system directories, and leaves a PATH it was given alone", () => {
-    expect(withSystemPath({ HOME: "/data" }, "linux").PATH).toBe(SYSTEM_PATH);
-    expect(SYSTEM_PATH.split(":")).toContain("/usr/bin");
-    expect(withSystemPath({ PATH: "/opt/x/bin" }, "linux").PATH).toBe("/opt/x/bin");
-    expect(withSystemPath({}, "win32").PATH).toBeUndefined();
-  });
 });
 
 describe("userHome / harnessHome", () => {

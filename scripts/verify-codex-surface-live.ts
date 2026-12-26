@@ -29,9 +29,9 @@ try {
     name: "Ziggy", description: "A disposable computer-use verification assistant. Only work on the supplied local test page.",
     modelSelection: { instanceId: "codex", model },
   });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true });
+  await api("PATCH", `/api/bots/${bot.id}`, { browser: true });
   preview = await mountPreview(fixture, {
-    entry: "/src/main.tsx", route: "/__codex-surface-live.html", title: "Isolated Codex chat-to-action test",
+    entry: "/apps/web/src/main.tsx", route: "/__codex-surface-live.html", title: "Isolated Codex chat-to-action test",
     extraRoutes: [{ path: "/__browser-test-page", handler(_req, res) {
       res.setHeader("content-type", "text/html");
       res.end(readFileSync(new URL("./testing/browser-test-page.html", import.meta.url), "utf8"));

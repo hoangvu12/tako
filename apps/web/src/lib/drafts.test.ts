@@ -89,10 +89,8 @@ describe("channel draft delivery mode", () => {
     expect(restoredRequestText(draftId) ?? changedView).toBe(requestText);
     const persisted = JSON.parse(store.getItem("tako-draft-send-ids")!)[draftId];
     expect(persisted).toEqual({ sendId: sent.sendId, requestText });
-    store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted, "bot:legacy:task": "legacy-id" }));
+    store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted }));
     expect(restoredRequestText("bot:restarted:task")).toBe(requestText);
-    expect(restoredSendId("bot:legacy:task")).toBe("legacy-id");
-    expect(restoredRequestText("bot:legacy:task")).toBeUndefined();
     markDraftEdited(draftId);
     expect(restoredSendId(draftId)).toBeUndefined();
     expect(restoredRequestText(draftId) ?? changedView).toBe(changedView);
@@ -476,6 +474,24 @@ describe("editing a failed send", () => {
     expect(getDraftAttachments(store, draftId)).toEqual([typedFile, file]);
     expect(restoredSendId(draftId)).toBeUndefined();
     expect(failedComposerSends(draftId)).toEqual([]);
+  });
+});
+
+describe("a failed send after a restart", () => {
+  it("still has the files, chats and documents picked with @", async () => {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: memoryStorage() });
+    const draftId = "bot:refs:restart";
+    const refs = [
+      { kind: "file" as const, path: "/w/a.txt", label: "a.txt" },
+      { kind: "thread" as const, threadId: "t2", label: "Supplier call" },
+      { kind: "document" as const, id: "d1", botId: "b1", label: "Launch plan" },
+    ];
+    const revision = draftRevision(draftId);
+    markDraftEdited(draftId);
+    recoverFailedComposerSend({ draftId, revision, sendId: "refs-send", threadId: "task", text: "read @a.txt", requestText: "read @a.txt", attachments: [], refs });
+    vi.resetModules();
+    const restarted = await import("./drafts");
+    expect(restarted.failedComposerSends(draftId)[0]?.refs).toEqual(refs);
   });
 });
 

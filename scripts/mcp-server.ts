@@ -2,7 +2,9 @@
 // Model Context Protocol (MCP) server for Tako over JSON-RPC 2.0 stdio,
 // for external agents (Hermes, Claude Desktop, Cursor, etc.).
 import readline from "node:readline";
-import { isRecord, projectMessage } from "./mcp-message-projection.ts";
+import { isRecord } from "../packages/shared/json.ts";
+import { EFFORT_LEVELS } from "../packages/shared/wire.ts";
+import { projectMessage } from "./mcp-message-projection.ts";
 
 export function validateBaseUrl(url: string): string {
   const trimmed = url.replace(/\/+$/, "");
@@ -217,7 +219,7 @@ export const TOOLS: McpToolDefinition[] = [
         section: { type: "string", description: "Optional sidebar section." },
         instance_id: { type: "string", description: "Optional provider instance ID; model is required with it." },
         model: { type: "string", description: "Optional exact model ID; instance_id is required with it." },
-        effort: { type: "string", enum: ["none", "low", "medium", "high", "xhigh", "max"] },
+        effort: { type: "string", enum: EFFORT_LEVELS },
       },
       required: ["name"],
       additionalProperties: false,
@@ -327,7 +329,7 @@ export const TOOLS: McpToolDefinition[] = [
         task_id: { type: "string", description: "Optional owned task/thread ID. Omit to change the bot's default and selected task model." },
         instance_id: { type: "string", description: "The configured provider instance ID." },
         model: { type: "string", description: "The exact model ID exposed by that instance." },
-        effort: { type: "string", enum: ["none", "low", "medium", "high", "xhigh", "max"] },
+        effort: { type: "string", enum: EFFORT_LEVELS },
       },
       required: ["bot_id", "instance_id", "model"],
       additionalProperties: false,
@@ -380,12 +382,6 @@ export const TOOLS: McpToolDefinition[] = [
   },
 ];
 
-function parsePositiveLimit(raw: unknown, fallback = 30, maximum = 200): number {
-  const parsed = Math.floor(Number(raw));
-  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, maximum) : fallback;
-}
-
-
 function valueHasType(value: unknown, type: string): boolean {
   if (type === "null") return value === null;
   if (type === "array") return Array.isArray(value);
@@ -396,12 +392,7 @@ function valueHasType(value: unknown, type: string): boolean {
 }
 
 function schemaError(schema: Record<string, any>, value: unknown, path: string): string | null {
-  if (schema.const !== undefined && value !== schema.const) return `${path} must equal ${JSON.stringify(schema.const)}`;
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return `${path} must be one of ${schema.enum.join(", ")}`;
-  if (Array.isArray(schema.oneOf)) {
-    const matches = schema.oneOf.filter((candidate: Record<string, any>) => !schemaError(candidate, value, path));
-    return matches.length === 1 ? null : `${path} does not match exactly one supported shape`;
-  }
   if (schema.type !== undefined) {
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];
     if (!types.some((type: string) => valueHasType(value, type))) return `${path} must be ${types.join(" or ")}`;
@@ -409,18 +400,6 @@ function schemaError(schema: Record<string, any>, value: unknown, path: string):
   if (typeof value === "number") {
     if (typeof schema.minimum === "number" && value < schema.minimum) return `${path} must be at least ${schema.minimum}`;
     if (typeof schema.maximum === "number" && value > schema.maximum) return `${path} must be at most ${schema.maximum}`;
-  }
-  if (Array.isArray(value)) {
-    if (typeof schema.minItems === "number" && value.length < schema.minItems) return `${path} needs at least ${schema.minItems} item(s)`;
-    if (schema.uniqueItems && new Set(value.map((item) => JSON.stringify(item))).size !== value.length) {
-      return `${path} must not contain duplicates`;
-    }
-    if (schema.items) {
-      for (let index = 0; index < value.length; index += 1) {
-        const error = schemaError(schema.items, value[index], `${path}[${index}]`);
-        if (error) return error;
-      }
-    }
   }
   if (isRecord(value)) {
     const properties = isRecord(schema.properties) ? schema.properties : {};
@@ -502,11 +481,8 @@ function projectTask(task: Record<string, any>, activeThreadId: unknown) {
   };
 }
 
-function botTaskState(bot: Record<string, any>, taskId: string) {
-  const task = records(bot.tasks).find((candidate) => candidate.threadId === taskId);
-  if (task && (typeof task.busy === "boolean" || typeof task.activity === "string")) return task;
-  // Older servers cannot run non-selected tasks and expose only bot activity.
-  return bot.threadId === taskId ? bot : { busy: false, activity: "idle" };
+function taskIsBusy(bot: Record<string, any>, taskId: string): boolean {
+  return records(bot.tasks).some((task) => task.threadId === taskId && task.busy);
 }
 
 function projectBot(bot: Record<string, any>) {
@@ -531,8 +507,23 @@ async function fleet(fetcher: (path: string, options?: RequestInit) => Promise<a
   return fetcher("/api/bots?messages=0");
 }
 
-function taskBelongsTo(owner: Record<string, any>, taskId: string): boolean {
-  return owner.threadId === taskId || records(owner.tasks).some((task) => task.threadId === taskId);
+async function findBot(fetcher: (path: string, options?: RequestInit) => Promise<any>, botId: string): Promise<Record<string, any>> {
+  const { bots } = await fleet(fetcher);
+  const bot = records(bots).find((candidate) => candidate.id === botId);
+  if (!bot) throw new Error(`Bot not found: ${botId}`);
+  return bot;
+}
+
+function ownTaskArg(args: Record<string, unknown>, bot: Record<string, any>): string {
+  const taskId = idArg(args, "task_id");
+  if (bot.threadId !== taskId && !records(bot.tasks).some((task) => task.threadId === taskId)) {
+    throw new Error(`Task '${taskId}' does not belong to bot '${bot.id}'`);
+  }
+  return taskId;
+}
+
+function taskArgOrSelected(args: Record<string, unknown>, bot: Record<string, any>): string {
+  return args.task_id === undefined ? String(bot.threadId) : ownTaskArg(args, bot);
 }
 
 function messageNeedsInput(message: Record<string, any>): boolean {
@@ -549,8 +540,6 @@ function messageNeedsInput(message: Record<string, any>): boolean {
 function dispatchFailedAfterLatestUser(messages: Array<Record<string, any>>): boolean {
   const lastUser = messages.findLastIndex((message) => message.role === "user");
   const turnMessages = messages.slice(lastUser + 1);
-  // Only an explicit terminal receipt overrides prose. Existing providers
-  // also emit diagnostics on intentional cancellation, which remain settled.
   if (turnMessages.some((message) => message.tool?.terminal === true && message.tool.ok === false)) return true;
   if (turnMessages.some((message) => message.role === "bot" && message.kind === "text" && message.text?.trim())) {
     return false;
@@ -567,9 +556,8 @@ function dispatchFailedAfterLatestUser(messages: Array<Record<string, any>>): bo
 async function conversationTail(
   fetcher: (path: string, options?: RequestInit) => Promise<any>,
   taskId: string,
-  limit = 10,
 ) {
-  const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=${limit}`);
+  const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=10`);
   const raw = records(page.messages);
   return {
     raw,
@@ -603,7 +591,6 @@ async function checkedModelSelection(
 
 const taskRoute = (botId: string): string => `/api/bots/${encodeURIComponent(botId)}/tasks`;
 
-/** The optional client send id, checked as the server checks it. */
 function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
   if (args.send_id === undefined) return {};
   const value = stringArg(args, "send_id");
@@ -611,8 +598,6 @@ function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
   return { sendId: value };
 }
 
-/** What the server's 202 receipt says about a send: the message it stored,
- * or that it waits behind the running turn. */
 function sendReceipt(receipt: unknown) {
   const body = isRecord(receipt) ? receipt : {};
   const message = isRecord(body.message) ? body.message : undefined;
@@ -662,8 +647,8 @@ export async function waitForJob(
 }
 
 export async function handleToolCall(
-  name: string,
-  args: Record<string, unknown>,
+  name: unknown,
+  args: unknown,
   baseFetcher: (path: string, options?: RequestInit) => Promise<any> = request,
   signal?: AbortSignal,
   hooks: ToolCallHooks = {},
@@ -691,12 +676,9 @@ export async function handleToolCall(
 
     case "get_bot_messages": {
       const botId = idArg(args, "bot_id");
-      const res = await fleet(fetcher);
-      const bot = records(res.bots).find((candidate) => candidate.id === botId);
-      if (!bot) throw new Error(`Bot not found: ${botId}`);
-      const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
-      const limit = parsePositiveLimit(args.limit, 30, 200);
+      const bot = await findBot(fetcher, botId);
+      const taskId = taskArgOrSelected(args, bot);
+      const limit = args.limit ?? 30;
       const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=${limit}`);
       return {
         bot: projectBot(bot),
@@ -709,11 +691,8 @@ export async function handleToolCall(
     case "send_bot_message": {
       const botId = idArg(args, "bot_id");
       const text = stringArg(args, "text", { trim: true, max: 100_000 });
-      const state = await fleet(fetcher);
-      const bot = records(state.bots).find((candidate) => candidate.id === botId);
-      if (!bot) throw new Error(`Bot not found: ${botId}`);
-      const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
+      const bot = await findBot(fetcher, botId);
+      const taskId = taskArgOrSelected(args, bot);
       const receipt = await fetcher(`/api/bots/${encodeURIComponent(botId)}/messages`, {
         method: "POST",
         body: JSON.stringify({ text, threadId: taskId, ...sendIdArg(args) }),
@@ -812,7 +791,7 @@ export async function handleToolCall(
 
     case "search_messages": {
       const query = stringArg(args, "query", { max: 500 });
-      const limit = parsePositiveLimit(args.limit, 40, 100);
+      const limit = args.limit ?? 40;
       const params = new URLSearchParams({ q: query, limit: String(limit) });
       if (args.task_id !== undefined) params.set("threadId", idArg(args, "task_id"));
       const result = await fetcher(`/api/search?${params.toString()}`);
@@ -821,23 +800,16 @@ export async function handleToolCall(
 
     case "wait_for_conversation": {
       const botId = idArg(args, "bot_id");
-      const timeoutSeconds = parsePositiveLimit(args.timeout_seconds, 30, 120);
-      const find = (state: any) => records(state.bots).find((candidate) => candidate.id === botId);
-      const bot = find(await fleet(fetcher));
-      if (!bot) throw new Error(`Bot not found: ${botId}`);
-      const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
+      const timeoutSeconds = Number(args.timeout_seconds ?? 30);
+      const bot = await findBot(fetcher, botId);
+      const taskId = taskArgOrSelected(args, bot);
       const { job, timedOut } = await waitForJob(fetcher, taskId, {
         scope: args.scope === "turn" ? "turn" : "job", timeoutMs: timeoutSeconds * 1_000, signal, onProgress: hooks.onProgress,
         ...(typeof args.since_ms === "number" ? { since: args.since_ms } : {}),
         ...(args.after_version !== undefined ? { after: stringArg(args, "after_version") } : {}),
       });
       const tail = await conversationTail(fetcher, taskId);
-      const latest = find(await fleet(fetcher)) ?? bot;
-      // `status` keeps the words callers branch on: an ended conversation is
-      // settled unless an open card waits on the person, its engine died or
-      // went silent, or its dispatch failed after the last message. `state`
-      // is the job's own reading (a lead whose work failed is failed there).
+      const latest = records((await fleet(fetcher)).bots).find((candidate) => candidate.id === botId) ?? bot;
       const activity = job.conversation?.activity;
       const status = job.state === "needs-input" || tail.raw.some(messageNeedsInput) ? "needs-user" : timedOut ? "timed-out"
         : activity === "dead" ? "failed" : activity === "no-signal" ? "stalled" : dispatchFailedAfterLatestUser(tail.raw) ? "failed" : "settled";
@@ -851,13 +823,10 @@ export async function handleToolCall(
 
     case "set_bot_model": {
       const botId = idArg(args, "bot_id");
-      const current = await fleet(fetcher);
-      const bot = records(current.bots).find((candidate) => candidate.id === botId);
-      if (!bot) throw new Error(`Bot not found: ${botId}`);
+      const bot = await findBot(fetcher, botId);
       if (args.task_id !== undefined) {
-        const taskId = idArg(args, "task_id");
-        if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
-        if (botTaskState(bot, taskId).busy) throw new Error("Interrupt the task or let it finish before changing its model");
+        const taskId = ownTaskArg(args, bot);
+        if (taskIsBusy(bot, taskId)) throw new Error("Interrupt the task or let it finish before changing its model");
         const selection = await checkedModelSelection(args, fetcher);
         const res = await fetcher(`${taskRoute(botId)}/${encodeURIComponent(taskId)}`, {
           method: "PATCH",
@@ -880,17 +849,12 @@ export async function handleToolCall(
       const messageId = idArg(args, "message_id");
       const text = String(args.text ?? "").trim();
       if (!text) throw new Error("text is required");
-      const current = await fleet(fetcher);
-      const bot = records(current.bots).find((candidate) => candidate.id === botId);
-      if (!bot) throw new Error(`Bot not found: ${botId}`);
+      const bot = await findBot(fetcher, botId);
       let threadId: string | undefined;
       if (args.task_id !== undefined) {
-        threadId = idArg(args, "task_id");
-        if (!taskBelongsTo(bot, threadId)) throw new Error(`Task '${threadId}' does not belong to bot '${botId}'`);
-        if (botTaskState(bot, threadId).busy) throw new Error("Interrupt the task or let it finish before editing a message");
+        threadId = ownTaskArg(args, bot);
+        if (taskIsBusy(bot, threadId)) throw new Error("Interrupt the task or let it finish before editing a message");
       } else if (bot.busy) {
-        // the server refuses a rewind under a live turn — branching beneath
-        // a dying turn is how a thread ends up with two tails
         throw new Error("Interrupt the bot or let it finish before editing a message");
       }
       const res = await fetcher(
@@ -921,29 +885,23 @@ export async function handleToolCall(
 
     case "interrupt_conversation": {
       const botId = idArg(args, "bot_id");
-      const current = await fleet(fetcher);
-      const bot = records(current.bots).find((candidate) => candidate.id === botId);
-      if (!bot) throw new Error(`Bot not found: ${botId}`);
-      const taskId = args.task_id === undefined ? String(bot.threadId) : idArg(args, "task_id");
-      if (!taskBelongsTo(bot, taskId)) throw new Error(`Task '${taskId}' does not belong to bot '${botId}'`);
+      const bot = await findBot(fetcher, botId);
+      const taskId = taskArgOrSelected(args, bot);
       await fetcher(`/api/bots/${encodeURIComponent(botId)}/interrupt`, {
         method: "POST",
         body: JSON.stringify({ threadId: taskId }),
       });
       return { success: true, botId, taskId };
     }
-
-    default:
-      throw new ToolInputError(`Unknown tool: ${name}`);
   }
 }
 
-export function formatResponse(id: string | number | null, result?: unknown, error?: { code?: number; message?: string }) {
+export function formatResponse(id: string | number | null, result?: unknown, error?: { code: number; message: string }) {
   const payload: Record<string, unknown> = { jsonrpc: "2.0", id: id ?? null };
   if (error) {
     payload.error = {
-      code: error.code ?? -32603,
-      message: error.message ?? "Internal error",
+      code: error.code,
+      message: error.message,
     };
   } else {
     payload.result = result;
@@ -1034,7 +992,6 @@ export async function processMcpMessage(
     }
 
     if (method === "notifications/initialized") {
-      log("MCP client initialized session");
       return null;
     }
 
@@ -1053,23 +1010,13 @@ export async function processMcpMessage(
         if (isNotification) return null;
         return formatResponse(id, undefined, { code: -32602, message: "Invalid params: tools/call expects an object" });
       }
-      const name = params.name;
       const toolArgs = params.arguments === undefined ? {} : params.arguments;
-      try {
-        validateToolArguments(name, toolArgs);
-      } catch (error) {
-        if (isNotification) return null;
-        return formatResponse(id, undefined, {
-          code: -32602,
-          message: `Invalid params: ${error instanceof Error ? error.message : String(error)}`,
-        });
-      }
       const controller = new AbortController();
       activeMcpControllers.add(controller);
       if (!isNotification) activeMcpRequests.set(id as string | number, controller);
       let result: unknown;
       try {
-        result = await toolHandler(name, toolArgs, request, controller.signal);
+        result = await toolHandler(params.name, toolArgs, request, controller.signal);
       } finally {
         activeMcpControllers.delete(controller);
         if (!isNotification && activeMcpRequests.get(id as string | number) === controller) {
@@ -1126,16 +1073,9 @@ export function runStdio(): Promise<void> {
   const activeRequests = new Set<Promise<void>>();
 
   rl.on("line", (line) => {
-    const task = (async () => {
-      try {
-        const response = await processMcpMessage(line);
-        if (response) {
-          process.stdout.write(response + "\n");
-        }
-      } catch (err) {
-        log(`Error processing line: ${err}`);
-      }
-    })();
+    const task = processMcpMessage(line).then((response) => {
+      if (response) process.stdout.write(response + "\n");
+    });
     activeRequests.add(task);
     task.finally(() => {
       activeRequests.delete(task);
@@ -1146,9 +1086,7 @@ export function runStdio(): Promise<void> {
     for (const controller of activeMcpControllers) {
       controller.abort(new DOMException("Request cancelled", "AbortError"));
     }
-    if (activeRequests.size > 0) {
-      await Promise.allSettled(Array.from(activeRequests));
-    }
+    await Promise.allSettled(activeRequests);
     // Do not force an exit here: stdout may still be flushing the final
     // JSON-RPC frame. With stdin and readline closed, Node exits naturally
     // once that buffered write has drained.

@@ -27,8 +27,6 @@ export interface MemoryJournalEntry {
   beforeHash: string | null;
   afterHash: string | null;
   before: string | null;
-  /** An append: the earlier text is the file's first this-many characters, kept as `beforeHash` only (a copy per
-   * append of a growing daily log would make the journal grow with the square of the file). */
   beforeLength?: number;
   diff: string;
   added: number;
@@ -40,17 +38,11 @@ export interface MemoryJournalEntry {
 export const JOURNAL_DIR = join(DATA_DIR, "memory-journal");
 export const DIFF_CAP = 8_000;
 export const BEFORE_CAP = 512 * 1024;
-/** Above this many characters an append keeps no copy of the earlier text (`beforeLength`). */
 export const APPEND_COPY_CAP = 16 * 1024;
 const MAX_JOURNAL_READ_BYTES = 8 * 1024 * 1024;
 const MAX_ROWS = 500;
 const LCS_CELL_CAP = 4_000_000;
 const CONTEXT = 2;
-
-/** Rotated journal rows: concatenated gzip members of ndjson, readable with any gunzip. */
-export function rotatedJournalFile(botId: string): string {
-  return join(JOURNAL_DIR, `${botId}.rotated.ndjson.gz`);
-}
 
 export function journalFile(botId: string): string {
   return join(JOURNAL_DIR, `${botId}.ndjson`);
@@ -162,8 +154,6 @@ export function unifiedDiff(before: string, after: string, path: string, cap = D
 }
 
 
-/** The diff of an append from the note's last lines and what was added, renumbered: the same text unifiedDiff gives,
- * without walking the whole (growing) note on every append. */
 export function appendDiff(before: string, after: string, path: string, cap = DIFF_CAP): UnifiedDiff {
   const cut = before.endsWith("\n") ? before.length - 1 : before.length;
   let start = cut;
@@ -203,13 +193,10 @@ export async function flushAllMemoryJournals(): Promise<void> {
 
 function isEntry(value: unknown): value is MemoryJournalEntry {
   if (typeof value !== "object" || value === null) return false;
-  // SAFETY: shape probe on a parsed JSON line; the fields the panel keys on are checked below
   const row = value as Record<string, unknown>;
   return typeof row.id === "string" && typeof row.at === "number" && typeof row.path === "string" && typeof row.kind === "string";
 }
 
-/** Another server's changes to this bot's memory, by id, in time order among this server's own: they describe that
- * server's files, so none of them can be reverted here. How many were added. */
 export async function adoptMemoryJournal(botId: string, entries: readonly MemoryJournalEntry[]): Promise<number> {
   await flushMemoryJournal(botId);
   const held = readMemoryJournal(botId, MAX_ROWS);
@@ -427,7 +414,6 @@ function reconcile(botId: string, actor: MemoryActor, via: string, threadId: str
       console.error(`memory-journal: could not label ${botId}'s own lines:`, error instanceof Error ? error.message : error);
     }
   }
-  // deleting the current key mid-iteration is defined for a Map
   for (const path of baseline.keys()) {
     if (docs.has(path)) continue;
     const row = recordMemoryChange(botId, { path, actor, via, threadId, before: baseline.get(path) ?? null, after: null });

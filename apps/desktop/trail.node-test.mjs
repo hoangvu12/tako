@@ -79,7 +79,6 @@ test("the export scrubber takes out emails, names, IPs, home paths and the perso
   assert.equal(out.path, "/api/bots/b_1/computer/control");
   assert.deepEqual(out.list, ["direct", "«ip»"]);
   assert.match(out.host, /^h-[0-9a-f]{10}$/);
-  // the same server hashes the same way, so one export still follows it
   assert.ok(out.msg.includes(scrubForExport({ ev: "x", host: "vps.siddz.example" }, { salt: "s" }).host));
   assert.match(out.msg, /~\/Desktop\/code\/tako\/electron\/main\.mjs/);
 });
@@ -113,6 +112,7 @@ test("the writer batches, rotates past a fifth of the cap and keeps the total un
   assert.ok(total <= 2 * 1024 * 1024 + 512 * 1024, `total ${total}`);
   // past the cap the oldest kept file lost its clicks first
   const compacted = files.filter((name) => name.endsWith(".c.jsonl"));
+  assert.ok(compacted.length > 0);
   for (const name of compacted) assert.ok(!fs.readFileSync(path.join(dir, name), "utf8").includes("\"ev\":\"ui."));
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -149,4 +149,9 @@ test("events from the renderer are checked one by one and capped", () => {
   assert.equal(trailFrom("renderer", "nope"), 0);
   assert.equal(trailFrom("renderer", [{ ev: "ui.click", control: "send" }, { ev: "BAD" }, null, { nope: 1 }]), 1);
   assert.equal(trailFrom("renderer", Array.from({ length: 500 }, () => ({ ev: "ui.nav" }))), 200);
+});
+
+test("the export scrubber hashes a bare machine name in a server field", () => {
+  const event = scrubForExport({ ts: "2026-11-14T10:00:00.000Z", ev: "link.open", server: "adas-mac-mini" }, { home: "/home/ada", salt: "s" });
+  assert.match(event.server, /^h-[0-9a-f]{10}$/);
 });

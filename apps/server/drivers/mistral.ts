@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
-import { requireHttpsOrLoopback } from "../provider-key-check.ts";
+import { keyProviderConfig, keyProviderModels, listedRows, type KeyProviderConfig } from "./openai-key-provider.ts";
 
 const DEFAULT_URL = "https://api.mistral.ai/v1";
 const DEFAULT_MODELS: ModelCatalog = {
@@ -11,19 +11,7 @@ const DEFAULT_MODELS: ModelCatalog = {
     { id: "mistral-small-latest", label: "Mistral Small (latest)" },
   ],
 };
-const configSchema = z.object({
-  url: z.string().trim().url().default(DEFAULT_URL),
-  model: z.string().trim().min(1).optional(),
-  tools: z.boolean().optional(),
-});
-type MistralConfig = z.output<typeof configSchema>;
-
-function decodeConfig(raw: unknown): MistralConfig {
-  const config = configSchema.parse(raw ?? {});
-  config.url = config.url.replace(/\/+$/, "");
-  requireHttpsOrLoopback(config.url, "Mistral");
-  return config;
-}
+const decodeConfig = keyProviderConfig(DEFAULT_URL, "Mistral");
 
 const modelCard = z.object({
   id: z.string().min(1),
@@ -41,7 +29,7 @@ function contentText(content: unknown): string {
   return content.map((chunk) => chunk?.type === "text" && typeof chunk.text === "string" ? chunk.text : "").join("");
 }
 
-export const MistralDriver: ProviderDriver<MistralConfig> = {
+export const MistralDriver: ProviderDriver<KeyProviderConfig> = {
   driverKind: "mistral",
   metadata: { displayName: "Mistral (API)", supportsMultipleInstances: true, access: "api" },
   models: DEFAULT_MODELS,
@@ -54,26 +42,12 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
   defaultConfig: () => decodeConfig({}),
   async create(input) {
     const { config } = input;
-    const apiKey = (input.environment.MISTRAL_API_KEY ?? process.env.MISTRAL_API_KEY ?? "").trim();
-    const withConfiguredModel = (options: ModelCatalog["options"]): ModelCatalog => {
-      const preferred = config.model ?? DEFAULT_MODELS.default;
-      if (config.model && !options.some((option) => option.id === config.model)) {
-        options = [{ id: config.model, label: config.model }, ...options];
-      }
-      return { default: options.some((option) => option.id === preferred) ? preferred : options[0].id, options };
-    };
-    let catalog = withConfiguredModel(DEFAULT_MODELS.options);
-    const refreshModels = async () => {
-      if (!apiKey) return;
-      try {
-        const response = await fetch(`${config.url}/models`, {
-          headers: { authorization: `Bearer ${apiKey}` },
-          redirect: "error",
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (!response.ok) return;
-        const json: unknown = await response.json();
-        const rows = Array.isArray(json) ? json : z.object({ data: z.array(z.unknown()) }).parse(json).data;
+    const apiKey = (input.environment.MISTRAL_API_KEY ??
+      (config.url === DEFAULT_URL ? process.env.MISTRAL_API_KEY : undefined) ?? "").trim();
+    const { models, refreshModels } = keyProviderModels({
+      config, apiKey, defaults: DEFAULT_MODELS,
+      read: (answer) => {
+        const rows = Array.isArray(answer) ? answer : listedRows(answer);
         const options: ModelCatalog["options"] = [];
         const seen = new Set<string>();
         for (const row of rows) {
@@ -87,14 +61,13 @@ export const MistralDriver: ProviderDriver<MistralConfig> = {
               ...(card.max_context_length ? { contextWindow: card.max_context_length } : {}) });
           }
         }
-        if (options.length) catalog = withConfiguredModel(options);
-      } catch {}
-    };
-    if (apiKey) void refreshModels();
+        return options;
+      },
+    });
     return createOpenAIChatRuntime({
       input, driverKind: "mistral", apiKey, apiUrl: config.url,
-      tools: config.tools, models: () => catalog, refreshModels, contentText,
-      computerUse: true, imageInput: (model) => /pixtral|mistral-(?:medium|small)/i.test(model),
+      tools: config.tools, models, refreshModels, contentText,
+      imageInput: (model) => /pixtral|mistral-(?:medium|small)/i.test(model),
       requestBody: (model, messages, stream) => ({ model, messages, stream }),
       httpErrorLabel: "Mistral",
       missingKeyError: "Save a Mistral API key in Settings → Models → API keys, or set MISTRAL_API_KEY.",

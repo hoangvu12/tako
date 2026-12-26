@@ -13,7 +13,6 @@ export interface TestTls {
 /** The host name proxy tests give a server "on the internet". */
 export const TEST_TLS_HOST = "mcp.proxy-fixture.test";
 
-/** A certificate written into `dir`, or undefined where no openssl runs. */
 export function makeTestTls(dir: string): TestTls | undefined {
   const config = join(dir, "openssl.cnf");
   const keyPath = join(dir, "key.pem");

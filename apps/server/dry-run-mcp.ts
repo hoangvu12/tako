@@ -5,16 +5,13 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { isRecord } from "../../packages/shared/json.ts";
 import { isReadOnlyTool } from "../../packages/shared/outbound.ts";
 import { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV } from "./dry-run-env.ts";
 import { readsByHint, toolHint, type McpToolHint } from "./mcp-tool-hints.ts";
 
-export { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV };
-
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
-/** Whether a test run may make this call: only a tool that reads. A tool the server never listed is held. */
 export function testRunMayCall(tool: string, hints: ReadonlyMap<string, McpToolHint>): boolean {
   return readsByHint(tool, hints.get(tool)) || (hints.has(tool) && hints.get(tool)!.destructive !== true && isReadOnlyTool(tool));
 }
@@ -59,8 +56,8 @@ function main(): void {
     try { message = JSON.parse(line) as Json; } catch { /* pass it on */ }
     const params = isRecord(message?.params) ? message.params : undefined;
     if (message?.method === "tools/list" && message.id !== undefined) listing.add(key(message.id));
-    if (message?.method === "tools/call" && message.id !== undefined && typeof params?.name === "string" && !testRunMayCall(params.name, hints)) {
-      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: heldInTestRun(name, params.name, params.arguments) }] } })}\n`);
+    if (message?.method === "tools/call" && typeof params?.name === "string" && !testRunMayCall(params.name, hints)) {
+      if (message.id !== undefined) process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: message.id, result: { content: [{ type: "text", text: heldInTestRun(name, params.name, params.arguments) }] } })}\n`);
       return;
     }
     child.stdin.write(`${line}\n`);

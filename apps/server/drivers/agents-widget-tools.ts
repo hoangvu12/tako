@@ -1,4 +1,3 @@
-// The chat-widget tool of the agents catalog: definitions only, sent to the model on every turn.
 export const WIDGET_TOOL_DEFINITIONS = [
   {
     name: "show_widget",

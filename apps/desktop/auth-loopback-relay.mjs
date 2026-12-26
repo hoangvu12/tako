@@ -46,7 +46,6 @@ export function createLoopbackRelay({ lifetimeMs = 15 * 60_000, answerMs = 90_00
     relay.answerTimer.unref?.();
   }
 
-  /** Listens on this computer's loopback; false when the port is taken here, and the sign-in then uses its fallback. */
   async function open(port, path) {
     if (!validLoopback(port, path)) return false;
     close(port);
@@ -67,7 +66,6 @@ export function createLoopbackRelay({ lifetimeMs = 15 * 60_000, answerMs = 90_00
     return true;
   }
 
-  /** The callback the browser brought back, or null once the relay closed. */
   function next(port) {
     const relay = relays.get(port);
     if (!relay) return Promise.resolve(null);
@@ -75,7 +73,6 @@ export function createLoopbackRelay({ lifetimeMs = 15 * 60_000, answerMs = 90_00
     return new Promise((resolve) => relay.waiting.push(resolve));
   }
 
-  /** Answers the browser: the provider's https page when the workspace gave one, else a plain page; then closes. */
   function done(port, result) {
     const relay = relays.get(port);
     const res = relay?.response;

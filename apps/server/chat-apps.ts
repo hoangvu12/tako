@@ -6,10 +6,12 @@ import {
 } from "../../packages/shared/app.ts";
 import { BOT_HTML_NETWORK } from "../../packages/shared/app-frame/csp.ts";
 import { botHtmlDocument, mcpAppDocument } from "../../packages/shared/app-frame/document.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 import { AppDocs, type AppDocData, type AppDocPut } from "./app-docs.ts";
 import type { AgentCardResult, AgentCardStore } from "./chat-widgets.ts";
 import { compileJsxPage } from "./jsx-compile.ts";
 import { appDocRefs } from "./message-db.ts";
+import { clip } from "./host/text-clip.ts";
 import { createPageFiles } from "./page-files.ts";
 import { PageBundleError, readBotPageBundle, type BotFolders, type PageBundle, type PageFile } from "./pages/bundle.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -20,10 +22,6 @@ const NOT_A_PAGE = "That app came from an MCP server, not from show_html; it can
 
 export interface ChatAppsStore extends AgentCardStore {
   onChange?(listener: (change: StoreChange) => void): () => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 export function appRow(store: Pick<AgentCardStore, "messagesFor">, threadId: string, messageId: string): (Message & { app: AppPayload }) | undefined {
@@ -42,11 +40,9 @@ function scrubbed(html: string, title: string): { html: string; title: string; m
   return { html: cleanHtml, title: cleanTitle, masked: cleanHtml !== html || cleanTitle !== title };
 }
 
-/** A folder page also carries the files beside its index.html and where they were read. */
 type PageText = { html: string; format?: "jsx"; files?: PageFile[]; folder?: string; videos?: AppDocData["videos"] };
 type MadePage = { ok: true; page: PageText; title: string; masked: boolean };
 
-/** The page's text, scrubbed; a jsx page is transpiled first, so one that cannot run is refused with where. */
 function pageText(value: { html?: string; jsx?: string }, title: string): MadePage | { ok: false; error: string } {
   if (value.jsx !== undefined) {
     const compiled = compileJsxPage(value.jsx);
@@ -56,7 +52,6 @@ function pageText(value: { html?: string; jsx?: string }, title: string): MadePa
   return { ok: true, page: { html: page.html, ...(value.jsx !== undefined ? { format: "jsx" as const } : {}) }, title: page.title, masked: page.masked };
 }
 
-/** A folder page from a bundle: its index.html is the page, scrubbed like any other, and the rest are its files. */
 export function bundlePage(bundle: PageBundle, title: string): MadePage | { ok: false; error: string } {
   const index = bundle.files.find((file) => file.path === "index.html");
   if (!index) return { ok: false, error: "path: needs an index.html at the top of the folder." };
@@ -137,7 +132,6 @@ function placePage(
       network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
       ...(stored.ok ? {} : { blocked: "too-large" as const }),
     };
-    // No `from`: in a direct thread a bot-authored row carrying one is replayed as another bot's line.
     const message = store.appendMessage(threadId, { role: "bot", kind: "app", text: pageFallback(made.title, page, value.fallbackText), app: payload });
     args.authored?.(message.id);
     return { ok: true, messageId: message.id, ...(made.masked ? { masked: true as const } : {}) };
@@ -151,7 +145,6 @@ function placePage(
   return { ok: true, messageId: patched.id, ...(made.masked ? { masked: true as const } : {}) };
 }
 
-/** The next version of a row's page; the row is unchanged when the page is the same document. */
 function replacePage(
   store: Pick<AgentCardStore, "patchMessage">, docs: AppDocs, threadId: string, existing: Message & { app: AppPayload }, made: MadePage,
   { frameless, fallbackText }: { frameless?: boolean; fallbackText?: string },
@@ -162,14 +155,13 @@ function replacePage(
   if (stored.ok && stored.doc === existing.app.doc && made.title === existing.app.title) {
     return border === existing.app.border ? existing : store.patchMessage(threadId, existing.id, { app: { ...existing.app, border } });
   }
-  // The page reloads: what the old one told the model about itself no longer holds.
   const { context: _context, blocked: _blocked, format: _format, history: earlier, ...kept } = existing.app;
   const history = [...(earlier ?? []), ...(existing.app.doc ? [existing.app.doc] : [])].slice(-(APP_PAGE_VERSIONS - 1));
   const payload: AppPayload = {
     ...kept,
     title: made.title,
     doc: stored.ok ? stored.doc : "",
-    rev: (existing.app.rev ?? 0) + 1,
+    rev: existing.app.rev + 1,
     bytes: pageBytes(page),
     border,
     ...(history.length ? { history } : {}),
@@ -186,9 +178,8 @@ const MCP_READ_ONLY: McpAppAccess = (row) => ({
   blocked: { reason: "server-removed", text: appBlockedText("server-removed", row.app.mcp?.serverTitle ?? row.app.mcp?.server) },
 });
 
-/** The content id of version `rev` of a row's page: the current one, or one its history keeps; null when gone. */
 export function pageVersion(app: AppPayload, rev?: number): { doc: string; rev: number } | null {
-  const current = app.rev ?? 0;
+  const current = app.rev;
   if (rev === undefined || rev === current) return app.doc ? { doc: app.doc, rev: current } : null;
   const history = app.history ?? [];
   const index = history.length - (current - rev);
@@ -200,10 +191,8 @@ export function appDocument(args: {
   docs: AppDocs;
   threadId: string;
   messageId: string;
-  /** An earlier version of a bot's page; the current one when omitted. */
   rev?: number;
   mcpAccess?: McpAppAccess;
-  /** Where a folder page's files load from: the web origin the client reaches this app at, and the files route. */
   files?: { origin: string; folder(target: { threadId: string; messageId: string; doc: string }): string };
 }): AppDocument | null {
   const row = appRow(args.store, args.threadId, args.messageId);
@@ -233,10 +222,6 @@ export function appDocument(args: {
 }
 
 export type AppRouteResult = { ok: true } | { ok: false; status: 400 | 404 | 409 | 429; error: string };
-
-function clip(text: string, limit: number): string {
-  return text.length <= limit ? text : `${text.slice(0, limit - 1).trimEnd()}…`;
-}
 
 export function appContextText(content: unknown, structuredContent: unknown): string {
   const texts = Array.isArray(content)
@@ -271,14 +256,8 @@ const CONTEXT_CLOSE = "--- end app context ---";
 const CONTEXT_FENCE = /-{3,}\s*end\s*app\s*context\s*-{3,}/gi;
 
 /** Nothing an app wrote may close the fence it is quoted in. */
-function inContextFence(text: string): string {
-  let out = text;
-  for (let pass = 0; pass < 4 && out.search(CONTEXT_FENCE) !== -1; pass += 1) out = out.replace(CONTEXT_FENCE, "- end app context -");
-  return out;
-}
+const inContextFence = (text: string) => text.replace(CONTEXT_FENCE, "- end app context -");
 
-/** `deliver()` marks the blocks handed once the message is accepted; a newer update that arrived meanwhile
- * stays undelivered. */
 export function appContextBlock(
   store: Pick<AgentCardStore, "messagesFor" | "patchMessage">,
   threadId: string,
@@ -332,13 +311,13 @@ export class AppMessageRate {
   private readonly sent = new Map<string, Array<{ at: number; sendId?: string }>>();
   private readonly limit: number;
   private readonly windowMs: number;
+  private sweptAt = 0;
 
   constructor(limit: number = APP_LIMITS.messagesPerHour, windowMs = 60 * 60_000) {
     this.limit = limit;
     this.windowMs = windowMs;
   }
 
-  /** `release()` when the send is refused; null when the row is over its rate. */
   reserve(key: string, sendId: string | undefined, now = Date.now()): { release(): void } | null {
     const recent = (this.sent.get(key) ?? []).filter((entry) => now - entry.at < this.windowMs);
     if (sendId && recent.some((entry) => entry.sendId === sendId)) {
@@ -352,6 +331,10 @@ export class AppMessageRate {
     const entry = { at: now, ...(sendId ? { sendId } : {}) };
     recent.push(entry);
     this.sent.set(key, recent);
+    if (now - this.sweptAt >= this.windowMs) {
+      this.sweptAt = now;
+      for (const [other, list] of this.sent) if (!list.some(({ at }) => now - at < this.windowMs)) this.sent.delete(other);
+    }
     return {
       release: () => {
         const list = this.sent.get(key);
@@ -364,6 +347,7 @@ export class AppMessageRate {
 
 export function rowRate(limit: number, windowMs: number): { take(key: string, now?: number): boolean } {
   const stamps = new Map<string, number[]>();
+  let sweptAt = 0;
   return {
     take(key, now = Date.now()) {
       const recent = (stamps.get(key) ?? []).filter((at) => now - at < windowMs);
@@ -373,7 +357,10 @@ export function rowRate(limit: number, windowMs: number): { take(key: string, no
       }
       recent.push(now);
       stamps.set(key, recent);
-      if (stamps.size > 2_000) for (const [other, list] of stamps) if (!list.some((at) => now - at < windowMs)) stamps.delete(other);
+      if (now - sweptAt >= windowMs) {
+        sweptAt = now;
+        for (const [other, list] of stamps) if (!list.some((at) => now - at < windowMs)) stamps.delete(other);
+      }
       return true;
     },
   };
@@ -384,26 +371,22 @@ export interface ChatApps {
   createAppCard(args: {
     bot: { id: string; name: string }; threadId: string; input: Record<string, unknown>; authored?(messageId: string): void; folders?: BotFolders;
   }): AgentCardResult | Promise<AgentCardResult>;
-  /** `origin`: the web origin the client reaches this app at, which a folder page's files load from. */
   appDocument(threadId: string, messageId: string, rev?: number, origin?: string): AppDocument | null;
-  /** The folder pages' files route, ahead of the sign-in gate: true when the request was its own. */
   serveFile(req: IncomingMessage, res: ServerResponse, path: string, method: string): boolean;
   setAppContext(args: { threadId: string; messageId: string; content?: unknown; structuredContent?: unknown }): AppRouteResult;
   withAppContext(text: string, threadId: string): { text: string; deliver(): void };
   mcpAccess?: McpAppAccess;
   recordMcpAppCall?(args: { bot: { id: string; name: string }; threadId: string; input: Record<string, unknown>; authored?(messageId: string): void }): Promise<AgentCardResult>;
-  sweep(): number;
   close(): void;
 }
 
 export function createChatApps(deps: {
   store: ChatAppsStore;
   dataDir: string;
-  maxBytes?: number;
   references?(): string[];
   sweeps?: boolean;
 }): ChatApps {
-  const docs = new AppDocs(`${deps.dataDir}/app-docs`, deps.maxBytes ? { maxBytes: deps.maxBytes } : {});
+  const docs = new AppDocs(`${deps.dataDir}/app-docs`);
   const references = deps.references ?? appDocRefs;
   const sweep = () => {
     try { return docs.sweep(references()); } catch (error) {
@@ -434,7 +417,6 @@ export function createChatApps(deps: {
     serveFile: (req, res, path, method) => files.serve(req, res, path, method),
     setAppContext: (args) => setAppContext(deps.store, args),
     withAppContext: (text, threadId) => withAppContext(deps.store, text, threadId),
-    sweep,
     close() {
       unsubscribe?.();
       if (pending) clearTimeout(pending);

@@ -1,6 +1,3 @@
-// Real isolated server + native Claude permission broker, as command-allowlist.e2e.test.ts drives it: a bot on Ask that
-// reads its own files (its SOUL.md, a skill revision, its memory) gets no card at all, while a read of anything else,
-// or a command that does more than read, still asks. No real model calls, user profiles or shell commands are used.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";

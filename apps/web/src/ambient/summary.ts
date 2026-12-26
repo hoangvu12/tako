@@ -1,5 +1,3 @@
-// The app page's summary of its bots for the island and the dock: what each is doing, its newest line, and what waits
-// on the person. Read from the store and the live turn statuses the page already keeps.
 import type { Bot, InstanceInfo, Message } from "@/state/store";
 import type { TurnLive } from "@/state/turn-status";
 import { botShowsUnread } from "@/lib/bot-unread";
@@ -15,14 +13,13 @@ import { lowerFirst } from "@/lib/lower-first";
 import { answersInOneTap, cardQuestions } from "@/components/QuestionCard";
 import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
-import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientStep, AmbientViewing, AmbientWait } from "./types";
+import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientViewing, AmbientWait } from "./types";
 import { liveReply, shownReplyText } from "@/state/live-reply";
 import { chiefFor, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
 import { isClientCancellation } from "../../../../packages/shared/client-cancel";
 
-/** A proposal (a routine, a skill, a profile, a model, a team setup) needs its full card: the island only opens it. */
 export function answerableInPlace(pending: Pending): boolean {
   const card = pending.message.card;
   return !(card?.routineRequest || card?.skillRequest || card?.profileRequest || card?.modelRequest || card?.settingsChange || titledCard(card));
@@ -36,7 +33,6 @@ function statusOf(bot: Bot, waiting: boolean, live: TurnLive, visible: Message[]
   return "idle";
 }
 
-/** The island shows at most this many of a question's choices; a longer list opens the chat. */
 export const ISLAND_CHOICES = 4;
 
 const openQuestion = (message: Message) => {
@@ -44,7 +40,6 @@ const openQuestion = (message: Message) => {
   return card && isQuestionCard(card) && !card.answered && !card.pendingAnswer && !card.dismissed && !card.expired && !card.stopped ? card : null;
 };
 
-/** The newest open question in the bot's chat, its choices when one tap answers it, and whether it takes a typed answer. */
 export function questionOf(visible: Message[]): { card: NonNullable<Message["card"]>; choices: string[] | null; custom: boolean } | null {
   const message = visible.findLast((entry) => openQuestion(entry));
   const card = message && openQuestion(message);
@@ -52,41 +47,28 @@ export function questionOf(visible: Message[]): { card: NonNullable<Message["car
   const questions = cardQuestions(card);
   const only = questions.length === 1 && !questions[0]!.multiSelect ? questions[0]! : null;
   const choices = only && answersInOneTap(questions) ? only.options.map((option) => option.label) : null;
-  // what main lets through unchanged (apps/desktop/ambient-state.mjs), so a tap answers with the very same words
   const fits = choices && choices.length <= ISLAND_CHOICES && choices.every((label) => label.length <= 60 && label === label.replace(/\s+/g, " ").trim());
-  // a longer list opens the chat rather than offering only a typed answer
   return { card, choices: fits ? choices : null, custom: Boolean(only && only.custom !== false && (fits || !choices)) };
 }
 
-/** Whether the bot waits on the person: a question, an approval or a card of choices in any of its chats. */
 export function waitsOnPerson(bot: Bot, visible: Message[] = sidebarPreviewMessages(bot)): boolean {
   return bot.activity === "waiting-on-you" || (bot.tasks ?? []).some((task) => task.activity === "waiting-on-you") || pendingApprovals(visible).length > 0 || Boolean(openWait(bot, visible));
 }
 
-const STEPS = new Set<AmbientStep>(["thinking", "reply", "read", "fetch", "web", "search", "command", "write", "edit", "tool"]);
-const stepOf = (live: TurnLive): AmbientStep | null => {
-  const activity = live.status?.activity;
-  return activity && STEPS.has(activity as AmbientStep) ? (activity as AmbientStep) : null;
-};
 
-/** Every bot's summary holds this many of its newest messages, each cut to this length; the bot a surface shows holds
- * up to AmbientViewing.limit of them, each cut to the longer length. */
 export const CHAT_MESSAGES = 6;
 const CHAT_CHARS = 500;
 export const VIEWED_CHARS = 2000;
-/** The longest stretch of one chat a surface may ask for. */
 export const VIEWED_MAX = 120;
 const STREAM_CHARS = 4000;
 const WRITTEN_CHARS = 12_000;
 
-/** The newest things said in the chat, as plain text: the person's messages and the bot's replies, nothing else. */
 export function chatOf(visible: readonly Message[], limit = CHAT_MESSAGES, chars = CHAT_CHARS, written = false): AmbientMessage[] {
   const said: AmbientMessage[] = [];
   for (let index = visible.length - 1; index >= 0 && said.length < limit; index--) {
     const message = visible[index]!;
     if (message.kind !== "text" || isReceipt(message)) continue;
     const raw = message.role === "user" ? splitTranscriptAttachments(message.text ?? "").display : message.text ?? "";
-    // a long stretch keeps its lines, each read plain; a preview is one line
     const text = (chars > CHAT_CHARS ? raw.split(/\n+/).map(plainPreviewText).filter(Boolean).join("\n") : plainPreviewText(raw)).slice(0, chars);
     if (!text || (message.role !== "user" && isClientCancellation(message.text ?? ""))) continue;
     said.unshift({ id: message.id, from: message.role === "user" ? "you" : "bot", text, at: message.at, ...(written ? { written: raw.slice(0, WRITTEN_CHARS), ...(message.sendId && { sendId: message.sendId }) } : {}) });
@@ -99,7 +81,6 @@ function streamingOf(threadId: string): { streaming?: string } {
   return text ? { streaming: plainPreviewText(shownReplyText(text)).slice(-STREAM_CHARS) } : {};
 }
 
-/** The newest turn was started by a routine: its run card is the newest thing, or the newest person row is its start. */
 export function fromRoutine(visible: readonly Message[]): boolean {
   const newest = visible.at(-1);
   if (newest?.kind === "routine.run") return true;
@@ -143,32 +124,25 @@ export function ambientBot(bot: Bot, instances: InstanceInfo[], turnLive: (threa
     question: answerable
       ? { requestId: question.card.requestId!, threadId: bot.threadId, title: cardQuestions(question.card)[0]?.question || question.card.title, choices: question.choices ?? [], custom: question.custom }
       : null,
-    step: bot.busy ? stepOf(live) : null,
+    step: bot.busy ? live.status?.activity ?? null : null,
     ...(bot.busy && bot.turnStartedAt ? { since: bot.turnStartedAt } : {}),
     ...(fromRoutine(visible) ? { scheduled: true } : {}),
     chat: viewed ? chatOf(visible, Math.min(VIEWED_MAX, viewed), VIEWED_CHARS, written) : chatOf(visible),
-    // what it is writing now, word by word, in the chat it writes it to
     ...(bot.busy ? streamingOf(workingOn) : {}),
     ...(viewed && bot.hasMore ? { hasMore: true } : {}),
   };
 }
 
-/** Which chat the person has open, whether they are looking at the app, and what they watched there (kept by the page
- * between summaries: bot id to the turn or news it showed). */
 export interface Watch {
   selectedId: string | null;
   focused: boolean;
   watched: Map<string, string>;
 }
 
-/** One running turn (whatever it is doing), or one piece of news: the same until something new happens. */
 function watchKey(busy: boolean, turnStartedAt: number | null | undefined, ambient: AmbientBot): string {
   return busy ? `busy:${turnStartedAt ?? ""}` : `${ambient.status}:${ambient.at}`;
 }
 
-/** A bot is quiet while what it is doing, or what it said, is what the person watched in the focused app or in a
- * surface's chat (the dock's card, an opened island row): opening a chat, switching between chats, or chatting from the
- * dock never changes the island. */
 function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolean): AmbientBot {
   const id = ambient.id;
   if ((watch.focused && watch.selectedId === id) || viewed) watch.watched.set(id, key);
@@ -176,10 +150,10 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
   return watch.watched.get(id) === key ? { ...ambient, quiet: true } : ambient;
 }
 
-export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, welcoming?: string | null): AmbientSnapshot {
+export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);
-  const listed = shown.filter((bot) => !bot.sidebarHidden && bot.id !== welcoming);
+  const listed = shown.filter((bot) => !bot.sidebarHidden);
   const own = myDefaultBot(listed);
   const main = chiefFor(listed) ?? own ?? listed[0];
   return {

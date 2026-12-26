@@ -45,7 +45,6 @@ describe("probeVerdict", () => {
 
 type Seen = { method: string; path: string; body: string; headers: IncomingMessage["headers"] };
 
-// A local stand-in for a provider; no real provider or engine is contacted in this file.
 describe("a pasted key, checked with one provider call", () => {
   let server: Server;
   let base: string;

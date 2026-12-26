@@ -1,7 +1,7 @@
-// What a routine's schedule is and when it next runs: parsed from input, loaded from disk, cloned and merged on edits.
 import { AFTER_RESET_MS, type LimitResetSchedule, type LimitResetScheduleInput } from "../../packages/shared/limit-reset.ts";
 import { normalizeCronSchedule, nextCronRuns, type RoutineCronSchedule } from "../../packages/shared/routine-schedule.ts";
 import type { RoutineIntervalWindow } from "../../packages/shared/routines.ts";
+import { ENGINE_ID } from "./routine-request-schemas.ts";
 import { clockMinutes, INTERVAL_RESTRICTION_SEARCH_MS, intervalAllowsOccurrence, intervalHasRestrictions, isSameLocalDay, latestIntervalOccurrence, MAX_DATE_MS, nextAlignedInterval } from "./routine-intervals.ts";
 
 export interface RoutineIntervalSchedule {
@@ -44,19 +44,7 @@ export function cleanDays(days: unknown): number[] {
 }
 
 export function cloneSchedule(schedule: RoutineSchedule): RoutineSchedule {
-  if (schedule.type === "once") return { type: "once", at: schedule.at };
-  if (schedule.type === "cron" || schedule.type === "limit_reset") return { ...schedule };
-  if (schedule.type === "interval") {
-    return {
-      type: "interval",
-      everyMinutes: schedule.everyMinutes,
-      anchorAt: schedule.anchorAt,
-      ...(schedule.weekdays ? { weekdays: [...schedule.weekdays] } : {}),
-      ...(schedule.window ? { window: { ...schedule.window } } : {}),
-      ...(schedule.endsAt === undefined ? {} : { endsAt: schedule.endsAt }),
-    };
-  }
-  return { type: "daily", time: schedule.time, weekdays: [...schedule.weekdays] };
+  return structuredClone(schedule);
 }
 
 function cleanIntervalWeekdays(value: unknown): number[] | undefined {
@@ -125,7 +113,6 @@ export class RoutineScheduleError extends Error {
   readonly status = 400;
 }
 
-const ENGINE_ID = /^[\w.:-]{1,128}$/;
 
 function parseSchedule(schedule: RoutineScheduleInput, after: number): RoutineSchedule {
   if (schedule?.type === "cron") return normalizeCronSchedule(schedule, after);

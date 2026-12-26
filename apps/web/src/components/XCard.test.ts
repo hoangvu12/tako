@@ -10,7 +10,6 @@ const fixture = vi.hoisted(() => {
   return { api: vi.fn(), dispatch: vi.fn(), config: {} as Record<string, unknown> };
 });
 vi.mock("@/state/store", () => ({ api: fixture.api, useStore: () => ({ state: { config: fixture.config }, dispatch: fixture.dispatch }) }));
-// sealing has its own tests (apps/web/src/lib/sealed-send.test.ts): here the patch the card asked to save is what the server gets
 vi.mock("@/lib/sealed-send", () => ({ putConfig: (patch: unknown) => fixture.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }) }));
 
 import { XCard } from "./XCard";

@@ -4,8 +4,9 @@ export interface ComputerHolder {
 }
 
 const minutes = (ms: number): string => {
-  const value = ms >= 60_000 ? Math.round(ms / 60_000) : Math.round(ms / 1000);
-  const unit = ms >= 60_000 ? "minute" : "second";
+  const seconds = Math.round(ms / 1000);
+  const value = seconds >= 60 ? Math.round(ms / 60_000) : seconds;
+  const unit = seconds >= 60 ? "minute" : "second";
   return `${value} ${unit}${value === 1 ? "" : "s"}`;
 };
 
@@ -29,10 +30,9 @@ const ordinal = (position: number): string => {
 };
 
 export function computerWaitingText(holder?: ComputerHolder | null, queue?: WaitQueueFact): string {
-  const position = queue?.position && queue.position > 0 ? queue.position : undefined;
+  const position = queue?.position;
   const place = position ? `, ${ordinal(position)} in queue` : "";
   const estimate = queue?.estimateMs !== undefined ? `; recent waits here have taken ${computerWaitDuration(queue.estimateMs)}` : "";
-  // Behind more than the holder: the freed seat goes to the front waiter first.
   const starts = position && position > 1
     ? "Starts automatically when the turns ahead finish"
     : holder

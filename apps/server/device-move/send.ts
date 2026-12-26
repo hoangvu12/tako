@@ -14,6 +14,7 @@ import type { MovingBot } from "../device-bots/moving-bots.ts";
 import { deviceSupports, ONE_SKILL_LIST } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
+import { pressedByPerson } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
@@ -28,9 +29,9 @@ import { movePlan, staysBehindText, notYetTold } from "./stays-behind.ts";
 import { savedById } from "./saved-by-id.ts";
 import { asideFolder, asideName, asideNotNeeded, removeOldAsides, setFoldersAside, writeAside } from "./set-aside.ts";
 import { bytesOf, wholeFolder } from "./whole-folder.ts";
-import { designsFolder, documentsFolder, foldersBesideChats, foldersOf, hasSavedData, savedDataFolder, singleFilesOf } from "./places.ts";
+import { designsFolder, documentsFolder, foldersBesideChats, foldersOf, singleFilesOf } from "./places.ts";
 
-export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
+export interface SendDeps extends Omit<BotMovesDeps, "now" | "store"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
   movedOut: MovedOutEntries;
   link: Pick<DeviceLink, "id" | "devices" | "call">;
@@ -38,6 +39,8 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> 
   loopbackUrl: string;
   dataDir: string;
   openJob(botId: string): { title: string; peer: string } | undefined;
+  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
+  desktopManaged: boolean;
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;
   staysBehind(bot: BotRecord, deviceId: string, joinsMainBot?: boolean): Promise<StaysBehind[]>;
@@ -75,9 +78,9 @@ const sentence = (error: unknown) => (error instanceof Error && error.message.tr
 export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; moveTakoTo(bot: string, deviceId: string, approved: { at: number; list: readonly StaysBehind[] }, into?: string): void; start(): void; leaving(): MovingBot[] } {
   const { entries: journal, save } = savedById(join(deps.dataDir, "device-moves-out.json"), journalSchema);
   const outcomes = new Map<string, MoveView>();
-  const running = new Set<string>();
+  const running = new Map<string, Promise<void>>();
   const takoStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
-  const moves = createBotMoves({ ...deps, waits: () => null, takoMoves: true });
+  const moves = createBotMoves({ ...deps, takoMoves: true });
 
   const whileThere: typeof deps.link.call = async (to, route, input, options) => {
     let watch: ReturnType<typeof setInterval> | undefined;
@@ -170,7 +173,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     journal.set(key, { to: move.to, name: move.name, phase: "abandon", bot });
     journal.delete(bot);
     save();
-    await abandon(key, bot, move.to);
+    go(key, () => abandon(key, bot, move.to));
   }
 
   async function answered(call: () => Promise<unknown>): Promise<void> {
@@ -211,7 +214,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const move = journal.get(bot);
     if (move?.phase !== "left") return;
     const team = { id: move.to, name: move.name };
-    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost" | "server.moves.dataStays") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
+    const say = (line: "server.moves.leftUnanswered" | "server.moves.leftConfirmed" | "server.moves.leftLost") => deps.notify(move.bot, serverLine(conversationLanguage(move.bot.threadId), line, { bot: move.bot.name, device: move.name, here: nameHere(deps.link), folder: asideFolder(deps.dataDir, move.aside) }));
     const settle = (view: MoveView) => { journal.delete(bot); save(); outcomes.set(bot, view); };
     try {
       const record = deps.store.bot(bot);
@@ -232,11 +235,9 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       journal.set(bot, { ...move, told: true });
       return save();
     }
-    const onlyCopyOfItsData = move.into && hasSavedData(asideFolder(deps.dataDir, move.aside), bot);
-    if (!onlyCopyOfItsData) asideNotNeeded(deps.dataDir, move.aside);
+    asideNotNeeded(deps.dataDir, move.aside);
     settle({ state: "moved", device: team });
-    if (onlyCopyOfItsData) say("server.moves.dataStays");
-    else if (move.told) say("server.moves.leftConfirmed");
+    if (move.told) say("server.moves.leftConfirmed");
   }
 
   type Team = { id: string; name: string };
@@ -294,19 +295,27 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       store: { read: () => null, write: () => {} },
       bot,
     });
-    await engine.send();
-    const gone = link.lost();
-    if (gone) throw gone;
-    await sendFolder(bot, team, link, foldersOf(bot).filter((folder) => folder !== savedDataFolder(bot))).catch((error: unknown) => {
+    const sendAll = async () => {
+      for (let pass = 1; ; pass++) {
+        const { result } = await engine.send();
+        const gone = link.lost();
+        if (gone) throw gone;
+        const noFiles = result.failed.find((failure) => failure.key === "files");
+        if (!noFiles) return;
+        if (pass === CHECK_PASSES) throw new Error(noFiles.error);
+      }
+    };
+    await sendAll();
+    await sendFolder(bot, team, link, foldersOf(bot)).catch((error: unknown) => {
       if (error instanceof DeviceLinkError) throw error;
       console.warn(`device move: ${bot}'s files changed while they were copied: ${sentence(error)}`);
     });
     await hold(bot, team);
     await refuseNews(bot, team, told, false);
-    await engine.send();
+    await sendAll();
     let report = await engine.check();
     for (let pass = 1; !report.ok && pass < CHECK_PASSES; pass++) {
-      await engine.send();
+      await sendAll();
       report = await engine.check();
     }
     if (!report.ok) throw new Error(`Some of the bot did not reach ${team.name}.`);
@@ -331,6 +340,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     const team = { id: move.to, name: move.name };
     const self = openSelfApi(deps.loopbackUrl, deps.sessions);
     try {
+      await running.get(abandonKey(bot, move.to));
       await refuseOlder(team);
       await whileThere(move.to, moveBegin, { bot, into: move.into, carriesSkills: true }, { timeoutMs: REQUEST_MS });
       const link = failFastSession(move.to, bot);
@@ -347,8 +357,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
 
   const go = (bot: string, work: () => Promise<void>) => {
     if (running.has(bot)) return;
-    running.add(bot);
-    void work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot));
+    running.set(bot, work().catch((error: unknown) => console.error(`device move: ${sentence(error)}`)).finally(() => running.delete(bot)));
   };
 
   const start = () => {
@@ -400,7 +409,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     });
   };
 
-  const routes: RouteHandler = async ({ req, res, url, path, method, json, readBody }) => {
+  const routes: RouteHandler = async ({ req, res, url, path, method, auth, json, readBody }) => {
     const [, bot, plans] = /^\/api\/device-moves\/([\w-]{1,128})(\/plan)?$/u.exec(path) ?? [];
     if (!bot) return PASS;
     if (method === "GET" && !plans) return json(res, 200, { move: view(bot) });
@@ -415,6 +424,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       if (!device) return { status: 404, error: "No such device." };
       if (device.self) return { status: 400, error: `${record.name} is on ${device.name} already.` };
       if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device Tako can reach.` };
+      const kept = pressedByPerson(auth, req, deps.desktopManaged) ? null : deps.computerRefusal(bot, record.threadId, deviceId);
+      if (kept) return { status: 403, error: kept };
       if (record.defaultBot) return { status: 409, error: `${record.name} is this device's own bot, so it stays here.` };
       const job = deps.openJob(bot);
       if (job) return { status: 409, error: `${record.name} has an open job with ${job.peer}, "${job.title}". It can move once that is done or stopped.` };

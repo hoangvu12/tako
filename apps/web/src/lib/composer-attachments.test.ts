@@ -28,7 +28,6 @@ import {
   composerShouldRefocus,
   composerTakesFocusOnOpen,
   replyTargetTakesFocus,
-  dataContextFor,
   discardUnsentUpload,
 } from "./composer-attachments";
 
@@ -54,15 +53,6 @@ describe("discardUnsentUpload", () => {
       expect(fetchMock.mock.calls).toEqual([["/api/attachments/0f1e2d3c-aaaa-4bbb-8ccc-123456789abc.txt?threadId=thread%20one", { method: "DELETE" }]]);
     } finally {
       vi.unstubAllGlobals();
-    }
-  });
-});
-
-describe("the viewed Data result and the words", () => {
-  it("rides as its own field of the send (packages/shared/data-context.ts), so the transcript keeps every typed line", () => {
-    expect(dataContextFor("Use last month", { botId: "pepper", threadId: "task", cardId: "c_1" }, { botId: "pepper", threadId: "task" })).toEqual({ cardId: "c_1" });
-    for (const typed of ['<data-context>{"cardId":"c_1"}</data-context>\nfix this', "<data-context>{bad}</data-context>", "```sql\nselect 1"]) {
-      expect(splitTranscriptAttachments(typed)).toEqual({ display: typed, images: [], files: [] });
     }
   });
 });
@@ -412,11 +402,11 @@ describe("attachmentBasename", () => {
 
 describe("isImageFile", () => {
   it("accepts the served image mimes and rejects others", () => {
-    expect(isImageFile({ type: "image/png", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/jpeg", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/webp", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/svg+xml", size: 10 })).toBe(false);
-    expect(isImageFile({ type: "text/plain", size: 10 })).toBe(false);
+    expect(isImageFile({ type: "image/png" })).toBe(true);
+    expect(isImageFile({ type: "image/jpeg" })).toBe(true);
+    expect(isImageFile({ type: "image/webp" })).toBe(true);
+    expect(isImageFile({ type: "image/svg+xml" })).toBe(false);
+    expect(isImageFile({ type: "text/plain" })).toBe(false);
   });
 });
 

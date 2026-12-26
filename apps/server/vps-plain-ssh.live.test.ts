@@ -49,7 +49,7 @@ it.skipIf(!alias || !sshBinary || process.platform === "win32")("with TAKO_LIVE_
     expect((await api("PUT", "/api/config", { vps: { sshAlias: alias, mode: "per-bot" } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots", { name: "Live SSH box" })).body.bot as { id: string };
     containerName = vpsContainerName(bot.id);
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", browser: false })).status).toBe(200);
+    expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false })).status).toBe(200);
 
     const created = await timed("create", () => api("POST", `/api/bots/${bot.id}/computer/provision`, {}));
     expect(created.status, JSON.stringify(created.body)).toBe(200);

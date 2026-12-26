@@ -1,6 +1,7 @@
 import { t } from "@/lib/i18n";
 import { addTemplate } from "@/lib/template-add";
 import { api, type Action, type Bot } from "@/state/store";
+import { holdMemory } from "@/lib/held-memory";
 import type { LocaleKey } from "@/locales";
 import { takeImportName } from "../../../../packages/shared/import-name";
 import { factsTopic, GrokImportError, grokMovePlan, mergeGrokBots, parseGrokExport, type GrokBot, type GrokMovePlan, type MoveFrom } from "../../../../packages/shared/grok-import";
@@ -88,12 +89,12 @@ export interface GrokMovedBot {
   notes: number;
   memories: number;
   apps: number;
-  /** Facts about the person it knew: in About me, or its own memory when About me couldn't take them. */
-  facts: number;
+  /** Facts about the person that were saved: in About me, or its own memory when About me couldn't take them. */
+  facts: string[];
+  memoryLost?: true;
 }
 
-/** Adds facts about the person to About me, each once; resolves false when it couldn't. */
-export type SaveFacts = (facts: readonly string[], from: string) => Promise<boolean>;
+export type SaveFacts = (facts: readonly string[], from: string) => Promise<{ noRoomFor: readonly string[] }>;
 
 export interface GrokReport {
   bots: GrokMovedBot[];
@@ -122,17 +123,21 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
         if (!on) skillsOff.push(skill.name);
       }
       const from = plan.document.package.author.name;
-      if (plan.facts.length && !(saveFacts && await saveFacts(plan.facts, from).catch(() => false))) {
-        // About me couldn't take them: the bot keeps them, so nothing it knew is lost
-        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(() => {});
+      let memoryLost = false;
+      const loseMemory = () => { memoryLost = true; };
+      let facts = plan.facts;
+      const unsaved = facts.length && saveFacts ? await saveFacts(facts, from).then(({ noRoomFor }) => noRoomFor, () => facts) : facts;
+      if (unsaved.length) {
+        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(unsaved, { name: from, key: "" }) }) }).catch(() => {
+          facts = plan.facts.filter((fact) => !unsaved.includes(fact));
+          loseMemory();
+        });
       }
-      if (plan.distill.length) {
-        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/held`, { method: "POST", body: JSON.stringify({ from, chunks: plan.distill.slice(0, 10) }) }).catch(() => {});
-      }
+      await holdMemory(bot.id, from, plan.distill).catch(loseMemory);
       if (plan.channelRef) {
         await api("/api/setup-import/channels", { method: "POST", body: JSON.stringify({ ref: plan.channelRef, botId: bot.id }) }).catch(() => {});
       }
-      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts: plan.facts.length });
+      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts, ...(memoryLost ? { memoryLost: true as const } : {}) });
     } catch {
       report.failed.push(plan.name);
     }

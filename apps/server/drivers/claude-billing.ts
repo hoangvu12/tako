@@ -14,7 +14,7 @@ interface CallUsage {
 }
 
 const calls = new WeakMap<object, CallUsage>();
-const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+export const count = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : 0;
 
 /** One model call's usage from its stream: `message_start` opens it, and each `message_delta` carries the running totals,
  * a field it leaves null keeping its start value (stream-json with --include-partial-messages, 2.1.303). The assistant

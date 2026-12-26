@@ -2,10 +2,10 @@ import { createHash } from "node:crypto";
 import { imageMimeOf } from "../attachments.ts";
 import { openMessageFile, type OpenedMessageFile } from "../message-file.ts";
 import { botFileSource, type BotFolders } from "../pages/bundle.ts";
-import { selfContainedSvg } from "../site-icons.ts";
 import { fetchPublicPage, type PageFetchOptions } from "../wait-probes.ts";
 import { svgItWasDrawnFrom, type KeptFiles } from "./kept-files.ts";
 import type { ImageLook, imageLook } from "./picture.ts";
+import { selfContainedSvg } from "./self-contained-svg.ts";
 import { readFont, readSheet, sheetFile, uprightOf } from "./web-fonts.ts";
 
 export interface Uncopied {
@@ -58,8 +58,7 @@ export async function readChatFile(path: string, { folders, openAttachment }: Ch
   let opened = await openAttachment(path);
   try {
     if (!opened) {
-      const { roots, vmWorkspace } = await folders();
-      opened = await openMessageFile(await botFileSource(path, folders), vmWorkspace ? [vmWorkspace, ...roots] : roots);
+      opened = await openMessageFile(await botFileSource(path, folders), await folders());
     }
   } catch (error) {
     const { status, message } = error as Error & { status?: number };

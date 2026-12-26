@@ -28,9 +28,9 @@ function world({ bot: given = {}, accounts = [], answer, confined = false, actio
   const cards = createConnectCards({ store: store as never, accounts: home.accounts.list, language: () => undefined, waitingThreads: () => ["t1"],
     resumeIfAllConnected: (_thread, key) => { if (messages.filter((row) => row.connector?.resumeKey === key).every((row) => row.connector?.status === "connected")) resumed.push(key); } });
   home.accounts.onChange((change) => { if (change.kind === "connected") void cards.connected(change.app); });
-  const unattended = { refusesAppCall: () => false, confines: () => confined, refusesConnecting: () => confined };
+  const unattended = { refusesAppCall: () => false, claimDraft: () => true, confines: () => confined, refusesConnecting: () => confined };
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
-  const door = createAppDoor({ actions: apps.actions, accounts: home.accounts, bot: () => bot, choices: () => ({ defaults: {}, bots: {} }), outsideDriven: () => false, fullAccess: () => true, testRun: () => false, unattended,
+  const door = createAppDoor({ actions: apps.actions, accounts: home.accounts, bot: () => bot, choices: () => ({ defaults: {}, bots: {} }), fullAccess: () => true, testRun: () => false, unattended,
     hold: { hold: async () => ({ ok: true, approved: true }), reserve: () => {}, showSendResult: () => {} }, askForChange: async () => null, decide, files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array() })), attachments: [] }) } });
   const tools = createAppTools({ door, actions: apps.actions, accounts: home.accounts, cards, bot: () => bot, unattended, decide, keep: (_bot, _thread, files) => files.map((file) => `/kept/${file.name}`) });
   const turn = { botId: "b1", threadId: "t1", active: () => true, drafts: new Set<string>() };
@@ -85,6 +85,7 @@ describe("finding and reading about actions", () => {
       expect(found).toContainEqual({ app: "stand-in", event: "new_note", about: "A note was added.", told: "Tako asks the app every minute", connected: true });
       expect(JSON.parse((await call("read_app_action", { app: "stand-in", event: "new_note" })).text).input.properties).toHaveProperty("word");
       expect((await call("read_app_action", { app: "stand-in", event: "note_added", field: "list" })).text).toContain('"Groceries"');
+      for (const input of [null, "  ", "{"]) expect(await call("read_app_action", { app: "stand-in", event: "note_added", field: "list", input }), String(input)).toMatchObject({ failed: true, text: expect.stringContaining("not a valid JSON object") });
       expect(await call("read_app_action", { app: "stand-in", event: "add_note" })).toMatchObject({ failed: true });
     } finally {
       await app.close();
@@ -96,6 +97,7 @@ describe("finding and reading about actions", () => {
     const { call } = world({ accounts: [account("s1", "slack")] });
     expect(JSON.parse((await call("read_app_action", { app: "slack", action: "send_channel_message" })).text).input.properties).toHaveProperty("slack-send_channel_message");
     expect((await call("read_app_action", { app: "slack", action: "send_channel_message", field: "channel" })).text).toContain('"General"');
+    for (const input of [null, "  ", "{"]) expect(await call("read_app_action", { app: "slack", action: "send_channel_message", field: "channel", input }), String(input)).toMatchObject({ failed: true, text: expect.stringContaining("not a valid JSON object") });
   });
 });
 
@@ -107,6 +109,16 @@ describe("running an action", () => {
     expect(text.match(/\[end of records\]/g)).toHaveLength(1);
     expect(text).toContain('{"$file":"/kept/plan.pdf"}');
     expect(text).toMatch(/Files you can open: \/kept\/plan\.pdf$/);
+  });
+
+  it("runs nothing when the input can't be read, and takes an object written as text", async () => {
+    const { call, apps } = world({ accounts: [account("n1", "notes")] });
+    for (const input of ['{"query": "plan', '["plan"]', "null", null, "", "  "]) {
+      expect(await call("run_app_action", { app: "notes", action: "find_note", input })).toMatchObject({ failed: true, text: expect.stringContaining("Nothing ran") });
+    }
+    expect(apps.ran).toEqual([]);
+    await call("run_app_action", { app: "notes", action: "find_note", input: '{"query":"plan"}' });
+    expect(apps.ran.map((run) => run.input)).toEqual([{ query: "plan" }]);
   });
 
   it("runs a plain tool as the action it stands for, by either name", async () => {

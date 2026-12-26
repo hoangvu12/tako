@@ -1,24 +1,17 @@
 import assert from "node:assert/strict";
-import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { blocksSources, createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
+import { createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, newer, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
 import { blockMap } from "./app-update-blocks.mjs";
 import { failReason, resumableDownload, UpdateError } from "./app-update-download.mjs";
+import { keys, manifest, privateKey, sha } from "./fixtures/signed-manifest.mjs";
 
-const { privateKey } = generateKeyPairSync("ed25519");
-const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
-const sha = (value) => createHash("sha256").update(value).digest("hex");
-function manifest(version, sums, kid = "test-desk", key = privateKey) {
-  const head = `r1.${kid}.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
-  return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), key).toString("base64url")}` };
-}
 const IDLE = { ready: null, available: null, progress: null, checking: false, failed: false, retrying: false, blocked: null, manual: null };
 const noWait = { wait: async () => {} };
-const POLICY = "https://policy.test/update-policy.json";
 
 /** a Response for `body`, honouring a Range header like GitHub and tako.example do */
 function served(body, init = {}) {
@@ -41,7 +34,7 @@ function breaks(bytes, how, total = bytes.length * 4) {
 function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buffer.from("zip bytes"), sumsZip = zip, manifestKey = privateKey, prepare = async () => {}, drop = [], blocked = null, installs = true, platform = "darwin", extra = {}, download = noWait, options = {}, moreSums = "" } = {}) {
   const sums = `${sha(sumsZip)}  Tako-${version}-arm64.zip\n${sha("x")}  Tako-${version}-x64.zip\n${sha("exe")}  Tako-${version}-setup.exe\n${sha("deb")}  Tako-${version}-amd64.deb\n${moreSums}`;
   const routes = new Map([
-    [DESKTOP_MANIFEST_URL, JSON.stringify(manifest(version, sums, "test-desk", manifestKey))],
+    [DESKTOP_MANIFEST_URL, JSON.stringify(manifest(version, sums, manifestKey))],
     [sumsUrl(version), sums],
     [zipUrl(version, `Tako-${version}-arm64.zip`), zip],
     ...Object.entries(extra),
@@ -58,7 +51,7 @@ function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buff
     },
     installer: { prepare: async (file, v) => { w.prepared.push({ file, v, bytes: readFileSync(file) }); await prepare(); }, install: () => { w.installed += 1; } },
     quiet: async () => w.quiet, fallback: { check: async () => { w.told += 1; return null; } }, onState: (s) => w.states.push(s), onFailed: (m, info) => w.failures.push({ m, ...info }),
-    timers: { setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; }, clearTimeout: () => {} }, policySources: [POLICY], ...options,
+    timers: { setTimeout: (fn) => { w.timers.push(fn); return w.timers.length; }, clearTimeout: () => {} }, ...options,
   });
   return w;
 }
@@ -82,61 +75,6 @@ test("a newer signed release is downloaded, checked against the signed sums, and
   assert.deepEqual(w.updater.state(), { ...IDLE, ready: "1.1.0", available: "1.1.0" });
   assert.equal(w.told, 0);
   done(w);
-});
-
-function policyDoc(policy, key = privateKey) {
-  const body = JSON.stringify(policy);
-  const head = `r1.test-desk.${Buffer.from(JSON.stringify({ v: 1, kind: "update-policy", name: "update-policy", version: String(policy.serial), sha256: sha(body), signedAt: 1 })).toString("base64url")}`;
-  return JSON.stringify({ body, signature: `${head}.${sign(null, Buffer.from(head), key).toString("base64url")}` });
-}
-
-test("the signed update policy holds a paused, blocked or staged version back, and a newer policy lets it in", async () => {
-  const paused = world({ extra: { [POLICY]: policyDoc({ serial: 2, floor: null, blocked: [], paused: true }) } });
-  assert.equal(await paused.updater.check(), null);
-  assert.equal(paused.prepared.length, 0);
-  assert.equal(paused.told, 0);
-  paused.routes.set(POLICY, policyDoc({ serial: 3, floor: null, blocked: [] }));
-  assert.equal(await paused.updater.check(), "1.1.0");
-  done(paused);
-
-  const forged = world({ extra: { [POLICY]: policyDoc({ serial: 2, floor: null, blocked: [], paused: true }, generateKeyPairSync("ed25519").privateKey) } });
-  assert.equal(await forged.updater.check(), "1.1.0", "a policy no pinned key signed holds nothing back");
-  done(forged);
-
-  const staged = (bucket) => world({ extra: { [POLICY]: policyDoc({ serial: 1, floor: null, blocked: [], rollout: { "1.1.0": 20 } }) }, options: { bucket: () => bucket } });
-  const inside = staged(19), outside = staged(20);
-  assert.equal(await inside.updater.check(), "1.1.0");
-  assert.equal(await outside.updater.check(), null);
-  done(inside); done(outside);
-
-  const linked = (server) => world({ extra: { [POLICY]: policyDoc({ serial: 1, floor: null, blocked: [], rollout: { "1.1.0": 20 } }) }, options: { bucket: () => 80, serverRuns: () => server } });
-  const runsIt = linked("1.1.0"), runsNewer = linked("1.2.0"), runsOlder = linked("1.0.0"), none = linked(null);
-  assert.equal(await runsIt.updater.check(), "1.1.0", "the own server already runs it");
-  assert.equal(await runsNewer.updater.check(), "1.1.0");
-  assert.equal(await runsOlder.updater.check(), null);
-  assert.equal(await none.updater.check(), null);
-  done(runsIt); done(runsNewer); done(runsOlder); done(none);
-  const pausedLinked = world({ extra: { [POLICY]: policyDoc({ serial: 2, floor: null, blocked: [], paused: true }) }, options: { serverRuns: () => "1.1.0" } });
-  assert.equal(await pausedLinked.updater.check(), null, "a pause still holds");
-  done(pausedLinked);
-});
-
-test("a policy that pauses after the download keeps the quiet restart from happening", async () => {
-  const w = world();
-  await w.updater.check();
-  w.routes.set(POLICY, policyDoc({ serial: 5, floor: null, blocked: [], paused: true }));
-  await w.updater.check();
-  w.quiet = true;
-  await w.timers.shift()();
-  assert.equal(w.installed, 0);
-  done(w);
-});
-
-test("an install keeps its rollout bucket", () => {
-  const dir = mkdtempSync(join(tmpdir(), "tako-bucket-")), file = join(dir, "b.json");
-  assert.equal(storedBucket(file, () => 0.42), 42);
-  assert.equal(storedBucket(file, () => 0.99), 42);
-  rmSync(dir, { recursive: true, force: true });
 });
 
 test("it restarts into the update only at a quiet moment, or when the person asks", async () => {
@@ -421,6 +359,14 @@ test("verifiedRelease and zipIn read only what they vouch for", () => {
   assert.equal(zipIn(`${"a".repeat(64)}  Tako-1.2.3-x64.zip\n`, "1.2.3", "arm64"), null);
 });
 
+test("a release is newer than the one before it, and a version with a suffix is no release", () => {
+  assert.equal(newer("1.0.1", "1.0.0"), true);
+  assert.equal(newer("1.0.0", "1.0.1"), false);
+  assert.equal(newer("1.0.1-beta.1", "1.0.0"), false);
+  assert.equal(newer("1.1.0", "1.0.9"), true);
+  assert.equal(newer("1.0.0", "1.0.0"), false);
+});
+
 test("quiet: away (locked, or idle and not typing) and nothing running", async () => {
   const signals = (o = {}) => ({ locked: () => false, idleMs: () => 0, typedAt: () => 0, work: async () => null, busy: () => null, ...o });
   const now = 100 * 60_000;
@@ -617,18 +563,6 @@ test("the app is held out of App Nap while it downloads and installs, and let go
   }
 });
 
-test("the chosen server's page hears this app's own update and may restart into it, as this computer's page does", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  const preload = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
-  assert.match(/const PLACE_PAGE = \[([^\]]*)\]/.exec(preload)?.[1] ?? "", /"appUpdate"/, "that page's bridge has appUpdate");
-  for (const channel of ["state", "restart", "download", "open", "move", "seen"]) {
-    assert.match(main, new RegExp(`ipcMain\\.handle\\("app-update:${channel}", localOrAppPage\\("app-update:${channel}",`), channel);
-  }
-  const tell = /const tellAppUpdate = (.*)$/m.exec(main)?.[1] ?? "";
-  assert.match(tell, /senderIsLocal\(page\) \|\| appUpdatePage\(page\)/, "a ready update is pushed to that page too");
-  assert.match(main, /const appUpdatePage = event => Boolean\(activePageOrigin\(event\)\)/, "besides this computer's page, only the chosen server's may");
-});
-
 test("a release with a block map is fetched as a delta from the update this app installed, which is then removed", async () => {
   const old = randomBytes(3 * 1024 * 1024);
   const zip = Buffer.concat([old.subarray(0, 1_000_000), Buffer.from("what changed"), old.subarray(1_000_000)]);
@@ -639,7 +573,7 @@ test("a release with a block map is fetched as a delta from the update this app 
   const name = "Tako-1.1.0-arm64.zip.blocks", ranges = [], logs = [];
   const zipAt = zipUrl("1.1.0", "Tako-1.1.0-arm64.zip");
   const w = world({ zip, moreSums: `${sha(map)}  ${name}\n`, extra: {
-    [blocksSources("1.1.0", name)[0]]: map,
+    [zipUrl("1.1.0", name)]: map,
     [zipAt]: (init) => { ranges.push(init?.headers?.range ?? "whole"); return served(zip, init); },
   }, options: { log: (line) => logs.push(line) } });
   writeFileSync(join(w.dir, "Tako-1.0.0-arm64.zip"), old);
@@ -657,4 +591,54 @@ test("a release with a block map is fetched as a delta from the update this app 
   assert.ok(!plain.fetched.some((url) => url.endsWith(".blocks")));
   assert.deepEqual(readdirSync(plain.dir).sort(), ["Tako-1.1.0-arm64.zip"]);
   done(plain);
+});
+
+test("waking during an update check leaves one look every half hour, not two", async () => {
+  let now = 0, ids = 0, answer;
+  const waiting = new Map();
+  const timers = { setTimeout: (fn, ms) => { waiting.set(++ids, { fn, at: now + ms }); return ids; }, clearTimeout: (id) => waiting.delete(id) };
+  const w = world({ extra: { [DESKTOP_MANIFEST_URL]: () => new Promise((resolve) => { answer = () => resolve(new Response("gone", { status: 404 })); }) },
+    options: { timers, firstDelayMs: 0, intervalMs: 30, jitterMs: 0 } });
+  const next = () => { const [id, { fn, at }] = [...waiting].sort(([, a], [, b]) => a.at - b.at)[0]; waiting.delete(id); now = at; fn(); };
+  const answered = async () => { const looked = w.updater.check(); answer(); await looked; await new Promise((resolve) => setImmediate(resolve)); };
+  w.updater.start();
+  next();
+  w.updater.soon(10);
+  await answered();
+  const looks = [];
+  for (let i = 0; i < 4; i += 1) { next(); looks.push(now); await answered(); }
+  assert.deepEqual(looks.slice(1).map((at, i) => at - looks[i]), [30, 30, 30]);
+  done(w);
+});
+
+test("a version that did not install is tried once more when the person asks, and offered by hand at the checks after", async () => {
+  let tries = 0;
+  const w = world({ options: { installer: { failed: () => true, prepare: async () => { tries += 1; throw new Error("signature refused"); }, install() {} } } });
+  await w.updater.check();
+  assert.equal(tries, 0);
+  await w.updater.check({ again: true });
+  assert.equal(tries, 1);
+  await w.updater.check();
+  assert.equal(tries, 1);
+  assert.equal(w.updater.state().manual?.version, "1.1.0");
+  done(w);
+});
+
+test("asking again while the release cannot be read, or where the app cannot be replaced, does not make a later check install by itself", async () => {
+  let place = null, tries = 0;
+  const w = world({ options: { blocked: async () => place, installer: { failed: () => true, prepare: async () => { tries += 1; }, install() {} } } });
+  const manifestText = w.routes.get(DESKTOP_MANIFEST_URL);
+  w.routes.delete(DESKTOP_MANIFEST_URL);
+  await w.updater.check({ again: true });
+  w.routes.set(DESKTOP_MANIFEST_URL, manifestText);
+  await w.updater.check();
+  assert.equal(tries, 0);
+
+  place = "readonly";
+  await w.updater.check({ again: true });
+  place = null;
+  await w.updater.check();
+  assert.equal(tries, 0);
+  assert.equal(w.updater.state().manual?.version, "1.1.0");
+  done(w);
 });

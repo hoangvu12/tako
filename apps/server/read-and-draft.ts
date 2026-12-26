@@ -7,6 +7,7 @@
 //   checks handed it, to that thread's sender, once;
 // - what those reads return reaches it only as records;
 // - no browser, computer, phone or other tools are mounted, and nothing it says is captured into memory.
+import { isRecord } from "../../packages/shared/json.ts";
 import type { AppCall } from "../../packages/shared/app-calls.ts";
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import type { ProviderAdapter } from "./contracts.ts";
@@ -22,14 +23,11 @@ type Bot = { id: string; name: string; modelSelection: { instanceId: string } };
 /** The system prompt a read-and-draft run keeps: who the person is, where its files are, its connected apps and what a
  * routine run is. No memory, recent work, team notes, skills or tool guides: less to leak, and a smaller turn. */
 export const READ_AND_DRAFT_PARTS: ReadonlySet<string> = new Set(["user-profile", "files", "apps", "routine-execution", "automation-reply", "webhook", "channel"]);
-/** The integrations a read-and-draft run keeps: Tako's own tools (fenced by route), the connected apps (fenced
- * by call) and the engine's hooks. */
 export const READ_AND_DRAFT_TOOLS: ReadonlySet<string> = new Set(["agents", "apps", "hooks"]);
 
 export const READ_AND_DRAFT_REFUSAL = "This work reads and drafts only: Tako refused this. Do not try another way.";
 const RULE = "read-and-draft";
 
-/** Tako's own routes a read-and-draft run may reach. */
 const ROUTES: ReadonlySet<string> = new Set([
   "GET /api/internal/session-search",
   "GET /api/internal/session-read",
@@ -51,7 +49,6 @@ const READS: ReadonlySet<string> = new Set([
 const DRAFT = "gmail/gmail_create_draft";
 const REPLY_FIELDS: ReadonlySet<string> = new Set(["thread_id", "receiver", "subject", "body", "body_type"]);
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isEmpty = (value: unknown): boolean => value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
 
 export interface ReadAndDraftDeps {
@@ -119,11 +116,18 @@ export function createReadAndDraft(deps: ReadAndDraftDeps) {
     if (!run || (READS.has(call.slug) && call.app.effect === "read")) return false;
     const reply = call.slug === DRAFT ? draftReply(call.arguments) : null;
     if (!reply || run.checkKey === undefined || !deps.mayDraft(run.checkKey, reply.threadId, reply.to)) return refuse(bot, threadId, call.slug);
-    deps.drafted(run.checkKey, reply.threadId);
     return false;
+  }
+
+  function claimDraft(threadId: string, call: AppCall): boolean {
+    const key = runOf(threadId)?.checkKey, reply = call.slug === DRAFT ? draftReply(call.arguments) : null;
+    if (key === undefined || !reply) return true;
+    if (!deps.mayDraft(key, reply.threadId, reply.to)) return false;
+    deps.drafted(key, reply.threadId);
+    return true;
   }
 
   const refusesConnecting = (bot: Pick<Bot, "id" | "name">, threadId: string): boolean => confines(threadId) && refuse(bot, threadId, "connect_apps");
 
-  return { confines, answers, refusesRoute, refusesAppCall, refusesConnecting };
+  return { confines, answers, refusesRoute, refusesAppCall, claimDraft, refusesConnecting };
 }

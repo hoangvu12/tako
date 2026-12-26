@@ -359,7 +359,6 @@ describe("pairing", () => {
       body: JSON.stringify({ credential: opened.credential, deviceName: "Pixel 9", pairRequestId: "11111111-2222-4333-8444-555555555555" }),
     });
     expect(paired.status).toBe(200);
-    // Exactly the fields android/core's PairResponseSerializer requires.
     expect(typeof paired.body.token).toBe("string");
     expect(paired.body.token.startsWith("tako_sess_")).toBe(true);
     expect(paired.body.serverName).toBe(opened.serverName);
@@ -391,7 +390,6 @@ describe("pairing", () => {
     const opened = await pairingCode(["client"]);
     expect(opened.inviteUrl).not.toBeNull();
     const invite = new URL(opened.inviteUrl!);
-    // Android's PairingInvite.parse accepts only this exact scheme and host (android/core Connection.kt).
     expect(invite.protocol).toBe("tako:");
     expect(invite.host).toBe("pair");
     expect(invite.searchParams.get("address")).toBe(PUBLIC_URL);
@@ -460,7 +458,7 @@ describe("pairing", () => {
     expect(paired.status).toBe(200);
     const h = (extra: Record<string, string> = {}) => remote("10.0.0.40", { authorization: `Bearer ${paired.body.token}`, ...extra });
     expect((await call("/api/bots", { headers: h() })).status).toBe(200);
-    for (const [method, path] of [["POST", "/api/cli-test"], ["GET", "/api/instances"], ["POST", "/api/webhooks"], ["GET", "/api/mcp/servers"], ["POST", "/api/local-computer/run"]] as const) {
+    for (const [method, path] of [["POST", "/api/cli-test"], ["GET", "/api/instances"], ["POST", "/api/webhooks"], ["GET", "/api/mcp/servers"], ["POST", "/api/local-computer/interrupt"]] as const) {
       const r = await call(path, { method, headers: h(), body: method === "POST" ? "{}" : undefined });
       expect(r.status, `${method} ${path}`).toBe(403);
       expect(r.body.error, `${method} ${path}`).toContain("admin scope");
@@ -505,10 +503,10 @@ describe("pairing", () => {
       return opened;
     }
     expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ opencodeGo: { providerKeys: { VENICE_API_KEY: "venice-fixture-key" } } }) })).status).toBe(200);
-    expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ openai: { key: "sk-proj-fixture-hint-a1b2" }, live: { key: "sk-proj-fixture-live-b2c3" } }) })).status).toBe(200);
+    expect((await call("/api/config", { method: "PUT", body: JSON.stringify({ openai: { key: "sk-proj-fixture-hint-a1b2" }, voice: { sonioxKey: "fixture-soniox-b2c3" } }) })).status).toBe(200);
     function expectClientConfig(config: any) {
       expect(config.openai).toEqual({ configured: true });
-      expect(config.savedKeys.openaiLiveKey).toEqual({ configured: true });
+      expect(config.savedKeys.sonioxKey).toEqual({ configured: true });
       expect(JSON.stringify(config)).not.toContain("last4");
       expect(config.opencodeGo).toEqual({ configured: false, providerKeys: [] });
       expect(config.profile).toEqual({ name: "Updated fixture", email: "" });
@@ -517,7 +515,7 @@ describe("pairing", () => {
     }
     function expectAdminConfig(config: any) {
       expect(config.openai).toEqual({ configured: true, last4: "a1b2" });
-      expect(config.savedKeys.openaiLiveKey).toEqual({ configured: true, last4: "b2c3" });
+      expect(config.savedKeys.sonioxKey).toEqual({ configured: true, last4: "b2c3" });
       expect(config.opencodeGo).toEqual({ configured: false, providerKeys: ["VENICE_API_KEY"] });
       expect(config.profile).toEqual({ name: "Updated fixture", email: "updated-private@example.invalid", aboutMe: "" });
       // the admin also reads the VPS settings themselves; the private alias is the part a client must not see

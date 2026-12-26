@@ -5,16 +5,16 @@ import { terminal, type Assignment, type Change, type Helper, type HelperResult,
 export const CUT_TWICE = "Interrupted by another Tako restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
 
 export const INTERRUPTED_OUTWARD = "Interrupted by a Tako restart after it already";
-const INTERRUPTED_OUTWARD_UNDER_ANY_NAME = /^Interrupted by a (?:Tako|Takodachi) restart after it already/;
 
 const OUTWARD_SHOWN = 4;
 const OUTWARD_LABEL_MAX = 48;
+const PAYMENT = /pay(?!load)|charge|refund|^(?=.*(?:stripe|bank|wire|money|fund|cash|balance)).*transfer/i;
 
 function describeOutward(label: string): string {
   // Tool slugs join words with underscores (word characters), so these match without \b.
   if (/\bgit\s+push\b/i.test(label)) return `pushed (${label})`;
   if (/\bgit\s+commit\b/i.test(label)) return `committed (${label})`;
-  if (/pay|charge|refund|transfer/i.test(label)) return `made a payment (${label})`;
+  if (PAYMENT.test(label)) return `made a payment (${label})`;
   if (/mail/i.test(label)) return `sent an email (${label})`;
   if (/send|message|reply/i.test(label)) return `sent a message (${label})`;
   if (/post|publish|tweet/i.test(label)) return `posted (${label})`;
@@ -34,7 +34,7 @@ export function outwardDetail(labels: readonly string[]): string {
 }
 
 export const outwardInterrupted = (a: Assignment): boolean =>
-  a.outcome === "interrupted" && INTERRUPTED_OUTWARD_UNDER_ANY_NAME.test(a.outcomeDetail ?? "");
+  a.outcome === "interrupted" && (a.outcomeDetail ?? "").startsWith(INTERRUPTED_OUTWARD);
 
 export const clip = (text: string, max: number): string => text.length > max ? text.slice(0, max) : text;
 
@@ -43,8 +43,6 @@ export const isTerminal = (a: Assignment): boolean => terminal(a.status);
 export const awaited = (children: readonly Assignment[]): Assignment[] => children.filter(c => c.reply !== "none");
 export const owed = (children: readonly Assignment[]): Assignment[] => awaited(children).filter(c => c.deliveredAt === undefined);
 
-/** Parked on something its requester hears of at once: a question answered in words, or, at Full access, a card too, so
- * the rest of the work moves on while the person acts on it. Another card park waits on its card. */
 export const asking = (a: Assignment): boolean => a.status === "needs_input" && (!(a.cards && a.cards.length > 0) || a.level === "full");
 
 export const helperResults = (n: Assignment): HelperResult[] => (n.helpers ?? []).flatMap(h => h.results);
@@ -81,7 +79,6 @@ export function path(store: RuntimeStore, n: Assignment): Assignment[] {
   return out;
 }
 
-/** Matches the "<status>: rerun <n>" detail restart reconciliation writes: a rerun anchors at the turn before the cut one. */
 export function lastStartedId(store: RuntimeStore, id: string): number {
   const events = store.events(id);
   let cut = 0;
@@ -105,7 +102,6 @@ export function childrenSince(store: RuntimeStore, n: Assignment): Assignment[] 
   return store.children(n.id).filter(c => (store.events(c.id)[0]?.id ?? 0) > since);
 }
 
-/** Awaited children whose results the next turn of `n` would bring as news: finished since its last turn started. */
 export function settledSince(store: RuntimeStore, n: Assignment): Assignment[] {
   const since = lastStartedId(store, n.id);
   return awaited(store.children(n.id)).filter(c => isTerminal(c) && (store.events(c.id).at(-1)?.id ?? 0) > since);

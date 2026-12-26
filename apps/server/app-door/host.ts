@@ -35,8 +35,7 @@ export interface AppsHostDeps {
   bot(id: string, threadId?: string): DoorBot | null | undefined;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
-  outsideDriven(threadId: string): boolean;
-  unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "refusesConnecting">;
+  unattended: Pick<ReturnType<typeof createReadAndDraft>, "confines" | "refusesAppCall" | "claimDraft" | "refusesConnecting">;
   attachableFolders(botId: string, threadId: string): string[];
   language(threadId: string): string | undefined;
   waitingThreads(): Iterable<string>;
@@ -57,7 +56,7 @@ function keepFiles(folder: string, files: readonly AppFile[]): string[] {
 export function createAppsHost(deps: AppsHostDeps) {
   const { actions, accounts, store, dataDir, decide } = deps;
   const door = createAppDoor({
-    actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, outsideDriven: deps.outsideDriven, unattended: deps.unattended,
+    actions, accounts, bot: deps.bot, choices: () => readAccountChoices(dataDir), fullAccess: deps.fullAccess, testRun: deps.testRun, unattended: deps.unattended,
     hold: deps.hold, askForChange: createChangeCard({ store, requests: deps.requests, holdMs: deps.holdMs, language: deps.language, notify: deps.notify, decide }), decide,
     files: {
       read(botId, threadId, paths) {
@@ -117,4 +116,3 @@ export function createAppsHost(deps: AppsHostDeps) {
   };
 }
 
-export type AppsHost = ReturnType<typeof createAppsHost>;

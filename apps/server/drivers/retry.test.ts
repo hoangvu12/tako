@@ -26,6 +26,7 @@ describe("classifyError", () => {
       transient: true,
       reason: "server_error",
     });
+    expect(classifyError(new Error("unexpected status 502 Bad Gateway: upstream error"))).toEqual({ transient: true, reason: "server_error" });
     expect(classifyError(new Error("Internal Server Error"))).toEqual({ transient: true, reason: "server_error" });
     expect(classifyError(new Error("The API is temporarily overloaded"))).toEqual({
       transient: true,
@@ -95,7 +96,7 @@ describe("classifyError", () => {
 
 describe("computeBackoff", () => {
   it("follows the capped exponential schedule", () => {
-    expect(BACKOFF_BASE_MS).toHaveLength(RETRY_MAX_ATTEMPTS);
+    expect(BACKOFF_BASE_MS).toHaveLength(RETRY_MAX_ATTEMPTS - 1);
     for (const [attempt, base] of BACKOFF_BASE_MS.entries()) {
       const mid = computeBackoff(attempt, () => 0.5);
       expect(mid).toBe(base);

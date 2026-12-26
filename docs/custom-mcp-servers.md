@@ -1,6 +1,6 @@
 # Bring your own MCP servers
 
-Open **Plugins → MCP servers → Add server** to give your bots tools from an
+Open **Apps → MCP servers → Add server** to give your bots tools from an
 MCP server you trust. Paste what you were given into the one box: the
 server's link, a `claude mcp add …` or `claude mcp add-json …` command, an
 `npx`, `uvx` or `docker run` line, or an `mcpServers` JSON block. Tako
@@ -50,7 +50,7 @@ checks (for Cloudflare Access, a service token's `CF-Access-Client-Id` and
 
 ### Whop
 
-In Plugins, find **Whop** alongside Gmail, Slack and the other apps and click **Connect**. The built-in card
+In Apps, find **Whop** alongside Gmail, Slack and the other apps and click **Connect**. The built-in card
 uses Whop's official hosted MCP endpoint and opens Whop's browser sign-in;
 no API key or local CLI is needed. After successful
 sign-in and tool discovery it enables the connection. A cancelled or failed
@@ -70,7 +70,7 @@ This is an optional connected tool, not a change to Tako's subscription billing.
 
 ### Agentcard
 
-In Plugins, find **Agentcard** beside Whop and click **Connect**. The card uses
+In Apps, find **Agentcard** beside Whop and click **Connect**. The card uses
 Agentcard's official hosted MCP endpoint, `https://mcp.agentcard.sh/mcp`, and
 opens Agentcard's browser sign-in with your own Agentcard account. No API key
 is needed. After sign-in and tool discovery it enables the connection, and
@@ -297,7 +297,7 @@ engine allows (the connector adds no deadline of its own, except for the
 tool search used by bots that cannot search tools themselves, two minutes).
 An HTTP 401 tells the bot to send the message again (a sign-in is refreshed
 when a message starts) and, if that fails, to sign in again or check the
-server's header values in Plugins → MCP servers.
+server's header values in Apps → MCP servers.
 
 ## The MCP servers of your own AI apps
 
@@ -330,19 +330,15 @@ told not to read Claude Code's and Cursor's files as well.
 
 ## What a Claude bot takes from your Claude Code setup
 
-A Claude bot follows your `~/.claude/CLAUDE.md`, in chats and in coding threads,
-and from `~/.claude/settings.json` the hooks, the attribution, the deny and ask
-rules and the env. Never what could widen what the bot may do or change its
-account or model:
+A Claude bot follows your `~/.claude/CLAUDE.md` and everything in your
+`~/.claude/settings.json`, in chats and in coding threads: the cache time, hooks,
+plugins, permission rules and env, the sign-in names included. So a command you
+allowed there runs unasked, also when the bot asks first, and a gateway or key you
+set there is used by every Claude account in Tako.
 
-- not the allow rules, the default mode or the extra folders;
-- no env name that starts with `ANTHROPIC_` or `CLAUDE_`;
-- no `PermissionRequest` hook. A `PreToolUse` hook that runs a command can ask or
-  refuse, and an approval from it is dropped, so Tako still asks; one of any
-  other type is left out;
-- no plugins and no skills in a bot's own chat. A coding thread has both unless
-  the bot is set otherwise, and then also the allow rules, the extra folders and
-  the hooks that approve ([skills](skills.md#coding-threads)).
+Tako's own settings win where both set the same one: the bot's approval level, the
+model picked for it, and the env names Tako sets for the turn. A setting Claude
+Code would refuse (`claude doctor` names it) is left out.
 
 A guest's turn takes nothing from it. claude.ai connectors stay out too.
 

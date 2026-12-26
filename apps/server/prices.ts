@@ -1,4 +1,3 @@
-// The operator's own sell prices, never a vendor rate card.
 export interface ModelPrice {
   inputPerMillion: number;
   outputPerMillion: number;

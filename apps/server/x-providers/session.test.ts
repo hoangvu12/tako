@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { XRouter } from "./router.ts";
 import { createSessionProvider, graphqlOp, X_ACCOUNT_CARD, X_ACCOUNT_TELL, XAccountStore, type XSessionBrowser } from "./session.ts";
 import { XSkip, type XCall } from "./types.ts";
 
@@ -11,7 +12,7 @@ const SEARCH = readFileSync(join(import.meta.dirname, "fixtures", "session-searc
 const call: XCall = { botId: "bot-1", threadId: "t-1", credential: null };
 const TARGET = { key: "bot:bot-1", session: "bot-bot-1" };
 const dirs: string[] = [];
-afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 function setup(options: { page?: (url: string) => { url: string; responses: Array<{ name: string; status: number; body: string }> }; use?: "on" | "off"; answer?: "allow" | "deny" | "timeout" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "x-session-"));
@@ -78,6 +79,24 @@ describe("X sign-in route", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("does not read, or count, a search that was given up on while it waited its turn", async () => {
+    const { provider, store, read } = setup({ use: "on" });
+    let finishFirst = () => {};
+    read.mockImplementationOnce((_target, request) => new Promise((resolve) => {
+      finishFirst = () => resolve({ url: request.url, responses: [{ name: "SearchTimeline", status: 200, body: SEARCH }] });
+    }));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const client = new XRouter({ providers: [], session: provider, timeoutMs: { session: 20 } }).client(call);
+    const givenUp = Promise.all(["first", "waiting"].map((query) => expect(client.search({ query, sort: "latest", limit: 5 })).rejects.toMatchObject({ code: "unavailable" })));
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(20);
+    await givenUp;
+    finishFirst();
+    await provider.search!({ query: "next", sort: "latest", limit: 5 }, call);
+    expect(read.mock.calls.map(([, request]) => new URL(request.url).searchParams.get("q"))).toEqual(["first", "next"]);
+    expect(store.get(TARGET.key).count).toBe(2);
+  });
+
   it("stops for a day on a check or a limit, telling the person once, and keeps that over a restart", async () => {
     const { provider, dir, read, time } = setup({ use: "on", page: () => ({ url: "https://x.com/account/access", responses: [] }) });
     const first = await provider.search!({ query: "a", sort: "latest", limit: 5 }, call).catch((error: XSkip) => error);
@@ -94,6 +113,40 @@ describe("X sign-in route", () => {
     await expect(limited.provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "cooling_down" });
     const coded = setup({ use: "on", page: (url) => ({ url, responses: [{ name: "SearchTimeline", status: 200, body: JSON.stringify({ errors: [{ code: 88, message: "Rate limit exceeded" }] }) }] }) });
     await expect(coded.provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "cooling_down" });
+  });
+
+  it("reads a search or an account whose own words look like a check", async () => {
+    const search = setup({ use: "on" });
+    expect((await search.provider.search!({ query: "captcha arkose", sort: "latest", limit: 5 }, call)).posts).not.toHaveLength(0);
+    const account = setup({ use: "on", page: (url) => ({ url, responses: [{ name: "UserTweets", status: 200, body: SEARCH }] }) });
+    expect((await account.provider.userPosts!({ handle: "captcha_fan", includeReplies: false, limit: 5 }, call)).posts).not.toHaveLength(0);
+    const check = setup({ use: "on", page: () => ({ url: "https://x.com/i/arkose/challenge", responses: [] }) });
+    await expect(check.provider.search!({ query: "a", sort: "latest", limit: 5 }, call)).rejects.toMatchObject({ reason: "cooling_down" });
+  });
+
+  it("fails, never answers empty, when X's answer holds no timeline, and still reads an empty one as no posts", async () => {
+    const answering = (name: string, data: unknown) => setup({ use: "on", page: (url) => ({ url, responses: [{ name, status: 200, body: JSON.stringify({ data }) }] }) }).provider;
+    const search = { query: "a", sort: "latest" as const, limit: 5 }, posts = { handle: "milo", includeReplies: false, limit: 5 };
+    await expect(answering("SearchTimeline", { search_v2: { rows: [] } }).search!(search, call)).rejects.toMatchObject({ code: "unavailable" });
+    await expect(answering("UserTweets", { user_v2: { rows: [] } }).userPosts!(posts, call)).rejects.toMatchObject({ code: "unavailable" });
+    expect(await answering("SearchTimeline", { search_by_raw_query: { search_timeline: { timeline: { instructions: [] } } } }).search!(search, call)).toMatchObject({ posts: [] });
+  });
+
+  it("fails, never answers empty, when a known timeline holds rows it cannot read, and still reads one with no posts", async () => {
+    const answering = (instructions: unknown[]) => setup({ use: "on", page: (url) => ({ url, responses: ["SearchTimeline", "UserTweets"].map((name) => ({ name, status: 200, body: JSON.stringify({ data: { timeline: { instructions } } }) })) }) }).provider;
+    const search = { query: "a", sort: "latest" as const, limit: 5, sinceId: "1" }, posts = { handle: "milo", includeReplies: false, limit: 5 };
+    const cursors = { type: "TimelineAddEntries", entries: [{ entryId: "cursor-top-1", content: { cursorType: "Top" } }, { entryId: "cursor-bottom-1", content: { cursorType: "Bottom" } }] };
+    for (const changed of [
+      [{ type: "TimelineAddEntries", entries: [{ entryId: "tweet-7", content: { post_v2: { id: "7" } } }] }],
+      [{ type: "TimelineAddRows", rows: [{ id: "7" }] }],
+      [cursors, { type: "TimelineAddRows", rows: [{ id: "7" }] }],
+    ]) {
+      await expect(answering(changed).search!(search, call)).rejects.toMatchObject({ code: "unavailable" });
+      await expect(answering(changed).userPosts!(posts, call)).rejects.toMatchObject({ code: "unavailable" });
+    }
+    const empty = [{ type: "TimelineClearCache" }, cursors, { type: "TimelineTerminateTimeline", direction: "Top" }];
+    expect(await answering(empty).search!(search, call)).toMatchObject({ posts: [] });
+    expect(await answering(empty).userPosts!(posts, call)).toMatchObject({ posts: [] });
   });
 
   it("skips (and says once) when the person is signed out of x.com", async () => {

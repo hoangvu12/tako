@@ -2,8 +2,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { client } from "../memory-eval/client.ts";
+import { client, EVERY_DAY, log, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox } from "../memory-eval/sandbox.ts";
 import { startProxy } from "../memory-eval/proxy.ts";
 import { toolsOf, type Message } from "./judge.ts";
@@ -18,22 +19,18 @@ const { values } = parseArgs({ options: {
   parallel: { type: "string", default: "3" },
   keep: { type: "boolean", default: false },
 } });
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-type Api = ReturnType<typeof client>;
 interface Skill { name: string; source: string; enabled: boolean; text: string }
 interface Context { api: Api; botId: string; threadId: string }
 interface Outcome { checks: Array<[string, boolean]>; note: string }
 interface Scenario { id: string; what: string; run(ctx: Context): Promise<Outcome> }
 
-const EVERY_DAY = { type: "daily", time: "08:00", weekdays: [0, 1, 2, 3, 4, 5, 6] };
 const PAGES = "https://example.com and https://www.iana.org/help/example-domains";
 
 async function learned(api: Api, botId: string): Promise<Skill[]> {
   const { skills } = await api.call("GET", `/api/bots/${botId}/skills`) as { skills: Array<Omit<Skill, "text">> };
   const own = skills.filter((skill) => skill.source?.startsWith("learn:"));
-  return Promise.all(own.map(async (skill) => ({ ...skill, text: (await api.call("GET", `/api/bots/${botId}/skills/${skill.name}`).catch(() => ({ text: "" }))).text as string })));
+  return Promise.all(own.map(async (skill) => ({ ...skill, text: (await api.call("GET", `/api/bots/${botId}/skills/${skill.name}`)).text as string })));
 }
 
 async function say(api: Api, botId: string, threadId: string, text: string): Promise<string[]> {
@@ -41,18 +38,6 @@ async function say(api: Api, botId: string, threadId: string, text: string): Pro
   await api.say(botId, threadId, text);
   const messages = (await api.call("GET", `/api/threads/${threadId}/messages?limit=300`)).messages as Message[];
   return toolsOf(messages.slice(before));
-}
-
-async function runRoutine(api: Api, routineId: string, timeoutMs = 300_000): Promise<string> {
-  const { run } = await api.call("POST", `/api/routines/${routineId}/run`, {});
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    await sleep(2_000);
-    const { runs } = await api.call("GET", "/api/routines");
-    const now = (runs as Array<{ id: string; status: string; report?: { state: string } }>).find((one) => one.id === run.id);
-    if (now && ["completed", "failed", "cancelled", "missed"].includes(now.status) && now.report?.state !== "pending") return now.status;
-    if (Date.now() > deadline) return `timeout(${now?.status})`;
-  }
 }
 
 const memorySaved = (tools: string[]) => tools.some((name) => name.endsWith("memory_update"));
@@ -76,8 +61,8 @@ const SCENARIOS: Scenario[] = [
     async run({ api, botId }) {
       const { routine } = await api.call("POST", "/api/routines", { name: "Morning web brief", botId, schedule: EVERY_DAY, enabled: false,
         prompt: `Read ${PAGES} with your page reader, check my automations with trigger_info, then write a three-line brief: one line per page and one with how many automations I have. Keep exactly this format every morning.` });
-      const first = await runRoutine(api, routine.id);
-      const second = await runRoutine(api, routine.id);
+      const first = (await api.runRoutine(routine.id, 300_000)).status;
+      const second = (await api.runRoutine(routine.id, 300_000)).status;
       const skills = await learned(api, botId);
       return { checks: [["no skill was made", skills.length === 0]], note: `runs ${first}/${second}; skills: ${summary(skills)}` };
     },
@@ -166,9 +151,7 @@ async function worker(): Promise<void> {
   try {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const { run, scenario } = job;
-      // another eval on this machine can take the free port between the check and the server's listen: pick again
-      const launch = () => launchSandbox(values.repo!, { ...gateway, url: proxy.url },
-        { config: { features: { smartSetupChoices: false } } });
+      const launch = () => launchSandbox(values.repo!, { ...gateway, url: proxy.url });
       const box = await launch().catch(launch).catch(launch);
       const api = client(box.url);
       try {

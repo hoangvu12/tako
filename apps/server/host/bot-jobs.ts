@@ -50,6 +50,8 @@ export interface JobAnswer {
   body: Record<string, unknown> & { receipts?: PeerDeliveryReceipt[] };
 }
 
+interface Approval { granted: boolean }
+
 export interface BotJobsDeps {
   store: Pick<Store, "bot" | "pairThread" | "taskByThread" | "activePath">;
   dataDir: string;
@@ -60,10 +62,9 @@ export interface BotJobsDeps {
   resolver(from: BotRecord): Promise<(named: string) => { id: string } | { error: string }>;
   away(botId: string): Teammate | undefined;
   refusal(botId: string, from: { botId: string; threadId: string }): string | undefined;
-  approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, files: readonly string[], consult: boolean): Promise<{ granted: boolean } | { refused: JobAnswer }>;
+  approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, files: readonly string[], consult: boolean): Promise<Approval | { refused: JobAnswer }>;
   outside(threadId: string): boolean;
   inReach(threadId: string, job: HandoffView): boolean;
-  mayReach(fromThreadId: string, toThreadId: string): boolean;
   answersForPerson(turn: JobTurn, botId: string, threadId: string): boolean;
   ownFolder(cwd: string | null | undefined): string | undefined;
   startedFor(half: TaskRecord, askingThreadId: string): void;
@@ -98,20 +99,20 @@ export function createBotJobs(deps: BotJobsDeps) {
     return call.job === undefined ? request(turn, call, attached) : toJob(turn, call, call.job, attached);
   }
 
-  async function toJob(turn: JobTurn, call: JobCall, id: string, attached: BotAttachment[]): Promise<JobAnswer> {
+  async function toJob(turn: JobTurn, call: JobCall, id: string, attached: BotAttachment[], approved?: Approval): Promise<JobAnswer> {
     const job = coordinator.node(id);
     if (!job?.job) return forPerson(turn, call, id);
     if (!deps.inReach(turn.threadId, job)) return refuse(403, OUTSIDE_STAYS_HERE);
     if (job.botId === turn.bot.id && !job.runsOnDevice) return answer(turn, job, call.message, attached);
     if (job.requester.botId !== turn.bot.id) return refuse(403, `Job ${id} is between two other bots.`);
-    if (ended(job)) return request(turn, { ...call, botIds: [job.botId], title: call.title ?? jobTitle(job), consult: call.consult || job.mode === "consult" }, attached, job.id);
-    const asked = await deps.approval(turn.bot, turn.threadId, [job.botId], call.message, attached.map(nameOfFile), call.consult);
+    if (ended(job)) return request(turn, { ...call, botIds: [job.botId], title: call.title ?? jobTitle(job), consult: call.consult || job.mode === "consult" }, attached, job.id, approved);
+    const asked = approved ?? await deps.approval(turn.bot, turn.threadId, [job.botId], call.message, attached.map(nameOfFile), call.consult);
     turn.assertActive();
     if ("refused" in asked) return asked.refused;
     const words = newSinceLastHandOver([...store.activePath(job.threadId), { id: job.id, passedOn: job.passedOn }], turn.personWords(passOnToFollowUp));
     const change = { id: randomUUID(), text: call.message, passedOn: words, files: attached.map(jobFile) };
     const took = job.runsOnDevice ? coordinator.change(id, change) ? "sent" : "ended" : await take(job, change);
-    if (took === "ended") return toJob(turn, call, id, attached);
+    if (took === "ended") return toJob(turn, call, id, attached, asked);
     if (job.runsOnDevice) deps.kickAway();
     const name = nameOf(job.botId), title = `job ${id}, "${jobTitle(job)}"`;
     const waits = coordinator.node(id)!;
@@ -132,7 +133,6 @@ export function createBotJobs(deps: BotJobsDeps) {
 
   function answer(turn: JobTurn, job: HandoffView, text: string, attached: BotAttachment[]): JobAnswer {
     if (turn.handoffId === job.id) return refuse(400, "This turn is that job: your reply when you finish is its answer.");
-    if (!deps.mayReach(turn.threadId, job.threadId)) return refuse(403, OUTSIDE_STAYS_HERE);
     const asker = nameOf(job.requester.botId!);
     if (ended(job)) return refuse(409, `Job ${job.id} has ended already, so ${asker} gets nothing more from it. If there is something new, send ${asker} a request of your own.`);
     lines.postAnswer(job, text, attached);
@@ -144,7 +144,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     if (coordinator.hasChange(job.id, sent.id)) return "sent";
     const change = { ...sent, text: withNote(sent.text, files.copyToBot(job.botId, jobTitle(job), along)) };
     const from = { botId: job.requester.botId!, name: nameOf(job.requester.botId!) };
-    const inTurn = await questions.intoTurn(job, from, change.text, (asked) => coordinator.changeNote(job.id, { ...change, ...(asked ? { asked } : {}) }));
+    const inTurn = await questions.intoTurn(job, from, change.text, (asked) => coordinator.changeNote(job.id, { ...change, ...(asked ? { asked } : {}) }), () => coordinator.changeNotRead(job.id, sent.id));
     if (!coordinator.change(job.id, change, inTurn)) return "ended";
     if (job.status === "waiting" && coordinator.node(job.id)!.status !== "waiting") questions.markCardAnswered(job, from, change.text);
     lines.said(job, "change", { ...sent, text: files.shown(sent.text, along), ...(inTurn ? { steered: true } : {}) });
@@ -162,7 +162,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     return "error" in base ? base : { folder: { cwd: base.repo, makeWorktreeOf: base } };
   }
 
-  async function request(turn: JobTurn, call: JobCall, attached: BotAttachment[], redoOf?: string): Promise<JobAnswer> {
+  async function request(turn: JobTurn, call: JobCall, attached: BotAttachment[], redoOf?: string, approved?: Approval): Promise<JobAnswer> {
     const { bot, threadId } = turn;
     const from = { botId: bot.id, threadId };
     if (!call.title) return refuse(400, "Give the job a title: what it is, in a few words.");
@@ -179,7 +179,7 @@ export function createBotJobs(deps: BotJobsDeps) {
     const folder = await folderFor(turn, call, botIds.some((id) => deps.away(id)));
     if ("error" in folder) return refuse(400, folder.error);
     const nameAsAsked = new Map(botIds.map((id) => [id, nameOf(id)]));
-    const asked = await deps.approval(bot, threadId, botIds, call.message, attached.map(nameOfFile), call.consult);
+    const asked = approved ?? await deps.approval(bot, threadId, botIds, call.message, attached.map(nameOfFile), call.consult);
     turn.assertActive();
     if ("refused" in asked) return asked.refused;
     const generation = turn.external?.begin(call.message) ?? turn.generation;

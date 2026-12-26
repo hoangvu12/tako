@@ -36,11 +36,12 @@ export const BOT_SETTINGS_LABELS = {
   permissions: "botPanel.ui.botSettingsSectionsPermissions",
   chatApps: "chatApps.title",
   folder: "botPanel.page.folder",
-  where: "botPanel.ui.computerSimpleWhereWorks",
   backups: "botPanel.page.backups",
+  computer: "botPanel.useComputer",
 } as const;
 
 export type BotSettingsRow = keyof typeof BOT_SETTINGS_LABELS;
+export type BotSettingsPage = Exclude<BotSettingsRow, "computer">;
 export type SettingsSection = (typeof SETTINGS_PANES)[number]["sections"][number];
 
 const spot = <const Steps extends readonly [string, ...string[]]>(section: SettingsSection, ...steps: Steps) => ({ section, steps });
@@ -61,7 +62,7 @@ export const SETTINGS_SPOTS = {
   notifications: spot("appearance", "settings.deviceNotifications.title"),
   "notification-sound": spot("appearance", "settings.notificationSound.title"),
   "open-at-login": spot("appearance", "settings.openAtLogin.title"),
-  "voice-engine": spot("voice", "settings.voice.engine"),
+  "voice-engine": spot("voice", "voice.services.dictation"),
   "voice-language": spot("voice", "settings.voice.language"),
   "voice-test": spot("voice", "settings.voice.test"),
   "voice-cleanup": spot("voice", "settings.voice.cleanup"),

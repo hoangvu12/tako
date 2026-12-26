@@ -11,7 +11,7 @@ import { STANDALONE_RELEASES } from "./standalone-releases.ts";
 import { scriptInstallerOf } from "./engine-script-install.ts";
 import { augmentedPath, findCliCandidates, registerPathDir, resetPathCache } from "./env-path.ts";
 import { execCli, killCliTree, spawnCli } from "./procs.ts";
-import { emptyPrefix, parseDryRun, treeBytes, unpackedTotal, watchFolder, type ProgressSink } from "./install-progress.ts";
+import { emptyPrefix, parseDryRun, treeBytes, unpackedTotal, watchFolder, type FolderWatch, type ProgressSink } from "./install-progress.ts";
 
 const MAX_OUTPUT = 64 * 1024;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
@@ -21,13 +21,10 @@ export function enginesPrefix(baseDir = DATA_DIR): string {
   return npmEnginesPrefix(baseDir);
 }
 
-/** Where that prefix puts executables: `bin/` on POSIX, the prefix itself on Windows. */
 export function enginesBinDir(baseDir = DATA_DIR, platform: NodeJS.Platform = process.platform): string {
   return platform === "win32" ? enginesPrefix(baseDir) : join(enginesPrefix(baseDir), "bin");
 }
 
-/** Called once at boot: engines npm installed here win over any other copy on PATH. A standalone build the app installed
- * goes last instead, so a copy the person installs themselves takes over. */
 export function registerEnginesBinDir(baseDir = DATA_DIR, releases: readonly StandaloneRelease[] = STANDALONE_RELEASES): void {
   registerPathDir(enginesBinDir(baseDir));
   registerStandaloneBinDirs(baseDir, releases);
@@ -47,8 +44,6 @@ export function standaloneLookupPath(baseDir = DATA_DIR, path: string = augmente
   return process.platform === "win32" ? path : standaloneEnginePath(path, baseDir);
 }
 
-/** A spawn environment for an engine with a standalone release: the npm folder last on its PATH, and the release's run
- * settings when its CLI is the app's own copy. */
 export function applyStandaloneSpawnEnv(release: StandaloneRelease, env: Record<string, string | undefined>, cli: string, baseDir = DATA_DIR): void {
   const path = env.PATH ?? augmentedPath();
   env.PATH = standaloneEnginePath(path, baseDir);
@@ -68,8 +63,6 @@ export function npmAvailable(): boolean {
 
 export type ServerInstall = NonNullable<EngineInstall["server"]>;
 
-/** The vendor's own pinned build when it has one for this platform (no Node.js needed), otherwise npm when npm is here,
- * otherwise the vendor's own installer script for this platform. */
 export function serverInstallFor(install: EngineInstall | undefined, npmPresent: boolean = npmAvailable(), platform: NodeJS.Platform = process.platform): ServerInstall | null {
   if (!install || install.managed) return null;
   const asset = standaloneAssetFor(install.standalone);
@@ -96,20 +89,31 @@ interface InstallOptions {
 
 type NpmRunner = (args: string[], env: NodeJS.ProcessEnv, cwd: string, timeoutMs: number) => Promise<{ code: number | null; output: string }>;
 
-const running = new Map<string, Promise<void>>();
+type ProgressStart = (sink: ProgressSink) => void;
+const running = new Map<string, { done: Promise<void>; watch: ProgressStart }>();
 
-/** Install or update one npm engine. Concurrent clicks share one npm run. */
 export function installNpmEngine(pkg: string, options: InstallOptions = {}): Promise<void> {
   const key = `${options.baseDir ?? DATA_DIR} ${pkg}`;
   const existing = running.get(key);
-  if (existing) return existing;
+  if (existing) {
+    if (options.onProgress) existing.watch(options.onProgress);
+    return existing.done;
+  }
   if (options.version !== undefined && !/^\d+\.\d+\.\d+$/.test(options.version)) return Promise.reject(new Error(`Not a release version: ${options.version}`));
-  const run = installOnce(pkg, options).finally(() => running.delete(key));
-  running.set(key, run);
-  return run;
+  const watchers = new Set<ProgressSink>();
+  let startMeasuring!: ProgressStart;
+  const watched = new Promise<ProgressSink>((resolve) => { startMeasuring = resolve; });
+  const watch: ProgressStart = (sink) => {
+    watchers.add(sink);
+    startMeasuring((progress) => { for (const watcher of watchers) watcher(progress); });
+  };
+  if (options.onProgress) watch(options.onProgress);
+  const done = installOnce(pkg, options, watched).finally(() => running.delete(key));
+  running.set(key, { done, watch });
+  return done;
 }
 
-async function installOnce(pkg: string, options: InstallOptions): Promise<void> {
+async function installOnce(pkg: string, options: InstallOptions, watched: Promise<ProgressSink>): Promise<void> {
   const prefix = enginesPrefix(options.baseDir);
   mkdirSync(prefix, { recursive: true });
   const env: NodeJS.ProcessEnv = {
@@ -126,7 +130,7 @@ async function installOnce(pkg: string, options: InstallOptions): Promise<void> 
   // its native binary as a platform optional dependency, which a user-level `omit=optional` must not drop.
   const args = ["install", "-g", "--prefix", prefix, "--loglevel=error", "--include=optional", `--allow-scripts=${pkg}`, `${pkg}@${options.version ?? "latest"}`];
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  await measuredInstall(pkg, args, env, prefix, timeoutMs, options);
+  await measuredInstall(pkg, args, env, prefix, timeoutMs, options.npm ?? runNpm, watched);
   const binDir = enginesBinDir(options.baseDir);
   registerPathDir(binDir);
   resetPathCache();
@@ -148,7 +152,6 @@ export function npmModulesDir(prefix: string, platform: NodeJS.Platform = proces
   return platform === "win32" ? join(prefix, "node_modules") : join(prefix, "lib", "node_modules");
 }
 
-/** The bytes npm would unpack for `pkg`, from a dry run into an empty prefix and the registry's sizes; null when unknown. */
 async function plannedBytes(pkg: string, env: NodeJS.ProcessEnv, timeoutMs: number, npm: NpmRunner): Promise<number | null> {
   const plan = await emptyPrefix().catch(() => null);
   if (!plan) return null;
@@ -164,17 +167,17 @@ async function plannedBytes(pkg: string, env: NodeJS.ProcessEnv, timeoutMs: numb
 }
 
 /** npm prints no byte counts, so the install folder's growth is measured against what the dry run says it will unpack. */
-async function measuredInstall(pkg: string, args: string[], env: NodeJS.ProcessEnv, prefix: string, timeoutMs: number, options: InstallOptions): Promise<void> {
-  const npm = options.npm ?? runNpm;
-  const sink = options.onProgress;
-  if (!sink) return runInstall(pkg, args, env, prefix, timeoutMs, npm);
+async function measuredInstall(pkg: string, args: string[], env: NodeJS.ProcessEnv, prefix: string, timeoutMs: number, npm: NpmRunner, watched: Promise<ProgressSink>): Promise<void> {
   const folder = npmModulesDir(prefix);
-  const watch = watchFolder(folder, await treeBytes(folder), plannedBytes(pkg, env, timeoutMs, npm), sink);
+  const before = await treeBytes(folder);
+  let watch: FolderWatch | undefined, over = false;
+  void watched.then((sink) => { if (!over) watch = watchFolder(folder, before, plannedBytes(pkg, env, timeoutMs, npm), sink); });
   try {
     await runInstall(pkg, args, env, prefix, timeoutMs, npm);
-    watch.setup();
+    watch?.setup();
   } finally {
-    watch.stop();
+    over = true;
+    watch?.stop();
   }
 }
 

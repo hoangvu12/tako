@@ -1,7 +1,7 @@
-// A short message moved to the engine's quick model runs again on the bot's own model when the provider refuses the
+// A turn Saver mode moved to the engine's quick model runs again on the bot's own model when the provider refuses the
 // quick model (OpenAI answers 400 invalid_request_error for gpt-5.4-mini on a ChatGPT-account Codex). The retry keeps
 // the first turn's id and the refusal never reaches the bus, so the conversation sees one turn with one reply. The
-// refused model is kept per engine instance and never picked for a quick turn or background text there again.
+// refused model is kept per engine instance and not picked for a quick turn or background text there for a day.
 import { readFileSync } from "node:fs";
 
 import type { EffortLevel } from "../../packages/shared/wire.ts";
@@ -56,16 +56,19 @@ export interface QuickModelFallbackDeps {
   publish: (event: RuntimeEvent) => void;
   /** The person stopped this thread's request. */
   stopped: (threadId: string) => boolean;
+  now?: () => number;
 }
 
-const NONE: ReadonlySet<string> = new Set();
+const REFUSED_FOR_MS = 24 * 60 * 60_000;
 
-function load(file: string): Map<string, Set<string>> {
+type RefusedAt = Map<string, Map<string, number>>;
+
+function load(file: string): RefusedAt {
   try {
     const rows = JSON.parse(readFileSync(file, "utf8")) as unknown;
     if (!rows || typeof rows !== "object" || Array.isArray(rows)) return new Map();
-    return new Map(Object.entries(rows).flatMap(([instanceId, models]) => Array.isArray(models)
-      ? [[instanceId, new Set(models.filter((model): model is string => typeof model === "string"))] as const] : []));
+    return new Map(Object.entries(rows).map(([instanceId, models]) =>
+      [instanceId, new Map(Object.entries(models as object).filter((entry): entry is [string, number] => typeof entry[1] === "number"))]));
   } catch {
     return new Map();
   }
@@ -73,7 +76,7 @@ function load(file: string): Map<string, Set<string>> {
 
 export class QuickModelFallback {
   private readonly armed = new Map<string, Armed>();
-  private readonly refusedModels: Map<string, Set<string>>;
+  private readonly refusedModels: RefusedAt;
   private readonly deps: QuickModelFallbackDeps;
 
   constructor(deps: QuickModelFallbackDeps) {
@@ -81,9 +84,14 @@ export class QuickModelFallback {
     this.refusedModels = load(deps.file);
   }
 
-  /** Quick models this engine instance refused. */
+  /** Quick models this engine instance refused in the last day. */
   refused(instanceId: string): ReadonlySet<string> {
-    return this.refusedModels.get(instanceId) ?? NONE;
+    const now = this.now();
+    return new Set([...this.refusedModels.get(instanceId) ?? []].filter(([, at]) => now - at < REFUSED_FOR_MS).map(([model]) => model));
+  }
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
   }
 
   /** The quick model the thread's turn ran on, until that turn settles or runs again on the bot's own model. */
@@ -175,12 +183,12 @@ export class QuickModelFallback {
   }
 
   remember(instanceId: string, model: string): void {
-    const models = this.refusedModels.get(instanceId) ?? new Set<string>();
-    if (models.has(model)) return;
-    models.add(model);
+    if (this.refused(instanceId).has(model)) return;
+    const models = this.refusedModels.get(instanceId) ?? new Map<string, number>();
+    models.set(model, this.now());
     this.refusedModels.set(instanceId, models);
     try {
-      writeFileAtomic(this.deps.file, JSON.stringify(Object.fromEntries([...this.refusedModels].map(([id, refused]) => [id, [...refused]]))), { mode: 0o600 });
+      writeFileAtomic(this.deps.file, JSON.stringify(Object.fromEntries([...this.refusedModels].map(([id, refused]) => [id, Object.fromEntries(refused)]))), { mode: 0o600 });
     } catch (error) {
       console.warn(`refused quick models not saved: ${error instanceof Error ? error.message : String(error)}`);
     }

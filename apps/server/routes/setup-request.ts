@@ -1,6 +1,3 @@
-// The setup card under a new bot's greeting (apps/server/setup-request.ts): POST is a pick (with its words) or "Something
-// else" (without), DELETE the x on the card or its chip. Open to anyone who may write in that conversation (client
-// scope, like sending a message): a pick does nothing a typed /setup could not.
 import type { RequestAuth } from "../request-auth.ts";
 import { askForSetup, cancelSetupRequest, type SetupRequestStore } from "../setup-request.ts";
 import type { Message } from "../store.ts";
@@ -23,7 +20,6 @@ const PICK_LIMIT = 500;
 const NO_TOOLS = "This bot's AI can't set it up by itself. Tell the bot what you'd like it to do instead.";
 
 export function createSetupRequestRoutes(deps: SetupRequestRouteDeps): RouteHandler {
-  /** Conversations whose pick is on its way: a second tap, a letter key or another tab must not send it twice. */
   const picking = new Set<string>();
   return async ({ req, res, path, method, auth, json, readBody }) => {
     const m = path.match(PATH);
@@ -53,9 +49,9 @@ export function createSetupRequestRoutes(deps: SetupRequestRouteDeps): RouteHand
       const sent = await deps.send(auth, botId, threadId, picked);
       return json(res, 200, { ok: true, ...(sent.message ? { message: sent.message } : {}) });
     } catch (error) {
+      deps.store.patchTask(botId, threadId, { setupRequest: undefined });
       const status = (error as { status?: unknown } | null)?.status;
       if (typeof status !== "number") throw error;
-      deps.store.patchTask(botId, threadId, { setupRequest: undefined });
       return json(res, status, { error: error instanceof Error ? error.message : String(error) });
     } finally {
       picking.delete(key);

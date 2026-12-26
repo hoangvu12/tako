@@ -8,7 +8,7 @@ import { callReadPages } from "./agents-read-pages.ts";
 
 const HOST: AgentsConversation["host"] = { skillAuthoring: false, voiceNotes: false, x: true, research: true };
 const listedFor = (engine: string | undefined) => {
-  const env = agentsServerEnv({ threadId: "t", bot: { id: "b" }, teamComputer: false, host: HOST, engine }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9");
+  const env = agentsServerEnv({ threadId: "t", bot: { id: "b" }, host: HOST, engine }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9");
   return availableTools(catalogProfileFromEnv(env)).map((tool) => tool.name);
 };
 
@@ -62,6 +62,11 @@ describe("read_pages", () => {
     const next = await callReadPages({ urls: ["https://x.org/long"], offset: 11_000 }, read);
     expect(next.text).toContain(`(from character 11000)`);
     expect(next.text).toContain(`# T\n${"a".repeat(29_000)}\n${RECORDS_END}`);
+  });
+
+  it("keeps the end of a page longer than 48,000 characters", async () => {
+    const { text } = await callReadPages({ urls: ["https://x.org/long"] }, async (url) => page(url, `${"a".repeat(60_000)} THE END`));
+    expect(text).toContain(`THE END\n${RECORDS_END}`);
   });
 
   it("keeps a page's text inside one records block the page cannot close", async () => {

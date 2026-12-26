@@ -25,7 +25,6 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
   const [failed, setFailed] = useState(false);
   const [checking, setChecking] = useState(false);
   const latestRequest = useRef(0);
-  // the directory behind "More providers" loads now, so it opens on its list
   const offersMore = Boolean(onMore);
   useEffect(() => { if (offersMore) prefetchProviders(); }, [offersMore]);
 
@@ -52,7 +51,6 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
   }, [refresh]);
 
   const connected = tested && aiWorks(tested) ? tested.instance : undefined;
-  // the free model is only news to someone with no AI of their own; a sign-in again opens this over a connected one
   const ownAi = state.instances.some((instance) => engineReady(instance) && !freeFallback(instance));
   const backup = ownAi ? undefined : state.instances.find((instance) => engineReady(instance) && freeFallback(instance));
 
@@ -61,7 +59,6 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
       {connected ? (
         <p role="status" data-ai-connected className="flex items-center gap-2 text-[14px] text-success">
           <Check size={15} strokeWidth={2.5} aria-hidden="true" />
-          {/* An AI with no way to send a test message keeps the line it always had. */}
           {t(tested?.state === "passed" ? "onboarding.engines.answered" : "onboarding.engines.connected", { name: connected.displayName })}
         </p>
       ) : tested?.state === "testing" ? (
@@ -73,7 +70,6 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
         <>
           {tested?.state === "failed" && (
             <div role="alert" data-ai-silent className="mb-3 w-full text-left text-[13px] leading-5 text-ink">
-              {/* The check's own plain reason (signed out, a used-up limit…) when it gave one. */}
               <p data-ai-reason>{tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName })}</p>
               {tested.error && <p className="mt-1 text-ink-secondary">{t("onboarding.engines.orAnother")}</p>}
               <button
@@ -114,13 +110,8 @@ export function ConnectAi({ tested, onMore, onConnected }: { tested: WelcomeAiNo
   );
 }
 
-/** Leaving, the sheet fades out over this long (overlays.css runs it at 120ms). */
 export const DIALOG_LEAVE_MS = 120;
 
-/** "Connect an AI" over the first screen, the chat or settings: the grid of AIs, and behind its link the model directory
- * for every other provider and API keys (`directory`: open on that). `start` is the AI it was opened for: its
- * card takes the focus, and nothing runs until the person presses it. `onConnected` hears when it is connected (the
- * model picker's Connect). */
 export function ConnectAiDialog({ tested, directory = false, onClose, start, onConnected }: { tested: WelcomeAiNow | null; directory?: boolean;
   onClose: () => void; start?: AiTileId; onConnected?: (tile: AiTileId) => void }) {
   const device = useOtherDevice();
@@ -132,7 +123,6 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
     setLeaving(true);
     setTimeout(onClose, DIALOG_LEAVE_MS);
   };
-  // focus starts on the AI it was opened for, else on the sheet itself, so Close does not open with its tooltip already showing
   useEffect(() => {
     const card = start ? box.current?.querySelector<HTMLElement>(`button[data-funnel-ai="${start}"]`) : null;
     (card ?? box.current)?.focus({ preventScroll: true });
@@ -143,7 +133,6 @@ export function ConnectAiDialog({ tested, directory = false, onClose, start, onC
       className="settings-scrim"
       data-leaving={leaving ? "" : undefined}
       inert={leaving || undefined}
-      // a click outside never closes it: a sign-in may be under way; Close or Escape does
     >
       <div aria-hidden="true" className="settings-backdrop" style={{ opacity: leaving ? 0 : 1, transition: `opacity ${DIALOG_LEAVE_MS}ms ease-out` }} />
       <div

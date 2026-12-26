@@ -45,7 +45,6 @@ test("a summary keeps only the shapes the surfaces draw, each line cut short", (
 
 test("the surfaces may only ask to reply, allow, deny, answer, stop or make a bot", () => {
   assert.deepEqual(parseAct({ kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: " main " }), { kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: "main" });
-  // a typed answer may be longer than a choice; the app's page decides whether the question takes one
   assert.equal(parseAct({ kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: "x".repeat(5000) }).text.length, 2000);
   assert.equal(parseAct({ kind: "answer", botId: "nova", threadId: "t1", text: "main" }), null);
   assert.equal(parseAct({ kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: " " }), null);
@@ -121,4 +120,9 @@ test("the dock is placeable everywhere but a native Wayland session, where Elect
   assert.equal(dockPlaceable("linux", { WAYLAND_DISPLAY: "wayland-1", DISPLAY: ":1" }, []), false);
   assert.equal(dockPlaceable("linux", { XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-1" }, ["electron", "--ozone-platform=x11"]), true);
   assert.equal(dockPlaceable("linux", { WAYLAND_DISPLAY: "wayland-1", ELECTRON_OZONE_PLATFORM_HINT: "x11" }, []), true);
+});
+
+test("a bot's chosen look reaches the surfaces, and anything that is no look's name does not", () => {
+  const { bots } = parseSnapshot({ bots: [bot({ look: "sunglasses" }), bot({ id: "quill", look: "<svg>" }), bot({ id: "lark" })] });
+  assert.deepEqual(bots.map((entry) => entry.look), ["sunglasses", null, null]);
 });

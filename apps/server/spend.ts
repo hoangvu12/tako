@@ -1,6 +1,3 @@
-// What each bot and routine spent in the last seven days, read from the usage ledger and kept current as turns are
-// booked, and the weekly caps people set on them (<data>/spend-caps.json, 0600). Only rows with a price count toward a
-// cap, so a bot on an engine that reports no price is never paused by one.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -31,7 +28,6 @@ const MONTH_DAYS = 30;
 const MONTH_MS = MONTH_DAYS * DAY_MS;
 const FORECAST_RUNS = 5;
 const USUAL_RUNS = 3;
-/** A schedule that fires every minute all week, the most a forecast counts. */
 const MAX_OCCURRENCES = 7 * 24 * 60;
 
 export interface Entry {
@@ -43,6 +39,7 @@ export interface Entry {
   runId?: string;
   usd: number;
   tokens: number;
+  unpricedTokens: number;
 }
 
 export const carriedCapSchema = z.object({
@@ -57,7 +54,6 @@ const otherDevicesTurnsSchema = z.record(z.string(), carriedCapSchema.shape.coun
 interface CapsFile {
   bots: Record<string, number>;
   routines: Record<string, number>;
-  /** When each cap's one notice went out, keyed "bot:<id>" or "routine:<id>"; cleared once spend falls back under. */
   told: Record<string, number>;
   capOnlyTurnsFromOtherDevices: z.infer<typeof otherDevicesTurnsSchema>;
 }
@@ -71,33 +67,32 @@ export interface CapHit {
   spentUsd: number;
 }
 
-/** A routine took a large share of the last day's use, well above its usual day: told once a week at most. */
 export interface SpikeHit {
   routineId: string;
   botId: string;
   name: string;
   runs: number;
-  /** Of everything used in the last day, 0 to 1. */
   share: number;
 }
 
 export interface SpendDeps {
   dataDir: string;
   now?: () => number;
-  /** Once per crossing: a booked turn took a bot or routine to its cap. */
   onHit?: (hit: CapHit) => void;
   onSpike?: (hit: SpikeHit) => void;
+  routineOfAddress?: (addressId: string) => string | undefined;
 }
 
 function periodOf(entries: readonly Entry[]): UsagePeriod {
   const runs = new Set<string>();
-  let usd = 0, tokens = 0;
+  let usd = 0, tokens = 0, unpricedTokens = 0;
   for (const entry of entries) {
     if (entry.runId) runs.add(entry.runId);
     usd += entry.usd;
     tokens += entry.tokens;
+    unpricedTokens += entry.unpricedTokens;
   }
-  return { runs: runs.size, usd, tokens };
+  return { runs: runs.size, usd, tokens, unpricedTokens };
 }
 
 export interface ForecastRoutine {
@@ -112,6 +107,7 @@ const finite = (value: unknown): number => (typeof value === "number" && Number.
 function entryOf(row: UsageRow): Entry {
   const trigger = row.trigger;
   const routine = trigger.kind === "routine" ? trigger : null;
+  const tokens = finite(row.input) + finite(row.output);
   return {
     at: Date.parse(row.at),
     botId: row.botId,
@@ -119,7 +115,8 @@ function entryOf(row: UsageRow): Entry {
     ...(routine?.routineId ? { routineId: routine.routineId, routineName: routine.label ?? routine.routineId } : {}),
     ...(routine?.runId ? { runId: routine.runId } : {}),
     usd: finite(row.costUsd),
-    tokens: finite(row.input) + finite(row.output),
+    tokens,
+    unpricedTokens: row.costUsd === null ? tokens : 0,
   };
 }
 
@@ -136,12 +133,23 @@ export function validCap(input: unknown): SpendCapInput | null {
   return typeof usd === "number" && Number.isFinite(usd) && usd > 0 && usd <= MAX_CAP_USD ? { kind, id, usd: Math.round(usd * 100) / 100 } : null;
 }
 
-/** How many times a schedule fires in the seven days after `from`; null for one with no fixed rhythm. */
 export function runsPerWeek(schedule: RoutineSchedule, from: number): number | null {
   if (schedule.type === "limit_reset") return null;
   let count = 0;
   for (let at = nextOccurrence(schedule, from); at !== null && at <= from + WEEK_MS && count < MAX_OCCURRENCES; at = nextOccurrence(schedule, at)) count += 1;
   return count;
+}
+
+function runsOf(entries: readonly Entry[]): Map<string, { usd: number; at: number }> {
+  const runs = new Map<string, { usd: number; at: number }>();
+  for (const entry of entries) {
+    if (!entry.runId) continue;
+    const run = runs.get(entry.runId) ?? { usd: 0, at: entry.at };
+    run.usd += entry.usd;
+    run.at = Math.max(run.at, entry.at);
+    runs.set(entry.runId, run);
+  }
+  return runs;
 }
 
 export function createSpend(deps: SpendDeps) {
@@ -183,13 +191,15 @@ export function createSpend(deps: SpendDeps) {
     return month;
   }
 
-  /** Use is dollars while anything in the week has a price, else tokens, as the battery reads it. */
+  const routineOf = (bookedAs: string) => deps.routineOfAddress?.(bookedAs) ?? bookedAs;
+  const ranFor = (routineId: string) => (entry: Entry) => entry.routineId !== undefined && routineOf(entry.routineId) === routineId;
+
   function spikeOf(routineId: string): { runs: number; share: number } | null {
     const rows = window();
     const dayStart = now() - DAY_MS;
     const priced = rows.some((entry) => entry.usd > 0);
     const amount = (list: readonly Entry[]) => list.reduce((sum, entry) => sum + (priced ? entry.usd : entry.tokens), 0);
-    const mine = rows.filter((entry) => entry.routineId === routineId);
+    const mine = rows.filter(ranFor(routineId));
     const today = mine.filter((entry) => entry.at >= dayStart);
     const runs = new Set(today.map((entry) => entry.runId).filter(Boolean)).size;
     if (runs < SPIKE_MIN_RUNS) return null;
@@ -204,17 +214,18 @@ export function createSpend(deps: SpendDeps) {
 
   function checkSpike(entry: Entry): void {
     if (!entry.routineId) return;
-    const key = `spike:${entry.routineId}`;
+    const routineId = routineOf(entry.routineId);
+    const key = `spike:${routineId}`;
     const told = caps.told[key];
     if (told !== undefined && now() - told < WEEK_MS) return;
-    const spike = spikeOf(entry.routineId);
+    const spike = spikeOf(routineId);
     if (!spike) return;
     caps.told[key] = now();
     save();
-    deps.onSpike?.({ routineId: entry.routineId, botId: entry.botId, name: entry.routineName ?? entry.routineId, ...spike });
+    deps.onSpike?.({ routineId, botId: entry.botId, name: entry.routineName ?? routineId, ...spike });
   }
 
-  const of = (kind: "bot" | "routine", id: string) => window().filter((entry) => (kind === "bot" ? entry.botId : entry.routineId) === id);
+  const of = (kind: "bot" | "routine", id: string) => window().filter(kind === "bot" ? (entry) => entry.botId === id : ranFor(id));
   const elsewhere = (kind: "bot" | "routine", id: string) => (caps.capOnlyTurnsFromOtherDevices[`${kind}:${id}`] ?? []).filter((turn) => turn.at >= now() - WEEK_MS);
   const spent = (kind: "bot" | "routine", id: string) => [...of(kind, id), ...elsewhere(kind, id)].reduce((sum, turn) => sum + turn.usd, 0);
   const capOf = (kind: "bot" | "routine", id: string): number | undefined => (kind === "bot" ? caps.bots : caps.routines)[id];
@@ -240,39 +251,29 @@ export function createSpend(deps: SpendDeps) {
   }
 
   return {
-    /** Keeps a booked turn; its entry, for the allowance. */
     booked(row: UsageRow): Entry | null {
       const entry = entryOf(row);
       if (!Number.isFinite(entry.at)) return null;
       window().push(entry);
       check("bot", entry.botId, entry.botId, entry.botName);
-      if (entry.routineId) check("routine", entry.routineId, entry.botId, entry.routineName ?? entry.routineId);
+      if (entry.routineId) check("routine", routineOf(entry.routineId), entry.botId, entry.routineName ?? entry.routineId);
       checkSpike(entry);
       month?.push(entry);
       return entry;
     },
 
-    /** The cap that holds this bot's unattended work back right now, its routine's own first. */
-    over(botId: string, routineId?: string): CapHit | null {
+    over(botId: string, bookedAs?: string): CapHit | null {
+      const routineId = bookedAs && routineOf(bookedAs);
       return (routineId ? hitOf("routine", routineId, botId, of("routine", routineId)[0]?.routineName ?? routineId) : null) ??
         hitOf("bot", botId, botId, of("bot", botId).at(-1)?.botName ?? botId);
     },
 
-    /** What was booked since `at` (within the last seven days), oldest first. */
     since(at: number): ReadonlyArray<Readonly<Entry>> {
       return window().filter((entry) => entry.at >= at);
     },
 
-    /** A routine's usual run: the median of its last five priced runs, once it has three; null before. */
     usualRunUsd(routineId: string): number | null {
-      const runs = new Map<string, { usd: number; at: number }>();
-      for (const entry of of("routine", routineId)) {
-        if (!entry.runId) continue;
-        const run = runs.get(entry.runId) ?? { usd: 0, at: entry.at };
-        run.usd += entry.usd;
-        run.at = Math.max(run.at, entry.at);
-        runs.set(entry.runId, run);
-      }
+      const runs = runsOf(of("routine", routineId));
       const priced = [...runs.values()].filter((run) => run.usd > 0).sort((a, b) => b.at - a.at).slice(0, FORECAST_RUNS).map((run) => run.usd).sort((a, b) => a - b);
       return priced.length >= USUAL_RUNS ? priced[Math.floor((priced.length - 1) / 2)]! : null;
     },
@@ -305,7 +306,6 @@ export function createSpend(deps: SpendDeps) {
       save();
     },
 
-    /** Ranked like a phone's battery screen: who used what share of the week. */
     battery(names: { bot(id: string): string | undefined; routine(id: string): { name: string; botId: string } | undefined }): BatteryReport {
       const rows = window();
       const totalUsd = rows.reduce((sum, entry) => sum + entry.usd, 0);
@@ -337,18 +337,15 @@ export function createSpend(deps: SpendDeps) {
       return { from: new Date(now() - WEEK_MS).toISOString(), to: new Date(now()).toISOString(), basis, totalUsd, totalTokens, rows: ranked };
     },
 
-    /** Each bot's use per day for the usage graph, on the viewer's calendar days. */
     daily(input: { days: unknown; offsetMinutes: unknown; bot(id: string): string | undefined }): DailyUsageReport {
       const days = clampDays(input.days), offsetMinutes = clampOffset(input.offsetMinutes), at = now();
       const entries = days <= MONTH_DAYS ? monthWindow() : readUsage(deps.dataDir, { from: new Date(dailyStart(at, days, offsetMinutes)), to: new Date(at) }).map(entryOf);
       return dailyUsage(entries, { now: at, days, offsetMinutes, botName: input.bot });
     },
 
-    /** `also`: the ids its runs are booked under besides its own, such as its address's. */
-    forecast(routine: ForecastRoutine, also: readonly string[] = []): RoutineForecast {
+    forecast(routine: ForecastRoutine): RoutineForecast {
       const rows = window();
-      const ids = new Set([routine.id, ...also]);
-      const mine = rows.filter((entry) => entry.routineId !== undefined && ids.has(entry.routineId));
+      const mine = rows.filter(ranFor(routine.id));
       const byRun = new Map<string, { usd: number; at: number }>();
       for (const entry of mine) {
         if (!entry.runId) continue;
@@ -378,11 +375,10 @@ export function createSpend(deps: SpendDeps) {
         ],
         ...(capUsd !== undefined ? { capUsd } : {}),
         spentUsd,
-        usage: { week: periodOf(mine), month: periodOf(monthWindow().filter((entry) => entry.routineId !== undefined && ids.has(entry.routineId))) },
+        usage: { week: periodOf(mine), month: periodOf(monthWindow().filter(ranFor(routine.id))) },
       };
     },
 
-    /** Every routine that used anything in the last 30 days, with its 7- and 30-day runs and use, most first. */
     routineUsage(): Array<{ routineId: string; botId: string; name: string; week: UsagePeriod; month: UsagePeriod }> {
       const weekStart = now() - WEEK_MS;
       const groups = new Map<string, Entry[]>();

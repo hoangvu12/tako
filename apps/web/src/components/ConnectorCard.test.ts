@@ -23,8 +23,6 @@ describe("ConnectorCard ask card", () => {
     const html = view({});
     expect(html).toContain('data-ask-card="pending"');
     expect(html).toContain('data-tour="connector"');
-    expect(html).toMatch(/text-\[14px\] font-medium leading-5 tracking-\[0\.01em\] text-ink"><bdi dir="auto">/);
-    expect(html).not.toContain("text-accent-text\"><bdi");
     expect(html).toMatch(new RegExp(`<button[^>]*>${t("connectors.card.connect")}</button>`));
     expect(html).toContain(`aria-label="${t("connectors.card.notNow")}"`);
   });

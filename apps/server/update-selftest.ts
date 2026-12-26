@@ -1,7 +1,3 @@
-// The self-test an install runs on the version it just started (packages/shared/update-guard.ts): the server answers, a page opens
-// in the bot's browser, and one cheap read-only call per connected connector goes through. A check that failed on the
-// version before as well is this machine's own trouble (no browser, a revoked token), not the update's: only a check
-// that passed before and fails now fails the test, so a broken connector never rolls a good update back.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,7 +6,6 @@ import { join } from "node:path";
 export type CheckResult = "ok" | "failed" | "skipped";
 export interface SelfTestResult { ok: boolean; at: number; checks: Record<string, CheckResult> }
 export interface SelfTestChecks {
-  /** the server's own state answers (its store reads) */
   health(): boolean | Promise<boolean>;
   /** a page opens in the bot's browser; null when this install has no browser to open */
   browser?(): Promise<boolean | null>;
@@ -21,9 +16,8 @@ export interface SelfTestChecks {
 const within = <T>(work: Promise<T>, ms: number, fallback: T) =>
   Promise.race([work.catch(() => fallback), new Promise<T>(resolve => { const t = setTimeout(() => resolve(fallback), ms); t.unref?.(); })]);
 
-/** runs every check, at most `timeoutMs` each; `before` is the last result on the version before (null: none) */
-export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult | null, options: { now?: () => number; timeoutMs?: number } = {}): Promise<SelfTestResult> {
-  const timeoutMs = options.timeoutMs ?? 45_000, now = options.now ?? Date.now;
+export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult | null, options: { now?: () => number } = {}): Promise<SelfTestResult> {
+  const timeoutMs = 45_000, now = options.now ?? Date.now;
   const [health, browser, connectors] = await Promise.all([
     within(Promise.resolve().then(() => checks.health()), timeoutMs, false),
     checks.browser ? within(checks.browser(), timeoutMs, false as boolean | null) : Promise.resolve(null),
@@ -32,18 +26,18 @@ export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult
   const results: Record<string, CheckResult> = { health: health ? "ok" : "failed", browser: browser === null ? "skipped" : browser ? "ok" : "failed" };
   if (connectors === null) results.connectors = "failed";
   else for (const [app, ok] of Object.entries(connectors)) if (/^[a-z0-9_-]{1,40}$/.test(app)) results[`connector:${app}`] = ok ? "ok" : "failed";
-  // health always counts; any other check fails the test only when it worked on the version before
-  const regressed = Object.entries(results).some(([name, result]) => result === "failed" && (name === "health" || before?.checks[name] === "ok"));
+  const regressed = Object.entries(results).some(([name, result]) => regressedSince(before, name, result));
   return { ok: !regressed, at: now(), checks: results };
+}
+
+function regressedSince(before: SelfTestResult | null, name: string, result: CheckResult): boolean {
+  const workedBefore = Object.entries(before?.checks ?? {}).some(([check, was]) => was === "ok" && (check === name || (name === "connectors" && check.startsWith("connector:"))));
+  return result === "failed" && (name === "health" || workedBefore);
 }
 
 export const SELFTEST_MARK = "tako-selftest-page";
 
-/**
- * Opens one page in the browser binary headless, in a throwaway profile (never the bot's own), and reads it back.
- * `binary` resolves the bot's browser, or null when there is none.
- */
-export function browserPageCheck(binary: () => Promise<string | null>, options: { args?: string[]; timeoutMs?: number } = {}): () => Promise<boolean | null> {
+export function browserPageCheck(binary: () => Promise<string | null>, options: { args?: string[] } = {}): () => Promise<boolean | null> {
   return async () => {
     const path = await binary().catch(() => null);
     if (!path) return null;
@@ -52,7 +46,7 @@ export function browserPageCheck(binary: () => Promise<string | null>, options: 
       const page = `data:text/html,<title>ok</title><p>${SELFTEST_MARK}</p>`;
       return await new Promise<boolean>(resolve => {
         const child = spawn(path, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${profile}`, ...(options.args ?? []), "--dump-dom", page],
-          { stdio: ["ignore", "pipe", "ignore"], timeout: options.timeoutMs ?? 30_000 });
+          { stdio: ["ignore", "pipe", "ignore"], timeout: 30_000 });
         let out = "";
         child.stdout.on("data", (chunk: Buffer) => { out = (out + chunk.toString("utf8")).slice(-65_536); });
         child.once("error", () => resolve(false));

@@ -150,6 +150,19 @@ describe("a bot held for a move", () => {
   });
 });
 
+describe("one routine by its id", () => {
+  it("is found as it is saved now, and not once it is deleted", () => {
+    const h = harness();
+    const schedule = { type: "daily" as const, time: "09:00", weekdays: [1] };
+    h.manager.create({ name: "Evening note", prompt: "Say good night.", botId: "otto-2", schedule });
+    const { id } = h.manager.create({ name: "Morning note", prompt: "Say good morning.", botId: "milo-1", schedule });
+    h.manager.update(id, { name: "Early note" });
+    expect(h.manager.routineById(id)).toMatchObject({ id, name: "Early note", botId: "milo-1", schedule });
+    h.manager.remove(id);
+    expect(h.manager.routineById(id)).toBeUndefined();
+  });
+});
+
 describe("bounded scheduled overlap and run health", () => {
   const start = Date.parse("2026-09-13T08:00:00Z");
   const input = () => ({ name: "Health check", prompt: "Check the fixture", botId: "milo-1",
@@ -911,12 +924,17 @@ describe("cron routines use the existing persistent scheduler", () => {
       expect(h.manager.listRuns()[0]).toMatchObject({ scheduledFor: routine.nextRunAt, status: "running" });
     });
 
-    it("0 counts from the end of an around window, where a Cloud home wakes for it", async () => {
+    it("0 never starts late one that was saved to run around its time", async () => {
       const h = harness(start);
-      const routine = h.manager.create({ ...everyMinute(), timing: "around", catchUpMinutes: 0 });
+      const routine = h.manager.create({ ...everyMinute(), catchUpMinutes: 0 });
+      const saved = JSON.parse(readFileSync(h.options.file!, "utf8"));
+      saved.routines[0].timing = "around";
+      writeFileSync(h.options.file!, JSON.stringify(saved));
+      const reopened = new RoutineManager(h.options);
       h.setNow(routine.nextRunAt! + 29 * 60_000);
-      await h.manager.tick(); await h.manager.tick();
-      expect(h.manager.listRuns()[0]).toMatchObject({ scheduledFor: routine.nextRunAt, status: "running" });
+      await reopened.tick(); await reopened.tick();
+      expect(reopened.listRuns()).toHaveLength(1);
+      expect(reopened.listRuns()[0]).toMatchObject({ scheduledFor: routine.nextRunAt, status: "missed" });
     });
 
     it.each([
@@ -1288,32 +1306,6 @@ describe("persistent routine results destinations", () => {
     expect(h.created()).toBe(0);
   });
 
-  it("clears the default v0.1.98 to v0.1.107 saved as a destination once, and keeps a later pick of that thread", () => {
-    const h = resultsHarness();
-    h.visible.set("first-chat", "milo-1");
-    h.options.frozenResultsThread = (botId, threadId) => botId === "milo-1" && threadId === "first-chat";
-    const frozen = h.manager.create({ ...input(), resultsThreadId: "first-chat" });
-    const chosen = h.manager.create({ ...input(), name: "Chosen report", resultsThreadId: "chosen" });
-    const saved = JSON.parse(readFileSync(h.options.file!, "utf8"));
-    expect(saved.frozenResultsCleared).toBe(true);
-    delete saved.frozenResultsCleared;
-    writeFileSync(h.options.file!, JSON.stringify(saved));
-    const destination = (manager: RoutineManager, id: string) => manager.listRoutines().find((routine) => routine.id === id)?.resultsThreadId;
-    const booting = new RoutineManager(h.options);
-    expect(destination(booting, frozen.id)).toBe("first-chat");
-    booting.update(chosen.id, { name: "Chosen report, renamed" });
-    expect(JSON.parse(readFileSync(h.options.file!, "utf8"))).not.toHaveProperty("frozenResultsCleared");
-    const upgraded = new RoutineManager(h.options);
-    upgraded.clearFrozenResultsThreads();
-    expect(destination(upgraded, frozen.id)).toBeUndefined();
-    expect(destination(upgraded, chosen.id)).toBe("chosen");
-    expect(JSON.parse(readFileSync(h.options.file!, "utf8")).frozenResultsCleared).toBe(true);
-    upgraded.update(frozen.id, { resultsThreadId: "first-chat" });
-    const later = new RoutineManager(h.options);
-    later.clearFrozenResultsThreads();
-    expect(destination(later, frozen.id)).toBe("first-chat");
-  });
-
   it("replaces a deleted destination only for future runs without rewriting active snapshots", async () => {
     const h = resultsHarness();
     const routine = h.manager.create({ ...input(), resultsThreadId: "chosen" });
@@ -1360,7 +1352,7 @@ describe("persistent routine results destinations", () => {
     expect(h.manager.listRuns().find((one) => one.id === run.id)).toMatchObject({ status: "running", threadId: "starred", resultsThreadId: "starred" });
   });
 
-  it("works in its chat only for a bot's own work, never for words from outside, the brief or read-and-draft", () => {
+  it("works in its chat only for a bot's own work, never for words from outside or read-and-draft", () => {
     const run = { target: "bot", triggerSource: "schedule" } as const;
     expect(runWorksInChat(run)).toBe(true);
     expect(runWorksInChat({ ...run, triggerSource: "manual" })).toBe(true);
@@ -1370,7 +1362,6 @@ describe("persistent routine results destinations", () => {
     expect(runWorksInChat({ ...run, triggerSource: "webhook", eventSource: "app" })).toBe(false);
     expect(runWorksInChat({ ...run, triggerSource: "webhook", eventSource: "job" })).toBe(false);
     expect(runWorksInChat({ ...run, target: "room-goal" })).toBe(false);
-    expect(runWorksInChat({ ...run, deliver: "brief" })).toBe(false);
     expect(runWorksInChat({ ...run, access: "read-and-draft" })).toBe(false);
   });
 

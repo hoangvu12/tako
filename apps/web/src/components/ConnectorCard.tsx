@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
-import { api, type Bot, type Message } from "@/state/store";
+import { api, type Message } from "@/state/store";
 import { ApiError } from "@/state/api";
 import { t } from "@/lib/i18n";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
@@ -9,7 +9,6 @@ import { AUTHORIZATION_LINK_MS, reserveConnectionPage, reusableConnectionUrl, ty
 import { cancelAppSignIn, clearSettledSignIn, startAppSignIn, reopenAppSignIn, useAppSignIn } from "@/lib/app-sign-in";
 import { useConnectedApps } from "@/lib/connected-apps";
 import { appListingsNow, loadAppListings } from "@/lib/app-listings";
-import { REPLACED_BY_EMAIL } from "../../../../packages/shared/connected-apps";
 import { ConnectWay } from "./connect-apps/AppConnect";
 import { listingIcon } from "./connect-apps/native-entries";
 import { connectsInOneClick, connectsOnlyOnComputer, signInWay } from "./connect-apps/use-app-connections";
@@ -19,7 +18,6 @@ import { ASK_CARD_LIFT, ASK_CARD_RING } from "./AskCard";
 import { CardHint } from "./CardHint";
 import { ServiceTile } from "./ServiceIcon";
 import { openConnectApps } from "./connect-apps/open";
-import { EMAIL_SLUG } from "../../../../packages/shared/email";
 import { Icon } from "./Icon";
 import { friendlyError } from "@/lib/plain-error";
 import { THIS_DEVICE } from "@/lib/device-facts";
@@ -28,7 +26,7 @@ import { useOtherDevice } from "@/lib/other-device";
 const STATUS_CHECK_MS = 4_000;
 const STATUS_WATCH_MS = AUTHORIZATION_LINK_MS + 2 * 60 * 1_000;
 
-export function ConnectorCard({ botId, threadId, message }: { botId: string; color?: Bot["color"]; threadId: string; message: Message }) {
+export function ConnectorCard({ botId, threadId, message }: { botId: string; threadId: string; message: Message }) {
   const connector = message.connector!;
   const elsewhere = useOtherDevice();
   const answerFailed = useAnswerFailed();
@@ -68,7 +66,6 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
   const [listings, setListings] = useState(appListingsNow);
   useEffect(() => { if (!isMcp) loadAppListings().then(setListings, () => {}); }, [isMcp]);
   const listing = isMcp ? undefined : listings?.find((one) => one.id === connector.slug);
-  const notOffered = !isMcp && listings !== null && !listing;
   const onComputer = listing !== undefined && connectsOnlyOnComputer(listing);
   const waiting = connector.status === "authorizing" || (onComputer && connector.status !== "connected");
 
@@ -191,20 +188,13 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; col
   const error = localError ?? (flow?.popupBlocked ? { key: "connectors.card.popupBlocked" as const } : flow?.step === "failed" ? flow.problem : undefined) ?? connector.error;
   const stopped = connector.stopped === true;
 
-  const { logo, ...icon } = listingIcon({ id: connector.slug, label: connector.label });
-  const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon, logo: isMcp ? null : logo }} />;
+  const icon = listingIcon({ id: connector.slug, label: connector.label, logo: listing?.logo });
+  const tile = <ServiceTile size={44} card={{ label: connector.label, ...icon }} />;
   const errorLine = error && <p role="alert" className="px-4 pb-3 text-[13px] leading-[18px] text-danger">{typeof error === "string" ? error : t(error.key)}</p>;
 
-  if (!isMcp && REPLACED_BY_EMAIL.has(connector.slug) && !connected) {
+  if (stopped && !connected) {
     return (
-      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={t("connectApps.replaced")}
-        actions={<button type="button" onClick={() => openConnectApps({ kind: "detail", id: EMAIL_SLUG }, elsewhere ?? undefined)} className={CONNECTOR_SECONDARY}>{t("connectApps.replaced.open")}</button>} />
-    );
-  }
-
-  if ((stopped || notOffered) && !connected) {
-    return (
-      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={notOffered ? t("connectors.card.notOffered", { name: connector.label }) : t("chat.turnStopped")} />
+      <ConnectorFrame state="settled" label={connector.label} tile={tile} description={t("chat.turnStopped")} />
     );
   }
 

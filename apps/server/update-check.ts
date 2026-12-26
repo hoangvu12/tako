@@ -7,14 +7,6 @@ import { compareVersions, RELEASE_VERSION } from "../../packages/shared/update-g
 import type { InstallKind, UpdateCheck } from "../../packages/shared/server-update.ts";
 export type { InstallKind, UpdateCheck } from "../../packages/shared/server-update.ts";
 
-export const OFFICIAL_SERVER_IMAGE = "ghcr.io/hoangvu12/tako";
-const OFFICIAL_REFERENCE = new RegExp(`^${OFFICIAL_SERVER_IMAGE.replaceAll(".", "\\.")}(?::[\\w][\\w.-]{0,127})?(?:@sha256:[0-9a-f]{64})?$`);
-export function tracksOfficialLatest(image: string | undefined): boolean {
-  return image === OFFICIAL_SERVER_IMAGE || image === `${OFFICIAL_SERVER_IMAGE}:latest`;
-}
-
-export const LATEST_RELEASE_URL = "https://api.github.com/repos/hoangvu12/tako/releases/latest";
-
 export function installKind(input: {
   desktopManaged: boolean;
   serverRoot: string;
@@ -22,8 +14,6 @@ export function installKind(input: {
 }): InstallKind {
   const exists = input.exists ?? existsSync;
   if (input.desktopManaged) return "desktop";
-  if (exists("/.dockerenv")) return "docker";
-  if (exists("/run/.containerenv")) return "podman";
   if (input.serverRoot.split(sep).includes("node_modules")) return "npm";
   if ([join(input.serverRoot, ".."), join(input.serverRoot, "..", "..")].some((dir) => exists(join(dir, ".git")))) return "git";
   return "unknown";
@@ -38,7 +28,6 @@ export const DESKTOP_RELEASE_KEYS: readonly { kid: string; x: string }[] = [
   { kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" },
 ];
 
-/** the version a manifest vouches for and the sha256 of that release's SHA256SUMS, or null when it is not a desktop release signed by a pinned key */
 export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: string; x: string }[] = DESKTOP_RELEASE_KEYS): { version: string; sha256: string } | null {
   const signature = body && typeof body === "object" ? (body as { signature?: unknown }).signature : undefined;
   if (typeof signature !== "string") return null;
@@ -57,7 +46,6 @@ export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: stri
   }
 }
 
-/** the version a manifest vouches for, or null when it is not a desktop release signed by a pinned key */
 export function verifiedDesktopVersion(body: unknown, keys: readonly { kid: string; x: string }[] = DESKTOP_RELEASE_KEYS): string | null {
   return verifiedDesktopRelease(body, keys)?.version ?? null;
 }
@@ -76,38 +64,10 @@ export function createUpdateChecker(options: {
   now?: () => number;
   manifestUrl?: string;
   keys?: readonly { kid: string; x: string }[];
-  composeImage?: string;
-  releaseImage?: string;
 }) {
   const now = options.now ?? Date.now;
-  let release: { expires: number; result: Promise<string> } | undefined;
-  function stableRelease() {
-    if (release && release.expires > now()) return release.result;
-    const result = (options.fetch ?? fetch)(LATEST_RELEASE_URL, {
-      redirect: "error", signal: AbortSignal.timeout(10_000), headers: { accept: "application/vnd.github+json" },
-    }).then(async response => {
-      if (!response.ok) throw new Error(`GitHub releases answered ${response.status}. Try again later.`);
-      const body = await response.json() as { tag_name?: unknown; draft?: unknown; prerelease?: unknown } | null;
-      const tag = typeof body?.tag_name === "string" && /^v(\d+\.\d+\.\d+)$/.exec(body.tag_name);
-      if (!tag || body.draft !== false || body.prerelease !== false) throw new Error("GitHub did not return a stable Tako release.");
-      return tag[1]!;
-    }).catch(error => { release = undefined; throw error; });
-    release = { expires: now() + RELEASE_CHECK_TTL_MS, result };
-    return result;
-  }
   return async function check(): Promise<UpdateCheck> {
     const base: UpdateCheck = { current: options.current, install: options.install, available: false };
-    const image = options.composeImage;
-    const official = image ? OFFICIAL_REFERENCE.test(image) : options.releaseImage === OFFICIAL_SERVER_IMAGE;
-    if (options.install === "docker" && official) {
-      const latest = await stableRelease();
-      const result = { ...base, latest, available: newerVersion(latest, options.current),
-        releaseUrl: `https://github.com/hoangvu12/tako/releases/tag/v${latest}` };
-      if (!image) return result;
-      return tracksOfficialLatest(image)
-        ? { ...result, command: "docker compose pull tako && docker compose up -d" }
-        : { ...result, pinned: image };
-    }
     if (options.install !== "desktop" && options.install !== "npm") return base;
     if (!desktopCache || now() - desktopCache.at >= RELEASE_CHECK_TTL_MS) {
       const response = await (options.fetch ?? fetch)(options.manifestUrl ?? DESKTOP_MANIFEST_URL, { redirect: "follow", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } });
@@ -139,7 +99,11 @@ export function createChangelogReader(options: { fetch?: typeof fetch; now?: () 
       .then(async (response) => {
         if (response.status === 404) return [];
         if (!response.ok) throw new Error(`the changelog answered ${response.status}`);
-        return parseGitHubReleases(await response.json().catch(() => null));
+        const list: unknown = await response.json();
+        if (!Array.isArray(list)) throw new Error("the changelog did not answer with a list");
+        const releases = parseGitHubReleases(list);
+        if (list.length && !releases.length) throw new Error("the changelog's releases could not be read");
+        return releases;
       })
       .then((list) => { cached = { at: now(), releases: list }; return list; }, () => cached?.releases ?? [])
       .finally(() => { reading = null; });

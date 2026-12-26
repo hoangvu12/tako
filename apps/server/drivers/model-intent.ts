@@ -27,7 +27,6 @@ export function unavailableModelMessage(model: string, listed: readonly string[]
 
 const UNKNOWN_MODEL = /\bHTTP 404\b|model[_ ]not[_ ](?:found|exist)|\bmodel not exist|\b(?:unknown|invalid|unsupported) model\b|\bdoes not exist\b|no endpoints found|模型不存在/i;
 
-/** A provider's refusal that says it has no such model. */
 export const namesUnknownModel = (error: Error): boolean => UNKNOWN_MODEL.test(error.message);
 
 export const modelSwapNotice = (asked: string, used: string): string => `This AI's server has no model named "${asked}", so this reply uses its "${used}".`;

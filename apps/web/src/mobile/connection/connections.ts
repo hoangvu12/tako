@@ -6,11 +6,7 @@ import { forgetTranscriptShelf } from "@/state/transcript-cache";
 import { outboxKey } from "./active";
 import { PairError } from "./pair";
 import { raceRoutes, routeTryMs, routeHeadStart, routeKey, routeOrder, type RouteOutcome } from "./route-order";
-import { asleepAnswer, wakingAnswer } from "@/lib/cloud-power";
-
-/** `asleep`: the place's edge said its Tako cloud sleeps (or is waking). It is still the place: the app opens on it and
- * wakes it, because the edge never wakes a cloud for a read, so asking again could never get past this answer. */
-export type WorkspaceTransport = PhoneTransport & { asleep?: true };
+import type { ServerIdentityPin } from "@/lib/seal-pin";
 
 /** where a phone keeps the `routeKey` of the route that last reached a place */
 const lastRouteKey = (id: string) => `tako.mobile.route.${id}` as const;
@@ -38,11 +34,10 @@ export async function openLastRoute(record: MobileConnectionRecord, token: strin
 
 /** `opened`: a transport the caller already uses (from `openLastRoute`); its route is asked over it, and the walk never
  * closes it. */
-export async function connectToWorkspace(record: MobileConnectionRecord, token: string, platform: MobilePlatform, signal: AbortSignal, opened?: PhoneTransport): Promise<WorkspaceTransport> {
+export async function connectToWorkspace(record: MobileConnectionRecord, token: string, platform: MobilePlatform, signal: AbortSignal, opened?: PhoneTransport): Promise<PhoneTransport> {
   const routes = placeRoutes(record);
   const ordered = routeOrder(routes, await platform.prefs.get(lastRouteKey(record.id)).catch(() => null));
   let refused = false;
-  const sleeping: WorkspaceTransport[] = [];
   const attempt = async (route: MobileTransport, raced: AbortSignal): Promise<RouteOutcome<PhoneTransport>> => {
     let transport: PhoneTransport | null = null;
     let response: Response;
@@ -62,7 +57,6 @@ export async function connectToWorkspace(record: MobileConnectionRecord, token: 
     if (raced.aborted || (!response.ok && !companionRefused)) {
       if (raced.aborted) return { kind: "failed" };
       if (response.status === 401) { refused = true; return { kind: "final" }; }
-      if (asleepAnswer(response) || wakingAnswer(response)) sleeping[ordered.indexOf(route)] = { ...transport, asleep: true };
       return { kind: "failed" };
     }
     return { kind: "ok", value: transport };
@@ -73,8 +67,6 @@ export async function connectToWorkspace(record: MobileConnectionRecord, token: 
     return result.won;
   }
   if (refused) throw new PairError("refused");
-  const asleep = sleeping.find(Boolean);
-  if (asleep) return asleep;
   throw new PairError("unreachable");
 }
 
@@ -111,6 +103,7 @@ type ConnectionStore = {
   setRoutes(id: string, via: MobileTransport[]): Promise<void>;
   /** the place now lists this phone as one of its paired phones */
   setDevice(id: string, deviceId: string): Promise<void>;
+  sealPin(id: string): ServerIdentityPin;
 };
 const stores = new WeakMap<MobilePlatform, ConnectionStore>();
 
@@ -194,6 +187,12 @@ export function createConnectionStore(platform: MobilePlatform): ConnectionStore
     },
     setDevice(id, deviceId) {
       return serialize(async () => write((await read()).map((entry) => entry.id === id ? { ...entry, deviceId } : entry)));
+    },
+    sealPin(id) {
+      return {
+        read: async () => (await store.list()).find((entry) => entry.id === id)?.identityPin ?? null,
+        save: (identityPin) => serialize(async () => write((await read()).map((entry) => entry.id === id ? { ...entry, identityPin } : entry))),
+      };
     },
   };
   stores.set(platform, store);

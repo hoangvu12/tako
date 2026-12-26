@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Hand, Loader2, RefreshCw } from "../icons";
 
-import type { ComputerHelpRef } from "../../../../packages/shared/wire";
+import type { ComputerHelpRef, SignInRequestCardData } from "../../../../packages/shared/wire";
 import { signInOutcome } from "../../../../packages/shared/sign-in-request";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { cardSaveTarget, saveLoginFromCard } from "@/lib/logins";
 import { useDeviceApi } from "@/lib/other-device";
-import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
+import { canWatchScreens, hasWatchableScreen, useDevices, useIsThisPc } from "@/lib/devices";
+import { answerSignIn } from "@/lib/sign-in";
 import { useAnswerFailed } from "@/lib/use-answer-failed";
 import { useStore, type Bot, type Message } from "@/state/store";
 import { ASK_QUIET_BUTTON, AskCard, CardSettledRow, cardPrimary, cardSecondary, cardTertiary, returnFocusToComposer } from "./AskCard";
@@ -15,28 +16,23 @@ import { Icon } from "./Icon";
 import { SignInScreen, signInScreenPath } from "./SignInScreen";
 import { LoginForm } from "./LoginForm";
 import { friendlyError } from "@/lib/plain-error";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useSignInTakeover } from "./SignInTakeover";
+import { useOpenDeviceScreen } from "./device-screen/use-open-device-screen";
 
 // Security: a saved login is encrypted on the server and filled by fill_login; neither the bot nor any screen ever gets
 // it back.
 
-/** Grok's titlebar names where the step happens. */
 const SOURCE = {
   browser: "signIn.source.browser",
-  vm: "botPanel.tab.computer",
   cloud: "botPanel.tab.computer",
-  local: "signIn.source.local",
-  host: "botPanel.tab.computer",
+  local: "botPanel.tab.computer",
 } as const;
 
-const WHERE = {
+const TAKE_OVER_HINT = {
   browser: "signIn.where.browser",
-  vm: "signIn.where.vm",
   cloud: "signIn.where.cloud",
-  local: "signIn.where.local",
-  host: "signIn.where.host",
 } as const;
 
 type CardProps = {
@@ -47,15 +43,13 @@ type CardProps = {
   message: Message;
 };
 
-/** The card settling (answered, skipped, superseded) eases from its full height to its one-line row instead of jumping;
- * reduced motion fades the row in. */
 function useSettleMotion(settled: boolean) {
   const box = useRef<HTMLDivElement>(null);
   const height = useRef(0);
   const was = useRef(settled);
   useLayoutEffect(() => {
     const node = box.current;
-    if (!node || typeof ResizeObserver !== "function") return;
+    if (!node) return;
     height.current = node.getBoundingClientRect().height;
     const watch = new ResizeObserver(([entry]) => { if (entry) height.current = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height; });
     watch.observe(node);
@@ -67,9 +61,9 @@ function useSettleMotion(settled: boolean) {
     was.current = settled;
     const from = height.current;
     const to = node.getBoundingClientRect().height;
-    if (typeof node.animate !== "function" || !from || Math.abs(from - to) < 1) return;
+    if (!from || Math.abs(from - to) < 1) return;
     const timing = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-    const motion = reducedMotion()
+    const motion = motionReduced()
       ? node.animate([{ opacity: 0 }, { opacity: 1 }], timing)
       : node.animate([{ height: `${from}px`, opacity: 0.5, overflow: "clip" }, { height: `${to}px`, opacity: 1, overflow: "clip" }], timing);
     return () => motion.cancel();
@@ -83,7 +77,6 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const answerFailed = useAnswerFailed();
   const card = message.signIn!;
   const [pending, setPending] = useState<"done" | "cancel" | null>(null);
-  const [explained, setExplained] = useState(false);
   const [saving, setSaving] = useState(false);
   const [target, setTarget] = useState<{ site: string; signInHost?: string } | null>(null);
   const [alsoThere, setAlsoThere] = useState(false);
@@ -91,7 +84,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const error = localError ?? card.error;
   const outcome = signInOutcome(card);
   const ref = { botId, threadId, messageId: message.id, place: card.place };
-  const here = signInHostIsHere();
+  const isThisPc = useIsThisPc(card.computer?.deviceId);
 
   // A sign-in page on another site is added only when the person ticks it, seeing its host named.
   const startSaving = () => {
@@ -121,7 +114,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
   const stopped = card.stopped === true;
   const box = useSettleMotion(Boolean(card.answeredInChat || card.superseded || stopped || outcome));
   const wrap = (node: ReactNode) => <div ref={box} data-sign-in-card="">{node}</div>;
-  const source = { icon: <Icon name={card.place === "browser" ? "browser" : "laptop"} size={12} />, label: t(SOURCE[card.place === "local" && !here ? "host" : card.place]) };
+  const source = { icon: <Icon name={card.place === "browser" ? "browser" : "laptop"} size={12} />, label: isThisPc ? t("signIn.source.local") : card.computer?.name ?? t(SOURCE[card.place]) };
   const instruction = t(card.check ? "signIn.humanCheck" : "signIn.instruction", { site: card.site });
   const settledLabel = card.check ? t("signIn.checkLabel", { site: card.site }) : instruction;
   const settled = (status: string, more: { tone?: "done" | "closed" | "stopped" | "failed"; detail?: ReactNode; action?: ReactNode } = {}) => (
@@ -158,10 +151,9 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
     }));
   }
 
-  const where = WHERE[card.place === "local" && !here ? "host" : card.place];
+  const whichBrowser = card.computer && (isThisPc ? t("signIn.where.local", { name: botName }) : t("signIn.where.device", { name: botName, computer: card.computer.name }));
   const open = () => {
-    if (card.place === "local") setExplained(true);
-    else if (card.place === "cloud" || card.place === "vm") void control.open();
+    if (card.place === "cloud") void control.open();
     else dispatch({ type: "openSignIn", botId, messageId: message.id, url: card.url, site: card.site, place: card.place });
   };
   const canSave = card.place === "browser" || card.place === "local";
@@ -180,7 +172,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
       explanation={<>
         <span dir="ltr" className="break-all" data-testid="sign-in-site">{instruction}</span>
         {card.reason && <span className="block"><bdi dir="auto">{card.reason}</bdi></span>}
-        {explained && <span role="note" className="mt-1 block text-ink">{t(here ? "signIn.local.explain" : "signIn.local.explainHost", { name: botName })}</span>}
+        {whichBrowser && <span className="block"><bdi dir="auto">{whichBrowser}</bdi></span>}
         {shownError && <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-danger">{shownError}</span>}
       </>}
       footer={saving ? undefined : inControl ? <>
@@ -193,7 +185,7 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
             {t("computer.open")}
           </button>
         )}
-        <button type="button" data-sign-in-done="" onClick={() => void control.done()} disabled={pending !== null || control.finishing} className={takeOver.className} style={takeOver.style}>
+        <button type="button" data-sign-in-done="" onClick={() => void control.done()} disabled={pending !== null || control.finishing} className={takeOver}>
           {(pending === "done" || control.finishing) && <Loader2 size={14} className="animate-spin" />}
           {t("computer.done")}
         </button>
@@ -211,10 +203,12 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
           {pending === "done" && <Loader2 size={14} className="animate-spin" />}
           {t("computer.done")}
         </button>
-        <button type="button" data-sign-in-take-over="" onClick={open} disabled={pending !== null || control.taking} title={t(where, { name: botName })} className={takeOver.className} style={takeOver.style}>
-          {control.taking && <Loader2 size={14} className="animate-spin" />}
-          {card.place === "local" ? t("signIn.open") : t("signIn.takeOver")}
-        </button>
+        {card.place === "local" ? card.computer && canWatchScreens() && <OpenComputer computer={card.computer} disabled={pending !== null} /> : (
+          <button type="button" data-sign-in-take-over="" onClick={open} disabled={pending !== null || control.taking} title={t(TAKE_OVER_HINT[card.place], { name: botName })} className={takeOver}>
+            {control.taking && <Loader2 size={14} className="animate-spin" />}
+            {t("signIn.takeOver")}
+          </button>
+        )}
       </>}
     >
       {saving && (
@@ -240,6 +234,17 @@ export function SignInRequestCard({ botId, botName, threadId, message }: CardPro
         </div>
       )}
     </AskCard>
+  );
+}
+
+function OpenComputer({ computer, disabled }: { computer: NonNullable<SignInRequestCardData["computer"]>; disabled: boolean }) {
+  const openScreen = useOpenDeviceScreen();
+  const device = useDevices()?.devices.find(({ id }) => id === computer.deviceId);
+  if (!device || device.self || !hasWatchableScreen(device)) return null;
+  return (
+    <button type="button" data-sign-in-take-over="" onClick={() => openScreen(device)} disabled={disabled} title={t("chat.openComputer", { name: device.name })} className={cardPrimary()}>
+      {t("signIn.open")}
+    </button>
   );
 }
 
@@ -271,11 +276,6 @@ export function SignInBanner({
       <div className="text-[13px] leading-relaxed text-warning">
         <b>{askerName}</b> {t(help.check ? "signIn.bannerCheck" : "signIn.banner", { site: help.site })}
       </div>
-      {help.place === "local" && (
-        <div className="mt-1 text-[12px] leading-relaxed text-ink-secondary">
-          {t(signInHostIsHere() ? "signIn.where.local" : "signIn.where.host", { name: askerName })}
-        </div>
-      )}
       <div className="mt-2 flex gap-2">
         {takeControl && (
           <button

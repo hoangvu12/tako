@@ -1,4 +1,3 @@
-// The MCP servers a pi turn mounts, each gated by the turn's tool scope like every other engine's.
 import { canUseMcpServer, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import type { SendTurnInput } from "../contracts.ts";
 import { appMountFor, customServerGate, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
@@ -14,12 +13,7 @@ export function buildMcpServers(turn: SendTurnInput): Record<string, unknown> | 
   const servers: Record<string, unknown> = {};
   if (turn.integrations?.apps) servers.apps = { ...turn.integrations.apps };
   if (turn.integrations?.localComputer) {
-    const local = turn.integrations.localComputer;
-    servers.computer = {
-      command: local.command,
-      args: local.args,
-      env: local.env,
-    };
+    servers.computer = { ...turn.integrations.localComputer };
   }
   if (turn.integrations?.agents) servers.agents = { ...turn.integrations.agents };
   if (turn.integrations?.dweb) {
@@ -30,7 +24,7 @@ export function buildMcpServers(turn: SendTurnInput): Record<string, unknown> | 
     };
   }
   if (turn.integrations?.browser) servers.browser = { ...turn.integrations.browser };
-  for (const name of ["data", "email"] as const) if (turn.integrations?.[name]) servers[name] = { ...turn.integrations[name] };
+  if (turn.integrations?.email) servers.email = { ...turn.integrations.email };
   for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) servers[name] = { ...server, scope: "custom" };
   for (const [name, server] of Object.entries(servers)) {
     if (parsed.scope !== undefined && !canUseMcpServer(parsed.scope, name)) { delete servers[name]; continue; }

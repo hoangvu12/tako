@@ -4,8 +4,9 @@
 // (a number where text goes included) is left for the schema to refuse. Callers keep a repair only when the repaired
 // arguments then validate, so a server still only ever receives arguments its schema accepts.
 
+import { isRecord as record } from "../../packages/shared/json.ts";
+
 type Json = Record<string, unknown>;
-const record = (value: unknown): value is Json => value !== null && typeof value === "object" && !Array.isArray(value);
 
 export interface ArgumentRepair {
   args: Json;

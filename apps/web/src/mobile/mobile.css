@@ -52,7 +52,7 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 .tako-mobile .mobile-page { box-shadow: -12px 0 32px rgb(10 10 12 / .10); }
 /* the list under an open chat is out of sight: its working dots and other loops hold still until it shows again. Named
    loops only: a rule on every element under it restyles the whole list each time a chat opens and closes */
-.tako-mobile .mobile-nav > [inert] :is(.tako-breathe, .tako-zzz, .tako-typing-dot, .tako-character, .tako-orbit, .tako-orbit-dot, .status-shimmer, .thinking-sheen > span) {
+.tako-mobile .mobile-nav > [inert] :is(.tako-breathe, .tako-zzz, .tako-typing-dot, .tako-character, .tako-orbit, .tako-orbit-dot, .status-shimmer, .status-sheen, .status-sheen > span, .thinking-sheen > span) {
   animation-play-state: paused !important;
 }
 
@@ -81,7 +81,7 @@ html[data-mobile-app][data-skin="grok-dark"] { --color-menu: #2a2a2d; }
 /* a chat shorter than the screen rests at its foot, its newest message just above the composer, as a messenger's does;
    once it fills the screen the margin is gone and it scrolls as before */
 .tako-mobile [data-mobile-chat] .glass-scroller:has(> div > [role=log]) { display: flex; flex-direction: column; }
-.tako-mobile [data-mobile-chat] .glass-scroller:has(> div > [role=log]) > div { flex-shrink: 0; margin-top: auto; }
+.tako-mobile [data-mobile-chat] .glass-scroller > div:has(> [role=log]) { flex-shrink: 0; margin-top: auto; }
 
 /* the shared chat header row keeps its height as the spacer under the shell's floating nav */
 .tako-mobile [data-mobile-chat] [data-chathead-row] { visibility: hidden; }
@@ -137,7 +137,7 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
 .tako-mobile [data-mobile-chat] form button { min-width: 44px; min-height: 44px; }
 .tako-mobile [data-mobile-chat] :is([data-computer-pill], [data-started-pill]) { height: 44px; padding: 0 6px; }
 /* small dismiss buttons inside composer strips keep their compact size and answer 44 through the coarse-pointer rule below */
-.tako-mobile [data-mobile-chat] [data-grok-inset] :is([data-composer-attachment], [data-composer-reply], [data-composer-selection-quote]) button:not([role="menuitem"]) { min-width: 0; min-height: 0; }
+.tako-mobile [data-mobile-chat] [data-grok-inset] :is([data-composer-attachment], [data-composer-reply], [data-composer-selection-quote], [data-dictation-trouble]) button:not([role="menuitem"]) { min-width: 0; min-height: 0; }
 
 /* the rest (a code block's copy, a message's actions, a panel switch, an inline link) answer a 44px square around
    their centre without changing how they look; in the base layer, so a control placed with a position utility keeps it */
@@ -223,7 +223,7 @@ html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-
 
 
 /* the page's stand-in for the native glass (the chat's header pills and composer, Home's top buttons): blur and a hairline, no highlight or glow */
-.tako-mobile :is([data-mobile-chat], [data-home-bar]) {
+.tako-mobile :is([data-mobile-chat], [data-home-bar], [data-phone-call]) {
   --g-tint: rgb(255 255 255 / .55);
   --g-tint-quiet: rgb(24 24 32 / .055);
   --g-solid: rgb(250 250 252 / .97);
@@ -231,7 +231,7 @@ html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-
   --g-rim: rgb(20 20 28 / .08);
   --g-shadow: 0 8px 24px -12px rgb(30 32 40 / .25);
 }
-[data-skin="grok-dark"] .tako-mobile :is([data-mobile-chat], [data-home-bar]), .tako-mobile[data-scheme="dark"] :is([data-mobile-chat], [data-home-bar]) {
+[data-skin="grok-dark"] .tako-mobile :is([data-mobile-chat], [data-home-bar], [data-phone-call]), .tako-mobile[data-scheme="dark"] :is([data-mobile-chat], [data-home-bar], [data-phone-call]) {
   --g-tint: rgb(48 48 52 / .55);
   --g-tint-quiet: rgb(255 255 255 / .07);
   --g-solid: rgb(38 38 42 / .97);
@@ -355,41 +355,144 @@ html[data-mobile-app="android"] .tako-mobile [data-ripple] {
   transition: margin-inline var(--m-kb-dur, .35s) var(--m-kb-ease, ease) var(--m-kb-delay, 0s), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tako-mobile[data-keyboard="open"] [data-mobile-chat] [data-tour="composer"] { margin-inline: -10px; }
-/* in a call its bar takes the composer's place, one bar at a time: the same glass pill on the same frame (30 in from
-   each side, 12 above the dock's foot, 48 high, 32 controls 8 in), the composer fading out under it as it comes and back
-   as it goes */
-.tako-mobile [data-mobile-chat]:has([data-call-surface]:not([data-call-leaving])) [data-tour="composer"] {
-  opacity: 0;
-  visibility: hidden;
-  transition: margin-inline var(--m-kb-dur, .35s) var(--m-kb-ease, ease) var(--m-kb-delay, 0s), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 200ms;
+.tako-mobile [data-phone-call] [data-call-seat] {
+  position: relative;
+  animation: voice-call-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.tako-mobile [data-mobile-chat] .voice-call-dock {
-  gap: 8px;
-  padding: 0 30px 12px;
-  background: none;
-  animation-duration: 200ms;
+.tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) {
+  border-radius: 24px;
+  background-color: var(--g-tint);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px var(--g-rim), 0 12px 28px -14px rgb(0 0 0 / .8);
 }
-.tako-mobile [data-mobile-chat] .voice-call-pill {
+html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) {
+  background-color: var(--g-container);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.tako-mobile [data-phone-call] :where([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child) {
   width: 100%;
   height: 48px;
   gap: 8px;
   padding: 8px;
-  border-radius: 24px;
-  color: var(--color-ink);
-  background-color: var(--g-tint);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: inset 0 0 0 .5px var(--g-rim), 0 2px 10px -6px rgb(20 20 28 / .14);
-  animation: voice-call-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.tako-mobile [data-mobile-chat] .voice-call-pill-out { animation: voice-call-unfade 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.tako-mobile [data-mobile-chat] .voice-call-pill > [data-call-wave] { flex: 1; min-width: 0; padding-inline: 0; }
-/* plain glyphs like the composer's own controls; only hanging up (and a muted mic) is a filled disc */
-.tako-mobile [data-mobile-chat] .voice-call-pill .voice-call-press { width: 32px; height: 32px; }
-.tako-mobile [data-mobile-chat] .voice-call-pill .voice-call-press:not([data-call-filled]) { background-color: transparent; }
-html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill { background-color: var(--g-container); box-shadow: inset 0 0 0 .5px var(--g-rim); }
-@media (prefers-reduced-transparency: reduce) {
-  .tako-mobile [data-mobile-chat] .voice-call-pill { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tako-mobile [data-phone-call] [data-call-seat]:has(> [role="region"]) { height: 48px; }
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] {
+  top: 0;
+  bottom: auto;
+  flex-direction: column-reverse;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tako-mobile [data-phone-call] [data-call-seat="dock"] [data-call-face] { zoom: .8; }
+.tako-mobile [data-phone-call] [data-call-line] {
+  max-width: none;
+  height: 32px;
+  padding: 0;
+}
+.tako-mobile [data-phone-call] .call-slide { width: 120px; }
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label],
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button {
+  width: 32px;
+  height: 32px;
+}
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label] > svg,
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button > svg { width: 20px; height: 20px; }
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label]:not(.bg-danger, [aria-expanded="true"], [aria-pressed="true"]),
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button:not(.bg-danger, [aria-expanded="true"], [aria-pressed="true"]) { background-color: transparent; }
+.tako-mobile [data-phone-call] [data-call-tray] {
+  top: 100%;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  margin: 8px 0 0;
+  border-radius: 24px;
+}
+.tako-mobile [data-phone-call] [data-call-words] { transition-property: grid-template-rows, margin-top; }
+.tako-mobile [data-phone-call] [data-call-words][data-open] { margin-top: 8px; }
+.tako-mobile [data-mobile-chat] [data-phone-call] [data-call-turns] {
+  max-height: 136px;
+  font-size: 15px;
+}
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 8px 10px;
+  height: auto;
+  white-space: normal;
+}
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > svg { display: none; }
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > span {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+  overflow: visible;
+  white-space: normal;
+  font-size: 15px;
+  line-height: 20px;
+}
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > button[aria-label] { grid-area: 1 / 3; }
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > button:not([aria-label]) {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: var(--color-ink);
+  color: var(--color-app);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.tako-mobile [data-phone-call] [data-call-seat="pill"] [data-call-shape] {
+  height: 40px;
+  padding: 0 4px 0 0;
+  border-radius: 20px;
+}
+.tako-mobile [data-phone-call] [data-call-shape] > button[data-call-back] {
+  width: auto;
+  height: 40px;
+}
+.tako-mobile [data-mobile-chat] button[data-call-line] {
+  height: 36px;
+  border-radius: 18px;
+  background-color: color-mix(in srgb, var(--color-ink) var(--chat-wash, 4%), transparent);
+  font-size: 14px;
+  line-height: 20px;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble].chat-bubble-bot:has(> .call-card) {
+  width: 100%;
+  padding: 0;
+  border-radius: 20px;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble]:has(> .call-card) > :first-child {
+  height: 48px;
+  padding-inline: 48px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble]:has(> .call-card) > :first-child > button {
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+}
+.tako-mobile [data-mobile-chat] [data-call-turns] {
+  max-height: 338px;
+  gap: 8px;
+  padding: 12px 12px 12px;
+  font-size: 15px;
 }
 /* with nothing working, the working line's slot gives its room back, and the 12px the transcript keeps over the dock
    with it, so the last message ends as far above the composer as messages sit apart (16px); it opens and closes as a
@@ -437,36 +540,36 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill
   transition: scale .2s var(--m-ease-release);
 }
 .tako-mobile [data-mobile-chat] [data-composer-plus] svg { width: 22px; height: 22px; }
-.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-composer-discard], [data-call-button], :has(> [data-composer-plus])) {
+.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], :has(> [data-composer-plus])) {
   position: relative;
   width: 32px; height: 32px; min-width: 32px; min-height: 32px;
 }
 /* each control draws at 32 and answers the 44 round it */
-.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-composer-discard], [data-call-button], :has(> [data-composer-plus]))::before {
+.tako-mobile [data-mobile-chat] [data-tour="composer"] button:not([role="menuitem"]):is([data-composer-send], [data-voice-mic], [data-composer-stop], [data-dictation-cancel], [data-call-button], :has(> [data-composer-plus]))::before {
   content: "";
   position: absolute;
   inset: -6px;
 }
-/* the mic's held spot draws at the controls' size, or the empty bar stands taller than a typed one */
-.tako-mobile [data-mobile-chat] [data-composer-stop-ghost],
-.tako-mobile [data-mobile-chat] [data-composer-actions] [data-mic-spacer] { width: 32px; height: 32px; min-width: 32px; }
-/* desktop's hold-the-spot swap: Stop turns in where the mic was, the mic springs in beside it, and when the turn ends
-   the stop disc fades out over the mic's glyph popping back (keyframes in apps/web/src/styles/composer.css) */
 .tako-mobile [data-mobile-chat] [data-composer-stop="slot"] .composer-stop-glyph { animation: composer-stop-in 260ms var(--composer-glyph-ease); }
-.tako-mobile [data-mobile-chat] .composer-mic-back > svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
 @media (prefers-reduced-motion: reduce) {
-  .tako-mobile [data-mobile-chat] :is([data-composer-stop="slot"] .composer-stop-glyph, .composer-mic-back > svg) { animation-name: composer-glyph-fade; }
+  .tako-mobile [data-mobile-chat] [data-composer-stop="slot"] .composer-stop-glyph { animation-name: composer-glyph-fade; }
   .tako-mobile [data-mobile-chat] [data-tour="composer"] { transition: none; }
 }
 .tako-mobile [data-mobile-chat] :active > [data-composer-plus] { scale: .9; transition-duration: .14s; }
 .tako-mobile [data-mobile-chat] [data-composer-actions] { gap: 8px; }
-/* the mic, the call and discard are plain glyphs in the quiet ink, no disc behind them */
-.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"]:not([data-call-active]), [data-composer-discard], [data-composer-mic-ghost]) {
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-voice-mic="busy"], [data-call-button="composer"]:not([data-call-active])) {
   background-color: transparent;
   color: var(--color-ink-tertiary);
 }
-.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"], [data-composer-discard]) svg { width: 22px; height: 22px; }
-.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-discard], [data-voice-mic="done"]) svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic], [data-call-button="composer"]):disabled { opacity: .4; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send]:disabled { background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); color: var(--color-ink-tertiary); }
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"]) svg { width: 22px; height: 22px; }
+.tako-mobile [data-mobile-chat] [data-voice-mic="busy"] svg { width: 20px; height: 20px; }
+.tako-mobile [data-mobile-chat] [data-dictation-cancel] svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
+.tako-mobile [data-mobile-chat] .dictation-pill { gap: 9px; padding-inline: 11px; font-size: 16px; }
+.tako-mobile [data-mobile-chat] .dictation-pill > :first-child { width: 12px; height: 12px; border-radius: 3px; }
+.tako-mobile [data-mobile-chat] [data-dictation-trouble] { flex-wrap: wrap; row-gap: 6px; padding: 0 10px 8px; font-size: 14px; }
+.tako-mobile [data-mobile-chat] [data-dictation-trouble] button { font-size: 14px; }
 /* a press scales; the narrow layout's dim on top of it read as the button flashing lighter */
 .tako-mobile [data-mobile-chat] [data-composer-actions] button:active { opacity: 1; }
 
@@ -480,21 +583,14 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill
   background: linear-gradient(to top, var(--color-app) calc(50% + var(--m-safe-bottom) - 10px), transparent);
 }
 
-/* send wears the bot's own button, as on the desktop; the round button holds its spot as the field fills, only its glyph
-   turns, while the mic springs out beside it (composer-mic-in) and slips back in as the field empties (composer-mic-out) */
 .tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send] svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
-.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-mic-ghost] {
-  right: 40px;
-  width: 32px;
-  height: 32px;
-}
-.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic], [data-composer-discard]) { transition: scale .2s var(--m-ease-release); }
-.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic], [data-composer-discard]):active:not(:disabled) { scale: .9; transition-duration: .14s; }
+.tako-mobile [data-mobile-chat] :is([data-composer-send], [data-voice-mic]:not([data-voice-mic="stop"]), [data-dictation-cancel]) { transition: scale .2s var(--m-ease-release); }
+.tako-mobile [data-mobile-chat] :is([data-composer-send], [data-voice-mic]:not([data-voice-mic="stop"]), [data-dictation-cancel]):active:not(:disabled) { scale: .9; transition-duration: .14s; }
 @media (prefers-reduced-motion: reduce) {
-  .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-composer-discard], [data-voice-mic="done"]) svg { animation-name: composer-glyph-fade; }
-  .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic]):active { scale: 1; }
+  .tako-mobile [data-mobile-chat] :is([data-composer-send], [data-dictation-cancel]) svg { animation-name: composer-glyph-fade; }
+  .tako-mobile [data-mobile-chat] :is([data-composer-send], [data-voice-mic], [data-dictation-cancel]):active { scale: 1; }
 }
-.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-composer-send], [data-voice-mic="send"], [data-voice-mic="done"]) svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send] svg { width: 18px; height: 18px; stroke-width: 2.5; }
 
 /* the native glass draws the header and composer over the page: the page's own stay in place, unseen, for layout,
    menus and focus */

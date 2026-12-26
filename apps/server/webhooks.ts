@@ -76,7 +76,7 @@ export interface WebhookManagerOptions {
   pendingRuns?: (webhookId: string) => number;
   /** delivery:"post" sink: lands in the trigger's own stable thread, never a caller-supplied one. */
   post?: (botId: string, threadId: string, text: string, endpointId: string, deliveryId: string) => void;
-  resolvePostThread?: (trigger: WebhookTrigger, forceNew: boolean) => string | undefined;
+  resolvePostThread?: (trigger: WebhookTrigger) => string | undefined;
   findRun?: (webhookId: string, deliveryId: string) => { id: string } | null;
   findPost?: (endpointId: string, deliveryId: string) => boolean;
   /** A routine's instructions now, for a webhook that runs it; null once that routine is gone. */
@@ -220,7 +220,7 @@ function cleanInput(input: WebhookTriggerInput): CleanWebhookInput {
   const botId = input.botId.trim();
   const runOn = input.runOn ?? "here";
   if (!name) fail(400, "Give the webhook a name");
-  if (!botId) fail(400, "Choose a TAKO");
+  if (!botId) fail(400, "Choose a bot");
   if (runOn !== "here" && runOn !== "cloud") fail(400, "Choose where this webhook runs");
   const eventTypes = Array.from(new Set(
     (input.eventTypes ?? [])
@@ -345,7 +345,6 @@ export class WebhookManager {
   private attempts: WebhookAttempt[] = [];
   private deleted: Array<z.output<typeof deletedWebhookSchema>> = [];
   private rate = new Map<string, number[]>();
-  /** Saves are refused while set, so an empty state never overwrites an unreadable file. */
   private unreadable = false;
 
   constructor(options: WebhookManagerOptions) {
@@ -380,10 +379,16 @@ export class WebhookManager {
 
   private sealKey(create: boolean): Buffer | null {
     const path = join(dirname(this.file), WEBHOOK_KEY_FILE);
+    let kept: string | null = null;
     try {
-      const key = readFileSync(path, "utf8").trim();
-      if (/^[a-f0-9]{64}$/u.test(key)) return Buffer.from(key, "hex");
-    } catch {}
+      kept = readFileSync(path, "utf8").trim();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") fail(503, "The key that opens webhook secrets could not be read. Try again in a moment.");
+    }
+    if (kept !== null) {
+      if (!/^[a-f0-9]{64}$/u.test(kept)) fail(503, `The file ${WEBHOOK_KEY_FILE} in Tako's data folder, which opens webhook secrets, is damaged. Put it back from a backup. Without one, delete it: addresses already in use keep working but can't be shown again, and signing secrets must be set again.`);
+      return Buffer.from(kept, "hex");
+    }
     if (!create) return null;
     const key = randomBytes(32);
     mkdirSync(dirname(path), { recursive: true });
@@ -417,9 +422,6 @@ export class WebhookManager {
     return secret && secretMatches(secret, trigger.secretHash) ? secret : null;
   }
 
-  /** From now on a delivery must carry the sender's signature. Stripe, Slack and Shopify make the secret, so the person
-   * sends theirs; for the rest one is made here. The secret comes back this once and is never shown again; setting it
-   * again replaces it. */
   setSigning(id: string, value: JsonValue): { webhook: WebhookTrigger; secret: string } | null {
     this.assertWritable();
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
@@ -464,7 +466,7 @@ export class WebhookManager {
   create(input: JsonValue): CreatedWebhook {
     this.assertWritable();
     const clean = cleanInput(parseTriggerInput(input));
-    if (this.options.botState(clean.botId) === "missing") fail(400, "That TAKO no longer exists");
+    if (this.options.botState(clean.botId) === "missing") fail(400, "That bot no longer exists");
     if (clean.routineId) {
       if (!this.options.routinePrompt?.(clean.routineId)) fail(404, "No routine with that id");
       if (this.forRoutine(clean.routineId)) fail(409, "That routine already has an address");
@@ -530,7 +532,7 @@ export class WebhookManager {
       maxPendingRuns: patch.maxPendingRuns === undefined ? trigger.maxPendingRuns : patch.maxPendingRuns,
       routineId: trigger.routineId,
     });
-    if (this.options.botState(clean.botId) === "missing") fail(400, "That TAKO no longer exists");
+    if (this.options.botState(clean.botId) === "missing") fail(400, "That bot no longer exists");
     Object.assign(trigger, clean, { updatedAt: this.now() });
     if (!clean.eventTypes?.length) delete trigger.eventTypes;
     if (clean.maxPendingRuns === undefined) delete trigger.maxPendingRuns;
@@ -558,11 +560,11 @@ export class WebhookManager {
     return true;
   }
 
-  /** Brings back a webhook deleted in the last week, with the same URL and secret. Null when it is gone for good. */
   restore(id: string): WebhookTrigger | null {
     this.assertWritable();
     const entry = this.deleted.find((candidate) => candidate.webhook.id === id && candidate.at >= this.now() - RESTORE_WINDOW_MS);
     if (!entry || this.webhooks.some((candidate) => candidate.id === id || candidate.endpointId === entry.webhook.endpointId)) return null;
+    if (entry.webhook.routineId && this.forRoutine(entry.webhook.routineId)) return null;
     if (this.options.botState(entry.webhook.botId) === "missing") fail(410, "The assigned bot no longer exists");
     const trigger: StoredWebhookTrigger = { ...entry.webhook, updatedAt: this.now() };
     this.deleted = this.deleted.filter((candidate) => candidate !== entry);
@@ -577,16 +579,12 @@ export class WebhookManager {
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
     if (!trigger) return null;
     const secret = newSecret();
-    trigger.secretHash = hashSecret(secret);
-    Object.assign(trigger, this.seal(secret));
-    trigger.updatedAt = this.now();
+    Object.assign(trigger, this.seal(secret), { secretHash: hashSecret(secret), updatedAt: this.now() });
     this.save();
     this.emit(trigger);
     return { webhook: publicTrigger(trigger), secret };
   }
 
-  /** The secret its address carries now, without replacing it; null for a webhook from before secrets were kept. With
-   * `mintIfUnreached`, such a webhook that nothing has ever reached gets a new one: no app can hold its old address. */
   currentSecret(id: string, mintIfUnreached: boolean): { webhook: WebhookTrigger; secret: string | null } | null {
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
     if (!trigger) return null;
@@ -610,13 +608,16 @@ export class WebhookManager {
     this.deliveries = this.deliveries.filter((delivery) => !endpoints.some((prefix) => delivery.key.startsWith(prefix)));
     for (const trigger of gone) {
       this.rate.delete(trigger.endpointId);
-      this.options.cancelQueued?.(trigger.id, "The assigned TAKO was deleted");
+      this.options.cancelQueued?.(trigger.id, "The assigned bot was deleted");
     }
     this.save();
     for (const trigger of gone) this.options.emit?.({ kind: "webhook.deleted", webhookId: trigger.id });
   }
 
-  /** The address that runs this routine, if it has one. */
+  routineIdOf(addressId: string): string | undefined {
+    return this.webhooks.find((candidate) => candidate.id === addressId)?.routineId;
+  }
+
   forRoutine(routineId: string): WebhookTrigger | null {
     const trigger = this.webhooks.find((candidate) => candidate.routineId === routineId);
     return trigger ? publicTrigger(trigger) : null;
@@ -679,11 +680,9 @@ export class WebhookManager {
     return this.recordRejectedForTrigger(trigger, statusCode, reason, event);
   }
 
-  /** Everything a delivery must clear before it can touch anything: pause, bot, event type, duplicates, queue depth, rate.
-   *  An ignored or duplicate event comes back as its finished receipt. */
   private admit(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson: boolean, now: number): { deliveryId: string } | { receipt: WebhookReceiveResult } {
     if (!trigger.enabled && !byPerson) fail(409, "This webhook is paused");
-    if (this.options.botState(trigger.botId) === "missing") fail(410, "The assigned TAKO no longer exists");
+    if (this.options.botState(trigger.botId) === "missing") fail(410, "The assigned bot no longer exists");
 
     const allowed = trigger.eventTypes ?? [];
     if (allowed.length > 0 && !eventAllowed(allowed, event.eventName)) {
@@ -748,7 +747,6 @@ export class WebhookManager {
     return attempt;
   }
 
-  /** run and thread-post deliveries: synchronous, one receipt, no awaits. */
   private dispatch(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson = false): WebhookReceiveResult {
     const now = this.now();
     const routine = trigger.routineId ? this.options.routinePrompt?.(trigger.routineId) ?? null : null;
@@ -757,13 +755,11 @@ export class WebhookManager {
     if ("receipt" in admitted) return admitted.receipt;
     const { deliveryId } = admitted;
     if (trigger.delivery === "post") {
-      // Never fall through to a task run.
       if (!this.options.post) fail(503, "This server cannot post webhook messages to chat");
-      const threadId = this.options.resolvePostThread?.(trigger, false);
+      const threadId = this.options.resolvePostThread?.(trigger);
       if (!threadId) fail(503, "This server could not resolve a destination thread for this delivery");
       if (threadId !== trigger.resultsThreadId) {
         trigger.resultsThreadId = threadId;
-        trigger.updatedAt = now;
       }
       const raw = event.payload as { text?: unknown } | null;
       const text =
@@ -773,7 +769,6 @@ export class WebhookManager {
       if (this.deliveries.length > MAX_DELIVERIES) this.deliveries.splice(0, this.deliveries.length - MAX_DELIVERIES);
       trigger.lastReceivedAt = now;
       trigger.deliveryCount += 1;
-      trigger.updatedAt = now;
       this.appendAttempt(trigger, event, { outcome: "accepted", statusCode: 202, deliveryId, reason: "Posted to chat (no task run)" });
       this.save();
       this.emit(trigger);
@@ -795,7 +790,6 @@ export class WebhookManager {
     trigger.lastReceivedAt = now;
     trigger.lastRunId = run.id;
     trigger.deliveryCount += 1;
-    trigger.updatedAt = now;
     this.appendAttempt(trigger, event, {
       outcome: "accepted",
       statusCode: 202,
@@ -813,7 +807,6 @@ export class WebhookManager {
     trigger.verificationPending = false;
     trigger.verifiedAt = receivedAt;
     trigger.lastReceivedAt = receivedAt;
-    trigger.updatedAt = receivedAt;
     const sample: WebhookVerificationSample = {
       receivedAt,
       preview: previewPayload(event.payload),
@@ -825,7 +818,7 @@ export class WebhookManager {
       outcome: "captured",
       statusCode: 202,
       deliveryId,
-      reason: "Test event captured; enable the webhook to start TAKO tasks",
+      reason: "Test event captured; enable the webhook to start bot tasks",
     });
     this.save();
     this.emit(trigger);

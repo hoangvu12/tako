@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ requests: [] as Array<[string, string | undefined, unknown]>, failImport: "", failSkill: "", here: "" }));
+const fixture = vi.hoisted(() => ({ requests: [] as Array<[string, string | undefined, unknown]>, failImport: "", failSkill: "", failChunk: "", here: "" }));
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path: string, init: { method?: string; body?: string }) => {
@@ -12,6 +12,7 @@ vi.mock("@/state/store", () => ({
       return { bots: [{ id: `id-${body.package.name}`, name: body.package.name, threadId: "t1" }], routines: [], connections: [] };
     }
     if (fixture.failSkill && path.endsWith(`/skills/${fixture.failSkill}`)) throw new Error("no");
+    if (fixture.failChunk && body.chunks?.includes(fixture.failChunk)) throw new Error("busy");
     return {};
   }),
 }));
@@ -34,6 +35,7 @@ beforeEach(() => {
   fixture.requests.length = 0;
   fixture.failImport = "";
   fixture.failSkill = "";
+  fixture.failChunk = "";
   fixture.here = "";
 });
 
@@ -64,6 +66,25 @@ describe("the preview", () => {
 });
 
 describe("the import", () => {
+  it("hands over every part of a long memory, ten to a request", async () => {
+    const preview = previewGrokMove(bots(DESK), facts());
+    const distill = Array.from({ length: 13 }, (_, index) => `part ${index}`);
+    await runGrokMove({ ...preview, plans: preview.plans.map((plan) => ({ ...plan, distill })) }, vi.fn());
+    const held = fixture.requests.filter(([path]) => path === "/api/bots/id-Desk/library/held").map(([, , body]) => (body as { chunks: string[] }).chunks);
+    expect(held.map((chunks) => chunks.length)).toEqual([10, 3]);
+    expect(held.flat()).toEqual(distill);
+  });
+
+  it("still hands over the parts after one that is refused, and says the bot's memory is not whole", async () => {
+    fixture.failChunk = "part 12";
+    const preview = previewGrokMove(bots(DESK), facts());
+    const distill = Array.from({ length: 23 }, (_, index) => `part ${index}`);
+    const report = await runGrokMove({ ...preview, plans: preview.plans.map((plan) => ({ ...plan, distill })) }, vi.fn());
+    const held = fixture.requests.filter(([path]) => path === "/api/bots/id-Desk/library/held").flatMap(([, , body]) => (body as { chunks: string[] }).chunks);
+    expect(held).toContain("part 22");
+    expect(report.bots).toEqual([expect.objectContaining({ name: "Desk", memoryLost: true })]);
+  });
+
   it("imports through the package path, switches on the clean skills only, creates nothing for an event, and counts it", async () => {
     const report = await runGrokMove(previewGrokMove(bots(DESK), facts()), vi.fn());
     expect(fixture.requests.map(([path, method]) => `${method} ${path}`)).toEqual([
@@ -72,7 +93,7 @@ describe("the import", () => {
       "PATCH /api/bots/id-Desk/skills/greet",
     ]);
     expect(fixture.requests[2]![2]).toEqual({ enabled: true });
-    expect(report.bots).toEqual([{ id: "id-Desk", name: "Desk", skills: 2, skillsOff: ["Risky"], routines: 1, notes: 1, memories: 1, apps: 2, facts: 0 }]);
+    expect(report.bots).toEqual([{ id: "id-Desk", name: "Desk", skills: 2, skillsOff: ["Risky"], routines: 1, notes: 1, memories: 1, apps: 2, facts: [] }]);
     expect(JSON.stringify(fixture.requests)).not.toContain("/api/webhooks");
     expect(JSON.stringify(fixture.requests)).not.toContain("connected-apps");
   });

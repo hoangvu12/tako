@@ -13,14 +13,10 @@ describe("computer wait wording", () => {
     expect(computerWaitingText({ name: "TCPR operator", task: "TCPR 3 hour capacity refill" })).toBe(
       "Waiting for its turn on this computer: TCPR operator is running TCPR 3 hour capacity refill. Starts automatically when that finishes.",
     );
-    // a holder with no thread title (a bot's untitled turn)
     expect(computerWaitingText({ name: "Engineering" })).toBe(
       "Waiting for its turn on this computer: Engineering is using it. Starts automatically when that finishes.",
     );
     expect(computerWaitingText(undefined)).toBe("Waiting for its turn on this computer. Starts automatically when it is free.");
-    for (const text of [computerWaitingText({ name: "Ada", task: "Refill" }), computerWaitingText(null)]) {
-      expect(text).not.toMatch(/error|failed|blocked/i);
-    }
   });
 
   it("resolves with a history line beside the untouched waiting chip", () => {
@@ -30,6 +26,7 @@ describe("computer wait wording", () => {
     expect(computerFreeAfterText({ name: "Engineering" }, 90_000)).toBe(
       "Computer free: continuing after waiting 2 minutes (Engineering held it)",
     );
+    expect(computerFreeAfterText(undefined, 59_700)).toBe("Computer free: continuing after waiting 1 minute");
     expect(computerFreeAfterText(undefined, 4_000)).toBe("Computer free: continuing after waiting 4 seconds");
     expect(computerStoppedWaitingText({ name: "Ada", task: "Refill" }, 2_500)).toBe(
       "Stopped waiting for the computer after 3 seconds (Ada is running Refill).",

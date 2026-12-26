@@ -18,7 +18,6 @@ describe("one line and at most one action for every place", () => {
       expect(`${view.short} ${view.line} ${view.action?.label ?? ""}`, state).not.toMatch(/\n|\{\w+\}|\x42oat|credits|hours left/i);
     }
     expect(PLACE_ACTIONS).toContain("add-vps");
-    expect(PLACE_ACTIONS).not.toContain("add-\x62oat-key");
   });
 
   it("gives a user no action that changes a setting and says who can change it", () => {
@@ -38,9 +37,9 @@ describe("one line and at most one action for every place", () => {
     const catalog = en as Record<string, string>;
     for (const [key, value] of Object.entries(PLACE_EN)) expect(catalog[key], key).toBe(value);
     const mirrored = new Set(Object.keys(PLACE_EN));
-    const inCatalog = Object.keys(catalog).filter((key) => /^place\.(view|action)\./.test(key) || key === "place.askAdmin" || key === "place.backOnAuto");
+    const inCatalog = Object.keys(catalog).filter((key) => /^place\.(view|action)\./.test(key) || key === "place.askAdmin" || key === "place.nextTry");
     expect(inCatalog.filter((key) => !mirrored.has(key))).toEqual([]);
-    for (const sentence of Object.values(PLACE_WORDS)) expect(sentence).not.toMatch(/\x42oat|\bbox\b|Tako|Hosted desktop|Cloud box|Works on to Auto|\btools?\b/i);
+    for (const sentence of Object.values(PLACE_WORDS)) expect(sentence).not.toMatch(/\x42oat|\bbox\b|Tako|Hosted desktop|Cloud box|\btools?\b/i);
   });
 
   it("routes stored provider and billing states to VPS setup", () => {
@@ -68,31 +67,28 @@ describe("VPS place facts", () => {
     expect(placeState(facts({ refusal: { state: "cc-no-start", params: {} } })).state).toBe("cc-no-start");
   });
 
-  it("retains Auto, Off, browser, host computer and local VM choices", () => {
+  it("retains Auto, Off, browser and host computer choices", () => {
     expect(placeState(facts({ place: "auto" })).state).toBe("auto");
-    expect(placeState(facts({ place: "auto", teamComputer: "Team desk" }))).toEqual({ state: "auto-team", params: { bot: "Scout", computer: "Team desk" } });
     expect(placeState(facts({ place: "off" })).state).toBe("off");
     expect(placeState(facts({ place: "browser" })).state).toBe("browser");
     expect(placeState(facts({ place: "browser", browserOn: false })).state).toBe("browser-off");
     expect(placeState(facts({ place: "browser", engine: { name: "X", computer: true, browser: false, signedIn: true } })).state).toBe("browser-cannot");
     expect(placeState(facts({ place: "local", local: { ready: false, reason: "Not yet." } }))).toEqual({ state: "local-unavailable", params: { bot: "Scout", reason: "Not yet." } });
-    expect(placeState(facts({ place: "vm", engine: { name: "X", computer: false, browser: true, signedIn: true } })).state).toBe("vm-cannot");
   });
 
   it("describes the available computers on the server where Auto runs", () => {
-    expect(placeView(facts({ place: "auto", server: "pc" })).line).toContain("private desktop on this computer");
-    expect(placeView(facts({ place: "auto", server: "linux" })).line).toContain("running private desktop");
+    expect(placeView(facts({ place: "auto", server: "pc" })).line).toContain("this computer's screen");
+    expect(placeView(facts({ place: "auto", server: "linux" })).line).toContain("its cloud desktop");
   });
 });
 
 describe("a failed place and its source", () => {
   const row = (source: PlaceSource, state: PlaceState = "cc-unavailable") => ({ state, params: { bot: "Scout" }, source });
   it("offers retry, clearing a pin or changing a routine at the appropriate source", () => {
-    const view = (source: PlaceSource, mode?: "simple" | "advanced") => placeRowView(row(source), { role: "admin", mode, worksOnLabel: "Auto" });
+    const view = (source: PlaceSource) => placeRowView(row(source), { role: "admin" });
     expect(view("works-on").action?.id).toBe("try-again");
-    expect(view("pin", "advanced").action).toEqual({ id: "clear-pin", label: "Clear this conversation's place" });
-    expect(view("pin", "simple").action).toEqual({ id: "clear-pin", label: "Use Auto" });
-    expect(view("auto-pin").line).toContain("This conversation is back on auto.");
+    expect(view("pin").action).toEqual({ id: "clear-pin", label: "Use another computer" });
+    expect(view("auto-pin").line).toContain("The next try can use another computer.");
     expect(view("routine").action?.id).toBe("change-routine");
     expect(view("room").action).toBeNull();
   });

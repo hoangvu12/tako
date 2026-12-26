@@ -27,7 +27,6 @@ test("nothing is reset until the confirm words are typed, whatever the page send
   assert.equal(CONFIRM_PHRASE, "start fresh");
   assert.equal(confirmed(CONFIRM_PHRASE), true);
   assert.equal(confirmed("  Start Fresh "), true);
-  // the old phrase no longer runs anything
   for (const typed of ["", "start", "delete everything", "start fresh now", null, undefined, 1]) assert.equal(confirmed(typed), false);
   const { fresh, calls } = harness();
   await assert.rejects(fresh.run("start"), { code: "not_confirmed" });
@@ -46,7 +45,6 @@ test("it never touches a server: it clears this computer", async () => {
   const view = await fresh.run(CONFIRM_PHRASE);
   assert.equal(view.phase, "done");
   assert.deepEqual(calls, ["mark", "ai"]);
-  assert.ok(!view.steps.some((step) => step.kind === "server"));
   await fresh.finish();
   assert.equal(calls.at(-1), "relaunch");
   assert.equal(fresh.view().phase, "restarting");
@@ -94,5 +92,22 @@ test("the next start deletes this computer's data and Tako's own files, keeping 
     assert.deepEqual(fs.readdirSync(userData).sort(), ["Cookies", "Local Storage", "Preferences", "window-state.json"].sort());
     assert.equal(fs.existsSync(path.join(userData, DESKTOP_MARKER)), false);
     assert.equal(applyPendingDesktopStartFresh({ userData, dataDir }), false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a file another program still holds for a moment is deleted too", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tako-start-fresh-held-"));
+  try {
+    const userData = path.join(root, "app"), dataDir = path.join(root, "data"), held = path.join(dataDir, "bots.json");
+    for (const dir of [userData, dataDir]) fs.mkdirSync(dir);
+    fs.writeFileSync(held, "[]");
+    markDesktopStartFresh(userData);
+    // Node retries EBUSY itself, but only when maxRetries is set
+    const busyOnce = { ...fs, rmSync: (target, options) => {
+      if (target === held && !options.maxRetries) throw Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" });
+      fs.rmSync(target, options);
+    } };
+    applyPendingDesktopStartFresh({ userData, dataDir, fs: busyOnce });
+    assert.equal(fs.existsSync(held), false);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

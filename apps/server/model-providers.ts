@@ -1,7 +1,3 @@
-// Connecting a model provider on the machine the bots run on: the catalog groups the picker searches, a live model list
-// from the provider once a key is given, the local servers this machine runs, and the instance a connection becomes.
-// Security: a key is used only for the provider's own address, is never logged or echoed, and Tako cloud never calls an
-// address on its own network (a custom endpoint there could otherwise reach the cloud's internals).
 import { randomUUID } from "node:crypto";
 
 import {
@@ -123,7 +119,7 @@ export async function listProviderModels(input: ListInput): Promise<ListResult> 
   if (!response.ok) return { ok: false, reason: "unexpected", status: response.status };
   let body: unknown;
   try { body = await response.json(); } catch { return { ok: false, reason: "unexpected", status: response.status }; }
-  const rows = Array.isArray((body as { data?: unknown })?.data) ? (body as { data: unknown[] }).data
+  const rows = Array.isArray(body) ? body : Array.isArray((body as { data?: unknown })?.data) ? (body as { data: unknown[] }).data
     : Array.isArray((body as { models?: unknown })?.models) ? (body as { models: unknown[] }).models : [];
   const ids = rows.map((row) => (row as { id?: unknown; name?: unknown })?.id ?? (row as { name?: unknown })?.name)
     .filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 256)

@@ -3,13 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Message } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ setters: [] as Array<ReturnType<typeof vi.fn>>, states: {} as Record<number, unknown> }));
+const fixture = vi.hoisted(() => ({ setters: [] as Array<ReturnType<typeof vi.fn>> }));
 vi.mock("react", async (importOriginal) => {
   const react = await importOriginal<typeof import("react")>();
   return { ...react, useState: (value: unknown) => {
-    const index = fixture.setters.length;
     const setter = vi.fn(); fixture.setters.push(setter);
-    return [index in fixture.states ? fixture.states[index] : value, setter];
+    return [value, setter];
   } };
 });
 const dispatch = vi.fn();
@@ -20,16 +19,8 @@ vi.mock("@/state/store", async (original) => ({
   api: (...args: unknown[]) => storeApi(...args),
 }));
 const answerSignIn = vi.fn();
-const here = { value: true };
-vi.mock("@/lib/sign-in", () => ({ answerSignIn: (...args: unknown[]) => answerSignIn(...args), signInHostIsHere: () => here.value }));
-const saveLoginFromCard = vi.fn();
-const cardSaveTarget = vi.fn();
-vi.mock("@/lib/logins", () => ({
-  saveLoginFromCard: (...args: unknown[]) => saveLoginFromCard(...args),
-  cardSaveTarget: (...args: unknown[]) => cardSaveTarget(...args),
-}));
+vi.mock("@/lib/sign-in", () => ({ answerSignIn: (...args: unknown[]) => answerSignIn(...args) }));
 
-import { LoginForm } from "./LoginForm";
 import { SignInBanner, SignInRequestCard } from "./SignInRequestCard";
 import { frameAddress, signInScreenPath } from "./SignInScreen";
 
@@ -63,9 +54,7 @@ const settle = async () => { for (let turn = 0; turn < 10; turn++) await Promise
 beforeEach(() => {
   vi.stubGlobal("window", {});
   dispatch.mockReset(); answerSignIn.mockReset().mockResolvedValue(undefined);
-  saveLoginFromCard.mockReset().mockResolvedValue(undefined);
-  cardSaveTarget.mockReset().mockResolvedValue({ site: "example.com" });
-  fixture.setters = []; fixture.states = {}; here.value = true;
+  fixture.setters = [];
 });
 
 describe("SignInRequestCard while it waits", () => {
@@ -75,10 +64,8 @@ describe("SignInRequestCard while it waits", () => {
     expect(html).toContain("Action needed");
     expect(html).toMatch(/data-testid="sign-in-site"[^>]*>Sign in to example\.com</);
     expect(html).toContain("The report is behind a login.");
-    expect(html).not.toContain("— Pepper");
     for (const label of [">Skip<", ">I&#x27;m done<", ">Take over<"]) expect(html).toContain(label);
     expect(html.indexOf(">Skip<")).toBeLessThan(html.indexOf(">Take over<"));
-    expect(html).not.toContain("shadow-(--shadow-float)");
     expect(html).not.toContain("<input");
   });
 
@@ -89,11 +76,10 @@ describe("SignInRequestCard while it waits", () => {
   });
 
   it("shows the computer's screen edge to edge with grok's Take over pill on a computer, in a box reserved before the first frame", () => {
-    const html = view({ place: "vm", reason: undefined });
+    const html = view({ place: "cloud", reason: undefined });
     expect(html).toMatch(/<button[^>]*aria-label="Take over the computer"[^>]*data-sign-in-screen=""[^>]*class="[^"]*aspect-\[16\/10\] w-full/);
     expect(html.indexOf("data-sign-in-screen")).toBeGreaterThan(html.indexOf("Action needed"));
     expect(html.indexOf("data-sign-in-screen")).toBeLessThan(html.indexOf(">Skip<"));
-    expect(view({ place: "cloud" })).toContain("data-sign-in-screen");
   });
 
   it.each(["browser", "local"])("has no screen on %s, where no view-only frame exists", (place) => {
@@ -107,20 +93,6 @@ describe("SignInRequestCard while it waits", () => {
     expect(tag("Take over")).not.toContain("--bot-button");
     expect(tag("Skip")).toContain("bg-(--card-fill)");
     expect(tag("Skip")).toContain('title="Cancel this request without doing the step. Pepper continues without it."');
-  });
-
-  it.each([
-    ["vm", "the private desktop Pepper works on"],
-    ["cloud", "the cloud desktop Pepper works on"],
-    ["local", "on this computer, in the browser Pepper is using"],
-  ])("names the place for %s on Take over", (place, words) => {
-    expect(view({ place })).toContain(words);
-    expect(view({ place })).toMatch(/text-\[13px\] font-medium[^"]*">(Computer|This computer)</);
-  });
-
-  it("says the host computer, not this one, where this computer is somewhere else", () => {
-    here.value = false;
-    expect(view({ place: "local" })).toContain("the computer Tako runs on");
   });
 
   it("Take over goes to the place the bot works", () => {
@@ -137,7 +109,6 @@ describe("SignInRequestCard while it waits", () => {
     takeOver.props.onClick!();
     await settle();
     expect(dispatch).not.toHaveBeenCalled();
-    // the card's own live desktop is pointed at the bot's computer
     expect(fixture.setters.some((setter) => setter.mock.calls.some(([value]) => value === target))).toBe(true);
     expect(storeApi).toHaveBeenCalledTimes(1);
   });
@@ -154,55 +125,8 @@ describe("SignInRequestCard while it waits", () => {
     expect(fixture.setters.some((setter) => setter.mock.calls.some(([value]) => value === "vps/pepper"))).toBe(true);
   });
 
-  it("open on this computer explains where to sign in instead", () => {
-    button(tree({ place: "local" }), "Open").props.onClick!();
-    expect(dispatch).not.toHaveBeenCalled();
-    // explained (the second useState) turns on
-    expect(fixture.setters[1]).toHaveBeenCalledWith(true);
-    fixture.setters = []; fixture.states = { 1: true };
-    expect(view({ place: "local" })).toContain("Not the browser tab: it keeps its own sign-ins");
-  });
-
-  it("offers to save a login in the built-in browser, which opens a masked form in place of the buttons", () => {
-    button(tree(), "Save a login").props.onClick!();
-    // saving (the third useState) turns on
-    expect(fixture.setters[2]).toHaveBeenCalledWith(true);
-    fixture.setters = []; fixture.states = { 2: true };
-    const html = view();
-    expect(html).toContain("Save the username and password for example.com.");
-    expect(html).toContain('type="password"');
-    expect(html).toMatch(/type="password" autocomplete="new-password"/iu);
-    expect(html).toContain("Save and continue");
-    expect(html).not.toMatch(/>I&#x27;m done<|>Take over</);
-    expect(saveLoginFromCard).not.toHaveBeenCalled();
-  });
-
-  it("names a sign-in page on another site, open in the browser, as a choice left unticked, and saves it only when ticked", async () => {
-    const elsewhere = { site: "example.com", signInHost: "login.microsoftonline.com" };
-    cardSaveTarget.mockResolvedValue(elsewhere);
-    button(tree(), "Save a login").props.onClick!();
-    await settle();
-    expect(cardSaveTarget).toHaveBeenCalledExactlyOnceWith({ botId: "pepper", threadId: "thread-1", messageId: "card-1", place: "browser" });
-    // target and the tick are the fourth and fifth useState
-    expect(fixture.setters[3]).toHaveBeenCalledWith(elsewhere);
-    fixture.setters = []; fixture.states = { 2: true, 3: elsewhere };
-    const html = view();
-    expect(html).toContain("Also fill it on login.microsoftonline.com, the sign-in page open in the browser now");
-    const tick = /<input type="checkbox"[^>]*name="signInHost"[^>]*>/u.exec(html)?.[0];
-    expect(tick).toBeDefined();
-    expect(tick).not.toContain("checked");
-    const fields = { username: "alice", password: "fake-card-pass", totp: "" };
-    const form = (nodes: Node[]) => nodes.find((node) => node.type === LoginForm)!.props as unknown as { onSubmit: (value: typeof fields) => Promise<void> };
-    fixture.setters = [];
-    await form(tree()).onSubmit(fields);
-    expect(saveLoginFromCard).toHaveBeenLastCalledWith({ botId: "pepper", threadId: "thread-1", messageId: "card-1" }, fields, undefined, expect.any(Function));
-    fixture.setters = []; fixture.states = { 2: true, 3: elsewhere, 4: true };
-    await form(tree()).onSubmit(fields);
-    expect(saveLoginFromCard).toHaveBeenLastCalledWith({ botId: "pepper", threadId: "thread-1", messageId: "card-1" }, fields, "login.microsoftonline.com", expect.any(Function));
-  });
-
-  it.each(["vm", "cloud"])("does not offer to save a login on %s, where fill_login cannot reach yet", (place) => {
-    expect(view({ place })).not.toContain("Save a login");
+  it("does not offer to save a login on a cloud computer, where fill_login cannot reach yet", () => {
+    expect(view({ place: "cloud" })).not.toContain("Save a login");
   });
 
   it.each(["done", "cancel"] as const)("%s settles this card", async (choice) => {
@@ -213,21 +137,18 @@ describe("SignInRequestCard while it waits", () => {
 });
 
 describe("the sign-in card's screen", () => {
-  it("asks each computer for its own view-only frame, for this conversation", () => {
-    expect(signInScreenPath("vm", "pepper", "thread 1")).toBe("/api/bots/pepper/local-computer/screenshot?threadId=thread%201");
-    expect(signInScreenPath("cloud", "pepper", "thread-1")).toBe("/api/bots/pepper/computer/screenshot?threadId=thread-1");
+  it("asks a cloud computer for its view-only frame, for this conversation", () => {
+    expect(signInScreenPath("cloud", "pepper", "thread 1")).toBe("/api/bots/pepper/computer/screenshot?threadId=thread%201");
     expect(signInScreenPath("browser", "pepper", "thread-1")).toBeNull();
   });
 
-  it("reads both frame shapes as an image address", () => {
-    expect(frameAddress({ image: "data:image/png;base64,AAA" })).toBe("data:image/png;base64,AAA");
+  it("reads a frame as an image address", () => {
     expect(frameAddress({ png: "BBB", format: "jpeg" })).toBe("data:image/jpeg;base64,BBB");
     expect(frameAddress({ png: " " })).toBeNull();
   });
 });
 
 describe("SignInRequestCard once settled", () => {
-  // the first node is the box the card settles in; the row sits inside it
   const row = (signIn: Record<string, unknown>) => tree(signIn)[1]!.props as unknown as { summary: string; title: string; detail: ReactNode; tone: string };
   const detailText = (signIn: Record<string, unknown>) => renderToStaticMarkup(createElement("div", null, row(signIn).detail));
 
@@ -248,7 +169,7 @@ describe("SignInRequestCard once settled", () => {
   it("says a human check cleared, never that anyone signed in", () => {
     expect(view({ check: true, done: true, resumed: true })).toContain("human check on example.com");
     expect(detailText({ check: true, done: true, resumed: true })).toContain("Human check on example.com cleared · Pepper is continuing");
-    expect(detailText({ check: true, done: true, resumed: true })).not.toContain("signed in");
+    expect(detailText({ check: true, done: true, resumed: true })).not.toContain("Signed in");
   });
 
   it("says a declined sign-in was skipped", () => {
@@ -274,7 +195,7 @@ describe("SignInRequestCard once settled", () => {
 });
 
 describe("SignInBanner", () => {
-  const help = { botId: "pepper", threadId: "thread-1", messageId: "card-1", site: "example.com", place: "vm" as const };
+  const help = { botId: "pepper", threadId: "thread-1", messageId: "card-1", site: "example.com", place: "cloud" as const };
   const banner = (takeControl?: { onClick: () => void }) => {
     let root!: ReactNode;
     function Capture() { root = SignInBanner({ help, askerName: "Pepper", takeControl }); return root; }

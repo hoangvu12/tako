@@ -13,6 +13,7 @@ const USER_ACTIVATION_MS = 5000;
 const CLOSE_TABS_AFTER_MIN = 10;
 const CLOSE_TABS_OF = "close tabs of ";
 const BLOCKED = "net::ERR_BLOCKED_BY_CLIENT";
+const ERROR_PAGE = "chrome-error://chromewebdata/";
 const ERROR_PAGE_WITHIN_MS = 1000;
 const LOADED_AGAIN_WITHIN_MS = 2000;
 const LAST_LINE_OF_BOTS_SCRIPT = "//tako: a bot's script";
@@ -202,7 +203,7 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
   switch (method) {
     case "Target.getTargets":
       await loadUnloadedTabs(bot);
-      return { targetInfos: await tabsOf(bot) };
+      return { targetInfos: await Promise.all((await tabsOf(bot)).map(async (tab) => ({ ...tab, addresses: await addressesOf(tab.targetId).catch(() => null) }))) };
     case "Target.createTarget":
       return { targetId: await createTab(params, bot) };
     case "Target.attachToTarget":
@@ -229,6 +230,13 @@ async function tabsOf(bot) {
   return (await chrome.debugger.getTargets())
     .filter(({ id, type, tabId }) => type === "page" && tabId !== undefined && owners.get(id)?.bot === bot && !owners.get(id).unchecked)
     .map(({ id, type, title, url, attached: isAttached }) => ({ targetId: id, type, title, url, attached: isAttached, canAccessOpener: false }));
+}
+
+async function addressesOf(targetId) {
+  const { tabId } = owners.get(targetId);
+  const [{ url: shown, pendingUrl: onItsWayTo }, frames] = await Promise.all([chrome.tabs.get(tabId), chrome.webNavigation.getAllFrames({ tabId })]);
+  const showsErrorPage = frames?.some(({ frameId, errorOccurred }) => frameId === 0 && errorOccurred);
+  return [showsErrorPage ? ERROR_PAGE : shown, ...(onItsWayTo ? [onItsWayTo] : [])];
 }
 
 async function targetOfTab(tabId) {

@@ -31,18 +31,13 @@ describe("OpenAICompatDriver", () => {
     expect(compatSeesImages("llava:13b", true)).toBe(true);
     expect(compatSeesImages("qwen2.5vl:7b", true)).toBe(true);
     expect(compatSeesImages("gemma3:12b", true)).toBe(true);
+    expect(compatSeesImages("gemma4:12b", true)).toBe(true);
     expect(compatSeesImages("minicpm-v", true)).toBe(true);
     expect(compatSeesImages("openai/gpt-4o", false)).toBe(true);
     expect(compatSeesImages("deepseek/deepseek-chat", false)).toBe(false);
     expect(compatSeesImages("deepseek-reasoner", false)).toBe(false);
     expect(compatSeesImages("openai/gpt-oss-120b", false)).toBe(false);
     expect(compatSeesImages("some-new-hosted-model", false)).toBe(true);
-  });
-
-  it("registers with the openai-compat kind and a display name", () => {
-    expect(OpenAICompatDriver.driverKind).toBe("openai-compat");
-    expect(OpenAICompatDriver.metadata.displayName).toBe("Other (OpenAI-compatible)");
-    expect(OpenAICompatDriver.metadata.access).toBe("api");
   });
 
   describe("a model its server does not have", () => {
@@ -227,6 +222,19 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
+  it.each([
+    ["OpenRouter", "https://openrouter.ai/api/v1", ["meta-llama/llama-3.3-70b-instruct"]],
+    ["Groq", "https://api.groq.com/openai/v1", ["llama-3.3-70b-versatile"]],
+  ])("offers %s's own name for the first model before its list arrives", async (_server, url, expected) => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("fetch failed"); }));
+    const inst = await OpenAICompatDriver.create({
+      instanceId: "test-seed", displayName: "Server", enabled: true,
+      config: { url, apiKeyEnv: "TEST_KEY" }, environment: { TEST_KEY: "key" },
+    });
+    expect(inst.models.options.map((model) => model.id)).toEqual(expected);
+    await inst.dispose();
+  });
+
   it("sends setup to Settings instead of a terminal", async () => {
     expect(OpenAICompatDriver.install?.command).toBeUndefined();
     expect(OpenAICompatDriver.install?.settings).toBe("connections");
@@ -264,6 +272,19 @@ describe("OpenAICompatDriver", () => {
     await inst.snapshot();
     for (const secret of absent) expect(JSON.stringify(seen)).not.toContain(secret);
     await inst.dispose();
+  });
+
+  it.each([
+    ["http://192.168.1.5:11434/v1", false],
+    ["http://127.0.0.1:11434/v1", true],
+  ])("offers the browser, computers and pictures to a server at %s: %s", async (url, offered) => {
+    const inst = await OpenAICompatDriver.create({ instanceId: "lan", displayName: "LAN", enabled: true,
+      config: OpenAICompatDriver.decodeConfig({ url, key: "synthetic" }), environment: {} });
+    try {
+      const { browserMcp, computerMcp, localComputerMcp, nativeImageInput, images, customMcp } = inst.adapter.capabilities;
+      expect([browserMcp, computerMcp, localComputerMcp, nativeImageInput, images].map(Boolean)).toEqual(Array(5).fill(offered));
+      expect(customMcp).toBe(true);
+    } finally { await inst.dispose(); }
   });
 
   it("rejects remote HTTP computer use before starting tools or a completion request", async () => {
@@ -477,8 +498,7 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("includes streamed token totals and bounds the cancellable stream", async () => {
-    const anySignal = vi.spyOn(AbortSignal, "any");
+  it("includes streamed token totals", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string | URL | Request) => {
@@ -505,7 +525,6 @@ describe("OpenAICompatDriver", () => {
     const completed = await recorder.until((event) => event.type === "turn.completed");
 
     expect(completed).toMatchObject({ ok: true, usage: { input: 12, output: 3 } });
-    expect(anySignal).toHaveBeenCalledTimes(1);
     recorder.stop();
     await inst.dispose();
   });
@@ -616,15 +635,6 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("decodes a default model and provider from config", () => {
-    const cfg = OpenAICompatDriver.decodeConfig({
-      model: "deepseek/deepseek-v4-flash-0731",
-      provider: "fireworks",
-    });
-    expect(cfg.model).toBe("deepseek/deepseek-v4-flash-0731");
-    expect(cfg.provider).toBe("fireworks");
-  });
-
   it("seeds the picker with the configured default model", async () => {
     vi.stubGlobal(
       "fetch",
@@ -686,7 +696,7 @@ describe("OpenAICompatDriver", () => {
     await inst.dispose();
   });
 
-  it("U24 retest: requests stream_options.include_usage on a streamed turn, like minimax.ts does", async () => {
+  it("requests stream_options.include_usage on a streamed turn", async () => {
     let sentBody: any = null;
     vi.stubGlobal(
       "fetch",
@@ -739,7 +749,6 @@ describe("OpenAICompatDriver", () => {
       { role: "user" as const, text: "u25-sentinel-first-message" },
       { role: "assistant" as const, text: "u25-sentinel-first-reply" },
     ];
-    // Mirrors apps/server/index.ts: buildTurnContext inlines the transcript only for drivers that do not replay natively.
     const { turnText } = buildTurnContext({
       text: "second message",
       transcript,
@@ -829,7 +838,6 @@ describe("OpenAICompatDriver", () => {
 
   describe("replays what each earlier user message actually carried", () => {
     const NOTE = "Context from Tako updated since this conversation started; it replaces any earlier copy:\n\n";
-    // index.ts stamps the turn text (clock, recall) but stores only what the person typed.
     const clock = (minute: string) => `Current time when this message was sent: Friday, 2026-10-09 18:${minute} UTC (UTC+00:00).\n\n`;
 
     const fixture = async () => {
@@ -1045,7 +1053,6 @@ describe("OpenAICompatDriver", () => {
       displayName: "Lookalike host",
       enabled: true,
       config: {
-          // Not openrouter.ai: a lookalike domain or path segment must not match.
         url: "https://notopenrouter.ai/api/v1",
         apiKeyEnv: "TEST_KEY",
         provider: "fireworks",

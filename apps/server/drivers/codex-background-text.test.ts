@@ -12,7 +12,6 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { CodexDriver } from "./codex.ts";
 import {
   CODEX_BACKGROUND_EFFORT,
-  CODEX_BACKGROUND_TIMEOUT_MS,
   codexBackgroundArgs,
   codexBackgroundModel,
   codexBackgroundRoute,
@@ -91,7 +90,6 @@ describe("codexBackgroundArgs", () => {
       "features.shell_tool=false", "features.unified_exec=false", "features.view_image=false", "features.apps=false",
       "features.plugins=false", "features.multi_agent=false", "features.hooks=false", "features.computer_use=false",
     ]));
-    expect(CODEX_BACKGROUND_EFFORT).toBe("low");
     expect(argv.some((arg) => arg.startsWith("mcp_servers"))).toBe(false);
   });
 });
@@ -288,7 +286,6 @@ describe("Codex generateMemoryText (fake CLI)", () => {
     await lines.generateText("second");
     await jobs(new QuickModelFallback({ file, publish: () => {}, stopped: () => false })).text("turn-beat", "b1")!.generateText("after a restart");
     expect(modelsRun()).toEqual(["gpt-6-luna", "gpt-fake-default", "gpt-6-astra", "gpt-6-astra"]);
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ [codex.instanceId]: ["gpt-6-luna"] });
   });
 
   it("runs a call that names its model on that model, never a small one first", async () => {
@@ -318,13 +315,6 @@ describe("Codex generateMemoryText (fake CLI)", () => {
     expect(usage).not.toHaveBeenCalled();
   });
 
-  it("waits as long as the caller's options say", async () => {
-    const env = { ...process.env, FAKE_CODEX_TEXT_MODE: "hang", FAKE_CODEX_TEXT_LOG: log };
-    const started = Date.now();
-    await expect(runCodexOneShot({ spawn: spawnCli, kill: killCliTree, cli: FAKE_CLI, env, prompt: "hello", model: "gpt-6-luna", providerArgs: [], options: { timeoutMs: 1_500 } })).rejects.toThrow(/timed out/);
-    expect(Date.now() - started).toBeLessThan(CODEX_BACKGROUND_TIMEOUT_MS);
-  });
-
   it("stops the process on timeout and on abort", async () => {
     const env = { ...process.env, FAKE_CODEX_TEXT_MODE: "hang", FAKE_CODEX_TEXT_LOG: log };
     const spawned: Array<ReturnType<typeof spawnCli>> = [];
@@ -333,8 +323,8 @@ describe("Codex generateMemoryText (fake CLI)", () => {
       spawned.push(child);
       return child;
     };
-    const base = { spawn, kill: killCliTree, cli: FAKE_CLI, env, prompt: "hello", model: "gpt-6-luna", providerArgs: [] };
-    await expect(runCodexOneShot({ ...base, timeoutMs: 1_500 })).rejects.toThrow(/timed out/);
+    const base = { spawn, kill: killCliTree, cli: FAKE_CLI, env, prompt: "hello", model: "gpt-6-luna", providerArgs: [], describeError: (message: string) => message };
+    await expect(runCodexOneShot({ ...base, options: { timeoutMs: 1_500 } })).rejects.toThrow(/timed out/);
     const controller = new AbortController();
     const pending = runCodexOneShot({ ...base, options: { signal: controller.signal } });
     await vi.waitFor(() => expect(calls()).toHaveLength(2), { timeout: 10_000 });

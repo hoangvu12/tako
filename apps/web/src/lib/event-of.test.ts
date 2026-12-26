@@ -72,7 +72,6 @@ describe("the line a message is drawn as", () => {
       ["Waiting for the browser", "ring", "quiet"],
       ["Waited 1 min for the browser", "", "quiet"],
       ["Stopped waiting for the browser", "", "quiet"],
-      ["Waiting for room on this cloud", "ring", "quiet"],
       ["Switched to Codex until …", "", "quiet"],
       ["Switched to Claude Opus 5.6", "", "quiet"],
       ["Codex answered instead", "", "quiet"],
@@ -88,7 +87,6 @@ describe("the line a message is drawn as", () => {
       ["Stopped routine Morning summary", "", "quiet"],
       ["Routine Tickets for Friday is done", "", "quiet"],
       ["Routine Price of the kettle couldn't check", "", "quiet"],
-      ["Checking again at …", "", "quiet"],
       ["Shares a name with Sam", "", "quiet"],
       ["Answered Juno for you", "", "quiet"],
     ]);
@@ -107,6 +105,13 @@ describe("the line a message is drawn as", () => {
       threadRef: { ...old.threadRef!, device: "Desk" }, tool: { name: "Juno replied", ok: true },
     } as Message;
     expect(eventOf(answered, { botId: "otto" })).toMatchObject({ words: "Juno replied", arrow: true, opens: { kind: "dm", withBotId: "juno" } });
+  });
+});
+
+describe("a retried thread of another bot", () => {
+  it("opens that thread, not the two bots' conversation", () => {
+    const retried = { id: "r", role: "bot", kind: "activity", at: NOW, threadRef: { botId: "juno", threadId: "t1", title: "Blue paint" }, tool: { name: "Retried Juno's thread #Blue paint", ok: true } } as Message;
+    expect(eventOf(retried, { botId: "otto" })).toMatchObject({ words: "Retried Juno's thread #Blue paint", opens: { kind: "thread", botId: "juno", threadId: "t1" } });
   });
 });
 
@@ -142,5 +147,12 @@ describe("a turn whose reply came back but a step failed", () => {
     const row = (more: object): Message => ({ id: "m1", role: "bot", kind: "activity", at: 1, tool: { name: `error: ${cause}`, ok: false, partial: true, ...more } });
     expect(eventOf(row({}), { botId: "fox" })).toMatchObject({ words: "Partly done", tone: "quiet", opens: { kind: "text", text: cause } });
     expect(eventOf(row({ owned: true }), { botId: "fox" })).toBeNull();
+  });
+  it("leaves a saved row whose routine state no longer exists to its own text", () => {
+    const saved = {
+      id: "saved", role: "bot", kind: "activity", at: NOW, tool: { name: "Not there yet. Checking again at 9:15 AM.", ok: true },
+      event: { kind: "routine", state: "checking-again", name: "Invoice check", at: NOW },
+    } as unknown as Message;
+    expect(eventOf(saved, { botId: "otto" })).toBeNull();
   });
 });

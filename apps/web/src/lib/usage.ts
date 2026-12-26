@@ -1,56 +1,24 @@
-import type { Bot, TaskUsage } from "@/state/store";
+import type { TaskUsage } from "@/state/store";
 import { t } from "./i18n";
 
-export const EMPTY_USAGE: TaskUsage = { input: 0, output: 0, costUsd: null, turns: 0 };
 type TokenUsage = Pick<TaskUsage, "input" | "output"> & Partial<TaskUsage>;
 
 export function hasFiniteCost(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-export function sumUsage(items: Array<TaskUsage | undefined>): TaskUsage {
-  const out: TaskUsage = { ...EMPTY_USAGE };
-  for (const u of items) {
-    if (!u) continue;
-    out.input += u.input;
-    out.output += u.output;
-    out.turns += u.turns;
-    if (hasFiniteCost(u.cachedInput)) out.cachedInput = (out.cachedInput ?? 0) + u.cachedInput;
-    if (hasFiniteCost(u.costUsd)) out.costUsd = (out.costUsd ?? 0) + u.costUsd;
-  }
-  if (items.some((u) => u && u.input > 0 && !cachedKnown(u))) delete out.cachedInput;
-  return out;
-}
-
-export function botUsage(bot: Pick<Bot, "tasks">): TaskUsage {
-  return sumUsage((bot.tasks ?? []).map((t) => t.usage));
-}
-
 export function formatTokens(n: number): string {
   if (!hasFiniteCost(n)) return "0";
   if (n < 1000) return String(n);
-  if (n < 1_000_000) return `${trim(n / 1000)}k`;
+  if (n < 999_500) return `${trim(n / 1000)}k`;
   return `${trim(n / 1_000_000)}M`;
 }
 const trim = (x: number) => (x >= 100 ? Math.round(x).toString() : x.toFixed(1).replace(/\.0$/, ""));
 
-export function formatTaskTokens(total: number): string | null {
-  if (!Number.isFinite(total) || total < 1) return null;
-  const n = Math.trunc(total);
-  if (n < 1000) return n === 1 ? "1 token" : `${n} tokens`;
-  const kTenths = Math.round(n / 100);
-  if (kTenths < 10_000) return `${formatTenths(kTenths)}k`;
-  return `${formatTenths(Math.round(n / 100_000))}M`;
-}
-
-const formatTenths = (value: number) => {
-  const fraction = value % 10;
-  return fraction === 0 ? `${value / 10}` : `${(value - fraction) / 10}.${fraction}`;
-};
-
 export function formatUsd(usd: number): string {
   if (!hasFiniteCost(usd)) return "";
   if (usd === 0) return "$0";
+  if (usd < 0.001) return "<$0.001";
   if (usd < 0.01) return `$${usd.toFixed(3)}`;
   return `$${usd.toFixed(2)}`;
 }
@@ -71,29 +39,12 @@ export function uncachedInput(u: TokenUsage): number {
   return Math.max(0, u.input - cachedInput(u));
 }
 
-export function freshTokens(u: TaskUsage): number {
-  return uncachedInput(u) + u.output;
-}
-
 export function headlineTokens(u: TaskUsage): number {
-  return cachedKnown(u) ? freshTokens(u) : u.input + u.output;
+  return cachedKnown(u) ? uncachedInput(u) + u.output : u.input + u.output;
 }
 
 export function cachedKnown(u: Pick<TaskUsage, "cachedInput">): boolean {
   return hasFiniteCost(u.cachedInput);
-}
-
-export function tokensColumnLabel(total: TaskUsage): string {
-  return t(cachedKnown(total) ? "usage.colNewTokens" : "usage.colTokens");
-}
-
-export function cachedUsageNote(total: TaskUsage): string | null {
-  const cached = cachedInput(total);
-  if (cached <= 0) return null;
-  return t("usage.cachedNote", {
-    cached: formatTokens(cached),
-    total: formatTokens(total.input + total.output),
-  });
 }
 
 export type ContextTone = "quiet" | "warning" | "danger";

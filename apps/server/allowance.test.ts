@@ -23,7 +23,7 @@ function harness(options: { skipped?: Array<{ routineId: string; name: string; a
   });
   let allowance = make();
   const spend = (usd: number, botId = "research", routineId?: string) => {
-    const entry: Entry = { at: now, botId, botName: botId, usd, tokens: 10, ...(routineId ? { routineId, routineName: routineId, runId: `run-${entries.length}` } : {}) };
+    const entry: Entry = { at: now, botId, botName: botId, usd, tokens: 10, unpricedTokens: 0, ...(routineId ? { routineId, routineName: routineId, runId: `run-${entries.length}` } : {}) };
     entries.push(entry);
     allowance.booked(entry);
   };
@@ -108,6 +108,22 @@ describe("the weekly allowance", () => {
     expect(h.allowance.report()).toMatchObject({ limitUsd: 6, extraUsd: 0 });
   });
 
+  it("counts only new spending against money added after the limit, not the overrun or Saver mode's", () => {
+    const h = harness();
+    h.allowance.setWeekly(6);
+    h.spend(6.5);
+    h.allowance.setSaver(true);
+    h.spend(3);
+    h.allowance.addForWeek(2);
+    expect(h.allowance.over()).toBe(false);
+    expect(h.allowance.report()).toMatchObject({ limitUsd: 8, spentUsd: 6, overrunUsd: 0.5, saverUsd: 3 });
+    h.spend(2.25);
+    expect(h.allowance.over()).toBe(true);
+    expect(h.allowance.report()).toMatchObject({ spentUsd: 8, overrunUsd: 0.75 });
+    h.allowance.setWeekly(10);
+    expect(h.allowance.report()).toMatchObject({ limitUsd: 12, spentUsd: 8, overrunUsd: 0.75 });
+  });
+
   it("auto top-up is off by default, needs a ceiling, and never goes past it in a month", () => {
     const h = harness();
     expect(h.allowance.report().autoTopUp.on).toBe(false);
@@ -123,11 +139,21 @@ describe("the weekly allowance", () => {
     expect(h.allowance.report().limitUsd).toBe(2);
   });
 
+  it("auto top-up still has its whole ceiling after money was added by hand", () => {
+    const h = harness();
+    h.allowance.setWeekly(1);
+    h.allowance.setAutoTopUp({ on: true, stepUsd: 1, monthlyCeilingUsd: 1 });
+    h.allowance.addForWeek(1);
+    h.spend(2);
+    expect(h.allowance.over()).toBe(false);
+    expect(h.allowance.report()).toMatchObject({ limitUsd: 3, autoTopUp: { monthUsd: 1 } });
+  });
+
   it("ranks a routine's spend apart from its bot's other work", () => {
     const entries = [
-      { at: 1, botId: "chief", botName: "Chief", usd: 1, tokens: 0 },
-      { at: 2, botId: "chief", botName: "Chief", usd: 2, tokens: 0, routineId: "inbox", routineName: "Inbox" },
-      { at: 3, botId: "research", botName: "Research", usd: 0.5, tokens: 0 },
+      { at: 1, botId: "chief", botName: "Chief", usd: 1, tokens: 0, unpricedTokens: 0 },
+      { at: 2, botId: "chief", botName: "Chief", usd: 2, tokens: 0, unpricedTokens: 0, routineId: "inbox", routineName: "Inbox" },
+      { at: 3, botId: "research", botName: "Research", usd: 0.5, tokens: 0, unpricedTokens: 0 },
     ];
     expect(topSpenders(entries, { bot: () => undefined, routine: () => undefined }).map((one) => [one.kind, one.name, one.usd])).toEqual([["routine", "Inbox", 2], ["bot", "Chief", 1]]);
   });

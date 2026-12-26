@@ -1,29 +1,17 @@
-// Real renderer and server against an explicit control-tako UI fixture handle (a plain `ui launch` is enough).
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { runControlTako } from "./control-tako.ts";
+import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-composer-lists-ui.ts /path/to/fixture/ui.json");
-const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
-const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+const { ui, evaluate, poll } = driveUi(handle, { pollMs: 5_000 });
 const field = `document.querySelector('textarea[aria-label="Message Pepper"]')`;
 const value = () => evaluate(`${field}.value`);
 const caret = () => evaluate(`${field}.selectionStart`);
 const type = (text: string) => ui("type", "--name", "Message Pepper", `--text=${text}`);
 const press = (keys: string) => ui("press", "--keys", keys);
-const expectValue = async (expected: string, label: string) => {
-  const end = Date.now() + 5_000;
-  let current;
-  do {
-    current = await value();
-    if (current === expected) return;
-    await delay(100);
-  } while (Date.now() < end);
-  assert.equal(current, expected, label);
-};
+const expectValue = (expected: string, label: string) => poll(value, expected, label);
 const evidenceDir = resolve(".tako-scratch/verify-evidence/composer-lists");
 mkdirSync(evidenceDir, { recursive: true });
 const info = JSON.parse(readFileSync(handle, "utf8")) as { logPath: string };

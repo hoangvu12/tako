@@ -14,7 +14,7 @@ import { HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
 import { launchSettingsKey } from "./browser-launch-key.ts";
 import { agentBrowserStep, planAgentBrowserBatch, PROBE_SCRIPT, probeOfEval, SETTLED_READS, type AgentBrowserCall } from "./browser/agent-browser-batch.ts";
 import { runSteps } from "./browser/batch.ts";
-import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutDialogAnswer } from "./browser-dialogs.ts";
+import { BotDialogs, localDevToolsUrl, stoppedLoad, withoutInlineDialogAnswer } from "./browser-dialogs.ts";
 import { answerMisses, plainWait } from "./browser/agent-browser-misses.ts";
 import { settleNote, settlePage, type PageReader } from "./browser/cdp/settle.ts";
 
@@ -268,7 +268,7 @@ interface Gate {
   personActed: boolean;
 }
 
-type ClientEntry = { key: string; client: BrowserClient };
+type ClientEntry = { key: string; client: BrowserClient; onlyListedTools: boolean };
 
 /** Closes one session's native browser daemon; true only when it is gone. */
 export type CloseBrowser = (session: string, spec: BrowserSpawnSpec) => Promise<boolean>;
@@ -526,7 +526,7 @@ export class BrowserRuntime {
       const launchStarted = performance.now();
       let dispatched = false;
       if (method === "tools/call") await this.launchReady(spec);
-      const entry = this.connect(session, spec);
+      const entry = this.connect(session, spec, method === "tools/list");
       await entry.client.ready;
       beforeDispatch?.();
       if (method === "tools/call" && this.gate(session).owner !== null) throw this.taken(session);
@@ -553,7 +553,7 @@ export class BrowserRuntime {
         if (toolName === "agent_browser_eval" && await this.holds.refuses(session, pageUrl)) return { isError: true, content: [{ type: "text", text: heldNote ?? SECRET_ON_PAGE }] };
         if (toolName === "agent_browser_screenshot" && await this.holds.hidesPage(session)) return { isError: true, content: [{ type: "text", text: NO_PICTURE }] };
         // Launch and session parameters Tako owns never reach the engine from a call.
-        const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutDialogAnswer(params))) : params;
+        const stripped = method === "tools/call" ? stripHarnessOwnedArguments(withAgentBrowserArguments(withoutInlineDialogAnswer(params))) : params;
         const labelled = toolName === "agent_browser_tab_new" && ctx
           ? { ...stripped as object, arguments: this.threadTabs.labelNewTab(ctx.threadId, ((stripped as { arguments?: Record<string, unknown> }).arguments) ?? {}) } : stripped;
         const prepared = method === "tools/call" ? this.pageSizes.callArguments(session, ctx ? this.threadTabs.refs.carry(session, ctx.threadId, labelled) : labelled) : params;
@@ -694,7 +694,7 @@ export class BrowserRuntime {
         const extra = call && stepState ? await this.steps!.after(call, result, stepState, phases.engineMs) : null;
         phases.stepsMs = (phases.stepsMs ?? 0) + performance.now() - afterStarted;
         beforeDispatch?.();
-        const shaped = shapeBrowserToolResult(result, { toolName, budget: this.options.resultBudget, ...(ctx ? { save: (text: string) => saveToolOutput({ botId: ctx.botId, threadId: ctx.threadId }, text).text } : {}) }) as { content?: unknown[] };
+        const shaped = shapeBrowserToolResult(result, { budget: this.options.resultBudget, ...(ctx ? { save: (text: string) => saveToolOutput({ botId: ctx.botId, threadId: ctx.threadId }, text).text } : {}) }) as { content?: unknown[] };
         const withSteps = extra?.parts.length && Array.isArray(shaped?.content) ? { ...shaped, content: [...shaped.content, ...extra.parts] } : shaped;
         const final = settled && Array.isArray(withSteps?.content) && (withSteps as { isError?: unknown }).isError !== true
           ? { ...withSteps, content: [{ type: "text", text: settled }, ...withSteps.content] } : withSteps;
@@ -790,15 +790,16 @@ export class BrowserRuntime {
     }
   }
 
-  private connect(session: string, spec: BrowserSpawnSpec): ClientEntry {
+  private connect(session: string, spec: BrowserSpawnSpec, listing = false): ClientEntry {
     const key = launchSettingsKey(spec);
     const existing = this.clients.get(session);
-    if (existing && existing.key !== key) throw new Error(LAUNCH_CHANGED);
-    if (existing) return existing;
+    if (existing && existing.key !== key && (listing || !existing.onlyListedTools)) throw new Error(LAUNCH_CHANGED);
+    if (existing?.key === key) { existing.onlyListedTools &&= listing; return existing; }
+    void existing?.client.stop(undefined, "transport");
     const client = new BrowserClient(spec, this.options.requestTimeoutMs, this.options.idleMs, this.options.maxPending, () => {
       if (this.clients.get(session)?.client === client) this.clients.delete(session);
     }, (params) => this.latchLostCall(session, toolNameOf(params) ?? "browser"));
-    const entry: ClientEntry = { key, client };
+    const entry: ClientEntry = { key, client, onlyListedTools: listing };
     this.clients.set(session, entry);
     this.pageSizes.forget(session);
     return entry;

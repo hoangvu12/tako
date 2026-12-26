@@ -2,7 +2,9 @@
 import { z } from "zod";
 
 import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts";
-import { MAX_CATCH_UP_MINUTES } from "../../packages/shared/routines.ts";
+import { MAX_CATCH_UP_MINUTES, ROUTINE_CHECKS } from "../../packages/shared/routines.ts";
+import { MAX_BACKUPS } from "./own-models.ts";
+import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
 import type { JsonValue } from "./schema.ts";
 
 export const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -23,7 +25,7 @@ export const toolIntervalWindowSchema = z.object({
 }).strict();
 
 export const routineToolScheduleSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("cron"), expression: z.string().max(256), timeZone: z.string().max(128), exact: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal("cron"), expression: z.string().max(256), timeZone: z.string().max(128) }).strict(),
   z.object({ type: z.literal("limit_reset"), engine: z.string().max(128).optional(), repeat: z.enum(["once", "every_reset"]).optional() }).strict(),
   z.object({ type: z.literal("once"), at: z.string().max(64) }).strict(),
   z.object({
@@ -31,7 +33,6 @@ export const routineToolScheduleSchema = z.discriminatedUnion("type", [
     time: z.string().max(5),
     weekdays: z.array(z.string().max(9)).min(1).max(7),
     timeZone: z.string().max(128).optional(),
-    exact: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal("interval"),
@@ -58,10 +59,6 @@ export function cronRule(schedule: Extract<ToolSchedule, { type: "cron" | "weekl
   const [hour, minute] = schedule.time.split(":").map(Number);
   return { type: "cron", expression: `${minute} ${hour} * * ${days.length === 7 ? "*" : days.join(",")}`, timeZone: schedule.timeZone };
 }
-
-/** A time the person named stays to the minute; only one the bot picked moves off the hour. */
-export const namedTime = (schedule: ToolSchedule | undefined): boolean =>
-  schedule?.type === "cron" ? schedule.exact === true : schedule?.type === "weekly" && (schedule.exact === true || schedule.timeZone !== undefined);
 
 const eventSchema = z.object({
   app: z.string().max(120),
@@ -102,6 +99,7 @@ export const routineToolDefinitionSchema = z.object({
   continuity: z.boolean().optional(),
   overlap: z.enum(["skip", "queue"]).optional(),
   runOnStartup: z.boolean().optional(),
+  watch: z.enum(["once", "repeating"]).optional(),
   probe: probeSchema.optional(),
   chain: chainSchema.optional(),
 }).strict();
@@ -234,6 +232,7 @@ export const storedDefinitionSchema = z.object({
   continuity: z.boolean().optional(),
   overlap: z.enum(["skip", "queue"]).optional(),
   runOnStartup: z.boolean().optional(),
+  watch: z.enum(["once", "repeating"]).optional(),
   probe: probeSchema.optional(),
   chain: chainSchema.optional(),
 }).strict();
@@ -265,10 +264,18 @@ export const storedOperationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("run_now"), ...storedManageBase, test: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("delete"), ...storedManageBase }).strict(),
 ]);
+const aiSchema = z.object({ instanceId: z.string().min(1), model: z.string().min(1).max(500) }).strict();
 export const storedSnapshotSchema = storedDefinitionSchema.extend({
   enabled: z.boolean(),
   target: z.literal("room-goal").optional(),
+  sourceThreadId: z.string().min(1).max(128).optional(),
   resultsThreadId: z.string().min(1).max(128).optional(),
+  checks: z.array(z.enum(ROUTINE_CHECKS)).optional(),
+  access: z.literal("read-and-draft").optional(),
+  modelSelection: aiSchema.optional(),
+  fallback: z.array(aiSchema).max(MAX_BACKUPS).optional(),
+  notes: z.string().max(ROUTINE_NOTES_MAX).optional(),
+  changedFromOutside: z.literal(true).optional(),
 }).strict();
 export const storedUndoSchema = z.object({
   name: z.string().max(200),

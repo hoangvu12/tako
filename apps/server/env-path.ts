@@ -78,7 +78,6 @@ function windowsKnownDirs(): string[] {
     join(home, ".deno", "bin"),
     join(home, "go", "bin"),
     join(programFiles, "Docker", "Docker", "resources", "bin"), // Docker Desktop installer
-    join(programFiles, "RedHat", "Podman"), // Podman installer, also run by Podman Desktop
   ];
 }
 
@@ -92,6 +91,8 @@ export function bundledAppDirs(platform: NodeJS.Platform = process.platform, hom
 let cached: string | null = null;
 let probed = false;
 let loginShellPath: string | null = null;
+let readsStarted = 0;
+let newestReadKept = 0;
 
 // App-managed dirs (its own npm prefix) go first, so an engine installed there wins over an older copy.
 const registeredDirs: string[] = [];
@@ -115,13 +116,6 @@ export function registerFallbackPathDir(dir: string): void {
 export function resetPathCache(): void {
   cached = null;
   probed = false;
-}
-
-/** the system directories a process spawned with no PATH at all should still search: an MCP client that hands its server
- * only the config's env (the computer proxy gets a minimal one) left `docker` unfound on a cloud home (spawn docker ENOENT) */
-export const SYSTEM_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-export function withSystemPath(env: NodeJS.ProcessEnv, platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
-  return env.PATH || platform === "win32" ? env : { ...env, PATH: SYSTEM_PATH };
 }
 
 export function augmentedPath(): string {
@@ -148,12 +142,15 @@ function mergePaths(parts: string[]): string {
 }
 
 function probeLoginShellPath(): void {
+  const read = ++readsStarted;
   void readLoginShellPath(process.env.SHELL || "/bin/zsh").then((path) => {
-    if (!path) return;
+    if (!path || read <= newestReadKept) return;
+    newestReadKept = read;
     loginShellPath = path;
+    if (cached === null) return;
     // Fallback dirs stay last, behind what the person's shell adds.
     const fallback = [...bundledAppDirs(), ...fallbackDirs].filter((d) => existsSync(d));
-    cached = mergePaths([...(cached ?? "").split(delimiter).filter((d) => !fallback.includes(d)), ...path.split(delimiter), ...fallback]);
+    cached = mergePaths([...cached.split(delimiter).filter((d) => !fallback.includes(d)), ...path.split(delimiter), ...fallback]);
   });
 }
 
@@ -188,6 +185,7 @@ export function resetPathCacheForTests(): void {
   cached = null;
   probed = false;
   loginShellPath = null;
+  newestReadKept = readsStarted;
   registeredDirs.length = 0;
   fallbackDirs.length = 0;
 }

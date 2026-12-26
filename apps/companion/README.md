@@ -19,10 +19,10 @@ carried across every release, and it is the patch that broke the first time
 upstream hardened its loopback gate.
 
 ```text
-  phone ──HTTPS/LAN/tailnet──▶ companion :8810 ──loopback──▶ harness :8799
-                          ▲                             ▲
-                          │ token, allowlist,           │ unmodified,
-                          │ Origin refused              │ loopback-only
+  phone ──LAN/tailnet──▶ companion :8810 ──loopback──▶ harness :8799
+                    ▲                             ▲
+                    │ token, allowlist,           │ unmodified,
+                    │ Origin refused              │ loopback-only
 ```
 
 ## What it is responsible for
@@ -30,7 +30,7 @@ upstream hardened its loopback gate.
 | | |
 |---|---|
 | **Pairing** | A high-entropy QR credential plus a six-digit manual fallback, valid two minutes and single-use. Redeeming either returns a device token stored only as a SHA-256 digest. |
-| **Authorisation** | Every request needs that token. Computer access, the cloud desktop, and seeing or taking control of the Local VM, is a separate per-device capability, off by default. A rebinding page cannot obtain either. |
+| **Authorisation** | Every request needs that token. Computer access, seeing or taking control of a cloud desktop, is a separate per-device capability, off by default. A rebinding page cannot obtain either. |
 | **The allowlist** | Default deny, per method and path (`server/device-link/companion-routes.ts`). Bot PATCH accepts only reading state, pins, colour, mascot and avatar image or framing fields; the harness rejects other fields before applying any change. A new bot may carry only its name, profile, look and model; asking for anything else (approval level, computer, folder, Chief of Staff, peers, tools, department, preset) is refused and no bot is made. Approval grants use narrow verbs. A new harness route stays closed to devices until it is explicitly listed. |
 | **Scrubbing** | `resumeCursors`, the harness's own provider session ids, never reach a device, whether or not the harness still sends them. |
 | **Discovery** | Bonjour, so a phone finds the computer by name instead of by typed address. |
@@ -38,14 +38,10 @@ upstream hardened its loopback gate.
 
 ## Transport security
 
-The optional hosted route uses certificate-validated HTTPS. Direct routes use
-plain HTTP, and the device token travels in a header on every request. Where a
-direct route is safe depends on how the phone reaches the computer:
+Routes use plain HTTP, and the device token travels in a header on every
+request. Where a route is safe depends on how the phone reaches the computer:
 
-- **Over hosted HTTPS**, the recommended remote route, TLS encrypts and
-  authenticates the connection through the outbound desktop connector.
-
-- **Over a tailnet**, the recommended direct route away from home, every
+- **Over a tailnet**, the recommended route away from home, every
   packet is inside WireGuard before it touches a network, so
   the connection is encrypted and authenticated end to end despite the `http`
   in the URL.
@@ -54,7 +50,7 @@ direct route is safe depends on how the phone reaches the computer:
   Pair over the tailnet there instead.
 
 The phone never submits credential envelopes over LAN or Bonjour HTTP. That
-operation requires hosted HTTPS or Tailscale so its reusable device token is
+operation requires HTTPS or Tailscale so its reusable device token is
 protected as well as the HPKE-encrypted value. Ordinary local chat and approval
 traffic keep the documented trusted-network behavior above.
 
@@ -73,12 +69,11 @@ trusted-network-only rather than described as something it is not.
   request that carries one is a browser that has found this port. Refused
   before the token is even looked at, stricter than the harness's own rule,
   which allows loopback origins.
-- **Hold credentials, settings, or the Local VM's lifecycle.** Credential plaintext
+- **Hold credentials or settings.** Credential plaintext
   remains transient on the phone and desktop only: the sidecar can carry one
   QR-keyed HPKE envelope for an exact pending card, but cannot open or retain
-  it. General credential/configuration routes, settings, and the Local VM's
-  lifecycle remain unavailable; driving the Local VM goes through the same
-  per-device viewer relay as a VPS desktop. See `server/device-link/companion-routes.ts` for the exact boundary.
+  it. General credential/configuration routes and settings remain
+  unavailable. See `server/device-link/companion-routes.ts` for the exact boundary.
 
 ## Running it
 

@@ -1,6 +1,7 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { MascotLoader } from "@/components/MascotLoader";
+import { saveServerIdentityIfMissing, sealForPageServer, sealForPlace } from "@/lib/sealed-send";
 import { readSessionState } from "@/lib/session";
 import { resetSessionEnded, useSessionEnded } from "@/lib/session-ended";
 import { THEME_SKINS } from "@/lib/skins";
@@ -20,7 +21,7 @@ import { contentComing } from "../first-content";
 import { reportPresence, reportTimeZone } from "./presence";
 import { registerPushForConnection } from "./push";
 import { Unreachable } from "./Unreachable";
-import { markCloudAsleep, noteCloudPageActivity } from "@/lib/cloud-power";
+import { noteCloudPageActivity } from "@/lib/cloud-power";
 import { liveEventsHeardAt, retryLiveEventsNow } from "@/lib/live-events";
 import { phoneOffline } from "../network";
 import { workspaceAnsweredAt } from "./reachability";
@@ -105,6 +106,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         // retry (a refused request, Try again) always checks first, so a session that ended never mounts the app again
         const early = attempt === 0 ? (await Promise.all([openLastRoute(active.record, active.token, platform), settledOrLate(saved, SAVED_START_WAIT_MS)]))[0] : null;
         if (stopped) return;
+        sealForPlace(store.sealPin(active.record.id));
         const ready = () => setState((s) => s.kind === "ready" && s.id === active.record.id ? s : { kind: "ready", id: active.record.id });
         if (early) {
           if (saved?.value) contentComing();
@@ -121,10 +123,10 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
             route.current = transport;
             if (early) retryLiveEventsNow({ redial: true });
           }
-          if (transport.asleep) markCloudAsleep();
           ready();
           void store.touch(active.record.id).catch(() => {});
           void learnRoutes(active.record, transport, store.setRoutes);
+          void saveServerIdentityIfMissing().catch(() => {});
         } catch (error) {
           if (stopped) return;
           dropSavedStart(active.record.id);
@@ -151,6 +153,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         preloaded = null;
         await settledOrLate(preloadSavedStart(null, opensOnFor("same-origin")), SAVED_START_WAIT_MS);
         if (stopped) return;
+        sealForPageServer();
         uninstall.current = installTransport({ kind: "same-origin", origin: window.location.origin });
         setState({ kind: "ready", id: "same-origin" });
       } else setState({ kind: "pair" });
@@ -175,7 +178,7 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
         if (!active || active.record.id !== readyId || (active.record.via?.length ?? 0) < 2 || route.current?.kind !== "bearer" || controller.signal.aborted) return;
         const found = await connectToWorkspace(active.record, active.token, platform, controller.signal);
         const current = route.current;
-        if (controller.signal.aborted || found.asleep || !current || sameRoute(found, current)) return;
+        if (controller.signal.aborted || !current || sameRoute(found, current)) return;
         uninstall.current?.();
         uninstall.current = installTransport(found);
         route.current = found;
@@ -243,7 +246,8 @@ export function ConnectionGate({ children, forcePair }: { children: ReactNode; f
     uninstall.current?.();
     uninstall.current = installTransport(transport);
     route.current = transport;
-    if (transport.asleep) markCloudAsleep();
+    sealForPlace(store.sealPin(record.id));
+    void saveServerIdentityIfMissing().catch(() => {});
     void learnRoutes(record, transport, store.setRoutes);
     resetSessionEnded();
     // the system's own notifications question, over the screen, right as the link is made

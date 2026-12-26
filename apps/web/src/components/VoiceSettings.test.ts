@@ -87,6 +87,14 @@ describe("VoiceSettings", () => {
     expect(onPatch).not.toHaveBeenCalled();
   });
 
+  it("a voice list that could not be fetched says so, instead of an empty picker", async () => {
+    fixture.api.mockRejectedValue(new Error("ElevenLabs didn't answer."));
+    await render(bot("pepper"), vi.fn());
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fixture.api).toHaveBeenCalledWith(expect.stringContaining("/api/tts/voices"));
+    expect(host.querySelector("[role=alert]")?.textContent).toBeTruthy();
+  });
+
   const provider = () => host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Voice provider"]')!;
   const keyField = () => host.querySelector('input[type="password"]');
   const choices = () => [...document.querySelectorAll<HTMLElement>('[role="listbox"]:not([inert]) [role="option"]')];
@@ -98,7 +106,6 @@ describe("VoiceSettings", () => {
     expect(provider().textContent).toContain("Built-in Mac voices");
     expect(keyField()).toBeNull();
     expect(host.textContent).toContain("Works now, no key needed");
-    expect(host.textContent).not.toContain("belongs to this agent");
   });
 
   it.each([["openai", "OpenAI"], ["xai", "xAI"]])("sends a phone to the bots' computer for a missing %s key instead of a page it lacks", async (chosen, service) => {

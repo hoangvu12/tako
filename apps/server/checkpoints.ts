@@ -1,6 +1,5 @@
 // Per-turn workspace checkpoints: a shadow git repository per bot+folder.
 // The user's own .git is never read, written or locked: every git call sets GIT_DIR to the shadow repo and GIT_WORK_TREE to the folder.
-// Best-effort: nothing here throws into the turn path; a git failure turns checkpoints off for that bot, a timeout for that folder.
 //
 // Adapted from the checkpoint designs of Cline, Roo-Code, and Gemini CLI
 // (all Apache-2.0): the per-call GIT_DIR/GIT_WORK_TREE/GIT_CONFIG_* env
@@ -21,7 +20,6 @@ export const CHECKPOINTS_DIR = join(DATA_DIR, "checkpoints");
 /** Full sha1 hex only, so no revspec ("HEAD~3", "main@{u}") reaches git. */
 const COMMIT_HASH = /^[0-9a-f]{40}$/;
 
-// What a checkpoint never carries, so a digest never lists it; categories follow Roo-Code's checkpoint excludes.
 const EXCLUDES = `# Tako checkpoint excludes, never snapshotted
 .git/
 .svn/
@@ -61,8 +59,6 @@ logs/
 .DS_Store
 Thumbs.db
 *.env*
-.env
-.env.*
 *.pem
 *.key
 *.jpg
@@ -241,13 +237,11 @@ function serialize<T>(key: string, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-// A pin keeps a running turn's pre-turn commit reachable until release(): a collection after a sibling's snapshot would discard it.
 const LIVE_REFS = "refs/tako-live/";
 function liveRef(pin: string): string {
   return LIVE_REFS + createHash("sha256").update(pin).digest("hex").slice(0, 16);
 }
 
-// Pins outlive a crashed process, so the first use of a shadow in this process drops every leftover pin.
 const sweptShadows = new Set<string>();
 const droppedPins = new Set<string>();
 async function sweepLiveRefs(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<void> {
@@ -296,7 +290,6 @@ async function taggedCachePatterns(cwd: string, env: NodeJS.ProcessEnv, signal?:
   return cachePatterns;
 }
 
-/** Rewrites its config files on every use so exclude-list updates reach existing shadows. */
 async function ensureShadow(cwd: string, env: NodeJS.ProcessEnv, shadow: string, signal?: AbortSignal): Promise<Head> {
   signal?.throwIfAborted();
   mkdirSync(shadow, { recursive: true, mode: 0o700 });
@@ -405,7 +398,6 @@ async function stageWorkTree(cwd: string, env: NodeJS.ProcessEnv, signal?: Abort
 
 type CommitResult = { hash: string; advanced: boolean; compacted: boolean };
 
-/** A partial capture never replaces the last usable checkpoint; with `pin`, the pin lands in the ref transaction that moves HEAD. */
 async function commitAll(cwd: string, env: NodeJS.ProcessEnv, head: Head, label: string, pin?: string, signal?: AbortSignal): Promise<CommitResult | null> {
   try {
     const nothingCaptured = head.hash === head.base;
@@ -434,7 +426,6 @@ const commitsSinceGc = new Map<string, number>();
 /** Packs grow between collections because `git add` writes files over core.bigFileThreshold straight into packs. */
 const packBaselineKib = new Map<string, number>();
 
-/** Held until that turn's settled diff is queued, or until the next snapshot, which runs it first. */
 const pendingCollections = new Map<string, () => Promise<void>>();
 
 function releaseCollection(shadow: string): void {
@@ -476,7 +467,6 @@ async function collectObsolete(cwd: string, env: NodeJS.ProcessEnv): Promise<voi
   }
 }
 
-/** Never throws. With `pin`, the commit stays reachable through later snapshots until release(pin). */
 export async function snapshot(botId: string, cwd: string, label: string, signal?: AbortSignal, opts?: { pin?: string }): Promise<string | null> {
   if (signal?.aborted) return null;
   if (disabledBots.has(botId)) return null;
@@ -486,14 +476,12 @@ export async function snapshot(botId: string, cwd: string, label: string, signal
   if (folder === null || disabledFolders.has(folder.shadow)) return null;
   const { worktree, shadow } = folder;
   try {
-    // Collect ahead of this snapshot, so this turn's diff never queues behind GC.
     releaseCollection(shadow);
     return await serialize(shadow, async () => {
       const env = gitEnv(shadow, worktree);
       const head = await ensureShadow(worktree, env, shadow, signal);
       const result = await commitAll(worktree, env, head, label, opts?.pin, signal);
       if (!result) return null;
-      // Held for this turn's settled diff, so GC never eats into the digest's capture window.
       if (await collectionDue(shadow, result, worktree, env, signal)) {
         pendingCollections.set(shadow, () => collectObsolete(worktree, env));
       }
@@ -508,7 +496,6 @@ export async function snapshot(botId: string, cwd: string, label: string, signal
   }
 }
 
-/** Queued behind the shadow's pending operations, so a diff already queued still finds its commit. */
 export async function release(botId: string, cwd: string, pin: string): Promise<void> {
   if (!(await gitAvailable())) return;
   try {
@@ -551,7 +538,6 @@ export async function diffWorkingTree(botId: string, cwd: string, fromHash: stri
       }
       return diff;
     });
-    // The collection this turn's snapshot left pending runs behind this diff.
     releaseCollection(shadow);
     return await run;
   } catch (e) {

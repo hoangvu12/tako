@@ -41,9 +41,7 @@ it("preserves peer approval outcomes through real HTTP responses and sends no wo
     const from = (await cli("new-bot", "--name", "Approval source")).bot;
     const target = (await cli("new-bot", "--name", "Approval target")).bot;
     target.threadId = target.activeTaskId;
-    // Peer review applies below Full access.
     await api("PATCH", `/api/bots/${from.id}`, { approvePeerComms: true, approvalMode: "ask" });
-    // Reuse the shared launcher's disposable data with a provider turn that stays open.
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     const env = verificationServerEnvironment({ ...process.env, FAKE_CLAUDE_MODE: "slow",
       FAKE_CLAUDE_SLOW_FINISH_GATE: gate }, dataDir, Number(new URL(url).port));
@@ -55,7 +53,6 @@ it("preserves peer approval outcomes through real HTTP responses and sends no wo
     await expect.poll(async () => {
       try { return (await fetch(url + "/api/health")).ok; } catch { return false; }
     }, { timeout: 20_000 }).toBe(true);
-    // A routine turn drives the first half; the second half uses coordinate_bots from chat.
     const created = await api("POST", "/api/routines", {
       name: "Peer approval fixture", prompt: "Hold this fixture turn while approval is tested.",
       botId: from.id, enabled: false,

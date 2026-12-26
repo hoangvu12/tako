@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { callRunScript, type CallTool, type OfferedTool, type ToolResult } from "./script-tool.ts";
+import { callRunScript, callScriptTool, type CallTool, type OfferedTool, type ToolResult } from "./script-tool.ts";
 
 const DESKTOP: OfferedTool[] = [
   { name: "desktop_observe", inputSchema: { properties: { command: { enum: ["find", "snapshot"] } } } },
@@ -18,6 +18,27 @@ async function run(script: string, call: CallTool = async () => found({}), optio
   const text = result.content.flatMap((part) => part.type === "text" ? [part.text] : []).join("\n");
   return { calls, text, failed: result.isError === true, pictures: result.content.flatMap((part) => part.type === "image" ? [part.data] : []) };
 }
+
+describe("a script that calls Tako's tools", () => {
+  const signal = new AbortController().signal;
+
+  it("is stopped after 500 calls and says so", async () => {
+    const { content, isError } = await callScriptTool({ script: `for (;;) await tako("list_bots");` }, "tako", async () => ({ ok: true, value: {} }), signal);
+    expect(isError).toBe(true);
+    expect(content).toEqual([{ type: "text", text: expect.stringContaining("The script was stopped after 500 steps.\nSteps (the last 30 of 500):") }]);
+  });
+
+  it("is stopped when its time is over and says which call was still running", async () => {
+    const { content, isError } = await callScriptTool({ script: `await tako("list_bots");`, timeout_ms: 300 }, "tako", () => new Promise(() => {}), signal);
+    expect(isError).toBe(true);
+    expect(content).toEqual([{ type: "text", text: "The script ran for more than 0.3 seconds and was stopped.\nSteps:\n1. tako list_bots: was running, so it may have happened" }]);
+  });
+
+  it("goes on after a call that failed", async () => {
+    const { content } = await callScriptTool({ script: `try { await tako("get_bot", { bot: "x" }); } catch (error) { return error.message; }` }, "tako", async () => ({ ok: false, error: "No such bot" }), signal);
+    expect(content).toEqual([{ type: "text", text: expect.stringContaining("Returned: tako get_bot: No such bot") }]);
+  });
+});
 
 describe("run_script", () => {
   it("runs commands of both programs in order and returns what the script returns", async () => {

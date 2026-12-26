@@ -8,7 +8,7 @@ import {
   type TeamManifestMember,
   type TeamManifestV2,
 } from "./team-manifest.ts";
-import type { TakoColor } from "./store.ts";
+import type { TakoColor } from "../../packages/shared/wire.ts";
 
 export type ScoutRole =
   | "frontend"
@@ -172,13 +172,41 @@ const STACK_MARKERS: Array<{ stack: string; deps?: string[]; paths?: string[] }>
   { stack: "Docker", paths: ["Dockerfile", "docker-compose.yml", "compose.yaml"] },
 ];
 
+const TOML_TABLE = /^[ \t]*\[\[?([^[\]\n]+)\]\]?[ \t]*(?:#.*)?$/m;
+const TOML_LIST = /^\s*["']?([\w.-]+)["']?\s*=\s*\[((?:"[^"]*"|'[^']*'|#[^\n]*\n|[^\]"'#])*)\]/gm;
+const TOML_KEY = /^\s*["']?([a-z0-9][\w.-]*)["']?\s*=/gm;
+
+function pyprojectPackages(toml: string): string[] {
+  const packages: string[] = [];
+  const tables = ["", ...toml.split(TOML_TABLE)];
+  for (let at = 0; at < tables.length; at += 2) {
+    const body = tables[at + 1]!, holdsPackages = /(?:dependencies|dependency-groups)$/.test(tables[at]!.trim());
+    if (holdsPackages) packages.push(...[...body.matchAll(TOML_KEY)].map((match) => match[1]!));
+    for (const [, key, items] of body.matchAll(TOML_LIST)) {
+      if (!holdsPackages && !key!.endsWith("dependencies")) continue;
+      for (const [, double, single] of items!.matchAll(/"([^"]*)"|'([^']*)'|#[^\n]*/g)) {
+        const name = /^\s*([a-z0-9][\w.-]*)/.exec(double ?? single ?? "")?.[1];
+        if (name) packages.push(name);
+      }
+    }
+  }
+  return packages;
+}
+
+function pythonPackages(cwd: string): Set<string> {
+  const requirements = (readText(join(cwd, "requirements.txt")) ?? "").toLowerCase();
+  const project = (readText(join(cwd, "pyproject.toml")) ?? "").toLowerCase();
+  const listed = /^\s*([a-z0-9][\w.-]*)/gm;
+  return new Set([...[...requirements.matchAll(listed)].map((match) => match[1]!), ...pyprojectPackages(project)]);
+}
+
 export function scoutProject(cwd: string): ProjectProfile {
   const pkg = packageJson(cwd);
   const md = readme(cwd);
   const entries = new Set(listNames(cwd));
 
-  const pythonDeps = `${readText(join(cwd, "requirements.txt")) ?? ""}\n${readText(join(cwd, "pyproject.toml")) ?? ""}`.toLowerCase();
-  const hasDep = (dep: string) => pkg.deps.has(dep) || (pythonDeps.length > 1 && pythonDeps.includes(dep));
+  const pythonDeps = pythonPackages(cwd);
+  const hasDep = (dep: string) => pkg.deps.has(dep) || pythonDeps.has(dep);
 
   const pathEvidence = (path: string): string | null => {
     if (path.includes("/")) return isDir(join(cwd, path)) && listNames(join(cwd, path)).length > 0 ? `${path}/` : null;
@@ -334,6 +362,5 @@ export function suggestTeam(profile: ProjectProfile): TeamSuggestion {
   };
   if (profile.summary) manifest.team.description = profile.summary.slice(0, 2_000);
 
-  // Same parser as import, so a suggestion is exactly as valid as a shared file.
   return { manifest: parseTeamManifest(manifest), reasons };
 }

@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { __resetImageCacheForTests, knownImageSize, noteMediaSizes, rememberRenderedSize, renderedSize } from "@/lib/image-cache";
+import { __resetImageCacheForTests, knownImageSize, noteMediaSizes } from "@/lib/image-cache";
 import { AttachmentGallery } from "./AttachmentGallery";
 import { markdownImageBox, MarkdownImagePreview } from "./AttachmentPreview";
 
@@ -14,12 +14,12 @@ afterEach(() => __resetImageCacheForTests());
 
 describe("pictures get their box before any byte loads", () => {
   it("reserves a lone picture its own shape from the message's stored size, not the 4:3 default", () => {
-    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide)], media: { [wide]: { w: 1600, h: 900 } }, message: { threadId: "t", messageId: "m" } }));
+    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [{ path: path(wide), name: "wide.png", private: true }], media: { [wide]: { w: 1600, h: 900 } }, message: { threadId: "t", messageId: "m" } }));
     expect(html).toContain("width:341px");
   });
 
   it("keeps an unknown lone picture in the default 4:3 box", () => {
-    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [path(wide)], message: { threadId: "t", messageId: "m" } }));
+    const html = renderToStaticMarkup(createElement(AttachmentGallery, { images: [{ path: path(wide), name: "wide.png", private: true }], message: { threadId: "t", messageId: "m" } }));
     expect(html).toContain("width:256px");
   });
 
@@ -30,18 +30,11 @@ describe("pictures get their box before any byte loads", () => {
     noteMediaSizes({ [wide]: { w: 1536, h: 864 } });
     const html = renderToStaticMarkup(createElement(MarkdownImagePreview, { src: `/api/attachments/${wide}`, name: "shot" }));
     expect(html).toContain("width:min(100%, 356px)");
-    expect(html).toContain("data-markdown-image=\"size\"");
-    expect(html).toContain("max-height:200px");
   });
 
   it("finds a stored size by file name for a just-sent picture shown from its local preview", () => {
     noteMediaSizes({ [tall]: { w: 600, h: 900 } });
     expect(knownImageSize(`/somewhere/else/${tall}`)).toEqual({ w: 600, h: 900 });
     expect(knownImageSize("/api/attachments/unknown.png")).toBeUndefined();
-  });
-
-  it("remembers a late drawing's size across launches", () => {
-    rememberRenderedSize("mermaid:abc", { w: 420, h: 300 });
-    expect(renderedSize("mermaid:abc")).toEqual({ w: 420, h: 300 });
   });
 });

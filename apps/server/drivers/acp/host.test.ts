@@ -80,12 +80,29 @@ describe("one ACP process for several threads", () => {
     await expect(fromA).rejects.toThrow("session closed");
   });
 
-  it("keeps a single thread's process routing everything to it, as before sharing", async () => {
+  it("keeps a single thread's process routing everything to it", async () => {
     const h = hostWith(null);
     h.link("only", "s-1");
     h.say({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "agent-renamed", update: {} } });
     h.say({ jsonrpc: "2.0", method: "session/update", params: { update: {} } });
     await flush();
     expect(h.heard.get("only")).toHaveLength(2);
+  });
+});
+
+describe("the log of an ACP process", () => {
+  it("leaves out the MCP catalog every time the agent sends it", async () => {
+    const { child, written, say } = fakeChild();
+    const logged: unknown[] = [];
+    const host = new AcpHost(child, null, { source: "test.acp", logMessage: (msg) => { logged.push(msg); return msg; }, unrouted: () => {} });
+    const catalog = host.link("a").request("_x.ai/mcp/list", {});
+    await flush();
+    const answer = { jsonrpc: "2.0", id: written[0].id, result: { servers: ["their own server"] } };
+    say(answer);
+    say(answer);
+    await expect(catalog).resolves.toEqual(answer.result);
+    await flush();
+    expect(logged).toHaveLength(3);
+    expect(JSON.stringify(logged)).not.toContain("their own server");
   });
 });

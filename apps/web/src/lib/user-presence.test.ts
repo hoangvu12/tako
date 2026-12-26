@@ -16,15 +16,6 @@ describe("requireUserPresence", () => {
     expect(await requireUserPresence("x", { requireUserPresence: async () => "yes" as unknown as boolean })).toBe(false);
   });
 
-  it("falls back to a confirm on an older desktop app without the check", async () => {
-    const confirm = vi.fn(async () => true);
-    expect(await requireUserPresence("show a code", { confirm })).toBe(true);
-    expect(confirm).toHaveBeenCalledWith("Tako wants to show a code. Continue?");
-    const pageConfirm = vi.fn(() => false);
-    expect(await requireUserPresence("show a code", {}, pageConfirm)).toBe(false);
-    expect(pageConfirm).toHaveBeenCalledOnce();
-  });
-
   it("answers true outside the desktop app, where there is no OS check to ask", async () => {
     expect(await requireUserPresence("x", undefined)).toBe(true);
   });
@@ -45,13 +36,13 @@ describe("every pairing code waits for the presence check", () => {
 
   it("gates every way into the desktop phone setup flow, and forgets the pass when the flow ends", () => {
     const flow = source("PhoneSetupFlow.tsx");
-    for (const entry of ["start", "useLocal", "useTailscale"]) {
-      expect(flow).toContain(`const ${entry} = useCallback(() => afterPresence(() => entries.current.${entry}Now()), [afterPresence]);`);
+    for (const [entry, route] of [["useLocal", "local"], ["useTailscale", "tailscale"]]) {
+      expect(flow).toContain(`const ${entry} = useCallback(() => afterPresence(() => latestPairNow.current("${route}")), [afterPresence]);`);
     }
     expect(flow).toMatch(/refreshCode: \(\) => afterPresence\(\(\) => \{/);
-    expect(flow).toMatch(/const cancel = useCallback\(\(\) => \{\s*presence\.current = "none";/);
-    expect(flow).toMatch(/finish: \(\) => \{\s*presence\.current = "none";/);
-    expect(flow.match(/dispatchFlow\(\{ type: "start"/g)).toHaveLength(3);
+    expect(flow).toMatch(/const finish = useCallback\(\(\) => \{\s*presence\.current = "none";/);
+    expect(flow).toMatch(/const cancel = useCallback\(\(\) => \{\s*finish\(\);/);
+    expect(flow.match(/dispatchFlow\(\{ type: "start"/g)).toHaveLength(1);
   });
 
   it("knows every desktop component that draws a QR code", () => {

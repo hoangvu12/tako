@@ -13,7 +13,7 @@ import { launchVerificationServer, runControlTako, type VerificationServer } fro
 import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview, REPO_ROOT, type MountedPreview } from "./preview-fixture.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
-import { openHeadlessPage, type HeadlessPage } from "./advanced-mode/browser.ts";
+import { MOUSE_POINTER, NO_SCROLLBARS, openChromeTab, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { analyzeTrace, RECORDER, unpinned, type TraceFrame } from "./advanced-mode/frame-trace.ts";
 import { LIVE_TURN_SCRIPT, LIVE_TURN_REPLY } from "./advanced-mode/live-turn.ts";
 
@@ -23,7 +23,7 @@ if (!enabled) console.log("skipping the advanced mode live turn: set TAKO_UI_E2E
 (enabled ? it : it.skip)("plays a live turn in advanced mode without flicker", async () => {
   let fixture: VerificationServer | undefined;
   let preview: MountedPreview | undefined;
-  let page: HeadlessPage | undefined;
+  let page: GalleryTab | undefined;
   const width = Number(process.env.TAKO_ADVANCED_WIDTH ?? 1000);
   const skin = process.env.TAKO_ADVANCED_SKIN ?? "grok";
   const evidence = process.env.TAKO_ADVANCED_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence", "advanced-mode-live");
@@ -39,7 +39,7 @@ if (!enabled) console.log("skipping the advanced mode live turn: set TAKO_UI_E2E
     await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     for (const one of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${one.id}`, { color: one.name === "Pepper" ? "orange" : "silver" });
     preview = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__threads.html", title: "Advanced mode live", logLevel: "warn", hmr: false });
-    page = await openHeadlessPage(tools.chrome, fixture.info.dataDir);
+    page = await openChromeTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, [NO_SCROLLBARS, MOUSE_POINTER]);
     const { request, evaluate } = page;
     const shots: Array<{ file: string; at: number }> = [];
     page.on((method, params) => {
@@ -50,29 +50,26 @@ if (!enabled) console.log("skipping the advanced mode live turn: set TAKO_UI_E2E
       void request("Page.screencastFrameAck", { sessionId: params.sessionId }).catch(() => undefined);
     });
     await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); localStorage.setItem("tako-skin-grok", "1"); localStorage.setItem("tako-skin", ${JSON.stringify(skin)}); } catch {}` });
-    await request("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: width < 500 });
+    await request("Emulation.setDeviceMetricsOverride", { width, height: 600, deviceScaleFactor: 1, mobile: width < 500 });
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label="Message Pepper"]'))`).catch(() => false), { timeout: 120_000 }).toBe(true);
     await evaluate(`document.fonts.ready.then(() => new Promise((done) => setTimeout(done, 1200)))`);
+    const say = async (text: string) => {
+      await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Message Pepper"]'); box.focus(); return true; })()`);
+      await request("Input.insertText", { text });
+      await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    };
     await evaluate(RECORDER);
     await request("Page.startScreencast", { format: "jpeg", quality: 90, maxWidth: width * 2, maxHeight: 1400, everyNthFrame: 1 });
-    await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Message Pepper"]'); box.focus(); return true; })()`);
-    await request("Input.insertText", { text: "Upgrade the project to Python 3.14 and make the tests pass." });
-    await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    // open the first step while later steps keep landing
+    await say("Upgrade the project to Python 3.14 and make the tests pass.");
     await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-advanced-turn] .adv-row'))`), { timeout: 30_000 }).toBe(true);
     await evaluate(`new Promise((done) => setTimeout(done, 1600))`);
     await evaluate(`document.querySelector('[data-advanced-turn] .adv-row').click(), true`);
     await expect.poll(() => evaluate(`document.querySelector('[data-simple-rows]')?.textContent?.includes(${JSON.stringify(LIVE_TURN_REPLY.slice(0, 40))}) ?? false`), { timeout: 90_000 }).toBe(true);
     await evaluate(`new Promise((done) => setTimeout(done, 1500))`);
-    // the finished turn stays open while it is in view; a second turn pushes it out of sight above, where it folds
-    // without moving anything on screen
     expect(await evaluate(`document.querySelector('[data-advanced-turn] .adv-turn-head').getAttribute('aria-expanded')`)).toBe("true");
-    await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Message Pepper"]'); box.focus(); return true; })()`);
-    await request("Input.insertText", { text: "Now do the same for the docs project." });
-    await request("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
-    await request("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+    await say("Now do the same for the docs project.");
     await expect.poll(() => evaluate(`document.querySelector('[data-simple-rows]')?.textContent?.split(${JSON.stringify(LIVE_TURN_REPLY.slice(0, 40))}).length ?? 0`), { timeout: 90_000 }).toBe(3);
     await evaluate(`new Promise((done) => setTimeout(done, 2500))`);
     const first = await evaluate(`(() => { const turn = document.querySelector('[data-advanced-turn]'); const top = turn.closest('.glass-scroller').getBoundingClientRect().top; return { out: turn.getBoundingClientRect().bottom < top, open: turn.querySelector('.adv-turn-head').getAttribute('aria-expanded') }; })()`);

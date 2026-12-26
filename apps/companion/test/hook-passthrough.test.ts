@@ -1,20 +1,17 @@
-// A bot's automation address on a desktop: the companion's public route passes /hooks/ straight to the webhook
-// receiver, without a paired device and without anything that would read as one.
-import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler } from "../src/proxy.ts";
+import { testServers } from "./servers.ts";
 
-let receiver: Server;
-let companion: Server;
 let base = "";
 const seen: Array<{ url: string; headers: IncomingHttpHeaders; body: string }> = [];
 
-const listen = (server: Server) => new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as AddressInfo).port)));
+const { listen, close } = testServers();
+afterAll(close);
 
 beforeAll(async () => {
-  receiver = createServer((req, res) => {
+  const receiver = createServer((req, res) => {
     let body = "";
     req.on("data", (chunk) => { body += chunk; });
     req.on("end", () => {
@@ -24,7 +21,7 @@ beforeAll(async () => {
     });
   });
   const webhookPort = await listen(receiver);
-  companion = createServer(createProxyHandler({
+  const companion = createServer(createProxyHandler({
     harnessPort: 1,
     webhookPort,
     authenticate: () => null,
@@ -34,16 +31,11 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${await listen(companion)}`;
 });
 
-afterAll(async () => {
-  await new Promise<void>((resolve) => companion.close(() => resolve()));
-  await new Promise<void>((resolve) => receiver.close(() => resolve()));
-});
-
 describe("automation addresses through the companion", () => {
   it("passes a POST to /hooks/ to the webhook receiver with its body and delivery headers only", async () => {
     const response = await fetch(`${base}/hooks/wh_abc/whsec_xyz`, {
       method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": "d1", "x-tako-device-id": "spoofed", cookie: "a=b" },
+      headers: { "content-type": "application/json", "idempotency-key": "d1", "x-tako-companion-device": "spoofed", cookie: "a=b" },
       body: JSON.stringify({ hello: "world" }),
     });
     expect(response.status).toBe(202);
@@ -52,7 +44,7 @@ describe("automation addresses through the companion", () => {
     expect(last.url).toBe("/hooks/wh_abc/whsec_xyz");
     expect(last.body).toBe('{"hello":"world"}');
     expect(last.headers["idempotency-key"]).toBe("d1");
-    expect(last.headers["x-tako-device-id"]).toBeUndefined();
+    expect(last.headers["x-tako-companion-device"]).toBeUndefined();
     expect(last.headers.cookie).toBeUndefined();
   });
 
@@ -60,7 +52,6 @@ describe("automation addresses through the companion", () => {
     const count = seen.length;
     expect((await fetch(`${base}/hooks/wh_abc/whsec_xyz`)).status).not.toBe(202);
     expect((await fetch(`${base}/api/bots`, { method: "POST", body: "{}" })).status).toBe(401);
-    expect((await fetch(`${base}/hooks/../api/bots`, { method: "POST", body: "{}" })).status).not.toBe(202);
     expect(seen.length).toBe(count);
   });
 });

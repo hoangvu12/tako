@@ -30,7 +30,6 @@ function draftText(draft: Draft): string {
   return "grid" in draft ? sheetCsv(draft.grid) : draft.text;
 }
 
-/** A field's Escape ends nothing but the field: the panel would otherwise go back and lose the edit. */
 const keepEscape = (event: KeyboardEvent<HTMLElement>) => {
   if (event.key !== "Escape") return;
   event.preventDefault();
@@ -68,7 +67,7 @@ function Body({ doc, draft, onDraft }: { doc: DocumentWithContent; draft: Draft 
     );
   }
   return (
-    <article data-document-view="markdown" className="mx-auto w-full max-w-[72ch] px-1 pb-6 text-[15px] leading-[1.65] text-ink">
+    <article data-selectable="" data-document-view="markdown" className="mx-auto w-full max-w-[72ch] px-1 pb-6 text-[15px] leading-[1.65] text-ink">
       <Suspense fallback={<Loading />}><ChatMarkdown text={doc.content} /></Suspense>
     </article>
   );
@@ -93,8 +92,6 @@ function Trouble({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-/** The file the person opened from a chat card or Files: Markdown read as the chat reads it, a sheet as a grid, a page in
- * a sealed frame. Edit turns it into fields; Save keeps it as a new version, refused if the bot changed it meanwhile. */
 export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id: string | null; keepEditsFor?: string; onTitle?: (title: string) => void }) {
   const [kept] = useState(() => (keepEditsFor ? documentEdits.get(keepEditsFor) : undefined));
   const [doc, setDoc] = useState<DocumentWithContent | null>(kept?.doc ?? null);
@@ -195,7 +192,7 @@ export function DocumentPage({ bot, id, keepEditsFor, onTitle }: { bot: Bot; id:
               className="h-8 w-full rounded-lg bg-ink/[0.05] px-2 text-[17px] font-semibold leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-focus"
             />
           ) : (
-            <h2 dir="auto" className="text-pretty break-words text-[17px] font-semibold leading-6 text-ink">{doc.title}</h2>
+            <h2 data-selectable="" dir="auto" className="text-pretty break-words text-[17px] font-semibold leading-6 text-ink">{doc.title}</h2>
           )}
           <p className="mt-0.5 truncate text-[12px] leading-[18px] text-ink-tertiary">
             {documentShapeLine(doc)} · {author} · {shortAge(doc.updatedAt, Date.now())}

@@ -26,7 +26,6 @@ type Xhr = {
   onload: (() => void) | null;
   onerror: (() => void) | null;
   onabort: (() => void) | null;
-  ontimeout: (() => void) | null;
 };
 type XhrConstructor = new () => Xhr;
 
@@ -48,19 +47,14 @@ function nativeFunction(value: unknown): boolean {
   return typeof value === "function" && /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(value));
 }
 
-/** XHR only where fetch is the platform's own: a patched fetch (a phone transport, a preview, a test) carries the request elsewhere. */
 function pageXhr(): XhrConstructor | null {
   const scope = globalThis as { XMLHttpRequest?: unknown; fetch?: unknown };
   return nativeFunction(scope.XMLHttpRequest) && nativeFunction(scope.fetch) ? scope.XMLHttpRequest as XhrConstructor : null;
 }
 
-/** An upload with no bytes moving and no answer for this long has stalled: it fails as timed out, so the attachment
- * shows retry and remove instead of holding Send for ever. */
 export const UPLOAD_STALL_MS = 60_000;
-/** A path that reports no progress gets at least this rate before it counts as stalled. */
 const SLOWEST_BYTES_PER_MS = 16;
 
-/** fetch for an upload body, reporting bytes sent where the path can see them; one that cannot never calls onProgress. */
 export function sendUpload(url: string, init: UploadInit, onProgress: UploadProgress = () => {}): Promise<Response> {
   const stall = new AbortController();
   const outer = init.signal;
@@ -112,7 +106,6 @@ export function xhrUpload(Request: XhrConstructor, url: string, init: UploadInit
       }
     };
     xhr.onerror = () => { settle(); reject(new TypeError("Failed to fetch")); };
-    xhr.ontimeout = () => { settle(); reject(new TypeError("Failed to fetch")); };
     xhr.onabort = () => { settle(); reject(aborted()); };
     signal?.addEventListener("abort", onAbort, { once: true });
     onProgress(0, total);
@@ -124,11 +117,7 @@ function responseHeaders(raw: string): Headers {
   const headers = new Headers();
   for (const line of raw.trim().split(/[\r\n]+/)) {
     const at = line.indexOf(":");
-    if (at <= 0) continue;
-    try {
-      headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim());
-    } catch {
-    }
+    if (at > 0) headers.append(line.slice(0, at).trim(), line.slice(at + 1).trim());
   }
   return headers;
 }

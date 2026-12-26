@@ -1,6 +1,3 @@
-// The floor's enforcement, fed fake permission requests and a fake adapter.
-// No command in this file is ever run: the adapter only records the answer
-// it was given.
 import { homedir } from "node:os";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -28,8 +25,6 @@ afterEach(() => bindSafetyFloor(() => ({})));
 
 type Decision = { behavior: "allow" | "deny" | "answer"; message?: string };
 
-/** A provider adapter that runs nothing: it records each answer it is given
- * and each turn it is told to stop. */
 function fakeAdapter(respond: (decision: Decision) => RequestOutcome | Promise<RequestOutcome> = () => "rejected") {
   const answers: Array<{ threadId: string; requestId: string; decision: Decision }> = [];
   const interrupted: Array<{ threadId: string; turnId?: string }> = [];
@@ -46,7 +41,6 @@ function fakeAdapter(respond: (decision: Decision) => RequestOutcome | Promise<R
   };
 }
 
-/** One fake permission request, as a driver would raise it for a shell command. */
 function request(command: string | undefined, overrides: { adapter?: ReturnType<typeof fakeAdapter>; isCurrent?: () => boolean; noCwd?: boolean; release?: () => void } = {}) {
   const adapter = overrides.adapter ?? fakeAdapter();
   const said: unknown[] = [];
@@ -393,8 +387,6 @@ describe("a runtime that answers its own tool gate", () => {
 });
 
 describe("on a Windows server", () => {
-  /** The setting on, the server's platform Windows, and a reader that counts
-   * its calls: nothing should ever be handed to it. */
   const bindOnWindows = () => {
     const reader = vi.fn(floorReading);
     bindSafetyFloor(() => ON, reader, "win32");

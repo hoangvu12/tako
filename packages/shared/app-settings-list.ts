@@ -6,6 +6,7 @@ export type SettingShows = "switch" | "text" | "long" | "model" | "named" | "lan
 
 export interface AppSetting {
   label: string;
+  inTitle?: string;
   settingsPage?: (typeof SETTINGS_PANES)[number]["labelKey"] | "settings.profile.title";
   shows: SettingShows;
   whenUnset?: unknown;
@@ -51,6 +52,7 @@ export const BOT_SETTINGS = {
   takoBody: { label: "botPanel.avatar.body", shows: "capitalized", whenUnset: "regular" },
   mascotExpression: { label: "botPanel.avatar.face", shows: "capitalized", whenUnset: null, emptyLabel: "botPanel.backupModel.automatic" },
   voice: { label: "voice.title", shows: "text", whenUnset: "", emptyLabel: "voice.installDefault" },
+  voices: { label: "voice.bot.voice", shows: "named", whenUnset: null, emptyLabel: "botPanel.voice.default" },
   voiceSpeed: { label: "botPanel.voice.speed", shows: "text", whenUnset: null, emptyLabel: "botPanel.voice.default" },
   voiceLanguage: { label: "botPanel.voice.language", shows: "text", whenUnset: "auto" },
   speakReplies: { label: "voice.readReplies", shows: "switch", whenUnset: false },
@@ -66,7 +68,7 @@ export const BOT_SETTINGS = {
   toolScope: { label: "botAccess.tools.title", shows: "long", whenUnset: null, alwaysAsks: true },
   mcpServers: { label: "settings.advanced.apps.mcp", shows: "long", whenUnset: null, alwaysAsks: true },
   mcpServersOff: { label: "botPanel.sheet.serverOffHere", shows: "long", whenUnset: null, alwaysAsks: true },
-  computer: { label: "routines.inline.worksOn", shows: { local: "place.local", cloud: "place.cloud", vm: "place.vm", browser: "place.browser", off: "place.off" }, whenUnset: null, emptyLabel: "place.auto", alwaysAsks: true },
+  computer: { label: "botPanel.useComputer", inTitle: "botPanel.useComputer.inTitle", shows: { off: "place.off" }, whenUnset: null, emptyLabel: "botPanel.useComputer.all", alwaysAsks: true },
   autoStartVps: { label: "botAccess.cloud.startVps", shows: "switch", whenUnset: true },
   cwd: { label: "botPanel.page.folder", shows: "text", whenUnset: null, emptyLabel: "botPanel.ui.botAccessFolderPrivate", alwaysAsks: true },
   section: { label: "botPanel.page.team", shows: "text", whenUnset: null, emptyLabel: "sidebar.grok.unassigned" },
@@ -175,12 +177,22 @@ export const CONFIG_SETTINGS = {
   } },
   browserEngine: { notOnCard: "how bots' browsers run, with its own card" },
   browserProfiles: { notOnCard: "deleting one erases its sign-ins, so it keeps its own card" },
-  localVm: { notOnCard: "how private desktops run, with its own card" },
   vps: { notOnCard: "how the server's desktops run, with its own card" },
   xai: KEY, mistral: KEY, cerebras: KEY, treg: KEY, groq: KEY, greenference: KEY, meta: KEY, deepseek: KEY, openai: KEY, openrouter: KEY,
-  openaiCompat: KEY, opencodeGo: KEY, live: KEY,
+  openaiCompat: KEY, opencodeGo: KEY,
   instances: OWN_ACTIONS,
   voiceInput: { notOnCard: "what listens on each device, chosen there" },
+  voice: { fields: {
+    callService: { label: "voice.use.calls", settingsPage: VOICE, shows: "text", whenUnset: null, emptyLabel: "voice.use.none" },
+    dictationService: { label: "voice.use.dictation", settingsPage: VOICE, shows: "text", whenUnset: null, emptyLabel: "voice.use.none" },
+    language: { label: "voice.use.language", settingsPage: VOICE, shows: "text", whenUnset: "auto", emptyLabel: "voice.use.automatic" },
+    readTypedReplies: NO_ROW,
+    idleMinutes: NO_ROW,
+    ownServerUrl: NO_ROW,
+    ownServerModel: NO_ROW,
+    sarvamKey: KEY, sonioxKey: KEY, ownServerKey: KEY,
+    elevenLabsUses: NO_ROW, elevenLabsTako: NO_ROW, elevenLabsOwn: NO_ROW,
+  } },
   mcpServers: OWN_ACTIONS,
   onboarding: { notOnCard: "how far the first run got" },
   defaultModelChosen: { notOnCard: "set by the server beside defaultModelSelection" },
@@ -213,7 +225,6 @@ export const SCREEN_SETTINGS = {
   "tako-show-run-card": NO_ROW,
   "tako-color-user-bubbles": NO_ROW,
   "tako-halloween-dress": NO_ROW,
-  "tako.callMode.v1": NO_ROW,
   "tako.sidebarDensity": SIDEBAR,
   "tako.sidebarCollapsedSections.v1": SIDEBAR,
   "tako.sidebarSectionOrder.v1": SIDEBAR,
@@ -259,13 +270,13 @@ export const INSTANT_EVENTS_SETTING = { label: "settings.instant.title", setting
 export const BOT_DEVICE_SETTING = { label: "deviceMenu.device", shows: "named" } as const satisfies AppSetting;
 
 type Labels<T> = T extends { label: infer Label extends string; shows: infer Shows }
-  ? Label | (T extends { emptyLabel: infer Empty extends string } ? Empty : never) | (T extends { settingsPage: infer Place extends string } ? Place : never) | (Shows extends string ? never : Extract<Shows[keyof Shows], string>)
+  ? Label | (T extends { inTitle: infer Title extends string } ? Title : never) | (T extends { emptyLabel: infer Empty extends string } ? Empty : never) | (T extends { settingsPage: infer Place extends string } ? Place : never) | (Shows extends string ? never : Extract<Shows[keyof Shows], string>)
   : T extends { notOnCard: string } ? never
     : T extends object ? { [Key in keyof T]: Labels<T[Key]> }[keyof T] : never;
 
 type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
   | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING;
-export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "settingsCard.everyChat";
+export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "settingsCard.everyChat" | "botPanel.useComputer.removed";
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
 
@@ -287,6 +298,6 @@ export function appSetting(id: string): AppSetting | undefined {
 }
 
 export const SETTING_LABELS: ReadonlySet<string> = new Set([
-  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer", "settingsCard.everyChat",
-  ...[...EVERY.values()].flatMap((entry) => ("label" in entry ? [entry.label, ...(entry.emptyLabel ? [entry.emptyLabel] : []), ...(entry.settingsPage ? [entry.settingsPage] : []), ...(typeof entry.shows === "object" ? Object.values(entry.shows) : [])] : [])),
+  "botPanel.sheet.on", "botPanel.sheet.off", "botPanel.none", "vpsLink.device.computer", "settingsCard.everyChat", "botPanel.useComputer.removed",
+  ...[...EVERY.values()].flatMap((entry) => ("label" in entry ? [entry.label, ...(entry.inTitle ? [entry.inTitle] : []), ...(entry.emptyLabel ? [entry.emptyLabel] : []), ...(entry.settingsPage ? [entry.settingsPage] : []), ...(typeof entry.shows === "object" ? Object.values(entry.shows) : [])] : [])),
 ]);

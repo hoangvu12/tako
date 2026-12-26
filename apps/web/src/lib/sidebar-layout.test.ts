@@ -3,9 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   botActivityAt,
   byRecentActivity,
+  collapsedSidebarSections,
   activeBotsFirst,
   BOTS_SECTION_ID,
   PINNED_SECTION_ID,
+  mainBotLeads,
   mergeSectionOrder,
   moveSection,
   orderedSidebarSections,
@@ -64,7 +66,6 @@ describe("sidebar virtual sections", () => {
   });
 
   it("lists every bucket in the order the bots arrive, never by name", () => {
-    // The server owns this order (PUT /api/bots/order); a reorder made on a phone must show up here unchanged.
     const parts = partitionSidebarBots([
       { id: "zed", name: "Zed", pinned: true },
       { id: "yak", name: "Yak", section: "Work" },
@@ -236,6 +237,24 @@ describe("Simple-mode section order", () => {
     expect(shown).toEqual([home, work, BOTS_SECTION_ID]);
     expect(moveSection(shown, BOTS_SECTION_ID, -1)).toEqual([home, BOTS_SECTION_ID, work]);
     expect(placeSection(shown, BOTS_SECTION_ID, home, "before")).toEqual([BOTS_SECTION_ID, home, work]);
+  });
+
+  it("keeps the pinned bots on top of the collapsed list, above groups the person re-ordered", () => {
+    const garden = userSectionId("Garden");
+    const created = [garden, home, work];
+    const moved = [home, work, garden];
+    const open = simpleOrderedSections(orderedSidebarSections(created, []), moved);
+    expect(open).toEqual(moved);
+    expect(collapsedSidebarSections([PINNED_SECTION_ID, ...created], [], moved)).toEqual([PINNED_SECTION_ID, ...open]);
+    expect(collapsedSidebarSections(created, [], moved)).toEqual(open);
+  });
+
+  it("puts a main bot outside every group under the pinned bots of the collapsed list, where the open list has it", () => {
+    const moved = [home, work];
+    const open = mainBotLeads(simpleOrderedSections(orderedSidebarSections([BOTS_SECTION_ID, work, home], []), moved), { belowPinned: false });
+    expect(open).toEqual([BOTS_SECTION_ID, home, work]);
+    const collapsed = mainBotLeads(collapsedSidebarSections([PINNED_SECTION_ID, BOTS_SECTION_ID, work, home], [], moved), { belowPinned: true });
+    expect(collapsed).toEqual([PINNED_SECTION_ID, ...open]);
   });
 
   it("slots a department added after a Simple move in beside its neighbours from the default", () => {

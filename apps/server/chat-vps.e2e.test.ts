@@ -1,5 +1,4 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +17,7 @@ const VPS_MODEL = { instanceId: "vpsFixture", model: "claude-sonnet-5" };
 let child: ChildProcess;
 let fixtureHome = "";
 let base = "";
-let stateFile = "";
+let stallFile = "";
 let dumpFile = "";
 let finishFile = "";
 let stderr = "";
@@ -26,7 +25,7 @@ let vpsStateFile = "";
 let askedLog = "";
 const readVpsState = (): { containers?: Record<string, string>; actions?: Array<{ action: string; ownerId: string }> } => JSON.parse(readFileSync(vpsStateFile, "utf8"));
 const vpsState = (state: ReturnType<typeof readVpsState> = {}) => writeFileAtomic(vpsStateFile, JSON.stringify(state));
-const vmState = (state: Record<string, unknown> = {}) => writeFileAtomic(stateFile, JSON.stringify(state));
+const stall = (thread?: string) => writeFileAtomic(stallFile, JSON.stringify({ thread }));
 const api = async (method: string, path: string, body?: unknown) => {
   const r = await fetch(base + path, { method, headers: { "content-type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -48,7 +47,6 @@ const dump = () => until(() => {
   if (!existsSync(dumpFile)) return null;
   try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; }
 }, Boolean);
-// The seeded Chief answers a failed run with a Problems to look at turn on this same engine, and that turn writes the dump.
 async function stepDownSeededChief() {
   const seeded = (await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.chiefOfStaff);
   if (seeded) await api("PATCH", `/api/bots/${seeded.id}`, { chiefOfStaff: false });
@@ -63,10 +61,10 @@ const askedFor = (ownerId: string) => until(() => existsSync(askedLog)
 
 beforeAll(async () => {
   fixtureHome = mkdtempSync(join(tmpdir(), "tako-chat-vps-"));
-  stateFile = join(fixtureHome, "vm.json");
+  stallFile = join(fixtureHome, "stall.json");
   dumpFile = join(fixtureHome, "dump.json");
   finishFile = join(fixtureHome, "finish");
-  vmState();
+  stall();
   vpsStateFile = join(fixtureHome, "vps.json");
   askedLog = join(fixtureHome, ".agent-desktop", "asked.jsonl");
   vpsState();
@@ -85,7 +83,7 @@ beforeAll(async () => {
   } }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
+  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/vps-hooks.mjs")).href,
     "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
@@ -93,7 +91,7 @@ beforeAll(async () => {
       HOME: fixtureHome, USERPROFILE: fixtureHome, TAKO_DATA_DIR: data,
       APPDATA: join(fixtureHome, "appdata"), LOCALAPPDATA: join(fixtureHome, "localappdata"),
       TEMP: fixtureHome, TMP: fixtureHome, TMPDIR: fixtureHome,
-      TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_VM_STATE: stateFile,
+      TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui, TAKO_TEST_STALL_STATE: stallFile,
       TAKO_TEST_VPS_STATE: vpsStateFile,
       TAKO_COMPUTER_CALL_WAIT_MS: String(CALL_WAIT_MS),
       TAKO_TEST_DESKTOP_COMPUTER_USE: "1",
@@ -108,47 +106,45 @@ beforeAll(async () => {
   await stepDownSeededChief();
 });
 afterAll(async () => {
-  if (stateFile) vmState();
+  if (stallFile) stall();
   if (finishFile) writeFileSync(finishFile, "finish");
   await waitForExit(child, { signal: "SIGTERM" });
   if (fixtureHome) await removeTempDir(fixtureHome);
 });
 describe("a bot's VPS computer on the real isolated server", () => {
   it("does not stall an admitted turn waiting for another turn's shared VPS computer", async () => {
-    const section = `Watchdog fixture ${randomUUID()}`;
     const bots: any[] = [];
     try {
-      vmState(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
-      // one desktop for the whole team, as the isolated fixture has no per-bot screens to give out
-      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } });
+      stall(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
+      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } });
       for (const name of ["Computer holder", "Computer waiter"]) {
-        const { bot } = await api("POST", "/api/bots", { name, section, modelSelection: VPS_MODEL });
+        const { bot } = await api("POST", "/api/bots", { name, modelSelection: VPS_MODEL });
+        await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
         bots.push(bot);
       }
-      const requestId = randomUUID();
-      await api("POST", "/api/team-computers", { requestId, name: "Wait watchdog fixture", acknowledgeCost: true });
-      await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true });
+      await api("POST", `/api/bots/${bots[0].id}/computer/provision`, {});
+      const { sharedComputer } = await api("GET", `/api/bots/${bots[1].id}/computer`);
       await api("POST", `/api/bots/${bots[0].id}/messages`, { text: "Hold the shared computer" });
       const holder = computer(await dump());
       expect(await looks(holder)).toBe(true);
       await api("POST", `/api/bots/${bots[1].id}/messages`, { text: "Wait for the shared computer" });
       const transcript = () => api("GET", `/api/threads/${bots[1].threadId}/messages?limit=50`);
       await until(transcript, value => JSON.stringify(value).includes("Waiting for"));
-      vmState({ stallThread: bots[1].threadId });
+      stall(bots[1].threadId);
       await new Promise(resolve => setTimeout(resolve, 400));
       expect(JSON.stringify(await transcript())).not.toContain("the turn was stopped");
       const state = await api("GET", "/api/bots?messages=0");
       expect(state.bots.find((bot: any) => bot.id === bots[1].id).busy).toBe(true);
-      vmState();
+      stall();
       writeFileSync(finishFile, "finish");
       await idle(bots[0].id); await idle(bots[1].id);
-      expect(readVpsState().actions).toEqual([{ action: "create", ownerId: `computer_${requestId}` }]);
+      expect(readVpsState().actions).toEqual([{ action: "create", ownerId: `computer_${sharedComputer.id}` }]);
       const settled = await transcript();
       expect(JSON.stringify(settled)).not.toContain("the turn was stopped");
       expect(JSON.stringify(settled)).toContain("reply to:");
       expect(await looks(holder)).toBe(false);
     } finally {
-      vmState();
+      stall();
       writeFileSync(finishFile, "finish");
       for (const bot of bots) {
         await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle(bot.id);
@@ -160,40 +156,33 @@ describe("a bot's VPS computer on the real isolated server", () => {
   });
 
   it.each(["wake", "removed", "missing-auto"])("chat selection starts or provisions an own VPS computer (%s) only after selecting it", async state => {
-    vmState(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
+    stall(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
     const { bot } = await api("POST", "/api/bots", { name: "Chat VPS selection", modelSelection: VPS_MODEL });
     try {
-      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps" } });
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: false });
+      await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
+      await api("PATCH", `/api/bots/${bot.id}`, { browser: false });
       vpsState({ containers: state === "missing-auto" ? {} : { [bot.id]: "stopped" } });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chromium on the VPS computer" });
       const before: any = await dump();
-      if (computer(before)) expect(await relayAnswers(computer(before))).toBe(true);
       const token = agentsEnv(before.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
       const options = await (await fetch(base + "/api/internal/computer/select", { headers: { authorization: `Bearer ${token}` } })).json() as any;
       expect(options.options.find((option: any) => option.surface === "cloud")).toMatchObject({ available: true, ready: false,
         canStart: state !== "missing-auto", canCreate: state === "missing-auto" });
       expect(readVpsState().actions ?? []).toEqual([]);
-      // removed after it was offered: the pick makes it again
       if (state === "removed") vpsState({ containers: {} });
       const result = await fetch(base + "/api/internal/computer/select", { method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: state === "missing-auto" ? "auto" : "cloud" }) });
-      expect(await result.json()).toMatchObject({ status: "pending", surface: "cloud" });
-      if (computer(before)) expect(await relayAnswers(computer(before))).toBe(false);
+      expect(await result.json()).toMatchObject({ status: "ready", surface: "cloud" });
       expect((await fetch(base + "/api/internal/computer/select", { headers: { authorization: `Bearer ${token}` } })).status).toBe(200);
-      // the pick starts it at once, while the turn ends, so the continuation finds it awake
       await until(() => readVpsState().actions ?? [], actions => actions.length > 0);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
-      rmSync(dumpFile, { force: true });
       rmSync(askedLog, { force: true });
-      writeFileSync(finishFile, "finish");
-      const continued: any = await dump();
-      expect(computer(continued), "the continuation is offered the VPS computer").toBeTruthy();
+      expect(await looks(computer(before)), "the same turn's tools act on the VPS computer").toBe(true);
       expect((await askedFor(bot.id))[0]).toMatchObject({ computer: ["fixture-vps", bot.id], tool: "desktop_list_windows" });
-      expect(continued.argv[continued.argv.indexOf("--model") + 1]).toBe(before.argv[before.argv.indexOf("--model") + 1]);
+      writeFileSync(finishFile, "finish");
       await idle(bot.id);
       expect(readVpsState().actions).toEqual([{ action: state === "wake" ? "start" : "create", ownerId: bot.id }]);
-      expect(await relayAnswers(computer(continued))).toBe(false);
+      expect(await relayAnswers(computer(before))).toBe(false);
       rmSync(dumpFile, { force: true });
       rmSync(askedLog, { force: true });
       await api("POST", `/api/bots/${bot.id}/messages`, { text: "Inspect the page on the same VPS computer" });

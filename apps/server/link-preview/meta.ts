@@ -1,3 +1,5 @@
+import type { LinkProduct } from "../../../packages/shared/link-preview.ts";
+
 // Reads what a page says about itself (Open Graph, Twitter cards, oEmbed, plain <title>/<meta>) as plain text.
 // Nothing here is ever rendered as markup: tags are stripped and entities decoded, then the client renders text.
 
@@ -9,9 +11,10 @@ export interface PageMeta {
   video: boolean;
   /** A JSON oEmbed endpoint the page links to, absolute. */
   oembed: string | null;
+  product: LinkProduct | null;
 }
 
-export const EMPTY_META: PageMeta = { title: null, description: null, siteName: null, image: null, video: false, oembed: null };
+export const EMPTY_META: PageMeta = { title: null, description: null, siteName: null, image: null, video: false, oembed: null, product: null };
 
 const TITLE_MAX = 300;
 const DESCRIPTION_MAX = 500;
@@ -54,7 +57,7 @@ export function cleanText(raw: unknown, max: number): string | null {
 
 /** An http(s) address resolved against the page, or null. */
 export function absoluteUrl(raw: string | null | undefined, base: URL): string | null {
-  const value = decodeEntities(String(raw ?? "").trim());
+  const value = String(raw ?? "").trim();
   if (!value || value.startsWith("data:")) return null;
   try {
     const url = new URL(value, base);
@@ -64,11 +67,73 @@ export function absoluteUrl(raw: string | null | undefined, base: URL): string |
   }
 }
 
-/** Markup that is never the page's own metadata: scripts, styles, comments, templates. */
-function withoutInertBlocks(html: string): string {
-  return html
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, " ")
-    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, " ");
+const decodeTerminatedEntities = (raw: string) => raw.replace(/&#?\w+;/g, (entity) => decodeEntities(entity));
+
+function attributeUrl(raw: string | null | undefined, base: URL): string | null {
+  return absoluteUrl(raw && decodeTerminatedEntities(raw), base);
+}
+
+const withoutComments = (html: string): string => html.replace(/<!--[\s\S]*?(?:-->|$)/g, " ");
+
+const withoutInertBlocks = (uncommented: string): string => uncommented.replace(/<(script|style|noscript|template|svg)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, " ");
+
+const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {});
+const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
+
+function amountOf(value: unknown): number | null {
+  const amount = typeof value === "number" ? value : typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value.trim()) ? Number(value) : NaN;
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+function priceOf(amount: unknown, currency: unknown): LinkProduct["price"] {
+  const read = amountOf(amount);
+  return read !== null && typeof currency === "string" && /^[a-z]{3}$/i.test(currency.trim()) ? { amount: read, currency: currency.trim().toUpperCase() } : null;
+}
+
+type PricedOffer = Pick<LinkProduct, "price" | "soldOut">;
+
+const NOT_FOR_SALE = /(?:OutOfStock|SoldOut|Discontinued)$/i;
+
+function pricedOffers(offers: unknown): PricedOffer[] {
+  return list(offers).map(record).flatMap((offer) => {
+    const price = [offer, ...list(offer.priceSpecification).map(record)]
+      .map((one) => priceOf(one.price ?? one.lowPrice, one.priceCurrency ?? offer.priceCurrency))
+      .find(Boolean);
+    return price ? [{ price, soldOut: typeof offer.availability === "string" && NOT_FOR_SALE.test(offer.availability.trim()) }] : [];
+  });
+}
+
+function ratingOf(value: unknown): LinkProduct["rating"] {
+  const rating = record(value);
+  const score = amountOf(rating.ratingValue);
+  const best = amountOf(rating.bestRating) ?? 5;
+  if (score === null || best <= 0 || score > best) return null;
+  const count = amountOf(rating.reviewCount ?? rating.ratingCount);
+  return { value: Math.round((score / best) * 50) / 10, count: count !== null && Number.isInteger(count) ? count : null };
+}
+
+const isProduct = (node: Record<string, unknown>) => list(node["@type"]).some((type) => type === "Product" || type === "ProductGroup");
+
+function productInJsonLd(uncommented: string, base: URL): LinkProduct | null {
+  for (const [, body] of uncommented.matchAll(/<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json\b[^>]*>([\s\S]*?)<\/script\s*>/gi)) {
+    let data: unknown;
+    try {
+      data = JSON.parse(body!);
+    } catch {
+      continue;
+    }
+    const product = list(data).flatMap((node) => [node, ...list(record(node)["@graph"])]).map(record).find(isProduct);
+    if (!product) continue;
+    const offers = [product, ...list(product.hasVariant).map(record)].flatMap((one) => pricedOffers(one.offers));
+    const photo = absoluteUrl(list(product.image).map((image) => (typeof image === "string" ? image : record(image).url)).find((url) => typeof url === "string") as string | undefined, base);
+    return {
+      name: cleanText(product.name, TITLE_MAX),
+      photo: photo?.startsWith("https:") ? photo : null,
+      ...(offers.find(({ soldOut }) => !soldOut) ?? offers[0] ?? { price: null, soldOut: false }),
+      rating: ratingOf(product.aggregateRating),
+    };
+  }
+  return null;
 }
 
 export function tagAttributes(tag: string): Map<string, string> {
@@ -93,7 +158,8 @@ export function declaredCharset(head: string): string | null {
 }
 
 export function parsePageMeta(html: string, page: URL): PageMeta {
-  const doc = withoutInertBlocks(html);
+  const uncommented = withoutComments(html);
+  const doc = withoutInertBlocks(uncommented);
   const meta = new Map<string, string>();
   const put = (key: string, value: string) => { if (!meta.has(key) && value.trim()) meta.set(key, value); };
   const images: Array<{ url: string; width: number | null; height: number | null }> = [];
@@ -104,21 +170,21 @@ export function parsePageMeta(html: string, page: URL): PageMeta {
     const attrs = tagAttributes(tag);
     const kind = tag.slice(1, 5).toLowerCase();
     if (kind === "base") {
-      const href = absoluteUrl(attrs.get("href"), page);
+      const href = attributeUrl(attrs.get("href"), page);
       if (href) canonicalBase = new URL(href);
       continue;
     }
     if (kind === "link") {
       const rel = (attrs.get("rel") ?? "").toLowerCase();
       const type = (attrs.get("type") ?? "").toLowerCase();
-      if (!oembed && /\balternate\b/.test(rel) && type === "application/json+oembed") oembed = absoluteUrl(attrs.get("href"), canonicalBase);
+      if (!oembed && /\balternate\b/.test(rel) && type === "application/json+oembed") oembed = attributeUrl(attrs.get("href"), canonicalBase);
       continue;
     }
     const key = (attrs.get("property") ?? attrs.get("name") ?? attrs.get("itemprop") ?? "").trim().toLowerCase();
     const content = attrs.get("content");
     if (!key || content === undefined) continue;
     if (key === "og:image" || key === "og:image:url" || key === "og:image:secure_url" || key === "twitter:image" || key === "twitter:image:src" || key === "image") {
-      const url = absoluteUrl(content, canonicalBase);
+      const url = attributeUrl(content, canonicalBase);
       if (url && !images.some((image) => image.url === url)) images.push({ url, width: null, height: null });
       continue;
     }
@@ -139,7 +205,9 @@ export function parsePageMeta(html: string, page: URL): PageMeta {
   const card = (meta.get("twitter:card") ?? "").toLowerCase();
   const video = type.startsWith("video") || card === "player"
     || ["og:video", "og:video:url", "og:video:secure_url", "twitter:player"].some((key) => meta.has(key));
-  return { title, description, siteName, image: images[0] ?? null, video, oembed };
+  const taggedPrice = priceOf(meta.get("product:price:amount") ?? meta.get("og:price:amount") ?? meta.get("price"), meta.get("product:price:currency") ?? meta.get("og:price:currency") ?? meta.get("pricecurrency"));
+  const product = productInJsonLd(uncommented, canonicalBase) ?? (taggedPrice && { name: title, photo: null, price: taggedPrice, rating: null, soldOut: /out\s*of\s*stock|sold\s*out|discontinued|^oos$/i.test(meta.get("product:availability") ?? meta.get("og:availability") ?? "") });
+  return { title, description, siteName, image: images[0] ?? null, video, oembed, product };
 }
 
 /** An oEmbed JSON answer; its `html` is never used. */
@@ -158,6 +226,7 @@ export function parseOembed(raw: unknown, base: URL): PageMeta {
     image: imageUrl ? { url: imageUrl, width, height } : null,
     video: data.type === "video",
     oembed: null,
+    product: null,
   };
 }
 
@@ -170,6 +239,7 @@ export function mergeMeta(first: PageMeta, second: PageMeta): PageMeta {
     image: first.image ?? second.image,
     video: first.video || second.video,
     oembed: first.oembed ?? second.oembed,
+    product: first.product ?? second.product,
   };
 }
 
@@ -184,11 +254,33 @@ const TITLE_SUFFIXES: ReadonlyArray<readonly [host: RegExp, suffix: RegExp]> = [
   [/(^|\.)reddit\.com$/, /\s+:\s+r\/\w+$/],
 ];
 
-/** The site's name in its own title is already on the card's footer. */
-export function tidyTitle(title: string | null, host: string): string | null {
+const LANGUAGES = new Set(["english", "deutsch", "español", "français", "português", "italiano", "nederlands", "polski", "svenska", "türkçe", "русский", "日本語", "中文", "한국어"]);
+
+const lettersOf = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+function siteWordOfHost(host: string): string {
+  const labels = host.split(".");
+  const beforeEnding = labels.at(-2) ?? host;
+  const endingHasTwoParts = labels.length > 2 && beforeEnding.length <= 3;
+  return endingHasTwoParts ? labels.at(-3)! : beforeEnding;
+}
+
+export function tidyTitle(title: string | null, host: string, siteName: string | null = null): string | null {
   if (!title) return title;
   const rule = TITLE_SUFFIXES.find(([pattern]) => pattern.test(host));
-  return rule ? title.replace(rule[1], "") || title : title;
+  const named = rule ? title.replace(rule[1], "") || title : title;
+  const site = lettersOf(siteName ?? ""), word = siteWordOfHost(host);
+  const repeatsSiteOrLanguage = (part: string) => {
+    const letters = lettersOf(part);
+    return letters === site || (word.length > 2 && letters.includes(word)) || LANGUAGES.has(part.toLowerCase());
+  };
+  const parts = named.split(/(\s+[-–—|]\s+)/);
+  let from = 0, to = parts.length;
+  while (to - from > 1 && repeatsSiteOrLanguage(parts[to - 1]!)) to -= 2;
+  while (to - from > 1 && repeatsSiteOrLanguage(parts[from]!)) from += 2;
+  const said = parts.slice(from, to).join("");
+  const hasSeveralWords = /\s/.test(said);
+  return hasSeveralWords ? said : named;
 }
 
 export const LIMITS = { TITLE_MAX, DESCRIPTION_MAX, SITE_MAX } as const;

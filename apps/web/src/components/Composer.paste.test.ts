@@ -5,33 +5,25 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot } from "@/state/store";
 import { restoreComposerDraft } from "@/lib/drafts";
-import { resetNotesArrivalForTests } from "@/lib/notes-arrival";
+import { notesArrival, resetNotesArrivalForTests } from "@/lib/notes-arrival";
 import type { Attachment } from "@/lib/composer-attachments";
 import { setLocale } from "@/lib/i18n";
 
 const fixture = vi.hoisted(() => ({
-  agentsMcp: true,
   dispatch: vi.fn(),
-  call: null as Record<string, unknown> | null,
-  liveCall: null as unknown,
-  config: undefined as unknown,
   api: vi.fn(async () => ({})),
 }));
 const ENGINE = "claude-3f0c2b1e-9d1a-4c55-8a51-0a3a6f1e2b7c";
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({
-    state: { ...original.initialState, selectedId: "atlas", config: fixture.config ?? original.initialState.config, bots: [bot, { ...peer, defaultBot: {} }], liveCall: fixture.liveCall, instances: [{
-      instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", capabilities: { agentsMcp: fixture.agentsMcp },
+    state: { ...original.initialState, selectedId: "atlas", bots: [bot, { ...peer, defaultBot: {} }], instances: [{
+      instanceId: ENGINE, driverKind: "claudeAgent", displayName: "Claude", capabilities: { agentsMcp: true },
     }] },
     dispatch: fixture.dispatch,
   }), api: fixture.api };
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
-vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
-  fixture.call = props;
-  return null;
-} }));
 
 import { Composer } from "./Composer";
 
@@ -64,6 +56,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+const NOTES = "---\nformat: tako-notes\nversion: 3\nfrom: ChatGPT\n---\n\n# Memories\n- Likes tea\n\nEND OF TAKO NOTES\n";
 const LONG = Array.from({ length: 40 }, (_, i) => `line ${i + 1} of the build log`).join("\n");
 const files: Attachment[] = ["one.pdf", "two.csv", "three.md"].map((name, i) => ({ kind: "file", id: `f${i}`, path: `/u/${name}`, name, size: 10 }));
 
@@ -228,5 +221,25 @@ describe("an attachment row wider than the composer", () => {
     expect([row.hasAttribute("data-edge-start"), row.hasAttribute("data-edge-end")]).toEqual([true, true]);
     scrollTo(400);
     expect([row.hasAttribute("data-edge-start"), row.hasAttribute("data-edge-end")]).toEqual([true, false]);
+  });
+});
+
+describe("notes pasted into a chat", () => {
+  it("never say anything inside the message box: the card above says they came, and the box stays empty", async () => {
+    flushSync(() => root.render(createElement(Composer, { bot })));
+    const box = container.querySelector("textarea")!;
+    const pasted = paste(NOTES);
+    await settle();
+    expect(pasted.defaultPrevented, "the notes are taken, never typed or sent").toBe(true);
+    expect(box.value).toBe("");
+    expect(notesArrival()).toMatchObject({ via: "paste", botId: "atlas" });
+    const card = container.querySelector("[data-notes-arrived]");
+    expect(card?.textContent).toBe("Got your pasted notes. Bringing everything in…");
+    expect(card?.contains(box), "the card sits above the message box, not in it").toBe(false);
+    const rest = (container.textContent ?? "").replace(card?.textContent ?? "", "");
+    expect(rest, "no import words inside the message box").not.toMatch(/bringing|brought|notes/i);
+    expect([...container.querySelectorAll("[role=status]")].filter((node) => node !== card && node.textContent), "no status line in the box").toEqual([]);
+    expect(fixture.api).toHaveBeenCalledWith("/api/bots/atlas/import-note", expect.objectContaining({ body: JSON.stringify({ from: ["ChatGPT"], start: true }) }));
+    expect(fixture.api).not.toHaveBeenCalledWith("/api/bots/juniper/import-note", expect.anything());
   });
 });

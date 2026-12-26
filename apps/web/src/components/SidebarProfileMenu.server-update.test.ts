@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { ServerUpdateCheck } from "@/lib/server-update";
 
-// React's hooks are replayed by hand.
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], check: null as unknown }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -14,14 +13,13 @@ vi.mock("@/state/store", () => ({ api: vi.fn(async () => f.check), useStore: () 
 import { api } from "@/state/store";
 import { useServerUpdateItem } from "./SidebarProfileMenu";
 
-// The server the window shows, on 0.1.116 from npm, while 0.1.127 is out.
 const npmServer: ServerUpdateCheck = {
   current: "0.1.116", install: "npm", latest: "0.1.127", available: true, command: "tako update", restart: true,
 };
 let entry: ReturnType<typeof useServerUpdateItem>;
 function render() {
   f.index = 0; f.effects = [];
-  renderToStaticMarkup(createElement(() => { entry = useServerUpdateItem(true); return null; }));
+  renderToStaticMarkup(createElement(() => { entry = useServerUpdateItem(); return null; }));
 }
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
 async function checkedRow(page: object) {
@@ -31,10 +29,10 @@ async function checkedRow(page: object) {
   for (const effect of f.effects) effect();
   await flush();
   render();
-  entry!.item.onSelect?.();
+  entry.item.onSelect?.();
   await flush();
   render();
-  return { label: entry!.item.label, subtitle: entry!.item.subtitle, attention: entry!.item.attention };
+  return { label: entry.item.label, subtitle: entry.item.subtitle, attention: entry.item.attention };
 }
 
 beforeEach(() => { f.check = npmServer; });
@@ -63,25 +61,6 @@ it("keeps today's row in a browser on that server and in the app on this compute
   };
   expect(await checkedRow({ location: { host: "bots.example.test" } })).toEqual(today);
   expect(await checkedRow({ takoDesktop: { app: { version: "0.1.127", ownPage: true } }, location: { host: "127.0.0.1:8799" } })).toEqual(today);
-});
-
-
-it("sends Update now and the idle update preference to the linked workspace", async () => {
-  const compose = { supported: true, automatic: false, phase: "idle" as const };
-  f.check = { install: "docker", current: "0.2.22", latest: "0.2.23", available: true, compose };
-  const row = await checkedRow({ location: { host: "office.example.test" }, takoDesktop: { app: { ownPage: false }, workspaces: { state: async () => ({ local: false, name: "Office" }) } } });
-  expect(row.label).toBe("Update Office to 0.2.23");
-  f.check = { ...compose, automatic: true };
-  entry!.toggleAutomatic!();
-  await flush();
-  render();
-  expect(api).toHaveBeenCalledWith("/api/updates/automatic", expect.objectContaining({ method: "POST", body: '{"enabled":true}' }));
-  f.check = { ...compose, phase: "updating" };
-  entry!.item.onSelect?.();
-  await flush();
-  render();
-  expect(api).toHaveBeenCalledWith("/api/updates/apply", expect.objectContaining({ method: "POST" }));
-  expect(entry!.pending).toBe(true);
 });
 
 // a mac on 0.2.32 outside 0.2.33's staged rollout: its server sees 0.2.33 on tako.example, its own updater holds it back

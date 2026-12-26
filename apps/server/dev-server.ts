@@ -1,26 +1,21 @@
-// `pnpm dev:server`: the harness from a source checkout, whose UI reaches it through Vite's dev proxy in a browser on
-// this machine. TAKO_DEV_TRUST_LOCAL_BROWSER=0 tries the sign-in a self-hosted server asks a browser for.
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 process.env.TAKO_DEV_TRUST_LOCAL_BROWSER ??= "1";
-// one-click sign-ins to Tako's own OAuth apps, with the clients a release would bake in (names only in the log)
 const { loadDevNativeClients } = await import("./dev-native-clients.ts");
 const nativeClients = loadDevNativeClients();
 if (nativeClients) console.log(`[dev] ${nativeClients} own OAuth client values read from the secrets file`);
-await import("./index.ts");
-
 const parentPort = (process as NodeJS.Process & { parentPort?: { on(event: "message", listener: (event: { data?: { type?: unknown; token?: unknown } }) => void): void } }).parentPort;
-// under `pnpm dev:app` only the desktop window may change things; the seeding child below is handed its capability
 const desktopManaged = process.env.TAKO_DESKTOP_PARENT === "1";
 let ownerToken: string | null = null;
 parentPort?.on("message", ({ data }) => {
   if (data?.type === "tako:desktop-mutation-token" && typeof data.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(data.token)) ownerToken = data.token;
 });
+await import("./index.ts");
+
 // in a utility child execPath is Electron, which runs a script only as node
 const nodeEnv = process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env;
 
-// a fresh checkout starts with test bots to work with, once per workspace; TAKO_NO_TEST_BOTS=1 skips it
 if (process.env.TAKO_NO_TEST_BOTS !== "1") {
   const url = `http://127.0.0.1:${Number(process.env.TAKO_PORT || 8799)}`;
   const script = fileURLToPath(new URL("../../scripts/demo/test-bots.mjs", import.meta.url));

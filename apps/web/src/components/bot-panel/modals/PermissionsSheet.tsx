@@ -12,7 +12,6 @@ import { allowedName } from "@/lib/settings-change";
 import { SETTINGS_ALLOW_KEY } from "../../../../../../packages/shared/settings-change";
 import type { useBotSettingsDerived } from "../../bot-settings/useBotSettingsDerived";
 import { CommandAllowlistDialog } from "../../CommandAllowlistDialog";
-import { LocalComputerAutoWarning } from "../../LocalComputerAutoWarning";
 import { Card, FormDialog, FormField, NavRow, NoteRow, rowCls, SelectRow, SwitchRow, useSubPage } from "../../ListRows";
 import { RowIconButton, textFieldCls } from "../../ui/GrokDialog";
 
@@ -23,7 +22,6 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
   const { state, dispatch } = useStore();
   const sub = useSubPage();
   const ownerOrAdmin = useOwnerOrAdmin();
-  const [localAutoWarning, setLocalAutoWarning] = useState<string | null>(null);
   const [allowlistOpen, setAllowlistOpen] = useState(false);
   const driverKind = engine?.driverKind ?? "";
   const approvalOptions = approvalModeOptionsFor(driverKind, trustedModesAvailable);
@@ -33,7 +31,6 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
   const setApprovalMode = (mode: ApprovalMode) => {
     if (mode === approvalMode) return;
     if (mode === "full") applyFullEverywhere();
-    else if (mode === "auto" && bot.computer === "local") setLocalAutoWarning(bot.id);
     else patch({ approvalMode: mode });
   };
   const peerNames = Array.isArray(bot.peers) ? bot.peers.flatMap((id) => state.bots.find((other) => other.id === id && !other.hidden)?.name ?? []) : null;
@@ -108,15 +105,6 @@ export function PermissionsSheet({ bot, derived }: { bot: Bot; derived: Derived 
       <Sending key={bot.id} bot={bot} fullAccess={approvalMode === "full"} onChange={(outbound) => patch({ outbound })} onReviewEmail={(emailReview) => patch({ emailReview })} />
 
       {allowlistOpen && <CommandAllowlistDialog key={`command-allowlist:${bot.id}`} botId={bot.id} botName={bot.name} onClose={() => setAllowlistOpen(false)} />}
-      <LocalComputerAutoWarning
-        open={localAutoWarning !== null}
-        onCancel={() => setLocalAutoWarning(null)}
-        onConfirm={() => {
-          const target = localAutoWarning;
-          setLocalAutoWarning(null);
-          if (target) dispatch({ type: "updateBot", botId: target, patch: { approvalMode: "auto", acknowledgeLocalAuto: true } });
-        }}
-      />
     </>
   );
 }
@@ -196,23 +184,6 @@ function DailyCapDialog({ cap, onSave, onClose }: { cap: number; onSave: (cap: n
       canSave={valid && parsed !== cap}
       onSave={() => onSave(parsed)}
       onClose={onClose}
-      nativeForm={{
-        fields: [{
-          id: "cap",
-          label: t("botPanel.sheet.perDay"),
-          value: String(cap),
-          kind: "number",
-          integer: true,
-          min: 1,
-          max: 1000,
-          required: true,
-          autoFocus: true,
-        }],
-        onSaved: (values) => {
-          const next = Number((values.cap ?? "").trim());
-          if (Number.isInteger(next) && next >= 1 && next <= 1000 && next !== cap) onSave(next);
-        },
-      }}
     >
       <FormField label={t("botPanel.sheet.perDay")}>
         <input

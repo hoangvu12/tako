@@ -2,12 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { DesignNode } from "../../packages/shared/design/design.ts";
-import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
+import { CANVAS, canvasView, CARD, CLOSE, COMPOSER, openDesignsApp, SCREEN_H, SCREEN_W, SURFACE, TODAY_TO_TRIP, type DesignsApp } from "./designs-app.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping picks on the Canvas: set TAKO_UI_E2E=1 to run them in an isolated browser");
 
-const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 const SCREEN_LEFT = { today: 0, trip: TODAY_TO_TRIP, packing: 2 * TODAY_TO_TRIP };
 const FRIDAY = { x: 125, y: 440 }, SATURDAY = { x: 130, y: 506 };
 const PHOTO = { x: 195, y: 250 }, TILE = { x: 60, y: 440 };
@@ -32,10 +31,7 @@ describe.skipIf(!enabled)("picking on the Canvas", () => {
     await app.until(`document.querySelector('${CANVAS} [data-canvas-screen]')`, "the Design on the Canvas");
     await app.settled();
   };
-  const view = async () => {
-    const today = await app.box("[data-canvas-screen=today]"), trip = await app.box("[data-canvas-screen=trip]");
-    return { x: today.x, y: today.y + today.height, zoom: (trip.x - today.x) / TODAY_TO_TRIP };
-  };
+  const view = () => canvasView(app);
   const on = async (screen: keyof typeof SCREEN_LEFT, at: { x: number; y: number }) => {
     const { x, y, zoom } = await view();
     return { x: x + (SCREEN_LEFT[screen] + at.x) * zoom, y: y + at.y * zoom };

@@ -1,7 +1,6 @@
-// Run with Node: node scripts/verify-startup-tray.mjs
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -58,11 +57,9 @@ if (!process.versions.electron) {
     await splash.ready;
     record("splash shown");
     await delay(150);
-    mkdirSync(output, { recursive: true });
     writeFileSync(join(output, "startup-screen.png"), (await active.webContents.capturePage()).toPNG());
     assert.equal(await active.webContents.executeJavaScript("document.querySelector('.brand').textContent"), "Tako");
     assert.equal(await active.webContents.executeJavaScript("typeof process"), "undefined");
-    // Exercise the actual renderer close button.
     await active.webContents.executeJavaScript("document.querySelector('button').click()");
     record("clicked close");
     await delay(100);
@@ -87,7 +84,6 @@ if (!process.versions.electron) {
     for (let i = 0; i < 50 && !win.isVisible(); i++) await delay(20);
     assert.equal(win.isVisible(), true);
     assert.equal(tray.isHidden(), false);
-    // Select the real native MenuItem without manipulating the operator's tray.
     trayMenu.items[2].click();
     assert.equal(quitting, true);
     tray.destroy(); win.destroy();

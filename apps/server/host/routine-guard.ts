@@ -1,23 +1,16 @@
-// Keeps routines from spending on work that cannot pay off: a weekly cap holds a bot's or routine's unattended runs back
-// with one notice, three runs failing the same way pause the routine with one alert, and a run whose input has not
-// arrived ("Not yet") is checked again with backoff before its next scheduled time instead of reported as failed.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { RoutinePause } from "../../../packages/shared/routines.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { endsOnReport, watchExpired, WATCH_MAX_DAYS } from "../routine-bot-guard.ts";
-import { outcomesNewestFirst } from "../routine-outcomes.ts";
+import { outcomesNewestFirst, type RunHold } from "../routine-outcomes.ts";
 import type { Routine, RoutineRun } from "../routines.ts";
 import { serverLine } from "../server-lines.ts";
 import type { CapHit, SpikeHit } from "../spend.ts";
-import { hostTimeZone } from "../turn-clock.ts";
-import { lineWithoutWhy, translatedLine, type AppLine } from "./app-line.ts";
+import { translatedLine, type AppLine } from "./app-line.ts";
 
 export const FATIGUE_RUNS = 3;
-/** Minutes before each recheck of a run whose input has not arrived; after the last, the regular schedule takes over. */
-export const RECHECK_MINUTES = [15, 30, 60, 120, 240] as const;
-const NOT_YET = /^\s*\**\s*not yet\b/i;
 
 export const DRY_RUN_REFUSAL = "This is a test run: nothing leaves this computer, so this was not sent or done. " +
   "Write exactly what you would send or do in your reply as a draft instead, then carry on.";
@@ -28,14 +21,12 @@ export interface RoutineGuardDeps {
   routine(id: string): Routine | undefined;
   runs(): RoutineRun[];
   pause(id: string): void;
-  /** Moves a routine's next run earlier; a time after its next scheduled one changes nothing. */
-  recheck(id: string, at: number): void;
   /** One notice the person sees: a line in the chat (the bot's main one by default) and, unless quiet, a notification. */
   tell(botId: string, threadId: string | undefined, line: string | AppLine, quiet?: boolean): void;
   language(threadId: string | undefined): string | undefined;
   spendOver(botId: string, routineId: string): CapHit | null;
   /** Why no run may start while the account's weekly allowance is used up (apps/server/allowance.ts), or null. */
-  allowanceHeld?(run: RoutineRun, language: string | undefined): string | null;
+  allowanceHeld?(run: RoutineRun, language: string | undefined): RunHold | null;
   /** The connected apps (by slug) a finished run found signed out. */
   signedOut?(run: RoutineRun): string[];
   /** One card in the routine's chat that reconnects the app; connecting it calls `reconnected(RECONNECT_KEY + id)`. */
@@ -44,18 +35,6 @@ export interface RoutineGuardDeps {
 }
 
 export const RECONNECT_KEY = "routine-auth:";
-
-export const isNotYet = (output: string | undefined): boolean => Boolean(output && NOT_YET.test(output));
-
-
-function clock(at: number, language: string | undefined): string {
-  const options = { hour: "numeric", minute: "2-digit", timeZone: hostTimeZone() } as const;
-  try {
-    return new Date(at).toLocaleTimeString(language ?? "en-US", options);
-  } catch {
-    return new Date(at).toLocaleTimeString("en-US", options);
-  }
-}
 
 /** The three newest outcomes failed with the same words, none of them a test run. */
 export function failedAlike(runs: readonly RoutineRun[], routineId: string): string | null {
@@ -75,7 +54,6 @@ export function signedOutAlike(runs: readonly RoutineRun[], routineId: string, s
 export function createRoutineGuard(deps: RoutineGuardDeps) {
   const now = deps.now ?? Date.now;
   const file = join(deps.dataDir, "routine-pauses.json");
-  const rechecks = new Map<string, number>();
   const seen = new Set<string>();
   let pauses: Record<string, RoutinePause> = load();
 
@@ -127,7 +105,7 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
 
   return {
     /** Why a run may not start now, or null. Past a cap, a run someone started, or a test, still may. */
-    held(run: RoutineRun): string | null {
+    held(run: RoutineRun): RunHold | string | null {
       // a used-up allowance holds every new run, a person's included: they wait for the reset or a top-up
       const waiting = deps.allowanceHeld?.(run, deps.language(run.resultsThreadId ?? run.sourceThreadId));
       if (waiting) return waiting;
@@ -136,12 +114,12 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       if (watch?.enabled && watchExpired(watch, now())) {
         deps.pause(watch.id);
         const thread = resultsThread(watch);
-        deps.tell(watch.botId, thread, translatedLine({ kind: "routine", state: "done", name: watch.name }, deps.language(thread), "server.routine.watchExpired", { routine: watch.name, days: WATCH_MAX_DAYS }));
+        deps.tell(watch.botId, thread, translatedLine({ kind: "routine", state: "done", name: watch.name }, deps.language(thread), "server.routine.watchOver", { routine: watch.name, days: WATCH_MAX_DAYS }));
         return `Not started: this watch ended after ${WATCH_MAX_DAYS} days`;
       }
       const hit = deps.spendOver(run.botId, run.routineId);
       if (!hit) return null;
-      const routine = deps.routine(run.routineId);
+      const routine = deps.routine(hit.id);
       if (hit.kind === "routine" && routine) pause(routine, { by: "cap", capUsd: hit.capUsd, at: now() });
       return `Not started: ${hit.kind === "routine" ? "this routine" : "its bot"} reached its weekly cap`;
     },
@@ -179,31 +157,12 @@ export function createRoutineGuard(deps: RoutineGuardDeps) {
       deps.tell(routine.botId, thread, translatedLine({ kind: "routine", state: "paused", name: routine.name }, deps.language(thread), "server.routine.fatigue", { routine: routine.name, count: FATIGUE_RUNS, error: error.slice(0, 300) }));
     },
 
-    /** A finished run whose input had not arrived is checked again before its next scheduled time, with backoff. */
     changed(run: RoutineRun): void {
-      if (run.status === "completed" && !run.dryRun && run.report?.state === "posted" && !isNotYet(run.output)) endWatch(run);
+      if (run.status === "completed" && !run.dryRun && run.report?.state === "posted") endWatch(run);
       if (run.status !== "completed" || run.dryRun || seen.has(run.id)) return;
       seen.add(run.id);
       if (seen.size > 2_000) seen.delete(seen.values().next().value!);
-      if (signedOutPause(run)) return;
-      const routine = deps.routine(run.routineId);
-      if (!routine?.enabled || routine.checks || run.triggerSource === "webhook") return;
-      if (!isNotYet(run.output)) {
-        rechecks.delete(routine.id);
-        return;
-      }
-      const tries = rechecks.get(routine.id) ?? 0;
-      const minutes = RECHECK_MINUTES[tries];
-      if (minutes === undefined) {
-        rechecks.delete(routine.id);
-        return;
-      }
-      const at = now() + minutes * 60_000;
-      if (routine.nextRunAt !== null && routine.nextRunAt <= at) return;
-      rechecks.set(routine.id, tries + 1);
-      deps.recheck(routine.id, at);
-      const language = deps.language(run.threadId);
-      deps.tell(routine.botId, run.threadId, lineWithoutWhy({ kind: "routine", state: "checking-again", name: routine.name, at }, language, "server.routine.recheck", { time: clock(at, language) }), true);
+      signedOutPause(run);
     },
 
     /** Why Tako paused it, on the routine a client reads; nothing once it is back on. */

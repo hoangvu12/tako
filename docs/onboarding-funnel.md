@@ -2,7 +2,7 @@
 
 What a brand-new person meets in the desktop app, where they hesitate, and how the run was reshaped (November 2026). The
 code lives in `apps/web/src/components/onboarding/` (`WelcomeFlow.tsx` orders it, `funnel.ts` decides the steps). The end-to-end
-check is `scripts/smoke/flows/onboarding.mjs --path mac|cloud|server`.
+check is `scripts/smoke/flows/onboarding.mjs`.
 
 ## The job
 
@@ -17,8 +17,7 @@ sign-ins were cancelled. The desktop first run is now up to four screens before 
 account, place, AI, bring, phone, permissions; for a while it was two, with the account asked later in the chat, which
 read as a missing step: "shouldnt it be sign in after the get started??", 2026-11-26):
 
-1. **Hello** ("Wah! Meet Tako", Get started). The free model downloads at the server's start (`TAKO_PREINSTALL_FREE_BACKUP`)
-   and, once ready, gets one test message while the hello shows (`free-warmup.ts`), so its first answer is warm.
+1. **Hello** ("Wah! Meet Tako", Get started).
 2. **Sign in** (`AccountStep.tsx`, "Sign in to Tako"): Google or Apple in the browser, or an emailed code, with the
    terms line under it (signing in is the consent; usage events wait for it, see below). Gone for someone already signed
    in (an account handed over from the website, or one from before), read again while the hello shows. Where the
@@ -41,9 +40,9 @@ read as a missing step: "shouldnt it be sign in after the get started??", 2026-1
    connect, and opens every other provider otherwise. (The 5-card shots of the first version came from the fake-engine
    verification server, which only lists the engines it fakes; a real install showed all eight.) Every AI already signed
    in here is connected the moment the step opens and leads the grid with a soft green fill (`foundFirst`). **Continue**
-   is ready as soon as anything is connected; with nothing connected it goes on with the free model and a quiet line
-   says "Your bots use the free model until you connect one." While the free model downloads Continue waits; with no
-   free model coming, **Set up later** goes on.
+   is ready as soon as anything is connected; with nothing connected it goes on with the free model of an
+   OpenCode the person installed, and a quiet line says "Your bots use the free model until you connect one."; without
+   one, **Set up later** goes on.
 
 4. **Bring your skills** (`SkillsStep.tsx`), shown only when the AI apps on this computer have skills the app's list
    does not. They are looked up while the hello shows, and the step before waits for that look. With 13 or more: a search,

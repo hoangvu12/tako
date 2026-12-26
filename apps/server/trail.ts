@@ -1,5 +1,5 @@
 // The server's side of the debug trail (apps/desktop/trail.mjs): the same JSON lines, in trail-server.jsonl in the desktop
-// app's logs folder when the app started this server, else in <data dir>/logs (a VPS, a Cloud home). A request that
+// app's logs folder when the app started this server, else in <data dir>/logs (a VPS). A request that
 // carries x-tako-trail names every event it causes with that id (cid), so one action reads the same on both machines.
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -10,11 +10,7 @@ export { trail, trailError };
 
 const scope = new AsyncLocalStorage<{ cid: string }>();
 
-let started = false;
-/** once, at startup; `src` is "server" on a computer or VPS and "cloud" on a Cloud home */
 export function startServerTrail({ dataDir, src, env = process.env }: { dataDir: string; src: string; env?: NodeJS.ProcessEnv }): void {
-  if (started) return;
-  started = true;
   try {
     const dir = env.TAKO_TRAIL_DIR || env.TAKO_LOG_DIR || join(dataDir, "logs");
     const cap = Number(env.TAKO_TRAIL_CAP) > 0 ? Number(env.TAKO_TRAIL_CAP) : TRAIL_CAP_BYTES.packaged / 2;
@@ -25,7 +21,6 @@ export function startServerTrail({ dataDir, src, env = process.env }: { dataDir:
   } catch { /* the server runs without a trail rather than not at all */ }
 }
 
-/** the trail id a request carries, when it is a well-formed one */
 export function requestTrailId(req: IncomingMessage): string | undefined {
   const value = req.headers[TRAIL_HEADER];
   return validTrailId(value) ? value : undefined;
@@ -48,7 +43,6 @@ export function withRequestTrail<T>(req: IncomingMessage, res: ServerResponse, h
   return cid ? scope.run({ cid }, handle) : handle();
 }
 
-/** the trail id of the request this code runs for, if it named one */
 export function currentTrailId(): string | undefined {
   return scope.getStore()?.cid;
 }

@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+import { appendFileSync, existsSync } from "node:fs";
+import { createInterface } from "node:readline";
+if (process.argv.includes("--version")) {
+  console.log("1.4.9");
+  process.exit(0);
+}
+const log = (entry) => appendFileSync(process.env.FAKE_MUSE_LOG, JSON.stringify(entry) + "\n");
+log({ argv: process.argv.slice(2), home: process.env.HOME, pid: process.pid });
+const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS, FAKE_MUSE_START_FILE } = process.env;
+const savedNames = process.env.FAKE_MUSE_SAVED_NAMES;
+const resumeNames = process.env.FAKE_MUSE_RESUME_NAMES;
+const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\n");
+let asking;
+const input = createInterface({ input: process.stdin });
+if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.exit(0), Number(FAKE_MUSE_EXIT_DELAY_MS)));
+input.on("line", (line) => {
+  const { id, method, params = {} } = JSON.parse(line);
+  if (id === undefined) return;
+  if (method === "initialize") {
+    const ready = () => FAKE_MUSE_START_FILE && !existsSync(FAKE_MUSE_START_FILE) ? void setTimeout(ready, 10) : send({ id, result: { schema: { fingerprint: "sha256:fake" }, grantedCapabilities: savedNames ? ["sessionMcp"] : [] } });
+    return ready();
+  }
+  if (method === "model/list") return send({ id, result: { models: [{ modelId: "muse-fake-1.0", isDefault: true }] } });
+  if (method === "session/read") {
+    log({ method, params });
+    return send({ id, ...(process.env.FAKE_MUSE_SESSION_READ ? JSON.parse(process.env.FAKE_MUSE_SESSION_READ)
+      : { result: { session: { workspaceRoot: process.cwd() } } }) });
+  }
+  if (savedNames && ["session/start", "session/resume", "turn/start"].includes(method)) {
+    log({ method, params });
+    const occupied = JSON.parse(method === "session/resume" && resumeNames ? resumeNames : savedNames);
+    if (Object.keys(params.config?.mcpServers ?? {}).some((name) => occupied.includes(name))) {
+      return send({ id, error: { code: -32030, message: "session MCP server name conflicts with a host or plugin server",
+        data: { kind: "commandRejected", reason: "session_mcp_name_conflict" } } });
+    }
+  }
+  if (method === "session/resume" && process.env.FAKE_MUSE_RESUME_NOT_FOUND) {
+    return send({ id, error: { code: -32020, message: "session not found", data: { kind: "sessionNotFound" } } });
+  }
+  if (method === "session/resume") {
+    const workspaceRoot = process.env.FAKE_MUSE_RESUMED_WORKSPACE
+      ?? JSON.parse(process.env.FAKE_MUSE_SESSION_READ ?? "{}").result?.session?.workspaceRoot ?? process.cwd();
+    return send({ id, result: { commandId: params.commandId, session: { sessionId: params.sessionId, workspaceRoot } } });
+  }
+  if (method === "session/start") return send({ id, result: { session: { sessionId: "s-1", modelId: "muse-fake-1.0" } } });
+  if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "refuse") {
+    return send({ id, error: { code: -32000, message: "interrupt refused", data: { kind: "invalidState" } } });
+  }
+  if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "silent") return;
+  send({ id, result: { commandId: params.commandId } });
+  if (FAKE_MUSE_TURN === "unreadable-question") {
+    if (method === "turn/start") {
+      asking = { sessionId: params.sessionId, turnId: params.commandId };
+      send({ method: "userInput/requested", params: { ...asking, userInputId: "u1", toolName: "ask_user", questions: [{ id: "q1" }] } });
+    }
+    if (method === "userInput/cancel" && params.userInputId === "u1") send({ method: "turn/completed", params: { ...asking, terminal: "completed" } });
+    return;
+  }
+  if (method !== "turn/start" || FAKE_MUSE_TURN === "hang") return;
+  const { sessionId, commandId: turnId } = params;
+  if (FAKE_MUSE_TURN === "subagent") {
+    for (const item of [{ itemId: "a1", kind: "subagent", objective: "Review the diff" }, { itemId: "c1", kind: "toolCall", tool: "bash", args: "{}" }]) {
+      send({ method: "item/started", params: { sessionId, item: { ...item, status: "inProgress", turnId } } });
+      send({ method: "item/completed", params: { sessionId, item: { ...item, status: "completed", turnId } } });
+    }
+  }
+  send({ method: "item/completed", params: { sessionId, item: { itemId: "m1", kind: "agentMessage", status: "completed", turnId, text: "hello" } } });
+  send({ method: "turn/completed", params: { sessionId, turnId, terminal: "completed" } });
+});

@@ -1,5 +1,3 @@
-// One conversation's agents tools on every kind of turn it gets. The tools/list a turn's server answers is the same bytes
-// whatever started the turn and whatever the turn may do, so the provider's cached prompt carries over from turn to turn.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
@@ -7,9 +5,8 @@ import { agentsMcp } from "./drivers/agents-mcp.ts";
 import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";
 
 const HOST: AgentsConversation["host"] = { skillAuthoring: true, voiceNotes: true, x: true, research: true };
-const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, teamComputer: false, host: HOST };
+const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, host: HOST };
 
-/** Every kind of turn a direct chat gets and what that turn may do, as the harness hands it over. */
 const CHAT_TURNS: Record<string, AgentsTurn> = {
   "the person's own message, which may pick its computer": { generation: "person", depth: 0, skillAuthoring: true },
   "a routine run": { generation: "routine", depth: 0, skillAuthoring: true },
@@ -20,7 +17,6 @@ const CHAT_TURNS: Record<string, AgentsTurn> = {
   "a turn that delivers files saved outside its folders": { generation: "files", depth: 0, skillAuthoring: true, deliversSavedFiles: true },
 };
 
-/** A bearer per turn, as the harness mints them: a turn's grants ride it, never the list. */
 const bearer = (turn: AgentsTurn) => createHash("sha256").update(JSON.stringify(turn)).digest("hex").slice(0, 48);
 
 async function toolsList(env: Record<string, string>): Promise<string> {
@@ -64,8 +60,7 @@ describe("one conversation's agents tools", () => {
   it("leaves select_computer out only where the conversation can never pick a computer", async () => {
     const selects = async (conversation: AgentsConversation) => (await everyTurn(conversation))[0]!.wire.includes('"name":"select_computer"');
     expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "off" } })).toBe(false);
-    expect(await selects({ ...CHAT, teamComputer: true })).toBe(false);
-    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "browser" } })).toBe(true);
+    expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f" } })).toBe(true);
   });
 });
 
@@ -89,6 +84,6 @@ describe("what a turn that may not use a listed tool is told", () => {
     expect(computerPickRefusal("handoff")).toBe("Picking a computer works only on a person's own message. This turn is a teammate's hand-off, so carry on with the computer already in use.");
     expect(computerPickRefusal("continuation")).toBe("Picking a computer works only on a person's own message. This turn continues earlier work, so carry on with the computer already in use.");
     expect(computerPickRefusal(undefined)).toMatch(/^Picking a computer works only once per request, on a person's own message\. Carry on with/);
-    expect(COMPUTER_OFF_REFUSAL).toMatch(/Works on setting is Off/);
+    expect(COMPUTER_OFF_REFUSAL).toMatch(/"Use computer" setting is Off/);
   });
 });

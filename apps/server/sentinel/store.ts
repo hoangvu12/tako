@@ -2,34 +2,31 @@
 import { chmodSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { writeFileAtomic } from "../atomic.ts";
-import type { LogOffset } from "./sources.ts";
+import type { LogOffset, RowRef } from "./sources.ts";
 import type { Issue, Observation } from "./types.ts";
 
 export const ISSUES_FILE = "issues.jsonl";
 export const STATE_FILE = "state.json";
 
 /** Bump when state.json changes shape: another version's state is dropped and the next scan starts over. */
-export const STATE_VERSION = 2;
+export const STATE_VERSION = 3;
 
 export interface SentinelState {
   version: typeof STATE_VERSION;
   lastScanAt: number | null;
-  /** What the sources looked like at the last scan; equal means nothing to do until queueDueAt. */
   fingerprint: string | null;
-  /** When the earliest wait still pending at the last scan crosses the queue-wait threshold, with no file changing. */
   queueDueAt: number | null;
   logs: Record<string, LogOffset>;
+  /** Tool calls without an outcome at the last scan, looked up again however long they take. */
+  running: RowRef[];
   /** Kept only while a later scan could still see the same occurrence again. */
   seen: Record<string, number>;
 }
 
 export function emptyState(): SentinelState {
-  return { version: STATE_VERSION, lastScanAt: null, fingerprint: null, queueDueAt: null, logs: {}, seen: {} };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return { version: STATE_VERSION, lastScanAt: null, fingerprint: null, queueDueAt: null, logs: {}, running: [], seen: {} };
 }
 
 export function readState(out: string): SentinelState {
@@ -37,10 +34,10 @@ export function readState(out: string): SentinelState {
     const parsed = JSON.parse(readFileSync(join(out, STATE_FILE), "utf8")) as Partial<SentinelState>;
     if (!isRecord(parsed) || parsed.version !== STATE_VERSION) return emptyState();
     // a damaged field starts the whole state over rather than failing every scan
-    if (!isRecord(parsed.logs) || !isRecord(parsed.seen)) return emptyState();
+    if (!isRecord(parsed.logs) || !isRecord(parsed.seen) || !Array.isArray(parsed.running)) return emptyState();
     if (parsed.lastScanAt !== null && !(typeof parsed.lastScanAt === "number" && Number.isFinite(parsed.lastScanAt))) return emptyState();
     if (typeof parsed.fingerprint !== "string" && parsed.fingerprint !== null) return emptyState();
-    if (parsed.queueDueAt !== undefined && parsed.queueDueAt !== null && !Number.isFinite(parsed.queueDueAt)) return emptyState();
+    if (parsed.queueDueAt !== null && !Number.isFinite(parsed.queueDueAt)) return emptyState();
     return { ...emptyState(), ...parsed };
   } catch {
     return emptyState();
@@ -78,7 +75,6 @@ export function markCounted(state: SentinelState, observations: readonly Observa
   for (const observation of observations) recordSeen(state, observation);
 }
 
-/** Idempotent: running the same observations twice changes nothing the second time. */
 export function upsertIssues(issues: Map<string, Issue>, state: SentinelState, observations: readonly Observation[]): { touched: Set<string>; added: number } {
   const touched = new Set<string>();
   let added = 0;

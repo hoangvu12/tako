@@ -10,10 +10,12 @@ import { buildErrorPage, desktopViewerErrorPage, RENDERER_CRASHES, serverPageAct
 import { loadWithOneRetry, offerRestart } from "./recovery-prompts.mjs";
 import { pickServerPort, strandedServerOn } from "./server-port.mjs";
 import { finishSpeech, speechBusy, startSpeech, stopSpeech } from "./speech.mjs";
-import { installTalk, isTalkPanel } from "./talk-main.mjs";
+import { installTalk } from "./talk-main.mjs";
+import { isTalkPanel } from "./talk-panel.mjs";
 import { installVoiceInput } from "./voice-input-main.mjs";
 import { installAmbient, isAmbientWindow } from "./ambient-main.mjs";
-import { installPoint, isPointWindow } from "./point/main.mjs";
+import { installPoint } from "./point/main.mjs";
+import { isPointWindow } from "./point/windows.mjs";
 import { addPhoneCommands } from "./phone-commands.mjs";
 import { addWorkspaceCommands } from "./workspace-commands.mjs";
 import { openBlankTerminal } from "./terminal-launch.mjs";
@@ -29,7 +31,7 @@ import {
 import { API_KEYS_SEALED_MESSAGE, apiKeyPatch, sealMessageFor, withoutApiKeys } from "./workspace-credentials.mjs";
 import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs";
 import { bringToFront, windowToReveal } from "./single-instance.mjs";
-import { createWindowPlacement } from "./window-placement.mjs";
+import { createWindowPlacement, workAreasOf } from "./window-placement.mjs";
 import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TIMEOUT_MS, SERVER_LISTENING_GRACE_MS, SERVER_STARTING_GRACE_MS } from "./server-boot-probe.mjs";
 import { createServerSupervisor } from "./server-supervisor.mjs";
 import { createDesktopCommands } from "./desktop-commands.mjs"; import { addFirewallCommands } from "./windows-firewall.mjs"; import { addScreens } from "./screens/screens.mjs"; import { addComputerUse, agentDesktopEnv } from "./computer-use/computer-use.mjs"; import { isInUseBar } from "./computer-use/bar.mjs";
@@ -38,7 +40,7 @@ import { serverChildLaunch } from "./server-child-launch.mjs"; import { answerHa
 import { waitForLocalStartup } from "./local-startup.mjs";
 import { packageUrlFromCommandLine, packageUrlFromDeepLink } from "./package-link.mjs";
 import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs"; import { installDesktopNotifications } from "./desktop-notifications.mjs";
-import { widenedBounds, windowBackground, windowChromeOptions } from "./window-chrome.mjs";
+import { windowBackground, windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
 import { createStartupScreen, expectedLoadMs, readStartupTheme, rememberLoad, startupDark } from "./startup-screen.mjs";
 import { createStartupTrace } from "./startup-trace.mjs";
@@ -48,7 +50,7 @@ import { closesToTray, createSystemTray, hasSystemTray } from "./system-tray.mjs
 let startupScreen = null;
 const startupTrace = createStartupTrace({ log: line => slog(line), onMark: name => startupScreen?.progress(name) });
 let desktopTray = null;
-import { collisionFreeDownloadPath, defaultSaveName, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder, withSavableFile } from "./save-file.mjs";
+import { collisionFreeDownloadPath, openHtmlCopy, openLogsFolder, revealDownloadWhenDone, revealInFolder } from "./save-file.mjs";
 import { desktopViewerPermissionAllowed } from "./desktop-viewer-permissions.mjs";
 import { appPermissionHandlers, externalLinkUrl } from "./app-permissions.mjs";
 import { appFrameNavigationAllowed } from "./app-frame-guard.mjs";
@@ -64,17 +66,18 @@ import {
 } from "./phone-secret-identity.mjs";
 import { ensureSavedSecretsKey, savedSecretsKeyMessage } from "./saved-secrets-key.mjs";
 import { isKnownSkin, skinChrome, skinIsLight } from "./skin-overlay.cjs";
-import { createCredentialFile, dropRetiredCredentials } from "./secure-credentials.mjs";
+import { createCredentialFile } from "./secure-credentials.mjs";
 import capabilitiesModule from "./capabilities.cjs";
 import environmentsModule from "./environments.cjs";
 import localOriginModule from "./local-origin.cjs"; import { createLocalOriginAnswer } from "./local-origin-answer.mjs";
-import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, createPolicyGuard, storedBucket, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, setupSources, DOWNLOAD_PAGE, releaseLinkOrDownloadPage, releaseFileName } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates, swappedVersion } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs"; import { createDemoUpdater, demoUpdateFlag } from "./app-update-demo.mjs";
+import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, DOWNLOAD_PAGE, releaseLinkOrDownloadPage, releaseFileName } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates, swappedVersion } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { offerMoveToApplications } from "./move-to-applications.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, exitCodeText } from "./process-exit.mjs";
 import { colorDotIcons, placeKindIcons } from "./menu-icons.mjs";
-import { createDesktopPrefs, DESKTOP_PORTS, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
-import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs"; import { repointDeadTaskbarPins, taskbarPinsFolder } from "./taskbar-pins.mjs";
+import { DESKTOP_PORTS } from "./desktop-ports.mjs";
+import { createDesktopPrefs, jsonFile, registerDesktopPrefs } from "./desktop-prefs.mjs";
+import { createOpenAtLogin, installOpenAtLogin } from "./open-at-login.mjs";
 import { createOwnServers, handSaved, watchSessions } from "./own-servers.mjs"; import { createLoginHandoffClient } from "./cloud-logins.mjs"; import { watchTyping } from "./last-input.mjs"; import { newServerReach, serverOpens } from "./saved-server.mjs"; import { installConnectorSyncMain } from "./connector-sync-main.mjs"; import { installVaultCopyMain } from "./vault-copy-main.mjs";
 import { askForMicrophone, openPrivacySettings } from "./privacy-settings.mjs"; import { installUserPresence } from "./user-presence.mjs";
 import { settledActive } from "./workspace-choice.mjs"; import { createWorkspaceReconnect, installWorkspaceReconnectIpc, proxyAnswersForDownServer, RECONNECT_PATH } from "./workspace-reconnect.mjs";
@@ -86,11 +89,9 @@ import { installBotsElsewhere, placesChosenStore, placesElsewhere, readBotCounts
 import { createEnvironmentsFile } from "./environments-file.mjs";
 import { installOwnerResync, installServerSessions, reportOwnListeners } from "./server-session.mjs";
 
-const { desktopCapabilities, nativeDesktopActions } = capabilitiesModule;
-const nativeActions = nativeDesktopActions(process.platform);
+const { desktopCapabilities } = capabilitiesModule;
 const require = createRequire(import.meta.url);
 const { desktopViewerUrl, sameDesktopViewerOrigin } = require("./desktop-viewer.cjs");
-const { createDesktopWorkspaceManager } = require("./desktop-workspace.cjs");
 const { createTrustedApprovalModeCoordinator } = require("./approval-trusted-mode.cjs");
 const { DESKTOP_MUTATION_HEADER, desktopServerHeaders } = require("./desktop-server-auth.cjs");
 const { MIN_BOUNDS, normalizeUnreadCount, resolveWindowState } = require("./window-state.cjs");
@@ -100,8 +101,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEV_URL = process.env.ELECTRON_START_URL ?? "http://127.0.0.1:5199";
 let SERVER_PORT = !app.isPackaged && /^\d{2,5}$/.test(process.env.TAKO_PORT ?? "") ? Number(process.env.TAKO_PORT) : 8799; // dev: the TAKO_PORT server, never whatever holds 8799 (the installed app's)
 const visitedPlaces = new Set();
-// TAKO_REMOTE_UI=server: every place shows its server's own page again
-const localUi = process.env.TAKO_REMOTE_UI === "server" ? null : createLocalUi({
+const localUi = createLocalUi({
   source: app.isPackaged ? bundleSource(path.join(process.resourcesPath, "ui")) : devSource(DEV_URL),
   origins: () => {
     let saved = [];
@@ -118,8 +118,6 @@ const APP_ICON = path.join(__dirname, "resources/app-icon.png");
 let desktopViewerWindow = null;
 let desktopViewerOwner = null;
 let desktopViewerContextId = null;
-let desktopWorkspaceManager = null;
-let desktopWorkspaceOwner = null;
 function appWindows() {
   return BrowserWindow.getAllWindows().filter((win) => !isTalkPanel(win) && !isAmbientWindow(win) && !isPointWindow(win) && !isInUseBar(win));
 }
@@ -171,8 +169,6 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
-// Start fresh (the bot panel's reset): before anything reads this computer's data or the app's own files, they go, and the
-// window's storage is cleared once electron is ready (startedFresh), so the app opens as a brand-new install
 const startedFresh = applyPendingDesktopStartFresh({ userData: app.getPath("userData"), dataDir: dataDirFor(process.env.TAKO_DATA_DIR, app.getPath("home")), log: line => console.log(`[desktop] ${line}`) });
 
 function sendToPage(win, channel, value, drop = () => {}) {
@@ -190,7 +186,6 @@ function sendToPage(win, channel, value, drop = () => {}) {
 let linkHomeAsk = null;
 function askToOpenLinkHere(win, drop) {
   const active = activeEnvironment(environmentsState);
-  // the link's workspace is the chosen one already, only not on screen yet
   if (!active) return;
   if (linkHomeAsk) return;
   linkHomeAsk = dialog.showMessageBox(win, { title: "Tako", type: "question", buttons: ["Open this computer", "Not now"], defaultId: 0, cancelId: 1, noLink: true,
@@ -213,7 +208,6 @@ function deliverChatLink(win = mainWindow) {
 
 let openWindowForLink = null;
 
-// app windows stay whole on a display the person can see (window-placement.mjs)
 const windowPlacement = createWindowPlacement({ screen, windows: () => appWindows(), log: message => slog(message) });
 
 /** A Dock click, a second launch or a link: the window in front, restored, unhidden, on screen and on this Space, even
@@ -319,10 +313,7 @@ async function stopUtilityServer(proc, timeoutMs = UTILITY_SERVER_STOP_TIMEOUT_M
   if (!proc) return true;
   const exited = utilityServerExits.get(proc);
   if (!exited) return false;
-  try {
-    proc.kill();
-  } catch {
-  }
+  proc.kill();
   let timer;
   return Promise.race([
     exited.then(() => true),
@@ -338,11 +329,9 @@ let savedSecretsKey = null;
 const CREDENTIALS_FILE = path.join(app.getPath("userData"), "credentials.bin");
 
 const credentialFile = createCredentialFile({ file: CREDENTIALS_FILE, safeStorage, log: (line) => slog(line) });
-const saveSecureCredentials = (credentials) => credentialFile.save(credentials);
 
 // Finder/Explorer launches have no usable stdio, so the server child's output goes to server.log here.
 const LOG_DIR = desktopLogDir({ packaged: app.isPackaged, logs: app.getPath("logs"), userDataDir: app.commandLine.getSwitchValue("user-data-dir") || null, home: os.userInfo().homedir }); if (!app.isPackaged) process.env.TAKO_LOG_DIR = LOG_DIR;
-// the debug trail (trail.mjs): main and the renderer write trail.jsonl, the server child its own file beside it
 const TRAIL_CAP = app.isPackaged ? TRAIL_CAP_BYTES.packaged : TRAIL_CAP_BYTES.dev;
 process.env.TAKO_TRAIL_DIR = LOG_DIR;
 process.env.TAKO_TRAIL_CAP = String(Math.floor(TRAIL_CAP / 2));
@@ -381,7 +370,6 @@ import { createLoopbackRelay } from "./auth-loopback-relay.mjs";
  * Declared before any handler registration (temporal dead zone). */
 const { isLocalSender: senderIsLocal, localOnly, setLocalOrigin } = localOriginModule;
 const companionWake = createCompanionWakeHold({ blocker: powerSaveBlocker, isOnBattery: () => app.isReady() && powerMonitor.isOnBatteryPower(), log: (line) => slog(line) });
-const syncCompanionKeepAwake = (companionEnabled, keepAwake) => companionWake.sync(companionEnabled, keepAwake);
 
 const routineWake = createRoutineWakeHold({
   fetchStatus: () => (serverReady
@@ -425,8 +413,7 @@ installDesktopCrashListeners({
   mainWebContents: () => mainWindow?.webContents ?? null,
 });
 
-/** Every credential writer goes through this one serialized hook, so concurrent saves never overwrite each other. */
-export async function updateSecureCredentialDocument(derive, afterPersist) {
+async function updateSecureCredentialDocument(derive, afterPersist) {
   if (!secureCredentialState) throw new Error("Secure credentials are not ready");
   try {
     return await secureCredentialState.update(derive, afterPersist);
@@ -456,7 +443,7 @@ async function ensurePhoneSecretIdentity() {
 }
 
 function decorateDesktopCompanionState(state) {
-  syncCompanionKeepAwake(state.enabled && !state.error, state.keepAwake === true);
+  companionWake.sync(state.enabled && !state.error, state.keepAwake === true);
   return state;
 }
 
@@ -484,7 +471,7 @@ async function startDesktopCompanion({ remember = true } = {}) {
 
 async function stopDesktopCompanion({ remember = true } = {}) {
   if (remember) rememberCompanionEnabled(false);
-  syncCompanionKeepAwake(false, false);
+  companionWake.sync(false, false);
   await stopCompanion();
   return desktopCompanionState();
 }
@@ -500,7 +487,7 @@ async function refreshDesktopCompanionTailscale() {
 setCompanionLifecycleListener(({ expected, pid, code }) => {
   if (expected || appEnding()) return;
   slog(`owned companion exited unexpectedly pid=${pid ?? "unknown"} code=${code}`);
-  syncCompanionKeepAwake(false, false);
+  companionWake.sync(false, false);
 });
 
 // Everything the bug-report bundle needs: config is booleans only and the log is redacted, since it is pasted into public issues.
@@ -530,7 +517,6 @@ async function gatherLogs(usageLog) {
   });
 }
 
-/** Why the background server isn't up (a key of SERVER_FAILURES), once it failed. */
 let serverFailure = "timeout"; let lastServerExit = null;
 let serverRestarting = null;
 
@@ -545,7 +531,6 @@ function serverFailurePage(win, { starting = false } = {}) {
   void win.loadURL(buildErrorPage({ reason: serverFailure, logDir: LOG_DIR, starting, dark: appIsDark() })).catch(() => {});
 }
 
-/** Try again on the failure page: the server starts once more in this same app; the page comes back if it fails again. */
 function restartLocalServer(win) {
   if (serverRestarting || serverReady || !app.isPackaged) return serverRestarting;
   serverFailurePage(win, { starting: true });
@@ -659,11 +644,9 @@ async function startServerOn(port) {
     TAKO_PORT: String(port),
     TAKO_APP_VERSION: app.getVersion(),
     TAKO_USER_DATA: app.getPath("userData"),
-    TAKO_PREINSTALL_FREE_BACKUP: "1",
     TAKO_CREDENTIAL_STORE: credentialFile.unavailable() ? "unavailable" : "ok",
     ...agentDesktopEnv,
   };
-  delete childEnv.TAKO_BROWSER_CONNECTION;
   delete childEnv.TAKO_SERVER_COMPILE_CACHE;
   if (compileCacheDir) childEnv.TAKO_SERVER_COMPILE_CACHE = compileCacheDir;
   slog(`fork ${entry} port=${port}`);
@@ -728,9 +711,6 @@ async function startServerOn(port) {
 
 const SERVER_START_TRIES = 4;
 
-/** Starts this computer's server on the first free desktop port (another program's port is skipped at once, a server an
- * earlier launch left behind is stopped first), else on a port the system picks. A server that never answers on a free
- * port is not a port problem, so it is not tried again elsewhere. */
 async function startServerPackaged() {
   const skipped = new Set();
   let told = false;
@@ -756,7 +736,6 @@ async function startServerPackaged() {
 }
 
 async function startDevServer() {
-  SERVER_PORT = Number(process.env.TAKO_PORT || 8799);
   const root = app.getAppPath();
   devServer = createDevServerChild({
     fork: (entry, args, options) => utilityProcess.fork(entry, args, options),
@@ -897,54 +876,6 @@ function openDesktopViewer(owner, rawUrl, rawTitle, contextId) {
   return true;
 }
 
-function ensureDesktopWorkspace(owner) {
-  if (!owner || owner.isDestroyed()) throw new Error("The Tako window is unavailable");
-  if (desktopWorkspaceManager) {
-    if (desktopWorkspaceOwner !== owner) {
-      throw new Error("The two-desktop view belongs to another app window");
-    }
-    return desktopWorkspaceManager;
-  }
-
-  desktopWorkspaceOwner = owner;
-  const manager = createDesktopWorkspaceManager({
-    owner,
-    createView: (options) => new WebContentsView(options),
-    partitionPrefix: `tako-desktop-workspace-${randomUUID()}`,
-    notify: (state) => {
-      if (!owner.isDestroyed() && !owner.webContents.isDestroyed()) {
-        owner.webContents.send("desktop-workspace:state", state);
-      }
-    },
-  });
-  desktopWorkspaceManager = manager;
-
-  // Native child views outlive the renderer DOM; close both panes so no secret-bearing noVNC URL survives.
-  owner.webContents.on("did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
-    if (isMainFrame && !isInPlace) manager.closeAll();
-  });
-  owner.webContents.on("render-process-gone", () => manager.closeAll());
-  owner.once("closed", () => {
-    manager.closeAll();
-    if (desktopWorkspaceManager === manager) {
-      desktopWorkspaceManager = null;
-      desktopWorkspaceOwner = null;
-    }
-  });
-  return manager;
-}
-
-function desktopWorkspaceForEvent(event, create = false) {
-  const owner = mainWindow;
-  if (!owner || owner.isDestroyed() || event.sender !== owner.webContents) {
-    throw new Error("The two-desktop view is available only to the main app window");
-  }
-  if (desktopWorkspaceManager && desktopWorkspaceOwner !== owner) {
-    throw new Error("The two-desktop view belongs to another app window");
-  }
-  return create ? ensureDesktopWorkspace(owner) : desktopWorkspaceManager;
-}
-
 ipcMain.on("desktop:unread-count", (event, value, badgePng) => {
   const sender = BrowserWindow.fromWebContents(event.sender);
   if (!sender || sender !== mainWindow || sender.isDestroyed()) return;
@@ -987,15 +918,13 @@ function refreshApplicationMenu() {
       onConnect: () => void workspaceMenuAction(openWorkspaceSettings),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)),
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },
-      openAtLogin: loginItem.available() ? { checked: loginItem.chosen(), onToggle: on => { loginItem.choose(on); refreshApplicationMenu(); } } : null,
+      openAtLogin: loginItem.available() ? { checked: loginItem.chosen(), onToggle: setOpenAtLogin } : null,
       onQuit: fromKeys => desktopBots.quit(fromKeys), onStop: all => desktopBots.stop(all),
       onSaveLogs: saveLogsFromMenu,
     }),
   );
 }
 
-/** `why`: "chosen", "joined" or "gone" (workspace-choice.mjs) when this write may change the chosen workspace; any
- * other write keeps it, unless the chosen entry is gone from `next`. */
 function persistEnvironments(next, why = null) {
   const before = environmentsState;
   const settled = settledActive(before, next, why);
@@ -1018,7 +947,6 @@ const workspaceReconnect = createWorkspaceReconnect({ fetch: windowFetch, store:
   publish: view => { if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) mainWindow.webContents.send("workspace-reconnect:changed", view); } });
 installWorkspaceReconnectIpc({ ipcMain, reconnect: workspaceReconnect });
 
-// the action's own answer, or false once it threw and the error was shown
 async function workspaceMenuAction(action) {
   try { return await action(); } catch (error) {
     await dialog.showMessageBox({ title: "Tako", type: "error", message: "Could not update servers", detail: error.message });
@@ -1026,11 +954,10 @@ async function workspaceMenuAction(action) {
   }
 }
 
-/** From now on the page at `url`'s origin, when it is a place, is this app's own. */
 function servePlaceFrom(url) {
   const origin = originOf(url);
   if (origin && origin !== rendererOrigin()) visitedPlaces.add(origin);
-  return localUi ? localUi.refresh() : Promise.resolve();
+  return localUi.refresh();
 }
 
 const mainWindowAlive = () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null);
@@ -1050,7 +977,6 @@ function localPageNeedsServer(url) {
   try { return new URL(url).origin === rendererOrigin(); } catch { return false; }
 }
 
-/** Opens a page of this computer once its server answers (the port it lands on may differ), else the failure page. */
 async function openLocalPageWhenServed(url) {
   const { pathname, search, hash } = new URL(url);
   const starting = localRuntimeStarting ?? serverRestarting;
@@ -1089,7 +1015,7 @@ function openWorkspaceSettings(computerId) {
 
 async function addServerFromClipboard() {
   try {
-    return await connectHostedWorkspace(clipboard.readText());
+    return await connectHostedWorkspace(await clipboard.readText());
   } catch (error) {
     await dialog.showMessageBox({ title: "Tako", type: "info", message: "Could not connect to the server", detail: `${error.message}\nYou can also choose Connect to a server… to enter an address in Settings.` });
     return false;
@@ -1116,7 +1042,6 @@ async function connectHostedWorkspace(input, name) {
       : "The link has no pairing code; the server will ask for one.",
   });
   if (response !== 0) return false;
-  // a server that has never answered is not switched to: it stays where the person is, or isn't saved at all
   const reach = await newServerReach(link, { fetch: windowFetch, dialog });
   if (reach === "cancel") return false;
   let next = withEnvironment(environmentsState, { origin: link.origin, name }, () => randomUUID());
@@ -1189,7 +1114,7 @@ async function forgetEnvironment(id, confirmed = false) {
   return { ok: true };
 }
 
-function showContextMenu(win, params) {
+async function showContextMenu(win, params) {
   if (!params.isEditable && !params.linkURL && !params.misspelledWord && !params.selectionText) return;
   const menuItems = [];
   if (params.misspelledWord) {
@@ -1203,7 +1128,7 @@ function showContextMenu(win, params) {
   }
   if (params.linkURL) {
     menuItems.push(
-      { label: "Copy Link", click: () => clipboard.writeText(params.linkURL) },
+      { label: "Copy Link", click: () => writeClipboardText(clipboard, params.linkURL) },
       { type: "separator" },
     );
   }
@@ -1213,7 +1138,7 @@ function showContextMenu(win, params) {
     { type: "separator" },
     { label: "Cut", role: "cut", enabled: params.editFlags.canCut },
     { label: "Copy", role: "copy", enabled: params.editFlags.canCopy },
-    pasteMenuItem(params, clipboard, win.webContents),
+    await pasteMenuItem(params, clipboard, win.webContents),
     { label: "Paste and match style", role: "pasteAndMatchStyle", enabled: params.editFlags.canPaste },
     { type: "separator" },
     { label: "Select all", role: "selectAll", enabled: params.editFlags.canSelectAll },
@@ -1221,11 +1146,10 @@ function showContextMenu(win, params) {
   Menu.buildFromTemplate(menuItems).popup({ window: win, frame: params.frame });
 }
 
-/** The main window made hidden behind the splash while the server starts; the next createWindow() takes it. */
 let preparedMainWindow = null;
 function prepareMainWindow() { if (startupScreen && !mainWindow && !preparedMainWindow) { preparedMainWindow = newMainWindow(restoredWindowState()); startupTrace.mark("window-made"); } }
 function discardPreparedMainWindow() { if (preparedMainWindow?.isDestroyed() === false) preparedMainWindow.destroy(); preparedMainWindow = null; }
-const restoredWindowState = () => { const primary = screen.getPrimaryDisplay(); return resolveWindowState(windowStateFile.read(), [primary, ...screen.getAllDisplays().filter((display) => display.id !== primary.id)].map((display) => display.workArea)); };
+const restoredWindowState = () => resolveWindowState(windowStateFile.read(), workAreasOf(screen));
 function newMainWindow(restored) {
   return new BrowserWindow({
     ...restored.bounds,
@@ -1253,8 +1177,7 @@ function createWindow() {
   const restored = restoredWindowState(), prepared = preparedMainWindow?.isDestroyed() === false ? preparedMainWindow : null;
   preparedMainWindow = null; const win = prepared ?? newMainWindow(restored);
   mainWindow = win; hiddenStart = false; chromeRail.attach(win);
-  // a place's page never waits long on this: without it the server's own page shows, as before
-  const localUiReady = Promise.race([localUi?.attach(win.webContents), new Promise((resolve) => setTimeout(resolve, 2_000).unref?.())]);
+  const localUiReady = Promise.race([localUi.attach(win.webContents), new Promise((resolve) => setTimeout(resolve, 2_000).unref?.())]);
   startupTrace.mark("window");
   win.webContents.once("did-finish-load", () => startupTrace.mark("loaded"));
   win.once("show", () => startupTrace.finish("shown"));
@@ -1431,7 +1354,7 @@ function createWindow() {
 // Renderer-controlled text must never become a process argument: the user reviews and pastes it.
 ipcMain.handle("engine:open-terminal", localOnly("engine:open-terminal", async (_event, command) => {
   if (typeof command !== "string" || !command.trim()) return false;
-  clipboard.writeText(command);
+  await clipboard.writeText(command);
   return openBlankTerminal();
 }));
 
@@ -1449,24 +1372,6 @@ ipcMain.handle("desktop:pick-folder", localOnly("desktop:pick-folder", async (ev
 
 ipcMain.handle("desktop:export-diagnostics", localOnly("desktop:export-diagnostics", (event) => trailMain.saveLogs(BrowserWindow.fromWebContents(event.sender) ?? undefined)));
 
-// The path is renderer-controlled: it must resolve inside ~/.tako to a regular file, never a symlink escape.
-ipcMain.handle("desktop:save-file", localOnly("desktop:save-file", async (event, rawPath) => {
-  return withSavableFile(rawPath, { home: os.homedir() }, async ({ defaultName, copyTo }) => {
-    const parent = BrowserWindow.fromWebContents(event.sender);
-    const defaultPath = await defaultSaveName(app.getPath("downloads"), defaultName);
-    const choice = await dialog.showSaveDialog(parent ?? undefined, {
-      title: "Where do you want to save it?",
-      message: "Where do you want to save it?",
-      defaultPath,
-      buttonLabel: "Save",
-      properties: ["createDirectory", "showOverwriteConfirmation"],
-    });
-    if (choice.canceled || !choice.filePath) return null;
-    await copyTo(choice.filePath);
-    shell.showItemInFolder(choice.filePath);
-    return choice.filePath;
-  });
-}));
 ipcMain.handle("desktop:reveal-file", localOnly("desktop:reveal-file", async (_event, rawPath) => revealInFolder(rawPath, { reveal: (target) => shell.showItemInFolder(target) })));
 ipcMain.handle("desktop:open-html", localOnly("desktop:open-html", (_event, source, name) => openHtmlCopy(source, name, { dir: path.join(app.getPath("userData"), "open-html"), open: (file) => shell.openPath(file) })));
 ipcMain.handle("desktop:open-logs", localOnly("desktop:open-logs", () => openLogsFolder(LOG_DIR, { open: (folder) => shell.openPath(folder) })));
@@ -1481,7 +1386,6 @@ function rememberStartupTheme(light) {
   startupThemeSaved = next;
   fs.promises.writeFile(startupThemeFile(), next).catch(() => {});
 }
-// how long the last few launches took to load, so the opening card can pace its crew over that
 const startupLoadsFile = () => path.join(app.getPath("userData"), "startup-loads.json");
 function readStartupLoads() {
   try { return JSON.parse(fs.readFileSync(startupLoadsFile(), "utf8"))?.loads ?? []; } catch { return []; }
@@ -1516,16 +1420,6 @@ for (const [channel, act] of [
     return true;
   });
 }
-// Grok Bot's way to make room for the bot's panel: the window grows to the right, or left where the screen ends.
-ipcMain.handle("window:resize-width-by", (event, deltaWidth) => {
-  const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
-  if (!win || win.isDestroyed() || win.isMaximized() || win.isFullScreen() || !Number.isFinite(deltaWidth)) return 0;
-  const zoom = win.webContents.getZoomFactor() || 1;
-  const next = widenedBounds({ contentBounds: win.getContentBounds(), workArea: screen.getDisplayMatching(win.getBounds()).workArea,
-    deltaWidth: Math.round(deltaWidth * zoom), minWidth: MIN_BOUNDS.width });
-  if (next.applied !== 0) win.setContentBounds(next.contentBounds);
-  return next.applied / zoom;
-});
 ipcMain.handle("window:state", (event) => {
   const win = BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
   return { maximized: Boolean(win && !win.isDestroyed() && win.isMaximized()) };
@@ -1562,26 +1456,6 @@ ipcMain.handle("desktop-viewer:open", localOnly("desktop-viewer:open", (event, r
   return openDesktopViewer(owner, rawUrl, title, contextId);
 }));
 
-// URL validation, sandboxing, session isolation and the one-interactive-pane rule stay here, not in the renderer.
-ipcMain.handle("desktop-workspace:open", localOnly("desktop-workspace:open", (event, input) =>
-  desktopWorkspaceForEvent(event, true).open(input),
-));
-ipcMain.handle("desktop-workspace:layout", localOnly("desktop-workspace:layout", (event, items) => {
-  const manager = desktopWorkspaceForEvent(event);
-  if (!manager) return false;
-  return manager.layout(items);
-}));
-ipcMain.handle("desktop-workspace:set-interactive", localOnly("desktop-workspace:set-interactive", (event, contextId) => {
-  const manager = desktopWorkspaceForEvent(event);
-  if (!manager) return contextId == null;
-  return manager.setInteractive(contextId);
-}));
-ipcMain.handle("desktop-workspace:close", localOnly("desktop-workspace:close", (event, contextId) => {
-  const manager = desktopWorkspaceForEvent(event);
-  if (!manager) return true;
-  return manager.close(contextId);
-}));
-
 // Only the owner of the current viewer may close it.
 ipcMain.handle("desktop-viewer:close", localOnly("desktop-viewer:close", (_event, contextId) => {
   const scoped = Object.prototype.toString.call(contextId) === "[object String]" ? contextId : null;
@@ -1598,13 +1472,13 @@ ipcMain.handle("desktop-viewer:state-now", localOnly("desktop-viewer:state-now",
 let appPermissions = null;
 ipcMain.handle("perm:status", (event) => ({
   mic:
-    nativeActions.appleMediaPermissions
+    process.platform === "darwin"
       ? systemPreferences.getMediaAccessStatus?.("microphone") ?? "unknown"
       : "unsupported",
   pageMic: appPermissions?.pageMicrophone(event) ?? "refused",
 }));
-ipcMain.handle("perm:request-mic", localOnly("perm:request-mic", () => askForMicrophone({ available: nativeActions.appleMediaPermissions, systemPreferences })));
-ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: nativeActions.applePrivacySettings, openExternal: url => shell.openExternal(url) })));
+ipcMain.handle("perm:request-mic", localOnly("perm:request-mic", () => askForMicrophone({ available: process.platform === "darwin", systemPreferences })));
+ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: process.platform === "darwin", windows: process.platform === "win32", openExternal: url => shell.openExternal(url) })));
 
 ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
   requireMainWindowSender(event);
@@ -1612,13 +1486,11 @@ ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
   return true;
 }));
 
-const talk = installTalk({ ipcMain, localOnly, placePage: event => Boolean(activePageOrigin(event)), BrowserWindow, appleSpeech: nativeActions.appleSpeech,
+const talk = installTalk({ ipcMain, localOnly, placePage: event => Boolean(activePageOrigin(event)), BrowserWindow, appleSpeech: process.platform === "darwin",
   speech: { start: startSpeech, stop: stopSpeech, finish: finishSpeech, busy: speechBusy }, packaged: app.isPackaged, devUrl: DEV_URL, nativeImage, iconPath: APP_ICON, openLink: queueChatLink, reveal: revealForLink, log: slog });
-// voice input through a speech service set up in Settings > Voice; the keys stay in credentials.bin
 installVoiceInput({ ipcMain, localOnly, placePage: event => Boolean(activePageOrigin(event)),
   readCredentials: () => secureCredentialState?.read() ?? secureCredentials,
   updateCredentials: derive => updateSecureCredentialDocument(derive), prefsFile: jsonFile(path.join(app.getPath("userData"), "voice-input-prefs.json")), log: slog });
-// the notch island and the bot dock (ambient-main.mjs), fed by the app page's own summary of its bots
 const ambientSurfaces = installAmbient({ ipcMain, BrowserWindow, page: () => mainWindow?.webContents ?? null, origin: confirmedRendererOrigin, file: jsonFile(path.join(app.getPath("userData"), "ambient-prefs.json")),
   openChat: (botId, threadId, origin) => origin && desktopNotifications.openAt(origin, { botId, threadId }), reveal: revealForLink, log: slog,
   activity: { app, powerMonitor, focused: () => Boolean(BrowserWindow.getFocusedWindow()) } });
@@ -1628,7 +1500,6 @@ const pointAndChat = installPoint({ ipcMain, BrowserWindow, ambient: ambientSurf
 desktopCommands.add("island-and-dock", change => ambientSurfaces.setPrefs(change));
 if (process.platform === "darwin") desktopCommands.add("talk-shortcut", change => talk.setShortcut(change));
 if (process.platform === "win32") desktopCommands.add("point-shortcut", change => pointAndChat.setShortcut(change));
-// ⌘Q waits for a hold while this computer's bots work, and the menu's Stop commands (desktop-bots.mjs)
 installReloadKeys({ app, fromContents: contents => BrowserWindow.fromWebContents(contents) });
 const desktopBots = installDesktopBots({ ipcMain, app, window: () => mainWindow, isLocal: contents => senderIsLocal({ sender: contents }) });
 
@@ -1710,12 +1581,11 @@ installVaultCopyMain({ ...placeSync, ipcMain, isLocal: event => senderIsLocal(ev
 trailMain = installTrailMain({ ipcMain, app, dialog, shell, powerMonitor, logDir: LOG_DIR, writer: trailWriter, report: gatherLogs,
   accept: event => senderIsLocal(event) || Boolean(activePageOrigin(event)) });
 const railList = () => railPlaces({ saved: environmentsState });
-// The accounts sheet's page over the window (chrome-rail.mjs).
 const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog,
   args: () => [`--tako-local-origin=${rendererOrigin()}`, "--tako-current-local-origin=1", `--tako-app-version=${app.getVersion()}`],
   url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}` });
 chromeRail.install(ipcMain);
-function railChanged() { chromeRail.refresh(); rail.changed(); void localUi?.refresh(); }
+function railChanged() { chromeRail.refresh(); rail.changed(); void localUi.refresh(); }
 
 const startFresh = createStartFresh({
   async removeAiKeys() {
@@ -1778,9 +1648,6 @@ ipcMain.handle("workspaces:menu", workspaceOnly(async () => {
       iconFor: placeColorDot, kindIcon: placeKindIcon, platform: process.platform,
     });
     if (!template.length) return;
-    // dev runs only (the smoke walkthrough): a native popup can't be clicked headless, so the named row is chosen instead
-    const pick = !app.isPackaged ? process.env.TAKO_SMOKE_MENU_PICK : "";
-    if (pick) { const row = template.find((item) => item.id === pick); if (row?.click) { row.click(); return; } }
     const menu = Menu.buildFromTemplate(template);
     await new Promise((resolve) => menu.popup({ window: mainWindow, callback: resolve }));
   } finally {
@@ -1881,9 +1748,8 @@ app.whenReady().then(async () => {
   if (app.isPackaged) app.setAsDefaultProtocolClient("tako");
   // a packaged app keeps its bundle icon in the Dock, which macOS 26+ redraws for the dark, tinted and clear icon styles
   if (process.platform === "darwin" && !app.isPackaged) app.dock.setIcon(APP_ICON);
-  if (!credentialFile.unavailable()) secureCredentials = await dropRetiredCredentials({ credentials: secureCredentials, save: saveSecureCredentials, log: slog });
   // From here on every credential writer must go through this serialized state.
-  secureCredentialState = createSecureCredentialState(secureCredentials, saveSecureCredentials, {
+  secureCredentialState = createSecureCredentialState(secureCredentials, credentialFile.save, {
     writable: !credentialFile.unavailable(),
   });
   secureCredentials = secureCredentialState.read();
@@ -1891,7 +1757,7 @@ app.whenReady().then(async () => {
   savedSecretsKey = await ensureSavedSecretsKey(() => secureCredentialState?.read() ?? secureCredentials, (derive) => updateSecureCredentialDocument(derive));
   startupTrace.mark("credentials");
   desktopPrefs = createDesktopPrefs(jsonFile(path.join(app.getPath("userData"), "desktop-prefs.json")));
-  registerDesktopPrefs({ ipcMain, prefs: desktopPrefs, localConfig: jsonFile(path.join(desktopDataDir(), "config.json")).read,
+  registerDesktopPrefs({ ipcMain, prefs: desktopPrefs,
     languageChanged: (language, sender) => {
       for (const win of appWindows()) if (!win.isDestroyed() && win.webContents !== sender) win.webContents.send("desktop-language:changed", language);
       chromeRail.send("desktop-language:changed", language);
@@ -1907,7 +1773,7 @@ app.whenReady().then(async () => {
     activeRemoteOrigin: () => activeEnvironment(environmentsState)?.origin ?? null,
     activeRemoteMicrophone: () => activeEnvironment(environmentsState)?.microphone === true,
     askRemoteMicrophone,
-  }); if (app.isPackaged) appImageMenuEntry.sync(); if (!app.isPackaged) startDemoUpdates(); else startAppUpdates(createUpdateNotice({ request: localServerRequest, open: url => void shell.openExternal(url), memory: jsonFile(path.join(app.getPath("userData"), "update-notice.json")), held: noticePolicy().held, log: slog, notify: ({ title, body, click }) => { if (!Notification.isSupported()) return; const note = new Notification({ title, body }); note.on("click", click); note.show(); } }));
+  }); if (app.isPackaged) appImageMenuEntry.sync(); if (app.isPackaged) startAppUpdates(createUpdateNotice({ request: localServerRequest, open: url => void shell.openExternal(url), memory: jsonFile(path.join(app.getPath("userData"), "update-notice.json")), log: slog, notify: ({ title, body, click }) => { if (!Notification.isSupported()) return; const note = new Notification({ title, body }); note.on("click", click); note.show(); } }));
   session.defaultSession.setPermissionRequestHandler(appPermissions.request);
   session.defaultSession.setPermissionCheckHandler(appPermissions.check);
   if (app.isPackaged) prepareMainWindow();
@@ -1924,12 +1790,11 @@ app.whenReady().then(async () => {
   startupTrace.mark(serverReady ? "server" : "server-failed");
   if (desktopShutdownStarted) return;
   if (serverReady && companionEnabledAtRest()) {
-    // Retries stop once the person turns the phone off, starts it by hand or quits.
     const wanted = () => !desktopShutdownStarted && companionEnabledAtRest() && !companionRunning();
     void autoStartCompanion({ start:() => startDesktopCompanion({ remember: false }), wanted, log: slog });
   }
   ownOriginSettled();
-  if (loginItem.settle()) refreshApplicationMenu(); if (app.isPackaged && process.platform === "win32") repointDeadTaskbarPins({ shell, folder: taskbarPinsFolder(app.getPath("appData")), execPath: process.execPath });
+  if (loginItem.settle()) refreshApplicationMenu();
   if (!hiddenStart) createWindow();
   refreshApplicationMenu();
   openWindowForLink = () => {
@@ -1961,19 +1826,9 @@ const requestSignalQuit = () => {
 process.once("SIGINT", requestSignalQuit);
 process.once("SIGTERM", requestSignalQuit);
 
-// the mac app installs its own updates when it is Developer ID signed (apps/desktop/app-update.mjs), and a windows install
-// through its NSIS installer (apps/desktop/app-update-windows.mjs); elsewhere, and on an unsigned mac build, the notice says a
-// release is out
 let appUpdater = null, appUpdatedTo = null, appUpdateMode = app.isPackaged ? "notice" : "dev", windowsInstaller = null, windowsSessionEnding = false;
 const appUpdateState = () => ({ ...(appUpdater?.state() ?? { ready: null, available: null, progress: null }), mode: appUpdateMode, updated: appUpdatedTo });
 const appUpdatePage = event => Boolean(activePageOrigin(event)), localOrAppPage = (channel, handler) => (event, ...args) => (appUpdatePage(event) ? handler : localOnly(channel, handler))(event, ...args); const tellAppUpdate = () => { const page = mainWindow && !mainWindow.isDestroyed() ? { sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame } : null; if (page && (senderIsLocal(page) || appUpdatePage(page))) page.sender.send("app-update:changed", appUpdateState()); };
-function startDemoUpdates() {
-  const flag = demoUpdateFlag(app.getPath("userData"));
-  if (!fs.existsSync(flag)) return;
-  appUpdater = createDemoUpdater({ flag, relaunch: relaunchApp, onState: tellAppUpdate }); appUpdateMode = "self";
-  appUpdater.start();
-}
-function noticePolicy() { return createPolicyGuard({ bucket: () => storedBucket(path.join(app.getPath("userData"), "update-bucket.json")) }); }
 function startAppUpdates(notice) {
   const updateDir = path.join(app.getPath("userData"), "app-update");
   const installedHere = () => (process.env.APPIMAGE ? swappedVersion(updateDir) === app.getVersion() : fs.existsSync(path.join(updateDir, releaseFileName(process.platform === "win32" ? `${app.getVersion()}-setup.exe` : `${app.getVersion()}-${process.arch}.zip`))));
@@ -1982,7 +1837,7 @@ function startAppUpdates(notice) {
   }
   const signals = quietSignals({ focused: () => Boolean(BrowserWindow.getFocusedWindow()), powerMonitor, window: () => mainWindow, lastInput, local: localServerRequest, busy: () => (speechBusy() ? "dictation" : null) });
   if (process.platform === "win32") windowsInstaller = nsisInstaller({ dir: updateDir, current: app.getVersion(), quit: () => app.quit(), log: slog });
-  const own = windowsInstaller ? { platform: "win32", signed: async () => true, blocked: async () => windowsPlace(app.getPath("exe")), asset: setupIn, sources: setupSources, keep: [TRIED], installer: windowsInstaller } : process.platform === "linux" && process.env.APPIMAGE ? appImageUpdates({ app, dir: updateDir, log: slog }) : null;
+  const own = windowsInstaller ? { platform: "win32", signed: async () => true, blocked: async () => windowsPlace(app.getPath("exe")), asset: setupIn, keep: [TRIED], installer: windowsInstaller } : process.platform === "linux" && process.env.APPIMAGE ? appImageUpdates({ app, dir: updateDir, log: slog }) : null;
   if (own) {
     appUpdateMode = "self";
     appUpdater = createAppUpdater({ current: app.getVersion(), arch: process.arch, dir: updateDir, ...own, quiet: (o) => quietNow(signals, undefined, o), fallback: notice, log: slog, onState: tellAppUpdate });

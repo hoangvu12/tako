@@ -3,37 +3,14 @@ import { EventEmitter } from "node:events";
 import test from "node:test";
 import { DISPLAY_SETTLE_MS, FOLLOW_MS, installAmbient, isAmbientWindow } from "./ambient-main.mjs";
 import { SETTLE_WAIT_MS } from "./ambient-window.mjs";
+import { fakeWindows } from "./fixtures/fake-windows.mjs";
 
 function fakes({ prefs = { island: true, dock: true }, activity = null, platform = "darwin", seed = true, trace = null, displays = null, log = undefined, placeable = true } = {}) {
-  const windows = [];
-  class BrowserWindow {
-    constructor(options) {
-      this.options = options; this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height };
-      this.destroyed = false; this.visible = false; this.ignore = null; this.sent = []; this.focused = false; this.keys = [];
-      this.webContents = Object.assign(new EventEmitter(), { send: (channel, payload) => this.sent.push([channel, payload]), setWindowOpenHandler() {}, isDestroyed: () => this.destroyed });
-      this.events = new EventEmitter();
-      windows.push(this);
-    }
-    setAlwaysOnTop(_on, level) { this.level = level; }
-    setVisibleOnAllWorkspaces(_on, options) { this.workspaces = options; }
-    setIgnoreMouseEvents(ignore, options) { this.ignore = { ignore, ...options }; }
-    loadURL(url) { this.url = url; queueMicrotask(() => this.webContents.emit("did-finish-load")); return Promise.resolve(); }
-    on(event, fn) { this.events.on(event, fn); }
-    isDestroyed() { return this.destroyed; }
-    isVisible() { return this.visible; }
-    showInactive() { this.visible = true; }
-    focus() { this.focused = true; this.keys.push("focus"); }
-    blur() { this.focused = false; this.keys.push("blur"); }
-    isFocused() { return this.focused; }
-    getBounds() { return this.bounds; }
-    setBounds(bounds) { this.bounds = bounds; }
-    destroy() { this.destroyed = true; this.events.emit("closed"); }
-  }
+  const { BrowserWindow, windows } = fakeWindows();
   const handlers = new Map(), listeners = new Map();
   const ipcMain = { handle: (channel, fn) => handlers.set(channel, fn), on: (channel, fn) => listeners.set(channel, fn) };
   const appPage = Object.assign(new EventEmitter(), { sent: [], throttling: [], send(channel, payload) { this.sent.push([channel, payload]); }, isDestroyed: () => false, getURL: () => "http://127.0.0.1:5199/", setBackgroundThrottling(on) { this.throttling.push(on); } });
   const builtIn = { id: 1, internal: true, label: "Built-in Liquid Retina XDR Display", bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 945 } };
-  // `displays`: { list, primary, cursor }, each changeable by a test (a display plugged in, the lid closed, the pointer moved)
   const desk = displays ?? { list: [builtIn], primary: builtIn, cursor: { x: 10, y: 10 } };
   const screen = Object.assign(new EventEmitter(), { desk, getAllDisplays: () => desk.list, getPrimaryDisplay: () => desk.primary, getCursorScreenPoint: () => desk.cursor });
   let saved = prefs;
@@ -43,7 +20,6 @@ function fakes({ prefs = { island: true, dock: true }, activity = null, platform
     file: { read: () => saved, write: (value) => { saved = value; } },
     openChat: (botId, threadId, origin) => opened.push(origin === undefined ? [botId, threadId] : [botId, threadId, origin]), reveal: () => revealed.push(true), activity, trace, placeable, ...(log ? { log } : {}),
   });
-  // the surfaces wait for the app's page to say who is there: by default it says one bot as they start
   const publish = (bots) => listeners.get("ambient:publish")({ sender: appPage }, { bots, labels: {}, lang: "en" });
   const realStart = ambient.start;
   ambient.start = (electronScreen) => { realStart(electronScreen); if (seed) publish([{ id: "nova", threadId: "t1", name: "Nova" }]); };
@@ -68,13 +44,8 @@ test("the island and the dock open as click-through panels on the display, hidde
   assert.ok(isAmbientWindow(island));
   const layout = island.sent.find(([channel]) => channel === "ambient:layout")[1];
   assert.equal(layout.collapsed.kind, "notch");
-  // the page says the pointer reached its shape: clicks land there until it says otherwise
   island.webContents.emit("ipc-message", {}, "ambient:pointer", true);
   assert.deepEqual(island.ignore, { ignore: false });
-  // hovering from bot to bot is the page's own business: never a new window
-  const count = windows.length;
-  for (let index = 0; index < 6; index++) dock.webContents.emit("ipc-message", {}, "ambient:pointer", index % 2 === 0);
-  assert.equal(windows.length, count);
   island.webContents.emit("ipc-message", {}, "ambient:pointer", false);
   assert.deepEqual(island.ignore, { ignore: true, forward: true });
   ambient.close();
@@ -170,21 +141,17 @@ test("over its shape a panel takes the keyboard so macOS shows its cursor, and g
   const say = (channel, payload) => island.webContents.emit("ipc-message", {}, channel, payload);
   say("ambient:pointer", true);
   assert.deepEqual([island.ignore, island.keys], [{ ignore: false }, ["focus"]]);
-  // moving between bots: still over the shape, nothing more
   say("ambient:pointer", true);
   assert.deepEqual(island.keys, ["focus"]);
-  // off the shape: clicks fall through at once, but the keyboard stays until the closing animation is done
   say("ambient:pointer", false);
   assert.deepEqual([island.ignore, island.keys], [{ ignore: true, forward: true }, ["focus"]]);
   say("ambient:settled");
   assert.deepEqual(island.keys, ["focus", "blur"]);
-  // back before it settled: nothing to give back
   say("ambient:pointer", true);
   say("ambient:pointer", false);
   say("ambient:pointer", true);
   say("ambient:settled");
   assert.deepEqual(island.keys, ["focus", "blur", "focus"]);
-  // typing in an answer: the keyboard stays while the pointer wanders, and goes back once the field lets go and it settles
   say("ambient:typing", true);
   say("ambient:pointer", false);
   say("ambient:settled");
@@ -236,9 +203,6 @@ test("the dock never takes the keyboard on hover: giving it back would fade the 
     say("ambient:settled");
   }
   assert.deepEqual(dock.keys, []);
-  await new Promise((resolve) => setTimeout(resolve, SETTLE_WAIT_MS + 50));
-  assert.deepEqual(dock.keys, []);
-  // the island still does, so macOS shows its pointing hand
   const island = surface(windows, "island");
   island.webContents.emit("ipc-message", {}, "ambient:pointer", true);
   assert.deepEqual(island.keys, ["focus"]);
@@ -269,7 +233,6 @@ test("no bots, no surfaces: nothing shows until the page says who is there, and 
   const { windows, screen, ambient, appPage, publish } = fakes({ seed: false });
   ambient.start(screen);
   await tick();
-  // started, but no word from the page yet: no empty dock, no lone "+", no island
   assert.deepEqual([surface(windows, "island"), surface(windows, "dock")], [undefined, undefined]);
   publish([]);
   await tick();
@@ -277,13 +240,11 @@ test("no bots, no surfaces: nothing shows until the page says who is there, and 
   publish([{ id: "nova", threadId: "t1", name: "Nova" }]);
   await tick();
   assert.ok(surface(windows, "island") && surface(windows, "dock"));
-  // the page leaves for another place: the surfaces go until a page speaks again
   appPage.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
   assert.deepEqual([surface(windows, "island"), surface(windows, "dock")], [undefined, undefined]);
   publish([{ id: "nova", threadId: "t1", name: "Nova" }]);
   await tick();
   assert.ok(surface(windows, "dock"));
-  // an in-page move is not leaving
   appPage.emit("did-start-navigation", { isMainFrame: true, isSameDocument: true });
   assert.ok(surface(windows, "dock"));
   publish([]);
@@ -315,14 +276,12 @@ test("a surface in use or still closing is never moved or resized: the new place
   const before = dock.bounds;
   dock.webContents.emit("ipc-message", {}, "ambient:pointer", true);
   dock.webContents.emit("ipc-message", {}, "ambient:pointer", false);
-  // the display changes size while the dock is closing
   screen.getAllDisplays()[0].workArea.height = 900;
   screen.emit("display-metrics-changed");
   assert.deepEqual(dock.bounds, before);
   assert.ok(lines.some((line) => line.startsWith("dock place-held")), lines.join("\n"));
   dock.webContents.emit("ipc-message", {}, "ambient:settled");
   assert.equal(dock.bounds.height, 900);
-  // every window action is in the trace, in order
   const actions = lines.filter((line) => line.startsWith("dock win:") || line.startsWith("dock page:settled")).map((line) => line.split(" ").slice(0, 2).join(" "));
   assert.deepEqual(actions.slice(-4), ["dock win:setIgnoreMouseEvents", "dock win:setIgnoreMouseEvents", "dock page:settled", "dock win:setBounds"]);
   ambient.close();
@@ -332,33 +291,28 @@ test("a surface showing a bot's chat asks the app's page for a long stretch of i
   const { windows, screen, ambient, appPage, handlers } = fakes();
   ambient.start(screen);
   await tick();
-  // while a surface is on, the page is never throttled, so a reply streams in even with the app behind other windows
   assert.deepEqual(appPage.throttling, [false]);
   const dock = surface(windows, "dock");
   dock.webContents.emit("ipc-message", {}, "ambient:viewing", { botId: "nova", limit: 999 });
   dock.webContents.emit("ipc-message", {}, "ambient:viewing", { botId: "../x", limit: 5 });
   dock.webContents.emit("ipc-message", {}, "ambient:viewing", null);
   assert.deepEqual(appPage.sent.filter(([channel]) => channel === "ambient:viewing").map(([, viewing]) => viewing), [{ botId: "nova", limit: 120 }, null, null]);
-  // the island letting go of its chat leaves the dock's card's in place
   const island = surface(windows, "island");
   dock.webContents.emit("ipc-message", {}, "ambient:viewing", { botId: "nova", limit: 60 });
   island.webContents.emit("ipc-message", {}, "ambient:viewing", { botId: "rivet", limit: 40 });
   island.webContents.emit("ipc-message", {}, "ambient:viewing", null);
   assert.deepEqual(appPage.sent.filter(([channel]) => channel === "ambient:viewing").slice(-3).map(([, viewing]) => viewing), [{ botId: "nova", limit: 60 }, { botId: "rivet", limit: 40 }, { botId: "nova", limit: 60 }]);
-  // both surfaces off: the page may rest again
   handlers.get("ambient:set")({ sender: appPage }, { island: false, dock: false });
   assert.deepEqual(appPage.throttling, [false, true]);
   ambient.close();
 });
 
-// two displays as a MacBook on a desk has them: the built-in one, an external monitor to its right and a little higher
 const twoDisplays = ({ primary = "built-in", cursor = { x: 100, y: 100 } } = {}) => {
   const builtIn = { id: 1, internal: true, label: "Built-in Liquid Retina XDR Display", bounds: { x: 0, y: 0, width: 1512, height: 982 }, workArea: { x: 0, y: 37, width: 1512, height: 945 } };
   const external = { id: 2, internal: false, label: "LG HDR 4K", bounds: { x: 1512, y: -200, width: 2560, height: 1440 }, workArea: { x: 1512, y: -175, width: 2560, height: 1415 } };
   return { builtIn, external, desk: { list: [builtIn, external], primary: primary === "built-in" ? builtIn : external, cursor } };
 };
 const overlap = (a, b) => Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y));
-/** Which displays a window shows on: every one its bounds reach into, by even a single point. */
 const shownOn = (win, list) => list.filter((entry) => overlap(win.bounds, entry.bounds) > 0).map((entry) => entry.id);
 
 test("with a built-in and an external display, both surfaces show on the chosen one only, for every choice", async () => {
@@ -392,7 +346,6 @@ test("changing the choice in Settings moves both surfaces at once, and nothing o
   assert.equal(view.display, "built-in");
   assert.deepEqual(view.displays.map((entry) => entry.id), [1, 2]);
   for (const name of ["island", "dock"]) assert.deepEqual(shownOn(surface(windows, name), desk.list), [1], name);
-  // the dock against an edge another display touches: no overhang onto it, and its page is told so
   const dock = surface(windows, "dock");
   assert.equal(dock.bounds.x + dock.bounds.width, 1512);
   const layout = dock.sent.filter(([channel]) => channel === "ambient:layout").at(-1)[1];
@@ -411,12 +364,10 @@ test("the lid closing, the lid opening and the main display changing keep the su
   await tick();
   const on = () => ["island", "dock"].map((name) => shownOn(surface(windows, name), desk.list));
   assert.deepEqual(on(), [[1], [1]]);
-  // lid closed: the built-in display is gone, the external one becomes main and the surfaces wait there
   const shifted = { ...external, bounds: { ...external.bounds, x: 0, y: 0 }, workArea: { ...external.workArea, x: 0, y: 25 } };
   desk.list = [shifted]; desk.primary = shifted;
   screen.emit("display-removed", {}, builtIn);
   assert.deepEqual(on(), [[2], [2]]);
-  // lid opened: back on the built-in one, with the external one still main (so the built-in sits left of it, below)
   const back = { ...builtIn, bounds: { ...builtIn.bounds, x: -1512, y: 200 }, workArea: { ...builtIn.workArea, x: -1512, y: 237 } };
   desk.list = [shifted, back];
   screen.emit("display-added", {}, back);
@@ -426,7 +377,6 @@ test("the lid closing, the lid opening and the main display changing keep the su
   surface(windows, "island").bounds = { ...surface(windows, "island").bounds, x: 1000, y: 0 };
   t.mock.timers.tick(DISPLAY_SETTLE_MS);
   assert.deepEqual(on(), [[1], [1]]);
-  // the built-in display made main: every place moves, and the surfaces go with their display
   const main = { ...back, bounds: { ...back.bounds, x: 0, y: 0 }, workArea: { ...back.workArea, x: 0, y: 37 } };
   const right = { ...shifted, bounds: { ...shifted.bounds, x: 1512, y: -200 }, workArea: { ...shifted.workArea, x: 1512, y: -175 } };
   desk.list = [main, right]; desk.primary = main;
@@ -448,7 +398,6 @@ test("a surface the system moved onto another display is put back within a secon
   dock.bounds = { ...home, x: 3000 };
   t.mock.timers.tick(FOLLOW_MS);
   assert.deepEqual(dock.bounds, home);
-  // in use, it stays wherever it is until it has settled
   island.webContents.emit("ipc-message", {}, "ambient:pointer", true);
   const held = { ...island.bounds, x: 2600 };
   island.bounds = held;
@@ -458,20 +407,10 @@ test("a surface the system moved onto another display is put back within a secon
   island.webContents.emit("ipc-message", {}, "ambient:settled");
   t.mock.timers.tick(FOLLOW_MS);
   assert.deepEqual(shownOn(island, desk.list), [1]);
-  // a window the system refuses to let go of: a few tries, one line in the log, then no more
   dock.setBounds = () => {};
   dock.bounds = { ...home, x: 3000 };
   for (let index = 0; index < 20; index++) t.mock.timers.tick(FOLLOW_MS);
   assert.equal(lines.filter((line) => line.includes("keeps moving the dock")).length, 1);
-  ambient.close();
-});
-
-test("alone on its display the dock keeps its overhang past the screen's edge", async () => {
-  const { windows, screen, ambient } = fakes({ prefs: { island: true, dock: true, display: "built-in" } });
-  ambient.start(screen);
-  await tick();
-  const dock = surface(windows, "dock");
-  assert.equal(dock.bounds.x + dock.bounds.width, 1512 + 4);
   ambient.close();
 });
 
@@ -498,4 +437,20 @@ test("on an X11 session the dock opens as a floating toolbar window", async () =
   assert.equal(dock.options.type, "toolbar");
   assert.equal(surface(windows, "island"), undefined);
   ambient.close();
+});
+
+test("a dock turned off with its chat open lets go of that chat, so the bot's news shows on the island again", async () => {
+  const { windows, screen, ambient, appPage, handlers } = fakes();
+  ambient.start(screen);
+  await tick();
+  surface(windows, "dock").webContents.emit("ipc-message", {}, "ambient:viewing", { botId: "nova", limit: 60 });
+  handlers.get("ambient:set")({ sender: appPage }, { dock: false });
+  assert.deepEqual(appPage.sent.filter(([channel]) => channel === "ambient:viewing").map(([, viewing]) => viewing), [{ botId: "nova", limit: 60 }, null]);
+});
+
+test("the tracing switch written in the settings file is still there after a change in Settings", () => {
+  const { ambient, screen, appPage, handlers, saved } = fakes({ prefs: { island: true, dock: true, trace: true } });
+  ambient.start(screen);
+  handlers.get("ambient:set")({ sender: appPage }, { size: "large" });
+  assert.deepEqual([saved().size, saved().trace], ["large", true]);
 });

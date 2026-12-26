@@ -1,7 +1,7 @@
 // A bot's question to the person, whatever asked it: a pick from its choices, its own words, or both. The same card
 // answers in the chat and in the inbox panel.
 import { useMemo, useState } from "react";
-import { Check } from "../icons";
+import { Check, Mic } from "../icons";
 import { useStore, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -22,7 +22,7 @@ import {
   ASK_CARD_LIFT,
   ASK_CARD_RING,
   ASK_QUIET_BUTTON,
-  ASK_SMALL_PILL,
+  ASK_CONTROL,
   askPrimary,
   ChoiceLetter,
   choiceLetter,
@@ -31,11 +31,8 @@ import {
   type Asker,
 } from "./AskCard";
 import { ExpandableText } from "./ExpandableText";
-import { GROK_BOT_FILLS } from "./chat-bubble";
-import { botButtonTone } from "@/lib/bot-button";
+import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import type { TakoColor } from "@/lib/mascot";
-
-export { isQuestionCard } from "@/lib/question-card";
 
 interface Draft {
   picked: string[];
@@ -45,7 +42,6 @@ interface Draft {
 const EMPTY: Draft = { picked: [], custom: "" };
 const TITLE_MAX = 160;
 
-/** The questions a card asks: a provider's structured set, or one question with the card's own choices. */
 export function cardQuestions(card: NonNullable<Message["card"]>): AskQuestion[] {
   if (card.questionRequest?.questions.length) return card.questionRequest.questions;
   if (!card.subtitle && !card.title) return [];
@@ -96,7 +92,6 @@ export function QuestionCard({
   threadId: string;
   asker?: Asker;
   message: Message;
-  /** The person has written in the chat since: the choices recede, and still answer. */
   typedPast?: boolean;
 }) {
   const { dispatch } = useStore();
@@ -105,7 +100,7 @@ export function QuestionCard({
   const questions = useMemo(() => (card ? cardQuestions(card) : []), [card]);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [active, setActive] = useState(0);
-  const [sent, setSent] = useState<{ answer: string; label?: string } | null>(null);
+  const [sent, setSent] = useState<{ label?: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
 
   if (!card?.requestId || !questions.length) return null;
@@ -133,7 +128,7 @@ export function QuestionCard({
     const message = card.questionRequest ? formatQuestionAnswers(questions, answers) : answers[0]![0]!;
     if (!message) return;
     setFailed(null);
-    setSent({ answer: message, ...(label ? { label } : {}) });
+    setSent({ label });
     returnFocusToComposer();
     dispatch({ type: "decideRequest", threadId, requestId: card.requestId, behavior: "answer", message,
       onError: (reason) => answerFailed({ name: asker?.name, threadId, messageId: requestMessage }, () => setFailed(answerFailure(reason))) });
@@ -161,15 +156,13 @@ export function QuestionCard({
     if (questions.every((_, index) => answersOf(next[index] ?? EMPTY).length > 0)) send(next);
   };
 
-  const needsSubmit = !oneTap || multi || questions.length > 1;
-
   return (
     <AskCard
       ariaLabel={t("question.aria.card")}
       title={title ?? (asker ? t("question.card.named", { name: asker.name }) : t("question.card.title"))}
       meta={!single ? t("question.progress", { answered: answered.filter(Boolean).length, count: questions.length }) : undefined}
-      footer={needsSubmit && current.options.length > 0 ? (
-        <button type="button" onClick={() => send(drafts)} disabled={!complete || sending} {...askPrimary(asker?.color)}>
+      footer={!oneTap && current.options.length > 0 ? (
+        <button type="button" onClick={() => send(drafts)} disabled={!complete || sending} className={askPrimary()}>
           {multi && single ? t("question.done") : questions.length > 1 ? t("question.submitAll") : t("question.submit")}
         </button>
       ) : undefined}
@@ -184,7 +177,7 @@ export function QuestionCard({
               role="tab"
               aria-selected={index === currentIndex}
               onClick={() => setActive(index)}
-              className={cn(ASK_SMALL_PILL, index === currentIndex ? "bg-ink/[0.08] text-ink" : "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink")}
+              className={cn(ASK_CONTROL, index === currentIndex ? "bg-ink/[0.08] text-ink" : "text-ink-secondary hover:bg-ink/[0.06] hover:text-ink")}
             >
               {answered[index] && <Check size={13} strokeWidth={2.4} className="text-success" />}
               {tabLabel(question, index)}
@@ -214,7 +207,6 @@ export function QuestionCard({
             letter={current.options.length ? choiceLetter(current.options.length) : undefined}
             label={current.options.length ? t("question.somethingElse") : current.question}
             placeholder={current.options.length ? t("question.somethingElse") : t("question.answerPlaceholder")}
-            color={asker?.color}
             value={draft.custom}
             onChange={(value) => update(currentIndex, { custom: value })}
             onSend={typed}
@@ -263,7 +255,7 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
       {open && (
         <div className="mt-2">
           <p dir="auto" className="mb-2 text-[13px] leading-[18px] text-ink-secondary">{question}</p>
-          <AskReply label={question} placeholder={t("question.answerPlaceholder")} color={asker?.color} value={draft} onChange={setDraft}
+          <AskReply label={question} placeholder={t("question.answerPlaceholder")} value={draft} onChange={setDraft}
             onSend={send} sending={state === "sending"} maxLength={MAX_CUSTOM_ANSWER} />
           {state === "failed" && <AskError>{t("ask.error")}</AskError>}
         </div>
@@ -272,9 +264,8 @@ function DecidedQuestion({ threadId, messageId, asker, card, questions }: { thre
   );
 }
 
-/** Grok keeps an answered question in place: its title greys and only the answer stays, its letter in the bot's colour. */
-export function AnsweredQuestion({ question, answer, letter, color, own }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean }) {
-  const fill = color ? GROK_BOT_FILLS[color]?.button ?? botButtonTone(color).fill : undefined;
+export function AnsweredQuestion({ question, answer, letter, color, own, byVoice = false }: { question: string; answer: string; letter: string | null; color?: TakoColor; own: boolean; byVoice?: boolean }) {
+  const fill = color ? GROK_BOT_FILLS[color].button : undefined;
   return (
     <div role="group" aria-label={t("question.aria.card")} data-ask-card="answered" className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
       <div className="min-w-0 break-words text-[15px] font-semibold leading-[22px] text-ink/[0.56]"><bdi dir="auto">{question}</bdi></div>
@@ -282,12 +273,12 @@ export function AnsweredQuestion({ question, answer, letter, color, own }: { que
         <ChoiceLetter letter={letter} fill={fill ?? "var(--color-ink)"} />
         <span className="sr-only">{t(own ? "ask.settled.answered" : "ask.settled.chose")} </span>
         <span dir="auto" className="min-w-0 flex-1 break-words text-[14px] leading-5 text-ink [unicode-bidi:plaintext]">{answer}</span>
+        {byVoice && <span data-answered-by-voice="" className="relative top-px flex shrink-0 items-center gap-[5px] text-[12px] leading-4 text-ink-secondary"><Mic size={12} aria-hidden="true" />{t("call.answeredByVoice")}</span>}
       </div>
     </div>
   );
 }
 
-/** Grok's dismissed question stays too: its title and every choice grey, nothing left to press. */
 function DismissedQuestion({ question, choices }: { question: string; choices: readonly string[] }) {
   return (
     <div role="group" aria-label={t("question.aria.card")} data-ask-card="dismissed" className={cn("w-full max-w-[560px] rounded-[24px] px-4 pb-2 pt-3.5 text-start", ASK_CARD_RING, ASK_CARD_LIFT)}>
@@ -322,7 +313,7 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   const many = questions.length > 1;
   if (!many && line.value && !questions[0]!.multiSelect) {
     const at = choices.indexOf(line.value);
-    return <AnsweredQuestion question={questions[0]!.question} answer={line.value} letter={choiceLetter(at < 0 ? choices.length : at)} color={asker?.color} own={at < 0} />;
+    return <AnsweredQuestion question={questions[0]!.question} answer={line.value} letter={choiceLetter(at < 0 ? choices.length : at)} color={asker?.color} own={at < 0} byVoice={card.answeredBy?.via === "call"} />;
   }
   return (
     <AskSettledLine
@@ -343,7 +334,6 @@ function SettledQuestion({ card, questions, asker }: { card: NonNullable<Message
   );
 }
 
-/** Why an answer did not land: a question nobody is waiting on any more says so; anything else asks to try again. */
 function answerFailure(reason: string): string {
   return reason === t("ask.unavailable") ? reason : t("ask.error");
 }

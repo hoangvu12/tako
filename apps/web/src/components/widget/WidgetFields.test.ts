@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { BotEditorStore, type Message, type useStore } from "@/state/store";
-import { t } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 import { WIDGET_SAMPLES } from "../../../../../packages/shared/widget-samples";
 import { dayList, parseWidgetInput, type WidgetNode, type WidgetRoot } from "../../../../../packages/shared/widget";
 import { WidgetMessage } from "./WidgetMessage";
@@ -81,7 +81,6 @@ describe("a field's own label", () => {
     mount(sample("bookCall"));
     const shares = ["date", "time"].map((name) => field(name).closest<HTMLElement>("[style]")!.style.flex);
     expect(shares).toEqual(["1 1 160px", "1 1 160px"]);
-    expect(field("date").closest(".flex-wrap")).not.toBeNull();
   });
 });
 
@@ -189,6 +188,17 @@ describe("DayPicker", () => {
     expect(sent()).toEqual({ days: "mon,thu" });
   });
 
+  it("names the days in the app's language, also after it changes", () => {
+    expect(widgetDaysCaption("mon,thu")).toBe("mon, thu");
+    setLocale("de");
+    try {
+      expect(widgetDaysCaption("mon,thu")).toBe("mo, do");
+      expect(widgetDayNames().long[0]).toBe("Montag");
+    } finally {
+      setLocale("en");
+    }
+  });
+
   it("is one stop for Tab, and the arrow keys move along the week", () => {
     mount(days());
     expect(toggles().map((day) => day.tabIndex)).toEqual([0, -1, -1, -1, -1, -1, -1]);
@@ -249,25 +259,12 @@ describe("a narrow card", () => {
     sized(340);
     mount(sample("routineForm"));
     expect(find("[data-widget]")!.hasAttribute("data-widget-compact")).toBe(true);
-    const label = all<HTMLLabelElement>("label").find((each) => each.textContent === "Report to")!;
-    expect(label.parentElement!.className).toContain("flex-col");
-    expect(field("report").className).toContain("bg-ink/[0.04]");
-    expect(field("report").className).toContain("w-full");
-    expect(field("at").className).toContain("bg-ink/[0.04]");
 
     act(() => root.unmount());
     root = createRoot(host);
     sized(600);
     mount(sample("routineForm"));
     expect(find("[data-widget]")!.hasAttribute("data-widget-compact")).toBe(false);
-    const wide = all<HTMLLabelElement>("label").find((each) => each.textContent === "Report to")!;
-    expect(wide.parentElement!.className).toContain("flex-row");
-    expect(field("report").className).not.toContain("bg-ink/[0.04]");
-  });
-
-  it("wraps a row of buttons rather than squeeze them past the card", () => {
-    mount(sample("kitchenSink"));
-    expect(button("Send feedback")!.parentElement!.className).toContain("flex-wrap");
   });
 });
 

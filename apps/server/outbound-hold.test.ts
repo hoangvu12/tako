@@ -52,10 +52,6 @@ function setup(bot: HoldBot) {
       Object.assign(appended.find((entry) => entry.message.id === messageId)!.message, patch);
       return null;
     },
-    setActivity: (_botId: string, value: string) => {
-      activity.push(`bot:${value}`);
-      return null;
-    },
     setTaskActivity: (_botId: string, _threadId: string, value: string) => {
       activity.push(`task:${value}`);
       return null;
@@ -432,6 +428,29 @@ describe("purchases and emails on their own cards", () => {
 });
 
 describe("a declined send is final for the chat", () => {
+  it.each([
+    ["the bot may send on its own", { policy: "allow" as const, dailyCap: 1 }, false],
+    ["the bot runs at Full access", undefined, true],
+  ])("asks on a new card once the person writes again, even when %s", async (_, outbound, fullAccess) => {
+    const sender = bot({ policy: "ask", dailyCap: 10 });
+    const state = setup(sender);
+    const first = state.hold.hold({ ...state.input, active: () => true });
+    state.outboundRequests.resolve({ threadId: "t1", requestId: state.appended[0]!.message.card!.requestId as string, behavior: "deny" });
+    await expect(first).resolves.toMatchObject({ ok: false });
+    sender.outbound = outbound;
+    const input = { ...state.input, fullAccess };
+    state.appended.push({ threadId: "t1", message: { id: "m2", role: "user", kind: "text", text: "thanks" } });
+
+    const again = state.hold.hold({ ...input, active: () => true });
+    expect(state.appended[2]?.message.card).toMatchObject({ title: "Send on your behalf?" });
+    state.outboundRequests.resolve({ threadId: "t1", requestId: state.appended[2]!.message.card!.requestId as string, behavior: "allow" });
+    await expect(again).resolves.toMatchObject({ ok: true, approved: true });
+    expect(() => state.hold.reserve({ ...input, approved: true })).not.toThrow();
+
+    await expect(state.hold.hold({ ...input, calls: [{ slug: "GOOGLEDRIVE_SHARE_FILE", arguments: { to: "ana@example.com", file: "Budget" } }], active: () => true })).resolves.toEqual({ ok: true, approved: false });
+    expect(state.appended).toHaveLength(3);
+  });
+
   it("refuses the same content again without a card until the person asks to send it again", async () => {
     const state = setup(bot({ policy: "ask", dailyCap: 10 }));
     const first = state.hold.hold({ ...state.input, active: () => true });

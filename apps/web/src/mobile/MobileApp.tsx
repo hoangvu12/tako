@@ -9,8 +9,6 @@ import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
 import { Toast } from "@/components/ui/Toast";
 import { DesktopCapabilitiesProvider } from "@/components/DesktopCapabilities";
-import { LiveCallHost } from "@/components/LiveCallHost";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { ConnectAppsHost, connectAppsPageFor, openConnectApps } from "@/components/connect-apps";
 import { closeConnectApps, connectAppsState } from "@/components/connect-apps/open";
 import { openChatLink } from "@/components/ThreadRefs";
@@ -32,6 +30,7 @@ import { prefetchChat } from "@/state/push-prefetch";
 import { placeForTarget, readOpenChat, rememberOpenChat, rereadDue, restoredChat } from "./open-chat-restore";
 import { HomeScreen, lastAt, releasePressed } from "./HomeScreen";
 import { useSplitView } from "./split";
+import { usePanelLink } from "@/components/bot-panel/panel-link";
 import { panelOpenAction, SheetHost } from "./SheetHost";
 import { backLayerCount, closeTopSheet, Sheet, subscribeBackLayers } from "./Sheet";
 import { t } from "@/lib/i18n";
@@ -50,6 +49,7 @@ import { MessageHold } from "./MessageHold";
 import { ViewerHost } from "./viewers/ViewerHost";
 import { opensBrowserTakeoverDirectly, PhoneBrowserTakeover } from "./PhoneBrowserTakeover";
 import { usePlatform } from "./platform";
+import { usePhoneCallHold } from "./call/use-phone-call-hold";
 import type { MobileSheet } from "./sheets";
 import { PanelDetailsTab } from "@/components/bot-panel/PanelShell";
 import { loadLimits } from "@/lib/limit-resets";
@@ -63,6 +63,7 @@ type Entrance = NonNullable<ComponentProps<typeof NavStack>["entrance"]>;
 
 function Shell() {
   const platform = usePlatform();
+  usePhoneCallHold();
   const { state, dispatch } = useStore();
   useNoteConnectedAis(state.instances);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -80,7 +81,7 @@ function Shell() {
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   useWarmChatImages(state.bots);
-  useNotificationAvatars(platform, state.bots);
+  useNotificationAvatars(platform, state.bots, state.connected);
   usePageLanguage(effectiveLanguage(useLanguageChoice(), state.config?.language));
   useKeyboardSync(platform, rootRef);
   useExternalPages(platform);
@@ -145,6 +146,16 @@ function Shell() {
     setSheetOpen(true);
   }, [dispatch]);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
+
+  const panelLink = usePanelLink();
+  const followedLink = useRef(panelLink?.nonce);
+  useEffect(() => {
+    if (!panelLink || panelLink.nonce === followedLink.current) return;
+    followedLink.current = panelLink.nonce;
+    if (panelLink.section !== "voice" || sheetOpen || !state.selectedId) return;
+    setSheet({ kind: "profile", id: state.selectedId });
+    setSheetOpen(true);
+  }, [panelLink, sheetOpen, state.selectedId]);
 
   const [browserTakeover, setBrowserTakeover] = useState<{
     botId: string;
@@ -350,6 +361,7 @@ function Shell() {
     <ChatScreen
       bot={bot}
       onBack={backToList}
+      onOpenChat={tapChat}
       split={split}
       onProfile={() => openSheet({ kind: "profile", id: bot.id })}
       onComputer={(onlyToLook) => {
@@ -420,7 +432,6 @@ export function MobileApp() {
           <ThreadRefsProvider>
             <Shell />
           </ThreadRefsProvider>
-          {liveCallEnabled() && <LiveCallHost />}
         </StoreProvider>
       </DesktopCapabilitiesProvider>
     </MotionConfig>

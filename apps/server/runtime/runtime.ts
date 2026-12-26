@@ -1,4 +1,3 @@
-// The store is the only state: tick() is the only place work is admitted or dispatched, and no timer lives here.
 import { randomUUID } from "node:crypto";
 import { plainComputerFailure } from "../../../packages/shared/computer-unreachable.ts";
 
@@ -14,7 +13,6 @@ import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Ch
   type Reply, type Requester, type RunInput, type RunResult, type StatusView, terminal, type TerminalStatus, type TurnRunner } from "./types.ts";
 
 export interface RuntimeOptions {
-  /** Default: Date.now and performance.now. */
   clock?: Clock;
   /** Merged over DEFAULT_LIMITS. */
   limits?: Partial<Limits>;
@@ -23,17 +21,13 @@ export interface RuntimeOptions {
 }
 
 export interface BeginRequest {
-  /** The host's own id for the requesting turn (its generation); default a fresh uuid. */
   id?: string;
   origin: Origin;
   /** person | routine_run | external_runtime */
   requester: Requester;
-  /** The requesting conversation's own bot and thread. */
   assignee: Assignee;
-  /** The person's message or the routine's instructions (at most 12 000 characters). */
   brief: string;
   level: Level;
-  /** Default "resume"; external runtimes use "poll". */
   reply?: Reply;
   goalRunId?: string;
 }
@@ -47,7 +41,7 @@ export const PARENT_NOT_ACTIVE = "parent_not_active: a helper can only be starte
 const defaultClock: Clock = { now: () => Date.now(), monotonic: () => performance.now() };
 
 type TurnPurpose = "answers_question" | "work";
-interface LiveTurn { controller: AbortController; purpose: TurnPurpose }
+interface LiveTurn { controller: AbortController; purpose: TurnPurpose; resumed: boolean; delivered: string[] }
 
 
 export class Runtime {
@@ -78,12 +72,10 @@ export class Runtime {
     this.bootAt = this.clock.now();
   }
 
-  /** Restart reconciliation and re-park of needs_input, from stored data only. Idempotent; runs before the first tick. */
   open(): void {
     if (this.opened) return;
     this.opened = true;
     const now = this.clock.now();
-    // Deepest first: a child's fate marks its parent before the parent's own turn is judged.
     const live = this.store.all({ nonTerminal: true }).sort((a, b) => b.depth - a.depth);
     this.withBatch(() => {
       for (const snapshot of live) {
@@ -129,7 +121,6 @@ export class Runtime {
     });
   }
 
-  /** A requesting turn starts: the root, already running. The host runs that turn and ends it with end(). */
   begin(req: BeginRequest): Assignment {
     const now = this.clock.now();
     const id = req.id ?? randomUUID();
@@ -148,13 +139,11 @@ export class Runtime {
     return root;
   }
 
-  /** Never throws: an unknown id, a child or a root that is not running is logged and left alone. */
   end(rootId: string, result: EndResult): void {
     const n = this.store.get(rootId);
     if (!n || n.parentId !== undefined || n.status !== "running") { this.log(`end(${rootId}): not a running root`); return; }
     if (!result.ok && !result.needsInput && !result.continue && this.closing) return;
     const live = this.turns.get(rootId);
-    // Dropping the handle without an abort makes turnEnded ignore the run() result that follows.
     this.turns.delete(rootId);
     const evidence = result.evidence ? { evidence: result.evidence } : {};
     const outcome: RunResult = result.needsInput
@@ -163,7 +152,7 @@ export class Runtime {
         ? { kind: "continue", text: result.text, note: result.continue.note, ...(result.continue.handoffPath ? { handoffPath: result.continue.handoffPath } : {}), ...evidence }
         : result.ok
           ? { kind: "completed", text: result.text, ...evidence }
-          : { kind: "failed", outcome: result.stalled ? "stalled" : "provider_error", text: result.text, ...evidence };
+          : { kind: "failed", outcome: result.stalled ? "stalled" : result.hostError ? "host_error" : "provider_error", text: result.text, ...evidence };
     try {
       this.withBatch(() => this.finishTurn(n, outcome, live));
     } catch (error) {
@@ -176,7 +165,6 @@ export class Runtime {
     return this.store.prune(before);
   }
 
-  /** Hand work to a teammate from a running node. Never throws. */
   enqueue(req: EnqueueRequest): EnqueueResult {
     try {
       return this.withBatch(() => this.admit(req));
@@ -220,8 +208,6 @@ export class Runtime {
     return { ok: true, assignment: node };
   }
 
-  /** How soon the next tick() matters: "busy" while work may move without a call in here (a turn, a queued or resumable
-   * assignment, a report to send); "parked" while live assignments only wait on a person, a teammate or a time limit. */
   pace(): "busy" | "parked" | "idle" {
     if (!this.opened) this.open();
     if (this.turns.size > 0 || this.reportDue.size > 0) return "busy";
@@ -230,7 +216,6 @@ export class Runtime {
     return live.length > 0 ? "parked" : "idle";
   }
 
-  /** Never overlaps itself; does nothing after close(). */
   tick(): void {
     if (!this.opened) this.open();
     if (this.closing || this.ticking) return;
@@ -301,7 +286,6 @@ export class Runtime {
         continue;
       }
       const thread = n.assignee.destination.threadId;
-      // Same-conversation turns never overlap.
       if (busyThreads.has(thread)) { this.heldBehindTurn(n, "an earlier turn in its conversation is running"); continue; }
       const parent = n.parentId ? this.store.get(n.parentId) : undefined;
       const resumed = n.status === "resume";
@@ -351,7 +335,8 @@ export class Runtime {
         ...(changes.length ? { changes } : {}),
         level: n.level, mode: n.mode,
       };
-      delivered = inbox.map(i => i.id);
+      const handed = new Set([...inbox.map(i => i.assignmentId), ...settled.map(c => c.id), ...asked.map(c => c.id)]);
+      delivered = this.store.inbox({ threadId: n.assignee.destination.threadId }).filter(i => handed.has(i.assignmentId)).map(i => i.id);
       carrying = asked.map(c => c.id);
       for (const one of [...news, ...changes]) one.inTurn = true;
     } catch (error) {
@@ -376,7 +361,7 @@ export class Runtime {
     this.heldFor.delete(n.id);
     this.touch(n, root);
     const controller = new AbortController();
-    const live: LiveTurn = { controller, purpose };
+    const live: LiveTurn = { controller, purpose, resumed, delivered };
     this.turns.set(n.id, live);
     let turn: Promise<RunResult>;
     try {
@@ -388,13 +373,12 @@ export class Runtime {
       result => this.turnEnded(n.id, live, result),
       error => {
         this.log(`run(${n.id}) threw: ${String(error)}`);
-        this.turnEnded(n.id, live, { kind: "failed", outcome: "provider_error", text: clip(String(error), 1000) });
+        this.turnEnded(n.id, live, { kind: "failed", outcome: "host_error", text: clip(String(error), 1000) });
       },
     ).finally(() => { if (this.turns.get(n.id) === live) this.turns.delete(n.id); });
     return true;
   }
 
-  /** Only the live handle's result settles the node: an ended, cancelled or stalled turn has no handle. */
   private turnEnded(id: string, live: LiveTurn, result: RunResult): void {
     try {
       if (this.turns.get(id) !== live) return;
@@ -422,7 +406,6 @@ export class Runtime {
     if (!this.lastThrew && problem) { this.settle(n, "failed", "refused", problem); return; }
     const root = n.parentId ? this.store.get(n.rootId) : n;
     if (result.kind === "continue") {
-      // The count comes from events because dispatch deletes n.continuation.
       n.result = clip(result.text, RESULT_MAX);
       n.status = "queued"; n.lastActivityAt = now;
       n.continuation = { note: result.note, ...(result.handoffPath ? { handoffPath: result.handoffPath } : {}), count: continuations(this.store, n.id) + 1 };
@@ -445,7 +428,7 @@ export class Runtime {
       return;
     }
     n.result = clip(result.text, RESULT_MAX);
-    if (result.kind === "completed" && result.statusOnly) n.statusOnly = true;
+    if (result.kind === "completed" && result.statusOnly) n.statusOnly = true; else delete n.statusOnly;
     const children = this.store.children(n.id);
     const unread = new Set(this.unread(n, children).map(i => i.assignmentId));
     if (helping(n).length || hasNews(n)
@@ -464,14 +447,12 @@ export class Runtime {
     else this.settle(n, "failed", result.outcome, undefined, ownTurn);
   }
 
-  /** Held by a turn this tick already knows of: the host's words for it when it has any, as it may know more. */
   private heldBehindTurn(n: Assignment, otherwise: string): void {
     const can = this.safe("canStart", () => this.runner.canStart(n));
     this.held(n.id, typeof can === "string" ? can : otherwise);
   }
 
-  /** Why this assignment is not moving now, recorded each time the reason changes. */
-  held(id: string, why: string): void {
+  private held(id: string, why: string): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n) || this.heldFor.get(id) === why) return;
     this.heldFor.set(id, why);
@@ -505,6 +486,13 @@ export class Runtime {
     return true;
   }
 
+  changeNotRead(id: string, changeId: string): void {
+    const n = this.store.get(id), change = n?.changes?.find(c => c.id === changeId);
+    if (!n || !change) return;
+    delete change.inTurn;
+    this.store.update(n);
+  }
+
   worksIn(id: string, cwd: string): void {
     const n = this.store.get(id);
     if (!n) return;
@@ -515,7 +503,7 @@ export class Runtime {
   answerFromOtherChat(id: string, text: string): boolean {
     const n = this.store.get(id);
     if (!n || isTerminal(n)) return false;
-    n.result = clip(text, RESULT_MAX);
+    n.result = clip(text, RESULT_MAX); delete n.statusOnly;
     this.withBatch(() => this.settle(n, "completed", "done"));
     return true;
   }
@@ -569,7 +557,6 @@ export class Runtime {
     return [...this.store.all({ nonTerminal: true }).filter(runsAway), ...[...this.stopNotTold].flatMap(id => this.store.get(id) ?? [])];
   }
 
-  /** A newer card replaced one this parked turn waits on: it waits on the newer one. */
   followCard(id: string, from: string, to: string): void {
     const n = this.store.get(id);
     if (!n || n.status !== "needs_input" || !n.cards?.includes(from)) return;
@@ -578,7 +565,6 @@ export class Runtime {
     this.touch(n);
   }
 
-  /** Cancel this node and everything under it; abort running turns. */
   cancel(id: string, reason = "Stopped by user", by?: StoppedBy): void {
     const n = this.store.get(id);
     if (!n) return;
@@ -600,9 +586,10 @@ export class Runtime {
     this.turns.delete(id);
     live.controller.abort();
     const now = this.clock.now();
-    n.status = "queued"; n.lastActivityAt = now;
-    delete n.carrying;
+    this.store.markUndelivered(live.delivered);
     takeBackNews(n);
+    n.status = live.resumed && this.wakes(n) ? "resume" : "queued"; n.lastActivityAt = now;
+    delete n.carrying; delete n.restart;
     n.continuation = { note, count: continuations(this.store, n.id) + 1 };
     this.store.update(n, { kind: "continued", at: now, detail: "queued: restarted by its requester" });
     this.touch(n);
@@ -657,9 +644,6 @@ export class Runtime {
     if (lost) this.store.update(n, { kind: "progress", at: this.clock.now(), detail: "a thread it waited for ended without a result" });
   }
 
-  /** The person stopped the requester's conversation, and stop means stop: everything it handed out ends with it, work
-   * that never started and teammates mid-turn alike (and what they handed on), and nothing resumes the stopped
-   * conversation. */
   stopRequester(owner: Owner, reason = "Stopped by user"): void {
     this.withBatch(() => {
       for (const n of this.requesting(owner)) {
@@ -735,7 +719,6 @@ export class Runtime {
     return edges;
   }
 
-  /** Undelivered inbox items for this owner, marked delivered now. */
   poll(owner: Owner): { items: InboxItem[]; assignments: Assignment[] } {
     const now = this.clock.now();
     const items = this.store.inbox(owner, true);
@@ -761,8 +744,6 @@ export class Runtime {
     this.touch(...rows);
   }
 
-  /** Shutdown began: dispatch nothing more; running turns are left for the
-   * next open() to find cut. */
   close(): void {
     this.closing = true;
   }
@@ -787,7 +768,7 @@ export class Runtime {
     if (detail !== undefined) n.outcomeDetail = clip(detail, DETAIL_MAX); else delete n.outcomeDetail;
     if (status !== "completed" && detail !== undefined && n.result === "") n.result = clip(detail, RESULT_MAX);
     if (outcome === "refused" && detail !== undefined) { n.result = clip(detail, RESULT_MAX); }
-    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying;
+    delete n.question; delete n.decide; delete n.answer; delete n.restart; delete n.carrying; delete n.cards;
     const unfinished = helping(n).map(h => h.threadId);
     if (status === "completed" && isJob(n) && !runsAway(n)) {
       const along = this.safe("answered", () => this.runner.answered?.(n, n.helpers ?? []));
@@ -847,10 +828,6 @@ export class Runtime {
     return Math.max(at, this.bootAt);
   }
 
-  /** Each needs_input inbox item resumes its waiting requester at most once: dispatch marks it delivered in the
-   * same transaction that starts the turn, and a delivered item never counts again, across restarts too. */
-  /** A root's teammates only said "noted": a turn would read that and do nothing, and no assignment above it waits on its answer.
-   * A routine's run and an outside runtime always take their turn: their last words are what they report. */
   private nothingToAnswer(n: Assignment): boolean {
     if (n.requester.kind !== "person" && n.requester.kind !== "bot_turn") return false;
     const news = settledSince(this.store, n);
@@ -883,7 +860,6 @@ export class Runtime {
     return Number.isFinite(this.limits.inputWaitMs) && !(n.cards && n.cards.length > 0);
   }
 
-  /** Whether its requester takes a turn for its question: a one-way notice's never does, nor a `poll` root. */
   private decidable(n: Assignment): boolean {
     if (!n.parentId) return n.reply === "resume";
     const parent = this.store.get(n.parentId);

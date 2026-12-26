@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import { AnimatePresence } from "motion/react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, PresenceContext, useIsPresent } from "motion/react";
 import { ChevronDown, ChevronUp, Split, SquareTerminal, type GlyphIcon } from "../icons";
 import { cn } from "@/lib/cn";
+import { registerDockRider } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
 import { runningCount, workTree } from "@/lib/started-work";
+import { rideFrom, springTiming, type SpringTiming } from "@/lib/motion-speed";
 import { phoneApp } from "@/lib/store-app";
 import { useStore } from "@/state/store";
 import { AgentsTab } from "./AgentsTab";
@@ -106,12 +108,55 @@ function Card({ panel, threadId, botId }: { panel: ReturnType<typeof usePanel>; 
   );
 }
 
-const JOINED = "rounded-t-[22px] border-ink/[0.12] group-has-[.composer-pill:hover]/dock:border-ink/[0.24] group-has-[.composer-pill:focus-within]/dock:border-ink/[0.24]";
-const TUCKED = "mx-3 -mb-3 rounded-t-2xl border-ink/10 pb-3";
+const JOINED = "rounded-t-[22px] border-ink/[0.12] dock-pill-active:border-ink/[0.24]";
+const TUCKED = "-mb-3 rounded-t-2xl border-ink/10 pb-3";
+const SKIRT = "after:pointer-events-none after:absolute after:-inset-x-[0.5px] after:top-full after:h-[50dvh] after:border-x-[0.5px] after:border-inherit after:bg-composer";
+
+function rowsFromFoot(card: HTMLElement): Map<HTMLElement, number> {
+  const fromFoot = new Map<HTMLElement, number>();
+  for (const row of card.querySelectorAll<HTMLElement>("[data-tree-row], [data-tree-fold]")) {
+    let top = 0;
+    for (let at: HTMLElement | null = row; at && at !== card; at = at.offsetParent as HTMLElement | null) top += at.offsetTop;
+    fromFoot.set(row, card.offsetHeight - top);
+  }
+  return fromFoot;
+}
+
+function CardBox({ joined, children }: { joined: boolean; children: ReactNode }) {
+  const { fade, row, slide } = useStripMotion();
+  const present = useIsPresent();
+  const thereFromStart = useContext(PresenceContext)?.initial === false;
+  const room = useRef<HTMLDivElement>(null), card = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const outer = room.current!, inner = card.current!;
+    if (!slide || typeof ResizeObserver === "undefined") return;
+    let height = inner.offsetHeight, seen = thereFromStart ? height : 0, rows = rowsFromFoot(inner);
+    const leaveDock = registerDockRider(outer, thereFromStart ? outer.offsetHeight : 0, slide);
+    const observer = new ResizeObserver(() => {
+      const heightNow = inner.offsetHeight, seenNow = outer.offsetHeight ? heightNow : 0, rowsNow = rowsFromFoot(inner);
+      rideFrom(inner, "y", seenNow - seen, slide);
+      for (const [line, fromFoot] of rowsNow) rideFrom(line, "y", fromFoot - (rows.get(line) ?? fromFoot) - (heightNow - height), slide);
+      height = heightNow;
+      seen = seenNow;
+      rows = rowsNow;
+    });
+    observer.observe(outer);
+    observer.observe(inner);
+    return () => { observer.disconnect(); leaveDock(); };
+  }, [slide, thereFromStart]);
+  return (
+    <div ref={room} className={cn("relative z-[1] flex flex-col justify-end", joined ? "[clip-path:inset(-100dvh_0_0)]" : "mx-3 [clip-path:inset(-100dvh_0_-0.75rem)]", !present && "h-0")}>
+      <MotionDiv ref={card} data-started-work="" role="region" aria-label={t("startedWork.title")}
+        initial={{ opacity: 0 }} animate={{ opacity: 1, transition: fade }} exit={{ opacity: 0, transition: row }}
+        className={cn("relative shrink-0 border-[0.5px] border-b-0 bg-composer", SKIRT, joined ? JOINED : TUCKED, !present && "[transform:translateY(100%)]")}>
+        {children}
+      </MotionDiv>
+    </div>
+  );
+}
 
 export function StartedWorkCard({ threadId, botId, joined }: { threadId: string; botId: string | undefined; joined: boolean }) {
   const panel = usePanel(threadId);
-  const played = useStripMotion();
   const none = panel.tabs.length === 0;
   useEffect(() => {
     if (none) open(threadId, null);
@@ -126,11 +171,9 @@ export function StartedWorkCard({ threadId, botId, joined }: { threadId: string;
   return (
     <AnimatePresence initial={false} onExitComplete={() => mark(cardDrawn, threadId, false)}>
       {panel.shown && (
-        <MotionDiv key="card" data-started-work="" role="region" aria-label={t("startedWork.title")}
-          initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={played.fold}
-          className={cn("relative z-[1] overflow-hidden border-[0.5px] border-b-0 bg-composer", joined ? JOINED : TUCKED)}>
+        <CardBox key="card" joined={joined}>
           <Card panel={panel} threadId={threadId} botId={botId} />
-        </MotionDiv>
+        </CardBox>
       )}
     </AnimatePresence>
   );
@@ -142,6 +185,22 @@ export const jumpRoom = () => jumpWidth() + PAIR_GAP;
 export const PILL_PART = "flex h-7 items-center rounded-full outline-none hover:bg-ink/[0.06] focus-visible:ring-2 focus-visible:ring-focus";
 export const PILL = "chat-jump pointer-events-auto flex h-8 items-center gap-0.5 whitespace-nowrap rounded-full bg-composer p-0.5 text-[13px] text-ink shadow-[0_1px_3px_rgb(28_28_28/0.12)]";
 
+function glideFromPillThatStays(row: HTMLElement, timing: SpringTiming): () => void {
+  let lefts = new Map<Element, number>();
+  const observer = new ResizeObserver(() => {
+    const before = lefts;
+    lefts = new Map([...row.children].map((pill) => [pill, (pill as HTMLElement).offsetLeft - row.offsetWidth / 2]));
+    for (const pill of lefts.keys()) if (!before.has(pill)) observer.observe(pill);
+    const [first, ...others] = [...lefts.keys()].filter((pill) => before.has(pill));
+    if (!first) return;
+    const moved = (pill: Element) => before.get(pill)! - lefts.get(pill)!;
+    rideFrom(row, "x", moved(first), timing);
+    for (const pill of others) rideFrom(pill, "x", moved(pill) - moved(first), timing);
+  });
+  observer.observe(row);
+  return () => observer.disconnect();
+}
+
 export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadId: string; beside?: ReactNode; jump: ReactNode; jumpShown: boolean }) {
   const panel = usePanel(threadId);
   const played = useStripMotion();
@@ -149,14 +208,15 @@ export function StartedWorkPill({ threadId, beside, jump, jumpShown }: { threadI
   const shown = useMarked(cardMounted, threadId) && panel.tabs.length > 0 && !panel.shown;
   const paired = (shown || Boolean(beside)) && jumpShown;
   const glide = played.glide ?? { duration: 0 };
+  const rowRef = useCallback((row: HTMLDivElement) => played.glide ? glideFromPillThatStays(row, springTiming(played.glide.stiffness, played.glide.damping)) : undefined, [played.glide]);
   return <>
     <MotionDiv className="relative z-10" initial={false} animate={{ x: paired ? -((pillWidth ?? 0) + PAIR_GAP) / 2 : 0 }} transition={glide}>{jump}</MotionDiv>
     <AnimatePresence>
       {(shown || beside) && (
-        <MotionDiv key="pill" className="relative z-10" initial={false} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: played.travel(8), transition: played.leave }}>
+        <MotionDiv key="pill" className="relative z-10" initial={false} animate={{ opacity: 1, transform: "translateY(0px)" }} exit={{ opacity: 0, transform: `translateY(${played.travel(8)}px)`, transition: played.leave }}>
           <div data-pill-room="" className="absolute inset-x-2 bottom-2 flex justify-center">
-            <MotionDiv className="shrink-0" initial={false} animate={{ x: paired ? jumpRoom() / 2 : 0 }} transition={glide}>
-              <div ref={pillRef} data-pill-row="" className="flex items-center gap-2">
+            <MotionDiv ref={pillRef} className="shrink-0" initial={false} animate={{ x: paired ? jumpRoom() / 2 : 0 }} transition={glide}>
+              <div ref={rowRef} data-pill-row="" className="relative flex items-center gap-2">
                 {beside}
                 {shown && <div data-started-pill="" role="group" aria-label={t("startedWork.title")} className={PILL}>
                   {panel.tabs.map((tab) => (

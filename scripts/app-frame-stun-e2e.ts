@@ -56,7 +56,6 @@ document.body.append(frame);
 </script></body>`;
 }
 
-/** The main window's own WebRTC, beside a guarded app frame: what a live call does to reach its voice provider. */
 function liveCallPage(doc: AppDocument, stunPort: number): string {
   return hostPage("desktop", doc).replace("</body>", `<script>
 setTimeout(async () => {
@@ -79,7 +78,6 @@ for (const kind of ["bot", "mcp"] as const) {
         const source = attackSource(attack, stun.port);
         const doc = documentFor(kind, source);
         if (!doc.srcdoc.includes(GUARD)) throw new Error(`${kind}: the srcdoc does not carry the WebRTC guard`);
-        // the same document built without the guard: the CSP's `webrtc 'block'` alone
         const srcdoc = guard ? doc.srcdoc : buildSrcdoc({ html: source, csp: doc.csp, botHelper: kind === "bot" });
         cases.push({ id: `${kind}-${host}-${guard ? "guarded" : "unguarded"}-${attack}`, kind, host, guard, attack, stun, html: hostPage(host, { ...doc, srcdoc }) });
       }

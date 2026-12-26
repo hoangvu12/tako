@@ -13,9 +13,7 @@ import { describeListen } from "./listen.ts";
 import * as openai from "./openai.ts";
 import * as systemVoices from "./system-voices.ts";
 
-export type VoiceProvider = "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepgram" | "cartesia";
-
-const OTHER_PROVIDERS: readonly VoiceProvider[] = ["gemini", "xai", "fish", "system", "chatterbox", "openai", "deepgram", "cartesia"];
+export type VoiceProvider = NonNullable<NonNullable<AppConfig["tts"]>["provider"]>;
 
 function keyFor(cfg: AppConfig, provider: VoiceProvider): string | undefined {
   if (provider === "openai") return cfg.openai?.key?.trim() || undefined;
@@ -35,9 +33,6 @@ const KEY_ID_WHERE_VOICE_NAME_DIFFERS: Partial<Record<VoiceProvider, string>> = 
 const isKeyedVoice = (provider: VoiceProvider): provider is keyof typeof KEYED_VOICES => Object.hasOwn(KEYED_VOICES, provider);
 
 export class NoVoiceConfigured extends Error {
-  // Not a parameter property: the harness runs under strip-only `node --experimental-strip-types`, which rejects one at load.
-  readonly reason: "key" | "voice";
-
   constructor(reason: "key" | "voice", hint?: string) {
     super(
       hint ??
@@ -45,7 +40,6 @@ export class NoVoiceConfigured extends Error {
           ? "Add an ElevenLabs key in Settings on the computer to turn on voice."
           : "Pick a voice in the agent profile."),
     );
-    this.reason = reason;
   }
 }
 
@@ -53,8 +47,7 @@ const elevenLabs = (cfg: AppConfig) => voiceCredential(cfg.tts?.key);
 
 export function voiceProvider(cfg: AppConfig, platform: string = process.platform): VoiceProvider {
   const provider = cfg.tts?.provider;
-  if (provider === "elevenlabs") return provider;
-  if (provider && OTHER_PROVIDERS.includes(provider)) return provider;
+  if (provider) return provider;
   if (elevenLabs(cfg)) return "elevenlabs";
   return systemVoices.systemVoicesAvailable(platform) ? "system" : "elevenlabs";
 }
@@ -73,8 +66,6 @@ function configuredFor(cfg: AppConfig, provider: VoiceProvider): boolean {
   return Boolean(elevenLabs(cfg));
 }
 
-/** A provider picked in Settings whose key or server address is not there yet cannot speak: the computer's own voice
- * speaks instead, where this host has one, so a call never waits on setup. */
 export function systemStandsIn(cfg: AppConfig, platform: string = process.platform): boolean {
   const provider = voiceProvider(cfg, platform);
   return provider !== "system" && systemVoices.systemVoicesAvailable(platform) && !configuredFor(cfg, provider);
@@ -84,19 +75,7 @@ function speechLanguage(cfg: AppConfig): string {
   return cfg.language?.trim() || Intl.DateTimeFormat().resolvedOptions().locale || "en-US";
 }
 
-export function voiceConfigured(cfg: AppConfig): boolean {
-  const provider = voiceProvider(cfg);
-  if (isKeyedVoice(provider)) return Boolean(keyFor(cfg, provider) && KEYED_VOICES[provider].module.isSupportedVoice(cfg.tts?.voice));
-  if (provider === "gemini") return Boolean(cfg.tts?.geminiKey && gemini.isSupportedVoice(cfg.tts?.voice));
-  if (provider === "xai") return Boolean(cfg.xai?.key && cfg.tts?.voice);
-  if (provider === "system") return systemVoices.systemVoicesAvailable();
-  if (provider === "chatterbox") return Boolean(cfg.tts?.baseUrl?.trim() && cfg.tts?.voice);
-  if (provider === "fish") return Boolean(cfg.tts?.fishKey && cfg.tts?.voice);
-  return Boolean(elevenLabs(cfg) && cfg.tts?.voice);
-}
-
-export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
-  if (systemStandsIn(cfg)) return true;
+export function voiceConfigured(cfg: AppConfig, voiceId?: string): boolean {
   const provider = voiceProvider(cfg);
   if (isKeyedVoice(provider)) return Boolean(keyFor(cfg, provider) && KEYED_VOICES[provider].module.isSupportedVoice(voiceId || cfg.tts?.voice));
   if (provider === "gemini") return Boolean(cfg.tts?.geminiKey && gemini.isSupportedVoice(voiceId || cfg.tts?.voice));
@@ -105,6 +84,10 @@ export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
   if (provider === "chatterbox") return Boolean(cfg.tts?.baseUrl?.trim() && (voiceId || cfg.tts?.voice));
   if (provider === "fish") return Boolean(cfg.tts?.fishKey && (voiceId || cfg.tts?.voice));
   return Boolean(elevenLabs(cfg) && (voiceId || cfg.tts?.voice));
+}
+
+export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
+  return systemStandsIn(cfg) || voiceConfigured(cfg, voiceId);
 }
 
 /** Never includes the key. */
@@ -168,7 +151,6 @@ export async function addSharedVoice(cfg: AppConfig, publicOwnerId: string, voic
 }
 
 export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: systemVoices.Runner) {
-  // the voice ids are the picked provider's, never the computer's
   if (systemStandsIn(cfg)) return speakSystem(cfg, text, undefined, run);
   const provider = voiceProvider(cfg);
   if (!configuredFor(cfg, provider) && anyKeyMustComeFromHome(KEY_ID_WHERE_VOICE_NAME_DIFFERS[provider] ?? provider)) throw new NoVoiceConfigured("key", KEY_IS_AWAY);
@@ -232,5 +214,3 @@ async function speakSystem(cfg: AppConfig, text: string, voiceId: string | undef
   const voice = await systemVoices.systemVoiceFor(voiceId, speechLanguage(cfg), run);
   return systemVoices.synthesizeSystem(text, voice, run);
 }
-
-export type { Voice } from "./elevenlabs.ts";

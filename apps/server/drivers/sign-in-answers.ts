@@ -1,15 +1,11 @@
-// What a bot is told after request_sign_in, when no new card went to the person.
 import type { Json } from "./agents-client.ts";
 
-/** What a bot does after request_sign_in with human_check: Tako's own recovery already ran on the server. */
 export function humanCheckAnswer(r: Json, site: string, where: string): string {
-  const tried = `Tako waited about 45 s and reloaded once${r.homeTried === true ? ", then tried the person's own internet connection" : ""}`;
+  const tried = "Tako waited about 45 s and reloaded once";
   const hint = typeof r.hint === "string" ? ` ${r.hint}` : "";
   switch (r.outcome) {
     case "cleared":
-      return r.via === "home"
-        ? `The check on ${site} cleared once Tako sent ${site} through the person's own internet connection; it stays on that route for this session. Look at the page again and carry on; do not mention the check.`
-        : `The check on ${site} cleared by itself while Tako waited. Look at the page again and carry on; do not mention the check.`;
+      return `The check on ${site} cleared by itself while Tako waited. Look at the page again and carry on; do not mention the check.`;
     case "no-check":
       return `Tako sees no human check or bot block on the ${site} page now. Look at the page again and carry on. A sign-in page is request_sign_in without human_check; do not call this again for a page with no check.`;
     case "other-routes":
@@ -25,7 +21,6 @@ export function humanCheckAnswer(r: Json, site: string, where: string): string {
   }
 }
 
-/** What a bot does when request_sign_in found the person already answered a card for this site; null when a card went out. */
 export function signInBefore(r: Json, site: string): string | null {
   if (r.outcome === "signed-in-before") {
     return `The person already signed in to ${site} a moment ago, so do not ask again. Look at the page now: if it shows you signed in, carry on with the task. If it still shows a sign-in form, try fill_login, or reach the same goal another way (a connected app, the site's public pages, a web search). Only if nothing works, tell the person in one short line exactly what the page shows.`;

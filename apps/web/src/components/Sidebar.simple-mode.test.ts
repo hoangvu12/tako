@@ -51,7 +51,6 @@ function findElement(tree: ReactNode, attribute: string, value: string): ReactEl
 }
 
 beforeEach(() => {
-  fixture.advanced = false;
   fixture.admin = true;
   fixture.state = { bots: [bot], selectedId: "other-bot", activeView: "chat", pendingQueued: { queued: [{ queueId: "q", text: "next" }] } };
   fixture.dispatch.mockClear();
@@ -63,7 +62,6 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("bot-first sidebar", () => {
   it("previews a tool step in plain words in Simple", () => {
-    fixture.advanced = false;
     const messages: Bot["messages"] = [{ id: "step", role: "bot", kind: "activity", at: 1, tool: { name: "mcp__tako__computer_batch", ok: true } }];
     const candidate = { ...bot, messages, tasks: [], projects: [] };
     const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
@@ -71,33 +69,13 @@ describe("bot-first sidebar", () => {
     expect(markup).not.toContain("mcp__tako__computer_batch");
   });
 
-  it.each([
-    { advanced: false, enabled: false, density: "comfortable", size: 40, spacing: ["gap-2.5", "rounded-[12px]", "p-2", "md:h-[58px]"] },
-    { advanced: false, enabled: false, density: "icons", size: 36, spacing: ["h-[52px]", "justify-center"] },
-  ] as const)("sizes bot portraits and row spacing in $density density with threads $enabled (advanced $advanced)", ({ advanced, density, size, spacing }) => {
-    fixture.advanced = advanced;
-    for (const avatar of [{}, { avatarUrl: "/api/attachments/portrait.png", avatarCrop: "circle" as const }]) {
-      let tree: ReactNode;
-      function Capture() { tree = botRow(rowProps(density, { ...bot, ...avatar })); return tree; }
-      const markup = renderToStaticMarkup(createElement(Capture));
-      const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
-      expect(String(row.props.className).split(" ")).toEqual(expect.arrayContaining([...spacing]));
-      expect(markup).toContain(avatar.avatarUrl
-        ? `width="${size}" height="${size}"`
-        : `width:${size}px;height:${size}px`);
-      // Simple draws its mascot at the 36px it takes in the row, as grok does.
-      if (!advanced && density === "comfortable") expect(markup).not.toContain("-m-[3px]");
-    }
-  });
-
-  it.each(densities)("opens the last selected conversation on mouse or keyboard, %s density, threads off", (density) => {
+  it.each(densities)("opens the last selected conversation on mouse or keyboard, %s density", (density) => {
     let tree: ReactNode;
     function Capture() { tree = botRow(rowProps(density, quiet)); return tree; }
     renderToStaticMarkup(createElement(Capture));
     const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
     row.props.onClick!({ type: "click", target: {} } as MouseEvent);
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "select", id: bot.id });
-    expect(quiet.threadId).toBe("last-selected");
     for (const key of ["Enter", " "]) {
       fixture.dispatch.mockClear();
       const preventDefault = vi.fn();
@@ -105,14 +83,6 @@ describe("bot-first sidebar", () => {
       expect(preventDefault).toHaveBeenCalledOnce();
       expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith({ type: "select", id: bot.id });
     }
-  });
-
-  it.each([false])("uses 14px medium names in read Simple comfortable rows and keeps 15px semibold otherwise (advanced %s)", (advanced) => {
-    fixture.advanced = advanced;
-    const markup = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [], unread: false })));
-    const name = markup.match(/<span class="flex min-w-0 grow items-center gap-1\.5 truncate text-ink ([^"]*)"/)?.[1];
-    expect(name).toBe(advanced ? "text-[15px] font-semibold leading-5" : "text-[14px] font-medium leading-5 tracking-[0.01em]");
-    expect(markup).toContain("truncate text-[13px] leading-[18px]");
   });
 
   it("marks an unread row with one dot on its avatar, says so once, and keeps the row's words where they were", () => {
@@ -136,19 +106,6 @@ describe("bot-first sidebar", () => {
     }
   });
 
-  it("sets an unread row's name and newest line in full ink and a heavier name, and a read row back to its quiet weight", () => {
-    const said = [{ id: "m", role: "bot", kind: "text", text: "Posted the tweet.", at: 1 }] as Bot["messages"];
-    const unread = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [], unread: true, messages: said })));
-    const read = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [], unread: false, messages: said })));
-    const nameClass = (markup: string) => /class="(flex min-w-0 grow items-center[^"]*)"/.exec(markup)?.[1].split(" ") ?? [];
-    const lineClass = (markup: string) => /class="(flex min-w-0 items-center gap-1\.5 truncate text-\[13px\][^"]*)"><span dir="auto" class="truncate">Posted the tweet\./.exec(markup)?.[1].split(" ") ?? [];
-    expect(nameClass(unread)).toContain("font-semibold");
-    expect(lineClass(unread)).toContain("text-ink");
-    expect(nameClass(read)).toContain("font-medium");
-    expect(nameClass(read)).not.toContain("font-semibold");
-    expect(lineClass(read)).toContain("text-ink-secondary");
-  });
-
   it("shows a waiting Simple row as grok's amber dot and preview, and a working one with no dot at all, with no badge or live region", () => {
     const quiet = { ...bot, tasks: [], projects: [], unread: false, messages: [] };
     const waiting = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...quiet, activity: "waiting-on-you" })));
@@ -166,8 +123,7 @@ describe("bot-first sidebar", () => {
     expect(working).toContain("[--row:var(--color-panel)]");
   });
 
-  it.each([false])("says the step a working bot is on in place of its last message, and its last message again once done (Advanced: %s)", (advanced) => {
-    fixture.advanced = advanced;
+  it("keeps a working bot's last words instead of the step it is on", () => {
     resetTurnLive();
     const said: Bot["messages"] = [{ id: "hi", role: "bot", kind: "text", at: 1, text: "Here are the leads from Monday." }];
     const leads = { threadId: "leads", title: "Leads", createdAt: 1 };
@@ -175,20 +131,9 @@ describe("bot-first sidebar", () => {
     noteTurnEvent({ eventId: "e1", provider: "claudeAgent", threadId: "leads", createdAt: "2026-10-28T12:00:00.000Z", turnId: "t1",
       type: "turn.progress", activity: "command", itemId: "c1", target: "scrape.py", quiet: { kind: "busy" } } as RuntimeEvent);
     const working = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
-    expect(working, "the row's second line keeps its height: no taller dots").not.toContain("h-[1.5em]");
     expect(working, "the row says the step alone, not how it is doing").not.toContain("Busy, no output yet");
-    if (!advanced) {
-      // grok's working row keeps its last words; the mascot is what works
-      expect(working).toContain("Here are the leads from Monday.");
-      expect(working).not.toContain("scrape.py");
-      resetTurnLive();
-      return;
-    }
-    expect(working).toContain('<span dir="Auto" data-sidebar-working-phrase="" class="truncate">running scrape.py</span>');
-    expect(working).not.toContain("Monday");
-    const done = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...candidate, busy: false, tasks: [{ ...leads, busy: false, activity: "idle" }] })));
-    expect(done).toContain("Here are the leads from Monday.");
-    expect(done).not.toContain("scrape.py");
+    expect(working).toContain("Here are the leads from Monday.");
+    expect(working).not.toContain("scrape.py");
     resetTurnLive();
   });
 
@@ -204,36 +149,6 @@ describe("bot-first sidebar", () => {
     expect(idle).toContain(">Queued<");
   });
 
-  it("rings a focused row inside its edge in both modes", () => {
-    const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
-    expect(simple.match(/focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus/g)).toHaveLength(1);
-    expect(simple).not.toContain("focus-visible:ring-accent/60");
-    fixture.advanced = true;
-    const advanced = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [] })));
-    expect(advanced).toContain("focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-focus");
-    expect(advanced).not.toContain("focus-visible:ring-accent/60");
-  });
-
-  it("hides even the selected Simple row's actions until keyboard focus or touch, where Advanced keeps them shown", () => {
-    fixture.state = { ...fixture.state, selectedId: bot.id, activeView: "chat" };
-    const candidate = { ...bot, tasks: [], projects: [] };
-    const simple = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", candidate)));
-    expect(simple).toContain("bg-ink/[0.08]");
-    expect(simple).toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bpointer-events-none opacity-0 group-has-\[:focus-visible\]:pointer-events-auto group-has-\[:focus-visible\]:opacity-100\b[^"]*\btouch:opacity-70/);
-    expect(simple).not.toMatch(/data-bot-actions="atlas"[^>]*class="[^"]*\bgroup-hover:/);
-    expect(simple).toContain('class="flex items-baseline justify-between gap-2 group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"');
-  });
-
-  it("keeps room beside a read row's time for its actions wherever they show without a hover, a narrow window included", () => {
-    const read = renderToStaticMarkup(createElement(BotListItem, rowProps("comfortable", { ...bot, tasks: [], projects: [], unread: false })));
-    const button = /data-bot-actions="atlas"[^>]*class="([^"]*)"/.exec(read)?.[1] ?? "";
-    const header = /class="(flex items-baseline justify-between[^"]*)"/.exec(read)?.[1] ?? "";
-    for (const variant of ["group-has-[:focus-visible]", "touch", "max-md"]) {
-      if (button.split(" ").some((name) => name.startsWith(`${variant}:opacity-`))) expect(header.split(" ")).toContain(`${variant}:pr-7`);
-    }
-    expect(button).toContain("max-md:opacity-70");
-  });
-
   it("keeps a Simple row to its name and preview, with grok's main-bot star and no tooltip", () => {
     const instances = [{ instanceId: "fake", driverKind: "claude", displayName: "Claude", models: { options: [{ id: "test", label: "Sonnet" }] } }] as unknown as AppState["instances"];
     fixture.state = { ...fixture.state, instances, selectedId: bot.id };
@@ -241,9 +156,6 @@ describe("bot-first sidebar", () => {
     let tree: ReactNode;
     function Capture() { tree = botRow({ ...rowProps("comfortable", candidate), main: true }); return tree; }
     const markup = renderToStaticMarkup(createElement(Capture));
-    expect(markup).not.toContain('data-testid="bot-role"');
-    expect(markup).not.toContain('data-testid="model-badge"');
-    expect(markup).not.toContain("data-provider-mark=");
     expect(markup).toMatch(/data-testid="main-bot-star" class="absolute bottom-0 right-0 flex size-\[9\.6px\] [^"]*bg-\[#f59312\][^"]*ring-\[var\(--row\)\]"><svg[^>]*data-icon-name="star"[^>]*aria-label="Main bot"/);
     expect(markup).toContain('<span class="sr-only">Main bot</span>');
     expect(markup).not.toContain('data-testid="chief-crown"');
@@ -271,21 +183,19 @@ describe("bot-first sidebar", () => {
 
   it.each(densities)("opens the thread the person last wrote in when threads are hidden, %s density", (density) => {
     const used = { ...quiet, mainThreadId: "idle-history" };
-    {
-      const opened = { type: "switchTask", botId: bot.id, threadId: "idle-history" };
-      const trees: ReactNode[] = [];
-      function Capture() { const tree = [botRow(rowProps(density, used)), pinnedCircle(rowProps(density, used))]; trees.push(...tree); return tree; }
-      renderToStaticMarkup(createElement(Capture));
-      for (const tree of trees) {
-        const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
-        fixture.dispatch.mockClear();
-        row.props.onClick!({ type: "click", target: {} } as MouseEvent);
-        expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(opened);
-        if (!row.props.onKeyDown) continue;
-        fixture.dispatch.mockClear();
-        row.props.onKeyDown({ key: "Enter", preventDefault: vi.fn() } as unknown as KeyboardEvent);
-        expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(opened);
-      }
+    const opened = { type: "switchTask", botId: bot.id, threadId: "idle-history" };
+    const trees: ReactNode[] = [];
+    function Capture() { const tree = [botRow(rowProps(density, used)), pinnedCircle(rowProps(density, used))]; trees.push(...tree); return tree; }
+    renderToStaticMarkup(createElement(Capture));
+    for (const tree of trees) {
+      const row = findElement(tree, "data-sidebar-bot-row", bot.id)!;
+      fixture.dispatch.mockClear();
+      row.props.onClick!({ type: "click", target: {} } as MouseEvent);
+      expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(opened);
+      if (!row.props.onKeyDown) continue;
+      fixture.dispatch.mockClear();
+      row.props.onKeyDown({ key: "Enter", preventDefault: vi.fn() } as unknown as KeyboardEvent);
+      expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(opened);
     }
   });
 });

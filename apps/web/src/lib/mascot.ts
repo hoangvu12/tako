@@ -3,13 +3,11 @@ import { botShowsUnread } from "./bot-unread";
 import { lastNonReceipt } from "./receipts";
 import type { TakoColor } from "../../../../packages/shared/wire";
 import { MASCOT_INK } from "../../../../packages/shared/bot-colors";
-import { PINNABLE_TAKO_FACES } from "../../../../packages/shared/tako-faces";
 import type { LocaleKey } from "@/locales";
 
 export { TAKO_COLOR_NAMES, type TakoColor } from "../../../../packages/shared/wire";
 export { MASCOT_INK };
 
-/** The states a bot's face can be pinned to or streamed as. */
 export const TAKO_STATES = [
   "sleeping", "waking", "idle", "listening", "thinking", "searching", "working", "excited", "surprised", "suspicious",
   "angry", "drowsy", "happy", "curious", "confused", "bored", "proud", "shy", "sad", "laughing", "scared", "playful",
@@ -45,14 +43,6 @@ export const TAKO_COLOR_LABEL: Record<TakoColor, LocaleKey> = {
 
 export const PICKER_COLORS: TakoColor[] = ["blue", "cyan", "teal", "green", "yellow", "orange", "coral", "red", "pink", "purple", "plum", "lavender", "indigo", "lime", "grey"];
 
-/** Bodies in picker rows of five. */
-export function rowsOfFive<T>(items: readonly T[]): T[][] {
-  const rows: T[][] = [];
-  for (let i = 0; i < items.length; i += 5) rows.push(items.slice(i, i + 5));
-  return rows;
-}
-
-/** Polished steel, light to dark, for the chrome swatch. */
 export const CHROME_GRADIENT: [string, string, string] = ["#EAEEF2", "#B3BAC4", "#69727D"];
 
 export function colorSwatch(color: TakoColor): string {
@@ -61,22 +51,7 @@ export function colorSwatch(color: TakoColor): string {
   return `radial-gradient(circle at 34% 28%, ${light} 0%, ${mid} 52%, ${dark} 100%)`;
 }
 
-export const TAKO_MOTIONS = [
-  "arrive",
-  "switch",
-  "customize",
-  "alert",
-  "thinking",
-  "working",
-  "launch",
-  "success",
-  "celebrate",
-  "blink",
-  "surprise",
-  "failure",
-] as const;
-
-export type TakoMotion = "none" | (typeof TAKO_MOTIONS)[number];
+export type TakoMotion = "none" | "arrive" | "switch" | "customize" | "alert" | "thinking" | "working" | "launch" | "success" | "celebrate" | "blink" | "surprise" | "failure";
 
 const KNOWN_STATES = new Set<string>(TAKO_STATES);
 
@@ -84,20 +59,15 @@ export function normalizeState(value: string | null | undefined): TakoState | nu
   return value && KNOWN_STATES.has(value) ? (value as TakoState) : null;
 }
 
-export const PICKABLE_STATES: readonly TakoState[] = PINNABLE_TAKO_FACES;
-
 /** Pinned faces older versions saved under other names. */
 const PINNED_ALIASES: Record<string, TakoState> = { focused: "working", sleepy: "drowsy", worried: "scared" };
-
-/** Cards that wait on the person until they answer. */
-const AWAITING_KINDS = new Set(["options"]);
 
 type MascotMessage = {
   kind: string;
   tool?: { ok?: boolean };
 };
 
-export type MascotBotProfile = {
+type MascotBotProfile = {
   name: string;
   title?: string;
   description?: string;
@@ -108,14 +78,12 @@ export type MascotBotProfile = {
   messages?: MascotMessage[];
 };
 
-/** The state a bot's avatar shows: at work while a turn runs, failed after a failed step, a notice while a reply waits
- * unread, blocked while a card waits on the person, and otherwise the face the person pinned, or idle. */
 export function stateForBot(bot: MascotBotProfile): MarkState {
   if (bot.busy) return "working";
   const last = lastNonReceipt(bot.messages);
   if (last?.kind === "activity" && last.tool?.ok === false) return "failed";
   if (botShowsUnread(bot)) return "notifying";
-  if (last && AWAITING_KINDS.has(last.kind)) return "blocked";
+  if (last?.kind === "options") return "blocked";
   const pinned = bot.mascotExpression;
   if (!pinned) return "idle";
   return (Object.hasOwn(PINNED_ALIASES, pinned) ? PINNED_ALIASES[pinned] : normalizeState(pinned)) ?? "idle";

@@ -1,8 +1,6 @@
 // SSE reader for API tests: collect /api/events frames and await predicates instead of sleeping.
 export interface SseRecorder {
   frames: any[];
-  /** Resolves with the first frame matching `pred`, already-seen ones
-   * included. Rejects after `timeoutMs` with what did arrive. */
   until(pred: (frame: any) => boolean, timeoutMs?: number): Promise<any>;
   close(): void;
 }

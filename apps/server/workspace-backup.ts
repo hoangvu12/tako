@@ -18,7 +18,7 @@ import { joinHomeAfresh } from "./home/home.ts";
 import { cleanUp, clearPreparation, removeTree } from "./workspace-backup-cleanup.ts";
 import { WORKSPACE_BACKUP_CLIENT_KEYS } from "../../packages/shared/workspace-backup-client.ts";
 import { INSTRUCTION_FILE, restorePaths, validRelative } from "./workspace-backup-paths.ts";
-import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, liveDataEnginePath, managedTaskSkillLink, portableWorkspaceConfig, redownloadedModelPath, redownloadedOrgLibraryPath, restoredWorkspaceConfig } from "./workspace-backup-policy.ts";
+import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, managedTaskSkillLink, portableWorkspaceConfig, redownloadedModelPath, redownloadedOrgLibraryPath, restoredWorkspaceConfig } from "./workspace-backup-policy.ts";
 import type { WorkspaceBackupClientState, WorkspaceBackupPrivateMetadata, WorkspaceBackupSummary, WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 import { isSafetyCopy } from "./registry-file.ts";
 import { NOTHING_DELIVERED } from "./thread-result-log.ts";
@@ -270,7 +270,6 @@ function databaseCounts(path: string): { threads: number; messages: number } {
  * Keep synchronous file validation/fsync intact, but off the request thread. */
 export async function createWorkspaceBackup(dataDir: string, options: CreateWorkspaceBackupOptions): Promise<CreatedWorkspaceBackup> {
   const source = new URL("./workspace-backup.worker.ts", import.meta.url);
-  // Assign ownership before the worker can create staging, even if it crashes before reporting back.
   const jobId = randomUUID();
   let worker: Worker | undefined;
   let completed = false;
@@ -332,7 +331,7 @@ export async function createWorkspaceBackupSnapshot(dataDir: string, options: Cr
       for (const name of readdirSync(directory).sort()) {
         if (!prefix && excluded(name)) continue;
         const path = prefix ? `${prefix}/${name}` : name;
-        if (excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || redownloadedModelPath(path) || liveDataEnginePath(path)) continue;
+        if (excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || redownloadedModelPath(path)) continue;
         // Reject noncanonical spellings: a case-sensitive host must not export auth paths active on Windows/Mac.
         if (forbiddenArchivePath(path)) throw new Error("A workspace filename conflicts with a protected authentication or runtime path.");
         if (!validRelative(path)) throw new Error(`Cannot back up a name that cannot be restored on every supported platform, such as one with ":" or "\\", a trailing dot or space, or a Windows device name like CON or AUX; rename it first: ${path}`);
@@ -636,7 +635,6 @@ export function commitPendingWorkspaceRestore(dataDir: string, id: string) {
   if (existsSync(join(root, `safety-${id}`))) throw new Error("This restore was already attempted. Preview the backup again to create a fresh restore attempt.");
   const metadata = readStagedWorkspaceBackup(dataDir, id);
   const manifest = validateStaged(join(jobPath(dataDir, id), "staged"));
-  // Adapt before persisting a restart request: a broken legacy file must not trap later boots.
   prepareRestore(dataDir, id, manifest);
   writeJson(join(root, "pending-restore.json"), { id });
   return { id, restartRequired: true as const, summary: metadata.summary };
@@ -777,6 +775,8 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
       const kept = record(previous) && typeof previous.secretHash === "string" && /^[a-f0-9]{64}$/.test(previous.secretHash);
       webhook.secretHash = kept ? previous.secretHash : randomBytes(32).toString("hex");
       if (kept && typeof previous.sealedSecret === "string" && previous.sealedSecret) webhook.sealedSecret = previous.sealedSecret;
+      if (kept && previous.signing) webhook.signing = previous.signing;
+      else if (kept) delete webhook.signing;
     }
   });
   changeJson("messenger-state.json", (value) => {
@@ -970,5 +970,5 @@ export function removeWorkspaceBackupJob(dataDir: string, id: string): void {
 }
 
 export function omittedFromWorkspaceBackup(path: string): boolean {
-  return excluded(path.split("/")[0]) || excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || redownloadedModelPath(path) || liveDataEnginePath(path);
+  return excluded(path.split("/")[0]) || excludedWorkspaceAuthPath(path) || ephemeralWorkspaceTokenPath(path) || redownloadedOrgLibraryPath(path) || redownloadedModelPath(path);
 }

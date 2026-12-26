@@ -54,7 +54,7 @@ const json = (response: ServerResponse, body: unknown) => {
 
 const agentsServer = (url: string) => ({
   command: process.execPath, args: [SPAWNED_PROXIES.agents],
-  env: { TAKO_HARNESS_URL: url, TAKO_BOT_ID: "bot-a", TAKO_THREAD_ID: "thread-a", TAKO_COMMS_TOKEN: "turn-token", TAKO_TURN_DEPTH: "0" },
+  env: { TAKO_HARNESS_URL: url, TAKO_BOT_ID: "bot-a", TAKO_THREAD_ID: "thread-a", TAKO_COMMS_TOKEN: "turn-token" },
 });
 
 async function mount(integrations: Parameters<typeof mountChatTools>[0], computerUse = false) {
@@ -82,15 +82,15 @@ describe("Tako's own servers on the chat runtime", () => {
         ? { result: { tools: [{ name: "query", description: "Run a read", inputSchema: { type: "object", properties: {} }, annotations: { readOnlyHint: true } }] } }
         : { result: { content: [{ type: "text", text: "3 rows" }] } });
     });
-    const data = { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "data"], env: { TAKO_HARNESS_URL: stub.url, [harnessMcpTokenEnv("data")]: "data-token" } };
-    const session = await mount({ data });
+    const email = { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "email"], env: { TAKO_HARNESS_URL: stub.url, [harnessMcpTokenEnv("email")]: "email-token" } };
+    const session = await mount({ email });
     expect(spawned).toEqual([]);
-    expect(session.parallel("data_query", {})).toBe(true);
-    expect(await session.execute("data_query", {}, new AbortController().signal)).toMatchObject({ ok: true, text: "3 rows" });
-    expect(stub.seen.every((entry) => entry.url === "/api/internal/data/mcp" && entry.authorization === "Bearer data-token")).toBe(true);
+    expect(session.parallel("email_query", {})).toBe(true);
+    expect(await session.execute("email_query", {}, new AbortController().signal)).toMatchObject({ ok: true, text: "3 rows" });
+    expect(stub.seen.every((entry) => entry.url === "/api/internal/email/mcp" && entry.authorization === "Bearer email-token")).toBe(true);
   });
 
-  it("ends a call still running at the harness when the session closes, as ending the proxy did", async () => {
+  it("ends a call still running at the harness when the session closes", async () => {
     let release: (() => void) | undefined;
     const stub = await harness((request, _body, response) => {
       if (request.url?.startsWith("/api/internal/agents")) release = () => json(response, { bots: [] });
@@ -116,8 +116,8 @@ describe("Tako's own servers on the chat runtime", () => {
     expect(ownServerAnswer(agentsServer("http://127.0.0.1:9"))).toBeTypeOf("function");
     expect(ownServerAnswer({ ...agentsServer("http://10.0.0.2:9") })).toBeUndefined();
     expect(ownServerAnswer({ ...agentsServer("http://127.0.0.1:9"), command: "/usr/bin/node" })).toBeUndefined();
-    expect(ownServerAnswer({ command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "data"], env: { TAKO_HARNESS_URL: "http://127.0.0.1:9" } })).toBeUndefined();
-    expect(ownServerAnswer({ command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "nope"], env: { TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_DATA_MCP_TOKEN: "x" } })).toBeUndefined();
+    expect(ownServerAnswer({ command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "email"], env: { TAKO_HARNESS_URL: "http://127.0.0.1:9" } })).toBeUndefined();
+    expect(ownServerAnswer({ command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, "nope"], env: { TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_MCP_TOKEN_EMAIL: "x" } })).toBeUndefined();
   });
 
   it("spawns a configured entry that names the agents proxy", async () => {

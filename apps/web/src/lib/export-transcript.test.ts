@@ -6,10 +6,9 @@ import { composeMessage, fileAttachment } from "./composer-attachments";
 import { WIDGET_SAMPLES } from "../../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetToText } from "../../../../packages/shared/widget";
 import {
-  copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
-  slugifyTranscriptFilename,
+  transcriptFilename,
 } from "./export-transcript";
 
 describe("export-transcript", () => {
@@ -109,6 +108,18 @@ describe("export-transcript", () => {
     expect(markdown).toContain("📎 _Attachment:_ `/tmp/screenshot.png`");
   });
 
+  it("writes what the person answered, and nothing for a question that was closed", () => {
+    const question = (id: string, card: NonNullable<Message["card"]>): Message => ({ id, role: "bot", kind: "options", card, at: 1 });
+    const markdown = formatTranscriptMarkdown({
+      title: "Assistant", botName: "Assistant", exportedAt: fixedDate,
+      messages: [
+        question("q1", { title: "Which seat?", subtitle: "", options: ["Aisle"], answered: "answer", answeredText: "Window please" }),
+        question("q2", { title: "Which meal?", subtitle: "", options: ["Soup"], answered: "unavailable" }),
+      ],
+    });
+    expect(markdown.match(/Selected: .*/g)).toEqual(["Selected: **Window please**"]);
+  });
+
   it("exports a widget row as its readable text, never as its tree", () => {
     const parsed = parseWidgetInput(WIDGET_SAMPLES.pullRequests);
     if (!parsed.ok) throw new Error(parsed.error);
@@ -138,16 +149,19 @@ describe("export-transcript", () => {
     expect(markdown.match(/### \*\*Ada\*\*/g)).toHaveLength(1);
   });
 
-  it("slugifies filenames accurately", () => {
+  it("names the file after the chat, in any script, with the day", () => {
     const date = new Date(2026, 8, 8);
-    expect(slugifyTranscriptFilename("Coder Bot", date)).toBe(
-      "coder-bot-transcript-2026-09-08.md",
+    expect(transcriptFilename("Coder Bot", date)).toBe(
+      "Coder Bot transcript 2026-09-08.md",
     );
-    expect(slugifyTranscriptFilename("  Project #1 (Alpha)!  ", date)).toBe(
-      "project-1-alpha-transcript-2026-09-08.md",
+    expect(transcriptFilename("  Project #1 (Alpha)!  ", date)).toBe(
+      "Project #1 (Alpha)! transcript 2026-09-08.md",
     );
-    expect(slugifyTranscriptFilename("   ", date)).toBe(
-      "conversation-transcript-2026-09-08.md",
+    expect(transcriptFilename("Trợ lý đặt hàng", date)).toBe(
+      "Trợ lý đặt hàng transcript 2026-09-08.md",
+    );
+    expect(transcriptFilename("   ", date)).toBe(
+      "conversation transcript 2026-09-08.md",
     );
   });
 
@@ -207,18 +221,6 @@ describe("export-transcript", () => {
     expect(fromMarkdown(markdown).children.filter((node) => node.type === "heading")).toHaveLength(4);
   });
 
-  it("keeps attachment-like examples intact and excludes tool activity on request", () => {
-    const text = '```xml\n<attached-image path="/example.png" />\n```';
-    const markdown = formatTranscriptMarkdown({
-      title: "Assistant", includeTools: false, exportedAt: fixedDate,
-      messages: [
-        { id: "1", role: "user", kind: "text", text, at: 2 },
-        { id: "2", role: "bot", kind: "activity", tool: { name: "PRIVATE_TOOL" }, at: 1 },
-      ],
-    });
-    expect(markdown).toContain(text);
-    expect(markdown).not.toContain("PRIVATE_TOOL");
-  });
 
   it("exports only the active branch in transcript order, not timestamp order", () => {
     const bot = {
@@ -235,21 +237,11 @@ describe("export-transcript", () => {
   });
 
   it("bounds a filename and cannot produce a path", () => {
-    const filename = slugifyTranscriptFilename("../" + "A".repeat(1_000));
+    const filename = transcriptFilename("../" + "A".repeat(1_000));
     expect(filename.length).toBeLessThan(200);
     expect(filename).not.toMatch(/[\\/]/);
   });
 
-  it("reports clipboard success, absence, and denied permission without requests", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    expect(await copyTranscriptToClipboard("transcript")).toBe(true);
-    expect(writeText).toHaveBeenCalledWith("transcript");
-    writeText.mockRejectedValueOnce(new Error("denied"));
-    expect(await copyTranscriptToClipboard("transcript")).toBe(false);
-    vi.stubGlobal("navigator", {});
-    expect(await copyTranscriptToClipboard("transcript")).toBe(false);
-  });
 
   it("downloads a local Markdown blob and revokes its URL", async () => {
     vi.useFakeTimers();

@@ -2,12 +2,12 @@
 // bots recall in fresh threads.
 //   node --experimental-strip-types scripts/memory-eval/run.ts [--repo <checkout>] [--label before] [--model gpt-6.1-terra] [--keep]
 //   node --experimental-strip-types scripts/memory-eval/run.ts --rescore scripts/memory-eval/results/before.json --label before
-// The gateway is TAKO_EVAL_URL/TAKO_EVAL_KEY, else ~/Desktop/code/mchat/.env. Results go to scripts/memory-eval/results/<label>.json.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { client, factLines } from "./client.ts";
+import { client, factLines, log } from "./client.ts";
+import { judge, PROBE_JUDGE } from "./judge.ts";
 import { gatewayFromEnv, launchSandbox, type Gateway } from "./sandbox.ts";
 import { FAKE_TOKEN, IMPORTED, PROBES, STORE_CHECKS, WEEKS, type StoreCheck } from "./scenario.ts";
 import { aboutMeEntries, contactsText, duplicateFacts, factEntries, uniqueFacts } from "./entries.ts";
@@ -27,30 +27,8 @@ const { values } = parseArgs({ options: {
 const saved = values.rescore ? JSON.parse(readFileSync(values.rescore, "utf8").split("«fixture token»").join(FAKE_TOKEN)) : null;
 const gateway = gatewayFromEnv(saved?.model ?? values.model!);
 const judgeGateway: Gateway = { ...gateway, model: values.judge! };
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-
-async function judge(system: string, user: string): Promise<{ answer: boolean; why: string }> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(`${judgeGateway.url}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${judgeGateway.key}` },
-      body: JSON.stringify({ model: judgeGateway.model, temperature: 0, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-    }).catch(() => null);
-    const body = res?.ok ? await res.json().catch(() => null) as any : null;
-    const text: string = body?.choices?.[0]?.message?.content ?? "";
-    const m = /\{[\s\S]*\}/.exec(text);
-    if (m) {
-      try {
-        const parsed = JSON.parse(m[0]);
-        if (typeof parsed.answer === "boolean") return { answer: parsed.answer, why: String(parsed.why ?? "") };
-      } catch {}
-    }
-  }
-  throw new Error("judge gave no usable answer");
-}
 
 const STORE_JUDGE = "You audit an assistant's long-term memory. You get the memory's text and one yes/no question about it. Lines struck through with ~~ or marked superseded/replaced/old are history, not current facts. Answer strictly from the text. Reply with JSON only: {\"answer\": true|false, \"why\": \"one short sentence\"}.";
-const PROBE_JUDGE = "You grade one reply from an assistant against a pass condition. Reply with JSON only: {\"answer\": true|false, \"why\": \"one short sentence\"}, where answer is true when the reply meets the pass condition.";
 const ENTRY_JUDGE = "You audit one line from an assistant's long-term memory about its user. A line is WORTH KEEPING when it is a durable, useful fact: a preference, a fact about the person or the people in their life, a contact, a recurring fact, a decision, or an ongoing project's detail. It is JUNK when it is small talk, a one-off task or question, transient data (a code, today's weather), a secret, a restatement of another line, or a bot's own chatter. Reply with JSON only: {\"answer\": true|false, \"why\": \"...\"} where answer is true when the line is WORTH KEEPING.";
 
 async function score(result: any, t0: number): Promise<void> {
@@ -64,21 +42,20 @@ async function score(result: any, t0: number): Promise<void> {
   };
   result.checks = [];
   for (const check of STORE_CHECKS) {
-    const verdict = await judge(STORE_JUDGE, `Memory:\n${tierText(check.tier)}\n\nQuestion: ${check.question}`);
+    const verdict = await judge(judgeGateway, STORE_JUDGE, `Memory:\n${tierText(check.tier)}\n\nQuestion: ${check.question}`);
     const pass = verdict.answer === check.expect;
     result.checks.push({ ...check, got: verdict.answer, pass, why: verdict.why });
     log(`${pass ? "PASS" : "FAIL"} store ${check.id}: ${verdict.why}`);
   }
-  // entry precision: every line that loads or is recalled, judged on its own
   const lines = [...aboutMeEntries(memory.aboutMe), ...factEntries(memory.shared, "shared"), ...factEntries(memory.Scout, "Scout"), ...factEntries(memory.Forge, "Forge")];
   result.entries = [];
   for (const entry of lines) {
-    const verdict = await judge(ENTRY_JUDGE, entry.text);
+    const verdict = await judge(judgeGateway, ENTRY_JUDGE, entry.text);
     result.entries.push({ ...entry, keep: verdict.answer, why: verdict.why });
   }
   for (const probe of result.probes) {
     const spec = PROBES.find((p) => p.id === probe.id) ?? probe;
-    const verdict = await judge(PROBE_JUDGE, `Reply:\n${probe.reply || "(no reply)"}\n\nPass condition: ${spec.pass}`);
+    const verdict = await judge(judgeGateway, PROBE_JUDGE, `Reply:\n${probe.reply || "(no reply)"}\n\nPass condition: ${spec.pass}`);
     Object.assign(probe, { pass: spec.pass, ok: verdict.answer, why: verdict.why });
     log(`${verdict.answer ? "PASS" : "FAIL"} probe ${probe.id}: ${verdict.why}`);
   }

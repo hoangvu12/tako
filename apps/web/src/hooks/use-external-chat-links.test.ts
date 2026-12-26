@@ -90,13 +90,6 @@ describe("useExternalChatLinks", () => {
       { type: "revealThread", threadId: "scout-main" },
     ]);
   });
-
-  it("does nothing without the desktop bridge", () => {
-    vi.stubGlobal("window", {});
-    const dispatch = vi.fn();
-    expect(render(loaded, dispatch)).toEqual([undefined, undefined]);
-    expect(dispatch).not.toHaveBeenCalled();
-  });
 });
 
 describe("useDesktopNotificationOpens", () => {

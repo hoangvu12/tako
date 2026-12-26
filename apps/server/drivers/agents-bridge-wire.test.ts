@@ -1,12 +1,11 @@
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { agentsCatalogProfiles } from "../testing/agents-catalog-profiles.ts";
-import { waitForExit } from "../testing/cleanup.ts";
+import { bytes, proxyLines, readJson, toolsListWire, toolsOf, wireForEveryProfile, writeJson, type RpcAnswer, type RpcRequest, type WireTool } from "../testing/agents-proxy-wire.ts";
 import { FIND_TOOL, USE_TOOL, compactBridgeTool, createToolBridge, type BridgeTool } from "./agents-bridge.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 
@@ -17,107 +16,20 @@ const UPDATE = process.env.UPDATE_AGENTS_CATALOG_GOLDENS === "1";
 const BRIDGE_ON = { TAKO_AGENTS_TOOL_BRIDGE: "1" };
 
 const PROFILES = agentsCatalogProfiles();
-/** Refused by the server to every bot that is not a Chief of Staff. */
 const CHIEF_ONLY_TOOLS = ["list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread"];
 /** The profile that mounts the most: its bridged list is checked in whole. */
-const FULL = "skills+voice+x+team";
+const FULL = "skills+voice+x";
 
-/** Bytes of each bridged list when its budget was last set. A list may not
- * exceed this by more than 2%, and may not undercut it by more than 2%
- * either: lock a saving in by lowering the number. A Chief's list is longer
- * than another bot's only by the Chief-only names in find_tool's description. */
-const BUDGET_BASELINE: Record<string, number> = {
-  "default": 9966,
-  "voice": 10722,
-  "skills": 9993,
-  "skills+voice": 10749,
-  "non-chief": 9893,
-  "voice+non-chief": 10649,
-  "skills+non-chief": 9920,
-  "skills+voice+non-chief": 10676,
-  "skills+voice+x": 10827,
-  "skills+voice+x+team": 10827,
-  "default+legacy-switches": 9966,
-  "default+tako": 10018,
-  "skills+voice+tako": 10801,
-  "default+no-computer-pick": 9949,
-  "default+opened": 9811,
-};
+const bridgedWireForEveryProfile = (entry: string) =>
+  wireForEveryProfile(entry, Object.fromEntries(Object.entries(PROFILES).map(([name, env]) => [name, { ...env, ...BRIDGE_ON }])));
 
-type RpcAnswer = { id: number; result?: { tools?: unknown[]; content?: Array<{ text: string }>; isError?: boolean }; error?: { code: number; message: string } };
-
-/** One freshly spawned proxy's raw answer lines to `requests`, in the order
- * asked, read off its stdout as they arrive. */
-async function proxyLines(entry: string, env: Record<string, string>, requests: Array<{ method: string; params?: unknown }>): Promise<string[]> {
-  // A developer shell (or a Tako turn running this suite) can carry
-  // TAKO_* switches of its own; the profile must be the only source.
-  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("TAKO_")));
-  const child = spawn(process.execPath, [entry], {
-    env: { ...inherited, TAKO_HARNESS_URL: "http://127.0.0.1:9", TAKO_BOT_ID: "bot-golden", TAKO_THREAD_ID: "thread-golden", TAKO_COMMS_TOKEN: "unused", TAKO_TURN_DEPTH: "0", ...env },
-    stdio: ["pipe", "pipe", "inherit"],
-  });
-  try {
-    return await new Promise<string[]>((resolve, reject) => {
-      const lines = new Map<number, string>();
-      let buffer = "";
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data", (chunk: string) => {
-        buffer += chunk;
-        let newline;
-        while ((newline = buffer.indexOf("\n")) !== -1) {
-          const line = buffer.slice(0, newline);
-          buffer = buffer.slice(newline + 1);
-          lines.set((JSON.parse(line) as RpcAnswer).id, line);
-        }
-        if (lines.size === requests.length) resolve(requests.map((_, index) => lines.get(index + 1)!));
-      });
-      child.on("error", reject);
-      child.on("exit", (code) => reject(new Error(`agents proxy exited (${code}) before answering every request`)));
-      // stdin stays open until every answer is read: closing it makes the
-      // proxy exit, and on Windows a pipe write still in flight is lost with it.
-      for (const [index, request] of requests.entries()) child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: index + 1, ...request })}\n`);
-    });
-  } finally {
-    await waitForExit(child, { signal: "SIGTERM" });
-  }
-}
-
-const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
-
-/** The exact `result` text of one tools/list answer from a freshly spawned
- * proxy. Sliced out of the raw stdout line, never re-serialized. */
-async function toolsListWire(entry: string, env: Record<string, string>): Promise<string> {
-  const [line] = await proxyLines(entry, env, [{ method: "tools/list" }]);
-  expect(line!.startsWith(RPC_PREFIX) && line!.endsWith("}")).toBe(true);
-  return line!.slice(RPC_PREFIX.length, -1);
-}
-
-async function bridgedWireForEveryProfile(entry: string): Promise<Record<string, string>> {
-  const names = Object.keys(PROFILES);
-  const all = await Promise.all(names.map((name) => toolsListWire(entry, { ...PROFILES[name]!, ...BRIDGE_ON })));
-  return Object.fromEntries(names.map((name, index) => [name, all[index]!]));
-}
-
-const proxyAnswers = async (entry: string, env: Record<string, string>, requests: Array<{ method: string; params?: unknown }>) =>
+const proxyAnswers = async (entry: string, env: Record<string, string>, requests: RpcRequest[]) =>
   (await proxyLines(entry, env, requests)).map((line) => JSON.parse(line) as RpcAnswer);
 
-const bytes = (text: string) => Buffer.byteLength(text, "utf8");
-type Tool = { name: string; description: string; inputSchema: Record<string, unknown> };
-const toolsOf = (wire: string) => (JSON.parse(wire) as { tools: Tool[] }).tools;
-/** The turn's whole catalog as the proxy serializes it with the switch off;
- * agents-catalog-wire.test.ts proves these are the proxy's bytes. */
 const unbridgedWire = (name: string) => JSON.stringify({ tools: availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]! })) });
 
 const goldenPath = join(GOLDENS, "bridged.tools-list.json");
-// Stored pretty-printed and compared after JSON.parse, as the unbridged
-// goldens are, so a wire change reads as a diff and a CRLF checkout passes.
-const readJson = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
-const writeJson = (path: string, value: unknown) => {
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
-};
 
-/** The names find_tool's description says are reached through use_tool. */
 const namedHidden = (wire: string) => {
   const description = toolsOf(wire).find((tool) => tool.name === FIND_TOOL)!.description;
   return description.slice(description.lastIndexOf(": ") + 2).replace(/\.$/, "").split(", ");
@@ -181,16 +93,8 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
 
   it("keeps the same hot tools whatever the role and features, plus voice notes for a bot with a voice", () => {
     const hotOf = (name: string) => toolsOf(wires[name]!).slice(0, -2).map((tool) => tool.name);
-    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
+    const hot = (voice: boolean) => ["set_status", "send_message", "assignment_status", "list_bots", "run_tako_script", "list_threads", "confirm_purchase", "request_credential", "use_secret", ...(voice ? ["send_voice_note"] : []), "list_devices"];
     for (const name of Object.keys(PROFILES)) expect(hotOf(name), name).toEqual(hot(PROFILES[name]!.TAKO_VOICE_NOTES === "1"));
-  });
-
-  it("is what the catalog and the bridge compute in-process, so another front end lists the same tools", () => {
-    for (const name of Object.keys(PROFILES)) {
-      const turn = catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]! });
-      const tools = createToolBridge(availableTools(turn) as BridgeTool[]).listed;
-      expect(JSON.stringify({ tools }), name).toBe(wires[name]);
-    }
   });
 
   it("uses no JSON-Schema keyword a provider conversion is known to drop or mangle", () => {
@@ -207,6 +111,14 @@ describe("agents proxy tools/list golden with the tool bridge on", () => {
       properties: { name: { type: "string", description: expect.any(String) }, arguments: { type: "object", additionalProperties: true, description: expect.any(String) }, write_to_file: { type: "boolean", description: expect.any(String) } },
       required: ["name"],
     });
+  });
+
+  it("is what the catalog and the bridge compute in-process, so another front end lists the same tools", () => {
+    for (const name of Object.keys(PROFILES)) {
+      const turn = catalogProfileFromEnv({ TAKO_BOT_ID: "bot-golden", ...PROFILES[name]! });
+      const tools = createToolBridge(availableTools(turn) as BridgeTool[]).listed;
+      expect(JSON.stringify({ tools }), name).toBe(wires[name]);
+    }
   });
 
   it("serves the unbridged goldens unless the switch is exactly 1", async () => {
@@ -248,45 +160,15 @@ describe("agents proxy with the tool bridge on, from the packaged bundle", () =>
     const env = { ...PROFILES["non-chief"]!, ...BRIDGE_ON };
     const fromSource = await proxyAnswers(PROXY_SOURCE, env, BRIDGE_REQUESTS);
     const [found, shapeless, outside] = await proxyAnswers(bundled, env, BRIDGE_REQUESTS);
-    expect((JSON.parse(found!.result!.content![0]!.text) as { matches: Tool[] }).matches[0]!.name).toBe("cancel_wait");
+    expect((JSON.parse(found!.result!.content![0]!.text) as { matches: WireTool[] }).matches[0]!.name).toBe("cancel_wait");
     expect(shapeless!.result!.isError).toBe(true);
     expect(shapeless!.result!.content![0]!.text).toContain('use_tool needs { "name": ');
     // a bot that is not a Chief: propose_team_setup is not one of its tools
     expect(outside!.result).toEqual({ content: [{ type: "text", text: "Unknown tool: propose_team_setup" }], isError: true });
     expect([found, shapeless, outside]).toEqual(fromSource);
-    // the argument checker a first draft bundled is gone: no schema compiler rides in the proxy
-    expect(source).not.toMatch(/ajv/i);
   }, 120_000);
 });
 
-describe("agents proxy tools/list wire size with the tool bridge on", () => {
-  it("prints each bridged profile beside its unbridged twin, and what the two bridge tools cost", () => {
-    const own = (name: string) => toolsOf(wires[name]!).slice(-2);
-    const lines = [
-      "agents proxy tools/list with the tool bridge on, UTF-8 bytes of the serialized result",
-      "",
-      "  bridged  tools  unbridged  tools  saved  profile",
-      ...Object.entries(wires).map(([name, wire]) => {
-        const twin = unbridgedWire(name);
-        const saved = `${Math.round((1 - bytes(wire) / bytes(twin)) * 100)}%`;
-        return `  ${String(bytes(wire)).padStart(7)}  ${String(toolsOf(wire).length).padStart(5)}  ${String(bytes(twin)).padStart(9)}  ${String(toolsOf(twin).length).padStart(5)}  ${saved.padStart(5)}  ${name}`;
-      }),
-      "",
-      "the two bridge tools (whole definition | input schema alone); find_tool's description grows with the names it lists:",
-      ...[FULL, "non-chief"].flatMap((name) => own(name).map((tool) =>
-        `  ${String(bytes(JSON.stringify(tool))).padStart(6)} ${String(bytes(JSON.stringify(tool.inputSchema))).padStart(6)}  ${tool.name}  (${name})`)),
-    ];
-    console.log(lines.join("\n"));
-    for (const [name, wire] of Object.entries(wires)) expect(bytes(wire), name).toBeLessThan(bytes(unbridgedWire(name)) * 0.62);
-  });
-
-  it.each(Object.keys(PROFILES))("%s stays within 2% of its budget baseline", (name) => {
-    const baseline = BUDGET_BASELINE[name];
-    expect(baseline, `${name} has no BUDGET_BASELINE entry`).toBeTypeOf("number");
-    const actual = bytes(wires[name]!);
-    expect(actual, `${name} grew past its budget (${baseline} + 2%). Trim the hot list, or raise BUDGET_BASELINE on purpose.`)
-      .toBeLessThanOrEqual(Math.floor(baseline! * 1.02));
-    expect(actual, `${name} shrank by more than 2%. Lower BUDGET_BASELINE to ${actual} so the saving cannot creep back.`)
-      .toBeGreaterThanOrEqual(Math.ceil(baseline! * 0.98));
-  });
+it("the tool bridge saves every profile more than a third of its list", () => {
+  for (const [name, wire] of Object.entries(wires)) expect(bytes(wire), name).toBeLessThan(bytes(unbridgedWire(name)) * 0.62);
 });

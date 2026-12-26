@@ -81,6 +81,7 @@ export function deviceEngineRoutes(deps: { engines(): Promise<DeviceEngine[]>; c
 
 export async function enginesOn(link: Pick<DeviceLink, "call">, deviceId: string): Promise<EngineRow[]> {
   const read = await link.call(deviceId, appRequest, { method: "GET", path: "/api/engines" });
+  if (read.status !== 200) throw new Error(`The other device could not list its AIs: it answered ${read.status}.`);
   return (JSON.parse(Buffer.from(read.body, "base64").toString("utf8")) as Answer["body"]).engines ?? [];
 }
 
@@ -128,6 +129,6 @@ export function engineListRoutes(deps: { link: Pick<DeviceLink, "name" | "device
     }
     const where = device?.name ?? link.name;
     if (answer.status !== 200) return json(res, answer.status, { error: `On ${where}: ${answer.body.error ?? `it answered ${answer.status}`}` });
-    return json(res, 200, { text: listText(where, answer.body) });
+    return json(res, 200, { text: listText(where, answer.body), data: { device: where, ...answer.body } });
   };
 }

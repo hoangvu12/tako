@@ -6,13 +6,12 @@ import { phoneApp } from "@/lib/store-app";
 import { ThreadLinkContext } from "@/components/ThreadLinkMenu";
 import { ChatBusyContext } from "@/components/MessageActions";
 import { localSystemVoiceActive } from "@/lib/local-voice";
-import { computerStartLine, useScreensWhile } from "@/lib/computer-start";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
-import { api, currentTaskBot, shownTranscript, useStore, openThread, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
+import { api, currentTaskBot, shownTranscript, useStore, visibleMessages, type Bot, type ConfigStatus, type InstanceInfo, type Message } from "@/state/store";
 import { ChatRowsContext, hiddenChatRow, MessagesList, type ChatRows, type ChatShows } from "./ChatRows";
 import { codexUsageLimitReached } from "../../../../packages/shared/codex-usage-limit";
 import { ComposerNoticeSlot } from "./ComposerNoticeSlot";
-import { useSurfaceOpener } from "./right-side/use-surface-opener"; import { ComputerStartPill } from "./ComputerStartPill";
+import { useSurfaceOpener } from "./right-side/use-surface-opener";
 import { isConversational, useThreadOpenedAt } from "./ConversationalReply";
 import { isStoppedTurnName } from "../../../../packages/shared/client-cancel";
 import { poolWords } from "@/lib/friendly-activity";
@@ -21,7 +20,7 @@ import { TranscriptCardSlot } from "./TranscriptCardSlot";
 import { WorkingMascot } from "./WorkingMascot";
 import { BrowserPartLine } from "./BrowserPartLine";
 import { browserPartFor } from "@/lib/browser-part";
-import { advancedFeature, liveCallEnabled, voiceCallsEnabled, showToolCallsEnabled } from "@/lib/feature-flags";
+import { advancedFeature, showToolCallsEnabled } from "@/lib/feature-flags";
 import { threadParent } from "@/lib/child-threads";
 import { peerLine } from "@/lib/peer-message";
 import { lineBackAfterReplyMs, replyHidesLine, sendNotYetDelivered, showWorkingDots } from "@/lib/turn-tail";
@@ -56,9 +55,7 @@ import { ChatHeadPill, HEAD_COLUMNS } from "./ChatHeadPill"; import { ParentThre
 import { LiveConnectionStrip } from "./LiveConnectionStrip";
 import { ChatMoreMenu } from "./ChatMoreMenu";
 import { useChatFindRequests } from "@/lib/chat-find";
-import { CallOverlay } from "./CallView";
-import { LiveCallBar } from "./LiveCallBar";
-import { LiveCallChip } from "./LiveCallPill";
+import { CallElsewhere, CallOnMessageBox } from "./voice/call/places";
 import { effectivePlace } from "@/lib/place";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
@@ -206,7 +203,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   const canWrite = !subagent && !bot.deviceOffline;
 
   const browserPart = browserPartFor(state.browserPart, bot.id);
-  const computerStarting = computerStartLine(state.computerStarts[bot.id], bot.name); useScreensWhile(Boolean(computerStarting));
   const mascotMotion = state.mascotMotion?.botId === bot.id ? state.mascotMotion : null;
   const root = useRef<HTMLElement>(null);
   const [findOpen, setFindOpen] = useState(false);
@@ -345,7 +341,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
   // a first reply's wait is no phrase for the line: the line already says the bot is at work
   const lastForLine = useMemo(() => lastMessage?.tool?.rescue ? lastNonReceipt(messages.filter((m) => !m.tool?.rescue)) : lastMessage, [messages, lastMessage]);
   const surfaceOpener = useSurfaceOpener(bot);
-  const { work, seen: cardSeen, ...cardPlace } = useComputerCard(bot, messages, besideTheChat ? () => undefined : surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
+  const { work, ...cardPlace } = useComputerCard(bot, messages, besideTheChat ? () => undefined : surfaceOpener ?? (() => onComputer && { label: t("mobile.chat.computer"), open: onComputer }));
   const cardRowId = cardPlace.cardInPlaceOf ?? cardPlace.computerCardUnderId;
   const live = useTurnLive(bot.threadId), now = useTurnNow(bot, messages, lastForLine, live);
   // a send from this window is the turn's start here: its row shows with the bubble, before the server answers the send
@@ -452,9 +448,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
     <ThreadLinkContext value={threadLink}>
     <PictureMarking bot={bot} canWrite={canWrite && !bot.awaitingThreadSnapshot}>
     <main ref={root} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
-      {!besideTheChat && (liveCallEnabled() || voiceCallsEnabled()) && <CallOverlay bot={bot} />}
       <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
-      {/* z-[25]: below the CallOverlay (z-30). */}
       <GlassBar edge="top" fade className="z-[25]">
       {!besideTheChat && <div
         {...headerDragProps}
@@ -480,7 +474,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
           className={cn("mr-[calc(max(var(--caption-room,0px),0.75rem)-0.75rem)] flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end")}
         >
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          {liveCallEnabled() && <LiveCallChip currentBotId={bot.id} onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)} />}
+          {!phoneApp() && <CallElsewhere bot={bot} />}
           {phone && <ChatMoreMenu bot={bot} phoneHeader />}
         </div>
         </div>
@@ -507,7 +501,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
       <div
         ref={scrollRef}
         // grok insets its transcript and composer 16px from the pane's edges
-        className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]"
+        className={cn("glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4 [overflow-anchor:none]", !phone && "[scrollbar-gutter:stable]")}
         // the composer sits on plain canvas, so a row scrolled into view stops clear of it
         style={{ scrollPaddingBottom: composerDock.pad }}
         {...scrollHandlers}
@@ -578,7 +572,6 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
               <BrowserPartLine part={browserPart} />
             </div>
           )}
-          {computerStarting && <ComputerStartPill opens={surfaceOpener?.("computer")}>{computerStarting}</ComputerStartPill>}
           <TranscriptCardSlot key={transcriptKey}><FailedReplyCard rows={rescuing ? null : trailing} botId={bot.id} threadId={bot.threadId} onRetry={canRegenerate ? regenerate : undefined} routine={routineRetryKnown ?? undefined} /></TranscriptCardSlot>
           <div className={statusSlot ? cn("turn-status-slot h-9 shrink-0", presenceUnderBubble && SIMPLE_STACKED) : "contents"}>
           {(presenceVisible || presenceShown) && (!turnLineSays || live.lastSurface) && <TurnPresence
@@ -605,6 +598,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
             </div>
           )}
           </div>
+          <TranscriptCardSlot key={`pill:${transcriptKey}`}>{work && <div data-pill-clearance="" className={phoneAppLine ? "h-6" : "h-3"} />}</TranscriptCardSlot>
         </div>
         </div>
       </div>
@@ -612,7 +606,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
       <TranscriptAnnouncer threadKey={transcriptKey} snapshot={announcement} />
 
       <div ref={composerDockRef} data-grok-inset="" className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] chat-column-dock">
-      <StartedWorkPill threadId={bot.threadId} beside={work && !(cardSeen && paintedMessages.some(({ id }) => id === cardRowId)) && <ComputerPill work={work} onShow={() => dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: cardRowId! })} />} jumpShown={!following} jump={<JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />} />
+      <StartedWorkPill threadId={bot.threadId} beside={work && <ComputerPill work={work} onShow={() => dispatch({ type: "focusMessage", threadId: bot.threadId, messageId: cardRowId! })} />} jumpShown={!following} jump={<JumpToLatestButton shown={!following} onClick={jumpToLatest} className="pointer-events-auto bottom-2" />} />
       {/* every card above the composer comes and goes through one slot, so the composer and the chat never jump; each row
           stays mounted and its card decides whether it shows */}
       <ComposerNoticeSlot>
@@ -630,7 +624,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {!besideTheChat && liveCallEnabled() && <LiveCallBar bot={bot} />}
+      {!besideTheChat && !phoneApp() && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} messages={messages} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (

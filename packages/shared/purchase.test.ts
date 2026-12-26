@@ -4,18 +4,17 @@ import { editedEmailArguments, mailOf, normalizeEmailEdits } from "./email-revie
 import { liveCardKind, liveDecisionRefusal } from "./live-approval.ts";
 import { isOutboundTool } from "./outbound.ts";
 import { finishesPurchase, isPurchaseTool, maskPaymentMethod, parsePurchaseSummary } from "./purchase.ts";
-import { parseProductsCard } from "./products.ts";
 
 describe("app tools that buy", () => {
   it.each([
     "SHOPIFY_CREATE_ORDER", "STRIPE_CREATE_PAYMENT_INTENT", "PAYPAL_CREATE_PAYMENT", "AMAZON_PLACE_ORDER", "CALENDLY_BOOK_MEETING_SLOT",
-    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT",
+    "STRIPE_CREATE_SUBSCRIPTION", "WISE_CREATE_TRANSFER", "SQUARE_CREATE_PAYMENT", "SHOPIFY_CHECK_OUT", "CHECK_OUT", "CHECK_OUT_CART", "mcp__shop__check_out", "mcp__shop__checkOutCart",
   ])("%s waits on Confirm purchase and counts as outbound", (slug) => {
     expect(isPurchaseTool(slug)).toBe(true);
     expect(isOutboundTool(slug)).toBe(true);
   });
 
-  it.each(["SHOPIFY_GET_ORDER", "SHOPIFY_LIST_ORDERS", "STRIPE_REFUND_PAYMENT", "SHOPIFY_UPDATE_ORDER", "STRIPE_CANCEL_SUBSCRIPTION", "GMAIL_SEND_EMAIL", "TODOIST_REORDER_TASKS"])("%s does not", (slug) => {
+  it.each(["SHOPIFY_GET_ORDER", "SHOPIFY_LIST_ORDERS", "STRIPE_REFUND_PAYMENT", "SHOPIFY_UPDATE_ORDER", "STRIPE_CANCEL_SUBSCRIPTION", "GMAIL_SEND_EMAIL", "TODOIST_REORDER_TASKS", "SHOPIFY_CHECK_OUT_OF_STOCK", "SHOPIFY_CHECK_ORDER"])("%s does not", (slug) => {
     expect(isPurchaseTool(slug)).toBe(false);
   });
 });
@@ -31,6 +30,12 @@ describe("a purchase's last step on a page", () => {
     ["Realizar pedido", "https://tienda.example/checkout"],
     ["Jetzt kaufen", "https://laden.example/kasse"],
     ["注文を確定する", "https://shop.example.jp/checkout"],
+    ["Save card and pay $45", "https://shop.example/checkout"],
+    ["Apply and place order", "https://shop.example/checkout"],
+    ["Save card and pay $45", "https://shop.example/wallet"],
+    ["Pay now US$45.00", "https://shop.example/step-3"],
+    ["Pay 45,00 €", "https://shop.example/step-3"],
+    ["Jetzt 45 € bezahlen", "https://laden.example/kasse"],
   ])("%s on %s", (name, page) => {
     expect(finishesPurchase(name, page)).toBe(true);
   });
@@ -41,6 +46,7 @@ describe("a purchase's last step on a page", () => {
     ["Continue to payment", "https://shop.example/checkout/shipping"],
     ["Subscribe", "https://youtube.example/channel"],
     ["Pay bills", "https://bank.example/home"],
+    ["Pay in 4 payments of $11.25", "https://shop.example/product/1"],
     ["Purchase history", "https://shop.example/account"],
     ["Payment methods", "https://shop.example/checkout"],
     ["Search", "https://shop.example/checkout"],
@@ -95,6 +101,14 @@ describe("the email review", () => {
   });
 });
 
+describe("a long order", () => {
+  it("is never shown for approval with items missing", () => {
+    const items = Array.from({ length: 31 }, (_, i) => ({ name: `Part ${i}`, quantity: 1 }));
+    expect(parsePurchaseSummary({ merchant: "Acme", total: "$90.00", items })).toEqual({ ok: false, error: expect.stringContaining("at most 30") });
+    expect(parsePurchaseSummary({ merchant: "Acme", total: "$90.00", items: items.slice(1) })).toMatchObject({ ok: true, value: { items: items.slice(1) } });
+  });
+});
+
 describe("a voice call never confirms a purchase", () => {
   it("reads every purchase card as one to review on screen", () => {
     const card = { title: "Confirm purchase", subtitle: "", options: [], requestId: "r1", tool: "confirm_purchase" };
@@ -102,14 +116,5 @@ describe("a voice call never confirms a purchase", () => {
     expect(liveCardKind({ ...card, tool: "SHOPIFY_CREATE_ORDER", outboundRequest: { tool: "SHOPIFY_CREATE_ORDER", app: "Shopify", purchase: true } })).toBe("review");
     expect(liveDecisionRefusal({ ...card, tool: "STRIPE_CREATE_PAYMENT_INTENT" })).toMatch(/on screen/);
     expect(liveCardKind({ ...card, tool: "GMAIL_SEND_EMAIL" })).toBe("approval");
-  });
-});
-
-describe("product cards", () => {
-  it("keeps https links and photos only", () => {
-    expect(parseProductsCard({ products: [{ name: "Mug", url: "https://shop.example/mug", image: "http://shop.example/mug.jpg", price: "$9" }] }))
-      .toEqual({ ok: true, value: { items: [{ name: "Mug", url: "https://shop.example/mug", price: "$9" }] } });
-    expect(parseProductsCard({ products: [{ name: "Mug", url: "javascript:alert(1)" }] })).toMatchObject({ ok: false });
-    expect(parseProductsCard({ products: [] })).toMatchObject({ ok: false });
   });
 });

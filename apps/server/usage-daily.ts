@@ -39,7 +39,7 @@ export function dailyUsage(entries: readonly DailyEntry[], options: {
   top?: number;
 }): DailyUsageReport {
   const { now, offsetMinutes } = options;
-  const count = clampDays(options.days);
+  const count = options.days;
   const top = options.top ?? DAILY_SERIES;
   const start = dailyStart(now, count, offsetMinutes);
   const days = Array.from({ length: count }, (_, index) => dayKey(start + index * DAY_MS + 12 * 60 * 60_000, offsetMinutes));

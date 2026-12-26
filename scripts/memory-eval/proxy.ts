@@ -22,7 +22,6 @@ export interface Recorded {
   toolResults: string[];
   usage?: { prompt?: number; completion?: number };
   reply?: string;
-  toolCall?: { name: string; args: unknown };
   /** forward mode: the tools the real model called in this reply, a bridged call as use_tool:<name> */
   toolCalls?: string[];
 }
@@ -37,11 +36,9 @@ function forwardedCalls(calls: unknown): string[] {
   });
 }
 
-/** One scripted tool call: when a chat request's user text contains `trigger` (and no tool result has come back for it
- * yet), the model "calls" the first tool whose name matches `tool`. `bridged` tools go through use_tool. */
 export interface ScriptRule {
   trigger: string;
-  steps: Array<{ tool: RegExp; args: (tools: string[]) => Record<string, unknown> }>;
+  steps: Array<{ tool: RegExp; args: Record<string, unknown> }>;
   /** The final text once every step ran. */
   reply?: string;
 }
@@ -72,7 +69,6 @@ const completion = (model: string, message: Record<string, unknown>, finish: str
 
 export interface Proxy {
   url: string;
-  mode: ProxyMode;
   setMode(mode: ProxyMode): void;
   records: Recorded[];
   /** Rules for script mode, tried in order; a rule is used once per turn's user text. */
@@ -122,15 +118,13 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
     const step = rule.steps[done];
     if (!step) return { message: { content: rule.reply ?? "Done." }, finish: "stop" };
     const direct = rec.tools.find((name) => step.tool.test(name));
-    const args = step.args(rec.tools);
     let name = direct;
-    let callArgs: Record<string, unknown> = args;
+    let callArgs = step.args;
     if (!direct && rec.tools.includes("use_tool")) {
       name = "use_tool";
-      callArgs = { name: String(step.tool.source).replace(/[\\^$]/g, ""), arguments: args };
+      callArgs = { name: String(step.tool.source).replace(/[\\^$]/g, ""), arguments: step.args };
     }
     if (!name) return { message: { content: `(no tool matching ${step.tool} was offered)` }, finish: "stop" };
-    rec.toolCall = { name, args: callArgs };
     return {
       message: { content: null, tool_calls: [{ id: `call_${records.length}_${done}`, type: "function", function: { name, arguments: JSON.stringify(callArgs) } }] },
       finish: "tool_calls",
@@ -195,7 +189,6 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
   await new Promise<void>((resolve, reject) => server.once("error", reject).listen(opts.port, "127.0.0.1", () => resolve()));
   return {
     url: `http://127.0.0.1:${opts.port}/v1`,
-    get mode() { return mode; },
     setMode(next) { mode = next; },
     records,
     script,

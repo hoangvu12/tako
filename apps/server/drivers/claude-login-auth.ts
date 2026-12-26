@@ -11,6 +11,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { ProviderAuthenticationStart, ProviderAuthenticationStatus } from "../contracts.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
+import { claudeCredentialsFile, claudeLoginRenewed, claudeRenewalDue, claudeStoredLoginRefused, readClaudeStoredLogin } from "./claude-stored-login.ts";
 import { canonicalPath } from "./device-auth.ts";
 import { browserRecorder, checkLoopbackCallback, forwardLoopbackCallback, isLoopbackCallback, loopbackOf, type Loopback } from "./loopback-callback.ts";
 
@@ -138,10 +139,9 @@ export class ClaudeLoginController {
       flow.startupTimer.unref();
       flow.expiryTimer.unref();
       this.flow = flow;
-      // Never replace a working login because the button was clicked twice.
       void this.signedIn(env).then((already) => {
         if (flow.status.phase !== "waiting") return;
-        if (already) {
+        if (already && !claudeStoredLoginRefused(env)) {
           this.finish(flow, "succeeded");
           return;
         }
@@ -223,7 +223,6 @@ export class ClaudeLoginController {
     this.flow = null;
   }
 
-  /** A sign-in in progress is never pulled away underneath the browser completing it. */
   async signOut(): Promise<void> {
     const run = this.signOutNow();
     this.signingOut = run;
@@ -266,10 +265,6 @@ export class ClaudeLoginController {
 
   private logout(env: NodeJS.ProcessEnv): Promise<void> {
     return new Promise((resolveDone, rejectDone) => {
-      if (this.disposed) {
-        rejectDone(new Error("This provider was removed. Refresh Settings before signing out."));
-        return;
-      }
       let child: ReturnType<typeof spawnCli>;
       try {
         child = spawnCli(this.options.cli, ["auth", "logout"], { env: { ...env, NO_COLOR: "1" }, stdio: ["pipe", "pipe", "pipe"] });
@@ -307,6 +302,7 @@ export class ClaudeLoginController {
   }
 
   private authStatus(env: NodeJS.ProcessEnv): Promise<"in" | "out" | "unknown"> {
+    if (claudeRenewalDue(readClaudeStoredLogin(claudeCredentialsFile(env)))) return Promise.resolve("in");
     return new Promise((resolveStatus) => {
       let child: ReturnType<typeof spawnCli>;
       try {
@@ -343,7 +339,6 @@ export class ClaudeLoginController {
   }
 
   private login(flow: Flow): void {
-    if (flow.status.phase !== "waiting") return;
     let child: ReturnType<typeof spawnCli>;
     try {
       // Claude Code 2.1.314 prints the paste link, then opens the localhost-callback link with $BROWSER: record
@@ -398,7 +393,9 @@ export class ClaudeLoginController {
       flow.output = "";
       void this.signedIn(flow.env).then((signedIn) => {
         if (flow.status.phase !== "waiting") return;
-        if (signedIn) {
+        const stillTheRefusedLogin = code !== 0 && claudeStoredLoginRefused(flow.env);
+        if (signedIn && !stillTheRefusedLogin) {
+          claudeLoginRenewed(flow.env);
           this.finish(flow, "succeeded");
           return;
         }

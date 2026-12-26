@@ -12,15 +12,14 @@ pnpm exec vp test run packages/shared/package-format.test.ts apps/server/package
 ```
 
 - `packages/shared/package-format.test.ts` parses every file in
-  `packages/shared/package-fixtures/` to the sha256, keys, secret findings and
-  v1 downgrade recorded in `manifest.json` (Admin reads the same files), and
+  `packages/shared/package-fixtures/` to the sha256, keys and secret
+  findings recorded in `manifest.json` (Admin reads the same files), and
   covers the 4 MiB boundary, stripped authority fields, the publisher rule,
   each refusal sentence, redaction and the canonical form.
 - `apps/server/package-import.test.ts` imports into a real store, routine manager,
   skill store and memory in a throwaway home: every part, repeat imports,
   MCP policy refusal, full rollback when the last step fails, the library
-  refusal, run-limit adjustment, and the organization path (skills on,
-  provenance stamps, "already added", refused mismatches).
+  refusal and run-limit adjustment.
 
 ## Renderer state helpers
 

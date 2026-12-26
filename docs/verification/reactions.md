@@ -36,6 +36,14 @@ engine's permission broker and answers them with 👍 and 👎 on their cards: t
 engine receives `allow` and `deny`, and each card records
 `answeredBy: { kind: "loopback", via: "reaction" }`.
 
+`apps/server/computer-card-yes.e2e.test.ts` does the same with the cards the
+server answers itself. A 👍 on the card that asks to use a computer lets the bot
+click there, and one on a card that changes only "Use computer" saves the change;
+a 👎 does neither, and the bot goes on in all four cases. The owner's 👍 in
+Telegram and the cards' own buttons in Telegram and Discord do the same. A 👍
+allows nothing on the cards for deleting a bot, for a background job, or for
+"Use computer" together with another setting, and a bot's own 👍 is refused.
+
 Evidence is written beside the fixture's server log as
 `<server-log>.reactions.json` and `<server-log>.reaction-cards.json`.
 
@@ -51,7 +59,8 @@ The `react` tool (`apps/server/drivers/agents-react-tool.ts`, internal route
 their earlier messages by `message_id`. It is stored in the message's
 `reactions` as `{ emoji, by: "bot:<botId>", name, at }`; a new emoji replaces
 the bot's own. It only patches the line: no turn starts, no card is answered,
-and `withReactionNotes` never reads it back. Another bot's chat, a
+and `withReactionNotes` never reads it back. With `end_turn: true` the reaction is
+the whole reply and ends the turn, unless it was refused. Another bot's chat, a
 teammate's ask, a bot line and 👎 are refused.
 Chips show it under the bot's current name and render it as a label, so the
 person can add their own reaction beside it but never toggle the bot's.

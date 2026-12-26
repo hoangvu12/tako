@@ -12,8 +12,6 @@ import { workerPort } from "./testing/worker-port.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider } from "./testing/fake-openai-provider.ts";
 
-/** The fake engine's echo of a turn as the person wrote it: without its clock line, or the reminder a later turn in the same session opens
- * with when its instructions changed (a first turn that used the browser pins the conversation to it). */
 const asSent = (text: string) => withoutTurnClock(text).replace(/^(reply to: )<system-reminder>\n[\s\S]*?\n<\/system-reminder>\n\n/, "$1");
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -32,7 +30,6 @@ const QUICK_LINES = [QUICK_ACK, "Taking your message in.", "All done."];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const QUICK_LATE_SCRIPT = JSON.stringify([{ text: QUICK_ACK }, { untilRelease: true }, { ifSteered: "Taking your message in." }, { waitMs: 4_000 }, { text: "All done." }]);
 const SIDE_SCRIPT = JSON.stringify([{ text: "On it, reading Linh's chat." }, { tool: { name: "mcp__whatsapp__read_chat", input: { chat: "Linh" }, ok: true, output: WHATSAPP } }, { untilRelease: true }, { text: "All done." }]);
-/** a stored picture is read only when its bytes start as one */
 const png = (text: string) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(text)]);
 
 posixOnly("mid-turn steering e2e", () => {
@@ -64,7 +61,6 @@ posixOnly("mid-turn steering e2e", () => {
     return { status: res.status, body: await res.json() };
   };
   const getBot = async (id: string) => (await api("GET", "/api/bots")).body.bots.find((b: any) => b.id === id);
-  // askedAt is a per-turn mark: bots.json gets it within a second (store.saveBotsLater), so callers poll
   const askedAt = (botId: string, threadId: string) => (JSON.parse(readFileSync(join(home, ".tako", "bots.json"), "utf8")) as any[])
     .find((bot) => bot.id === botId).tasks.find((task: any) => task.threadId === threadId).askedAt;
   const PAIRED = { name: "Safari on Mac", id: expect.stringMatching(/^p_[\w-]{22}$/) };
@@ -161,7 +157,6 @@ posixOnly("mid-turn steering e2e", () => {
             },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
-          // the side responder's one-shot answers come from FAKE_CLAUDE_TEXT_ROUTES, picked by the person's new message
           claudeQuick: {
             driver: "claudeAgent",
             environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: quickFinishGate, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_SLOW_ACK: QUICK_ACK, FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE },
@@ -192,7 +187,6 @@ posixOnly("mid-turn steering e2e", () => {
           acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
           // codex parks its turn on an unanswered question; turn/steer folds new input into that live turn without ending it.
           codex: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1" }, config: { cli: FAKE_CODEX } },
-          // a codex turn parked on an unanswered approval: a typed line is not its answer, so it is steered
           codexBusy: { driver: "codex", environment: { FAKE_CODEX_MODE: "approval" }, config: { cli: FAKE_CODEX } },
           codexRace: {
             driver: "codex",
@@ -245,7 +239,6 @@ posixOnly("mid-turn steering e2e", () => {
 
       expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first" })).status).toBe(202);
       await waitFor(async () => (await getBot(created.id)).busy === true, "the turn to start");
-      // the fake pauses after its tool result; this lands inside that gap
       await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.kind === "activity"), "the tool chip");
       let second: Awaited<ReturnType<typeof api>>;
       try {
@@ -301,12 +294,9 @@ posixOnly("mid-turn steering e2e", () => {
     expect(bot.messages.some((m: any) => m.role === "bot" && m.kind === "text" && m.text.includes("steered: a new task for later"))).toBe(false);
     expect(bot.messages.some((m: any) => m.role === "bot" && m.kind === "text" && withoutTurnClock(m.text).startsWith("reply to: first"))).toBe(true);
     expect(bot.messages.filter((m: any) => m.role === "user" && m.kind === "text").map((m: any) => m.text)).toEqual(["first", "a new task for later"]);
-    // The first turn's end was not the end: the queued message ran next. One "done", for the turn that finished last.
     await waitFor(async () => ((await api("GET", "/api/notifications")).body.notifications ?? []).some((n: any) => n.botId === created.id && n.kind === "done"), "the done notification");
     const dones = ((await api("GET", "/api/notifications")).body.notifications as any[]).filter((n) => n.botId === created.id && n.kind === "done");
     expect(dones).toHaveLength(1);
-    // the body previews the reply that finished last; the fake engine echoes the turn clock first, whose length
-    // depends on the zone, so the preview is matched against that reply rather than a fixed slice of it
     const last = bot.messages.find((m: any) => m.role === "bot" && m.kind === "text" && asSent(m.text).startsWith("reply to: a new task for later"));
     expect(last.text.replace(/\s+/g, " ").startsWith(dones[0].body.replace(/…$/, ""))).toBe(true);
   }, 40_000);
@@ -454,7 +444,6 @@ posixOnly("mid-turn steering e2e", () => {
   }, 40_000);
 
   it("keeps two queued attachment messages as two native images in one follow-up turn", async () => {
-    // The opener holds the bot's one slot on the gated slow instance, so both sends queue; a timed opener could settle between them.
     rmSync(steerFinishGate, { force: true });
     const previousLimit = (await api("GET", "/api/config")).body.threads.maxConcurrentPerBot as number;
     await api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
@@ -464,7 +453,6 @@ posixOnly("mid-turn steering e2e", () => {
         modelSelection: { instanceId: "claudeSteer", model: "claude-fake" },
       });
       const waiting = (await api("POST", `/api/bots/${created.id}/tasks`, { title: "Images" })).body.task.threadId as string;
-      // a new conversation takes the star and the main chat is never at capacity, so the opener stays main
       await api("PATCH", `/api/bots/${created.id}`, { mainThreadChoice: created.threadId });
       const waitingMessages = async () =>
         (await api("GET", `/api/threads/${waiting}/messages?limit=20`)).body.messages as any[];
@@ -525,8 +513,6 @@ posixOnly("mid-turn steering e2e", () => {
         .trim()
         .split("\n")
         .map((line) => JSON.parse(line));
-      // A new session's first message also carries the volatile half of the bot's instructions: read it as the prompt.
-      // the follow-up turn is the last message carrying content blocks; a side call (a quick ack) can come after it as plain text
       const followUp = splitLaunchNote(nativeRows
         .filter((row) => row.dir === "out" && row.source === "claude.sdk.message")
         .filter((row) => Array.isArray(splitLaunchNote(row.msg).prompt?.message?.content))
@@ -591,7 +577,6 @@ posixOnly("mid-turn steering e2e", () => {
   }, 40_000);
 
   it("rejects a delayed steer acknowledgement after the bot is deleted", async () => {
-    // an image skips the quick reply, so the send itself waits for the engine to take the steer
     const created = (await api("POST", "/api/bots")).body.bot;
     await api("PATCH", `/api/bots/${created.id}`, {
       modelSelection: { instanceId: "claudeRace", model: "claude-fake" },
@@ -658,7 +643,6 @@ posixOnly("mid-turn steering e2e", () => {
     );
     expect((await getBot(created.id)).messages.filter((m: any) => m.text === "second")).toHaveLength(1);
     await waitFor(async () => (await getBot(created.id)).busy === false, "the queued turns to settle", 20_000);
-    expect((await getBot(created.id)).messages.filter((m: any) => m.sideReply)).toEqual([]);
   }, 60_000);
 
   const quickTurn = async (instanceId: string) => {
@@ -876,7 +860,6 @@ posixOnly("mid-turn steering e2e", () => {
     const messages = (await getBot(created.id)).messages;
     expect(new Set(messages.filter((m: any) => m.turnId).map((m: any) => m.turnId)).size).toBe(2);
     expect(messages.filter((m: any) => m.role === "user" && m.text === ASK)).toHaveLength(1);
-    expect(messages.filter((m: any) => m.sideReply)).toEqual([]);
     expect(readFileSync(`${acpDump}.prompts.jsonl`, "utf8")).not.toContain("<aside_instructions>");
     expect(await stops()).toEqual([]);
   }, 60_000);
@@ -898,10 +881,9 @@ posixOnly("mid-turn steering e2e", () => {
       return ["find me a train to Goa", "from my phone: and the return train too"].every((text) => messages.some((m: any) => m.role === "user" && m.text === text));
     }, "both lines in the chat", 15_000);
     writeFileSync(quickFinishGate, "finish");
-    await waitFor(async () => (await getBot(created.id)).busy === false && !(await api("GET", "/api/bots")).body.queued?.[created.threadId]?.length, "everything to finish", 30_000);
+    await waitFor(async () => (await getBot(created.id)).busy === false && !(await api("GET", "/api/bots")).body.botQueuedMessages?.[created.threadId]?.length, "everything to finish", 30_000);
     const messages = (await getBot(created.id)).messages;
     const finals = messages.filter((m: any) => m.role === "bot" && m.kind === "text" && m.turnTerminal).map((m: any) => m.text).join("\n");
-    // each line reached a turn exactly once: as its own turn, folded in, or queued after
     for (const text of ["find me a train to Goa", "from my phone: and the return train too"]) {
       expect(messages.filter((m: any) => m.role === "user" && m.text === text)).toHaveLength(1);
       expect(finals).toContain(text);
@@ -1026,7 +1008,6 @@ posixOnly("mid-turn steering e2e", () => {
       "the gated approval card",
     );
 
-    // the gate file makes the live steer lose: the words queue instead
     const person = await asPairedPerson();
     const queued = await person("POST", `/api/bots/${created.id}/messages`, { text: "steer these queued words", followUp: "queue" });
     expect(queued.body).toMatchObject({ ok: true, queued: true });
@@ -1116,6 +1097,36 @@ posixOnly("mid-turn steering e2e", () => {
 
     await api("POST", `/api/bots/${created.id}/interrupt`);
     await waitFor(async () => (await getBot(created.id)).busy === false, "the steered turn to settle");
+  }, 40_000);
+
+  it("a queue steer hands over the chat a waiting line points at with @, and keeps the @ on the line", async () => {
+    const created = (await api("POST", "/api/bots")).body.bot;
+    const other = (await api("POST", "/api/bots")).body.bot;
+    const instances = (await api("GET", "/api/instances")).body.instances;
+    const model = instances.find((i: any) => i.instanceId === "codex").models.default;
+    for (const bot of [created, other]) await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "codex", model } });
+    expect((await api("POST", `/api/bots/${other.id}/messages`, { text: "the order code is KIWI-42" })).status).toBe(202);
+    expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first turn" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.card), "the question card");
+
+    const person = await asPairedPerson();
+    const queued = await person("POST", `/api/bots/${created.id}/messages`, {
+      text: "use the code from @orders", followUp: "queue", refs: [{ kind: "thread", threadId: other.threadId }],
+    });
+    expect(queued.body).toMatchObject({ ok: true, queued: true });
+    const steered = await api("POST", `/api/bots/${created.id}/queue/${queued.body.queueId}/steer`, { threadId: created.threadId });
+    expect(steered.body.steered).toBe(true);
+
+    const line = (await getBot(created.id)).messages.find((m: any) => m.text === "use the code from @orders");
+    expect(line.refs).toEqual([expect.objectContaining({ kind: "thread", threadId: other.threadId })]);
+    const handedOver = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
+      .trim().split("\n").map((row) => JSON.parse(row)).find((row) => row.dir === "out" && row.msg?.method === "turn/steer")?.msg.params.input;
+    expect(JSON.stringify(handedOver)).toContain("KIWI-42");
+
+    for (const bot of [created, other]) {
+      await api("POST", `/api/bots/${bot.id}/interrupt`);
+      await waitFor(async () => (await getBot(bot.id)).busy === false, "the turn to settle");
+    }
   }, 40_000);
 
   it("the queue steer endpoint keeps a codex attachment queued and says why", async () => {

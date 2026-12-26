@@ -1,4 +1,3 @@
-// An API-model turn whose built-in tool server fails to start still answers; a turn that cannot start says why in its code.
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
@@ -50,11 +49,11 @@ describe("mounting an API-model turn's tools", () => {
   it("answers when a built-in tool server fails to start, and says which one", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const run = await turn({ integrations: { agents: exits, data: exits } });
+      const run = await turn({ integrations: { agents: exits, email: exits } });
       expect(run.errors).toEqual([]);
       expect(run.completed).toMatchObject({ ok: true });
       expect(run.asked).toBe(1);
-      expect(run.notices).toEqual([TEAM_TOOLS_FAILED, "Couldn't start Data this time, so the bot went on without it."]);
+      expect(run.notices).toEqual([TEAM_TOOLS_FAILED, "Couldn't start Email this time, so the bot went on without it."]);
     } finally { warn.mockRestore(); }
   }, 30_000);
 
@@ -80,11 +79,11 @@ describe("mounting an API-model turn's tools", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const custom = Object.fromEntries(Array.from({ length: SERVERS_MAX + 2 }, (_, index) => [`app${index}`, exits]));
-      const run = await turn({ integrations: { data: exits, custom } });
+      const run = await turn({ integrations: { email: exits, custom } });
       expect(run.errors).toEqual([]);
       expect(run.completed).toMatchObject({ ok: true });
       expect(run.asked).toBe(1);
-      expect(run.notices).toEqual(["Couldn't start Data this time, so the bot went on without it.", SERVERS_OVER_LIMIT]);
+      expect(run.notices).toEqual(["Couldn't start Email this time, so the bot went on without it.", SERVERS_OVER_LIMIT]);
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(`skipping MCP server "app${SERVERS_MAX}" for this turn`));
     } finally { warn.mockRestore(); }
   }, 60_000);
@@ -105,7 +104,7 @@ describe("mounting an API-model turn's tools", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     budget.fails = true;
     try {
-      const run = await turn({ integrations: { data: exits } });
+      const run = await turn({ integrations: { email: exits } });
       expect(run.asked).toBe(0);
       expect(run.errors).toHaveLength(1);
       expect(run.errors[0]).toMatchObject({ message: TOOLS_MOUNT_FAILED, errorCode: "tool_catalog_failed" });

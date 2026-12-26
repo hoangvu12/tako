@@ -47,14 +47,9 @@ async function observe(botId: string, prefix: string) {
         if (kind === "ready") viewerId = item.viewerId;
         if (kind === "frame") {
           frames++;
-          const image = item.data ?? item.frame;
-          if (typeof image === "string") {
-            writeFileSync(join(output!, `${prefix}.jpg`), Buffer.from(image.replace(/^data:[^,]*,/, ""), "base64")); screenshot = true;
-          }
+          writeFileSync(join(output!, `${prefix}.jpg`), Buffer.from(item.data, "base64")); screenshot = true;
           if (viewerId) await api("POST", `/api/bots/${botId}/browser/action`, { viewerId, type: "ack", seq: item.seq });
         } else observations.push({ kind, ...item });
-        // The stream can begin with a cached frame from the previous page.
-        // ACK and collect fresh frames before saving the final screenshot.
         if (!finishTimer && screenshot && observations.some(item => item.kind === "url" || item.kind === "tabs")) finishTimer = setTimeout(() => abort.abort(), 4_000);
       }
     }
@@ -68,11 +63,11 @@ try {
   const codexHome = join(fixture.info.dataDir, ".codex");
   mkdirSync(codexHome, { recursive: true, mode: 0o700 });
   copyFileSync(auth, join(codexHome, "auth.json"));
-  await api("PUT", "/api/config", { features: { browser: true, showToolCalls: true } });
+  await api("PUT", "/api/config", { features: { browser: true } });
   await api("PATCH", "/api/instances/codex", { cli });
   for (const model of models) {
     const { bot } = await api("POST", "/api/bots", { name: `Browser test ${model}`, description: "A helpful assistant.", modelSelection: { instanceId: "codex", model } });
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browser: true });
+    await api("PATCH", `/api/bots/${bot.id}`, { browser: true });
     const prompts = [
       "Open Google Calendar in your own browser.",
       "Open the GitHub page for hoangvu12/tako in your browser and tell me how the project is described there.",

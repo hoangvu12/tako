@@ -65,7 +65,6 @@ it.each(["explicit", "inherited"] as const)("persists the %s tool selection befo
     }
     const database = new DatabaseSync(join(dataDir, "messages.db"));
     try {
-      // Interrupt the real creation after its first durable record, before the route applies the remaining settings.
       database.exec("CREATE TRIGGER reject_scope_fixture_greeting BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'fixture greeting failure'); END");
       const name = `Interrupted ${source} scope fixture`;
       const result = await api("POST", "/api/bots", { name, ...(source === "explicit" ? { settings: { toolScope } } : {}) });
@@ -105,10 +104,10 @@ it.each(["direct", "preview"] as const)("keeps a corrupt persisted selection fai
     const loaded = await fetch(`${fixture.info.url}/api/bots?messages=0`).then((response) => response.json()) as { bots: Array<{ id: string; toolScope?: unknown }> };
     expect(loaded.bots.find((row) => row.id === bot.id)?.toolScope).toEqual({ allow: "all" });
     if (surface === "preview") {
-      const preview = await fetch(`${fixture.info.url}/api/bots/${bot.id}/local-computer?threadId=${storedBot.threadId}`);
+      const preview = await fetch(`${fixture.info.url}/api/bots/${bot.id}/computer?threadId=${storedBot.threadId}`);
       expect(preview.status).toBe(200);
       expect(await preview.json()).not.toHaveProperty("error");
-      expect((await fetch(`${fixture.info.url}/api/bots/${bot.id}/local-computer?threadId=not-a-task`)).status).toBe(404);
+      expect((await fetch(`${fixture.info.url}/api/bots/${bot.id}/computer?threadId=not-a-task`)).status).toBe(404);
     } else {
       const before = await control(["messages", "--bot", bot.id, "--limit", "10"]);
       const sent = await fetch(`${fixture.info.url}/api/bots/${bot.id}/messages`, { method: "POST",

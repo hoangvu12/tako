@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { keepAwakeBlockerType } from "./companion-wake.mjs";
+import { writeFileDurably } from "./desktop-prefs.mjs";
 
 export const ROUTINE_WAKE_POLL_MS = 60_000;
 /** After a wake, the network counts as back after this many online reads in a row, one per ONLINE_POLL_MS. */
 export const ONLINE_READS = 2;
 export const ONLINE_POLL_MS = 2_000;
-/** Routines go ahead after this even without the network, as they did before the hold. */
 export const ONLINE_WAIT_MS = 120_000;
 const NOTIFY_ATTEMPTS = 3;
 
@@ -45,38 +45,14 @@ export function routineWakePatch(patch) {
   return out;
 }
 
-/** `patch`: `{ keepAwake?, pluggedIn? }`, merged over what is saved. */
 export function rememberRoutineWake(userData, patch) {
-  const next = { ...routineWakeSettings(userData), ...patch };
-  const file = settingsFile(userData);
-  const temporary = `${file}.${process.pid}.tmp`;
+  const { keepAwake, pluggedIn } = { ...routineWakeSettings(userData), ...patch };
   try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(temporary, JSON.stringify({ keepAwake: next.keepAwake !== false, keepAwakePluggedIn: next.pluggedIn === true }, null, 2));
-    fs.renameSync(temporary, file);
+    writeFileDurably(settingsFile(userData), JSON.stringify({ keepAwake, keepAwakePluggedIn: pluggedIn }, null, 2));
   } catch {
-    try {
-      fs.unlinkSync(temporary);
-    } catch {
-    }
   }
 }
 
-/**
- * `deps`:
- * - fetchStatus(): Promise<{hold, reason?, at?} | null>, the server's answer, null when unreachable
- * - isOnBattery(): boolean
- * - blocker: { start(type): id, stop(id), isStarted(id): boolean }, Electron's powerSaveBlocker
- * - platform?: process.platform by default; it picks the blocker type (keepAwakeBlockerType)
- * - settings(): { keepAwake: boolean, pluggedIn: boolean }
- * - log(line)
- * - powerMonitor?: { on(event, listener) }, Electron's, once the app is ready
- * - now?(): number
- * - isOnline?(): boolean, Electron's net.isOnline
- * - notify?(event): Promise<unknown>, tells the server "suspend", "resume" or "online" (POST /api/routines/wake)
- * - systemAwake?: { start(), stop() }, the stronger assertion (system-awake.mjs), held while the server says something
- *   is due or running and the hold is on
- */
 export function createRoutineWakeHold(deps) {
   let blockerId = null;
   let timer = null;
@@ -88,11 +64,11 @@ export function createRoutineWakeHold(deps) {
   const apply = (decision) => {
     if (decision.hold && blockerId === null) {
       blockerId = deps.blocker.start(keepAwakeBlockerType({ platform: deps.platform }));
-      deps.log?.(`routine wake: holding this computer awake (${decision.reason}${decision.at ? ` at ${new Date(decision.at).toISOString()}` : ""})`);
+      deps.log(`routine wake: holding this computer awake (${decision.reason}${decision.at ? ` at ${new Date(decision.at).toISOString()}` : ""})`);
     } else if (!decision.hold && blockerId !== null) {
       if (deps.blocker.isStarted(blockerId)) deps.blocker.stop(blockerId);
       blockerId = null;
-      deps.log?.(`routine wake: released (${decision.reason})`);
+      deps.log(`routine wake: released (${decision.reason})`);
     }
     last = decision;
   };
@@ -104,8 +80,8 @@ export function createRoutineWakeHold(deps) {
     const settings = deps.settings();
     const decision = routineWakeDecision({ enabled: settings.keepAwake, pluggedIn: settings.pluggedIn, onBattery: deps.isOnBattery(), status });
     apply(decision);
-    if (decision.hold && status?.hold === true) deps.systemAwake?.start();
-    else deps.systemAwake?.stop();
+    if (decision.hold && status?.hold === true) deps.systemAwake.start();
+    else deps.systemAwake.stop();
     return state();
   };
 
@@ -119,7 +95,7 @@ export function createRoutineWakeHold(deps) {
   };
 
   const listen = () => {
-    if (listening || !deps.powerMonitor) return;
+    if (listening) return;
     listening = true;
     deps.powerMonitor.on("suspend", suspended);
     // a plug or unplug changes the answer at once, not at the next poll
@@ -142,11 +118,10 @@ export function createRoutineWakeHold(deps) {
       if (timer) clearInterval(timer);
       timer = null;
       apply({ hold: false, reason: "stopped", at: null });
-      deps.systemAwake?.stop();
+      deps.systemAwake.stop();
     },
     poll,
     state,
-    holding: () => blockerId !== null,
   };
 }
 
@@ -154,9 +129,12 @@ export function createRoutineWakeHold(deps) {
 export function watchWake(deps) {
   let watching = false;
   let waking = null;
+  let newest = null;
   const pause = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); t.unref?.(); });
 
   const tell = async (event) => {
+    const telling = {};
+    newest = telling;
     let last = null;
     for (let attempt = 1; attempt <= NOTIFY_ATTEMPTS; attempt++) {
       try {
@@ -165,10 +143,11 @@ export function watchWake(deps) {
       } catch (error) {
         last = error;
         if (attempt < NOTIFY_ATTEMPTS) await pause(deps.retryMs ?? 1_000);
+        if (telling !== newest) return false;
       }
     }
     const cause = last instanceof Error ? `${last.message}${typeof last.cause?.code === "string" ? `: ${last.cause.code}` : ""}` : String(last);
-    deps.log?.(`routine wake: the server did not hear "${event}" after ${NOTIFY_ATTEMPTS} tries (${cause})`);
+    deps.log(`routine wake: the server did not hear "${event}" after ${NOTIFY_ATTEMPTS} tries (${cause})`);
     return false;
   };
 
@@ -182,13 +161,13 @@ export function watchWake(deps) {
     }
     if (run !== waking) return;
     waking = null;
-    if (online < ONLINE_READS) deps.log?.(`routine wake: no network ${Math.round((deps.onlineWaitMs ?? ONLINE_WAIT_MS) / 1_000)} s after waking; routines go ahead`);
+    if (online < ONLINE_READS) deps.log(`routine wake: no network ${Math.round((deps.onlineWaitMs ?? ONLINE_WAIT_MS) / 1_000)} s after waking; routines go ahead`);
     await tell("online");
   };
 
   return {
     watch() {
-      if (watching || !deps.powerMonitor || !deps.notify || !deps.isOnline) return;
+      if (watching) return;
       watching = true;
       deps.powerMonitor.on("suspend", () => {
         waking = null;

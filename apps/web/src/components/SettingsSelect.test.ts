@@ -21,7 +21,6 @@ function Harness({ folds = false }: { folds?: boolean }) {
 }
 
 const trigger = () => host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
-// a closed listbox may still be fading out, inert, for its 100ms exit
 const listbox = () => document.querySelector<HTMLElement>('[role="listbox"]:not([inert])');
 const key = (target: Element, name: string) => act(async () => { target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); });
 
@@ -94,5 +93,53 @@ describe("SettingsSelect", () => {
     await act(async () => { trigger().click(); });
     await act(async () => { document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); });
     expect(listbox()).toBeNull();
+  });
+});
+
+describe("a list near the window's edge", () => {
+  const LANGUAGES = Array.from({ length: 30 }, (_, at) => ({ value: `l${at}`, label: `Language ${at}` }));
+  const openAt = async (top: number, windowHeight: number) => {
+    vi.stubGlobal("innerHeight", windowHeight);
+    await act(async () => { root.render(createElement(SettingsSelect, { value: "l0", "aria-label": "Language", options: LANGUAGES, onChange: () => {} })); });
+    vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(new DOMRect(600, top, 120, 28));
+    await act(async () => { trigger().click(); });
+    const { top: from, bottom, maxHeight } = listbox()!.style;
+    const height = parseFloat(maxHeight);
+    return from ? { top: parseFloat(from), bottom: parseFloat(from) + height } : { top: windowHeight - parseFloat(bottom) - height, bottom: windowHeight - parseFloat(bottom) };
+  };
+
+  it.each([
+    ["low in a tall window", 822, 1000],
+    ["high in a tall window", 40, 1000],
+    ["in the middle of a short window", 190, 400],
+    ["at the foot of a short window", 360, 400],
+  ])("stays inside the window with a trigger %s", async (_where, top, windowHeight) => {
+    const list = await openAt(top, windowHeight);
+    expect(list.top).toBeGreaterThanOrEqual(8);
+    expect(list.bottom).toBeLessThanOrEqual(windowHeight - 8);
+    expect(list.bottom - list.top).toBeGreaterThan(100);
+  });
+});
+
+describe("pressing the pill", () => {
+  const press = () => act(async () => { trigger().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 })); });
+
+  it("opens on the press and stays open when the button is let go on it", async () => {
+    await press();
+    await act(async () => { trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(listbox()).not.toBeNull();
+  });
+
+  it("answers a screen reader's press and a tap after a press that was let go elsewhere", async () => {
+    await press();
+    await key(listbox()!, "Escape");
+    await act(async () => { trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })); });
+    expect(listbox()).not.toBeNull();
+    await key(listbox()!, "Escape");
+    await press();
+    await key(listbox()!, "Escape");
+    await act(async () => { trigger().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "touch", button: 0 })); });
+    await act(async () => { trigger().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+    expect(listbox()).not.toBeNull();
   });
 });

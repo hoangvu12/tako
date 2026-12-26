@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
+import { basename, dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { CADDY_ASSETS, CADDY_VERSION, caddyfileFor, ensureCaddy, normalizeDomainOption, pinnedCaddyPath, portPermissionRefused, resolveCaddyBinary, startCaddy } from "./caddy.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
@@ -15,7 +15,7 @@ describe("the managed Caddy", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "tako-caddy-"));
   });
-  afterEach(() => removeTempDir(dir));
+  afterEach(() => { vi.unstubAllEnvs(); return removeTempDir(dir); });
 
   it("pins one release per platform with a sha512 from the release's checksums", () => {
     for (const [target, asset] of Object.entries(CADDY_ASSETS)) {
@@ -68,10 +68,12 @@ describe("the managed Caddy", () => {
       return new Response(bytes, { status: 200 });
     }) as unknown as typeof fetch;
     const dataDir = join(dir, "data");
+    vi.stubEnv("TMPDIR", join(dir, "another-disk"));
     const binary = await ensureCaddy({ dataDir, env: { PATH: "" }, platform: "linux", arch: "x64", asset: { name: "caddy_test_linux_amd64.tar.gz", sha512, url: "https://stub.invalid/caddy.tgz" }, fetchImpl });
     expect(binary).toBe(pinnedCaddyPath(dataDir, "linux", "x64"));
     expect(existsSync(binary)).toBe(true);
     expect(statSync(binary).mode & 0o111).not.toBe(0);
+    expect(readdirSync(dirname(binary))).toEqual([basename(binary)]);
     expect(fetched).toBe(1);
     expect(await ensureCaddy({ dataDir, env: { PATH: "" }, platform: "linux", arch: "x64", fetchImpl })).toBe(binary);
     expect(fetched).toBe(1);
@@ -86,7 +88,6 @@ describe("the managed Caddy", () => {
     chmodSync(fake, 0o755);
     const running = await startCaddy({ binary: fake, dataDir: dir, domain: "milo.example.com", appPort: 18799, webhookPort: 18800, settleMs: 300 });
     try {
-      // the stand-in writes its arguments from a shell that may start slowly under load
       await expect.poll(() => existsSync(join(dir, "args.txt")), { timeout: 5_000 }).toBe(true);
       expect(readFileSync(join(dir, "args.txt"), "utf8").trim()).toBe(`run --config ${running.configFile} --adapter caddyfile`);
       expect(readFileSync(running.configFile, "utf8")).toContain("reverse_proxy 127.0.0.1:18799");

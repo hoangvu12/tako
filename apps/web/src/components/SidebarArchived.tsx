@@ -25,7 +25,7 @@ export const ARCHIVED_OPEN_KEY = "tako.sidebarArchivedOpen";
 
 function loadOpen(): boolean {
   try {
-    return savedHere()?.getItem(ARCHIVED_OPEN_KEY) === "1";
+    return savedHere().getItem(ARCHIVED_OPEN_KEY) === "1";
   } catch {
     return false;
   }
@@ -33,7 +33,7 @@ function loadOpen(): boolean {
 
 function saveOpen(open: boolean) {
   try {
-    savedHere()?.setItem(ARCHIVED_OPEN_KEY, open ? "1" : "0");
+    savedHere().setItem(ARCHIVED_OPEN_KEY, open ? "1" : "0");
   } catch {
   }
 }
@@ -89,10 +89,10 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
         }}
         className={cn("flex w-full items-center gap-2.5 rounded-[12px] p-2 text-left md:h-[58px]", SIMPLE_ROW_FOCUS, rowSurface(selected))}
       >
-        <span className="flex shrink-0 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
+        <span className="flex shrink-0 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-seen:opacity-100">
           <BotAvatar bot={bot} size={40} animated={false} />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-px pr-7 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
+        <div className="flex min-w-0 flex-1 flex-col gap-px pr-7 opacity-60 transition-opacity duration-150 group-hover:opacity-100 group-focus-seen:opacity-100">
           <span className="flex items-baseline justify-between gap-2">
             <span className="truncate text-[14px] font-medium leading-5 tracking-[0.01em] text-ink">{bot.name}</span>
             {ago && <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>}
@@ -106,7 +106,7 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
         aria-label={unarchiveLabel}
         title={unarchiveLabel}
         onClick={onUnarchive}
-        className="pointer-events-none absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary opacity-0 transition-[opacity,background-color,color] duration-[180ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100 touch:pointer-events-auto touch:opacity-70"
+        className="pointer-events-none absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-ink-secondary opacity-0 transition-[opacity,background-color,color] duration-[180ms] ease-out hover:bg-ink/[0.06] hover:text-ink focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus group-hover:pointer-events-auto group-hover:opacity-100 group-focus-seen:pointer-events-auto group-focus-seen:opacity-100 touch:pointer-events-auto touch:opacity-70"
       >
         <Icon name="arrow-u-up-left" size={15} />
       </button>
@@ -114,7 +114,6 @@ function ArchivedRow({ bot, selected, ago, onMenu, onUnarchive }: {
   );
 }
 
-/** Archived bots, folded at the foot of the open sidebar; each opens its chat, and Unarchive puts it back in the list. */
 export function SidebarArchivedSection({ bots }: { bots: readonly Bot[] }) {
   const { state } = useStore();
   const [open, setOpen] = useState(loadOpen);

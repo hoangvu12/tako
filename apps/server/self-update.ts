@@ -1,9 +1,3 @@
-// The server installing its own updates: an install from the release package (`npm install --global --prefix ...`)
-// started by `tako serve` or its service. It reads the signed release, installs the new package beside the running one
-// (apps/server/cli-update.ts stageNpm, the same checks `tako update` makes), and only once no bot is working swaps it in
-// and exits with RESTART_EXIT_CODE, which that parent answers with a fresh start on the new code. The new version judges
-// itself on boot: a failed self-test puts the previous package back. A version that will not start at all is put back
-// by the parent (apps/server/cli.ts serveUntilStopped). Off with TAKO_AUTO_UPDATE=0 or `tako update --no-auto`.
 import {
   defaultUpdateProbes, fetchSignedRelease, installedVersion, npmInstallOf, rollbackNpm, stageNpm, swapNpm, takeUpdateLock, UpdateError,
   type StagedNpm, type UpdateProbes,
@@ -23,9 +17,7 @@ export interface SelfUpdaterDeps {
   dataDir: string;
   env: NodeJS.ProcessEnv;
   idle(): boolean;
-  /** holds new work off until the restart; null while work runs */
   reserve(): (() => void) | null;
-  /** a clean stop that exits with RESTART_EXIT_CODE */
   restart(): void;
   log(line: string): void;
   probes?: UpdateProbes;
@@ -34,7 +26,6 @@ export interface SelfUpdaterDeps {
   setTimer?: (run: () => void, ms: number) => void;
 }
 
-/** why this install does not update itself, or null when it does */
 export function selfUpdateBlocked(deps: Pick<SelfUpdaterDeps, "install" | "serverRoot" | "dataDir" | "env">, probes: Pick<UpdateProbes, "platform" | "writable">): string | null {
   if (deps.install !== "npm") return `this install (${deps.install}) is updated another way`;
   const off = automaticOff(deps.env, deps.dataDir);
@@ -60,7 +51,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
     return `${error instanceof Error ? error.message : String(error)}${raw && raw !== error ? ` (${raw instanceof Error ? raw.message : String(raw)})` : ""}`;
   };
 
-  /** one look: returns how long until the next */
   async function tick(): Promise<number> {
     if (restarting) return LOOK_EVERY_MS;
     const blocked = selfUpdateBlocked(deps, probes);
@@ -73,7 +63,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
     const latest = release.latest;
     if (!newerVersion(latest, deps.current) || readSelfUpdate(deps.dataDir).refused.includes(latest)) return LOOK_EVERY_MS;
     if (staged?.version !== latest) {
-      // the download and npm install wait for a quiet moment too: they take a minute or more of the machine
       if (!deps.idle()) return IDLE_RETRY_MS;
       const where = npmInstallOf(deps.serverRoot, probes.platform)!;
       const unlock = takeUpdateLock(where);
@@ -122,12 +111,10 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
       const early = deps.env.TAKO_RELEASE_FEED ? Number(deps.env.TAKO_AUTO_UPDATE_FIRST_LOOK_MS) : NaN;
       loop(Number.isFinite(early) && early >= 0 ? early : FIRST_LOOK_MS + Math.floor(random() * 2 * 60_000));
     },
-    /** after the boot self-test: keeps an update that passed, puts the previous package back when it failed */
     settle(selfTestOk: boolean): "kept" | "rolled_back" | null {
       const pending = readSelfUpdate(deps.dataDir).pending;
       if (!pending) return null;
       if (pending.to !== deps.current) {
-        // the parent already put the previous version back, or someone installed another one by hand
         updateSelfUpdate(deps.dataDir, (state) => { state.pending = null; });
         return null;
       }
@@ -137,9 +124,10 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
         return "kept";
       }
       const where = npmInstallOf(deps.serverRoot, probes.platform);
-      const back = where ? rollbackNpm(where) : false;
+      let back = false;
+      try { back = where ? rollbackNpm(where) : false; } catch (error) { say(`going back to ${pending.from} failed: ${cause(error)}`); }
       updateSelfUpdate(deps.dataDir, (state) => { state.pending = null; state.refused.push(pending.to); });
-      if (!back) { say(`${pending.to} failed its self-test and there is no previous copy to go back to`); return null; }
+      if (!back) { say(`${pending.to} failed its self-test and the previous version is not back in place`); return null; }
       say(`${pending.to} failed its self-test; going back to ${pending.from}`);
       restarting = true;
       deps.restart();
@@ -149,8 +137,6 @@ export function createSelfUpdater(deps: SelfUpdaterDeps) {
 }
 export type SelfUpdater = ReturnType<typeof createSelfUpdater>;
 
-/** for the `tako serve` parent: the new version a self-update swapped in died before it settled, so the previous one
- * goes back; true when it did */
 export function rollBackUnsettled(dataDir: string, serverRoot: string, platform: NodeJS.Platform, installed: (packageDir: string) => string | null, log: (line: string) => void): boolean {
   const pending = readSelfUpdate(dataDir).pending;
   const where = npmInstallOf(serverRoot, platform);

@@ -2,7 +2,9 @@ import { appMailOf } from "../../../packages/shared/app-mail.ts";
 import type { AppCallTarget } from "../../../packages/shared/connected-apps.ts";
 import { addressList, type EmailFile, type EmailReview } from "../../../packages/shared/email-review.ts";
 import type { ConnectorCall } from "../../../packages/shared/outbound.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 import type { EmailCardDetails } from "../outbound-hold.ts";
+import { decodeEntities } from "../page-reader.ts";
 import type { Attachment, MailFile } from "./attachments.ts";
 import type { CardEmail, MailOutcome } from "./cards.ts";
 
@@ -20,9 +22,8 @@ const READS: Readonly<Record<string, { draft: Read; message: Read }>> = {
   gmail: { draft: { action: "gmail_get_draft", idField: "draft_id" }, message: { action: "gmail_get_message", idField: "message_id" } },
   outlook: { draft: { action: "outlook_get_message", idField: "messageId" }, message: { action: "outlook_get_message", idField: "messageId" } },
 };
-const ATTACHMENT_LIST = { app: "outlook", action: "outlook_list_message_attachments", idField: "messageId" };
+const ATTACHMENT_LIST = { action: "outlook_list_message_attachments", idField: "messageId" };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const recordsIn = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
 function addressesIn(value: unknown): string[] {
@@ -46,12 +47,24 @@ function filesInParts(part: Record<string, unknown>): EmailFile[] {
   return [...own, ...recordsIn(part.parts).flatMap(filesInParts)];
 }
 
+const textOfHtml = (html: string) => decodeEntities(html
+  .replace(/<!--[\s\S]*?-->|<(head|style|script|title)\b[\s\S]*?<\/\1\s*>/giu, " ")
+  .replace(/<br\b[^>]*>|<\/(?:p|div|li|tr|h[1-6])\s*>/giu, "\n")
+  .replace(/<[^>]+>/gu, " "))
+  .replace(/[ \t\u00a0]+/gu, " ").replace(/ ?\r?\n ?/gu, "\n").replace(/\n{3,}/gu, "\n\n").trim();
+
 function gmailDraftIn(output: unknown): StoredMail | null {
   const payload = isRecord(output) && isRecord(output.message) ? output.message.payload : undefined;
   if (!isRecord(payload)) return null;
   const header = (wanted: string) => recordsIn(payload.headers).find(({ name }) => String(name).toLowerCase() === wanted)?.value;
-  const body = partText(payload, "text/plain") || partText(payload, "text/html").replace(/<[^>]+>/gu, " ").replace(/[ \t]+/gu, " ").trim();
+  const body = partText(payload, "text/plain") || textOfHtml(partText(payload, "text/html"));
   return { from: addressList(header("from")), replyTo: [], to: addressList(header("to")), cc: addressList(header("cc")), bcc: addressList(header("bcc")), subject: String(header("subject") ?? ""), body, files: filesInParts(payload) };
+}
+
+function textOfBody(body: unknown): string {
+  if (!isRecord(body)) return "";
+  const content = String(body.content ?? "");
+  return String(body.contentType).toLowerCase() === "html" ? textOfHtml(content) : content;
 }
 
 function messageIn(output: unknown): StoredMail | null {
@@ -59,7 +72,7 @@ function messageIn(output: unknown): StoredMail | null {
   const { body } = output;
   return {
     from: addressesIn(output.from), replyTo: addressesIn(output.replyTo), to: addressesIn(output.to ?? output.toRecipients), cc: addressesIn(output.cc ?? output.ccRecipients), bcc: addressesIn(output.bccRecipients),
-    subject: String(output.subject ?? ""), body: isRecord(body) ? String(body.content ?? "") : "", files: [],
+    subject: String(output.subject ?? ""), body: textOfBody(body), files: [],
   };
 }
 

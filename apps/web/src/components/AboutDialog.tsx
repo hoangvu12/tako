@@ -22,8 +22,6 @@ import { ChevronRight } from "../icons";
 import { ScrimMotion, SheetMotion, useDialogMotion } from "./ui/SheetMotion";
 import { cn } from "@/lib/cn";
 
-/** The app's own version first; `server` (useOtherServerName: set only when the app's window shows another server) adds a
- * line naming it with the version its page runs. A browser, or an app too old to say, keeps the page's version on one line. */
 export function aboutVersionLines({ app, bundle, platform, server }: {
   app?: { version: string } | null;
   bundle: string;
@@ -35,7 +33,6 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
   return server ? [line(app.version), t("about.connectedTo", { name: server, version: bundle })] : [line(app.version)];
 }
 
-/** Grok's About: the icon, the name and version, Copy version info, and a close at the corner. */
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return <AnimatePresence>{open && <AboutSheet key="about" onClose={onClose} />}</AnimatePresence>;
 }

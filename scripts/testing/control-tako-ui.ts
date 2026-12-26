@@ -1,7 +1,3 @@
-// `control-tako ui`: drives the real renderer headlessly against the fake-engine
-// fixture through the agent-browser binary the harness pins. It touches
-// control-tako.ts's bindings only inside functions, so the import cycle is
-// harmless whichever loads first.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
@@ -29,8 +25,6 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const UI_TOOLS_DIR = join(ROOT, ".tako-scratch", "verify-tools");
 /** Verbs that change the fixture or the page; they take the explicit handle, never discovery. */
 export const UI_MUTATING = new Set(["click", "type", "press", "flag", "eval"]);
-/** The sidebar's Tools section starts open, and a click on its header closes it. */
-export const OPEN_SIDEBAR_TOOLS = "(() => { document.querySelector('[data-tour=tools] button[aria-expanded=false]')?.click(); return true; })()";
 
 const ENTRIES = {
   threads: { entry: "/scripts/testing/threads-preview.tsx", route: "/__threads.html", title: "Isolated Tako Chat" },
@@ -159,9 +153,6 @@ export function installedChrome(toolsDir = UI_TOOLS_DIR, platform: NodeJS.Platfo
   return null;
 }
 
-/** TAKO_AGENT_BROWSER_PATH, then the tools directory, then PATH; otherwise the
- * pinned download, verified by size and SHA-256. Chrome follows the same rule
- * with AGENT_BROWSER_EXECUTABLE_PATH. Both land once under UI_TOOLS_DIR. */
 export async function ensureUiBrowser(
   parentEnv: NodeJS.ProcessEnv = process.env,
   log: (line: string) => void = () => {},
@@ -224,7 +215,6 @@ async function snapshot(handle: UiHandle, interactive: boolean): Promise<Record<
 
 const TARGET_WAIT_MS = 5_000;
 
-/** `--ref @eN` verbatim, or the one element whose accessible name is `--name`. */
 async function resolveTarget(handle: UiHandle, values: Record<string, unknown>, verb: string): Promise<{ target: string; name?: string }> {
   const ref = typeof values.ref === "string" ? values.ref.trim() : "";
   const name = typeof values.name === "string" ? values.name : "";
@@ -253,7 +243,7 @@ async function resolveTarget(handle: UiHandle, values: Record<string, unknown>, 
 
 function parseFlagPatch(raw: unknown): { features: Record<string, boolean | number | string> } {
   const assignments = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === "string") : [];
-  if (!assignments.length) throw new ControlTakoError("ui flag requires --set features.NAME=VALUE", "example: --set features.showToolCalls=true");
+  if (!assignments.length) throw new ControlTakoError("ui flag requires --set features.NAME=VALUE", "example: --set features.advancedMode=true");
   const features: Record<string, boolean | number | string> = {};
   for (const assignment of assignments) {
     const separator = assignment.indexOf("=");
@@ -261,7 +251,7 @@ function parseFlagPatch(raw: unknown): { features: Record<string, boolean | numb
     const value = separator === -1 ? "" : assignment.slice(separator + 1);
     const [scope, name, ...rest] = path.split(".");
     if (scope !== "features" || !name || rest.length || !/^[A-Za-z][\w-]*$/.test(name) || separator === -1) {
-      throw new ControlTakoError(`--set must be features.NAME=VALUE, got ${JSON.stringify(assignment)}`, "example: --set features.showToolCalls=true");
+      throw new ControlTakoError(`--set must be features.NAME=VALUE, got ${JSON.stringify(assignment)}`, "example: --set features.advancedMode=true");
     }
     features[name] = value === "true" ? true : value === "false" ? false : /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
   }
@@ -272,9 +262,6 @@ const summarizeBots = (bots: Array<Record<string, unknown>>) =>
   bots.map((bot) => ({ id: bot.id, name: bot.name, busy: bot.busy === true,
     waitingForTeammates: bot.waitingForTeammates === true, activity: bot.activity ?? null }));
 
-/** Settled means three things at once: the seeded bot's turn ended (the shared
- * wait tool decides how), no bot in the fixture is still busy, and the page
- * shows the newest message the server has and reports network idle. */
 async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Record<string, unknown>> {
   const deadline = Date.now() + timeoutSeconds * 1_000;
   const remaining = () => Math.max(1, Math.ceil((deadline - Date.now()) / 1_000));
@@ -292,8 +279,6 @@ async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Rec
     if (Date.now() >= deadline) return { ok: false, ...state() };
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
-  // The transcript rows carry data-mid; the newest text row proves the
-  // renderer caught up with the server before a snapshot reads it.
   const messages = Array.isArray(wait.messages) ? wait.messages as Array<{ id?: unknown; kind?: unknown }> : [];
   const newest = [...messages].reverse().find((message) => message.kind === "text" && typeof message.id === "string");
   const env = sessionEnv(handle);
@@ -312,7 +297,6 @@ async function waitSettle(handle: UiHandle, timeoutSeconds: number): Promise<Rec
   return { ok: true, status: "settled", bots, renderer, browser, wait };
 }
 
-/** The `ui` verbs other than launch. Every one takes the explicit handle. */
 export async function runControlTakoUi(args: string[]): Promise<unknown> {
   const [verb = "help", ...rest] = args;
   if (verb === "help" || verb === "--help" || verb === "-h") return HELP_UI;
@@ -415,15 +399,7 @@ function parkUntilSignalOrExit(child: ChildProcess, stopRequested: () => boolean
   });
 }
 
-/** `ui launch`: fixture, preview, seeded bot, browser session, handle file;
- * park until interrupted, then close the browser, the preview and the
- * fixture in that order. Only ever runs from the executable CLI. */
-export async function launchUi(
-  args: string[],
-  parentEnv: NodeJS.ProcessEnv = process.env,
-  io: { stdout: NodeJS.WritableStream; stderr: NodeJS.WritableStream } = process,
-  fixtureOptions: { localVm?: Parameters<typeof launchVerificationServer>[2] } = {},
-): Promise<void> {
+export async function launchUi(args: string[]): Promise<void> {
   const values = parse("ui launch", args, { entry: { type: "string" }, "tool-calls": { type: "string" }, script: { type: "string" }, mode: { type: "string" }, engine: { type: "string" } });
   if (values.engine !== undefined && values.engine !== "codex") {
     throw new ControlTakoError(`unknown --engine ${JSON.stringify(values.engine)}`, "the fake Claude CLI always runs; --engine codex adds the fake Codex app-server beside it");
@@ -460,10 +436,8 @@ export async function launchUi(
     if (!FAKE_MODES.includes(String(values.mode))) throw new ControlTakoError(`unknown --mode ${JSON.stringify(values.mode)}`, `fake engine modes: ${FAKE_MODES.join(", ")}`);
     fakeEnv.FAKE_CLAUDE_MODE = String(values.mode);
   }
-  const note = (line: string) => io.stderr.write(`ui launch: ${line}\n`);
+  const note = (line: string) => process.stderr.write(`ui launch: ${line}\n`);
 
-  // A Ctrl-C at any point after this stops the launch at its next step and
-  // still runs the cleanup below for whatever already started.
   let stopRequested = false;
   const startup = new AbortController();
   const requestStop = () => { stopRequested = true; startup.abort(); };
@@ -475,9 +449,9 @@ export async function launchUi(
   let preview: MountedPreview | undefined;
   let opened: { binary: string; env: NodeJS.ProcessEnv } | undefined;
   try {
-    const { binary, chrome } = await ensureUiBrowser(parentEnv, note);
+    const { binary, chrome } = await ensureUiBrowser(process.env, note);
     checkpoint();
-    fixture = await launchVerificationServer({ ...parentEnv, ...fakeEnv }, startup.signal, fixtureOptions.localVm,
+    fixture = await launchVerificationServer({ ...process.env, ...fakeEnv }, startup.signal, undefined,
       { binaryPath: binary, executablePath: chrome ?? "" }, undefined, values.engine === "codex" ? ["codex"] : []);
     checkpoint();
     const api = fixtureApi(fixture.info.url);
@@ -491,7 +465,7 @@ export async function launchUi(
     preview = await mountPreview(fixture, { ...entry, logLevel: "warn" });
     checkpoint();
     const session: SessionEnv = { home: fixture.info.dataDir, session: `tako-ui-${new URL(fixture.info.url).port}`, chrome };
-    const env = sessionEnv(session, parentEnv);
+    const env = sessionEnv(session);
     opened = { binary, env };
     await agentBrowser(binary, env, ["open", preview.previewUrl], 120_000);
     checkpoint();
@@ -507,7 +481,7 @@ export async function launchUi(
     };
     const handlePath = join(fixture.info.dataDir, "ui.json");
     writeFileSync(handlePath, `${JSON.stringify(handle, null, 2)}\n`, { mode: 0o600 });
-    io.stdout.write(`${JSON.stringify({
+    process.stdout.write(`${JSON.stringify({
       ok: true, ui: handlePath, url: handle.url, previewUrl: handle.previewUrl, botId: handle.botId, dataDir: handle.home, logPath: handle.logPath,
     }, null, 2)}\n`);
     process.off("SIGINT", requestStop);
@@ -515,7 +489,7 @@ export async function launchUi(
     const reason = await parkUntilSignalOrExit(fixture.child, () => stopRequested);
     if (reason === "exit") {
       process.exitCode = 1;
-      io.stderr.write(`${JSON.stringify({ ok: false, error: `verification server exited unexpectedly; see ${fixture.info.logPath}` }, null, 2)}\n`);
+      process.stderr.write(`${JSON.stringify({ ok: false, error: `verification server exited unexpectedly; see ${fixture.info.logPath}` }, null, 2)}\n`);
     }
   } finally {
     process.off("SIGINT", requestStop);

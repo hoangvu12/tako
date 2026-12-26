@@ -103,10 +103,10 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "GET /api/cloud-send",
       "GET /api/cloud-send/chats", "POST /api/cloud-send/chats",
       "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
-      "POST /api/cloud-send/chats/(?:attachments|settings|owner|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
+      "POST /api/cloud-send/chats/(?:attachments|settings|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
       "GET /api/cloud-send/chats/attachment/", "POST /api/cloud-send/chats/attachment/", "PUT /api/cloud-send/chats/attachment/", "PATCH /api/cloud-send/chats/attachment/", "DELETE /api/cloud-send/chats/attachment/",
       "POST /api/cloud-send/chats/attachment/[A-Za-z0-9-]{1,80}\\.[A-Za-z0-9]{1,10}", "POST /api/cloud-send/chats/attachments", "GET /api/cloud-send/chats/ids",
-      "POST /api/cloud-send/chats/owner", "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
+      "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
       "GET /api/cloud-send/files", "POST /api/cloud-send/files", "GET /api/cloud-send/kind", "PUT /api/cloud-send/kind",
       "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory",
     ],
@@ -117,12 +117,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/command", "POST /api/opencode/models", "GET /api/opencode/run", "POST /api/opencode/run", "PUT /api/opencode/run", "PATCH /api/opencode/run",
       "DELETE /api/opencode/run", "POST /api/repo/status", "GET /api/v1/key", "POST /api/v1/key", "PUT /api/v1/key", "PATCH /api/v1/key", "DELETE /api/v1/key",
       "GET /api/v1/models", "POST /api/v1/models", "PUT /api/v1/models", "PATCH /api/v1/models", "DELETE /api/v1/models",
-    ],
-  },
-  {
-    because: "this device's connection",
-    routes: [
-      "GET /api/computer/egress", "PUT /api/computer/egress", "POST /api/computer/egress/agent",
     ],
   },
   {
@@ -156,17 +150,17 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "PUT /api/desktop-app/shared-files/outputs", "PUT /api/desktop-app/talk-shortcut", "PUT /api/desktop-app/workspaces/color", "POST /api/desktop-app/workspaces/open",
       "POST /api/desktop-app/workspaces/remove", "POST /api/desktop-app/workspaces/list", "POST /api/desktop-app/workspaces/add",
       "POST /api/desktop-app/workspaces/recolor", "PUT /api/desktop-app/point-shortcut", "PUT /api/desktop-app/phone-keep-awake", "POST /api/desktop-app/phone-access/state",
-      "POST /api/desktop-app/phone-access/on", "POST /api/desktop-app/phone-access/off", "POST /api/desktop-app/phone-access/phone-may", "POST /api/desktop-app/phone-access/remove-phone", "POST /api/updates/apply", "POST /api/updates/automatic", "GET /api/updates/busy", "POST /api/updates/busy",
-      "GET /api/updates/changelog", "GET /api/updates/check", "GET /api/updates/compose", "POST /api/updates/compose/host", "GET /api/updates/digest",
+      "POST /api/desktop-app/phone-access/on", "POST /api/desktop-app/phone-access/off", "POST /api/desktop-app/phone-access/phone-may", "POST /api/desktop-app/phone-access/remove-phone", "GET /api/updates/busy", "POST /api/updates/busy",
+      "GET /api/updates/changelog", "GET /api/updates/check", "GET /api/updates/digest",
       "POST /api/updates/digest", "GET /api/updates/digest/seen", "POST /api/updates/digest/seen",
     ],
   },
   {
     because: "a stream this device opened",
     routes: [
-      "GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)/websockify",
-      "GET /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
-      "POST /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
+      "GET /api/desktop-viewer/vps/[\\w-]+/websockify",
+      "GET /api/desktop-viewer/(vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
+      "POST /api/desktop-viewer/(vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
     ],
   },
   {
@@ -227,21 +221,23 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "fetched for this app",
     routes: [
       "GET /api/link-preview", "POST /api/link-preview", "PUT /api/link-preview", "PATCH /api/link-preview", "DELETE /api/link-preview",
-      "GET /api/link-preview(?:/image/[a-f0-9]{32})?", "GET /api/site-icon", "GET /api/web-panels/framing",
+      "GET /api/link-preview(?:/image/[a-f0-9]{32})?", "GET /api/web-panels/framing",
     ],
   },
   {
     because: "the call uses this device's microphone",
     whyNamedIdsStayHere: "a call to a bot on another device can't be made yet",
     routes: [
-      "GET /api/live/call", "POST /api/live/call/end", "POST /api/live/device-revoked", "POST /api/live/session", "PATCH /api/live/settings",
+      "POST /api/voice/call/start", "GET /api/voice/call", "POST /api/voice/call/end", "GET /api/voice/call/([\\w-]{1,120})/sound", "GET /api/voice/call/([\\w-]{1,120})/words", "POST /api/voice/device-revoked",
+      "GET /api/voice/services", "GET /api/voice/services/([\\w-]+)/voices", "POST /api/voice/services/([\\w-]+)/check", "PATCH /api/voice/settings",
+      "GET /api/voice/dictation",
+      "GET /api/voice/elevenlabs/agents", "GET /api/voice/elevenlabs/agent", "PUT /api/voice/elevenlabs/agent", "DELETE /api/voice/elevenlabs/agent", "DELETE /api/voice/elevenlabs/tako-agent",
     ],
   },
   {
     because: "this device's computer",
     routes: [
-      "GET /api/local-computer", "POST /api/local-computer/(pull|run|start|stop|remove)", "GET /api/local-computer/instances", "POST /api/local-computer/interrupt",
-      "POST /api/local-computer/screenshot",
+      "POST /api/local-computer/interrupt",
     ],
   },
   {
@@ -354,34 +350,15 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "it only reads the words sent to it",
-    routes: [
-      "POST /api/stop-line",
-    ],
-  },
-  {
     because: "this device's shared folders",
     routes: [
       "GET /api/sync/changes", "POST /api/sync/changes",
     ],
   },
   {
-    because: "computers this device runs",
-    routes: [
-      "GET /api/team-computers", "GET /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?",
-      "POST /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?", "PATCH /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?",
-    ],
-  },
-  {
     because: "public setups from the internet",
     routes: [
-      "GET /api/team-library/catalog", "POST /api/team-library/github", "POST /api/team-library/grok", "GET /api/team-library/teams/([a-z0-9][a-z0-9-]*)",
-    ],
-  },
-  {
-    because: "this device's own history, which no screen shows",
-    routes: [
-      "GET /api/team-map",
+      "POST /api/team-library/github", "POST /api/team-library/grok",
     ],
   },
   {
@@ -421,8 +398,8 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's microphone and speaker",
     routes: [
-      "POST /api/voice/clean", "GET /api/voice/local", "POST /api/voice/local/(?:prepare|speak|transcribe)", "GET /api/voice/local/hear",
-      "DELETE /api/voice/local/hear/([^/]+)", "POST /api/voice/local/hear/prepare", "POST /api/voice/local/prepare", "POST /api/voice/local/speak",
+      "POST /api/voice/clean", "GET /api/voice/local", "DELETE /api/voice/local", "POST /api/voice/local/cancel", "POST /api/voice/local/(?:prepare|speak|transcribe)",
+      "POST /api/voice/local/prepare", "POST /api/voice/local/speak",
       "POST /api/voice/local/transcribe",
     ],
   },

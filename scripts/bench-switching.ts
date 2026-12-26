@@ -8,13 +8,15 @@
 // Passes: cold (nothing cached), warm (each chat seen once), rehydrate (the same after the server restarts and the
 // app reloads its snapshot), reload (a new page load on the same browser profile), each local and with --latency ms.
 // --live instead changes chats while another is open and counts what opening them then changes (bench-switching-live.ts).
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { closeSync, mkdirSync, mkdtempSync, openSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
+import { answersHealth, becomesHealthy, buildApp, medianHigh, newDataDir, round, spawnServer, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { launchChrome, type Page } from "./testing/bench-desktop-page.ts";
 import { liveEngineEnvironment, livePasses, STREAM_HANDLE } from "./testing/bench-switching-live.ts";
@@ -30,18 +32,14 @@ const { values } = parseArgs({
     dist: { type: "string" },
     out: { type: "string" },
     screenshots: { type: "string" },
-    probe: { type: "string" },
-    advanced: { type: "boolean", default: false },
     live: { type: "boolean", default: false },
   },
 });
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" } as Record<string, string>;
 const log = (line: string) => process.stderr.write(`bench-switching: ${line}\n`);
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const median = (samples: number[]) => { const sorted = [...samples].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)]! : NaN; };
-const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
 const work = mkdtempSync(join(tmpdir(), "tako-bench-work-"));
 const chromePath = values.chrome ?? join(process.env.HOME ?? "", "Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-arm64/chrome-headless-shell");
+
+const OPEN_QUIET_BOT = `[...document.querySelectorAll('[data-sidebar-bot-row]')].find((row) => row.textContent.includes("Quiet 1"))?.click()`;
 
 interface Chat { id: string; threadId: string; name: string; lastId: string }
 
@@ -64,7 +62,7 @@ const SWITCH = (botId: string, lastId: string, name: string, timeoutMs: number) 
     const rows = [...log.querySelectorAll("[data-mid]")].filter((element) => inView(element, box));
     const visible = rows.map((element) => element.getAttribute("data-mid"));
     // what each row in view says, so a row redrawn with new words counts as much as a row that came or went
-    const content = rows.map((element) => element.getAttribute("data-mid") + ":" + element.textContent).join("\n");
+    const content = rows.map((element) => element.getAttribute("data-mid") + ":" + element.textContent).join("\\n");
     // the conversation's own pictures; a link's site icon comes from the internet and says nothing about switching
     const pictures = [...log.querySelectorAll('img[src^="/api/attachments/"], img[src^="blob:"]')].filter((image) => inView(image, box));
     const placeholders = [...log.querySelectorAll("[role=status]")].filter((element) => inView(element, box)).length;
@@ -106,38 +104,13 @@ const SWITCH = (botId: string, lastId: string, name: string, timeoutMs: number) 
   requestAnimationFrame(step);
 })`;
 
-async function buildUi(outDir: string) {
-  const { build } = await import("vite");
-  await build({ configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
-}
-
-function newDataDir(): string {
-  const dir = mkdtempSync(join("/tmp", "tako-bench-"));
-  mkdirSync(join(dir, "tmp"), { recursive: true });
-  writeFileSync(join(dir, "config.json"), JSON.stringify({
-    features: { smartSetupChoices: false },
-    language: "en",
-    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") } } },
-  }, null, 2));
-  return dir;
-}
-
 /** One fake-engine server on a fixed port, so a restart keeps the page's origin. */
 async function startServer(dataDir: string, port: number, staticDir: string): Promise<() => Promise<void>> {
   const env = verificationServerEnvironment({ LANG: process.env.LANG, TZ: process.env.TZ }, dataDir, port);
   env.TAKO_STATIC_DIR = staticDir;
   if (values.live) Object.assign(env, liveEngineEnvironment(dataDir));
-  const logFd = openSync(join(work, `server-${port}.log`), "a", 0o600);
-  const child: ChildProcess = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", logFd, logFd] });
-  closeSync(logFd);
-  for (const deadline = Date.now() + 60_000; Date.now() < deadline;) {
-    if (child.exitCode !== null) break;
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1_000) });
-      if (response.ok) return () => waitForExit(child, { signal: "SIGTERM" }).then(() => undefined);
-    } catch { /* not listening yet */ }
-    await sleep(25);
-  }
+  const child = spawnServer(verificationServerArgs(env), env, join(work, `server-${port}.log`));
+  if (await becomesHealthy(child, answersHealth(`http://127.0.0.1:${port}`), { pollMs: 25 })) return () => waitForExit(child, { signal: "SIGTERM" });
   child.kill("SIGKILL");
   throw new Error(`fixture server did not become ready; see ${work}`);
 }
@@ -146,9 +119,9 @@ async function run() {
   const dist = values.dist ?? join(work, "dist");
   if (!values.dist) {
     log("building the app");
-    await buildUi(dist);
+    await buildApp(join(ROOT, "apps", "web", "vite.config.ts"), dist);
   }
-  const dataDir = newDataDir();
+  const dataDir = newDataDir("/tmp");
   const seedOut = execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "testing", "bench-switching-seed.ts"), values.messages!], {
     cwd: ROOT, encoding: "utf8", env: { PATH: dirname(process.execPath), HOME: dataDir, TAKO_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
   });
@@ -159,38 +132,10 @@ async function run() {
   const chrome = await launchChrome(chromePath);
   const result: Record<string, unknown> = { messagesPerChat: Number(values.messages), latencyMs: Number(values.latency) };
   try {
-    if (values.advanced) STORAGE["tako-advanced-mode"] = "1";
-    if (values.probe) {
-      const page = await chrome.newPage({ storage: STORAGE });
-      await page.send("Page.navigate", { url });
-      await page.waitFor(`document.querySelector('[data-sidebar-bot-row]') && document.querySelector('[role=log]')`, 60_000);
-      await sleep(1_500);
-      if (values.probe === "sidebar") {
-        // a real pointer click on a row near the bottom of a scrolled sidebar, then where the sidebar sits
-        const find = `(() => { const rows = [...document.querySelectorAll("[data-sidebar-bot-row]")]; let sc = rows.at(-1).parentElement;
-          while (sc && !(sc.scrollHeight > sc.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement; return sc; })()`;
-        const results = [];
-        for (const pick of [-2, -3, -4]) {
-          const at = await page.evaluate<{ x: number; y: number; before: number; name: string }>(`(() => { const sc = ${find}; sc.scrollTop = sc.scrollHeight;
-            const row = [...document.querySelectorAll("[data-sidebar-bot-row]")].at(${pick}); const r = row.getBoundingClientRect();
-            return { x: r.left + r.width / 2, y: r.top + r.height / 2, before: sc.scrollTop, name: row.textContent.slice(0, 10) }; })()`);
-          await sleep(200);
-          for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", clickCount: 1 });
-          const after: number[] = [];
-          for (const ms of [30, 200, 800]) { await sleep(ms); after.push(await page.evaluate<number>(`${find}.scrollTop`)); }
-          results.push({ ...at, after, opened: await page.evaluate(`document.querySelector("[role=log]")?.getAttribute("aria-label")`) });
-        }
-        process.stdout.write(`${JSON.stringify(results)}\n`);
-        return;
-      }
-      const expression = values.probe === "switch" ? SWITCH(chats[1]!.id, chats[1]!.lastId, chats[1]!.name, 15_000) : values.probe.replaceAll("CHATS", JSON.stringify(chats));
-      process.stdout.write(`${JSON.stringify(await page.evaluate(expression))}\n`);
-      return;
-    }
     for (const latency of [0, Number(values.latency)]) {
       const condition = latency ? `latency${latency}ms` : "local";
       log(`${condition}: cold page`);
-      const page = await chrome.newPage({ storage: STORAGE });
+      const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
       await page.send("Page.addScriptToEvaluateOnNewDocument", { source: STREAM_HANDLE });
       await page.send("Network.enable", {});
       await page.send("Storage.clearDataForOrigin", { origin: url, storageTypes: "indexeddb,cache_storage" });
@@ -207,7 +152,7 @@ async function run() {
           return { snapshotMs: bots ? Math.round(bots.responseEnd) : null, allChatsMs: all ? Math.round(all.responseEnd) : null, allChatsBytes: all ? all.decodedBodySize : null,
             sidebarRows: document.querySelectorAll("[data-sidebar-bot-row]").length }; })()`));
         // start every pass from a quiet bot, so all five chats are switches
-        await page.evaluate(`[...document.querySelectorAll('[data-sidebar-bot-row]')].find((row) => row.textContent.includes("Quiet 1"))?.click()`);
+        await page.evaluate(OPEN_QUIET_BOT);
         await sleep(1_500);
       };
       const pass = async (label: string, shots = false) => {
@@ -221,10 +166,10 @@ async function run() {
         const finals = switches.map((entry) => Number(entry.finalMs)).filter(Number.isFinite);
         const settled = switches.map((entry) => Number(entry.settledMs)).filter(Number.isFinite);
         passes[label] = {
-          clickToSettledMs: { median: median(settled), max: Math.max(...settled) },
-          clickToFinalMs: { median: median(finals), max: Math.max(...finals) },
+          clickToSettledMs: { median: medianHigh(settled), max: Math.max(...settled) },
+          clickToFinalMs: { median: medianHigh(finals), max: Math.max(...finals) },
           skeletonFrames: switches.reduce((sum, entry) => sum + Number(entry.skeletonFrames || 0), 0),
-          firstPaintMs: { median: median(switches.map((entry) => Number(entry.firstPaintMs)).filter(Number.isFinite)) },
+          firstPaintMs: { median: medianHigh(switches.map((entry) => Number(entry.firstPaintMs)).filter(Number.isFinite)) },
           cls: { total: round(switches.reduce((sum, entry) => sum + Number(entry.cls || 0), 0), 4), max: Math.max(...switches.map((entry) => Number(entry.cls || 0))) },
           viewportChanges: switches.reduce((sum, entry) => sum + Number(entry.viewportChanges || 0), 0),
           placeholderFrames: switches.reduce((sum, entry) => sum + Number(entry.placeholderFrames || 0), 0),
@@ -240,14 +185,15 @@ async function run() {
         continue;
       }
       await pass("cold", true);
-      await page.evaluate(`[...document.querySelectorAll('[data-sidebar-bot-row]')].find((row) => row.textContent.includes("Quiet 1"))?.click()`);
+      await page.evaluate(OPEN_QUIET_BOT);
       await sleep(800);
       await pass("warm");
       log(`${condition}: server restart`);
+      const streams = await page.evaluate<number>("window.__benchStreams.length");
       await stop();
       stop = await startServer(dataDir, port, dist);
-      // the stream reconnects on its own backoff and the app reloads its snapshot
-      await sleep(6_000);
+      if (!await page.waitFor(`window.__benchStreams.length > ${streams} && window.__benchStreams.at(-1).readyState === 1`, 30_000)) throw new Error("the live stream did not come back");
+      await sleep(2_500);
       await pass("rehydrate");
       log(`${condition}: reload`);
       await open();

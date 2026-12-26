@@ -1,16 +1,9 @@
-import { readdir, rm } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
-
-export const WINDOWS_LEFT_OUT = [
-  "cloudflared",
-  "duckdb/node_modules/onnxruntime-common",
-  "duckdb/node_modules/onnxruntime-node",
-];
 
 const COMPILER_OUTPUT = ["apps", "scripts", "server", "shared", "src"];
 
-export async function trimWindowsPackage(resources, required) {
-  for (const entry of WINDOWS_LEFT_OUT) await rm(path.join(resources, entry), { recursive: true, force: true });
+export async function checkWindowsServer(resources, required) {
   let server = [];
   try {
     server = await readdir(path.join(resources, "server"));

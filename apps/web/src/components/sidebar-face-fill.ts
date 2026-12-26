@@ -19,11 +19,13 @@ export function createFaceFill(): FaceFill {
   const waiting = new Map<Element, Draw>();
   let drawnWithPage = 0;
   let finished = false;
+  let stepping = false;
   let frame = 0;
   let timer = 0;
 
   const stepAfterPaint = () => { frame = requestAnimationFrame(() => { timer = window.setTimeout(step); }); };
   const step = () => {
+    if (waiting.size === 0) { finished = true; return; }
     const nearest = [...waiting].map(([slot, draw]) => ({ draw, away: pxFromWindow(slot) })).sort((a, b) => a.away - b.away);
     nearest.slice(0, FACES_PER_STEP).forEach(({ draw }) => draw());
     stepAfterPaint();
@@ -39,12 +41,15 @@ export function createFaceFill(): FaceFill {
   return {
     get finished() { return finished; },
     add(slot, draw) {
+      if (!finished && !stepping) {
+        stepping = true;
+        stepAfterPaint();
+      }
       if (finished || drawnWithPage * SHORTEST_ROW_PX < innerHeight) {
         drawnWithPage += 1;
         draw();
         return () => {};
       }
-      if (waiting.size === 0) stepAfterPaint();
       waiting.set(slot, draw);
       return () => leave(slot);
     },

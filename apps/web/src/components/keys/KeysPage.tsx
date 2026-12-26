@@ -8,9 +8,7 @@ import { t } from "@/lib/i18n";
 import { FormDialog, rowCls } from "../ListRows";
 import { rowButtonCls } from "../ui/GrokDialog";
 import { SearchField } from "../ui/SearchField";
-import { LiveProviderSettings } from "../LiveProviderSettings";
 import { BuiltInReplyWait, LmStudioServer } from "../OpenAiCompatServers";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { KEY_CATALOG, KEY_SECTIONS, keyMatches, savedState, type KeyEntry, type KeyId, type KeySectionId } from "./key-catalog";
 import { finishKeyFocus, useKeyFocus, type KeyFocusRequest } from "./key-focus";
 import { AnthropicEveryClaudeBot, OpenAiCompatUrl, OpenCodeProviderKeys } from "./KeyPanels";
@@ -18,22 +16,18 @@ import { KeyActionLabel, KeyMarkIcon, KeyPlainRow, KeyRow } from "./KeyRow";
 import { SIMPLE_CARD } from "../SettingsPrimitives";
 
 const HIGHLIGHT_MS = 1600;
-// these rows repeat another row's name, so their purpose line is what tells them apart
-const PURPOSE_SHOWN: ReadonlySet<KeyId> = new Set<KeyId>(["liveCalls", "liveKey"]);
-const quiet = (entry: KeyEntry) => !PURPOSE_SHOWN.has(entry.id);
 
 const PANELS: Partial<Record<KeyId, () => ReactNode>> = {
   opencodeProviders: () => <OpenCodeProviderKeys />,
-  lmStudio: () => <LmStudioServer heading={false} />,
+  lmStudio: () => <LmStudioServer />,
 };
 
 const EXTRAS: Partial<Record<KeyId, () => ReactNode>> = {
   anthropic: () => <AnthropicEveryClaudeBot />,
   openaiCompat: () => <><OpenAiCompatUrl /><BuiltInReplyWait /></>,
-  liveKey: () => <LiveProviderSettings />,
 };
 // rows whose dialog holds settings of their own besides the key
-const SET_UP: ReadonlySet<KeyId> = new Set<KeyId>(["openaiCompat", "liveKey"]);
+const SET_UP: ReadonlySet<KeyId> = new Set<KeyId>(["openaiCompat"]);
 
 function connected(entry: KeyEntry, config: ConfigStatus | null | undefined): boolean {
   if (entry.kind === "uses") return false;
@@ -81,12 +75,12 @@ function ElsewhereRow({ entry }: { entry: KeyEntry }) {
 }
 
 export function KeyCatalogRow({ entry }: { entry: KeyEntry }) {
-  if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} quiet={quiet(entry)} compact />;
+  if (entry.kind === "uses" && entry.uses) return <KeyRow id={entry.uses} row={entry.id} quiet compact />;
   if (entry.kind === "panel") return <PanelRow entry={entry} />;
   if (entry.kind === "elsewhere") return <ElsewhereRow entry={entry} />;
   return (
     <>
-      <KeyRow id={entry.id} quiet={quiet(entry)} compact setUp={SET_UP.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
+      <KeyRow id={entry.id} quiet compact setUp={SET_UP.has(entry.id)}>{EXTRAS[entry.id]?.()}</KeyRow>
     </>
   );
 }
@@ -152,11 +146,7 @@ export function KeysPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [focus]);
 
-  // With Azure chosen, Live calls do not use the OpenAI key that row points at.
-  const azureLive = state.config?.live?.provider === "azure";
-  const live = liveCallEnabled();
-  const rows = KEY_CATALOG.filter((entry) => keyMatches(entry, q) && !(azureLive && entry.id === "liveCalls")
-    && (live || (entry.id !== "liveCalls" && entry.id !== "liveKey")));
+  const rows = KEY_CATALOG.filter((entry) => keyMatches(entry, q));
   const sections = KEY_SECTIONS.filter((section) => section.id !== "servers").flatMap((section) => {
     const own = rows.filter((entry) => entry.section === section.id);
     return own.length > 0 ? [{ id: section.id, rows: own }] : [];

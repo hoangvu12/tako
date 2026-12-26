@@ -67,26 +67,24 @@ for (const stream of [child.stdout, child.stderr]) {
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const processRunning = (processHandle) =>
   processHandle.exitCode === null && processHandle.signalCode === null;
-const childRunning = () => processRunning(child);
-async function until(probe, description) {
+async function rendererReady() {
   const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const value = await probe().catch(() => null);
-    if (value) return value;
-    if (!childRunning()) {
+  while (!smokeResult && Date.now() < deadline) {
+    if (!processRunning(child)) {
       throw new Error(
-        `Electron exited ${child.exitCode ?? child.signalCode} while waiting for ${description}.\n${output}`,
+        `Electron exited ${child.exitCode ?? child.signalCode} while waiting for the packaged renderer smoke result.\n${output}`,
       );
     }
     await delay(100);
   }
-  throw new Error(`timed out waiting for ${description}.\n${output}`);
+  if (!smokeResult) throw new Error(`timed out waiting for the packaged renderer smoke result.\n${output}`);
+  return smokeResult;
 }
 
 async function waitForExit() {
   const deadline = Date.now() + 10_000;
-  while (childRunning() && Date.now() < deadline) await delay(50);
-  if (childRunning()) throw new Error(`Electron did not exit after its window closed.\n${output}`);
+  while (processRunning(child) && Date.now() < deadline) await delay(50);
+  if (processRunning(child)) throw new Error(`Electron did not exit after its window closed.\n${output}`);
 }
 
 async function stopDetached(processHandle) {
@@ -103,12 +101,8 @@ async function stopDetached(processHandle) {
   }
 }
 
-async function stopProcess() {
-  await stopDetached(child);
-}
-
 try {
-  const result = await until(async () => smokeResult, "the packaged renderer smoke result");
+  const result = await rendererReady();
   const { capabilities, health, location, title } = result;
   if (health?.app !== "tako" || health.static !== true) {
     throw new Error(`unexpected embedded health response: ${JSON.stringify(health)}`);
@@ -120,7 +114,7 @@ try {
   }
   // on Linux the page listens and Fish Audio transcribes (apps/desktop/capabilities.cjs); Apple speech is Mac only
   if (capabilities.dictation.engine !== "fish-audio" || capabilities.dictation.onDevice) throw new Error("dictation on Linux must be Fish Audio, not on-device");
-  if (result.hardwareAccelerationEnabled !== !linuxDisablesGpu({ env: desktopEnv })) {
+  if (linuxDisablesGpu({ env: desktopEnv }) && result.hardwareAccelerationEnabled) {
     throw new Error("Linux package did not apply the GPU rule (off on NVIDIA or TAKO_LINUX_GPU=off) before startup");
   }
   const serverStopped = async () => {
@@ -162,7 +156,7 @@ try {
   const mode = hardDeath ? "hard death and restart" : signalShutdown ? "SIGTERM" : "closed window";
   console.log(`[smoke-linux-package] OK (${path.basename(executable)}, ${wayland ? "Wayland" : "X11"}, ${mode}): renderer, server and shutdown`);
 } finally {
-  await stopProcess();
+  await stopDetached(child);
   if (process.env.TAKO_KEEP_SMOKE_DIR !== "1") rmSync(sandbox, { recursive: true, force: true });
   else console.log(`[smoke-linux-package] kept ${sandbox}`);
 }

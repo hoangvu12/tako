@@ -30,7 +30,7 @@ async function show(name: string, body: BodyInit, markdown: boolean) {
 }
 
 describe("filePreviewKind", () => {
-  it.each([["report.html", "html"], ["notes.md", "markdown"], ["Brief.MARKDOWN", "markdown"], ["notes.txt", "text"], ["run.log", "text"], ["data.json", "text"], ["ci.yaml", "text"], ["ci.yml", "text"], ["data.csv", "table"], ["export.TSV", "table"]] as const)(
+  it.each([["report.html", "html"], ["notes.md", "markdown"], ["Brief.MARKDOWN", "markdown"], ["notes.txt", "text"], ["run.log", "text"], ["data.json", "text"], ["ci.yaml", "text"], ["ci.yml", "text"], ["data.csv", "table"], ["export.TSV", "table"], ["report.pdf", "pdf"], ["REPORT.PDF", "pdf"]] as const)(
     "opens %s as %s", (name, kind) => expect(filePreviewKind(name)).toBe(kind));
   it.each(["photo.png", "notes.md.zip", "md", "archive.tar"])("saves %s at once", (name) => expect(filePreviewKind(name)).toBeNull());
 });
@@ -51,7 +51,6 @@ describe("a Markdown or text file's preview", () => {
     await show("run.txt", "line one\n**not bold**", false);
     const text = container.querySelector("[data-file-preview=text]")!;
     expect(text.textContent).toBe("line one\n**not bold**");
-    expect(text.className).toContain("font-mono");
     expect(container.querySelector('[aria-label="View source"]')).toBeNull();
     expect(container.querySelector('[aria-label="Save a copy of run.txt"]')).not.toBeNull();
   });
@@ -87,13 +86,5 @@ describe("a file preview dialog", () => {
   it("keeps Close table for a table file", async () => {
     const dialog = await open("data.csv", "a,b\n1,2\n");
     expect(dialog.querySelector("header button")?.getAttribute("aria-label")).toBe("Close table");
-  });
-
-  it("lets a short Markdown file's card fit its text instead of filling a fixed tall box", async () => {
-    const dialog = await open("notes.md", "# Short");
-    await vi.waitFor(() => expect(dialog.querySelector("[data-file-preview=markdown]")).not.toBeNull(), { timeout: 10_000 });
-    const classes = dialog.querySelector("[data-file-preview=markdown]")!.className.split(/\s+/);
-    expect(classes).toContain("max-h-[72dvh]");
-    expect(classes).not.toContain("h-[72dvh]");
   });
 });

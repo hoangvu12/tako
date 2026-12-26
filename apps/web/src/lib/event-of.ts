@@ -111,7 +111,7 @@ function openedLine(opened: WireOpenedThread): EventLine {
   }
 }
 
-const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.browserWaiting", cloud: "chat.line.cloudWaiting" } as const;
+const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.browserWaiting" } as const;
 const WAITED = { computer: "chat.line.computerWaited", browser: "chat.line.browserWaited" } as const;
 const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.line.browserStopped" } as const;
 const APP = { added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;
@@ -147,7 +147,8 @@ export function appLine(event: WireEvent): EventLine | null {
     case "batch": return line(glyph("pause"), t("chat.line.batchPaused", { done: event.done, total: event.total }), { ...why, ring: true });
     case "app": return line(glyph("plug"), t(APP[event.state], { name: event.name }), why);
     case "routine":
-      return line(glyph("clock"), event.state === "checking-again" ? t("chat.line.checkingAgain", { time: formatTime(event.at ?? 0) }) : t(ROUTINE[event.state], { name: event.name }), why);
+      if (!(event.state in ROUTINE)) return null;
+      return line(glyph("clock"), t(ROUTINE[event.state], { name: event.name }), why);
     case "computer": return line(glyph("display"), t(COMPUTER[event.state], { name: event.name }), why);
     case "same-name": return line(glyph("person"), t("chat.line.sameName", { name: event.name }), why);
     case "answered-for-you": return line(face(event.peer), t("chat.line.answeredForYou", { name: event.peer.name }));
@@ -158,9 +159,9 @@ function lineBeforeBotJobs(message: Message, botId: string): EventLine | null {
   const ref = message.threadRef, tool = message.tool;
   if (!ref || !tool) return null;
   const at = { time: message.at };
-  if (ref.subagent || ref.botId === botId) {
-    return line(SUBAGENT, t("chat.line.opened", { name: ref.title }), { opens: { kind: "thread", botId: ref.botId, threadId: ref.threadId, name: ref.title } });
-  }
+  const thread: LineOpens = { kind: "thread", botId: ref.botId, threadId: ref.threadId, name: ref.title };
+  if (ref.subagent || ref.botId === botId) return line(SUBAGENT, t("chat.line.opened", { name: ref.title }), { opens: thread });
+  if (!message.handoff && !message.roomRequest) return line(SUBAGENT, tool.name, { opens: thread, ...(tool.ok === false ? { tone: "failed" as const } : {}) });
   const opens: LineOpens = { kind: "dm", withBotId: ref.botId, at };
   const from = message.from;
   if (message.roomRequest?.phase === "result" && from?.name) {
@@ -210,7 +211,6 @@ export function eventOf(message: Message, place: LinePlace): EventLine | null {
     return line(glyph("layers"), words, { ring: state === "running", ...(summary?.trim() ? { opens: { kind: "message" as const } } : {}) });
   }
   if (message.kind === "activity") {
-    if (message.dataResult) return null;
     if (message.threadRef) return lineBeforeBotJobs(message, place.botId);
     const tool = message.tool;
     if (tool?.partial && !tool.owned && failedTurnCause(tool.name) !== null) {

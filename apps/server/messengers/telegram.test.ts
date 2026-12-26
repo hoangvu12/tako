@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -7,9 +7,10 @@ import { addHeldSecretScrubber } from "../redact.ts";
 import { chatAppRig, until } from "../testing/chat-app-rig.ts";
 import { startFakeTelegram } from "../testing/fake-telegram.ts";
 import { applyPendingWorkspaceRestore, commitPendingWorkspaceRestore, createWorkspaceBackup, stageWorkspaceBackup } from "../workspace-backup.ts";
-import { createTelegramApi, readTelegramUpdate, type TelegramApi } from "./telegram.ts";
+import { createTelegramApi, createTelegramPoller, readTelegramUpdate, type TelegramApi } from "./telegram.ts";
 import { readDiscordReaction, readDiscordMessage } from "./discord.ts";
 import { GroupContext, GROUP_CONTEXT_LINES, withGroupContext } from "./group-context.ts";
+import { MESSENGER_SECRETS_FILE } from "./secrets.ts";
 import { markdownToTelegramHtml } from "./text.ts";
 
 const TOKEN = "7000001:AAH" + "x".repeat(32);
@@ -61,6 +62,43 @@ const replyToBot = { message_id: 90, text: "Looking them up.", from: { id: 70000
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
 
 describe("connecting a Telegram bot", () => {
+  it("tells the bot nobody claimed it once too many wrong codes used up its code", async () => {
+    const f = await connected();
+    for (let i = 0; i < 20; i++) f.fake.message({ from: STRANGER, text: "/start wrongcode" });
+    await until(() => !f.status("telegram").pairCode);
+    const { text } = (await f.tool({ action: "status" })).body;
+    expect(text).toContain("Connect it again");
+    expect(text).not.toContain("Owner:");
+  });
+
+  it("connects nothing when Telegram cannot be asked, so a second try starts clean", async () => {
+    const fake = await startFakeTelegram({ token: TOKEN });
+    cleanups.push(() => fake.close());
+    const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" } });
+    cleanups.push(() => rig.close());
+    fake.fail({ times: 1, status: 502, method: "getWebhookInfo" });
+    await expect(rig.host.connect(rig.bot.id, "telegram", TOKEN)).rejects.toThrow();
+    expect(rig.status("telegram")).toMatchObject({ state: "not_connected" });
+    await rig.host.connect(rig.bot.id, "telegram", TOKEN);
+    await expect.poll(() => rig.status("telegram").state).toBe("online");
+  });
+
+  it("leaves the bot with the app that has it until the connection is saved here", async () => {
+    const fake = await startFakeTelegram({ token: TOKEN });
+    cleanups.push(() => fake.close());
+    const rig = chatAppRig({ env: { TAKO_TELEGRAM_API_URL: fake.origin, TAKO_TELEGRAM_POLL_SECONDS: "0.05" } });
+    cleanups.push(() => rig.close());
+    await fetch(`${fake.origin}/bot${TOKEN}/setWebhook?url=https://other.example/hook`);
+    const file = join(rig.dataDir, MESSENGER_SECRETS_FILE);
+    mkdirSync(file);
+    await expect(rig.host.connect(rig.bot.id, "telegram", TOKEN)).rejects.toThrow();
+    expect(fake.webhook().url).toBe("https://other.example/hook");
+    rmdirSync(file);
+    await rig.host.connect(rig.bot.id, "telegram", TOKEN);
+    await expect.poll(() => rig.status("telegram").state).toBe("online");
+    expect(fake.webhook().url).toBe("");
+  });
+
   it("pairs the owner through the start link, and a stranger who writes directly reaches nothing", async () => {
     const f = await connected();
     expect(f.connection).toMatchObject({ state: "connecting", handle: "@nova_test_bot", openUrl: "https://t.me/nova_test_bot", pairUrl: `https://t.me/nova_test_bot?start=${f.pairCode}`, groups: [], waiting: [] });
@@ -382,7 +420,7 @@ describe("cards in the owner's Telegram chat", () => {
     expect(answer.message).not.toContain("Tuesday");
   });
 
-  it("lets the owner's 👍 answer yes to a yes-or-no question, and never an approval", async () => {
+  it("lets the owner's 👍 answer yes to a yes-or-no question, and never allow a command", async () => {
     const f = await asked("book it");
     f.card({ requestId: "req-1", title: "Run a command", tool: "Bash" });
     const approval = await until(() => f.fake.sent().find((call) => call.params.reply_markup));
@@ -480,14 +518,6 @@ describe("cards in the owner's Telegram chat", () => {
     f.store.appendMessage(f.main, { role: "bot", kind: "app", text: "" });
     await f.said("There is something for you to look at in Tako.");
     expect(f.texts()).toEqual(["What time works? 7 PM or 8 PM", "Your name:", "There is something for you to look at in Tako."]);
-  });
-
-  it("keeps the app's own suggestions in the app", async () => {
-    const f = await asked();
-    f.store.appendMessage(f.main, { role: "bot", kind: "text", text: "Want me to keep an eye on your day?", setupSuggestion: { kind: "watch" } });
-    f.reply("Hello.");
-    await f.said("Hello.");
-    expect(f.texts()).toEqual(["Hello."]);
   });
 
   it("holds a closing question back until it is the card that asks it", async () => {
@@ -703,6 +733,29 @@ describe("reading Telegram for a bot that lives elsewhere", () => {
     expect(fake.webhook().url).toBe("https://other.example.test/hook");
     await f.host.connect(f.bot.id, "telegram", TOKEN);
     expect(fake.webhook().url).toBe("");
+  });
+});
+
+describe("stopping the wait for Telegram messages", () => {
+  const poller = (api: Partial<TelegramApi>, sleep?: () => Promise<void>) => createTelegramPoller({ api: api as TelegramApi, token: () => TOKEN, offset: () => 0, setOffset: () => {}, onUpdate: async () => {}, onState: () => {}, sleep });
+
+  it("ends an open request for messages", async () => {
+    let asked = false;
+    const reading = poller(createTelegramApi({ fetch: ((_url: string, init: RequestInit) => new Promise((_resolve, reject) => {
+      asked = true;
+      init.signal!.addEventListener("abort", () => reject(new Error("aborted")));
+    })) as unknown as typeof fetch }));
+    reading.start();
+    await until(() => asked);
+    await reading.stop();
+  });
+
+  it("ends the pause after a failed request", async () => {
+    let paused = false;
+    const reading = poller({ call: async () => { throw new Error("offline"); } }, () => { paused = true; return new Promise(() => {}); });
+    reading.start();
+    await until(() => paused);
+    await reading.stop();
   });
 });
 

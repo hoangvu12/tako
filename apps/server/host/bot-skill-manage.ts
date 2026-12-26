@@ -18,7 +18,7 @@ import type { AppSkillsHost } from "./app-skills.ts";
 import type { ControlledWrite } from "./owner-control.ts";
 import type { BotRecord } from "../store.ts";
 
-export type SkillTarget<T> = { ok: true; target: T } | { ok: false; status: number; error: string };
+type SkillTarget<T> = { ok: true; target: T } | { ok: false; status: number; error: string };
 
 export function skillTarget<T extends RosterMember>(bots: readonly T[], sender: T, raw: string | undefined): SkillTarget<T> {
   if (raw === undefined || namesTeammate(sender, raw)) return { ok: true, target: sender };
@@ -116,7 +116,6 @@ export function createBotSkillManage(deps: {
       return await link.call(target.owner, switchThere, { botId: target.id, from: askerSchema.parse(from), name, ...(carried ? { skill: carried } : {}), on }, { timeoutMs: LINK_TIMEOUT_MS });
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
-      if (error.status === 404) return { error: `${device.name} runs an older version of Tako that can't take this. ${unchanged} Update it there, then try again.` };
       if (error.status === 503) return { error: `${error.message} ${unchanged}` };
       return { error: error.status === 504 ? mayHaveGoneThrough(device.name) : `${device.name}: ${error.message}` };
     }
@@ -220,6 +219,7 @@ export function createBotSkillManage(deps: {
     const before = new Set(appSkills().map((skill) => skill.id));
     const { skills: brought, failed, filesLeftOut } = await imports.bringIn(wanted.map((skill) => skill.id));
     const skills = [...new Map([...brought, ...held.map(({ skill }) => skill!)].map((skill) => [skill.id, skill])).values()];
+    if (!skills.length) return refuse(400, `Nothing was imported: the text of ${some(failed)} can't be used.`);
     const switched = await switchFor(sender, to, skills.map((skill) => ({ name: skill.name, skill })), true);
     const added = skills.filter((skill) => !before.has(skill.id)), whose = namesOf(to);
     const undo = [...added.map(({ id, revision }) => ({ step: "added" as const, id, revision })), ...switched.undo];

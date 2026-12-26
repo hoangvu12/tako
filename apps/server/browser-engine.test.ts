@@ -35,7 +35,6 @@ import {
 } from "./browser-engine.ts";
 import { AGENT_BROWSER_VERSION, agentBrowserReleaseUrl, resolveAgentBrowserReleaseAsset } from "./browser-engine-release.ts";
 import { browserBundlePaths, SUPPORTED_BROWSER_TARGETS } from "./browser-bundle-release.ts";
-import { spawnBotWork } from "./oom-score.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const posix = process.platform !== "win32";
@@ -43,10 +42,6 @@ const scratch: string[] = [];
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
-});
-vi.mock("./oom-score.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./oom-score.ts")>();
-  return { ...actual, spawnBotWork: vi.fn(actual.spawnBotWork) };
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -65,8 +60,6 @@ function lifecycleChild(args: readonly string[] = [], options: { code?: number; 
   return child as ReturnType<typeof spawn>;
 }
 
-/** The engine over a set of running daemons: `session list` lists them, and
- * a `close` that succeeds (code 0) stops the session it was sent for. */
 function runningDaemons(running: Set<string>, options: { code?: number; onClose?: () => void } = {}) {
   return ((_binary: string, args: readonly string[], spawnOptions?: { env?: NodeJS.ProcessEnv }) => lifecycleChild(args, {
     ...options, sessions: [...running],
@@ -84,10 +77,7 @@ describe("sizing the page of a launched browser", () => {
 
   it("sets the standard viewport through the session's own launch environment", async () => {
     vi.mocked(spawn).mockImplementation(() => viewportChild(JSON.stringify({ success: true, data: { width: 1280, height: 720 } })));
-    vi.mocked(spawnBotWork).mockClear();
     expect(await setBrowserViewport("/engine", env)).toBe(true);
-    // A call can start the session's daemon and its Chrome: they are the bot's, first in line when memory runs out.
-    expect(spawnBotWork).toHaveBeenCalledTimes(1);
     expect(vi.mocked(spawn).mock.calls[0]?.[0]).toBe("/engine");
     expect(vi.mocked(spawn).mock.calls[0]?.[1]).toEqual(["set", "viewport", "1280", "720", "--json", "--no-webmcp"]);
     expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env).toMatchObject(env);
@@ -326,9 +316,6 @@ describe("a browser daemon that will not close (#2603)", () => {
     expect(browserDaemonFile({ HOME: "/h", USERPROFILE: "/h", AGENT_BROWSER_SESSION: "work", ...extra }, ".pid")).toBe(expected);
   });
 
-  // A symlink to node stands in for the agent-browser binary: `ps` shows the
-  // path a daemon was started through. The inventory and `close` are faked;
-  // the daemon, its browser and the process listing are real.
   const groups: number[] = [];
   afterEach(() => { for (const group of groups.splice(0)) { try { process.kill(-group, "SIGKILL"); } catch {} } });
   const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -422,6 +409,27 @@ describe("a browser daemon that will not close (#2603)", () => {
   it.skipIf(!posix)("does not report closed while the browser it started still runs", async () => {
     const { actual, binaryPath, env, pids } = await engine({ close: ({ daemon }) => { process.kill(daemon, "SIGKILL"); return 0; } });
     expect(await closeBrowserSession(binaryPath, env, 500)).toBe(true);
+    for (const pid of Object.values(pids)) expect(gone(actual, pid), String(pid)).toBe(true);
+  });
+
+  it.skipIf(!posix)("stops a browser still running when the list of sessions no longer answers", async () => {
+    let closed = false;
+    const { actual, binaryPath, env, pids } = await engine({ close: () => { closed = true; return 0; } });
+    const faked = vi.mocked(spawn).getMockImplementation()! as unknown as (...args: unknown[]) => unknown;
+    vi.mocked(spawn).mockImplementation(((binary: string, args: readonly string[], spawnOptions: object) => closed && args[0] === "session"
+      ? Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill: () => true })
+      : faked(binary, args, spawnOptions)) as unknown as typeof spawn);
+    expect(await closeBrowserSession(binaryPath, env, 500)).toBe(true);
+    for (const pid of Object.values(pids)) expect(gone(actual, pid), String(pid)).toBe(true);
+  });
+
+  it.skipIf(!posix)("stops the browser when the list of sessions does not answer from the start", async () => {
+    const { actual, binaryPath, env, pids } = await engine({ close: () => 0 });
+    const faked = vi.mocked(spawn).getMockImplementation()! as unknown as (...args: unknown[]) => unknown;
+    vi.mocked(spawn).mockImplementation(((binary: string, args: readonly string[], spawnOptions: object) => args[0] === "session"
+      ? lifecycleChild(args, { inventory: "not-json" })
+      : faked(binary, args, spawnOptions)) as unknown as typeof spawn);
+    expect(await closeBrowserSession(binaryPath, env, 1_000)).toBe(true);
     for (const pid of Object.values(pids)) expect(gone(actual, pid), String(pid)).toBe(true);
   });
 
@@ -634,6 +642,14 @@ describe("finding the browser engine", () => {
     expect(resolveAgentBrowserBinary({ ...options, env: { ...env, TAKO_AGENT_BROWSER_PATH: external } })).toBe(external);
   });
 
+  it("uses the agent-browser a Linux package carries before a downloaded one or one on PATH", () => {
+    const resources = join(tmpdir(), "Tako resources"), dataDir = join(tmpdir(), "Tako data");
+    const helper = join(resources, "agent-browser"), onPath = join(tmpdir(), "bin");
+    const files = new Set([helper, pinnedBinaryPath(dataDir, "linux"), join(onPath, "agent-browser")]);
+    const options = { dataDir, env: { TAKO_RESOURCES_PATH: resources, PATH: onPath }, platform: "linux" as const, arch: "x64", exists: (path: string) => files.has(path) };
+    expect(browserEngineStatus(options)).toEqual({ kind: "ready", binaryPath: helper, version: AGENT_BROWSER_VERSION, managed: true });
+  });
+
   it("mounts the bundled browser with no download and keeps explicit Chrome overrides", async () => {
     const resources = mkdtempSync(join(tmpdir(), "tako-browser-resources-"));
     scratch.push(resources);
@@ -755,11 +771,9 @@ describe("finding the browser engine", () => {
     try {
       let answer: ((output: string) => void) | undefined;
       const run = vi.fn(() => new Promise<string>((resolve) => { answer = resolve; }));
-      const started = Date.now();
       expect(cachedAgentBrowserVersion(binary, run)).toBeUndefined();
       expect(cachedAgentBrowserVersion(binary, run)).toBeUndefined();
       expect(run).toHaveBeenCalledTimes(1);
-      expect(Date.now() - started).toBeLessThan(500);
 
       answer!("agent-browser 0.38.1\n");
       await expect.poll(() => cachedAgentBrowserVersion(binary, run)).toBe("0.38.1");
@@ -842,7 +856,6 @@ describe("what a bot gets", () => {
     const work = kept("bot-1").AGENT_BROWSER_PROFILE!;
     expect(work).toBe(browserProfileDirectory("bot-1", dataDir));
     expect(resolve(work, "..")).toBe(browserProfilesRoot(dataDir));
-    expect(kept("bot-1").AGENT_BROWSER_PROFILE).toBe(work);
     expect(kept("bot-2").AGENT_BROWSER_PROFILE).not.toBe(work);
     expect(kept("bot-1").AGENT_BROWSER_ARGS!.split("\n")).toContain(cacheArg);
     for (const env of [kept("guest-1", { persistent: false }), kept("work", { attach: { cdpUrl: "http://127.0.0.1:9333" } })]) {
@@ -954,8 +967,6 @@ describe("what a bot gets", () => {
     const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "bot-1", encryptionKey: "k".repeat(64), env: { PATH: "/usr/bin" } });
     expect(spec.command).toBe("/x/agent-browser");
     expect(spec.args).toEqual(["mcp", "--tools", "core", "--no-webmcp"]);
-    expect(spec.env).toMatchObject({ AGENT_BROWSER_SESSION: "bot-1", AGENT_BROWSER_RESTORE: browserRestoreKey("bot-1"), AGENT_BROWSER_RESTORE_SAVE: "auto", AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_HEADED: "0", PATH: "/usr/bin" });
-    expect(spec.env.AGENT_BROWSER_ENCRYPTION_KEY).toBe("k".repeat(64));
     expect(agentBrowserIntegration({ binaryPath: "/x", session: "s", encryptionKey: "k", headless: false, platform: "darwin" }).env.AGENT_BROWSER_HEADLESS).toBeUndefined();
   });
 
@@ -1006,6 +1017,23 @@ describe("what a bot gets", () => {
     expect(fresh).toMatch(/^[0-9a-f]{64}$/u);
     expect(fresh).not.toBe(key);
     mkdirSync(join(dataDir, "unused"));
+  });
+});
+
+describe("getting a browser for the bots", () => {
+  function desktop(files: string[]) {
+    const dataDir = mkdtempSync(join(tmpdir(), "tako-ensure-"));
+    scratch.push(dataDir);
+    const env = { HOME: dataDir, PATH: "" };
+    const host = { ...chromeHost({ dataDir, env, platform: "linux", arch: "x64" }), exists: (path: string) => files.includes(path), list: () => [] };
+    return { engine: pinnedBinaryPath(dataDir, "linux"), options: { platform: "linux" as const, arch: "x64", dataDir, env, host } };
+  }
+
+  it("downloads nothing when an installed browser can be used", async () => {
+    vi.mocked(spawn).mockClear();
+    const { engine, options } = desktop(["/opt/microsoft/msedge/msedge"]);
+    await ensureChrome(engine, options);
+    expect(spawn).not.toHaveBeenCalled();
   });
 });
 

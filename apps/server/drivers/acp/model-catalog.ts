@@ -44,7 +44,6 @@ export function acpModelCatalog(input: {
     } catch {
       if (generation !== started) return;
       unconfirmedModelCatalog(models);
-      // a saved list the engine could not confirm may name a model the account lost since (Gemini 3.8 Flash)
       accountModels = null;
     }
     try { writeStartupModelCache(instanceId, models); } catch {}
@@ -65,7 +64,8 @@ export function acpModelCatalog(input: {
     },
     reset() {
       generation += 1;
-      models = input.fixed;
+      models = { ...input.fixed };
+      unconfirmedModelCatalog(models);
       readFromEngine = false;
       accountModels = null;
       clearStartupModelCache(instanceId);

@@ -1,4 +1,5 @@
-import { KNOWN_VOICE_SPEEDS, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
+import { callVoicesSchema } from "../voice/config.ts";
+import { isVoiceSpeed, VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { z } from "zod";
 
 import { AVATAR_ZOOM_MAX, AVATAR_ZOOM_MIN, mascotFaceColorSchema } from "../../../packages/shared/bot-avatar.ts";
@@ -40,7 +41,7 @@ export const BOTS: readonly Action[] = [
   action("bot.set-avatar", "PATCH /api/bots/:id/profile", "Set a bot's avatar, its profile picture: imagePath is an image file you have, lastChatImage the newest picture in this chat; or crop, zoom, move or remove (avatarUrl \"\") it", { imagePath: z.string().min(1).optional(), lastChatImage: z.literal(true).optional(), avatarUrl: z.string().optional(), avatarCrop: z.unknown().optional(), avatarZoom: z.number().min(AVATAR_ZOOM_MIN).max(AVATAR_ZOOM_MAX).optional(), avatarFocusX: z.number().min(0).max(1).optional(), avatarFocusY: z.number().min(0).max(1).optional() }, { risk: "everyday" }),
   action("bot.set-look", "PATCH /api/bots/:id", "Change a bot's look: its mascot's eyes, face or mouth, what it holds or wears, body shape, pinned face or face colour", { look: z.enum(TAKO_LOOK_IDS).optional(), takoBody: z.enum(TAKO_BODY_IDS).optional(), mascotExpression: z.enum(PINNABLE_TAKO_FACES).nullable().optional(), mascotFaceColor: mascotFaceColorSchema.nullable().optional() }, { risk: "everyday" }),
   action("bot.set-reply-style", "PATCH /api/bots/:id", "Change a bot's reply style", { replyStyle: z.unknown() }, { risk: "everyday" }),
-  action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes, or the speed and language of a voice call with it", { voice: z.string().optional(), voiceSpeed: z.enum(KNOWN_VOICE_SPEEDS).optional(), voiceLanguage: z.enum(VOICE_LANGUAGE_CODES).optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { risk: "everyday" }),
+  action("bot.set-voice", "PATCH /api/bots/:id", "Change a bot's voice, spoken replies and voice notes, or the speed and language of a voice call with it", { voice: z.string().optional(), voices: callVoicesSchema.optional(), voiceSpeed: z.string().refine(isVoiceSpeed, "a number from 0.5 to 2 in steps of 0.05").optional(), voiceLanguage: z.enum(VOICE_LANGUAGE_CODES).optional(), speakReplies: z.boolean().optional(), voiceNotes: z.boolean().optional() }, { risk: "everyday" }),
   action("bot.set-notifications", "PATCH /api/bots/:id", "Turn a bot's notifications on or off", { notifications: z.boolean() }, { risk: "everyday" }),
   action("bot.set-model", "PATCH /api/bots/:id", "Change a bot's default model or effort", { modelSelection: z.unknown(), keepThreadModels: z.boolean().optional(), nextTurn: z.literal(true).default(true) }, { risk: "everyday", done: "A chat that is working finishes its turn on the model it has; its next message uses the new one." }),
   action("bot.set-fallback", "PATCH /api/bots/:id", "Set a bot's backup AIs", { fallback: z.unknown() }, { risk: "everyday" }),
@@ -55,8 +56,8 @@ export const BOTS: readonly Action[] = [
   action("bot.set-cwd", "PATCH /api/bots/:id", "Set a bot's working folder", { cwd: z.string() }, { risk: "approval" }),
   action("bot.set-park-direct-messages", "PATCH /api/bots/:id", "Queue direct messages behind delegated work", { parkDirectMessages: z.boolean() }, { risk: "everyday" }),
   action("bot.set-chief", "PATCH /api/bots/:id", "Make or remove the Chief of Staff", { chiefOfStaff: z.boolean() }, { risk: "approval" }),
-  action("bot.set-approval-mode", "PATCH /api/bots/:id", "Set a bot's approval level", { approvalMode: z.string(), applyToAllThreads: z.boolean().optional(), acknowledgeLocalAuto: z.boolean().optional() }, { risk: "approval" }),
-  action("bot.set-computer", "PATCH /api/bots/:id", "Choose where a bot works by default", { computer: z.unknown(), acknowledgeLocalAuto: z.boolean().optional() }, { risk: "approval" }),
+  action("bot.set-approval-mode", "PATCH /api/bots/:id", "Set a bot's approval level", { approvalMode: z.string(), applyToAllThreads: z.boolean().optional() }, { risk: "approval" }),
+  action("bot.set-computer", "PATCH /api/bots/:id", "Choose the computers a bot may use: null for all, \"off\", or the id of one device or computer", { computer: z.string().nullable() }, { risk: "approval" }),
   action("bot.set-vps-alias", "PATCH /api/bots/:id", "Move a bot's cloud desktop to another VPS server", { vpsAlias: z.string() }, { risk: "approval" }),
   action("bot.set-cloud-backend", "PATCH /api/bots/:id", "Choose a bot's cloud backend", { cloudBackend: z.unknown() }, { risk: "approval" }),
   action("bot.set-auto-start-vps", "PATCH /api/bots/:id", "Start a bot's VPS desktop when it needs one", { autoStartVps: z.boolean() }, { risk: "approval" }),

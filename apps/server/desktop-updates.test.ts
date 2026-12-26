@@ -1,25 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type ContainerComputerStatus, type LocalVmTarget } from "./container-computer.ts";
-import { createLocalVmUpdater, createVpsDesktopUpdater, localVmUpdateNeed, VPS_UPDATE_RETRY_MS, vpsDesktopOutdated, vpsDesktopSelfUpdates, vpsUpdateDecision } from "./desktop-updates.ts";
-
-const status = (over: Partial<ContainerComputerStatus>) => ({
-  runtime: "docker", daemonUp: true, image: true, imageMatches: true, managed: true, container: "running",
-  create_supported: true, ready: false, problem: null, ...over,
-}) as ContainerComputerStatus;
-
-describe("localVmUpdateNeed", () => {
-  it("names the old desktops this release must update, and only those", () => {
-    expect(localVmUpdateNeed(status({ imageMatches: false }), true)).toBe("recreate");
-    expect(localVmUpdateNeed(status({ imageMatches: false, image: false }), false)).toBe("image");
-    expect(localVmUpdateNeed(status({ container: "missing", image: false, imageMatches: false }), true)).toBe("image");
-    // Nothing to update: a current desktop, a person who never used the VM, a container Tako did not make, no runtime.
-    expect(localVmUpdateNeed(status({}), true)).toBeNull();
-    expect(localVmUpdateNeed(status({ container: "missing", image: false, imageMatches: false }), false)).toBeNull();
-    expect(localVmUpdateNeed(status({ managed: false, imageMatches: false }), true)).toBeNull();
-    expect(localVmUpdateNeed(status({ daemonUp: false, imageMatches: false }), true)).toBeNull();
-  });
-});
+import { createVpsDesktopUpdater, VPS_UPDATE_RETRY_MS, vpsDesktopOutdated, vpsDesktopSelfUpdates, vpsUpdateDecision } from "./desktop-updates.ts";
 
 describe("vpsDesktopOutdated", () => {
   it("is true only for this bot's own VPS container on an image this release no longer runs", () => {
@@ -30,90 +11,6 @@ describe("vpsDesktopOutdated", () => {
     expect(vpsDesktopOutdated({ ...old, managed: false })).toBe(false);
     expect(vpsDesktopOutdated({ ...old, daemonUp: false })).toBe(false);
     expect(vpsDesktopOutdated(null)).toBe(false);
-  });
-});
-
-describe("createLocalVmUpdater", () => {
-  const target: LocalVmTarget = { key: "bot:abc", containerName: "tako-computer-abc", workspaceDir: "/nonexistent", viewerPort: null, label: "abc" };
-  const setup = (opts: { held?: () => boolean; keepsSignIns?: boolean; refuses?: boolean } = {}) => {
-    let current = status({ imageMatches: false, image: false, keepsSignIns: opts.keepsSignIns ?? true });
-    const calls: string[] = [];
-    let imageBusy = false;
-    let provisionBusy = false;
-    const lifecycleBusy = new Set<string>();
-    const updater = createLocalVmUpdater({
-      status: async () => current,
-      act: async (action) => {
-        calls.push(action);
-        if (action === "pull") current = { ...current, image: true };
-        if (action === "replace") {
-          calls.push(`others kept out: ${lifecycleBusy.has(target.key) && provisionBusy}`);
-          if (opts.refuses) throw new Error("its screen did not start");
-          current = { ...current, imageMatches: true };
-        }
-        return current;
-      },
-      imageBusy: { get: () => imageBusy, set: (busy) => { imageBusy = busy; } },
-      provisionBusy: { get: () => provisionBusy, set: (busy) => { provisionBusy = busy; } },
-      lifecycleBusy,
-      inUse: () => opts.held?.() ?? false,
-      updated: () => { calls.push("updated"); },
-      workspaceExists: () => true,
-      pollMs: 5,
-    });
-    return { updater, calls, lifecycle: lifecycleBusy, now: () => current };
-  };
-
-  it("fetches the image, then replaces the desktop while nothing else can start on it", async () => {
-    const { updater, calls, lifecycle } = setup();
-    expect(updater.observe(target, status({ imageMatches: false, image: false }))).toBe(true);
-    await updater.sweep();
-    expect(calls).toEqual(["pull", "replace", "others kept out: true", "updated"]);
-    expect(lifecycle.size).toBe(0);
-    expect(updater.pending(target)).toBe(false);
-  });
-
-  it("waits while a turn holds the desktop, and starts the moment it is free", async () => {
-    let held = true;
-    const { updater, calls } = setup({ held: () => held });
-    updater.observe(target, status({ imageMatches: false, image: false }));
-    const running = updater.sweep();
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(calls).toEqual(["pull"]);
-    held = false;
-    await running;
-    expect(calls.at(-1)).toBe("updated");
-  });
-
-  it("tells a turn that waited when the desktop could not be replaced, and doesn't call it updated", async () => {
-    const { updater, calls } = setup({ refuses: true });
-    updater.observe(target, status({ imageMatches: false, image: false }));
-    await expect(updater.waitFor(target, { isCurrent: () => true, cancelled: () => new Error("stopped"), announce: () => {} }))
-      .rejects.toThrow("could not be updated automatically (its screen did not start)");
-    expect(calls).not.toContain("updated");
-    expect(updater.pending(target)).toBe(true);
-  });
-
-  it.each([[true, false], [false, true]])("says that the bot has to sign in again only where its sign-ins stay behind (kept: %s)", async (keepsSignIns, told) => {
-    const { updater } = setup({ keepsSignIns });
-    const announced: string[] = [];
-    await updater.waitFor(target, { isCurrent: () => true, cancelled: () => new Error("stopped"), announce: (text) => announced.push(text) });
-    expect(announced.join().includes("has to sign in to its sites again")).toBe(told);
-  });
-
-  it("tells a waiting turn plainly, and lets it stop", async () => {
-    let held = true;
-    const { updater } = setup({ held: () => held });
-    updater.observe(target, status({ imageMatches: false, image: false }));
-    const announced: string[] = [];
-    let current = true;
-    const waiting = updater.waitFor(target, { isCurrent: () => current, cancelled: () => new Error("stopped"), announce: (text) => announced.push(text) });
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    current = false;
-    await expect(waiting).rejects.toThrow("stopped");
-    expect(announced).toHaveLength(1);
-    expect(announced[0]).toMatch(/^Updating this bot's desktop to the new version/);
-    held = false;
   });
 });
 
@@ -168,7 +65,6 @@ describe("VPS bot desktops update themselves", () => {
     expect(most).toBe(1);
     expect(updater.failedAt("broken")).toBe(0);
     expect(log.some((line) => line.includes("broken") && line.includes("the old one is kept"))).toBe(true);
-    // the busy one is updated once it is free; the failed one waits out its retry
     statuses.busy = { daemonUp: true, outdated: true };
     const free = createVpsDesktopUpdater({
       targets: () => [{ ownerId: "busy", label: "busy" }],

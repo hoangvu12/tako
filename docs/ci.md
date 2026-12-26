@@ -1,12 +1,20 @@
 # CI
 
-- `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
-  what the branch changed. A test that starts the whole server as its own program imports nothing, so only the full
-  suite runs it.
-- `main.yml` runs the same checks on every push to `main`, on what changed since the last green commit of `main`. Pushes
-  that arrive during a run wait, and only the newest of them is checked next.
+- `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests nearest to
+  what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most three imports away,
+  nearest and quickest first, up to 800 recorded seconds. A test that starts the whole server as its own program imports
+  nothing, so for each changed server file the five end-to-end tests that most often changed together with it
+  (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge. The `static and rules` job picks the tests and cuts them into one, two, four or eight
+  parts by their recorded seconds (`scripts/testing/ready-parts.ts`), so a small change takes one machine for its tests
+  and a change with nothing to test takes none. When a guard, language, lint, type or rule check is red, the tests are not
+  started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
+  branch, without a build: `gh workflow run ready.yml --ref <branch>`.
+- `main.yml` runs the same checks and every test, in eight parts, on every push to `main`. Pushes that arrive during a
+  run wait, and only the newest of them is checked next.
 - `check.yml` runs one command on one branch or commit, started by hand.
 - `release.yml` runs every check, builds every package and, when asked to, publishes the release.
+  It also runs a few linked-device suites on the server as people install it (`TAKO_TEST_SERVER_ENTRY` names the file to
+  start), because every other test starts the server from its source and can't see a fault that only the built one has.
 
 ## Checking main locally: `pnpm test:main`
 
@@ -35,32 +43,20 @@ that files side by side never share a port, each worker picks from its own
 meet another file's. Files side by side share the CPU, so test and hook
 timeouts double then, as on Windows (`apps/server/testing/host-timeout.ts`).
 
-**Which files run where.** Linux runs every file. Most e2e files drive
-Tako's own logic through a real server and fake engines, which is the same on
-every OS, and they were 70% of a Windows shard's time, so only Linux runs
-them: the Windows and macOS shards set `TAKO_VITEST_E2E=host`, and
-`vite.config.ts` then leaves out every e2e file not listed in
-`scripts/testing/host-e2e.ts`. The list keeps an e2e file on every host when
-it has a test that never runs on Linux (Auto on the person's own desktop, the
-built-in Mac voices) or depends on the OS (PowerShell and Windows process
-trees, junctions, a running process's folder, Windows paths, Chrome behind the
-egress gate). Every unit and API test file runs on every host. A new e2e file
-with a test Linux skips fails `scripts/testing/host-e2e.test.ts` until it is
-listed. The packaged-server, browser identity and browser driver jobs are
-separate and unchanged.
+**Which files run where.** Linux runs every file. The packaged-server, browser
+identity and browser driver jobs are separate.
 
 **Balance.** Vitest's own `--shard` deals out equal numbers of files, and in
 October 2026 that put three of the four slowest e2e files in one shard.
 `scripts/testing/duration-sequencer.ts` deals the files out by recorded time
 instead, slowest first, each to the shard with the least time so far. The
-times are `scripts/testing/vitest-shard-weights.json`: for each platform
-(`linux`, `win32`, `darwin`), each file's median seconds on that platform's
-runners, for every file over five seconds and every e2e file. A file not in it
+times are `scripts/testing/vitest-shard-weights.json`: each file's median
+seconds on the runners, for every file over five seconds and every e2e file. A file not in it
 counts one second, or the median e2e time if it is an e2e file. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
-Refresh the Linux times from a few recent release runs whose vitest shards all
+Refresh the times from a few recent release runs whose vitest shards all
 passed when shards drift apart:
 
 ```sh
@@ -72,26 +68,16 @@ To reproduce a failing Vitest job locally:
 1. Use the checkout revision shown in that job's log and install its locked
    dependencies with `pnpm install --frozen-lockfile`. A PR's CI checkout may
    be a merge commit rather than the branch tip.
-2. Use the same OS. Shard weights are platform-specific, so Windows shard 3
-   and Linux shard 3 do not contain the same files.
+2. Use Linux, as the runners do.
 3. Copy the expanded command from **Run tests**, including any file filters
-   and the complete `--shard=n/count` fraction. Copy its `TAKO_VITEST_E2E`,
-   `TAKO_VITEST_SUBSET` and `TAKO_VITEST_WORKERS` environment values too. On a CI VM, the static job
+   and the complete `--shard=n/count` fraction. Copy its `TAKO_VITEST_SUBSET` and `TAKO_VITEST_WORKERS` environment values too. On a CI VM, the static job
    contains each shard's output in a `vitest (ubuntu-latest, ...)` lane's
    log group; the lane uses the same matrix values.
 
-For example, a full Windows shard 3/8 uses PowerShell syntax:
-
-```powershell
-$env:TAKO_VITEST_E2E = "host"
-$env:TAKO_VITEST_SUBSET = ""
-pnpm exec vp test run --shard=3/8
-```
-
-The full Linux shard 3/8 uses a POSIX shell:
+For example, shard 3/8:
 
 ```sh
-TAKO_VITEST_E2E=all TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
+TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
 ```
 
 A run of a chosen few files sets `TAKO_VITEST_SUBSET`, which suppresses the
@@ -111,6 +97,24 @@ only after one is a real ordering dependency between test files.
 `TAKO_CDP_CHROME` names a Chrome executable, or with `TAKO_CDP_E2E=1` for the
 installed Google Chrome; without either they skip. `TAKO_CDP_TEST_TMP` moves
 the throwaway profiles.
+
+## App-in-a-browser suites
+
+The suites that read `TAKO_UI_E2E`, such as `scripts/testing/right-side.e2e.test.ts`, open the real app in a browser.
+`main.yml` runs them after a push to `main` that changes the app, once the other tests are green, one suite at a time on
+each machine.
+`scripts/testing/browser-suites.ts` finds them by following each test's imports to the file that reads the switch, and
+divides them over five machines by their time.
+`dead-clicks.e2e.test.ts`, which presses every button, has two more.
+`scripts/testing/browser-suites.test.ts` fails when a test that opens a browser is in none of these jobs.
+`ready.yml` skips the suites, so a green one says nothing about them. Run the ones around a change by hand, on GitHub:
+
+```sh
+gh workflow run check.yml -f ref=<branch> -f command='TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/right-side.e2e.test.ts'
+```
+
+A suite that drives the app through agent-browser starts a Chrome that Ubuntu keeps from its sandbox; put
+`sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0;` in front of its command.
 
 ## Flaky tests and Windows timeouts
 

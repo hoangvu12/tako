@@ -41,7 +41,7 @@ export function claudeAuthRecovery(
   publish: (event: RuntimeEvent) => void,
   retire: (threadId: string) => Promise<boolean>,
   busy: (threadId: string) => boolean,
-  signOut: () => boolean = () => true,
+  signOut: () => boolean,
 ) {
   const pending = new Map<string, Pending>();
   const accept = (threadId: string, held: Pending) => {

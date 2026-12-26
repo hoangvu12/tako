@@ -17,7 +17,7 @@ export const SCRIPT_LIMITS = {
 const SANDBOX_START_TIMEOUT_MS = 30_000;
 const LISTED_STEPS = 30;
 
-export type ScriptCommands = "computer" | "apps";
+export type ScriptCommands = "computer" | "apps" | "tako";
 export interface WorkerInput { script: string; commands: ScriptCommands }
 export interface Picture { data: string; mimeType: string }
 export interface ScriptStep { program: string; command: string; args: Record<string, unknown> }
@@ -46,13 +46,14 @@ export async function runScript(input: {
     workerData: { script: input.script, commands: input.commands } satisfies WorkerInput, execArgv: [], env: {}, resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32 },
   });
   const over = new AbortController();
+  const origin = input.commands === "tako" ? "your script" : "your script on this computer";
   const steps: RunningStep[] = [];
   const pictures: Picture[] = [];
   let timer: NodeJS.Timeout | undefined;
 
   const end = await new Promise<ScriptEnd>((resolve) => {
     const stop = (said: string) => resolve({ ok: false, said });
-    const stoppedOutside = () => stop("The request ended, so the script was stopped.");
+    const stoppedOutside = () => stop(typeof input.signal.reason === "string" ? input.signal.reason : "The request ended, so the script was stopped.");
     if (input.signal.aborted) return stoppedOutside();
     input.signal.addEventListener("abort", stoppedOutside, { signal: over.signal });
     timer = setTimeout(() => stop("The script's sandbox did not start, so nothing ran."), SANDBOX_START_TIMEOUT_MS);
@@ -87,9 +88,9 @@ export async function runScript(input: {
         clearTimeout(timer);
         timer = setTimeout(timeOver, input.timeoutMs);
       } else if ("ask" in message) void take(message.step, message.ask);
-      else resolve({ ...message.done, said: message.done.said && recordsText("your script on this computer", message.done.said) });
+      else resolve({ ...message.done, said: message.done.said && recordsText(origin, message.done.said) });
     });
-    worker.once("error", (error) => stop(`The script was stopped: ${recordsText("your script on this computer", error instanceof Error ? error.message : String(error))}`));
+    worker.once("error", (error) => stop(`The script was stopped: ${recordsText(origin, error instanceof Error ? error.message : String(error))}`));
   });
 
   clearTimeout(timer);

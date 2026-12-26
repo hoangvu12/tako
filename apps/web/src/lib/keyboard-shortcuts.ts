@@ -1,153 +1,154 @@
+import type { LocaleKey } from "@/locales";
 import type { SendKey } from "./send-key";
 
 export interface ShortcutItem {
   id: string;
-  description: string;
+  description: LocaleKey;
   macKeys: string[];
   winKeys: string[];
 }
 
 export interface ShortcutGroup {
-  category: string;
+  category: LocaleKey;
   items: ShortcutItem[];
 }
 
 export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
-    category: "Navigation",
+    category: "shortcuts.group.navigation",
     items: [
       {
         id: "command-palette",
-        description: "Search bots and chats",
+        description: "shortcuts.search",
         macKeys: ["⌘", "K"],
         winKeys: ["Ctrl", "K"],
       },
       {
         id: "new-bot",
-        description: "Create a new bot",
+        description: "shortcuts.newBot",
         macKeys: ["⌘", "N"],
         winKeys: ["Ctrl", "N"],
       },
       {
         id: "jump-bot",
-        description: "Go to bot 1–9",
+        description: "shortcuts.jumpBot",
         macKeys: ["⌘", "1–9"],
         winKeys: ["Ctrl", "1–9"],
       },
       {
         id: "toggle-sidebar",
-        description: "Show or hide the sidebar",
+        description: "shortcuts.toggleSidebar",
         macKeys: ["⌘", "\\"],
         winKeys: ["Ctrl", "\\"],
       },
       {
         id: "switch-bot",
-        description: "Previous or next bot",
+        description: "shortcuts.switchBot",
         macKeys: ["⌘", "⇧", "[ / ]"],
         winKeys: ["Ctrl", "Shift", "[ / ]"],
       },
       {
         id: "find-conversation",
-        description: "Find in conversation",
+        description: "chat.find",
         macKeys: ["⌘", "F"],
         winKeys: ["Ctrl", "F"],
       },
     ],
   },
   {
-    category: "Chat & composer",
+    category: "shortcuts.group.chat",
     items: [
       {
         id: "send-message",
-        description: "Send message",
+        description: "composer.send.message",
         macKeys: ["Return"],
         winKeys: ["Enter"],
       },
       {
         id: "new-line",
-        description: "New line",
+        description: "shortcuts.newLine",
         macKeys: ["⇧", "Return"],
         winKeys: ["Shift", "Enter"],
       },
       {
         id: "nest-list-item",
-        description: "Nest or un-nest a list item",
+        description: "shortcuts.nestList",
         macKeys: ["Tab / ⇧Tab"],
         winKeys: ["Tab / Shift+Tab"],
       },
       {
         id: "send-follow-up",
-        description: "Queue or steer while a bot works",
+        description: "shortcuts.followUp",
         macKeys: ["⌘", "Return"],
         winKeys: ["Ctrl", "Enter"],
       },
       {
         id: "voice-input",
-        description: "Talk to type",
-        macKeys: ["⌘", "⇧", "D"],
-        winKeys: ["Ctrl", "Shift", "D"],
+        description: "shortcuts.dictate",
+        macKeys: ["⌘", "D"],
+        winKeys: ["Ctrl", "D"],
       },
       {
         id: "stop-bot",
-        description: "Stop the open bot",
+        description: "shortcuts.stopBot",
         macKeys: ["⌘", "."],
         winKeys: ["Ctrl", "."],
       },
       {
         id: "stop-all-bots",
-        description: "Stop all bots",
+        description: "shortcuts.stopAll",
         macKeys: ["⌥", "⌘", "."],
         winKeys: ["Ctrl", "Alt", "."],
       },
       {
         id: "ask-about-selection",
-        description: "Ask about the selected text",
+        description: "shortcuts.askSelection",
         macKeys: ["⌘", "L"],
         winKeys: ["Ctrl", "L"],
       },
       {
         id: "edit-last-message",
-        description: "Edit your last message",
+        description: "shortcuts.editLast",
         macKeys: ["↑"],
         winKeys: ["↑"],
       },
       {
         id: "close-panel",
-        description: "Close",
+        description: "common.close",
         macKeys: ["Esc"],
         winKeys: ["Esc"],
       },
       {
         id: "shortcuts-cheat-sheet",
-        description: "Keyboard shortcuts",
+        description: "sidebar.menu.shortcuts",
         macKeys: ["⌘", "/"],
         winKeys: ["Ctrl", "/"],
       },
     ],
   },
   {
-    category: "Calls",
+    category: "shortcuts.group.calls",
     items: [
       {
         id: "live-call-mute",
-        description: "Mute or unmute",
+        description: "shortcuts.mute",
         macKeys: ["⌘", "⇧", "M"],
         winKeys: ["Ctrl", "Shift", "M"],
       },
       {
         id: "live-call-hang-up",
-        description: "Hang up",
+        description: "shortcuts.hangUp",
         macKeys: ["⌘", "⇧", "H"],
         winKeys: ["Ctrl", "Shift", "H"],
       },
     ],
   },
   {
-    category: "Sidebar",
+    category: "shortcuts.group.sidebar",
     items: [
       {
         id: "reorder-section",
-        description: "Move a sidebar section",
+        description: "shortcuts.moveSection",
         macKeys: ["⌥", "↑ / ↓"],
         winKeys: ["Alt", "↑ / ↓"],
       },

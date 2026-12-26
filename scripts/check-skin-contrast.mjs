@@ -128,11 +128,7 @@ function flatten(fg, bg) {
 }
 
 function luminance({ r, g, b }) {
-  const channel = (v) => {
-    const s = v / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
 
 function contrast(fgValue, bgValue) {
@@ -144,8 +140,6 @@ function contrast(fgValue, bgValue) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Pairs taken from what the components render.
-// The frame carries the sidebar's names, previews and times in a framed window.
 const SURFACES = ["--color-app", "--color-panel", "--color-frame", "--color-raised", "--color-raised-hover", "--color-card", "--color-inset", "--color-composer", "--color-menu"];
 const PAIRS = [
   ...SURFACES.map((s) => ["--color-ink", s, 4.5]),

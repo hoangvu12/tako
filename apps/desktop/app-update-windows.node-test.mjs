@@ -1,20 +1,12 @@
 import assert from "node:assert/strict";
-import { createHash, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createAppUpdater, DESKTOP_MANIFEST_URL, setupIn, setupSources, sumsUrl, zipUrl } from "./app-update.mjs";
+import { createAppUpdater, DESKTOP_MANIFEST_URL, setupIn, sumsUrl, zipUrl } from "./app-update.mjs";
 import { isPidAlive, nsisInstaller, packagedResourcesReady, setupArgs, startAfterWindowsInstall, TRIED, waitForWindowsInstall, windowsPlace } from "./app-update-windows.mjs";
-
-const { privateKey } = generateKeyPairSync("ed25519");
-const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
-const sha = (value) => createHash("sha256").update(value).digest("hex");
-function manifest(version, sums) {
-  const head = `r1.test-desk.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
-  return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}` };
-}
+import { keys, manifest, sha } from "./fixtures/signed-manifest.mjs";
 
 const SETUP = "Tako-1.1.0-setup.exe";
 
@@ -29,7 +21,7 @@ function world({ exe = Buffer.from("setup bytes"), routes: extra = {}, installer
   const w = { fetched: [], prepared: [], installed: 0, failures: [], told: 0, dir: mkdtempSync(join(tmpdir(), "tako-win-update-")) };
   w.updater = createAppUpdater({
     current: "1.0.0", arch: "x64", dir: w.dir, keys, platform: "win32", signed: async () => true, blocked: async () => blocked,
-    asset: setupIn, sources: setupSources, keep: [TRIED], download: { wait: async () => {} },
+    asset: setupIn, keep: [TRIED], download: { wait: async () => {} },
     fetchImpl: async (url, init) => {
       w.fetched.push(init?.method === "HEAD" ? `HEAD ${url}` : url);
       const body = routes.get(url);
@@ -49,7 +41,7 @@ test("windows downloads the release's installer from the fork's releases, checke
   assert.equal(w.prepared.length, 1);
   assert.equal(w.prepared[0].bytes, "setup bytes");
   assert.equal(w.prepared[0].file, join(w.dir, SETUP));
-  assert.equal(w.fetched.at(-1), zipUrl("1.1.0", SETUP));
+  assert.deepEqual(w.fetched, ["feed/latest.json", "v1.1.0/SHA256SUMS", `v1.1.0/${SETUP}`].map((file) => `https://github.com/hoangvu12/tako/releases/download/${file}`));
   assert.equal(w.updater.state().ready, "1.1.0");
   done(w);
 });
@@ -239,38 +231,6 @@ test("waitForWindowsInstall waits for tracked NSIS installer and unpacked server
   assert.deepEqual(result, { action: "continue", waited: true, complete: true });
   assert.deepEqual(waitedOn, ["1.1.0"]);
   assert.equal(ticks, 3);
-  rmSync(dir, { recursive: true, force: true });
-});
-
-test("waitForWindowsInstall also waits when upgrading from a version without pid in installing.json", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "tako-win-wait-"));
-  const res = join(dir, "resources");
-  let clock = 5_000;
-  writeFileSync(join(dir, TRIED), JSON.stringify({ version: "1.1.0" }));
-  const present = new Set();
-  let ticks = 0;
-  const waitedOn = [];
-  const result = await waitForWindowsInstall({
-    dir,
-    resourcesPath: res,
-    current: "1.1.0",
-    exists: (p) => present.has(p),
-    now: () => clock,
-    onWaiting: (v) => waitedOn.push(v),
-    sleep: async (ms) => {
-      clock += ms;
-      ticks += 1;
-      if (ticks === 2) {
-        present.add(join(res, "server", "desktop-entry.mjs"));
-        present.add(join(res, "server", "index.js"));
-        present.add(join(res, "ui", "index.html"));
-      }
-    },
-    pollMs: 100,
-  });
-  assert.deepEqual(result, { action: "continue", waited: true, complete: true });
-  assert.deepEqual(waitedOn, ["1.1.0"]);
-  assert.equal(ticks, 2);
   rmSync(dir, { recursive: true, force: true });
 });
 

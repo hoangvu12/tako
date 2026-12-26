@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { antigravityProfileAuthenticated, prepareAntigravityProfile, removeAntigravitySignIn } from "./antigravity-acp.ts";
+import { antigravityProfileAuthenticated, prepareAntigravityProfile } from "./antigravity-acp.ts";
 import {
   acceptNewAntigravitySignIn,
   antigravityKeepPath,
@@ -12,8 +13,10 @@ import {
   withAntigravitySignInGate,
 } from "./antigravity-signin.ts";
 
+vi.mock("node:fs/promises", { spy: true });
+
 const scratch: string[] = [];
-afterEach(() => { for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+afterEach(() => { vi.mocked(stat).mockReset(); for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 const temp = () => { const dir = mkdtempSync(join(tmpdir(), "tako-agy-signin-")); scratch.push(dir); return dir; };
 const token = (refresh: string | null, access = "a") => JSON.stringify({ token: { access_token: access, ...(refresh ? { refresh_token: refresh } : {}), expiry: "2099-01-01T00:00:00Z" }, id_token_email: "x@example.test" });
 const paths = (dir: string) => { mkdirSync(dir, { recursive: true }); return { tokenPath: join(dir, "antigravity-oauth-token"), legacyTokenPath: join(dir, "acp_token.json") }; };
@@ -57,6 +60,24 @@ describe("the Google sign-in survives what happens to its file", () => {
     expect(readFileSync(p.tokenPath, "utf8")).toBe(token("r2", "renewed"));
   });
 
+  it("leaves a file another program has open right now alone, and stays signed in", async () => {
+    const p = paths(temp());
+    writeFileSync(antigravityKeepPath(p.tokenPath), token("older"));
+    writeFileSync(p.tokenPath, token("newer"));
+    vi.mocked(stat).mockRejectedValue(Object.assign(new Error("EBUSY: resource busy or locked"), { code: "EBUSY" }));
+    expect(await antigravityProfileAuthenticated(p)).toBe(true);
+    expect(readFileSync(p.tokenPath, "utf8")).toBe(token("newer"));
+  });
+
+  it.skipIf(process.platform === "win32")("is signed out when the file can never be read, until the copy replaces it", async () => {
+    const p = paths(temp());
+    symlinkSync(p.tokenPath, p.tokenPath);
+    expect(await antigravityProfileAuthenticated(p)).toBe(false);
+    writeFileSync(antigravityKeepPath(p.tokenPath), token("r1"));
+    expect(await antigravityProfileAuthenticated(p)).toBe(true);
+    expect(readFileSync(p.tokenPath, "utf8")).toBe(token("r1"));
+  });
+
   it("a new account replaces the copy, and a sign-out is never undone", async () => {
     const p = paths(temp());
     writeFileSync(p.tokenPath, token("r1"));
@@ -87,16 +108,6 @@ describe("the Google sign-in survives what happens to its file", () => {
     await withAntigravitySignInGate("j", async () => { throw new Error("x"); }).catch(() => {});
     expect(await withAntigravitySignInGate("j", async () => 7)).toBe(7);
   });
-
-  it("removeAntigravitySignIn takes the copy too", async () => {
-    const base = temp();
-    const profile = await prepareAntigravityProfile({ instanceId: "acct", runtime: { executablePath: "agy", version: "1.5.0" } as never, baseDir: base, baseEnv: { PATH: process.env.PATH } });
-    writeFileSync(profile.tokenPath, token("r1"));
-    await ensureAntigravitySignIn(profile);
-    await removeAntigravitySignIn("acct", base);
-    expect(existsSync(profile.tokenPath)).toBe(false);
-    expect(existsSync(antigravityKeepPath(profile.tokenPath))).toBe(false);
-  });
 });
 
 describe("every install type keeps its sign-in in the profile it renews", () => {
@@ -104,8 +115,6 @@ describe("every install type keeps its sign-in in the profile it renews", () => 
   const types: Array<{ name: string; platform: NodeJS.Platform; baseEnv: NodeJS.ProcessEnv }> = [
     { name: "desktop on macOS or Linux", platform: "darwin", baseEnv: { PATH: process.env.PATH, HOME: "/Users/someone" } },
     { name: "desktop on Windows", platform: "win32", baseEnv: { PATH: process.env.PATH, USERPROFILE: "C:\\Users\\someone" } },
-    { name: "tako cloud (HOME=/data)", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/data" } },
-    { name: "own server under a service user over ssh", platform: "linux", baseEnv: { PATH: process.env.PATH, HOME: "/home/tako", SSH_CONNECTION: "10.0.0.2 5 10.0.0.1 22" } },
     { name: "own server under systemd with no HOME", platform: "linux", baseEnv: { PATH: process.env.PATH } },
   ];
   it.each(types)("$name: file storage inside the data folder, never the keyring or HOME", async ({ platform, baseEnv }) => {

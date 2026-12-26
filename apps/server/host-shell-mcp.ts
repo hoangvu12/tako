@@ -1,7 +1,4 @@
 // stdout is the MCP transport. Never log there.
-// The shell of the person's own computer for a bot whose engine has none of its own (the chat-completions engines):
-// run_command runs one command in the bot's working folder, find_files asks the system's own file index (Spotlight on
-// macOS, Windows Search on Windows). Every call reaches here only after the engine's approval flow allowed it.
 import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -12,12 +9,12 @@ import { WORKSPACE_CREDENTIAL_ENV } from "./credential-env.ts";
 import { execStopText } from "./exec-outcome.ts";
 import { FILE_MAX_BYTES, saveOutputIn } from "./tool-output-file.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 export const HOST_SHELL_SERVER = "shell";
 export const HOST_SHELL_CWD_ENV = "TAKO_SHELL_CWD";
 export const HOST_SHELL_HIDDEN_ENV = "TAKO_SHELL_HIDDEN";
 export const HOST_SHELL_OUTPUT_ENV = "TAKO_SHELL_OUTPUT_DIR";
-/** Set by `tako serve` for the server it starts on the person's own computer. */
 export const SELF_HOSTED_ENV = "TAKO_SELF_HOSTED";
 
 const DEFAULT_SECONDS = 60;
@@ -29,7 +26,6 @@ const FIND_DEFAULT = 50;
 const FIND_MAX = 200;
 
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 const POSIX_SHELL = {
   how: "On macOS and Linux it runs in a sh-compatible shell.",
@@ -41,7 +37,6 @@ const WINDOWS_SHELL = {
   example: "Get-ChildItem ~\\Downloads | Select-Object -First 50",
 };
 
-/** The shell's tools as this computer's platform runs them: the same on every turn on one computer. */
 export function hostShellTools(platform: NodeJS.Platform = process.platform) {
   const shell = platform === "win32" ? WINDOWS_SHELL : POSIX_SHELL;
   return [
@@ -81,7 +76,7 @@ export function hostShellTools(platform: NodeJS.Platform = process.platform) {
 
 export interface ExecResult { code: number | null; stdout: string; stderr: string; output: string; timedOut: boolean; signal?: NodeJS.Signals | null }
 
-function clip(text: string, limit = OUTPUT_LIMIT): string {
+function clip(text: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit)}\n…(cut at ${limit} characters)` : text;
 }
 
@@ -107,7 +102,6 @@ function system32(env: NodeJS.ProcessEnv, ...path: string[]): string {
   return root ? win32.join(root, "System32", ...path) : path.at(-1)!;
 }
 
-/** PowerShell 7 when installed (on PATH or in its default folder), else the Windows PowerShell every Windows has. */
 function windowsPowerShell(env: NodeJS.ProcessEnv, exists: (path: string) => boolean): string {
   const programFiles = namedIn(env, "PROGRAMFILES");
   const candidates = [...(namedIn(env, "PATH") ?? "").split(";").filter(Boolean).map((dir) => win32.join(dir, "pwsh.exe")),
@@ -187,8 +181,6 @@ export function expandFolder(folder: unknown, home: string): string | undefined 
   return isAbsolute(expanded) ? resolve(expanded) : undefined;
 }
 
-/** One search a find_files call can run. An index search (Spotlight, Windows Search, locate) that answers with nothing
- * hands over to the walk after it, as one that could not run does; a walk's answer is final. */
 export interface FindStep { file: string; args: string[]; env?: Record<string, string>; index?: true }
 
 const WALK_DEPTH = "8";
@@ -205,7 +197,6 @@ function walkInvocation(query: string, opts: { content: boolean; folder?: string
   return { file: "find", args: [...roots, "-maxdepth", WALK_DEPTH, "(", ...skipped, ")", "-prune", "-o", ...words.flatMap((word) => ["-iname", `*${word}*`]), "-print"] };
 }
 
-/** The searches, in order: the first that finds something answers. */
 export function findInvocations(query: string, opts: { content: boolean; folder?: string; limit: number; platform: NodeJS.Platform; home: string }): FindStep[] {
   if (opts.platform === "darwin") {
     return [
@@ -215,7 +206,7 @@ export function findInvocations(query: string, opts: { content: boolean; folder?
   }
   if (opts.platform === "win32") {
     return [
-      { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SEARCH_SCRIPT],
+      { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_UTF8 + WINDOWS_SEARCH_SCRIPT],
         env: { FIND_QUERY: query, FIND_CONTENT: opts.content ? "1" : "0", FIND_FOLDER: opts.folder ?? "", FIND_LIMIT: String(opts.limit) }, index: true },
       { file: "where.exe", args: ["/r", opts.folder ?? opts.home, `*${query.replace(/[*?]/g, "")}*`] },
     ];
@@ -247,35 +238,34 @@ export async function findFiles(
   const style = platform === "win32" ? win32 : posix;
   let failure = "";
   let empty = false;
+  let unread = false;
   let elsewhere: string[] = [];
   const inHome = (path: string) => path === home || path.startsWith(home.endsWith(style.sep) ? home : home + style.sep);
   for (const step of findInvocations(query, { content: args.in_content === true, folder, limit, platform, home })) {
     const result = await run(step.file, step.args, { cwd: home, env: { ...env, ...step.env }, timeoutMs: FIND_SECONDS * 1000 });
     const paths = result.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && style.isAbsolute(line) && !hiddenBy(options.hidden ?? [], line, style.sep));
-    // where.exe and grep answer 1 when nothing matched, find answers 1 when a folder could not be read: answers, not
-    // failures; a walk stopped at its time limit still answers with what it found by then
-    const answered = result.code === 0 || (!step.index && result.code === 1 && !result.timedOut) || paths.length > 0;
+    // where.exe and grep answer 1 when nothing matched, find answers 1 when a folder could not be read, and grep -s
+    // answers 2 without a word when a file could not be read
+    const filesUnread = step.file === "grep" && result.code === 2 && !result.stderr.trim();
+    const exitMeansSearched = result.code === 1 || filesUnread;
+    const answered = result.code === 0 || (!step.index && exitMeansSearched && !result.timedOut) || paths.length > 0;
     if (!answered) { failure = (result.stderr || (result.timedOut ? "the search ran past its time limit" : "the search could not run")).trim(); continue; }
-    // an index that only knows files outside the person's own folders (apps, other volumes) has not looked in theirs
     if (step.index && !folder && paths.length && !paths.some(inHome)) { elsewhere = paths; continue; }
+    if (filesUnread || (step.file === "find" && result.code === 1)) unread = true;
     if (!paths.length) { empty = true; if (step.index) continue; if (!elsewhere.length) break; }
     const found = [...paths, ...elsewhere.filter((path) => !paths.includes(path))];
     const shown = found.slice(0, limit);
     return { text: `${shown.join("\n")}${found.length > shown.length ? `\n…(${found.length - shown.length} more; narrow the query or pass a folder)` : ""}` };
   }
   if (elsewhere.length) return { text: elsewhere.slice(0, limit).join("\n") };
-  if (empty) return { text: `No files matched "${query}"${folder ? ` in ${folder}` : ""}. Try one distinctive word of the name, or in_content for a word inside the file.` };
+  if (empty) return { text: `No files matched "${query}"${folder ? ` in ${folder}` : ""}. Try one distinctive word of the name, or in_content for a word inside the file.${unread ? " Some files or folders could not be read, so they were not searched." : ""}` };
   return { text: `The file search could not run on this computer (${clip(failure, 300)}). Use run_command to look in a likely folder instead, with a depth limit.`, isError: true };
 }
 
-/** The desktop app's own server lends its computer's shell, and a server the person runs on a computer of theirs with `tako serve`
- * its own (where Claude Code and Codex run their shell too), only to an engine that has none, in a turn that works on this computer: never Off, a VPS or team computer, a policy that bars this
- * computer, a guest's or a confined turn, or an automation's test run. */
 export function mountsHostShell(input: {
   engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
   selfHosted?: boolean;
-  remoteComputer: boolean; thisComputerRefused: boolean; guest: boolean; testRun: boolean;
-  /** Where the model runs (agents-bridge-switch modelPlace). */
+  remoteComputer: boolean; guest: boolean; testRun: boolean;
   model: "hosted" | "loopback" | "network";
   platform: NodeJS.Platform;
   /** A person's own request or its continuation: not a routine, webhook or a teammate's hand-off. */
@@ -284,7 +274,7 @@ export function mountsHostShell(input: {
   // security: a self-hosted server's shell is unsandboxed and runs as the server's user, so only the person's own turns get it
   const selfHosted = input.selfHosted === true && input.watched;
   const lent = !input.engineHasShell && (input.desktopApp || selfHosted) && input.worksOn !== "off"
-    && !input.remoteComputer && !input.thisComputerRefused && !input.guest && !input.testRun;
+    && !input.remoteComputer && !input.guest && !input.testRun;
   if (input.model === "hosted") return lent;
   // a local model gets it only from this machine, off Windows (the safety floor is inert there) and with a person behind the turn
   return lent && input.model === "loopback" && input.platform !== "win32" && input.watched;
@@ -333,9 +323,7 @@ function main(): void {
     process.stderr.write("host-shell-mcp: invalid working or output folder\n");
     process.exit(2);
   }
-  let hidden: string[] = [];
-  try { hidden = JSON.parse(process.env[HOST_SHELL_HIDDEN_ENV] ?? "[]"); } catch { hidden = []; }
-  const options: HostShellOptions = { cwd, outputDir, hidden: Array.isArray(hidden) ? hidden.filter((path): path is string => typeof path === "string" && isAbsolute(path)) : [] };
+  const options: HostShellOptions = { cwd, outputDir, hidden: JSON.parse(process.env[HOST_SHELL_HIDDEN_ENV]!) as string[] };
   let pending = 0, ended = false;
   createInterface({ input: process.stdin }).on("line", (line) => {
     if (!line.trim()) return;

@@ -17,8 +17,8 @@ const turn = (extra: Partial<SendTurnInput> = {}): SendTurnInput => ({
       env: { TAKO_HARNESS_URL: HARNESS, TAKO_COMMS_TOKEN: "agents-capability", TAKO_BOT_ID: "chief", TAKO_THREAD_ID: "t1", TAKO_CHIEF_OF_STAFF: "1", NODE_OPTIONS: "--x" } },
     browser: { command: "/usr/local/bin/node", args: ["/app/dist-server/harness-mcp-proxy.js", "browser"],
       env: { TAKO_HARNESS_URL: HARNESS, TAKO_MCP_TOKEN_BROWSER: "browser-capability" } },
-    data: { command: "node", args: ["--experimental-strip-types", "/src/server/harness-mcp-proxy.ts", "data"],
-      env: { TAKO_HARNESS_URL: HARNESS, TAKO_MCP_TOKEN_DATA: "data-capability" } },
+    email: { command: "node", args: ["--experimental-strip-types", "/src/server/harness-mcp-proxy.ts", "email"],
+      env: { TAKO_HARNESS_URL: HARNESS, TAKO_MCP_TOKEN_EMAIL: "email-capability" } },
     custom: { notes: { command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_KEY: "k" } } },
   },
   ...extra,
@@ -30,7 +30,7 @@ describe("Tako's own MCP servers for an engine that reaches servers by URL", () 
     expect(servers.map((server) => [server.name, "url" in server ? server.url : server.command])).toEqual([
       ["agents", `${HARNESS}/api/internal/mcp-http/agents`],
       ["browser", `${HARNESS}/api/internal/mcp-http/browser`],
-      ["data", `${HARNESS}/api/internal/mcp-http/data`],
+      ["email", `${HARNESS}/api/internal/mcp-http/email`],
       ["notes", "npx"],
     ]);
     const agents = servers[0] as { type: string; headers: Array<{ name: string; value: string }> };
@@ -57,9 +57,10 @@ describe("Tako's own MCP servers for an engine that reaches servers by URL", () 
   });
 });
 
+const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
+  Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));
+
 describe("the MCP servers a Kimi Code turn gets", () => {
-  const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
-    Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));
   const withRemote = (extra: Partial<SendTurnInput> = {}) => {
     const base = turn(extra);
     return { ...base, integrations: { ...base.integrations, custom: { ...base.integrations!.custom, docs: { type: "http", url: "https://mcp.example.com/mcp", headers: {} } } } } as SendTurnInput;
@@ -67,7 +68,7 @@ describe("the MCP servers a Kimi Code turn gets", () => {
 
   it("carry Moonshot's schema profile on every server, with the person's stdio server behind the gate that fits it", () => {
     const servers = acpMcpServers(withRemote(), { engine: "kimiAgent" });
-    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "data", "notes", "docs"]);
+    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "email", "notes", "docs"]);
     for (const server of servers) expect([server.name, env(server)[TOOL_SCHEMA_PROFILE_ENV]]).toEqual([server.name, "moonshot"]);
     const notes = servers.find((server) => server.name === "notes") as { command: string; args: string[] };
     expect(notes.args).toEqual([SPAWNED_PROXIES.mcpGate]);
@@ -85,7 +86,7 @@ describe("the MCP servers a Kimi Code turn gets", () => {
 
   it("carry Antigravity's RE2 schema profile on every server, with remote custom servers using the tool directory and stdio servers behind the gate", () => {
     const servers = acpMcpServers(withRemote(), { engine: "antigravityAgent" });
-    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "data", "notes", "docs"]);
+    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "email", "notes", "docs"]);
     for (const server of servers) expect([server.name, env(server)[TOOL_SCHEMA_PROFILE_ENV]]).toEqual([server.name, "antigravity"]);
     expect((servers[3] as { args: string[] }).args).toEqual([SPAWNED_PROXIES.mcpGate]);
     expect((servers[4] as { args: string[] }).args).toEqual([SPAWNED_PROXIES.mcpRemote]);
@@ -112,15 +113,13 @@ describe("the MCP servers a Kimi Code turn gets", () => {
 });
 
 describe("the MCP servers of a turn whose model takes a limited number of tools", () => {
-  const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
-    Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));
   const header = (server: ReturnType<typeof acpMcpServers>[number], name: string) =>
     ("headers" in server ? server.headers : []).find((entry) => entry.name === name)?.value;
   const agentsTools = agentsToolList(turn().integrations!.agents!.env).listed.length;
 
   it("keeps the agents server's whole list, then Tako's own before the person's, each over the way that server reads it", () => {
     const servers = acpMcpServers(turn(), { http: true, toolBudget: agentsTools + 10 });
-    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "data", "notes"]);
+    expect(servers.map((server) => server.name)).toEqual(["agents", "browser", "email", "notes"]);
     const agents = JSON.parse(Buffer.from(header(servers[0]!, AGENTS_ENV_HEADER)!, "base64url").toString("utf8"));
     expect(agents[TOOL_LIMIT_ENV]).toBe(String(agentsTools));
     expect([header(servers[1]!, TOOL_LIMIT_HEADER), header(servers[2]!, TOOL_LIMIT_HEADER)]).toEqual(["5", "5"]);

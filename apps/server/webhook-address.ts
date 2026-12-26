@@ -1,5 +1,5 @@
 // A webhook automation's private address, given to the bot that owns it (or a Chief of Staff that manages that bot) so
-// it can set up the app that sends to it. Never in a turn a guest or an outside event drives: event data must not be able
+// it can set up the app that sends to it. Never in a turn an outside event drives: event data must not be able
 // to fetch the address and send it on. It travels only in that tool result; transcripts and logs mask it (packages/shared/redact.ts).
 import { canReach, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
 import { webhookCredential } from "./webhook-ingress.ts";
@@ -8,8 +8,6 @@ import type { WebhookManager } from "./webhooks.ts";
 export interface AddressAsk {
   from: RosterMember;
   owner: RosterMember;
-  /** A Cloud turn its owner did not drive. */
-  guestDriven: boolean;
   /** A run a webhook or app event started, or work one handed on. */
   outsideDriven: boolean;
 }
@@ -20,13 +18,11 @@ const LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//u;
 const TAILNET = /^http:\/\/100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?::\d+)?\//u;
 
 export function addressRefusal(ask: AddressAsk): string | null {
-  if (ask.guestDriven) return "Only the Cloud's owner gets an automation's address. Tell the person to ask from their own conversation.";
   if (ask.outsideDriven) return "A run that an outside event started never gets an automation's address. If it is needed, the person can ask in their own chat.";
   if (ask.from.id === ask.owner.id || (chiefLevel(ask.from) && canReach(ask.from, ask.owner))) return null;
   return `Only ${ask.owner.name}, which owns this automation, or a Chief of Staff gets its address.`;
 }
 
-/** Null when no webhook has that id. A webhook from before addresses were kept that an app already reached stays unreadable. */
 export function webhookAddress(webhooks: Pick<WebhookManager, "currentSecret">, id: string, baseUrl: string): WebhookAddress | null {
   const current = webhooks.currentSecret(id, true);
   if (!current) return null;
@@ -47,7 +43,6 @@ export function webhookAddress(webhooks: Pick<WebhookManager, "currentSecret">, 
   };
 }
 
-/** The address for a trigger create result or a trigger_info request: the address, or why this turn does not get it. */
 export function addressFor(ask: AddressAsk, webhooks: Pick<WebhookManager, "currentSecret">, id: string, baseUrl: string):
   { address: WebhookAddress } | { addressRefused: string } | Record<string, never> {
   const refused = addressRefusal(ask);
@@ -56,7 +51,6 @@ export function addressFor(ask: AddressAsk, webhooks: Pick<WebhookManager, "curr
   return address ? { address } : {};
 }
 
-/** The id of the webhook that runs this routine, made the first time someone asks for its address. */
 export function routineAddress(webhooks: Pick<WebhookManager, "forRoutine" | "create">, routineId: string, botId: string, name: string): string {
   return webhooks.forRoutine(routineId)?.id ?? webhooks.create({ name: name.slice(0, 80) || "Routine", prompt: "", botId, routineId }).webhook.id;
 }

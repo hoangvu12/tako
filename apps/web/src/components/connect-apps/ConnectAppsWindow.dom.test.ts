@@ -12,6 +12,7 @@ const fixture = vi.hoisted(() => ({
   bots: [] as Array<Record<string, unknown>>,
   accounts: [] as unknown[],
   onePassword: { connected: false } as OnePasswordStatus,
+  loginsDown: false,
   mcpServers: [] as Array<{ name: string; enabled: boolean; type?: string; url?: string; headerKeys?: string[] }> | null,
 }));
 
@@ -19,7 +20,10 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, bots: fixture.bots, instances: [{ instanceId: "claude", capabilities: { appsMcp: true } }], config: { ...store.initialState.config, features: {} } }, dispatch: fixture.dispatch }) };
 });
-vi.mock("@/lib/logins", () => ({ listLogins: async () => ({ logins: [], onePassword: fixture.onePassword }) }));
+vi.mock("@/lib/logins", () => ({ listLogins: async () => {
+  if (fixture.loginsDown) throw new Error("no answer");
+  return { logins: [], onePassword: fixture.onePassword };
+} }));
 vi.mock("@/lib/mcp-servers", () => ({ useMcpServers: () => ({ servers: fixture.mcpServers, error: false, refresh: async () => fixture.mcpServers ?? [] }) }));
 vi.mock("../McpServersPanel", () => ({ McpServersPanel: () => null }));
 vi.mock("../XCard", () => ({ XCard: () => null }));
@@ -34,7 +38,7 @@ import { noteConnectedAccounts, preloadConnectedApps } from "@/lib/connected-app
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const listing = (id: string, label: string, category: string, patch: Partial<AppListing> = {}): AppListing =>
-  ({ id, label, about: `${label} things`, categories: [category], ways: [{ kind: "sign-in", fields: [] }], actions: 2, ...patch });
+  ({ id, label, about: `${label} things`, categories: [category], logo: `https://logos.example/${id}.png`, ways: [{ kind: "sign-in", fields: [] }], actions: 2, ...patch });
 const APPS: AppListing[] = [
   listing("slack", "Slack", "communication"), listing("outlook", "Outlook", "communication"), listing("asana", "Asana", "productivity"),
   listing("linear", "Linear", "developer tools"), listing("figma", "Figma", "design"), listing("stripe", "Stripe", "finance"),
@@ -179,6 +183,7 @@ beforeEach(async () => {
   fixture.accounts = [SLACK];
   fixture.bots = [];
   fixture.onePassword = { connected: false };
+  fixture.loginsDown = false;
   Object.assign(home, { answer: { status: "waiting" }, offline: false, choices: { defaults: {}, bots: {} }, sent: [] });
   Object.assign(popup, { closed: false, at: [] });
   noteConnectedAccounts([SLACK]);
@@ -198,7 +203,6 @@ afterEach(() => {
 
 describe("the Connect Apps window", () => {
   it("back from Templates' arrow takes the dim over in place and slides its page in from the left; an open from anywhere else does neither", async () => {
-    // the first window's close leaves an exit copy on the page for a moment
     const scrim = () => document.querySelector<HTMLElement>(".ca-scrim:not([data-exit-ghost])")!;
     expect(scrim().hasAttribute("data-handoff")).toBe(false);
     expect(dialog().hasAttribute("data-wipe-in")).toBe(false);
@@ -208,7 +212,6 @@ describe("the Connect Apps window", () => {
     await act(async () => { root.render(createElement(ConnectAppsWindow, { page: { kind: "home" }, nonce: 2, onClose, onTemplates: vi.fn() })); });
     expect(scrim().hasAttribute("data-handoff")).toBe(true);
     expect(dialog().getAttribute("data-wipe-in")).toBe("pop");
-    // the slide plays once: a page swapped in after it (an app's details, a category) stays still
     const inside = scrim().querySelector(".ca-layout > :not(.ca-close) *")!;
     const page = inside.closest(".ca-layout > *")!;
     const end = (target: Element) => act(async () => { target.dispatchEvent(new AnimationEvent("animationend", { bubbles: true, animationName: "window-page-pop-in" })); });
@@ -314,6 +317,17 @@ describe("the Connect Apps window", () => {
     expect(listedApps()[0]).toBe("slack");
     await goTo("Your apps");
     expect(titles()).toEqual(["Connected", "Popular"]);
+  });
+
+  it("says when 1Password's state can't be read, and reads it again from Try again", async () => {
+    fixture.loginsDown = true;
+    act(() => root.unmount());
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await open({ kind: "detail", id: "1password" });
+    expect(dialog().querySelector("[data-onepassword] [role=alert]")?.textContent).toBe("Couldn't load this.");
+    fixture.loginsDown = false;
+    await act(async () => { button("Try again")!.click(); });
+    expect(dialog().querySelector("[data-onepassword] input[type=password]")).not.toBeNull();
   });
 
   it("offers nothing on the phone that only the computer can do: a Connect in a row, 1Password's vault choices and its token", async () => {

@@ -6,14 +6,13 @@ import { StringDecoder } from "node:string_decoder";
 import type { ModelCatalog } from "../../contracts.ts";
 import type { AcpConfig } from "./core.ts";
 import { killCliTree, spawnCli } from "../../procs.ts";
-import { acpModelOption, acpVariantOption } from "./config-options.ts";
+import { acpModelOption, acpVariantOption, record } from "./config-options.ts";
 
 const REQUEST_TIMEOUT_MS = 8_000;
 const DISCOVERY_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 const MAX_LINE_BYTES = 1024 * 1024;
 const MAX_MODELS = 128;
-/** The `clientInfo.name` every discovery session is opened with. */
 export const DISCOVERY_CLIENT_NAME = "tako-model-discovery";
 
 export interface AcpDiscoveryOptions {
@@ -48,12 +47,6 @@ export class AcpDiscoveryRpcError extends Error {
   }
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown> : undefined;
-}
-
-/** Stops the agent, first letting it exit on its own when asked to. Returns whether it stopped. */
 async function stopDiscovery(child: ReturnType<typeof spawnCli> | undefined, graceMs: number | undefined): Promise<boolean> {
   if (!child) return true;
   if (graceMs !== undefined && child.exitCode === null && child.signalCode === null) {
@@ -66,12 +59,11 @@ async function stopDiscovery(child: ReturnType<typeof spawnCli> | undefined, gra
   return killCliTree(child, process.platform === "win32" ? 5_000 : 500);
 }
 
-const AGENT_DEFAULT = { id: "agent-default", label: "Agent default" };
+export const AGENT_DEFAULT = { id: "agent-default", label: "Agent default" };
 
 export function resolveCustomAcpModels(
   env: Record<string, string | undefined>,
   config: Pick<AcpConfig, "cli">,
-  _instanceId?: string,
 ): Promise<ModelCatalog> {
   return discoverAcpModels(env, config.cli, [], { passthrough: AGENT_DEFAULT, custom: true });
 }
@@ -97,10 +89,15 @@ export async function discoverAcpModels(
   const decoder = new StringDecoder("utf8");
   let catalog: ModelCatalog | undefined;
   let thrown: unknown;
+  let listed = false;
+  let outOfTime = false;
+  const rejectPending = (error: Error) => {
+    for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(error); }
+    pending.clear();
+  };
   const fail = (message: string) => {
     failure ??= new Error(message);
-    for (const entry of pending.values()) { clearTimeout(entry.timer); entry.reject(failure); }
-    pending.clear();
+    rejectPending(failure);
   };
   const count = (chunk: Buffer) => {
     outputBytes += chunk.length;
@@ -168,7 +165,12 @@ export async function discoverAcpModels(
       if (Buffer.byteLength(buffer) > MAX_LINE_BYTES) fail("ACP model discovery exceeded its line limit.");
     });
     child.stderr.on("data", (chunk: Buffer) => { count(chunk); });
-    globalTimer = setTimeout(() => fail("ACP model discovery timed out."), DISCOVERY_TIMEOUT_MS);
+    globalTimer = setTimeout(() => {
+      const message = "ACP model discovery timed out.";
+      if (!listed) return fail(message);
+      outOfTime = true;
+      rejectPending(new Error(message));
+    }, DISCOVERY_TIMEOUT_MS);
     await request("initialize", {
       protocolVersion: 1,
       clientInfo: { name: DISCOVERY_CLIENT_NAME, version: "1" },
@@ -185,6 +187,7 @@ export async function discoverAcpModels(
     const modelOption = acpModelOption(initial);
     if (!modelOption?.options.length) throw new Error("The ACP agent did not advertise any models. The previous catalog was kept.");
     if (modelOption.options.length > MAX_MODELS) throw new Error("The ACP model catalog exceeded the discovery limit.");
+    listed = true;
     const mark = discovery.custom ? { custom: true } : {};
     const { passthrough } = discovery;
     const options: ModelCatalog["options"] = passthrough ? [{ ...passthrough, ...mark }] : [];
@@ -194,7 +197,7 @@ export async function discoverAcpModels(
       let confirmed: unknown;
       if (model.id === modelOption.currentValue) {
         confirmed = initial;
-      } else if (discovery.variants !== false) {
+      } else if (discovery.variants !== false && !outOfTime) {
         const previousUpdate = updateSequence;
         try {
           const response = modelOption.configId
@@ -225,7 +228,6 @@ export async function discoverAcpModels(
     } finally {
       await rm(cwd, { recursive: true, force: true });
     }
-    // The discovery's own failure says more than a process that would not stop.
     if (!stopped) thrown ??= new Error("The ACP discovery process could not be stopped.");
   }
   if (thrown !== undefined) throw thrown;

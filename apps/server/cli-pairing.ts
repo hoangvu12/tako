@@ -1,12 +1,7 @@
-// What `tako serve` and `tako pair` print for a pairing code. A browser on this computer is no longer the
-// owner just by being here, so it signs in once with the link printed for it.
 import qrcode from "qrcode-terminal";
 
 import { pairingQrLink, type MobilePairingResponse } from "../../packages/shared/mobile-link.ts";
 
-/** A sign-in code for a web browser: `url` opens the web app's /pair, `localUrl` signs in a browser on this computer.
- * It never pairs the phone app (that is `tako pair --phone`), so it says so: a phone signed in this way gets no
- * notifications. */
 export function pairingBlock(input: {
   code: string;
   url: string | null;
@@ -42,18 +37,14 @@ export type PhonePairingResult =
   | { ok: true; block: string }
   | { ok: false; reason: "no_address" | "origin_unverified" | "refused" | "old_server" | "failed"; message: string };
 
-/** What to do when a phone cannot pair here, said plainly: without a paired phone there are no notifications. */
 export const PHONE_NEEDS_ADDRESS = [
   "The phone app cannot pair with this server yet, so it could not get notifications.",
   "A phone needs to reach the server over HTTPS. Give it an address, then run tako pair --phone again:",
   "  tako serve --public-url https://your.host   (your own proxy or Cloudflare tunnel)",
-  "  tako serve --tailscale                       (or --tunnel, or --domain your.host)",
+  "  tako serve --tailscale                       (or --domain your.host)",
   "  or pass the address once: tako pair --phone ios --public-url https://your.host",
 ].join("\n");
 
-/** A real phone pairing (POST /api/mobile/pairing): the phone app redeems it as a paired phone, which is what lets it
- * register for push. `origin` is an https address the server may not know itself; the server checks it serves this
- * workspace before putting it in the code. */
 export async function phonePairing(post: LoopbackPost, input: { label?: string; client?: boolean; origin?: string; phone?: "ios" | "android" } = {}): Promise<PhonePairingResult> {
   const request = { ...(input.label ? { label: input.label } : {}), ...(input.client ? { scopes: ["client"] } : {}), ...(input.origin ? { origin: input.origin } : {}) };
   let got: { status: number; body: any };
@@ -63,7 +54,7 @@ export async function phonePairing(post: LoopbackPost, input: { label?: string; 
   if (status === 200 && typeof body?.link === "string" && Array.isArray(body?.payload?.via) && body.payload.via.length) {
     return { ok: true, block: phoneAppBlock(body as MobilePairingResponse, input.phone) };
   }
-  if (status === 404 || status === 405) return { ok: false, reason: "old_server", message: "This server is too old to pair the phone app. Update it (tako update, or pull the new Docker image), then run tako pair --phone again." };
+  if (status === 404 || status === 405) return { ok: false, reason: "old_server", message: "This server is too old to pair the phone app. Update it (tako update), then run tako pair --phone again." };
   if (body?.code === "origin_unverified") return { ok: false, reason: "origin_unverified", message: `${input.origin} does not answer as this server over HTTPS, so a phone could not use it. Check the proxy or tunnel points at this server, then try again.` };
   if (body?.code === "unreachable") return { ok: false, reason: "no_address", message: PHONE_NEEDS_ADDRESS };
   return { ok: false, reason: status === 403 ? "refused" : "failed", message: typeof body?.error === "string" ? body.error : `The server refused to pair a phone (${status}).` };
@@ -81,7 +72,6 @@ export async function pushReadiness(post: LoopbackPost, phone?: "ios" | "android
   return [...lines, "check later:    tako push test"].join("\n");
 }
 
-/** The guided start's one sign-in, for the browser it opens on this computer. */
 export function browserSignInLines(localUrl: string, code: string, expiresAt: number): string {
   return [
     "Sign in from a browser on this computer with this link (single use, until",

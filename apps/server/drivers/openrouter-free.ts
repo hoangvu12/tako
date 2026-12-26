@@ -51,7 +51,6 @@ export function freeLabel(label: string, row: OpenRouterModelRow): string {
   return isFreeModel(row) && !/\(free\)\s*$/i.test(label) ? `${label} (free)` : label;
 }
 
-/** Free models that take tools, in OpenRouter's order. */
 export function freeToolModels(rows: readonly OpenRouterModelRow[]): string[] {
   return rows.flatMap((row) =>
     freeId(row.id) && Array.isArray(row.supported_parameters) && row.supported_parameters.includes("tools") ? [row.id] : []);
@@ -66,7 +65,6 @@ export function freeToolsFirst(options: readonly Option[], freeTools: readonly s
   return [...options.filter((option) => free.has(option.id)), ...options.filter((option) => !free.has(option.id))];
 }
 
-/** Before OpenRouter's catalog arrives, a free-tier key already defaults to the first preferred free model. */
 export function freeFallbackCatalog(seeded: ModelCatalog): ModelCatalog {
   const id = FREE_MODEL_PREFERENCE[0]!;
   return { default: id, options: [{ id, label: freeLabel(id, { id }), custom: true }, ...seeded.options] };
@@ -90,7 +88,6 @@ export function openRouterFreeTier(key: string, url?: string): Promise<boolean |
   return asked;
 }
 
-/** OpenRouter's refusal in plain words, or null when it is none of these. */
 export function openRouterFailure(text: string, model: string): string | null {
   const status = httpStatusOf(text);
   const free = model.endsWith(":free");

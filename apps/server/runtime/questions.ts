@@ -12,7 +12,7 @@ export const requesterDecides = (a: Pick<Assignment, "level" | "requester" | "or
 // account of their own, or say which of their accounts, mailboxes or logins to use. English and German stems; anything
 // else a bot can decide.
 const PERSON_ONLY = new RegExp([
-  "sign(?:ed|ing)?[- ]?(?:in|on)", "log(?:ged|ging)?[- ]?in", "login", "2fa", "two[- ]factor", "one[- ]time (?:code|password)", "otp\\b",
+  "sign(?:ed|ing)?[- ]?(?:in|on)(?:to|s)?\\b", "log(?:ged|ging)?[- ]?in(?:to|s)?\\b", "login", "2fa", "two[- ]factor", "one[- ]time (?:code|password)", "otp\\b",
   "verification code", "security code", "captcha", "passkey", "password", "passcode", "secret", "api[- ]?key", "access token",
   "credential", "pay\\b", "pays\\b", "paying", "payment", "purchas", "buy\\b", "buying", "credit card", "card details",
   "(?:your|their) (?:own )?accounts?\\b", "connect your", "anmeld", "einlogg", "passwort", "kennwort", "zugangsdaten", "schlüssel",
@@ -21,7 +21,6 @@ const PERSON_ONLY = new RegExp([
   "welche[snm]? (?:(?!des |der |dem |von )[\\w-]+ ){0,3}[\\w-]*(?:konto|konten|postf|login|zugang|anmeldung)",
 ].map((stem) => `\\b${stem}`).join("|"), "iu");
 
-/** Whether a question asks for something no bot can give: a sign-in, a payment, a secret or the person's own account. */
 export function personOnly(question: string): boolean {
   return PERSON_ONLY.test(question);
 }
@@ -36,7 +35,6 @@ const CONSEQUENTIAL = new RegExp([
   "announc", "notify", "go live", "l(?:ö|oe)sch", "entfern", "kündig", "endgültig", "senden", "schick", "veröffentlich", "kosten", "bestell",
 ].map((stem) => `\\b${stem}`).join("|"), "iu");
 
-/** Whether a question is still the person's at Full access: what only they can give, or a deletion, money or a send. */
 export function asksThePerson(question: string): boolean {
   return personOnly(question) || CONSEQUENTIAL.test(question);
 }

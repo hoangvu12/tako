@@ -1,5 +1,3 @@
-// The setup card: a pick or the person's first line runs as setup; Something else is answered by the server alone, and
-// then only the person's next line in that conversation runs as setup.
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -131,7 +129,6 @@ describe("the line after the press", () => {
     askForSetup(s.store, s.bot.id, s.threadId, "en");
     const line = s.say("sort my inbox every morning");
     const marked = s.turn(line);
-    // The caller keeps this copy for a retry on the backup AI: it must carry the mark, not be the copy it passed in.
     expect(marked).toMatchObject({ id: line.id, text: "sort my inbox every morning", setupRequest: true });
     expect(line.setupRequest).toBeUndefined();
     expect(s.store.messagesFor(s.threadId).find((message) => message.id === line.id)).toMatchObject({
@@ -219,12 +216,9 @@ describe("the line after the press", () => {
 });
 
 describe("setupTurnText", () => {
-  it("is the person's words as a typed /setup, with what they were looking at in the Data tab after them", () => {
+  it("is the person's words as a typed /setup", () => {
     const line = { id: "l1", role: "user", kind: "text", at: 1, text: "sort my inbox" } as Message;
     expect(setupTurnText(line, false)).toBe("/setup sort my inbox");
-    const viewing = setupTurnText({ ...line, dataContext: { cardId: "c_7" } }, false);
-    expect(viewing.startsWith("/setup sort my inbox\n\n<data-context>")).toBe(true);
-    expect(viewing).toContain('"cardId":"c_7"');
   });
 });
 

@@ -9,7 +9,7 @@ import { ScreenTrackpad, type RemoteInput } from "./ScreenTrackpad";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
-const phone = { kind: "ios", native: true, haptic() {}, orientation: { allowLandscape() {}, rotate() {} } } as unknown as MobilePlatform;
+const phone = { kind: "android", native: true, haptic() {} } as unknown as MobilePlatform;
 const held: ScreenControl = { held: true, onDone: () => {} };
 let root: Root | null = null;
 
@@ -32,7 +32,7 @@ async function open({ landscape, trackpad = true }: { landscape: boolean; trackp
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   await act(async () => root!.render(createElement(PlatformContext.Provider, { value: phone },
-    createElement(ComputerFullscreen, { label: "Nova's computer", onExit() {}, frame, note: null, control: held, onKeyboard() {} }))));
+    createElement(ComputerFullscreen, { label: "Nova's computer", onExit() {}, frame, control: held, onKeyboard() {} }))));
   // happy-dom lays nothing out: the picture is 1280 wide at a scale of one css px per desktop px
   const canvas = document.querySelector("canvas")!;
   canvas.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800, x: 0, y: 0, toJSON() {} });
@@ -68,7 +68,6 @@ it("the viewer's buttons keep their own touches", async () => {
       touch(button, "pointerup", 10, 10, 60);
     });
   }
-  // the cursor is only shown where it rests, never clicked
   expect(sent.filter(([, , mask]) => mask !== 0)).toEqual([]);
 });
 

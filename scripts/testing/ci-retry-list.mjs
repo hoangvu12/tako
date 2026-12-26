@@ -1,4 +1,3 @@
-// The known-flaky list (ci-retry-list.json) and how a test is matched to it.
 import { readFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +18,6 @@ export function loadRetryList(env = process.env) {
  * global URL is the DOM's, and fs refuses its URL objects. */
 const DEFAULT_LIST = join(dirname(fileURLToPath(import.meta.url)), "ci-retry-list.json");
 
-/** CI sets CI=true; a developer's run never retries. */
 export function retriesInCi(env = process.env) {
   return /^(1|true)$/i.test(env.CI ?? "");
 }

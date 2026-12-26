@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { attachmentAudioUrl } from "@/lib/composer-attachments";
 import { t } from "@/lib/i18n";
-import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
+import { useCall } from "@/lib/call/link";
 import { speaker } from "@/lib/tts";
 import { cn } from "@/lib/cn";
 import { Icon } from "./Icon";
@@ -13,7 +13,6 @@ export interface VoiceNoteAttachment {
   path: string;
   mime: string;
   durationMs?: number;
-  /** The words the note speaks; shown behind a collapsed Transcript, never as message body. */
   text?: string;
 }
 
@@ -46,13 +45,7 @@ export function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-export function VoiceNoteBubble({
-  attachment,
-  className,
-}: {
-  attachment: VoiceNoteAttachment;
-  className?: string;
-}) {
+export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachment }) {
   const url = attachmentAudioUrl(attachment.path);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const releaseRef = useRef<(() => void) | null>(null);
@@ -67,7 +60,7 @@ export function VoiceNoteBubble({
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const bars = useMemo(() => decorativeBars(attachment.path, BAR_COUNT, (level) => 4 + level * level * 20), [attachment.path]);
   const transcript = attachment.text?.trim() ?? "";
-  const onLiveCall = isLiveCallRunning(useLiveMedia().phase);
+  const onLiveCall = useCall() !== null;
 
   useEffect(() => () => releaseRef.current?.(), []);
 
@@ -89,7 +82,6 @@ export function VoiceNoteBubble({
       return;
     }
     if (onLiveCall) return;
-    // Claim before play: the Speaker's stop() silences call mode and any other note first.
     releaseRef.current?.();
     const release = speaker.claimExternalVoice(() => audio.pause());
     releaseRef.current = release;
@@ -114,7 +106,7 @@ export function VoiceNoteBubble({
 
   return (
     <div
-      className={cn("flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]", className)}
+      className="flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]"
       data-test-voice-note=""
     >
       <div className="flex h-12 w-full items-center gap-3 px-2">

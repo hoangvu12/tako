@@ -36,7 +36,6 @@ import { configStatusFromFrame } from "./config-status";
 import { LAST_CONVERSATION_KEY } from "@/lib/last-conversation";
 import { cacheDesktopCapabilities, desktopCapabilitiesNow } from "@/lib/desktop";
 import { LAST_BOT_SECTION_KEY } from "@/lib/last-bot-section";
-import { transcriptLookups } from "@/lib/transcript-derivations";
 import { openLiveEvents, type LiveEventSourceLike, type LiveEventsPlatform } from "../lib/live-events";
 import type { ModelVariantState, RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { ConnectorToolGrant } from "../../../../packages/shared/wire";
@@ -85,7 +84,7 @@ describe("composer thread approval persistence", () => {
     const bridge = { setMode: vi.fn().mockResolvedValue(bot) };
     const request = vi.fn();
     expect(await persistTaskApproval("bot", "thread", { approvalMode: mode }, bridge, request)).toBe(bot);
-    expect(bridge.setMode).toHaveBeenCalledExactlyOnceWith("bot", mode, { threadId: "thread", threadOnly: true, acknowledgeLocalAuto: false });
+    expect(bridge.setMode).toHaveBeenCalledExactlyOnceWith("bot", mode, { threadId: "thread", threadOnly: true });
     expect(request).not.toHaveBeenCalled();
   });
   it("sends Full over the thread settings route with no bridge and no consent field", async () => {
@@ -502,7 +501,7 @@ describe("trusted approval-mode persistence", () => {
 
     expect(order).toEqual(["http", "private"]);
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({ title: "Ops" });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { acknowledgeLocalAuto: false });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "full", {});
   });
 
   it("passes all-threads scope through the private grant when there is one", async () => {
@@ -511,7 +510,7 @@ describe("trusted approval-mode persistence", () => {
     await persistBotUpdate("bot-1", { approvalMode: "full", applyToAllThreads: true, title: "Chief" },
       new AbortController().signal, request, { setMode });
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({ title: "Chief" });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { acknowledgeLocalAuto: false, allThreads: true });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { allThreads: true });
   });
 
   it("sends Full over the bot API with no bridge, all-threads scope included, and no consent field", async () => {
@@ -543,7 +542,7 @@ describe("trusted approval-mode persistence", () => {
       { threadId: "codex-rules", title: "Rules", createdAt: 2, approvalMode: "custom" as const },
     ] };
     await persistBotUpdate("bot-1", { approvalMode: "auto", applyToAllThreads: true }, new AbortController().signal, request, { setMode }, current);
-    expect(setMode).toHaveBeenCalledWith("bot-1", "auto", { acknowledgeLocalAuto: false, allThreads: true });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "auto", { allThreads: true });
     expect(request).not.toHaveBeenCalled();
     await persistBotUpdate("bot-1", { approvalMode: "auto" }, new AbortController().signal, request, { setMode }, current);
     expect(setMode).toHaveBeenCalledTimes(1);
@@ -576,7 +575,7 @@ describe("trusted approval-mode persistence", () => {
     )).resolves.toMatchObject({ approvalMode: "ask" });
 
     expect(request).not.toHaveBeenCalled();
-    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", { acknowledgeLocalAuto: false });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", {});
   });
 
   it("revokes a trusted mode that completes after its save was cancelled", async () => {
@@ -670,33 +669,7 @@ describe("trusted approval-mode persistence", () => {
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
       modelSelection: { instanceId: "gemini", model: "gemini-3.1-pro" },
     });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", { acknowledgeLocalAuto: false });
-  });
-
-  it("keeps local-computer consent on an ordinary PATCH coalesced with a private mode", async () => {
-    const request = vi.fn(async (_path: string, _init?: RequestInit) => ({
-      bot: { ...announcement("auto"), computer: "local" as const },
-    }));
-    const setMode = vi.fn(async () => announcement("full"));
-
-    await persistBotUpdate(
-      "bot-1",
-      {
-        computer: "local",
-        acknowledgeLocalAuto: true,
-        approvalMode: "full",
-      },
-      new AbortController().signal,
-      request,
-      { setMode },
-      announcement("auto"),
-    );
-
-    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
-      computer: "local",
-      acknowledgeLocalAuto: true,
-    });
-    expect(setMode).toHaveBeenCalledWith("bot-1", "full", { acknowledgeLocalAuto: true });
+    expect(setMode).toHaveBeenCalledWith("bot-1", "ask", {});
   });
 });
 
@@ -1039,11 +1012,11 @@ describe("config status frames", () => {
     const status = configStatusFromFrame({
       openai: { configured: true, last4: "a1b2" },
       box: { configured: true, last4: "c3d4" },
-      savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, openaiLiveKey: { configured: false } },
+      savedKeys: { ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } },
     } as ConfigStatusFrame);
     expect(status.openai).toEqual({ configured: true, last4: "a1b2" });
     expect(status.box).toEqual({ configured: true, last4: "c3d4" });
-    expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, openaiLiveKey: { configured: false } });
+    expect(status.savedKeys).toEqual({ ttsKey: { configured: true, last4: "e5f6" }, fishAudioKey: { configured: false } });
   });
 
   it("keeps the new-bot effort through a live config update", () => {
@@ -1065,7 +1038,6 @@ describe("config status frames", () => {
         vps: { configured: true, sshAlias: "homelab" },
         mcp: { callTimeoutMinutes: 30 },
         threads: { maxConcurrentPerBot: 10 },
-        localVm: { mode: "per-bot", maxInstances: 3 },
         opencodeGo: { configured: true },
         tts: { configured: true, ready: true, voice: "Ada" },
         profile: { name: "Ian", email: "ian@example.test" },
@@ -1077,7 +1049,6 @@ describe("config status frames", () => {
       vps: { configured: true, sshAlias: "homelab" },
       mcp: { callTimeoutMinutes: 30 },
       threads: { maxConcurrentPerBot: 10 },
-      localVm: { mode: "per-bot", maxInstances: 3 },
       opencodeGo: { configured: true },
       tts: { configured: true, ready: true, voice: "Ada" },
       profile: { name: "Ian", email: "ian@example.test" },
@@ -1118,7 +1089,6 @@ describe("config status", () => {
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },
-    localVm: { mode: "shared", maxInstances: 2 },
     features: { skillAuthoring: true },
   });
 
@@ -1281,7 +1251,6 @@ describe("optimistic sent messages", () => {
       const visible = visibleMessages(edited.bots[0]!);
       expect(visible.map((message) => message.text)).toEqual(["Ready", "second try"]);
       expect(edited.bots[0]?.activeLeafId).toBe("optimistic-edit-1");
-      expect(transcriptLookups(edited.bots[0]!.messages, visible).editVersions(question)?.map((message) => message.id)).toEqual([question.id, "optimistic-edit-1"]);
     });
 
     it("hands the swap to the server fork and keeps its reply visible", () => {
@@ -1501,7 +1470,7 @@ describe("computer destination announcements", () => {
     const bot: Bot = {
       id: "computer-bot", threadId: "computer-thread", name: "Ziggy", title: "", description: "",
       notifications: true, color: "green", unread: false,
-      modelSelection: { instanceId: "codex", model: "default" }, computer: "browser",
+      modelSelection: { instanceId: "codex", model: "default" }, computer: "off",
       messages: [{ id: "message", role: "user", kind: "text", at: 1, text: "Keep this conversation" }],
     };
     const { computer: _oldComputer, ...announcement } = bot;
@@ -1662,7 +1631,7 @@ describe("section Chiefs", () => {
   });
 
   it("optimistically clears an explicit computer when Auto is selected", () => {
-    const current = { ...bot("cloud-bot", "Work"), computer: "cloud" as const, messages: [] };
+    const current = { ...bot("cloud-bot", "Work"), computer: "off", messages: [] };
     const next = reducer({ ...initialState, bots: [current] }, {
       type: "updateBot",
       botId: current.id,
@@ -2306,19 +2275,12 @@ describe("live config frames", () => {
     box: { configured: false },
     vps: { configured: false, sshAlias: "" },
     mcp: { callTimeoutMinutes: 10 },
-    localVm: { mode: "shared", maxInstances: 1 },
   };
 
   it("keeps automatic recovery and its backup through live config refreshes", () => {
     const automaticRecovery = { enabled: true, backup: { instanceId: "backup", model: "fixture-model" } };
     expect(configStatusFromFrame({ ...baseFrame, automaticRecovery }).automaticRecovery).toEqual(automaticRecovery);
     expect(configStatusFromFrame({ ...baseFrame, automaticRecovery: { enabled: false } }).automaticRecovery).toEqual({ enabled: false });
-  });
-
-  it("keeps a Team Cloud's team through live config refreshes", () => {
-    const team = { id: "team-acme", name: "Acme", cloudPage: "https://cloud.example.test/cloud" };
-    expect(configStatusFromFrame({ ...baseFrame, team }).team).toEqual(team);
-    expect(configStatusFromFrame(baseFrame)).not.toHaveProperty("team");
   });
 
   it("keeps saved provider keys after a config SSE frame lands after a save's own response", () => {
@@ -2344,15 +2306,14 @@ describe("live config frames", () => {
     });
   });
 
-  it("keeps live settings when a config frame arrives", () => {
-    const live = { configured: true, voice: "sol", readTypedReplies: false, idleMinutes: 7 };
-    const config = configStatusFromFrame({ ...baseFrame, live });
-    expect(config.live).toEqual(live);
+  it("keeps voice settings when a config frame arrives", () => {
+    const voice = { callService: "deepgram", dictationService: null, language: "auto", readTypedReplies: false, idleMinutes: 7, ownServerUrl: "", ownServerModel: "" } as const;
+    const config = configStatusFromFrame({ ...baseFrame, voice });
+    expect(config.voice).toEqual(voice);
     const state = reducer(initialState, { type: "configStatus", config });
-    expect(state.config?.live).toEqual(live);
+    expect(state.config?.voice).toEqual(voice);
   });
 });
-
 
 describe("conversation model variant discoveries", () => {
   const selection = { instanceId: "opencode", model: "provider/model", variant: "minimal" };
@@ -2452,7 +2413,7 @@ describe("conversation model variant discoveries", () => {
 });
 
 describe("live call state", () => {
-  const call = { callId: "c1", botId: "b1", threadId: "t1", client: "ios", voice: "marin", startedAt: 1, status: "live" } as const;
+  const call = { callId: "c1", botId: "b1", threadId: "t1", client: "ios", service: "deepgram", startedAt: 1, status: "live" } as const;
   it("starts empty and follows live.call frames", () => {
     expect(initialState.liveCall).toBeNull();
     const live = reducer(initialState, { type: "liveCall", call });
@@ -2630,16 +2591,23 @@ describe("restoring the open conversation", () => {
 
     it("keeps the engines and webhooks it had when a reconnect receives empty answers for them", async () => {
       const { stream } = await boot();
+      const answer = (rest: Record<string, unknown>) => vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
+        path.startsWith("/api/bots?") ? { bots: [first, second] } : rest[path.replace(/\?since=[^&]*$/, "")] ?? {},
+      ))));
+      answer({
+        "/api/instances": { instances: [{ instanceId: "engine-1", driver: "fake", displayName: "Engine", models: [] }] },
+        "/api/webhooks": { webhooks: [{ id: "hook-1", botId: "bot-1", name: "Hook" }], attempts: [], ingress: null },
+      });
       stream.send(hello());
       await settle();
-      vi.stubGlobal("fetch", (path: string) => Promise.resolve(new Response(JSON.stringify(
-        path.startsWith("/api/bots?") ? { bots: [first, second] } : {},
-      ))));
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
+      answer({});
       stream.send(hello());
       await settle();
       expect(container?.querySelector("#snapshot-crash")).toBeNull();
-      expect(Array.isArray(seen.instances)).toBe(true);
-      expect(Array.isArray(seen.webhooks)).toBe(true);
+      expect(seen.instances.map((one) => one.instanceId)).toEqual(["engine-1"]);
+      expect(seen.webhooks.map((one) => one.id)).toEqual(["hook-1"]);
     });
 
     it("the provider remembers each non-empty selection and never an empty one", async () => {
@@ -2791,7 +2759,7 @@ describe("notifications feed", () => {
     expect(state.notifications[0].read).toBe(false);
   });
 
-  it("marks one or all read without touching the rest", () => {
+  it("marks one read without touching the rest", () => {
     let state = reducer(initialState, {
       type: "notificationsHydrated",
       notifications: [entry("n1", 1), entry("n2", 2)],
@@ -2800,8 +2768,6 @@ describe("notifications feed", () => {
     state = reducer(state, { type: "notificationRead", id: "n1" });
     expect(state.notifications.find((n) => n.id === "n1")?.read).toBe(true);
     expect(state.notifications.find((n) => n.id === "n2")?.read).toBe(false);
-    state = reducer(state, { type: "notificationsMarkAllRead" });
-    expect(state.notifications.every((n) => n.read)).toBe(true);
   });
 
   it("marks the entries a conversation read elsewhere, and only those", () => {

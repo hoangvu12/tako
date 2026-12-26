@@ -1,10 +1,3 @@
-// The setup card under a new bot's greeting: "What should I help you with first?" with a few answers. Picking one
-// marks the conversation and sends its words, which run exactly as `/setup <words>` would (apps/server/setup-mode.ts) while
-// the chat shows the words. "Something else" is answered here, with no model: the bot's own line, and the
-// conversation marked as waiting (on its task, so a reload or another device sees it); the person's next line there
-// then runs as setup. Anything else the person writes runs as typed, and the card settles. Setup stays explicit: only
-// a pick, the line after Something else, or a typed /setup ever starts it.
-import { dataContextPrompt } from "../../packages/shared/data-context.ts";
 import { setupRequestLine } from "./initial-greeting.ts";
 import { parseSetupCommand } from "./setup-mode.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
@@ -12,13 +5,10 @@ import { extractTurnImages } from "./turn-images.ts";
 
 export type SetupRequestStore = Pick<Store, "bots" | "bot" | "taskByThread" | "messagesFor" | "patchMessage" | "appendMessage" | "patchTask">;
 
-/** No role or instructions yet: what the New bot form calls Description and Instructions are empty. */
 export function blankBot(bot: Pick<BotRecord, "soul" | "description">): boolean {
   return !bot.soul?.trim() && !bot.description?.trim();
 }
 
-/** The greeting whose setup card is open in this conversation: its first line, while the bot is blank and nothing has
- * been written there yet, by anyone. */
 export function openSetupOffer(store: SetupRequestStore, botId: string, threadId: string): Message | null {
   const bot = store.bot(botId);
   if (!bot || !blankBot(bot) || !store.taskByThread(botId, threadId)) return null;
@@ -80,9 +70,6 @@ export interface SetupTurn {
 
 const command = (line: Message): boolean => (line.text ?? "").trimStart().startsWith("/");
 
-/** The stored line, marked, when this turn is a setup request; null when it runs as typed. Called by startTurn once the
- * line is stored, which keeps the returned copy: a retry on the backup AI, a computer pick or an edit of it then stays
- * a setup request. */
 export function takeSetupRequest(store: SetupRequestStore, turn: SetupTurn): Message | null {
   const { botId, threadId, line } = turn;
   if (line.role !== "user" || line.peerAsk) return null;
@@ -92,8 +79,6 @@ export function takeSetupRequest(store: SetupRequestStore, turn: SetupTurn): Mes
   if (!turn.person || line.relayed) return null;
   if (!store.taskByThread(botId, threadId)?.setupRequest) return null;
   store.patchTask(botId, threadId, { setupRequest: undefined });
-  // A command typed instead (/learn, a skill, or /setup itself) runs as typed; so does any line once the bot has been
-  // given instructions some other way.
   const bot = store.bot(botId);
   if (command(line) || !bot || !blankBot(bot)) return null;
   return mark(store, threadId, line, turn.mounted);
@@ -101,19 +86,14 @@ export function takeSetupRequest(store: SetupRequestStore, turn: SetupTurn): Mes
 
 function mark(store: SetupRequestStore, threadId: string, line: Message, mounted: boolean): Message | null {
   if (!mounted) return null;
-  return store.patchMessage(threadId, line.id, { setupRequest: true }) ?? { ...line, setupRequest: true };
+  return store.patchMessage(threadId, line.id, { setupRequest: true })!;
 }
 
-/** The person's words as a typed /setup. */
 export function setupCommandText(text: string): string {
   return parseSetupCommand(text) ? text : `/setup ${text}`;
 }
 
-/** What the bot reads for a setup request, from the stored line, so a direct send, a queued one, a retry and an edit
- * read alike: its words as a typed /setup (the command must come first to be read as one), then what the person was
- * looking at in the Data tab. `nativeImages`: the AI takes the line's pictures as images, not as their tags. */
 export function setupTurnText(line: Message, nativeImages: boolean): string {
   const words = nativeImages ? extractTurnImages(line.text ?? "").text : line.text ?? "";
-  const request = setupCommandText(words);
-  return line.dataContext ? `${request}\n\n${dataContextPrompt(line.dataContext)}` : request;
+  return setupCommandText(words);
 }

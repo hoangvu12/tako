@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
@@ -7,9 +7,9 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { readHandoffs } from "./testing/handoff-rows.ts";
+import { readHandoffs, saveHandoffs } from "./testing/handoff-rows.ts";
 
-it("recovers queued/due work and a waiting routine's imported hand-off after restart", async () => {
+it("recovers queued/due work and a waiting routine's saved hand-off after restart", async () => {
   const fixture = await launchVerificationServer();
   const { url, dataDir, logPath } = fixture.info;
   let restarted: ChildProcess | undefined;
@@ -64,7 +64,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     expect((await api("GET", "/api/routines")).runs.some((run: RoutineRun) => run.routineId === onStartup.id)).toBe(false);
     await waitForExit(fixture.child, { signal: "SIGTERM" });
 
-    // The original child is gone; only its owned temporary store is edited.
     const file = join(dataDir, "routines.json");
     const scheduler = new RoutineManager({
       file, botState: () => "busy", createTask: () => null, startTurn: async () => {},
@@ -93,19 +92,21 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
       finishedAt: dueAt - 60_000, manual: true, status: "completed", threadId: reusedBot.threadId,
     });
     writeFileSync(file, JSON.stringify(disk));
-    // The legacy ledger as the last process left it: one queued hand-off per source thread.
-    writeFileSync(join(dataDir, "delegations.json"), JSON.stringify({
-      [interruptedBot.threadId]: [{
-        id: "orphan-handoff", sourceBotId: interruptedBot.id, toBotId: orphanPeer.id,
-        message: "This waiting routine's hand-off survives the restart", depth: 0, attempts: 0,
-      }],
-      [reusedBot.threadId]: [{
-        id: "later-user-handoff", sourceBotId: reusedBot.id, toBotId: reusedPeer.id,
-        message: "This later user request must survive the restart", depth: 0, attempts: 0,
-      }],
-    }));
+    const savedAt = Date.now();
+    const waitingRoot = (id: string, bot: { id: string; threadId: string }) => ({ id, rootId: id, requester: { kind: "bot_turn" as const, botId: bot.id, threadId: bot.threadId },
+      assignee: { botId: bot.id, destination: { kind: "standing_thread" as const, threadId: bot.threadId } },
+      brief: "", status: "waiting" as const, executions: 1, createdAt: savedAt, startedAt: savedAt });
+    const queuedChild = (id: string, rootId: string, from: { id: string; threadId: string }, to: { id: string; threadId: string }, brief: string) => ({
+      id, rootId, parentId: rootId, requester: { kind: "bot_turn" as const, botId: from.id, threadId: from.threadId },
+      assignee: { botId: to.id, destination: { kind: "standing_thread" as const, threadId: to.threadId } },
+      brief, status: "queued" as const, executions: 0, createdAt: savedAt });
+    saveHandoffs(dataDir, [
+      waitingRoot("waiting-root", interruptedBot),
+      queuedChild("orphan-handoff", "waiting-root", interruptedBot, orphanPeer, "This waiting routine's hand-off survives the restart"),
+      waitingRoot("later-root", reusedBot),
+      queuedChild("later-user-handoff", "later-root", reusedBot, reusedPeer, "This later user request must survive the restart"),
+    ]);
 
-    // Reuse the fixture home, never the parent's CLI accounts or app state.
     const env: NodeJS.ProcessEnv = {};
     for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
       if (process.env[key]) env[key] = process.env[key];
@@ -147,7 +148,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     const resumedRun = runs.find((run) => run.id === "interrupted-run")!;
     expect(resumedRun.error).toBeUndefined();
     expect(resumedRun.finishedAt).toBeGreaterThan(dueAt);
-    // The fake answers every turn with the same words, so the resume shows in the run's conversation.
     const resumedThread = (await api("GET", `/api/threads/${interruptedBot.threadId}/messages?limit=100`)).messages as Array<{ botJob?: { peer: { botId: string }; state: string } }>;
     expect(resumedThread.flatMap((message) => message.botJob ?? [])).toEqual([expect.objectContaining({ peer: expect.objectContaining({ botId: orphanPeer.id }), state: "replied" })]);
     expect(runs.filter(run => run.routineId === cron.id && run.scheduledFor < Math.floor(Date.now() / 60_000) * 60_000)).toHaveLength(1);
@@ -161,14 +161,11 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
       const current = (await api("GET", "/api/bots")).bots.find((bot: { id: string }) => bot.id === reusedPeer.id);
       return current.messages.some((message: { text?: string }) => message.text?.includes("This later user request must survive the restart"));
     }, { timeout: 15_000 }).toBe(true);
-    expect(existsSync(join(dataDir, "delegations.json"))).toBe(false);
-    expect(Object.keys(JSON.parse(readFileSync(join(dataDir, "delegations.json.migrated"), "utf8"))).sort())
-      .toEqual([interruptedBot.threadId, reusedBot.threadId].sort());
     await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "orphan-handoff")?.status, { timeout: 15_000 }).toBe("completed");
     await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "later-user-handoff")?.status, { timeout: 15_000 }).toBe("completed");
     expect(readHandoffs(dataDir).find((node) => node.id === "orphan-handoff")).toMatchObject({ botId: orphanPeer.id, threadId: orphanPeer.threadId, mode: "work", reply: "resume" });
-    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === `legacy-${interruptedBot.threadId}`)?.status, { timeout: 15_000 }).toBe("completed");
-    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === `legacy-${reusedBot.threadId}`)?.status, { timeout: 15_000 }).toBe("completed");
+    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "waiting-root")?.status, { timeout: 15_000 }).toBe("completed");
+    await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === "later-root")?.status, { timeout: 15_000 }).toBe("completed");
     const scheduledRun = runs.find((run) => run.routineId === scheduled.id)!;
     const wait = await runControlTako(["wait", "--bot", scheduledBot.id, "--task", scheduledRun.threadId!, "--url", url]);
     const messages = await runControlTako(["messages", "--bot", scheduledBot.id, "--task", scheduledRun.threadId!, "--url", url]);
@@ -177,7 +174,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     writeFileSync(`${logPath}.routines-restart.json`, JSON.stringify(evidence, null, 2));
     console.log(JSON.stringify({ logPath, evidencePath: `${logPath}.routines-restart.json` }));
   } catch (error) {
-    // CI must retain the owned fixture's diagnostics, not only a fetch timeout.
     try { console.error(`Routine startup fixture ${logPath}\n${readFileSync(logPath, "utf8").slice(-8_000)}`); }
     catch {}
     throw error;

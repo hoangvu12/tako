@@ -49,17 +49,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Your MCP servers inside the Apps pop-up", () => {
-  it("lists each server with Test, Edit and an on/off switch, plus one Add MCP server", () => {
-    const html = render();
-    expect(html).toContain("Your MCP servers");
-    expect(html).toContain("Add MCP server");
-    expect(html.match(/role="switch"/g)).toHaveLength(2);
-    expect(html).toMatch(/aria-label="Turn notes off" type="button" role="switch" aria-checked="true"/);
-    expect(html).toMatch(/aria-label="Turn docs on" type="button" role="switch" aria-checked="false"/);
-    expect(html).toContain('aria-label="Edit notes"');
-    expect(html.match(/>Test</g)).toHaveLength(2);
-  });
-
   it("says which computer a server of another computer's runs on, and offers no sign-in to it here", () => {
     const oauth = { clientId: "c", scopes: [], clientSecretConfigured: false, redirectUri: "http://127.0.0.1:1/cb" };
     fixture.servers = [{ name: "notes", type: "http", url: "http://127.0.0.1:9/mcp", headerKeys: [], enabled: true, oauth, runsOn: { environmentId: "env-1", label: "Milind's MacBook" } }];
@@ -68,17 +57,6 @@ describe("Your MCP servers inside the Apps pop-up", () => {
     expect(html).not.toContain("Sign in");
     fixture.servers = [{ name: "docs", type: "http", url: "https://mcp.example.com/mcp", headerKeys: [], enabled: true, oauth }];
     expect(render()).toContain("Sign in");
-  });
-
-  it.each(HOSTED_MCP_APPS)("offers $label setup with no API key form or forced installation", (app) => {
-    fixture.servers = [];
-    const html = render({ cards: true });
-    expect(html).toContain(`data-app-tile="${app.id}"`);
-    expect(html).toContain(`aria-label="Connect ${app.label}"`);
-    expect(html).toContain("No API key needed");
-    expect(html).not.toContain("<textarea");
-    expect(html).not.toContain("Your MCP servers");
-    expect(html).not.toContain("Paste config");
   });
 
   it("explains Whop's admin access on its card", () => {

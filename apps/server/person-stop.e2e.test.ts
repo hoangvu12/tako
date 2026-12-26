@@ -40,7 +40,6 @@ it("ends a stopped turn with one quiet stop, keeps what it said, and a second St
         FAKE_ACP_HANG_ON: "Hold this one", FAKE_ACP_HANG_ONCE_FILE: held, FAKE_ACP_CANCEL_STOP_REASON: "end_turn",
       },
     };
-    // Says half an answer, then goes silent until stopped.
     config.instances["droid-partial"] = {
       ...config.instances.droid,
       environment: { FACTORY_API_KEY: "fixture-only", FAKE_ACP_MODE: "stall-after-text", FAKE_ACP_CANCEL_STOP_REASON: "end_turn" },
@@ -66,12 +65,10 @@ it("ends a stopped turn with one quiet stop, keeps what it said, and a second St
     const queued = await api("POST", `/api/bots/${bot.id}/messages`, { threadId, text: "Second message" }, 202);
     expect(queued).toMatchObject({ queued: true });
 
-    // The first Stop names the turn the person saw.
     await api("POST", `/api/bots/${bot.id}/interrupt`, { threadId, turnId: first });
     await expect.poll(() => existsSync(secondStarted), { timeout: 20_000 }).toBe(true);
     const second = (await stream.until((frame) => frame.kind === "runtime" && frame.event?.type === "turn.started"
       && frame.event.threadId === threadId && frame.event.turnId !== first)).event.turnId;
-    // The double click's second Stop names the same, finished turn: the queued message must keep running.
     expect(await api("POST", `/api/bots/${bot.id}/interrupt`, { threadId, turnId: first })).toEqual({ ok: true, outcome: "already-stopped" });
     writeFileSync(gate, "go");
     await stream.until((frame) => frame.kind === "runtime" && frame.event?.type === "turn.completed" && frame.event.turnId === second);
@@ -83,7 +80,6 @@ it("ends a stopped turn with one quiet stop, keeps what it said, and a second St
     expect(rows.filter((message) => message.tool && failedTurnCause(message.tool.name) !== null)).toEqual([]);
     expect(rows.find((message) => message.role === "user" && message.text === "Second message")?.requestCancelled).toBeUndefined();
 
-    // A Stop after half an answer: the chat keeps the words, and so does the turn's digest.
     const partial = (await api("POST", "/api/bots", { name: "Halfway", modelSelection: { instanceId: "droid-partial", model: droid.models.default } }, 201)).bot;
     await api("POST", `/api/bots/${partial.id}/messages`, { threadId: partial.threadId, text: "Start, then stall." }, 202);
     const halfway = (await stream.until((frame) => frame.kind === "runtime" && frame.event?.type === "item.completed" && frame.event.itemType === "assistant_text"

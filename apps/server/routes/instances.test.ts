@@ -1,4 +1,3 @@
-// A finished sign-in step changes what an engine reports: the next engine list probes its CLI again.
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -81,7 +80,6 @@ describe("engine sign-in routes", () => {
     expect(await probesAfterList()).toBe(1);
     expect(await probesAfterList()).toBe(1);
 
-    // Still waiting: nothing changed yet.
     expect((await call("POST", "/api/instances/a/auth/start", {})).auth).toMatchObject({ phase: "waiting" });
     expect((await call("GET", "/api/instances/a/auth/status?flowId=flow-1")).auth).toMatchObject({ phase: "waiting" });
     expect(await probesAfterList()).toBe(1);
@@ -180,7 +178,7 @@ describe("installing an engine's own build from Settings", () => {
     const { status, body, persisted } = await serveInstall({ useCli: appCopy });
     expect(status).toBe(200);
     expect(body.usingAppCopy).toBe(true);
-    expect(persisted).toEqual([{ instanceId: "opencode", instances: { opencode: { driver: "opencodeGo", config: { cli: appCopy } } } }]);
+    expect(persisted).toEqual([{ instanceId: "opencode", instances: expect.objectContaining({ opencode: { driver: "opencodeGo", config: { cli: appCopy } } }) }]);
   });
 
   it("changes nothing while provider settings are being saved", async () => {

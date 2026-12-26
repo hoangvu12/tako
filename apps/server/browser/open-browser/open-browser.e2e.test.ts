@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { WireBot, WireMessage } from "../../../../packages/shared/wire.ts";
 import { agentBrowserStreamPorts, browserEngineStatus } from "../../browser-engine.ts";
+import { COMPUTER_PURCHASE_REFUSAL } from "../../computer-purchase.ts";
 import { findChrome, launchPipeChrome, type PipeChrome } from "../../testing/chrome-pipe.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { launchDumps } from "../../testing/launch-dumps.ts";
@@ -42,9 +43,18 @@ const sent: Sent[] = [];
 const LOGIN = { username: "ada@example.test", password: "fake-Open!browser-7d1c" };
 const stuckPasswordLength: Record<string, number> = {};
 const caught: string[] = [];
+const moves: Array<{ to: string; inside?: true }> = [];
+let slowPageAsked = false;
 const addresses = () => join(desk.dataDir, "browser-extension", "addresses");
 
+const GOES_WHERE_THE_SITE_SAYS = `<script>setInterval(async () => {
+  const { to, inside } = await (await fetch("/move")).json();
+  if (inside) history.pushState(null, "", to); else if (to) location.href = to;
+}, 200)</script>`;
+
 const PAGES: Record<string, string> = {
+  "/kettle": `<!doctype html><title>Kettle</title><h1>Kettle</h1>${GOES_WHERE_THE_SITE_SAYS}`,
+  "/checkout": `<!doctype html><title>Your order</title><button>Pay</button>${GOES_WHERE_THE_SITE_SAYS}`,
   "/person": "<!doctype html><title>The person's own tab</title><h1>Mine</h1>",
   "/form": `<!doctype html><title>Form</title><form method=post enctype=multipart/form-data action=/send>
     <label>Name <input name=name></label><label>City <select name=city><option>Lima</option><option>Huế</option></select></label>
@@ -90,6 +100,8 @@ async function answerSite(): Promise<void> {
     const { pathname, searchParams } = new URL(req.url!, origin);
     const to = searchParams.get("to");
     if (pathname === "/tick") return void res.end(String(++ticks));
+    if (pathname === "/move") return void res.end(JSON.stringify(moves.shift() ?? {}));
+    if (pathname === "/checkout/slow") return void (slowPageAsked = true);
     if (pathname === "/redirect") return void res.writeHead(302, { location: to! }).end();
     const page = pathname === "/frame" ? `<title>Frame</title><iframe src="${to}"></iframe>` : pathname === "/opener" ? `<title>Opener</title><button onclick="window.open('${to}')">Open</button>` : PAGES[pathname];
     res.writeHead(page ? 200 : 404, { "content-type": "text/html; charset=utf-8" }).end(page);
@@ -108,7 +120,7 @@ async function openPersonsBrowser(): Promise<void> {
   await chrome.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(scratch, "downloads") });
   await chrome.send("Target.createTarget", { url: `${origin}/person` });
   await chrome.send("Extensions.loadUnpacked", { path: join(HERE, "extension") });
-  await soon(() => openBrowsers(addresses()).length).toEqual(1);
+  await soon(async () => (await openBrowsers(addresses())).length).toEqual(1);
 }
 
 async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> {
@@ -124,23 +136,33 @@ async function botOnDesk(name: string): Promise<Bot> {
   return bot;
 }
 
-/** Starts a turn and gives the browser tools it has. */
 async function startTurn(bot: Bot, text: string) {
   expect((await api("POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
   const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers as Record<string, McpMount> | undefined;
   await soon(() => Boolean(mounted())).toEqual(true);
-  const { browser, agents } = mounted()!;
-  const connection = connectMcp(browser!);
-  await connection.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "claude-code", version: "fixture" } });
+  const { browser, agents, computer } = mounted()!;
+  const connection = connectMcp(browser!), screen = connectMcp(computer!);
+  for (const mcp of [connection, screen]) await mcp.request("initialize", { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "claude-code", version: "fixture" } });
   return {
     agents: agentsEnv(agents),
+    async change(input: object): Promise<void> {
+      const connected = connectMcp(agents);
+      const { result } = await connected.request("tools/call", { name: "tako_action", arguments: input });
+      await connected.close();
+      expect(result?.isError ?? false, JSON.stringify(result)).toBe(false);
+    },
+    async pressEnterOnScreen(): Promise<{ text: string; failed: boolean }> {
+      const { result, error } = await screen.request("tools/call", { name: "desktop_act", arguments: { command: "press", combo: "Return", window_id: "w-1" } });
+      if (!result) throw new Error(error?.message);
+      return { text: result.content![0]!.text!, failed: result.isError === true };
+    },
     async use(tool: string, args: object = {}): Promise<{ text: string; failed: boolean }> {
       const { result, error } = await connection.request("tools/call", { name: tool === "restart_browser" ? tool : `agent_browser_${tool}`, arguments: args });
       if (!result) throw new Error(error?.message);
       return { text: result.content!.map((part) => part.text ?? `[${part.type}]`).join("\n"), failed: result.isError === true };
     },
     async end(): Promise<void> {
-      await connection.close();
+      await Promise.all([connection.close(), screen.close()]);
       expect((await api("POST", `bots/${bot.id}/interrupt`, { threadId: bot.threadId })).status).toBeLessThan(300);
       await soon(async () => ((await api("GET", "bots?messages=0")).body.bots as WireBot[]).find(({ id }) => id === bot.id)!.tasks!.find(({ threadId }) => threadId === bot.threadId)!.busy ?? false).toEqual(false);
     },
@@ -166,7 +188,6 @@ const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos a
 const ticksIn = async (ms: number) => { const before = ticks; await sleep(ms); return ticks - before; };
 const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), "pressed");
 
-/** What a live view of the chat's tab shows until `enough`. */
 async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {
   const leave = new AbortController();
   const response = await fetch(`${home.url}/api/bots/${bot.id}/browser/live?threadId=${bot.threadId}`, { headers: await signInAsPerson(home.url), signal: leave.signal });
@@ -251,6 +272,33 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await tabs()).toEqual(expect.arrayContaining([expect.objectContaining({ url: `${origin}/person`, attached: false }), expect.objectContaining({ url: `${origin}/sent`, attached: true })]));
     await end();
     await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+  });
+
+  it("is watched only while it has a tab there and may use that computer, and can still send what it saved there", async () => {
+    const bot = await botOnDesk("Lan");
+    const { use, change, agents, end } = await startTurn(bot, "Read the form");
+    // Both servers read one disk here. The home never attaches from its own data folder, so this can only come from the other one.
+    const notes = join(home.dataDir, "Documents", "Read.txt");
+    mkdirSync(dirname(notes), { recursive: true });
+    writeFileSync(notes, "what the form asks");
+    const refused = async () => (await watch(bot, (all) => all.some(({ event }) => event === "error"))).at(-1)!.data;
+    const inUse = async () => (await api("GET", `bots/${bot.id}/computer-use?threadId=${bot.threadId}`)).body.using;
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    expect(await inUse()).toMatchObject({ deviceId: desk.id, watch: "tab" });
+
+    await use("close");
+    expect(await inUse()).toBeNull();
+    const attached = await fetch(`${agents.TAKO_HARNESS_URL}/api/internal/attach-file`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${agents.TAKO_COMMS_TOKEN}` }, body: JSON.stringify({ path: notes }) });
+    expect(await attached.json()).toMatchObject({ name: "Read.txt" });
+
+    await use("open", { url: `${origin}/form` });
+    let shows = false;
+    const watching = watch(bot, (all) => { shows ||= all.some(({ event }) => event === "frame"); return false; }).catch(() => "ended");
+    await soon(() => shows).toEqual(true);
+    await change({ action: "bot.set-computer", input: { id: bot.id, computer: home.id } });
+    expect(await watching).toBe("ended");
+    expect(await refused()).toEqual({ retryable: false, message: "The bot isn't working in this browser now." });
+    await end();
   });
 
   it("sends a page what it saved on that computer in this turn, along with files from home, and nothing else from there", async () => {
@@ -377,6 +425,37 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     await soon(() => stuckPasswordLength["/stuck-ivy"]).toEqual(LOGIN.password.length);
     await turn.end();
     await expect.poll(() => stuckPasswordLength["/stuck-ivy"], { timeout: 8_000 }).toBe(0);
+  });
+
+  it("presses nothing on the screen while its tab is at a checkout or on its way to one, wherever it saw it last, and looks there without debugging the tab", async () => {
+    const bot = await botOnDesk("Van");
+    const browsing = await startTurn(bot, "Look at the kettle");
+    await afterTheYes(bot, browsing.use("open", { url: `${origin}/kettle` }));
+    await browsing.end();
+
+    const { pressEnterOnScreen, end } = await startTurn(bot, "Go on in the other window");
+    const isAt = async (path: string) => { await soon(async () => (await tabs()).some(({ url }) => url === `${origin}${path}`)).toEqual(true); };
+    const pressed = { text: '{"ok":true,"data":{}}', failed: false }, refused = { text: COMPUTER_PURCHASE_REFUSAL, failed: true };
+    expect(await pressEnterOnScreen()).toEqual(pressed);
+    for (const move of [{ to: "/checkout" }, { to: "/checkout/address", inside: true as const }]) {
+      moves.push(move);
+      await isAt(move.to);
+      expect(await pressEnterOnScreen(), move.to).toEqual(refused);
+      moves.push({ to: "/kettle" });
+      await isAt("/kettle");
+      expect(await pressEnterOnScreen(), `/kettle after ${move.to}`).toEqual(pressed);
+    }
+    moves.push({ to: "/checkout/slow" });
+    await soon(() => slowPageAsked).toEqual(true);
+    await isAt("/kettle");
+    expect(await pressEnterOnScreen(), "/kettle, on its way to /checkout/slow").toEqual(refused);
+
+    const failedPage = "http://127.0.0.1:1/kettle";
+    moves.push({ to: failedPage });
+    await soon(async () => (await tabs()).some(({ url }) => url === failedPage)).toEqual(true);
+    expect(await pressEnterOnScreen(), "an error page after a checkout").toEqual(refused);
+    expect((await tabs()).filter(({ attached }) => attached)).toEqual([]);
+    await end();
   });
 
   it("goes on after a page that shows an alert", async () => {

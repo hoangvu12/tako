@@ -8,57 +8,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { removeTempDir, waitForExit } from "../../apps/server/testing/cleanup.ts";
+import { connect, type Cdp } from "./chat-gallery/cdp.ts";
 
 type Params = Record<string, unknown>;
 const CDP_ANSWER_MS = 120_000;
 
-class Cdp {
-  private nextId = 0;
-  private pending = new Map<number, { resolve: (value: Params) => void; reject: (error: Error) => void; method: string }>();
-  private listeners = new Map<string, Set<(params: Params, sessionId?: string) => void>>();
-  private socket: WebSocket;
-  constructor(socket: WebSocket) {
-    this.socket = socket;
-    socket.addEventListener("close", () => {
-      for (const waiter of this.pending.values()) waiter.reject(new Error(`${waiter.method}: Chrome closed the connection`));
-      this.pending.clear();
-    });
-    socket.addEventListener("message", (event) => {
-      const message = JSON.parse(String(event.data)) as { id?: number; result?: Params; error?: { message: string }; method?: string; params?: Params; sessionId?: string };
-      if (message.id !== undefined) {
-        const waiter = this.pending.get(message.id);
-        this.pending.delete(message.id);
-        if (message.error) waiter?.reject(new Error(`${waiter.method}: ${message.error.message}`));
-        else waiter?.resolve(message.result ?? {});
-        return;
-      }
-      for (const listener of this.listeners.get(message.method ?? "") ?? []) listener(message.params ?? {}, message.sessionId);
-    });
-  }
-  send(method: string, params: Params = {}, sessionId?: string): Promise<Params> {
-    const id = (this.nextId += 1);
-    return new Promise((resolve, reject) => {
-      // A page stuck in a loop never answers: fail by name rather than wait forever.
-      const timer = setTimeout(() => {
-        this.pending.delete(id);
-        reject(new Error(`${method}: no answer in ${CDP_ANSWER_MS / 1000} s`));
-      }, CDP_ANSWER_MS);
-      this.pending.set(id, { resolve: (value) => { clearTimeout(timer); resolve(value); }, reject: (error) => { clearTimeout(timer); reject(error); }, method });
-      this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-    });
-  }
-  on(method: string, listener: (params: Params, sessionId?: string) => void) {
-    const set = this.listeners.get(method) ?? new Set();
-    set.add(listener);
-    this.listeners.set(method, set);
-    return () => set.delete(listener);
-  }
-  close(): void { this.socket.close(); }
-}
+const namingTheMethod = (cdp: Cdp): Cdp => ({
+  ...cdp,
+  request: (method, params, sessionId) => cdp.request(method, params, sessionId).catch((error: Error) => { throw new Error(`${method}: ${error.message}`); }),
+});
 
 export interface ProbeOptions {
   storage: Record<string, string>;
-  /** A stand-in desktop bridge with only the rail's entry point, for loading the rail's page. */
   railBridge?: boolean;
 }
 
@@ -161,7 +122,7 @@ function probe(options: ProbeOptions): void {
               const before = previous.memoizedProps ?? {}, after = fiber.memoizedProps ?? {};
               const changed = before === after ? ["self"] : Object.keys(after).filter((key) => after[key] !== before[key]).map((key) => `prop:${key}`);
               const reasons = bench.why[name] ?? (bench.why[name] = {});
-              for (const reason of changed.length ? changed : [before === after ? "self" : "parent"]) reasons[reason] = (reasons[reason] ?? 0) + 1;
+              for (const reason of changed.length ? changed : ["parent"]) reasons[reason] = (reasons[reason] ?? 0) + 1;
             }
             rendered += 1;
             if (typeof fiber.actualDuration === "number") {
@@ -181,7 +142,7 @@ function probe(options: ProbeOptions): void {
   };
 
   const milestones: Array<[string, string]> = [
-    ["sidebar", "[data-sidebar-bot-row], [data-sidebar-group-row]"],
+    ["sidebar", "[data-sidebar-bot-row]"],
     ["transcript", "[data-mid]"],
   ];
   const watcher = new MutationObserver(() => {
@@ -247,14 +208,14 @@ export class Page {
     this.sessionId = sessionId;
     this.targetId = targetId;
   }
-  send(method: string, params: Params = {}): Promise<Params> { return this.cdp.send(method, params, this.sessionId); }
+  send(method: string, params: Params = {}): Promise<Params> { return this.cdp.request(method, params, this.sessionId); }
   async evaluate<T = unknown>(expression: string, awaitPromise = true): Promise<T> {
     const result = await this.send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise }) as { result?: { value?: T }; exceptionDetails?: { exception?: { description?: string }; text?: string } };
     if (result.exceptionDetails) throw new Error(`page: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`);
     return result.result?.value as T;
   }
   on(method: string, listener: (params: Params) => void) {
-    return this.cdp.on(method, (params, session) => { if (session === this.sessionId) listener(params); });
+    return this.cdp.on((name, params, session) => { if (name === method && session === this.sessionId) listener(params); });
   }
   async metrics(): Promise<Record<string, number>> {
     const { metrics } = await this.send("Performance.getMetrics") as { metrics: Array<{ name: string; value: number }> };
@@ -268,11 +229,10 @@ export class Page {
     }
     return false;
   }
-  async close(): Promise<void> { await this.cdp.send("Target.closeTarget", { targetId: this.targetId }).catch(() => {}); }
+  async close(): Promise<void> { await this.cdp.request("Target.closeTarget", { targetId: this.targetId }).catch(() => {}); }
 }
 
 export interface Chrome {
-  pid: number;
   newPage(options: ProbeOptions, width?: number, height?: number): Promise<Page>;
   /** CPU seconds per Chrome process type (browser, renderer, GPU, utility), from Chrome itself. */
   cpu(): Promise<Record<string, number>>;
@@ -301,15 +261,13 @@ export async function launchChrome(executable: string): Promise<Chrome> {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
-  const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-  await new Promise((resolve, reject) => { socket.addEventListener("open", resolve); socket.addEventListener("error", () => reject(new Error("Chrome's DevTools socket did not open"))); });
-  const cdp = new Cdp(socket);
-  const processes = async () => ((await cdp.send("SystemInfo.getProcessInfo")) as { processInfo: Array<{ type: string; id: number; cpuTime: number }> }).processInfo;
+  const cdp = namingTheMethod(await connect(`ws://127.0.0.1:${port}${path}`, { answerMs: CDP_ANSWER_MS, rejectOnClose: true }));
+  const processes = async () => ((await cdp.request("SystemInfo.getProcessInfo")) as { processInfo: Array<{ type: string; id: number; cpuTime: number }> }).processInfo;
   return {
-    pid: child.pid!,
+    
     async newPage(options, width = 1440, height = 900) {
-      const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank", width, height, newWindow: true }) as { targetId: string };
-      const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };
+      const { targetId } = await cdp.request("Target.createTarget", { url: "about:blank", width, height, newWindow: true }) as { targetId: string };
+      const { sessionId } = await cdp.request("Target.attachToTarget", { targetId, flatten: true }) as { sessionId: string };
       const page = new Page(cdp, sessionId, targetId);
       await page.send("Page.enable");
       await page.send("Performance.enable", { timeDomain: "threadTicks" });
@@ -328,7 +286,7 @@ export async function launchChrome(executable: string): Promise<Chrome> {
       return out.trim().split("\n").map((line) => Math.round(Number(line.trim()) / 1024));
     },
     async close() {
-      await cdp.send("Browser.close").catch(() => {});
+      await cdp.request("Browser.close").catch(() => {});
       cdp.close();
       await waitForExit(child, { signal: "SIGTERM" });
       await removeTempDir(profile);

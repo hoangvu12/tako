@@ -1,4 +1,3 @@
-// The goal run card: one receipt per run in the chat it runs in.
 import type { GroupGoalRunCardData, GroupGoalRunStatus } from "../../../packages/shared/group-goal-run.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { GROUP_GOAL_MAX_TURNS } from "../group-goal-run.ts";
@@ -27,7 +26,6 @@ export interface GoalCardDeps {
   routineSourceThread(run: RoutineRun): string | null;
 }
 
-/** A goal card's text for clients that show no cards, by how the goal stands. */
 const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
   working: "server.teammates.goal.working",
   completed: "server.teammates.goal.completed",
@@ -75,7 +73,16 @@ export function createGoalCards(deps: GoalCardDeps) {
     };
   }
 
-  /** `stillHere` is false once the conversation is gone: the routine still settles, the card is not touched. */
+  const cardFacts = (run: LiveGoalRun) => ({
+    runId: run.runId,
+    goal: redactSecretsInText(run.goal),
+    coordinatorBotId: run.coordinatorBotId,
+    coordinatorName: redactSecretsInText(run.coordinatorName),
+    turnCount: run.turnCount,
+    maxTurns: run.maxTurns,
+    startedAt: run.startedAt,
+  });
+
   function finish(
     threadId: string,
     run: LiveGoalRun | undefined,
@@ -87,49 +94,25 @@ export function createGoalCards(deps: GoalCardDeps) {
     run.finished = true;
     const finishedAt = Date.now();
     const safeDetail = redactSecretsInText(detail.trim()).slice(0, 500);
-    const card: GroupGoalRunCardData = {
-      runId: run.runId,
-      goal: redactSecretsInText(run.goal),
-      status,
-      coordinatorBotId: run.coordinatorBotId,
-      coordinatorName: redactSecretsInText(run.coordinatorName),
-      turnCount: run.turnCount,
-      maxTurns: run.maxTurns,
-      detail: safeDetail,
-      startedAt: run.startedAt,
-      finishedAt,
-    };
+    const card: GroupGoalRunCardData = { ...cardFacts(run), status, detail: safeDetail, finishedAt };
     const routineRun = deps.routines()?.finishGoalRun(run.runId, status, safeDetail);
-    // A scheduled team goal that stops to ask must never be filed as a quiet completion.
-    if (routineRun?.status === "waiting") {
+    if (routineRun?.status === "waiting" || routineRun?.status === "completed") {
       const coordinator = store.bot(routineRun.botId);
       if (coordinator) {
+        const waiting = routineRun.status === "waiting";
         const notificationBot = deps.routineSourceOwner(routineRun)?.bot ?? coordinator;
         deps.notify(buildNotification(
-          "question",
+          waiting ? "question" : "done",
           notificationBot,
           deps.routineSourceThread(routineRun) ?? routineRun.threadId ?? threadId,
-          safeDetail || `${routineRun.routineName} needs your input`,
-          { avatarUrl: notificationBot.avatarUrl },
-        ));
-      }
-    }
-    if (routineRun?.status === "completed") {
-      const coordinator = store.bot(routineRun.botId);
-      if (coordinator) {
-        const notificationBot = deps.routineSourceOwner(routineRun)?.bot ?? coordinator;
-        deps.notify(buildNotification(
-          "done",
-          notificationBot,
-          deps.routineSourceThread(routineRun) ?? routineRun.threadId ?? threadId,
-          safeDetail || routineRun.routineName,
+          safeDetail || (waiting ? `${routineRun.routineName} needs your input` : routineRun.routineName),
           { avatarUrl: notificationBot.avatarUrl },
         ));
       }
     }
     if (!stillHere()) return;
     store.patchMessage(threadId, run.cardMessageId, {
-      text: serverLine(conversationLanguage(threadId), GOAL_STATE[status] ?? "server.teammates.goal.failed", { detail: card.detail || card.goal }),
+      text: serverLine(conversationLanguage(threadId), GOAL_STATE[status], { detail: card.detail || card.goal }),
       goalRun: card,
     });
   }
@@ -141,17 +124,7 @@ export function createGoalCards(deps: GoalCardDeps) {
     if (current?.goalRun?.status === "working" && current.goalRun.detail === safeDetail) return;
     store.patchMessage(threadId, run.cardMessageId, {
       text: serverLine(conversationLanguage(threadId), "server.teammates.goal.working", { detail: safeDetail || redactSecretsInText(run.goal) }),
-      goalRun: {
-        runId: run.runId,
-        goal: redactSecretsInText(run.goal),
-        status: "working",
-        coordinatorBotId: run.coordinatorBotId,
-        coordinatorName: redactSecretsInText(run.coordinatorName),
-        turnCount: run.turnCount,
-        maxTurns: run.maxTurns,
-        ...(safeDetail ? { detail: safeDetail } : {}),
-        startedAt: run.startedAt,
-      },
+      goalRun: { ...cardFacts(run), status: "working", ...(safeDetail ? { detail: safeDetail } : {}) },
     });
   }
 

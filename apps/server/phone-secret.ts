@@ -66,18 +66,14 @@ const INFO = new TextEncoder().encode(PHONE_SECRET_INFO);
 
 const decodeBase64URL = (value: unknown, expectedBytes?: number): Uint8Array | null => {
   if (typeof value !== "string" || !BASE64URL.test(value)) return null;
-  try {
-    const decoded = Buffer.from(value, "base64url");
-    if (
-      (expectedBytes !== undefined && decoded.length !== expectedBytes) ||
-      decoded.toString("base64url") !== value
-    ) {
-      return null;
-    }
-    return decoded;
-  } catch {
+  const decoded = Buffer.from(value, "base64url");
+  if (
+    (expectedBytes !== undefined && decoded.length !== expectedBytes) ||
+    decoded.toString("base64url") !== value
+  ) {
     return null;
   }
+  return decoded;
 };
 
 export function phoneSecretKeyIdFromJwk(jwk: webcrypto.JsonWebKey): string | null {
@@ -135,11 +131,9 @@ export function assertPhoneSecretRequestMatches(
   authenticatedDeviceId: string,
   expected: { target: string; requestKey: string },
 ): void {
-  // Phone entry hands a key to the desktop's settings; the 1Password token goes to Logins, which a phone cannot reach.
   if (expected.target === "onePasswordToken") {
     throw new PhoneSecretError("Paste the 1Password token in Tako on your computer: a phone cannot save it yet.", 409);
   }
-  // An AI provider key lives in the server's settings, which only the computer's own app writes.
   if (isCredentialTargetId(expected.target) && !desktopCredentialSlot(expected.target)) {
     throw new PhoneSecretError("Paste this key in Tako on your computer: a phone cannot save it yet.", 409);
   }
@@ -191,7 +185,6 @@ export class PhoneSecretSubmissionRegistry {
     return this.hasActiveResource(this.resources({ threadId }));
   }
 
-  /** Claim before the first await, so a submission and a destructive mutation never both pass preflight while the OS store is slow. */
   claimMutation(scope: {
     botId?: string;
     threadId?: string;
@@ -232,7 +225,6 @@ export class PhoneSecretSubmissionRegistry {
       throw new PhoneSecretError("This credential request is being changed. Try again.", 409);
     }
 
-    // One microtask of deferral lets the registry publish the entry before decrypt/save, so no callback slips a competing transition in.
     const promise = Promise.resolve().then(work);
     const entry = { operationId, promise, resources };
     this.active.set(scope.cardKey, entry);
@@ -290,10 +282,7 @@ async function importIdentity(message: Record<string, unknown>): Promise<PhoneSe
   return { keyId, privateKey: imported };
 }
 
-function decodeSaveResult(raw: unknown): { requestId: string; ok: boolean; error?: string } | null {
-  const message = (raw as { data?: unknown } | null)?.data ?? raw;
-  if (!message || typeof message !== "object" || Array.isArray(message)) return null;
-  const value = message as Record<string, unknown>;
+function decodeSaveResult(value: Record<string, unknown>): { requestId: string; ok: boolean; error?: string } | null {
   if (value.type !== "tako:phone-secret-save-result") return null;
   if (typeof value.requestId !== "string" || !ROUTE_ID.test(value.requestId) || typeof value.ok !== "boolean") {
     return null;
@@ -326,9 +315,8 @@ export class PhoneSecretBridge {
   }
 
   receive(raw: unknown): boolean {
-    const message = (raw as { data?: unknown } | null)?.data ?? raw;
-    if (!message || typeof message !== "object" || Array.isArray(message)) return false;
-    const record = message as Record<string, unknown>;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    const record = raw as Record<string, unknown>;
     if (record.type === "tako:phone-secret-key") {
       this.identity = importIdentity(record);
       void this.identity.catch(() => {});
@@ -367,18 +355,13 @@ export class PhoneSecretBridge {
   }
 
   private async openWithinLimit(context: PhoneSecretContext): Promise<string> {
-    if (!this.identity) {
+    const identity = await this.identity?.catch(() => null);
+    if (!identity) {
       throw new PhoneSecretError(
         "Secure phone entry is not ready on this computer. Reopen Tako and try again.",
         503,
       );
     }
-    const identity = await this.identity.catch(() => {
-      throw new PhoneSecretError(
-        "Secure phone entry is not ready on this computer. Reopen Tako and try again.",
-        503,
-      );
-    });
     if (context.version !== PHONE_SECRET_PROTOCOL_VERSION || context.keyId !== identity.keyId) {
       throw new PhoneSecretError("This phone was paired with an older security key. Pair it again by QR code.", 409);
     }

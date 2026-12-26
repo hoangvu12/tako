@@ -1,8 +1,9 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 
+import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
+import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { browserProfilePartitionId, browserProfilePartitionTarget, browserToolsEnabled, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
 import { BrowserRuntime, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
@@ -26,7 +27,7 @@ import {
   setBrowserViewport,
 } from "../browser-engine.ts";
 import { BrowserSweep, browserIdleMs, type BrowserCleanupWireRequest } from "../browser-lifecycle-cleanup.ts";
-import type { BrowserSitesTarget } from "../browser-sites.ts";
+import { evaluateInEveryTabOrThrow, type BrowserSitesTarget } from "../browser-sites.ts";
 import { namedUploadPaths } from "../browser-upload.ts";
 import type { BrowserSitesRef } from "../routes/browser-sites.ts";
 import { chromeLauncher } from "../browser/chrome/launcher.ts";
@@ -39,7 +40,6 @@ import type { XSessionTarget } from "../x-providers/session.ts";
 import { LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
 import { REFUSED_SIGN_IN } from "../browser/agent-browser-args.ts";
 import { passkeyAnnotation } from "../browser/passkey-notice.ts";
-import type { EngineBrowsers } from "../engine-memory.ts";
 import { linkPort } from "../device-link/link-port.ts";
 import type { WebAddresses } from "../device-link/route.ts";
 import { augmentedPath } from "../env-path.ts";
@@ -54,7 +54,6 @@ export type BrowserTurn = { threadId: string; generation: string };
 
 export interface BrowserHostDeps {
   cfg: AppConfig;
-  /** The store is built after this host, so it is read when used. */
   store(): Pick<Store, "bots" | "bot" | "botByThread">;
   turnResources: Pick<TurnResources, "free" | "holder" | "onClaim" | "onRelease">;
   activeInternalGenerationByThread: ReadonlyMap<string, string>;
@@ -65,20 +64,15 @@ export interface BrowserHostDeps {
   DESKTOP_MANAGED: boolean;
   /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
   PORT: number;
-  /** The engine memory guard, told which browsers each thread's turn starts or holds. */
-  engineMemory?: { useBrowsers(browsers: EngineBrowsers): void };
-  /** Chromium on this turn's assigned VPS computer. Null permits a host browser; false omits structured browsing on a
-   * selected desktop without CDP. An unavailable selected computer rejects. The turn pins shared-computer ownership. */
   boxChrome?(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
   onVirtualComputer?(turn: BrowserTurn): boolean;
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
   signingIn?(botId: string): boolean;
-  /** Where a browser reaches Tako on the person's devices. */
   webAddresses(): WebAddresses;
   rememberSecret: FillLoginDeps["remember"];
-  /** The turn works on one of the person's own computers, so its calls go to the browser they have open there. */
   onDevice?(turn: BrowserTurn): boolean;
+  broadcast(frame: Extract<ServerFrame, { kind: "computer-pointer" }>): void;
 }
 
 type Spec = { command: string; args?: readonly string[]; env: Record<string, string> };
@@ -113,14 +107,25 @@ async function agentBrowserTabs(session: string, spec: { command: string; env: R
   return closing;
 }
 
+export function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Omit<FillLoginDeps, "remember"> {
+  const engine = (args: string[]) => inRunningBrowser(spec.command, env, args);
+  const inEveryTab = async (script: string) => {
+    const running = await engine(["get", "cdp-url"]);
+    if (!running) return;
+    if (typeof running.cdpUrl !== "string") throw new Error("The browser gave no address to reach its tabs.");
+    await evaluateInEveryTabOrThrow(running.cdpUrl, script);
+  };
+  return { engine, inEveryTab, ...relayInput(spec, session) };
+}
+
 export function createBrowserHost(deps: BrowserHostDeps) {
   const { cfg, turnResources, activeInternalGenerationByThread, mintInternalCapability, DESKTOP_MANAGED, PORT } = deps;
   const store: Pick<Store, "bots" | "bot" | "botByThread"> = { get bots() { return deps.store().bots; }, bot: (id: string) => deps.store().bot(id),
     botByThread: (threadId: string) => deps.store().botByThread(threadId) };
 
-  // an idle close (or its bot stopped) says so just before it closes the browser; a restart never does
   const signingIn = (session: string) => Boolean(deps.signingIn) && store.bots.some((bot) => deps.signingIn!(bot.id) && browserSessionsOf(bot.id, bot.browserProfile).includes(session));
   const idleClosing = new Set<string>();
+  browserSteps.pointed = ({ botId, threadId }, pointer) => deps.broadcast({ kind: "computer-pointer", surface: "browser", botId, threadId, ...pointer });
   const browserRuntime = new BrowserRuntime({
     closeBrowser: async (session, spec) => {
       if (idleClosing.delete(session)) recentTabs.record(session, await agentBrowserTabs(session, spec));
@@ -178,7 +183,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   async function flushBrowsers(final: boolean): Promise<void> {
     await Promise.all([deviceBrowser.letGoOfAll(), ...(final ? [agentBrowserSweep.closeOwned(), extensionSetup.stop()] : [])]);
   }
-  // The viewer and the agent must address the SAME temporary browser.
   const temporaryBrowserSessions = new Map<string, string>();
   function currentBrowserSession(botId: string, profile: string | undefined): string {
     if (profile === "guest") {
@@ -223,9 +227,15 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function endEngineOnOtherAddress(session: string, spec: Spec, cdpUrl: string): Promise<void> {
     const attached = attachedTo.get(session);
     if (attached?.cdpUrl === cdpUrl) return attached.free;
-    const free = closeBrowser(session, spec).then(() => browserRuntime.close(session));
-    attachedTo.set(session, { cdpUrl, free });
-    return free;
+    const next = { cdpUrl, free: (attached?.free ?? Promise.resolve()).catch(() => {}).then(async () => {
+      const closed = await closeBrowser(session, spec);
+      await browserRuntime.close(session);
+      if (closed) return;
+      if (attachedTo.get(session) === next) attachedTo.delete(session);
+      throw new Error("The browser is still connected to this bot's earlier computer. Try again in a moment.");
+    }) };
+    attachedTo.set(session, next);
+    return next.free;
   }
   async function boxChromeOf(botId: string, turn?: BrowserTurn): Promise<string | false | null> {
     if (!deps.boxChrome) return null;
@@ -234,7 +244,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   const xAgentBrowsers = new Map<string, BrowserSitesTarget>();
   async function xSessionTarget(botId: string): Promise<XSessionTarget | null> {
     const bot = store.bot(botId);
-    if (!bot || bot.browser === false || bot.computer === "off" || !builtInBrowserEnabled(cfg) || bot.browserProfile === "guest") return null;
+    if (!bot || !hasOwnBrowser(bot) || !builtInBrowserEnabled(cfg) || bot.browserProfile === "guest") return null;
     if ((await boxChromeOf(botId)) !== null) return null;
     const sites = await signedInSitesTarget({ bot: botId });
     if (!("session" in sites) || !sites.env.AGENT_BROWSER_PROFILE) return null;
@@ -262,7 +272,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       },
     };
   }
-  async function browserIntegration(botId: string, profile: string | undefined, turn?: BrowserTurn, { connect = true } = {}) {
+  async function browserIntegration(botId: string, profile: string | undefined, turn?: BrowserTurn, { connect = true, listOnly = false } = {}) {
     const profileTarget = profile && profile !== "guest" ? browserProfilePartitionTarget(cfg, profile) : null;
     const partitionId = profile === "guest" ? "guest" : (profileTarget?.partitionId ?? "");
     const browserProfileId = profileTarget?.profileId ?? profile;
@@ -270,7 +280,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const assignedProfile = store.bot(botId)?.browserProfile;
     const isCurrent = () => {
       const current = store.bot(botId);
-      return !!current && current.browser !== false && current.computer !== "off" && browserToolsEnabled(cfg)
+      return !!current && hasOwnBrowser(current) && browserToolsEnabled(cfg)
         && current.browserProfile === assignedProfile && currentBrowserSession(current.id, profile) === session
         && (!turn || activeInternalGenerationByThread.get(turn.threadId) === turn.generation);
     };
@@ -278,11 +288,10 @@ export function createBrowserHost(deps: BrowserHostDeps) {
       if (turn && !isCurrent()) throw Object.assign(new Error("Browser access changed while connecting."), { status: 409 });
     };
     assertCurrent();
-    const onlyLists = turn !== undefined && (deps.onDevice?.(turn) === true || (!connect && deps.onVirtualComputer?.(turn) === true));
+    const onlyLists = turn !== undefined && (listOnly || deps.onDevice?.(turn) === true || (!connect && deps.onVirtualComputer?.(turn) === true));
     const inBox = onlyLists ? null : await boxChromeOf(botId, turn);
     assertCurrent();
     if (inBox === false) return null;
-    // tools that could only answer "Chrome not found" are not offered at all
     if (!inBox && !onlyLists && !(builtInBrowserEnabled(cfg) && hostBrowserUsable())) return null;
     const status = await agentBrowserProgram();
     if (status.kind !== "ready") {
@@ -299,7 +308,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     if (!onlyLists) usedBrowserSessions.set(session, spec);
     return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
   }
-  /** A bot's browser as it runs or would run now, without preparing it; null while its engine is not installed. */
   async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec } | null> {
     const inBox = await boxChromeOf(botId);
     if (inBox === false) return null;
@@ -311,9 +319,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const spec = browserSessionSpec(engine.binaryPath, session, profile, inBox ? undefined : await browserEgress.open(session), inBox ?? undefined);
     return { session, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP ? used : spec };
   }
-  function loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan"> {
-    return { engine: (args) => inRunningBrowser(spec.command, env, args), ...relayInput(spec, session) };
-  }
   function browserSystemPrompt({ localModel = false } = {}): string {
     return localModel ? LOCAL_MODEL_BROWSER_PROMPT : BUILT_IN_BROWSER_SYSTEM_PROMPT;
   }
@@ -323,39 +328,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function browserRunning(session: string, spec: Spec | undefined): boolean {
     return existsSync(browserDaemonFile(browserRuntimeEnv({ ...spec?.env, AGENT_BROWSER_SESSION: session }), ".pid"));
   }
-  /** The browser a thread's bot would start; a temporary one has no session until its first call. */
-  function threadBrowser(threadId: string): { session: string | undefined; spec: Spec | undefined } | null {
-    const bot = store.botByThread(threadId);
-    if (!bot || bot.browser === false || bot.computer === "off" || !builtInBrowserEnabled(cfg)) return null;
-    const session = bot.browserProfile === "guest" ? temporaryBrowserSessions.get(bot.id) : currentBrowserSession(bot.id, bot.browserProfile);
-    return { session, spec: session === undefined ? undefined : usedBrowserSessions.get(session) };
-  }
-  /** Tried until no turn holds the browser and no call runs in it, or for 30 s: the stopped turn may still be settling. */
-  async function closeForMemory(session: string, spec: Spec): Promise<void> {
-    for (let attempt = 0; attempt < 15 && browserRunning(session, spec); attempt++) {
-      if (turnResources.free(`browser:${session}`) && await browserRuntime.closeIfIdle(session, 1, spec)) {
-        console.info(`browser ${session}: closed to free memory after its bot was stopped`);
-        return;
-      }
-      await sleep(2_000);
-    }
-  }
-  const engineBrowsers: EngineBrowsers = {
-    starts: (threadId) => {
-      const browser = threadBrowser(threadId);
-      return browser !== null && (browser.session === undefined || !browserRunning(browser.session, browser.spec));
-    },
-    which: (threadId) => threadBrowser(threadId)?.session,
-    running: (threadId) => {
-      const browser = threadBrowser(threadId);
-      return browser?.session !== undefined && browserRunning(browser.session, browser.spec);
-    },
-    stopped: (threadId) => {
-      const browser = threadBrowser(threadId);
-      if (browser?.session !== undefined && browser.spec) void closeForMemory(browser.session, browser.spec);
-    },
-  };
-  deps.engineMemory?.useBrowsers(engineBrowsers);
   /**
    * The agent-browser whose saved sessions a deletion erases: the one Tako installed, or on a Cloud home the
    * image's own. Another one on PATH may be a wrapper whose failing close would hold the cleanup journal forever, so
@@ -403,7 +375,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     }
     return { binaryPath: engine.binaryPath, session, env: browserSessionSpec(engine.binaryPath, session, profile, await browserEgress.open(session)).env, encryptionKey: browserEngineEncryptionKey() };
   }
-  /** What Settings shows of the engine that runs bots' browsers here. */
   function engineSummary<T extends object>(engine: T): T & { serverSites?: boolean } {
     return { ...engine, ...(sitesSwitch ? { serverSites: cfg.browserEngine?.egress?.localNetwork === true } : {}) };
   }
@@ -412,7 +383,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
     browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser,
-    eraseDeletedBrowser, engineSummary, engineBrowsers, browserSessionsOf, signedInSitesTarget, uploadPaths,
+    eraseDeletedBrowser, engineSummary, browserSessionsOf, signedInSitesTarget, uploadPaths,
     flushBrowsers,
   };
 }

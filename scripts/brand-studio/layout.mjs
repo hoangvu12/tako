@@ -7,9 +7,9 @@ export const ACCENT = "#ff3b30";
 export const ARRANGEMENTS = ["auto", "row", "stack"];
 
 /** The width GitHub gives a picture in a pull request's description, in CSS pixels. */
-export const COLUMN_POINTS = 900;
+const COLUMN_POINTS = 900;
 /** The least a picture may be scaled down in that column before the app's 13-point text stops being readable. */
-export const READABLE_SCALE = 0.66;
+const READABLE_SCALE = 0.66;
 
 const POINTS = {
   radius: 12,
@@ -81,7 +81,6 @@ function place(shots, arrange, { px, labelled, pad }) {
  * `columnScale` is how far GitHub shrinks the canvas to fit that column.
  */
 export function planLayout({ shots, density = 2, arrange = "auto", labelled = false, pad }) {
-  if (!shots.length) throw new Error("planLayout needs at least one shot");
   const measures = { px: (points) => Math.round(points * density), labelled, pad };
   let placed;
   if (arrange === "auto") {
@@ -126,15 +125,16 @@ export function cropPixels(crop, shot, density = 2) {
   return pixels;
 }
 
+const FADE_STEPS = 4;
+
 /**
  * The frames of a looping animation over `count` states: each state holds,
  * then cross-fades into the next, and the last fades back into the first.
  * `mix` is how far the frame has moved from state `from` to state `to`.
  */
-export function planTimeline({ count, holdMs = 1400, fadeMs = 320, fadeSteps = 4 }) {
-  if (count < 2) throw new Error("an animation needs at least two frames");
+export function planTimeline({ count, holdMs, fadeMs }) {
   const frames = [];
-  const steps = fadeMs > 0 ? fadeSteps : 0;
+  const steps = fadeMs > 0 ? FADE_STEPS : 0;
   for (let from = 0; from < count; from += 1) {
     const to = (from + 1) % count;
     frames.push({ from, to, mix: 0, delayMs: holdMs });

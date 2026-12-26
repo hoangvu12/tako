@@ -82,10 +82,6 @@ export function botPatch(desired: DesiredBot, echo: Rec, team: string | undefine
     patch.computer = desired.computer === "auto" ? null : desired.computer;
     changes.push(`computer ${computer} → ${desired.computer}`);
   }
-  // The file is the confirmation the server asks for to leave a bot on Auto on this computer.
-  if ((patch.computer !== undefined || patch.approvalMode !== undefined) && (desired.computer ?? computer) === "local" && (desired.approval ?? approval) === "auto") {
-    patch.acknowledgeLocalAuto = true;
-  }
   if (desired.cwd && echo.cwd !== desired.cwd) { patch.cwd = desired.cwd; changes.push(`folder ${echo.cwd ?? "default"} → ${desired.cwd}`); }
   if (desired.browser) {
     if ((echo.browser !== false) !== desired.browser.enabled) { patch.browser = desired.browser.enabled; changes.push(`browser ${desired.browser.enabled ? "on" : "off"}`); }
@@ -128,7 +124,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
     for (const engine of file.engines) {
       const spec = ENGINE_KINDS[engine.kind]!;
       const status: Rec = config[spec.config] ?? {};
-      const onlyClaudeApi = engine.kind === "claude" && engine.everyClaudeBot === false;
+      const onlyClaudeApi = engine.kind === "claude" && (engine.everyClaudeBot ?? status.everyClaudeBot) === false;
       const needsKey = status.configured !== true || options.rotateSecrets;
       const instanceId = onlyClaudeApi ? spec.apiInstance! : spec.instance;
       const install = engine.install === true && instances.find((instance) => instance.instanceId === instanceId)?.snapshot?.state !== "available";
@@ -212,7 +208,7 @@ export async function reconcile(client: HeadlessClient, file: TeamFile, options:
       created.add(key(desired.name));
       if (!options.apply) continue;
       const made = await write("/api/bots", { method: "POST", body: JSON.stringify({
-        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults) }),
+        useDefaults: false, ...(desired.computer ? {} : { settings: botMadeDefaults((await client.json<Rec>("/api/bot-defaults")).defaults, undefined) }),
         name: desired.name, ...(desired.title !== undefined ? { title: desired.title } : {}),
         ...(desired.description !== undefined ? { description: desired.description } : {}), ...(teamOf(desired) ? { section: teamOf(desired) } : {}),
         ...(desired.model ? { modelSelection: { ...desired.model, ...(desired.effort ? { effort: desired.effort } : {}) }, requireAvailableModel: true } : {}),
@@ -372,7 +368,6 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     names.add(key(bot.name));
   }
   const dir = dirname(resolve(out));
-  // A team file travels: a key written into a soul, a brief or a skill is taken out.
   const redacted: string[] = [];
   const clean = (text: string, where: string): string => {
     const cleaned = redactSecretsInText(text);
@@ -419,7 +414,7 @@ export async function teamExportVerb(ctx: VerbContext): Promise<VerbOutcome> {
     if (config[spec.config]?.configured !== true) continue;
     const name = kind === "openai-compatible" ? "openaiCompatible" : kind;
     engines[name] = { key: { env: "SET_ME" }, ...(kind === "openai-compatible" && config.openaiCompat?.url ? { baseUrl: config.openaiCompat.url } : {}),
-      ...(kind === "claude" && config.anthropic?.everyClaudeBot === false ? { everyClaudeBot: false } : {}) };
+      ...(kind === "claude" ? { everyClaudeBot: config.anthropic.everyClaudeBot } : {}) };
   }
   const document = { version: 1, ...(Object.keys(engines).length ? { engines } : {}), ...(teamEntries.length ? { teams: teamEntries } : {}),
     bots: botEntries };

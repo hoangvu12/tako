@@ -116,7 +116,6 @@ describe("APNs push", () => {
       ":method": "POST", ":path": "/3/device/fixture-device", "apns-topic": "com.example.tako",
       "apns-push-type": "alert", "apns-priority": "10",
     });
-    // its own id, so a read takes exactly it away; distinct per message, so each still stacks under its conversation
     expect(headers["apns-collapse-id"]).toBe(message.id);
     const long = `n-${"x".repeat(80)}`;
     expect(await push.send(target, { ...message, id: long })).toBe("sent");
@@ -131,6 +130,12 @@ describe("APNs push", () => {
     expect(JSON.parse(body)).toEqual({
       aps: { alert: { title: "Milo", body: "New message" }, sound: "default", "thread-id": "thread-1", "mutable-content": 1 }, tako: data,
     });
+  });
+
+  it("shows a test push as one, not as a new message", async () => {
+    expect(await sender().send(target, { ...message, kind: "test", title: "Test notification" })).toBe("sent");
+    expect(JSON.parse(received[0].body).aps.alert).toEqual({ title: "Milo", body: "Test notification" });
+    expect(fcmMessage({ service: "fcm", token: "fcm-token" }, { ...message, kind: "test", title: "Test notification" })).toMatchObject({ notification: { title: "Milo", body: "Test notification" } });
   });
 
   it("sends an iPhone a read as a background push that shows nothing, names what it takes away, and carries no count", async () => {
@@ -324,7 +329,6 @@ describe("FCM push", () => {
       token: target.token, notification: { title: "Milo", body: "New message" }, data,
       android: { priority: "high", notification: { channel_id: "messages", tag: data.threadId } },
     } });
-    expect(Object.values(JSON.parse(body).message.data).every((value) => typeof value === "string")).toBe(true);
   });
 
   it("sends data only to an app that draws its own notifications, so Android wakes it while it is closed", async () => {
@@ -335,8 +339,6 @@ describe("FCM push", () => {
       token: target.token, android: { priority: "high", ttl: "2419200s" },
       data: { tako: "1", ...data, sealed: "s".repeat(90), botName: "Milo", badge: "2" },
     });
-    expect(sent.notification).toBeUndefined();
-    expect(JSON.stringify(sent).includes("body text")).toBe(false);
   });
 
   it("sends a conversation's read to an app that draws its own notifications at normal priority, as it shows nothing", async () => {

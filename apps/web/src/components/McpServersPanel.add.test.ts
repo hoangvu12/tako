@@ -344,14 +344,12 @@ describe("A saved server's switch", () => {
       await type("textarea[aria-label='Server link or setup command']", "https://mcp.acme.example/mcp");
       await click("Add");
       expect(calls("PATCH", "/api/mcp/servers/acme")).toEqual([{ url: "/api/mcp/servers/acme", body: { enabled: true } }]);
-      // The person reached for the Off they saw: the click lands a moment after the test switched it on.
       now.mockReturnValue(1_000_900);
       await act(async () => host.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Turn acme off"]')!.click());
       await settle();
       expect(calls("PATCH", "/api/mcp/servers/acme"), "never switched straight back off").toHaveLength(1);
       expect(host.querySelector('[role="switch"][aria-label="Turn acme off"]')?.getAttribute("aria-checked")).toBe("true");
       expect(host.textContent).toContain("acme is on: it passed its test a moment ago.");
-      // Later, the same click switches it off.
       now.mockReturnValue(1_000_000 + SWITCH_SETTLE_MS + 1);
       await act(async () => host.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Turn acme off"]')!.click());
       await settle();

@@ -32,6 +32,22 @@ it("leaves the person's own on for a thread with the engine's own setup, all but
   expect(pathsOff({ HOME: folder }, { ownEngineSetup: true })).toEqual([personOnly]);
 });
 
+it("keeps a skill off whose file cannot be read, beside the ones only the person starts", () => {
+  const { folder, put } = home();
+  mkdirSync(join(folder, ".codex/skills/broken/SKILL.md"), { recursive: true });
+  const personOnly = put(".codex/skills/deploy/SKILL.md");
+  writeFileSync(personOnly, "---\nname: deploy\ndescription: X.\ndisable-model-invocation: true\n---\n");
+  expect(pathsOff({ HOME: folder }, { ownEngineSetup: true })).toEqual([join(folder, ".codex/skills/broken/SKILL.md"), personOnly]);
+});
+
+it.skipIf(process.platform === "win32")("finds the skills beside a link that leads nowhere but to itself", () => {
+  const { folder, put } = home();
+  const review = put(".codex/skills/review/SKILL.md");
+  const loop = join(folder, ".codex/skills/a-loop");
+  symlinkSync(loop, loop);
+  expect(pathsOff({ HOME: folder })).toEqual([review]);
+});
+
 it("looks in the Codex home the run has, and finds nothing where there are no skills", () => {
   const { folder } = home(".codex/skills/review/SKILL.md", "other/skills/plan/SKILL.md");
   expect(pathsOff({ HOME: folder, CODEX_HOME: join(folder, "other") })).toEqual([join(folder, "other/skills/plan/SKILL.md")]);
@@ -44,4 +60,17 @@ it.skipIf(process.platform === "win32")("follows links, also ones that lead back
   symlinkSync(join(folder, "dotfiles", "linked"), join(folder, ".codex", "skills", "linked"));
   symlinkSync(join(folder, ".codex", "skills"), join(folder, ".codex", "skills", "loop"));
   expect(pathsOff({ HOME: folder })).toEqual([join(folder, ".codex/skills/review/SKILL.md"), elsewhere]);
+});
+
+it("passes over a project's switched-off skill that is gone by the time the turn starts", () => {
+  const { folder, put } = home();
+  const off = put("work/.agents/skills/off/SKILL.md");
+  expect(pathsOff({ HOME: folder }, { projectSkills: [{ name: "gone", file: join(folder, "work/.agents/skills/gone/SKILL.md"), on: false }, { name: "off", file: off, on: false }] })).toEqual([off]);
+});
+
+it.skipIf(process.platform === "win32")("keeps a project's switched-off skill off when its file is there but cannot be resolved", () => {
+  const { folder } = home();
+  const off = join(folder, "SKILL.md");
+  symlinkSync(off, off);
+  expect(pathsOff({ HOME: folder }, { projectSkills: [{ name: "off", file: off, on: false }] })).toEqual([off]);
 });

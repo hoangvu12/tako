@@ -1,98 +1,54 @@
-import { chmod, lstat, readdir, readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { chmod, lstat, readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import {
-  executableTarget,
-  verifyCloudflaredExecutable,
-} from "./prepare-cloudflared.mjs";
 import { fileURLToPath } from "node:url";
-import { verifyBrowserBundle } from "./prepare-browser.mjs";
+import { promisify } from "node:util";
 import { parsePartsManifest } from "../apps/server/app-parts.ts";
-import { pinnedDuckdbVersion, pinnedOnePasswordVersion, pinnedResvgVersion, verifyDuckdbTree } from "./prepare-duckdb.mjs";
-import { trimWindowsPackage } from "./windows-package-trim.mjs";
+import { pinnedOnePasswordVersion, pinnedResvgVersion, verifyNativeModules } from "./prepare-native-modules.mjs";
+import { checkWindowsServer } from "./windows-package-trim.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-async function requireRealDirectory(directory, mode = 0o755) {
+export const LINUX_LEFT_OUT = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
+
+async function requireRealDirectory(directory) {
   const details = await lstat(directory);
   if (!details.isDirectory() || details.isSymbolicLink()) {
     throw new Error(`Package resource must be a real directory: ${directory}`);
   }
-  if (mode !== undefined) await chmod(directory, mode);
 }
 
-async function requireRegularFile(file, mode) {
-  const details = await lstat(file);
-  if (!details.isFile() || details.isSymbolicLink()) {
-    throw new Error(`Package resource must be a regular file: ${file}`);
-  }
-  if (mode !== undefined) await chmod(file, mode);
-}
-
-/** A Mac app without the browser must pin the downloadable one for its own architecture. */
-export async function validateBrowserPart(resources, target, required) {
+async function validateBrowserPart(resources, target, required) {
   const text = await readFile(path.join(resources, "parts.json"), "utf8").catch((error) => {
     if (error?.code === "ENOENT" && !required) return null;
-    throw new Error(`The Mac app ships neither the browser nor parts.json: ${error?.message ?? error}`);
+    throw new Error(`The Mac app ships no parts.json: ${error?.message ?? error}`);
   });
   if (text === null) return;
   const browser = parsePartsManifest(JSON.parse(text)).parts.find((part) => part.name === "browser");
   if (!browser || browser.target !== target) throw new Error(`parts.json pins no browser for ${target}`);
 }
 
-async function validateCloudflared(resources, platform, required) {
-  const root = path.join(resources, "cloudflared");
-  try {
-    await lstat(root);
-  } catch (error) {
-    if (error?.code === "ENOENT" && !required) return;
-    throw error;
-  }
-
-  const unixMode = platform === "win32" ? undefined : 0o755;
-  await requireRealDirectory(root, unixMode);
-  const executable = path.join(root, platform === "win32" ? "cloudflared.exe" : "cloudflared");
-  if (JSON.stringify(await readdir(root)) !== JSON.stringify([path.basename(executable)])) {
-    throw new Error(`Unexpected entries in packaged cloudflared resource: ${root}`);
-  }
-  await requireRegularFile(executable, unixMode);
-  const target = executableTarget(await readFile(executable));
-  const allowed = {
-    darwin: new Set(["darwin-arm64", "darwin-x64"]),
-    linux: new Set(["linux-x64"]),
-    win32: new Set(["win32-x64"]),
-  }[platform];
-  if (!allowed?.has(target)) {
-    throw new Error(`Packaged ${platform} app contains the wrong cloudflared target: ${target}`);
-  }
-  verifyCloudflaredExecutable(executable, target);
-
-  const licenses = path.join(resources, "licenses");
-  await requireRealDirectory(licenses, unixMode);
-  await requireRegularFile(
-    path.join(licenses, "cloudflared-LICENSE.txt"),
-    platform === "win32" ? undefined : 0o644,
-  );
-  await requireRegularFile(
-    path.join(licenses, "cloudflared-README.md"),
-    platform === "win32" ? undefined : 0o644,
-  );
-}
-
-// The DuckDB binding the server requires at runtime (apps/server/data/engine.ts):
-// the pinned packages, the native binding beside its library, and on macOS
-// only this app's slice, so an Intel Mac never gets an arm64-only dylib.
-async function validateDuckdb(resources, platform, arch, required) {
-  const duckdb = path.join(resources, "duckdb");
-  const present = await lstat(duckdb).then(() => true, (error) => {
+async function validateNativeModules(resources, platform, arch, required) {
+  const nativeModules = path.join(resources, "native-modules");
+  const present = await lstat(nativeModules).then(() => true, (error) => {
     if (error?.code === "ENOENT") return false;
     throw error;
   });
   // Unit fixtures carry only the resources they test; a real build fails
   // closed because electron-builder only warns about a missing `from`.
   if (!present && !required) return;
-  if (!arch) throw new Error(`Unsupported DuckDB package architecture: ${arch}`);
-  await requireRealDirectory(duckdb, platform === "win32" ? undefined : 0o755);
-  await verifyDuckdbTree(duckdb, platform, arch, pinnedDuckdbVersion(root), pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
+  if (!arch) throw new Error(`Unsupported native module architecture: ${arch}`);
+  await requireRealDirectory(nativeModules);
+  if (platform !== "win32") await chmod(nativeModules, 0o755);
+  await verifyNativeModules(nativeModules, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
+}
+
+async function stripLinuxAddon(resources) {
+  const modules = path.join(resources, "native-modules", "node_modules");
+  await promisify(execFile)("strip", [
+    "--strip-unneeded",
+    path.join(modules, "@node-datachannel", "linux-x64-gnu", "node_datachannel.node"),
+  ]);
 }
 
 // electron-builder normalizes copied resource directories to 0775. That is
@@ -105,25 +61,18 @@ export default async function afterPack(context) {
       ? path.join(context.appOutDir, "Tako.app", "Contents", "Resources")
       : path.join(context.appOutDir, "resources")
   );
-  if (context.electronPlatformName === "win32") await trimWindowsPackage(resources, Boolean(context.packager));
-  else await validateCloudflared(resources, context.electronPlatformName, Boolean(context.packager));
-  const browserRoot = path.join(resources, "browser-engine");
-  const hasBrowser = await lstat(browserRoot).then(() => true, (error) => {
-    if (error?.code === "ENOENT") return false;
-    throw error;
-  });
+  if (context.electronPlatformName === "win32") await checkWindowsServer(resources, Boolean(context.packager));
   const arch = { 1: "x64", 3: "arm64" }[context.arch];
-  // electron-builder warns and skips missing extraResources. A real package
-  // must fail here, before signing, rather than silently ship without Chrome.
-  if (!hasBrowser && context.electronPlatformName === "darwin") {
-    await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
-  } else if (hasBrowser || (context.packager && context.electronPlatformName !== "win32")) {
-    if (!arch) throw new Error(`Unsupported desktop browser package architecture: ${context.arch}`);
-    await verifyBrowserBundle(browserRoot, `${context.electronPlatformName}-${arch}`);
-  }
-  await validateDuckdb(resources, context.electronPlatformName, arch, Boolean(context.packager));
+  // electron-builder only warns about a missing extraResources file.
+  if (context.electronPlatformName === "darwin") await validateBrowserPart(resources, `darwin-${arch}`, Boolean(context.packager));
+  if (context.packager && context.electronPlatformName === "linux") await stripLinuxAddon(resources);
+  await validateNativeModules(resources, context.electronPlatformName, arch, Boolean(context.packager));
 
   if (context.electronPlatformName !== "linux") return;
 
-  for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
+  for (const file of LINUX_LEFT_OUT) await rm(path.join(context.appOutDir, file));
+  for (const directory of [context.appOutDir, resources]) {
+    await requireRealDirectory(directory);
+    await chmod(directory, 0o755);
+  }
 }

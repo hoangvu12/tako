@@ -4,29 +4,22 @@
 // Google's installed-app secret is not confidential (Google's OAuth docs), so a release may carry it.
 import { createHash, randomBytes } from "node:crypto";
 
-import { NATIVE_CLIENT_ENVS, NATIVE_CONNECTORS, type NativeConnector } from "../../../packages/shared/native-connectors.ts";
+import { NATIVE_CONNECTORS, type NativeConnector } from "../../../packages/shared/native-connectors.ts";
 
 export interface DeviceClient {
   clientId: string;
   clientSecret?: string;
 }
 
-/** Each native connector's client, or null when this build has none (that sign-in is then off). */
 export type DeviceClients = Record<string, DeviceClient | null>;
 
 /** JSON of the client values, set by scripts/bundle-server.mjs from the release environment; absent from source. */
 declare const TAKO_BUILD_DEVICE_CLIENTS: string | undefined;
 
 function built(): Record<string, string> {
-  try {
-    return typeof TAKO_BUILD_DEVICE_CLIENTS === "string" ? JSON.parse(TAKO_BUILD_DEVICE_CLIENTS) as Record<string, string> : {};
-  } catch {
-    return {};
-  }
+  return typeof TAKO_BUILD_DEVICE_CLIENTS === "string" ? JSON.parse(TAKO_BUILD_DEVICE_CLIENTS) as Record<string, string> : {};
 }
 
-/** The clients this build may use: the environment first, else as the release was built. A connector whose secret env is
- * named needs it too. */
 export function deviceClients(env: NodeJS.ProcessEnv = process.env, baked: Record<string, string> = built(), connectors: readonly NativeConnector[] = NATIVE_CONNECTORS): DeviceClients {
   const value = (name: string | undefined) => (name ? (env[name] ?? baked[name])?.trim() : undefined);
   return Object.fromEntries(connectors.map((one) => {
@@ -36,8 +29,6 @@ export function deviceClients(env: NodeJS.ProcessEnv = process.env, baked: Recor
     return [one.id, ready ? { clientId, ...(clientSecret ? { clientSecret } : {}) } : null];
   }));
 }
-
-export { NATIVE_CLIENT_ENVS };
 
 export interface DeviceCode {
   deviceCode: string;
@@ -50,7 +41,6 @@ export interface DeviceCode {
 export interface DeviceTokens {
   token: string;
   refresh?: string;
-  /** Unix ms, when the token says it expires. */
   expiresAt?: number;
 }
 

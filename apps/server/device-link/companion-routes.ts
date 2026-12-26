@@ -42,18 +42,6 @@ export const BROWSER_ACTION_ROUTE = {
   path: /^\/api\/bots\/[\w-]+\/browser\/action$/,
 } as const;
 
-/** The harness grants it only while a person holds that bot's computer. */
-export const LOCAL_VM_JOIN_ROUTE = {
-  method: "POST",
-  path: /^\/api\/bots\/[\w-]+\/local-computer\/join$/,
-} as const;
-
-/** A still of a bot's Local VM; its lifecycle stays on the host. */
-export const LOCAL_VM_SCREENSHOT_ROUTE = {
-  method: "POST",
-  path: /^\/api\/bots\/[\w-]+\/local-computer\/screenshot$/,
-} as const;
-
 export function isCloudDesktopJoin(method: string, path: string): boolean {
   return method === CLOUD_DESKTOP_JOIN_ROUTE.method && CLOUD_DESKTOP_JOIN_ROUTE.path.test(path);
 }
@@ -65,9 +53,7 @@ export function isMessageFileDownload(method: string, path: string): boolean {
 /** Needs the device's computer-access capability, not just a token. */
 export function isCloudDesktopAccess(method: string, path: string): boolean {
   return isCloudDesktopJoin(method, path)
-    || (method === CLOUD_DESKTOP_CONTROL_ROUTE.method && CLOUD_DESKTOP_CONTROL_ROUTE.path.test(path))
-    || (method === LOCAL_VM_SCREENSHOT_ROUTE.method && LOCAL_VM_SCREENSHOT_ROUTE.path.test(path))
-    || (method === LOCAL_VM_JOIN_ROUTE.method && LOCAL_VM_JOIN_ROUTE.path.test(path));
+    || (method === CLOUD_DESKTOP_CONTROL_ROUTE.method && CLOUD_DESKTOP_CONTROL_ROUTE.path.test(path));
 }
 
 /** Watching and driving are one permission: seeing a logged-in session is
@@ -87,7 +73,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // The harness refuses it while any Claude turn runs. Instance ids may carry
   // dots, so a dots-only segment is refused outright.
   { method: "POST", path: /^\/api\/instances\/(?!\.+\/)[\w.-]+\/claude-update$/ },
-  { method: "GET", path: /^\/api\/team-map$/ },
   // Sidecar-owned: the proxy answers it locally.
   { method: "GET", path: /^\/api\/companion\/endpoints$/ },
 
@@ -137,17 +122,11 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // The harness validates the live catalog and refuses changes mid-turn.
   { method: "PATCH", path: /^\/api\/bots\/[\w-]+\/model$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/avatar\/generate$/ },
-  // The proxy applies a second, per-device capability check.
   CLOUD_DESKTOP_JOIN_ROUTE,
 
   CLOUD_DESKTOP_CONTROL_ROUTE,
-  // Behind a second per-device capability check in the proxy.
   BROWSER_LIVE_ROUTE,
   BROWSER_ACTION_ROUTE,
-  // Behind the computer-access capability, like the cloud desktop.
-  LOCAL_VM_SCREENSHOT_ROUTE,
-  // Behind the same capability, while a person holds the computer.
-  LOCAL_VM_JOIN_ROUTE,
 
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/messages$/ },
   { method: "GET", path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/image$/ },
@@ -177,12 +156,12 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/api\/tts\/prepare$/ },
   { method: "POST", path: /^\/api\/tts\/speak$/ },
 
-  // The phone holds its own WebRTC audio; the Mac creates the session, so the
-  // key never leaves it.
-  { method: "POST", path: /^\/api\/live\/session$/ },
-  { method: "POST", path: /^\/api\/live\/call\/end$/ },
-  { method: "GET", path: /^\/api\/live\/call$/ },
-  { method: "PATCH", path: /^\/api\/live\/settings$/ },
+  { method: "POST", path: /^\/api\/voice\/call\/start$/ },
+  { method: "POST", path: /^\/api\/voice\/call\/end$/ },
+  { method: "GET", path: /^\/api\/voice\/call$/ },
+  { method: "GET", path: /^\/api\/voice\/services$/ },
+  { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/voices$/ },
+  { method: "PATCH", path: /^\/api\/voice\/settings$/ },
 
   // The phone's own apps as bot tools: it registers, long-polls for jobs, leases and answers them.
   { method: "PUT", path: /^\/api\/phones\/self$/ },
@@ -195,7 +174,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // dropped.
   { method: "POST", path: /^\/api\/presence\/active$/ },
 
-  // Webhook management stays denied below.
   { method: "GET", path: /^\/api\/routines$/ },
   { method: "POST", path: /^\/api\/routines$/ },
   { method: "PATCH", path: /^\/api\/routines\/[\w-]+$/ },
@@ -226,9 +204,9 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
 
 /** Sent by the companion itself, never a device: not in ALLOWED, so a phone is
  * refused, and the harness accepts them only with the relay token or from
- * loopback. `device-revoked` ends the Live call an unpaired phone holds. */
+ * loopback. `device-revoked` ends the call an unpaired phone holds. */
 const COMPANION_NOTICES: ReadonlyArray<{ method: string; path: RegExp }> = [
-  { method: "POST", path: /^\/api\/live\/device-revoked$/ },
+  { method: "POST", path: /^\/api\/voice\/device-revoked$/ },
 ];
 
 export function isCompanionNotice(method: string, path: string): boolean {
@@ -243,7 +221,6 @@ const EXPLAINED: ReadonlyArray<{ path: RegExp; error: string }> = [
     error: "Remote access settings are managed on the host computer",
   },
   { path: /^\/api\/config$/, error: "API keys can only be changed on your computer" },
-  { path: /^\/api\/local-computer(\/|$)/, error: "the Local VM is set up on your computer" },
   {
     // Creating one exposes an endpoint to the internet.
     path: /^\/api\/webhooks(\/|$)/,
@@ -276,7 +253,5 @@ export function denyReason({ path, method, authenticated }: RouteRequest): Denia
   const explained = EXPLAINED.find((family) => family.path.test(path));
   if (explained) return { status: 403, error: explained.error };
 
-  // "No route" rather than "not allowed", so a stolen token cannot enumerate
-  // the API.
   return { status: 404, error: `no route: ${method} ${path}` };
 }

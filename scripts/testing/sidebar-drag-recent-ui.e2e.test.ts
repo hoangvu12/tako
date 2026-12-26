@@ -1,6 +1,3 @@
-// Dragging a bot into another section while the sidebar sorts bots by recent activity, in the real
-// sidebar against a disposable fake-engine server, with real pointer input from a headless Chrome. TAKO_SIDEBAR_DRAG_SHOTS=<prefix>
-// also writes <prefix>-lifted.png and <prefix>-dropped.png.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +6,7 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { CHROME_PATH, openHeadlessChrome } from "./headless-chrome.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
+import { sidebarDrag } from "./sidebar-drag.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1" || existsSync(CHROME_PATH);
 if (!enabled) console.info("skipping sidebar recent drag UI e2e: no Chrome at TAKO_CDP_CHROME");
@@ -39,38 +37,23 @@ const shots = process.env.TAKO_SIDEBAR_DRAG_SHOTS;
     await evaluate(`localStorage.setItem("tako.sidebarBotOrder", "recent"); window.dispatchEvent(new Event("tako-sidebar-bot-order"))`);
     await delay(800);
 
-    const centre = async (name: string) => await evaluate(`(() => { const box = document.querySelector('[data-sidebar-bot-row="${ids[name]}"]').getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 }; })()`) as { x: number; y: number };
+    const { centre, mouse, lifted, photograph, dragAndHold } = sidebarDrag(page, ids);
     const sectionOfRow = (name: string) => evaluate(`document.querySelector('[data-sidebar-bot-row="${ids[name]}"]').closest('[data-bot-drop-list]')?.getAttribute('data-bot-drop-list') ?? null`) as Promise<string | null>;
-    const mouse = (type: string, x: number, y: number) => send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
-    const lifted = () => evaluate(`Boolean(document.querySelector('[data-bot-lifted]'))`) as Promise<boolean>;
     const shot = async (suffix: string) => {
       if (!shots) return;
-      const box = await evaluate(`(() => { const box = document.querySelector('aside[data-sidebar]').getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: Math.min(box.height, 520) }; })()`) as { x: number; y: number; width: number; height: number };
-      writeFileSync(`${shots}-${suffix}.png`, await page!.capture(box));
-    };
-    const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, steps = 12) => {
-      await mouse("mousePressed", from.x, from.y);
-      await mouse("mouseMoved", from.x, from.y + Math.sign(to.y - from.y) * 6);
-      await delay(60);
-      for (let step = 1; step <= steps; step++) {
-        await mouse("mouseMoved", from.x + ((to.x - from.x) * step) / steps, from.y + ((to.y - from.y) * step) / steps);
-        await delay(24);
-      }
-      await delay(260);
+      writeFileSync(`${shots}-${suffix}.png`, await photograph());
     };
 
-    // within its own section nothing opens: the list sorts itself
     const bea = await centre("Bea");
-    await drag(bea, { x: bea.x, y: bea.y + 60 });
+    await dragAndHold(bea, { x: bea.x, y: bea.y + 60 });
     expect(await lifted(), "the row lifts").toBe(true);
     expect(await evaluate(`document.querySelector('[data-bot-drop-line]').style.opacity`), "no line in its own section").toBe("0");
     await mouse("mouseReleased", bea.x, bea.y + 60);
     await delay(420);
     expect(await sectionOf("Bea")).toBe("");
 
-    // Atlas, dragged up into Work, joins it and stays there
     const atlas = await centre("Atlas"), dodo = await centre("Dodo");
-    await drag(atlas, dodo);
+    await dragAndHold(atlas, dodo);
     expect(await lifted()).toBe(true);
     expect(await evaluate(`document.querySelector('[data-bot-drop-line]').style.opacity`), "a line where it will land").toBe("1");
     await shot("lifted");

@@ -2,10 +2,16 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const delay = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+const appImages = readdirSync(path.join(root, "release")).filter((name) => name.endsWith(".AppImage"));
+if (appImages.length !== 1) {
+  throw new Error(`[run-linux-package-smoke] expected exactly one AppImage, found ${appImages.length}`);
+}
+const unpacked = path.join(root, "release", "linux-unpacked", "tako");
+const appImage = path.join(root, "release", appImages[0]);
 
 async function cleanupRuntime(directory) {
   for (let attempt = 0; attempt < 20; attempt += 1) {
@@ -13,24 +19,15 @@ async function cleanupRuntime(directory) {
       rmSync(directory, { recursive: true, force: true });
       return;
     } catch {
-      // dbus-run-session can exit just before a portal-owned runtime socket
-      // disappears. Give that bounded teardown a moment before treating a
-      // persistent runtime as a lifecycle failure.
+      // dbus-run-session can exit just before a portal-owned socket in here disappears.
       await delay(100);
     }
   }
   throw new Error(`[run-linux-package-smoke] could not clean released runtime ${directory}`);
 }
-const appImages = readdirSync(path.join(root, "release")).filter((name) => name.endsWith(".AppImage"));
-if (appImages.length !== 1) {
-  throw new Error(`[run-linux-package-smoke] expected exactly one AppImage, found ${appImages.length}`);
-}
-const unpacked = path.join(root, "release", "linux-unpacked", "tako");
-const appImage = path.join(root, "release", appImages[0]);
-const installedDeb = process.env.TAKO_SMOKE_INSTALLED_DEB === "1" ? ["/opt/tako/tako"] : [];
 
 const lanes = [
-  ...[unpacked, appImage, ...installedDeb].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
+  ...[unpacked, appImage].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
   { name: "shuts down on SIGTERM", executable: appImage, env: { TAKO_SMOKE_SIGNAL_SHUTDOWN: "1" } },
   { name: "starts again after SIGKILL", executable: unpacked, env: { TAKO_SMOKE_HARD_DEATH: "1" } },
   { name: "wayland", executable: unpacked, env: { TAKO_SMOKE_WAYLAND: "1" } },

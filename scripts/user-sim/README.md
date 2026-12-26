@@ -47,8 +47,8 @@ needless questions, recall, turns, tool steps, time to first text, turn latency,
 With one model run per scenario, expect a scenario or two to flip between runs on noise alone; use `--repeat 2` or
 more before trusting a single flip.
 
-Run it on the Mac (never on contabo). The gateway key comes from `TAKO_EVAL_KEY` or the mchat `.env`
-(`scripts/memory-eval/sandbox.ts`). A rerun into the same `--out` skips scenarios already in `results.jsonl`.
+Run it on the Mac (never on contabo). The gateway key comes from `TAKO_EVAL_KEY` or the file
+`TAKO_EVAL_ENV_FILE` names (`scripts/memory-eval/sandbox.ts`). A rerun into the same `--out` skips scenarios already in `results.jsonl`.
 `--out` gets `results.jsonl`, `summary.json`, `summary.md` and one transcript per scenario in `transcripts/`.
 A scenario takes 3 to 12 minutes; `--parallel 4` runs the library in about an hour.
 
@@ -102,7 +102,7 @@ Five `cap-*` scenarios replay simple tasks that made people uninstall: a PR's CI
 included), saying which browser the bot uses and using it, uninstalling an app and reading the free disk space, and a
 request sent at night while the AI is at its usage limit that must carry on by itself after the reset. They use:
 
-- `"computer": true`: Works on Auto and the bot's own browser, as a new bot in the app, and this computer's shell (the
+- `"computer": true`: All computers and the bot's own browser, as a new bot in the app, and this computer's shell (the
   server runs as `tako serve` would start it). The bot works on this Mac for real: keep app and file names in seeds
   that exist nowhere on it.
 - `"cli": ["gh"]`: a signed-in `gh` (`gh.mjs`) on the server's PATH over the same app state, logged as app `gh`.

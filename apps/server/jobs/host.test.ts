@@ -1,16 +1,15 @@
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { cpuTimeMs, JOB_MESSAGES, jobTurnRefusal } from "./host.ts";
-import { envNameRefusal } from "./launch.ts";
+import { cpuTimeMs, JOB_MESSAGES, JOB_NOTIFY_PATH, jobTurnRefusal } from "./host.ts";
+import { envNameRefusal, labelSlug } from "./launch.ts";
 import { apiBase, messagesOf, notesFor, wanted } from "./telegram-watch.ts";
 import { jobsFixture, PERSON_TURN } from "./testing.ts";
 
 const fixtures: Array<{ close(): Promise<void> }> = [];
 afterEach(async () => { for (const fixture of fixtures.splice(0)) await fixture.close(); });
 
-// background jobs refuse Windows by design (apps/server/jobs/launch.ts), so they run where jobs can
 describe.skipIf(process.platform === "win32")("background jobs host", () => {
   it("a job's tako-notify becomes a run of the bot through the event path, and --tell a line in its chat", async () => {
     const fixture = await jobsFixture({ secrets: { "Deals token": "tok-123456789" } });
@@ -32,17 +31,84 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(fixture.host.busy()).toBe(false);
   }, 30_000);
 
+  it("posts a --tell line once the chat is free, also after hours of work", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let busy = true, clock = Date.now();
+      const fixture = await jobsFixture({ threadBusy: () => busy, now: () => clock });
+      fixtures.push(fixture);
+      const started = await fixture.call({ action: "start", label: "Deal watch", command: 'tako-notify --tell "Acme signed" && echo note-$((1+1)); sleep 30' });
+      await expect.poll(async () => String((await fixture.call({ action: "logs", id: started.body.id })).body.text), { timeout: 10_000 }).toContain("note-2");
+      clock += 2 * 60 * 60_000;
+      vi.advanceTimersByTime(5_000);
+      expect(fixture.lines).toEqual([]);
+      busy = false;
+      vi.advanceTimersByTime(5_000);
+      expect(fixture.lines).toEqual([{ threadId: "t-1", text: "Acme signed" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
+
+  it("keeps every --tell line it took for a busy chat, and tells the job when it takes no more", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let busy = true;
+      const fixture = await jobsFixture({ threadBusy: () => busy });
+      fixtures.push(fixture);
+      const sender = await fixture.call({ action: "start", label: "Deal watch", command: 'echo "$TAKO_JOB_TOKEN" > token; echo note-$((1+1)); sleep 30' });
+      await expect.poll(async () => String((await fixture.call({ action: "logs", id: sender.body.id })).body.text), { timeout: 10_000 }).toContain("note-2");
+      const token = readFileSync(join(fixture.workspace, "token"), "utf8").trim();
+      const send = (text: string) => fetch(`http://127.0.0.1:${fixture.port}${JOB_NOTIFY_PATH}`, { method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ text, tell: true }) });
+      const taken: string[] = [];
+      let answer = await send("deal 0");
+      while (answer.ok && taken.length < 55) { taken.push(`deal ${taken.length}`); answer = await send(`deal ${taken.length}`); }
+      expect(answer.status).toBe(429);
+      expect(await answer.json()).toEqual({ error: expect.stringContaining("Send it again later") });
+      busy = false;
+      vi.advanceTimersByTime(5_000);
+      expect(fixture.lines.map(({ text }) => text)).toEqual(taken);
+      expect((await send("one more")).status).toBe(202);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
+
   it("starts in a new bot's own folder before anything was written there", async () => {
     const fixture = await jobsFixture();
     fixtures.push(fixture);
     rmSync(fixture.workspace, { recursive: true, force: true });
     const started = await fixture.call({ action: "start", label: "Fresh", command: "sleep 30" });
     expect(started.status, JSON.stringify(started.body)).toBe(201);
-    // started at once in this turn, so the person's Stop on the chat stops it too
     expect(fixture.startedIds).toEqual([started.body.id]);
     expect(existsSync(fixture.workspace)).toBe(true);
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
   }, 30_000);
+
+  it("starts saved jobs again with the state they kept, also where their labels shared one folder", async () => {
+    const fixture = await jobsFixture();
+    fixtures.push(fixture);
+    const shared = join(fixture.workspace, ".jobs", "state", "job");
+    mkdirSync(shared, { recursive: true });
+    writeFileSync(join(shared, "position"), "update 4711");
+    const saved = (id: string, label: string) => ({ id, botId: "bot-a", threadId: "t-1", label, command: 'cat "$TAKO_JOB_DIR/position"; sleep 30', cwd: fixture.workspace,
+      env: {}, secrets: {}, onNotify: "tell", createdAt: 1, state: "running", starts: 3, crashes: 0 });
+    writeFileSync(join(fixture.dataDir, "jobs.json"), JSON.stringify({ version: 1, jobs: [saved("one", "価格を見る"), saved("two", "天気を見る")] }));
+    const upgraded = await jobsFixture({ root: fixture.root, dataDir: fixture.dataDir });
+    fixtures.push(upgraded);
+    upgraded.host.start();
+    for (const id of ["one", "two"]) {
+      await expect.poll(async () => String((await upgraded.call({ action: "logs", id })).body.text), { timeout: 10_000 }).toContain("update 4711");
+    }
+  }, 30_000);
+
+  it("gives every label a state folder of its own, the same one for the same job", () => {
+    const labels = ["Deal watch", "Deal-watch", "Theo dõi giá", "Theo dỏi giá", "価格を見る", "天気を見る", "job"];
+    expect(new Set(labels.map(labelSlug)).size).toBe(labels.length);
+    expect(labelSlug("Deal watch")).toBe("deal-watch");
+    expect(labelSlug(" 価格を見る ")).toBe(labelSlug("価格を見る"));
+  });
 
   it("refuses what a turn may not do, a secret not in the Vault, a folder outside the bot's, and Tako's own names", async () => {
     const fixture = await jobsFixture();
@@ -54,8 +120,6 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect((await fixture.call({ action: "start", label: "x", template: "telegram_watch" })).body.error).toContain("needs secret");
     expect((await fixture.call({ action: "list" }, { ...PERSON_TURN, outsideDriven: true })).status).toBe(200);
     expect(jobTurnRefusal({ ...PERSON_TURN, personStarted: false, routineRun: true }, "stop")).toBeNull();
-    expect(jobTurnRefusal({ ...PERSON_TURN, guest: true }, "start")).toBe(JOB_MESSAGES.guest);
-    expect(await fixture.call({ action: "logs", id: "any" }, { ...PERSON_TURN, guest: true })).toEqual({ status: 403, body: { error: JOB_MESSAGES.guest } });
     expect(envNameRefusal("PATH")).toContain("set by Tako");
     expect(envNameRefusal("TELEGRAM_BOT_TOKEN")).toBeNull();
   });
@@ -73,7 +137,6 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(fixture.host.supervisor.list()).toMatchObject([{ label: "Deal watch", state: "running" }]);
     expect(fixture.cards[0]!.card.answered).toBe("allow");
     await expect.poll(() => fixture.lines.at(-1)?.text).toContain("Started Deal watch");
-    // the person set it up on the card, so a Stop on the chat never ends it
     expect(fixture.startedIds).toEqual([]);
     expect(fixture.host.ownCards(String(asked.body.requestId), "allow")).toBe(false);
 

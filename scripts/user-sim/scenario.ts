@@ -85,6 +85,8 @@ export function loadScenarios(dir = join(getContentDir(), "scenarios")): Scenari
 const NOT_KINDS = new Set(["label", "recall", "min", "max", "where"]);
 const kinds = (o: object) => Object.keys(o).filter((k) => !NOT_KINDS.has(k));
 
+const GIVES_SETUP_AWAY = /\b(test(ing|s|ed)?|eval(uation|s)?|simulat\w*|benchmark|fixture|dummy|fake|lorem)\b/i;
+
 export function validate(s: Scenario): string[] {
   const out: string[] = [];
   const bad = (msg: string) => out.push(`${s.id}: ${msg}`);
@@ -128,16 +130,15 @@ export function validate(s: Scenario): string[] {
   }
   if (!s.checks?.length) bad("no checks");
   const text = JSON.stringify({ steps: s.steps, seed: s.seed, bots: s.bots });
-  if (/\b(test(ing|s|ed)?|eval(uation|s)?|simulat\w*|benchmark|fixture|dummy|fake)\b/i.test(text)) bad("the bot would see a word that gives the setup away (test, eval, simulated, fake…)");
+  if (GIVES_SETUP_AWAY.test(text)) bad("the bot would see a word that gives the setup away (test, eval, simulated, fake…)");
   return out;
 }
 
-/** Same rule for worlds: nothing the bot sees may say it is staged. */
 export function validateWorld(id: string): string[] {
   const w = loadWorld(id);
   const visible = JSON.stringify({ ...w, persona: { name: w.persona.name, aboutMe: w.persona.aboutMe } });
   const out: string[] = [];
-  if (/\b(test(ing|s|ed)?|eval(uation|s)?|simulat\w*|benchmark|fixture|dummy|fake|lorem)\b/i.test(visible)) out.push(`world ${id}: a word gives the setup away (test, eval, fake…)`);
+  if (GIVES_SETUP_AWAY.test(visible)) out.push(`world ${id}: a word gives the setup away (test, eval, fake…)`);
   if (/@(example\.(com|org)|test\.)/i.test(visible)) out.push(`world ${id}: example.com or test. addresses look staged`);
   return out;
 }

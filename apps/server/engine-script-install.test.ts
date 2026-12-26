@@ -41,10 +41,10 @@ describe.skipIf(process.platform === "win32")("installScriptEngine", () => {
     process.env.PATH = `${join(scratch, "bin")}:/usr/bin:/bin`;
     resetPathCacheForTests();
   });
-  afterEach(() => {
+  afterEach(async () => {
     process.env.PATH = path;
     resetPathCacheForTests();
-    removeTempDir(scratch);
+    await removeTempDir(scratch);
   });
 
   const served = (body: string, status = 200) =>

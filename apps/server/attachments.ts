@@ -39,7 +39,6 @@ function formatStoreLimit(bytes: number): string {
   return mb >= 1 ? `${mb} MB` : `${bytes} bytes`;
 }
 
-/** Cleanup removes only our stale partial files, never a committed attachment a transcript may reference. */
 export const ATTACHMENT_PARTIAL_MAX_AGE_MS = 60 * 60 * 1000;
 
 const PARTIAL_NAME = /^\.tako-upload-[0-9a-f-]+-[0-9a-f-]+\.partial$/i;
@@ -49,9 +48,7 @@ const uploadLocks = new Map<string, Promise<void>>();
 let reservedAttachmentBytes = 0;
 const STREAM_RESERVATION_INCREMENT_BYTES = 1024 * 1024;
 
-/** Cached quota usage (null: rescan needed); single-process state, since one server owns a data dir. */
 let committedAttachmentBytes: number | null = null;
-// An async link may finish after a scan already counted its file; the version keeps it from counting twice.
 let attachmentAccountingVersion = 0;
 
 function invalidateAttachmentAccounting(): void {
@@ -59,7 +56,6 @@ function invalidateAttachmentAccounting(): void {
   attachmentAccountingVersion += 1;
 }
 
-/** The claimed mime picks the extension; an upload's bytes are checked against it at the route (imageMimeOf). */
 const IMAGE_MIMES: Record<string, string> = {
   "image/png": ".png",
   "image/jpeg": ".jpg",
@@ -78,7 +74,6 @@ export const SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 export const SCRIPT_MAX_BYTES = 1024 * 1024;
 
-/** A file name whose extension is a script's, lowercased, or null. */
 export function scriptExtensionOf(name: string): string | null {
   const dot = name.lastIndexOf(".");
   const extension = dot > 0 ? name.slice(dot).toLowerCase() : "";
@@ -139,7 +134,6 @@ export function isHeifHead(bytes: Buffer): boolean {
   return bytes.length >= 12 && bytes.toString("latin1", 4, 8) === "ftyp" && /^(?:heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1|avif)$/.test(bytes.toString("latin1", 8, 12));
 }
 
-/** The image type the bytes themselves say they are, by their magic bytes; null: not an image we take. */
 export function imageMimeOf(bytes: Buffer): string | null {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes.toString("latin1", 1, 8) === "PNG\r\n\x1a\n") return "image/png";
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
@@ -173,7 +167,6 @@ function scanAttachmentUsageAndCleanup(now = Date.now()): { bytes: number; remov
   for (const entry of readdirSync(ATTACHMENTS_DIR, { withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const path = join(ATTACHMENTS_DIR, entry.name);
-    // A live partial is counted by its reservation; a crashed process's orphan counts until this scan removes it.
     if (PARTIAL_NAME.test(entry.name) && activePartials.has(path)) continue;
     try {
       const stat = statSync(path);
@@ -189,7 +182,6 @@ function scanAttachmentUsageAndCleanup(now = Date.now()): { bytes: number; remov
   return { bytes, removed };
 }
 
-/** Reservations must use this rather than trust a cold cache. */
 function committedBytes(): number {
   if (committedAttachmentBytes === null) {
     committedAttachmentBytes = scanAttachmentUsageAndCleanup().bytes;
@@ -198,7 +190,6 @@ function committedBytes(): number {
   return committedAttachmentBytes;
 }
 
-/** Never for idempotent retries, which reuse bytes already counted; after an accounting change the next reservation rescans. */
 function addCommittedBytes(delta: number, version = attachmentAccountingVersion): void {
   if (version !== attachmentAccountingVersion || committedAttachmentBytes === null) {
     invalidateAttachmentAccounting();
@@ -214,7 +205,6 @@ export function cleanupStaleAttachmentPartials(now = Date.now()): number {
   return removed;
 }
 
-/** Every removal of a file saveImage/saveFile created must come through here, or the cache overcounts and rejects uploads. */
 export function deleteAttachment(path: string): void {
   try {
     const size = committedAttachmentBytes !== null ? statSync(path).size : 0;
@@ -225,14 +215,11 @@ export function deleteAttachment(path: string): void {
   } catch {}
 }
 
-/** Settings → General: what the store holds against its ceiling, rescanned so files removed outside the app count. */
 export function attachmentStorageUsage(): { usedBytes: number; maxBytes: number } {
   invalidateAttachmentAccounting();
   return { usedBytes: committedBytes(), maxBytes: ATTACHMENTS_MAX_BYTES };
 }
 
-/** What a Settings clear leaves, as stored names: pictures given by their /api/attachments/ url (bot and profile
- * pictures), and files given by their path or bare name (the banner, routines' files). */
 export function keptAttachmentNames(urls: ReadonlyArray<string | null | undefined>, paths: ReadonlyArray<string | undefined>): Set<string> {
   const kept = new Set<string>();
   for (const url of urls) if (url?.startsWith("/api/attachments/")) kept.add(url.slice("/api/attachments/".length));
@@ -243,11 +230,8 @@ export function keptAttachmentNames(urls: ReadonlyArray<string | null | undefine
   return kept;
 }
 
-/** A file this new may still be on its way into a message or a turn, so a clear leaves it. */
 export const ATTACHMENT_CLEAR_MIN_AGE_MS = 10 * 60 * 1000;
 
-/** The person's Clear in Settings: every stored file older than a few minutes goes, except the ones `kept` holds
- * (pictures, routine files). A message that showed a removed file shows it missing. */
 export function clearAttachments(kept: ReadonlySet<string>, now = Date.now()): { removed: number; freedBytes: number; failed: number } {
   ensureAttachmentsDir();
   let removed = 0;
@@ -275,7 +259,6 @@ export function __resetAttachmentAccountingForTests(): void {
   invalidateAttachmentAccounting();
 }
 
-/** Holding the upload id's lock, any inactive partial with its prefix is a crashed attempt and can go now. */
 function cleanupAttachmentPartialsForUpload(uploadId: string): void {
   ensureAttachmentsDir();
   const prefix = `.tako-upload-${uploadId}-`;
@@ -306,7 +289,6 @@ class AttachmentReservation {
   private reserveAtLeast(required: number, preferred: number): void {
     let available = ATTACHMENTS_MAX_BYTES - committedBytes() - reservedAttachmentBytes;
     if (available < required) {
-      // People free space by deleting attachments outside the app, which the cache never sees.
       invalidateAttachmentAccounting();
       available = ATTACHMENTS_MAX_BYTES - committedBytes() - reservedAttachmentBytes;
     }
@@ -357,7 +339,6 @@ async function withUploadLock<T>(uploadId: string | undefined, operation: () => 
   }
 }
 
-/** saveFile/saveImage only ever write `${uuid}${extension}` with one of these extensions. */
 const KNOWN_ATTACHMENT_EXTENSIONS = Array.from(
   new Set([...Object.values(IMAGE_MIMES), ...Object.values(FILE_MIMES)]),
 );
@@ -419,7 +400,7 @@ export function sanitizeSharedFileName(name: string, mime: string): string {
   const extension = extensionForFileMime(mime);
   if (!extension) throw statusError(400, "content-type must be a supported document or audio type");
 
-  const normalized = name.normalize("NFKC").trim();
+  const normalized = name.normalize("NFC").trim();
   if (!normalized) throw statusError(400, "name is required");
   if (normalized.length > 512) throw statusError(400, "name is too long");
   if (/[\\/]/.test(normalized) || /%(?:00|2f|5c)/i.test(normalized)) {
@@ -427,8 +408,6 @@ export function sanitizeSharedFileName(name: string, mime: string): string {
   }
 
   const dot = normalized.lastIndexOf(".");
-  // plain text keeps the name it came with ("page.html" stays readable as "page.html.txt", "Dockerfile" stays
-  // "Dockerfile"); the stored file and its download are text/plain whatever the name says
   const ownExtension = dot > 0 ? normalized.slice(dot).toLowerCase() : "";
   const plain = extension === ".txt" && ownExtension !== ".txt" && !scriptExtensionOf(normalized);
   const withoutExtension = dot > 0 && !plain ? normalized.slice(0, dot) : normalized;
@@ -448,7 +427,6 @@ export function sanitizeSharedFileName(name: string, mime: string): string {
   return `${boundedStem}${script ?? extension}`;
 }
 
-/** Never buffers the request; a failed, empty or oversized upload leaves no partial file. */
 export async function saveFile(
   chunks: AsyncIterable<Uint8Array>,
   originalName: string,
@@ -559,16 +537,12 @@ export async function saveFile(
       throw error;
     } finally {
       activePartials.delete(partialPath);
-      // Rescan after releasing a leftover partial, so a retry cannot subtract bytes never counted.
       if (partialCleanupFailed) invalidateAttachmentAccounting();
       reservation.release();
     }
   });
 }
 
-/** An attachment another computer's chats name, kept under that name: counted against the store's limit like any
- * upload (507 when it is full), written under a partial name cleanup knows, never over a file already here, and never
- * leaving a partial file behind. `stored`: false when the same file was here already. */
 export async function saveNamedAttachment(name: string, chunks: AsyncIterable<Uint8Array>, expectedBytes?: number): Promise<{ stored: boolean }> {
   if (expectedBytes !== undefined && expectedBytes > FILE_MAX_BYTES) throw statusError(413, `attachments are limited to ${FILE_MAX_BYTES} bytes`);
   ensureAttachmentsDir();
@@ -717,8 +691,6 @@ export function saveAudio(bytes: Buffer, mime: string): SavedAttachment {
   }
 }
 
-/** A zip whose file list cannot be read, or a PDF without the header every reader looks for, is removed and refused
- * (422) at upload, so the composer says it wasn't attached instead of only the bot learning it can't be opened. */
 export async function refuseDamagedDocument(saved: SavedFile): Promise<void> {
   const extension = extname(saved.path).toLowerCase();
   if (extension !== ".zip" && extension !== ".pdf") return;
@@ -730,7 +702,6 @@ export async function refuseDamagedDocument(saved: SavedFile): Promise<void> {
     try {
       const head = Buffer.alloc(1024);
       const { bytesRead } = await handle.read(head, 0, head.byteLength, 0);
-      // the same test pdf-text.ts makes before it reads one
       damaged = !head.subarray(0, bytesRead).includes(Buffer.from("%PDF-"));
     } finally {
       await handle.close();
@@ -741,9 +712,6 @@ export async function refuseDamagedDocument(saved: SavedFile): Promise<void> {
   throw statusError(422, `${extension === ".zip" ? "the zip" : "the PDF"} is damaged`);
 }
 
-/** Takes the per-id lock, so an image and a document with one caller-supplied UUID cannot commit with different extensions. */
-/** An iPhone (HEIC/HEIF) photo as the JPEG picture an engine and the chat can show, or null when it is not one or no
- * converter on this machine reads it (apps/server/attached-media.ts). The original upload stays as it was. */
 export async function heifUploadAsPicture(saved: SavedFile): Promise<SavedFile | null> {
   if (!/\.(?:heic|heif)$/i.test(saved.path)) return null;
   const { heifAsJpeg } = await import("./attached-media.ts");

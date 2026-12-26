@@ -5,12 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const f = vi.hoisted(() => ({
   open: false,
-  closed: null as null | { at: number; tabs: Array<{ title: string; url: string; image: string | null }> },
   sent: [] as unknown[],
   dispatched: [] as unknown[],
   closes: [] as Array<[string, string | undefined]>,
-  signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "vm" | "local"; requestId: number; consumed: boolean },
-  computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "vm" | "local" } | null }>,
+  signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "local"; requestId: number; consumed: boolean },
+  computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "local" } | null }>,
   takes: 0,
   focusCalls: 0,
   surface: null as null | {
@@ -35,11 +34,11 @@ vi.mock("@/state/store", () => ({
 vi.mock("../Avatar", () => ({ BotAvatar: () => null }));
 vi.mock("@/lib/local-browser", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/local-browser")>(),
-  useLocalBrowser: () => ({ open: f.open, closed: f.closed, known: true }),
+  useLocalBrowser: () => ({ open: f.open, known: true }),
   closeLocalBrowser: async (botId: string, threadId: string | undefined) => { f.closes.push([botId, threadId]); return true; },
 }));
 vi.mock("../browser/StreamSurface", async () => {
-  const { useEffect, useImperativeHandle } = await import("react");
+  const { createElement, useEffect, useImperativeHandle } = await import("react");
   return {
     StreamSurface: (props: {
       ref?: unknown;
@@ -58,14 +57,15 @@ vi.mock("../browser/StreamSurface", async () => {
           stop: () => {},
           transport: { send, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take: async () => { f.takes++; return { waited: false }; }, release: async () => {} },
         });
-        props.onControl?.({ canOperate: true, controller: "unclaimed", generation: 1, dialog: null });
+        props.onControl?.({ controller: "unclaimed", dialog: null });
         props.onConnectedChange(true);
       }, []);
       f.surface = { onMessage: props.onMessage, onFirstFrame: props.onFirstFrame, onControl: props.onControl, quietNotice: props.quietNotice };
-      return null;
+      return createElement("canvas");
     },
   };
 });
+import { t } from "@/lib/i18n";
 import { LocalBrowserSection } from "./LocalBrowser";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -79,7 +79,7 @@ const TABS = [
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
-  f.open = true; f.closed = null; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
+  f.open = true; f.sent = []; f.dispatched = []; f.closes = []; f.signInFocus = null; f.computerControl = {}; f.takes = 0; f.focusCalls = 0; f.surface = null;
   delete document.documentElement.dataset.mobileApp;
   host = document.createElement("div");
   document.body.append(host);
@@ -123,7 +123,6 @@ describe("the compact browser in the Computer tab", () => {
 
     await click('[data-local-browser-tab="b"]');
     expect(f.sent.at(-1)).toEqual({ type: "tabSelect", tabId: "b" });
-    // chosen at once, before the browser answers
     expect(q('[data-local-browser-tab="b"]')!.getAttribute("aria-selected")).toBe("true");
 
     await click('[data-local-browser-tab-close="c"]');
@@ -160,7 +159,6 @@ describe("the compact browser in the Computer tab", () => {
   });
 
   it("never navigates the bot's own browser, revealed, shown again or between tabs", async () => {
-    // the bot's browser revealed as its turn starts: a blank tab is the one it is about to load
     await render();
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "", url: "about:blank", active: true }] });
     await message({ type: "tabs", tabs: [{ tabId: "t1", title: "X", url: "https://x.com/home", active: true }] });
@@ -195,6 +193,23 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser-surface]")!.className).not.toContain("opacity-0");
   });
 
+  it("says that it connects until its first frame, and keeps a picture for the next time only from then on", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/jpeg;base64,PAGE");
+    const chat = { threadId: "kept-picture" };
+    const page = () => q("[data-local-browser-page]")!.textContent;
+    const kept = () => q("[data-local-browser-kept]")?.getAttribute("src");
+    const reopen = async () => { await act(async () => { root.render(null); }); await render(chat); };
+    await render(chat);
+    expect(page()).toBe("Connecting…");
+    await reopen();
+    expect([page(), kept()]).toEqual(["Connecting…", undefined]);
+    await act(async () => { f.surface!.onFirstFrame(); });
+    expect(page()).toBe("");
+    await reopen();
+    expect([page(), kept()]).toEqual(["", "data:image/jpeg;base64,PAGE"]);
+    vi.restoreAllMocks();
+  });
+
   it("shows the front tab's address, reloads, and goes to a typed address on Enter", async () => {
     await render();
     await message({ type: "tabs", tabs: TABS });
@@ -210,6 +225,19 @@ describe("the compact browser in the Computer tab", () => {
     });
     await act(async () => { q<HTMLFormElement>("[data-local-browser-toolbar]")!.requestSubmit(); });
     expect(f.sent.at(-1)).toEqual({ type: "navigate", url: "https://example.com/" });
+  });
+
+  it("says once what is wrong with a typed address, not that the browser couldn't close", async () => {
+    await render();
+    await message({ type: "tabs", tabs: TABS });
+    const field = q<HTMLInputElement>("[data-local-browser-address]")!;
+    await act(async () => { field.focus(); });
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "file:///etc/hosts");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => { q<HTMLFormElement>("[data-local-browser-toolbar]")!.requestSubmit(); });
+    expect([...host.querySelectorAll("[role=alert]")].map((one) => one.textContent)).toEqual([t("browser.panel.enterAddress")]);
   });
 
   it("says the bot is browsing only while its turn acts in the browser, else that the browser is open", async () => {
@@ -240,15 +268,6 @@ describe("the compact browser in the Computer tab", () => {
     expect(q("[data-local-browser=live]")).toBeNull();
     expect(q("[data-local-browser-action=start]")!.textContent).toBe("Start browser");
     expect(q("[data-local-browser-tab]"), "no tabs once it is closed").toBeNull();
-  });
-
-  it("shows only the pill while closed, never the tabs it closed with, however recent", async () => {
-    f.open = false;
-    f.closed = { at: Date.now() - 60_000, tabs: [{ title: "Lisbon to Sintra", url: "https://www.cp.pt/en/tickets", image: "/screen.jpg" }] };
-    await render();
-    expect(q("[data-local-browser=closed]")!.textContent).toBe("Start browser");
-    for (const gone of ["[data-local-browser-closed-tab]", "[data-local-browser-recent]", "[data-local-browser-tab]", "[data-local-browser=last-screen]"]) expect(q(gone), gone).toBeNull();
-    expect(host.textContent).not.toContain("Lisbon to Sintra");
   });
 
   it("starts the browser from the pill", async () => {

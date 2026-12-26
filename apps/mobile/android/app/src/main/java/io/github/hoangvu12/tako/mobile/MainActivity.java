@@ -14,11 +14,13 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(CameraPermissionPlugin.class);
         registerPlugin(SpeechRecognizerPlugin.class);
         registerPlugin(DeviceVoicePlugin.class);
         registerPlugin(PushSetupPlugin.class);
         registerPlugin(HapticsPlugin.class);
         registerPlugin(InsetsPlugin.class);
+        registerPlugin(ScreenAwakePlugin.class);
         registerPlugin(ShortcutsPlugin.class);
         registerPlugin(SseStreamPlugin.class);
         registerPlugin(NotificationsPlugin.class);

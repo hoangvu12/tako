@@ -19,11 +19,6 @@ const clip = (text: string, max: number) => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
 
-/** Worth a model call: there is something of the person's to ground it in. */
-export function greetingHasHistory(facts: GreetingFacts): boolean {
-  return Boolean(facts.notes.trim());
-}
-
 export function greetingPrompt(facts: GreetingFacts): string {
   const spoken = languageName(facts.language);
   const notes = clip(facts.notes, NOTES_MAX);
@@ -62,7 +57,7 @@ export async function writeGreeting(input: {
   log?(line: string): void;
 }): Promise<"written" | "fallback" | "skipped"> {
   let text: string | null = null;
-  if (input.facts && input.generate && greetingHasHistory(input.facts)) {
+  if (input.facts && input.generate && input.facts.notes.trim()) {
     const wait = input.waitMs ?? GREETING_WAIT_MS;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;

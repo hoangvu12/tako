@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// A refused turn another AI takes over, frame by frame: the failed card and limit banner are never painted in between.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -40,11 +39,9 @@ it("never paints the failed card or the limit banner while a backup takes the re
   const watch = observer();
   watch.observe(host, { subtree: true, childList: true });
   show({ busy: true, failed: false, limited: false });
-  // Claude refused: the turn ends with its failure and Claude's limit, the backup not started yet
   show({ busy: false, failed: true, limited: true });
   vi.advanceTimersByTime(400);
   show({ busy: false, failed: true, limited: true });
-  // the backup's turn starts, then answers
   show({ busy: true, failed: false, limited: false });
   show({ busy: false, failed: false, limited: false });
   vi.advanceTimersByTime(RESCUE_GRACE_MS * 2);

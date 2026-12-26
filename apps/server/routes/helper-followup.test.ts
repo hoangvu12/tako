@@ -1,5 +1,3 @@
-// POST /api/bots/:id/helper-followup: Tako's follow-up after its first look around, written once under its intro as
-// a real bot message, by Tako's own person only.
 import { readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";

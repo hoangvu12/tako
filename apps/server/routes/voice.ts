@@ -1,6 +1,3 @@
-// Voice input's optional clean-up: a quick model on one of the person's AI connections tidies dictated words (punctuation,
-// capitals, filler words, obvious formatting) and keeps their language and meaning. Speech itself never reaches the
-// server: it is heard on the person's device. Scope is keyed by path in apps/server/request-auth.ts.
 import type { ProviderInstance } from "../contracts.ts";
 import { fastModelFor } from "../turn-route.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -47,7 +44,7 @@ export function cleanedText(answer: string): string {
 
 type CleanupEngine = { instance: VoiceCleanInstance; model?: string };
 
-export function pickCleanupEngine(deps: VoiceRouteDeps, asked: { instanceId?: string; model?: string }): CleanupEngine | null {
+function pickCleanupEngine(deps: VoiceRouteDeps, asked: { instanceId?: string; model?: string }): CleanupEngine | null {
   const usable = (id: string | undefined) => {
     const instance = id ? deps.instance(id) : null;
     return instance && instance.enabled && typeof instance.generateText === "function" ? instance : null;

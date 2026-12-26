@@ -82,7 +82,7 @@ it("bounds startup reads and cancels pending snapshots when the workspace page l
   const signals: AbortSignal[] = [];
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", vi.fn(async (path: string, init?: RequestInit) => {
-    if (path === "/api/live/call" || path.startsWith("/api/boot?")) return json({});
+    if (path === "/api/voice/call" || path.startsWith("/api/boot?")) return json({});
     signals.push(init!.signal!);
     return new Promise<Response>((_resolve, reject) => {
       init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason), { once: true });
@@ -110,15 +110,15 @@ const bootReply = (parts: object = {}) => json({
   ...parts,
 });
 
-async function mount(request: (path: string) => Promise<Response>) {
+async function mount(request: (path: string) => Promise<Response>, page: Pick<typeof import("./store"), "StoreProvider" | "useStore"> = { StoreProvider, useStore }) {
   const fetchMock = vi.fn(async (path: string, _init?: RequestInit) => request(path));
   vi.stubGlobal("EventSource", FixtureEventSource);
   vi.stubGlobal("fetch", fetchMock);
   const app = { state: undefined as unknown as AppState, paths: () => fetchMock.mock.calls.map(([path]) => path) };
-  function Probe() { app.state = useStore().state; return null; }
+  function Probe() { app.state = page.useStore().state; return null; }
   return { app, render: () => act(async () => {
     root = createRoot(document.createElement("div"));
-    root.render(createElement(StoreProvider, null, createElement(Probe)));
+    root.render(createElement(page.StoreProvider, null, createElement(Probe)));
   }) };
 }
 
@@ -147,30 +147,9 @@ it("phone: the store asks for the boot read at mount, before the stream, and mak
   expect(FixtureEventSource.opened.map((stream) => stream.url)).toEqual([expect.stringContaining("since=boot-7")]);
 });
 
-it("an older server without the boot read: the chat snapshot, then each side read alone, syncing until they land", async () => {
-  let finishConfig!: (response: Response) => void;
-  const { app, render } = await mount(async (path) => {
-    if (path.startsWith("/api/boot?")) return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
-    if (path.startsWith("/api/bots?")) return json({ bots: [bot], loadedThreads: [bot.threadId], cursor: "snapshot-3" });
-    if (path === "/api/config") return new Promise<Response>((done) => { finishConfig = done; });
-    if (path === "/api/instances") return json({ instances: [] });
-    if (path.startsWith("/api/routines?")) return json({ routines: [], runs: [] });
-    if (path === "/api/webhooks") return json({ webhooks: [] });
-    return json({});
-  });
-  await render();
-  await vi.waitFor(() => expect(app.state.hydrated).toBe(true));
-  expect(app.paths().filter((path) => PERIPHERAL_READS.test(path)).map((path) => path.split("?")[0]))
-    .toEqual(["/api/bots", "/api/instances", "/api/config", "/api/routines", "/api/notifications", "/api/webhooks"]);
-  expect(FixtureEventSource.opened.map((stream) => stream.url)).toEqual([expect.stringContaining("since=snapshot-3")]);
-  expect(backgroundSyncing(app.state)).toBe(true);
-  await act(async () => finishConfig(json({ profile: { name: "Late profile", email: "fixture@example.test" } })));
-  await vi.waitFor(() => expect(backgroundSyncing(app.state)).toBe(false));
-  expect(app.state.config?.profile?.name).toBe("Late profile");
-});
-
-// last in this file: the admin-scope refusal is remembered for the rest of the page's life
 it("a refused boot part is handled as its own read's refusal: engines stop asking, settings are asked for again", async () => {
+  vi.resetModules();
+  const freshPage = await import("./store");
   const { app, render } = await mount(async (path) => {
     if (path.startsWith("/api/boot?")) return bootReply({
       instances: { refused: 403, error: "forbidden: this session lacks the admin scope" },
@@ -178,7 +157,7 @@ it("a refused boot part is handled as its own read's refusal: engines stop askin
     });
     if (path === "/api/config") return json({ profile: { name: "Retried profile", email: "fixture@example.test" } });
     return json({});
-  });
+  }, freshPage);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await render();
   await vi.waitFor(() => expect(app.state.hydrated).toBe(true));

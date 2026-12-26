@@ -4,16 +4,11 @@ import { NOTICE_MOTION } from "./ComposerNoticeSlot";
 
 export type CardSlotChange = "appear" | "leave";
 
-/** One change of the slot: the slot's height keyframes (none: it takes its natural height at once) and the card's fade. */
 export interface CardSlotPlan {
   height: { from: number; to: number; ms: number; easing: string } | null;
   fade: { from: number; to: number; ms: number; delay: number; easing: string };
 }
 
-/** How the card in the transcript comes and goes. Coming: the slot opens on the collapse curve, then the card fades in.
- * Going: the card fades where it is while the slot collapses under it, as the notice above the composer leaves. A change
- * that interrupts another starts from the height the slot is drawn at. Reduced motion keeps the fades and moves nothing:
- * the space opens at once before a fade in, and holds through a fade out. */
 export function cardSlotPlan(change: CardSlotChange, from: number, to: number, reduced: boolean): CardSlotPlan {
   const { fadeOutMs, collapseMs, collapseEase, ease } = NOTICE_MOTION;
   if (change === "appear") {
@@ -31,14 +26,9 @@ export function cardSlotPlan(change: CardSlotChange, from: number, to: number, r
   };
 }
 
-const canAnimate = (node: Element) => typeof (node as HTMLElement).animate === "function";
 
-// the column's 16px gap above the slot moves inside it, so an empty slot takes no room and the gap opens and closes
-// with the card
 const CARD_ROW = "pt-4 [&>[data-failed-reply]]:mb-0 [&>[data-failed-reply]]:px-0";
 
-/** A card at the end of the transcript (one root element, or nothing). A card that leaves is kept, out of React's tree,
- * until its exit has played; a card there when the slot mounts (a chat opened) just shows. */
 export function TranscriptCardSlot({ children }: { children: ReactNode }) {
   const outer = useRef<HTMLDivElement | null>(null);
   const inner = useRef<HTMLDivElement | null>(null);
@@ -62,7 +52,6 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     running.current = [];
     sizing.current = null;
     layer.replaceChildren();
-    if (!canAnimate(box)) return;
     const reduced = reducedMotion();
     const settle = (anim: Animation) => {
       running.current.push(anim);
@@ -73,11 +62,11 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     };
     let target: HTMLElement;
     let plan: CardSlotPlan;
-    if (card instanceof HTMLElement && canAnimate(card)) {
+    if (card instanceof HTMLElement) {
       shownHeight.current = rows.offsetHeight;
       plan = cardSlotPlan("appear", drawn, shownHeight.current, reduced);
       target = card;
-    } else if (!card && was instanceof HTMLElement && canAnimate(was)) {
+    } else if (!card && was instanceof HTMLElement) {
       plan = cardSlotPlan("leave", drawn, 0, reduced);
       was.setAttribute("aria-hidden", "true");
       was.style.pointerEvents = "none";
@@ -86,7 +75,7 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     } else return;
     box.style.overflow = "hidden";
     if (plan.height) {
-      const height = box.animate([{ height: `${plan.height.from}px` }, { height: `${plan.height.to}px` }], { duration: plan.height.ms, easing: plan.height.easing });
+      const height = box.animate([{ height: `${plan.height.from}px` }, { height: `${plan.height.to}px` }], { duration: plan.height.ms, easing: plan.height.easing, fill: "backwards" });
       sizing.current = height;
       height.addEventListener("finish", () => { if (sizing.current === height) sizing.current = null; });
       settle(height);
@@ -108,10 +97,10 @@ export function TranscriptCardSlot({ children }: { children: ReactNode }) {
     shownHeight.current = rows.offsetHeight;
     const observer = new MutationObserver(() => sync.current());
     observer.observe(rows, { childList: true });
-    const resized = typeof ResizeObserver === "function" ? new ResizeObserver(() => { shownHeight.current = rows.offsetHeight; }) : null;
-    resized?.observe(rows);
+    const resized = new ResizeObserver(() => { shownHeight.current = rows.offsetHeight; });
+    resized.observe(rows);
     const all = running;
-    return () => { observer.disconnect(); resized?.disconnect(); for (const anim of all.current) anim.cancel(); };
+    return () => { observer.disconnect(); resized.disconnect(); for (const anim of all.current) anim.cancel(); };
   }, []);
 
   return (

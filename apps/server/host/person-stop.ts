@@ -7,27 +7,18 @@ import type { UsageTrigger } from "../usage-ledger.ts";
 
 export interface PersonStopDeps {
   store: Pick<Store, "appendMessage" | "bot" | "botByThread" | "taskByThread" | "tasks">;
-  routines(): Pick<RoutineManager, "activeBotRunForBot" | "cancelRun"> | null;
+  routines(): Pick<RoutineManager, "activeBotRunInThread" | "cancelRun"> | null;
   handoffs(): Pick<Handoffs, "stoppedByPerson">;
   interruptDirectThread(botId: string, threadId: string): Promise<void>;
   clearUnattended(threadId: string): void;
-  /** Remembers that the person stopped the turn running in this thread, so it ends as their stop; `said`: the
-   * streaming reply's words their app showed, where the kept words end. */
   markStopped(threadId: string, said?: string): void;
   stopRunningJob(threadId: string): boolean;
-  /** Ends a goal running in this one-on-one chat, so the interrupted turn is its last. */
   stopGoal(threadId: string): void;
-  /** Frees the thread within the Stop grace even if its engine never confirms the stop (turn-watchdog.ts stopRequested). */
   stopGrace?(threadId: string): void;
-  /** A turn runs, or teammates are at work, for this thread. */
   working(botId: string, threadId: string): boolean;
-  /** The bot waits for the person's answer here: a parked question or an open card. */
   asking(threadId: string): boolean;
   language(threadId: string): string | undefined;
-  /** Ends a turn's wait for its AI's limit to reset; true when one waited here. */
   cancelHeld?(threadId: string): boolean;
-  /** Stops what this request started that runs beside it: threads it opened on itself and background jobs it started
-   * without a card. Hand-offs to teammates end through `handoffs`; automations set up earlier are never touched. */
   stopWorkers?(botId: string, threadId: string): Promise<void>;
 }
 
@@ -37,11 +28,8 @@ export interface TypedStop {
   text: string;
   trigger: UsageTrigger;
   personPresent: boolean;
-  /** A message an app sent on the person's behalf is never a stop. */
   fromApp: boolean;
-  /** This thread's turn is running now. */
   busy: boolean;
-  /** The rest of the person's message row, as the busy branch would have recorded it. */
   row: Pick<Message, "replyToId" | "sendId" | "sender" | "via" | "callId" | "relayed">;
 }
 
@@ -52,8 +40,8 @@ export function createPersonStop(deps: PersonStopDeps) {
     if (deps.stopRunningJob(threadId)) return;
     if (deps.cancelHeld?.(threadId) && !deps.working(botId, threadId)) return;
     const routines = deps.routines();
-    const routine = routines?.activeBotRunForBot(botId);
-    if (routine?.threadId === threadId) {
+    const routine = routines?.activeBotRunInThread(threadId);
+    if (routine) {
       deps.stopGrace?.(threadId);
       await routines!.cancelRun(routine.id);
       return;
@@ -64,9 +52,6 @@ export function createPersonStop(deps: PersonStopDeps) {
     await Promise.all([deps.interruptDirectThread(botId, threadId), deps.stopWorkers?.(botId, threadId)]);
   }
 
-  /** Only a message made of stop words, from a person, acts as Stop: it is recorded, and never reaches the turn it ends. With no
-   * work to stop it goes to the bot as any line does ("stop" may mean the reminders it just set up), unless it is the Team map's
-   * @everyone: that goes to every bot, working or not, and starts no engine. */
   async function stopOnTypedCommand(input: TypedStop): Promise<{ ok: true; threadId: string; message: Message } | null> {
     const { botId, threadId, text, trigger, busy } = input;
     if (input.fromApp || (trigger.kind !== "user" && trigger.kind !== "owner") || !isStopCommand(text, store.bot(botId)?.name)) return null;

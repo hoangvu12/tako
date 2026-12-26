@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { CHECK_BOOT_HOLD_MS } from "./routine-check-pacing.ts";
-import { shapeNewRoutine } from "./routine-shape.ts";
-import { RoutineManager, type RoutineCheckResult, type RoutineChecks, type RoutineInput } from "./routines.ts";
+import { RoutineManager, type RoutineCheckResult, type RoutineChecks } from "./routines.ts";
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const dirs: string[] = [];
@@ -63,56 +62,14 @@ describe("the runs strip", () => {
   });
 });
 
-describe("waking hours", () => {
-  it("rolls the night's checks into one morning check just before the person starts", async () => {
-    const h = harness({ start: new Date(2026, 9, 22, 22, 0, 0) });
-    const input = shapeNewRoutine({ name: "Inbox", prompt: "Anything new in the shared inbox?", botId: "b", schedule: { type: "interval", everyMinutes: 30, anchorAt: h.now() + 30 * MINUTE } } as RoutineInput, { start: "06:30", end: "23:00" });
-    expect(input.schedule).toMatchObject({ window: { start: "06:30", end: "23:00" } });
-    const routine = h.manager.create({ ...input, probe: { kind: "page", url: "https://example.com/" } });
-    // 22:30 is the last check of the evening
-    for (let minutes = 0; minutes < 75; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
-    for (let minutes = 75; minutes < 9 * 60; minutes += 15) { h.advance(15 * MINUTE); await h.tick(); }
-    const hours = h.checked.map((at) => new Date(at).getHours() + new Date(at).getMinutes() / 60);
-    expect(hours.filter((hour) => hour >= 23 || hour < 6.5)).toEqual([]);
-    expect(hours.at(-1)).toBeGreaterThanOrEqual(6.5);
-    expect(hours.filter((hour) => hour >= 6.5 && hour < 7)).toHaveLength(1);
-    expect(h.routine(routine.id).enabled).toBe(true);
-  });
-});
-
-describe("around this time", () => {
-  const daily = (h: ReturnType<typeof harness>) => h.manager.create({ name: "Digest", prompt: "Write my morning digest.", botId: "b", schedule: { type: "daily", time: "10:00", weekdays: [0, 1, 2, 3, 4, 5, 6] }, timing: "around" });
-
-  it("keeps the exact time on a desktop", async () => {
-    const h = harness();
-    const routine = daily(h);
-    expect(routine.timing).toBe("around");
-    h.advance(40 * MINUTE);
-    await h.tick();
-    expect(h.started).toEqual([]);
-    h.advance(20 * MINUTE);
-    await h.tick();
-    expect(h.started).toHaveLength(1);
-  });
-
-  it("is dropped for a schedule that cannot move", () => {
-    const h = harness();
-    const routine = h.manager.create({ name: "Hourly", prompt: "Check.", botId: "b", schedule: { type: "interval", everyMinutes: 60, anchorAt: h.now() + HOUR }, timing: "around" });
-    expect(routine.timing).toBeUndefined();
-    const patched = h.manager.update(daily(h).id, { timing: null })!;
-    expect(patched.timing).toBeUndefined();
-  });
-});
-
 describe("a probe on a routine", () => {
-  it("is its own check: given turns it on, removed turns it off, and it never mixes with other checks or the brief", () => {
+  it("is its own check: given turns it on, removed turns it off, and it never mixes with other checks", () => {
     const h = harness();
     const schedule = { type: "interval" as const, everyMinutes: 60, anchorAt: h.now() + HOUR };
     const routine = h.manager.create({ name: "Blog", prompt: "Any new posts?", botId: "b", schedule, probe: { kind: "feed", url: "https://example.com/feed" } });
     expect(routine).toMatchObject({ checks: ["probe"], probe: { kind: "feed", url: "https://example.com/feed" } });
     expect(() => h.manager.create({ name: "x", prompt: "y", botId: "b", schedule, probe: { kind: "page", url: "file:///etc/passwd" } })).toThrow(/http or https/);
     expect(() => h.manager.create({ name: "x", prompt: "y", botId: "b", schedule, probe: { kind: "page", url: "https://a.example/" }, checks: ["mail"] })).toThrow(/on its own/);
-    expect(() => h.manager.create({ name: "x", prompt: "y", botId: "b", schedule, probe: { kind: "page", url: "https://a.example/" }, deliver: "brief" })).toThrow(/not the brief/);
     const off = h.manager.update(routine.id, { probe: null })!;
     expect(off.checks).toBeUndefined();
     expect(off.probe).toBeUndefined();

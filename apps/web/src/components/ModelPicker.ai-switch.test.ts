@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { Bot, InstanceInfo } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ dispatch: (() => {}) as (...args: unknown[]) => void, instances: [] as unknown[], advanced: true,
+const fixture = vi.hoisted(() => ({ dispatch: (() => {}) as (...args: unknown[]) => void, instances: [] as unknown[],
   refreshInstances: (() => Promise.resolve()) as () => Promise<void>, refreshModels: ((_id: string) => Promise.resolve()) as (id: string) => Promise<void> }));
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/state/api", () => ({ api, ApiError: Error }));
@@ -23,7 +23,6 @@ vi.mock("@/state/store", async (importOriginal) => ({
 }));
 
 const { ModelPicker } = await import("./ModelPicker");
-const { resetAiSwitch, requestAiSwitch } = await import("@/lib/ai-switch");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -46,7 +45,6 @@ let root: Root;
 const trigger = () => host.querySelector<HTMLButtonElement>('[data-tour="model"]')!;
 
 beforeEach(() => {
-  fixture.advanced = true;
   api.mockReset();
   api.mockResolvedValue({ ok: true });
   fixture.dispatch = vi.fn();
@@ -62,41 +60,11 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
-  resetAiSwitch();
 });
 
-describe("the header model chip and Switch AI", () => {
-  it("opens while the bot works (a pick is for the next message), and Switch AI opens it by itself", () => {
+describe("the header model chip", () => {
+  it("stays usable while the bot works (a pick is for the next message)", () => {
     expect(trigger().disabled).toBe(false);
-    expect(document.querySelector("[data-model-picker-content]")).toBeNull();
-    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "header" }));
-    expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
-  });
-
-  it("opens the bot panel's picker for Switch AI in Simple mode, where the panel's own Thinking row is the only effort control", () => {
-    fixture.advanced = false;
-    fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
-    act(() => root.render(createElement(ModelPicker, { bot: busyBot, threadId: "thread-1", contained: true })));
-    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
-    expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
-    expect(document.querySelector("[data-effort-trigger]")).toBeNull();
-  });
-
-  it("shows no thinking-level buttons under Switch AI while the turn runs: that turn is about to stop", () => {
-    fixture.advanced = false;
-    fixture.instances = [{ ...opencode, capabilities: { effortLevels: ["low", "high"] } }, codex];
-    const show = (bot: Bot) => act(() => root.render(createElement(ModelPicker, { bot, threadId: "thread-1" })));
-    show(busyBot);
-    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "header" }));
-    expect(document.querySelector("[data-model-picker-content]")).not.toBeNull();
-    expect(document.querySelector("[data-effort-trigger]")).toBeNull();
-    show({ ...busyBot, busy: false });
-    expect(document.querySelector("[data-effort-trigger]")).not.toBeNull();
-  });
-
-  it("ignores an intent for another place", () => {
-    act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "panel" }));
-    expect(document.querySelector("[data-model-picker-content]")).toBeNull();
   });
 });
 
@@ -117,7 +85,6 @@ describe("a picker that opens before its engine has listed its models", () => {
   };
 
   it.each([
-    ["Switch AI", () => act(() => requestAiSwitch({ botId: "milo", threadId: "thread-1", turnId: "turn-1", place: "header" }))],
     ["the model chip", () => {
       act(() => root.render(createElement(ModelPicker, { bot: { ...onClaude, busy: false }, threadId: "thread-1" })));
       act(() => trigger().click());
@@ -136,4 +103,17 @@ describe("a picker that opens before its engine has listed its models", () => {
     expect(text()).not.toContain("Back to Claude models");
   });
 
+});
+
+it("says to stop the bot first when it started working while the switch was being confirmed", async () => {
+  const idle = { ...busyBot, busy: false, approvalMode: "custom" } as unknown as Bot;
+  act(() => root.render(createElement(ModelPicker, { bot: idle, threadId: "thread-1" })));
+  act(() => trigger().click());
+  const row = [...document.querySelectorAll<HTMLElement>("[data-model-picker-content] [data-model-row] button")].find((button) => button.textContent?.includes("GPT-5.6"))!;
+  await act(async () => row.click());
+  act(() => root.render(createElement(ModelPicker, { bot: { ...idle, busy: true }, threadId: "thread-1" })));
+  const confirm = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Switch with ask")!;
+  await act(async () => confirm.click());
+  expect(document.querySelector("[data-notice-toast=model]")?.textContent).toContain("Stop the reply first to switch to GPT-5.6");
+  expect(fixture.dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: "setModel" }));
 });

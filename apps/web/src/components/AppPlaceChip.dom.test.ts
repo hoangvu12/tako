@@ -19,7 +19,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 const devices = [{ id: "d1", name: "Desk", online: true, alwaysOn: true, platform: "win32" }, { id: "d2", name: "Shelf", online: true, alwaysOn: false, platform: "linux" }];
 const answers: Record<string, unknown> = {
   "/api/session": { kind: "loopback", scopes: ["admin", "client"] },
-  "/api/auth/session": { authenticated: true, scopes: ["admin", "client"] },
+  "/api/auth/session": { kind: "loopback", scopes: ["admin", "client"] },
   "/api/devices": { thisDevice: "d1", devices },
   "/api/home": { home: "d1", devices },
   "/api/home/plan": {},
@@ -34,7 +34,7 @@ const answers: Record<string, unknown> = {
   "/api/app-skills/import": { skills: [] },
   "/api/bot-defaults": { defaults: { profile: {} }, modelSelection: { instanceId: "claude", model: "m1" }, suggestedName: "" },
   "/api/mobile/devices": { devices: [], current: null },
-  "/api/limit-resets": { checkedAt: 1, engines: [{ engine: "claude", name: "Claude", driver: "claudeAgent", window: "week", usedPercent: 20, resetsAt: null, blocked: false }] },
+  "/api/limit-resets": { checkedAt: 1, engines: [{ engine: "claude", name: "Claude", driver: "claude", window: "week", usedPercent: 20, resetsAt: null, blocked: false }] },
   "/api/usage/battery": { from: "2026-12-17", to: "2026-12-24", basis: "tokens", totalUsd: 0, totalTokens: 0, rows: [] },
   "/api/storage/bot-files": { folder: "/work", bots: [], measuring: false },
   "/api/workspace-backup": { busy: false },
@@ -42,6 +42,8 @@ const answers: Record<string, unknown> = {
   "/api/instances/hidden": { instances: [] },
   "/api/model-providers": { place: {}, catalog: { origin: "test", updatedAt: "2026-12-24", providers: 0, models: 0 }, providers: [], more: [] },
   "/api/usage/daily": { days: [], basis: "tokens", total: 0, totals: [], series: [] },
+  "/api/voice/services": { services: [] },
+  "/api/voice/local": { available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" },
 };
 const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", cliDefault: "claude", access: "subscription", snapshot: { state: "available", authenticated: true, installed: true }, models: { default: "m1", options: [{ id: "m1", label: "M1" }] } } as unknown as InstanceInfo;
 const codexSignedOut = { ...claude, instanceId: "codex", driverKind: "codex", displayName: "Codex", snapshot: { state: "available", authenticated: false, installed: true } } as unknown as InstanceInfo;
@@ -57,6 +59,7 @@ beforeEach(() => {
   vi.stubGlobal("Notification", Object.assign(class {}, { permission: "granted" }));
   vi.stubGlobal("takoDesktop", {
     platform: "win32",
+    permStatus: async () => ({ mic: "granted" }),
     talkShortcut: { state: async () => shortcut },
     point: { shortcut: async () => shortcut },
     routines: { wakeState: async () => ({ keepAwake: false, hold: false, reason: "off", at: null, onBattery: false }) },
@@ -100,7 +103,7 @@ it.each(Object.keys(SETTINGS_SPOTS) as Array<keyof typeof SETTINGS_SPOTS>)("the 
 
 it("names every row of a bot's settings as the bot's panel does", async () => {
   await act(async () => root.render(createElement(BotEditorStore, { value: { state: start, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} }, children: createElement(SettingsPage, { bot: start.bots[0]!, derived: {} as never }) })));
-  const rows = [...document.querySelectorAll("[data-panel-page] [data-row-title]")].map((row) => row.textContent);
+  const rows = [...document.querySelectorAll("[data-panel-page] [data-row-title], [data-panel-row='use-computer'] [data-row-title]")].map((row) => row.textContent);
   expect(rows.sort()).toEqual(Object.values(BOT_SETTINGS_LABELS).map((label) => en[label].replace("{name}", "Nova")).sort());
 });
 

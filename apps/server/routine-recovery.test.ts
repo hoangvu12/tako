@@ -105,10 +105,8 @@ describe("classifyRoutineFailure", () => {
     ["Claude Code is too old for this model. Update it.", { setup: true, stopReason: "update_required" }, { kind: "owner", cause: "setup" }],
     ["The engine stopped without saying why (stop reason: cancelled).", { stopReason: "cancelled" }, { kind: "final" }],
     ["the turn was interrupted", {}, { kind: "final" }],
-    // Any other failure gets one retry...
     [CRASH, {}, { kind: "retry", cause: "failed" }],
     ["The bot did not complete this run", {}, { kind: "retry", cause: "failed" }],
-    // ...except a stop someone pressed or typed, a refusal and a spent cap.
     [CRASH, { stopReason: "interrupted" }, { kind: "final" }],
     ["Provider settings changed while this thread was running", { stopReason: "interrupted" }, { kind: "final" }],
     ["The engine stopped without saying why (stop reason: refusal).", { stopReason: "refusal" }, { kind: "final" }],
@@ -119,7 +117,6 @@ describe("classifyRoutineFailure", () => {
     ["fixture dispatch refused", { cause: "cap" }, { kind: "final" }],
     ["The routine was deleted before it could start", { cause: "refused" }, { kind: "final" }],
     [DENIED, { stopReason: "tool_error" }, { kind: "final" }],
-    // A start that failed before its turn began is judged by its words, and never retried as a crash.
     [NO_HOURS, { cause: "refused" }, { kind: "final" }],
     [CRASH, { cause: "refused" }, { kind: "final" }],
     [SIGNED_OUT, { cause: "refused" }, { kind: "owner", cause: "signed_out" }],
@@ -253,6 +250,30 @@ describe("an unattended run that fails for a passing reason", () => {
     expect(h.started).toHaveLength(1);
   });
 
+  it("never starts again a run that crashed when every tool it used had failed", async () => {
+    const h = harness();
+    const run = await h.start(h.routine().id);
+    h.event("thread-1", { type: "item.completed", itemType: "tool", itemId: "t1", ok: false });
+    h.fail("thread-1", CRASH);
+    expect(h.run(run.id)).toMatchObject({ status: "failed", error: `${CRASH} (not retried: it failed before doing anything)` });
+    await h.advance(MINUTE);
+    expect(h.started).toHaveLength(1);
+  });
+
+  it("starts again once a run that crashed after using a tool, and says it was retried when it crashes at once the second time", async () => {
+    const h = harness();
+    const run = await h.start(h.routine().id);
+    h.event("thread-1", { type: "item.completed", itemType: "tool", itemId: "t1", ok: true });
+    h.fail("thread-1", CRASH);
+    expect(h.run(run.id)).toMatchObject({ status: "queued", retried: "failed" });
+    await h.advance(16 * SECOND);
+    expect(h.started).toHaveLength(2);
+    h.fail("thread-1", CRASH);
+    expect(h.run(run.id)).toMatchObject({ status: "failed", error: `Failed after one automatic retry: ${CRASH}` });
+    await h.advance(MINUTE);
+    expect(h.started).toHaveLength(2);
+  });
+
   it("retries any other failure once, then fails it and tells of it once: a second failure is never retried", async () => {
     const h = harness();
     const run = await h.start(h.routine().id);
@@ -337,7 +358,6 @@ describe("an unattended run whose bot is busy when it starts", () => {
     await h.advance(ROUTINE_BUSY_RECHECK_MS - SECOND);
     expect(h.attempts).toHaveLength(1);
 
-    // A wait is not a retry, and a restart leaves it waiting.
     h.restart();
     expect(h.run(run.id)).toMatchObject({ status: "queued", deferredAt: START });
     expect(h.run(run.id).retried).toBeUndefined();
@@ -413,7 +433,6 @@ describe("an unattended run only its owner can fix", () => {
       { botId: "milo-1", cause: "signed_out" }, { botId: "milo-2", cause: "signed_out" },
     ]);
 
-    // Across a restart it stays told; a completed run of that bot is what clears it.
     h.restart();
     const third = await h.start(h.manager.listRoutines().find((routine) => routine.name === "Inbox sweep")!.id);
     h.fail(third.threadId!, SIGNED_OUT, { setup: true, stopReason: "auth_required" });
@@ -468,7 +487,6 @@ describe("an unattended run only its owner can fix", () => {
     await h.advance(MINUTE + SECOND);
     expect(h.started.map((turn) => turn.threadId)).toEqual(["thread-1", "thread-1"]);
     expect(h.started[1]!.prompt).toContain(retryNote("usage_limit"));
-    // refused again after the reset: it backs off to the new reset and says so once, never a tight loop
     h.fail("thread-1", limit, { stopReason: "quota", limitResetsAt: START + 5 * 3_600_000 });
     expect(h.run(run.id)).toMatchObject({ status: "queued", retryAt: START + 5 * 3_600_000 + MINUTE, limitWaits: 1 });
     expect(h.failed).toEqual([]);

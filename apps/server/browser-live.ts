@@ -4,6 +4,7 @@ import type { ServerResponse } from "node:http";
 import { promisify } from "node:util";
 import type { PageSize } from "./browser-page-size.ts";
 import { browserRuntimeEnv, type BrowserRuntime } from "./browser-runtime.ts";
+import { browserLaunchFailure, engineAnsweredFailure, timedOut } from "./browser/viewers/command-failures.ts";
 import { SELECTED_TEXT } from "./browser/viewers/selected-text.ts";
 import { requestedSize } from "./browser/viewers/viewport.ts";
 import { frontTarget, threadOfTabLabel } from "./browser-thread-tabs.ts";
@@ -31,15 +32,10 @@ const DISCRETE_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", 
 const RESTART_NEEDED = "A browser action was interrupted. Choose Restart browser… in the browser menu before continuing.";
 const restartedNote = (keepsSignIns: boolean) => `The page stopped responding, so the browser was restarted. ${keepsSignIns ? "Your sign-ins are kept; open" : "It is a temporary browser, so its sign-ins are gone; open"} the page again.`;
 const INPUT_RELAY = { timeoutMs: 30_000, maxBytes: 65_536 };
-/** Frames a view may have on its way without acknowledging them: over a slow link one acknowledgement round trip per frame
- * held a Cloud's panel to a few frames a second. */
 const FRAME_WINDOW = 2;
-/** Inputs one request may carry, so a remote panel's typing does not wait a round trip per key. */
 export const INPUT_BATCH_LIMIT = 64;
 const ENDED_PROBE = { timeoutMs: 5_000, maxBytes: 65_536 };
-/** What a view hears when its browser closed unused: it stops, where reconnecting would start the browser again. */
 const BROWSER_ASLEEP_ERROR = { type: "error", retryable: false, asleep: true, message: "This browser closed after it sat unused, to save memory. Reconnect to open it again." };
-/** What a view hears while its browser cannot show it yet; it keeps waiting. */
 const BROWSER_WAITING = { type: "waiting", reason: "busy" };
 
 class BrowserLiveError extends Error {
@@ -56,42 +52,30 @@ export class BrowserActionFailedError extends BrowserLiveError {
   }
 }
 
-/** Another command, usually the bot's own, holds the session; not a missing engine. */
 export class BrowserBusyError extends BrowserLiveError {
   constructor(message = "The browser is busy with another action and did not answer in time. Try again shortly.") {
     super(message, 503); this.name = "BrowserBusyError";
   }
 }
 
-/** The engine left a status read unanswered with no bot or person working in it: it hung, and its session is being reset. */
 class BrowserUnresponsiveError extends BrowserLiveError {
   constructor() { super("The browser stopped responding, so it is being restarted. The live view reconnects by itself.", 503); this.name = "BrowserUnresponsiveError"; }
 }
 
-/** A person's input or command went unanswered, but the engine answered a read queued behind it, so it has ended. */
 export class BrowserSlowActionError extends BrowserLiveError {
   readonly settled = true;
   constructor() { super("The browser was slow to take that. Check the page before you repeat it.", 409); this.name = "BrowserSlowActionError"; }
 }
 
-/** The browser answered that it did not take an input, which therefore had no effect. */
 class BrowserInputRefusedError extends Error {}
 const INPUT_REFUSED = "The page did not take some of your input. Check the page, then try again.";
-/** A press, a key going down or typed, a wheel or a toolbar command: not a release of something already held. */
 const personActs = (action: Action) => action.type === "command"
   || (action.type === "input" ? [action.message] : action.type === "inputs" ? action.messages : []).some((message) => message.type === "input_keyboard"
     ? message.eventType !== "keyUp" : message.eventType === "mousePressed" || message.eventType === "mouseWheel");
 const TOGETHER_BUSY = "The bot was in the middle of something on this page. Check the page, then try again.";
 
-/** An input, or the release of a key or button, the browser never confirmed: its state in the page is unknown. */
 class BrowserInputUnconfirmedError extends BrowserLiveError {
   constructor() { super("The browser could not confirm this input. Choose Restart browser… in the browser menu before continuing.", 503); this.name = "BrowserInputUnconfirmedError"; }
-}
-
-/** execFile's own timeout killed a command that had not exited (not a missing binary, a failure, an abort or an overflow). */
-function timedOut(error: unknown): boolean {
-  const failure = error as { killed?: unknown; signal?: unknown; code?: unknown } | null;
-  return failure?.killed === true && failure.signal === "SIGKILL" && failure.code == null;
 }
 
 type ObjectValue = Record<string, unknown>;
@@ -116,34 +100,18 @@ function displayUrl(value: unknown): string {
   } catch { return ""; }
 }
 
-/** The engine's JSON answer says the command failed, so it ran to the end; a timeout, abort or crash stays an interrupted action. */
-function engineAnsweredFailure(error: unknown): boolean {
-  const stdout = (error as { stdout?: unknown } | null)?.stdout;
-  if (typeof stdout !== "string" || !stdout.trim()) return false;
-  try { return object(JSON.parse(stdout))?.success === false; } catch { return false; }
-}
-
-function browserLaunchFailure(error: unknown): boolean {
-  const detail = [
-    (error as { stderr?: unknown })?.stderr,
-    (error as { stdout?: unknown })?.stdout,
-    error instanceof Error ? error.message : String(error),
-  ].filter((part): part is string => typeof part === "string").join("\n");
-  return /missing x server|\$DISPLAY|devtoolsactiveport|chrome exited|could not launch|failed to launch|browser launch failed/iu.test(detail);
-}
-
 /** Project only the viewer protocol. Never relay engine commands, results or console output. */
 export function normalizeBrowserLiveMessage(value: unknown): ObjectValue | null {
   const message = object(value);
   if (!message) return null;
   if (message.type === "error") return { type: "error", retryable: true, message: "The browser stream was interrupted." };
   if (message.type === "url") return { type: "url", url: displayUrl(message.url) };
-  if (message.type === "tabs" && Array.isArray(message.tabs) && message.tabs.length <= 100) {
-    return { type: "tabs", tabs: message.tabs.flatMap((value) => {
+  if (message.type === "tabs" && Array.isArray(message.tabs)) {
+    return { type: "tabs", tabs: [...message.tabs.slice(0, 100), ...message.tabs.slice(100).filter((tab) => object(tab)?.active === true).slice(0, 1)].flatMap((value) => {
       const tab = object(value);
       if (!tab || typeof tab.tabId !== "string" || !/^t[1-9]\d{0,8}$/.test(tab.tabId)) return [];
       const threadId = threadOfTabLabel(tab.label);
-      return [{ tabId: tab.tabId, title: text(tab.title, 512) ? tab.title : "", url: displayUrl(tab.url), active: tab.active === true, ...(threadId ? { threadId } : {}) }];
+      return [{ tabId: tab.tabId, title: typeof tab.title === "string" ? tab.title.slice(0, 512) : "", url: displayUrl(tab.url), active: tab.active === true, ...(threadId ? { threadId } : {}) }];
     }) };
   }
   if (message.type === "status" && typeof message.connected === "boolean") {
@@ -155,7 +123,7 @@ export function normalizeBrowserLiveMessage(value: unknown): ObjectValue | null 
       || !text(message.data, MAX_FRAME) || !/^(?:\/9j\/|iVBORw0KGgo)/.test(message.data)
       || !/^[A-Za-z0-9+/]*={0,2}$/.test(message.data)) return null;
   const meta = object(message.metadata);
-  if (!meta || !integer(meta.deviceWidth, 1, 8192) || !integer(meta.deviceHeight, 1, 8192)
+  if (!meta || !number(meta.deviceWidth, 1, 8192) || !number(meta.deviceHeight, 1, 8192)
       || meta.deviceWidth * meta.deviceHeight > 16_777_216) return null;
   return { type: "frame", seq: message.seq, data: message.data, format: message.data.startsWith("/9j/") ? "jpeg" : "png",
     metadata: { deviceWidth: meta.deviceWidth, deviceHeight: meta.deviceHeight,
@@ -177,10 +145,8 @@ export function browserStreamPort(value: unknown): number {
 type Action = { type: "take" | "release" | "copy" } | { type: "ack"; seq: number }
   | { type: "command"; args: string[] } | { type: "input"; message: ObjectValue } | { type: "inputs"; messages: ObjectValue[] }
   | { type: "dialog"; accept: boolean; promptText?: string }
-  /** The panel's size in CSS pixels, which the page fills; null for a collapsed panel, which leaves the page as it is. */
   | { type: "resize"; size: PageSize | null };
 
-/** A move the next one replaces changes nothing the page keeps. */
 function withoutReplacedMoves(messages: ObjectValue[]): ObjectValue[] {
   return messages.filter((message, at) => {
     const next = messages[at + 1];
@@ -255,17 +221,12 @@ interface OpenOptions {
   botId: string;
   session: string;
   spec: { command: string; args?: readonly string[]; env?: NodeJS.ProcessEnv };
-  /** The session the view was opened with, or local-owner. */
   owner: string;
-  /** The person watching: whose hold this view shares. Their account's key; the owner when there is none. */
   person?: string;
   isCurrent: () => boolean;
   res: ServerResponse;
-  /** The id of the view this panel had before its stream dropped: that view, if the server still has it open, is replaced. */
   resume?: string | null;
-  /** The panel's size in CSS pixels, which the page fills from the start. */
   size?: PageSize | null;
-  /** The Computer tab's view: the person's input runs beside the bot's work, taking no hold. */
   together?: boolean;
 }
 interface Viewer extends OpenOptions {
@@ -276,14 +237,11 @@ interface Viewer extends OpenOptions {
   blocked: boolean;
   heartbeat?: NodeJS.Timeout;
   drainTimer?: NodeJS.Timeout;
-  /** A frame upstream still waits on: acknowledged once the view has fewer than FRAME_WINDOW frames on their way. */
   frameSeq?: number;
-  /** Frames sent to the view that it has not acknowledged yet, by sequence, with when each was sent. */
   unacked: Map<number, number>;
   hiddenFrame?: ObjectValue;
   pendingFrame?: ObjectValue;
   pendingActions: number;
-  /** Raw keys down in the page, by code (or key) to the key name a key-up needs. */
   pressedKeys: Map<string, string>;
   pressedButtons: Set<string>;
   pointer: { x: number; y: number };
@@ -292,26 +250,18 @@ interface Viewer extends OpenOptions {
   waiting: boolean;
   abort: AbortController;
   unwatch: () => void;
-  /** Set once its stream dropped: runs when its last in-flight action has finished. */
   idle?: () => void;
-  /** The panel size this view asked for last, and when, among all views. */
   requested?: PageSize & { order: number };
-  /** The address of the page in front, as its stream last said. */
   url?: string;
-  frontTarget?: string;
+  lastTabsFromEngine?: ObjectValue[];
 }
-/** The view a person's hold was used from, gone with its stream dropped. Its late hand-back still counts, and the view of
- * theirs that carries on with the hold waits until what it pressed is let go. */
 interface Left {
   viewer: Viewer;
-  /** Resolves once its in-flight input finished and the keys and buttons it held are let go. */
   settled: Promise<void>;
   done: boolean;
 }
 
-/** How a view reaches its browser's DevTools, to watch the page's own dialogs: without it, they are not watched. */
 export interface BrowserLiveDevTools {
-  /** The browser's DevTools address, from its daemon's stream port. */
   url(port: number): Promise<unknown>;
   connect?: (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 }
@@ -319,13 +269,11 @@ export interface BrowserLiveDevTools {
 export class BrowserLive {
   private readonly runtime: BrowserRuntime;
   private readonly viewers = new Map<string, Viewer>();
-  /** By browser session: the person's view their hold is used from. Their other views watch it; any may take it over. */
   private readonly drivers = new Map<string, string>();
   private readonly left = new Map<string, Left>();
   private readonly clocks = new Map<string, HoldClock>();
   private readonly holdLimits: HoldLimits;
   private readonly sessionResets = new Map<string, Promise<boolean>>();
-  /** By browser session: the stream port a full connect confirmed, for views that open while the bot's command runs. */
   private readonly streamPorts = new Map<string, number>();
   /** Each watched browser's pages, and the views that watch them. */
   private readonly pageWatches = new Map<string, { watch: PageWatch; views: Set<string> }>();
@@ -352,12 +300,11 @@ export class BrowserLive {
     if (!viewer.res.headersSent) return;
     if (viewer.waiting && message.type !== "waiting" && message.type !== "error") return;
     if (viewer.res.writableLength > MAX_BUFFER) { this.close(viewer, true, true); return; }
-    if (viewer.blocked) return;
     const { type, ...data } = message;
     let written: boolean;
     try { written = viewer.res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); }
     catch { this.close(viewer, true, true); return; }
-    if (!written) {
+    if (!written && !viewer.blocked) {
       viewer.blocked = true;
       viewer.drainTimer = setTimeout(() => this.close(viewer, true, true), HEARTBEAT_MS);
       viewer.drainTimer.unref();
@@ -370,11 +317,8 @@ export class BrowserLive {
     }
   }
 
-  /** Every view hears who holds the browser: `owned` when its person does, from this view or another of theirs, and
-   * `controlling` when it is the view their hold is used from and their input runs now. */
   private control(session: string): void {
     const holder = this.runtime.heldBy(session) ?? null;
-    // A hold that ended, whichever way, leaves nothing behind for the next one.
     if (holder === null) this.forgetHold(session);
     for (const viewer of this.viewers.values()) {
       if (viewer.session !== session) continue;
@@ -389,16 +333,25 @@ export class BrowserLive {
       }
       // Like its frames, the page's question is withheld from views while another person holds the browser.
       const dialog = hidden ? null : this.pageWatches.get(session)?.watch.dialog ?? null;
-      // A view used together with the bot drives whenever nobody holds the browser.
       const shared = this.shared(viewer);
       this.send(viewer, { type: "control", held: holder !== null, owned: shared || (holder !== null && !hidden), controlling: shared || this.controlling(viewer), ...(dialog ? { dialog } : {}) });
-      const history = hidden || !viewer.frontTarget ? undefined : this.pageWatches.get(session)?.watch.historyOf(viewer.frontTarget);
-      if (history) this.send(viewer, { type: "history", ...history });
+      const page = hidden ? undefined : this.pageWatches.get(session)?.watch.pageOf(frontTarget(viewer.lastTabsFromEngine));
+      if (page) this.send(viewer, { type: "history", canGoBack: page.canGoBack, canGoForward: page.canGoForward, loading: page.isLoading });
       if (viewer.hiddenFrame && !this.unseen(viewer)) {
         const frame = viewer.hiddenFrame; viewer.hiddenFrame = undefined;
         this.frame(viewer, frame);
       }
     }
+  }
+
+  private showTabs(viewer: Viewer): void {
+    const holder = this.runtime.heldBy(viewer.session);
+    if (!viewer.lastTabsFromEngine || (holder && holder !== viewer.person)) return;
+    const watch = this.pageWatches.get(viewer.session)?.watch;
+    const message = normalizeBrowserLiveMessage({ type: "tabs", tabs: viewer.lastTabsFromEngine.map((tab) => ({ ...tab, ...watch?.pageOf(tab.targetId) })) })!;
+    const front = (message.tabs as ObjectValue[]).find((tab) => tab.active === true);
+    if (typeof front?.url === "string") viewer.url = front.url;
+    this.send(viewer, message);
   }
 
   private unseen(viewer: Viewer): boolean {
@@ -423,14 +376,12 @@ export class BrowserLive {
     try { this.release(viewer); } catch { this.close(viewer); }
   }
 
-  /** Lets upstream send its next frame while the view has room for it. */
   private release(viewer: Viewer): void {
     if (viewer.frameSeq === undefined || viewer.unacked.size >= FRAME_WINDOW) return;
     this.sendSocket(viewer, { type: "ack", seq: viewer.frameSeq });
     viewer.frameSeq = undefined;
   }
 
-  /** The view rendered `seq`, and every frame sent before it. */
   private rendered(viewer: Viewer, seq: number): void {
     if (!viewer.unacked.has(seq)) return;
     for (const sent of viewer.unacked.keys()) {
@@ -447,7 +398,6 @@ export class BrowserLive {
     viewer.socket.send(JSON.stringify(message));
   }
 
-  /** `dropped`: the person's stream was lost, not closed on purpose, so a hold they have waits for their panel to reconnect. */
   private close(viewer: Viewer, endResponse = true, dropped = false): void {
     if (viewer.closed) return;
     viewer.closed = true;
@@ -467,24 +417,20 @@ export class BrowserLive {
     this.control(viewer.session);
   }
 
-  /** The page fills the panel of the view that asked last, once the bot's running call ends; with no view left, the bot's next call gives it the standard size. */
   private fit(session: string, fresh = false): void {
     const latest = [...this.viewers.values()].filter((viewer) => viewer.session === session && viewer.requested)
       .sort((a, b) => b.requested!.order - a.requested!.order)[0]?.requested;
     void this.runtime.pageSizes.resize(session, latest ? { width: latest.width, height: latest.height } : null, fresh).catch(() => undefined);
   }
 
-  /** Its person holds the browser, from this view or another of theirs. */
   private ownedBy(viewer: Viewer): boolean {
     return this.runtime.heldBy(viewer.session) === viewer.person;
   }
 
-  /** A view used together with the bot while nobody holds the browser: its input runs at once, beside the bot's. */
   private shared(viewer: Viewer): boolean {
     return viewer.together === true && !this.runtime.heldBy(viewer.session);
   }
 
-  /** It is the view its person's hold is used from, and their input runs now. */
   private controlling(viewer: Viewer): boolean {
     return this.drivers.get(viewer.session) === viewer.id && this.runtime.canControl(viewer.session, viewer.person);
   }
@@ -505,11 +451,6 @@ export class BrowserLive {
     return clock;
   }
 
-  /**
-   * A view of the person holding the browser went. What it pressed is let go once its input on the way has run. If its
-   * stream dropped while it was still theirs, the hold carries on in their other views, or waits the grace for their next
-   * one. A view closed on purpose, or no longer theirs (signed out, switched away), ends a hold no view of theirs has.
-   */
   private leave(viewer: Viewer, dropped: boolean): void {
     const session = viewer.session;
     const used = this.drivers.get(session) === viewer.id;
@@ -537,7 +478,6 @@ export class BrowserLive {
     this.clock(session).watched(open);
   }
 
-  /** The person's hold ends as a hand-back does, once what their view that dropped pressed is let go. */
   private end(session: string, person: string): void {
     const left = this.left.get(session);
     const finish = () => {
@@ -555,8 +495,6 @@ export class BrowserLive {
     this.clocks.get(session)?.stop();
   }
 
-  /** Its person holds the browser and none of their views uses it: this one carries on with their hold, but never before
-   * what the view they used pressed is let go, nor replays that view's input. */
   private async carryOn(viewer: Viewer): Promise<void> {
     const session = viewer.session;
     const free = () => this.ownedBy(viewer) && !this.viewers.has(this.drivers.get(session) ?? "");
@@ -567,8 +505,6 @@ export class BrowserLive {
     this.left.delete(session);
   }
 
-  /** Lets go in the page of keys and buttons a dropped view still held, as the panel does when its window loses focus.
-   * Only a release the browser does not confirm keeps the restart barrier. */
   private async releaseHeld(viewer: Viewer): Promise<void> {
     if (!viewer.pressedKeys.size && !viewer.pressedButtons.size) return;
     const port = viewer.port;
@@ -631,7 +567,6 @@ export class BrowserLive {
     }
   }
 
-  /** Discards the session's daemon once; connecting waits for it, then starts a fresh one. */
   private resetSession(viewer: Viewer, why: string): void {
     this.streamPorts.delete(viewer.session);
     if (this.sessionResets.has(viewer.session)) return;
@@ -662,7 +597,6 @@ export class BrowserLive {
   }
 
   private async connect(viewer: Viewer): Promise<number> {
-    // Wait out a reset or idle close in progress, so the probe meets a fresh daemon; checked on every attempt.
     const resetting = this.sessionResets.get(viewer.session);
     if (resetting) await resetting;
     await this.runtime.settled(viewer.session);
@@ -674,7 +608,6 @@ export class BrowserLive {
     let status: ObjectValue;
     try { status = await this.command(viewer, ["stream", "status"], STATUS_PROBE_MS); }
     catch (error) {
-      // Only a bot call or a person's action can hold the engine past this read; with neither, it has hung.
       if (!(error instanceof BrowserBusyError) || this.runtime.working(viewer.session)) throw error;
       this.resetSession(viewer, "a status read the browser never answered");
       throw new BrowserUnresponsiveError();
@@ -779,7 +712,6 @@ export class BrowserLive {
       if (!releases) throw new BrowserSlowActionError();
       return send().catch(() => false);
     }
-    // A press is a key-down and key-up in one command: refused, its key may still be down.
     if (releases || command.action === "press") return false;
     throw new BrowserInputRefusedError();
   }
@@ -792,14 +724,17 @@ export class BrowserLive {
       const entry = this.pageWatches.get(viewer.session);
       if (!entry || entry.watch.closed) return false;
       if (this.current(viewer)) entry.views.add(viewer.id);
-      entry.watch.readHistories();
+      entry.watch.readPages();
       return true;
     };
     if (join()) return;
     const url = localDevToolsUrl(await devTools.url(port).catch(() => null));
     if (join() || !url || !this.current(viewer)) return;
     const session = viewer.session;
-    const watch = new PageWatch(() => this.control(session), { onHistory: () => this.control(session) });
+    const watch = new PageWatch(() => this.control(session), { onPage: () => {
+      this.control(session);
+      for (const watching of this.viewers.values()) if (watching.session === session) this.showTabs(watching);
+    } });
     this.pageWatches.set(session, { watch, views: new Set([viewer.id]) });
     await watch.start(url, devTools.connect).catch(() => watch.close());
   }
@@ -811,7 +746,6 @@ export class BrowserLive {
     this.pageWatches.delete(viewer.session);
   }
 
-  /** The person's browser stopped answering an input: restarted for them, on the same profile, and every view reconnects. */
   private async restartUnresponsive(viewer: Viewer): Promise<boolean> {
     if (viewer.restarting) return false;
     viewer.restarting = true;
@@ -834,7 +768,6 @@ export class BrowserLive {
   }
 
   async open(options: OpenOptions): Promise<void> {
-    // The view this panel had before its stream dropped, if the server still has it open, never comes back.
     const replaced = options.resume ? this.viewers.get(options.resume) : undefined;
     if (replaced && replaced.owner === options.owner && replaced.botId === options.botId) this.close(replaced, true, true);
     if (this.viewers.size >= 8 || [...this.viewers.values()].filter((v) => v.session === options.session).length >= 2) {
@@ -842,7 +775,6 @@ export class BrowserLive {
     }
     const viewer: Viewer = { ...options, id: randomUUID(), person: options.person ?? options.owner, closed: false, blocked: false, pendingActions: 0, restarting: false, pressedKeys: new Map(), pressedButtons: new Set(), pointer: { x: 0, y: 0 }, unacked: new Map(), waiting: false, abort: new AbortController(), unwatch: () => {} };
     if (!this.current(viewer)) throw new BrowserLiveError("This browser view is no longer available.", 409);
-    // A view that opens while another holds the browser leaves the holder's page as it is.
     if (options.size && !this.runtime.heldBy(options.session)) viewer.requested = { ...options.size, order: ++this.order };
     viewer.unwatch = this.runtime.watch(viewer.session, viewer.spec);
     this.viewers.set(viewer.id, viewer);
@@ -852,7 +784,6 @@ export class BrowserLive {
     try {
       const port = await this.connectWhenFree(viewer);
       if (!this.current(viewer)) throw new BrowserLiveError("This browser view is no longer available.", 409);
-      // Before its frames flow: the person's next view carries on with their hold, after a dropped stream or a reopened app.
       await this.carryOn(viewer);
       if (!this.current(viewer)) throw new BrowserLiveError("This browser view is no longer available.", 409);
       viewer.port = port;
@@ -871,17 +802,18 @@ export class BrowserLive {
         let message: ObjectValue | null, raw: ObjectValue | null;
         try { raw = object(JSON.parse(event.data)); message = normalizeBrowserLiveMessage(raw); } catch { this.close(viewer); return; }
         if (!message) { if (raw?.type === "frame") this.close(viewer); return; }
-        if (message.type === "tabs") viewer.frontTarget = frontTarget(raw?.tabs);
-        const heldBy = this.runtime.heldBy(viewer.session);
-        if (heldBy && heldBy !== viewer.person && ["tabs", "url"].includes(String(message.type))) return;
-        if (message.type === "url" && typeof message.url === "string") viewer.url = message.url;
-        if (message.type === "tabs" && Array.isArray(message.tabs)) {
-          const front = message.tabs.find((tab) => object(tab)?.active === true) as ObjectValue | undefined;
-          if (typeof front?.url === "string") viewer.url = front.url;
+        if (message.type === "tabs") {
+          viewer.lastTabsFromEngine = raw!.tabs as ObjectValue[];
+          this.showTabs(viewer);
+          this.control(viewer.session);
+          this.pageWatches.get(viewer.session)?.watch.readPages();
+          return;
         }
+        const heldBy = this.runtime.heldBy(viewer.session);
+        if (heldBy && heldBy !== viewer.person && message.type === "url") return;
+        if (message.type === "url" && typeof message.url === "string") viewer.url = message.url;
         if (message.type === "frame") this.frame(viewer, message);
         else this.send(viewer, message);
-        if (message.type === "tabs") this.control(viewer.session);
       });
       socket.addEventListener("error", () => { if (!viewer.restarting) { this.send(viewer, { type: "error", retryable: true, message: "The browser stream disconnected." }); this.close(viewer); } });
       socket.addEventListener("close", () => { if (!viewer.restarting) this.close(viewer); });
@@ -920,7 +852,6 @@ export class BrowserLive {
     const viewer = this.viewers.get(viewerId);
     if (!viewer || viewer.botId !== botId || viewer.owner !== owner || !this.current(viewer)) {
       if (viewer && viewer.botId === botId && viewer.owner === owner) this.close(viewer, true, true);
-      // A hand-back sent as its own stream dropped still hands back.
       const left = [...this.left.values()].find((entry) => entry.viewer.id === viewerId);
       if (left && left.viewer.botId === botId && left.viewer.owner === owner && object(body)?.type === "release") {
         this.end(left.viewer.session, left.viewer.person);
@@ -941,7 +872,6 @@ export class BrowserLive {
       }
       return { ok: true };
     }
-    // Any view of the person hands their hold back, whichever of their views it is used from.
     if (action.type === "release") {
       this.end(viewer.session, viewer.person);
       return { ok: true };
@@ -952,7 +882,6 @@ export class BrowserLive {
       return { ok: true };
     }
     if (this.shared(viewer)) return this.together(viewer, action);
-    // A person's press, key or command takes the browser from the bot: its running step ends first and its next call waits.
     if (!this.controlling(viewer)) {
       if (action.type !== "input" && action.type !== "inputs" && action.type !== "command") throw this.refusal(viewer, "Browser control changed. Try again.");
       if (!personActs(action)) return { ok: true };
@@ -996,7 +925,6 @@ export class BrowserLive {
     }
   }
 
-  /** The person's input beside the bot's work: no hold, no drain and no pause for the bot, and nothing refused for it. */
   private async together(viewer: Viewer, action: Action): Promise<unknown> {
     if (action.type === "dialog") {
       const watch = this.pageWatches.get(viewer.session)?.watch;
@@ -1024,7 +952,6 @@ export class BrowserLive {
       if (typed && viewer.url) this.runtime.personTyped(viewer.session, viewer.url);
       return refused ? { ok: true, notice: INPUT_REFUSED } : { ok: true };
     } catch (error) {
-      // The bot's own command was running: the engine took the person's input after it, or not at all. Nothing restarts.
       if (error instanceof BrowserInputUnconfirmedError || error instanceof BrowserBusyError) return { ok: true, notice: TOGETHER_BUSY };
       throw error instanceof BrowserLiveError ? error : this.refusal(viewer, TOGETHER_BUSY);
     } finally {
@@ -1045,9 +972,7 @@ export class BrowserLive {
     try {
       const taking = this.runtime.take(viewer.session, viewer.person);
       this.control(viewer.session);
-      // The bot's own action finished first, so input aimed before the grant may no longer fit the page.
       const waited = await taking;
-      // Taken over from another view of theirs: what that view pressed is let go first, and never replayed here.
       const before = this.viewers.get(this.drivers.get(viewer.session) ?? "");
       if (before && before !== viewer) await this.releaseHeld(before);
       await this.left.get(viewer.session)?.settled;
@@ -1069,13 +994,11 @@ export class BrowserLive {
     return new BrowserLiveError(this.runtime.interrupted(viewer.session) ? RESTART_NEEDED : otherwise, 409);
   }
 
-  /** Done on a sign-in card, from any window or device: whoever holds this browser hands it back. */
   handBack(session: string): void {
     const person = this.runtime.heldBy(session);
     if (person) this.end(session, person);
   }
 
-  /** Every view of a browser about to close unused stops, while its stream still answers. */
   private asleep(session: string): void {
     this.streamPorts.delete(session);
     for (const viewer of this.viewers.values()) {
@@ -1090,7 +1013,6 @@ export class BrowserLive {
   closeForBot(botId: string): void { this.closeWhere((viewer) => viewer.botId === botId); }
   closeAll(): void { this.closeWhere(() => true); }
 
-  /** Closed on purpose: a hold none of its person's views still has ends now, a dropped view's included. */
   private closeWhere(match: (viewer: Viewer) => boolean): void {
     for (const viewer of this.viewers.values()) if (match(viewer)) this.close(viewer);
     for (const { viewer } of this.left.values()) {

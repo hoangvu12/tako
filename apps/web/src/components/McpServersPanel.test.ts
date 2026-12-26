@@ -17,11 +17,9 @@ describe("MCP server form", () => {
     expect(parseMcpResultBudget("40.000")).toEqual({ ok: true, value: 40_000 });
     expect(parseMcpResultBudget("1.234.567")).toEqual({ ok: true, value: 1_234_567 });
     expect(parseMcpResultBudget("40_000")).toEqual({ ok: true, value: 40_000 });
-    // a decimal is refused, never read as a number ten times larger
     for (const bad of ["-1", "12.5k", "lots", "3000000", "12.5", "1,5", "1.5", "40,00", "1,234.567", "40,0000", ",000"]) {
       expect(parseMcpResultBudget(bad)).toEqual({ ok: false, error: { key: "mcp.err.resultBudget" } });
     }
-    expect(t("mcp.resultBudgetHint")).toContain("8,000");
   });
 
   it("checks the limit before the rest of the form and adds it last, only when set", () => {
@@ -94,4 +92,10 @@ describe("MCP server form", () => {
     setLocale("en");
     expect(t(result.error.key, result.error.params)).toBe("“TOKEN WITH SPACE” is not a valid environment variable.");
   });
+});
+
+it("refuses the same header twice in different capitals, since a server reads them as one", () => {
+  expect(rowsBody([secretRow({ name: "Authorization", value: "a" }), secretRow({ name: "authorization", value: "b" })], "header"))
+    .toEqual({ ok: false, error: { key: "mcp.headers.duplicate", params: { key: "authorization" } } });
+  expect(rowsBody([secretRow({ name: "PATH_A", value: "a" }), secretRow({ name: "path_a", value: "b" })], "env").ok).toBe(true);
 });

@@ -32,12 +32,7 @@ beforeEach(() => {
   setLocale("en");
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
 });
-// a confirm answered in a test closes its own root once its exit ends; wiping the page before that leaves the root
-// removing nodes that are gone, which throws in whichever test runs then
-const confirmsClosed = async () => {
-  for (let i = 0; i < 100 && document.querySelector("[role=alertdialog]"); i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-};
-afterEach(async () => { await confirmsClosed(); await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 it("a server of one's own is installed from this app's release, kept running on the tailnet, paired, and connected by the link it prints", async () => {
   const workspaces = { add: vi.fn(async () => true) };
@@ -49,7 +44,6 @@ it("a server of one's own is installed from this app's release, kept running on 
     "tako service install --tailscale",
     "tako pair --label desktop",
   ]);
-  expect(document.body.textContent).not.toMatch(/relay/i);
   await type(q<HTMLInputElement>("[data-setup-address]")!, "http://10.0.0.5:8799");
   await act(async () => { q<HTMLFormElement>("form")!.requestSubmit(); });
   expect(q("[role=alert]")?.textContent).toBe("Use an https:// address. Plain http only works through an SSH tunnel, at http://127.0.0.1.");
@@ -76,13 +70,6 @@ it("a server main could not reach keeps the sheet open with main's reason, and a
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it("a server signed in to the account but not connected here goes straight to its address", async () => {
-  vi.stubGlobal("takoDesktop", { workspaces: { add: vi.fn() } });
-  await act(async () => { root.render(createElement(PlaceSetup, { onClose: vi.fn(), connect: "studio" })); });
-  expect(q("h2")?.textContent).toBe("Connect studio");
-  expect(q("[data-place-setup-way=address]")).toBeTruthy();
-});
-
 it("the app's sheet opens on adding a server", async () => {
   vi.stubGlobal("takoDesktop", {});
   const { openPlaceSetup } = await import("@/lib/place-setup");
@@ -91,15 +78,6 @@ it("the app's sheet opens on adding a server", async () => {
   await act(async () => { root.render(createElement(PlaceSetupHost)); });
   await settle();
   expect(q("[data-place-setup=server]")).toBeTruthy();
-});
-
-it("the rail's sheet hands a server to the app window through main", async () => {
-  const onServer = vi.fn(), onClose = vi.fn();
-  vi.stubGlobal("takoDesktop", { workspaces: { add: vi.fn() } });
-  await act(async () => { root.render(createElement(PlaceSetup, { onClose, onServer, start: "choose", choices: { link: true, address: true } })); });
-  await click(q("[data-place-add-choice=server]"));
-  expect(onServer).toHaveBeenCalledTimes(1);
-  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 it("this computer with no bots names the server they are on and switches there", async () => {

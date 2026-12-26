@@ -6,10 +6,10 @@ export const KEEP_WORDS: ReadonlySet<string> = new Set([
   "Claude", "Clef", "Cloudflare", "Codex", "Copilot", "Cursor", "Debian", "Discord", "Docker", "Dropbox", "Electron", "Entra", "Firefox",
   "Foundry", "Gemini", "Gmail", "Google", "Greenference", "Grok", "Groq", "Kimi", "Linux", "Mac", "Markdown",
   "Mermaid", "Meta", "Microsoft", "Mistral", "Moonshot", "Muse", "Node", "Notion", "Ollama", "OpenClaw", "Outlook", "Pi", "Podman",
-  "PowerShell", "Qwen", "Reddit", "Safari", "Slack", "Stripe", "Tailscale", "Telegram", "Terminal", "Twitter", "Ubuntu",
+  "PowerShell", "Qwen", "Reddit", "Safari", "Slack", "Soniox", "Stripe", "Tailscale", "Telegram", "Terminal", "Twitter", "Ubuntu",
   "Unsloth", "Venice", "Vercel", "Wayland", "Whop", "Windows", "Windsurf", "Xorg", "Zoom", "Access", "Accessibility", "Downloads", "Applications",
   // people and places
-  "Karan", "Bansal", "Europe", "Lisbon",
+  "Karan", "Bansal", "Europe", "Lisbon", "Norway",
   // days, months, languages
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
@@ -29,8 +29,8 @@ export const KEEP_PHRASES: readonly string[] = [
   "Cloudflare Workers AI", "OpenCode Zen, Go", "OpenCode Zen and Go", "DeepSeek Harness", "Grok Imagine", "Grok Bot", "Muse Wonder", "Wispr Flow",
   "VS Code", "Node.js", "Wi-Fi", "Gmail, Calendar or Drive", "Outlook, Calendar or OneDrive", "Google Drive",
   "Tako's own Email", "New Application", "Bot page", "Reset Token", "press Start", "pressed Stop", "its Stop",
-  "1Password", "“Shop”", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
-  "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
+  "1Password", "“Shop”", "“Use computer”", "“All computers”", "AirPods Pro", "Google Calendar", "Google Sheets", "Google Docs", "Google Meet", "Microsoft Teams", "X Developer",
+  "in Settings, under Voice", "Change in Settings", "Voice settings", "Settings › Phone", "Settings › Computer", "Settings › Voice", "Settings › Transfer", "Scan a QR code", "New code", "Chime A", "All models", "More AI companies", "Name and role", "Ask me first", "Decide for me", "Just do it",
 ];
 
 /** whole strings left alone: the remote desktop's key caps, drawn as keys, and the viewer's line that starts with noVNC's own name */
@@ -88,9 +88,9 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "room\\.(hint|responder)\\.leadFallback", "call\\.questionOptions", "inbox\\.recommendedInline", "activity\\.(approvalIn|to)", "files\\.countMore", "voice\\.provider",
   "botMove\\.memory", "storage\\.total\\.(where|everywhere|measuring)", "teamShare\\.skip\\.\\w+", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+", "automations\\.app\\.(from|about|labeled|mentioning|in)", "cloudSetup\\.ready\\.(today|tomorrow)",
-  "connectApps\\.account\\.fallback", "settingsCard\\.becomes", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
+  "connectApps\\.account\\.fallback", "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
-  "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or",
+  "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or", "voice\\.settings\\.agent\\.need\\.\\w+",
   "server\\.(connect\\.thisApp|rooms\\.sameName\\.chief|teammates\\.(room|handedWork)|mcp\\.card\\.(newKey|newClientSecret))",
 ].join("|")})$`);
 

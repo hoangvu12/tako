@@ -14,7 +14,7 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 const { ChatView } = await import("./ChatView");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { forgetStops, sendStop } = await import("@/lib/stop-turn");
-const { noteReplyEvent, resetLiveReplies } = await import("@/state/live-reply");
+const { forgetLiveReplies, noteReplyEvent } = await import("@/state/live-reply");
 const { t } = await import("@/lib/i18n");
 const { LINE_SPECS, WORKING_LINE } = await import("@/lib/working-line");
 const { PERSON_STOPPED_TURN_NAME, STOPPED_TURN_NAME } = await import("../../../../packages/shared/client-cancel");
@@ -23,7 +23,7 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   forgetStops();
-  resetLiveReplies();
+  forgetLiveReplies();
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   container = document.createElement("div");
   document.body.append(container);
@@ -51,7 +51,6 @@ const ask: Message = { id: "u1", role: "user", kind: "text", text: "Write a 250 
 const stopped = () => container.querySelector("[data-turn-stopped]");
 const lines = () => [...container.querySelectorAll("[data-event-line]")].map((line) => line.textContent);
 const said = () => [...container.querySelectorAll("[data-message-row]")].map((row) => row.textContent ?? "");
-// the word comes once the working line has left (140ms)
 const settle = () => new Promise((done) => setTimeout(done, LINE_SPECS[WORKING_LINE].exitMs + 80));
 const press = () => sendStop(async () => ({ ok: true }), { type: "interrupt", botId: "scout", threadId: "t" }, () => {});
 

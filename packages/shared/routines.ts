@@ -137,11 +137,6 @@ export interface RoutineChain {
   handTo?: { botId: string };
 }
 
-/** `around`: the run may move up to ROUTINE_AROUND_MS either way, so a Cloud home can fold it into a wake it has
- * anyway. Missing means its exact time. */
-export type RoutineTiming = "around";
-export const ROUTINE_AROUND_MS = 30 * 60_000;
-
 /** One of a routine's last runs as its strip shows them: `ok` did something, `quiet` fired and found nothing new,
  * `failed` went wrong, `missed` never fired. Oldest first. */
 export interface RoutineStripEntry {
@@ -157,10 +152,9 @@ export interface RoutineCheckTick { at: number; outcome: "quiet" | "failed" }
 /** `minute-or-now` would be right away with instant events on; `waits` can't start at all without it. */
 export type RoutineStarts = "now" | "minute" | "minute-or-now" | "waits";
 
-/** The fields a routine carries for quiet checks and flexible timing. */
+/** The fields a routine carries for quiet checks. */
 export interface RoutineQuietFields {
   probe?: RoutineProbe;
-  timing?: RoutineTiming;
   /** How soon an app event starts it, built for the client. */
   starts?: RoutineStarts;
   scriptRemoved?: true;
@@ -173,15 +167,11 @@ export interface RoutineQuietFields {
 /** The same, as a create or update asks for them: `null` removes one on updates; omission preserves it. */
 export interface RoutineQuietInput {
   probe?: RoutineProbe | null;
-  timing?: RoutineTiming | null;
 }
 
 /** What a routine's runs may do. `read-and-draft`: read Gmail and Google Calendar and write reply drafts; every other
  * tool is refused outright, never turned into a card. Missing means the bot's own level. */
 export type RoutineAccess = "read-and-draft";
-
-/** Where a routine's results go. `brief`: they become rows of the main agent's brief, not chat lines of their own. */
-export type RoutineDelivery = "brief";
 
 /** `cap`: it, or its bot, reached the weekly cap set on it; `failures`: its last runs failed the same way. */
 export type RoutinePause = { by: "cap"; capUsd: number; at: number } | { by: "failures"; error: string; at: number };
@@ -264,9 +254,9 @@ export interface Routine extends RoutineQuietFields {
   continuity?: boolean;
   /** Also run once each time Tako starts. */
   runOnStartup?: boolean;
+  watch?: "once" | "repeating";
   checks?: RoutineCheck[];
   access?: RoutineAccess;
-  deliver?: RoutineDelivery;
   chain?: RoutineChain;
   /** When its checks last read everything and found nothing for the AI. */
   checkedAt?: number;
@@ -326,6 +316,8 @@ export interface RoutineRun {
   finishedAt?: number;
   output?: string;
   error?: string;
+  /** On a missed run: the account's weekly limit skipped it. */
+  weeklyLimit?: true;
   /** A failed run whose reply still came back: only a step it ran failed or wasn't allowed. */
   partial?: boolean;
   /** Set when the run used its one automatic second start, and why. */
@@ -337,7 +329,6 @@ export interface RoutineRun {
   denials?: string[];
   report?: RoutineRunReport;
   access?: RoutineAccess;
-  deliver?: RoutineDelivery;
   /** The items its routine's checks handed this run, so they are kept or released once it ends. */
   checkKey?: string;
   /** How many routine or bot steps down a chain this run is (RoutineChain); missing means it started one. */
@@ -372,7 +363,6 @@ export interface RoutineInput extends RoutineQuietInput {
   /** `null` explicitly removes them on updates; omission preserves them. */
   checks?: RoutineCheck[] | null;
   access?: RoutineAccess | null;
-  deliver?: RoutineDelivery | null;
   /** `null` removes every link on updates; omission preserves them. */
   chain?: RoutineChain | null;
   attachments?: RoutineContextAttachment[];

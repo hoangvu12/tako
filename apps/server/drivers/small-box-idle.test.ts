@@ -1,5 +1,3 @@
-// Two conversations on a small box with little memory free: the one idle longest gives back its engine as soon as the
-// other goes idle, and its next turn resumes by session id.
 import { randomUUID } from "node:crypto";
 import { chmodSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,7 +15,7 @@ import { ClaudeDriver } from "./claude.ts";
 const GB = 1024 ** 3;
 vi.mock("../box-memory.ts", async (original) => ({
   ...await original<typeof import("../box-memory.ts")>(),
-  boxMemory: () => ({ bytes: GB, cgroupLimit: null }),
+  boxMemory: () => ({ bytes: GB }),
   availableMemory: () => 0.2 * GB,
 }));
 

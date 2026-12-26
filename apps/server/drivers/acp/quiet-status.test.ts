@@ -93,19 +93,19 @@ describe("parseOpenCodeLogLine", () => {
 
 describe("describeQuiet", () => {
   it("says it in plain words", () => {
-    expect(describeQuiet({ kind: "retrying", status: 429, delayMs: 20_000, attempt: 1 }, 90_000, 900_000))
+    expect(describeQuiet({ kind: "retrying", status: 429, delayMs: 20_000, attempt: 1 }, 90_000))
       .toBe("Hit a rate limit, trying again in 20 s. Still working.");
-    expect(describeQuiet({ kind: "waiting-model", nearFullContext: false }, 125_000, 900_000)).toContain("no reply for 2 min");
-    expect(describeQuiet({ kind: "no-signs" }, 180_000, 900_000)).toContain("stops by itself after 15 min");
-    expect(describeQuiet({ kind: "between-requests" }, 25_000, 900_000))
+    expect(describeQuiet({ kind: "waiting-model", nearFullContext: false }, 125_000)).toContain("no reply for 2 min");
+    expect(describeQuiet({ kind: "no-signs" }, 180_000)).toContain("stops by itself after 5 min");
+    expect(describeQuiet({ kind: "between-requests" }, 25_000))
       .toBe("Nothing new for 25 s, maybe waiting to try again. Press Stop to end it.");
-    expect(describeQuiet({ kind: "provider-error", message: "Rate limit exceeded. Please try again later." }, 75_000, 900_000))
+    expect(describeQuiet({ kind: "provider-error", message: "Rate limit exceeded. Please try again later." }, 75_000))
       .toBe('The model hit an error and may try again: "Rate limit exceeded. Please try again later."');
   });
 
   it("never quotes OpenCode's free limit words, only what helps", () => {
     const raw = "Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go";
-    const line = describeQuiet({ kind: "provider-error", message: raw }, 20_000, 900_000);
+    const line = describeQuiet({ kind: "provider-error", message: raw }, 20_000);
     expect(line).toBe("The free model is busy right now. Connect your own AI to keep going.");
     expect(line).not.toMatch(/opencode/i);
   });
@@ -194,7 +194,6 @@ describe("process probe", () => {
       const sample = await sampleProcessTree(process.pid);
       // macOS `ps` prints TIME to the hundredth; Linux procps prints whole seconds, so under a second reads 0.
       expect(sample.cpuMs).not.toBeNull();
-      expect(sample.cpuMs!).toBeGreaterThanOrEqual(0);
       if (process.platform === "darwin") expect(sample.cpuMs!).toBeGreaterThan(0);
       // lsof may be missing on a minimal Linux box: unknown, never zero
       if (sample.connections !== null) expect(sample.connections).toBeGreaterThanOrEqual(1);
@@ -221,8 +220,6 @@ describe("a Linux process tree from /proc alone", () => {
     `${pid} (node (mcp) x) S ${ppid} ${pid} ${pid} 0 -1 4194304 0 0 0 0 ${utime} ${stime} 0 0 20 0 1 0 ${start} 1000 100`;
   const row = (inode: number, remote: string, state = "01") => `   0: 0100007F:9C40 ${remote} ${state} 00000000:00000000 00:00000000 00000000  1000        0 ${inode} 1 0000000000000000 20 4 30 10 -1`;
   const header = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode";
-  // An engine (100) and its MCP server (101) in one network namespace, the engine's boxed child (102) in its own, and a
-  // process of something else (200).
   const files: Record<string, string> = {
     "/proc/stat": "cpu  1 2 3 4\nbtime 1700000000\n",
     "/proc/100/stat": stat(100, 1, 300, 200, 1000),

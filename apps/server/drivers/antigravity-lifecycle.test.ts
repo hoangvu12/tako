@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { DATA_DIR } from "../config.ts";
 import { killCliTree, spawnCli } from "../procs.ts";
-import { AntigravityAcpClient, logoutAntigravity, validateAntigravityRuntime } from "./antigravity-acp.ts";
+import { AntigravityAcpClient, logoutAntigravity, probeAntigravityModels, validateAntigravityRuntime } from "./antigravity-acp.ts";
 import { AntigravityAuthController } from "./antigravity-auth.ts";
 import type { AntigravityRuntime } from "./antigravity-runtime.ts";
 import { VERIFICATION_TEMP_KEY, antigravityTempDir, folderBytes } from "./antigravity-temp.ts";
@@ -76,7 +76,6 @@ function client(tempDirectory?: string) {
   );
 }
 
-/** Each count reports the next size; the last one repeats. */
 function unpackSizes(...sizes: number[]) {
   vi.mocked(folderBytes).mockImplementation(async () => ({ bytes: sizes.length > 1 ? sizes.shift()! : sizes[0], complete: true }));
 }
@@ -96,7 +95,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  // Only mocked processes use these test profiles; no child is alive here.
   for (const directory of scratch.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
@@ -210,7 +208,6 @@ describe("Antigravity initialization diagnostics", () => {
     const rejected = acp.initialize().catch((error: Error) => error);
     child.stderr.write("private auth code: do-not-disclose\n");
     child.stderr.write("https://accounts.google.com/o/oauth2/v2/auth?state=private-state&code=secret-code\n");
-    // Google's runtime in a box without /sys, measured on a Fly Cloud home; bubblewrap reports its SIGABRT as 134.
     child.stderr.write("2 third_party/tcmalloc/internal/sysinfo.h:76] CHECK in NumCPUs: maybe_cpus.has_value() (false) ");
     child.emit("close", 134, null);
     const error = await rejected;
@@ -321,6 +318,24 @@ describe("Antigravity validation shutdown", () => {
     expect(killCliTree).toHaveBeenCalledTimes(1);
   });
 
+  it("starts the next model read only once a runtime that would not stop is gone, and tells who waits too long", async () => {
+    const refusal = { error: { code: -32000, message: "no models today" } };
+    const lingering = fakeChild(refusal, { exitsOnEof: false });
+    vi.mocked(killCliTree).mockResolvedValue(false);
+    const directory = join(DATA_DIR, "lingering-runtime");
+    const read = () => probeAntigravityModels({ runtime, profile: { directory, tokenPath: join(directory, "token"), environment: {} } as Parameters<typeof probeAntigravityModels>[0]["profile"], fallbackDefault: "x", timeoutMs: 60_000 });
+    await expect(read()).rejects.toThrow("no models today");
+    const second = expect(read()).rejects.toThrow("timed out");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await second;
+    const third = expect(read()).rejects.toThrow("no models today");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(spawnCli).toHaveBeenCalledTimes(1);
+    fakeChild(refusal);
+    lingering.emit("close", 0);
+    await third;
+  });
+
   it("rejects a validated runtime that does not stop, leaving its profile intact", async () => {
     const child = fakeChild(undefined, { exitsOnEof: false });
     let killed!: () => void;
@@ -413,6 +428,19 @@ describe("Antigravity sign-in and logout", () => {
     const turn = client();
     expect(vi.mocked(spawnCli).mock.calls[0]![2].env?.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
     turn.close();
+  });
+
+  it("does not report a sign-out while a copy of the sign-in could not be deleted", async () => {
+    fakeChild();
+    const directory = join(DATA_DIR, "antigravity-stuck-sign-out");
+    const tokenPath = join(directory, "antigravity-oauth-token");
+    mkdirSync(`${tokenPath}.keep`, { recursive: true });
+    try {
+      await expect(logoutAntigravity(runtime, { directory, tokenPath, legacyTokenPath: join(directory, "acp_token.json"), environment: {} }))
+        .rejects.toThrow("could not be deleted");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("times out logout after 90 seconds if the runtime hangs", async () => {

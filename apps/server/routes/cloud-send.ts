@@ -1,13 +1,13 @@
 import { botAvatarUrlSchema } from "../../../packages/shared/bot-avatar.ts";
 import { readAttachment } from "../attachments.ts";
 import { moveFilesRoute } from "../cloud-send-files.ts";
-import { automatedBot, moveBotParts, moveItems, moveKindsRoute, type MoveKindsDeps } from "../cloud-send-kinds.ts";
+import { botHasRoutine, moveBotParts, moveItems, moveKindsRoute, type MoveKindsDeps } from "../cloud-send-kinds.ts";
 import { cloudSendManifest } from "../cloud-send-manifest.ts";
 import { libraryRows, memoryFiles, moveMemoryRoute, type MoveMemoryDeps } from "../cloud-send-memory.ts";
 import { botScope } from "../memory-library.ts";
 import { cloudSendSummary, partHash, type CloudSendSources } from "../cloud-send.ts";
 import { cloudSendChatsRoute, type CloudSendChatsDeps } from "../cloud-send-chats.ts";
-import { threadHeads, threadsWithPersonMessage } from "../message-db.ts";
+import { threadHeads } from "../message-db.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { BotRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -31,9 +31,8 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
       const tail = deps.messagesTail(threadId, 2);
       return !tail.hasMore && tail.messages.length === 1 && tail.messages[0]!.role === "bot" && Boolean(tail.messages[0]!.text?.includes(name));
     },
-    automated: (botId) => Boolean(deps.move && automatedBot(deps.move, botId)),
+    automated: (botId) => Boolean(deps.move && botHasRoutine(deps.move, botId)),
     remembers: (botId) => memoryFiles(botId).length > 0 || libraryRows(botScope(botId)).length > 0,
-    talked: (bot) => threadsWithPersonMessage([...new Set([bot.threadId, ...(bot.tasks ?? []).map((task) => task.threadId)])]).size > 0,
     picture: (avatarUrl) => botAvatarUrlSchema.safeParse(avatarUrl).success ? readAttachment(avatarUrl.slice("/api/attachments/".length))?.bytes ?? null : null,
     ...(deps.move ? { move: { items: (bots: ReadonlySet<string>, only?: BotRecord) => moveItems(deps.move!, bots, only), botParts: (bot: BotRecord) => moveBotParts(bot, partHash) } } : {}),
   };

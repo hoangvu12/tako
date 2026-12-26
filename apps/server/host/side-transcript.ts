@@ -1,5 +1,6 @@
 import { compactionCut, latestCompaction, type CompactionRecord } from "../context-rebuild.ts";
 import { redactSecretsInText } from "../redact.ts";
+import { oneLine } from "./text-clip.ts";
 
 export interface TranscriptTool {
   name: string;
@@ -29,11 +30,6 @@ const STUB = "→ (result left out for room)";
 const RUNNING = "→ (still running; its result comes later)";
 const CUT_MARK = "\n[… cut]";
 const LEFT_OUT = "[… earlier conversation left out]\n";
-
-const oneLine = (text: string, max: number) => {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-};
 
 export interface SavedResults {
   bytes(file: string): number | null;

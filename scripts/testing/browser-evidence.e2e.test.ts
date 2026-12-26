@@ -1,8 +1,3 @@
-// Page health and recorded browser steps against the pinned agent-browser and
-// its Chrome, through the real BrowserRuntime, relay, observer and store. Runs
-// when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH)
-// or TAKO_UI_E2E=1 asks for the download; otherwise skipped. Chrome for Testing
-// starts the page at 1280x577, so the size checks are real.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,6 +13,7 @@ import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec, type BrowserT
 import { BrowserSteps, type StepContext } from "../../apps/server/browser-steps.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
+import { imageDimensions } from "../../apps/server/media-size.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
@@ -46,18 +42,6 @@ const PAGE = `<!doctype html><title>Signup fixture</title><body style="margin:0;
 <button id="conceal" onclick="document.getElementById('shadow-host').shadowRoot.getElementById('inner-pw').type='password'">Hide password</button>
 <div style="height:3000px"></div><button id="far" onclick="document.title='far'">Far button</button>
 </body>`;
-
-/** A JPEG's width and height, from its start-of-frame marker. */
-function jpegSize(bytes: Buffer): { width: number; height: number } | null {
-  for (let offset = 2; offset + 9 < bytes.length;) {
-    if (bytes[offset] !== 0xff) return null;
-    const marker = bytes[offset + 1]!;
-    const length = bytes.readUInt16BE(offset + 2);
-    if (marker >= 0xc0 && marker <= 0xc3) return { height: bytes.readUInt16BE(offset + 5), width: bytes.readUInt16BE(offset + 7) };
-    offset += 2 + length;
-  }
-  return null;
-}
 
 const texts = (result: unknown) => ((result as { content?: Array<{ text?: string }> }).content ?? []).map((part) => part.text ?? "");
 
@@ -135,10 +119,9 @@ describe("page health and browser steps on the real engine", () => {
     const opened = await call("open", { url: `${base}/` });
     expect(opened.join("\n")).toContain('1 console error: "Boom on load: x is undefined"');
     expect(opened.at(-1)).toMatch(/^Recorded as step \d+\.$/u);
-    expect(jpegSize(picture(last()))).toEqual({ width: 1280, height: 720 });
+    expect(imageDimensions(picture(last()))).toEqual({ w: 1280, h: 720 });
     expect(last().page).toMatchObject({ url: `${base}/`, viewport: { w: 1280, h: 720, dpr: 1 } });
 
-    // The click's POST answers 500 after 300 ms, then the page throws: one call reports both.
     const clicked = (await call("click", { selector: "#signup" })).join("\n");
     expect(clicked).toContain('1 failed request: POST "/api/signup" → 500');
     expect(clicked).toContain('1 uncaught error: "TypeError: Cannot read properties of null (reading \'f\')"');
@@ -226,20 +209,8 @@ describe("page health and browser steps on the real engine", () => {
     expect(size[0]).toContain("1280x720");
   }, 120_000);
 
-  run("costs little per call: logged for the record", async () => {
-    const recorded = timings.filter((timing) => timing.tool !== "preview_frame" && timing.stepsMs !== undefined);
-    expect(recorded.length).toBeGreaterThan(5);
-    const by = (tool: string) => recorded.filter((timing) => timing.tool === tool).map((timing) => Math.round(timing.stepsMs!));
-    console.log(`browser evidence e2e steps ms: ${JSON.stringify({ open: by("agent_browser_open"), click: by("agent_browser_click"), fill: by("agent_browser_fill"), snapshot: by("agent_browser_snapshot"), eval: by("agent_browser_eval") })}`);
-    const images = steps().filter((step) => step.bytes).map((step) => step.bytes as number);
-    console.log(`browser evidence e2e image bytes: ${JSON.stringify(images)}`);
-  });
 });
 
-// The same through the real server: a scripted turn calls the bot's browser
-// tools as a model does (the harness browser proxy and its internal route),
-// the bot's own Record browser steps setting decides, the routes serve the
-// steps, and deleting the conversation deletes them.
 describe("recorded browser steps through the real server", () => {
   let server: Server;
   let base = "";
@@ -272,7 +243,7 @@ describe("recorded browser steps through the real server", () => {
       expect((await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } })).status).toBe(200);
       const bot = (await api("POST", "/api/bots", { name: "Visitor" })).body.bot;
       expect((await api("PATCH", `/api/bots/${bot.id}`, { recordBrowserSteps: "yes" })).status).toBe(400);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser", browserProfile: "guest", recordBrowserSteps: true })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${bot.id}`, { browserProfile: "guest", recordBrowserSteps: true })).status).toBe(200);
       writeFileSync(planPath, JSON.stringify({ [bot.id]: { turns: [{ timeoutMs: 90_000, steps: [
         { server: "browser", tool: "agent_browser_open", arguments: { url: `${base}/` } },
         { server: "browser", tool: "agent_browser_click", arguments: { selector: "#signup" } },
@@ -290,7 +261,7 @@ describe("recorded browser steps through the real server", () => {
       expect(listed.body.steps[1]).toMatchObject({ botId: bot.id, botName: "Visitor", threadId: bot.threadId, action: 'Clicked the element "#signup"' });
       const image = await api("GET", listed.body.steps[1].imageUrl);
       expect(image).toMatchObject({ status: 200, type: "image/jpeg" });
-      expect(jpegSize(image.body as Buffer)).toEqual({ width: 1280, height: 720 });
+      expect(imageDimensions(image.body as Buffer)).toEqual({ w: 1280, h: 720 });
       const archive = await api("GET", `/api/threads/${bot.threadId}/evidence.tar`);
       expect(archive).toMatchObject({ status: 200, type: "application/x-tar" });
       const folder = join(fixture.info.dataDir, "evidence", bot.threadId);

@@ -17,7 +17,6 @@ import { jobTitle, type JobLines, type JobNeeds } from "./job-lines.ts";
 
 const POLL_MS = 1_000;
 const TIMEOUT_MS = 5_000;
-const OLDER_APP = "No such device link route.";
 
 const change = z.object({ id: z.string().min(1), text: z.string().min(1), files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional() });
 const needs = z.object({ state: z.enum(["needs-answer", "needs-ok"]), at: z.object({ botId: z.string(), threadId: z.string(), messageId: z.string() }) });
@@ -26,7 +25,7 @@ const jobState = z.object({ job: awayStateSchema, needs: needs.optional(), lastS
 
 const jobOpen = linkRoute("bot-job-open", z.object({
   id: z.string().min(1), botId: z.string().min(1), outside: z.boolean(), text: z.string().min(1), title: z.string().optional(), redoOf: z.string().optional(),
-  mode: z.enum(["work", "consult", "notify"]), reply: z.enum(["resume", "poll", "none"]), origin: originSchema, person: z.string().optional(),
+  mode: z.enum(["work", "consult", "notify"]), reply: z.enum(["resume", "poll", "none"]), origin: originSchema,
   files: jobFilesSchema.optional(), passedOn: passedOnSchema.optional(), doneWhen: z.string().optional(), expecting: z.boolean().optional(), outputSchema: z.record(z.string(), z.unknown()).optional(),
   from: z.object({ botId: z.string().min(1), name: z.string(), threadId: z.string().min(1), level: z.enum(APPROVAL_MODES), peers: z.array(z.string()).optional() }),
 }), jobState);
@@ -43,8 +42,6 @@ export interface AwayJobsDeps {
   withheld(job: HandoffView): string | undefined;
   store: Pick<Store, "bot" | "ownBot">;
   outside(threadId: string): boolean;
-  person(jobId: string): string | undefined;
-  actsFor(jobId: string, person: string): void;
   lastStep(threadId: string): z.infer<typeof lastStep> | undefined;
 }
 
@@ -69,7 +66,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     if (!asker) throw new DeviceLinkError(410, "The bot that asked was removed.");
     return link.call(job.assignee.device!, jobOpen, {
       id: job.id, botId: job.assignee.botId, outside: deps.outside(job.requester.threadId!), text: job.brief, title: job.title, redoOf: job.redoOf,
-      mode: job.mode, reply: job.reply, origin: job.origin, person: deps.person(job.id), files: job.files, passedOn: job.passedOn, doneWhen: job.doneWhen, expecting: job.expecting, outputSchema: job.outputSchema,
+      mode: job.mode, reply: job.reply, origin: job.origin, files: job.files, passedOn: job.passedOn, doneWhen: job.doneWhen, expecting: job.expecting, outputSchema: job.outputSchema,
       from: { botId: asker.id, name: asker.name, threadId: job.requester.threadId!, level: coordinator.node(job.parentId!)!.level, peers: asker.peers },
     }, { timeoutMs: timeout(job.files) });
   }
@@ -101,7 +98,7 @@ export function createAwayJobs(deps: AwayJobsDeps) {
       if (!(error instanceof DeviceLinkError)) throw error;
       if (error.status >= 500) return;
       if (job.stopNotTold) return coordinator.stopTold(job.id);
-      await coordinator.mirror(job.id, failed(job, error.message === OLDER_APP ? `${link.devices().find((one) => one.id === device)?.name ?? "That device"} runs an older version of Tako: update it there.` : error.message));
+      await coordinator.mirror(job.id, failed(job, error.message));
     }
     lines.sync(coordinator.node(job.id)!);
   }
@@ -130,13 +127,12 @@ export function createAwayJobs(deps: AwayJobsDeps) {
     return { job: coordinator.awayState(id)!, ...(card ? { needs: card } : {}), ...(lastStep ? { lastStep } : {}) };
   };
 
-  link.handle(jobOpen, async ({ id, botId, outside, person, from: { name, peers, ...from }, outputSchema, ...job }, caller) => {
+  link.handle(jobOpen, async ({ id, botId, outside, from: { name, peers, ...from }, outputSchema, ...job }, caller) => {
     const target = store.ownBot(botId);
     if (!target || target.hidden) throw new DeviceLinkError(404, `That bot is no longer on ${link.name}.`);
     const refused = reachRefusal({ id: from.botId, name, peers }, target);
     if (refused) throw new DeviceLinkError(403, refused);
     await files.bringAll(caller.id, job.files);
-    if (person) deps.actsFor(id, person);
     deps.jobs.admit(botId, { botId: from.botId, name }, outside, { ...job, id, from: { ...from, device: caller.id }, ...(outputSchema ? { outputSchema: outputSchema as OutputSchema } : {}) });
     return stateHere(id);
   });

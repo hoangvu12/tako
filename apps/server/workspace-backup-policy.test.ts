@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, liveDataEnginePath, portableWorkspaceConfig, redownloadedModelPath, redownloadedOrgLibraryPath, restoredWorkspaceConfig } from "./workspace-backup-policy.ts";
+import { ephemeralWorkspaceTokenPath, excludedWorkspaceAuthPath, portableWorkspaceConfig, redownloadedModelPath, redownloadedOrgLibraryPath, restoredWorkspaceConfig } from "./workspace-backup-policy.ts";
 
 describe("workspace backup data boundary", () => {
   it("exports ordinary settings only and retains destination connection sections unchanged", () => {
@@ -51,7 +51,7 @@ describe("workspace backup data boundary", () => {
   });
 
   it("never exports or restores saved website logins or their key, or the key sealing webhook secrets", () => {
-    for (const path of ["logins.json.enc", "logins-key", "logins.json.enc.4242.05a7b3e0-1234-4abc-8def-0123456789ab.tmp", "logins-key.12.05a7b3e0-1234.tmp", "webhook-key", "webhook-key.12.05a7b3e0-1234.tmp"]) {
+    for (const path of ["logins.json.enc", "logins-key", "logins.json.enc.4242.05a7b3e0-1234-4abc-8def-0123456789ab.tmp", "logins-key.12.05a7b3e0-1234.tmp", "logins.json.enc.unreadable-12", "logins-key.unreadable-12", "webhook-key", "webhook-key.12.05a7b3e0-1234.tmp"]) {
       expect(excludedWorkspaceAuthPath(path)).toBe(true);
     }
     for (const path of ["logins.json", "logins.md", "workspaces/bot/logins.json.enc", "attachments/logins-key"]) expect(excludedWorkspaceAuthPath(path)).toBe(false);
@@ -105,21 +105,11 @@ describe("workspace backup data boundary", () => {
     }
   });
 
-  it("leaves out a bot's live DuckDB database, WAL and spill directory, and nothing else in its folder", () => {
-    for (const path of ["bots/b1/data.duckdb", "bots/b1/data.duckdb.wal", "bots/b1/data-tmp", "bots/b1/data-tmp/duckdb_temp_storage-0.tmp"]) {
-      expect(liveDataEnginePath(path)).toBe(true);
-    }
-    for (const path of ["bots/b1/SOUL.md", "bots/b1/sheet.json", "bots/b1/data.duckdb.bak", "bots/b1/data-tmp.zip", "bots/data.duckdb", "data.duckdb",
-      "workspaces/bot/data.duckdb", "bots/b1/exports/data.duckdb", "attachments/data-tmp/x"]) {
-      expect(liveDataEnginePath(path)).toBe(false);
-    }
-  });
-
   it.each(["attachments/key.txt", "workspaces/bot/notes.md", "workspaces/bot/external-runtimes.json", "vm-home/project/config.json", "config.json", "webhooks.json"])("does not redact arbitrary user file %s", (path) => {
     expect(excludedWorkspaceAuthPath(path)).toBe(false);
   });
 
   it("leaves connected app accounts and what was last seen of them out", () => {
-    for (const name of ["app-accounts.json.enc", "app-accounts-seen.json", "app-accounts.json.enc.12.0a1b-2c.tmp"]) expect(excludedWorkspaceAuthPath(name), name).toBe(true);
+    for (const name of ["app-accounts.json.enc", "app-accounts-seen.json", "app-accounts.json.enc.12.0a1b-2c.tmp", "app-accounts.json.enc.unreadable-12", "app-tokens.json.enc.unreadable-12", "app-tokens-key.unreadable-12"]) expect(excludedWorkspaceAuthPath(name), name).toBe(true);
   });
 });

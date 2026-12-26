@@ -88,7 +88,7 @@ async function waitFor(url, label, timeoutMs, child) {
 function childEnv(extra) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (/^(TAKO_|TAKO_|TAKO_|FAKE_CLAUDE_|ELECTRON_)/.test(key)) continue;
+    if (/^(TAKO_|FAKE_CLAUDE_|ELECTRON_)/.test(key)) continue;
     env[key] = value;
   }
   return { ...env, ...extra };
@@ -235,7 +235,7 @@ async function start({ reset, open }) {
 refuseUnsafeConfig();
 const args = process.argv.slice(2);
 const command = args.find((arg) => !arg.startsWith("-")) ?? "start";
-const reset = args.includes("--reset") || command === "reset";
+const reset = args.includes("--reset");
 const open = !args.includes("--no-open");
 try {
   if (command === "stop") await stop();

@@ -3,30 +3,16 @@ import path from "node:path";
 import type { Plugin } from "vite";
 import { BaseSequencer, type TestSpecification } from "vite-plus/test/node";
 
-import { E2E, hostE2eOnly, isPortableE2e } from "./host-e2e.ts";
+const E2E = /\.e2e\.test\.[cm]?[jt]s$/;
 
-// Vitest's --shard cuts equal-count slices; this balances them by recorded
-// seconds instead (slowest first, each to the shard with the least time so
-// far), and `--shard=n/8` on the same OS with the same TAKO_VITEST_E2E picks
-// the same files as that CI shard.
 export const SHARD_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 
-// A file absent from the weights is light (the file lists every file over
-// five seconds and every e2e file); a second covers its setup and import.
 const UNLISTED_SECONDS = 1;
 
 export type ShardWeights = Readonly<Record<string, number>>;
-/** Each CI platform's own seconds: a file's share of a Windows run is not its share of a Linux run. */
-export type PlatformShardWeights = Readonly<Partial<Record<"linux" | "win32" | "darwin", ShardWeights>>>;
 
-export function loadPlatformShardWeights(root: string): PlatformShardWeights {
-  return JSON.parse(readFileSync(path.join(root, SHARD_WEIGHTS_FILE), "utf8")) as PlatformShardWeights;
-}
-
-/** A platform without seconds of its own is weighed by Linux's. */
-export function loadShardWeights(root: string, platform: NodeJS.Platform = process.platform): ShardWeights {
-  const weights = loadPlatformShardWeights(root);
-  return (platform === "linux" || platform === "win32" || platform === "darwin" ? weights[platform] : undefined) ?? weights.linux ?? {};
+export function loadShardWeights(root: string): ShardWeights {
+  return JSON.parse(readFileSync(path.join(root, SHARD_WEIGHTS_FILE), "utf8")) as ShardWeights;
 }
 
 // Weights are keyed by POSIX path from the repo root. On Windows vitest hands
@@ -39,8 +25,6 @@ export function weightKey(root: string, moduleId: string, paths: typeof path = p
   return relative.split(paths.sep).join("/");
 }
 
-// A new e2e file has no recorded time yet; it is charged the median e2e file
-// rather than a second, so one heavy newcomer cannot quietly skew a shard.
 function unlistedE2eSeconds(weights: ShardWeights): number {
   const e2e = Object.entries(weights).filter(([key]) => E2E.test(key)).map(([, seconds]) => seconds).sort((a, b) => a - b);
   if (e2e.length === 0) return UNLISTED_SECONDS;
@@ -48,12 +32,13 @@ function unlistedE2eSeconds(weights: ShardWeights): number {
   return e2e.length % 2 ? e2e[middle] : (e2e[middle - 1] + e2e[middle]) / 2;
 }
 
-// Longest-processing-time first: sort by seconds (ties by key, so the result
-// never depends on the order vitest found the files), then give each file to
-// the shard with the least time so far, the lowest index winning a tie.
-export function planShards(keys: readonly string[], weights: ShardWeights, count: number) {
+export function secondsBy(weights: ShardWeights) {
   const e2eSeconds = unlistedE2eSeconds(weights);
-  const seconds = keys.map((key) => Object.hasOwn(weights, key) ? weights[key] : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS);
+  return (key: string): number => Object.hasOwn(weights, key) ? weights[key]! : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS;
+}
+
+export function planShards(keys: readonly string[], weights: ShardWeights, count: number) {
+  const seconds = keys.map(secondsBy(weights));
   const order = keys.map((_, i) => i)
     .sort((a, b) => seconds[b] - seconds[a] || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0));
   const loads = Array.from({ length: count }, () => 0);
@@ -71,12 +56,8 @@ export class DurationSequencer extends BaseSequencer {
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { root, shard } = this.ctx.config;
     if (!shard) return super.sort(files);
-    const weights = loadShardWeights(root);
-    const e2eSeconds = unlistedE2eSeconds(weights);
-    const seconds = (spec: TestSpecification) => {
-      const key = weightKey(root, spec.moduleId) ?? spec.moduleId;
-      return weights[key] ?? (E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS);
-    };
+    const secondsOf = secondsBy(loadShardWeights(root));
+    const seconds = (spec: TestSpecification) => secondsOf(weightKey(root, spec.moduleId) ?? spec.moduleId);
     return files.sort((a, b) => seconds(b) - seconds(a));
   }
 
@@ -87,11 +68,7 @@ export class DurationSequencer extends BaseSequencer {
     const keys = files.map((spec) => weightKey(root, spec.moduleId) ?? spec.moduleId);
     const { shardOf, loads } = planShards(keys, weights, shard.count);
     const mine = files.filter((_, i) => shardOf[i] === shard.index - 1);
-    // One line per run, so a CI log shows the weights were applied. If most
-    // weighted files go unmatched (a path-key mismatch on some platform), the
-    // shards fall back toward equal file counts: annotate, but run the tests.
-    const hostOnly = hostE2eOnly();
-    const listed = Object.keys(weights).filter((key) => !(hostOnly && isPortableE2e(key))).length;
+    const listed = Object.keys(weights).length;
     const found = keys.filter((key) => Object.hasOwn(weights, key)).length;
     this.ctx.logger.log(
       `duration-sequencer: shard ${shard.index}/${shard.count} runs ${mine.length} of ${files.length} files, ` +

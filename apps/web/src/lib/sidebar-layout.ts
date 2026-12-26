@@ -73,9 +73,8 @@ export function pinnedCircleThreadListVisible(
 
 export function partitionSidebarBots<T extends SidebarBot>(
   bots: T[],
-  options?: { welcoming?: string | null },
 ) {
-  const visible = bots.filter((bot) => !bot.hidden && !bot.sidebarHidden && bot.id !== options?.welcoming);
+  const visible = bots.filter((bot) => !bot.hidden && !bot.sidebarHidden);
   const pinnedBots = visible.filter((bot) => Boolean(bot.pinned));
   const pinnedIds = new Set(pinnedBots.map((bot) => bot.id));
   const unsectionedChief = visible.find((bot) => bot.chiefOfStaff && !bot.section && !pinnedIds.has(bot.id)) ?? null;
@@ -176,6 +175,17 @@ export function simpleSidebarSections(ids: SidebarSectionId[]): SidebarSectionId
 
 export function simpleOrderedSections(ordered: SidebarSectionId[], simpleSaved: SidebarSectionId[]): SidebarSectionId[] {
   return orderedSidebarSections(simpleSidebarSections(ordered), simpleSaved);
+}
+
+export function collapsedSidebarSections(present: SidebarSectionId[], savedOrder: SidebarSectionId[], simpleSaved: SidebarSectionId[]): SidebarSectionId[] {
+  const groups = simpleOrderedSections(orderedSidebarSections(present.filter((id) => id !== PINNED_SECTION_ID), savedOrder), simpleSaved);
+  return present.includes(PINNED_SECTION_ID) ? [PINNED_SECTION_ID, ...groups] : groups;
+}
+
+export function mainBotLeads(ids: SidebarSectionId[], { belowPinned }: { belowPinned: boolean }): SidebarSectionId[] {
+  const pinnedOnTop = belowPinned && ids.includes(PINNED_SECTION_ID);
+  const rest = ids.filter((id) => id !== BOTS_SECTION_ID && !(pinnedOnTop && id === PINNED_SECTION_ID));
+  return [...(pinnedOnTop ? [PINNED_SECTION_ID] : []), BOTS_SECTION_ID, ...rest];
 }
 
 export function moveSection(

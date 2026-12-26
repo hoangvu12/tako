@@ -65,7 +65,7 @@ if (process.argv[2] !== "--version") { process.env.FAKE_CLAUDE_DUMP = ${JSON.str
 await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-claude-cli.ts")).href)});
 `, { mode: 0o755 });
     writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: {
-      ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "grok"].map((id) => [id, { driver: "not-a-real-driver" }])),
+      ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "grok", "kimi", "droid", "antigravity", "opencodeGo"].map((id) => [id, { driver: "not-a-real-driver" }])),
       claude: { driver: "claudeAgent", displayName: "Claude", config: { cli } },
     } }));
     const port = await freePortBlock([0, 1]);
@@ -129,7 +129,6 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(await prompt()).toContain(ADDRESS);
     expect((await tools.call("request_credential", { credential_id: "email", address: ADDRESS })).text, "not asked twice").toContain("already connected");
 
-    // A new conversation's turn gets the tools, through the same proxy every engine starts.
     const { task } = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Mail" })).body as { task: { threadId: string } };
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Und jetzt?", threadId: task.threadId })).status).toBe(202);
     await expect.poll(() => Boolean(dump().mcpConfig.mcpServers.email), { timeout: 20_000, interval: 200 }).toBe(true);

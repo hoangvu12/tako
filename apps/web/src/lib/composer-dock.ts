@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { rideFrom, type SpringTiming } from "@/lib/motion-speed";
 import { savedHere } from "@/lib/saved";
 
 /** Must equal Tailwind `gap-3` on the transcript stack. */
@@ -13,22 +14,48 @@ export function transcriptEndPad(composerHeightPx: number): string {
   return `calc(${height}px + ${TRANSCRIPT_GAP})`;
 }
 
-/** A call's bar, drawn over the chat's foot in the composer's place (VoiceCallBar.tsx); its own element, not the dock. */
-export const CALL_DOCK = ".voice-call-dock[data-call-surface]";
-
-/** What the transcript's end has to clear: the composer's dock, or a call's bar standing over it when that is taller. */
-export function dockClearance(dock: HTMLElement): number {
-  const own = dock.getBoundingClientRect().height;
-  const call = dock.closest("main")?.querySelector<HTMLElement>(`:scope > ${CALL_DOCK}`);
-  return Math.max(own, call ? call.getBoundingClientRect().height : 0);
-}
-
 /** The custom property the scroller carries with the composer's height on every frame of its spring. */
 export const DOCK_VAR = "--composer-dock";
 /** Marks an element inside the scroller whose own styles read DOCK_VAR. */
 export const DOCK_PAD_ATTR = "data-dock-pad";
 
 const docks = new WeakMap<HTMLElement, () => void>();
+const riders = new Map<HTMLElement, { height: number; timing: SpringTiming }>();
+
+export function registerDockRider(part: HTMLElement, heightBefore: number, timing: SpringTiming): () => void {
+  riders.set(part, { height: heightBefore, timing });
+  return () => { riders.delete(part); };
+}
+
+export function setDockRiderTiming(part: HTMLElement, timing: SpringTiming): void {
+  const rider = riders.get(part);
+  if (rider) rider.timing = timing;
+}
+
+function rideTranscript(view: HTMLElement, movedPx: number, timing: SpringTiming): void {
+  const rows = view.querySelector<HTMLElement>(`[${DOCK_PAD_ATTR}]`), clip = rows?.parentElement;
+  const ride = rows && rideFrom(rows, "y", movedPx, timing);
+  if (!ride || !clip) return;
+  for (const begunThisFrame of rows.getAnimations()) {
+    if (begunThisFrame.playState === "running" && begunThisFrame.startTime === null) begunThisFrame.startTime = ride.startTime;
+  }
+  clip.style.overflowY = "clip";
+  ride.addEventListener("finish", () => {
+    if (rows.getAnimations().length === 0) clip.style.overflowY = "";
+  });
+}
+
+function rideWith(dock: HTMLElement, view: HTMLElement, movedPx: number): void {
+  for (const [part, rider] of riders) {
+    const grew = part.offsetHeight - rider.height;
+    if (!grew || !dock.contains(part)) continue;
+    rider.height += grew;
+    for (let at: HTMLElement | null = part; at && at !== dock; at = at.parentElement) {
+      for (let above = at.previousElementSibling; above; above = above.previousElementSibling) rideFrom(above, "y", grew, rider.timing);
+    }
+    rideTranscript(view, movedPx, rider.timing);
+  }
+}
 
 /** Brings the transcript's end inset to the composer's height now rather than at the observer's call later in the frame:
  * rows measured meanwhile (a send arriving as the field empties) see the end where it will be drawn. */
@@ -53,11 +80,12 @@ export function useComposerDockPad(ref: RefObject<HTMLElement | null>, scroller?
     const el = ref.current;
     if (!el) return;
     const apply = (mounting = false) => {
-      const live = dockClearance(el);
+      const live = el.getBoundingClientRect().height;
       const view = scrollerRef.current?.();
       if (view) {
+        const rested = view.scrollTop;
         // near the end counts: a banner that lands while the chat is still settling onto its last row must not cover it
-        const atEnd = view.scrollTop >= view.scrollHeight - view.clientHeight - 24;
+        const atEnd = rested >= view.scrollHeight - view.clientHeight - 24;
         const value = `${Math.max(0, Math.ceil(live))}px`;
         // DOCK_VAR does not inherit (styles.css registers it): it is set on the scroller and on each element padded by
         // it, so a frame of the composer's spring restyles those few, not every row under them
@@ -65,6 +93,7 @@ export function useComposerDockPad(ref: RefObject<HTMLElement | null>, scroller?
           if (target.style.getPropertyValue(DOCK_VAR) !== value) target.style.setProperty(DOCK_VAR, value);
         }
         if (atEnd) view.scrollTop = view.scrollHeight;
+        rideWith(el, view, view.scrollTop - rested);
       }
       // the pad reads DOCK_VAR already: a re-render here, in the mount's own commit, would build the whole chat twice
       // before its first frame; the observer's first call a moment later hands react the height
@@ -72,28 +101,14 @@ export function useComposerDockPad(ref: RefObject<HTMLElement | null>, scroller?
       // react keeps the height the pill is settling to, so it re-renders once instead of on every frame of the spring
       const pill = el.querySelector<HTMLElement>(".composer-pill");
       const settling = pill?.style.height ? parseFloat(pill.style.height) - pill.getBoundingClientRect().height : 0;
-      setHeight(Math.max(live, el.getBoundingClientRect().height + (Number.isFinite(settling) ? settling : 0)));
+      setHeight(Math.max(live, live + (Number.isFinite(settling) ? settling : 0)));
     };
     apply(true);
     const view = scrollerRef.current?.();
     if (view) docks.set(view, () => apply(true));
     const observer = new ResizeObserver(() => apply());
     observer.observe(el);
-    // a call's bar comes and goes beside the dock: watched while it is there, and measured as it arrives and leaves
-    const main = el.closest("main");
-    let call: Element | null = null;
-    const watchCall = () => {
-      const next = main?.querySelector(`:scope > ${CALL_DOCK}`) ?? null;
-      if (next === call) return;
-      if (call) observer.unobserve(call);
-      call = next;
-      if (call) observer.observe(call);
-      else apply();
-    };
-    watchCall();
-    const calls = main ? new MutationObserver(watchCall) : null;
-    calls?.observe(main!, { childList: true });
-    return () => { observer.disconnect(); calls?.disconnect(); if (view) docks.delete(view); };
+    return () => { observer.disconnect(); if (view) docks.delete(view); };
   }, [ref]);
   const measured = height > 0 ? height : FALLBACK_COMPOSER_PX;
   return { pad: follows ? followedEndPad(measured) : transcriptEndPad(measured), height: measured };

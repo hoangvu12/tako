@@ -1,7 +1,7 @@
 // Values a person typed into a bot's card for a secret Tako does not keep itself.
 // Security: a `ref` value stays in this process's memory, behind a one-use reference bound to the asking bot and
 // conversation that only Tako's own tools accept. A `file` value goes to an owner-only file in a private folder
-// of that bot's own workspace (or the Local VM workspace its turn runs in); nothing that syncs, backs up, moves, links,
+// of that bot's own workspace; nothing that syncs, backs up, moves, links,
 // attaches, publishes or uploads workspace files carries that folder (inSecretFolder), and no move carries a card's file. Neither value is ever logged,
 // and while either lives, held-secret redaction masks it in transcripts, events and logs.
 import { randomBytes } from "node:crypto";
@@ -13,8 +13,6 @@ import { HELD_SECRET_MASK } from "./redact.ts";
 import { inSecretFolder, SECRET_FOLDER } from "./secret-folder.ts";
 
 export { inSecretFolder, SECRET_FOLDER };
-/** From saving: room for a resume queued behind other work and the tool call after it, short enough that a ref the bot
- * never used is soon gone. A restart forgets every unused ref. */
 export const SECRET_REF_TTL_MS = 60 * 60 * 1000;
 export const SECRET_FILE_TTL_MS = 24 * 60 * 60 * 1000;
 export const SECRET_VALUE_MAX_BYTES = 4_096;
@@ -26,12 +24,6 @@ const HELD_LIMIT = 200;
 export interface SecretOwner {
   botId: string;
   threadId: string;
-}
-
-/** The folder that holds SECRET_FOLDER: its path on this computer, and the path the bot's commands use for it. */
-export interface SecretFileHome {
-  host: string;
-  shown: string;
 }
 
 export type SavedSecret = { ref: string } | { file: string };
@@ -85,7 +77,6 @@ export class SecretVault {
     this.now = now;
   }
 
-  /** The card's value behind a new one-use ref; the same card saved again keeps its first ref. */
   saveRef(owner: SecretOwner, messageId: string, label: string, value: string): string {
     const existing = this.savedFor(messageId);
     if (existing && "ref" in existing) return existing.ref;
@@ -97,12 +88,10 @@ export class SecretVault {
     return ref;
   }
 
-  /** Writes the card's value to `<home>/.tako-secrets/<thread>/<card>` (0600, in 0700 folders); returns its path
-   * as the bot's commands see it. */
-  saveFile(owner: SecretOwner, messageId: string, value: string, home: SecretFileHome): string {
+  saveFile(owner: SecretOwner, messageId: string, value: string, home: string): string {
     if (!ID.test(owner.threadId) || !ID.test(messageId)) throw new Error("invalid conversation or card id");
-    privateFolder(home.host, "all");
-    const folder = join(home.host, SECRET_FOLDER);
+    privateFolder(home, "all");
+    const folder = join(home, SECRET_FOLDER);
     privateFolder(folder, "one");
     const threadFolder = join(folder, owner.threadId);
     privateFolder(threadFolder, "one");
@@ -116,14 +105,12 @@ export class SecretVault {
     } finally {
       closeSync(fd);
     }
-    const shown = home.shown === home.host ? file : [home.shown, SECRET_FOLDER, owner.threadId, messageId].join("/");
     const until = this.now() + SECRET_FILE_TTL_MS;
-    this.byCard.set(messageId, { file: shown, until });
+    this.byCard.set(messageId, { file, until });
     this.hold(value, until);
-    return shown;
+    return file;
   }
 
-  /** What this card's save gave the bot, while it still works; null after a restart, its use or its expiry. */
   savedFor(messageId: string): SavedSecret | null {
     const saved = this.byCard.get(messageId);
     if (!saved) return null;
@@ -134,8 +121,6 @@ export class SecretVault {
     return saved.until > this.now() ? { file: saved.file } : null;
   }
 
-  /** Swaps every secretRef in `input` for its value: in a string ("Bearer secret-ref:…") or as {"secretRef": "…"}, and
-   * only where `allowed(path)` says. Nothing is spent until `commit`, so a refused save can be retried. */
   redeem<T>(input: T, owner: SecretOwner, allowed: (path: readonly string[]) => boolean, where: string): RedeemResult<T> {
     const wanted = new Set<string>();
     let refusal: string | null = null;
@@ -193,8 +178,6 @@ export class SecretVault {
     };
   }
 
-  /** Removes every secret file past its day or whose card is gone, and every value whose conversation is gone.
-   * `savedAt` reads the card, so touching a file never keeps it longer. */
   sweep(bases: readonly string[], savedAt: (threadId: string, messageId: string) => number | null, threadExists: (threadId: string) => boolean): void {
     const now = this.now();
     for (const base of bases) {
@@ -235,7 +218,6 @@ export class SecretVault {
     this.held = this.held.filter((entry) => entry.until > now);
   }
 
-  /** When a file not behind a card (one the Vault handed out) was written, while this process remembers it. */
   private issuedAt(card: string): number | null {
     const saved = this.byCard.get(card);
     return saved && "until" in saved ? saved.until - SECRET_FILE_TTL_MS : null;

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLiveDesktop } from "./live-desktop-module";
-import { viewerTargetId } from "../../../../packages/shared/desktop-viewer";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { trailHeaders } from "@/lib/trail";
 import { friendlyError } from "@/lib/plain-error";
@@ -10,25 +9,18 @@ import { api, useStore } from "@/state/store";
 import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useComputerTakeover } from "./computer-takeover";
 
-
 /** A computer can sleep while its card waits for the person (idle sleep): it is woken before its screen is asked for. */
 const WAKE_TIMEOUT_MS = 180_000;
 
-/** The live desktop a sign-in card can hand over: the bot's cloud computer or its Local VM; null for anywhere else. A
- * cloud computer that went to sleep while the card waited is woken first (`onWaking` says so on the card). */
 async function liveTargetFor(place: string, botId: string, threadId: string, signal: AbortSignal, onWaking: () => void): Promise<string | null> {
+  if (place !== "cloud") return null;
   const bot = encodeURIComponent(botId), thread = encodeURIComponent(threadId);
-  if (place === "cloud") {
-    const status = await api(`/api/bots/${bot}/computer?threadId=${thread}`, { signal });
-    if (status?.ready !== true) {
-      onWaking();
-      await api(`/api/bots/${bot}/computer/provision?threadId=${thread}`, { method: "POST", body: "{}", signal, timeoutMs: WAKE_TIMEOUT_MS });
-    }
-    return `vps/${botId}`;
+  const status = await api(`/api/bots/${bot}/computer?threadId=${thread}`, { signal });
+  if (status?.ready !== true) {
+    onWaking();
+    await api(`/api/bots/${bot}/computer/provision?threadId=${thread}`, { method: "POST", body: "{}", signal, timeoutMs: WAKE_TIMEOUT_MS });
   }
-  if (place !== "vm") return null;
-  const status = await api(`/api/bots/${encodeURIComponent(botId)}/local-computer?threadId=${encodeURIComponent(threadId)}`, { signal });
-  return status?.viewer_url && typeof status.target_key === "string" ? viewerTargetId({ key: status.target_key }) : null;
+  return `vps/${botId}`;
 }
 
 /**
@@ -66,7 +58,7 @@ export function useSignInTakeover({ botId, threadId, name, place, poster, onDone
     dispatch({ type: "computerControl", botId, held: snap?.held === true, helpReason: snap?.helpReason ?? null, help: parseComputerHelp(snap?.help) });
     return { held: snap?.held === true, owned: snap?.owned === true };
   }, [botId, dispatch]);
-  const takeover = useComputerTakeover({ botId, session: `${target ?? ""}:${threadId}`, held, request, viewerClose: null });
+  const takeover = useComputerTakeover({ botId, session: `${target ?? ""}:${threadId}`, held, request });
 
   const take = useCallback(async () => {
     wanted.current = false;

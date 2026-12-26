@@ -1,13 +1,3 @@
-// The dead-click guard: every control a person can press, in every chat card the gallery draws
-// (chat-gallery/fixtures.ts) and across the real app (its chat, the bot panel and its tabs, menus, sheets, settings
-// sections and dialogs, found by following what each press opens), pressed once from the same state. A press after
-// which nothing observable happens within a second (no change on the page, no navigation or window, no request, no
-// message to the desktop app, no focus move, scroll, copy or sound) fails the run, as a "take over" that did nothing
-// once did. Presses that would reach outside the test (the OS, a real browser, money, ending the session) are skipped
-// by name (dead-clicks/crawl.ts). Evidence: TAKO_DEAD_CLICKS_DIR (default .tako-scratch/verify-evidence/dead-clicks).
-//
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/dead-clicks.e2e.test.ts
-//   TAKO_DEAD_CLICKS_ONLY=gallery (or app) and TAKO_DEAD_CLICKS_SCENARIOS=cards-pending narrow the run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -27,10 +17,7 @@ const ONLY = process.env.TAKO_DEAD_CLICKS_ONLY;
 const started = Date.now();
 const log = (line: string) => console.log(`[dead-clicks ${Math.round((Date.now() - started) / 1000)}s] ${line}`);
 
-/** Controls that rightly show nothing within a second in this fixture, each with the reason. Keep it short. */
 const ALLOWED: Record<string, string> = {
-  // the connector card's Manage opens the Connect apps window, which the gallery page does not mount; the app crawl
-  // presses it where the window exists
   "gallery cards-settled button:Manage#": "opens the Connect apps window, not mounted in the gallery",
   "gallery cards-settled button:manage#": "opens the Connect apps window, not mounted in the gallery",
 };
@@ -43,7 +30,6 @@ interface Lane { fixture: VerificationServer; tab?: ChromeTab; gallery?: Mounted
 
 const quiet = `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); localStorage.setItem("tako-email-gate", "skipped"); } catch {}`;
 
-/** A fixture of its own, set up the same way for every lane, so one lane's presses never show up on another's page. */
 async function openLane(chrome: string, n: number, lanes: Lane[]): Promise<Lane> {
   const lane: Lane = { fixture: await launchVerificationServer(process.env) };
   lanes.push(lane);
@@ -64,7 +50,7 @@ async function openLane(chrome: string, n: number, lanes: Lane[]): Promise<Lane>
       res.end(name === GALLERY_IMAGE ? photo : wide);
     } }],
   });
-  if (!ONLY || ONLY === "app") lane.app = await mountPreview(lane.fixture, { entry: "/src/main.tsx", route: `/__app-${n}.html`, title: "Tako", logLevel: "warn", hmr: false });
+  if (!ONLY || ONLY === "app") lane.app = await mountPreview(lane.fixture, { entry: "/apps/web/src/main.tsx", route: `/__app-${n}.html`, title: "Tako", logLevel: "warn", hmr: false });
   return lane;
 }
 
@@ -84,7 +70,6 @@ const crawlPage = (tab: ChromeTab, url: string, ready: string): CrawlPage => ({
     await Promise.all(Array.from({ length: uiLanes() }, (_, n) => openLane(tools.chrome!, n, lanes)));
     log(`${lanes.length} lanes ready`);
 
-    // the app's crawl and every card's share the lanes, each screen on whichever lane is free
     const pool = lanePool(lanes);
     const only = process.env.TAKO_DEAD_CLICKS_SCENARIOS?.split(",");
     const scenarios = !ONLY || ONLY === "gallery" ? SCENARIOS.filter((one) => !only || only.includes(one.id)) : [];

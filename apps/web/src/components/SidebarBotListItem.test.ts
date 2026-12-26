@@ -7,14 +7,14 @@ import { formatTime, initialState, type Bot } from "@/state/store";
 vi.mock("./DesktopCapabilities", () => ({
   useDesktopCapabilities: () => ({}),
 }));
-// Advanced mode's rows: Simple mode keeps one conversation per bot, so its rows have no thread controls.
 
 import { ConfirmDialogCard } from "./ConfirmDialog";
 import { BotDeleteMenuItem } from "./BotMenuDelete";
 import { BotListItem, botConfirmCopy, botRowProps, currentArchivableBot } from "./Sidebar";
 import { endCall } from "@/lib/call";
 import { activityPreview } from "@/lib/failed-turn";
-import { configureLiveMedia, resetLiveMedia, startLiveCall } from "@/lib/live-call-media";
+import { currentLink } from "@/lib/call/link";
+import { openStandInCall } from "@/lib/call/stand-in";
 
 const FAILED = { name: "error: this computer isn't a place on your Tako cloud: its bots run in the cloud.", ok: false };
 const plainLine = (tool: typeof FAILED) => activityPreview(tool, undefined).replaceAll("'", "&#x27;");
@@ -38,7 +38,7 @@ function renderRow(candidate: Bot, density: "comfortable" | "icons" = "comfortab
 }
 
 afterEach(() => {
-  resetLiveMedia();
+  currentLink()?.hangUp();
   endCall();
   vi.unstubAllGlobals();
 });
@@ -143,14 +143,6 @@ describe("BotListItem", () => {
     });
   });
 
-  it("leaves the full Chief card as one selectable hit area", () => {
-    const markup = renderRow(bot({ chiefOfStaff: true }));
-
-    expect(markup).toContain('data-sidebar-bot-row="atlas"');
-    expect(markup).not.toContain('aria-label="Archive Atlas"');
-  });
-
-
   it("gives the Chief of Staff the same row as every other bot", () => {
     const portrait = (markup: string) => /width="(\d+)px" height="\d+px"/.exec(markup)?.[1];
     const rowClass = (markup: string) => /data-sidebar-bot-row="atlas" class="([^"]*)"/.exec(markup)?.[1];
@@ -169,22 +161,22 @@ describe("BotListItem", () => {
     expect(markup).not.toContain("](https://");
   });
 
-  it("marks the bot this window is on a Live call with by a green phone badge", () => {
+  it("marks the bot this window is on a call with on its row, and says so under its name", () => {
     expect(renderRow(bot())).not.toContain('data-testid="live-call-badge"');
 
     vi.stubGlobal("window", { takoDesktop: { speechStop: vi.fn(async () => {}) } });
-    configureLiveMedia({ getUserMedia: () => new Promise<MediaStream>(() => {}) });
-    void startLiveCall({ botId: "atlas", threadId: "thread-atlas" });
+    openStandInCall({ botId: "atlas", threadId: "thread-atlas" });
 
     const markup = renderRow(bot());
     expect(markup).toContain('data-testid="live-call-badge"');
-    expect(markup).toContain('aria-label="On a live call"');
+    expect(markup).toContain('aria-label="On a call"');
+    expect(markup).toContain(">On a call<");
     expect(markup.indexOf('data-testid="live-call-badge"')).toBeGreaterThan(markup.indexOf(">Atlas<"));
     expect(renderRow(bot({ id: "other" }))).not.toContain('data-testid="live-call-badge"');
 
     const icons = renderRow(bot(), "icons");
     expect(icons).toContain('data-testid="live-call-badge"');
-    expect(icons).toContain('aria-label="Atlas · On a live call"');
+    expect(icons).toContain('aria-label="Atlas · On a call"');
   });
 
   it("marks an idle bot waiting on a teammate with a quiet dot, never the work signals", () => {
@@ -245,7 +237,7 @@ describe("archive / delete confirmation", () => {
 describe("bot deletion feedback", () => {
   it("disables the destructive action while the bot and its computer are deleted", () => {
     const markup = renderToStaticMarkup(createElement(BotDeleteMenuItem, {
-      deleting: true,
+      deleting: true, className: "", label: "Delete",
       onClick: vi.fn(),
     }));
 
@@ -257,7 +249,7 @@ describe("bot deletion feedback", () => {
 
   it("offers Delete again after the check settles", () => {
     const markup = renderToStaticMarkup(createElement(BotDeleteMenuItem, {
-      deleting: false,
+      deleting: false, className: "", label: "Delete",
       onClick: vi.fn(),
     }));
 

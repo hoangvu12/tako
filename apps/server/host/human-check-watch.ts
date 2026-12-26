@@ -1,27 +1,21 @@
-// A human check card (request_sign_in with human_check) hands back by itself: the page behind it is read every few
-// seconds, and once the check is gone the card settles as done and the bot carries on, so nobody has to press Done.
-// Reading only: nothing here clicks, types or answers a check.
 import { classifyChallenge, PROBE_EXPRESSION, widgetShown, type PageProbe } from "../browser/cdp/settle.ts";
 import type { Surface } from "../../../packages/shared/wire.ts";
 import { openBoxLoginPage } from "../box-login-page.ts";
 
 export interface HumanCheckRef { botId: string; threadId: string; messageId: string; site: string; place: Surface }
 
-/** The settle probe, which says too whether a check widget on the page already holds its answer token. */
 export const HUMAN_CHECK_PAGE = `JSON.stringify(${PROBE_EXPRESSION})`;
 
 export type HumanCheckPage = PageProbe;
 
-/** "check" while a check still waits on someone, "clear" once it is gone or answered; a block is not a check. */
-export function humanCheckState(page: HumanCheckPage, frameUrls: readonly string[] = []): "check" | "clear" | "blocked" {
-  const challenge = classifyChallenge(page, frameUrls);
+export function humanCheckState(page: HumanCheckPage): "check" | "clear" | "blocked" {
+  const challenge = classifyChallenge(page);
   if (challenge?.state === "blocked") return "blocked";
   if (challenge) return "check";
   // an invisible reCAPTCHA sits on many ordinary pages and never asks anyone anything
-  return widgetShown([...page.iframes, ...frameUrls]) && !page.answered ? "check" : "clear";
+  return widgetShown(page.iframes) && !page.answered ? "check" : "clear";
 }
 
-/** The page an engine's eval answered with, or null when it gave nothing readable. */
 export function parseHumanCheckPage(value: unknown): HumanCheckPage | null {
   for (let depth = 0; depth < 2 && typeof value === "string"; depth++) {
     try { value = JSON.parse(value); } catch { return null; }
@@ -34,17 +28,13 @@ export function parseHumanCheckPage(value: unknown): HumanCheckPage | null {
 }
 
 export const CHECK_POLL_MS = 2_500;
-/** Long enough for someone to notice the card; after it Done stays the way. */
 export const CHECK_WATCH_MS = 20 * 60_000;
 /** Two clear reads in a row, so the gap while the site swaps documents is not taken for the end of the check. */
 const CLEAR_READS = 2;
 
 export interface HumanCheckWatchDeps {
-  /** The page in the place the card names, or null when it cannot be read there now. */
   read(ref: HumanCheckRef): Promise<HumanCheckPage | null>;
-  /** Whether the card still waits on the person. */
   waits(ref: HumanCheckRef): boolean;
-  /** Settles the card as done: the place goes back to the bot and its turn resumes. */
   cleared(ref: HumanCheckRef): void;
   pollMs?: number;
   limitMs?: number;
@@ -76,7 +66,6 @@ export function createHumanCheckWatch(deps: HumanCheckWatchDeps) {
     }
   }
 
-  /** One watch per card; a card asked again keeps the watch it has. */
   function watch(ref: HumanCheckRef): Promise<void> {
     if (watching.has(ref.messageId)) return Promise.resolve();
     watching.add(ref.messageId);
@@ -91,7 +80,6 @@ export function createHumanCheckWatch(deps: HumanCheckWatchDeps) {
 /** A reload as a person presses it, answered before the page goes so the eval is not cut off. */
 export const RELOAD_PAGE = `(() => { setTimeout(() => location.reload(), 0); return "reloading"; })()`;
 
-/** The page behind a check card: the bot's browser, or the front page of its own VPS desktop's Chromium; null elsewhere. */
 export async function readHumanCheckPage(ref: HumanCheckRef, deps: {
   browserEval(ref: HumanCheckRef, expression: string): Promise<unknown>;
   boxChrome(botId: string): Promise<string | false | null>;
@@ -100,7 +88,6 @@ export async function readHumanCheckPage(ref: HumanCheckRef, deps: {
   return parseHumanCheckPage(await evalAtCheck(ref, HUMAN_CHECK_PAGE, deps));
 }
 
-/** Reloads the page behind a check, where it can be reached; false elsewhere. */
 export async function reloadHumanCheckPage(ref: HumanCheckRef, deps: Parameters<typeof readHumanCheckPage>[1]): Promise<boolean> {
   return (await evalAtCheck(ref, RELOAD_PAGE, deps).catch(() => null)) !== null;
 }

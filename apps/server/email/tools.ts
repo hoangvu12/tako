@@ -39,7 +39,7 @@ export const EMAIL_TOOLS = [
 ] as const;
 
 export type EmailTool = (typeof EMAIL_TOOLS)[number];
-export type EmailToolResult = { content: Array<{ type: "text"; text: string }>; isError?: true; structuredContent?: Record<string, unknown> };
+export type EmailToolResult = { content: Array<{ type: "text"; text: string }>; isError?: true };
 
 export function isEmailToolName(name: unknown): name is EmailToolName {
   return typeof name === "string" && (EMAIL_TOOL_NAMES as readonly string[]).includes(name);
@@ -52,7 +52,8 @@ export function emailToolCallProblem(name: unknown, args: unknown): string | nul
   validators ??= new Map(EMAIL_TOOLS.map((entry) => [entry.name, compileToolSchema(entry.inputSchema as Record<string, unknown>, { allErrors: true })]));
   const validate = typeof name === "string" ? validators.get(name) : undefined;
   if (!validate) return `Unknown Email tool. Use one of ${EMAIL_TOOL_NAMES.join(", ")}.`;
-  if (!args || typeof args !== "object" || Array.isArray(args) || !validate(args)) {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return "Tool arguments must be a JSON object with the fields of the advertised input schema.";
+  if (!validate(args)) {
     return `Tool arguments do not match the advertised input schema: ${schemaProblems(validate.errors).join("; ") || "use its required fields and types"}.`;
   }
   return null;

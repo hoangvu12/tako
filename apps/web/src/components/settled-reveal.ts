@@ -1,20 +1,17 @@
 import { useEffect, useState, type RefObject } from "react";
 
-/** A block whose parts load on their own is shown once its size has held this long. */
 export const SETTLE_QUIET_MS = 160;
-/** and at the latest after this, whatever is still loading */
 export const SETTLE_MAX_MS = 1200;
 
-/** Watches a block's size: `onSettled` runs once it has not changed for `quiet` ms, or after `max` ms at the latest. */
-export function watchSettled(element: Element, onSettled: () => void, { quiet = SETTLE_QUIET_MS, max = SETTLE_MAX_MS } = {}): () => void {
+export function watchSettled(element: Element, onSettled: () => void): () => void {
   let done = false;
-  let timer = setTimeout(finish, quiet);
-  const cap = setTimeout(finish, max);
-  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => {
+  let timer = setTimeout(finish, SETTLE_QUIET_MS);
+  const cap = setTimeout(finish, SETTLE_MAX_MS);
+  const observer = new ResizeObserver(() => {
     clearTimeout(timer);
-    timer = setTimeout(finish, quiet);
+    timer = setTimeout(finish, SETTLE_QUIET_MS);
   });
-  observer?.observe(element);
+  observer.observe(element);
   function finish() {
     if (done) return;
     done = true;
@@ -24,13 +21,11 @@ export function watchSettled(element: Element, onSettled: () => void, { quiet = 
   function stop() {
     clearTimeout(timer);
     clearTimeout(cap);
-    observer?.disconnect();
+    observer.disconnect();
   }
   return stop;
 }
 
-/** The block's first visible paint is its settled layout: it stays invisible (taking its space) while its parts load and
- * move it, then shows at once. */
 export function useSettledReveal(ref: RefObject<Element | null>): boolean {
   const [shown, setShown] = useState(false);
   useEffect(() => {

@@ -4,18 +4,13 @@ import { writeGreeting, type GreetingFacts } from "../new-chat-greeting.ts";
 type ChatStore = Pick<Store, "bot" | "taskByThread" | "activePath">;
 
 export function createNewChat(deps: {
-  /** A getter: the server builds this before its store exists. */
   store(): ChatStore;
-  /** The bot's own notes about the person this chat is for. */
   notes(botId: string, threadId: string): string;
   language(threadId: string): string | undefined;
-  /** The bot's one-shot writer, booked to the usage ledger; null when it has none. */
   writer(botId: string): ((prompt: string, options: { signal: AbortSignal; timeoutMs: number }) => Promise<string>) | null;
-  /** The plain line written when no greeting comes back in time. */
   fallback(threadId: string): string;
-  /** Writes it as the bot's own message. */
   post(threadId: string, text: string): void;
-  log?(line: string): void;
+  log(line: string): void;
 }) {
   const greeting = new Set<string>();
   function facts(botId: string, threadId: string): GreetingFacts | null {
@@ -33,13 +28,13 @@ export function createNewChat(deps: {
       fallback: deps.fallback(threadId),
       stillEmpty: () => Boolean(deps.store().taskByThread(botId, threadId)) && deps.store().activePath(threadId).length === 0,
       post: (text) => deps.post(threadId, text),
-      ...(deps.log ? { log: deps.log } : {}),
+      log: deps.log,
     }).catch(() => undefined).finally(() => greeting.delete(threadId));
   }
   function leftForNewChat(botId: string, fromThreadId: string, newThreadId: string): void {
     const store = deps.store();
     if (fromThreadId === newThreadId || !store.taskByThread(botId, fromThreadId)) return;
-    if (newThreadId) greetNewChat(botId, newThreadId);
+    greetNewChat(botId, newThreadId);
   }
   return { leftForNewChat, greetNewChat };
 }

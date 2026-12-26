@@ -10,7 +10,6 @@ import { cutLiveReply, liveReply } from "@/state/live-reply";
 export const STOP_REPEAT_MS = 1_000;
 
 const liveTurns = new Map<string, string>();
-const turnStarts = new Map<string, number>();
 const lastStops = new Map<string, number>();
 const stopsHere = new Map<string, number>();
 /** A Stop pressed here whose turn has not been followed by another: the chat shows the turn over from the press on. */
@@ -39,7 +38,6 @@ export function noteRuntimeTurn(event: Pick<RuntimeEvent, "type" | "threadId" | 
   if (!event.turnId) return;
   if (event.type === "turn.started") {
     liveTurns.set(event.threadId, event.turnId);
-    turnStarts.set(event.threadId, (turnStarts.get(event.threadId) ?? 0) + 1);
     // the next turn (a queued message) is not the one the person stopped
     if (pressed.has(event.threadId) && pressed.get(event.threadId)!.turnId !== event.turnId) pressed.delete(event.threadId);
   }
@@ -54,11 +52,6 @@ export function forgetLiveTurns(): void {
   notify();
 }
 
-/** How many turns this client has seen start in a thread: a change means another turn ran. */
-export function turnStartCount(threadId: string): number {
-  return turnStarts.get(threadId) ?? 0;
-}
-
 /** The turn this client last saw start in the thread, while it still believes it is live. */
 export function liveTurnId(threadId: string | null | undefined): string | undefined {
   return threadId ? liveTurns.get(threadId) : undefined;
@@ -69,7 +62,6 @@ export function forgetStops(): void {
   forgetLiveTurns();
   lastStops.clear();
   stopsHere.clear();
-  turnStarts.clear();
   pressed.clear();
   lateRows.clear();
   settledRows.clear();

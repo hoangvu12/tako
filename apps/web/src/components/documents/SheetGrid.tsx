@@ -4,7 +4,6 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { isTableNumber } from "@/lib/table-data";
 
-/** Rows drawn at once; a longer sheet says how many are left and is still saved whole. */
 export const SHEET_ROWS_SHOWN = 1000;
 
 const columnName = (index: number): string => {
@@ -15,22 +14,20 @@ const columnName = (index: number): string => {
 
 const cellCls = "h-8 min-w-[96px] max-w-[280px] px-2.5 text-[13px] leading-8 shadow-[inset_-0.5px_-0.5px_0_color-mix(in_srgb,var(--color-ink)_9%,transparent)]";
 
-/** A sheet as a grid: the first row is the header. Editing, every cell is a field; Enter moves down a row, as in a
- * spreadsheet, and the grid gains a row or a column from its own buttons. */
 export function SheetGrid({ grid, editing, title, onChange }: {
   grid: string[][];
   editing: boolean;
   title: string;
-  onChange?: (next: string[][]) => void;
+  onChange: (next: string[][]) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const shown = grid.slice(0, SHEET_ROWS_SHOWN + 1);
   const width = grid[0]?.length ?? 0;
   const set = (row: number, column: number, value: string) => {
-    onChange?.(grid.map((cells, at) => (at === row ? cells.map((cell, index) => (index === column ? value : cell)) : cells)));
+    onChange(grid.map((cells, at) => (at === row ? cells.map((cell, index) => (index === column ? value : cell)) : cells)));
   };
-  const addRow = () => onChange?.([...grid, Array.from({ length: width }, () => "")]);
-  const addColumn = () => onChange?.(grid.map((cells, at) => [...cells, at === 0 ? columnName(width) : ""]));
+  const addRow = () => onChange([...grid, Array.from({ length: width }, () => "")]);
+  const addColumn = () => onChange(grid.map((cells, at) => [...cells, at === 0 ? columnName(width) : ""]));
   const move = (event: KeyboardEvent<HTMLInputElement>, row: number, column: number) => {
     if (event.key === "Escape") { event.preventDefault(); event.currentTarget.blur(); return; }
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -42,7 +39,7 @@ export function SheetGrid({ grid, editing, title, onChange }: {
   return (
     <div ref={root} data-sheet-grid={editing ? "editing" : "view"} className="flex min-w-0 flex-col gap-2">
       <div className="max-h-[calc(100dvh-180px)] min-w-0 overflow-auto rounded-[12px] bg-(--chat-card) [scrollbar-width:thin]">
-        <table aria-label={title} className="border-separate border-spacing-0 tabular-nums">
+        <table data-selectable="" aria-label={title} className="border-separate border-spacing-0 tabular-nums">
           <thead className="sticky top-0 z-[1]">
             <tr>
               <th scope="col" className={cn(cellCls, "sticky left-0 z-[2] w-10 min-w-10 bg-(--chat-card) px-0 text-center text-[11px] font-normal text-ink-tertiary")}><span className="sr-only">{t("documents.sheet.row")}</span></th>

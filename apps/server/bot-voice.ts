@@ -1,4 +1,3 @@
-// How bots sound: the rules every turn carries, and a last safety net on what a bot wrote.
 import { isMentionBoundary, isMentionNameContinuation } from "../../packages/shared/mention-boundary.ts";
 import { proseOnly } from "../../packages/shared/person-mention.ts";
 
@@ -46,7 +45,6 @@ function personTagEdits(text: string, prose: string): Edit[] {
     const after = prose.slice(end, prose.indexOf("\n", end) === -1 ? undefined : prose.indexOf("\n", end));
     const capital = text[at + 1] === "Y";
     if (!possessive && LINE_LEAD.test(before)) {
-      // a tag that opens the line is a call for attention: drop it and its comma
       const gap = /^[ \t]*[,:]?[ \t]*/.exec(after)![0].length;
       edits.push({ start: at, end: end + gap, text: "" });
       const cap = capitalizeAt(text, end + gap);
@@ -54,7 +52,6 @@ function personTagEdits(text: string, prose: string): Edit[] {
       continue;
     }
     if (!possessive && SENTENCE_END.test(after) && (AFTER_PUNCT.test(before.trimEnd()) || !TAKES_YOU.test(before.trimEnd()))) {
-      // a closing tag after the sentence's own words: drop it with the space before it
       const space = before.length - before.trimEnd().length;
       edits.push({ start: at - space, end, text: "" });
       continue;
@@ -68,6 +65,9 @@ function personTagEdits(text: string, prose: string): Edit[] {
 
 const DASH = /[ \t]*(?:\u2014|(?<=\s)\u2013(?=\s))[ \t]*/g;
 
+const RANGE_START = /\d\S*(?:\s?[ap]\.?m\.?)?\s*$/iu;
+const RANGE_END = /^\p{Sc}?\d/u;
+
 /** Em dashes (and a spaced en dash used as one) in prose, as a comma, or a list marker at a line's start. */
 function dashEdits(prose: string): Edit[] {
   const edits: Edit[] = [];
@@ -76,6 +76,8 @@ function dashEdits(prose: string): Edit[] {
     const lineStart = prose.lastIndexOf("\n", start - 1) + 1;
     const before = prose.slice(lineStart, start);
     const next = prose[end];
+    if (hit[0].includes("\u2013") && RANGE_START.test(before) && RANGE_END.test(prose.slice(end))) continue;
+    if (before.trimEnd().endsWith("|") && next === "|") continue;
     if (!before.trim()) edits.push({ start, end, text: "- " });
     else if (next === undefined || next === "\n") edits.push({ start, end, text: "" });
     else if (/[,.;:!?(]$/.test(before.trimEnd()) || /^[,.;:!?)]/.test(next)) edits.push({ start, end, text: " " });
@@ -90,10 +92,8 @@ function escapeRegExp(value: string): string {
 
 /** A leading "Name:" in the bot's own name, and a closing "- Name" sign-off. */
 function selfNameEdits(text: string, prose: string, name: string): Edit[] {
-  const clean = name.trim();
-  if (!clean) return [];
   const edits: Edit[] = [];
-  const own = escapeRegExp(clean);
+  const own = escapeRegExp(name.trim());
   const lead = new RegExp(`^\\s*[*_]{0,2}${own}[*_]{0,2}\\s*[:\uFF1A][*_]{0,2}[ \\t]*`, "iu").exec(prose);
   if (lead && prose.slice(lead[0].length).trim()) {
     edits.push({ start: 0, end: lead[0].length, text: "" });

@@ -7,7 +7,7 @@ import type { LocaleKey } from "@/locales";
 import { isRoutineProblemRun, type Routine, type RoutineRun, type RoutineSchedule } from "@/lib/routines";
 import type { WebhookAttempt, WebhookTrigger } from "@/lib/webhooks";
 import { limitResetWhen } from "@/lib/limit-resets";
-import { cadenceWhen } from "@/lib/schedule-label";
+import { cadenceWhen, dailyWhen } from "@/lib/schedule-label";
 import { isLimitSkip, partlyDone } from "@/lib/routine-display";
 import { plainFailureWords } from "@/lib/failed-reply";
 import { plainErrorLine } from "@/lib/plain-error";
@@ -161,7 +161,6 @@ export function sameZoneHere(zone: string, now = Date.now()): boolean {
   }
 }
 
-const dayName = (day: number, style: "long" | "short") => new Date(2026, 0, 4 + day).toLocaleDateString(locale(), { weekday: style });
 
 /** "Every weekday at 9 AM", "Every Monday at 5 PM", "Every 30 minutes", "On Monday, October 19 at 9 AM". */
 export function plainWhen(schedule: RoutineSchedule): string {
@@ -175,7 +174,7 @@ export function plainWhen(schedule: RoutineSchedule): string {
     if (cadence) return cadenceWhen(cadence);
     const daily = cronAsDaily(schedule.expression);
     if (daily) {
-      const when = dailyWhen(daily.time, daily.weekdays);
+      const when = dailyWhen(atClock(daily.time), daily.weekdays);
       return sameZoneHere(schedule.timeZone) ? when : `${when} ${plainTimeZone(schedule.timeZone, activeLocale())}`;
     }
     const label = cronScheduleLabel(schedule);
@@ -190,15 +189,7 @@ export function plainWhen(schedule: RoutineSchedule): string {
     if (schedule.window) when = t("automations.when.between", { when, start: atClock(schedule.window.start), end: atClock(schedule.window.end) });
     return when;
   }
-  return dailyWhen(schedule.time, schedule.weekdays);
-}
-
-function dailyWhen(clockTime: string, days: number[]): string {
-  const time = atClock(clockTime);
-  if (days.length === 7) return t("automations.when.everyDay", { time });
-  if (days.join(",") === "1,2,3,4,5") return t("automations.when.everyWeekday", { time });
-  const names = days.map((day) => dayName(day, days.length === 1 ? "long" : "short"));
-  return t("automations.when.everyDays", { days: new Intl.ListFormat(locale(), { type: "conjunction" }).format(names), time });
+  return dailyWhen(atClock(schedule.time), schedule.weekdays);
 }
 
 const IRREGULAR: Record<string, string> = { have: "has", do: "does", go: "goes", be: "is" };

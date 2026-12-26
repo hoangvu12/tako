@@ -237,7 +237,6 @@ const notify = (method: string, params: any) => out({
   },
 });
 
-// The response and restored usage notification may share one stdout chunk; force that ordering.
 /** codex-cli 0.167 names a profile the thread's own config defines in `activePermissionProfile`, and reports a
  * profile with writable workspace roots as the legacy workspace-write sandbox. */
 const threadProfile = (params: Record<string, any>): string | null =>
@@ -408,7 +407,7 @@ const finishTurn = () => {
     notify("item/fileChange/patchUpdated", { itemId: "p1", changes: change(patchBytes) });
     notify("item/completed", { item: { id: "p1", type: "fileChange", status: "completed", changes: change(patchBytes) } });
   }
-  notify("item/completed", { item: { id: "i1", type: "commandExecution", status: "completed", aggregatedOutput: "README.md\nAPI_KEY=codex-output-secret", exitCode: 0 } });
+  if (process.env.FAKE_CODEX_RUN_COMMAND !== "1") notify("item/completed", { item: { id: "i1", type: "commandExecution", status: "completed", aggregatedOutput: "README.md\nAPI_KEY=codex-output-secret", exitCode: 0 } });
   notify("item/completed", { item: { id: "w1", type: "webSearch", status: "completed" } });
   if (mode === "stream") {
     notify("item/agentMessage/delta", { itemId: "m1", delta: "done from " });
@@ -620,7 +619,6 @@ process.stdin.on("data", (chunk) => {
                   permissions: {
                     "private-operator-profile": { extends: ":danger-full-access" },
                   },
-                  // These conflicting legacy values prove the profile wins.
                   approval_policy: null,
                   approvals_reviewer: null,
                   sandbox_mode: "read-only",
@@ -751,7 +749,6 @@ process.stdin.on("data", (chunk) => {
           if (mode === "early-tool-error") out({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: "connection reset by peer" } });
           break;
         }
-        // Counts turn launches only, not the catalog spawn during create().
         if (process.env.FAKE_CODEX_LAUNCH_CRASHES && process.env.FAKE_CODEX_STATE) {
           let launched = 0;
           try {
@@ -899,7 +896,6 @@ process.stdin.on("data", (chunk) => {
         if (process.env.FAKE_CODEX_TURN_MODELS) appendFileSync(process.env.FAKE_CODEX_TURN_MODELS, `${turnModel}\n`);
         if (mode === "plan-model-refused" || process.env.FAKE_CODEX_REFUSE_MODELS?.split(",").includes(turnModel)) {
           out({ jsonrpc: "2.0", id: msg.id, result: { turn: { id: nativeTurnId } } });
-          // The reporter's words (2026-11-03): ChatGPT lists gpt-6.1-sol, then refuses it for a ChatGPT account.
           const refused = mode === "plan-model-refused" ? "gpt-6.1-sol" : turnModel;
           const error = { message: `unexpected status 400 Bad Request: invalid_request_error model_not_found: The '${refused}' model is not supported when using Codex with a ChatGPT account.`, codexErrorInfo: null, additionalDetails: null };
           notify("error", { willRetry: false, error });
@@ -1187,5 +1183,4 @@ process.stdin.on("data", (chunk) => {
   }
 });
 
-// match the real app-server: stay alive until killed
 setInterval(() => {}, 1_000);

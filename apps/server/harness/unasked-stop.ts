@@ -28,9 +28,13 @@ export function withUnaskedStops(instance: ProviderInstance): ProviderInstance {
   (instance as { adapter: ProviderInstance["adapter"] }).adapter = {
     ...adapter,
     onEvent: (listener) => adapter.onEvent((item) => listener(shown(item))),
-    interruptTurn: (threadId, turnId) => {
+    sendTurn: (input) => {
+      if (!running.has(input.threadId)) asked.delete(input.threadId);
+      return adapter.sendTurn(input);
+    },
+    interruptTurn: (threadId, turnId, reason) => {
       asked.add(threadId);
-      return adapter.interruptTurn(threadId, turnId);
+      return adapter.interruptTurn(threadId, turnId, reason);
     },
     stopAll: () => {
       for (const threadId of running) asked.add(threadId);

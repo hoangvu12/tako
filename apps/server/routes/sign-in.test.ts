@@ -75,7 +75,7 @@ describe("internal sign-in route", () => {
   });
 
   it("passes a check with the bot's other routes, and answers a check that ended without a new card with 200", async () => {
-    const answer = { site: "pastebin.com", place: "cloud" as const, outcome: "cleared" as const, via: "wait" as const };
+    const answer = { site: "pastebin.com", place: "cloud" as const, outcome: "cleared" as const };
     const request = vi.fn(async () => answer);
     const ctx = context("/api/internal/request-sign-in", "POST");
     await createInternalSignInRoutes({ readBody: async () => ({ site: "pastebin.com", check: true, otherRoutes: "no API key" }), request })(ctx);

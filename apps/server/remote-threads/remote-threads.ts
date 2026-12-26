@@ -23,12 +23,12 @@ import { openedFrom } from "../host/opened-from.ts";
 import type { ThreadStart } from "../host/thread-start.ts";
 import { jobFilesSchema, stoppedBySchema } from "../runtime/store.ts";
 import { workOrigin, workOriginSchema, type WorkOrigin } from "../peer-provenance.ts";
-import { ownerOrAdmin } from "../request-auth.ts";
+import { ownerOrAdmin, pressedByPerson } from "../request-auth.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
 import { hasQueuedSteeredMessages, queuedThreadPosition } from "../steer-queue.ts";
 import { savedTask, threadTitleFrom, type BotRecord, type Message, type Store, type TaskRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
-import { remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
+import { limitRemoteThreads, remoteParent, remoteThreadState, remoteThreadStates, registerRemoteThread, reportRemoteThread, startRemoteThread, type RemoteThreadState } from "./link-routes.ts";
 import { appsOf, botApps, botLimits, createPersonas, hostedBot, remoteScope, UNKNOWN_LIMITS, type BotLimits, type HostedBot, type PersonasDeps } from "./persona.ts";
 import { createThreadMessages } from "./thread-messages.ts";
 import { createWorkerThreads, notYoursToMessage, type WorkerThreadsDeps } from "./worker-threads.ts";
@@ -51,6 +51,7 @@ const startedSchema = z.object({
   heardAt: z.number().optional(),
   handedBack: z.string().optional(),
   stopOwed: stoppedBySchema.optional(),
+  toldComputer: z.string().optional(),
 });
 
 const taskSchema = z.custom<TaskRecord>((value) => typeof value === "object" && value !== null && typeof (value as TaskRecord).threadId === "string");
@@ -64,7 +65,7 @@ const hostedSchema = z.object({
   plain: z.boolean().optional(),
   toolScope: remoteScope.optional(),
   apps: botApps.optional(),
-  computerAllowed: z.boolean().default(true),
+  computer: z.string().optional(),
   parent: remoteParent,
   depth: z.number().int().min(1).default(1),
   startedAt: z.number(),
@@ -96,13 +97,15 @@ type Opened = { state: "running" } | { state: "queued"; position?: number } | { 
 export interface RemoteThreadsDeps {
   dataDir: string;
   link: DeviceLink;
-  store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "patchTask" | "taskByThread" | "activePath" | "appendMessage" | "onChange" | "tasks">;
+  store: Pick<Store, "bots" | "bot" | "ownBot" | "createTask" | "hostThreads" | "patchBot" | "deleteBot" | "botByThread" | "patchTask" | "taskByThread" | "computerSetting" | "activePath" | "appendMessage" | "onChange" | "tasks">;
   movedOut: PersonasDeps["movedOut"];
   ownerNow: PersonasDeps["ownerNow"];
   skills: PersonasDeps["skills"];
   mcp: PersonasDeps["mcp"];
   threadStart: ThreadStart;
   staysHere(mcpServer: string): boolean;
+  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
+  desktopManaged: boolean;
   returned(threadId: string): void;
   indexedTitle(threadId: string): string | undefined;
   openThread(botId: string, threadId: string, text: string, origin: WorkOrigin, asker: { botId: string; name: string }, passedOn: Message["passedOn"]): Promise<Opened>;
@@ -205,7 +208,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const save = () => {
     const withTask = <T extends { threadId: string; bot: HostedBot }>(row: T) => {
       const task = taskOf(row.bot.botId, row.threadId);
-      return task ? { ...row, task: savedTask(task) } : row;
+      return task ? { ...row, task: savedTask({ ...task, modelSelection: task.modelSelection ?? asBots.get(row.bot.botId)!.modelSelection }) } : row;
     };
     writeFileAtomicIfChanged(file, `${JSON.stringify({ started: saved.started, hosted: saved.hosted.map(withTask), kept: saved.kept.map(withTask) }, null, 2)}\n`);
   };
@@ -213,13 +216,18 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   const hostedFor = (threadId: string) => hosted.get(threadId)?.bot ?? saved.kept.find((record) => record.threadId === threadId)?.bot;
   const hostedAbove = (threadId: string) => hosted.get(threadId) ?? [...openedFrom(store, threadId)].map((task) => hosted.get(task.threadId)).find(Boolean);
 
+  /** Security: the setting holds for every way onto a device except the one the bot lives on and the one its thread already runs on. */
+  const whyNotOn = (botId: string, threadId: string, deviceId: string): string | null =>
+    [link.id, hostedFor(threadId)?.ownerDeviceId].includes(deviceId) ? null : deps.computerRefusal(botId, threadId, deviceId);
+  const whyNotAgainHere = (botId: string, threadId: string) => (hostedFor(threadId) ? deps.computerRefusal(botId, threadId, link.id) : null);
+
   store.hostThreads({
     bot: (id) => asBots.get(id),
     botByThread: (threadId) => {
       const bot = hostedFor(threadId);
       return bot && taskOf(bot.botId, threadId) ? asBots.get(bot.botId) : undefined;
     },
-    computerAllowed: (threadId) => hostedAbove(threadId)?.computerAllowed,
+    limitsOf,
     save,
   });
   save();
@@ -238,9 +246,9 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   rmSync(join(deps.dataDir, "remote-personas.json"), { force: true });
   const slotOwner = (threadId?: string) => threadId ? hosted.get(threadId)?.parent.botId : undefined;
   function limitsOf(bot: BotRecord, threadId: string): BotLimits {
-    if (store.ownBot(bot.id)) return { apps: appsOf(bot), toolScope: bot.toolScope };
+    if (store.ownBot(bot.id)) return { apps: appsOf(bot), toolScope: bot.toolScope, computer: bot.computer };
     const record = hosted.get(threadId), openedIn = store.taskByThread(bot.id, threadId)?.openedBy?.threadId;
-    if (record) return { apps: record.apps ?? UNKNOWN_LIMITS.apps, toolScope: record.toolScope };
+    if (record) return { apps: record.apps ?? UNKNOWN_LIMITS.apps, toolScope: record.toolScope, computer: record.computer };
     return keptHere(threadId)?.limits ?? (openedIn ? limitsOf(bot, openedIn) : UNKNOWN_LIMITS);
   }
 
@@ -329,15 +337,48 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     });
   }
   store.onChange(settleSoon);
+
+  const telling = new Set<string>();
+  async function tellComputerSettings(deviceId: string): Promise<void> {
+    const changed = saved.started.flatMap((record) => {
+      if (record.deviceId !== deviceId || !store.bot(record.parent.botId)) return [];
+      const computer = store.computerSetting(record.parent.botId, record.parent.threadId);
+      return computer === record.toldComputer ? [] : [{ record, computer }];
+    });
+    if (!changed.length || telling.has(deviceId)) return;
+    telling.add(deviceId);
+    try {
+      await link.call(deviceId, limitRemoteThreads, { computers: Object.fromEntries(changed.map(({ record, computer }) => [record.threadId, computer ?? null])) });
+    } catch (error) {
+      if (error instanceof DeviceLinkError) return;
+      throw error;
+    } finally {
+      telling.delete(deviceId);
+    }
+    for (const { record, computer } of changed) record.toldComputer = computer;
+    save();
+    await tellComputerSettings(deviceId);
+  }
+  function tellDevicesOnline(): void {
+    if (saved.started.length) for (const { id, online } of link.devices()) if (online) void tellComputerSettings(id);
+  }
+  store.onChange(({ type }) => { if (type === "bot") tellDevicesOnline(); });
+  link.handle(limitRemoteThreads, async ({ computers }, caller) => {
+    for (const record of saved.hosted) if (record.parentDeviceId === caller.id && record.threadId in computers) record.computer = computers[record.threadId] ?? undefined;
+    save();
+    tellDevicesOnline();
+    return {};
+  });
   const redeliver = setInterval(() => {
     for (const record of saved.hosted) void deliver(record);
+    tellDevicesOnline();
     const online = new Set(link.devices().filter((device) => device.online).map((device) => device.id));
     for (const { threadId, deviceId, parent, stopOwed } of saved.started) if (stopOwed && online.has(deviceId)) void workers.stopThreads({ id: parent.botId, name: parent.botName }, [threadId], stopOwed);
     if ([...saved.hosted, ...saved.kept].some(({ bot, threadId }) => hasQueuedSteeredMessages(bot.botId, threadId))) deps.drainQueue();
   }, REDELIVER_MS);
   redeliver.unref();
 
-  const starting = new Map<string, Pick<Saved["started"][number], "deviceId" | "parent" | "origin"> & { jobId?: string; equip(threadId: string, title: string): Promise<void> }>();
+  const starting = new Map<string, Pick<Saved["started"][number], "deviceId" | "parent" | "origin" | "toldComputer"> & { jobId?: string; equip(threadId: string, title: string): Promise<void> }>();
   link.handle(registerRemoteThread, async ({ startId, threadId, title }, caller) => {
     const pending = starting.get(startId);
     if (!pending || pending.deviceId !== caller.id || saved.started.some((child) => child.threadId === threadId)) {
@@ -368,7 +409,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (!task) throw new DeviceLinkError(409, "That bot is no longer on its device.");
     const record: HostedRemoteThread = {
       threadId: task.threadId, bot, botName: input.botName, title: task.title, parentDeviceId: caller.id, ...(input.plain ? { plain: true } : {}), toolScope: input.toolScope, apps: input.apps,
-      computerAllowed: input.computerAllowed, parent: input.parent, depth: input.depth, startedAt: createdAt,
+      computer: input.computer, parent: input.parent, depth: input.depth, startedAt: createdAt,
     };
     saved.hosted.push(record);
     unsettled.add(task.threadId);
@@ -389,6 +430,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
   });
 
   const handingBack = new Map<string, Promise<void>>();
+  const bringingFiles = new Set<Saved["started"][number]>();
   link.handle(reportRemoteThread, async (input, caller) => {
     const record = saved.started.find((started) => started.threadId === input.threadId && started.deviceId === caller.id && started.parent.threadId === input.parentThreadId);
     if (!record) throw new DeviceLinkError(404, "No thread was started from here with that id.");
@@ -404,7 +446,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     else deps.returned(record.threadId);
     if (!parent || (!store.taskByThread(parent.id, record.parent.threadId) && parent.threadId !== record.parent.threadId)) return { delivered: true };
     deps.workers.lines.ended(record.parent.threadId, record.threadId, { ok: input.ok, stopped: input.stopped === true });
-    await deps.files.bring(caller.id, input.files);
+    bringingFiles.add(record);
+    try { await deps.files.bring(caller.id, input.files); } finally { bringingFiles.delete(record); }
     const where = `#${record.title} on ${deviceName(record.deviceId)}`;
     const text = `${input.ok ? `${where} finished` : `${where} failed`} [thread id: ${record.threadId}]:\n\n${clippedReport(input.result)}`;
     const report = `${record.threadId}:${input.messageId ?? newId()}`;
@@ -419,12 +462,12 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       accepted: () => {
         record.handedBack = input.messageId;
         save();
-        handingBack.delete(report);
         resolve();
       },
     }));
     handingBack.set(report, handing);
     await handing;
+    handingBack.delete(report);
     return { delivered: true };
   });
 
@@ -454,7 +497,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return deps.threadStart.check(from, fromThreadId, body);
   }
 
-  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; startRefusal(): string | null; personWords: PersonWords; jobId?: string }): Promise<{ status: number; body: Record<string, unknown> }> {
+  async function start(from: BotRecord, fromThreadId: string, origin: WorkOrigin, body: Record<string, unknown>, startRefusal: (deviceId: string) => string | null, scope?: { ask(request: AskFirstRequest): Promise<AskFirstOutcome>; personWords: PersonWords; jobId?: string }): Promise<{ status: number; body: Record<string, unknown> }> {
     const wanted = typeof body.device === "string" ? body.device : "";
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -463,7 +506,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const device = onlineDevice(link, wanted);
     if (device instanceof DeviceLinkError) return { status: device.status, body: { error: device.message } };
     if (device.self) return { status: 200, body: { here: true, device: device.name } };
-    const refused = scope?.startRefusal();
+    const refused = startRefusal(device.id);
     if (refused) return { status: 403, body: { error: refused } };
     const fields = checkFields(from, fromThreadId, body, device.name);
     if ("error" in fields) return { status: 400, body: fields };
@@ -474,12 +517,12 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (asked === "deny") return { status: 403, body: { error: `The person did not allow starting #${title} on ${device.name}, so it did not start.` } };
     const parent = { botId: from.id, botName: from.name, threadId: fromThreadId };
     const sentOrigin: WorkOrigin = origin.kind === "user" ? { kind: "user", request: origin.request } : origin;
-    const startId = newId();
-    starting.set(startId, { deviceId: device.id, parent, origin, ...(scope?.jobId ? { jobId: scope.jobId } : {}),
+    const startId = newId(), limits = limitsOf(from, fromThreadId);
+    starting.set(startId, { deviceId: device.id, parent, origin, toldComputer: limits.computer, ...(scope?.jobId ? { jobId: scope.jobId } : {}),
       equip: async (id, threadTitle) => { mcp = [...await deps.threadStart.equip(from, fromThreadId, { ...fields, servers: travels }, { id, title: threadTitle }), ...mcp]; } });
     let opened: z.output<typeof startRemoteThread.output>;
     try {
-      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, projectId: fields.projectId, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode: levelHandedOn(from, fromThreadId), ...limitsOf(from, fromThreadId), computerAllowed: hostedAbove(fromThreadId)?.computerAllowed ?? from.computer !== "off", depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), worksInBotChat: deps.worksInBotChat(fromThreadId), botId: from.id, ownerDeviceId: hostedAbove(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } },
+      opened = await link.call(device.id, startRemoteThread, { startId, parent, title, message, projectId: fields.projectId, origin: sentOrigin, passedOn: scope?.personWords(passOn) ?? [], approvalMode: levelHandedOn(from, fromThreadId), ...limits, depth: deps.threadDepth(fromThreadId) + 1, outside: deps.outside(fromThreadId), worksInBotChat: deps.worksInBotChat(fromThreadId), botId: from.id, ownerDeviceId: hostedAbove(fromThreadId)?.bot.ownerDeviceId, botName: from.name, plain: body.plain === true, engineNamed: body.modelSelection !== undefined, modelSelection: (body.modelSelection as { instanceId: string; model: string } | undefined) ?? { instanceId: from.modelSelection.instanceId, model: from.modelSelection.model } },
         travels.length ? { timeoutMs: EQUIP_TIMEOUT_MS + 30_000 } : {});
     } catch (error) {
       if (!(error instanceof DeviceLinkError)) throw error;
@@ -491,7 +534,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     const registered = saved.started.find((child) => child.threadId === opened.threadId && child.deviceId === device.id);
     const alreadyBack = registered?.heardAt !== undefined;
     if (!registered) {
-      saved.started.push({ threadId: opened.threadId, deviceId: device.id, title: opened.title, parent, origin, startedAt: Date.now(), state: opened.state, heardAt: Date.now() });
+      saved.started.push({ threadId: opened.threadId, deviceId: device.id, title: opened.title, parent, origin, toldComputer: limits.computer, startedAt: Date.now(), state: opened.state, heardAt: Date.now() });
     } else if (!registered.heardAt) {
       registered.state = opened.state;
       registered.heardAt = Date.now();
@@ -534,8 +577,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     });
   }
 
-  const messages = createThreadMessages({ ...deps, families: saved });
-  const workers = createWorkerThreads({ ...deps.workers, link, store, families: saved, outside: deps.outside, stopOwed(threadId, by) {
+  const messages = createThreadMessages({ ...deps, families: saved, whyNotAgainHere });
+  const workers = createWorkerThreads({ ...deps.workers, link, store, families: saved, whyNotAgainHere, outside: deps.outside, stopOwed(threadId, by) {
     saved.started.find((record) => record.threadId === threadId)!.stopOwed = by;
     save();
   } });
@@ -578,7 +621,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
       }
       if (method === "GET") return json(res, 200, { threads: await list(scope.from) });
       if (method !== "POST") return PASS;
-      const started = await start(scope.from, scope.fromThreadId, scope.origin(), await readBody(req, 200_000), scope);
+      const started = await start(scope.from, scope.fromThreadId, scope.origin(), await readBody(req, 200_000),
+        (deviceId) => whyNotOn(scope.from.id, scope.fromThreadId, deviceId) ?? scope.startRefusal(), scope);
       return json(res, started.status, started.body);
     };
 
@@ -593,7 +637,8 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     if (!store.taskByThread(bot.id, threadId) && bot.threadId !== threadId) return json(res, 404, { error: "That conversation is not this bot's." });
     const message = typeof body.message === "string" ? body.message.trim() : "";
     const started = await start(bot, threadId, workOrigin({ role: "user", kind: "text", text: message }),
-      { device: body.device, title: message.split("\n", 1)[0]!.trim().slice(0, 80), message });
+      { device: body.device, title: message.split("\n", 1)[0]!.trim().slice(0, 80), message },
+      (deviceId) => (pressedByPerson(auth, req, deps.desktopManaged) ? null : whyNotOn(bot.id, threadId, deviceId)));
     return json(res, started.status, started.body);
   };
 
@@ -614,7 +659,7 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     store.patchBot(from.id, { tasks: (from.tasks ?? []).filter((task) => !threadIds.includes(task.threadId)) });
   }
 
-  const waitsElsewhere = (threadId: string) => saved.started.some((record) => record.parent.threadId === threadId && ["running", "queued", "waiting-on-you"].includes(record.state));
+  const waitsElsewhere = (threadId: string) => saved.started.some((record) => record.parent.threadId === threadId && (bringingFiles.has(record) || ["running", "queued", "waiting-on-you"].includes(record.state)));
   const hosts = (botId: string) => asBots.has(botId);
   const hostedBots = () => [...asBots.values()];
   const hostedDepth = (threadId: string) => saved.hosted.find((record) => record.threadId === threadId)?.depth;
@@ -623,5 +668,5 @@ export function createRemoteThreads(deps: RemoteThreadsDeps) {
     return record && { title: deps.indexedTitle(threadId) ?? record.title, state: record.state };
   };
   const startedLive = (threadId: string) => ["running", "queued", "waiting-on-you"].includes(startedThread(threadId)?.state ?? "");
-  return { startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
+  return { whyNotOn, startedThread, startedLive, internalRoutes, personas, readToOpen, queueWaitsForRead, routes, slotOwner, limitsOf, hostedFor, hostedDepth, levelHandedOnHere, hosts, hostedBots, keepOpened, keepUnder, settleSoon, families: saved, owesResult, waitsElsewhere, stopThreads: workers.stopThreads };
 }

@@ -18,7 +18,8 @@ import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange } from "./change-card.ts";
-import { appCallRefusal, appEventRefusal, appRefusal, type AppBot, type AppRefusal } from "./rules.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
+import { appCallRefusal, appEventRefusal, type AppBot, type AppRefusal } from "./rules.ts";
 
 export type DoorBot = AppBot & OutboundHoldBot;
 
@@ -43,8 +44,7 @@ export interface AppDoorDeps {
   choices(): AccountChoices;
   fullAccess(botId: string, threadId: string): boolean;
   testRun(threadId: string): boolean;
-  outsideDriven(threadId: string): boolean;
-  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
+  unattended: { refusesAppCall(bot: DoorBot, threadId: string, call: AppCall): boolean; claimDraft(threadId: string, call: AppCall): boolean; confines(threadId: string): boolean };
   hold: Pick<OutboundHold, "hold" | "reserve" | "showSendResult">;
   askForChange: AskForChange;
   decide(row: Omit<DecisionRow, "at">): void;
@@ -95,8 +95,6 @@ export class AppReadError extends Error {
     this.name = "AppReadError";
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 export function filePaths(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(filePaths);
@@ -195,20 +193,17 @@ export function createAppDoor(deps: AppDoorDeps) {
     ({ ok: false, app, reconnect: account ? { account } : {}, text: `${app.id} is signed out (its sign-in expired or was revoked), so this did not run.` });
 
   async function approval(turn: DoorTurn, bot: DoorBot, app: AppListing, call: AppCall, attachments: Attachment[]): Promise<{ held?: { approved: boolean; full: boolean; card?: string }; text?: string; waits?: true }> {
-    const full = deps.fullAccess(turn.botId, turn.threadId), outside = deps.outsideDriven(turn.threadId);
-    const ask = async () => {
-      const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
-      return refused ? { text: refused } : {};
-    };
+    const full = deps.fullAccess(turn.botId, turn.threadId);
     if (sendsWithApp(call)) {
       const answer = await deps.hold.hold({ bot, threadId: turn.threadId, tool: call.slug, calls: [call], opaque: call.app.raw === true, fullAccess: full, active: turn.active, emailDetails: () => appMailDetails({ runRead }, turn.botId, call, attachments) });
       if (!answer.ok) return { text: answer.text, ...(answer.waits ? { waits: answer.waits } : {}) };
       const held = { approved: answer.approved, full, ...(answer.approvedCardId ? { card: answer.approvedCardId } : {}) };
-      return { held, ...(outside && !answer.approved ? await ask() : {}) };
+      return { held };
     }
     const answeredByFence = deps.unattended.confines(turn.threadId);
-    if (answeredByFence || (!outside && (!changesApp(call) || (full && (!call.app.raw || onlyGets(call)))))) return {};
-    return ask();
+    if (answeredByFence || !changesApp(call) || (full && (!call.app.raw || onlyGets(call)))) return {};
+    const refused = await deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active });
+    return refused ? { text: refused } : {};
   }
 
   async function run(turn: DoorTurn, request: AppRequest): Promise<DoorAnswer> {
@@ -247,6 +242,7 @@ export function createAppDoor(deps: AppDoorDeps) {
         if (!turn.active()) throw new Error("the turn that asked for this has ended.");
         const repeated = reserveGmailDraft(call, turn.drafts);
         if (repeated) throw new Error(repeated);
+        if (!deps.unattended.claimDraft(turn.threadId, call)) throw new Error(READ_AND_DRAFT_REFUSAL);
         if (held) {
           deps.hold.reserve({ bot: deps.bot(turn.botId, turn.threadId)!, threadId: turn.threadId, tool: slug, calls: [call], opaque: action.raw === true, approved: held.approved,
             fullAccess: held.full && deps.fullAccess(turn.botId, turn.threadId) });
@@ -328,9 +324,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       if (result.ok) return result.output;
       throw new AppReadError(result.why === "signed-out" ? "signed-out" : "failed", result.message, result.status);
     } catch (error) {
-      if (error instanceof AppReadError) throw error;
-      const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : error instanceof Refused || error instanceof Changed ? "refused" : "failed";
-      throw new AppReadError(why, error instanceof Error ? error.message : String(error));
+      throw eventFailure(error);
     }
   }
 
@@ -355,7 +349,7 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   function eventFailure(error: unknown): AppReadError {
     if (error instanceof AppReadError) return error;
-    const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : "failed";
+    const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : error instanceof Refused || error instanceof Changed ? "refused" : "failed";
     return new AppReadError(why, error instanceof Error ? error.message : String(error));
   }
 
@@ -388,7 +382,7 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   async function choices(turn: DoorTurn, request: AppRequest, field: string, search?: string): Promise<{ label: string; value: unknown }[] | string> {
     const bot = deps.bot(turn.botId, turn.threadId), app = listingOf(request.app), action = actionOf(request.app, request.action);
-    if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId) || deps.outsideDriven(turn.threadId)) return "This bot may not look that up.";
+    if (!bot || !app || !action || action.raw || !open(bot, app)(action) || deps.unattended.confines(turn.threadId)) return "This bot may not look that up.";
     try {
       const found = await accountFor(bot, app, request.account);
       if ("ok" in found) return found.text;
@@ -401,11 +395,7 @@ export function createAppDoor(deps: AppDoorDeps) {
   }
 
   function open(bot: DoorBot, app: AppListing): (action: AppActionListing) => boolean {
-    if (appRefusal(bot, app)) return () => false;
-    return (action) => {
-      const refusal = limitOn(bot, callOf(app, action, action.raw ? { method: "GET", path: "/" } : {}), app);
-      return refusal === null;
-    };
+    return (action) => limitOn(bot, callOf(app, action, action.raw ? { method: "GET", path: "/" } : {}), app) === null;
   }
 
   function mayRead(botId: string, appId: string, actionName: string): boolean {

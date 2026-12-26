@@ -111,7 +111,6 @@ describe("an OpenAI-compatible provider that refuses large requests", () => {
         return;
       }
       const chunks: Buffer[] = [];
-      // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).
       if (req.method !== "POST") { res.writeHead(404); res.end(); return; }
       for await (const chunk of req) chunks.push(chunk as Buffer);
       const raw = Buffer.concat(chunks);
@@ -188,6 +187,22 @@ describe("an OpenAI-compatible provider that refuses large requests", () => {
     expect(logged[0]).not.toMatch(/earlier \d|Summarize|Fixture system/);
   });
 
+  it("still resends smaller when the provider first refused the attached picture", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let first = true;
+    const f = await provider((bytes) => {
+      if (!first) return above(40_000)(bytes);
+      first = false;
+      return { status: 400, body: '{"error":{"message":"This model does not support image input"}}' };
+    });
+    const done = await f.run({ transcript: transcript(20, 3_000) });
+    expect(f.errors()).toEqual([]);
+    expect(done).toMatchObject({ ok: true });
+    expect(f.requests).toHaveLength(3);
+    expect(f.requests[2]!.messages.at(-1)).toEqual(f.requests[1]!.messages.at(-1));
+    expect(f.requests[2]!.messages.at(-1)!.content).toContain("Summarize our conversation.");
+  });
+
   it("fails with one plain message when the smaller resend is still too large", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const f = await provider(above(10_000));
@@ -216,7 +231,6 @@ describe("an OpenAI-compatible provider that refuses large requests", () => {
     const f = await provider(() => ({ status, body }));
     const done = await f.run({ transcript: transcript(20, 3_000) });
     expect(done).toMatchObject({ ok: false });
-    // a rate limit is tried over about half a minute, other hiccups twice more
     expect(f.requests).toHaveLength(status === 400 ? 1 : status === 429 ? 4 : 3);
     expect(f.retries()).toHaveLength(status === 400 ? 0 : status === 429 ? 3 : 2);
     const counts = f.retries().map((event) => /\(attempt (\d+ of \d+)\)/.exec(retryLine(undefined, event))?.[1]);

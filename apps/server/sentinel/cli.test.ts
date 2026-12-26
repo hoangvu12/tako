@@ -47,7 +47,6 @@ describe("tako sentinel", () => {
     const written = readFileSync(join(out, "issues.jsonl"), "utf8") + readFileSync(join(out, "state.json"), "utf8");
     expect(written).not.toContain(PRIVATE);
     expect(written).not.toContain("/path/to");
-    // the local title is the normalized line: placeholders where the values were
     expect(written).toContain('"title":"no layer <n> for <q> in <path>"');
     expect(written).toContain('"evidenceRef":{"source":"messages","id":"m2"}');
 
@@ -59,7 +58,6 @@ describe("tako sentinel", () => {
     const next = sentinel("--data-dir", fixture.dataDir, "--out", out);
     expect(next.status).toBe(0);
     expect(next.stdout).toMatch(/1 new occurrences in 1 issues \(2 total\)/);
-    // the readable title, not only the hash; still no private value in it
     expect(next.stdout).toMatch(/high\s+tool_error\s+harness\s+mcp__agents__send ×3, 2 turns: no layer <n> for <q> in <path>/);
     expect(next.stdout).not.toContain(PRIVATE);
   });
@@ -90,10 +88,8 @@ describe("tako sentinel", () => {
     expect("out" in parsed && parsed.out.includes(join("data", "tako"))).toBe(false);
     expect(parseSentinelArgs(["--queue-wait", "600", "--cost", "2.5", "--json"], { TAKO_DATA_DIR: "/d" })).toMatchObject({ queueWaitMs: 600_000, costUsd: 2.5, json: true });
     expect(parseSentinelArgs(["--cost", "-1"], {})).toEqual({ error: expect.stringContaining("--cost"), json: false });
-    // an unset variable in a script is an error, not a threshold of 0
     expect(parseSentinelArgs(["--cost", ""], {})).toEqual({ error: expect.stringContaining("--cost"), json: false });
     expect(parseSentinelArgs(["--queue-wait", "  "], {})).toEqual({ error: expect.stringContaining("--queue-wait"), json: false });
-    // finite seconds whose milliseconds are not
     expect(parseSentinelArgs(["--queue-wait", "1e308"], {})).toEqual({ error: expect.stringContaining("--queue-wait"), json: false });
     expect(parseSentinelArgs(["--out"], {})).toEqual({ error: "--out needs a value", json: false });
   });
@@ -101,12 +97,12 @@ describe("tako sentinel", () => {
   it("rereads a tool row whose outcome landed after the previous scan", () => {
     const out = join(dir, "sentinel");
     const now = Date.now();
-    fixture.activity({ threadId: "t1", id: "m1", at: now - 5_000, name: "Bash" });
+    const started = now - 3 * 24 * 60 * 60_000;
+    fixture.activity({ threadId: "t1", id: "m1", at: started, name: "Bash" });
     expect(runScan({ dataDir: fixture.dataDir, out, now }).added).toBe(0);
-    fixture.activity({ threadId: "t1", id: "m1", at: now - 5_000, name: "Bash", ok: false, output: "exit 1" });
+    fixture.activity({ threadId: "t1", id: "m1", at: started, name: "Bash", ok: false, output: "exit 1" });
     const later = runScan({ dataDir: fixture.dataDir, out, now: now + 120_000 });
     expect(later.touched).toMatchObject([{ kind: "tool_error", origin: "shell", count: 1 }]);
-    // a forced rescan of the same window counts nothing twice
     fixture.activity({ threadId: "t2", id: "m9", at: now - 4_000, name: "Bash", ok: true });
     expect(runScan({ dataDir: fixture.dataDir, out, now: now + 240_000 }).added).toBe(0);
   });
@@ -117,7 +113,6 @@ describe("tako sentinel", () => {
     fixture.activity({ threadId: "t1", id: "m1", at: now - 60_000, name: "mcp__agents__send", ok: false, output: "no layer 1" });
     appendFileSync(join(fixture.dataDir, "events", "t1.ndjson"), `${turnCompleted({ eventId: "e1", threadId: "t1", at: now - 50_000, ok: false, stopReason: "error" })}\n`);
     expect(runScan({ dataDir: fixture.dataDir, out, now }).added).toBe(2);
-    // what a state version bump does: the cursors and counted keys are gone
     writeFileSync(join(out, "state.json"), JSON.stringify({ version: 0 }));
     fixture.activity({ threadId: "t1", id: "m2", at: now + 1_000, name: "mcp__agents__send", ok: false, output: "no layer 2" });
     const again = runScan({ dataDir: fixture.dataDir, out, now: now + 120_000 });

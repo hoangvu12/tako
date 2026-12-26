@@ -11,8 +11,6 @@ type Call = { prompt: string; options?: TextGenerationOptions };
 
 const NO_MODELS: SideJobInstance["models"] = { default: "", options: [] };
 
-/** An engine with a one-off text call (Claude, an API model), reporting
- * usage the way those drivers do. */
 function textEngine(instanceId: string, driverKind: string, reply: (prompt: string) => Promise<string> | string = () => `${instanceId} wrote this`,
   models: SideJobInstance["models"] = NO_MODELS) {
   const calls: Call[] = [];
@@ -31,12 +29,9 @@ function textEngine(instanceId: string, driverKind: string, reply: (prompt: stri
   return { instance, calls };
 }
 
-/** Pi or Muse Code: turns only, no one-off text call of any kind. */
 const turnsOnly = (instanceId: string, driverKind: string): SideJobInstance =>
   ({ instanceId, driverKind, enabled: true, models: NO_MODELS });
 
-/** Codex or an ACP engine: its only one-off call is the background one,
- * a whole agent process per call. */
 function backgroundEngine(instanceId: string, driverKind: string) {
   const calls: Call[] = [];
   const instance: SideJobInstance = {
@@ -119,7 +114,6 @@ describe("the helper setting", () => {
     vi.stubEnv("TAKO_HELPER_INSTANCE", "openrouter");
     vi.stubEnv("TAKO_HELPER_MODEL", "openai/gpt-5.4-mini");
     expect(helperSelection(loadConfig())).toEqual({ instanceId: "openrouter", model: "openai/gpt-5.4-mini" });
-    // an empty value switches a saved helper off without editing the file
     vi.stubEnv("TAKO_HELPER_INSTANCE", "");
     expect(helperSelection(loadConfig())).toBeNull();
   });
@@ -128,7 +122,6 @@ describe("the helper setting", () => {
     vi.stubEnv("TAKO_HELPER_INSTANCE", "claude");
     expect(helperSelection(loadConfig())).toEqual({ instanceId: "claude" });
     expect(helperSelection({}, { TAKO_HELPER_INSTANCE: "openrouter", TAKO_HELPER_MODEL: "openai/gpt-5.4-mini" })).toEqual({ instanceId: "openrouter", model: "openai/gpt-5.4-mini" });
-    // a model alone names no helper, and a model that could not be a model id switches it off, from the environment too
     expect(helperSelection({}, { TAKO_HELPER_MODEL: "claude-haiku-4-5" })).toBeNull();
     expect(helperSelection({ helper: { instanceId: "claude" } }, { TAKO_HELPER_MODEL: "--print" })).toBeNull();
   });
@@ -223,18 +216,6 @@ describe("who writes a small job", () => {
     expect(state.logs).toEqual([]);
   });
 
-  it.each(["grok", "codex"] as const)("never answers for a person with %s's own background call, which runs a whole agent with tools", async (botId) => {
-    const all = setup();
-    const own = botId === "grok" ? all.acp : all.codex;
-    const answer = all.jobs.text("representative", botId);
-    expect(answer?.via).toBe("helper");
-    await answer!.generateText("representative prompt");
-    expect(own.calls).toEqual([]);
-    expect(all.claude.calls.map((call) => call.prompt)).toEqual(["representative prompt"]);
-    expect(setup({ helper: null }).jobs.text("representative", botId)).toBeNull();
-    expect(all.jobs.text("representative", "claude")?.via, "an engine's one-off text call has no tools").toBe("engine");
-  });
-
   it.each(["grok", "codex"] as const)("gives %s the helper for the compaction summary only: its own background call keeps the progress lines", async (botId) => {
     const all = setup();
     const { jobs, claude } = all;
@@ -243,13 +224,11 @@ describe("who writes a small job", () => {
     expect(await jobs.text("turn-beat", botId)!.generateText("turn-beat prompt")).toBe(`${botId}'s own engine wrote this`);
     expect(own.calls.map((call) => call.prompt)).toEqual(["turn-beat prompt"]);
     expect(claude.calls).toEqual([]);
-    // that call starts a whole agent process, so the summary a turn waits for never uses it
     const summary = jobs.text("compaction", botId);
     expect(summary?.via).toBe("helper");
     await summary!.generateText("summary prompt");
     expect(own.calls).toHaveLength(1);
     expect(claude.calls.map((call) => call.prompt)).toEqual(["summary prompt"]);
-    // the setup card's answers are waited on too, so they never start an agent process either
     const card = jobs.text("setup-suggestions", botId);
     expect(card?.via).toBe("helper");
     await card!.generateText("card prompt");
@@ -270,7 +249,6 @@ describe("who writes a small job", () => {
 
   it("uses the engine a conversation is running on for its summary, when that is not the bot's default", async () => {
     const { jobs, state, claude, openrouter } = setup({ helper: { instanceId: "openrouter" } });
-    // the bot's default is Pi, this conversation runs on Claude
     const own = jobs.text("compaction", "pi", { instance: state.instances.get("claude")! });
     expect(own?.via).toBe("engine");
     await own!.generateText("summary");
@@ -344,7 +322,6 @@ describe("what a helper call is booked as", () => {
       expect.objectContaining({ botId: "codex", instanceId: "claude", trigger: { kind: "helper", botId: "codex", job: "compaction" } }),
       expect.objectContaining({ botId: "muse", instanceId: "claude", trigger: { kind: "helper", botId: "muse", job: "setup-suggestions" } }),
     ]);
-    // one row per call, never two calls under one key
     expect(state.booked.map((entry) => entry.row.threadId)).toEqual([
       expect.stringMatching(/^turn-beat-[0-9a-f-]{36}$/),
       expect.stringMatching(/^compaction-[0-9a-f-]{36}$/),
@@ -396,7 +373,6 @@ describe("when the helper is not used", () => {
     off.state.instances.set("claude", { ...off.state.instances.get("claude")!, enabled: false });
     expect(off.jobs.text("turn-beat", "pi")).toBeNull();
 
-    // Codex's or an ACP engine's background call starts a whole agent process: it serves its own bots only
     for (const instanceId of ["muse", "codex", "grok"]) {
       const unable = setup({ helper: { instanceId } });
       expect(unable.jobs.text("turn-beat", "pi"), instanceId).toBeNull();
@@ -448,7 +424,6 @@ describe("when the helper is not used", () => {
       expect.stringContaining('are written by "claude" (claude-haiku-4-5)'),
       expect.stringContaining('"gone" is not connected'),
     ]);
-    // a bot whose own engine writes says nothing
     const quiet = setup();
     quiet.jobs.text("turn-beat", "claude");
     expect(quiet.state.logs).toEqual([]);
@@ -461,14 +436,11 @@ describe("when the helper is not used", () => {
     for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), job).toBeNull();
     expect(jobs.text("compaction", "codex")?.via).toBe("engine");
     expect(jobs.text("setup-suggestions", "codex")).toBeNull();
-    // nothing was asked of the helper, and nothing is said about it either
     expect(claude.calls).toEqual([]);
     expect(state.booked).toEqual([]);
     expect(state.logs).toEqual([]);
 
-    // a bot without the switch still gets the helper, beside it
     for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "muse")?.via, job).toBe("helper");
-    // and switching it back on is all it takes
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: true });
     expect(jobs.text("turn-beat", "pi")?.via).toBe("helper");
   });
@@ -481,7 +453,6 @@ describe("when the helper is not used", () => {
     }
     expect(claude.calls).toEqual([]);
     expect(state.logs).toEqual([]);
-    // absent and true are the only two that allow it
     state.bots.set("pi", bot("pi", "pi"));
     expect(jobs.text("turn-beat", "pi")?.via).toBe("helper");
     state.bots.set("pi", { ...bot("pi", "pi"), helperModel: true });

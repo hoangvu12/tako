@@ -144,6 +144,29 @@ describe("pasting anything else", () => {
     });
   });
 
+  it.each(["--env=GITHUB_TOKEN=ghp_secret", "-eGITHUB_TOKEN=ghp_secret", "-e=GITHUB_TOKEN=ghp_secret"])("moves docker's attached %s out of the arguments", (flag) => {
+    const server = one(`docker run -i ${flag} --env-file=.env acme/github-mcp-server`);
+    expect(server).toMatchObject({ env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }] });
+    expect(server).toMatchObject({ args: ["run", "-i", flag.startsWith("--") ? "--env" : "-e", "GITHUB_TOKEN", "--env-file=.env", "acme/github-mcp-server"] });
+  });
+
+  it.each([
+    ["a Claude command", "claude mcp add gh -- docker run -i --read-only -e GITHUB_TOKEN=ghp_secret acme/github-mcp-server", "docker"],
+    ["add-json", `claude mcp add-json gh '{"command":"docker","args":["run","-i","--read-only","-e","GITHUB_TOKEN=ghp_secret","acme/github-mcp-server"]}'`, "docker"],
+    ["JSON", JSON.stringify({ mcpServers: { gh: { command: "/usr/local/bin/docker", args: ["run", "-i", "--read-only", "-e", "GITHUB_TOKEN=ghp_secret", "acme/github-mcp-server"] } } }), "/usr/local/bin/docker"],
+    ["JSON with one command line", JSON.stringify({ mcpServers: { gh: { command: "docker run -i --read-only -e GITHUB_TOKEN=ghp_secret acme/github-mcp-server" } } }), "docker"],
+  ])("moves docker's -e values out of the arguments in %s, and keeps the given name", (_from, text, command) => {
+    expect(one(text)).toEqual({
+      transport: "stdio", name: "gh", command,
+      args: ["run", "-i", "--read-only", "-e", "GITHUB_TOKEN", "acme/github-mcp-server"], env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }],
+    });
+  });
+
+  it("does not ask for a docker variable whose value the JSON already gives", () => {
+    const entry = { command: "docker", args: ["run", "-e", "GITHUB_TOKEN", "acme/github-mcp-server"], env: { GITHUB_TOKEN: "ghp_secret" } };
+    expect(one(JSON.stringify(entry))).toEqual({ transport: "stdio", name: "github", command: "docker", args: entry.args, env: [{ name: "GITHUB_TOKEN", value: "ghp_secret" }] });
+  });
+
   it("says plainly that garbage isn't a server, and never echoes a value it read", () => {
     for (const garbage of ["hello world", "please connect my server", "rm -rf /", "claude --help", "git clone https://example.com/x.git", "claude mcp list", "npm install", "{}", "[1, 2]", "{\"mcpServers\": {\"a\": 5}}"]) {
       expect(readMcpPaste(garbage), garbage).toEqual({ ok: false, error: "mcp.paste.notRecognized" });
@@ -162,6 +185,14 @@ describe("the pieces", () => {
   it("splits shell words like a POSIX shell", () => {
     expect(shellCommands(`a 'b c' "d \\"e\\"" f\\ g # comment\nh;i && j`)).toEqual([["a", "b c", "d \"e\"", "f g"], ["h"], ["i"], ["j"]]);
     expect(shellCommands(`x 'single $NOT expanded' "$(echo a b)"`)).toEqual([["x", "single $NOT expanded", "$(echo a b)"]]);
+  });
+
+  it("keeps a password with a $ and letters in it, and still asks for a shell variable", () => {
+    for (const value of ["pa$word1", "xK9$ABcd!", "$ecret123", "aa$BB$CC", "Tr0ub4$DOR"]) {
+      expect(one(JSON.stringify({ mcpServers: { db: { command: "npx", args: ["db-mcp"], env: { DB_PASSWORD: value } } } }))).toMatchObject({ env: [{ name: "DB_PASSWORD", value }] });
+    }
+    expect(gapIn("postgres://$USER:$PASS@db.example/app")).toEqual({ kind: "variable", names: ["USER", "PASS"], before: "", after: "" });
+    expect(gapIn("$env:API_KEY")).toEqual({ kind: "variable", names: ["API_KEY"], before: "", after: "" });
   });
 
   it("finds a variable or placeholder only where nothing real could be", () => {

@@ -1,47 +1,57 @@
-# Native dictation
+# Dictation
 
-The same two synthetic utterances in the isolated browser fixture:
-
-Run the regression tests with synthetic Japanese text:
+## Through a service, on the home server
 
 ```sh
-node --test apps/desktop/speech-transcript.node-test.mjs
-pnpm exec vp test run apps/desktop/speech.test.mjs apps/web/src/components/Composer.dictation.test.ts apps/web/src/components/Composer.ime.test.ts apps/web/src/components/CallView.composer.test.ts apps/web/src/components/CallView.voiceSetup.test.ts apps/web/src/components/ChatView.voice.test.ts --maxWorkers=1
-pnpm exec vp test run scripts/testing/dictation.e2e.test.ts --maxWorkers=1
+pnpm exec vp test run apps/server/voice/dictation/dictation.test.ts
 ```
 
-Launch the isolated fake-engine browser fixture:
+Opens the page's socket and sends it a tone for speech and silence for pauses. All nine
+services run against `apps/server/voice/stand-in/dictation.ts`, or a pretend engine for
+the models on this computer: words while speaking, words at pauses, the last words after
+stop, a refused key, a used-up allowance and a dropped line. The phone page's own
+sign-in is in `apps/server/voice/services.e2e.test.ts`. No real service was asked.
+
+## In the message box
+
+The message box's microphone writes what a dictation service hears straight into the draft. The checks below use a
+stand-in for the service (`apps/web/src/lib/dictation/stand-in.ts`): no microphone is opened and no service is called.
+
+```sh
+pnpm exec vp test run apps/web/src/lib/dictation apps/web/src/components/Composer.dictation-desktop.test.ts apps/web/src/components/Composer.dictation.test.ts --maxWorkers=1
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/dictation.e2e.test.ts scripts/testing/dictation-app.e2e.test.ts scripts/testing/smoothness.e2e.test.ts --maxWorkers=1
+```
+
+By hand, launch the isolated fake-engine browser fixture:
 
 ```sh
 node --experimental-strip-types scripts/control-tako.ts ui launch --entry dictation
 ```
 
-Use its printed `ui` handle for every command. Click `Start dictation` with
-`control-tako ui click --ui HANDLE --name ...`. This fixture never opens a microphone.
-With `control-tako ui eval --ui HANDLE --js ...`, call:
+Use its printed `ui` handle and `url` for every command. Pick a dictation service on the fixture
+(`PATCH <url>/api/voice/settings` with `{"dictationService":"deepgram"}`), click `Dictate` with
+`control-tako ui click --ui HANDLE --name Dictate`, then drive the take with `control-tako ui eval --ui HANDLE --js ...`:
 
 ```js
-window.dictationFixture.hear({ text: "架空の一文目。", partial: true, utteranceFinal: true, speechStart: 0 });
-// Wait for a renderer update before the next simulated callback.
-window.dictationFixture.hear({ text: "架空の二文目。", partial: true, utteranceFinal: true, speechStart: 5 });
-window.dictationFixture.hear({ text: "", partial: true });
+window.dictation.take().microphoneLive();                         // the microphone is live: the pill with stop, time and level
+window.dictation.take().words("架空の一文目。", "架空の");          // settled words, then words that may still change (faint)
+window.dictation.take().words("架空の一文目。 架空の二文目。", "");
+window.dictation.take().lastAsked();                                // "nothing", "finish" (Stop, Send) or "cancel" (Esc)
+window.dictation.take().done("架空の一文目。 架空の二文目。");       // the last words are in
+window.dictation.take().failed("network");                        // or "refused", "allowance", "service"
 ```
 
-The textarea must contain `架空の一文目。 架空の二文目。`. Both the stop-microphone
-and send-arrow buttons must remain available. Click `Send message`, then inject:
+The textarea holds the words as they arrive and nothing is sent by itself. Enter or Send while listening asks the take
+to finish and sends once `done` arrives; Esc puts back exactly what the box held before. A failure leaves what was
+typed and shows one line inside the box; `scripts/testing/dictation-app.e2e.test.ts` presses that line's button
+with the mouse and with Enter, in the whole app, and sees Settings open at Voice. Fetch `messages` with the fixture's
+printed URL and bot ID to see what was sent. Stop only the fixture launcher with Ctrl-C to remove its temporary data.
 
-```js
-window.dictationFixture.late("架空の一文目。 架空の二文目。");
-window.dictationFixture.hear({ text: "送信後の独り言。", partial: true });
-window.dictationFixture.stats();
-```
+The phone app dictates the same way, through the service or with the phone's own recognizer
+(`apps/web/src/lib/dictation/this-device.ts`); `apps/web/src/components/Composer.dictation.test.ts` covers it. The
+rest of this page is about the Mac's speech helper, which calls still use.
 
-The textarea must stay empty and `capturing` must be false. Fetch `messages`
-using the fixture's printed URL and bot ID. It must contain one user message
-with both sentences, followed by the fake engine's answer. Stop only the
-fixture launcher with Ctrl-C to remove its temporary data.
-
-## Scope
+## The Mac's speech helper
 
 Apple's on-device Speech implementation can return a completed utterance's
 metadata with `isFinal == false`, then reset the transcript on the next
@@ -98,5 +108,5 @@ biasing strings. Deepgram's key terms are billed extra and are not sent.
 Record (2026-12-06): 16 `say` clips with bot, person and product names, scored
 for word error, names and sentence boundaries. Mac SpeechAnalyzer 7.9% WER and
 10/25 names before, 6.4% and 14/25 after the mend; Moonshine 8.2% and 14/25 to
-6.4% and 18/25; Parakeet 4.9% and 17/25 to 3.7% and 20/25. No correct word was
+6.4% and 18/25. No correct word was
 changed. Synthetic voices only; a real microphone was not used.

@@ -1,12 +1,10 @@
-import { SERVER_CHILD_DIR, SERVER_LEASE_NAME } from "./app-names.mjs";
+import { SERVER_CHILD_DIR as DELEGATED_CHILD_DIR, SERVER_LEASE_NAME as LEASE_NAME } from "./app-names.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { linkSync, mkdirSync, readdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, readFileSync, readlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { hostname, uptime } from "node:os";
 import { join } from "node:path";
 
-const LEASE_NAME = SERVER_LEASE_NAME;
-const DELEGATED_CHILD_DIR = SERVER_CHILD_DIR;
 // Internal parent-to-child capability, obtained only from utilityServerLeaseEnvironment(); never public configuration.
 const CHILD_LEASE_ENV = "TAKO_INTERNAL_DATA_DIR_LEASE";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -133,7 +131,6 @@ function ownerPredatesThisBoot(owner) {
   return false;
 }
 
-/** The only liveness question this module should ever ask about a record. */
 function ownerIsAlive(owner) {
   return !ownerPredatesThisBoot(owner) && processIsAlive(owner.pid) && ownerIdentityMatches(owner);
 }
@@ -428,16 +425,8 @@ function parseCapability(value) {
 
 function consumeChildCapability(environment) {
   const value = environment[CHILD_LEASE_ENV];
-  if (value === undefined) return null;
-  try {
-    delete environment[CHILD_LEASE_ENV];
-  } catch (error) {
-    throw leaseError("Tako could not consume its private desktop lease delegation.", error);
-  }
-  if (environment[CHILD_LEASE_ENV] !== undefined) {
-    throw leaseError("Tako could not consume its private desktop lease delegation.");
-  }
-  return value;
+  delete environment[CHILD_LEASE_ENV];
+  return value ?? null;
 }
 
 function validateChildDelegation(dataDir, encoded) {
@@ -491,12 +480,10 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
     throw leaseError("Tako cannot prepare its data-directory lease.", error);
   }
 
-  let acquired = false;
   try {
     for (;;) {
       try {
         linkSync(candidatePath, leasePath);
-        acquired = true;
         break;
       } catch (error) {
         if (error?.code !== "EEXIST") {
@@ -524,7 +511,6 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
     unlinkExact(candidatePath, "Tako could not remove its lease candidate.");
   }
 
-  if (!acquired) throw leaseError("Tako could not acquire its data-directory lease.");
   let released = false;
   return Object.freeze({
     ownerPid: owner.pid,
@@ -553,37 +539,6 @@ function acquireDataDirLeaseInternal(dataDir, options = {}) {
 
 export function acquireDataDirLease(dataDir) {
   return acquireDataDirLeaseInternal(dataDir);
-}
-
-/**
- * For a data directory only one machine or container uses at a time (a Cloud home's volume, which its launcher holds
- * locked: server/cloud-home-start.ts), where a record another one wrote can never belong to a live process: removes every
- * lease, delegated-child lease and recovery record held by another machine or container and returns their holders.
- * Records from this one are left as they are: acquireDataDirLease() refuses a live one and recovers a dead one. Never
- * for a folder several computers share.
- */
-export function clearRecordsFromOtherMachines(dataDir) {
-  validateDataDir(dataDir);
-  let entries;
-  try {
-    entries = readdirSync(dataDir);
-  } catch (error) {
-    if (error?.code === "ENOENT") return [];
-    throw leaseError("Tako cannot read its data directory.", error);
-  }
-  const paths = [
-    join(dataDir, LEASE_NAME),
-    join(dataDir, DELEGATED_CHILD_DIR, LEASE_NAME),
-    ...entries.filter((name) => name.startsWith(`${LEASE_NAME}.reap-`)).map((name) => join(dataDir, name)),
-  ];
-  const cleared = [];
-  for (const path of paths) {
-    const record = readOwner(path);
-    if (!record || sameMachine(record)) continue;
-    unlinkExact(path, "Tako could not remove the data-directory record another machine left.");
-    cleared.push({ path, host: record.host, pid: record.pid });
-  }
-  return cleared;
 }
 
 export function acquireDataDirLeaseForProcess(dataDir, environment = process.env) {

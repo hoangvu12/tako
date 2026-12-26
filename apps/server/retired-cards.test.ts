@@ -26,7 +26,6 @@ it("takes the old add-a-key message out of a conversation and leaves every other
   say("user", "Good morning");
   suggest();
   say("user", "What is on today?");
-  say("bot", "Want me to watch your day?", { setupSuggestion: { kind: "watch" } });
   const kept = store.activePath(threadId).map((row) => row.text).filter((text) => !text?.includes("Jev"));
   suggest();
 
@@ -59,7 +58,7 @@ it("closes every card a previous run left open, the expired and the unnumbered o
   const cards = (ids: string[]) => store.messagesFor(threadId).filter((row) => ids.includes(row.id)).map((row) => row.card);
   const before = structuredClone(cards(settled));
 
-  const closed = dismissStalePeerCards({ store, broadcast: () => {}, notify: () => {} }) + dismissStaleYourComputerCards(store) + dismissStaleAskFirstCards(store) + dismissRetiredCards(store);
+  const closed = dismissStalePeerCards({ store, notify: () => {} }) + dismissStaleYourComputerCards(store) + dismissStaleAskFirstCards(store) + dismissRetiredCards(store);
 
   expect(closed).toBe(left.length);
   expect(cards(left)).toEqual(left.map(() => expect.objectContaining({ answered: "deny", dismissed: true })));

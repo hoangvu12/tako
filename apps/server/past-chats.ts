@@ -1,6 +1,7 @@
 // session_search over whole conversations: the list of a bot's chats, and one chat read a stretch at a time. Which
 // threads a call may see is decided by the caller (recallThreads, crossReadTarget); nothing here widens it.
 import { conversationsDb, type RecallHit } from "./message-db.ts";
+import { afterLatestReset } from "./message-search-query.ts";
 import type { Message } from "./store.ts";
 
 export const CHAT_PAGE_CHARS = 12_000;
@@ -31,7 +32,6 @@ export interface ChatPage {
   later: boolean;
 }
 
-/** A cursor from the tool's arguments; null when they name none, a string when they name two. */
 export function chatCursor(args: { after?: string | null; before?: string | null; around?: string | null }): ChatCursor | string {
   const given = (["after", "before", "around"] as const).filter((key) => typeof args[key] === "string" && args[key]!.trim());
   if (given.length > 1) return "give only one of after, before or around";
@@ -64,17 +64,17 @@ export function chatLines(path: readonly Message[]): ChatLine[] {
 const cost = (line: ChatLine) => line.text.length + 80;
 
 /** One stretch of a conversation within the page budget; null when the cursor's message is not in it. */
-export function chatPage(lines: readonly ChatLine[], cursor: ChatCursor, budget = CHAT_PAGE_CHARS, most = CHAT_PAGE_MESSAGES): ChatPage | null {
+export function chatPage(lines: readonly ChatLine[], cursor: ChatCursor, budget = CHAT_PAGE_CHARS): ChatPage | null {
   const indexOf = (id: string) => lines.findIndex((line) => line.messageId === id);
   let start: number;
   let end: number;
   const forward = (from: number, room: number): number => {
     let at = from;
     let spent = 0;
-    while (at < lines.length && at - from < most && (at === from || spent + cost(lines[at]!) <= room)) spent += cost(lines[at++]!);
+    while (at < lines.length && at - from < CHAT_PAGE_MESSAGES && (at === from || spent + cost(lines[at]!) <= room)) spent += cost(lines[at++]!);
     return at;
   };
-  const backward = (from: number, room: number, count = most): number => {
+  const backward = (from: number, room: number, count = CHAT_PAGE_MESSAGES): number => {
     let at = from;
     let spent = 0;
     while (at > 0 && from - at < count && (at === from || spent + cost(lines[at - 1]!) <= room)) spent += cost(lines[--at]!);
@@ -94,7 +94,7 @@ export function chatPage(lines: readonly ChatLine[], cursor: ChatCursor, budget 
   } else {
     const at = indexOf(cursor.around);
     if (at < 0) return null;
-    start = backward(at, budget / 2, Math.floor(most / 2));
+    start = backward(at, budget / 2, Math.floor(CHAT_PAGE_MESSAGES / 2));
     const spent = lines.slice(start, at).reduce((sum, line) => sum + cost(line), 0);
     end = forward(at, budget - spent);
   }
@@ -163,8 +163,9 @@ export function threadSummaries(threadIds: readonly string[]): Map<string, Threa
   for (let i = 0; i < ids.length; i += 400) {
     const slice = ids.slice(i, i + 400);
     const rows = conversationsDb().prepare("SELECT s.*, (SELECT substr(o.text, 1, 161) FROM messages o WHERE o.thread_id = s.thread_id AND o.kind = 'text' AND o.role = 'user' AND o.text IS NOT NULL " +
-      "AND json_extract(o.json, '$.peerAsk') IS NULL ORDER BY o.at, o.rowid LIMIT 1) AS opening FROM (SELECT thread_id, MIN(at) AS first_at, MAX(at) AS last_at, COUNT(*) AS messages FROM messages " +
-      `WHERE thread_id IN (${slice.map(() => "?").join(", ")}) AND kind = 'text' AND text IS NOT NULL AND trim(text) != '' GROUP BY thread_id) s`).all(...slice) as Array<{ thread_id: string; first_at: number; last_at: number; messages: number; opening: string | null }>;
+      `AND ${afterLatestReset("o")} ` +
+      "AND json_extract(o.json, '$.peerAsk') IS NULL ORDER BY o.at, o.rowid LIMIT 1) AS opening FROM (SELECT thread_id, MIN(at) AS first_at, MAX(at) AS last_at, COUNT(*) AS messages FROM messages m " +
+      `WHERE thread_id IN (${slice.map(() => "?").join(", ")}) AND ${afterLatestReset("m")} AND kind = 'text' AND text IS NOT NULL AND trim(text) != '' GROUP BY thread_id) s`).all(...slice) as Array<{ thread_id: string; first_at: number; last_at: number; messages: number; opening: string | null }>;
     for (const row of rows) { const opening = opened(row.opening); out.set(row.thread_id, { firstAt: Number(row.first_at), lastAt: Number(row.last_at), messages: Number(row.messages), ...(opening ? { opening } : {}) }); }
   }
   return out;

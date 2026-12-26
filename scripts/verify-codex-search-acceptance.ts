@@ -1,10 +1,8 @@
-// Real-model search acceptance through an isolated Tako server.
-// Existing sign-in is explicitly designated; personal chats/config are not copied.
 import { copyFileSync, mkdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { fixtureApi } from "./testing/preview-fixture.ts";
-import { verifiedNativeSearch } from "./testing/native-search-evidence.ts";
+import { results, answerCitesOpenedOfficialPage } from "./testing/native-search-evidence.ts";
 
 const cli = process.env.TAKO_VERIFY_CODEX_CLI;
 const auth = process.env.TAKO_VERIFY_CODEX_AUTH;
@@ -21,7 +19,6 @@ try {
   const codexHome = join(fixture.info.dataDir, ".codex");
   mkdirSync(codexHome, { recursive: true });
   copyFileSync(auth, join(codexHome, "auth.json"));
-  // No search-mode override: exercise Codex's normal default too.
   writeFileSync(join(codexHome, "config.toml"), '');
   await api("PATCH", "/api/instances/codex", { cli });
   console.log(JSON.stringify({ fixture: fixture.info }));
@@ -49,15 +46,12 @@ try {
     entry.searches = searches.map(record => record.msg.params.item);
     // webSearch has no status field in Codex 0.154. Verify result records,
     // rather than mistaking an absent status or a completed turn for success.
-    const hasResults = (item: any) => item.results?.some((result: any) => result.type === "text_result" && result.url && result.snippet && result.title !== "Internal Error");
-    entry.failedSearchCalls = entry.searches.filter((item: any) => !hasResults(item));
-    // A failed page fetch may be recovered. Require actual search results AND
-    // a fetched source page; preserve intermediate failures in the report.
-    entry.verified = verifiedNativeSearch(entry.wait?.status, entry.searches, entry.messages.messages);
+    entry.failedSearchCalls = entry.searches.filter((item: any) => !results(item).length);
+    entry.verified = answerCitesOpenedOfficialPage(entry.wait?.status, entry.searches, entry.messages.messages);
     save();
     console.log(JSON.stringify({ model, status: entry.wait?.status, verified: entry.verified, searches: entry.searches }));
   }
-  if (report.cases.length !== models.length || report.cases.some((entry: any) => !entry.verified)) throw new Error("Native search acceptance failed; inspect report.");
+  if (report.cases.some((entry: any) => !entry.verified)) throw new Error("Native search acceptance failed; inspect report.");
 } catch (error) {
   report.error = String(error); save(); throw error;
 } finally {

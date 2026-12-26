@@ -66,15 +66,6 @@ describe("usage ledger files", () => {
     expect(rows[1]).not.toHaveProperty("costSource");
   });
 
-  it("carries the prompt byte split when present and drops malformed values", async () => {
-    appendUsage(dataDir, row({ at: "2026-09-03T10:00:00.000Z", promptBytes: { stable: 21_396, volatile: 8_102 } }));
-    appendUsage(dataDir, row({ at: "2026-09-03T11:00:00.000Z", promptBytes: { stable: -4, volatile: "big" } as unknown as { stable: number; volatile: number } }));
-    await flushUsageLedger(dataDir);
-    const rows = readUsage(dataDir, { from: new Date("2026-09-01T00:00:00Z"), to: new Date("2026-09-30T23:59:59Z") });
-    expect(rows[0]!.promptBytes).toEqual({ stable: 21_396, volatile: 8_102 });
-    expect(rows[1]).not.toHaveProperty("promptBytes");
-  });
-
   it("stores an estimate as such, and drops a label that has no cost behind it", async () => {
     appendUsage(dataDir, row({ at: "2026-09-03T10:00:00.000Z", costUsd: 0.25, costSource: "estimated" }));
     appendUsage(dataDir, row({ at: "2026-09-03T11:00:00.000Z", costUsd: null, costSource: "estimated" }));
@@ -203,9 +194,7 @@ describe("usage summaries", () => {
   it("prices groups from the operator's list and adds a billable column to the CSV only then", () => {
     const prices = { default: { inputPerMillion: 1000, outputPerMillion: 2000 }, "codex/gpt-5": { inputPerMillion: 0, outputPerMillion: 0 } };
     const priced = summarizeUsage(rows, "bot", prices);
-    // Scout: one claude turn of 1200 in (900 cached at the input rate) / 300 out, one of 100 / 50
     expect(priced.groups[0]!.billableUsd).toBeCloseTo((1200 * 1000 + 300 * 2000) / 1e6 + (100 * 1000 + 50 * 2000) / 1e6, 9);
-    // Clerk: one gpt-5 turn priced at zero, one claude turn at the default
     expect(priced.groups[1]!.billableUsd).toBeCloseTo((1200 * 1000 + 300 * 2000) / 1e6, 9);
     expect(priced.total.billableUsd).toBeCloseTo(priced.groups[0]!.billableUsd! + priced.groups[1]!.billableUsd!, 9);
     expect(summarizeUsage(rows, "bot").total.billableUsd).toBeNull();
@@ -230,7 +219,6 @@ describe("usage summaries", () => {
     const byPerson = summarizeUsage([...rows, helper], "user").groups;
     expect(byPerson.find((group) => group.key === "helper")).toMatchObject({ label: "Helper model", turns: 1, costUsd: 0.002 });
     expect(byPerson.find((group) => group.key === "bot")).toMatchObject({ label: "Bot to bot", turns: 1, costUsd: 0.001 });
-    // still the bot's spend, on the helper's engine, and not a routine's
     expect(summarizeUsage([helper], "bot").groups.map((group) => group.label)).toEqual(["Clerk"]);
     expect(summarizeUsage([helper], "engine").groups.map((group) => group.label)).toEqual(["claudeAgent"]);
     expect(summarizeUsage([helper], "routine").groups.map((group) => group.key)).toEqual(["manual"]);

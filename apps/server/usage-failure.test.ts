@@ -1,4 +1,3 @@
-// real-shaped failures per engine, as each driver emits them in runtime.error, read into a usage reason and a detail
 import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { FAILURE_DETAIL, cliExitCode, failureOf, rpcCode, rpcFailureCode, thrownCode } from "../../packages/shared/usage-signals.ts";
@@ -49,6 +48,7 @@ describe("opencode (ACP)", () => {
     expect(failureOf(serverLine(undefined, "server.freeModel.noReply"), { code: "free_timeout" })).toEqual({ reason: "timeout", detail: "free_timeout" });
     expect(failureOf(serverLine("de", "server.freeModel.limit"), { code: "free_pool_limit" })).toEqual({ reason: "quota", detail: "free_pool_limit" });
     expect(failureOf(serverLine("ja", "server.freeModel.noReply"), { code: "free_busy" }).reason).toBe("provider_down");
+    expect(failureOf(serverLine("en", "server.freeModel.noReply"), { code: "free_unavailable", stopReason: "no_reply" }).reason).toBe("model_not_found");
     expect(failureOf(serverLine(undefined, "server.freeModel.noReply")).reason).toBe("no_reply");
   });
 

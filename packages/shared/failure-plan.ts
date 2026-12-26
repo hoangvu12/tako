@@ -104,8 +104,7 @@ export function failurePlan(kind: FailureKind | undefined): FailurePlan {
   return FAILURE_PLANS[errorKind(kind)];
 }
 
-// the runtime's own words for a turn a restart cut (apps/server/runtime/tree.ts CUT_TWICE, INTERRUPTED_OUTWARD)
-const RESTART_CUT = /^(?:turn )?Interrupted by (?:another |an? )?(?:Tako|Takodachi) restart\b|^turn interrupted: (?:Tako|Takodachi) restarted\b/i;
+const RESTART_CUT = /^(?:turn )?Interrupted by (?:another |an? )?Tako restart\b|^turn interrupted: Tako restarted\b/i;
 const SIGNED_OUT_WORDS = /not logged in|logged out|\/login|not signed in|sign in again|authentication required|unauthori[sz]ed|invalid api key|\b401\b/i;
 const USAGE_WORDS = /usage limit|limit reached|hit your [\w' -]{0,30}limit/i;
 const SESSION_LOST_WORDS = /\bNo conversation found with session ID\b/i;

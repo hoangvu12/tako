@@ -140,7 +140,6 @@ jobs:
         env:
           CI: "true"
           TAKO_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: vp test run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions
       - name: once more, what was red (the job stays red)
@@ -149,7 +148,6 @@ jobs:
         timeout-minutes: 6
         working-directory: src
         env:
-          TAKO_VITEST_E2E: all
           TAKO_VITEST_WORKERS: "4"
         run: |
           vp test run --last-failed --reporter=default
@@ -229,6 +227,7 @@ jobs:
         with:
           name: windows
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: |
             src/release/Tako-*-setup.exe
             src/release/Tako-*-win-x64.zip
@@ -250,6 +249,7 @@ jobs:
         id: packaged
         continue-on-error: true
         run: |
+          vp build --config vite.config.ts
           node scripts/clean-server-build.mjs
           node scripts/bundle-server.mjs
           node scripts/smoke-packaged-server.mjs
@@ -261,7 +261,6 @@ jobs:
       - name: build and pack
         working-directory: src
         run: |
-          vp build --config vite.config.ts
           node scripts/clean-server-build.mjs
           node scripts/bundle-server.mjs
           node --input-type=module -e "import { packCli } from './scripts/release-assets.ts'; console.log(packCli('release', process.argv[1]))" "${{ needs.prepare.outputs.version }}"
@@ -282,10 +281,19 @@ jobs:
             sleep 1
           done
           cat "$RUNNER_TEMP/server.log"; kill $pid 2>/dev/null || true; exit 1
+      - name: linked devices on the installed server
+        working-directory: src
+        env:
+          TAKO_TEST_SERVER_ENTRY: ${{ runner.temp }}/prefix/lib/node_modules/tako/dist-server/index.js
+          TAKO_VITEST_WORKERS: "4"
+        run: |
+          test -f "$TAKO_TEST_SERVER_ENTRY"
+          vp test run apps/server/{home,home-index,shared-settings,keys-on-home,bot-move-elsewhere}.e2e.test.ts --reporter=default --reporter=github-actions
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-server
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: src/release/tako-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
       - if: steps.packaged.outcome != 'success' || steps.electron-tests.outcome != 'success'
@@ -330,6 +338,7 @@ jobs:
         with:
           name: linux-desktop
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: |
             src/release/Tako-${{ needs.prepare.outputs.version }}-x86_64.AppImage
             src/release/Tako-${{ needs.prepare.outputs.version }}-amd64.deb
@@ -400,6 +409,7 @@ jobs:
         with:
           name: mac-desktop
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: |
             src/release/Tako-${{ needs.prepare.outputs.version }}-arm64.dmg
             src/release/Tako-${{ needs.prepare.outputs.version }}-arm64.zip
@@ -502,45 +512,9 @@ jobs:
         with:
           name: android
           compression-level: 0
+          retention-days: ${{ github.ref == 'refs/heads/main' && inputs.publish && 90 || 3 }}
           path: ${{ runner.temp }}/apk/Tako-*
           if-no-files-found: error
-
-  server-image:
-    needs: prepare
-    if: needs.prepare.outputs.build == 'true'
-    name: server-image (${{ matrix.arch }})
-    strategy:
-      matrix:
-        include:
-          - {arch: amd64, os: ubuntu-24.04}
-          - {arch: arm64, os: ubuntu-24.04-arm}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      amd64: ${{ steps.push.outputs.amd64 }}
-      arm64: ${{ steps.push.outputs.arm64 }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-      - name: build the image and start it
-        working-directory: src
-        run: |
-          docker buildx create --use
-          bash .github/release/server-image.sh build
-      - name: upload it without a tag
-        id: push
-        if: github.ref == 'refs/heads/main' && inputs.publish
-        working-directory: src
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          digest=$(bash .github/release/server-image.sh push)
-          echo "${{ matrix.arch }}=$digest" >> "$GITHUB_OUTPUT"
 
   release-files:
     needs: [prepare, windows, linux-server, linux-desktop, mac-desktop, android]
@@ -568,19 +542,22 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash src/.github/release/browser-parts.sh plan dist
       - name: the files a release would upload
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          bash src/.github/release/write-sums-list-uploads.sh dist src/LICENSE | xargs ls -l
+          files=$(bash src/.github/release/write-sums-list-uploads.sh dist src/LICENSE)
+          ls -l $files
           echo "plus dist/latest.json"
           cat dist/SHA256SUMS
+          node src/scripts/guide-links.mjs "$VERSION" dist/report.md $files
 
   publish:
-    needs: [prepare, static, vitest, windows, linux-server, linux-desktop, android, server-image]
+    needs: [prepare, static, vitest, windows, linux-server, linux-desktop, android]
     if: github.ref == 'refs/heads/main' && inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
-      packages: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -599,19 +576,13 @@ jobs:
           merge-multiple: true
       - name: the Mac app follows in publish-mac, whenever its build ends
         run: rm -f dist/Tako-*-arm64.dmg dist/Tako-*-arm64.zip dist/agent-browser-*.zip
-      - name: tag the server image with this version
-        env:
-          AMD64: ${{ needs.server-image.outputs.amd64 }}
-          ARM64: ${{ needs.server-image.outputs.arm64 }}
-        run: |
-          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          bash src/.github/release/server-image.sh tag "v$VERSION" "@$AMD64" "@$ARM64"
       - name: release
         env:
           TAKO_RELEASE_SIGNING_KEY: ${{ secrets.DUSK_RELEASE_SIGNING_KEY }}
           ANDROID_CODE: ${{ needs.android.outputs.code }}
         run: |
           files=$(bash src/.github/release/write-sums-list-uploads.sh dist src/LICENSE)
+          node src/scripts/guide-links.mjs "$VERSION" dist/report.md $files
           node src/.github/release/write-latest.mjs dist
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Tako $VERSION" --notes-file dist/report.md --latest \
@@ -622,8 +593,6 @@ jobs:
             gh release create feed --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "update feed" --notes "The signed latest.json installed Tako apps and servers update from."
           gh release upload feed dist/latest.json --repo "$GITHUB_REPOSITORY" --clobber
-      - name: make this server image the latest one
-        run: bash src/.github/release/server-image.sh tag latest ":v$VERSION"
 
   publish-mac:
     needs: [prepare, publish, mac-desktop, android]

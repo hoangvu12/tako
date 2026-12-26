@@ -91,12 +91,10 @@ export class BotLogins {
     };
   }
 
-  /** A login this bot may use fills on this host already. */
   async has(botId: string, host: string): Promise<boolean> {
     return this.onceFor(botId).some((login) => loginMatchesHost(login, host)) || (await this.vault.loginCandidates(botId, host)).length > 0;
   }
 
-  /** Where each login the bot may use fills, with its username. */
   async sitesFor(botId: string): Promise<Array<LoginPlace & { username: string }>> {
     const once = this.onceFor(botId).map(({ site, hosts, exactHost, username }) => ({ site, hosts: [...hosts], exactHost, username }));
     return [...await this.vault.loginSites(botId), ...once];

@@ -8,7 +8,7 @@ import { freeFallback } from "../../../../packages/shared/ai-ranking";
 import type { ModelsProblem } from "../../../../packages/shared/models-problem";
 import { engineReady } from "@/components/EngineLibrary";
 import { aiTiles, type AiTileId } from "@/components/onboarding/funnel";
-import { connectsInApp, type ConnectInstance } from "@/components/onboarding/connect-flow";
+import { connectsInApp } from "@/components/onboarding/connect-flow";
 import { displayModelLabel, shortModelLabel } from "./model-friendly";
 import { starKey } from "./starred-models";
 import { choiceIsSelected, modelChoices, takesTypedModels, type ModelChoice } from "./model-choices";
@@ -34,7 +34,6 @@ export interface MenuModelRow {
   auto?: true;
 }
 
-/** A starred model, listed under the current model whichever provider it belongs to. */
 export interface MenuStarredRow {
   instance: InstanceInfo;
   provider: string;
@@ -84,11 +83,9 @@ export interface MenuCurrent {
 export interface SimpleMenu {
   current: MenuCurrent | null;
   follow: boolean;
-  /** The person's starred models that can be picked now, in the order they starred them. */
   starred: MenuStarredRow[];
   /** The models picked last that can be picked now, newest first: never the current one, never a starred one. */
   recent: MenuStarredRow[];
-  /** Providers with models to pick now. */
   groups: MenuGroup[];
   /** Providers listed here that still need a sign-in or a setup before they have models: a Connect row each. */
   connect: MenuGroup[];
@@ -142,8 +139,6 @@ const ownModelLabel = (label: string): string => {
 const freeModelNow = (instance: InstanceInfo): string => instance.models.default.trim()
   || instance.models.options.find((option) => !option.custom)?.id || "";
 
-/** The selection is the Free model row: Tako's default on OpenCode's free models, named by what it is, never by
- * the model behind it (3656bc25c). A free model picked by name goes by that name. */
 export const isAutoFreeModel = (instance: InstanceInfo | undefined, model: string): boolean =>
   Boolean(instance && isFreeModel(instance) && model === freeModelNow(instance));
 
@@ -190,11 +185,6 @@ export function answeringModelName(instances: readonly InstanceInfo[], selection
   if (!selection || (!selection.instanceId && !selection.model) || !instances.length) return "";
   const instance = instances.find((candidate) => candidate.instanceId === selection.instanceId);
   return unansweredReason(instances, selection) ?? modelName(instance, selection.model, selection.variant);
-}
-
-/** What a provider whose model list didn't load needs, in one plain line. */
-export function modelsProblemLine(problem: ModelsProblem, name: string): string {
-  return t(`model.simple.problem.${problem}`, { name });
 }
 
 export function repeatedModelLabels(options: readonly ModelOption[]): Set<string> {
@@ -295,7 +285,7 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
     if (all.length === 0) return query ? null : signedOut ? { kind: "signIn" } : {
       kind: "empty", loading: input.refreshing === instance.instanceId,
       ...(input.refreshFailed === instance.instanceId ? { failed: true } : {}),
-      ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: modelsProblemLine(instance.modelsProblem, provider) } } : {}),
+      ...(instance.modelsProblem ? { problem: { kind: instance.modelsProblem, line: t(`model.simple.problem.${instance.modelsProblem}`, { name: provider }) } } : {}),
     };
     const currentSelection = instance.instanceId === selection.instanceId ? selection : undefined;
     const botSelection = bot.follows === false && bot.selection.instanceId === instance.instanceId ? bot.selection : undefined;
@@ -362,7 +352,6 @@ export function simpleModelMenu(input: SimpleMenuInput): SimpleMenu {
   const waits = (group: MenuGroup) => group.body.kind === "signIn" || group.body.kind === "setUp";
   const groups = built.filter((group) => !waits(group));
 
-  // starred and recent models of providers that have models to pick now
   const pickable = (key: string): MenuStarredRow[] => {
     for (const instance of ordered) {
       if (needsCli(instance)) continue;
@@ -405,14 +394,12 @@ export interface NotConnectedRow {
   state: "signIn" | "setUp" | "new";
 }
 
-const inApp = (instance: InstanceInfo) => connectsInApp(instance as unknown as ConnectInstance);
-
 /** The picker's Not connected rows: the providers listed here that wait for a sign-in or a setup, then the Connect an AI
  * cards that aren't connected yet; a card connected through another of its accounts has none. A local model lives in
  * the directory, not here. */
 export function notConnectedRows(instances: readonly InstanceInfo[], waiting: readonly MenuGroup[], shown: readonly MenuGroup[] = []): NotConnectedRow[] {
   const inPlace = shown.filter((group) => group.body.kind === "disconnected").map((group) => group.instance);
-  const tiles = aiTiles(instances, engineReady, inApp).filter((tile) => tile.id !== "local" && !tile.candidates.some((one) => inPlace.includes(one)));
+  const tiles = aiTiles(instances, engineReady, connectsInApp).filter((tile) => tile.id !== "local" && !tile.candidates.some((one) => inPlace.includes(one)));
   const rows: NotConnectedRow[] = [];
   for (const group of waiting) {
     const tile = tiles.find((one) => one.candidates.includes(group.instance));

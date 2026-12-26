@@ -8,7 +8,7 @@ import { VAULT_SECRET_TARGET, type SavedSecretSummary } from "../../packages/sha
 import type { CardSealer } from "./card-seal.ts";
 import { HomeOffline } from "./home/vault.ts";
 import type { RequestAuth } from "./request-auth.ts";
-import { totpAddress, type HandedLogin } from "./login-handoff.ts";
+import { handedLogin, type HandedLogin } from "./login-handoff.ts";
 import type { LoginStore } from "./login-store.ts";
 import { unsealFields } from "./sealed-fields.ts";
 import { SavedSecretsUnavailable, type SavedSecretStore } from "./saved-secrets.ts";
@@ -40,14 +40,7 @@ export function exportVaultCopy(deps: {
       for (const id of asked.logins) {
         const login = deps.logins.get(id);
         if (!login) continue;
-        out.logins.push({
-          site: login.hosts[0] ?? login.site,
-          exactHost: login.exactHost,
-          username: login.username,
-          password: login.password,
-          totp: login.totp ? totpAddress(login.totp) : null,
-          bots: login.bots,
-        });
+        out.logins.push(handedLogin(login));
       }
     }
     if (asked.secrets?.length) {
@@ -80,11 +73,9 @@ export function exportVaultCopy(deps: {
 export function createVaultCopyRoutes(deps: {
   logins: Pick<LoginStore, "get" | "onePasswordToken" | "onePasswordGrants">;
   secrets: Pick<SavedSecretStore, "list" | "movable">;
-  /** Keeps a secret in the Vault on Home; HomeOffline while Home can't be reached. */
   keep(secret: { label: string; bots: string[]; value: string }): Promise<SavedSecretSummary>;
   sealer: CardSealer;
   botExists(id: string): boolean;
-  /** The person's own place, answering the person: a Cloud home, or a server of one person's own from their session. */
   owners(auth: RequestAuth): boolean;
   now?(): number;
 }): RouteHandler {
@@ -139,6 +130,6 @@ export function createVaultCopyRoutes(deps: {
     }
     const exported = exportVaultCopy(deps, body.data);
     if ("error" in exported) return json(res, 503, { error: exported.error });
-    return json(res, 200, { v: 1, ...exported });
+    return json(res, 200, exported);
   };
 }

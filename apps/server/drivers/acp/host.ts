@@ -1,9 +1,5 @@
-// One ACP agent process (JSON-RPC 2.0 over stdio) and the threads whose sessions it runs. An agent may run several
-// sessions in one process (ACP keys every session request and update by sessionId), so a sharing driver links many
-// threads to one host; every other driver links exactly one.
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 
-import { engineMemory } from "../../engine-memory.ts";
 import { appendNative } from "../native.ts";
 import { StderrTail } from "./exit-report.ts";
 import { acpRpcError } from "./rpc-error.ts";
@@ -31,7 +27,6 @@ export interface AcpConnection {
   close(): void;
 }
 
-/** What a linked thread does with the agent's traffic for its session. */
 export interface AcpInbound {
   request(msg: any): void;
   notification(msg: any): void;
@@ -112,10 +107,8 @@ export class AcpHost {
   #lastOut: AcpLink | null = null;
   initResult: any = null;
   authenticated = false;
-  /** The last stderr lines, masked, for the exit message. */
   readonly stderrTail = new StderrTail();
   dead = false;
-  /** Takes no new sessions; it ends when its last one closes. */
   draining = false;
   /** Sessions ever linked, and those closed while others went on: an agent may keep a closed session's memory and MCP
    * servers until its process exits (OpenCode 1.19.3 does). */
@@ -167,7 +160,6 @@ export class AcpHost {
     });
   }
 
-  /** Room for one more thread: alive, not draining, under `limit` sessions open and `lifetime` ever opened. */
   accepts(limit: number, lifetime: number): boolean {
     return !this.dead && !this.draining && this.child.exitCode === null && this.links.size < limit && this.opened < lifetime;
   }
@@ -176,14 +168,12 @@ export class AcpHost {
     const link = new AcpLink(this, threadId);
     this.links.add(link);
     this.opened += 1;
-    engineMemory.attach(this.child, threadId);
     return link;
   }
 
   unlink(link: AcpLink): void {
     if (!this.links.delete(link)) return;
     if (!this.links.size) this.#lastOut = link;
-    if (![...this.links].some((other) => other.threadId === link.threadId)) engineMemory.detach(this.child, link.threadId);
   }
 
   #listening(): AcpLink[] {
@@ -282,8 +272,6 @@ export class AcpHost {
     if (link) {
       appendNative(link.threadId, { dir: "in", source: this.options.source,
         msg: this.options.logMessage(acpNativeIncomingLogMessage(msg, this.#privateResponses)) });
-      // Inbound traffic proves the session is alive and making progress, so its idle deadlines restart; only its
-      // own silence trips one.
       link.heard();
     }
     if (msg.id !== undefined && (msg.result !== undefined || msg.error !== undefined)) {

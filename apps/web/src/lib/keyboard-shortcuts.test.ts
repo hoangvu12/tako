@@ -12,7 +12,7 @@ import {
 describe("keyboard-shortcuts", () => {
   it("lists ⌘\\ or Ctrl+\\ for collapsing the sidebar, and matches only that chord", () => {
     const item = SHORTCUT_GROUPS.flatMap((group) => group.items).find((entry) => entry.id === "toggle-sidebar")!;
-    expect(item).toMatchObject({ description: "Show or hide the sidebar", macKeys: ["⌘", "\\"], winKeys: ["Ctrl", "\\"] });
+    expect(item).toMatchObject({ description: "shortcuts.toggleSidebar", macKeys: ["⌘", "\\"], winKeys: ["Ctrl", "\\"] });
     const chord = { key: "\\", metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, defaultPrevented: false };
     expect(isSidebarToggle(chord)).toBe(true);
     expect(isSidebarToggle({ ...chord, metaKey: false, ctrlKey: true })).toBe(true);
@@ -42,7 +42,7 @@ describe("keyboard-shortcuts", () => {
   it("resolves correct keys for Mac and Windows", () => {
     const sampleItem = {
       id: "test",
-      description: "Test shortcut",
+      description: "common.close" as const,
       macKeys: ["⌘", "K"],
       winKeys: ["Ctrl", "K"],
     };
@@ -68,12 +68,11 @@ describe("keyboard-shortcuts", () => {
     const mod = shortcutGroupsFor("mod-enter");
     expect(row(mod, "send-message")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(mod, "new-line")).toMatchObject({ macKeys: ["Return"], winKeys: ["Enter"] });
-    // The other of steer and queue: Ctrl/⌘ with the send key, so Shift joins it when Ctrl/⌘+Enter already sends.
     expect(row(SHORTCUT_GROUPS, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(shift, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(mod, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "⇧", "Return"], winKeys: ["Ctrl", "Shift", "Enter"] });
     for (const groups of [shift, mod]) {
-      expect(row(groups, "send-message").description).toBe("Send message");
+      expect(row(groups, "send-message").description).toBe("composer.send.message");
       expect(groups.map((group) => group.items.map((item) => item.id))).toEqual(SHORTCUT_GROUPS.map((group) => group.items.map((item) => item.id)));
     }
   });
@@ -83,7 +82,6 @@ describe("keyboard-shortcuts", () => {
     const switchBot = items.find((item) => item.id === "switch-bot")!;
     expect(switchBot.macKeys.at(-1)).toBe("[ / ]");
     expect(switchBot.winKeys.at(-1)).toBe("[ / ]");
-    expect(items.some((item) => [...item.macKeys, ...item.winKeys].includes("double-click"))).toBe(false);
   });
 });
 

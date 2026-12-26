@@ -29,7 +29,7 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
   type Schemas = Record<"actions" | "events", Map<string, Record<string, unknown>>>;
   const schemas = new Map<string, Promise<Schemas>>();
 
-  const listing = ({ id, label, about, categories, website, ways, actions }: CatalogApp): AppListing => ({ id, label, about, categories, ...(website ? { website } : {}), ways, actions });
+  const listing = ({ id, label, about, categories, logo, website, ways, actions }: CatalogApp): AppListing => ({ id, label, about, categories, logo, ...(website ? { website } : {}), ways, actions });
   const appOf = (id: string): CatalogApp => {
     const app = byId.get(id);
     if (!app) throw new Error(`There is no app "${id}".`);
@@ -87,14 +87,13 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       return schemaOf(id, "events", event);
     },
 
-    async runEvent({ app: id, signal, beforeStart, ...step }): Promise<AppEventResult> {
+    async runEvent({ app: id, signal, ...step }): Promise<AppEventResult> {
       let app: CatalogApp, folder: string;
       try {
         app = appOf(id);
         eventOf(id, step.event);
         folder = await packages.folder(app);
         signal?.throwIfAborted();
-        beforeStart?.();
       } catch (error) {
         return { ok: false, why: "not-started", message: messageOf(error) };
       }
@@ -142,8 +141,7 @@ export function createAppActions(deps: { dataDir: string; catalog?: Catalog; tim
       if (path === "/api/connectors/apps" && method === "GET") return json(res, 200, catalog.apps.map(listing));
       const id = method === "GET" ? ACTIONS_OF.exec(path)?.[1] : undefined;
       if (!id) return PASS;
-      const actions = catalog.actions[decodeURIComponent(id)];
-      return actions ? json(res, 200, actions) : json(res, 404, { error: "There is no such app." });
+      return byId.has(id) ? json(res, 200, catalog.actions[id]) : json(res, 404, { error: "There is no such app." });
     },
   };
 }

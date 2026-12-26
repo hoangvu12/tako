@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { listChanged } from "./list-changes.ts";
 import { vaultLabelKey, type SavedSecretSummary } from "../../packages/shared/saved-secrets.ts";
-import { writeFileAtomic } from "./atomic.ts";
+import { readFileIfPresent, writeFileAtomic } from "./atomic.ts";
 import { grantedBy, grantTimes, grantTimesSchema } from "./bot-grants.ts";
 import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 
@@ -159,10 +159,6 @@ export function summarizeSavedSecret(record: SavedRecord): SavedSecretSummary {
     ...(record.needsCheck === undefined ? {} : { needsCheck: record.needsCheck }) };
 }
 
-const COMPOSIO_OWNER = "composio";
-const withoutComposio = (secrets: SavedRecord[]): SavedRecord[] =>
-  secrets.map((record) => ({ ...record, bots: record.bots.filter((bot) => bot !== COMPOSIO_OWNER) })).filter((record) => record.bots.length > 0);
-
 const sameLabel = (a: string, b: string) => vaultLabelKey(a) === vaultLabelKey(b);
 
 export class SavedSecretStore {
@@ -192,9 +188,10 @@ export class SavedSecretStore {
     const key = this.key.get();
     if (!key) throw new SavedSecretsUnavailable();
     let data: SavedFile = { version: 1, secrets: [] };
-    if (existsSync(this.file)) {
+    const sealed = readFileIfPresent(this.file);
+    if (sealed) {
       try {
-        data = fileSchema.parse(JSON.parse(decryptBrowserState(readFileSync(this.file), key)));
+        data = fileSchema.parse(JSON.parse(decryptBrowserState(sealed, key)));
       } catch {
         // A file this key cannot open is kept aside, never overwritten, and its contents are never logged.
         const aside = `${this.file}.unreadable-${this.now()}`;
@@ -210,7 +207,7 @@ export class SavedSecretStore {
   private write(data: SavedFile): void {
     const key = this.key.get();
     if (!key) throw new SavedSecretsUnavailable();
-    const parsed = fileSchema.parse({ ...data, secrets: withoutComposio(data.secrets) });
+    const parsed = fileSchema.parse(data);
     mkdirSync(dirname(this.file), { recursive: true });
     writeFileAtomic(this.file, encryptBrowserState(JSON.stringify(parsed), key), { mode: 0o600 });
     this.cache = parsed;
@@ -235,7 +232,6 @@ export class SavedSecretStore {
     return found ? { id: found.id, label: found.label, value: found.value, ...(found.needsCheck === undefined ? {} : { needsCheck: found.needsCheck }) } : null;
   }
 
-  /** The same label saved again replaces its value and adds the bot; nothing else is ever merged. */
   save(input: { label: string; botId: string; value: string }): SavedSecretSummary {
     const data = this.read();
     const at = this.now();
@@ -317,16 +313,6 @@ export class SavedSecretStore {
     if (!data.secrets.some(revoked)) return;
     const secrets = data.secrets.map((record) => revoked(record) ? { ...record, bots: record.bots.filter((bot) => bot !== botId) } : record).filter((record) => record.bots.length > 0);
     this.write({ ...data, secrets });
-  }
-
-  removeComposioKey(): void {
-    if (!this.ready() || !existsSync(this.file)) return;
-    try {
-      const data = this.read();
-      if (data.secrets.some((record) => record.bots.includes(COMPOSIO_OWNER))) this.write(data);
-    } catch (error) {
-      console.error(`saved secrets: the Composio key could not be removed: ${error instanceof Error ? error.message : String(error)}`);
-    }
   }
 
   handOver(from: string, to: string): void {

@@ -1,5 +1,5 @@
 // before() and after() run inside the call's lane, so no other call clears its lists or moves its page between them.
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { readFileSync, unlinkSync } from "node:fs";
 
 import { redactSecretsInText, scrubHeldSecrets } from "../../packages/shared/redact.ts";
@@ -53,7 +53,6 @@ export interface Geometry { url: string; title: string; vw: number; vh: number; 
 
 interface StepState {
   startedAt: number;
-  /** When the engine got the action: whatever it stamps later is the action's. */
   actionAt: number;
   action: boolean;
   recorded: boolean;
@@ -64,11 +63,14 @@ interface StepState {
   late: HealthDelta | null;
   geometry: Geometry | null;
   box: Box | null;
+  pointsAfterScroll: boolean;
   target: { selector: string; role?: string; name?: string; inFrame: boolean } | null;
 }
 
-const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "close"]
+const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "upload", "hover", "dialog", "close"]
   .map((name) => `agent_browser_${name}`));
+const PRESSES = new Set(["click", "check", "uncheck"].map((name) => `agent_browser_${name}`));
+const POINTS = new Set([...PRESSES, ...["fill", "type", "select", "hover", "upload"].map((name) => `agent_browser_${name}`)]);
 const REFS_RESET = new Set(["open", "tab_new", "tab_switch", "tab_close", "close"].map((name) => `agent_browser_${name}`));
 
 const PASS_MS = 1_000;
@@ -82,9 +84,14 @@ const FRESH_IMAGE_MS = 2_000;
 
 const RELAUNCHED = "The browser had stopped and was started again during this call: pages, refs and form input from before are gone. Take a snapshot before acting on refs.";
 
+const SECRET_FIELD = String.raw`pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|pin.?code|ssn|secret|token`;
+const PIN_BY_LETTER_CASE = "(?:^|[^A-Za-z]|[a-z](?=P))(?:pin|Pin|PIN)(?![a-z]|[A-Z]{2})";
+
 /** Read-only; reports how much the focused element holds, never its value. A cross-origin frame stops the focus walk. */
 export const GEOMETRY_SCRIPT = `(() => {
-  const SECRET = /pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\\w*.?code|cvc|cvv|card.?num|cc.?num/i;
+  const SECRET = /${SECRET_FIELD}/i;
+  const PIN = /${PIN_BY_LETTER_CASE}/;
+  const asksSecret = (text) => SECRET.test(text) || PIN.test(text);
   const AUTO = /(?:^|\\s)(?:current-password|new-password|one-time-code|cc-number|cc-csc)(?:\\s|$)/i;
   const tag = (el) => String(el.tagName || "").toLowerCase();
   const attr = (el, name) => (el.getAttribute && el.getAttribute(name)) || "";
@@ -95,7 +102,7 @@ export const GEOMETRY_SCRIPT = `(() => {
   };
   const field = (el) => tag(el) === "input" || tag(el) === "textarea";
   const secret = (el) => field(el) && (el.type === "password" || AUTO.test(attr(el, "autocomplete")) ||
-    SECRET.test([el.name, el.id, label(el), attr(el, "placeholder")].join(" ")));
+    asksSecret([el.name, el.id, label(el), attr(el, "placeholder")].join(" ")));
   const shown = (el) => {
     const view = el.ownerDocument.defaultView || window;
     const r = el.getBoundingClientRect();
@@ -106,7 +113,6 @@ export const GEOMETRY_SCRIPT = `(() => {
   const inside = (el) => { try { return el.contentDocument || null; } catch { return null; } };
   const showing = (el) => field(el) && el.value && el.type !== "password" && secret(el) && shown(el);
   let unmasked = Array.from(document.querySelectorAll("input, textarea")).some(showing) ? 1 : 0;
-  // Then open shadow roots and same-origin frames, within a bound.
   const roots = [{ root: document, owner: null }];
   let seen = 0;
   scan: for (let i = 0; i < roots.length && !unmasked; i++) {
@@ -141,12 +147,14 @@ export const GEOMETRY_SCRIPT = `(() => {
     const name = String(label(a) || "").slice(0, 200);
     focus = { role, name, editable: Boolean(a.isContentEditable || (field(a) && !a.readOnly && !a.disabled)),
       valueLength: typeof a.value === "string" ? a.value.length : a.isContentEditable ? (a.innerText || "").length : 0,
-      secret: frame === "cross" ? SECRET.test(name + " " + attr(a, "name")) : secret(a), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, frame };
+      secret: frame === "cross" ? asksSecret(name + " " + attr(a, "name")) : secret(a), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, frame };
   }
   return JSON.stringify({ url: location.href, title: document.title, vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, sx: scrollX, sy: scrollY, focus, unmasked, loadedAt: performance.timeOrigin });
 })()`;
 
 const PAGE_SCRIPT = "JSON.stringify({ url: location.href, loadedAt: performance.timeOrigin })";
+
+const VIEW_SCRIPT = "JSON.stringify({ vw: innerWidth, vh: innerHeight })";
 
 const FRAME_SCRIPT = "new Promise((r) => { const t = setTimeout(() => r(0), 250); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(1); })); })";
 
@@ -154,6 +162,13 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 const finite = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
+const middleOf = ({ x, y, w, h }: Box) => ({ x: x + w / 2, y: y + h / 2 });
+
+async function boxOf(read: RelayRead, selector: string): Promise<Box | null> {
+  const box = (await read({ action: "boundingbox", selector }))?.data;
+  const x = finite(box?.x), y = finite(box?.y), w = finite(box?.width), h = finite(box?.height);
+  return x !== null && y !== null && w !== null && h !== null ? { x, y, w, h } : null;
+}
 
 function parseGeometry(value: unknown): Geometry | null {
   let parsed: unknown = value;
@@ -216,7 +231,9 @@ export class RefIndex {
   }
 }
 
-const SECRET_TARGET = /pass|pwd|otp|one.?time|2fa|mfa|security.?code|verif\w*.?code|cvc|cvv|card.?num|cc.?num|\bpin\b|ssn|secret|token/iu;
+const SECRET_TARGET = new RegExp(SECRET_FIELD, "iu");
+const PIN_TARGET = new RegExp(PIN_BY_LETTER_CASE, "u");
+const asksSecret = (text: string) => SECRET_TARGET.test(text) || PIN_TARGET.test(text);
 
 /** Typed text is scrubbed of held secrets and masked outright for any field that looks secret. */
 export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { role: string; name: string }, focus?: Focus | null): string {
@@ -228,7 +245,7 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
   const typed = () => {
     const raw = String(args.text ?? "");
     const hint = `${ref?.role ?? ""} ${ref?.name ?? ""} ${selector}`;
-    if (SECRET_TARGET.test(hint) || focus?.secret) return "••••";
+    if (asksSecret(hint) || focus?.secret) return "••••";
     return q(redactSecretsInText(scrubHeldSecrets(raw)));
   };
   switch (tool.replace(/^agent_browser_/u, "")) {
@@ -236,7 +253,6 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
     case "click": return `Clicked ${element}${args.newTab === true ? " to open it in a new tab" : ""}`;
     case "fill": return `Filled ${element} with ${typed()}`;
     case "type": return `Typed ${typed()} into ${element}`;
-    // One character pressed into a secret field is typing, masked like it.
     case "press": return `Pressed ${focus?.secret && [...String(args.key ?? "")].length === 1 ? "••••" : q(args.key)}${focus?.name ? ` in the ${q(focus.name)} ${sanitizePageText(focus.role, 40)}` : ""}`;
     case "check": return `Checked ${element}`;
     case "uncheck": return `Unchecked ${element}`;
@@ -249,6 +265,9 @@ export function stepLabel(tool: string, args: Record<string, unknown>, ref?: { r
     case "tab_switch": return `Switched to tab ${q(args.tab)}`;
     case "tab_close": return args.tab === undefined ? "Closed the tab" : `Closed tab ${q(args.tab)}`;
     case "eval": return "Ran a script on the page";
+    case "upload": return `Uploaded ${Array.isArray(args.files) && args.files.length ? args.files.slice(0, 3).map((file) => q(basename(String(file)))).join(", ") : "a file"} to ${element}`;
+    case "hover": return `Hovered over ${element}`;
+    case "dialog": return `Answered ${args.accept === true ? "OK" : "Cancel"} to the page's question`;
     case "close": return "Closed the browser";
     case "restart_browser": return "Restarted the browser";
     default: return `Used ${sanitizePageText(tool, 60)}`;
@@ -319,6 +338,7 @@ export class BrowserSteps {
   private sessions = new Map<string, SessionSteps>();
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
+  pointed?: (ctx: StepContext, pointer: { x: number; y: number; phase: "move" | "click" }) => void;
 
   constructor(options: { ports: RelayPorts; evidence: BrowserEvidence | null; health?: PageHealthReader; now?: () => number; sleep?: (ms: number) => Promise<void> }) {
     this.ports = options.ports;
@@ -362,9 +382,12 @@ export class BrowserSteps {
     };
   }
 
+  private point(call: StepCall, at: { x: number; y: number }): void {
+    this.pointed!(call.ctx!, { x: Math.round(at.x), y: Math.round(at.y), phase: PRESSES.has(call.tool) ? "click" : "move" });
+  }
+
   private target(call: { session: string; spec: SessionSpec }): RelayTarget { return relayTarget(call.spec, call.session); }
 
-  /** Never throws. Whether the browser is up; null when that can't be read. */
   async alive(call: { session: string; spec: SessionSpec }): Promise<boolean | null> {
     try {
       const probe = await this.ports.probe(this.target(call));
@@ -372,13 +395,12 @@ export class BrowserSteps {
     } catch { return null; }
   }
 
-  /** Never throws. */
   async before(call: StepCall): Promise<StepState> {
     const steps = this.session(call.session);
     steps.image = null;
     const state: StepState = {
       startedAt: this.now(), actionAt: 0, action: ACTIONS.has(call.tool), recorded: call.ctx?.record === true && ACTIONS.has(call.tool),
-      aliveBefore: null, noDaemon: false, wasRunning: steps.running, late: null, geometry: null, box: null, target: null,
+      aliveBefore: null, noDaemon: false, wasRunning: steps.running, late: null, geometry: null, box: null, pointsAfterScroll: false, target: null,
     };
     try {
       if (call.stopped()) return state;
@@ -391,15 +413,22 @@ export class BrowserSteps {
       const read = this.reader(target, probe.port);
       state.late = await this.health.read(call.session, read, call.ctx?.threadId ?? null);
       await this.health.clear(call.session, read);
-      if (!state.recorded) return state;
-      state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
       const selector = typeof call.args.selector === "string" ? call.args.selector : "";
+      const points = call.ctx && this.pointed && POINTS.has(call.tool);
+      if (!state.recorded && !points) return state;
+      if (state.recorded) state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
+      if (selector) state.box = await boxOf(read, selector);
+      if (points) {
+        const x = finite(call.args.x), y = finite(call.args.y);
+        const at = x !== null && y !== null ? { x, y } : state.box && middleOf(state.box);
+        const view = at && (state.geometry ?? parseGeometry((await read({ action: "evaluate", script: VIEW_SCRIPT }))?.data?.result));
+        if (at && view && at.x >= 0 && at.y >= 0 && at.x <= view.vw && at.y <= view.vh) this.point(call, at);
+        else state.pointsAfterScroll = Boolean(selector);
+      }
+      if (!state.recorded) return state;
       if (selector) {
         const ref = steps.refs.get(selector);
         state.target = { selector: sanitizePageText(selector, 200), ...(ref ? { role: ref.role, name: sanitizePageText(ref.name, 120) } : {}), inFrame: ref?.inFrame ?? false };
-        const box = (await read({ action: "boundingbox", selector }))?.data;
-        const x = finite(box?.x), y = finite(box?.y), w = finite(box?.width), h = finite(box?.height);
-        if (x !== null && y !== null && w !== null && h !== null) state.box = { x, y, w, h };
       } else if (call.tool === "agent_browser_press" && state.geometry?.focus && !state.geometry.focus.frame) {
         state.box = state.geometry.focus.rect;
       }
@@ -408,7 +437,6 @@ export class BrowserSteps {
     return state;
   }
 
-  /** Never throws; a person who takes the browser meanwhile ends it at the next check. */
   async after(call: StepCall, result: unknown, state: StepState, engineMs = 0): Promise<{ parts: Array<{ type: "text"; text: string }>; launched: boolean }> {
     const out: { parts: Array<{ type: "text"; text: string }>; launched: boolean } = { parts: [], launched: false };
     const steps = this.session(call.session);
@@ -441,6 +469,10 @@ export class BrowserSteps {
       if (!probe?.connected) {
         if (state.recorded) await this.write(call, state, { ok, imageSkipped: aliveAfter === false ? "no-browser" : "page-not-responding", engineMs });
         return out;
+      }
+      if (state.pointsAfterScroll && ok) {
+        const box = await boxOf(this.reader(target, probe.port), String(call.args.selector));
+        if (box) this.point(call, middleOf(box));
       }
       const recording = state.recorded && ok;
       let pending: FailedRequest[] = [];
@@ -525,7 +557,7 @@ export class BrowserSteps {
     if (steps.secretPage !== null && here !== null && here !== steps.secretPage) steps.secretPage = null;
     const typed = call.tool === "agent_browser_fill" || call.tool === "agent_browser_type";
     const target = state.target;
-    if (typed && here !== null && ((target?.inFrame && SECRET_TARGET.test(`${target.role ?? ""} ${target.name ?? ""}`)) || (geometry?.focus?.frame === "cross" && geometry.focus.secret))) {
+    if (typed && here !== null && ((target?.inFrame && asksSecret(`${target.role ?? ""} ${target.name ?? ""}`)) || (geometry?.focus?.frame === "cross" && geometry.focus.secret))) {
       steps.secretPage = here;
     }
     if (!this.evidence.accepts(ctx.threadId)) return null;
@@ -551,7 +583,6 @@ export class BrowserSteps {
           taken = (await relay(facts.captureFrom, { action: "screenshot", path: slot.path, format: "jpeg", quality: JPEG_QUALITY }, { timeoutMs: SCREENSHOT_MS, maxBytes: 65_536 })).success;
         } catch (error) { if (error instanceof RelayTimeout) this.ports.trip(call.session); }
         captureMs = this.now() - captureStarted;
-        // A person who took the browser while the picture was taken keeps it out.
         if (call.stopped()) { imageSkipped = "person-took-control"; taken = false; }
         if (taken) imagePath = slot.path;
         else {
@@ -561,7 +592,6 @@ export class BrowserSteps {
       }
     }
     const viewport = geometry ? { w: geometry.vw, h: geometry.vh, dpr: geometry.dpr } : null;
-    // Null where a read failed: unknown, never "no errors".
     const health = facts.delta === undefined ? (state.late ? { late: state.late, after: null } : null)
       : { late: state.late, after: facts.delta ? { ...facts.delta, pending: facts.pending ?? [] } : null };
     const entry: StepRecord = {
@@ -595,7 +625,6 @@ export class BrowserSteps {
     return step;
   }
 
-  /** A step with no screenshot, and none for a minute after a one-time code unless the page leaves its address. */
   async signIn(call: { session: string; spec: SessionSpec; ctx?: StepContext }, outcome: { ok: boolean; host?: string; filled?: string[] }): Promise<number | null> {
     const steps = this.session(call.session);
     const ctx = call.ctx;

@@ -1,4 +1,3 @@
-// The record travels whole in the json column and is validated on every read: a row from another build is refused, never half-read.
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -80,7 +79,6 @@ const assignmentSchema = z.object({
   question: z.string().optional(),
   decide: z.union([z.literal(true), z.object({}).transform(() => true as const)]).optional(),
   answer: z.string().optional(),
-  // The schema strips any field it does not name: every optional Assignment field must be listed here.
   cards: z.array(z.string()).optional(),
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
   carrying: z.array(z.string()).optional(),
@@ -116,6 +114,7 @@ export interface RuntimeStore {
   addInbox(item: InboxItem): void;
   inbox(owner: Owner, undeliveredOnly?: boolean): InboxItem[];
   markDelivered(ids: string[], at: number): void;
+  markUndelivered(ids: string[]): void;
   prune(before: number): number;
   close(): void;
 }
@@ -241,6 +240,7 @@ export function openRuntimeStore(path: string): RuntimeStore {
     addInbox: db.prepare(`INSERT INTO inbox (id, owner_bot_id, owner_thread_id, owner_run_id, assignment_id, kind, created_at, delivered_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
     deliver: db.prepare("UPDATE inbox SET delivered_at = ? WHERE id = ? AND delivered_at IS NULL"),
+    undeliver: db.prepare("UPDATE inbox SET delivered_at = NULL WHERE id = ?"),
     prunable: db.prepare(`SELECT id FROM assignments r WHERE r.parent_id IS NULL AND r.status IN (${terminalList})
       AND r.finished_at IS NOT NULL AND r.finished_at < ?
       AND NOT EXISTS (SELECT 1 FROM assignments c WHERE c.root_id = r.id AND (c.status NOT IN (${terminalList}) OR json_extract(c.json, '$.stopNotTold')))`),
@@ -355,6 +355,11 @@ export function openRuntimeStore(path: string): RuntimeStore {
       if (ids.length === 0) return;
       transaction(() => {
         for (const id of ids) statements.deliver.run(at, id);
+      });
+    },
+    markUndelivered(ids) {
+      transaction(() => {
+        for (const id of ids) statements.undeliver.run(id);
       });
     },
     prune(before) {

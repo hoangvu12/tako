@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot } from "@/state/store";
 import type { SearchHit } from "@/lib/search-hit";
 import "@/testing/quiet-canceled-animations";
@@ -34,14 +35,12 @@ afterEach(() => {
   flushSync(() => root.unmount());
   host.remove();
   vi.clearAllMocks();
+  delete window.takoDesktop;
 });
 
 function search(words: string) {
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  flushSync(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, words);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  typeInto(input, words);
 }
 
 it("finds a bot by one of its thread titles and by a project folder, as the bot list's search does", () => {
@@ -49,6 +48,29 @@ it("finds a bot by one of its thread titles and by a project folder, as the bot 
   flushSync(() => openCommandPalette());
   const finds = (words: string) => { search(words); return document.querySelector("[data-palette-row='bot:ada']") !== null; };
   expect(["tax papers", "lighthouse", "nowhere to be found"].map(finds)).toEqual([true, true, false]);
+});
+
+it("reads out the key that opens a bot, by its name on this kind of computer", () => {
+  const readOutOn = (platform: string) => {
+    window.takoDesktop = { platform } as typeof window.takoDesktop;
+    flushSync(() => root.render(createElement(CommandPalette, { key: platform })));
+    flushSync(() => openCommandPalette());
+    return document.querySelector("[data-palette-row='bot:ada']")!.textContent;
+  };
+  expect(readOutOn("darwin")).toContain("Command 1");
+  expect(readOutOn("win32")).toContain("Ctrl 1");
+});
+
+it("says messages couldn't be searched though a bot matched, and Try again searches them", async () => {
+  fixture.api.mockRejectedValueOnce(new Error("Server unreachable"));
+  flushSync(() => root.render(createElement(CommandPalette)));
+  flushSync(() => openCommandPalette());
+  search("ada");
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Couldn't search your messages."));
+  expect(document.querySelector("[data-palette-row='bot:ada']")).not.toBeNull();
+  flushSync(() => [...document.querySelectorAll("button")].find((button) => button.textContent === "Try again")!.click());
+  await vi.waitFor(() => expect(document.querySelectorAll("[data-palette-row^='msg:']")).toHaveLength(3));
+  expect(document.body.textContent).not.toContain("Couldn't search your messages.");
 });
 
 it("names the conversation each message result is in, so two of a bot's chats with the same words can be told apart", async () => {

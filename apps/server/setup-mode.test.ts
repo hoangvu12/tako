@@ -45,20 +45,15 @@ describe("expandSetupTurnText", () => {
 });
 
 describe("setupModeActive", () => {
-  it("does not turn an ordinary request into onboarding for a blank bot", () => {
+  it("does not turn an ordinary request into onboarding", () => {
     for (const text of ["hello", "Summarize this report", "Run the daily check", "A teammate asked you to review this diff"]) {
-      expect(setupModeActive({ soul: "", description: "", text })).toBe(false);
-      expect(setupModeActive({ soul: "  \n", description: undefined, text })).toBe(false);
-      expect(setupModeActive({ text })).toBe(false);
+      expect(setupModeActive(text)).toBe(false);
     }
   });
 
-  it("requires /setup whether or not the profile has been filled in", () => {
-    expect(setupModeActive({ text: "/setup" })).toBe(true);
-    expect(setupModeActive({ soul: "Be brief.", description: "", text: "hello" })).toBe(false);
-    expect(setupModeActive({ soul: "", description: "Files bugs.", text: "hello" })).toBe(false);
-    expect(setupModeActive({ soul: "Be brief.", description: "Files bugs.", text: "/setup" })).toBe(true);
-    expect(setupModeActive({ soul: "Be brief.", description: "", text: "/setup change my job" })).toBe(true);
+  it("starts on /setup, alone or with a request", () => {
+    expect(setupModeActive("/setup")).toBe(true);
+    expect(setupModeActive("/setup change my job")).toBe(true);
   });
 });
 
@@ -113,8 +108,6 @@ describe("setupSystemPrompt working-folder clause and result ordering", () => {
     expect(text).toContain("Do not repeat the list or claim success from the permission mode alone");
     expect(text).toContain("A credential request still needs the user's secure entry");
     expect(text).toContain("Full Access does not supply answers, credentials, or broader permissions for another bot");
-    expect(text).not.toContain("each of which the user must confirm");
-    expect(text).not.toContain("propose it paused");
   });
 });
 
@@ -185,8 +178,6 @@ describe("setupSystemPrompt connected apps", () => {
   it("never defers app authorization to the Access section, and keeps the by-hand ending for what truly needs it", () => {
     for (const [name, connectedApps] of EVERY_STATE) {
       const text = prompt(connectedApps);
-      expect(text, name).not.toContain("point them to the Access section");
-      expect(text, name).not.toContain("(OAuth)");
       expect(text, name).toContain(
         "Finish by saying exactly what remains for the user to do by hand, such as creating a third-party application or bot token, or deciding a pending review.",
       );

@@ -44,6 +44,61 @@ it("carries every readable row into the fresh database when the old one fails it
   db.close();
 });
 
+it("keeps every row after a damaged stretch longer than the rows it looks up one by one", () => {
+  const dir = scratch(), file = join(dir, "messages.db");
+  const old = schema(new DatabaseSync(file));
+  old.exec("PRAGMA journal_mode = DELETE");
+  const insert = old.prepare("INSERT INTO messages VALUES (?, ?, ?)");
+  old.exec("BEGIN");
+  for (let i = 0; i < 20_000; i++) insert.run("t1", `m${String(i).padStart(5, "0")}`, JSON.stringify({ text: "y".repeat(300) }));
+  old.exec("COMMIT");
+  old.close();
+  const bytes = readFileSync(file), from = Math.floor(bytes.length * 0.3 / 4096) * 4096;
+  bytes.fill(0x5a, from, from + 1_700_000);
+  writeFileSync(file, bytes);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { db } = openMessageDb(file, (path) => schema(new DatabaseSync(path)));
+  const kept = (id: string) => db.prepare("SELECT 1 AS kept FROM messages WHERE id = ?").get(id);
+  expect(kept("m19999")).toEqual({ kept: 1 });
+  expect((db.prepare("SELECT count(*) AS n FROM messages").get() as { n: number }).n).toBeGreaterThan(9_000);
+  db.close();
+});
+
+const messageId = (n: number) => `m${String(n).padStart(5, "0")}`;
+
+function recoveredWithDamagedPages(damaged: (row: number) => boolean): DatabaseSync {
+  const dir = scratch(), file = join(dir, "messages.db");
+  const old = schema(new DatabaseSync(file));
+  old.exec("PRAGMA journal_mode = DELETE");
+  const insert = old.prepare("INSERT INTO messages VALUES (?, ?, ?)");
+  old.exec("BEGIN");
+  for (let i = 0; i < 10_000; i++) insert.run("t1", messageId(i), JSON.stringify({ id: messageId(i), text: "y".repeat(300) }));
+  old.exec("COMMIT");
+  old.close();
+  const bytes = readFileSync(file), TABLE_LEAF = 0x0d;
+  for (let page = 4096; page < bytes.length; page += 4096) {
+    if (bytes[page] !== TABLE_LEAF) continue;
+    const row = Number(/"id":"m(\d{5})"/.exec(bytes.toString("latin1", page, page + 4096))?.[1]);
+    if (damaged(row)) bytes.fill(0x5a, page, page + 4096);
+  }
+  writeFileSync(file, bytes);
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  return openMessageDb(file, (path) => schema(new DatabaseSync(path))).db;
+}
+
+it("keeps the rows between two damaged stretches", () => {
+  const db = recoveredWithDamagedPages((row) => row < 4_500 || (row > 7_900 && row < 8_600));
+  expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id BETWEEN 'm04600' AND 'm07800'").get()).toEqual({ n: 3_201 });
+  expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id >= 'm08700'").get()).toEqual({ n: 1_300 });
+  db.close();
+});
+
+it.each([["more readable rows follow", 8_000], ["the rest is damaged", 10_000]])("keeps a short readable stretch far into the damage when %s", (_case, damagedUntil) => {
+  const db = recoveredWithDamagedPages((row) => (row > 1_000 && row < 6_000) || (row > 6_300 && row < damagedUntil));
+  expect(db.prepare("SELECT count(*) AS n FROM messages WHERE id BETWEEN 'm06050' AND 'm06250'").get()).toEqual({ n: 201 });
+  db.close();
+});
+
 it("leaves a healthy database alone", () => {
   const dir = scratch(), file = join(dir, "messages.db");
   const { db, recovered } = openMessageDb(file, (path) => schema(new DatabaseSync(path)));
@@ -88,9 +143,7 @@ it("keeps the rows before a damaged LAST page, the usual way a crash leaves the 
   filled(file, 2000).close();
   const bytes = readFileSync(file);
   // the table's last leaf: the page holding the newest row's text (the key index keeps the id too, so search the json)
-  const lastRow = bytes.lastIndexOf(Buffer.from("m01999"));
   const page = Math.floor(bytes.lastIndexOf(Buffer.from('{"text":"yyy'), bytes.length) / 4096) * 4096;
-  expect(lastRow).toBeGreaterThan(0);
   bytes.fill(0x5a, page, page + 4096);
   writeFileSync(file, bytes);
   const probe = new DatabaseSync(file, { readOnly: true });

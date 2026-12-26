@@ -11,7 +11,6 @@ export interface UpdateHostDeps {
   dataDir: string;
   version: string;
   health(): boolean;
-  /** the bot's browser binary, or null when this install has none (or the built-in browser is off) */
   browser(): Promise<string | null>;
   reads(): Promise<ReadSession | null>;
   runs(): ReadonlyArray<RunFailure & { id: string; finishedAt?: number }>;
@@ -37,7 +36,8 @@ export function createUpdateHost(deps: UpdateHostDeps) {
       async connectors() {
         const session = await deps.reads();
         if (!session) return {};
-        const answers = await Promise.all(READ_APPS.filter(app => session.apps[app] === "ready").map(async app => [app, await tryRead(session, app)] as const));
+        const answers = await Promise.all(READ_APPS.filter(app => session.apps[app] === "ready" || session.apps[app] === "failed")
+          .map(async app => [app, session.apps[app] === "failed" ? "failed" : await tryRead(session, app)] as const));
         return Object.fromEntries(answers.filter(([, answer]) => answer !== "home-offline").map(([app, answer]) => [app, answer === "ok"]));
       },
     },

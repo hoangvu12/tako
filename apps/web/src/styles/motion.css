@@ -1,35 +1,19 @@
-/* grok bot motion tokens and keyframes, values read from its bundled css */
 :root {
   --tako-inline-sign: 1;
   --motion-scale: 1;
-  --tako-duration-instant: 50ms;
   --tako-duration-fast: 100ms;
   --tako-duration-normal: 150ms;
   --tako-duration-slow: 200ms;
-  --tako-duration-slower: 300ms;
-  --tako-duration-drawer: 500ms;
 
-  --tako-ease: ease;
   --tako-ease-sharp: cubic-bezier(0.165, 0.84, 0.44, 1);
-  --tako-ease-heavy: cubic-bezier(0.645, 0.045, 0.355, 1);
   --tako-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --tako-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --tako-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --tako-ease-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --tako-ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --tako-ease-swift: cubic-bezier(0.1, 0.9, 0.2, 1);
-  --tako-ease-back: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --tako-ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
 
-  /* spring 1000/63 sampled over the animation; grok runs it at 240-300ms */
-  /* the soft spring settled without overshoot as a 500ms curve: the sidebar's width between names and avatars, so the chat never wobbles */
   --tako-spring-soft: linear(0, 0.052, 0.172, 0.318, 0.462, 0.592, 0.701, 0.788, 0.855, 0.905, 0.94, 0.964, 0.979, 0.988, 0.994, 0.997, 0.999, 1);
   --tako-ease-spring: linear(0, 0.01588 2%, 0.05618 4%, 0.11201 6%, 0.1768 8%, 0.2458 10%, 0.31562 12%, 0.38392 14%, 0.44914 16%, 0.51029 18%, 0.56683 20%, 0.61852 22%, 0.66534 24%, 0.70743 26%, 0.74501 28%, 0.77838 30%, 0.80788 32%, 0.83383 34%, 0.85658 36%, 0.87645 38%, 0.89376 40%, 0.92183 44%, 0.94282 48%, 0.95838 52%, 0.96984 56%, 0.97823 60%, 0.98435 64%, 0.98878 68%, 0.99198 72%, 0.99594 80%, 0.99829 90%, 1 100%);
-  /* bencho's switch thumb, spring 420/28 sampled over 450ms (5% overshoot, visibly settled by about 330ms) */
   --tako-ease-thumb: linear(0, 0.041, 0.141, 0.273, 0.415, 0.553, 0.678, 0.785, 0.872, 0.938, 0.987, 1.020, 1.040, 1.050, 1.053, 1.051, 1.045, 1.038, 1.031, 1.024, 1.017, 1.011, 1.007, 1.003, 1.001, 0.999, 0.998, 0.997, 0.997, 0.997, 1);
-  /* bencho's press: down on the out curve in 160ms, back with a hair of overshoot in 200ms */
   --tako-ease-release: cubic-bezier(0.28, 1.4, 0.36, 1);
-  /* overshoot to 1.078, grok runs it at 500ms for reaction chips */
   --tako-ease-pop: linear(0 0%, 0.0334 2.5%, 0.1181 5%, 0.2337 7.5%, 0.3639 10%, 0.4963 12.5%, 0.6218 15%, 0.7346 17.5%, 0.8311 20%, 0.9102 22.5%, 0.9718 25%, 1.0172 27.5%, 1.0482 30%, 1.0672 32.5%, 1.0764 35%, 1.078 37.5%, 1.0743 40%, 1.0669 42.5%, 1.0575 45%, 1.0472 47.5%, 1.0369 50%, 1.0273 52.5%, 1.0188 55%, 1.0116 57.5%, 1.0057 60%, 1.0012 62.5%, 0.998 65%, 0.9958 67.5%, 0.9945 70%, 0.994 72.5%, 0.9939 75%, 0.9943 77.5%, 0.9949 80%, 0.9957 82.5%, 0.9965 85%, 0.9973 87.5%, 0.998 90%, 0.9987 92.5%, 0.9992 95%, 0.9996 97.5%, 1 100%);
 }
 
@@ -37,47 +21,11 @@
 
 @keyframes tako-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes tako-fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes tako-popup-in { from { opacity: 0; transform: translate3d(var(--tako-popup-x, 0), var(--tako-popup-y, -2px), 0) scale(0.98); } }
-@keyframes tako-dialog-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
-@keyframes tako-dialog-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
-@keyframes tako-card-in { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes tako-row-in { from { opacity: 0; height: 0; overflow: hidden; transform: translateY(-4px); } to { overflow: hidden; } }
-@keyframes tako-row-out { from { overflow: hidden; } to { opacity: 0; height: 0; overflow: hidden; transform: translateY(-4px); } }
-/* grok's wipe navigation (push and pop inside a dialog); x offsets follow the reading direction */
 @keyframes tako-wipe-push-in { from { transform: translateX(calc(100% * var(--tako-inline-sign, 1))); } to { transform: translateX(0); } }
 @keyframes tako-wipe-push-out { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(calc(-30% * var(--tako-inline-sign, 1))); } }
 @keyframes tako-wipe-pop-in { from { transform: translateX(calc(-30% * var(--tako-inline-sign, 1))); } to { transform: translateX(0); } }
 @keyframes tako-wipe-pop-out { from { transform: translateX(0); } to { transform: translateX(calc(100% * var(--tako-inline-sign, 1))); } }
-@keyframes tako-chip-pop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
-@keyframes tako-chip-bump { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
-@keyframes tako-typing-dot { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-2px); } }
-@keyframes tako-breathe { 0%, 100% { opacity: 0.85; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
-@keyframes tako-zzz { 0% { opacity: 0; transform: translateY(0) scale(0.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px) scale(1); } }
 
-.tako-popup-in { animation: tako-popup-in var(--tako-duration-fast) var(--tako-ease-sharp); }
-.tako-dialog-in { animation: tako-dialog-in var(--tako-duration-slow) var(--tako-ease-sharp) forwards; }
-.tako-dialog-out { animation: tako-dialog-out var(--tako-duration-slow) var(--tako-ease-sharp) forwards; }
-.tako-backdrop-in { animation: tako-fade-in var(--tako-duration-slow) var(--tako-ease-sharp) forwards; }
-.tako-backdrop-out { animation: tako-fade-out var(--tako-duration-slow) var(--tako-ease-sharp) forwards; }
-.tako-card-in { animation: tako-card-in 320ms var(--tako-ease-out) backwards; }
-.tako-row-in { animation: tako-row-in 240ms var(--tako-ease-spring) backwards; }
-.tako-row-out { animation: tako-row-out 240ms var(--tako-ease-spring) forwards; }
-.tako-wipe-push-in { animation: tako-wipe-push-in 200ms var(--tako-ease-out); }
-.tako-wipe-push-out { animation: tako-wipe-push-out 200ms var(--tako-ease-out) forwards; }
-.tako-wipe-pop-in { animation: tako-wipe-pop-in 200ms var(--tako-ease-out); }
-.tako-wipe-pop-out { animation: tako-wipe-pop-out 200ms var(--tako-ease-out) forwards; }
-.tako-chip-pop { animation: tako-chip-pop 500ms var(--tako-ease-pop) backwards; }
-.tako-chip-bump { animation: tako-chip-bump 240ms ease-out; }
-.tako-typing-dot { animation: tako-typing-dot 1.4s ease-in-out infinite both; }
-.tako-typing-dot:nth-child(1) { animation-delay: -0.32s; }
-.tako-typing-dot:nth-child(2) { animation-delay: -0.16s; }
-.tako-breathe { animation: tako-breathe 2.4s ease-in-out infinite; }
-.tako-zzz { animation: tako-zzz 2.4s ease-out infinite; }
-.tako-zzz:nth-child(2) { animation-delay: -800ms; }
-.tako-zzz:nth-child(3) { animation-delay: -1600ms; }
-
-
-/* bencho's press: a button gives to 96% on the out curve and lets go with a hair of overshoot; colours keep Grok's 120ms */
 .tako-press {
   transition-property: background-color, border-color, color, box-shadow, opacity, scale;
   transition-duration: 120ms, 120ms, 120ms, 120ms, 120ms, 200ms;
@@ -88,7 +36,6 @@
   transition-duration: 120ms, 120ms, 120ms, 120ms, 120ms, 160ms;
   transition-timing-function: ease, ease, ease, ease, ease, var(--tako-ease-out);
 }
-/* press-soft: a choice row or list row, pressed often, barely gives (98.5%); its colours on Grok's 140ms quint */
 .tako-press-soft {
   transition-property: background-color, border-color, color, scale;
   transition-duration: 140ms, 140ms, 140ms, 200ms;
@@ -96,18 +43,8 @@
 }
 .tako-press-soft:enabled:active { scale: 0.985; transition-duration: 140ms, 140ms, 140ms, 160ms; }
 :root[data-reduced-motion="true"] :is(.tako-press, .tako-press-soft):active { scale: none; }
-/* the app's own reduced-motion switch: segmented pills and switch knobs jump, colours still fade */
 :root[data-reduced-motion="true"] :is([data-segmented-pill], [data-ui-toggle] > span) { transition: none; }
 
 @media (prefers-reduced-motion: reduce) {
   :is(.tako-press, .tako-press-soft):active { scale: none; }
-  .tako-popup-in, .tako-dialog-in, .tako-card-in, .tako-row-in, .tako-wipe-push-in, .tako-wipe-pop-in, .tako-chip-pop {
-    animation-name: tako-fade-in;
-  }
-  .tako-dialog-out, .tako-row-out, .tako-wipe-push-out, .tako-wipe-pop-out {
-    animation-name: tako-fade-out;
-  }
-  .tako-chip-bump, .tako-typing-dot, .tako-breathe, .tako-zzz {
-    animation: none;
-  }
 }

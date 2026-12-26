@@ -12,7 +12,6 @@ import { PASS, type RouteHandler } from "./table.ts";
 
 export const AI_KEYS_PATH = "/api/internal/ai-keys";
 
-/** What moving one bot onto the new key did: on it now, or held because its permissions would have to change first. */
 export type KeySwitch = "switched" | "needs_ok" | "failed";
 
 const bodySchema = z.object({
@@ -24,7 +23,6 @@ const bodySchema = z.object({
 
 const plain = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** A provider by the name a person gives it: its id, its name or its first word ("MiniMax", "kimi", "groq"). */
 export function providerNamed(named: string): ModelProviderDef | undefined {
   const wanted = plain(named).replace(/\b(?:api|key|keys)\b/g, "").trim();
   if (!wanted) return undefined;
@@ -33,14 +31,11 @@ export function providerNamed(named: string): ModelProviderDef | undefined {
     ?? keyed.find((def) => plain(def.label).split(" ").includes(wanted) || def.words.some((word) => plain(word) === wanted));
 }
 
-/** The AI provider a secret's label names when it is a key to chat with ("MiniMax API key", "minimax key 2"), never
- * an environment variable name a program reads (MINIMAX_API_KEY is for code the bot writes). */
 export function providerKeyLabel(label: string): ModelProviderDef | undefined {
   if (/^[A-Z][A-Z0-9_]*$/.test(label.trim()) || !/\bkeys?\b/i.test(label)) return undefined;
   return providerNamed(label) ?? plain(label).split(" ").map((word) => /^(?:api|key|keys|my|the|\d+)$/.test(word) ? undefined : providerNamed(word)).find(Boolean);
 }
 
-/** The names a pasted key may sit under: "MiniMax API key", "minimax key", "kimi key", or the label the person wrote. */
 function keyNames(def: ModelProviderDef, keyName: string | undefined): string[] {
   if (keyName) return [keyName];
   return [...new Set([`${def.label} API key`, `${def.id} key`, ...def.label.split(" ").map((word) => `${word} key`)])];
@@ -50,7 +45,6 @@ const EVERY = new Set(["all", "all bots", "every bot", "everyone", "all my bots"
 const ME = new Set(["me", "this bot", "you", "yourself", "self"]);
 
 export function createInternalAiKeyRoutes(deps: {
-  /** The calling bot and its conversation, as the capability gate found them. */
   caller(): { bot: BotRecord | null; threadId: string };
   requireActive(): void;
   path(threadId: string): readonly Message[];
@@ -94,12 +88,16 @@ export function createInternalAiKeyRoutes(deps: {
     }
     const selection: ModelSelection = { instanceId: done.instanceId, model: done.model };
     const outcome: Record<KeySwitch, string[]> = { switched: [], needs_ok: [], failed: [] };
+    const keptModel: string[] = [];
     for (const one of targets.values()) {
-      const already = one.modelSelection.instanceId === selection.instanceId;
-      outcome[already ? "switched" : deps.switchModel(one, selection)].push(one.name);
+      const { instanceId, model } = one.modelSelection;
+      if (instanceId !== selection.instanceId) outcome[deps.switchModel(one, selection)].push(one.name);
+      else if (model === selection.model) outcome.switched.push(one.name);
+      else keptModel.push(`${one.name} already used it and stays on ${model}.`);
     }
     const lines = [lead, never];
     if (outcome.switched.length) lines.push(`${list(outcome.switched)} now ${outcome.switched.length === 1 ? "uses" : "use"} it with ${done.model}.`);
+    lines.push(...keptModel);
     if (outcome.needs_ok.length) lines.push(`${list(outcome.needs_ok)} stayed on ${outcome.needs_ok.length === 1 ? "its" : "their"} current AI: the switch would reset ${outcome.needs_ok.length === 1 ? "its" : "their"} permissions to Ask, which the person confirms by picking "${done.displayName}" in that bot's model menu.`);
     if (outcome.failed.length) lines.push(`${list(outcome.failed)} could not be switched right now; try again once ${outcome.failed.length === 1 ? "it is" : "they are"} free.`);
     if (unknown.length) lines.push(`No bot is called ${list(unknown)}.`);

@@ -36,8 +36,6 @@ afterEach(() => {
   vi.mocked(writeFileSync).mockReset().mockImplementation(realWriteFileSync);
 });
 
-// The module reads DATA_DIR at import time, so the env var must be set
-// before the import is evaluated.
 const DATA_ROOT = mkdtempSync(join(tmpdir(), "tako-attachments-"));
 process.env.TAKO_DATA_DIR = join(DATA_ROOT, "data");
 
@@ -71,7 +69,6 @@ const {
   validateAttachmentUploadId,
 } = await import("./attachments.ts");
 
-// Anything that mutates ATTACHMENTS_DIR on disk must reset the in-memory quota cache, or the next check trusts stale counts.
 function resetDir() {
   rmSync(ATTACHMENTS_DIR, { recursive: true, force: true });
   __resetAttachmentAccountingForTests();
@@ -529,7 +526,6 @@ describe("aggregate attachment storage", () => {
         });
       }
       expect(() => saveImage(Buffer.from("x"), "image/png", UPLOAD_B)).toThrow("partial file is locked");
-      // This scan sees the linked file while its commit callback is pending.
       expect(() => saveImage(Buffer.from("y"), "image/png")).toThrow(/storage is full/);
     } finally {
       finishCommit();
@@ -541,7 +537,6 @@ describe("aggregate attachment storage", () => {
   });
 
   it("initializes correctly on a fresh process against a directory that already has files", () => {
-    // No save has happened yet in this test, so the cache is cold, as after a restart that finds attachments on disk.
     mkdirSync(ATTACHMENTS_DIR, { recursive: true });
     const preexisting = join(ATTACHMENTS_DIR, "11111111-1111-4111-8111-111111111111.png");
     writeFileSync(preexisting, "x");
@@ -612,6 +607,7 @@ describe("shared files", () => {
 
   it("sanitizes the display name and derives its extension from the mime", () => {
     expect(sanitizeSharedFileName("  Quarterly: report.exe  ", "application/pdf")).toBe("Quarterly_ report.pdf");
+    expect(sanitizeSharedFileName("売上／利益：３月は？.pdf", "application/pdf")).toBe("売上／利益：３月は？.pdf");
     expect(sanitizeSharedFileName("notes", "text/markdown")).toBe("notes.md");
     expect(sanitizeSharedFileName("rename.py", "text/plain")).toBe("rename.py");
     expect(sanitizeSharedFileName("rename.py", "application/pdf")).toBe("rename.pdf");

@@ -16,7 +16,6 @@ export interface DeviceRevokedNotice {
   timeoutMs?: number;
 }
 
-/** Tell the harness a phone was unpaired. True when it took the notice. */
 export function notifyDeviceRevoked(notice: DeviceRevokedNotice): Promise<boolean> {
   return new Promise((resolve) => {
     if (!DEVICE_ID.test(notice.deviceId)) {
@@ -27,7 +26,7 @@ export function notifyDeviceRevoked(notice: DeviceRevokedNotice): Promise<boolea
       {
         hostname: "127.0.0.1",
         port: notice.harnessPort,
-        path: "/api/live/device-revoked",
+        path: "/api/voice/device-revoked",
         method: "POST",
         headers: { ...companionIdentityHeaders(notice.deviceId, notice.mutationToken), "content-length": "0" },
         timeout: notice.timeoutMs ?? NOTICE_TIMEOUT_MS,

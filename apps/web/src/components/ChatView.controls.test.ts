@@ -87,16 +87,13 @@ describe("the Simple header", () => {
       const crumb = identity.match(/<button[^>]*data-chathead-crumb="true"[^>]*>([\s\S]*?)<\/button>/)!;
       expect(identity.replace(pill[0], "").replace(crumb[0], "").replace(/<span role="status"[^>]*>[^<]*<\/span>/, "")).not.toMatch(/<(button|a|span)[\s>]/);
       expect(pill[1]).toContain(">Pepper</span>");
-      expect(pill[1]).not.toContain("data-chathead-elsewhere");
       const group = identity.match(/<div class="([^"]*)" data-chathead-group=""/)!;
       expect(group[1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "bg-composer", "border-[0.5px]", "border-transparent"]));
       expect(pill[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]"]));
       expect(crumb[0].match(/class="([^"]*)"/)![1]!.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "py-[7.5px]", "pr-[13.5px]"]));
       // Away from the bot's main conversation, the crumb names the one on screen.
       expect(crumb[1]).toContain("data-chathead-conversation");
-      for (const gone of ["data-chathead-role", "data-background-activity", "data-chathead-back", 'data-testid="chat-more"']) {
-        expect(simple, gone).not.toContain(gone);
-      }
+      expect(simple).not.toContain('data-testid="chat-more"');
     }
   });
 
@@ -160,7 +157,6 @@ describe("glass header", () => {
     const bar = (markup: string) => markup.match(/<div data-glass-bar="top"[^>]*>/)?.[0] ?? "";
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(bar(markup)).toContain('data-glass-fade=""');
-    expect(bar(markup)).not.toContain("before:hidden");
     expect(markup).toMatch(/class="glass-scroller [^"]*" style="scroll-padding-bottom:calc\(/);
   });
 
@@ -174,11 +170,6 @@ describe("glass header", () => {
 });
 
 describe("thread control placement", () => {
-  it("leaves All threads out of the header", () => {
-    const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
-    expect(markup).not.toContain('aria-label="all threads"');
-  });
-
   it("with calls off, offers no call anywhere and keeps the mic in the composer", () => {
     vi.stubEnv("VITE_TAKO_VOICE_CALL", "0");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
@@ -188,7 +179,6 @@ describe("thread control placement", () => {
   });
 
   it("calls from the composer beside dictation, not the header", () => {
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     const header = markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("data-composer-row"));
     expect(header).not.toContain("data-call-button");
@@ -196,13 +186,11 @@ describe("thread control placement", () => {
     const actions = markup.slice(markup.indexOf("data-composer-actions"));
     expect(actions).toContain('data-call-button="composer"');
     expect(markup.match(/data-call-button=/g)).toHaveLength(1);
-    vi.unstubAllEnvs();
   });
 
   it("keeps the composer inert until the deleted thread's replacement transcript arrives", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, awaitingThreadSnapshot: true } }));
     expect(markup).toMatch(/<textarea[^>]*disabled=""[^>]*aria-busy="true"/);
-    expect(markup).not.toContain("Finish group setup");
   });
   it("updates only a local Claude Code engine from chat", () => {
     const claude = { instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude" } as InstanceInfo;
@@ -220,7 +208,7 @@ describe("thread control placement", () => {
     const render = () => renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
     expect(render()).toContain("Try again</button>");
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("try again</button>");
+    expect(render()).not.toContain("Try again</button>");
   });
   it("keeps Retry on a failed turn after hanging up, when the call's record is the last row", () => {
     const T0 = Date.now();
@@ -236,7 +224,7 @@ describe("thread control placement", () => {
     expect(render()).toContain("Try again</button>");
     expect(render()).toContain('data-testid="call-record"');
     messages.push({ id: "next", role: "user", kind: "text", at: T0 + 4, text: "A different request" });
-    expect(render()).not.toContain("try again</button>");
+    expect(render()).not.toContain("Try again</button>");
   });
   it.each([false, true])("keeps recovery visible and outside tool folds when tool calls are %s", (showToolCalls) => {
     fixture.showToolCalls = showToolCalls;
@@ -250,7 +238,7 @@ describe("thread control placement", () => {
     ];
     try {
       const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
-      expect(markup).toMatch(/data-mid="recovery"><div[^>]*data-event-line=""/);
+      expect(markup).toMatch(/data-line-of="recovery"[^>]*data-event-line=""/);
       expect(markup).not.toContain("data-chat-error");
       expect(markup).toContain(explanation);
       expect(markup).not.toContain(`recovery: ${explanation}`);
@@ -271,7 +259,7 @@ describe("thread control placement", () => {
     ];
     try {
       const markup = renderToStaticMarkup(createElement(ChatView, { bot: { ...bot, busy: false, messages } }));
-      expect(markup).toMatch(/data-mid="notice"[^>]*><div[^>]*data-event-line=""/);
+      expect(markup).toMatch(/data-line-of="notice"[^>]*data-event-line=""/);
       expect(markup.match(/no longer offers/g)).toHaveLength(1);
       expect(markup).not.toContain(`notice: ${explanation}`);
       if (!showToolCalls) expect(markup).not.toContain('data-testid="tool-activity"');

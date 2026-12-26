@@ -1,4 +1,3 @@
-// The app's side of the direct screen: every failure is a reason for the relay, never an error the person sees.
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { directScreenWanted, openDirectScreen, resetDirectScreen } from "./screen-direct";
 
@@ -15,8 +14,7 @@ class FakePeer extends EventTarget {
   localDescription: { type: string; sdp: string } | null = null;
   channel = new FakeChannel();
   closed = false;
-  config: RTCConfiguration;
-  constructor(config: RTCConfiguration) { super(); this.config = config; FakePeer.made.push(this); }
+  constructor() { super(); FakePeer.made.push(this); }
   createDataChannel() { return this.channel; }
   async createOffer() { return { type: "offer", sdp: "v=0 offer" }; }
   async setLocalDescription(description: { type: string; sdp: string }) { this.localDescription = description; }

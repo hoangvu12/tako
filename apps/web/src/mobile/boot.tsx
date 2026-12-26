@@ -9,11 +9,11 @@ import { setMotionVars } from "@/lib/motion-speed";
 import { applyPhoneChatMotion } from "@/lib/phone-chat-motion";
 import { PageBoundary } from "@/components/PageBoundary";
 import { watchStaleChunks } from "@/lib/stale-chunks";
+import "@/font-faces.css";
 import "./styles.css";
 import "@/styles/overlays.css";
 import "@/styles/motion.css";
 import "./mobile.css";
-import "./glass.css";
 import { installHaptics } from "./haptics";
 import { installLiveActivitySetting } from "./live-activity-setting";
 import { installSystemMenu } from "@/lib/system-menu";
@@ -65,7 +65,6 @@ export function mountMobile(platform: MobilePlatform, firstPaint?: () => void | 
   document.documentElement.dataset.mobileApp = platform.kind;
   // the app never zooms: webkit's pinch gestures are stopped, a double tap never scales
   for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
-  if (platform.kind === "ios" || params.has("frame")) document.documentElement.dataset.mobileGlass = "";
   applySkinChoice(phoneSkin(params));
   applyFont(readFont());
   setMotionVars(document.documentElement);

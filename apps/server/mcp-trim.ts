@@ -13,7 +13,6 @@ export interface TrimOutcome {
 export interface TrimInput {
   text: string;
   budget?: number;
-  toolName?: string;
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -126,8 +125,10 @@ export function trimResultText(input: TrimInput): TrimOutcome {
     parsed = undefined;
   }
 
+  const compact = parsed === undefined ? null : text.replace(/("[^"\\]*(?:\\.[^"\\]*)*")|\s+/g, "$1");
+  if (compact !== null && compact.length <= budget) return { text: compact, trimmed: false, originalChars: text.length };
+
   const fields = parsed === undefined ? [] : arrayFields(parsed);
-  // Banners sized at their widest, so the whole result lands under the budget; the short form when full ones would eat half.
   const banner = (opts: { dropped: Array<{ key: string; kept: number; total: number }>; structural: boolean; short: boolean; keptChars: number }) =>
     truncationBanner({ originalChars: text.length, ...opts });
   const widestOf = (short: boolean) => {

@@ -9,8 +9,6 @@ export function turnEndsUnread(turn: { shows: boolean; routineReportThread: stri
   return !turn.routineReportThread || (turn.ranInItsChat && !turn.quietInItsChat);
 }
 
-/** Whether the turn added a row the chat shows. `startedAt` unknown: the rows after the person's last message. When
- * no row has landed yet, the turn's reply text decides. */
 export function turnShows(path: readonly Row[], startedAt: number | undefined, reply: string): boolean {
   const lastAsk = path.findLastIndex((row) => row.role === "user");
   const rows = startedAt === undefined ? path.slice(lastAsk + 1) : path.filter((row) => row.at >= startedAt && row.role !== "user");
@@ -19,7 +17,7 @@ export function turnShows(path: readonly Row[], startedAt: number | undefined, r
 }
 
 function shownRow(row: Row): boolean {
-  if (row.role === "user" || row.reaction || row.autoSummary || row.tool?.newSession) return false;
+  if (row.reaction || row.autoSummary || row.tool?.newSession) return false;
   if (row.kind === "digest" || row.kind === "screen" || row.kind === "compacted") return false;
   if (row.kind === "activity") return !row.peerResume && failedTurnCause(row.tool?.name ?? "") !== null;
   if (row.kind === "text" && !row.attachments?.length) return (row.text ?? "").trim() !== "";

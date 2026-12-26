@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vite-plus/test";
-import { defaultModelDir, groupOf, isHearModel, MODEL_FILES, ModelStore, PARAKEET_FILES, TOTAL_BYTES, type ModelFile } from "./models.ts";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { defaultModelDir, groupOf, MODEL_FILES, ModelStore, TOTAL_BYTES, type ModelFile } from "./models.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -37,11 +38,12 @@ function server(opts: { honourRange?: boolean; corrupt?: boolean } = {}) {
 describe("ModelStore", () => {
   it("pins every file to a revision and a hash", () => {
     for (const entry of MODEL_FILES) {
-      expect(entry.url).toMatch(/\/(?:resolve|[0-9a-f]{40})\/|\/[0-9a-f]{40}\//);
+      if (groupOf(entry) === "runtime") expect(entry.url).toMatch(/1\.31\.1|\/[0-9a-f]{64}\//);
+      else expect(entry.url).toMatch(/\/[0-9a-f]{40}\//);
       expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
       expect(entry.bytes).toBeGreaterThan(0);
     }
-    expect(TOTAL_BYTES).toBeLessThan(180 * 1024 * 1024);
+    expect(TOTAL_BYTES).toBeLessThan(220 * 1024 * 1024);
   });
 
   it("downloads, verifies and reports ready", async () => {
@@ -82,29 +84,60 @@ describe("ModelStore", () => {
     const { fetchImpl } = server({ corrupt: true });
     const store = new ModelStore({ dir, fetchImpl, files: [file] });
     await expect(store.ensure()).rejects.toThrow(/did not match/);
-    expect(store.status()).toMatchObject({ phase: "failed" });
+    expect(store.status()).toMatchObject({ phase: "failed", offline: false });
     expect(store.has(file.path)).toBe(false);
   }, 20_000);
 
-  it("keeps the multilingual hearing model out of the built-in set and its background prefetch", () => {
-    const builtIn = new Set(MODEL_FILES.map((entry) => entry.path));
-    for (const entry of PARAKEET_FILES) {
-      expect(builtIn.has(entry.path)).toBe(false);
-      expect(groupOf(entry)).toBe("hear");
-      expect(entry.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
-      expect(entry.sha256).toMatch(/^[0-9a-f]{64}$/);
-    }
-    expect(PARAKEET_FILES.map((entry) => path.basename(entry.path)).sort()).toEqual(["decoder_joint-model.int8.onnx", "encoder-model.int8.onnx", "nemo128.onnx", "vocab.txt"]);
-    expect(TOTAL_BYTES).toBe(MODEL_FILES.reduce((sum, entry) => sum + entry.bytes, 0));
-    expect(TOTAL_BYTES).toBeLessThan(180 * 1024 * 1024);
-    expect(isHearModel("parakeet-v3")).toBe(true);
-    expect(isHearModel("whisper")).toBe(false);
+  it("keeps the one file it needs from an archive, and counts the archive's own bytes", async () => {
+    const dir = scratch();
+    const library = Buffer.from("a native library ".repeat(500));
+    mkdirSync(path.join(dir, "release", "lib"), { recursive: true });
+    writeFileSync(path.join(dir, "release", "lib", "lib.so.1.31.1"), library);
+    writeFileSync(path.join(dir, "release", "readme"), "not kept");
+    execFileSync("tar", ["-czf", "release.tgz", "release"], { cwd: dir });
+    const archive = readFileSync(path.join(dir, "release.tgz"));
+    const packed: ModelFile = { path: "runtime/release.tgz", url: "https://models.example/release.tgz", bytes: archive.length, sha256: createHash("sha256").update(archive).digest("hex"), keepFromArchive: [{ from: "release/lib/lib.so.1.31.1", path: "runtime/lib.so.1", bytes: library.length }] };
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const store = new ModelStore({ dir, files: [packed, file], fetchImpl: async (url) => {
+      if (url === packed.url) return new Response(archive, { status: 200 });
+      await held;
+      return new Response(body, { status: 200 });
+    } });
+    expect(store.ready("speak")).toBe(false);
+    const running = store.ensure();
+    await vi.waitFor(() => expect(store.status()).toMatchObject({ phase: "downloading", received: archive.length, total: archive.length + body.length }));
+    release();
+    await running;
+    expect(readFileSync(path.join(dir, "runtime", "lib.so.1"))).toEqual(library);
+    expect(readdirSync(path.join(dir, "runtime"))).toEqual(["lib.so.1"]);
+    expect(new ModelStore({ dir, files: [packed, file] }).status().phase).toBe("ready");
+  });
+
+  it("says when there is no connection, gives up one that goes quiet, and can remove what that one left", async () => {
+    const unplugged = new ModelStore({ dir: scratch(), files: [file], fetchImpl: async () => { throw new TypeError("fetch failed"); } });
+    const quiet = new ModelStore({ dir: scratch(), files: [file], abortAfterSilentMs: 50, fetchImpl: async () => new Response(new ReadableStream({ start: (stream) => stream.enqueue(body.subarray(0, 100)) }), { status: 200 }) });
+    await Promise.all([unplugged, quiet].map((store) => expect(store.ensure()).rejects.toThrow(/no connection/)));
+    for (const store of [unplugged, quiet]) expect(store.status()).toMatchObject({ phase: "failed", offline: true });
+    expect(quiet.has(`${file.path}.part`)).toBe(true);
+    quiet.remove();
+    expect(quiet.has(`${file.path}.part`)).toBe(false);
+    expect(quiet.status()).toMatchObject({ phase: "missing" });
+  }, 20_000);
+
+  it("cannot hear once its runtime is gone, though the hearing model is still here", async () => {
+    const dir = scratch();
+    const runtime: ModelFile = { ...file, path: "runtime/library.bin" };
+    const store = new ModelStore({ dir, fetchImpl: server().fetchImpl, files: [runtime, { ...file, path: "moonshine/a.bin" }] });
+    await store.ensure();
+    rmSync(path.join(dir, runtime.path));
+    expect(store.status()).toMatchObject({ phase: "unfinished", hear: false });
   });
 
   it("removes a store's files, part files included, but not while it downloads", async () => {
     const dir = scratch();
     const { fetchImpl } = server();
-    const hearing: ModelFile = { ...file, path: "parakeet/test.bin" };
+    const hearing: ModelFile = { ...file, path: "moonshine/test.bin" };
     const store = new ModelStore({ dir, fetchImpl, files: [hearing] });
     await store.ensure();
     expect(store.ready("hear")).toBe(true);

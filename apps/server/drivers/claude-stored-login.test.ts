@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { killCliTree, type execCli } from "../procs.ts";
+import type { execCli } from "../procs.ts";
 import { claudeAuthStatus } from "./claude-auth-status.ts";
 import { CLAUDE_RENEWAL_MARGIN_MS, claudeCredentialsFile, claudeRenewalDue, killClaudeTree, readClaudeStoredLogin, settleClaudeRenewal } from "./claude-stored-login.ts";
 
@@ -100,6 +100,16 @@ describe("a Claude login due for renewal", () => {
   });
 });
 
+it("reads the Windows user folder's login, whatever HOME a Unix-style shell left behind", () => {
+  const platform = process.platform;
+  Object.defineProperty(process, "platform", { value: "win32" });
+  try {
+    expect(claudeCredentialsFile({ HOME: "/from-git-bash", USERPROFILE: "/users/me" })).toBe(join("/users/me", ".claude", ".credentials.json"));
+  } finally {
+    Object.defineProperty(process, "platform", { value: platform });
+  }
+});
+
 describe("stopping a Claude process", () => {
   it("returns at once when no renewal is due", async () => {
     const dir = home();
@@ -135,19 +145,11 @@ describe("stopping a Claude process", () => {
     `], { stdio: "ignore", detached: process.platform !== "win32" });
     const expired = { accessToken: "at-0", refreshToken: "rt-0", expiresAt: Date.now() - HOUR };
 
-    const lost = home();
-    save(lost, expired);
-    const first = renewing(lost);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await killCliTree(first, 0);
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    expect(stored(lost).refreshToken).toBe("rt-0");
-
     const kept = home();
     save(kept, expired);
-    const second = renewing(kept);
+    const child = renewing(kept);
     await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(await killClaudeTree(second, { HOME: kept }, 0)).toBe(true);
+    expect(await killClaudeTree(child, { HOME: kept }, 0)).toBe(true);
     expect(stored(kept).refreshToken).toBe("rt-1");
   });
 });

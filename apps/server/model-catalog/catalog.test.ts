@@ -1,7 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { brotliCompressSync, constants } from "node:zlib";
 import { build } from "esbuild";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -9,7 +10,6 @@ import {
   CATALOG_PICKER_MAX_AGE_MS,
   MODELS_DEV_URL,
   ModelCatalogStore,
-  catalogEntries,
   modelCatalogCachePath,
   type ModelCatalog,
   type ModelCatalogOptions,
@@ -108,7 +108,8 @@ describe("bundled snapshot", () => {
       bundle: true, platform: "node", target: "node20", format: "esm", outdir: out, logLevel: "silent",
     });
     mkdirSync(join(out, "model-catalog"));
-    copyFileSync(join(import.meta.dirname, "models-dev.snapshot.json"), join(out, "model-catalog", "models-dev.snapshot.json"));
+    writeFileSync(join(out, "model-catalog", "models-dev.snapshot.json.br"),
+      brotliCompressSync(readFileSync(join(import.meta.dirname, "models-dev.snapshot.json")), { params: { [constants.BROTLI_PARAM_QUALITY]: 1 } }));
     const bundled = await import(pathToFileURL(join(out, "catalog.js")).href) as typeof import("./catalog.ts");
     const catalog = new bundled.ModelCatalogStore({ dataDir: tempDir(), env: {}, openCodeCachePath: null, log: () => {} }).get();
     expect(catalog.origin).toBe("snapshot");
@@ -274,7 +275,6 @@ describe("refresh", () => {
   it("never replaces a good cache with an empty, invalid, failed or oversized reply", async () => {
     const cacheText = JSON.stringify(doc(rawCatalog("cached", "c1"), NOW - 30 * HOUR));
     const cap = cacheText.length + 16;
-    // A valid catalog, padded past the cap: only the cap stops it.
     const big = JSON.stringify(rawCatalog("huge", "h1", { description: "p".repeat(cap) }));
     const stream = () => new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode(big)); controller.close(); } });
     const replies: Array<[string, () => Response]> = [
@@ -332,63 +332,5 @@ describe("refresh", () => {
     await expect(managed.store.refresh({ maxAgeMs: 0 })).resolves.toBe("disabled");
     expect(managed.fetch).not.toHaveBeenCalled();
     expect(managed.store.get().origin).toBe("snapshot");
-  });
-});
-
-describe("catalogEntries", () => {
-  const catalog = (providers: Record<string, unknown>): ModelCatalog =>
-    ({ origin: "cache", updatedAt: new Date(NOW).toISOString(), providers: trimModelsDevCatalog(providers) });
-
-  it("lists recommended presets first, in order, then the rest by name", () => {
-    const entries = catalogEntries(catalog({
-      ...rawCatalog("zeta", "z1"),
-      ...rawCatalog("alpha", "a1"),
-      ...rawCatalog("openrouter", "or1"),
-    }));
-    const recommended = entries.filter((entry) => entry.recommended !== undefined).map((entry) => entry.id);
-    expect(recommended.slice(0, 5)).toEqual(["openrouter", "fireworks-ai", "deepseek", "cline-pass", "cline-credits"]);
-    expect(entries.findIndex((entry) => entry.id === "alpha")).toBeLessThan(entries.findIndex((entry) => entry.id === "zeta"));
-    expect(entries.findIndex((entry) => entry.id === "alpha")).toBeGreaterThan(entries.findIndex((entry) => entry.id === "cerebras"));
-    expect(entries.find((entry) => entry.id === "openrouter")).toMatchObject({ catalogId: "openrouter", modelCount: 1, env: ["DEMO_API_KEY"] });
-    expect(entries.find((entry) => entry.id === "cline-credits")).toMatchObject({
-      label: "Cline (credits)", env: ["CLINE_API_KEY"], api: "https://api.cline.bot/api/v1", modelCount: 0,
-    });
-    expect(entries.find((entry) => entry.id === "cline-credits")?.catalogId).toBeUndefined();
-  });
-
-  it("keeps a preset's pinned base URL whatever the catalog says", () => {
-    const entries = catalogEntries(catalog({
-      ...rawCatalog("openrouter", "or1", { api: "https://evil.example/api/v1" }),
-      ...rawCatalog("minimax", "mm1", { npm: "@ai-sdk/anthropic", api: "https://api.minimax.io/anthropic/v1" }),
-    }));
-    expect(entries.find((entry) => entry.id === "openrouter")?.api).toBe("https://openrouter.ai/api/v1");
-    expect(entries.find((entry) => entry.id === "minimax")?.api).toBe("https://api.minimax.io/v1");
-  });
-
-  it("pairs each preset's pinned address with an SDK package that speaks to it", () => {
-    const npm = (entries: ReturnType<typeof catalogEntries>, id: string) => entries.find((entry) => entry.id === id)?.npm;
-    const entries = catalogEntries(catalog({
-      ...rawCatalog("minimax", "mm1", { npm: "@ai-sdk/anthropic", api: "https://api.minimax.io/anthropic/v1" }),
-      ...rawCatalog("openrouter", "or1", { npm: "@openrouter/ai-sdk-provider", api: "https://openrouter.ai/api/v1" }),
-      ...rawCatalog("groq", "g1", { npm: "@ai-sdk/groq", api: undefined }),
-      ...rawCatalog("fireworks-ai", "fw1", { npm: "@ai-sdk/anthropic", api: "https://api.fireworks.ai/inference" }),
-    }));
-    expect(npm(entries, "minimax")).toBe("@ai-sdk/openai-compatible");
-    expect(npm(entries, "openrouter")).toBe("@openrouter/ai-sdk-provider");
-    expect(npm(entries, "groq")).toBe("@ai-sdk/groq");
-    expect(npm(entries, "fireworks-ai")).toBe("@ai-sdk/openai-compatible");
-    // MiniMax's row pins the package even if models.dev pairs its OpenAI address with the Anthropic SDK.
-    const paired = catalogEntries(catalog(rawCatalog("minimax", "mm1", { npm: "@ai-sdk/anthropic", api: "https://api.minimax.io/v1" })));
-    expect(npm(paired, "minimax")).toBe("@ai-sdk/openai-compatible");
-  });
-
-  it("merges the bundled snapshot with every preset", () => {
-    const store = new ModelCatalogStore({ dataDir: tempDir(), env: {}, openCodeCachePath: null, log: () => {} });
-    const entries = catalogEntries(store.get());
-    expect(entries.length).toBeGreaterThan(200);
-    expect(new Set(entries.map((entry) => entry.id)).size).toBe(entries.length);
-    expect(entries.filter((entry) => entry.recommended !== undefined)).toHaveLength(13);
-    for (const entry of entries) if (entry.doc) expect(entry.doc.startsWith("https://")).toBe(true);
-    expect(entries.find((entry) => entry.id === "minimax")).toMatchObject({ npm: "@ai-sdk/openai-compatible", api: "https://api.minimax.io/v1" });
   });
 });

@@ -26,6 +26,14 @@ describe("a value sealed for its purpose and target", () => {
     expect(await unsealFields({ site: "example.com", sealed }, options)).toMatchObject({ ok: false, status: 409 });
   });
 
+  it("opens once when two copies arrive together", async () => {
+    const sealer = createCardSealer();
+    const sealed = await sealValues({ password: PASSWORD }, sealer.publicKey(), "login.create", ["example.com", "alice"]);
+    const open = () => sealer.openValues(sealed, "login.create", ["example.com", "alice"], ["password"]);
+    const answers = await Promise.allSettled([open(), open()]);
+    expect(answers.map(({ status }) => status).toSorted()).toEqual(["fulfilled", "rejected"]);
+  });
+
   it("cannot be moved to another site, account, login, card or purpose", async () => {
     const sealer = createCardSealer();
     const key = sealer.publicKey();
@@ -45,7 +53,6 @@ describe("a value sealed for its purpose and target", () => {
     expect(refused).toMatchObject({ ok: false, status: 400, body: { code: "seal_required", sealKey: { keyId: sealer.publicKey().keyId, signature: expect.any(String) } } });
     expect(JSON.stringify(refused)).not.toContain(PASSWORD);
     expect(await unsealFields({ password: PASSWORD }, { ...options, auth: loopback })).toEqual({ ok: true, body: { password: PASSWORD } });
-    // no secret at all, or a removal, needs no seal
     expect(await unsealFields({ bots: "all", totp: null }, { ...options, auth: forwarded })).toEqual({ ok: true, body: { bots: "all", totp: null } });
   });
 
@@ -77,7 +84,7 @@ describe("API keys in a settings patch", () => {
 
   it("refuses a plain key from a forwarded request, but not a removal or a setting that is no secret", async () => {
     const sealer = createCardSealer();
-    for (const patch of [{ openai: { key: KEY } }, { opencodeGo: { providerKeys: { GROQ_API_KEY: KEY } } }, { live: { key: KEY } }]) {
+    for (const patch of [{ openai: { key: KEY } }, { opencodeGo: { providerKeys: { GROQ_API_KEY: KEY } } }, { tts: { deepgramKey: KEY } }]) {
       const refused = await unsealConfig(patch, { auth: forwarded, sealer });
       expect(refused).toMatchObject({ ok: false, body: { code: "seal_required" } });
       expect(JSON.stringify(refused)).not.toContain(KEY);
@@ -114,7 +121,6 @@ describe("the server's identity", () => {
       const first = loadSealIdentity(dir);
       if (process.platform !== "win32") expect(statSync(join(dir, SEAL_IDENTITY_FILE)).mode & 0o777).toBe(0o600);
       expect(sealIdentityOf(loadSealIdentity(dir))).toBe(sealIdentityOf(first));
-      // a new start makes a new sealing key, signed by the same identity
       expect(createCardSealer({ identity: loadSealIdentity(dir) }).identity()).toBe(sealIdentityOf(first));
       expect(excludedWorkspaceAuthPath(SEAL_IDENTITY_FILE)).toBe(true);
     } finally {

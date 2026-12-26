@@ -6,7 +6,6 @@ export interface ThreadState {
   activeLeafId: string | null;
 }
 
-/** A conversation nobody read or wrote for this long gives its parsed transcript back; the next read reloads it from messages.db. */
 export const THREAD_IDLE_MS = 10 * 60_000;
 const SWEEP_EVERY_MS = 60_000;
 

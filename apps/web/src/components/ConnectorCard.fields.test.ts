@@ -9,7 +9,6 @@ import { cancelAppSignIn } from "@/lib/app-sign-in";
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
 import { ConnectorCard } from "./ConnectorCard";
-import { connectAppsState } from "./connect-apps/open";
 
 const field = (name: string, kind = "text") => ({ name, label: name, kind, required: true });
 const listings = [
@@ -68,13 +67,6 @@ it("takes an app's own fields and key in the card, for the account the bot named
   await press("Connect");
   expect(sent.at(-1)).toEqual({ path: "/api/connectors/apps/desk/key", body: { label: "shop", values: { host: "desk.example", username: "ada@example.test", password: "right" } } });
   expect(host.querySelector("input")).toBeNull();
-});
-
-it("a card for IMAP leads to Tako's own Email, which took its place", async () => {
-  await show("imap", "IMAP");
-  expect(host.textContent).toContain("New mailboxes connect in Tako's own Email");
-  await press("Open Email");
-  expect(connectAppsState()).toMatchObject({ open: true, page: { kind: "detail", id: "email" } });
 });
 
 it("says that Gmail's sign-in opens in the browser", async () => {

@@ -51,8 +51,9 @@ export function parsePurchaseSummary(value: unknown): { ok: true; value: Purchas
   if (!total) return { ok: false, error: "summary.total: give the total charged, shipping and tax included, as the shop shows it." };
   const rawItems = Array.isArray(value.items) ? value.items : [];
   if (!rawItems.length) return { ok: false, error: "summary.items: list what is bought, each with name and quantity." };
+  if (rawItems.length > MAX_ITEMS) return { ok: false, error: `summary.items: at most ${MAX_ITEMS}; group similar things into one item so that everything bought is listed.` };
   const items: PurchaseItem[] = [];
-  for (const raw of rawItems.slice(0, MAX_ITEMS)) {
+  for (const raw of rawItems) {
     if (!isRecord(raw)) return { ok: false, error: "summary.items: each item is {name, quantity, price?}." };
     const name = text(raw.name, 200);
     const quantity = raw.quantity === undefined ? 1 : raw.quantity;
@@ -92,10 +93,19 @@ const MONEY_WORDS = new Set([
 const MONEY_READS = new Set(["GET", "LIST", "FETCH", "SEARCH", "READ", "FIND", "RETRIEVE", "LOOKUP", "VIEW", "CHECK", "COUNT", "CANCEL", "REFUND", "UPDATE", "DELETE", "DRAFT"]);
 const CREATES = new Set(["CREATE", "PLACE", "SUBMIT", "CONFIRM", "COMPLETE", "EXECUTE", "SEND", "MAKE", "NEW", "ADD", "START", "INITIATE", "PROCESS", "BUY", "PURCHASE", "PAY", "CHECKOUT", "BOOK", "RESERVE", "SUBSCRIBE", "CHARGE", "TRANSFER", "CAPTURE", "DONATE", "PAYOUT"]);
 
+const CHECK_OUT = /(?<![A-Z0-9])CHECK[^A-Z0-9]+OUT(?![A-Z0-9]|[^A-Z0-9]+OF(?![A-Z0-9]))/gu;
+
+export const toolNameWords = (name: string): string[] =>
+  name.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toUpperCase().replace(CHECK_OUT, "CHECKOUT").split(/[^A-Z0-9]+/u).filter(Boolean);
+
+const APP_PREFIXED_NAME = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/u;
+const BARE_CHECK_OUT = /^CHECK_OUT(?:_|$)/u;
+export const withoutAppPrefix = (name: string): string =>
+  APP_PREFIXED_NAME.test(name) && !BARE_CHECK_OUT.test(name) ? name.slice(name.indexOf("_") + 1) : name;
+
 /** Does this app tool buy, book, subscribe or send money? Reads, refunds and cancellations do not. */
 export function isPurchaseTool(slug: string): boolean {
-  const action = /^[A-Z][A-Z0-9]*_[A-Z0-9_]+$/u.test(slug) ? slug.slice(slug.indexOf("_") + 1) : slug;
-  const tokens = action.replace(/([a-z0-9])([A-Z])/gu, "$1_$2").toUpperCase().split(/[^A-Z0-9]+/u).filter(Boolean);
+  const tokens = toolNameWords(withoutAppPrefix(slug));
   if (!tokens.length || MONEY_READS.has(tokens[0]!)) return false;
   return tokens.some((token) => MONEY_WORDS.has(token)) && tokens.some((token) => CREATES.has(token));
 }
@@ -104,15 +114,17 @@ export function isPurchaseTool(slug: string): boolean {
 export const PURCHASE_BUTTON = /\b(?:place (?:your |my )?order|buy now|buy it now|complete (?:order|purchase|checkout|payment|booking)|confirm (?:and pay|order|purchase|payment|booking)|pay(?: now| securely| with| \$| €| £| ₹)?|submit (?:order|payment)|order now|checkout now|book now|reserve now|subscribe(?: now)?|start (?:subscription|membership)|send money|send payment|purchase|pagar|comprar(?: ahora)?|realizar pedido|finalizar (?:compra|pedido)|confirmar (?:compra|pedido|pago)|bezahlen|jetzt kaufen|kaufen|zahlungspflichtig bestellen|commander|payer|passer (?:la|ma) commande|acheter)\b|注文を確定|購入する|支払う|ऑर्डर करें|भुगतान करें/iu;
 
 /** Words a button carries that only look like the last step: adding to a cart, going to checkout, saving a card. */
-const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|view cart|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status)|buy (?:it )?again|subscribe to (?:our |the )?newsletter)\b/iu;
+const NOT_YET = /\b(?:add to (?:cart|bag|basket)|go to (?:cart|checkout)|proceed to checkout|view cart|continue to (?:shipping|payment)|save (?:card|address)|apply|purchase (?:history|details|protection)|order (?:history|details|status)|buy (?:it )?again|subscribe to (?:our |the )?newsletter)\b/giu;
 
 /** A page that is the last steps of a purchase, by its address or title. */
 export const CHECKOUT_PAGE = /(?:checkout|\/buy\/|\/payment|\/pay\b|\/order[-_/]?review|place[-_]?order|\/purchase|\/billing|\/subscribe|\/booking|\/reserve|\/cart\/confirm|spc\b|gp\/buy)/iu;
 
+const PAYS_AMOUNT = /\b(?:pay(?: now| securely)?|pagar|payer) +(?:[a-z]{0,3} ?[$€£₹¥] ?\d|(?:usd|eur|gbp|inr|jpy) ?\d|\d[\d.,]* ?(?:[$€£₹¥]|(?:usd|eur|gbp|inr|jpy)\b))|\d ?(?:€|eur) bezahlen\b/iu;
+
 /** Is clicking a control with this name a purchase's final step? `page` is the page's address and title. */
 export function finishesPurchase(controlName: string, page: string): boolean {
-  const name = controlName.trim();
-  if (!name || NOT_YET.test(name)) return false;
+  const name = controlName.replace(NOT_YET, " ");
+  if (PAYS_AMOUNT.test(name)) return true;
   if (!PURCHASE_BUTTON.test(name)) return false;
   // "Pay" or "Subscribe" alone is common outside a checkout (a "Pay bills" menu, a newsletter): those need a checkout page.
   return /\b(?:place|buy|complete|confirm|submit|order now|checkout now|book now|reserve now|send money|send payment|purchase|comprar|pedido|kaufen|bestellen|commande|acheter)|注文|購入|ऑर्डर/iu.test(name) || CHECKOUT_PAGE.test(page);

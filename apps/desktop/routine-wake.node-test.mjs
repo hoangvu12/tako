@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { createRoutineWakeHold, rememberRoutineWake, routineWakeDecision, routineWakePatch, routineWakeSettings, sleepMissesRoutines } from "./routine-wake.mjs";
+import { createRoutineWakeHold, rememberRoutineWake, routineWakeDecision, routineWakePatch, routineWakeSettings, sleepMissesRoutines, watchWake } from "./routine-wake.mjs";
+
+const systemAwake = { start() {}, stop() {} };
 
 test("the hold is on only when enabled, plugged in, and the server says a routine is due or running", () => {
   const due = { hold: true, reason: "due", at: 1_700_000_000_000 };
@@ -77,34 +79,35 @@ test("one assertion is taken while a hold is warranted and released when it is n
     platform: "darwin",
     settings: () => ({ keepAwake }),
     log() {},
+    systemAwake,
     pollMs: 60_000,
   });
 
   assert.deepEqual(await hold.poll(), { hold: true, reason: "due", at: 42, keepAwake: true, pluggedIn: undefined, onBattery: false, sleptAt: null });
-  assert.equal(hold.holding(), true);
+  assert.equal(hold.state().hold, true);
   await hold.poll();
   assert.deepEqual(calls, [["start", "prevent-app-suspension", 1]]);
 
   onBattery = true;
   assert.equal((await hold.poll()).reason, "battery");
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
   onBattery = false;
   await hold.poll();
-  assert.equal(hold.holding(), true);
+  assert.equal(hold.state().hold, true);
 
   status = null;
   assert.equal((await hold.poll()).reason, "idle");
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
   status = { hold: true, reason: "running" };
   keepAwake = false;
   assert.equal((await hold.poll()).reason, "off");
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
 
   keepAwake = true;
   await hold.poll();
-  assert.equal(hold.holding(), true);
+  assert.equal(hold.state().hold, true);
   hold.stop();
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
   assert.deepEqual(calls.at(-1), ["stop", 3]);
 });
 
@@ -124,13 +127,14 @@ test("on Windows AC power, routine wake uses prevent-display-sleep to avoid Mode
     platform: "win32",
     settings: () => ({ keepAwake: true, pluggedIn: true }),
     log() {},
+    systemAwake,
     pollMs: 60_000,
   });
   await hold.poll();
   assert.deepEqual(calls, [["start", "prevent-display-sleep", 1]]);
   onBattery = true;
   await hold.poll();
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
   assert.deepEqual(calls.at(-1), ["stop", 1]);
 });
 
@@ -148,31 +152,34 @@ test("plugged in, the hold follows the power source and the routines; a sleep wi
     blocker,
     settings: () => settings,
     log() {},
+    systemAwake,
     pollMs: 60_000,
     now: () => 1_000,
     powerMonitor: { on: (event, listener) => { listeners[event] = listener; } },
+    notify: async () => {},
+    isOnline: () => true,
   });
   hold.start();
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(hold.holding(), true);
+  assert.equal(hold.state().hold, true);
   assert.equal(hold.state().reason, "plugged-in");
 
   onBattery = true;
   listeners["on-battery"]();
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
   onBattery = false;
   listeners["on-ac"]();
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(hold.holding(), true);
+  assert.equal(hold.state().hold, true);
 
   status = { hold: false, routines: 0 };
   await hold.poll();
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
   status = { hold: false, routines: 1 };
   settings = { keepAwake: true, pluggedIn: false };
   await hold.poll();
-  assert.equal(hold.holding(), false);
+  assert.equal(hold.state().hold, false);
 
   listeners.suspend();
   assert.equal(hold.state().sleptAt, 1_000);
@@ -189,7 +196,10 @@ test("a sleep is not remembered while keep awake while plugged in is on, or with
     blocker: { start: () => 1, stop() {}, isStarted: () => false },
     settings: () => ({ keepAwake: true, pluggedIn: false }),
     log() {},
+    systemAwake,
     powerMonitor: { on: (event, listener) => { listeners[event] = listener; } },
+    notify: async () => {},
+    isOnline: () => true,
   });
   hold.start();
   await hold.poll();
@@ -199,7 +209,6 @@ test("a sleep is not remembered while keep awake while plugged in is on, or with
 });
 
 test("after a wake the server hears resume, then online once the network reads online twice in a row", async () => {
-  const { watchWake } = await import("./routine-wake.mjs");
   const listeners = {};
   const told = [];
   const reads = [false, true, false, true, true];
@@ -220,7 +229,6 @@ test("after a wake the server hears resume, then online once the network reads o
 });
 
 test("routines go ahead without the network after the wait, and a later sleep cancels a pending wait", async () => {
-  const { watchWake } = await import("./routine-wake.mjs");
   const listeners = {};
   const told = [];
   const lines = [];
@@ -246,7 +254,6 @@ test("routines go ahead without the network after the wait, and a later sleep ca
 });
 
 test("a server that does not answer is asked again, and the wait goes on", async () => {
-  const { watchWake } = await import("./routine-wake.mjs");
   const listeners = {};
   let failures = 1;
   const told = [];
@@ -255,16 +262,16 @@ test("a server that does not answer is asked again, and the wait goes on", async
     isOnline: () => true,
     notify: async (event) => { if (failures-- > 0) throw new Error("starting"); told.push(event); },
     onlinePollMs: 5,
+    retryMs: 1,
     log: () => {},
   });
   wake.watch();
   listeners.resume();
-  await new Promise((resolve) => setTimeout(resolve, 1_300));
+  await new Promise((resolve) => setTimeout(resolve, 100));
   assert.deepEqual(told, ["resume", "online"]);
 });
 
 test("a wake the server did not hear says why, so a sleep during the request is told from a server that refused", async () => {
-  const { watchWake } = await import("./routine-wake.mjs");
   const listeners = {};
   const lines = [];
   const wake = watchWake({
@@ -278,4 +285,32 @@ test("a wake the server did not hear says why, so a sleep during the request is 
   listeners.suspend();
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.deepEqual(lines, ['routine wake: the server did not hear "suspend" after 3 tries (fetch failed: ECONNREFUSED)']);
+});
+
+test("a sleep the server did not hear is dropped once the computer woke, so it never lands after the wake", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settled = () => new Promise((resolve) => setImmediate(resolve));
+  const { watchWake } = await import("./routine-wake.mjs");
+  const listeners = {};
+  const told = [];
+  let isDown = true;
+  const wake = watchWake({
+    powerMonitor: { on: (event, listener) => { listeners[event] = listener; } },
+    isOnline: () => true,
+    notify: async (event) => { if (isDown) throw new Error("asleep"); told.push(event); },
+    onlinePollMs: 1,
+    retryMs: 30,
+    log: () => {},
+  });
+  wake.watch();
+  listeners.suspend();
+  await settled();
+  isDown = false;
+  listeners.resume();
+  await settled();
+  t.mock.timers.tick(1);
+  await settled();
+  t.mock.timers.tick(30);
+  await settled();
+  assert.deepEqual(told, ["resume", "online"]);
 });

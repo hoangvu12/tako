@@ -6,6 +6,8 @@ import { WIDGET_SAMPLES } from "../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetToText, type WidgetPayload } from "../../../packages/shared/widget";
 import { uiCardAction, type UiCardPayload } from "../../../packages/shared/ui-card";
 import { UI_TAKO_CATALOG } from "../../../packages/shared/ui-card-functions";
+import { shopping } from "../../../packages/shared/cards/shopping";
+import { CARD_SAMPLES } from "./cards";
 import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
 import { tripsCard } from "./design-samples";
 import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow } from "./ui-card-samples";
@@ -46,6 +48,10 @@ const KETTLES = [
   { name: "Cosori Electric Gooseneck Kettle with temperature control", price: "$54.99", url: "https://shop.example.com/cosori", merchant: "Kitchen Co", note: "Variable temperature" },
   { name: "Basics Stainless Kettle", price: "$24.99", url: "https://shop.example.com/basics", merchant: "Shopmart", note: "Best value" },
 ];
+const KETTLES_CARD = shopping.parse({
+  verdict: "Electric kettles under $60", source: { name: "example.com", url: "https://shop.example.com" },
+  products: KETTLES.map(({ name, price, url, merchant, note }) => ({ title: name, url, store: merchant, note, price: { amount: Number(price.slice(1)), currency: "USD" } })),
+}, base);
 const PURCHASE = {
   merchant: "Acme Home", total: "$70.84", shipping: "$4.99", paymentMethod: "Visa ending 4242", address: "221B Baker St, London NW1 6XE", delivery: "Friday, Nov 21",
   items: [{ name: "Breville Crystal Clear Kettle 1.7L", quantity: 1, price: "$49.95" }, { name: "Descaling tablets, 12 pack", quantity: 2, price: "$7.50" }],
@@ -205,7 +211,7 @@ const RAW_SCENARIOS: GalleryScenario[] = [
     title: "Product cards, then the order summary waiting on Confirm purchase",
     messages: () => [
       user("Find me an electric kettle under $60 and order the best one."),
-      row("widget", { text: "Electric kettles under $60", products: { title: "Electric kettles under $60", items: KETTLES } }),
+      row("widget", { text: "Electric kettles under $60", cards: KETTLES_CARD }),
       bot("The Breville is the best of these: the clearest water window and the best reviews. Here is the order before I place it."),
       row("options", { card: { title: "Confirm purchase", subtitle: "", options: ["Confirm purchase", "Cancel"], requestId: "gallery-purchase", tool: "confirm_purchase", purchase: PURCHASE, outboundRequest: { tool: "confirm_purchase", app: null, purchase: true } } }),
     ],
@@ -339,8 +345,6 @@ const RAW_SCENARIOS: GalleryScenario[] = [
       row("activity", { tool: { name: "notice: The engine restarted, so I picked up where I left off." } }),
       row("activity", { tool: { name: "recovery: Reconnected to the browser." } }),
       row("activity", { tool: { name: "error: The model provider is overloaded.", partial: true } }),
-      row("text", { setupSuggestion: { kind: "watch" }, text: "Want me to keep an eye on your day?" }),
-      row("text", { setupSuggestion: { kind: "watch", answer: "on" }, text: "Want me to keep an eye on your day?" }),
       bot("Done for now."),
     ],
   },
@@ -399,4 +403,14 @@ const RAW_SCENARIOS: GalleryScenario[] = [
   },
 ];
 
-export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...ADVANCED_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));
+const CARD_SCENARIOS = CARD_SAMPLES.map(({ kind, cards }): GalleryScenario => ({
+  id: `card-${kind}`,
+  title: `What a bot found, as ${kind} cards`,
+  messages: () => [
+    user("What did you find?"),
+    ...cards.flatMap((card) => [bot("Here is what I found."), row("widget", { text: kind, cards: card })]),
+    bot("Tell me if you want more."),
+  ],
+}));
+
+export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...ADVANCED_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));

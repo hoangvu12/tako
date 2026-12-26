@@ -16,28 +16,23 @@ import { Download } from "../icons";
 import { localDesktopPage } from "./onboarding/WelcomeGate";
 import { FirewallCard, useFirewallBlock } from "./FirewallNotice";
 
-export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { quiet?: boolean; viewer?: WelcomeViewer | null; now?: () => number }) {
+export function AppNotices({ quiet = false, viewer = null }: { quiet?: boolean; viewer?: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
   const local = localDesktopPage();
   const [closed, setClosed] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
-  // only a server install (a Cloud home, a VPS) has a line: the desktop app's own server never updates itself
   const digest = useUpdateDigest();
-  // the weekly allowance at 80% and at 100%: one quiet line each, never in a chat, the amounts left to Usage
   const allowance = useAllowanceNotice();
-  // this app's page on an older server: what it hides, said once
   const behind = useServerBehindHint();
-  // other AI tools here with memory or skills never brought in: the import, offered once
   const bring = useBringNotice();
   const welcomeCovers = useWelcomeOnScreen();
   const firewall = useFirewallBlock(local && window.takoDesktop?.platform === "win32");
   const record = state.config?.onboarding;
-  const waits = cornerPopupWaits(state, { quiet, idle: true, viewer, duringFirstChat: true }) || welcomeCovers;
+  const waits = cornerPopupWaits(state, { quiet, viewer }) || welcomeCovers;
   const sleepOpen = local && !noticeSeen(record, ROUTINE_SLEEP_NOTICE);
-  const routinesBridge = sleepOpen && window.takoDesktop?.routines?.keepAwakePluggedIn ? window.takoDesktop.routines : undefined;
+  const routinesBridge = sleepOpen ? window.takoDesktop?.routines : undefined;
   const [wake] = useRoutineWake(routinesBridge);
   const runsHere = <T extends { botId: string }>(rows: readonly T[]) => rows.filter((row) => !state.bots.find((bot) => bot.id === row.botId)?.device);
-  const sleep = sleepOpen && routinesBridge ? routineSleep(wake, runsHere(state.routines ?? []), runsHere(state.routineRuns ?? []), now()) : null;
+  const sleep = sleepOpen && routinesBridge ? routineSleep(wake, runsHere(state.routines ?? []), runsHere(state.routineRuns ?? []), Date.now()) : null;
   const launch = launchNotice();
   const notice = waits || closed ? null
     : firstChatQuiet(state) ? null
@@ -46,7 +41,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     [WHATS_NEW_NOTICE]: false,
     [BRING_NOTICE]: bring.fact,
     [ROUTINE_SLEEP_NOTICE]: sleep === undefined ? null : Boolean(sleep),
-  }, () => false, launch) : null;
+  }, launch) : null;
 
   useEffect(() => {
     if (notice) markLaunchNotice(notice);
@@ -59,7 +54,6 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   };
   const close = () => setClosed(true);
   if (firewall.blocked) return <FirewallCard onFix={firewall.fix} onDismiss={firewall.dismiss} />;
-  if (toast) return <NoticeToast text={toast} onDone={() => setToast(null)} />;
   if (!notice && digest && !waits) return <NoticeToast text={digest.line} onDone={digest.seen} />;
   if (!notice && allowance && !waits) {
     return <NoticeToast text={t(allowance.level === "over" ? "notices.allowance.over" : "notices.allowance.near")} tone={allowance.level === "over" ? "warning" : undefined}
@@ -71,7 +65,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   if (notice === ROUTINE_SLEEP_NOTICE && sleep) {
     const done = () => { close(); save(ROUTINE_SLEEP_NOTICE); };
     return <RoutineSleepCard sleep={sleep}
-      onKeepAwake={() => { done(); void routinesBridge?.keepAwakePluggedIn?.(true).catch(() => {}); }}
+      onKeepAwake={() => { done(); void routinesBridge?.keepAwakePluggedIn(true).catch(() => {}); }}
       onDismiss={done} />;
   }
   if (notice === BRING_NOTICE && bring.find) {

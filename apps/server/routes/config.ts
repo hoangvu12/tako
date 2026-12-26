@@ -1,4 +1,3 @@
-import { liveSavePatch } from "../live-config.ts";
 import { browserSessionId } from "../browser-engine.ts";
 import type { BrowserCleanupCoordinator, BrowserCleanupRequest } from "../browser-lifecycle-cleanup.ts";
 import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } from "../browser-lifecycle-cleanup.ts";
@@ -12,7 +11,6 @@ import {
   changedInstanceIds,
   engineLaunches,
   loadConfig,
-  localVmMode,
   mergeOpenCodeProviderKeys,
   mergeVpsConfig,
   parseConfigPatch,
@@ -29,7 +27,6 @@ import type { JsonValue } from "../schema.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
 import { forgetKey } from "../key-rejections.ts";
 import type { ApiKeys } from "../host/api-keys.ts";
-import type { ComputerIdleTimer } from "../computer-idle.ts";
 import { PROVIDER_KEY_KINDS } from "../provider-key-check.ts";
 import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import type { Store } from "../store.ts";
@@ -56,18 +53,11 @@ export interface ConfigRouteDeps {
   browserLive: Pick<BrowserLive, "closeAll" | "closeForSession">;
   browserRuntime: Pick<BrowserRuntime, "heldBy">;
   providerConfigs(): InstanceConfigMap;
-  localVmIdleMs(): number;
-  localVmIdles: { values(): Iterable<Pick<ComputerIdleTimer, "setIdleMs">> };
-  localVmActiveThreads: { readonly size: number };
-  localVmLifecycleBusy: { readonly size: number };
-  localVmImageBusy: Pick<BusyFlag, "get">;
-  localVmModeChangeBusy: Pick<BusyFlag, "set">;
   providerConfigBusy: BusyFlag;
   computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "add" | "delete">;
   managedVpsOwners(): vps.ManagedVpsOwner[];
   providerOperationConflict(provider: RemoteComputerProvider): string | null;
   vpsSharingChanged(patch: Pick<Partial<AppConfig>, "vps">): boolean;
-  perBotLocalVmCountForModeChange(): Promise<number | null>;
   checkedModelSelection(raw: unknown, current?: { selection: ModelSelection; busy: boolean }, requireAvailableModel?: boolean): ModelSelectionCheck;
   configStatus(): ConfigStatus;
   computerName(): string;
@@ -85,9 +75,8 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
   const {
     store, cfg, registry, browserCleanup, browserLive, browserRuntime,
     providerConfigs,
-    localVmIdleMs, localVmIdles, localVmActiveThreads, localVmLifecycleBusy, localVmImageBusy, localVmModeChangeBusy,
     providerConfigBusy, computerProviderConfigTransitions, managedVpsOwners, providerOperationConflict, vpsSharingChanged,
-    perBotLocalVmCountForModeChange, checkedModelSelection, configStatus, computerName,
+    checkedModelSelection, configStatus, computerName,
     configForAccess, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, sealer, apiKeys,
   } = deps;
   return async ({ req, res, path, method, auth, json, readBody }) => {
@@ -185,8 +174,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         (patch.vps?.maxScreens !== undefined && patch.vps.maxScreens !== (cfg.vps?.maxScreens ?? 20));
       const transitioningProviders: RemoteComputerProvider[] = changingVpsAlias || changingVpsMode || changingVpsScreens || vpsSharingChanged(patch) ? ["vps"] : [];
       providerConfigBusy.set(true);
-      const changingLocalVmMode = patch.localVm?.mode !== undefined && patch.localVm.mode !== localVmMode(cfg);
-      if (changingLocalVmMode) localVmModeChangeBusy.set(true);
       try {
         for (const provider of transitioningProviders) {
           const conflict = providerOperationConflict(provider);
@@ -208,24 +195,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           if (resourceError) return json(res, 409, { error: resourceError });
         }
 
-        if (changingLocalVmMode) {
-          if (localVmActiveThreads.size > 0 || localVmLifecycleBusy.size > 0 || localVmImageBusy.get()) {
-            return json(res, 409, { error: "stop Local VM turns and setup actions before changing the Local VM isolation mode" });
-          }
-          if (localVmMode(cfg) === "per-bot" && patch.localVm?.mode === "shared") {
-            const existing = await perBotLocalVmCountForModeChange();
-            if (existing === null) {
-              return json(res, 409, {
-                error: "start the container runtime and delete every per-bot VM before switching to shared mode",
-              });
-            }
-            if (existing > 0) {
-              return json(res, 409, {
-                error: `delete the ${existing} per-bot Local VM${existing === 1 ? "" : "s"} before switching to shared mode`,
-              });
-            }
-          }
-        }
       // Validated against each voice provider's own credential, so no service is ever sent another's key.
       const newTts = patch.tts;
       if (newTts?.key?.trim()) {
@@ -240,7 +209,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         .flatMap(([provider, value]) => value?.trim() ? [tts.verifyKey(provider, value.trim())] : []));
       const refusedSpeechKey = speechChecks.find((check) => !check.ok);
       if (refusedSpeechKey && !refusedSpeechKey.ok) return json(res, 400, { error: refusedSpeechKey.message });
-      if (patch.live) patch.live = liveSavePatch(cfg.live, patch.live);
       if (patch.opencodeGo?.providerKeys) {
         const merged = mergeOpenCodeProviderKeys(cfg, patch.opencodeGo.providerKeys);
         if (!merged.ok) return json(res, 400, { error: merged.error });
@@ -305,9 +273,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       for (const key of resetKeys) if (key) forgetKey(key);
       // A saved key reaches an engine through the environment its status read uses, often with no reload.
       registry.forgetSnapshots();
-      if (patch.localVm?.idleTimeoutMinutes !== undefined) {
-        for (const idle of localVmIdles.values()) idle.setIdleMs(localVmIdleMs());
-      }
       let browserReferenceCleanupError: unknown = null;
       if (disablingBuiltInBrowser) browserLive.closeAll();
       for (const request of browserCleanupRequests) {
@@ -367,7 +332,6 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       return json(res, 200, configForAccess(finalized.value, auth));
       } finally {
         for (const provider of transitioningProviders) computerProviderConfigTransitions.delete(provider);
-        if (changingLocalVmMode) localVmModeChangeBusy.set(false);
         providerConfigBusy.set(false);
       }
     }

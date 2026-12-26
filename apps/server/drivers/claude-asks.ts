@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, parseAskQuestions, questionAnswersByQuestion, type AskQuestion } from "../../../packages/shared/ask-question.ts";
+import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, MAX_QUESTIONS, parseAskQuestions, questionAnswersById, questionAnswersByQuestion, type AskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { Json } from "./agents-client.ts";
+import { asRecord } from "../plan-usage-types.ts";
 import type { McpAnswer } from "../session-mcp.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 
@@ -17,25 +18,29 @@ export interface CanUseTool {
   permission_suggestions?: unknown;
 }
 
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+/** Each question the card can show, with its text as the CLI sent it: the CLI looks an answer up by that exact text. */
+const askedQuestions = (input: unknown) => {
+  const entries = asRecord(input)?.questions;
+  return (Array.isArray(entries) ? entries : []).flatMap((entry: { question: string }) =>
+    (parseAskQuestions({ questions: [entry] }) ?? []).map((question) => ({ id: entry.question, question }))).slice(0, MAX_QUESTIONS);
+};
 
 /** A bare allow makes the headless CLI run AskUserQuestion with no dialog ("The user did not answer the questions."),
  * so answers go in the tool's own `answers` field: keyed by question text, one comma-joined string each. */
 async function answerNativeQuestions(id: string, input: unknown, ask: AskPerson): Promise<Json> {
-  const questions = parseAskQuestions(input);
-  if (!questions?.length) {
+  const asked = askedQuestions(input);
+  if (!asked.length) {
     return {
       behavior: "deny",
       message:
         "Tako: this AskUserQuestion call had no answerable question (each one needs question text), so nobody was shown it. Ask again with a well-formed call, or continue without it.",
     };
   }
-  const answer = await ask({ id, kind: "question", tool: ASK_USER_QUESTION_TOOL, input: { questions } });
+  const answer = await ask({ id, kind: "question", tool: ASK_USER_QUESTION_TOOL, input: { questions: asked.map(({ question }) => question) } });
   if (answer.behavior === "deny") return { behavior: "deny", message: answer.message || "Denied from Tako" };
   const answers =
     answer.source === "user" && typeof answer.message === "string"
-      ? questionAnswersByQuestion(answer.message, questions)
+      ? questionAnswersById(answer.message, asked)
       : {};
   return { behavior: "allow", updatedInput: { ...asRecord(input), answers } };
 }

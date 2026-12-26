@@ -1,20 +1,18 @@
 // What GET /api/config tells the app about the server and its settings (re-exported by store.tsx).
-import type { EffortLevel, LiveSettings } from "../../../../packages/shared/wire";
+import type { EffortLevel } from "../../../../packages/shared/wire";
 import type { OnboardingStatus } from "@/lib/onboarding";
 import type { ConfigStatusFrame, ModelSelection } from "./store";
 
 /** A saved credential: whether it is set and, for admins, its last four characters. The key itself never comes back. */
 export interface SavedKey { configured: boolean; last4?: string }
 
-export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "openaiLiveKey";
+export type NestedKeyName = "ttsKey" | "fishAudioKey" | "geminiTtsKey" | "deepgramKey" | "cartesiaKey" | "assemblyAiKey" | "sarvamKey" | "sonioxKey" | "ownServerKey";
 
 /** GET /api/config, configured flags only; secrets are never echoed. */
 export interface ConfigStatus {
   /** config.json could not be read: `lastGood` says its last good copy is in use, otherwise the defaults are. Absent or
    * null while it reads fine. */
   configFile?: { file: string; reason: string; lastGood: boolean } | null;
-  /** The workspace's banner picture (GET /api/workspace/banner), by a version that changes with it; null without one. */
-  workspaceBanner?: import("@/lib/place-banner").BannerSummary | null;
   /** The server reads chats, documents and files a message points at with @; absent on an older server.
    * `files`: this person may point at the bot's files (the owner or an admin). */
   references?: { files: boolean };
@@ -49,20 +47,14 @@ export interface ConfigStatus {
     idleTimeoutMinutes?: 0 | 5 | 10 | 30;
     workspaceShared?: boolean;
   };
-  /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers
-   * older than the setting; read it with mcpCallTimeoutMinutes(). */
+  /** Per-call ceiling (minutes) for a bot's MCP tools. Absent from servers older than the setting. */
   mcp?: { callTimeoutMinutes: number };
   /** Workspace defaults for new bots; absent effort = no level is sent. */
   newBots?: { effort?: EffortLevel };
   /** The model new bots start on, when one was chosen. The provider it names can't be removed while it is. */
   defaultModelSelection?: ModelSelection;
-  /** A task on this Cloud is waiting for memory right now. */
-  waitingForRoom?: boolean;
-  /** The free models are still downloading at this server's start; absent once they landed, failed or were never asked for. */
-  freeBackupDownloading?: true;
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   automaticRecovery?: { enabled: boolean; backup?: ModelSelection };
-  localVm: { mode: "shared" | "per-bot" | "pool"; maxInstances: number; idleTimeoutMinutes?: number };
   /** `providerKeys`: names of the keys saved for OpenCode's other
    * providers, never the keys. */
   opencodeGo?: SavedKey & { providerKeys?: string[] };
@@ -84,8 +76,7 @@ export interface ConfigStatus {
     /** Whether POST /api/tts/transcribe can hear speech, and the service name it would use. */
     listen?: { ready: boolean; provider?: string };
   };
-  /** Live calls (OpenAI GPT-Live): configured-or-not, never the key. */
-  live?: LiveSettings;
+  voice?: import("../../../../packages/shared/voice-services").VoiceSettings;
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;
   /** who's using the app, collected in onboarding, shown in the sidebar */
@@ -109,10 +100,6 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  offersThisComputer?: boolean;
-  /** A Team Cloud: the team this server is the home of, and the Plan page (Tako cloud) where its people and plan
-   * are managed. Absent everywhere else. */
-  team?: { id: string; name: string; cloudPage?: string };
 }
 
 export interface BrowserEngineSummary {
@@ -155,10 +142,9 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     mcp: frame.mcp,
     threads: frame.threads,
     automaticRecovery: frame.automaticRecovery,
-    localVm: frame.localVm,
     opencodeGo: frame.opencodeGo,
     tts: frame.tts,
-    live: frame.live, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
+    voice: frame.voice, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
     profile: frame.profile,
     language: frame.language,
     talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, newBots: frame.newBots,
@@ -166,6 +152,8 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     onboarding: frame.onboarding,
     browserEngine: frame.browserEngine,
     browserProfiles: frame.browserProfiles,
-    ...(frame.configFile ? { configFile: frame.configFile } : {}), ...(frame.team ? { team: frame.team } : {}), ...(frame.workspaceBanner ? { workspaceBanner: frame.workspaceBanner } : {}),
+    references: frame.references,
+    defaultModelSelection: frame.defaultModelSelection,
+    ...(frame.configFile ? { configFile: frame.configFile } : {}),
   };
 }

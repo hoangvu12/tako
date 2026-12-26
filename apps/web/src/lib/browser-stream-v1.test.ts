@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { loadLocale, setLocale } from "@/lib/i18n";
 import type { PreviewStreamEvents } from "./browser-stream-client";
 import { browserFrameSize, createLiveInputQueue, createLiveStreamClient, jpegSize, liveAction, liveControl } from "./browser-stream-v1";
 
@@ -160,6 +161,14 @@ describe("the live client", () => {
     expect(handlers.onGone).not.toHaveBeenCalled();
   });
 
+  it("says in the app's language that the view is not connected when the person takes control", async () => {
+    await loadLocale("de");
+    try {
+      const { client } = open();
+      await expect(client.transport.take()).rejects.toThrow("Browser getrennt");
+    } finally { setLocale("en"); }
+  });
+
   it("takes control with a POST, then sends input in order while it controls", async () => {
     const { client, post, handlers, source } = open();
     source.emit("ready", { viewerId: "v1" });
@@ -252,17 +261,14 @@ describe("the live client", () => {
     expect(handlers.onGone).toHaveBeenCalledWith("Too many browser views are open.");
   });
 
-  it("gives up with the server's last reason, never one from a view that opened since", () => {
+  it("calls it no refusal when its retries ran out, whatever the server said last", () => {
     vi.useFakeTimers();
-    const { handlers, source } = open();
-    source.fail({ retryable: true, message: "The browser could not start." });
-    vi.advanceTimersByTime(1_000);
-    FixtureEventSource.instances.at(-1)!.emit("ready", { viewerId: "v2" });
-    for (const delay of [0, 2_000, 4_000, 8_000, 15_000]) {
+    const { handlers } = open();
+    for (const delay of [0, 1_000, 2_000, 4_000, 8_000, 15_000]) {
       vi.advanceTimersByTime(delay);
-      FixtureEventSource.instances.at(-1)!.fail();
+      FixtureEventSource.instances.at(-1)!.fail({ retryable: true, message: "The browser could not start." });
     }
-    expect(handlers.onGone).toHaveBeenCalledWith(undefined);
+    expect(handlers.onGone).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 });
 

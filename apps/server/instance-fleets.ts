@@ -1,5 +1,3 @@
-// The engine instances a fresh install starts with, and the ones an existing product fleet gains.
-// instanceConfigs (config.ts) copies every entry before it changes one.
 import type { InstanceConfigMap } from "./contracts.ts";
 
 export const OPENAI_API_INSTANCE = "openai";
@@ -49,27 +47,3 @@ export const DEFAULT_FLEET: InstanceConfigMap = {
   cline: { driver: "clineAgent" },
   pi: { driver: "piAgent" },
 };
-
-const CUSTOM_ONLY = {
-  qwen: { driver: "qwenAgent" },
-  hermes: { driver: "hermesAgent" },
-  cline: { driver: "clineAgent" },
-  pi: { driver: "piAgent" },
-} as const;
-
-/** Added to a saved fleet that holds a product engine (claude, grok or codex), when it lacks them. */
-export const PRODUCT_FLEET_ADDITIONS = {
-  chatgpt: { driver: "codex", displayName: "ChatGPT plan", config: { authMode: "chatgpt-plan" } },
-  cursor: { driver: "cursorAgent" },
-  githubCopilot: { driver: "copilotAgent" },
-  openaiCompat: { driver: "openai-compat" },
-  mistral: { driver: "mistral" },
-  cerebras: { driver: "cerebras" },
-  groq: { driver: "groq" },
-  greenference: { driver: "greenference" },
-  meta: { driver: "meta" },
-  deepseek: { driver: "deepseekAgent" },
-  museCode: { driver: "museCode" },
-  ...API_KEY_FLEET,
-  ...CUSTOM_ONLY,
-} as const;

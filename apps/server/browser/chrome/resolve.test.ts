@@ -5,7 +5,7 @@ const spawnSync = vi.hoisted(() => vi.fn((file: string) => ({ status: 0, stdout:
 vi.mock("node:child_process", async (original) => ({ ...await original<typeof import("node:child_process")>(), spawnSync }));
 
 import { CHROME_FOR_TESTING_VERSION, chromeForTestingExecutable, chromeForTestingPin } from "./install.ts";
-import { chromeHost, chromePolicyManaged, installedGoogleChrome, isHeadlessShell, legacyBrowserFound, registryData, resolveChromePlan, type ChromeHost } from "./resolve.ts";
+import { chromeHost, installedGoogleChrome, isHeadlessShell, legacyBrowserFound, registryData, resolveChromePlan, type ChromeHost } from "./resolve.ts";
 
 const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -30,7 +30,7 @@ const managed = { managed: true };
 
 describe("which Chrome the bots' browser runs", () => {
   it("is the installed Google Chrome on a Mac, found through LaunchServices first", () => {
-    expect(resolveChromePlan(host("darwin", [MAC_CHROME]), managed)).toEqual({ kind: "chrome", chrome: { path: MAC_CHROME, source: "installed" }, fallback: chromeForTestingPin("darwin", "arm64") });
+    expect(resolveChromePlan(host("darwin", [MAC_CHROME]), managed)).toEqual({ kind: "chrome", chrome: { path: MAC_CHROME, source: "installed", name: "Google Chrome" }, fallback: chromeForTestingPin("darwin", "arm64") });
     const elsewhere = "/Volumes/Apps/Google Chrome.app";
     const found = host("darwin", [MAC_CHROME, `${elsewhere}/Contents/MacOS/Google Chrome`], { appForBundleId: (id) => id === "com.google.Chrome" ? elsewhere : null });
     expect(installedGoogleChrome(found)).toBe(`${elsewhere}/Contents/MacOS/Google Chrome`);
@@ -40,7 +40,6 @@ describe("which Chrome the bots' browser runs", () => {
   it("skips a Google Chrome an organization manages, machine-wide or for this user, for Chrome for Testing", () => {
     for (const policy of ["/Library/Managed Preferences/com.google.Chrome.plist", "/Library/Managed Preferences/ada/com.google.Chrome.plist"]) {
       const mac = host("darwin", [MAC_CHROME, policy]);
-      expect(chromePolicyManaged(mac)).toBe(true);
       expect(resolveChromePlan(mac, managed)).toEqual({ kind: "download", pin: chromeForTestingPin("darwin", "arm64") });
     }
     const pin = chromeForTestingPin("darwin", "arm64")!;
@@ -55,7 +54,6 @@ describe("which Chrome the bots' browser runs", () => {
     const windows = host("win32", [exe], { registry: { [appPaths]: `"${exe}"` } });
     expect(resolveChromePlan(windows, managed)).toMatchObject({ kind: "chrome", chrome: { path: exe, source: "installed" } });
     const policed = host("win32", [exe], { registry: { [appPaths]: exe }, keys: ["HKLM\\SOFTWARE\\Policies\\Google\\Chrome"] });
-    expect(chromePolicyManaged(policed)).toBe(true);
     expect(resolveChromePlan(policed, managed)).toEqual({ kind: "legacy", reason: "Google Chrome here is managed by an organization" });
     const perUser = host("win32", ["C:\\Users\\ada\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe"], { env: { LOCALAPPDATA: "C:\\Users\\ada\\AppData\\Local" } });
     expect(installedGoogleChrome(perUser)).toMatch(/AppData.Local.Google.Chrome.Application.chrome\.exe$/u);
@@ -68,14 +66,34 @@ describe("which Chrome the bots' browser runs", () => {
     expect(registryData(output, "Missing")).toBeNull();
   });
 
-  it("on a Linux desktop without its own Google Chrome keeps the bundled shell, as a fixed choice", () => {
-    const linuxDesktop = (files: string[]) => host("linux", files, { env: { TAKO_RESOURCES_PATH: "/opt/tako/resources" } });
-    expect(resolveChromePlan(linuxDesktop(["/opt/google/chrome/chrome"]), managed)).toMatchObject({ kind: "chrome", chrome: { source: "installed" } });
-    expect(resolveChromePlan(linuxDesktop([]), managed)).toEqual({ kind: "legacy", reason: "Google Chrome is not installed" });
-    const policy = linuxDesktop(["/opt/google/chrome/chrome", "/etc/opt/chrome/policies/managed/corp.json"]);
-    expect(chromePolicyManaged(policy)).toBe(true);
-    expect(resolveChromePlan(policy, managed)).toEqual({ kind: "legacy", reason: "Google Chrome here is managed by an organization" });
-    expect(chromePolicyManaged(linuxDesktop(["/etc/opt/chrome/policies/managed/README"]))).toBe(false);
+  it("on a Linux desktop uses whichever browser is installed: Google Chrome, then Edge, Chromium and Brave", () => {
+    const installed = ["/opt/google/chrome/chrome", "/opt/microsoft/msedge/msedge", "/usr/lib/chromium/chromium", "/opt/brave.com/brave/brave"];
+    const names = ["Google Chrome", "Microsoft Edge", "Chromium", "Brave"];
+    const linuxDesktop = (files: string[]) => ({ ...host("linux", files, { env: { TAKO_RESOURCES_PATH: "/opt/tako/resources" } }), arch: "x64" });
+    installed.forEach((path, first) => {
+      expect(resolveChromePlan(linuxDesktop(installed.slice(first)), managed)).toEqual({ kind: "chrome", chrome: { path, source: "installed", name: names[first] }, fallback: null });
+    });
+    expect(resolveChromePlan(linuxDesktop([]), managed)).toEqual({ kind: "legacy", reason: "no Chrome is installed and none is pinned for this platform" });
+  });
+
+  it("passes over a Linux browser an organization manages for one it does not", () => {
+    const linux = (files: string[]) => ({ ...host("linux", ["/opt/google/chrome/chrome", ...files]), arch: "x64" });
+    const policy = "/etc/opt/chrome/policies/managed/corp.json";
+    expect(resolveChromePlan(linux([policy]), managed)).toEqual({ kind: "legacy", reason: "Google Chrome here is managed by an organization" });
+    expect(resolveChromePlan(linux([policy, "/opt/microsoft/msedge/msedge"]), managed)).toMatchObject({ chrome: { name: "Microsoft Edge" } });
+    expect(resolveChromePlan(linux(["/etc/opt/chrome/policies/managed/README"]), managed)).toMatchObject({ chrome: { name: "Google Chrome" } });
+  });
+
+  it("keeps a Chrome for Testing that is already here before another installed browser, so a bot's profile stays with the browser that wrote it", () => {
+    const own = "/home/ada/.agent-browser/browsers/chrome-153.0.8010.47/chrome";
+    expect(resolveChromePlan({ ...host("linux", [own, "/usr/lib/chromium/chromium"]), arch: "x64" }, managed)).toMatchObject({ kind: "chrome", chrome: { path: own, source: "agent-browser" } });
+  });
+
+  it("uses Edge on Windows and on a Mac without Google Chrome, and downloads nothing", () => {
+    const edge = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
+    expect(resolveChromePlan(host("win32", [edge], { env: { "ProgramFiles(x86)": "C:\\Program Files (x86)" } }), managed)).toMatchObject({ kind: "chrome", chrome: { path: edge, name: "Microsoft Edge" } });
+    const macEdge = "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge";
+    expect(resolveChromePlan(host("darwin", [macEdge]), managed)).toMatchObject({ kind: "chrome", chrome: { path: macEdge, name: "Microsoft Edge" } });
   });
 
   it("on a server uses the Chrome for Testing agent-browser installed, newest first", () => {
@@ -95,7 +113,7 @@ describe("which Chrome the bots' browser runs", () => {
     expect(resolveChromePlan(host("linux", []), { managed: false }).kind).toBe("legacy");
   });
 
-  it("wraps a Chrome named by the environment, as the Docker image names its Chrome for Testing", () => {
+  it("wraps a Chrome named by the environment", () => {
     const named = (env: NodeJS.ProcessEnv, files: string[]) => host("linux", files, { env });
     expect(resolveChromePlan(named({ AGENT_BROWSER_EXECUTABLE_PATH: "/opt/tako-browser/chrome" }, ["/opt/tako-browser/chrome"]), null))
       .toEqual({ kind: "chrome", chrome: { path: "/opt/tako-browser/chrome", source: "named" }, fallback: null });
@@ -153,6 +171,8 @@ describe("whether agent-browser finds a browser of its own on this host", () => 
       ["/home/ada/.cache/ms-playwright/chromium-1234/chrome-linux/chrome"], ["/home/ada/.cache/puppeteer/chrome/linux-140/chrome"]]) {
       expect(legacyBrowserFound(host("linux", files))).toBe(true);
     }
+    // Chromium's Snap cannot open a profile under ~/.tako
+    expect(legacyBrowserFound({ ...host("linux", ["/snap/bin/chromium", "/usr/bin/chromium-browser"]), arch: "x64" })).toBe(false);
     // other systems keep agent-browser's own judgement
     expect(legacyBrowserFound(host("darwin", []))).toBe(true);
   });

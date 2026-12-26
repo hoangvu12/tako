@@ -1,5 +1,3 @@
-// Which config.json MCP servers each bot's turns start: every bot's and the bot's own, minus any that does not start or,
-// for a URL server with no sign-in, does not answer.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -28,12 +26,8 @@ export interface McpServersHostDeps {
   cfg(): AppConfig;
   persist(next: Record<string, unknown>): void;
   bots(): readonly Bot[];
-  /** One plain line for the person about `bot`. */
   tell(text: string, bot: { id: string; name: string }): void;
-  /** Whether this bot's AI starts config.json servers at all. */
   startsServers(botId: string): boolean;
-  /** Whether a URL server is checked like a command server: true only when nothing but its address and saved headers
-   * reach it (no sign-in, no person's own key), so a failed check means it is down, not that someone is signed out. */
   checksUrl?(name: string, server: RemoteMcpSpec): boolean;
   own(): OwnMcpServers;
   authState(name: string, url: string): McpAuthState;
@@ -47,7 +41,6 @@ const PACKAGE_START_MS = 120_000;
 export const startCheckTimeout = (command: string): number | undefined => (PACKAGE_RUNNERS.has(launcherOf(command)) ? PACKAGE_START_MS : undefined);
 
 
-/** The enabled command servers this computer starts, by name, with the bot each is for. */
 export function enabledCommandServers(cfg: AppConfig): Record<string, StdioMcpSpec & { bot?: string }> {
   const out: Record<string, StdioMcpSpec & { bot?: string }> = {};
   for (const [name, raw] of Object.entries(cfg.mcpServers ?? {})) {
@@ -68,7 +61,6 @@ function withRestarts(servers: Record<string, McpServerSpec>, restarts: Readonly
   }));
 }
 
-/** The enabled URL servers turns reach directly, by name: every bot's, never another computer's. */
 export function enabledUrlServers(cfg: AppConfig, checks: (name: string, server: RemoteMcpSpec) => boolean): Record<string, RemoteMcpSpec> {
   const out: Record<string, RemoteMcpSpec> = {};
   for (const [name, raw] of Object.entries(cfg.mcpServers ?? {})) {
@@ -80,9 +72,6 @@ export function enabledUrlServers(cfg: AppConfig, checks: (name: string, server:
   return out;
 }
 
-/** A URL server that answers the MCP handshake, even to refuse its keys or ask for a sign-in, is up: the proxy says why a
- * call fails. Only an address that cannot be reached, a timeout or an HTTP error leaves it out. The handshake alone, so
- * the check never lists tools on top of the app catalog's own probe. */
 export async function urlServerAnswers(server: RemoteMcpSpec, timeoutMs: number = REMOTE_MCP_STARTUP_MS): Promise<{ ok: true; refused?: true } | { ok: false; error: string }> {
   const client = new RemoteMcpClient(server, { maxBytes: MAX_REMOTE_MCP_BYTES });
   const deadline = AbortSignal.timeout(timeoutMs);
@@ -109,7 +98,6 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     withChosenAppAccounts(customMcpServers(deps.cfg(), bot.mcpServers, bot.id), bot.id, readAccountChoices(deps.dataDir));
   const configured = (bot: Bot): Record<string, McpServerSpec> =>
     ({ ...Object.fromEntries(Object.entries(ownSpecs()).filter(([name]) => !bot.mcpServersOff?.includes(name))), ...added(bot) });
-  /** None on an AI that starts no servers, and only those its tool selection reaches. */
   const started = (bot: Bot): string[] => (deps.startsServers(bot.id) ? Object.keys(configured(bot)).filter((name) => canUseMcpServer(bot.toolScope, name)) : []);
   const asBot = (botId: string) => {
     const own = join(deps.dataDir, "workspaces", botId);
@@ -178,7 +166,6 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
     addedOrOwnServer(name: string): unknown {
       return deps.cfg().mcpServers?.[name] ?? ownSpecs()[name];
     },
-    /** How Test starts a command server: as the turns of its bot, or of any bot. */
     probeAs: (server: { bot?: string }) => (server.bot ? asBot(server.bot) : {}),
     mounted: (bot: Bot): Record<string, McpServerSpec> => withRestarts(health.usable(bot.id, configured(bot)), restarts),
     prepare: (bot: Bot): Promise<void> => health.prepare(bot.id, started(bot)),

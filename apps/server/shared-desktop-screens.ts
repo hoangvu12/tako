@@ -76,7 +76,6 @@ interface Slot {
   pending?: Promise<void>;
   leases: Map<symbol, ScreenLeaseKind>;
   usedAt: number;
-  expiry?: ReturnType<typeof setTimeout>;
 }
 interface ContainerState {
   container: ScreenContainer;
@@ -96,7 +95,6 @@ export interface SharedScreenHooks {
   revoke(container: ScreenContainer, target: IndependentScreenTarget): void;
   now?(): number;
   maxScreens?(): number;
-  idleTimeoutMs?(): number;
   onError?(error: unknown, container: ScreenContainer, target: IndependentScreenTarget): void;
 }
 
@@ -110,7 +108,6 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     return value;
   };
   const hardLease = (slot: Slot) => [...slot.leases.values()].some(kind => kind !== "watch");
-  const clearIdle = (slot: Slot) => { clearTimeout(slot.expiry); slot.expiry = undefined; };
   const key = (container: ScreenContainer) => {
     if (!isValidSshAlias(container.sshAlias) || !ID.test(container.ownerId) || !CONTAINER.test(container.containerId)) throw failure("Invalid shared computer identity", 400);
     return `${container.sshAlias}:${container.ownerId}:${container.containerId}`;
@@ -129,7 +126,6 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
   function retire(state: ContainerState, slot: Slot) {
     if (state.closed || slot.pending || (!slot.target && !slot.cleanup) || hardLease(slot)) return;
     const previous = (slot.cleanup ?? slot.target)!;
-    clearIdle(slot);
     slot.ready = false;
     slot.leases.clear();
     slot.target = undefined;
@@ -146,34 +142,24 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     }).finally(() => { if (slot.pending === operation) slot.pending = undefined; drain(state); });
     return operation;
   }
-  function armIdle(state: ContainerState, slot: Slot) {
-    clearIdle(slot);
+  function retireOverCapacity(state: ContainerState, slot: Slot) {
     if (state.closed || slot.pending || !slot.ready || !slot.target || hardLease(slot)) return;
-    if (slot.display >= capacity() + 2) { retire(state, slot); return; }
-    const timeout = hooks.idleTimeoutMs?.() ?? 0;
-    if (!Number.isFinite(timeout) || timeout <= 0) return;
-    slot.expiry = setTimeout(() => {
-      slot.expiry = undefined;
-      if (now() - slot.usedAt >= timeout) retire(state, slot);
-      else armIdle(state, slot);
-    }, Math.max(1, timeout - (now() - slot.usedAt)));
-    slot.expiry.unref?.();
+    if (slot.display >= capacity() + 2) retire(state, slot);
   }
   function lease(state: ContainerState, slot: Slot, request: Pick<Request, "kind">): IndependentScreenLease {
     const token = Symbol();
     const target = slot.target!;
     slot.leases.set(token, request.kind);
     slot.usedAt = now();
-    armIdle(state, slot);
+    retireOverCapacity(state, slot);
     return {
       target: Object.freeze({ ...target }),
       live: () => !state.closed && slot.target === target && slot.ready && slot.leases.has(token),
-      release() { if (slot.leases.delete(token)) { slot.usedAt = now(); armIdle(state, slot); drain(state); } },
-      touch() { if (!state.closed && slot.target === target && slot.leases.has(token)) { slot.usedAt = now(); armIdle(state, slot); } },
+      release() { if (slot.leases.delete(token)) { slot.usedAt = now(); retireOverCapacity(state, slot); drain(state); } },
+      touch() { if (!state.closed && slot.target === target && slot.leases.has(token)) { slot.usedAt = now(); retireOverCapacity(state, slot); } },
     };
   }
   function prepare(state: ContainerState, slot: Slot, botId: string) {
-    clearIdle(slot);
     const previous = slot.cleanup ?? slot.target;
     const target = independentScreenTarget(botId, slot.display);
     slot.target = target;
@@ -197,7 +183,7 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     void operation.catch(error => failBot(state, botId, error)).finally(() => {
       if (slot.pending === operation) slot.pending = undefined;
       if (slot.ready && slot.target === target && !slot.leases.size && !state.queue.some(request => request.botId === botId)) retire(state, slot);
-      else armIdle(state, slot);
+      else retireOverCapacity(state, slot);
       drain(state);
     });
   }
@@ -237,7 +223,6 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     const closing = Promise.resolve().then(async () => {
       for (const request of state.queue.slice()) finish(state, request, failure("Shared computer closed", 503));
       for (const slot of state.slots) {
-        clearIdle(slot);
         slot.ready = false;
         slot.leases.clear();
         if (slot.target) hooks.revoke(state.container, slot.target);
@@ -313,7 +298,7 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     },
     configure() {
       capacity();
-      for (const state of containers.values()) { for (const slot of state.slots) armIdle(state, slot); drain(state); }
+      for (const state of containers.values()) { for (const slot of state.slots) retireOverCapacity(state, slot); drain(state); }
     },
     async withIdleScreen(container: ScreenContainer, target: IndependentScreenTarget, operation: (stillIdle: () => boolean) => Promise<void>): Promise<boolean> {
       independentScreenExecArgs(container.containerId, "ensure", target);
@@ -325,9 +310,8 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
       let performed = false;
       const pending = Promise.resolve().then(async () => { if (stillIdle()) { performed = true; await operation(stillIdle); } });
       slot.pending = pending;
-      clearIdle(slot);
       try { await pending; return performed; }
-      finally { if (slot.pending === pending) slot.pending = undefined; armIdle(state, slot); drain(state); }
+      finally { if (slot.pending === pending) slot.pending = undefined; retireOverCapacity(state, slot); drain(state); }
     },
     async closeScreen(container: ScreenContainer, target: IndependentScreenTarget): Promise<boolean> {
       independentScreenExecArgs(container.containerId, "stop", target);

@@ -1,4 +1,4 @@
-// Privileged capabilities (camera, geolocation, USB, HID, serial, MIDI, unguarded screen capture) stay off,
+// Privileged capabilities (camera, geolocation, USB, HID, serial, MIDI, screen capture) stay off,
 // and the allow-list applies only to the verified renderer origin.
 
 const ALLOWED_APP_PERMISSIONS = new Set([
@@ -19,23 +19,15 @@ function webOrigin(value) {
   }
 }
 
-/**
- * @param {string} permission
- * @param {string} requestingUrlOrOrigin
- * @param {string} rendererOrigin
- * @param {{ mediaTypes?: string[], mediaType?: string }} [details]
- * @returns {boolean}
- */
 export function appPermissionAllowed(permission, requestingUrlOrOrigin, rendererOrigin, details = {}) {
   const requesting = webOrigin(requestingUrlOrOrigin);
   const allowed = webOrigin(rendererOrigin);
   if (!requesting || !allowed || requesting !== allowed) return false;
 
-  // Electron 43 routes getDisplayMedia through "media" with mediaTypes: [] before selecting display media.
   if (permission === "media") {
     if (details?.mediaType !== undefined && details.mediaType !== "audio") return false;
     if (details?.mediaTypes !== undefined) {
-      return Array.isArray(details.mediaTypes) && details.mediaTypes.every((type) => type === "audio");
+      return Array.isArray(details.mediaTypes) && details.mediaTypes.length > 0 && details.mediaTypes.every((type) => type === "audio");
     }
     return details?.mediaType === "audio";
   }
@@ -44,7 +36,7 @@ export function appPermissionAllowed(permission, requestingUrlOrOrigin, renderer
 }
 
 function mainFrameMicrophoneAllowed(permission, requestingUrlOrOrigin, trustedOrigin, details) {
-  if (permission !== "media" || details?.isMainFrame !== true || details.mediaTypes?.length === 0) return false;
+  if (permission !== "media" || details?.isMainFrame !== true) return false;
   return appPermissionAllowed("media", requestingUrlOrOrigin, trustedOrigin ?? null, details);
 }
 
@@ -66,11 +58,6 @@ export function remoteClipboardWriteAllowed(permission, requestingUrlOrOrigin, a
   return Boolean(requesting && active && requesting === active);
 }
 
-/**
- * @param {{ rendererOrigin: () => string, mainContents: () => unknown,
- *   activeRemoteOrigin?: () => string | null,
- *   activeRemoteMicrophone?: () => boolean, askRemoteMicrophone?: (origin: string) => Promise<unknown> | null }} context
- */
 export function appPermissionHandlers({ rendererOrigin, mainContents, activeRemoteOrigin = () => null,
   activeRemoteMicrophone = () => false, askRemoteMicrophone = () => null }) {
   const remotePageMayNotifyOrFullscreen = (origin, contents, permission, requesting, details) => {

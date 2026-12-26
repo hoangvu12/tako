@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
@@ -59,17 +59,14 @@ export function publish(folder: string, body: string | Uint8Array, extension: "t
   const id = randomUUID();
   const temp = join(dir, `.${id}.tmp`);
   const path = join(dir, `${id}.${extension}`);
-  const fd = openSync(temp, "wx", 0o600);
   try {
-    writeFileSync(fd, body);
-    closeSync(fd);
+    writeFileSync(temp, body, { flag: "wx", mode: 0o600 });
     renameSync(temp, path);
     if (existsSync(deleted)) {
       unlinkSync(path);
       throw new Error("The chat was deleted.");
     }
   } catch (error) {
-    try { closeSync(fd); } catch {}
     try { unlinkSync(temp); } catch {}
     throw error;
   }
@@ -78,7 +75,6 @@ export function publish(folder: string, body: string | Uint8Array, extension: "t
 
 export interface SaveOptions {
   pathOnly?: boolean;
-  sourceCut?: string;
   redact?: (text: string) => string;
   maxInlineBytes?: number;
 }
@@ -90,19 +86,16 @@ export function saveOutputIn(folder: () => string, text: string, options: SaveOp
   const redact = options.redact ?? redactSecretsInText;
   const [spill, preview] = [Math.min(SPILL_BYTES, options.maxInlineBytes ?? SPILL_BYTES), Math.min(PREVIEW_BYTES, options.maxInlineBytes ?? PREVIEW_BYTES)];
   if (!options.pathOnly && Buffer.byteLength(text) <= spill) {
-    return { text: options.sourceCut ? `${text}\n[Before Tako saw it, ${options.sourceCut}]` : text };
+    return { text };
   }
   const whole = readable(redact(text));
   const cut = Buffer.byteLength(whole) > FILE_MAX_BYTES;
   const body = cut ? `${utf8Prefix(whole, FILE_MAX_BYTES)}\n[Output cut here: it passed ${formatted(FILE_MAX_BYTES)} bytes.]\n` : whole;
-  const notes = [
-    ...(options.sourceCut ? [`Before Tako saw it, ${options.sourceCut}`] : []),
-    ...(cut ? [`The output passed ${formatted(FILE_MAX_BYTES)} bytes, so the file stops there.`] : []),
-  ].join(" ");
+  const notes = cut ? `The output passed ${formatted(FILE_MAX_BYTES)} bytes, so the file stops there.` : "";
   const shown = Buffer.byteLength(body) <= spill ? body : utf8Prefix(body, preview);
   try {
     const path = publish(folder(), body);
-    const saved = { path, bytes: Buffer.byteLength(body), lines: lineCount(body), truncated: cut || Boolean(options.sourceCut) };
+    const saved = { path, bytes: Buffer.byteLength(body), lines: lineCount(body), truncated: cut };
     const where = `${path} (${formatted(saved.bytes)} bytes, ${formatted(saved.lines)} lines)`;
     if (options.pathOnly) {
       return { saved, text: `[Output written to ${where}. Read parts of it with ${READ_FILE_TOOL}, or pass the whole file to another tool as the argument value "$file:${path}".${notes ? ` ${notes}` : ""}]` };

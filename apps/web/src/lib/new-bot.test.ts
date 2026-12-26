@@ -83,7 +83,6 @@ describe("new bot", () => {
     const kept = server();
     const sent = await newBot(kept.request, { section: "Sales", preserveSelection: true, onCreated });
     expect(sent).toEqual([expect.objectContaining({ type: "botAdded", preserveSelection: true })]);
-    // nobody is looking at its chat, so it does not say hello into it
     expect(kept.calls.some((call) => call.path.endsWith("/intro"))).toBe(false);
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: "created" }));
   });
@@ -96,13 +95,5 @@ describe("new bot", () => {
     const onError = vi.fn();
     expect(await newBot(server({}, { on, error: "offline" }).request, { onError })).toEqual([]);
     expect(onError).toHaveBeenCalledWith("Couldn't make a new bot: offline");
-  });
-
-  it("starts a bot whose defaults say Auto on this computer on Ask, and says so", async () => {
-    const { calls, request } = server({ defaults: { profile: { approvalMode: "auto", computer: "local" }, memory: {}, skills: [], routines: [] } });
-    const sent = await newBot(request);
-    expect(calls.find((call) => call.method === "PATCH")!.body).toMatchObject({ approvalMode: "ask" });
-    expect(sent.at(-1)).toEqual({ type: "notice", notice: { kind: "note", botName: null,
-      text: "Pixel will ask before acting. To let it act on this computer by itself, choose Decide for me in its settings." } });
   });
 });

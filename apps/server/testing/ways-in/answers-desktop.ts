@@ -28,7 +28,7 @@ export const DESKTOP_ANSWERS = answers(
   [action("bot.set-approval-mode"), ["approvals.setMode"]],
   [action("engine.install"), ["openInstallTerminal"]],
   [tool("app_settings"), ["applySkin", "desktopLanguage.set"]],
-  [tool("run_command"), ["saveFile", "revealInFolder", "openHtmlInBrowser"]],
+  [tool("run_command"), ["revealInFolder", "openHtmlInBrowser"]],
   [person({ place: "texting" }, "the code has to be scanned with the phone"), ["companion.pairing"]],
   [person({ place: "voice" }, "a key the person types"), ["voiceInput.keys.set"]],
   [person({ place: "copy-vault" }, "it hands over every login in the Vault"), ["vaultCopy.run"]],
@@ -46,10 +46,7 @@ export const DESKTOP_ANSWERS = answers(
   [person({ spot: "server-not-answering" }, "no bot answers while the server is away"), ["reconnect.open", "reconnect.remove", "reconnect.retry"]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(`
     desktopViewer.close
-    desktopViewer.open
-    desktopWorkspace.close
-    desktopWorkspace.open
-    desktopWorkspace.setInteractive`)],
+    desktopViewer.open`)],
   [no("reads or listens; it changes nothing"), each(`
     ambient.prefs
     ambient.wanted
@@ -57,9 +54,7 @@ export const DESKTOP_ANSWERS = answers(
     appUpdate.state
     companion.refreshTailscale
     companion.state
-    computerSharing.state
     desktopLanguage.choice
-    desktopNotices.state
     desktopNotifications.asks
     desktopProfile.loginName
     desktopProfile.systemName
@@ -71,8 +66,6 @@ export const DESKTOP_ANSWERS = answers(
     openAtLogin.state
     permStatus
     point.shortcut
-    rail.drawsFrame
-    rail.state
     reconnect.state
     routines.wakeState
     spellingKnows
@@ -92,11 +85,9 @@ export const DESKTOP_ANSWERS = answers(
     appUpdate.seen
     callActive
     desktopBots.busy
-    desktopNotices.seen
     desktopNotifications.presence
     desktopNotifications.show
     desktopNotifications.withdraw
-    desktopWorkspace.layout
     holdKeys
     ownerResync
     setUnreadCount
@@ -110,26 +101,13 @@ export const DESKTOP_ANSWERS = answers(
     copyText
     focusWindow
     openExternal
+    rail.expand
     windowControls.close
     windowControls.minimize
-    windowControls.resizeWidthBy
     windowControls.toggleMaximize
     workspaces.menu`)],
   [no("a system window that asks the person something for another button, which has its own answer"), ["confirm", "pickFolder", "requireUserPresence"]],
   [no("the window a sign-in opens; the sign-in has its own Action"), ["authRelay.close", "authRelay.done", "authRelay.next", "authRelay.open"]],
-  [no("kept so that a page from an older version doesn't break; it does nothing"), each(`
-    androidDevice.frame
-    androidDevice.input
-    androidDevice.status
-    computerSharing.activity
-    computerSharing.chooseFolder
-    computerSharing.revoke
-    computerSharing.save
-    desktopNotices.shown
-    rail.expand
-    rail.setHidden
-    workspaces.line
-    workspaces.makeHome`)],
 );
 
 export const SHELL_ANSWERS = answers(
@@ -174,7 +152,6 @@ export const SHELL_ANSWERS = answers(
     menu.mjs: about
     menu.mjs: close
     menu.mjs: editMenu
-    menu.mjs: fileMenu
     menu.mjs: forceReload
     menu.mjs: hide
     menu.mjs: hideOthers
@@ -250,8 +227,11 @@ export const LIVE_ANSWERS = answers(
   [person({ spot: "device-screens" }, "only the person may watch or control another device's screen"), each(`
     RTCPeerConnection opened in apps/desktop/screens/capture.js
     RTCPeerConnection opened in apps/web/src/components/device-screen/screen-stream.ts`)],
-  [person({ spot: "call-button" }, "a call needs the person's microphone"), ["RTCPeerConnection opened in apps/web/src/lib/live-call-media.ts"]],
-  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs"]],
+  [person({ spot: "call-button" }, "a call and dictation need the person's microphone"), each(`
+    RTCPeerConnection opened in apps/web/src/lib/call/direct.ts
+    WebSocket opened in apps/web/src/lib/call/call-socket.ts
+    WebSocket taken in apps/server/voice/page-socket.ts`)],
+  [person({ spot: "message-box" }, "dictation needs the person's voice"), ["WebSocket opened in apps/desktop/voice-input-main.mjs", "WebSocket opened in apps/web/src/lib/dictation/link.ts"]],
   [no("a shorter road for the browser and desktop pictures above, not a way in of its own"), each(`
     WebSocket taken in apps/server/routes/upgrades.ts`)],
   [no("a bot's own programs reaching their browser or the network, never a person"), each(`

@@ -1,4 +1,3 @@
-// The bots' browser engine, agent-browser. Fail closed with a reason a person can act on, never a silently browserless bot.
 import { execFile, spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -38,7 +37,6 @@ export function browserRestoreKey(session: string): string {
 
 const PROFILES_DIR = "agent-browser-profiles";
 
-/** Where every saved session's Chrome profile lives. */
 export function browserProfilesRoot(dataDir = DATA_DIR): string {
   return join(dataDir, PROFILES_DIR);
 }
@@ -147,18 +145,17 @@ async function closeOnce(binaryPath: string, env: NodeJS.ProcessEnv, session: st
   const deadline = Date.now() + timeoutMs;
   // `close` to a stopped session starts a daemon only to stop it again and leaves its .config file behind.
   const running = await runningBrowserSessions(binaryPath, closeEnv, deadline);
-  if (!running) return false;
-  if (!running.includes(session)) return true;
+  if (running && !running.includes(session)) return true;
   const pidFile = browserDaemonFile(env, ".pid");
   const daemonPid = () => { try { return readFileSync(pidFile, "utf8").trim(); } catch { return null; } };
   const closing = daemonPid();
   // Read first: once the daemon exits, its Chrome is re-parented and can no longer be found under it.
   const tree = closing === null ? null : await browserProcessTree(binaryPath, Number(closing), session).catch(() => null);
-  if ((await runBrowserCommand(binaryPath, closeEnv, ["close"], deadline)).ok) {
+  if (running && (await runBrowserCommand(binaryPath, closeEnv, ["close"], deadline)).ok) {
     // Native close answers before the daemon exits, and Chrome's helper processes can outlive the answer.
     while (Date.now() < deadline) {
       const sessions = await runningBrowserSessions(binaryPath, closeEnv, deadline);
-      if (!sessions) return false;
+      if (!sessions) break;
       const listed = sessions.includes(session) && daemonPid() === closing;
       if (!listed && !(tree && await browserProcessesRunning(tree))) return true;
       await new Promise((resolve) => setTimeout(resolve, Math.min(25, Math.max(1, deadline - Date.now()))));
@@ -176,7 +173,6 @@ export async function startBrowserSession(binaryPath: string, env: NodeJS.Proces
   return (await runBrowserCommand(binaryPath, env, ["open", "--json", "--no-webmcp"], Date.now() + timeoutMs)).ok;
 }
 
-/** The command's `data`, or null when the daemon is not running; never launches a stopped session. */
 export async function inRunningBrowser(binaryPath: string, env: NodeJS.ProcessEnv, args: string[], timeoutMs = 15_000): Promise<Record<string, unknown> | null> {
   const session = env.AGENT_BROWSER_SESSION;
   if (!session || !/^[A-Za-z0-9_.-]{1,96}$/.test(session)) return null;
@@ -286,7 +282,6 @@ export async function prepareBrowserSessionState(
 }
 
 export type BrowserEngineStatus =
-  /** `managed`: the engine Tako installed (bundled or pinned), not one named by TAKO_AGENT_BROWSER_PATH or found on PATH. */
   | { kind: "ready"; binaryPath: string; version: string; managed: boolean; warning?: string }
   | { kind: "unavailable"; reason: string; installable: boolean };
 
@@ -299,7 +294,6 @@ const runVersion: AgentBrowserVersionRunner = (binaryPath) => new Promise((resol
   });
 });
 
-/** Status is read on request paths, so it never spawns or waits: it starts a probe and answers from the cache. */
 const probedVersions = new Map<string, { mtimeMs: number; version?: string | null }>();
 const warnedBrowserVersions = new Set<string>();
 
@@ -313,7 +307,6 @@ function warnVersionOnce(binaryPath: string, version: string, warning: string | 
   console.warn(`browser engine: ${warning} at ${binaryPath}. A different build can stall browser tools; install ${AGENT_BROWSER_VERSION}.`);
 }
 
-/** A string once read, null if unreadable, undefined while the first probe for this mtime runs; never blocks. */
 export function cachedAgentBrowserVersion(binaryPath: string, run: AgentBrowserVersionRunner = runVersion): string | null | undefined {
   let mtimeMs: number;
   try { mtimeMs = statSync(binaryPath).mtimeMs; }
@@ -369,8 +362,6 @@ interface BrowserLookupOptions {
   versionOf?: (binaryPath: string) => string | null | undefined;
 }
 
-/** The packaged app's browser: in Resources when the installer carries it, otherwise the verified part the app
- * downloads on its first open (apps/server/app-parts.ts). */
 function packagedBrowser(options: BrowserLookupOptions) {
   const env = options.env ?? process.env;
   const resources = env.TAKO_RESOURCES_PATH;
@@ -386,22 +377,37 @@ function packagedBrowser(options: BrowserLookupOptions) {
   }
 }
 
-/** The packaged app's browser is still on its way: a turn waits for it, nothing falls back to another engine. */
+/** The Linux packages carry agent-browser on its own; the browser it drives is an installed one. */
+function packagedHelper(options: BrowserLookupOptions): string | null {
+  const resources = (options.env ?? process.env).TAKO_RESOURCES_PATH;
+  if (!resources) return null;
+  const helper = join(resolve(resources), executableName(options.platform ?? process.platform));
+  return (options.exists ?? existsSync)(helper) ? helper : null;
+}
+
+const hosts = new WeakMap<NodeJS.ProcessEnv, ChromeHost>();
+
+function browserAlreadyHere(env: NodeJS.ProcessEnv): boolean {
+  const host = hosts.get(env) ?? chromeHost({ dataDir: DATA_DIR, env });
+  hosts.set(env, host);
+  return resolveChromePlan(host, { managed: true }).kind === "chrome";
+}
+
 export function browserPartPending(env: NodeJS.ProcessEnv = process.env): boolean {
   if (!env.TAKO_RESOURCES_PATH || env.TAKO_AGENT_BROWSER_PATH?.trim()) return false;
   if (existsSync(join(resolve(env.TAKO_RESOURCES_PATH), "browser-engine"))) return false;
   const part = declaredPart("browser", env);
-  return Boolean(part && !part.installed);
+  return Boolean(part && !part.installed) && !browserAlreadyHere(env);
 }
 
 function completePackage(bundle: NonNullable<ReturnType<typeof packagedBrowser>>, exists: (p: string) => boolean) {
   return [bundle.manifest, bundle.engine, bundle.chrome, bundle.licenses].every(exists);
 }
 
-export function browserForOwnPages(dataDir: string): string | null {
+export function browserForOwnPages(host: ChromeHost): string | null {
   const bundle = packagedBrowser({});
   if (bundle && completePackage(bundle, existsSync)) return bundle.chrome;
-  const host = chromeHost({ dataDir }), plan = resolveChromePlan(host, { managed: true });
+  const plan = resolveChromePlan(host, { managed: true });
   return plan.kind === "chrome" ? plan.chrome.path : anyChrome(host);
 }
 
@@ -414,6 +420,8 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
   const bundle = packagedBrowser(options);
   if (bundle && exists(bundle.directory)) return completePackage(bundle, exists) ? bundle.engine : null;
   if (browserPartPending(env)) return null;
+  const helper = packagedHelper(options);
+  if (helper) return helper;
   const pinned = pinnedBinaryPath(options.dataDir, platform);
   if (exists(pinned)) return pinned;
   if (options.managedOnly) return null;
@@ -447,7 +455,6 @@ export async function installAgentBrowserBinary(options: {
     if (!response.ok) throw new Error(`the agent-browser download failed (HTTP ${response.status})`);
     const declared = Number(response.headers.get("content-length") ?? NaN);
     if (Number.isFinite(declared) && declared !== asset.bytes) throw new Error("the agent-browser download did not match its pinned size; nothing was installed");
-    // Stream, never buffer: a body past the pinned size is cut off mid-flight.
     const chunks: Uint8Array[] = [];
     let received = 0;
     if (response.body) {
@@ -492,18 +499,29 @@ type EnsureChromeOptions = {
   host?: ChromeHost;
 };
 
-/** `agent-browser install` fetches Chrome for Testing when no Chrome, Chromium or Brave is found; `--with-deps` adds Linux
- * libraries and needs a package manager and privileges. */
+/** `agent-browser install` 0.45.1 downloads Chrome for Testing even beside an installed Chrome, so it runs only when no
+ * browser here can be used; `--with-deps` adds Linux libraries and needs a package manager and privileges. */
 export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = {}): Promise<void> {
   const bundle = packagedBrowser(options);
   if (!options.withDeps && bundle && resolve(binaryPath) === bundle.engine && completePackage(bundle, existsSync)) {
     options.log?.("agent-browser: the bundled browser is ready; no download needed");
     return Promise.resolve();
   }
-  if ((options.platform ?? process.platform) === "linux" && (options.arch ?? process.arch) === "arm64") return ensureLinuxArmChrome(binaryPath, options);
+  const platform = options.platform ?? process.platform;
+  const env = options.env ?? process.env;
+  if (platform === "linux" && (options.arch ?? process.arch) === "arm64") return ensureLinuxArmChrome(binaryPath, options);
+  if (!options.withDeps) {
+    const dataDir = options.dataDir ?? DATA_DIR;
+    const host = options.host ?? chromeHost({ dataDir, env, platform, arch: options.arch });
+    const plan = resolveChromePlan(host, { managed: resolve(binaryPath) === pinnedBinaryPath(dataDir, platform) });
+    if (plan.kind === "chrome") {
+      options.log?.(`agent-browser: it starts the browser already on this computer, ${plan.chrome.path}`);
+      return Promise.resolve();
+    }
+  }
   const args = ["install", ...(options.withDeps ? ["--with-deps"] : [])];
   return new Promise((done, fail) => {
-    const child = spawnBotWork(() => spawn(binaryPath, args, { env: options.env ?? process.env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }));
+    const child = spawnBotWork(() => spawn(binaryPath, args, { env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true }));
     let output = "";
     const record = (chunk: Buffer) => {
       output += String(chunk);
@@ -536,7 +554,6 @@ export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = 
   });
 }
 
-/** On Linux ARM64 Tako installs the libraries and its pinned Chrome for Testing itself, where the launcher looks. */
 async function ensureLinuxArmChrome(binaryPath: string, options: EnsureChromeOptions): Promise<void> {
   const log = options.log ?? (() => {});
   const dataDir = options.dataDir ?? DATA_DIR;
@@ -551,7 +568,6 @@ async function ensureLinuxArmChrome(binaryPath: string, options: EnsureChromeOpt
   }
   let executable: string;
   if (plan.kind === "download") {
-    // before 187 MB arrive, not after
     if (!(options.libraries?.has ?? ((command: string) => commandOnPath(command, env)))("unzip")) throw new Error("unzip is not installed on this computer, and the Chrome download needs it to unpack");
     log(`downloading Chrome for Testing ${plan.pin.version} for Linux ARM64 (${Math.round(plan.pin.bytes / 1_048_576)} MB, digest pinned)`);
     let shown = 0;
@@ -568,7 +584,6 @@ async function ensureLinuxArmChrome(binaryPath: string, options: EnsureChromeOpt
   log(`Chrome is ready: ${executable}`);
 }
 
-/** agent-browser's key for saved session state at rest; made once, mode 0600. */
 export function browserEngineEncryptionKey(dataDir = DATA_DIR): string {
   const file = join(dataDir, KEY_FILE);
   try {
@@ -587,7 +602,7 @@ export function browserEngineStatus(options: BrowserLookupOptions = {}): Browser
   const bundle = packagedBrowser(options);
   if (binaryPath) {
     const platform = options.platform ?? process.platform;
-    const managed = binaryPath === bundle?.engine || binaryPath === pinnedBinaryPath(options.dataDir, platform);
+    const managed = binaryPath === bundle?.engine || binaryPath === packagedHelper(options) || binaryPath === pinnedBinaryPath(options.dataDir, platform);
     if (managed) return { kind: "ready", binaryPath, version: AGENT_BROWSER_VERSION, managed };
     const actual = options.versionOf ? options.versionOf(binaryPath) : cachedAgentBrowserVersion(binaryPath);
     if (actual === undefined) return { kind: "ready", binaryPath, version: "unknown", managed };
@@ -623,7 +638,6 @@ function agentBrowserEgressEnv(env: Record<string, string>, port: number, platfo
   };
 }
 
-/** One isolated, auto-restored session per profile (or bot), page-provided WebMCP tools off, core tools only. */
 export function agentBrowserIntegration(input: {
   binaryPath: string;
   session: string;
@@ -636,9 +650,7 @@ export function agentBrowserIntegration(input: {
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
   arch?: string;
-  /** A browser that already runs: a computer's own, or the one the person has open. */
   attach?: { cdpUrl: string };
-  /** The Chrome Tako prepared for the engine to start (apps/server/browser/chrome/launcher.ts); unused when attaching. */
   launcher?: Record<string, string>;
   dataDir?: string;
 }): { command: string; args: string[]; env: Record<string, string> } {
@@ -710,7 +722,6 @@ export function setBrowserViewport(binaryPath: string, env: NodeJS.ProcessEnv, s
   });
 }
 
-/** Tagged with the data dir, so a daemon a crash left behind is still recognisably this data dir's. */
 function temporaryBrowserPrefix(dataDir: string): string {
   return `guest-${createHash("sha256").update(resolve(dataDir)).digest("hex").slice(0, 8)}-`;
 }
@@ -719,14 +730,12 @@ export function isTemporaryBrowserSession(session: string, dataDir = DATA_DIR): 
   return session.startsWith(temporaryBrowserPrefix(dataDir));
 }
 
-/** Session ids are file-system and shell safe: a bot id or a profile partition. */
 export function browserSessionId(botId: string, partitionId: string, dataDir = DATA_DIR): string {
   if (partitionId === "guest") return `${temporaryBrowserPrefix(dataDir)}${randomBytes(8).toString("hex")}`;
   const raw = partitionId || `bot-${botId}`;
   return raw.replace(/[^A-Za-z0-9_.-]/gu, "_").slice(0, 96);
 }
 
-/** `chrome` names the browser the engine starts, e.g. "Google Chrome 153 (installed)". */
 export function describeBrowserEngine(status: BrowserEngineStatus, chrome?: string): string {
   return status.kind === "ready"
     ? `browser engine: agent-browser ${status.version} at ${status.binaryPath}${status.warning ? ` (${status.warning})` : ""}${chrome ? `; browser: ${chrome}` : ""}`
@@ -740,8 +749,6 @@ export function noteBrowserEngineUnavailable(status: Extract<BrowserEngineStatus
   console.warn(`${describeBrowserEngine(status)}; bots get no browser tools until it is installed`);
 }
 
-/** Why a turn that wanted the built-in browser has none: its install is under way, or none is coming (a sealed or
- * throwaway workspace, auto-install turned off, a failed install waiting out its retry, a broken bundle). */
 export type BrowserMissing = "setting-up" | "unavailable";
 
 export const BROWSER_SETTING_UP_PROMPT =
@@ -750,7 +757,6 @@ export const BROWSER_SETTING_UP_PROMPT =
 const BROWSER_UNAVAILABLE_PROMPT =
   " Your built-in browser is not available here this turn: read pages with web search and page fetching, and for a step that needs a site itself, say so in one plain line and do the rest.";
 
-/** Null when the engine is there and only the profile's browser could not be offered. */
 export function browserMissingWhy(status: { kind: string }, install: { pending: boolean; installing: boolean }): BrowserMissing | null {
   if (status.kind !== "unavailable") return null;
   return install.pending || install.installing ? "setting-up" : "unavailable";
@@ -760,7 +766,6 @@ export function browserMissingPrompt(why: BrowserMissing): string {
   return why === "setting-up" ? BROWSER_SETTING_UP_PROMPT : BROWSER_UNAVAILABLE_PROMPT;
 }
 
-/** What the bot says when the person asks which browser it uses: never a guess, and never "I don't have one". */
 export function whichBrowserLine(described: string): string {
   const name = /^(Google Chrome|Chrome for Testing|Chromium|Microsoft Edge|Brave)/.exec(described)?.[1] ?? "Chrome";
   return ` Which browser: yours is ${name}, a copy Tako runs for you in the background with its own profile, apart from the person's own browser windows; when they ask which browser you use, say that plainly, with where they can watch it.`;

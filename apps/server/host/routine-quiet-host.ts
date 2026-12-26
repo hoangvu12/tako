@@ -1,6 +1,3 @@
-// The server's side of quiet routines and the weekly allowance, wired once from index.ts: the allowance and its holds,
-// probe checks beside the proactive ones, each routine's 3x self-cap, the waking hours new routines are shaped to, and
-// how early a Cloud home may run an "around this time" routine.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -12,17 +9,15 @@ import { createRoutineEvents, withEvents, type RoutineEventsDeps } from "../rout
 import { createRoutineProbes, withProbes } from "../routine-probe.ts";
 import { saveScriptOutput } from "../routine-save.ts";
 import { runCheckScript, scriptRunOptions } from "../routine-script.ts";
+import type { RunHold } from "../routine-outcomes.ts";
 import { useFreeReruns } from "../routine-quiet.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
 import { createRoutineSelfCap } from "../routine-self-cap.ts";
-import { shapeNewRoutine, useWakingWindow } from "../routine-shape.ts";
 import type { Routine, RoutineChecks, RoutineManager, RoutineRun } from "../routines.ts";
 import type { PreparedEvent } from "../routine-event-request.ts";
 import type { Spend } from "../spend.ts";
 import { fetchPublicPage } from "../wait-probes.ts";
-import { createWakingHours } from "../waking-hours.ts";
 import { translatedLine, type AppLine } from "./app-line.ts";
-import { outsideQuiet, type QuietHours } from "./proactive-prefs.ts";
 
 const FREE_FILE = "free-reruns.json";
 const SKIPPED_FILE = "limit-skips.json";
@@ -132,14 +127,10 @@ export function createRoutineHost(deps: RoutineHostDeps) {
     },
   });
 
-  const wakingHours = createWakingHours({ dataDir: deps.dataDir });
-  let quietHours: () => QuietHours | null = () => null;
-  useWakingWindow(() => outsideQuiet(wakingHours.window(), quietHours()));
 
   return {
     allowance,
     selfCap,
-    wakingHours,
     checks: (inner: RoutineChecks | undefined): RoutineChecks => withEvents(withProbes(inner, probes), events, deps.appEvents.wayOf),
     events,
     recheckPushedRoutines(): void {
@@ -161,9 +152,6 @@ export function createRoutineHost(deps: RoutineHostDeps) {
       const routine = list().find((one) => one.id === routineId);
       if (routine?.probe?.code) probes.keepBaseline({ ...routine, probe: appsProbe(routine.probe.code) }, output);
     },
-    shape: <T>(input: T): T => shapeNewRoutine(input as never) as T,
-    /** The person's quiet hours, which the waking hours new routines are shaped to leave out. */
-    useQuietHours(read: () => QuietHours | null): void { quietHours = read; },
     /** Runs a rolled-back version failed (apps/server/update-state.ts `takeFreeReruns()`): each of their routines runs
      * again once, never held by or charged to the allowance, and its strip says so. A run already re-run, or whose
      * routine is gone, is skipped. Returns the new runs' ids. */
@@ -183,10 +171,10 @@ export function createRoutineHost(deps: RoutineHostDeps) {
       return started;
     },
     /** Why a run may not start for the allowance, or null: a free re-run always may. */
-    allowanceHeld(run: Pick<RoutineRun, "id">, language: string | undefined): string | null {
+    allowanceHeld(run: Pick<RoutineRun, "id">, language: string | undefined): RunHold | null {
       const held = isFree(run.id) ? null : allowance.held(language);
       if (held && !isSkipped(run.id)) { skipped = [...skipped, run.id].slice(-FREE_KEPT); saveIds(join(deps.dataDir, SKIPPED_FILE), skipped); }
-      return held;
+      return held ? { error: held, weeklyLimit: true } : null;
     },
     /** A run the weekly limit skipped: it posts no card, raises no alert and counts as seen. */
     limitSkipped: isSkipped,

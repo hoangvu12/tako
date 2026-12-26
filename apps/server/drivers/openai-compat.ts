@@ -1,5 +1,3 @@
-// Transcript-replay driver for OpenRouter, Groq, Together, llama.cpp, and
-// other endpoints that speak the OpenAI chat-completions contract.
 import { isIP } from "node:net";
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { isLoopback } from "../provider-key-check.ts";
@@ -43,7 +41,7 @@ export function onThisNetwork(url: string): boolean {
   return /^fd[0-9a-f]{2}:/i.test(host);
 }
 
-const VISION_NAME = /vision|(?:^|[^a-z])vl|llava|bakllava|pixtral|moondream|minicpm-v|gemma-?3|llama-?4|llama3\.2-vision|qwen.*vl|internvl|gpt-4o|gpt-4\.1|gpt-[5-9]|claude|gemini|grok-4|kimi-k2\.5|mistral-(?:small|medium)/i;
+const VISION_NAME = /vision|(?:^|[^a-z])vl|llava|bakllava|pixtral|moondream|minicpm-v|gemma-?[34]|llama-?4|llama3\.2-vision|qwen.*vl|internvl|gpt-4o|gpt-4\.1|gpt-[5-9]|claude|gemini|grok-4|kimi-k2\.5|mistral-(?:small|medium)/i;
 const TEXT_ONLY_NAME = /deepseek|gpt-oss|coder|codestral|-r1\b|reasoner|qwq|embed|whisper/i;
 
 /** Pictures go only to a model that can see them: a model on this machine or network by a vision name, since most local
@@ -65,12 +63,11 @@ const DEFAULT_MODELS: ModelCatalog = {
   default: "meta-llama/llama-3.3-70b-instruct",
   options: [
     { id: "meta-llama/llama-3.3-70b-instruct", label: "Llama 3.3 70B (OpenRouter)", custom: true },
-    { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B (Groq)", custom: true },
   ],
 };
 
 /** Groq's name for the same model; any other server's models are unknown until its /models answers. */
-const GROQ_MODELS: ModelCatalog = { default: "llama-3.3-70b-versatile", options: [DEFAULT_MODELS.options[1]!] };
+const GROQ_MODELS: ModelCatalog = { default: "llama-3.3-70b-versatile", options: [{ id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B (Groq)", custom: true }] };
 const NO_MODELS: ModelCatalog = { default: "", options: [] };
 const seedFor = (url: string): ModelCatalog => isOpenRouterOrigin(url) ? DEFAULT_MODELS : url.startsWith("https://api.groq.com/") ? GROQ_MODELS : NO_MODELS;
 
@@ -140,7 +137,6 @@ function decodeEffortLevels(value: unknown): Record<string, EffortLevel[]> | und
   return levels;
 }
 
-/** Declared levels win for their models; any other model gets what the address implies. */
 function compatEffort(declared: Record<string, EffortLevel[]> | undefined, implied: ModelEffort["forModel"] | undefined): ModelEffort | undefined {
   const own = Object.entries(declared ?? {}).filter(([, levels]) => levels.length);
   if (!own.length && !implied) return undefined;
@@ -288,12 +284,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
               signal: AbortSignal.timeout(8_000),
             });
             if (native.ok) {
-              let parsed: ReturnType<typeof lmStudioV1Catalog> = null;
-              try {
-                parsed = lmStudioV1Catalog(await native.json());
-              } catch {
-                parsed = null;
-              }
+              const parsed = lmStudioV1Catalog(await native.json());
               if (parsed?.ids.length) {
                 listed = [...parsed.ids];
                 const options = parsed.ids.map((id) => ({ id, label: id, custom: true as const }));
@@ -309,7 +300,6 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
               }
             }
           } catch {
-            // Native LM Studio catalog unavailable; try OpenAI-compatible /models below.
           }
         }
         const response = await fetch(`${config.url}/models`, {
@@ -399,7 +389,6 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
       apiKey,
       apiUrl: config.url,
       tools: config.tools,
-      computerUse: true,
       imageInput: (model) => imageInputs.get(model) ?? compatSeesImages(model, onThisNetwork(config.url)),
       models: () => catalog,
       refreshModels: fetchModels,

@@ -8,10 +8,8 @@ interface MainThreadCandidate {
   routineRunId?: string;
   background?: true;
   chatApp?: boolean;
-  /** Set on a thread a bot opened (start_thread, a teammate's hand-off): a job beside the person's chat, not their chat. */
   openedBy?: Partial<TaskOpenedBy>;
   parent?: unknown;
-  /** Set on a conversation the person started beside another one (/new): never main by being written in, only by their choice. */
   side?: boolean;
 }
 
@@ -23,20 +21,10 @@ export function oldestThread(tasks: readonly MainThreadCandidate[]): string | un
   )?.threadId;
 }
 
-export function wasOldestThread(tasks: readonly MainThreadCandidate[], threadId: string): boolean {
-  const saved = tasks.find((task) => task.threadId === threadId && !apartThread(task));
-  return saved !== undefined && !tasks.some((task) => !apartThread(task) && task.archivedAt === undefined && task.createdAt < saved.createdAt);
-}
-
 export function staysLastAsked<T extends Pick<MainThreadCandidate, "askedAt">>(tasks: readonly T[], task: T): boolean {
   return tasks.every((other) => other === task || (other.askedAt ?? -1) < (task.askedAt ?? -1));
 }
 
-/** The thread a bot opens to when threads are hidden: the one the person chose (while it is open), else the open thread
- * they last wrote in, else the selected one, else the oldest. A chat app's thread (Telegram, Discord) and a job a bot
- * opened are the last one written in, or the selected one, only when the bot has no open thread of the person's own:
- * writing in a job to steer it never hides the chat the person started from. The same holds for a side
- * conversation (/new): only "Set as main thread" moves main to it. */
 export function mainThread(tasks: readonly MainThreadCandidate[], selectedId?: string, chosenId?: string): string | undefined {
   const open = tasks.filter((task) => !apartThread(task) && task.archivedAt === undefined);
   if (chosenId && open.some((task) => task.threadId === chosenId)) return chosenId;

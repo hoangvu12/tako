@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -10,7 +10,6 @@ import { blockMap, blocksName } from "../apps/desktop/app-update-blocks.mjs";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SOURCE_REPO = "hoangvu12/tako";
 export const DOWNLOADS_REPO = "hoangvu12/tako";
-export const SERVER_IMAGE = "ghcr.io/hoangvu12/tako";
 
 export type AssetKind = "mac" | "windows" | "linux" | "android" | "cli" | "checksums" | "manifest" | "blocks";
 export interface Asset {
@@ -20,33 +19,32 @@ export interface Asset {
   label: string;
   /** a stable name the download page and /releases/latest/download/ links use */
   stable?: boolean;
-  public: boolean;
 }
 
 /** the full set, in the order the release notes list them */
 export function releaseAssets(version: string): Asset[] {
   const v = version;
   return [
-    { name: "Tako.dmg", kind: "mac", label: "Mac, Apple silicon", stable: true, public: true },
-    { name: "Tako-intel.dmg", kind: "mac", label: "Mac, Intel", stable: true, public: true },
-    { name: `Tako-${v}-arm64.dmg`, kind: "mac", label: "Mac, Apple silicon", public: false },
-    { name: `Tako-${v}-x64.dmg`, kind: "mac", label: "Mac, Intel", public: false },
-    { name: `Tako-${v}-arm64.zip`, kind: "mac", label: "Mac update, Apple silicon", public: true },
-    { name: `Tako-${v}-x64.zip`, kind: "mac", label: "Mac update, Intel", public: true },
-    { name: "Tako-setup.exe", kind: "windows", label: "Windows 10 and 11, installer", stable: true, public: true },
-    { name: `Tako-${v}-setup.exe`, kind: "windows", label: "Windows installer", public: false },
-    { name: "Tako-windows.zip", kind: "windows", label: "Windows, portable", stable: true, public: true },
-    { name: `Tako-${v}-win-x64.zip`, kind: "windows", label: "Windows, portable", public: false },
-    { name: "Tako-amd64.deb", kind: "linux", label: "Linux x64, Ubuntu and Debian", stable: true, public: true },
-    { name: "Tako.AppImage", kind: "linux", label: "Linux x64, other distros", stable: true, public: true },
-    { name: `Tako-${v}-amd64.deb`, kind: "linux", label: "Linux .deb", public: false },
-    { name: `Tako-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage", public: false },
-    { name: "Tako.apk", kind: "android", label: "Android phone", stable: true, public: true },
-    { name: "tako.tgz", kind: "cli", label: "Server and CLI (Node 24+, any OS)", stable: true, public: true },
-    { name: `tako-${v}.tgz`, kind: "cli", label: "Server and CLI", public: true },
-    ...updateFiles(v).map((name): Asset => ({ name: blocksName(name), kind: "blocks", label: "Block map for delta updates", public: true })),
-    { name: "SHA256SUMS", kind: "checksums", label: "Checksums", public: true },
-    { name: "latest.json", kind: "manifest", label: "Signed update manifest", public: true },
+    { name: "Tako.dmg", kind: "mac", label: "Mac, Apple silicon", stable: true },
+    { name: "Tako-intel.dmg", kind: "mac", label: "Mac, Intel", stable: true },
+    { name: `Tako-${v}-arm64.dmg`, kind: "mac", label: "Mac, Apple silicon" },
+    { name: `Tako-${v}-x64.dmg`, kind: "mac", label: "Mac, Intel" },
+    { name: `Tako-${v}-arm64.zip`, kind: "mac", label: "Mac update, Apple silicon" },
+    { name: `Tako-${v}-x64.zip`, kind: "mac", label: "Mac update, Intel" },
+    { name: "Tako-setup.exe", kind: "windows", label: "Windows 10 and 11, installer", stable: true },
+    { name: `Tako-${v}-setup.exe`, kind: "windows", label: "Windows installer" },
+    { name: "Tako-windows.zip", kind: "windows", label: "Windows, portable", stable: true },
+    { name: `Tako-${v}-win-x64.zip`, kind: "windows", label: "Windows, portable" },
+    { name: "Tako-amd64.deb", kind: "linux", label: "Linux x64, Ubuntu and Debian", stable: true },
+    { name: "Tako.AppImage", kind: "linux", label: "Linux x64, other distros", stable: true },
+    { name: `Tako-${v}-amd64.deb`, kind: "linux", label: "Linux .deb" },
+    { name: `Tako-${v}-x86_64.AppImage`, kind: "linux", label: "Linux AppImage" },
+    { name: "Tako.apk", kind: "android", label: "Android phone", stable: true },
+    { name: "tako.tgz", kind: "cli", label: "Server and CLI (Node 24+, any OS)", stable: true },
+    { name: `tako-${v}.tgz`, kind: "cli", label: "Server and CLI" },
+    ...updateFiles(v).map((name): Asset => ({ name: blocksName(name), kind: "blocks", label: "Block map for delta updates" })),
+    { name: "SHA256SUMS", kind: "checksums", label: "Checksums" },
+    { name: "latest.json", kind: "manifest", label: "Signed update manifest" },
   ];
 }
 
@@ -75,22 +73,20 @@ export const sha256File = (file: string) => createHash("sha256").update(readFile
 
 export interface Extras {
   cli?: { version: string; url: string; sha256: string };
-  docker: string;
 }
 /** the fields latest.json carries beside its signature (docs/releasing.md, "What latest.json says"): each sha256 is that
  * file's line in SHA256SUMS, whose own hash the signature vouches for */
 export function releaseExtras(dir: string, version: string): Extras {
   const url = (name: string) => `https://github.com/${DOWNLOADS_REPO}/releases/download/v${version}/${name}`;
-  const out: Extras = { docker: `${SERVER_IMAGE}:v${version}` };
+  const out: Extras = {};
   const cli = `tako-${version}.tgz`;
   if (existsSync(join(dir, cli))) out.cli = { version, url: url(cli), sha256: sha256File(join(dir, cli)) };
   return out;
 }
 
-/** packs the `tako` package (scripts/build-npm-package.mjs) into <dir>/tako-<version>.tgz and its stable copy */
-export function packCli(dir: string, version: string, run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] })): string {
-  // npm pack runs in release/npm, so a relative --pack-destination would land under it (release.yml passes "release")
-  dir = resolve(dir);
+export function packCli(folder: string, version: string): string {
+  const run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  const dir = resolve(folder);
   run(process.execPath, [join(ROOT, "scripts", "build-npm-package.mjs")], ROOT);
   const npmDir = join(ROOT, "release", "npm");
   const pkg = JSON.parse(readFileSync(join(npmDir, "package.json"), "utf8")) as { version: string };
@@ -99,7 +95,6 @@ export function packCli(dir: string, version: string, run = (cmd: string, args: 
   const packed = run("npm", ["pack", "--silent", "--pack-destination", dir], npmDir).trim().split("\n").pop()!;
   const name = `tako-${version}.tgz`;
   if (packed !== name) renameSync(join(dir, packed), join(dir, name));
-  copyFileSync(join(dir, name), join(dir, "tako.tgz"));
   return join(dir, name);
 }
 
@@ -109,16 +104,15 @@ function table(version: string, check: Check, sizes: Map<string, number>, log: (
     const size = sizes.get(a.name);
     log(`  ${ok ? "ok     " : "MISSING"} ${a.name.padEnd(42)} ${a.kind.padEnd(9)} ${size ? `${(size / 1048576).toFixed(1).padStart(7)} MB` : "".padStart(10)}  ${a.label}`);
   }
-  log(`  ${"docker".padEnd(7)} ${`${SERVER_IMAGE}:v${version}`.padEnd(42)} ${"server".padEnd(9)} ${"".padStart(10)}  Server image (release.yml on publish)`);
   for (const name of check.extra) log(`  extra   ${name}`);
 }
 
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    dir: { type: "string" }, "pack-cli": { type: "boolean" }, "dry-run": { type: "boolean" }, json: { type: "boolean" } } });
+    dir: { type: "string" }, "pack-cli": { type: "boolean" }, json: { type: "boolean" } } });
   const version = positionals[0];
   if (!version || !/^\d+\.\d+\.\d+$/.test(version) || !values.dir) {
-    console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--dry-run] [--json]");
+    console.error("usage: release-assets.ts <x.y.z> --dir DIR [--pack-cli] [--json]");
     process.exit(2);
   }
   const dir = values.dir, dryRun = values["dry-run"] === true, log = values.json ? (line: string) => console.error(line) : (line: string) => console.log(line);

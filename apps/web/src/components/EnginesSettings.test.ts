@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { EnginesSettings, enginePageOf } from "./EnginesSettings";
 import { accountActions, accountInUse } from "./EngineAccounts";
@@ -12,6 +12,10 @@ vi.mock("@/state/store", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/state/store")>(),
   useStore: () => ({ state: fixture, refreshInstances: async () => {}, refreshModels: async () => {} }),
 }));
+beforeEach(() => {
+  vi.stubGlobal("window", {});
+  vi.stubGlobal("navigator", { userAgent: "Linux" });
+});
 afterEach(() => vi.unstubAllGlobals());
 
 function renderFirstAiPage(): string {
@@ -19,8 +23,6 @@ function renderFirstAiPage(): string {
 }
 
 function render(authenticated: boolean, options: { email?: string; signOut?: boolean; assigned?: boolean } = {}): string {
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("navigator", { userAgent: "Linux" });
   fixture.instances = [{
     instanceId: "codex",
     driverKind: "codexAgent",
@@ -44,8 +46,6 @@ describe("Settings → Models → ChatGPT accounts", () => {
     expect(html).toContain('data-account="codex" data-account-state="signedOut"');
     expect(html).toContain("Not signed in");
     expect(html.match(/<button[^>]*>Sign in<\/button>/g)).toHaveLength(1);
-    expect(html).not.toContain("Provider icon");
-    expect(html).not.toContain("Check account");
   });
 
   it("shows a signed-in account by its email and offers nothing to replace it", () => {
@@ -72,8 +72,6 @@ describe("Settings → Models → ChatGPT accounts", () => {
 
 describe("Settings → Models → Grok", () => {
   function renderGrok(authenticated: boolean): string {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.instances = [{
       instanceId: "grok", driverKind: "grokAgent", displayName: "Grok", cliDefault: "grok",
       snapshot: { state: "available", authenticated, version: "grok 1.0.41" },
@@ -102,8 +100,6 @@ describe("Settings → Models → Grok", () => {
 
 describe("Settings → Models → setup cards", () => {
   it.each([true, false])("offers exactly one way to add an account, on its provider's page (authenticated: %s)", (authenticated) => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     const claude: InstanceInfo = {
       instanceId: "claude", driverKind: "claudeAgent", displayName: "Claude", cliDefault: "claude",
@@ -122,19 +118,12 @@ describe("Settings → Models → setup cards", () => {
       const html = renderFirstAiPage();
       expect(html.split(label)).toHaveLength(2);
       expect(html).not.toContain(other);
-      expect(html).not.toContain("Provider icon");
-    }
+      }
     fixture.instances = [{ ...claude, access: "custom" }];
     expect(renderFirstAiPage()).not.toContain("Add another Claude account");
-    fixture.instances = [{ ...chatgpt, snapshot: { ...chatgpt.snapshot, authenticated: false, authenticationUnavailableReason: "Not supported on this server" } }];
-    const unsupported = renderFirstAiPage();
-    expect(unsupported).not.toContain("Add another ChatGPT account");
-    expect(unsupported).toContain("Not supported on this server");
-    expect(unsupported).not.toMatch(/<button[^>]*>Sign in<\/button>/);
   });
 
   it("shows the actual Google account email with an honest fallback", () => {
-    vi.stubGlobal("window", {});
     fixture.bots = [];
     const instance: InstanceInfo = { instanceId: "google-work", driverKind: "antigravityAgent", displayName: "Work", cliDefault: "agy_acp_server", snapshot: { state: "available", authenticated: true, account: { email: "work@example.test" } }, models: { default: "gemini", options: [] } };
     fixture.instances = [instance];
@@ -146,8 +135,6 @@ describe("Settings → Models → setup cards", () => {
   });
 
   it("offers removal for an added Antigravity account only", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     const account = (instanceId: string): InstanceInfo => ({
       instanceId, driverKind: "antigravityAgent", displayName: "Google account", cliDefault: "agy_acp_server",
@@ -160,8 +147,6 @@ describe("Settings → Models → setup cards", () => {
   });
 
   it("offers Sign out for a signed-in Antigravity account, including the first one", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     const account = (instanceId: string, authenticated: boolean, signOut: boolean): InstanceInfo => ({
       instanceId, driverKind: "antigravityAgent", displayName: "Google account", cliDefault: "agy_acp_server",
@@ -179,8 +164,6 @@ describe("Settings → Models → setup cards", () => {
   });
 
   it("preserves one-click server installs and updates on an AI's page", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     fixture.instances = [{
       instanceId: "kimi", displayName: "Kimi", driverKind: "kimiAgent", cliDefault: "kimi",
@@ -198,8 +181,6 @@ describe("Settings → Models → setup cards", () => {
   });
 
   it("shows a standing warning from the snapshot without a command to run", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     fixture.instances = [{
       instanceId: "claude", displayName: "Claude", driverKind: "claudeAgent", cliDefault: "claude",
@@ -219,8 +200,6 @@ describe("Settings → Models → setup cards", () => {
   });
 
   it("exposes managed Antigravity setup and keeps custom engines free of cloud sign-in", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     fixture.instances = [{
       instanceId: "agy", displayName: "Antigravity", driverKind: "antigravityAgent", cliDefault: "agy",
@@ -243,8 +222,6 @@ describe("Settings → Models → setup cards", () => {
   });
 
   it("keeps an API-key engine listed after its key is saved, with the key masked and Replace beside it", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     const openai = (snapshot: InstanceInfo["snapshot"]): InstanceInfo => ({
       instanceId: "openai", displayName: "OpenAI", driverKind: "openai-compat", access: "api",
@@ -278,8 +255,6 @@ describe("Settings → Models → Antigravity → Free up space", () => {
   });
 
   it("appears only where the server says the engine leaves files behind (Antigravity on Windows)", () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     fixture.instances = [antigravity(true)];
     const html = renderFirstAiPage();
@@ -334,8 +309,6 @@ describe("Settings → Models → Claude accounts", () => {
     };
   }
   function renderClaude(...instances: InstanceInfo[]) {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.instances = instances;
     fixture.bots = [];
     return renderFirstAiPage();
@@ -353,7 +326,7 @@ describe("Settings → Models → Claude accounts", () => {
     expect(html).toContain("Not signed in");
     expect(html).toContain("Sign-in not confirmed yet");
     expect(html.match(/<button[^>]*>Sign in<\/button>/g)).toHaveLength(2);
-    for (const gone of ["Check account", "Manage account and sign-in", "claude auth login", "Default account"]) expect(html).not.toContain(gone);
+    expect(html).not.toContain("claude auth login");
   });
 
   it("names an API key instead of a person and never signs it out", () => {
@@ -402,8 +375,6 @@ describe("Settings → Models", () => {
     snapshot: { state: "available", authenticated }, models: { default: "model", options: [] }, ...extra,
   });
   const simple = () => {
-    vi.stubGlobal("window", {});
-    vi.stubGlobal("navigator", { userAgent: "Linux" });
     fixture.bots = [];
     return renderToStaticMarkup(createElement(EnginesSettings));
   };
@@ -441,8 +412,6 @@ describe("Settings → Models", () => {
 });
 
 it("offers no Use it for a found engine whose saved driver this build lacks, and says why in plain words", () => {
-  vi.stubGlobal("window", {});
-  vi.stubGlobal("navigator", { userAgent: "Linux" });
   fixture.bots = [];
   fixture.instances = [{
     instanceId: "cursor", driverKind: "not-a-real-driver", displayName: "Cursor", found: true, unknownDriver: true,

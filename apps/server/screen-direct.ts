@@ -10,7 +10,7 @@ import {
   SCREEN_CANDIDATE_TYPES, SCREEN_CHANNEL, SCREEN_DIRECT_CONNECT_MS, SCREEN_DIRECT_GATHER_MS, SCREEN_DIRECT_ICE_SERVERS,
   SCREEN_DIRECT_MESSAGE, SCREEN_FALLBACK_REASONS, SCREEN_SDP_MAX, type ScreenCandidateType, type ScreenFallbackReason, type ScreenPath,
 } from "../../packages/shared/screen-direct.ts";
-import { nativeRequire } from "./data/engine.ts";
+import { nativeRequire } from "./native-require.ts";
 import { readFrame, writeFrame } from "./routes/rfb-handshake.ts";
 import { trail } from "./trail.ts";
 
@@ -20,16 +20,12 @@ interface DataChannelModule {
   }) => PeerConnection;
 }
 
-/** A peer that has not opened its channel by then is dropped (signaling round trip, gathering and ICE included). */
 const OPEN_DEADLINE_MS = SCREEN_DIRECT_GATHER_MS * 2 + SCREEN_DIRECT_CONNECT_MS + 5_000;
 const DEFAULT_MAX_PEERS = 16;
-/** Desktop bytes waiting in the channel above this pause the desktop; below the low mark they flow again. */
 const CHANNEL_HIGH = 1024 * 1024;
 const CHANNEL_LOW = 256 * 1024;
 
-/** The data channel as the bridge sees it: bytes in, bytes out, nothing WebRTC-specific. */
 export interface ScreenChannel {
-  /** a byte stream: split into pieces, boundaries not kept */
   send(bytes: Buffer): boolean;
   buffered(): number;
   onDrain(callback: () => void): void;
@@ -39,23 +35,16 @@ export interface ScreenChannel {
 }
 
 export interface DirectPeer {
-  /** The answer to send back on the signaling request. */
   answer: { type: "answer"; sdp: string };
-  /** Ends the peer and its channel. */
   close(): void;
 }
 
 export interface ScreenTransportStats {
   since: string;
-  /** Whether this server can answer direct offers at all. */
   available: boolean;
-  /** screens by the path they took: peer to peer, through Cloudflare's TURN (the app's relay candidate won), our link relay */
   paths: Record<ScreenPath, number>;
-  /** the winning candidate pair of each WebRTC screen, as "<server's type>/<app's type>" (host, srflx, prflx, relay) */
   pairs: Record<string, number>;
-  /** bytes are the screen's own (RFB) bytes, counted as they pass; `failed` is peers that never opened */
   direct: { sessions: number; open: number; failed: number; bytesSent: number; bytesReceived: number; candidates: Record<ScreenCandidateType, number> };
-  /** bytes are the viewer socket's, counted when it closes; `reasons` is why each relay screen was not direct ("none": not asked) */
   relay: { sessions: number; open: number; bytesSent: number; bytesReceived: number; reasons: Record<ScreenFallbackReason | "none", number> };
 }
 
@@ -64,7 +53,6 @@ export class DirectRefused extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-/** Finds node-datachannel beside the server; null (direct off) when it is missing, broken or turned off. */
 export function loadDataChannel(env: NodeJS.ProcessEnv = process.env): DataChannelModule | null {
   if (env.TAKO_SCREEN_DIRECT === "off") return null;
   for (const directory of [undefined, null]) {
@@ -119,10 +107,6 @@ export function createScreenDirect(options: {
     relay: { sessions: 0, open: 0, bytesSent: 0, bytesReceived: 0, reasons: Object.fromEntries([...SCREEN_FALLBACK_REASONS, "none"].map((reason) => [reason, 0])) as ScreenTransportStats["relay"]["reasons"] },
   };
 
-  /**
-   * Answers one offer. `onChannel` runs once, when the app's "screen" channel opens; any other channel is closed.
-   * Throws DirectRefused when this server has no direct path, is full, or the offer is not one.
-   */
   async function answer(offer: unknown, onChannel: (channel: ScreenChannel) => void): Promise<DirectPeer> {
     const ndc = lib();
     if (!ndc) throw new DirectRefused(503, "direct path is off");
@@ -169,7 +153,6 @@ export function createScreenDirect(options: {
         dc.setBufferedAmountLowThreshold(CHANNEL_LOW);
         const drains: Array<() => void> = [];
         dc.onBufferedAmountLow(() => { for (const drain of drains) drain(); });
-        // what the app sends before the desktop is dialled waits here
         let early: Buffer[] | null = [];
         let deliver: ((bytes: Buffer) => void) | null = null;
         dc.onMessage((message) => {
@@ -220,7 +203,6 @@ export function createScreenDirect(options: {
   return {
     available: () => lib() !== null,
     answer,
-    /** A relay screen opened; `reason` is why the app did not go direct, as it said. */
     relayOpened(reason: ScreenFallbackReason | null) {
       stats.relay.open++;
       stats.relay.sessions++;
@@ -256,12 +238,6 @@ function gathered(pc: PeerConnection, ms: number): Promise<void> {
   });
 }
 
-/**
- * Joins the screen channel to the desktop's websockify connection: the desktop's WebSocket frames become plain RFB
- * bytes on the channel and the app's channel messages become masked frames to the desktop. When the server answered
- * the desktop's handshake itself, `opening` goes first and the app's own version, security choice and ClientInit are
- * dropped (`skip`), exactly as joinViewer does for a relay viewer.
- */
 export function bridgeScreen(channel: ScreenChannel, upstream: Duplex, start: { head: Buffer; opening?: Buffer[]; payload?: Buffer; skip?: number; input?: (bytes: Buffer) => void }, onEnd: () => void): void {
   let ended = false;
   const end = () => {

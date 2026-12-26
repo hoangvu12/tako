@@ -16,11 +16,13 @@ import { join } from "node:path";
 import type { CacheWarmPingResult } from "../contracts.ts";
 import { spawnCli } from "../procs.ts";
 import { serveListOnly } from "../session-mcp.ts";
+import { nodeHook } from "./claude-bot-settings.ts";
+import { count } from "./claude-billing.ts";
 import { enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { USAGE_LIMIT } from "./retry.ts";
 
 export const KEEP_WARM_PROMPT = "Reply with the single word: warm";
-export const KEEP_WARM_TIMEOUT_MS = 120_000;
+const KEEP_WARM_TIMEOUT_MS = 120_000;
 
 /** A live process's launch contract, kept in memory only (it holds the turn's credentials). */
 export interface KeepWarmContract {
@@ -35,11 +37,9 @@ export interface KeepWarmContract {
 const VALUE_FLAGS = new Set(["--output-format", "--input-format", "--mcp-config", "--settings", "--append-system-prompt-file", "--resume", "--session-id"]);
 const BARE_FLAGS = new Set(["--verbose", "--include-partial-messages", "--replay-user-messages"]);
 
-/** `persist`: the fork is kept as a session of its own (a summary the conversation moves to), not thrown away. */
 export function keepWarmArgs(
   launchArgs: readonly string[],
   files: { sessionId: string; mcpConfigPath: string | null; settingsPath: string | null; systemPromptPath: string | null },
-  persist = false,
 ): string[] {
   const kept: string[] = [];
   for (let i = 0; i < launchArgs.length; i++) {
@@ -53,7 +53,7 @@ export function keepWarmArgs(
   if (files.systemPromptPath) kept.push("--append-system-prompt-file", files.systemPromptPath);
   if (files.mcpConfigPath) kept.push("--mcp-config", files.mcpConfigPath);
   if (files.settingsPath) kept.push("--settings", files.settingsPath);
-  kept.push("--resume", files.sessionId, "--fork-session", ...(persist ? [] : ["--no-session-persistence"]));
+  kept.push("--resume", files.sessionId, "--fork-session", "--no-session-persistence");
   return kept;
 }
 
@@ -71,17 +71,15 @@ export function keepWarmMcpServers(mcpServers: Record<string, unknown>, listOnly
 }
 
 /** Hooks never enter the request prefix. */
-export function keepWarmSettings(settings: Record<string, unknown> | null, denyCommand: string): Record<string, unknown> {
+export function keepWarmSettings(settings: Record<string, unknown> | null, denyHook: ReturnType<typeof nodeHook>): Record<string, unknown> {
   const { hooks: _harnessHooks, ...rest } = settings ?? {};
   return {
     ...rest,
-    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: denyCommand, timeout: 10 }] }] },
+    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", ...denyHook, timeout: 10 }] }] },
   };
 }
 
 export const KEEP_WARM_DENY_HOOK = `process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: "Tako keep-warm ping: no tools" } }));\n`;
-
-const count = (value: unknown): number => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 
 export function parseKeepWarmResult(stdout: string, stderr: string, code: number | null): CacheWarmPingResult {
   let frame: Record<string, unknown> | null = null;
@@ -114,40 +112,22 @@ export function parseKeepWarmResult(stdout: string, stderr: string, code: number
   };
 }
 
-/** Never throws. The credentialed MCP config, settings and prompt live in a 0700 temp dir removed at exit. */
+/** One prompt on a fork of a live session, with that session's exact launch contract so its cached prompt start is read
+ * again; no tool can run in it. Never throws. The credentialed MCP config, settings and prompt live in a 0700 temp dir
+ * removed at exit. */
 export function runKeepWarmPing(opts: {
   cli: string;
   contract: KeepWarmContract;
   sessionId: string;
   signal?: AbortSignal;
-  timeoutMs?: number;
 }): Promise<CacheWarmPingResult> {
-  return runForkedPrompt({ ...opts, what: "ping", prompt: KEEP_WARM_PROMPT, persist: false, timeoutMs: opts.timeoutMs ?? KEEP_WARM_TIMEOUT_MS,
-    parse: parseKeepWarmResult, failed: (reason) => ({ ok: false, reason }) });
-}
-
-/** One prompt on a fork of a live session, with that session's exact launch contract so its cached prompt start is read
- * again; no tool can run in it. Never throws. The credentialed MCP config, settings and prompt live in a 0700 temp dir
- * removed at exit. */
-export function runForkedPrompt<T>(opts: {
-  cli: string;
-  contract: KeepWarmContract;
-  sessionId: string;
-  /** what the fork is, in the failure reasons: "the ping timed out" */
-  what: string;
-  prompt: string;
-  persist: boolean;
-  timeoutMs: number;
-  parse: (stdout: string, stderr: string, code: number | null) => T;
-  failed: (reason: string) => T;
-  signal?: AbortSignal;
-}): Promise<T> {
-  const { contract, what } = opts;
+  const { contract } = opts;
+  const failed = (reason: string): CacheWarmPingResult => ({ ok: false, reason });
   let dir: string;
   try {
     dir = mkdtempSync(join(tmpdir(), "tako-keepwarm-"));
   } catch (error) {
-    return Promise.resolve(opts.failed(`the ${what} could not start: ${(error as Error).message}`));
+    return Promise.resolve(failed(`the ping could not start: ${(error as Error).message}`));
   }
   const questions = contract.mcpServers ? serveListOnly(questionsToken(contract.mcpServers), "Tako keep-warm ping: no tools") : null;
   const cleanup = () => { questions?.close(); try { rmSync(dir, { recursive: true, force: true }); } catch {} };
@@ -157,7 +137,7 @@ export function runForkedPrompt<T>(opts: {
     const denyPath = join(dir, "deny-tools.mjs");
     writeFileSync(denyPath, KEEP_WARM_DENY_HOOK, { mode: 0o600 });
     const settingsPath = join(dir, "settings.json");
-    writeFileSync(settingsPath, JSON.stringify(keepWarmSettings(contract.settings, `"${process.execPath}" "${denyPath}"`)), { mode: 0o600 });
+    writeFileSync(settingsPath, JSON.stringify(keepWarmSettings(contract.settings, nodeHook(denyPath))), { mode: 0o600 });
     let mcpConfigPath: string | null = null;
     if (contract.mcpServers) {
       mcpConfigPath = join(dir, "mcp.json");
@@ -168,16 +148,16 @@ export function runForkedPrompt<T>(opts: {
       systemPromptPath = join(dir, "prompt.txt");
       writeFileSync(systemPromptPath, contract.system, { mode: 0o600 });
     }
-    args = keepWarmArgs(contract.args, { sessionId: opts.sessionId, mcpConfigPath, settingsPath, systemPromptPath }, opts.persist);
+    args = keepWarmArgs(contract.args, { sessionId: opts.sessionId, mcpConfigPath, settingsPath, systemPromptPath });
     // The harness's hook helper must never hear about a fork.
     for (const key of Object.keys(env)) if (key.startsWith("TAKO_HOOK_")) delete env[key];
     // In the packaged app process.execPath is Electron: the deny hook runs it as node.
     if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
   } catch (error) {
     cleanup();
-    return Promise.resolve(opts.failed(`the ${what} could not start: ${(error as Error).message}`));
+    return Promise.resolve(failed(`the ping could not start: ${(error as Error).message}`));
   }
-  return enterClaudeRenewal(env).then((renewal) => new Promise<T>((resolve) => {
+  return enterClaudeRenewal(env).then((renewal) => new Promise<CacheWarmPingResult>((resolve) => {
     let child: ReturnType<typeof spawnCli>;
     try {
       child = spawnCli(opts.cli, args, { cwd: contract.cwd, env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
@@ -185,13 +165,13 @@ export function runForkedPrompt<T>(opts: {
     } catch (error) {
       renewal.release();
       cleanup();
-      resolve(opts.failed(`the ${what} could not start: ${(error as Error).message}`));
+      resolve(failed(`the ping could not start: ${(error as Error).message}`));
       return;
     }
     let stdout = "";
     let stderr = "";
     let settled = false;
-    const finish = (result: T) => {
+    const finish = (result: CacheWarmPingResult) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -201,12 +181,12 @@ export function runForkedPrompt<T>(opts: {
     };
     const onAbort = () => {
       void killClaudeTree(child, env);
-      finish(opts.failed(`the ${what} was interrupted`));
+      finish(failed("the ping was interrupted"));
     };
     const timer = setTimeout(() => {
       void killClaudeTree(child, env);
-      finish(opts.failed(`the ${what} timed out`));
-    }, opts.timeoutMs);
+      finish(failed("the ping timed out"));
+    }, KEEP_WARM_TIMEOUT_MS);
     timer.unref?.();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
@@ -214,17 +194,17 @@ export function runForkedPrompt<T>(opts: {
       stdout += chunk;
       if (stdout.length > 1_000_000) {
         void killClaudeTree(child, env);
-        finish(opts.failed(`the ${what}'s output exceeded 1 MB`));
+        finish(failed("the ping's output exceeded 1 MB"));
       }
     });
     child.stderr.on("data", (chunk: string) => { stderr = (stderr + chunk).slice(-8_192); });
-    child.on("error", (error) => finish(opts.failed(`the ${what} could not start: ${error.message}`)));
-    child.on("close", (code) => finish(opts.parse(stdout, stderr, code)));
+    child.on("error", (error) => finish(failed(`the ping could not start: ${error.message}`)));
+    child.on("close", (code) => finish(parseKeepWarmResult(stdout, stderr, code)));
     if (opts.signal?.aborted) onAbort();
     else {
       opts.signal?.addEventListener("abort", onAbort, { once: true });
       child.stdin.on("error", () => { /* a CLI that exits early closes stdin */ });
-      child.stdin.end(opts.prompt);
+      child.stdin.end(KEEP_WARM_PROMPT);
     }
   }));
 }

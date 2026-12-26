@@ -30,12 +30,8 @@ vi.mock("@/lib/sealed-send", () => ({
   putConfig: (patch: unknown) => fx.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
 }));
-vi.mock("@/lib/live-call-media", () => ({ dismissLiveNotice: vi.fn() }));
 
-// these cover live calls, which ship behind a switch that is off
-vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
 const { KeysPage } = await import("./KeysPage");
-const { LiveKeyNeeded } = await import("../LiveKeyNeeded");
 const { openKeySettings } = await import("./key-focus");
 
 let host: HTMLDivElement;
@@ -100,7 +96,6 @@ describe("the keys page", () => {
     expect(expanded("ai")).toBe("false");
     expect(expanded("voice")).toBe("false");
     expect(rowsShown()).toEqual([]);
-    expect(host.textContent).not.toContain("Paste a key and it saves and checks itself");
   });
 
   it("says when a company's key was added in More AI companies instead, and not for a key saved here", () => {
@@ -121,56 +116,6 @@ describe("the keys page", () => {
     expect(row("openrouter")!.textContent).not.toContain("Hundreds of models through one key");
     expect(row("openai")!.textContent).not.toContain("Codex doesn't use this key");
     expect(host.textContent).not.toContain("Save a key for any provider OpenCode supports");
-  });
-
-  it("shows no live call rows while live calls are off", () => {
-    vi.stubEnv("VITE_TAKO_LIVE_CALL", "");
-    try {
-      page();
-      expect(row("liveKey")).toBeNull();
-      expect(row("liveCalls")).toBeNull();
-      expect(row("elevenlabs")).not.toBeNull();
-    } finally {
-      vi.stubEnv("VITE_TAKO_LIVE_CALL", "1");
-    }
-  });
-
-  it("offers the Live calls service, OpenAI or Azure OpenAI, on the separate live key row", () => {
-    setConfig({ ...fx.config, live: { configured: false, provider: "azure", voice: "", readTypedReplies: true, idleMinutes: 5 } });
-    page();
-    expect(row("liveKey")!.querySelector('[role="combobox"]')).toBeNull();
-    // the Service row is a Settings select chip: it shows the chosen service and lists both when opened
-    const chip = openDialog("liveKey").querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Service"]')!;
-    expect(chip.textContent).toBe("Azure OpenAI");
-    flushSync(() => chip.click());
-    const options = [...document.querySelectorAll<HTMLElement>('[data-settings-listbox] [role="option"]')];
-    expect(options.map((option) => option.textContent)).toEqual(["OpenAI", "Azure OpenAI"]);
-    expect(options.map((option) => option.getAttribute("aria-selected"))).toEqual(["false", "true"]);
-    flushSync(() => chip.click());
-    expect(dialog("liveKey")!.querySelector('input[type="url"]')).not.toBeNull();
-  });
-
-  it("with Azure chosen, the Live key row asks for an Azure key: required, no OpenAI wording, and no row saying Live uses the OpenAI key", () => {
-    const live = { configured: false, voice: "", readTypedReplies: true, idleMinutes: 5 };
-    setConfig({ ...fx.config, live: { ...live, provider: "azure", azureEndpoint: "https://my-res.openai.azure.com" } });
-    page();
-    const azure = row("liveKey")!;
-    expect(azure.textContent).toContain("Azure OpenAI key for live calls");
-    expect(azure.textContent).toContain("Required");
-    expect(azure.textContent).not.toContain("optional");
-    expect(azure.textContent).not.toContain("Separate key");
-    expect(azure.textContent).not.toContain("instead of your OpenAI key");
-    const azureDialog = openDialog("liveKey");
-    expect([...azureDialog.querySelectorAll("input")].map((input) => input.placeholder)).not.toContain("sk-…");
-    expect(azureDialog.querySelector<HTMLAnchorElement>('a[href*="platform.openai.com"]')).toBeNull();
-    expect(row("liveCalls")).toBeNull();
-
-    setConfig({ ...fx.config, live });
-    page();
-    const openAi = row("liveKey")!;
-    expect(openAi.textContent).toContain("Optional");
-    expect([...dialog("liveKey")!.querySelectorAll("input")].map((input) => input.placeholder)).toContain("sk-…");
-    expect(row("liveCalls")).not.toBeNull();
   });
 
   it("keeps a section that holds a saved key folded, and counts what is connected", () => {
@@ -194,19 +139,14 @@ describe("the keys page", () => {
     expect(host.querySelector("[data-keys-empty]")!.textContent).toBe("No keys match “zzz”.");
   });
 
-  it("lands the live-call notice's button on the OpenAI row in Voice and calls, focused and lit", async () => {
-    render(() => createElement(LiveKeyNeeded, { key: "notice" }), () => createElement(KeysPage, { key: "page" }));
+  it("lands a link to a voice service's key on its row in Voice and calls, focused and lit", async () => {
+    page();
     expect(expanded("voice")).toBe("false");
-    const button = [...host.querySelectorAll("button")].find((candidate) => candidate.textContent === "Open API keys")!;
-    flushSync(() => button.click());
-    expect(fx.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "connections" });
-    const live = () => row("liveCalls")!.querySelector<HTMLButtonElement>("[data-key-add]")!;
-    await vi.waitFor(() => expect(document.activeElement).toBe(live()));
+    flushSync(() => { openKeySettings("deepgram"); });
+    const add = () => row("deepgram")!.querySelector<HTMLButtonElement>("[data-key-add]")!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(add()));
     expect(expanded("voice")).toBe("true");
-    expect(row("liveCalls")!.hasAttribute("data-key-highlight")).toBe(true);
-    flushSync(() => live().click());
-    expect(dialog("liveCalls")!.querySelector("[data-key-input]")!.getAttribute("aria-label")).toBe("OpenAI API key");
-    expect(row("liveCalls")!.textContent).toContain("Live calls use the same key as OpenAI's models");
+    expect(row("deepgram")!.hasAttribute("data-key-highlight")).toBe(true);
   });
 
   it("clears a search that would hide the row a link asks for", async () => {

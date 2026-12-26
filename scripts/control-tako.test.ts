@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vite-plus/test";
 
-import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
+import { verificationServerEnvironment } from "./control-tako.ts";
 
 const childEnv = (parentEnv: NodeJS.ProcessEnv) => verificationServerEnvironment(parentEnv, join(tmpdir(), "tako-fixture-env"), 9100);
 
@@ -15,28 +15,6 @@ it("keeps the home and every login folder beside the data folder only for its ex
   for (const key of ["HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "APPDATA", "LOCALAPPDATA", "HERMES_HOME"]) expect(outside[key]!.startsWith(`${dir}-home`), key).toBe(true);
   expect(outside.TAKO_DATA_DIR).toBe(dir);
   expect(childEnv({}).HOME).toBe(dir);
-});
-
-it("loads the isolated VPS idle clock only for its explicit fixture switch", () => {
-  const enabled = childEnv({ TAKO_TEST_VPS_IDLE_CLOCK: "1" });
-  expect(enabled.TAKO_TEST_VPS_IDLE_CLOCK).toBe("1");
-  expect(verificationServerArgs(enabled).some((arg) => arg.endsWith("vps-idle-clock-hooks.mjs"))).toBe(true);
-  for (const value of [undefined, "true", "0"]) {
-    const disabled = childEnv({ TAKO_TEST_VPS_IDLE_CLOCK: value });
-    expect(disabled).not.toHaveProperty("TAKO_TEST_VPS_IDLE_CLOCK");
-    expect(verificationServerArgs(disabled).some((arg) => arg.endsWith("vps-idle-clock-hooks.mjs"))).toBe(false);
-  }
-});
-
-it("loads the no-container native browser guard only for its explicit fixture switch", () => {
-  const enabled = childEnv({ TAKO_TEST_LOCAL_BROWSER_GUARD: "1" });
-  expect(enabled.TAKO_TEST_LOCAL_BROWSER_GUARD).toBe("1");
-  expect(verificationServerArgs(enabled).some((arg) => arg.endsWith("local-browser-guard.mjs"))).toBe(true);
-  for (const value of [undefined, "true", "0"]) {
-    const disabled = childEnv({ TAKO_TEST_LOCAL_BROWSER_GUARD: value });
-    expect(disabled).not.toHaveProperty("TAKO_TEST_LOCAL_BROWSER_GUARD");
-    expect(verificationServerArgs(disabled).some((arg) => arg.endsWith("local-browser-guard.mjs"))).toBe(false);
-  }
 });
 
 describe("a fixture driven from a real browser", () => {
@@ -57,22 +35,23 @@ describe("the fixture's fake engine knobs", () => {
   });
 });
 
-describe("the fixture's Live call environment", () => {
-  it("passes a loopback fake GPT-Live and its key through", () => {
-    expect(childEnv({ TAKO_OPENAI_LIVE_URL: " http://127.0.0.1:4100 ", TAKO_OPENAI_LIVE_KEY: "sk-fake" }))
-      .toMatchObject({ TAKO_OPENAI_LIVE_URL: "http://127.0.0.1:4100", TAKO_OPENAI_LIVE_KEY: "sk-fake" });
-    const noKey = childEnv({ TAKO_OPENAI_LIVE_URL: "http://127.0.0.1:4100" });
-    expect(noKey.TAKO_OPENAI_LIVE_URL).toBe("http://127.0.0.1:4100");
-    expect(noKey).not.toHaveProperty("TAKO_OPENAI_LIVE_KEY");
+describe("the fixture's call environment", () => {
+  const standIn = { TAKO_DEEPGRAM_AGENT_URL: "ws://127.0.0.1:4100/v1/agent/converse", TAKO_DEEPGRAM_API: "http://127.0.0.1:4100/v1" };
+  it("passes a stand-in voice service on this computer and its key through", () => {
+    expect(childEnv({ ...standIn, TAKO_DEEPGRAM_API_KEY: "stand-in" })).toMatchObject({ ...standIn, TAKO_DEEPGRAM_API_KEY: "stand-in" });
+    expect(childEnv(standIn)).toMatchObject(standIn);
+    expect(childEnv(standIn)).not.toHaveProperty("TAKO_DEEPGRAM_API_KEY");
   });
 
-  it("drops any other Live URL, and never lets the key cross without the fake", () => {
-    for (const url of ["https://api.openai.com", "http://localhost:4100", "http://127.0.0.1:4100/v1", "http://192.0.2.1:4100", "http://127.0.0.1", ""]) {
-      const env = childEnv({ TAKO_OPENAI_LIVE_URL: url, TAKO_OPENAI_LIVE_KEY: "sk-real" });
-      expect(env, url).not.toHaveProperty("TAKO_OPENAI_LIVE_URL");
-      expect(env, url).not.toHaveProperty("TAKO_OPENAI_LIVE_KEY");
+  it("never lets a key cross without a stand-in for both of its addresses", () => {
+    for (const other of [
+      { TAKO_DEEPGRAM_AGENT_URL: "wss://agent.deepgram.com/v1/agent/converse" }, { TAKO_DEEPGRAM_API: "https://api.deepgram.com/v1" },
+      { TAKO_DEEPGRAM_AGENT_URL: "ws://192.0.2.1:4100/v1/agent/converse" }, { TAKO_DEEPGRAM_AGENT_URL: "" }, { TAKO_DEEPGRAM_API: "" },
+    ]) {
+      const env = childEnv({ ...standIn, ...other, TAKO_DEEPGRAM_API_KEY: "real" });
+      for (const name of ["TAKO_DEEPGRAM_AGENT_URL", "TAKO_DEEPGRAM_API", "TAKO_DEEPGRAM_API_KEY"]) expect(env, JSON.stringify(other)).not.toHaveProperty(name);
     }
-    expect(childEnv({ TAKO_OPENAI_LIVE_KEY: "sk-real" })).not.toHaveProperty("TAKO_OPENAI_LIVE_KEY");
+    expect(childEnv({ TAKO_DEEPGRAM_API_KEY: "real" })).not.toHaveProperty("TAKO_DEEPGRAM_API_KEY");
   });
 });
 

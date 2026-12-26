@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { conversationsDb, transaction } from "./message-db.ts";
+import { MAX_LINK, MAX_MESSAGE_ID } from "./tracked-tasks.ts";
 
 const text = z.string().max(100_000);
 const id = z.string().min(1).max(200);
@@ -10,13 +11,13 @@ const status = z.enum(["queued", "started", "review", "done", "canceled"]);
 const ledgerSchema = z.object({
   counter: z.object({ prefix: z.string().regex(/^[A-Z]{1,8}$/u), next: z.number().int().positive() }).strict().nullable(),
   tasks: z.array(z.object({
-    key: id, seq: z.number().int().positive(), title: text, body: text, owner: id, status, version: z.number().int().positive(), editor: id,
+    key: id, seq: z.number().int().positive(), title: text, body: text, owner: z.string().max(200), status, version: z.number().int().positive(), editor: id,
     origin_thread: id, created_at: time, updated_at: time, pending: z.enum(["created", "returned"]).nullable(), prior_status: status.nullable(),
     worker_thread: id.nullable(), worker_attempt: z.number().int().nonnegative(), archived_at: time.nullable(),
   }).strict()).max(20_000),
   revisions: z.array(z.object({ key: id, version: z.number().int().positive(), fields: z.string().max(400), editor: id, at: time }).strict()).max(200_000),
-  links: z.array(z.object({ key: id, kind: z.enum(["pr", "url"]), url: z.string().max(4000), label: z.string().max(400).nullable() }).strict()).max(100_000),
-  messages: z.array(z.object({ key: id, thread_id: id, message_id: id }).strict()).max(200_000),
+  links: z.array(z.object({ key: id, kind: z.enum(["pr", "url"]), url: z.string().max(MAX_LINK), label: z.string().max(400).nullable() }).strict()).max(100_000),
+  messages: z.array(z.object({ key: id, thread_id: id, message_id: z.string().min(1).max(MAX_MESSAGE_ID) }).strict()).max(200_000),
 }).strict();
 
 export type BotLedger = z.infer<typeof ledgerSchema>;

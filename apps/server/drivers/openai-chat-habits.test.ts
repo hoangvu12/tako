@@ -36,10 +36,11 @@ describe("effectfulCall", () => {
     expect(effectfulCall("agents_memory_update", "{}")).toBe(true);
     expect(effectfulCall("agents_use_tool", JSON.stringify({ name: "trigger", arguments: {} }))).toBe(true);
     expect(effectfulCall("agents_use_tool", JSON.stringify({ name: "trigger_info" }))).toBe(false);
+    expect(effectfulCall("gmail_mark_as_read", "{}")).toBe(true);
+    expect(effectfulCall("send_read_receipt", "{}")).toBe(true);
     expect(effectfulCall("agents_set_status", "{}")).toBe(false);
     expect(effectfulCall("agents_find_tool", "{}")).toBe(false);
     expect(effectfulCall("agents_list_bots", "{}")).toBe(false);
-    expect(effectfulCall("data_data_sql", "{}")).toBe(false);
     expect(effectfulCall("agents_use_tool", "not json")).toBe(true);
     expect(effectfulCall("mcp_call_tool", JSON.stringify({ name: "gmail_gmail_read", arguments: {} }))).toBe(false);
     expect(effectfulCall("mcp_call_tool", JSON.stringify({ name: "slack_slack_post", arguments: {} }))).toBe(true);
@@ -79,18 +80,18 @@ describe("retryDelay", () => {
 describe("withRetryAfter", () => {
   it("reads seconds, milliseconds and an HTTP date", () => {
     const now = Date.parse("2026-11-19T10:00:00Z");
-    expect((withRetryAfter(new Error("x"), new Headers({ "retry-after": "7" }), now) as any).retryAfterMs).toBe(7_000);
-    expect((withRetryAfter(new Error("x"), new Headers({ "retry-after-ms": "1500" }), now) as any).retryAfterMs).toBe(1_500);
-    expect((withRetryAfter(new Error("x"), new Headers({ "retry-after": "Thu, 19 Nov 2026 10:00:30 GMT" }), now) as any).retryAfterMs).toBe(30_000);
-    expect((withRetryAfter(new Error("x"), new Headers(), now) as any).retryAfterMs).toBeUndefined();
+    expect(withRetryAfter(new Error("x"), new Headers({ "retry-after": "7" }), now).retryAfterMs).toBe(7_000);
+    expect(withRetryAfter(new Error("x"), new Headers({ "retry-after-ms": "1500" }), now).retryAfterMs).toBe(1_500);
+    expect(withRetryAfter(new Error("x"), new Headers({ "retry-after": "Thu, 19 Nov 2026 10:00:30 GMT" }), now).retryAfterMs).toBe(30_000);
+    expect(withRetryAfter(new Error("x"), new Headers(), now).retryAfterMs).toBeUndefined();
   });
   it("reads the reset a rate limit's body names, and a far one is waited for, never retried into", () => {
     const now = Date.now();
     const body = JSON.stringify({ error: { message: "Rate limit exceeded: free-models-per-day.", code: 429, metadata: { headers: { "X-RateLimit-Reset": String(now + 3_600_000) } } } });
     const error = withRetryAfter(new Error("429"), new Headers(), now, body);
-    expect((error as any).limitResetAt).toBe(now + 3_600_000);
+    expect(error.limitResetAt).toBe(now + 3_600_000);
     expect(retryDelay(error, { transient: true, reason: "rate_limited" }, 0)).toBeNull();
-    expect((withRetryAfter(new Error("429"), new Headers(), now, "Too Many Requests") as any).limitResetAt).toBeUndefined();
+    expect(withRetryAfter(new Error("429"), new Headers(), now, "Too Many Requests").limitResetAt).toBeUndefined();
   });
 });
 
@@ -181,4 +182,3 @@ describe("withoutRepeats", () => {
     expect(withoutRepeats("Done. Also done.", ["Done."])).toBe("Done. Also done.");
   });
 });
-

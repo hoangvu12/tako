@@ -1,17 +1,18 @@
 // OpenCode over ACP; Zen, Go, OpenRouter and local providers are models it discovers, not separate drivers.
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 
+import { isRecord } from "../../../../packages/shared/json.ts";
 import { ATTACHMENTS_DIR } from "../../attachments.ts";
 import { DATA_DIR, OPENCODE_PROVIDER_ENV } from "../../config.ts";
+import { withoutJsonComments, withoutTrailingCommas } from "../../setup-import.ts";
 import { decodeInjectId, hostApiKey, localHost, mergeLocalInject } from "../local-inject.ts";
 import { applyStandaloneSpawnEnv } from "../../engine-install.ts";
 import { OPENCODE_STANDALONE } from "./opencode-release.ts";
 import { openCodeCommand } from "./opencode-pick.ts";
-import { refreshZenModels, zenServes } from "./zen-live-models.ts";
-import { PREINSTALL_FREE_BACKUP_ENV } from "../../free-backup.ts";
 import { createAcpDriver, type AccountErrorCode, type AcpConfig, type AcpSupport } from "./core.ts";
 import { offeredModels, surveyModelVariants } from "./config-options.ts";
 import { declareTypedOpenCodeModel } from "./opencode-typed-model.ts";
@@ -19,9 +20,6 @@ import { parseOpenCodeLogLine } from "./quiet-status.ts";
 import type { ModelCatalog, ModelVariantOption, ProviderDriver, ProviderErrorCode } from "../../contracts.ts";
 import { titleCaseModelId } from "../../contracts.ts";
 import { execCli, killCliTree, spawnCli } from "../../procs.ts";
-
-/** "0" turns off the start-up probe of the free models. */
-export const FREE_PROBE_ENV = "TAKO_FREE_PROBE";
 
 const NO_MODELS: ModelCatalog = { default: "", options: [] };
 
@@ -62,9 +60,7 @@ function validModelSlug(value: string): boolean {
 }
 
 function localModelRecord(record: Record<string, unknown>): boolean {
-  const api = record.api && typeof record.api === "object" && !Array.isArray(record.api)
-    ? record.api as Record<string, unknown>
-    : {};
+  const api = isRecord(record.api) ? record.api : {};
   if (typeof api.url !== "string") return false;
   try {
     const host = new URL(api.url).hostname.replace(/^\[|\]$/gu, "");
@@ -115,33 +111,25 @@ function parseOpenCodeModels(stdout: string): ParsedModels {
     const raw = jsonLines.join("\n").trim();
     if (raw) {
       try {
-        const parsed = JSON.parse(raw) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          record = parsed as Record<string, unknown>;
-        }
+        const parsed: unknown = JSON.parse(raw);
+        if (isRecord(parsed)) record = parsed;
       } catch {}
     }
     if (record.status === "deprecated") return;
-    const cost = record.cost && typeof record.cost === "object" && !Array.isArray(record.cost)
-      ? record.cost as Record<string, unknown>
-      : null;
+    const cost = isRecord(record.cost) ? record.cost : null;
     if (cost && typeof cost.input === "number" && typeof cost.output === "number") {
       (cost.input === 0 && cost.output === 0 ? free : paid).push(slug);
     }
     const name = typeof record.name === "string" && record.name.trim()
       ? record.name.trim()
       : labelForModel(model);
-    const limit = record.limit && typeof record.limit === "object" && !Array.isArray(record.limit)
-      ? record.limit as Record<string, unknown>
-      : {};
+    const limit = isRecord(record.limit) ? record.limit : {};
     const contextWindow = typeof limit.context === "number" && Number.isFinite(limit.context) && limit.context > 0
       ? Math.floor(limit.context)
       : undefined;
-    const variants = record.variants && typeof record.variants === "object" && !Array.isArray(record.variants)
-      ? Object.entries(record.variants).filter(([, settings]) => (
-          settings && typeof settings === "object" && !Array.isArray(settings)
-          && (settings as Record<string, unknown>).disabled !== true
-        )).map(([id]) => ({ id, label: labelForModel(id) }))
+    const variants = isRecord(record.variants)
+      ? Object.entries(record.variants).filter(([, settings]) => isRecord(settings) && settings.disabled !== true)
+        .map(([id]) => ({ id, label: labelForModel(id) }))
       : undefined;
     seen.add(slug);
     options.push({
@@ -244,6 +232,11 @@ function refreshOpenCodeModelCache(cli: string, environment: Record<string, stri
   });
 }
 
+function accountKey(cli: string, env: Record<string, string | undefined>): string {
+  const logins = ["OPENCODE_API_KEY", "OPENCODE_AUTH_CONTENT", ...OPENCODE_PROVIDER_ENV].map((key) => env[key] ?? "");
+  return createHash("sha256").update(JSON.stringify([cli, opencodeConfigDir(env), storedAuthPaths(env), logins])).digest("hex");
+}
+
 function sameModelIds(left: ModelCatalog | undefined, right: ModelCatalog): boolean {
   const ids = new Set(left?.options.map((option) => option.id));
   return ids.size === right.options.length && right.options.every((option) => ids.has(option.id));
@@ -280,7 +273,10 @@ function discoveryDirectory(): Promise<string> {
       } catch {}
     }
     return directory;
-  })();
+  })().catch((error: unknown) => {
+    discoveryFolder = null;
+    throw error;
+  });
   return discoveryFolder;
 }
 
@@ -300,14 +296,12 @@ export function surveyOpenCodeEfforts(
   return surveyModelVariants(request, session, budgetMs);
 }
 
-export async function probeOpenCodeSession(
+async function probeOpenCodeSession(
   cli: string,
   environment: Record<string, string | undefined>,
-  folder?: string,
-  timeoutMs = DISCOVERY_TIMEOUT_MS,
 ): Promise<OpenCodeSessionProbe> {
-  const cwd = folder ?? await discoveryDirectory();
-  const deadline = Date.now() + timeoutMs;
+  const cwd = await discoveryDirectory();
+  const deadline = Date.now() + DISCOVERY_TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     let child: ReturnType<typeof spawnCli>;
     try {
@@ -342,7 +336,7 @@ export async function probeOpenCodeSession(
     };
     const timer = setTimeout(
       () => finish(Object.assign(new Error("OpenCode did not list its models in time"), { timedOut: true })),
-      timeoutMs,
+      DISCOVERY_TIMEOUT_MS,
     );
     timer.unref?.();
     child.on("error", (error) => finish(error));
@@ -413,9 +407,10 @@ function withEfforts(
  * shared background service that keeps the env it started with, and its first answer is empty. */
 export async function discoverOpenCodeModels(
   environment: Record<string, string | undefined>,
-  cli = "opencode",
+  cli: string,
   options: { refresh?: boolean } = {},
 ): Promise<ModelCatalog> {
+  const account = accountKey(cli, environment);
   if (options.refresh) await refreshOpenCodeModelCache(cli, environment);
   const probeSession = () => probeOpenCodeSession(cli, environment);
   const readMetadata = () => runOpenCodeModelsVerbose(cli, environment).then(parseOpenCodeModels);
@@ -441,17 +436,20 @@ export async function discoverOpenCodeModels(
   } else if (metadata?.options.length) {
     catalog = { default: preferredOpenCodeModel(metadata.options.map((option) => option.id)), options: metadata.options };
   }
-  if (!catalog) return lastSuccessfulCatalog.get(cli) ?? NO_MODELS;
-  if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(cli), catalog)) {
-    catalogRevisions.set(cli, (catalogRevisions.get(cli) ?? 0) + 1);
+  if (!catalog) {
+    if (lastSuccessfulCatalog.has(account)) throw new Error("OpenCode did not answer with its models");
+    return NO_MODELS;
   }
-  lastSuccessfulCatalog.set(cli, catalog);
+  if (options.refresh && !sameModelIds(lastSuccessfulCatalog.get(account), catalog)) {
+    catalogRevisions.set(account, (catalogRevisions.get(account) ?? 0) + 1);
+  }
+  lastSuccessfulCatalog.set(account, catalog);
   return catalog;
 }
 
 /** A running `opencode acp` keeps the catalog it started with, so a refresh that changed it needs a fresh process. */
 export function openCodeSpawnFingerprint(env: Record<string, string | undefined>, cli: string): string {
-  return `${openCodeLoginsFingerprint(env)}#${catalogRevisions.get(cli) ?? 0}`;
+  return `${openCodeLoginsFingerprint(env)}#${catalogRevisions.get(accountKey(cli, env)) ?? 0}`;
 }
 
 /** Whether this OpenCode offers any model; Zen's free models need no login. */
@@ -460,8 +458,9 @@ export async function canRunOpenCode(
   cli: string,
   discover: OpenCodeCatalogLoader = discoverOpenCodeModels,
 ): Promise<boolean> {
-  if (lastSuccessfulCatalog.get(cli)?.options.length) return true;
-  const cached = discoveryProbeCache.get(cli);
+  const account = accountKey(cli, environment);
+  if (lastSuccessfulCatalog.get(account)?.options.length) return true;
+  const cached = discoveryProbeCache.get(account);
   if (cached && cached.expiresAt > Date.now()) return cached.result;
   const entry = { expiresAt: Number.POSITIVE_INFINITY, result: Promise.resolve(false) };
   entry.result = discover(environment, cli)
@@ -469,7 +468,7 @@ export async function canRunOpenCode(
     .finally(() => {
       entry.expiresAt = Date.now() + DISCOVERY_PROBE_TTL_MS;
     });
-  discoveryProbeCache.set(cli, entry);
+  discoveryProbeCache.set(account, entry);
   return entry.result;
 }
 
@@ -487,10 +486,9 @@ function opencodeConfigDir(env: Record<string, string | undefined>): string {
   return join(env.XDG_CONFIG_HOME || join(home, ".config"), "opencode");
 }
 
-/** Upsert an openai-compatible provider so OpenCode can select host/model. */
 export function ensureOpenCodeInjectModel(
   modelId: string,
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined>,
 ): string {
   const inject = decodeInjectId(modelId);
   if (!inject) return modelId;
@@ -503,34 +501,20 @@ export function ensureOpenCodeInjectModel(
   const path = join(dir, "opencode.json");
   let config: Record<string, unknown> = { $schema: "https://opencode.ai/config.json" };
   if (existsSync(path)) {
+    const saved = readFileSync(path, "utf8");
     try {
-      config = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    } catch {}
+      config = JSON.parse(saved) as Record<string, unknown>;
+    } catch {
+      throw new Error(`OpenCode's settings file ${path} has comments or trailing commas, or is not valid JSON, so this model could not be added without losing what is in it. Take those out of the file, then try again.`);
+    }
   }
-  const providers =
-    config.provider && typeof config.provider === "object" && !Array.isArray(config.provider)
-      ? { ...(config.provider as Record<string, unknown>) }
-      : {};
+  const providers = isRecord(config.provider) ? { ...config.provider } : {};
   const previous = providers[inject.host];
-  const existing =
-    previous && typeof previous === "object" && !Array.isArray(previous)
-      ? { ...(previous as Record<string, unknown>) }
-      : {
-          npm: "@ai-sdk/openai-compatible",
-          name: host.label,
-          options: {},
-          models: {},
-        };
-  const options =
-    existing.options && typeof existing.options === "object" && !Array.isArray(existing.options)
-      ? { ...(existing.options as Record<string, unknown>) }
-      : {};
+  const existing = isRecord(previous) ? previous : {};
+  const options = isRecord(existing.options) ? { ...existing.options } : {};
   options.baseURL = host.baseUrl;
   if (!options.apiKey) options.apiKey = hostApiKey(host, env);
-  const models =
-    existing.models && typeof existing.models === "object" && !Array.isArray(existing.models)
-      ? { ...(existing.models as Record<string, unknown>) }
-      : {};
+  const models = isRecord(existing.models) ? { ...existing.models } : {};
   if (!models[inject.model]) {
     models[inject.model] = { name: `${inject.model} (${host.label})` };
   }
@@ -568,9 +552,7 @@ function storedAuthPaths(env: Record<string, string | undefined>): string[] {
 
 function usableAuthEntry(parsed: Record<string, unknown>): boolean {
   return Object.values(parsed).some((auth) => {
-    if (!auth || typeof auth !== "object" || Array.isArray(auth)) return false;
-    const entry = auth as { key?: unknown; access?: unknown; refresh?: unknown };
-    return Boolean(entry.key || entry.access || entry.refresh);
+    return isRecord(auth) && Boolean(auth.key || auth.access || auth.refresh);
   });
 }
 
@@ -618,14 +600,11 @@ export function openCodeFreeFallback(ownAccess: boolean, models: ModelCatalog): 
  * free model. Only models the catalog marks free are rungs: the V2 CLI lists its paid models without a login too, and
  * those answer 402. A catalog that marks none (an older CLI listing only free models) is all free without a login. */
 export function openCodeFreeModelOrder(model: string, ownAccess: boolean, models: ModelCatalog): string[] | null {
-  void refreshZenModels();
   const offered = models.options.filter((option) => option.custom !== true).map((option) => option.id);
   const marked = offered.filter(isFreeOpenCodeModel);
   const free = marked.length === 0 && openCodeFreeFallback(ownAccess, models) ? offered : marked;
   if (!free.includes(model) && !isFreeOpenCodeModel(model)) return null;
-  // a model Zen has retired, by its own list, is never a rung
-  const live = free.filter(zenServes);
-  return [...live.filter((id) => id.startsWith("opencode/")), ...live.filter((id) => !id.startsWith("opencode/"))];
+  return [...free.filter((id) => id.startsWith("opencode/")), ...free.filter((id) => !id.startsWith("opencode/"))];
 }
 
 function withinFolder(path: string, folder: string): boolean {
@@ -650,30 +629,9 @@ export function openCodeOwnedDirectories(botId?: string, cwd?: string): string[]
   return cwd ? directories.filter((directory) => !withinFolder(cwd, directory)) : directories;
 }
 
-/** JSON with comments and trailing commas, as OpenCode reads its config. */
 function parseJsonc(text: string): unknown {
-  let plain = "";
-  let inString = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index]!;
-    if (inString) {
-      plain += character;
-      if (character === "\\") plain += text[++index] ?? "";
-      else if (character === '"') inString = false;
-    } else if (character === '"') {
-      inString = true;
-      plain += character;
-    } else if (character === "/" && text[index + 1] === "/") {
-      while (index < text.length && text[index] !== "\n") index += 1;
-      plain += "\n";
-    } else if (character === "/" && text[index + 1] === "*") {
-      index += 2;
-      while (index < text.length && !(text[index] === "*" && text[index + 1] === "/")) index += 1;
-      index += 1;
-    } else plain += character;
-  }
   try {
-    return JSON.parse(plain.replace(/,(\s*[}\]])/gu, "$1"));
+    return JSON.parse(withoutTrailingCommas(withoutJsonComments(text)));
   } catch {
     return undefined;
   }
@@ -804,7 +762,7 @@ function openCodeLoginsFingerprint(env: Record<string, string | undefined>): str
 }
 
 /** `ownAccess` hears, per instance, whether its last sign-in read found access of the person's own. */
-const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string, boolean>()): AcpSupport => ({
+const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess: Map<string, boolean>): AcpSupport => ({
   driverKind: "opencodeGo",
   displayName: "OpenCode",
   models: NO_MODELS,
@@ -837,8 +795,6 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
     return preferredOpenCodeModel(offered, catalogFromOpenCodeSession(sessionConfig)?.current) || null;
   },
   freeModelOrder: (model, env, models) => openCodeFreeModelOrder(model, ownOpenCodeAccess(env), models),
-  freeProbe: (env, models) => env[PREINSTALL_FREE_BACKUP_ENV] === "1" && env[FREE_PROBE_ENV] !== "0"
-    && openCodeFreeFallback(ownOpenCodeAccess(env), models),
   modelVariants: true,
   ownMcpOverHttp: true,
   // OpenCode 1.18.27's build agent lists 13 tools of its own (bash, read, edit, task, skill…); room for a newer CLI's.
@@ -875,7 +831,6 @@ const support = (loadCatalog: OpenCodeCatalogLoader, ownAccess = new Map<string,
     await loadCatalog(environment, config.cli, { refresh: fresh === true }),
     environment,
   ),
-  buildPromptText: (turn) => turn.system ? `${turn.system}\n\n${turn.text}` : turn.text,
 });
 
 /** OpenCode 1.18 reports a provider's account refusal as a JSON-RPC internal error wrapping an APIError:
@@ -893,14 +848,7 @@ export function classifyOpenCodeError(error: unknown): ProviderErrorCode | undef
   const value = error && typeof error === "object" ? error as Record<string, unknown> : {};
   const code = value.code;
   if (code === -32000) return "invalid_credentials";
-  if (code === "AUTH_REQUIRED" || code === "INVALID_API_KEY" || code === "UNAUTHORIZED") return "invalid_credentials";
-  if (code === "SUBSCRIPTION_INACTIVE") return "inactive_subscription";
-  if (code === "QUOTA_EXCEEDED" || code === "REGION_RESTRICTED") return "quota_or_region_restriction";
-  if (code === "UPSTREAM_UNAVAILABLE" || code === "SERVICE_UNAVAILABLE") return "upstream_outage";
-  if (code === "MODEL_CATALOG_UNAVAILABLE") return "model_catalog_outage";
-  const data = value.data && typeof value.data === "object" && !Array.isArray(value.data)
-    ? value.data as Record<string, unknown>
-    : {};
+  const data = isRecord(value.data) ? value.data : {};
   if (code === -32603 && data.errorName === "APIError") {
     const text = [value.message, data.message, data.details].filter((part) => typeof part === "string").join(" ");
     return ACCOUNT_ERROR_TEXT.find(([pattern]) => pattern.test(text))?.[1];
@@ -908,7 +856,6 @@ export function classifyOpenCodeError(error: unknown): ProviderErrorCode | undef
   return undefined;
 }
 
-/** Its status says `freeFallback` while only Zen's free no-login models make it ready (contracts.ts). */
 export function createOpenCodeDriver(loadCatalog: OpenCodeCatalogLoader = discoverOpenCodeModels): ProviderDriver<AcpConfig> {
   const ownAccess = new Map<string, boolean>();
   const driver = createAcpDriver(support(loadCatalog, ownAccess));
@@ -917,8 +864,6 @@ export function createOpenCodeDriver(loadCatalog: OpenCodeCatalogLoader = discov
     async create(input) {
       const instance = await driver.create(input);
       const read = instance.snapshot.bind(instance);
-      // the list read when the instance opened is empty when OpenCode was not installed yet (the free backup downloads after
-      // start) or its first read in a fresh home failed: a read that finds it ready loads the list before it answers
       let filling: Promise<void> | null = null;
       let emptyUntil = 0;
       const fillEmptyList = () => {

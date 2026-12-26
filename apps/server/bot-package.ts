@@ -5,28 +5,17 @@ import { cronScheduleLabel } from "../../packages/shared/cron-label.ts";
 import {
   BOTMRR_MARKDOWN_VERSION,
   isPackageDocument,
-  PACKAGE_V1_MAX_SKILLS,
   parsePackageV1,
   utf8Bytes,
   type PackageDocumentV1,
 } from "../../packages/shared/package-format.ts";
 
 export {
-  canonicalJson,
-  downgradeToV1,
-  PACKAGE_MAX_BYTES,
-  PACKAGE_VERSION,
-  PackageFormatError,
-  packageKeys,
-  packageScanFindings,
-  packageSecretFindings,
   parsePackageDocument,
   upgradeV1,
   type PackageDocument,
-  type PackageTrust,
 } from "../../packages/shared/package-format.ts";
 
-export const BOT_PACKAGE_MAX_SKILLS = PACKAGE_V1_MAX_SKILLS;
 const BOT_PACKAGE_MARKDOWN_MAX_BYTES = 1_000_000;
 
 export type ParsedBotPackage = PackageDocumentV1;
@@ -44,7 +33,7 @@ export function parseBotPackage(value: JsonValue | ParsedBotPackage): ParsedBotP
 }
 
 const list = (values: string[]) => values.map((value) => `- ${value}`).join("\n");
-const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function intervalScheduleText(
   schedule: Extract<NonNullable<BotPackageDefinition["routines"]>[number]["schedule"], { type: "interval" }>,
@@ -62,13 +51,12 @@ function intervalScheduleText(
 
 /** The body is complete enough for any Chief-of-Staff agent to run without Tako or a proprietary parser. */
 export function renderBotPackageMarkdown(document: ParsedBotPackage): string {
-  const pkg = parseBotPackage(document).package;
+  const pkg = document.package;
   const frontmatter = stringifyYaml({ botmrr: BOTMRR_MARKDOWN_VERSION, ...pkg }, { lineWidth: 0 }).trim();
   const agents = pkg.agents.map((agent) => [
     `### ${agent.name}: ${agent.title || "Specialist"}`,
     `**Role key:** \`${agent.key}\``,
     agent.playbooks?.length ? `**Use these playbooks:** ${agent.playbooks.map((key) => `\`${key}\``).join(", ")}` : "",
-    "",
     agent.description,
   ].filter(Boolean).join("\n\n")).join("\n\n");
   const routines = (pkg.routines ?? []).map((routine) => [
@@ -76,12 +64,12 @@ export function renderBotPackageMarkdown(document: ParsedBotPackage): string {
     `**Owner:** \`${routine.agent}\`  `,
     `**Schedule:** ${
       routine.schedule.type === "daily"
-        ? `${routine.schedule.time} on weekdays ${routine.schedule.weekdays.join(", ")}`
+        ? `${routine.schedule.time} on ${routine.schedule.weekdays.map((day) => WEEKDAY_NAMES[day]).join(", ")}`
         : routine.schedule.type === "cron"
           ? `${cronScheduleLabel(routine.schedule)} (\`${routine.schedule.expression}\`)`
         : routine.schedule.type === "interval"
           ? intervalScheduleText(routine.schedule)
-          : `once at ${routine.schedule.at}`
+          : `once at ${new Date(routine.schedule.at).toISOString()}`
     }  `,
     `**Run limit:** ${routine.timeoutMinutes === undefined ? "none" : `${routine.timeoutMinutes} minutes`}  `,
     `**While busy:** ${routine.overlap === "queue" ? "queue one scheduled run" : "skip scheduled occurrences"}  `,

@@ -1,4 +1,3 @@
-// MiniMax API driver over the OpenAI chat-completions protocol.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -95,13 +94,9 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
 
   async create(input) {
     const local = loadLocalMiniMaxConfig();
-    const apiKey =
-      input.environment[API_KEY_ENV]?.trim() ||
-      process.env[API_KEY_ENV]?.trim() ||
-      local.apiKey;
-    const apiUrl = input.config.url === DEFAULT_URL && local.url !== DEFAULT_URL
-      ? local.url
-      : input.config.url;
+    const givenKey = input.environment[API_KEY_ENV]?.trim() || process.env[API_KEY_ENV]?.trim();
+    const apiKey = givenKey || local.apiKey;
+    const apiUrl = !givenKey && input.config.url === DEFAULT_URL ? local.url : input.config.url;
     const models = local.defaultModel && MODELS.options.some((model) => model.id === local.defaultModel)
       ? { ...MODELS, default: local.defaultModel }
       : MODELS;
@@ -112,7 +107,7 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
       apiKey,
       apiUrl,
       tools: input.config.tools,
-      computerUse: true, imageInput: () => false,
+      imageInput: () => false,
       models: () => models,
       requestBody: (model, messages, stream) => ({
         model,
@@ -128,7 +123,6 @@ export const MinimaxDriver: ProviderDriver<MinimaxConfig> = {
       reasoning: true,
       billing: "metered",
       includeUsageInCompleted: true,
-      noBodyError: "MiniMax returned no response body",
       nativeLog: {
         source: "minimax.chat.completions",
         outgoing: (_turn, messages, model) => ({ model, messageCount: messages.length }),

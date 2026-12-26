@@ -63,24 +63,15 @@ async function copyThroughDesktop(text: string): Promise<CopyResult> {
 interface CopyFeedbackOptions {
   copy: (text: string) => Promise<CopyResult>;
   onChange: (state: CopyFeedback) => void;
-  resetMs?: number;
-  setTimer?: (fn: () => void, ms: number) => unknown;
-  clearTimer?: (handle: unknown) => void;
 }
 
-export function createCopyFeedback({
-  copy,
-  onChange,
-  resetMs = COPY_FEEDBACK_MS,
-  setTimer = (fn, ms) => setTimeout(fn, ms),
-  clearTimer = (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-}: CopyFeedbackOptions) {
+export function createCopyFeedback({ copy, onChange }: CopyFeedbackOptions) {
   let pending = false;
   let disposed = false;
-  let timer: unknown;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   const clear = () => {
-    if (timer !== undefined) clearTimer(timer);
+    clearTimeout(timer);
     timer = undefined;
   };
 
@@ -99,10 +90,10 @@ export function createCopyFeedback({
       if (disposed || result === "empty") return result;
       clear();
       onChange(result === "copied" ? "copied" : "failed");
-      timer = setTimer(() => {
+      timer = setTimeout(() => {
         timer = undefined;
         onChange("idle");
-      }, resetMs);
+      }, COPY_FEEDBACK_MS);
       return result;
     },
     dispose() {
@@ -112,13 +103,11 @@ export function createCopyFeedback({
   };
 }
 
-export function useCopyFeedback(text: string, copy: (text: string) => Promise<CopyResult> = copyText) {
+export function useCopyFeedback(text: string) {
   const [state, setState] = useState<CopyFeedback>("idle");
   const controller = useRef<ReturnType<typeof createCopyFeedback> | null>(null);
-  const copier = useRef(copy);
-  copier.current = copy;
   useEffect(() => {
-    const next = createCopyFeedback({ copy: (value) => copier.current(value), onChange: setState });
+    const next = createCopyFeedback({ copy: copyText, onChange: setState });
     controller.current = next;
     return () => {
       next.dispose();

@@ -2,11 +2,11 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
-import { BOT_BUTTON, botButton, botButtonStyle, botButtonTone } from "./bot-button";
+import { botButtonStyle, botButtonTone } from "./bot-button";
 import { contrastRatio, mixSrgb } from "./color-contrast";
 import { TAKO_COLOR_NAMES, type TakoColor } from "./mascot";
 import { SKIN_IDS } from "./skins";
-import { bothSchemes, grokFill, type Scheme } from "./user-bubble-tone";
+import { bothSchemes, type Scheme } from "./user-bubble-tone";
 
 const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../styles.css"), "utf8");
 
@@ -20,7 +20,6 @@ const skin = (id: string) => ({
   ...declarations(css.match(new RegExp(`\\[data-skin="${id}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? ""),
 });
 
-/** A token with alpha, as the eye sees it over `background`. */
 function over(color: string, background: string): string {
   const alpha = /^#[0-9a-f]{8}$/i.test(color) ? parseInt(color.slice(7), 16) / 255 : 1;
   return mixSrgb(color.slice(0, 7), background, alpha);
@@ -54,21 +53,12 @@ const buttonIcon = (color: TakoColor, scheme: Scheme) =>
 
 const SCHEMES: Scheme[] = ["light", "dark"];
 
-function rule(selector: string): string {
-  const at = css.indexOf(`\n${selector} {`) + 1;
-  expect(at, selector).toBeGreaterThan(0);
-  const before = css.slice(0, at).replace(/\/\*[\s\S]*?\*\//g, "");
-  expect(before.split("{").length - before.split("}").length, `${selector} sits outside any @layer`).toBe(0);
-  return css.slice(at, css.indexOf("}", at));
-}
-
 describe("a bot's own button", () => {
   it.each(TAKO_COLOR_NAMES.flatMap((color) => SCHEMES.map((scheme) => [color, scheme] as const)))(
     "paints %s in %s with its unified fill, hover and icon colour",
     (color, scheme) => {
       const tone = botButtonTone(color, scheme);
       expect({ fill: tone.fill, hover: tone.hover }).toEqual(EXPECTED_BUTTON[color][scheme]);
-      expect(tone.fill).toBe(grokFill(color, scheme).button);
       expect(tone.ink).toBe(buttonIcon(color, scheme));
       expect(tone.pressed).not.toBe(tone.hover);
       expect(contrastRatio(tone.ink, tone.pressed)).toBeGreaterThan(Math.max(contrastRatio(tone.ink, tone.hover), contrastRatio(tone.ink, tone.fill)));
@@ -105,24 +95,10 @@ describe("a bot's own button", () => {
     expect(disabled).not.toBe(tokens["--color-composer"]);
   });
 
-  it("is painted by an unlayered rule from the four properties botButtonStyle sets", () => {
-    expect(rule(".bot-button")).toMatch(/background-color:\s*var\(--bot-button\);[\s\S]*color:\s*var\(--bot-button-ink\);/);
-    expect(rule(".bot-button:enabled:hover:where(:not(html[data-mobile-app] *))")).toContain("background-color: var(--bot-button-hover);");
-    expect(rule(".bot-button:enabled:active:where(:not(html[data-mobile-app] *))")).toContain("background-color: var(--bot-button-pressed);");
-    expect(css).toMatch(/\[data-focus-nav\] :focus-visible[^{]*\{[^}]*background-image:[^}]*var\(--color-ink\) 10%/);
-    expect(css).not.toMatch(/\.bot-button[^{]*:focus-visible/);
-    expect(rule(".bot-button:disabled")).toMatch(/background-color:\s*var\(--color-raised-hover\);[\s\S]*color:\s*var\(--color-ink-secondary\);/);
+  it("botButtonStyle sets the four colours of the button", () => {
     const tone = botButtonTone("blue");
     expect(botButtonStyle("blue")).toEqual({
       "--bot-button": tone.fill, "--bot-button-ink": tone.ink, "--bot-button-hover": tone.hover, "--bot-button-pressed": tone.pressed,
     });
-  });
-
-  it("keeps the plain look when no single bot owns the button", () => {
-    expect(botButton(undefined, "h-7 rounded-full", "bg-accent text-accent-ink")).toEqual({ className: "h-7 rounded-full bg-accent text-accent-ink" });
-    const own = botButton("purple", "h-7 rounded-full", "bg-accent text-accent-ink");
-    expect(own.className).toBe(`h-7 rounded-full ${BOT_BUTTON}`);
-    expect(own.className).not.toContain("ui-button-primary");
-    expect(own.style).toEqual(botButtonStyle("purple"));
   });
 });

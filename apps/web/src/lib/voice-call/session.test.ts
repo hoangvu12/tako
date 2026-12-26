@@ -1,20 +1,44 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MicError } from "../voice-input/mic-capture";
-import { callReplyOwner } from "../spoken-reply-stream";
+import { callReplyOwner, callReplyStream } from "../spoken-reply-stream";
 import { VoiceCallSession, type CallActions, type CallIo } from "./session";
-import type { CallPlayer, SystemVoice } from "./player";
+import { CallPlayer } from "./player";
 import { voiceVocabulary, type VocabTerm } from "../voice-input/vocabulary";
 
 const QUIET = 0.0005;
 const VOICE = 0.05;
 
-function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "downloading"; listener?: boolean; language?: string; serverHears?: boolean; accountVoice?: boolean; accountService?: boolean } = {}) {
+const MAKING_MS = 1_500;
+const SOUND_MS = 2_000;
+
+class Loudspeaker {
+  destination = {};
+  get currentTime() { return Date.now() / 1_000; }
+  private node() {
+    const param = () => ({ value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} });
+    return { connect() {}, gain: param(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() };
+  }
+  createGain() { return this.node(); }
+  createDynamicsCompressor() { return this.node(); }
+  createAnalyser() { return { ...this.node(), fftSize: 0 }; }
+  createBufferSource() {
+    const source = { ...this.node(), onended: () => {}, stop() {}, start: (at: number) => { setTimeout(() => source.onended(), (at - this.currentTime) * 1_000 + SOUND_MS); } };
+    return source;
+  }
+  async decodeAudioData() { return { duration: SOUND_MS / 1_000 }; }
+  async resume() {}
+  async close() {}
+}
+
+function harness(opts: { realPlayer?: boolean; vocabulary?: VocabTerm[]; heard?: string[]; micError?: MicError; model?: "ready" | "missing"; language?: string; serverHears?: boolean; accountVoice?: boolean } = {}) {
   let clock = 0;
   let feed: ((frame: Float32Array) => void) | null = null;
+  let loseMic: (reason: MicError["reason"]) => void = () => {};
+  let online = true;
   const heard = [...(opts.heard ?? ["what's on my calendar"])];
   const requests: string[] = [];
   const chimes: string[] = [];
-  const mic = { setMuted: vi.fn(), close: vi.fn() };
+  const mic = { stream: {} as MediaStream, setMuted: vi.fn(), close: vi.fn() };
   const player = {
     speaking: false,
     begin: vi.fn(() => { player.speaking = true; return { push: vi.fn(), end: vi.fn(async () => {}), prepare: vi.fn(async (t: string) => [t]), identify: vi.fn(), cancel: vi.fn(), fail: vi.fn() }; }),
@@ -24,55 +48,38 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
     level: () => 0,
     close: vi.fn(),
   };
-  let downloads = opts.model === "downloading" ? 3 : 0;
-  let system: SystemVoice | null = null;
-  let said: ((text: string) => void) | null = null;
-  const languages: { voice?: string; listener?: string } = {};
   let render: ((text: string, signal: AbortSignal) => Promise<ArrayBuffer>) | null = null;
-  let idle: (() => void) | null = null;
-  const listener = { active: false, failed: false, start: vi.fn(() => { listener.active = true; }), stop: vi.fn(() => { listener.active = false; }) };
   const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
     requests.push(`${init?.method ?? "GET"} ${url}`);
-    if (url === "/api/voice/local") {
-      const model = downloads > 0 ? { phase: "downloading", received: 50, total: 100, hear: false, speak: false } : { phase: "ready", hear: true, speak: true };
-      if (downloads > 0) downloads -= 1;
-      return Response.json({ available: true, model });
-    }
-    if (url === "/api/voice/local/prepare") return Response.json({ model: { phase: "ready" } }, { status: 202 });
+    if (!online) throw new TypeError("Failed to fetch");
+    if (url === "/api/voice/local") return Response.json({ available: true, model: { phase: opts.model ?? "ready" } });
     if (url === "/api/voice/local/transcribe?partial=1") return Response.json({ text: heard[0] ?? "" });
     if (url === "/api/voice/local/transcribe") return Response.json({ text: heard.shift() ?? "" });
     if (url.startsWith("/api/tts/transcribe")) return Response.json({ text: heard.shift() ?? "" });
     if (url === "/api/tts/speak") return new Response(new ArrayBuffer(8));
-    if (url === "/api/voice/local/speak") return new Response(new ArrayBuffer(8));
+    if (url === "/api/voice/local/speak") {
+      if (opts.realPlayer) await new Promise((made) => { setTimeout(made, MAKING_MS); });
+      return new Response(new ArrayBuffer(8));
+    }
     if (url === "/api/tts/prepare") return Response.json({ utterances: [JSON.parse(String(init?.body)).text] });
     return new Response("{}", { status: 404 });
   });
   const io: Partial<CallIo> = {
     fetch: fetchImpl as unknown as typeof fetch,
-    openMic: async (onFrame) => {
+    openMic: async (onFrame, onLost) => {
+      requests.push("microphone");
       if (opts.micError) throw opts.micError;
       feed = onFrame;
+      loseMic = onLost;
       return mic;
     },
-    player: (renderClip, _prepare, events, voice) => {
-      system = voice;
+    player: (renderClip, prepare, events) => {
+      if (opts.realPlayer) return new CallPlayer(renderClip, prepare, events);
       render = renderClip;
-      idle = events?.onIdle ?? null;
       return player as unknown as CallPlayer;
     },
     now: () => clock,
-    pollMs: 400,
     chime: async (kind) => { chimes.push(kind); },
-    systemVoice: (_speed, language) => {
-      languages.voice = language;
-      return { use: () => true, speak: async () => {} };
-    },
-    systemListener: (onSaid, language) => {
-      languages.listener = language;
-      if (!opts.listener) return null;
-      said = onSaid;
-      return listener;
-    },
   };
   const actions: CallActions & { sent: Array<[string, string]>; decided: Array<[string, boolean]>; answered: Array<[string, string]> } = {
     sent: [], decided: [], answered: [],
@@ -80,7 +87,7 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
     decide(requestId, allow) { this.decided.push([requestId, allow]); },
     answer(messageId, text) { this.answered.push([messageId, text]); },
   };
-  const session = new VoiceCallSession({ id: "bot-1", threadId: "thread-1" }, actions, { voice: "af_heart", speed: 1, io, language: opts.language, serverHears: opts.serverHears, accountVoice: opts.accountVoice, accountService: opts.accountService, vocabulary: opts.vocabulary });
+  const session = new VoiceCallSession({ id: "bot-1", threadId: "thread-1" }, actions, { voice: "af_heart", speed: 1, io, language: opts.language, serverHears: opts.serverHears, accountVoice: opts.accountVoice, vocabulary: opts.vocabulary });
   const frames = async (amplitude: number, count: number) => {
     for (let i = 0; i < count; i += 1) {
       clock += 32;
@@ -91,11 +98,14 @@ function harness(opts: { vocabulary?: VocabTerm[]; heard?: string[]; micError?: 
   const settle = async () => {
     for (let i = 0; i < 10; i += 1) await vi.advanceTimersByTimeAsync(0);
   };
-  return { session, actions, player, mic, frames, settle, requests, chimes, listener, languages, render: (text: string) => render!(text, new AbortController().signal), playerIdle: () => idle?.(), systemVoice: () => system, saySystem: (text: string) => said?.(text), advance: async (ms: number) => { clock += ms; await vi.advanceTimersByTimeAsync(ms); } };
+  return { session, actions, player, mic, frames, settle, requests, chimes, render: (text: string) => render!(text, new AbortController().signal), loseMic: (reason: MicError["reason"]) => loseMic(reason), goOffline: () => { online = false; }, advance: async (ms: number) => { clock += ms; await vi.advanceTimersByTimeAsync(ms); } };
 }
 
 beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("VoiceCallSession", () => {
   it("sends what the person said once they stop, marked as said on this call", async () => {
@@ -184,7 +194,7 @@ describe("VoiceCallSession", () => {
   });
 
   it("waits out a pause for breath mid-sentence and sends the whole sentence once", async () => {
-    const { session, actions, frames, settle } = harness({ language: "pt-BR", serverHears: true, heard: ["eu queria marcar uma reunião", "amanhã às três da tarde"] });
+    const { session, actions, frames, settle } = harness({ language: "pt-BR", serverHears: true, accountVoice: true, heard: ["eu queria marcar uma reunião", "amanhã às três da tarde"] });
     await session.start();
     await frames(QUIET, 15);
     await frames(VOICE, 30);
@@ -198,19 +208,6 @@ describe("VoiceCallSession", () => {
     expect(actions.sent.map(([text]) => text)).toEqual(["eu queria marcar uma reunião amanhã às três da tarde"]);
   });
 
-  it("joins the computer's recognizer's pieces into one line while the person is still talking", async () => {
-    const { session, actions, saySystem, settle, advance } = harness({ language: "pt-BR", listener: true });
-    await session.start();
-    saySystem("eu queria saber");
-    await advance(400);
-    saySystem("se vai chover amanhã");
-    await settle();
-    expect(actions.sent).toEqual([]);
-    expect(session.state.heard).toBe("eu queria saber se vai chover amanhã");
-    await advance(1_200);
-    expect(actions.sent.map(([text]) => text)).toEqual(["eu queria saber se vai chover amanhã"]);
-  });
-
   it("still sends a held line when a noise after it turns out to have no words", async () => {
     const { session, actions, frames, settle, advance } = harness({ heard: ["book a table for two and", ""] });
     await session.start();
@@ -222,6 +219,27 @@ describe("VoiceCallSession", () => {
     await settle();
     await advance(2_400);
     expect(actions.sent.map(([text]) => text)).toEqual(["book a table for two and"]);
+  });
+
+  it.each([
+    ["a reply", (_session: VoiceCallSession, id: string) => callReplyStream.completeBotText("thread-1", id, "You have two meetings.", callReplyOwner("thread-1"))],
+    ["a question", (session: VoiceCallSession, id: string) => session.update({ busy: true, approval: { requestId: id, prompt: "Can Scout run a command?" }, question: null, step: null })],
+  ])("shows the bot speaking only while %s can be heard, not while it is being made", async (_what, speak) => {
+    vi.stubGlobal("AudioContext", Loudspeaker);
+    const { session, advance } = harness({ realPlayer: true });
+    await session.start();
+    for (const id of ["first", "one that cuts the first off"]) {
+      speak(session, id);
+      await advance(MAKING_MS - 100);
+      expect(session.state.phase).toBe("thinking");
+      await advance(200);
+      expect(session.state.phase).toBe("speaking");
+    }
+    await advance(SOUND_MS - 200);
+    expect(session.state.phase).toBe("speaking");
+    await advance(300);
+    expect(session.state.phase).toBe("listening");
+    session.close();
   });
 
   it("cuts the bot off when the person keeps talking over it", async () => {
@@ -364,22 +382,35 @@ describe("VoiceCallSession", () => {
     expect(session.state).toMatchObject({ phase: "error", error: { kind: "microphone-blocked" } });
   });
 
-  it("starts at once while the voice downloads, leaning on the computer's own, and takes the built-in one as it lands", async () => {
-    const { session, actions, listener, systemVoice, saySystem, settle, advance } = harness({ model: "downloading", listener: true });
+  it("says the voice has to be downloaded first, without downloading it or opening the microphone", async () => {
+    const { session, requests } = harness({ model: "missing" });
     await session.start();
-    expect(session.state.phase).toBe("listening");
-    expect(listener.start).toHaveBeenCalled();
-    expect(systemVoice()?.use()).toBe(true);
-    saySystem("hello there");
-    await settle();
+    expect(session.state.error).toEqual({ kind: "voice-missing" });
+    expect(requests).toEqual(["GET /api/voice/local"]);
+  });
+
+  it("ends when the microphone is lost during the call, and says why", async () => {
+    const { session, actions, mic, loseMic, frames, advance } = harness();
+    await session.start();
+    await frames(QUIET, 15);
+    await frames(VOICE, 25);
+    loseMic("microphone-missing");
+    await advance(3_000);
+    expect(session.state).toMatchObject({ phase: "error", error: { kind: "microphone-missing" } });
+    expect(mic.close).toHaveBeenCalled();
     expect(actions.sent).toEqual([]);
-    await advance(1_200);
-    expect(actions.sent.map(([text]) => text)).toEqual(["hello there"]);
-    expect(session.state.heard).toBe("");
-    await vi.advanceTimersByTimeAsync(1_600);
-    expect(systemVoice()?.use()).toBe(false);
-    expect(listener.stop).toHaveBeenCalled();
-    expect(listener.active).toBe(false);
+    expect(callReplyOwner("thread-1")).toBeNull();
+  });
+
+  it("says when the home computer is gone, instead of losing what was said without a word", async () => {
+    const { session, frames, settle, goOffline } = harness();
+    await session.start();
+    await frames(QUIET, 15);
+    await frames(VOICE, 25);
+    goOffline();
+    await frames(QUIET, 40);
+    await settle();
+    expect(session.state.error).toEqual({ kind: "unreachable" });
   });
 
   it("hands the call back to Take turns where the built-in voice cannot run", async () => {
@@ -387,7 +418,7 @@ describe("VoiceCallSession", () => {
     requests.length = 0;
     const blocked = new VoiceCallSession({ id: "b", threadId: "t" }, { send() {}, decide() {}, answer() {} }, {
       voice: "af_heart", speed: 1,
-      io: { fetch: (async () => Response.json({ available: false, model: { phase: "missing" } })) as unknown as typeof fetch, openMic: async () => ({ setMuted() {}, close() {} }), systemVoice: () => null, systemListener: () => null, now: () => 0, pollMs: 400, chime: async () => {} },
+      io: { fetch: (async () => Response.json({ available: false, model: { phase: "missing" } })) as unknown as typeof fetch, openMic: async () => ({ stream: {} as MediaStream, setMuted() {}, close() {} }), now: () => 0, chime: async () => {} },
     });
     await blocked.start();
     await vi.advanceTimersByTimeAsync(0);
@@ -433,7 +464,7 @@ describe("VoiceCallSession", () => {
   });
   describe("in a language the built-in voice does not know", () => {
     it("hears Russian with the key that can listen, in Russian, never with the English-only built-in hearer", async () => {
-      const { session, actions, frames, settle, requests } = harness({ language: "ru", serverHears: true, heard: ["какая погода завтра"] });
+      const { session, actions, frames, settle, requests } = harness({ language: "ru", serverHears: true, accountVoice: true, heard: ["какая погода завтра"] });
       await session.start();
       await frames(QUIET, 15);
       await frames(VOICE, 25);
@@ -444,98 +475,33 @@ describe("VoiceCallSession", () => {
       expect(requests.some((line) => line.includes("/api/voice/local/transcribe"))).toBe(false);
     });
 
-    it("keeps hearing with the computer's recognizer in Russian once the built-in voice has arrived", async () => {
-      const { session, actions, listener, languages, saySystem, frames, advance, requests } = harness({ language: "ru", listener: true, heard: ["meaningless english"] });
-      await session.start();
-      await vi.advanceTimersByTimeAsync(1_600);
-      expect(languages.listener).toBe("ru");
-      expect(listener.active).toBe(true);
-      await frames(QUIET, 15);
-      await frames(VOICE, 25);
-      await frames(QUIET, 40);
-      saySystem("привет");
-      await advance(1_200);
-      expect(actions.sent.map(([text]) => text)).toEqual(["привет"]);
-      expect(requests.some((line) => line.includes("/api/voice/local/transcribe"))).toBe(false);
-    });
-
-    it("keeps the computer's recognizer running while a reply waits for the person to finish", async () => {
-      const { session, actions, listener, player, playerIdle, saySystem, frames, settle, advance } = harness({ language: "ru", listener: true });
-      await session.start();
-      await advance(1_600);
-      await frames(QUIET, 15);
-      await frames(VOICE, 8);
-      (session as unknown as { replyStream(): unknown }).replyStream();
-      const gate = (player.begin.mock.calls.at(-1) as unknown as [(text: string, index: number) => Promise<void>])[0];
-      let played = false;
-      void gate("Ответ.", 0).then(() => { played = true; });
-      await settle();
-      expect(played).toBe(false);
-      expect(listener.active).toBe(true);
-      saySystem("мой вопрос");
-      await advance(1_200);
-      expect(actions.sent.map(([text]) => text)).toEqual(["мой вопрос"]);
-      expect(played).toBe(true);
-      expect(listener.active).toBe(false);
-      player.speaking = false;
-      playerIdle();
-      expect(listener.active).toBe(true);
-    });
-
-    it("speaks Russian with the computer's Russian voice, not the English built-in one", async () => {
-      const { session, languages, systemVoice, requests } = harness({ language: "ru" });
-      await session.start();
-      await vi.advanceTimersByTimeAsync(1_600);
-      expect(languages.voice).toBe("ru");
-      expect(systemVoice()?.use()).toBe(true);
-      session.close();
-      expect(requests.some((line) => line.includes("/api/voice/local/speak"))).toBe(false);
+    it("has no call where nothing here hears or speaks it", async () => {
+      for (const setUp of [{}, { serverHears: true }, { accountVoice: true }]) {
+        const { session } = harness({ language: "ru", ...setUp });
+        await session.start();
+        expect(session.state.error).toEqual({ kind: "unsupported" });
+      }
     });
 
     it("speaks with the voice set up in Settings when there is one, since it knows more languages", async () => {
-      const { session, systemVoice, render, requests } = harness({ language: "ru", accountVoice: true });
+      const { session, render, requests } = harness({ language: "ru", serverHears: true, accountVoice: true });
       await session.start();
-      await vi.advanceTimersByTimeAsync(1_600);
-      expect(systemVoice()?.use()).toBe(false);
       await render("привет");
       expect(requests).toContain("POST /api/tts/speak");
       expect(requests).not.toContain("POST /api/voice/local/speak");
     });
 
-    it("speaks with the voice service set up in Settings while the built-in voice downloads, for the whole call", async () => {
-      const { session, systemVoice, render, requests } = harness({ model: "downloading", accountVoice: true, accountService: true });
-      await session.start();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(systemVoice()?.use()).toBe(false);
-      await render("hi there");
-      expect(requests).toContain("POST /api/tts/speak");
-      await vi.advanceTimersByTimeAsync(1_600);
-      requests.length = 0;
-      await render("still me");
-      expect(requests).toEqual(["POST /api/tts/speak"]);
-      session.close();
-    });
-
-    it("leans on the computer's own voice while the built-in one downloads when Settings has no voice service", async () => {
-      const { session, systemVoice } = harness({ model: "downloading", accountVoice: true });
-      await session.start();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(systemVoice()?.use()).toBe(true);
-      session.close();
-    });
-
     it("an English call still hears and speaks with the built-in voice", async () => {
-      const { session, actions, frames, settle, requests, systemVoice } = harness({ language: "en-GB", serverHears: true });
+      const { session, actions, frames, settle, requests, render } = harness({ language: "en-GB", serverHears: true, accountVoice: true });
       await session.start();
-      await vi.advanceTimersByTimeAsync(1_600);
-      expect(systemVoice()?.use()).toBe(false);
       await frames(QUIET, 15);
       await frames(VOICE, 25);
       await frames(QUIET, 40);
       await settle();
       expect(actions.sent).toHaveLength(1);
-      expect(requests).toContain("POST /api/voice/local/transcribe");
-      expect(requests.some((line) => line.startsWith("POST /api/tts/transcribe"))).toBe(false);
+      await render("hello");
+      expect(requests).toEqual(expect.arrayContaining(["POST /api/voice/local/transcribe", "POST /api/voice/local/speak"]));
+      expect(requests.some((line) => line.startsWith("POST /api/tts/"))).toBe(false);
     });
   });
 });

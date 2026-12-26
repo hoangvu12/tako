@@ -1,4 +1,3 @@
-// Whether a turn's agents proxy lists its tools through the tool bridge.
 // Security invariant: a use_tool call reaches the host and the engine as use_tool, so a bot with a tool
 // selection, whose gates judge an agents tool by its own name, is never bridged.
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -17,7 +16,6 @@ import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
 
 export { TOOL_BRIDGE_ENV };
 
-/** The command that starts a turn's agents proxy. */
 export const agentsProxyLaunch = () => ({ command: process.execPath, args: [SPAWNED_PROXIES.agents] });
 
 /** Every agents proxy's starting environment. The bridge is always set, never inherited: an engine may
@@ -41,8 +39,6 @@ function switchedOff(cfg: BridgeConfig, env: NodeJS.ProcessEnv): boolean {
   return override === "0" || cfg.features?.agentsToolBridge === false;
 }
 
-/** Where a turn's model runs: `loopback` on this machine, `network` on another machine of the home or office network,
- * `hosted` anywhere else. A Custom local pick always names a server on this machine. */
 export function modelPlace(bot: { modelSelection?: { model?: unknown } } | null | undefined, engine: BridgeEngine | null | undefined): "hosted" | "loopback" | "network" {
   const model = bot?.modelSelection?.model;
   if (typeof model === "string" && decodeInjectId(model)) return "loopback";
@@ -51,7 +47,6 @@ export function modelPlace(bot: { modelSelection?: { model?: unknown } } | null 
   return isLoopback(new URL(url).hostname) ? "loopback" : "network";
 }
 
-/** The engine a turn runs on, as far as the decision reads it. */
 export interface BridgeEngine {
   driverKind: string;
   instanceId?: string;
@@ -59,11 +54,9 @@ export interface BridgeEngine {
   environment?: Record<string, string | undefined>;
   /** The engine CLI's version from the instance's last snapshot; absent before the first one. */
   version?: string | null;
-  /** The turn's launch folder; absent when the engine falls back to its default. */
   cwd?: string;
 }
 
-/** A turn's engine from its live instance, the instance configs, its last snapshot and its folder. */
 export function turnEngine(
   instance: { instanceId: string; driverKind: string },
   configs: Record<string, { config?: unknown; environment?: Record<string, string> } | undefined>,
@@ -139,7 +132,6 @@ function textOf(file: string): string | null | "unreadable" {
   }
 }
 
-/** The files of a managed policy's `managed-settings.d` drop-in folder, or "unreadable". */
 function managedDropIns(policyFile: string): string[] | "unreadable" {
   const folder = join(dirname(policyFile), "managed-settings.d");
   try {
@@ -297,7 +289,6 @@ export function agentsToolBridgeRefusal(
   }
 }
 
-/** A thrown value's `name` or `code` if it is a short safe word, else "unknown"; with `absent`, a missing value is null. */
 function logWord(read: () => unknown, absent = false): string | null {
   try {
     const value = read();
@@ -308,7 +299,6 @@ function logWord(read: () => unknown, absent = false): string | null {
   }
 }
 
-/** The decision as the agents proxy's environment entry: "1" or "0", never left out. */
 export function agentsToolBridgeEnv(
   cfg: BridgeConfig,
   bot: { toolScope?: unknown; modelSelection?: { model?: unknown } } | null | undefined,
@@ -319,14 +309,10 @@ export function agentsToolBridgeEnv(
   return { [TOOL_BRIDGE_ENV]: agentsToolBridgeRefusal(cfg, bot, engine, env, host) === null ? "1" : "0" };
 }
 
-/** Caps the bridged-thread marks so the set cannot grow with every thread ever bridged. */
 export const BRIDGED_THREADS_MAX = 5_000;
 
-/** Threads whose turn in flight was asked to bridge, oldest first; a still-running turn whose mark was
- * dropped shows its rows as use_tool. */
 const BRIDGED_THREADS = new Set<string>();
 
-/** A turn's agents integration with its bridge decision written in; no agents tools clears the thread's mark. */
 export function bridgedAgents<Agents extends { env: Record<string, string> }>(
   threadId: string,
   agents: Agents | undefined,
@@ -346,8 +332,6 @@ export function bridgedAgents<Agents extends { env: Record<string, string> }>(
   return { ...agents, env: { ...agents.env, ...decided } };
 }
 
-/** Decides a turn and writes the decision into its integrations in place; call once the turn's folder is
- * known and before its prompt is built. */
 export function applyAgentsBridge<Agents extends { env: Record<string, string> }>(
   threadId: string,
   integrations: { agents?: Agents },

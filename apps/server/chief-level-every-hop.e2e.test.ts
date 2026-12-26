@@ -4,8 +4,6 @@ import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
-// A Chief's level reached the teammate it handed work to and stopped there: Clive on Decide for me, Ada ran at auto,
-// and the work Ada handed Bea ran at Ask ("default").
 it("carries a Chief's level down every hop it hands out, in threads, and never an ordinary bot's", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, { scripted: true });
   const { url, dataDir, logPath } = fixture.info;
@@ -39,7 +37,7 @@ it("carries a Chief's level down every hop it hands out, in threads, and never a
     const bea = (await cli("new-bot", "--name", "Bea", "--section", "Operations")).bot;
     const ola = (await cli("new-bot", "--name", "Ola", "--section", "Operations")).bot;
     // The person put Clive, and Ola, an ordinary bot, on Decide for me; Ada and Bea on Ask, below the Full default.
-    for (const auto of [chief, ola]) await api("PATCH", `/api/bots/${auto.id}`, { approvalMode: "auto", acknowledgeLocalAuto: true, applyToAllThreads: true });
+    for (const auto of [chief, ola]) await api("PATCH", `/api/bots/${auto.id}`, { approvalMode: "auto", applyToAllThreads: true });
     for (const teammate of [ada, bea]) await api("PATCH", `/api/bots/${teammate.id}`, { approvalMode: "ask" });
 
     plan(chief.id,

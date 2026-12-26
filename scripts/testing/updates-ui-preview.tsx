@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";
 import { SettingsModal } from "../../apps/web/src/components/SettingsModal";
 import { SidebarSpot } from "../../apps/web/src/components/SidebarSpot";
-import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { openSettings } from "../../apps/web/src/lib/open-settings";
@@ -22,12 +21,11 @@ import "../../apps/web/src/styles/desktop-motion.css";
 
 const params = new URLSearchParams(location.search);
 setLocale("en");
-setEmailGateDone("skipped");
 applySkin((params.get("skin") ?? "grok") as SkinId);
 installUpdateFakes(params);
 const app = params.get("app") ?? "current";
 const updated = params.get("updated");
-if (updated) localStorage.setItem("tako-whats-new:desktop", params.get("from") ?? "0.2.30");
+if (updated) localStorage.setItem("tako-whats-new:desktop", params.get("from") ?? "0.2.29");
 const place = app.startsWith("place");
 const state = app.endsWith("ready") ? { ready: "0.2.32", mode: "self" }
   : app === "downloading" ? { ready: null, available: "0.2.32", progress: 0.42, mode: "self" }

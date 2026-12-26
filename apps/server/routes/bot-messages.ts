@@ -2,7 +2,6 @@ import { parseVoiceCall, VOICE_CALL_NOTE } from "../local-voice/call-note.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { isPersistentQuestionCard } from "../../../packages/shared/ask-question.ts";
-import type { WidgetAction } from "../../../packages/shared/widget.ts";
 import { saysYesInAnyLanguage, yesSettles } from "../../../packages/shared/typed-yes.ts";
 import { parseFollowUp } from "../../../packages/shared/follow-up.ts";
 import { isSkillName } from "../../../packages/shared/skill-md.ts";
@@ -16,10 +15,9 @@ import { AppMessageRate, appContextBlock, prepareAppMessage } from "../chat-apps
 import { prepareWidgetPress, reopenCancelledPress } from "../chat-widgets.ts";
 import { prepareUiCardTap, writeUiCardInput } from "../ui-cards.ts";
 import type { ModelSelection, RequestOutcome, SteerOutcome } from "../contracts.ts";
-import { parseDataContext, type DataContext } from "../data-context.ts";
 import { preparePointed } from "../pointed.ts";
 import type { DesignPicks } from "../designs/picks.ts";
-import { checkRefs, type ReferenceSources } from "../references.ts";
+import { checkRefs, referenceContext, refsOfTurn, type ReferenceSources } from "../references.ts";
 import type { Handoffs } from "../delta-context.ts";
 import type { OneOnOneGoals } from "../host/one-on-one-goals.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
@@ -33,7 +31,7 @@ import { fromBrowser, madeByPerson, type RequestAuth } from "../request-auth.ts"
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
-import { cancelSteeredMessage, holdSteeredQueue, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
+import { cancelSteeredMessage, holdSteeredQueue, queuedSteeredMessage, queueSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { extractSteerImages } from "../turn-images.ts";
 import { followupFacts, helperFollowup, helperFollowupBody } from "../helper-followup.ts";
@@ -81,7 +79,7 @@ export interface BotMessageRouteDeps {
   directSendRefusal(botId: string, threadId: string): { status: number; body: Record<string, unknown> } | null;
   startTurn(botId: string, text: string, opts?: {
     threadId?: string; replyTo?: Message; sendId?: string; sender?: ResolvedSender; trigger?: UsageTrigger;
-    dataContext?: DataContext; cardContinuation?: boolean; editedMessageId?: string; refs?: Message["refs"];
+    cardContinuation?: boolean; editedMessageId?: string; refs?: Message["refs"];
   }): Promise<Message>;
   usageTriggerFor(auth: RequestAuth): UsageTrigger;
   /** A bot just made writes its first message; `template` is the ready-made bot it came from. */
@@ -118,10 +116,6 @@ export interface BotMessageRouteDeps {
   revokeInternalCapabilitiesForThread(threadId: string): void;
   /** The outcome of a card the harness raised itself (a peer approval, a quota-switch offer); undefined for any other card. */
   harnessCardOutcome(threadId: string, requestId: string, behavior: Behavior, message: unknown, always?: boolean): Promise<string | undefined>;
-  /** What a press on one of the bot's own server-built cards is about, from the server's records; null leaves the press the person's plain answer. */
-  pressRecords(bot: BotRecord, action: WidgetAction): string | null;
-  /** A press the server answers itself, with no turn: handled, refused (not the owner or an admin), or null for an ordinary press. */
-  serverPress(bot: BotRecord, threadId: string, messageId: string, action: WidgetAction, auth: RequestAuth): "handled" | "refused" | null;
   /** The conversation an answer to this card belongs to: a run's own, for the copy its automation posted in a chat. */
   answeredIn(threadId: string, requestId: string): string;
   goals: Pick<OneOnOneGoals, "start">;
@@ -149,7 +143,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
     turnSelection, clearUnattended, drainQueuedSends, answeringCardAs, resolveAndSendTrust, resolveAndSendTeamSetup, resolveAndSendMcp,
     resolveAndSendRoutine, resolveAndSendProfile, resolveAndSendModel, resolveSkillRequest, sendSkillResolution, answerRequest,
     deliverLateQuestionAnswer, stopThreadForPerson, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread,
-    harnessCardOutcome, pressRecords, serverPress, answeredIn, goals,
+    harnessCardOutcome, answeredIn, goals,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   /** Security: a bot's own shell must never approve its own card, so a local request counts only from the desktop app, or
@@ -241,9 +235,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const tap = tapped ? prepareUiCardTap(store, threadId, body.uiAction) : null;
       if (tap && !tap.ok) return json(res, tap.status, { error: tap.error, ...(tap.latest ? { message: tap.latest } : {}) });
       const onCard = press ?? tap;
-      const answered = press ? serverPress(bot, threadId, press.messageId, press.action, auth) : null;
-      if (answered === "handled") return json(res, 202, { ok: true, threadId, handled: true });
-      if (answered === "refused") return json(res, 403, { error: "Only the owner or an admin can do that." });
       // acceptDirectSend checks these again; nothing awaits between.
       const refused = directSendRefusal(bot.id, threadId);
       if (refused) return json(res, refused.status, refused.body);
@@ -261,8 +252,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const personPresent = madeByPerson(auth, DESKTOP_MANAGED);
       if (!onCard && !appSent) deps.personWrote?.(threadId, personPresent);
       // Only a real press or reaction, or an app's own words, marks the reply; a typed reply to the same row never does, whatever its words.
-      const records = press && target ? pressRecords(bot, press.action) : null;
-      const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action, ...(records ? { records } : {}) } }
+      const replyTo: ReplyTarget | undefined = press && target ? { ...target, widgetPress: { label: press.label, action: press.action } }
         : tap && target ? { ...target, cardAction: tap.action }
         : appSent && target ? { ...target, appMessage: { title: appSent.title, origin: appSent.origin } } : target;
       const answering = press?.settles ? press : tap;
@@ -270,7 +260,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (pressKey && sendIdOfPressInFlight.has(pressKey) && !(sendId && sendIdOfPressInFlight.get(pressKey) === sendId)) {
         return json(res, 409, { error: "That answer is already on its way." });
       }
-      const dataContext = onCard || appSent ? undefined : parseDataContext(body.dataContext);
       const retried = Boolean(sendId && (store.messagesFor(threadId).some((message) => message.sendId === sendId) || queuedSteeredMessage(bot.id, threadId, sendId)));
       const slot = appSent ? appMessageRate.reserve(`${threadId}:${appSent.messageId}`, sendId) : null;
       if (appSent && !slot) return json(res, 429, { error: "This app has sent too many messages. Wait a while, or type your message." });
@@ -288,7 +277,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       if (pressKey) sendIdOfPressInFlight.set(pressKey, sendId);
       try {
         const receipt = await acceptDirectSend({
-          botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, dataContext, ...(app ? { app } : {}),
+          botId: bot.id, threadId, text, sendId, replyTo, sender, trigger, ...(app ? { app } : {}),
           personPresent, ...(followUp ? { followUp } : {}), ...(voiceCall ? { via: "call" as const, callId: voiceCall.callId } : {}),
           ...(mentions?.length && !onCard && !appSent ? { mentions } : {}), ...(referred?.ok ? { refs: referred.refs } : {}),
         });
@@ -342,14 +331,14 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         restoreHeldSteeredQueue(held);
         return json(res, 200, { ok: true, queued: true, threadId: bot.threadId, blockedBy: steerAdmission.blockedBy });
       }
-      const prompt = deps.designPicks.note(bot.id, held.items) + (steerInput?.texts ?? prompts).join("\n\n");
+      const pointedAt = deps.referenceSources ? await referenceContext(refsOfTurn(held.items), deps.referenceSources(auth, bot.threadId, [bot.id])) : "";
+      const prompt = pointedAt + deps.designPicks.note(bot.id, held.items) + (steerInput?.texts ?? prompts).join("\n\n");
       const images = steerInput?.images ?? [];
       const steerTarget = handoffs.current(bot.threadId);
       let steered: SteerOutcome = "refused";
+      let queueUnread = () => {};
       if (steerAdmission.action === "steer" && instance?.adapter.steer) {
-        steered = await (images.length > 0
-          ? instance.adapter.steer(bot.threadId, prompt, images)
-          : instance.adapter.steer(bot.threadId, prompt))
+        steered = await instance.adapter.steer(bot.threadId, prompt, images.length > 0 ? images : undefined, undefined, () => queueUnread())
           .catch((): SteerOutcome => "indeterminate");
       }
       // The steer awaited adapter work: re-read every ownership invariant before writing anything.
@@ -367,7 +356,6 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           text: item.text,
           replyToId: item.replyToId,
           sendId: item.sendId,
-          ...(item.dataContext ? { dataContext: item.dataContext } : {}),
           queueId: item.messageId,
           peerAsk: item.peerAsk,
           ...(item.passedOn ? { passedOn: item.passedOn } : {}),
@@ -377,10 +365,15 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
           ...(item.relayed ? { relayed: true } : {}),
           ...(item.fromApp ? { fromApp: item.fromApp } : {}),
           ...(item.pointed ? { pointed: item.pointed } : {}),
+          ...(item.refs?.length ? { refs: item.refs } : {}),
+          ...(item.reaction ? { reaction: item.reaction } : {}),
         }));
         const asked = messages.filter((_, index) => !held.items[index]?.unattended && !held.items[index]?.peerAsk).at(-1);
         if (asked) store.setTaskAskedAt(bot.id, bot.threadId, asked.at);
         for (const message of messages) handoffs.steered(bot.threadId, steerTarget, instance?.instanceId, message.id);
+        queueUnread = () => {
+          held.items.forEach((item, index) => queueSteeredMessage(bot.id, bot.threadId, item.text, { ...item, rowId: messages[index]!.id, first: !item.peerAsk && !item.unattended }));
+        };
         const queueIds = held.items.map((item) => item.messageId);
         settleHeldSteeredQueue(held);
         return json(res, 200, { ok: true, steered: true, threadId: bot.threadId, messages, queueIds });
@@ -521,8 +514,7 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       }
       const quoted = source.replyToId ? resolveReplyTarget(bot.threadId, source.replyToId) : undefined;
       const replyTo: ReplyTarget | undefined = quoted && source.reaction && text === source.text ? { ...quoted, reactedWith: source.reaction } : quoted;
-      const dataContext = parseDataContext(body.dataContext) ?? (text === source.text ? source.dataContext : undefined);
-      const message = await startTurn(bot.id, text, { threadId: bot.threadId, editedMessageId: messageId, replyTo, sendId, trigger: usageTriggerFor(auth), dataContext, ...(recarried?.ok ? { refs: recarried.refs } : {}) });
+      const message = await startTurn(bot.id, text, { threadId: bot.threadId, editedMessageId: messageId, replyTo, sendId, trigger: usageTriggerFor(auth), ...(recarried?.ok ? { refs: recarried.refs } : {}) });
       return json(res, 202, { ok: true, message });
     }
 

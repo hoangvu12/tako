@@ -3,7 +3,6 @@ import { createContext, useContext } from "react";
 import type { MobileOpenTarget } from "../../../../packages/shared/mobile-link";
 import type { TurnActivityAttributes, TurnActivityState } from "../../../../packages/shared/phone-activity";
 import type { NativeAction } from "./phone-actions";
-import { friendlyError } from "@/lib/plain-error";
 import { copyText } from "@/lib/copy-text";
 import { savedHereIfAllowed } from "@/lib/saved";
 import type { SavedName } from "@/lib/saved-names";
@@ -32,10 +31,6 @@ export type BackGestureEvent =
   | { phase: "start" | "progress"; progress: number }
   | { phase: "cancel" | "commit" };
 
-export interface ScanResult {
-  text: string;
-}
-
 /** A push still in Notification Center: its own identifier, the conversation and the notification it was for. */
 export interface DeliveredNotification { id: string; threadId?: string; notificationId?: string }
 
@@ -44,8 +39,6 @@ export interface NotificationAvatar { botId: string; png: string }
 
 export type CameraPermission = "granted" | "denied" | "prompt";
 
-/** A live QR scan under our own viewfinder. Natively the camera draws behind a transparent WebView (the page adds
- * `mobile-scanning` to <html> while it runs); in a browser it plays into the given <video>. */
 export interface CameraSession {
   stop(): Promise<void>;
   torch?: { set(on: boolean): Promise<void> };
@@ -72,7 +65,6 @@ export interface CameraScanner {
   openSettings?(): Promise<void>;
   start(options: {
     onCode: (text: string) => void;
-    onError?: (message: string) => void;
     video?: HTMLVideoElement | null;
     overlay?: ScanOverlay;
     /** a button of the overlay, or "close" */
@@ -210,6 +202,7 @@ export interface MobilePlatform {
    * true when the link was its kind; the link that launched the app waits for the first listener that takes it. */
   onAppUrl?(listener: (url: string) => boolean): () => void;
   onResume?(listener: () => void): () => void;
+  keepScreenOn?(on: boolean): void;
   /** The app went to the background. */
   onPause?(listener: () => void): () => void;
   /** The phone moved to another network (Wi-Fi to cellular, another Wi-Fi) or lost or got one back. */
@@ -235,7 +228,6 @@ export interface MobilePlatform {
   controls?: SystemControls;
   /** Native UIKit alerts and SwiftUI modal form sheets (iOS). */
   dialogs?: SystemDialogs;
-  scanQr?(): Promise<ScanResult | null>;
   camera?: CameraScanner;
   readClipboard?(): Promise<string | null>;
   writeClipboard?(text: string): Promise<boolean>;
@@ -297,6 +289,77 @@ export function handleBack(listeners: ReadonlyArray<() => boolean>): boolean {
   return false;
 }
 
+const SCAN_EVERY_MS = 150;
+
+export function pageCamera(): CameraScanner | undefined {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return undefined;
+  return {
+    async permission() {
+      try {
+        const result = await navigator.permissions?.query({ name: "camera" as PermissionName });
+        return result?.state === "granted" || result?.state === "denied" ? result.state : "prompt";
+      } catch { return "prompt"; }
+    },
+    async request() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        for (const track of stream.getTracks()) track.stop();
+        return "granted";
+      } catch { return "denied"; }
+    },
+    async start({ onCode, video }) {
+      if (!video) throw new Error("video-required");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      const seen = new Set<string>();
+      let stopped = false;
+      let frame = 0;
+      let lastScan = -Infinity;
+      const stop = async () => {
+        if (stopped) return;
+        stopped = true;
+        cancelAnimationFrame(frame);
+        for (const track of stream.getTracks()) track.stop();
+        if (video.srcObject === stream) {
+          video.pause();
+          video.srcObject = null;
+        }
+      };
+      try {
+        video.muted = true;
+        video.playsInline = true;
+        video.autoplay = true;
+        video.srcObject = stream;
+        await video.play();
+        const { readQr } = await import("./read-qr");
+        const scan = (now: number) => {
+          if (stopped) return;
+          frame = requestAnimationFrame(scan);
+          if (now - lastScan < SCAN_EVERY_MS || video.readyState < 2) return;
+          lastScan = now;
+          const text = readQr(video);
+          if (!text || seen.has(text)) return;
+          seen.add(text);
+          onCode(text);
+        };
+        frame = requestAnimationFrame(scan);
+        const track = stream.getVideoTracks()[0];
+        const capabilities = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+        return {
+          stop,
+          torch: capabilities?.torch ? {
+            async set(on) {
+              if (!stopped) await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
+            },
+          } : undefined,
+        };
+      } catch (error) {
+        await stop();
+        throw error;
+      }
+    },
+  };
+}
+
 export function webPlatform(): MobilePlatform {
   const local = savedHereIfAllowed();
   return {
@@ -318,88 +381,7 @@ export function webPlatform(): MobilePlatform {
       set: async (key, value) => { memorySecrets.set(key, value); },
       remove: async (key) => { memorySecrets.delete(key); },
     },
-    camera: typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia ? {
-      async permission() {
-        try {
-          const result = await navigator.permissions?.query({ name: "camera" as PermissionName });
-          return result?.state === "granted" || result?.state === "denied" ? result.state : "prompt";
-        } catch { return "prompt"; }
-      },
-      async request() {
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-          for (const track of stream.getTracks()) track.stop();
-          return "granted";
-        } catch { return "denied"; }
-      },
-      async start({ onCode, onError, video }) {
-        if (!video) throw new Error("video-required");
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        const seen = new Set<string>();
-        let stopped = false;
-        let frame = 0;
-        let lastScan = -Infinity;
-        let detecting = false;
-        const stop = async () => {
-          if (stopped) return;
-          stopped = true;
-          cancelAnimationFrame(frame);
-          for (const track of stream.getTracks()) track.stop();
-          if (video.srcObject === stream) {
-            video.pause();
-            video.srcObject = null;
-          }
-        };
-        try {
-          video.muted = true;
-          video.playsInline = true;
-          video.autoplay = true;
-          video.srcObject = stream;
-          await video.play();
-          type Detector = { detect(source: HTMLVideoElement): Promise<Array<{ rawValue: string }>> };
-          const BarcodeDetector = (globalThis as typeof globalThis & {
-            BarcodeDetector?: { new(options: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> };
-          }).BarcodeDetector;
-          const formats = BarcodeDetector ? await BarcodeDetector.getSupportedFormats() : [];
-          if (BarcodeDetector && formats.includes("qr_code")) {
-            const detector = new BarcodeDetector({ formats: ["qr_code"] });
-            const scan = (now: number) => {
-              if (stopped) return;
-              frame = requestAnimationFrame(scan);
-              if (detecting || now - lastScan < 150 || video.readyState < 2) return;
-              lastScan = now;
-              detecting = true;
-              void detector.detect(video).then((codes) => {
-                for (const { rawValue } of codes) {
-                  if (stopped) return;
-                  if (typeof rawValue !== "string" || seen.has(rawValue)) continue;
-                  seen.add(rawValue);
-                  onCode(rawValue);
-                }
-              }).catch((error: unknown) => {
-                if (!stopped) onError?.(friendlyError(error));
-              }).finally(() => { detecting = false; });
-            };
-            frame = requestAnimationFrame(scan);
-          } else {
-            onError?.("unsupported");
-          }
-          const track = stream.getVideoTracks()[0];
-          const capabilities = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
-          return {
-            stop,
-            torch: capabilities?.torch ? {
-              async set(on) {
-                if (!stopped) await track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] });
-              },
-            } : undefined,
-          };
-        } catch (error) {
-          await stop();
-          throw error;
-        }
-      },
-    } : undefined,
+    camera: pageCamera(),
     async readClipboard() {
       try { return await navigator.clipboard?.readText() ?? null; } catch { return null; }
     },

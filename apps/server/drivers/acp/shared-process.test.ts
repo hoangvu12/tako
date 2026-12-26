@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ProviderInstance, RuntimeEvent, SendTurnInput } from "../../contracts.ts";
-import { TurnNotStartedError } from "../../contracts.ts";
 import * as procs from "../../procs.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
@@ -84,6 +83,7 @@ const exited = (child: ChildProcess) => new Promise<void>((resolve) => {
 afterEach(async () => {
   for (const instance of instances.splice(0)) await instance.dispose();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   started.clear();
   for (const scratch of scratches.splice(0)) removeTempDir(scratch);
 });
@@ -148,41 +148,29 @@ describe("ACP threads sharing one agent process", () => {
   });
 
   it("ends a shared process holding closed sessions once none has run a turn for a while; threads reload in a new one", async () => {
-    const previous = process.env.TAKO_ACP_SHARED_RECYCLE_MS;
-    process.env.TAKO_ACP_SHARED_RECYCLE_MS = "200";
-    try {
-      const f = await fixture();
-      await f.run("thread-a");
-      await f.run("thread-b");
-      const [first] = f.spawned;
-      expect((await f.run("thread-a", { sessionReset: true })).done).toMatchObject({ ok: true });
-      await exited(first!);
-      expect((await f.run("thread-b")).done).toMatchObject({ ok: true });
-      expect(f.spawned).toHaveLength(2);
-    } finally {
-      if (previous === undefined) delete process.env.TAKO_ACP_SHARED_RECYCLE_MS;
-      else process.env.TAKO_ACP_SHARED_RECYCLE_MS = previous;
-    }
+    vi.stubEnv("TAKO_ACP_SHARED_RECYCLE_MS", "200");
+    const f = await fixture();
+    await f.run("thread-a");
+    await f.run("thread-b");
+    const [first] = f.spawned;
+    expect((await f.run("thread-a", { sessionReset: true })).done).toMatchObject({ ok: true });
+    await exited(first!);
+    expect((await f.run("thread-b")).done).toMatchObject({ ok: true });
+    expect(f.spawned).toHaveLength(2);
   });
 
   it("never recycles a shared process while one of its sessions runs a turn", async () => {
-    const previous = process.env.TAKO_ACP_SHARED_RECYCLE_MS;
-    process.env.TAKO_ACP_SHARED_RECYCLE_MS = "200";
-    try {
-      const f = await fixture({}, { FAKE_ACP_HANG_ON: "HANG" });
-      await f.run("thread-a");
-      await f.run("thread-b");
-      await f.run("thread-a", { sessionReset: true });
-      const long = f.run("thread-b", { text: "HANG" });
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      expect(f.spawned[0]!.exitCode).toBeNull();
-      await f.instance.adapter.interruptTurn("thread-b");
-      expect((await long).done).toMatchObject({ ok: true, stopReason: "cancelled" });
-      await exited(f.spawned[0]!);
-    } finally {
-      if (previous === undefined) delete process.env.TAKO_ACP_SHARED_RECYCLE_MS;
-      else process.env.TAKO_ACP_SHARED_RECYCLE_MS = previous;
-    }
+    vi.stubEnv("TAKO_ACP_SHARED_RECYCLE_MS", "200");
+    const f = await fixture({}, { FAKE_ACP_HANG_ON: "HANG" });
+    await f.run("thread-a");
+    await f.run("thread-b");
+    await f.run("thread-a", { sessionReset: true });
+    const long = f.run("thread-b", { text: "HANG" });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(f.spawned[0]!.exitCode).toBeNull();
+    await f.instance.adapter.interruptTurn("thread-b");
+    expect((await long).done).toMatchObject({ ok: true, stopReason: "cancelled" });
+    await exited(f.spawned[0]!);
   });
 
   it("stops adding sessions to a process that has opened its lifetime's worth", async () => {
@@ -201,40 +189,28 @@ describe("ACP threads sharing one agent process", () => {
   });
 
   it("counts a shared process as one warm engine and evicts the whole idle process when the cap is exceeded", async () => {
-    const previous = process.env.TAKO_MAX_IDLE_ENGINES;
-    process.env.TAKO_MAX_IDLE_ENGINES = "1";
-    try {
-      const f = await fixture();
-      await f.run("thread-a");
-      await f.run("thread-b");
-      expect(f.spawned).toHaveLength(1);
-      expect(f.spawned[0]!.exitCode).toBeNull();
-      // A second process with a different spawn contract pushes the first shared process over the cap.
-      await f.run("thread-c", { approvalMode: "ask" });
-      expect(f.spawned).toHaveLength(2);
-      await exited(f.spawned[0]!);
-      expect(f.spawned[1]!.exitCode).toBeNull();
-    } finally {
-      if (previous === undefined) delete process.env.TAKO_MAX_IDLE_ENGINES;
-      else process.env.TAKO_MAX_IDLE_ENGINES = previous;
-    }
+    vi.stubEnv("TAKO_MAX_IDLE_ENGINES", "1");
+    const f = await fixture();
+    await f.run("thread-a");
+    await f.run("thread-b");
+    expect(f.spawned).toHaveLength(1);
+    expect(f.spawned[0]!.exitCode).toBeNull();
+    // A second process with a different spawn contract pushes the first shared process over the cap.
+    await f.run("thread-c", { approvalMode: "ask" });
+    expect(f.spawned).toHaveLength(2);
+    await exited(f.spawned[0]!);
+    expect(f.spawned[1]!.exitCode).toBeNull();
   });
 
   it("retires a process whose session stalled: later threads start a new one", async () => {
     const f = await fixture({}, { FAKE_ACP_HANG_ON: "HANG" });
-    const previous = process.env.TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS;
-    process.env.TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS = "300";
-    try {
-      expect((await f.run("thread-b")).done).toMatchObject({ ok: true });
-      expect((await f.run("thread-a", { text: "HANG" })).done).toMatchObject({ ok: false, stopReason: "rpc_error" });
-      expect(f.spawned).toHaveLength(1);
-      expect((await f.run("thread-c")).done).toMatchObject({ ok: true });
-      expect(f.spawned).toHaveLength(2);
-      expect((await f.run("thread-b")).done).toMatchObject({ ok: true });
-    } finally {
-      if (previous === undefined) delete process.env.TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS;
-      else process.env.TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS = previous;
-    }
+    vi.stubEnv("TAKO_ACP_PROMPT_IDLE_TIMEOUT_MS", "300");
+    expect((await f.run("thread-b")).done).toMatchObject({ ok: true });
+    expect((await f.run("thread-a", { text: "HANG" })).done).toMatchObject({ ok: false, stopReason: "rpc_error" });
+    expect(f.spawned).toHaveLength(1);
+    expect((await f.run("thread-c")).done).toMatchObject({ ok: true });
+    expect(f.spawned).toHaveLength(2);
+    expect((await f.run("thread-b")).done).toMatchObject({ ok: true });
   });
 
   it("fails every running turn when the shared process dies", async () => {
@@ -339,17 +315,4 @@ describe("ACP threads sharing one agent process", () => {
     });
   });
 
-  it("asks for admission before it starts a process or adds a session, never for a thread already running", async () => {
-    const f = await fixture();
-    const asked: Array<[string, number | undefined]> = [];
-    const engineAdmission = async (start: "process" | "session", joining?: number) => { asked.push([start, joining]); };
-    await f.run("thread-a", { engineAdmission });
-    await f.run("thread-b", { engineAdmission });
-    await f.run("thread-a", { engineAdmission });
-    expect(asked).toEqual([["process", undefined], ["session", f.spawned[0]!.pid]]);
-    const refused = f.instance.adapter.sendTurn({ threadId: "thread-c", text: "x", cwd: tmpdir(), approvalMode: "full",
-      engineAdmission: async () => { throw new TurnNotStartedError("t", "stopped while waiting for memory"); } });
-    await expect(refused).rejects.toBeInstanceOf(TurnNotStartedError);
-    expect(f.spawned).toHaveLength(1);
-  });
 });

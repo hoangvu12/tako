@@ -1,16 +1,14 @@
-// Quiet, honest routines: what a probe check may read, when a routine may move ("around this time"), and the strip of
-// its last seven outcomes, which tells "didn't fire" from "fired, nothing new". Pure over a routine and its runs.
-import { ROUTINE_AROUND_MS, runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheck, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry, type RoutineTiming } from "../../packages/shared/routines.ts";
+// Quiet, honest routines: what a probe check may read, and the strip of its last seven outcomes, which tells "didn't
+// fire" from "fired, nothing new". Pure over a routine and its runs.
+import { runStrip, STRIP_RUNS, type RoutineAppEvent, type RoutineCheckTick, type RoutineProbe, type RoutineStripEntry } from "../../packages/shared/routines.ts";
 export { SELF_CAP_STOP } from "../../packages/shared/routines.ts";
 import type { Routine, RoutineCheckResult, RoutineRun } from "./routines.ts";
-import type { RoutineSchedule } from "./routine-schedules.ts";
+import { intervalHasRestrictions } from "./routine-intervals.ts";
 
 const MAX_URL = 2_000;
 
 let freeRerun: (runId: string) => boolean = () => false;
 let limitSkip: (runId: string) => boolean = () => false;
-/** The runs re-run free after an update was rolled back, and those the weekly limit skipped
- * (apps/server/host/routine-quiet-host.ts): each marked on the strip. */
 export function useFreeReruns(isFree: (runId: string) => boolean, isSkipped: (runId: string) => boolean = () => false): void { freeRerun = isFree; limitSkip = isSkipped; }
 
 const MAX_COMMAND = 2_000;
@@ -35,7 +33,6 @@ function cleanEvent(value: unknown): RoutineAppEvent {
     ...(wordsWithin(filter, 200) ? { filter: wordsWithin(filter, 200) } : {}), ...(rows.length ? { shown: rows } : {}) };
 }
 
-/** A probe as asked for: undefined for none, an error for one that cannot be read. */
 export function cleanProbe(value: unknown): RoutineProbe | undefined {
   if (value == null) return undefined;
   const { kind, url, selector, command, post, access, saveTo, saveMode, code, event } = value as Partial<RoutineProbe>;
@@ -69,7 +66,6 @@ export function cleanProbe(value: unknown): RoutineProbe | undefined {
 // Security: a script's output is outside text, so it never lands where the bot reads its own memory, personality or skills.
 const BOT_OWN = new Set(["memory.md", "memory", "soul.md", "skills"]);
 
-/** A path inside the bot's own folder, as given: relative, no `..`, no hidden first part, a plain file name at the end. */
 export function workspaceRelative(value: unknown): string {
   const path = typeof value === "string" ? value.trim().replace(/^\.\/+/, "") : "";
   const parts = path.split("/");
@@ -79,57 +75,51 @@ export function workspaceRelative(value: unknown): string {
   return path;
 }
 
-/** A probe as kept on disk; anything out of range is dropped. */
 export function loadProbe(value: unknown): RoutineProbe | undefined {
   try { return cleanProbe(value); } catch { return undefined; }
 }
 
-/** Only a run at a time of day may move: a daily, weekly, one-off or cron run. */
-export const mayMove = (schedule: RoutineSchedule): boolean => schedule.type === "daily" || schedule.type === "cron" || schedule.type === "once";
-
-export function cleanTiming(value: unknown, schedule: RoutineSchedule, checks: readonly RoutineCheck[] | undefined): RoutineTiming | undefined {
-  if (value == null) return undefined;
-  if (value !== "around") throw new Error("Choose an exact time or around this time");
-  return mayMove(schedule) && !checks?.length ? "around" : undefined;
-}
-
-/** How far this routine's run may move either way; 0 for its exact time. */
-export const flexOf = (routine: Pick<Routine, "timing" | "schedule" | "checks">): number =>
-  routine.timing === "around" && mayMove(routine.schedule) && !routine.checks?.length ? ROUTINE_AROUND_MS : 0;
-
-/** The probe and timing a patch leaves: its own, or the routine's when it names none. */
-export function quietPatch(patch: { probe?: RoutineProbe | null; timing?: RoutineTiming | null; prompt?: string }, routine: Pick<Routine, "probe" | "timing" | "prompt">) {
+/** The probe a patch leaves: its own, or the routine's when it names none. */
+export function quietPatch(patch: { probe?: RoutineProbe | null; prompt?: string }, routine: Pick<Routine, "probe" | "prompt">) {
   return {
     probe: Object.hasOwn(patch, "probe") ? patch.probe : checkFitsInstructions(routine.probe, routine.prompt, patch.prompt ?? routine.prompt) ? routine.probe : null,
-    timing: Object.hasOwn(patch, "timing") ? patch.timing : routine.timing,
   };
 }
 
 export const checkFitsInstructions = (probe: RoutineProbe | undefined, before: string, after: string): boolean => probe?.kind !== "apps" || before.trim() === after.trim();
 
 /** Drops the quiet fields an update cleared, and the probe's ticks once it has no checks. */
-export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "timing" | "checks">, removed: RoutineProbe | undefined): void {
+export function dropQuietFields(routine: Routine, clean: Pick<Routine, "probe" | "checks">, removed: RoutineProbe | undefined): void {
   if (removed?.kind === "apps") routine.scriptRemoved = true;
   if (clean.probe) delete routine.scriptRemoved;
   if (!clean.probe) delete routine.probe;
-  if (!clean.timing) delete routine.timing;
   if (!clean.checks) delete routine.ticks;
 }
 
-/** A check that started no run leaves a tick: "quiet" when it read everything and found nothing, "failed" when it could
- * not read. One that started a run leaves none: that run is the strip's entry. */
 function nextTicks(routine: Pick<Routine, "ticks">, result: { run?: unknown; trouble?: string; held?: true }, at: number): RoutineCheckTick[] | undefined {
   if (result.run || result.held) return routine.ticks;
   return [...(routine.ticks ?? []), { at, outcome: result.trouble ? "failed" as const : "quiet" as const }].slice(-STRIP_RUNS);
 }
 
+const troubleOf = (result: RoutineCheckResult): string | undefined => result.trouble?.slice(0, 300);
+
 export function recordCheck(routine: Routine, result: RoutineCheckResult, at: number, manual: boolean): void {
   delete routine.wakeAt;
   delete routine.checkTrouble;
+  const trouble = troubleOf(result);
   if (result.wakeAt !== undefined) routine.wakeAt = result.wakeAt;
-  if (result.trouble) routine.checkTrouble = result.trouble.slice(0, 300);
-  if (!result.trouble && !result.run) routine.checkedAt = at;
+  if (trouble) routine.checkTrouble = trouble;
+  if (!trouble && !result.run) routine.checkedAt = at;
   if (!manual) routine.ticks = nextTicks(routine, result, at);
+}
+
+export const dueMovesOnlyTimes = ({ probe, schedule }: Pick<Routine, "probe" | "schedule">): boolean =>
+  probe?.kind === "event" && schedule.type === "interval" && !intervalHasRestrictions(schedule);
+
+export function recordTimesOnlyInMemory(routine: Routine, result: RoutineCheckResult, at: number): boolean {
+  if (routine.probe?.kind !== "event" || !result.held || result.run || troubleOf(result) !== routine.checkTrouble) return false;
+  recordCheck(routine, result, at, false);
+  return true;
 }
 
 export function loadTicks(value: unknown): RoutineCheckTick[] | undefined {
@@ -139,7 +129,6 @@ export function loadTicks(value: unknown): RoutineCheckTick[] | undefined {
   return ticks.length ? ticks : undefined;
 }
 
-/** The last seven outcomes, oldest first: finished runs (not tests) and the checks' ticks. */
 export function stripOf(runs: readonly RoutineRun[], routine: Pick<Routine, "id" | "ticks">): RoutineStripEntry[] {
   return runStrip(runs, routine, freeRerun, limitSkip);
 }

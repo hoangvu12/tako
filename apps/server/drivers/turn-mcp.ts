@@ -1,5 +1,3 @@
-// The stdio MCP servers a turn hands an agent (harness proxies and the person's own), shared by the ACP
-// family and Muse Code so the owner's tool selection applies alike.
 import type { SendTurnInput } from "../contracts.ts";
 import { outboundSendKey } from "../../../packages/shared/declined-sends.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
@@ -33,12 +31,10 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
   add("agents", turn.integrations?.agents);
   add("apps", turn.integrations?.apps);
   add("browser", turn.integrations?.browser);
-  add("data", turn.integrations?.data);
   add("email", turn.integrations?.email);
   add("computer", turn.integrations?.localComputer);
   const remoteDirectory = Boolean(toolSchemaProfile(schemaProfile)?.directoryLimits);
   const rawRemotes = new Map<string, { server: unknown; apps?: AppMount }>();
-  // User servers after the built-ins: a residual name collision keeps the built-in.
   for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) {
     if (servers.some((existing) => existing.name === name)) continue;
     const apps = appMountFor(name, turn);
@@ -86,18 +82,15 @@ export function turnStdioMcpServers(turn: SendTurnInput, options: { schemaProfil
   return toolBudget === undefined ? fitted : withToolShares(fitted, turn, toolBudget);
 }
 
-/** Tako's proxies and gates that cap their list at TAKO_TOOL_LIMIT. */
 const LIMITING_PROXY = /(?:^|[\\/])(?:agents-proxy|harness-mcp-proxy|mcp-gate|mcp-remote-proxy)\.[jt]s$/;
 
-const CORE_INTEGRATIONS = { browser: "browser", data: "data", email: "email", computer: "localComputer" } as const;
+const CORE_INTEGRATIONS = { browser: "browser", email: "email", computer: "localComputer" } as const;
 
 function isCoreServer(name: string, turn: SendTurnInput): boolean {
   const key = CORE_INTEGRATIONS[name as keyof typeof CORE_INTEGRATIONS];
   return key !== undefined && turn.integrations?.[key] !== undefined;
 }
 
-/** Each server's share of `budget` tools in its environment, the agents server's whole list first; a server that would
- * not read its share goes behind a gate that does. */
 function withToolShares(servers: TurnStdioMcpServer[], turn: SendTurnInput, budget: number): TurnStdioMcpServer[] {
   const agents = turn.integrations?.agents;
   const shares = shareToolBudget(servers.map((server) => server.name === "agents" && agents
@@ -118,8 +111,6 @@ export type AcpMcpServer = { name: string; command: string; args: string[]; env:
   | { type: "http"; name: string; url: string; headers: NameValue };
 
 
-/** Tako's own server behind a stdio proxy, as its HTTP endpoint on this server; null for any other server (the
- * person's, or one wrapped in a tool-selection gate). */
 export function ownMcpOverHttp(server: TurnStdioMcpServer): { url: string; headers: Record<string, string> } | null {
   const harness = server.env.TAKO_HARNESS_URL;
   if (!harness || !/^http:\/\/127\.0\.0\.1:\d+$/.test(harness)) return null;
@@ -152,8 +143,6 @@ export function acpMcpServers(turn: SendTurnInput, options: { http?: boolean; en
   });
 }
 
-/** Tako's own bearers: minted per session or per turn, they change what a server may do for this turn, not the
- * tools it lists. */
 const OWN_BEARER = /^TAKO_\w*(?:TOKEN|HEADERS)\w*$/;
 
 function withoutOwnBearers(value: unknown): unknown {
@@ -165,7 +154,6 @@ function withoutOwnBearers(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, OWN_BEARER.test(key) ? "" : withoutOwnBearers(inner)]));
 }
 
-/** Names of mounted ACP servers that expose remote tools through the proxy's tool directory. */
 export function directoryMcpServers(servers: readonly AcpMcpServer[]): ReadonlySet<string> {
   const names = new Set<string>();
   for (const server of servers) {
@@ -177,7 +165,6 @@ export function directoryMcpServers(servers: readonly AcpMcpServer[]): ReadonlyS
   return names;
 }
 
-/** Resolves an ACP permission request's summary, outbound sendKey and session-allow flag, blocking session-wide allow on directory `call_tool` calls. */
 export function acpDirectoryPermission(
   toolCall: { title?: unknown; rawInput?: Record<string, unknown> },
   tool: string,
@@ -201,9 +188,6 @@ export function acpDirectoryPermission(
   return { rawSummary, ...(sendKey ? { sendKey } : {}), isDirectoryCall: true };
 }
 
-/** What the turn's MCP servers offer the engine: which servers, how each starts, and the app tools, accounts and limits
- * in its settings, without Tako's rotating bearers. An engine lists a server's tools once per session, so a change here
- * means a new session. */
 export function acpMcpMountKey(servers: readonly AcpMcpServer[]): string {
   return JSON.stringify(servers.map((server) => "url" in server
     ? { name: server.name, url: server.url, headers: server.headers.filter(({ name }) => name.toLowerCase() !== "authorization") }

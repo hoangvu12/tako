@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { typeInto } from "@/testing/type-into";
 import type { Bot } from "@/state/store";
 import "@/testing/quiet-canceled-animations";
 
@@ -40,11 +41,7 @@ function search(value: string) {
   flushSync(() => root.render(createElement(CommandPalette)));
   flushSync(() => openCommandPalette());
   const input = document.querySelector<HTMLInputElement>('[role="dialog"] input')!;
-  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-  flushSync(() => {
-    setter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
+  typeInto(input, value);
   return input;
 }
 

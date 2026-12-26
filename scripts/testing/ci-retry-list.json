@@ -11,7 +11,7 @@
     },
     {
       "file": "apps/server/delta-context-switch.e2e.test.ts",
-      "test": "offers a steer written into a resume the provider then rejected on the next turn",
+      "test": "runs a steer written into a resume the provider then rejected as the next turn, once",
       "owner": "milind-soni",
       "reason": "Failed 7 runs (6 branches, 2 main runs) since Sep 24, Windows; same commit later green.",
       "since": "2026-10-08",
@@ -122,14 +122,6 @@
       "expires": "2027-03-01"
     },
     {
-      "file": "apps/server/memory-order.e2e.test.ts",
-      "test": "starts the person's own line ahead of a hand-off that was already waiting for memory, and the hand-off right after",
-      "owner": "Yabuku-xD",
-      "reason": "Failed in CI of PR #479 (run 46740020170, ubuntu shard 5/8) on Dec 1; that PR changes only apps/web/src/lib/live-events.ts. Passes locally.",
-      "since": "2026-12-01",
-      "expires": "2027-03-01"
-    },
-    {
       "file": "apps/server/vps-routing.test.ts",
       "test": "VPS turn routing e2e (fake ACP fleet + fake docker over SSH) > keeps each bot on its own SSH alias: per-bot routing, a merged inventory, and the move guards",
       "owner": "hoangvu12",
@@ -162,16 +154,8 @@
       "expires": "2027-02-17"
     },
     {
-      "file": "apps/server/surface-pins.e2e.test.ts",
-      "test": "surface pin provenance against the real server > clears a select_computer pin to a cloud computer that fails, and keeps a person's pin, its first call saying why",
-      "owner": "hoangvu12",
-      "reason": "'Fixture wait expired' in release runs 51028384636, 51054461864 and 51061135334 (Dec 22), green on a rerun of the same commits; cause not known.",
-      "since": "2026-12-24",
-      "expires": "2027-01-07"
-    },
-    {
       "file": "apps/server/bot-move-everything.e2e.test.ts",
-      "test": "knows every place that holds something of a bot, and brings along what goes along: saved data, documents and pages open after the move, there and back",
+      "test": "knows every place that holds something of a bot, and brings along what goes along: documents and pages open after the move, there and back",
       "owner": "hoangvu12",
       "reason": "409 instead of 202 in release runs 51148129758 (Dec 22) and 51548840287 (Dec 24), green on a rerun of the same commit and 12 of 12 alone; cause not known.",
       "since": "2026-12-24",
@@ -208,6 +192,14 @@
       "reason": "Its late-refused turn did not run within 60 s in release run 51658864774 (Dec 24); green on the rerun and 36 of 36 alone (runs 51661181738, 51661185286, 51661188823); cause not known.",
       "since": "2026-12-24",
       "expires": "2027-01-07"
+    },
+    {
+      "file": "apps/server/browser-runtime.test.ts",
+      "test": "around each bot call (browser-steps.ts) > never closes a browser while a call's page reads over the relay are in flight, and starts its idle time once they end",
+      "owner": "hoangvu12",
+      "reason": "Red once in main run 51815043034 (Dec 25) with 'expected true to be false' at line 1415, green on the same commit in the same run and in run 51815065240; the check after the call has to come within the test's 10 ms idle window.",
+      "since": "2026-12-25",
+      "expires": "2027-01-08"
     }
   ]
 }

@@ -44,30 +44,21 @@ pnpm package:linux # Ubuntu x64 .deb + AppImage; no Swift required
 
 To reproduce a failing CI test job, follow [Vitest shards](ci.md#vitest-shards).
 Use the job's checkout revision, OS, file filters, shard fraction, and
-`TAKO_VITEST_E2E` value; the same shard number alone does not select the same files.
-
-`pnpm dev:desktop` downloads and verifies the pinned Cloudflare Tunnel connector for the current
-platform and architecture before Electron starts. Later launches re-verify and reuse the staged
-binary. Packaging continues to use `pnpm build:cloudflared`, which stages every architecture the
-host's desktop package build requires. To stage only the current development target without
-launching Electron, run `node scripts/prepare-cloudflared.mjs --current`.
+`TAKO_VITEST_SUBSET` value; the same shard number alone does not select the same files.
 
 For Ubuntu installation and real desktop checks, see [`docs/linux-desktop.md`](linux-desktop.md).
 
 ## Ubuntu release checklist
 
-Ubuntu release packages must come from the manual **Package Ubuntu** workflow on an exact release commit or tag,
-not from a developer workstation. The Ubuntu 24.04 runner builds and verifies both formats, launches the unpacked
-app and AppImage on Xorg and simulated Wayland, and produces one release artifact containing:
+Ubuntu release packages come from the `linux-desktop` job of the **release** workflow, not from a developer
+workstation. The Ubuntu 24.04 runner builds both formats, starts the AppImage and verifies the packages. The release
+then carries:
 
-- the versioned `.deb` and AppImage;
-- stable `Tako-amd64.deb` and `Tako.AppImage` copies used by the latest-download links;
-- `SHA256SUMS-ubuntu-x64.txt` covering both versioned and stable names.
+- `Tako-<version>-amd64.deb` and `Tako-<version>-x86_64.AppImage`;
+- `SHA256SUMS`, which covers them and the other platforms' files.
 
-Before publishing, confirm that `package.json` has the release version and dispatch the workflow against the same
-commit used for the other platforms. Attach all five Ubuntu files to the matching release in the separate
-[Tako releases](https://github.com/hoangvu12/tako/releases). Then verify the checksum
-file and install the `.deb` plus launch the AppImage in a clean Ubuntu 24.04 x86_64 GNOME environment. Never combine
+Before publishing, confirm that `package.json` has the release version. Afterwards, check the downloads against
+`SHA256SUMS` and install the `.deb` plus launch the AppImage in a clean Ubuntu 24.04 x86_64 GNOME environment. Never combine
 packages built from different commits under one version.
 
 ## Repo map

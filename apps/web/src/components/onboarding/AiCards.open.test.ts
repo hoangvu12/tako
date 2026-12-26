@@ -57,11 +57,9 @@ it("on the first run, the AIs already connected when the grid opens lead it, tin
   const order = () => [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]")].map((tile) => tile.dataset.funnelAi);
   await act(async () => { root.render(createElement(AiCards, { tested: null, foundFirst: true })); });
   expect(order()).toEqual(["claude", "chatgpt", "openrouter"]);
-  expect(document.body.querySelector("[data-funnel-ai=claude]")?.className).toContain("bg-success");
   f.instances = [sub("chatgpt", "codex", true), sub("claude", "claudeAgent", true), openrouter];
   await act(async () => { root.render(createElement(AiCards, { tested: null, foundFirst: true })); });
   expect(order(), "one connected while open stays where it was").toEqual(["claude", "chatgpt", "openrouter"]);
-  expect(document.body.querySelector("[data-funnel-ai=chatgpt]")?.className).not.toContain("bg-success");
   await act(async () => root.unmount());
   root = createRoot(host);
   await act(async () => { root.render(createElement(AiCards, { tested: null })); });
@@ -70,7 +68,7 @@ it("on the first run, the AIs already connected when the grid opens lead it, tin
 
 it("on the first run, all eight cards show; one the server doesn't list is brought back by its tap", async () => {
   f.instances = [openrouter];
-  const onMissing = vi.fn(async () => {});
+  const onMissing = vi.fn(async () => true);
   await act(async () => { root.render(createElement(AiCards, { tested: null, onMissing })); });
   const cards = [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]")];
   expect(cards.map((tile) => tile.dataset.funnelAi)).toEqual(["chatgpt", "claude", "grok", "antigravity", "cursor", "copilot", "openrouter", "local"]);
@@ -81,4 +79,10 @@ it("on the first run, all eight cards show; one the server doesn't list is broug
   root = createRoot(host);
   await act(async () => { root.render(createElement(AiCards, { tested: null })); });
   expect(document.body.querySelectorAll("[data-funnel-ai]").length, "elsewhere the grid shows what the server lists").toBe(1);
+});
+
+it("says why an AI could not be brought back", async () => {
+  await act(async () => { root.render(createElement(AiCards, { tested: null, onMissing: async () => { throw new Error("This computer is restarting."); } })); });
+  await act(async () => { document.body.querySelector<HTMLButtonElement>("[data-funnel-ai=claude]")!.click(); });
+  expect(document.body.querySelector("[role=alert]")?.textContent).toBe("This computer is restarting.");
 });

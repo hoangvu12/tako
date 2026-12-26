@@ -1,8 +1,3 @@
-// The walkthrough's recorder (walkthrough.mjs): with TAKO_WALKTHROUGH_DIR set, a flow smoke shoots every visible state
-// change of the smoke app's window and of every headless browser page it opens, as a new person would see them, and
-// records each surface as a short video (devtools screencast frames, joined by ffmpeg). Unset, every call here is a no-op,
-// so the flows run exactly as before.
-//
 // A state is the page's visible text (digits folded, so a ticking timer is one state), its address and its few state
 // attributes; a new one that holds still for a moment is shot. The app's window is its page plus, when it is up, the rail
 // of places (a view of its own over the page's left edge), put together as the window shows them. Each shot carries the
@@ -14,9 +9,7 @@ import { join } from "node:path";
 import { connectCdp } from "../app.mjs";
 
 const DIR = process.env.TAKO_WALKTHROUGH_DIR || null;
-/** the app's normal window (apps/desktop/window-state.cjs DEFAULT_BOUNDS) and the browser's */
 export const APP_SIZE = { width: 1040, height: 760 };
-export const BROWSER_SIZE = { width: 1280, height: 860 };
 const POLL_MS = 350, SETTLE_MS = 650, CHURN_MS = 2_600, MAX_SHOTS = 260;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const ffmpeg = (() => { const found = spawnSync("sh", ["-c", "command -v ffmpeg"], { encoding: "utf8" }).stdout.trim(); return found || null; })();
@@ -31,7 +24,7 @@ const LOOK = `(() => {
   const middle = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[role=dialog],[role=alertdialog],[data-panel-modal],[data-continue-in-browser]");
   const scope = (middle && dialogs.includes(middle) ? middle : dialogs.at(-1)) ?? document;
   const heads = [...scope.querySelectorAll("h1,h2,h3,[role=heading]")].filter(shown).map((h) => h.innerText.replace(/\\s+/g, " ").trim()).filter(Boolean).slice(0, 4);
-  const states = [...document.querySelectorAll("[data-welcome],[data-vps-screen],[data-cloud-move-stage],[data-install-phase],[data-add-cloud-flow],[data-cloud-move],[data-all-set],[data-settings-page][aria-current]")]
+  const states = [...document.querySelectorAll("[data-welcome],[data-settings-page][aria-current]")]
     .filter(shown).map((e) => e.tagName + ":" + [...e.attributes].filter((a) => a.name.startsWith("data-") || a.name === "aria-current").map((a) => a.name + "=" + a.value).join(",")).join(";");
   const first = text.split("\\n").map((l) => l.trim()).filter((l) => l.length > 2)[0] ?? "";
   const rail = getComputedStyle(document.documentElement).getPropertyValue("--rail-beside").trim();
@@ -70,9 +63,8 @@ function makeRecorder(dir) {
     try { writeFileSync(join(dir, "manifest.json"), `${JSON.stringify({ ...meta, seconds: Math.round((Date.now() - t0) / 1000), steps, captures, warnings, videos }, null, 2)}\n`); } catch {}
   };
 
-  /** a surface: the app's window or one browser page; `resolve()` finds its devtools page target's socket */
-  function surface(name, kind, resolve, extra = {}) {
-    const s = { name, kind, resolve, cdp: null, socket: null, key: null, pending: null, pendingAt: 0, churnAt: 0, lastShotAt: 0, action: null, frames: [], lastFrameAt: 0, activeUntil: Date.now() + 4_000, polling: false, timer: null, closed: false, ...extra };
+  function surface(name, resolve, cdpPort) {
+    const s = { name, resolve, cdpPort, cdp: null, socket: null, key: null, pending: null, pendingAt: 0, churnAt: 0, lastShotAt: 0, action: null, frames: [], lastFrameAt: 0, activeUntil: Date.now() + 4_000, polling: false, timer: null, closed: false };
     surfaces.set(name, s);
     s.timer = setInterval(() => { void poll(s); }, POLL_MS);
     s.timer.unref?.();
@@ -100,10 +92,9 @@ function makeRecorder(dir) {
       try { writeFileSync(file, Buffer.from(data, "base64")); s.frames.push({ file, at: now }); } catch {}
     });
     await cdp.send("Page.enable").catch(() => {});
-    if (s.kind === "app") await cdp.send("Emulation.setDeviceMetricsOverride", { ...APP_SIZE, deviceScaleFactor: 1, mobile: false }).catch(() => {});
+    await cdp.send("Emulation.setDeviceMetricsOverride", { ...APP_SIZE, deviceScaleFactor: 1, mobile: false }).catch(() => {});
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }).catch(() => {});
-    const size = s.kind === "app" ? APP_SIZE : BROWSER_SIZE;
-    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: size.width, maxHeight: size.height, everyNthFrame: 1 }).catch(() => {});
+    await cdp.send("Page.startScreencast", { format: "jpeg", quality: 70, maxWidth: APP_SIZE.width, maxHeight: APP_SIZE.height, everyNthFrame: 1 }).catch(() => {});
     return cdp;
   }
 
@@ -125,7 +116,7 @@ function makeRecorder(dir) {
   }
 
   async function rail(s) {
-    if (s.kind !== "app" || !s.cdpPort) return null;
+    if (!s.cdpPort) return null;
     try {
       const targets = await (await fetch(`http://127.0.0.1:${s.cdpPort}/json/list`)).json();
       const target = targets.find((t) => t.type === "page" && /^https?:/.test(t.url) && new URL(t.url).pathname === "/rail");
@@ -154,7 +145,7 @@ function makeRecorder(dir) {
     } catch { shotCount--; s.key = null; return; }
     // the rail of places over the page's left edge, as the window shows it (a strip, or a sheet over the whole window)
     let railShown = false, railText = "";
-    const strip = s.kind === "app" ? await rail(s) : null;
+    const strip = await rail(s);
     if (strip && (look.rail || strip.w > 80) && ffmpeg) {
       try {
         const railShot = await strip.cdp.send("Page.captureScreenshot", { format: "png" });
@@ -171,7 +162,7 @@ function makeRecorder(dir) {
     const auto = autoWarnings(look);
     const url = (() => { try { const u = new URL(look.url); return u.origin + u.pathname + (u.search ? u.search.replace(/(code|token|key|session)=[^&]+/gi, "$1=…") : ""); } catch { return look.url; } })();
     const entry = {
-      n, surface: s.name, kind: s.kind, file: `shots/${base}.png`, atMs: at - t0, sincePrevMs: captures.length ? at - t0 - captures.at(-1).atMs : 0,
+      n, surface: s.name, file: `shots/${base}.png`, atMs: at - t0, sincePrevMs: captures.length ? at - t0 - captures.at(-1).atMs : 0,
       step: step.id, stepTitle: step.title, action, headline: look.heads.join(" / ") || look.first, url, rail: railShown, railText,
       text: look.text.slice(0, 2500), warnings: auto, notes: [],
     };
@@ -181,27 +172,25 @@ function makeRecorder(dir) {
 
   const rec = {
     enabled: true, dir,
-    set(key, value) { meta[key] = value; save(); },
     /** the flow's step: shots after this belong to it */
     step(id, title) { step = { id, title, status: "running", startedMs: Date.now() - t0 }; steps.push(step); save(); },
     stepDone(id, status, note) { const found = [...steps].reverse().find((entry) => entry.id === id); if (found) { found.status = status; found.note = note; found.endedMs = Date.now() - t0; } if (status === "fail") rec.warn("broken", found?.title ?? id, note); save(); },
-    /** what the person did on a surface ("app" or "browser"): the caption of the next shot there */
-    did(text, surfaceName = "app") {
-      const s = surfaces.get(surfaceName) ?? [...surfaces.values()].find((entry) => entry.kind === surfaceName && !entry.closed);
+    did(text) {
+      const s = surfaces.get("app");
       if (s) { s.action = { text, at: Date.now() }; s.activeUntil = Date.now() + 4_000; }
     },
     /** a ⚠ for the whole section (a flow's friction, a failed step) */
     warn(kind, where, note) { warnings.push({ kind, where, note, step: step.id, atMs: Date.now() - t0, near: captures.at(-1)?.n ?? null }); save(); },
     /** shoots the surface now, whether or not the screen changed (a moment worth its own picture) */
-    async capture(surfaceName = "app", why = null) {
-      const s = surfaces.get(surfaceName) ?? [...surfaces.values()].find((entry) => entry.kind === surfaceName && !entry.closed);
+    async capture() {
+      const s = surfaces.get("app");
       if (!s) return;
       while (s.polling) await sleep(50);
       s.polling = true;
       try {
         const cdp = s.cdp ?? await connect(s).catch(() => null);
         const look = cdp ? await cdp.evaluate(LOOK).catch(() => null) : null;
-        if (look) { if (why) s.action = { text: why, at: Date.now() }; await shoot(s, look, keyOf(look)); }
+        if (look) await shoot(s, look, keyOf(look));
       } finally { s.polling = false; }
     },
     /** the smoke app's main window (its page target changes when it opens another place: found again each time) */
@@ -212,25 +201,9 @@ function makeRecorder(dir) {
         return page?.webSocketDebuggerUrl ?? null;
       };
       if (surfaces.get("app")) { const s = surfaces.get("app"); s.closed = false; s.resolve = pageTarget; s.cdpPort = app.cdpPort; return; }
-      surface("app", "app", pageTarget, { cdpPort: app.cdpPort });
+      surface("app", pageTarget, app.cdpPort);
     },
     detachApp() { const s = surfaces.get("app"); if (s) { s.closed = true; try { s.cdp?.send("Page.stopScreencast").catch(() => {}); s.cdp?.close(); s.railCdp?.close(); } catch {} s.cdp = null; s.railCdp = null; } },
-    /** a headless browser page (flows/browser.mjs); every browser of the flow is one surface, "browser" */
-    attachBrowser(browser) {
-      const resolve = async () => browser.wsUrl;
-      const s = surfaces.get("browser");
-      if (s) { s.closed = false; s.resolve = resolve; s.cdp = null; s.socket = null; s.key = null; return; }
-      surface("browser", "browser", resolve);
-    },
-    async detachBrowser() {
-      const s = surfaces.get("browser");
-      if (!s || s.closed) return;
-      // the page's last state before the browser goes
-      await rec.flushSurface(s);
-      s.closed = true;
-      try { await s.cdp?.send("Page.stopScreencast").catch(() => {}); s.cdp?.close(); } catch {}
-      s.cdp = null; s.socket = null;
-    },
     async flushSurface(s) {
       if (!s?.cdp) return;
       for (let i = 0; i < 4 && s.pending; i++) { await sleep(SETTLE_MS); await poll(s); }
@@ -255,7 +228,6 @@ function makeRecorder(dir) {
   /** the surface's frames as an mp4: each frame held for as long as it showed, but never longer than a moment */
   function makeVideo(s) {
     if (!ffmpeg || s.frames.length < 2) return null;
-    const size = s.kind === "app" ? APP_SIZE : BROWSER_SIZE;
     const list = join(dir, "frames", `${s.name}.txt`);
     const lines = [];
     s.frames.forEach((frame, i) => {
@@ -267,7 +239,7 @@ function makeRecorder(dir) {
     writeFileSync(list, `${lines.join("\n")}\n`);
     const out = join(dir, `${s.name}.mp4`);
     const made = spawnSync(ffmpeg, ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", list,
-      "-vf", `scale=${size.width}:${size.height}:force_original_aspect_ratio=decrease,pad=${size.width}:${size.height}:(ow-iw)/2:(oh-ih)/2:color=white,format=yuv420p`,
+      "-vf", `scale=${APP_SIZE.width}:${APP_SIZE.height}:force_original_aspect_ratio=decrease,pad=${APP_SIZE.width}:${APP_SIZE.height}:(ow-iw)/2:(oh-ih)/2:color=white,format=yuv420p`,
       "-r", "25", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", out], { encoding: "utf8" });
     if (made.status !== 0) { warnings.push({ kind: "harness", where: `${s.name} video`, note: `ffmpeg failed: ${(made.stderr ?? "").slice(-200)}` }); return null; }
     // the frames are in the video now

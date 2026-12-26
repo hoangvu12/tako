@@ -7,7 +7,6 @@ import { api, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
-import { wakeSystemControls } from "@/lib/system-control";
 import { fieldLabelCls, footnoteCls, formBodyCls, formCloseCls, formHeaderCls, formSheetCls, formTitleCls, listCardCls, mdPrimaryCls, rowHintCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 import { RevealedText } from "./RevealedText";
@@ -17,10 +16,6 @@ import { StaysOff } from "./OfflineDevice";
 // clicks on top of it.
 const overlayStyle = { WebkitAppRegion: "no-drag" } as CSSProperties;
 
-/**
- * Mounted for one captured bot and thread, so switching conversations cannot redirect an in-flight save or reuse
- * another bot's folder.
- */
 export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
   botId: string;
   botName: string;
@@ -47,12 +42,6 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
   const query = threadId ? `?threadId=${encodeURIComponent(threadId)}` : "";
   const providerName = (id: string) => state.instances.find((instance) => instance.instanceId === id)?.displayName ?? id;
   const phone = phoneApp();
-
-  useEffect(() => {
-    if (!phone) return;
-    wakeSystemControls();
-    return () => wakeSystemControls();
-  }, [phone]);
 
   useEffect(() => {
     mounted.current = true;
@@ -157,7 +146,7 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       >
         <header className={formHeaderCls}>
           <h2 id={titleId} className={formTitleCls}>{t("commandAllowlist.title")}</h2>
-          <button ref={closeRef} type="button" onMouseDown={(event) => event.stopPropagation()} onClick={onClose} aria-label={t("commandAllowlist.close")}
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={t("commandAllowlist.close")}
             className={formCloseCls}><X size={16} className="pointer-events-none" /></button>
         </header>
         <div className={cn(formBodyCls, "flex flex-col gap-3 pb-4")}>
@@ -209,6 +198,6 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
       </div>
     </div>
   );
-  const portalRoot = phone ? (document.querySelector?.(".tako-mobile") ?? document.body) : document.body;
+  const portalRoot = phone ? (document.querySelector(".tako-mobile") ?? document.body) : document.body;
   return createPortal(overlay, portalRoot);
 }

@@ -16,7 +16,6 @@ const ORIGIN = "http://127.0.0.1:11434";
 
 afterEach(() => forgetServedModels());
 
-/** A server speaking the routes this reads, recording what it was asked to create. */
 function ollama(options: { show?: unknown; size?: number; running?: unknown[]; createStatus?: number; gone?: string[] } = {}) {
   const created: Array<{ model: string; from: string; parameters: { num_ctx: number }; stream: boolean }> = [];
   const asked: string[] = [];
@@ -129,6 +128,20 @@ describe("serveWithWindow", () => {
     const lab = ollama({ running: [{ name: "qwen3.5:4b", context_length: 262_144 }] });
     expect(await serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 64 * GB)).toEqual({ model: "qwen3.5:4b", window: 262_144 });
     expect(lab.created).toEqual([]);
+  });
+
+  it("looks again after a minute at a model it left alone, since Ollama may have loaded it small", async () => {
+    const running = [{ name: "qwen3.5:4b", context_length: 262_144 }];
+    const lab = ollama({ running });
+    await serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 24 * GB);
+    running[0]!.context_length = 4_096;
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+    try {
+      expect(await serveWithWindow(ORIGIN, "qwen3.5:4b", lab.server, 24 * GB)).toEqual({ model: "qwen3.5:4b-tako-64k", window: 65_536 });
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("replaces a model running on the small default", async () => {

@@ -1,11 +1,11 @@
-export function pasteMenuItem(params, clipboard, webContents) {
+export async function pasteMenuItem(params, clipboard, webContents) {
   let attachment = false;
   if (params.isEditable && !params.editFlags.canPaste) {
     try {
       // Finder may supply file URLs, not bitmap bytes; Chromium decodes, and nothing here reads files or sends clipboard data.
-      attachment = clipboard.availableFormats().some((format) =>
-        ["public.file-url", "NSFilenamesPboardType", "text/uri-list"].includes(format)
-      ) || !clipboard.readImage().isEmpty();
+      attachment = (await clipboard.read()).some(({ types }) =>
+        types.some((type) => type === "text/uri-list" || type.startsWith("image/"))
+      );
     } catch {}
   }
   return {

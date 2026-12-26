@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-const EXT = { "text/markdown": ".md", "text/csv": ".csv", "text/plain": ".txt" };
+const EXT = { "text/markdown": ".md", "text/csv": ".csv" };
 
 /** @returns {{ messages: object[], files: Array<{ path: string, body: string }>, createdAt: number, updatedAt: number, leafId: string, lastReadMessageId: string | null }} */
 export function buildThread(botKey, thread, { now, attachmentsDir, botId = "", threadId = "" }) {
@@ -42,10 +42,10 @@ export function buildThread(botKey, thread, { now, attachmentsDir, botId = "", t
       push({
         id: id(), role: "bot", kind: "digest", text: "", at, ...inTurn(), turnSucceeded: true,
         digest: {
-          turnId: turn?.turnId ?? `${prefix}-turn`, botId, threadId, at, durationMs: 94_000,
+          turnId: turn.turnId, botId, threadId, at, durationMs: 94_000,
           tools: d.tools.map(([name, count]) => ({ name, count, failed: 0 })),
           toolCalls: d.tools.reduce((sum, [, count]) => sum + count, 0),
-          files: { changed: d.changed ?? [], added: d.added ?? [], deleted: [] },
+          files: { changed: d.changed, added: d.added, deleted: [] },
           memory: [], reply: d.reply, hookCoverage: "full",
         },
       });
@@ -55,7 +55,7 @@ export function buildThread(botKey, thread, { now, attachmentsDir, botId = "", t
     if ("b" in step) {
       const message = { id: id(), role: "bot", kind: "text", text: step.b, at, ...inTurn() };
       if (step.file) {
-        const path = join(attachmentsDir, `${message.id}${EXT[step.file.mime] ?? ".txt"}`);
+        const path = join(attachmentsDir, `${message.id}${EXT[step.file.mime]}`);
         files.push({ path, body: step.file.body });
         message.attachments = [{ kind: "file", path, mime: step.file.mime, name: step.file.name }];
       }
@@ -74,7 +74,6 @@ export function buildThread(botKey, thread, { now, attachmentsDir, botId = "", t
   const lastRead = firstUnread ? messages[messages.indexOf(firstUnread) - 1] : null;
   return {
     messages, files,
-    createdAt: messages[0].at - 60e3,
     updatedAt: messages.at(-1).at,
     leafId: messages.at(-1).id,
     lastReadMessageId: lastRead?.id ?? null,

@@ -1,6 +1,3 @@
-// After the phone app updated to or past a release that is a multiple of WHATS_NEW_EVERY, What's new opens once as a
-// sheet, when the changelog has lines for the phone. The app's own version (1.2.x) is not a release's (0.2.x), so the notes
-// are the releases since the last ones this phone showed.
 import { useEffect, useState } from "react";
 import { PHONE_AREAS, loadReleases, notesForUpdate, updateToTell, updateTold, updatedThisLaunch, type Release } from "@/lib/release-notes";
 import { usePlatform } from "./platform";
@@ -8,21 +5,26 @@ import { WhatsNewPage } from "./sheets/UpdatesPage";
 import { savedHere } from "@/lib/saved";
 
 const RELEASE_KEY = "tako-whats-new:phone-release";
+const UNREAD_CHANGELOG_KEY = "tako-whats-new:phone-changelog-unread";
 
 export function PhoneUpdatedLine() {
   const platform = usePlatform();
   const [notes, setNotes] = useState<Release[] | null>(null);
   useEffect(() => {
-    const updated = updatedThisLaunch("phone", platform.appVersion);
+    let updated = Boolean(updatedThisLaunch("phone", platform.appVersion));
     let said: string | null = null;
-    try { said = savedHere().getItem(RELEASE_KEY); } catch {}
+    try {
+      said = savedHere().getItem(RELEASE_KEY);
+      if (updated) savedHere().setItem(UNREAD_CHANGELOG_KEY, "1");
+      else updated = savedHere().getItem(UNREAD_CHANGELOG_KEY) === "1";
+    } catch {}
     if (!updated && !updateToTell("phone", null, null)) return;
     let active = true;
     void loadReleases({ native: platform.native }).then((all) => {
       const newest = all[0]?.version;
       if (!active || !newest) return;
       const due = updateToTell("phone", updated ? newest : null, said);
-      if (updated) { try { savedHere().setItem(RELEASE_KEY, newest); } catch {} }
+      if (updated) { try { savedHere().setItem(RELEASE_KEY, newest); savedHere().removeItem(UNREAD_CHANGELOG_KEY); } catch {} }
       if (!due) return;
       const releases = notesForUpdate(all, PHONE_AREAS, due.from, due.to);
       if (!releases.length) return;

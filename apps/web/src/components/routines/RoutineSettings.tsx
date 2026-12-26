@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { loadAppListings } from "@/lib/app-listings";
 import { appLabel } from "@/lib/app-tools";
 import { isDone, plainWhen } from "@/lib/automations";
-import { activeLocale, t } from "@/lib/i18n";
+import { dayName } from "@/lib/schedule-label";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
-import { clockText, probeLine, routineRunsOn } from "@/lib/routine-display";
+import { clockText, probeLine } from "@/lib/routine-display";
 import { scheduleFromDraft, whenDraftFor, type WhenDraft, type WhenPreset } from "@/lib/routine-when";
 import type { Routine, RoutineIntervalWindow, RoutineProbe } from "@/lib/routines";
 import { saveCap, type RoutineForecast } from "@/lib/spend";
@@ -30,7 +31,6 @@ const HALF_HOURS = Array.from({ length: 48 }, (_, half) => `${String(Math.floor(
 const LATEST_START = "23:00";
 const ALL_DAY = "all-day";
 
-const dayName = (day: number) => new Date(2026, 0, 4 + day).toLocaleDateString(activeLocale(), { weekday: "long" });
 const times = (from: readonly string[], kept?: string) => [...new Set(kept ? [...from, kept] : from)].sort().map((time) => ({ value: time, label: clockText(time) }));
 
 type Schedule = Routine["schedule"];
@@ -75,7 +75,7 @@ export function RoutineSettings({ bot, shown: { automation, routine }, saves, ac
         <Row name="time" label={t("routines.inline.time")} error={saves.errors.when} stacks>
           {when.preset === "weekly" && (
             <SelectPill aria-label={t("routines.inline.day")} value={String(when.day)} className={selectCls}
-              options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day) }))} onChange={(day) => changeWhen({ day: Number(day) })} />
+              options={[0, 1, 2, 3, 4, 5, 6].map((day) => ({ value: String(day), label: dayName(day, "long") }))} onChange={(day) => changeWhen({ day: Number(day) })} />
           )}
           {onlyOnce && <SavedDate label={t("routines.inline.date")} value={when.date} onSave={(date) => changeWhen({ date })} />}
           <SavedTime key={when.time} value={when.time} onSave={(time) => (time ? changeWhen({ time }) : saves.fail("when", t("routines.inline.error.time")))} />
@@ -211,8 +211,6 @@ function MoreNames({ routine, once }: { routine: Routine; once: boolean }) {
 function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Routine; saves: RowSaves; forecast: ForecastState; when: WhenDraft }) {
   const [main, pickMain] = useOptimisticPick(routine.modelSelection, (next) => saves.routine("ai", routine.id, { modelSelection: next ?? null }));
   const [backups, pickBackups] = useOptimisticPick(routine.fallback, (next) => saves.routine("backup", routine.id, { fallback: next ?? null }));
-  const [timing, pickTiming] = useOptimisticPick<"exact" | "around">(routine.timing === "around" ? "around" : "exact", (next) => saves.routine("timing", routine.id, { timing: next === "around" ? next : null }));
-  const worksOn = routineRunsOn({ runOn: routine.runOn, computer: bot.computer });
   const saveWeekly = (text: string) => {
     const usd = text ? Number(text) : null;
     if (usd !== null && !(Number.isFinite(usd) && usd > 0)) return saves.fail("cap", t("usage.cap.invalid"));
@@ -225,12 +223,6 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
           <Row name="ai" label={t("routines.inline.ai")} error={saves.errors.ai}><MainAiPill bot={bot} value={main} onChange={pickMain} className={selectCls} /></Row>
           <Row name="backup" label={t("model.backup.row")} error={saves.errors.backup}><BackupPill bot={bot} main={main} value={backups} onChange={pickBackups} className={selectCls} /></Row>
         </>
-      )}
-      {!routine.probe?.event && hasClockTime(when) && (
-        <Row name="timing" label={t("routines.timing.label")} hint={timing === "around" && routine.runOn === "cloud" ? t("routines.timing.aroundHint") : undefined} error={saves.errors.timing}>
-          <SelectPill aria-label={t("routines.timing.label")} value={timing} className={selectCls} onChange={pickTiming}
-            options={[{ value: "exact", label: t("routines.timing.exact") }, { value: "around", label: t("routines.timing.around") }]} />
-        </Row>
       )}
       <Row name="cap" label={t("usage.cap.label")} hint={t("usage.cap.routineHint")} error={saves.errors.cap}>
         <span aria-hidden="true">$</span>
@@ -249,7 +241,7 @@ function More({ bot, routine, saves, forecast, when }: { bot: Bot; routine: Rout
           <SavedField aria-label={t("routines.inline.name")} value={routine.name} maxLength={80} onSave={(name) => { if (name) void saves.routine("name", routine.id, { name }); }} className="w-[min(320px,50cqw)]" />
         </Row>
       )}
-      {worksOn.label !== t("routines.runsOn.local") && <Row name="works-on" label={t("routines.inline.worksOn")}>{worksOn.label}</Row>}
+      {routine.runOn === "cloud" && <Row name="runs-on" label={t("routines.inline.runsOn")}>{t("routines.runsOn.cloudDesktop")}</Row>}
       {routine.access === "read-and-draft" && <Row name="access" label={t("routines.inline.uses")}>{t("automations.readsAndDrafts")}</Row>}
       {routine.attachments?.length ? <Row name="files" label={t("routines.inline.files")}><span className="min-w-0 wrap-anywhere text-end">{routine.attachments.map((file) => file.name).join(", ")}</span></Row> : null}
     </>

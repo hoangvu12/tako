@@ -1,12 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { link, lstat, mkdir, open, readdir, rename, stat, unlink } from "node:fs/promises";
-import { statfsSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import type { CloudOwner } from "./cloud-owner-lines.ts";
+import { statDisk } from "./disk-room.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { RouteContext } from "./routes/table.ts";
 import { omittedFromWorkspaceBackup } from "./workspace-backup.ts";
@@ -16,9 +15,7 @@ export const FILE_PART_BYTES = 8 * 1024 * 1024;
 const MAX_FILES = 200_000;
 const PARTIAL_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const SHA = /^[a-f0-9]{64}$/u;
-/** A bot's own folder or one of its conversations' folders, and a path below it. */
 const PLACE = /^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/./u;
-/** Carried otherwise: memory (merged), skills (by their own route), and the skill links engines read. */
 const CARRIED_OTHERWISE = /^workspaces\/[\w-]{1,128}\/(?:MEMORY\.md$|memory(?:\/|$)|skills(?:\/|$))|^(?:workspaces\/[\w-]{1,128}|task-workspaces\/[\w-]{1,128}\/[\w-]{1,200})\/\.(?:claude|agents|grok)(?:\/|$)/u;
 
 export interface BotFile { path: string; size: number; sha256: string }
@@ -26,22 +23,29 @@ export interface BotFile { path: string; size: number; sha256: string }
 export interface MoveFilesDeps {
   dataDir: string;
   bots(): ReadonlyArray<{ id: string }>;
-  owner(auth: RequestAuth): CloudOwner | null;
+  owner(auth: RequestAuth): boolean;
 }
 
-/** Whether a move carries the file at this data-folder path as a bot file. */
 export function movedFilePath(path: string): boolean {
   return PLACE.test(path) && validRelative(path) && !CARRIED_OTHERWISE.test(path) && !omittedFromWorkspaceBackup(path) && !path.split("/").includes("node_modules");
 }
 
+const SAME_CLOCK_TICK_MS = 1_000;
 const hashes = new Map<string, string>();
+async function digestOf(full: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(full)) hash.update(chunk as Buffer);
+  return hash.digest("hex");
+}
 export async function fileSha256(full: string, size: number, mtimeMs: number): Promise<string> {
   const key = `${full}\0${size}\0${mtimeMs}`;
   const known = hashes.get(key);
   if (known) return known;
+  const settled = Date.now() - mtimeMs > SAME_CLOCK_TICK_MS;
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(full)) hash.update(chunk as Buffer);
   const digest = hash.digest("hex");
+  if (!settled) return digest;
   if (hashes.size > 50_000) hashes.clear();
   hashes.set(key, digest);
   return digest;
@@ -70,18 +74,9 @@ export async function listBotFiles(dataDir: string, botIds: readonly string[]): 
   return out;
 }
 
-function space(dataDir: string): { freeBytes: number; volumeBytes: number } | null {
-  try {
-    const disk = statfsSync(dataDir, { bigint: true });
-    const clamp = (value: bigint) => (value > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(value));
-    return { freeBytes: clamp(disk.bavail * disk.bsize), volumeBytes: clamp(disk.blocks * disk.bsize) };
-  } catch { return null; }
-}
-
 const staging = (dataDir: string) => join(dataDir, "tmp", "move-files");
 const partialPath = (dataDir: string, sha256: string, size: number) => join(staging(dataDir), `${sha256}-${size}.partial`);
 
-/** Partial files a move left more than a day ago. */
 async function tidyPartials(dataDir: string, now = Date.now()): Promise<void> {
   const folder = staging(dataDir);
   for (const name of await readdir(folder).catch(() => [] as string[])) {
@@ -112,14 +107,6 @@ export async function realFolders(dataDir: string, path: string): Promise<boolea
     else if (!info.isDirectory() || info.isSymbolicLink()) return false;
   }
   return (await lstat(at).catch(() => null))?.isDirectory() === true;
-}
-
-async function sha256Of(full: string): Promise<string | null> {
-  try {
-    const hash = createHash("sha256");
-    for await (const chunk of createReadStream(full)) hash.update(chunk as Buffer);
-    return hash.digest("hex");
-  } catch { return null; }
 }
 
 const putSchema = z.object({ path: z.string().max(4096), size: z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER), sha256: z.string().regex(SHA),
@@ -161,13 +148,13 @@ async function takePart(deps: MoveFilesDeps, req: IncomingMessage, query: z.infe
   }
   const received = held + bytes.length;
   if (received < size) return { status: 200, body: { received } };
-  if (await sha256Of(partial) !== sha256) { await unlink(partial).catch(() => {}); return { status: 422, body: { error: "the file arrived different from what was sent" } }; }
+  if (await digestOf(partial).catch(() => null) !== sha256) { await unlink(partial).catch(() => {}); return { status: 422, body: { error: "the file arrived different from what was sent" } }; }
   const target = join(deps.dataDir, path);
   if (!(await realFolders(deps.dataDir, path))) return { status: 409, body: { conflict: true } };
   const there = await lstat(target).catch(() => null);
   if (there && !there.isFile()) return { status: 409, body: { conflict: true } };
-  if (there && await sha256Of(target) === sha256) { await unlink(partial).catch(() => {}); return { status: 201, body: { stored: false } }; }
-  if (mode === "replace" && there && expect && await sha256Of(target) === expect) {
+  if (there && await digestOf(target).catch(() => null) === sha256) { await unlink(partial).catch(() => {}); return { status: 201, body: { stored: false } }; }
+  if (mode === "replace" && there && expect && await digestOf(target).catch(() => null) === expect) {
     const placed = join(staging(deps.dataDir), `${randomUUID()}.placing`);
     await link(partial, placed);
     await rename(placed, target);
@@ -184,7 +171,6 @@ async function takePart(deps: MoveFilesDeps, req: IncomingMessage, query: z.infe
   return { status: 201, body: { stored: true } };
 }
 
-/** False when the path is not this route. */
 export async function moveFilesRoute(deps: MoveFilesDeps, { req, res, path, method, url, auth, json }: RouteContext): Promise<boolean> {
   if (path !== "/api/cloud-send/files") return false;
   res.setHeader("cache-control", "no-store");
@@ -198,7 +184,7 @@ export async function moveFilesRoute(deps: MoveFilesDeps, { req, res, path, meth
   }
   if (method === "GET") {
     await tidyPartials(deps.dataDir);
-    json(res, 200, { v: 1, files: await listBotFiles(deps.dataDir, deps.bots().map((bot) => bot.id)), space: space(deps.dataDir) });
+    json(res, 200, { v: 1, files: await listBotFiles(deps.dataDir, deps.bots().map((bot) => bot.id)), space: statDisk(deps.dataDir) });
     return true;
   }
   if (method !== "POST") { json(res, 405, { error: "method not allowed" }); return true; }

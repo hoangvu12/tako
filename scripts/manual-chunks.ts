@@ -1,5 +1,3 @@
-/** Rollup `manualChunks` for the web and phone builds. */
-
 /** What react-markdown, remark-gfm, remark-math and mdast-util-from-markdown load, with every package they import, so
  * the chunk imports nothing from the app's own chunks. KaTeX is not here: it loads on the first formula. */
 const MARKDOWN_PACKAGES = new Set([

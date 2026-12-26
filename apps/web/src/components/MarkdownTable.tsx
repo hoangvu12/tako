@@ -1,7 +1,7 @@
 import { Children, isValidElement, useMemo, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { RichTable, type TableAlign, type TableCell, type TableColumn } from "./RichTable";
 
-type Element = ReactElement<{ children?: ReactNode; align?: string; alt?: string; style?: CSSProperties }>;
+type Element = ReactElement<{ children?: ReactNode; alt?: string; style?: CSSProperties }>;
 const elements = (children: ReactNode): Element[] => Children.toArray(children).filter(isValidElement) as Element[];
 function plain(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -14,7 +14,7 @@ function plain(node: ReactNode): string {
 
 /** react-markdown (9 and later) hands a GFM column's alignment over as style.textAlign, not the align attribute. */
 function authoredAlign(element: Element): TableAlign | undefined {
-  const align = element.props.align ?? element.props.style?.textAlign;
+  const align = element.props.style?.textAlign;
   return align === "left" || align === "right" || align === "center" ? align : undefined;
 }
 

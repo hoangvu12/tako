@@ -173,16 +173,13 @@ describe("rpc", () => {
     expect(await rpc("m1", "tools/call", { name: "show_board", arguments: { cards: 5 } })).toEqual({
       status: 200, body: { content: [{ type: "text", text: "Board with 5 cards" }], structuredContent: { cards: 5 }, _meta: { "fake-app/at": "2026-10-14T00:00:00Z" } },
     });
-    // the app's own plumbing: app-only, not destructive
     expect(await rpc("m1", "tools/call", { name: "save_board", arguments: { state: "s" } })).toMatchObject({ status: 200, body: { content: [{ type: "text", text: "Saved" }] } });
-    // app-only but destructive, and model-visible without readOnlyHint: the bot asks first, so the app may not
     expect(await rpc("m1", "tools/call", { name: "wipe_board", arguments: {} })).toEqual({
       status: 403, body: { error: { code: -32000, message: APP_WRITE_DECLINED } },
     });
     expect(await rpc("m1", "tools/call", { name: "paint_board", arguments: { color: "red" } })).toEqual({
       status: 403, body: { error: { code: -32000, message: APP_WRITE_DECLINED } },
     });
-    // every call is logged, never its arguments
     expect(lines.filter((line) => line.startsWith("rpc "))).toEqual([
       "rpc bot=bot-scout server=board method=tools/call tool=show_board → 200",
       "rpc bot=bot-scout server=board method=tools/call tool=save_board → 200",
@@ -204,12 +201,10 @@ describe("rpc", () => {
     expect(await rpc("m1", "tools/call", { name: "nope", arguments: {} })).toEqual({ status: 403, body: { error: { code: -32602, message: "This app's server has no tool by that name." } } });
     expect(await rpc("m1", "tools/call", { name: "peek_board", arguments: {} })).toEqual({ status: 403, body: { error: { code: -32602, message: "That tool is not available to apps." } } });
     expect(await rpc("m1", "tools/call", { name: "paint_board", arguments: { color: "red" } })).toEqual({ status: 403, body: { error: { code: -32602, message: "The bot's tool selection does not include that tool." } } });
-    // app-only tools need only the server
     expect((await rpc("m1", "tools/call", { name: "save_board", arguments: {} })).status).toBe(200);
     expect((await rpc("m1", "tools/call", { name: "show_board", arguments: { cards: "three" } })).body).toMatchObject({ error: { code: -32602, message: expect.stringMatching(/^Invalid arguments: /) } });
     expect((await rpc("m1", "tools/call", { name: "show_board", arguments: { pad: "x".repeat(APP_LIMITS.rpcArgumentsBytes) } })).body).toEqual({ error: { code: -32602, message: "Those arguments are too large." } });
     expect((await rpc("m1", "tools/call", { arguments: {} })).status).toBe(400);
-    // tools/list: what the app may call, after the selection
     expect(((await rpc("m1", "tools/list")).body.tools as Array<{ name: string }>).map((tool) => tool.name)).toEqual(["show_board", "save_board", "wipe_board"]);
     const read = await rpc("m1", "resources/read", { uri: BOARD_URI });
     expect(read).toMatchObject({ status: 200, body: { contents: [{ uri: BOARD_URI, mimeType: APP_MIME }] } });
@@ -254,7 +249,6 @@ describe("mounts and probes", () => {
     const probe = vi.fn(async () => ({ ok: false as const, error: "offline" }));
     const { mcp, servers } = setup({ probe });
     expect(mcp.turnMounts({ board: board() })).toEqual({});
-    // a turn that found it unknown asks for one background probe
     await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(1));
     mcp.catalog.recordList("board", board(), [{ name: "show_board", _meta: { ui: { resourceUri: BOARD_URI } } }], "ok");
     expect(mcp.turnMounts({ board: board(), plain: { command: "x", args: [], env: {} } })).toEqual({ mcpApps: { board: { extension: true } } });
@@ -262,7 +256,6 @@ describe("mounts and probes", () => {
     expect(mcp.turnMounts({ board: board() })).toEqual({ mcpApps: { board: { extension: false } } });
     servers.board = { ...board(), enabled: true, apps: false };
     expect(mcp.turnMounts({ board: board() })).toEqual({});
-    // a turn that finds it unknown again within ten minutes asks for none
     servers.board = { ...board(), enabled: true };
     mcp.catalog.forget("board");
     expect(mcp.turnMounts({ board: board() })).toEqual({});
@@ -289,11 +282,9 @@ describe("mounts and probes", () => {
     const strict = { ...board({ FAKE_APP_STRICT: "1" }), enabled: true };
     expect(await probeMcpServer(strict, 15_000, undefined, mcp.probeOptions("strict", strict))).toMatchObject({ ok: true });
     expect(mcp.catalog.get("strict", strict)).toMatchObject({ apps: true, uiExtension: "refused" });
-    // a server that shows its UI only to a client that asks
     const adapting = { ...board({ FAKE_APP_ADAPT: "1" }), enabled: true };
     await probeMcpServer(adapting, 15_000, undefined, mcp.probeOptions("adapting", adapting));
     expect(mcp.catalog.get("adapting", adapting)?.apps).toBe(true);
-    // apps off: no extension, nothing recorded
     expect(mcp.probeOptions("off", { ...adapting, apps: false })).toEqual({});
   }, 60_000);
 
@@ -315,7 +306,6 @@ describe("mounts and probes", () => {
     const draw = { type: "http", url: fake.url, enabled: true };
     const { mcp } = setup({ servers: { board: { ...board(), enabled: true }, draw }, probe });
     mcp.serverChanged("board");
-    // a bot whose selection excludes the server does not start it either
     mcp.turnMounts({ board: board() }, { allow: ["mcp:draw:*"] });
     mcp.serverChanged("draw");
     await vi.waitFor(() => expect(mcp.catalog.get("draw", draw)?.apps).toBe(true), { timeout: 20_000 });
@@ -335,7 +325,6 @@ describe("a server that lists tools before anyone signs in", () => {
     return fake;
   }
 
-  /** Starts the app with the saved servers, lets the 20 second startup probe fire, and returns the sign-in book it used. */
   async function startupProbe(servers: Record<string, Record<string, unknown>>) {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     cleanup.push(() => { vi.useRealTimers(); });

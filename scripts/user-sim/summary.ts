@@ -14,7 +14,7 @@ interface Row {
 }
 
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : 0);
-const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
+export const mean = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
 const quantile = (xs: number[], q: number) => { const v = [...xs].sort((a, b) => a - b); return v.length ? v[Math.min(v.length - 1, Math.floor(q * v.length))]! : null; };
 
 export interface RunInfo { label?: string; repoCommit?: string; codeCommit?: string; model?: string }
@@ -113,7 +113,6 @@ export function writeSummary(dir: string, info: RunInfo = {}): Summary {
   return summary;
 }
 
-/** A run folder, or a summary.json / baseline.json file. */
 export function readSummary(path: string): Summary {
   return JSON.parse(readFileSync(statSync(path).isDirectory() ? join(path, "summary.json") : path, "utf8")) as Summary;
 }

@@ -12,8 +12,7 @@ its **Name and role** page, which its menu's **Hide from sidebar** also turns of
 
 ```sh
 pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2e.test.ts \
-  apps/server/team-setup-requests.test.ts apps/web/src/lib/default-bot.test.ts \
-  apps/web/src/lib/tako-landing.test.ts
+  apps/server/team-setup-requests.test.ts apps/web/src/lib/default-bot.test.ts
 ```
 
 - `apps/server/default-bot.test.ts`: a fresh install gets one Tako once; an
@@ -46,13 +45,8 @@ pnpm exec vp test run apps/server/default-bot.test.ts apps/server/default-bot.e2
   visibility follows the saved switch, and the viewer gets their own helper.
   Current first-run UI is covered by `apps/web/src/components/onboarding/WelcomeFlow.test.ts`,
   not the removed Meet Tako popup.
-- `apps/web/src/lib/tako-landing.test.ts`: the rows already in the sidebar glide down
-  by the new row's height, the avatar lands in the new slot and leaves nothing
-  behind, reduced motion only fades the row in, and a hidden sidebar just adds it.
 - `apps/server/default-bot.test.ts` also: a place with no Chief gets Tako as its
-  Chief; a place with a Chief keeps it. Either way the daily brief comes from
-  Tako, hidden from the sidebar or not, and its intro says so. How the watch
-  moves to Tako is in [Proactive routines and the brief](proactive-routines.md).
+  Chief; a place with a Chief keeps it.
 
 ## By hand
 

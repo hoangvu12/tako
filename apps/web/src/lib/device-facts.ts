@@ -33,7 +33,7 @@ export function configOf(bot: Pick<Bot, "device">, here: ConfigStatus | null): C
   return bot.device ? known.get(bot.device.id)?.config ?? null : here;
 }
 
-const OWN_CHOICES = ["profile", "language", "onboarding", "team", "tts", "live", "voiceInput", "spokenProgress"] as const satisfies readonly (keyof ConfigStatus)[];
+const OWN_CHOICES = ["profile", "language", "onboarding", "tts", "voice", "voiceInput", "spokenProgress"] as const satisfies readonly (keyof ConfigStatus)[];
 
 export function configWithOwnChoices(there: ConfigStatus | null, here: ConfigStatus | null): ConfigStatus | null {
   if (!there || !here) return there;

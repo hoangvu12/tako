@@ -6,8 +6,7 @@ import { t } from "@/lib/i18n";
 import { usePlaces } from "@/lib/places";
 import { openPlaceSetup } from "@/lib/place-setup";
 import {
-  choosePlacesHere, dismissKey, dismissedPlaces, dismissPlace, elsewhereCovered, elsewhereScreen, emptyHere, macEmptyFrom, parseBotCounts,
-  parseElsewhereView, setMacEmpty, type ElsewherePlace, type ElsewhereView,
+  elsewhereScreen, emptyHere, macEmptyFrom, parseBotCounts, parseElsewhereView, setMacEmpty, type ElsewherePlace, type ElsewhereView,
 } from "@/lib/bots-elsewhere";
 import { useStore } from "@/state/store";
 import { useAmbientAway } from "@/ambient/away";
@@ -17,20 +16,16 @@ import { NavRow } from "./ListRows";
 import { SIMPLE_CARD } from "./SettingsPrimitives";
 import { KIND_ICON, kindWord } from "./WorkspacesSettings";
 
-/** Settings' rows on this screen: 48px tall, 12px corners and the soft hover the settings sheet gives them, on the card's
- * own tonal fill; the place holding the bots keeps a deeper fill. A row's note (data-row-note) sits under it unstyled. */
 const ROWS = cn(
   "[&_[data-settings-rows]]:gap-0.5",
   "[&_[data-settings-rows]>*:not([data-row-note])]:min-h-14 [&_[data-settings-rows]>*:not([data-row-note])]:gap-4 [&_[data-settings-rows]>*:not([data-row-note])]:rounded-[12px] [&_[data-settings-rows]>*:not([data-row-note])]:px-3 [&_[data-settings-rows]>*:not([data-row-note])]:py-2.5",
   "[&_[data-settings-rows]>*:not(:disabled,[data-lit],[data-row-note]):hover]:bg-ink/[0.035]",
 );
 
-/** One way to say how many bots: none, one, or a number. */
 function botWord(count: number): string {
   return count === 0 ? t("settings.logins.noBots") : count === 1 ? t("cloudSend.list.botOne") : t("cloudSend.list.bots", { count });
 }
 
-/** The places to list: main's own list when it has one, else this computer and the places main named. */
 function listed(rail: RailPlace[], here: ElsewherePlace[]): RailPlace[] {
   if (rail.length) return rail;
   return [{ id: "local", name: kindWord("computer"), color: null, kind: "computer", active: true },
@@ -42,23 +37,17 @@ export function BotsElsewhere() {
   const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.elsewhere;
   const rail = usePlaces();
   const [view, setView] = useState<ElsewhereView | null>(null);
-  // null while main is asked, so the screen never shows a place before it is known to hold bots
-  const [counts, setCounts] = useState<Record<string, number> | null>(bridge?.counts ? null : {});
-  const [dismissed, setDismissed] = useState(dismissedPlaces);
-  // the place being opened: the screen stays, saying so, until the window has gone there (main answers once it is over)
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
-  // the place that last failed to open: its row says so and stays clickable
   const [failed, setFailed] = useState<string | null>(null);
-  // the add-a-place sheet opens over this screen rather than hiding it, so closing the sheet comes back here
-  const covered = elsewhereCovered({ settings: state.appSettingsOpen });
-  // picked here, this run: the page is this computer's from now on, whatever main's older answer said
+  const covered = state.appSettingsOpen;
   const [stayed, setStayed] = useState(false);
   const empty = state.hydrated === true && state.connected && emptyHere(state.bots);
 
   const load = useCallback(() => {
     if (!bridge) return;
     void bridge.state().then((raw) => setView(parseElsewhereView(raw)), () => setView(null));
-    void bridge.counts?.().then((raw) => setCounts(parseBotCounts(raw)), () => setCounts({}));
+    void bridge.counts().then((raw) => setCounts(parseBotCounts(raw)), () => setCounts({}));
   }, [bridge]);
   useEffect(() => {
     if (!empty) return;
@@ -67,22 +56,17 @@ export function BotsElsewhere() {
     return () => window.removeEventListener("focus", load);
   }, [empty, load]);
 
-  const screen = stayed ? null : elsewhereScreen({ view, empty, dismissed, counts: bridge?.counts ? counts : undefined });
+  const screen = stayed ? null : elsewhereScreen({ view, empty, counts });
   const from = macEmptyFrom({ view, empty, screen, counts });
   useEffect(() => { setMacEmpty(from); }, [from]);
   useEffect(() => () => setMacEmpty(null), []);
   useAmbientAway("places-hub", Boolean(screen));
   if (!screen || covered) return null;
 
-  // this computer, chosen: the normal app here, and the places are not offered by themselves again
   const stay = () => {
-    dismissPlace(dismissKey(screen));
-    setDismissed(dismissedPlaces());
-    choosePlacesHere();
-    void bridge?.stay?.().catch(() => {});
+    void bridge?.stay().catch(() => {});
     setStayed(true);
   };
-  // an answer that reaches this page means the window stayed here, so the screen is itself again
   const open = (id: string) => {
     if (opening) return;
     const workspaces = window.takoDesktop?.workspaces;
@@ -107,8 +91,8 @@ export function BotsElsewhere() {
   );
 }
 
-export function PlacesHub({ places, counts, lit, opening = null, failed = null, onOpen, onAdd }: {
-  places: RailPlace[]; counts: Record<string, number>; lit: string; opening?: string | null; failed?: string | null;
+export function PlacesHub({ places, counts, lit, opening, failed, onOpen, onAdd }: {
+  places: RailPlace[]; counts: Record<string, number>; lit: string; opening: string | null; failed: string | null;
   onOpen: (id: string) => void; onAdd: () => void;
 }) {
   const busy = opening !== null;

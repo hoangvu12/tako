@@ -30,14 +30,10 @@ export function compileToolSchema(schema: Record<string, unknown>, options: { al
   catch { throw new Error("MCP tool schema could not be validated; check its constraints, formats, and references"); }
 }
 
-/** Compiled validators by schema text, newest last: a turn mounts the same servers as the one before, and compiling
- * costs milliseconds of the server's one thread per tool. A validator keeps no state between its synchronous calls. */
 const compiled = new Map<string, ValidateFunction>();
 let compiledBytes = 0;
 const COMPILED_BYTES_MAX = 8 * 1024 * 1024;
 
-/** A configured server's tool schema. Where strict compilation refuses it, its copy without what asserts nothing is
- * compiled instead, so a refusal still means a constraint this checker cannot hold. */
 export function compileServerToolSchema(schema: Record<string, unknown>): ValidateFunction {
   const key = JSON.stringify(schema);
   const cached = compiled.get(key);
@@ -116,6 +112,7 @@ const isRecord = (value: unknown): value is Json => !!value && typeof value === 
 export const LENIENT_SCHEMA_CHARS = 64_000;
 const SCHEMA_MAPS = ["properties", "$defs", "definitions", "dependentSchemas"];
 const SCHEMA_LISTS = ["anyOf", "oneOf", "allOf", "prefixItems"];
+const STRICTER_WHEN_LOOSENED = new Set(["oneOf", "not", "if"]);
 const SCHEMA_ONE = ["items", "additionalItems", "additionalProperties", "not", "if", "then", "else", "contains", "propertyNames", "unevaluatedItems", "unevaluatedProperties"];
 
 /** Drops what a checker in front of the server must never refuse on: `pattern`, `patternProperties` and `format` (ReDoS,
@@ -124,15 +121,22 @@ export function lenientSchema(schema: unknown, depth = 0): unknown {
   if (Array.isArray(schema)) return schema.map((child) => lenientSchema(child, depth));
   if (!isRecord(schema) || depth > 64) return schema;
   const copy: Json = {};
+  let containsMore = false;
   for (const [key, value] of Object.entries(schema)) {
     if (key === "pattern" || key === "patternProperties" || key === "format") continue;
     if (SCHEMA_MAPS.includes(key) && isRecord(value)) copy[key] = Object.fromEntries(Object.entries(value).map(([name, child]) => [name, lenientSchema(child, depth + 1)]));
-    else if (SCHEMA_LISTS.includes(key) || SCHEMA_ONE.includes(key)) copy[key] = lenientSchema(value, depth + 1);
-    else if (key === "dependencies" && isRecord(value)) copy[key] = Object.fromEntries(Object.entries(value).map(([name, child]) => [name, Array.isArray(child) ? child : lenientSchema(child, depth + 1)]));
+    else if (SCHEMA_LISTS.includes(key) || SCHEMA_ONE.includes(key)) {
+      const loosened = lenientSchema(value, depth + 1), text = JSON.stringify(value);
+      const takesMore = text.includes('"$ref"') || JSON.stringify(loosened) !== text;
+      if (!takesMore || !STRICTER_WHEN_LOOSENED.has(key)) copy[key] = loosened;
+      if (key === "contains") containsMore = takesMore;
+    } else if (key === "dependencies" && isRecord(value)) copy[key] = Object.fromEntries(Object.entries(value).map(([name, child]) => [name, Array.isArray(child) ? child : lenientSchema(child, depth + 1)]));
     else copy[key] = value;
   }
+  if (containsMore) delete copy.maxContains;
   const opened = "patternProperties" in schema || SCHEMA_LISTS.slice(0, 3).some((key) => key in schema);
   if (opened && copy.additionalProperties === false) delete copy.additionalProperties;
+  if ((opened || "if" in schema) && copy.unevaluatedProperties === false) delete copy.unevaluatedProperties;
   return copy;
 }
 

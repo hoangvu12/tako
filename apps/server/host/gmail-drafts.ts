@@ -1,5 +1,3 @@
-// The Gmail drafts one request has reserved, shared by the turn that asked and the handoffs it started. Each turn's generation
-// and each coordination node keeps the set it got first, so a child reserves against its parent's drafts.
 type DraftOwner = { generation: string; generations: { has(id: string): boolean }; gmailDrafts?: Set<string> };
 
 export function createGmailDrafts(deps: {

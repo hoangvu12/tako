@@ -80,15 +80,13 @@ public final class PhoneNotifications {
         return "1".equals(data.get("tako")) && notEmpty(data.get("threadId"));
     }
 
-    /** a data-only Tako push: append its line to its thread's notification, or post nothing while that chat is on screen;
-     * a read takes the thread's notification away */
     public static synchronized void show(Context context, Map<String, String> data) {
         String threadId = data.get("threadId");
-        if (READ_KIND.equals(data.get("kind"))) { clearRead(context, threadId, value(data, "id")); return; }
+        if (READ_KIND.equals(data.get("kind"))) { clearRead(context, threadId, readIds(data)); return; }
         if (foreground && threadId.equals(viewing)) return;
         NotificationChannels.ensure(context);
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return;
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return;
         String id = value(data, "id");
         String botId = value(data, "botId");
         String botName = notEmpty(data.get("botName")) ? data.get("botName") : context.getString(R.string.app_name);
@@ -150,18 +148,21 @@ public final class PhoneNotifications {
         if (shortcut != null) offLauncher(context, shortcut);
     }
 
-    /** the conversation was read on another device up to `id`: its notification goes unless a newer line came since */
-    static void clearRead(Context context, String threadId, String id) {
+    static List<String> readIds(Map<String, String> data) {
+        String ids = value(data, "ids");
+        return Arrays.asList((ids.isEmpty() ? value(data, "id") : ids).split(","));
+    }
+
+    static void clearRead(Context context, String threadId, List<String> readLineIds) {
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null) return;
         for (StatusBarNotification item : ours(manager)) {
-            if (readClears(threadId, id, item.getTag(), latestId(item))) manager.cancel(item.getTag(), MESSAGE_ID);
+            if (readClears(threadId, readLineIds, item.getTag(), latestId(item))) manager.cancel(item.getTag(), MESSAGE_ID);
         }
         summarize(context, manager);
     }
 
-    static boolean readClears(String threadId, String id, String tag, String latest) {
-        return notEmpty(id) && threadId.equals(tag) && id.equals(latest);
+    static boolean readClears(String threadId, List<String> readLineIds, String tag, String newestShownLineId) {
+        return notEmpty(newestShownLineId) && threadId.equals(tag) && readLineIds.contains(newestShownLineId);
     }
 
     /** the group summary across conversations: shown while two or more are, quiet itself (the conversations alert) */
@@ -268,8 +269,6 @@ public final class PhoneNotifications {
         } catch (InterruptedException | RuntimeException ignored) {}
     }
 
-    // ---- avatars
-
     private static File avatarDir(Context context) {
         return new File(context.getFilesDir(), "notification-avatars");
     }
@@ -278,7 +277,6 @@ public final class PhoneNotifications {
         return new File(avatarDir(context), botId.replaceAll("[^A-Za-z0-9_-]", "_") + ".png");
     }
 
-    /** keeps the given bots' avatars (base64 png) and drops the rest */
     static void cacheAvatars(Context context, Map<String, String> pngs) {
         File dir = avatarDir(context);
         if (!dir.isDirectory() && !dir.mkdirs()) return;
@@ -312,7 +310,6 @@ public final class PhoneNotifications {
             canvas.drawBitmap(cached, from, new Rect(0, 0, size, size), paint);
             return out;
         }
-        // neutral tonal circle with the bot's first letter
         paint.setColor(0xFF6E6B68);
         canvas.drawOval(new RectF(0, 0, size, size), paint);
         String letter = botName.trim().isEmpty() ? "d" : new String(Character.toChars(botName.trim().codePointAt(0))).toUpperCase(Locale.getDefault());
@@ -324,8 +321,6 @@ public final class PhoneNotifications {
         canvas.drawText(letter, size / 2f, size / 2f - (metrics.ascent + metrics.descent) / 2f, paint);
         return out;
     }
-
-    // ---- sealed previews
 
     /** the phone's preview public key (raw X25519, base64url), made once; null below Android 12 */
     static synchronized String previewKey(Context context) {

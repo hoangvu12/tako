@@ -7,7 +7,7 @@ import { fakeDesktopFrame } from "./fake-desktop-frame.ts";
 import { fakeVnc } from "./fake-vnc.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "./fake-ssh-box.ts";
 
-export async function createTeamVpsFixture(options: { frames?: boolean; missingInitially?: boolean; hold?: string; screens?: boolean; holdScreenshots?: boolean } = {}) {
+export async function createTeamVpsFixture(options: { frames?: boolean; missingInitially?: boolean; screens?: boolean; holdScreenshots?: boolean } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "tako-team-vps-fixture-"));
   const binDir = join(directory, "bin");
   const records = join(directory, "computers");
@@ -18,7 +18,7 @@ export async function createTeamVpsFixture(options: { frames?: boolean; missingI
   const desktop = await fakeVnc();
   const calls = join(directory, "docker-calls.jsonl");
   const sshCalls = join(directory, "ssh-calls.jsonl");
-  const hold = options.hold ?? join(directory, "docker.hold");
+  const hold = join(directory, "docker.hold");
   const screenshotHold = join(directory, "screenshot.hold");
   const frame = join(directory, "frame.b64");
   writeFileSync(calls, "");
@@ -43,7 +43,6 @@ if (${JSON.stringify(options.holdScreenshots === true)} && args[0] === 'exec' &&
   while(fs.existsSync(${JSON.stringify(screenshotHold)}))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);
 }
 const rows = () => fs.readdirSync(records).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(records,name),'utf8')));
-// written whole, then renamed: a test or another docker call reading the records never sees a half-written row
 const save = row => { const tmp = path.join(records,'.'+row.Id+'.'+process.pid+'.tmp'); fs.writeFileSync(tmp,JSON.stringify(row)); fs.renameSync(tmp,path.join(records,row.Id+'.json')); };
 const make = name => JSON.parse(${JSON.stringify(JSON.stringify(fakeBotDesktop("__NAME__", "__ID__")))}.replaceAll('__NAME__',name).replaceAll('__ID__',crypto.createHash('sha256').update(name).digest('hex')));
 const find = ref => rows().find(row => row.Id === ref || row.Name === '/'+ref);

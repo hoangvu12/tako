@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { EMPTY_ONBOARDING, type OnboardingStatus } from "@/lib/onboarding";
-import { BRING_NOTICE, dismissNotice, GROK_MOVE_NOTICE, launchNotice, markLaunchNotice, nextNotice, noticeSeen, NOTICES, ROUTINE_SLEEP_NOTICE,
+import { BRING_NOTICE, dismissNotice, launchNotice, markLaunchNotice, nextNotice, NOTICES, noticeSeen, ROUTINE_SLEEP_NOTICE,
   WHATS_NEW_NOTICE, type NoticeFacts } from "./notices";
 
 let storage: Map<string, string>, session: Map<string, string>;
@@ -13,30 +13,25 @@ afterEach(() => vi.unstubAllGlobals());
 
 const record = (hintsSeen: string[] = []): OnboardingStatus => ({ ...EMPTY_ONBOARDING, completedAt: "2026-09-01", version: 1, hintsSeen });
 const facts = (values: Partial<NoticeFacts> = {}): NoticeFacts => Object.fromEntries(NOTICES.map(id => [id, values[id] ?? false])) as NoticeFacts;
-const none = () => false;
 
-it("queues account and workspace notices without upstream campaigns", () => {
-  expect(NOTICES).toEqual([GROK_MOVE_NOTICE, WHATS_NEW_NOTICE, BRING_NOTICE, ROUTINE_SLEEP_NOTICE]);
-  expect(nextNotice(facts({ [BRING_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(BRING_NOTICE);
-  expect(nextNotice(facts({ [ROUTINE_SLEEP_NOTICE]: true }), none)).toBe(ROUTINE_SLEEP_NOTICE);
-  expect(nextNotice(facts(), none)).toBeNull();
+it("queues the import before the sleeping routine", () => {
+  expect(nextNotice(facts({ [BRING_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true }))).toBe(BRING_NOTICE);
+  expect(nextNotice(facts({ [ROUTINE_SLEEP_NOTICE]: true }))).toBe(ROUTINE_SLEEP_NOTICE);
+  expect(nextNotice(facts())).toBeNull();
 });
 
-it("waits for unknown state and skips notices already dismissed", () => {
+it("waits for unknown state", () => {
   const due = { ...facts({ [ROUTINE_SLEEP_NOTICE]: true }), [BRING_NOTICE]: null };
-  expect(nextNotice(due, none)).toBeNull();
-  expect(nextNotice(due, id => id === BRING_NOTICE)).toBe(ROUTINE_SLEEP_NOTICE);
+  expect(nextNotice(due)).toBeNull();
 });
 
 it("keeps the launch quiet after its first notice closes", () => {
   const due = facts({ [WHATS_NEW_NOTICE]: true, [ROUTINE_SLEEP_NOTICE]: true });
-  expect(nextNotice(due, none)).toBe(WHATS_NEW_NOTICE);
-  expect(nextNotice(due, id => id === WHATS_NEW_NOTICE, WHATS_NEW_NOTICE)).toBeNull();
+  expect(nextNotice(due)).toBe(WHATS_NEW_NOTICE);
+  expect(nextNotice({ ...due, [WHATS_NEW_NOTICE]: false }, WHATS_NEW_NOTICE)).toBeNull();
 });
 
-it("keeps the first launch claim and ignores removed campaign ids", () => {
-  expect(launchNotice()).toBeNull();
-  session.set("tako.launch.notice", "retired-credit-2026-11");
+it("keeps the first launch claim", () => {
   expect(launchNotice()).toBeNull();
   markLaunchNotice(WHATS_NEW_NOTICE); markLaunchNotice(ROUTINE_SLEEP_NOTICE);
   expect(launchNotice()).toBe(WHATS_NEW_NOTICE);

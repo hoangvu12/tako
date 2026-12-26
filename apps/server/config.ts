@@ -1,6 +1,6 @@
 // ~/.tako/config.json, with env vars overriding its credentials.
 import { dataDirFor } from "../desktop/app-names.mjs";
-import { readFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, mkdirSync, existsSync, lstatSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -17,25 +17,21 @@ export { vpsIsThisServer };
 import { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, vpsConfigSchema, type VpsConfig } from "./vps-config.ts";
 export { isValidSshAlias, mergeVpsConfig, normalizeVpsConfig, type VpsConfig } from "./vps-config.ts";
 import { withoutComputerEngine } from "./computer-engine-removal.ts";
-import { newBotDefaultsSchema, storedNewBotDefaults, type NewBotDefaults } from "./new-bot-defaults.ts";
+import { newBotDefaultsSchema, storedNewBotDefaults, savedNewBotDefaultsSchema, type NewBotDefaults } from "./new-bot-defaults.ts";
 import { replaySettings } from "./replay-settings.ts";
 import { EFFORT_LEVELS, type EffortLevel } from "../../packages/shared/wire.ts";
 import { isModelVariant, type InstanceConfigMap, type McpServerSpec, type ModelSelection } from "./contracts.ts";
-import { API_KEY_FLEET, DEFAULT_FLEET, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, CLAUDE_API_INSTANCE, PRODUCT_FLEET_ADDITIONS } from "./instance-fleets.ts";
+import { API_KEY_FLEET, DEFAULT_FLEET, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, CLAUDE_API_INSTANCE } from "./instance-fleets.ts";
 export { CLAUDE_API_INSTANCE, OPENAI_API_INSTANCE, OPENROUTER_API_INSTANCE, XAI_API_INSTANCE } from "./instance-fleets.ts";
 import { PROVIDER_ICON_PRESETS, providerIconError } from "../../packages/shared/provider-icon.ts";
 import { helperStoredShape, type HelperConfig } from "./side-jobs.ts";
 import { loopGuardConfigSchema, type LoopGuardConfig } from "./host/loop-guard-config.ts";
-import { migrateLegacyFeatureFlags } from "./legacy-feature-flags.ts";
-import { moveComputerNameToDevices } from "./computer-name-moved.ts";
 import { settledFileStamp } from "./settled-file.ts";
 import { isRemoteMcpServer, mcpServerServes, parseStoredMcpServer } from "./mcp-registry.ts";
 import { parseJson, schemaIssue, type JsonObject, type JsonValue } from "./schema.ts";
 import { connectionId, isConnection, withKeys, withoutKeys, type KeyItem } from "./key-items.ts";
-import { liveConfigSchema, liveConfigWithEnv, liveSettingEnv, type LiveConfig } from "./live-config.ts";
+import { voiceConfigSchema, type VoiceConfig } from "./voice/config.ts";
 import { browserEngineConfigSchema, type BrowserEngineConfig } from "./browser/config.ts";
-import { MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MAX_LOCAL_VM_MAX_INSTANCES, MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES, MIN_LOCAL_VM_MAX_INSTANCES } from "./local-vm-settings.ts";
-export * from "./local-vm-settings.ts";
 
 const optionalText = z.string().optional();
 const LEGACY_BROWSER_PROFILE_ID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -62,22 +58,6 @@ const mcpConfigSchema = z.object({
     .max(MAX_MCP_CALL_TIMEOUT_MINUTES)
     .optional(),
 }).strict();
-/** Bot desktop isolation, default "shared"; `maxInstances` caps per-bot desktops or pool seats. Switching modes cold-starts every desktop. */
-const localVmConfigSchema = z.object({
-  mode: z.enum(["shared", "per-bot", "pool"]).optional(),
-  maxInstances: z
-    .number()
-    .int()
-    .min(MIN_LOCAL_VM_MAX_INSTANCES)
-    .max(MAX_LOCAL_VM_MAX_INSTANCES)
-    .optional(),
-  idleTimeoutMinutes: z
-    .number()
-    .int()
-    .min(MIN_LOCAL_VM_IDLE_TIMEOUT_MINUTES)
-    .max(MAX_LOCAL_VM_IDLE_TIMEOUT_MINUTES)
-    .optional(),
-});
 /** A named browser session; its id names a durable Electron partition. */
 const browserProfileSchema = z.object({
   // Lowercase only: Chromium partition directories collide on case-insensitive filesystems.
@@ -334,7 +314,7 @@ const appConfigSchema = z.object({
     model: optionalText,
     fishModel: z.enum(FISH_TTS_MODELS).optional(),
   }).optional(),
-  live: liveConfigSchema.optional(),
+  voice: voiceConfigSchema.optional(),
   /** Non-secret profile details; aboutMe is shared with every bot. `accountName` and `accountFace`: the Tako cloud
    * account's name and avatar last synced from the desktop app so paired phones render the same identity. */
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText, accountFace: accountFaceSchema.nullable().optional() }).optional(),
@@ -347,7 +327,6 @@ const appConfigSchema = z.object({
   decisions: z.object({ retentionDays: z.number().int().min(1).max(3650).optional() }).strict().optional(),
   loopGuard: loopGuardConfigSchema.optional(),
   safetyFloor: z.object({ enabled: z.boolean().optional() }).strict().optional(), // off by default: safetyFloorEnabled in apps/server/safety-floor-gate.ts
-  localVm: localVmConfigSchema.optional(),
   features: featureConfigSchema.optional(),
   onboarding: onboardingConfigSchema.optional(),
   browserEngine: browserEngineConfigSchema.optional(),
@@ -358,6 +337,7 @@ const appConfigSchema = z.object({
 });
 const storedAppConfigSchema = appConfigSchema.extend(helperStoredShape).extend({
   browserProfiles: storedBrowserProfilesSchema.optional(),
+  newBotDefaults: savedNewBotDefaultsSchema.optional(),
   profile: appConfigSchema.shape.profile.unwrap().extend({ accountFace: storedAccountFaceSchema }).optional(),
   /** Loose like mcpServers: a bad provider key is dropped later, never the whole file. */
   opencodeGo: z.object({
@@ -414,12 +394,11 @@ export interface AppConfig extends HelperConfig {
   opencodeGo?: { apiKey?: string; providerKeys?: Record<string, string> };
   tts?: { key?: string; fishKey?: string; geminiKey?: string; deepgramKey?: string; cartesiaKey?: string; assemblyAiKey?: string; voice?: string;
     provider?: "elevenlabs" | "fish" | "system" | "chatterbox" | "xai" | "gemini" | "openai" | "deepgram" | "cartesia"; baseUrl?: string; model?: string; fishModel?: FishTtsModel };
-  live?: LiveConfig;
+  voice?: VoiceConfig;
   profile?: { name?: string; email?: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: SyncedAccountFace | null };
   mcp?: { callTimeoutMinutes?: number };
   threads?: { maxConcurrentPerBot: number; eventLogMaxBytes?: number; eventLogRetentionDays?: number };
   context?: { replayToolHistory?: boolean };
-  localVm?: { mode?: "shared" | "per-bot" | "pool"; maxInstances?: number; idleTimeoutMinutes?: number };
   features?: { skillAuthoring?: boolean; showToolCalls?: boolean; advancedMode?: boolean; advancedSteps?: boolean; replySources?: boolean; advancedStopStep?: boolean; advancedStopInComposer?: boolean; advancedTrace?: boolean; advancedModelName?: boolean; advancedTurnUsage?: boolean; advancedTurnTiming?: boolean; browser?: boolean; llmThreadTitles?: boolean; quickUpdates?: boolean; compactIdleChats?: boolean; smartSetupChoices?: boolean; acpPlanLines?: boolean; threadSteps?: boolean; agentsToolBridge?: boolean; routineWakeAgain?: number };
   onboarding?: { completedAt?: string; version?: number; reelSeen?: boolean; hintsSeen?: string[]; firstTurnAt?: string };
   browserProfiles?: BrowserProfile[];
@@ -560,7 +539,6 @@ export function quickUpdatesEnabled(cfg: Pick<AppConfig, "features">): boolean {
 /** chat is chat only: tool steps, "Worked for" folds and run receipts show only in advanced mode, whatever showToolCalls says */
 export const showToolCallsEnabled = (cfg: Pick<AppConfig, "features">): boolean => advancedFeatureOn(cfg.features, "advancedSteps");
 export const advancedModeEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedMode === true;
-export const advancedStopInComposerEnabled = (cfg: Pick<AppConfig, "features">): boolean => cfg.features?.advancedStopInComposer ?? advancedModeEnabled(cfg);
 
 export function builtInBrowserOffered(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env.TAKO_AGENT_BROWSER_PATH?.trim());
@@ -602,14 +580,13 @@ export const NATIVE_DIR = join(DATA_DIR, "native");
 
 export function ensureDirs() {
   for (const dir of [DATA_DIR, EVENTS_DIR, NATIVE_DIR]) mkdirSync(dir, { recursive: true });
-  migrateLegacyFeatureFlags(DATA_DIR);
   dropRetiredSettings(DATA_DIR);
-  moveComputerNameToDevices(DATA_DIR);
+  dropTakosCodexCopies(DATA_DIR);
 }
 
-const RETIRED_SECTIONS = ["box", "decider", "memory"] as const;
+const RETIRED_SECTIONS = ["box", "decider", "memory", "live"] as const;
 const RETIRED_FEATURES = ["suggestions", "suggestionsPerDay"] as const;
-const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json"] as const;
+const RETIRED_FILES = ["decider-log", "helper-suggestion.json", "offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"] as const;
 
 function withoutRetiredSettings(disk: JsonObject): JsonObject {
   const kept: JsonObject = { ...disk };
@@ -635,6 +612,15 @@ export function dropRetiredSettings(dataDir: string): void {
     writeFileAtomic(p, JSON.stringify(kept, null, 2), { mode: 0o600 });
   } catch (error) {
     console.error(`[config] could not remove the settings of removed features: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+export function dropTakosCodexCopies(dataDir: string): void {
+  const tools = join(dataDir, "tools");
+  try {
+    if (lstatSync(tools, { throwIfNoEntry: false })?.isDirectory()) rmSync(join(tools, "codex"), { recursive: true, force: true });
+  } catch (error) {
+    console.error(`[config] could not remove Tako's old Codex copies: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -679,7 +665,6 @@ export function loadConfig(): AppConfig {
   if (process.env.TAKO_DEEPGRAM_API_KEY !== undefined) cfg.tts.deepgramKey = process.env.TAKO_DEEPGRAM_API_KEY;
   if (process.env.TAKO_CARTESIA_API_KEY !== undefined) cfg.tts.cartesiaKey = process.env.TAKO_CARTESIA_API_KEY;
   if (process.env.TAKO_ASSEMBLYAI_API_KEY !== undefined) cfg.tts.assemblyAiKey = process.env.TAKO_ASSEMBLYAI_API_KEY;
-  cfg.live = liveConfigWithEnv(cfg.live);
   return cfg;
 }
 
@@ -741,12 +726,10 @@ function credentialEnv(patch: Partial<Omit<AppConfig, "threads" | "newBots">>): 
     [patch.tts?.deepgramKey, "TAKO_DEEPGRAM_API_KEY"],
     [patch.tts?.cartesiaKey, "TAKO_CARTESIA_API_KEY"],
     [patch.tts?.assemblyAiKey, "TAKO_ASSEMBLYAI_API_KEY"],
-    [patch.live?.key, "TAKO_OPENAI_LIVE_KEY"],
     [patch.openaiCompat?.url, "OPENAI_COMPAT_URL"],
     [patch.anthropic?.url, "TAKO_ANTHROPIC_API_URL"],
     [patch.openaiCompat?.model, "OPENAI_COMPAT_MODEL"],
     [patch.openaiCompat?.provider, "OPENAI_COMPAT_PROVIDER"],
-    ...liveSettingEnv(patch.live),
   ];
 }
 
@@ -829,7 +812,7 @@ export function saveConfig(
   const storedProfiles = storedBrowserProfilesSchema.safeParse(disk.browserProfiles);
   if (storedProfiles.success) disk.browserProfiles = storedProfiles.data;
   for (const name of RETIRED_SECTIONS) delete disk[name];
-  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "live", "profile", "mcp", "threads", "context", "localVm", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
+  for (const key of ["xai", "anthropic", "mistral", "cerebras", "treg", "groq", "greenference", "meta", "deepseek", "openai", "openrouter", "openaiCompat", "opencodeGo", "tts", "voice", "profile", "mcp", "threads", "context", "features", "decisions", "loopGuard", "onboarding", "browserEngine", "newBots", "safetyFloor"] as const) {
     const section = checkedPatch[key];
     if (!section) continue;
     const current = jsonObjectSchema.safeParse(disk[key]);
@@ -849,7 +832,7 @@ export function saveConfig(
   if (checkedPatch.defaultModelSelection !== undefined) {
     disk.defaultModelSelection = checkedPatch.defaultModelSelection;
     if (disk.newBotDefaults) {
-      const previousDefaults = newBotDefaultsSchema.parse(disk.newBotDefaults);
+      const previousDefaults = savedNewBotDefaultsSchema.parse(disk.newBotDefaults);
       disk.newBotDefaults = storedNewBotDefaults(newBotDefaultsSchema.parse({
         ...previousDefaults,
         profile: { ...previousDefaults.profile, modelSelection: checkedPatch.defaultModelSelection },
@@ -887,7 +870,7 @@ export function saveConfig(
     if (routingConflict) throw Object.assign(new Error(routingConflict), { status: 409 });
     disk.browserProfiles = nextProfiles;
     if (disk.newBotDefaults) {
-      const defaults = newBotDefaultsSchema.parse(disk.newBotDefaults);
+      const defaults = savedNewBotDefaultsSchema.parse(disk.newBotDefaults);
       const profileId = defaults.profile.browserProfile;
       if (profileId && profileId !== "guest" && !nextProfiles.some(profile => profile.id === profileId)) {
         delete defaults.profile.browserProfile;
@@ -1081,16 +1064,7 @@ function injectedEnvironment(cfg: AppConfig, instanceId: string, driver: string)
 }
 
 export function instanceConfigs(cfg: AppConfig): InstanceConfigMap {
-  const configured = cfg.instances && Object.keys(cfg.instances).length ? cfg.instances : null;
-  const map: InstanceConfigMap = withoutComputerEngine(configured ? { ...configured } : { ...DEFAULT_FLEET });
-  if (
-    configured &&
-    (Object.hasOwn(configured, "claude") || Object.hasOwn(configured, "grok") || Object.hasOwn(configured, "codex"))
-  ) {
-    for (const [id, entry] of Object.entries(PRODUCT_FLEET_ADDITIONS)) {
-      if (!Object.hasOwn(map, id)) map[id] = { ...entry };
-    }
-  }
+  const map: InstanceConfigMap = withoutComputerEngine({ ...cfg.instances, ...DEFAULT_FLEET, ...cfg.instances });
   // Re-applied on every load so the openai/openrouter instances never fall back to the shared key and URL.
   for (const [id, builtIn] of Object.entries(API_KEY_FLEET)) {
     const saved = map[id];

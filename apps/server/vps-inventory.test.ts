@@ -235,20 +235,17 @@ describe("managed VPS inventory", () => {
         ["beta-vps", betaName, second.botId],
       ]);
 
-    // One unreachable server names itself in the problem and does not hide the reachable one.
     const partial = await listManagedVpsComputers(CONFIG, [OWNER], runner, ["alpha-vps", "missing-vps"]);
     expect(partial.available).toBe(false);
     expect(partial.problem).toMatch(/missing-vps/);
     expect(partial.instances.map((instance) => instance.vpsAlias)).toEqual(["alpha-vps"]);
 
-    // Invalid aliases are never scanned.
     const filtered = await listManagedVpsComputers(CONFIG, [OWNER], runner, ["bad alias", "-alpha"]);
     expect(filtered.configured).toBe(false);
     expect(filtered.instances).toEqual([]);
   });
 
   it("scans aliases concurrently so one slow host cannot stall the others", async () => {
-    // Alpha's first call waits until beta's scan has begun: a serial loop would deadlock here.
     let betaStarted!: () => void;
     const betaGate = new Promise<void>((resolve) => {
       betaStarted = resolve;

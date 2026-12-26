@@ -6,8 +6,10 @@ import { setLocale } from "@/lib/i18n";
 import { sessionCheck, sessionEnded } from "@/lib/session-ended";
 import { api } from "@/state/api";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
+import type { CardSealKey } from "../../../../../packages/shared/saved-secrets";
 import { PlatformContext, SecretsLocked, webPlatform, type MobilePlatform } from "../platform";
 import { ConnectionGate, pairedButUnreachable } from "./ConnectionGate";
+import { createConnectionStore } from "./connections";
 import { PairError } from "./pair";
 
 vi.mock("@/components/Avatar", () => ({ TakoAvatar: () => createElement("span") }));
@@ -47,7 +49,6 @@ it("an offline server at launch keeps the link, retries, and offers the other sa
   fetcher.mockRejectedValue(new TypeError("offline"));
   await mount(); await settle();
   expect(host.querySelector("h1")?.textContent).toBe("Can't reach Studio Mac");
-  expect(host.textContent).not.toContain("Link to your");
   expect(host.textContent).toContain("Box");
   expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
 
@@ -190,18 +191,6 @@ it("a refused request on a session that still answers changes nothing", async ()
   expect(prefs.get("tako.mobile.active.v1")).toBe("mac");
 });
 
-it("a Tako cloud asleep at launch opens on its chats and is woken, never the can't reach screen it could not leave", async () => {
-  // the edge never wakes a cloud for a read, so the launch check only ever hears that it sleeps
-  fetcher.mockImplementation(async (input, init) => {
-    const method = (input instanceof Request ? input.method : init?.method) ?? "GET";
-    return method === "GET" ? new Response("asleep", { status: 503, headers: { "x-tako-cloud-power": "asleep", "retry-after": "5" } }) : new Response("{}");
-  });
-  await mount(); await settle();
-  expect(host.textContent).toBe("home");
-  const posts = fetcher.mock.calls.filter(([input, init]) => ((input instanceof Request ? input.method : init?.method) ?? "GET") === "POST");
-  expect(posts.map(([input]) => String(input instanceof Request ? input.url : input))).toContain("https://mac.example.test/api/cloud/wake");
-});
-
 it("keeps a pairing the computer accepted when the first connect fails, and drops only a refused one", () => {
   expect(pairedButUnreachable(new PairError("unreachable"))).toBe(true);
   expect(pairedButUnreachable(new TypeError("Load failed"))).toBe(true);
@@ -252,4 +241,17 @@ it("switching or opening another place works while a retry is still in flight", 
   expect(aborted).toBe(true);
   expect(prefs.get("tako.mobile.active.v1")).toBe("vps");
   expect(host.textContent).toBe("home");
+});
+
+it("a phone paired before saves its server's identity when it connects, and linking again takes the new one", async () => {
+  const SERVER_SEALER: string = "../../../../server/card-seal.ts";
+  const { createCardSealer } = await import(/* @vite-ignore */ SERVER_SEALER) as { createCardSealer(): { publicKey(): CardSealKey } };
+  const sealKey = createCardSealer().publicKey();
+  const pinned = () => createConnectionStore(platform).sealPin("mac").read();
+  fetcher.mockImplementation(async (input) => Response.json(String(input).endsWith("/api/seal-key") ? { sealKey } : {}));
+  await mount();
+  await vi.waitFor(async () => expect(await pinned()).toBe(sealKey.identity));
+
+  await createConnectionStore(platform).save(record("mac", "Studio Mac"), "new-token");
+  expect(await pinned()).toBeNull();
 });

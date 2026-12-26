@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -71,8 +71,8 @@ describe("one renewal at a time per login", () => {
     const { source, lockDir } = install(dir);
     const fresh: RenewalSource = { ...source, due: () => false };
     const hold = await enterRenewal(fresh, { lockDir });
-    expect(hold.release).toBeTypeOf("function");
-    await expect(enterRenewal(fresh, { lockDir })).resolves.toBeDefined();
+    expect(existsSync(lockDir) ? readdirSync(lockDir) : []).toEqual([]);
+    hold.release();
   });
 
   it("clears a lock whose owner died, and never holds a turn back for good", async () => {
@@ -190,6 +190,17 @@ describe("a refused turn on a login that is still saved", () => {
     expect(claudeRefusalIsSignOut(env, 1_000)).toBe(false);
     expect(claudeRefusalIsSignOut(env, 2_000)).toBe(false);
     expect(claudeRefusalIsSignOut(env, 60_000)).toBe(true);
+  });
+
+  it("does not count a refusal against the login that replaced the refused one meanwhile", () => {
+    const dir = home();
+    save(dir, { accessToken: "refused", refreshToken: "r1", expiresAt: Date.now() + HOUR });
+    const renew = () => save(dir, { accessToken: "renewed", refreshToken: "r2", expiresAt: Date.now() + HOUR });
+    let looks = 0;
+    const env = { get HOME() { looks += 1; if (looks === 2) renew(); return dir; } };
+    claudeRefusalIsSignOut(env, 1_000);
+    renew();
+    expect(claudeRefusalIsSignOut({ HOME: dir }, 60_000)).toBe(false);
   });
 
   it("is a sign-out at once when the file is blank, gone, or the login is not here to read", () => {

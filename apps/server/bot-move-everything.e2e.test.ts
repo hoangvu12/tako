@@ -141,11 +141,11 @@ it("carries a bot with something in every field of its record, its chats and its
     name: "Kestrel", title: "Gardener", description: "Looks after the beds.", soul: "Always talk about tomatoes.", notifications: false, color: "teal", mascotExpression: "happy", mascotBody: null,
     look: "hat", takoBody: "tall", mascotFaceColor: "white", avatarUrl: `/api/attachments/${basename(avatar.path)}`, avatarCrop: "circle", avatarZoom: 1.5, avatarFocusX: 0.25, avatarFocusY: 0.75,
     unread: true, rewound: true, pinnedMessageId: "m1", modelSelection: bot.modelSelection, modelChosen: true, fallback: [{ instanceId: "claude", model: "backup-model" }], limitMode: "ask", helperModel: false, cacheKeepWarm: false,
-    cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", alwaysAllow: ["read_file"], approvePeerComms: true, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
+    cloudBackend: "vps", autoStartVps: false, autoApprove: false, approvalMode: "ask", alwaysAllow: ["read_file"], approvePeerComms: true, peers: [friend.id], speakReplies: true, replyStyle: "conversational", voice: "voice-1", voices: { deepgram: "aura-2-apollo-en" }, voiceSpeed: "1.25", voiceLanguage: "de", voiceNotes: false,
     xResearch: true, memoryEnabled: true, parkDirectMessages: true, pinned: true, hidden: false, sidebarHidden: true, section: "Birds", chiefOfStaff: false,
     composio: true, connectorTools: { gmail: { tools: ["GMAIL_FETCH"] } }, connectorScopes: { apps: { gmail: "read" } }, outbound: { policy: "ask", dailyCap: 7 }, emailReview: false, browser: false, recordBrowserSteps: true, readsOtherChats: false,
     mcpServers: ["garden"], mcpServersOff: ["greenhouse"], toolScope: { deny: ["native:shell"] } as BotRecord["toolScope"] & object, playbooks: [{ key: "beds", name: "Beds", summary: "How to dig", triggers: ["dig"], instructions: "Dig." }],
-    installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, packageBase: { name: { r: "a", w: "b" } }, skillsOn: [digging.id], skillsOff: ["garden-rules"], threadsUse: "bot",
+    installedPackage: { id: "garden", name: "Garden", release: "1.0.0", requiredApps: [], source: "file", installId: "install-1", agentKey: "kestrel" }, skillsOn: [digging.id], skillsOff: ["garden-rules"], threadsUse: "bot",
     projects: [{ id: "garden", name: "Garden", emoji: "🌱" }], welcomed: true as never, createdAt: AT, mainThreadChoice: bot.threadId,
   };
   const chats: TaskRecord[] = [
@@ -264,7 +264,7 @@ function placesHolding(dataDir: string, bot: string, chats: readonly string[]): 
 }
 
 const NUMBERED_OR_WORKED_OUT_THERE = new Set(["seq", "embedding", "embed_model"]);
-const OF_THE_DEVICE = /(?:^|\/)(?:data\.duckdb|managed-links\.json|task-links\/)/u;
+const OF_THE_DEVICE = /(?:^|\/)(?:managed-links\.json|task-links\/)/u;
 function broughtAlong(server: LinkedServer, bot: string, chats: readonly string[]) {
   const db = new DatabaseSync(join(server.dataDir, "messages.db"), { readOnly: true });
   const names = (text: string) => [bot, ...chats].some((id) => text.includes(id));
@@ -288,13 +288,7 @@ async function asTheBot(server: LinkedServer, bot: { id: string; threadId: strin
   const { token } = await ok(server, "POST", "testing/internal-capability", { botId: bot.id, threadId: bot.threadId, ...may }, { "x-tako-test-capability": CAPABILITY_KEY });
   return { authorization: `Bearer ${token}` };
 }
-async function dataTool(server: LinkedServer, bot: { id: string; threadId: string }, name: string, args: object): Promise<any> {
-  const { result } = await ok(server, "POST", "internal/data/mcp", { method: "tools/call", params: { name, arguments: args } }, await asTheBot(server, bot, { kind: "data" }));
-  expect(result.isError, JSON.stringify(result)).not.toBe(true);
-  return result.structuredContent;
-}
-
-it("knows every place that holds something of a bot, and brings along what goes along: saved data, documents and pages open after the move, there and back", async () => {
+it("knows every place that holds something of a bot, and brings along what goes along: documents and pages open after the move, there and back", async () => {
   const { bot } = await ok(laptopC, "POST", "bots", { name: "Linnet" });
   const schedule = { type: "daily", time: "09:00", weekdays: [1], timezone: "UTC" };
   const { routine } = await ok(laptopC, "POST", "routines", { name: "Morning note", prompt: "Say good morning.", botId: bot.id, schedule });
@@ -349,8 +343,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   db.prepare("INSERT INTO memory_facts (id, owner, file, ident, text, learned_at, status, source, trust) VALUES ('fact-forgotten', ?, 'MEMORY.md', 'mint is fine', 'Mint is fine', ?, 'suppressed', 'typed', 'high')").run(bot.id, AT);
   db.close();
   await laptopC.start();
-  await dataTool(laptopC, bot, "data_load", { source: folderOf(laptopC, bot.id, "sales.csv"), name: "sales" });
-  const chart = await dataTool(laptopC, bot, "data_show", { kind: "chart", title: "By region", table: "sales", chart: { type: "bar", x: "region", y: "amount", agg: "sum" } });
 
   const shows = async (server: LinkedServer) => {
     const page = (await messagesOn(server, bot.threadId)).find((message) => message.kind === "app");
@@ -359,17 +351,13 @@ it("knows every place that holds something of a bot, and brings along what goes 
       design: await (await fetch(server.url + designPath(bot.id, design.id))).json(),
       designFiles: await Promise.all([designPicturePath(bot.id, picture), designFilePath(bot.id, image), designFilePath(bot.id, font)].map(async (path) => Buffer.from(await (await fetch(server.url + path)).arrayBuffer()))),
       page: (await ok(server, "GET", `threads/${bot.threadId}/messages/${page.id}/app`)).srcdoc.includes("<h1>Beds</h1>"),
-      data: await ok(server, "GET", `bots/${bot.id}/data`),
-      rows: (await ok(server, "POST", `bots/${bot.id}/data/page`, { table: "sales", offset: 0, limit: 10 })).rows,
-      chart: (await fetch(`${server.url}/api/bots/${bot.id}/data/cards/${chart.id}/image?format=svg`)).status,
       skillUse: JSON.parse(readFileSync(join(server.dataDir, "skill-curator.json"), "utf8")).bots[bot.id],
       history: (await ok(server, "GET", `bots/${bot.id}/history?full=1`)).rows,
     };
   };
   const before = await shows(laptopC);
-  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], data: { tables: [{ name: "sales", rowCount: 2 }], sheet: { cards: [{ title: "By region" }] } }, chart: 200, skillUse: { digging: { uses: 3, pinned: true } } });
+  expect(before).toMatchObject({ document: { content: "Water at dawn.", by: "person", versions: [{ version: 1, by: "bot" }] }, page: true, design, designFiles: [PNG, PNG, Buffer.from("a font")], skillUse: { digging: { uses: 3, pinned: true } } });
   expect(before.history).toEqual(expect.arrayContaining([expect.objectContaining({ field: "soul", before: "Water the beds.", canRestore: true })]));
-  expect(before.rows).toHaveLength(2);
 
   const chats = (await botOn(laptopC, bot.id)).tasks.map((chat: TaskRecord) => chat.threadId);
   const places = placesHolding(laptopC.dataDir, bot.id, chats);
@@ -384,7 +372,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   await moved(bot.id, laptopC, desktopF);
   expect(broughtAlong(desktopF, bot.id, chats)).toEqual(left);
   expect([laptopC, desktopF].map((server) => broughtAlong(server, "another-bot", [])["messages.db notification_log"])).toEqual([[expect.stringContaining("notice-of-another-bot")], []]);
-  expect(readdirSync(join(desktopF.dataDir, "bots", bot.id)).filter((name) => name.endsWith(".wal"))).toEqual([]);
   expect(await shows(desktopF)).toEqual(before);
   const placesThere = placesHolding(desktopF.dataDir, bot.id, chats);
   expect(goingAlong.filter((place) => !placesThere.includes(place))).toEqual([]);

@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { cameraPermission, distinctCodes, scannerCamera, type ScanDriver } from "../../../mobile/src/native-platform";
+import { qrPhoto } from "../testing/qr-photo";
 import { webPlatform } from "./platform";
+
+let inView = qrPhoto(null);
+const canvas = { width: 0, height: 0, getContext: () => ({ canvas, drawImage() {}, getImageData: () => inView }) };
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  inView = qrPhoto(null);
 });
 
 describe("camera permission mapping", () => {
@@ -44,7 +49,7 @@ function webCamera(torch = false) {
   const query = vi.fn().mockResolvedValue({ state: "prompt" });
   const readText = vi.fn().mockResolvedValue("pair-code");
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia }, permissions: { query }, clipboard: { readText } });
-  vi.stubGlobal("BarcodeDetector", undefined);
+  vi.stubGlobal("document", { createElement: () => canvas });
   const frames = new Map<number, FrameRequestCallback>();
   let nextFrame = 0;
   vi.stubGlobal("requestAnimationFrame", vi.fn((callback: FrameRequestCallback) => {
@@ -53,7 +58,7 @@ function webCamera(torch = false) {
   }));
   const cancel = vi.fn((id: number) => frames.delete(id));
   vi.stubGlobal("cancelAnimationFrame", cancel);
-  const element = { muted: false, playsInline: false, autoplay: false, srcObject: null, readyState: 2, play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
+  const element = { muted: false, playsInline: false, autoplay: false, srcObject: null, readyState: 2, videoWidth: inView.width, videoHeight: inView.height, play: vi.fn().mockResolvedValue(undefined), pause: vi.fn() };
   const video = element as unknown as HTMLVideoElement;
   return {
     platform: webPlatform(), track, stream, getUserMedia, query, readText, element, video, cancel, frames,
@@ -64,16 +69,6 @@ function webCamera(torch = false) {
       for (let i = 0; i < 5; i++) await Promise.resolve();
     },
   };
-}
-
-function barcodeDetector(detect = vi.fn().mockResolvedValue([]), formats = ["qr_code"]) {
-  const create = vi.fn();
-  vi.stubGlobal("BarcodeDetector", class {
-    static async getSupportedFormats() { return formats; }
-    constructor(options: { formats: string[] }) { create(options); }
-    detect = detect;
-  });
-  return { detect, create };
 }
 
 describe("web camera", () => {
@@ -110,55 +105,27 @@ describe("web camera", () => {
     expect(await platform.camera!.request()).toBe("denied");
   });
 
-  it.each([undefined, ["code_128"]])("keeps preview running without QR detection (%s)", async (formats) => {
-    const { platform, video, element, stream, track, frames } = webCamera();
-    if (formats) barcodeDetector(undefined, formats);
-    const onError = vi.fn();
-    const session = await platform.camera!.start({ video, onCode: vi.fn(), onError });
+  it("plays the camera into the page's video, reads it at most every 150 ms, delivers each code once, and lets go of the camera", async () => {
+    const { platform, video, element, stream, track, frame, frames } = webCamera();
+    const onCode = vi.fn();
+    const session = await platform.camera!.start({ video, onCode });
     expect(element).toMatchObject({ muted: true, playsInline: true, autoplay: true, srcObject: stream });
-    expect(element.play).toHaveBeenCalledOnce();
-    expect(onError.mock.calls).toEqual([["unsupported"]]);
-    expect(track.stop).not.toHaveBeenCalled();
-    expect(frames.size).toBe(0);
-    expect(session.torch).toBeUndefined();
+    inView = qrPhoto("first");
+    await frame(0);
+    inView = qrPhoto("second");
+    await frame(149);
+    expect(onCode.mock.calls).toEqual([["first"]]);
+    await frame(150);
+    inView = qrPhoto("first");
+    await frame(300);
+    inView = qrPhoto(null);
+    await frame(450);
+    expect(onCode.mock.calls).toEqual([["first"], ["second"]]);
     await Promise.all([session.stop(), session.stop()]);
     expect(track.stop).toHaveBeenCalledOnce();
     expect(element.pause).toHaveBeenCalledOnce();
     expect(element.srcObject).toBeNull();
-  });
-
-  it("throttles scans, delivers distinct values, and stops the loop", async () => {
-    const fixture = webCamera();
-    const { detect, create } = barcodeDetector(vi.fn().mockResolvedValue([{ rawValue: "first" }, { rawValue: "first" }, { rawValue: "second" }]));
-    const onCode = vi.fn();
-    const session = await fixture.platform.camera!.start({ video: fixture.video, onCode });
-    expect(create).toHaveBeenCalledWith({ formats: ["qr_code"] });
-    await fixture.frame(0);
-    await fixture.frame(149);
-    expect(detect).toHaveBeenCalledTimes(1);
-    await fixture.frame(150);
-    expect(detect).toHaveBeenCalledTimes(2);
-    expect(onCode.mock.calls).toEqual([["first"], ["second"]]);
-    await session.stop();
-    expect(fixture.cancel).toHaveBeenCalledOnce();
-    expect(fixture.frames.size).toBe(0);
-    await fixture.frame(500);
-    expect(detect).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not overlap detection or deliver a result after stop", async () => {
-    const fixture = webCamera();
-    let resolve!: (codes: Array<{ rawValue: string }>) => void;
-    const { detect } = barcodeDetector(vi.fn(() => new Promise((done) => { resolve = done; })));
-    const onCode = vi.fn();
-    const session = await fixture.platform.camera!.start({ video: fixture.video, onCode });
-    await fixture.frame(0);
-    await fixture.frame(300);
-    expect(detect).toHaveBeenCalledOnce();
-    await session.stop();
-    resolve([{ rawValue: "late" }]);
-    await fixture.frame(600);
-    expect(onCode).not.toHaveBeenCalled();
+    expect(frames.size).toBe(0);
   });
 
   it("sets a supported torch and ignores changes after stop", async () => {
@@ -241,7 +208,7 @@ describe("native scanner session", () => {
     const busy = vi.fn().mockResolvedValue(undefined);
     const { fake } = driver({
       start: vi.fn().mockResolvedValue({ fullScreen: true }),
-      listen: vi.fn(async (_code, _error, onAction) => { action = onAction; return [{ remove: vi.fn().mockResolvedValue(undefined) }]; }),
+      listen: vi.fn(async (_code, onAction) => { action = onAction; return [{ remove: vi.fn().mockResolvedValue(undefined) }]; }),
       busy,
     });
     const scanning = vi.fn();

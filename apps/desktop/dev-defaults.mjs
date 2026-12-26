@@ -5,17 +5,14 @@ import { basename, dirname, join } from "node:path";
 export const DEV_FIRST_PORT = 8819;
 const SEARCH_SPAN = 100;
 
-/** The dev app's electron folder, beside the installed app's (tako-dev next to tako). */
 export function devUserDataDir(userData) {
   return basename(userData).endsWith("-dev") ? userData : join(dirname(userData), `${basename(userData)}-dev`);
 }
 
-/** The dev app's data folder: TAKO_DATA_DIR if set, else ~/.tako-dev, never the installed app's ~/.tako. */
 export function devDataDir(env, home) {
   return env.TAKO_DATA_DIR || join(home, ".tako-dev");
 }
 
-/** TAKO_PORT if set; 8799 while it is free; else the first free pair (harness, webhook) from 8819. */
 export async function devPort(env, taken) {
   if (/^\d{2,5}$/.test(env.TAKO_PORT ?? "")) return Number(env.TAKO_PORT);
   if (!(await taken(8799))) return 8799;

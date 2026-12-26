@@ -21,7 +21,7 @@ This guard only applies to agent creation proposals; intentional duplicates
 in the manual editor remain possible. Existing routines are never removed.
 
 ```sh
-pnpm exec vp test run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-calendar.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
+pnpm exec vp test run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
 ```
 
 ## Launch the isolated renderer
@@ -219,8 +219,7 @@ requester with routine lineage (docs/runtime-contract.md §9). They verify a
 busy peer delaying completion until its result resumes the same run as a
 routine turn, a denied hand-off refused with that outcome and no assignment
 written, a run that stays waiting through a restart while its cut teammate
-turn runs again once (§5), and the one-time import of a pre-runtime
-`delegations.json` at boot (`apps/server/routines-startup.test.ts`). They print
+turn runs again once (§5), and saved hand-offs finishing after a restart (`apps/server/routines-startup.test.ts`). They print
 retained server-log and JSON evidence paths. These complement the scheduler,
 proposal and renderer tests; they do not prove real-provider tool selection,
 actual desktop work, or packaged Electron behavior.

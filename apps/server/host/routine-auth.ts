@@ -3,7 +3,7 @@ import { toolkitName } from "../activity.ts";
 import type { RoutineRun } from "../routines.ts";
 import { RECONNECT_KEY } from "./routine-guard.ts";
 
-const SIGNED_OUT_NOTE = /(?:Tako app|Takodachi) note: ([\w ,.-]{1,200}?) is signed out \(its sign-in expired or was revoked\)/;
+const SIGNED_OUT_NOTE = /Tako app note: ([\w ,.-]{1,200}?) is signed out \(its sign-in expired or was revoked\)/;
 
 export interface RunMessage {
   at: number;
@@ -26,7 +26,6 @@ export function signedOutApps(messages: readonly RunMessage[], run: Pick<Routine
   return [...apps];
 }
 
-/** The one card that reconnects the app: Connect on it resumes the routine (RECONNECT_KEY). */
 export function reconnectCard(routineId: string, slug: string, text: string): { role: "bot"; kind: "connector"; text: string; connector: ConnectorCardData } {
   return {
     role: "bot",

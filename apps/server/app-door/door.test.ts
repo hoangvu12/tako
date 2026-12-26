@@ -35,16 +35,15 @@ interface Setup {
   choices?: AccountChoices;
   full?: boolean;
   testRun?: boolean;
-  outside?: boolean;
   language?: string;
-  unattended?: { mayDraft(threadId: string, to: string | undefined): boolean };
+  unattended?: { mayDraft(threadId: string, to: string | undefined): boolean; drafted?(threadId: string): void };
   answer?: (run: AppRun) => AppRunResult | Promise<AppRunResult>;
   person?: (card: Card) => "allow" | "deny" | { text: string } | null;
 }
 
 const EVERY = ["gmail", "googlecalendar", "slack", "notes", "shop", "till", "phone"].map((app) => account(`${app}-1`, app, app === "gmail" ? { identity: "me@example.com" } : {}));
 
-function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, outside = false, language, unattended, answer, person = () => "allow" }: Setup = {}) {
+function world({ bot: given, accounts: connected = EVERY, choices = { defaults: {}, bots: {} }, full = false, testRun = false, language, unattended, answer, person = () => "allow" }: Setup = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), "app-door-"));
   dirs.push(dataDir);
   const state = { bot: { id: "b1", name: "Scout", color: "green", ...given } as DoorBot, full, active: true };
@@ -63,18 +62,18 @@ function world({ bot: given, accounts: connected = EVERY, choices = { defaults: 
     },
     bot: () => state.bot, messagesFor: () => rows,
     patchMessage: (_thread: string, id: string, patch: object) => { Object.assign(rows.find((row) => row.id === id)!, patch); return null; },
-    setActivity: () => null, setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
+    setTaskActivity: () => null, taskByThread: () => ({ busy: true }),
   };
   const hold = createOutboundHold({ emailCards: { ask: (email) => { waiting.push(email); return "It waits for the person."; } }, store: store as unknown as OutboundHoldDeps["store"], dataDir, outboundRequests: requests, outboundCounts: new OutboundCounts(join(dataDir, "counts.json")), holdMs: 200, notify: () => {} });
   const run = { access: "read-and-draft", threadId: "t1", checkKey: "k1" } as RoutineRun;
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
   const fence = createReadAndDraft({
     runFor: () => unattended ? run : null, adapter: () => undefined, stale: () => false, decide, release: () => {},
-    mayDraft: (_key, thread, to) => unattended?.mayDraft(thread, to) ?? false, drafted: () => {},
+    mayDraft: (_key, thread, to) => unattended?.mayDraft(thread, to) ?? false, drafted: (_key, thread) => unattended?.drafted?.(thread),
   });
   const door = createAppDoor({
     actions: apps.actions, accounts: home.accounts, bot: () => state.bot, choices: () => choices,
-    fullAccess: () => state.full, testRun: () => testRun, outsideDriven: () => outside, unattended: fence, hold,
+    fullAccess: () => state.full, testRun: () => testRun, unattended: fence, hold,
     askForChange: createChangeCard({ store: store as never, requests, holdMs: 200, language: () => language, notify: () => {}, decide }), decide,
     files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array([1]) })), attachments: paths.map((path) => ({ filename: path, path, size: 1, sha256: "" })) }) },
   });
@@ -332,23 +331,23 @@ describe("runs nobody watches", () => {
     expect(ran()).toEqual(["gmail/gmail_get_thread", "googlecalendar/google_calendar_list_events", "gmail/gmail_create_draft"]);
     expect(cards).toEqual([]);
   });
-});
 
-it.each([["in a run nobody watches", { unattended: { mayDraft: () => false } }], ["in a conversation someone else drives", { outside: true }]])("%s nothing is looked up in an account while reading about an action", async (_where, setup) => {
-  const { door, turn } = world(setup);
-  expect(await door.choices(turn, { app: "slack", action: "send_channel_message" }, "channel")).toBe("This bot may not look that up.");
-});
-
-describe("a conversation someone else drives", () => {
-  it("asks the owner about every call, reads and allowed sends too", async () => {
-    const said: ("allow" | "deny")[] = ["allow", "deny", "deny"];
-    const { call, ran, cards } = world({ outside: true, bot: { outbound: { policy: "allow", dailyCap: 5 } }, person: () => said.shift()! });
-    expect(await call("notes", "find_note")).toMatchObject({ ok: true });
-    expect(await call("gmail", "gmail_search_email")).toMatchObject({ ok: false });
-    expect(await call("slack", "send_channel_message", { channel: "C1", text: "Hello" })).toMatchObject({ ok: false });
-    expect(ran()).toEqual(["notes/find_note"]);
-    expect(cards.map((card) => card.tool)).toEqual(["notes/find_note", "gmail/gmail_search_email", "slack/send_channel_message"]);
+  it("an unattended run drafts one reply per thread across its turns, and a draft that never started doesn't count", async () => {
+    const drafted = new Set<string>();
+    const { door, turn, home, ran } = world({ unattended: { mayDraft: (thread) => !drafted.has(thread), drafted: (thread) => { drafted.add(thread); } } });
+    const draftInNewTurn = async () => (await door.run({ ...turn, drafts: new Set() }, { app: "gmail", action: "gmail_create_draft", input: { thread_id: "t-ada", receiver: ["ada@example.com"], body: "Hello" } })).ok;
+    home.set([account("gmail-1", "gmail", { needsReconnect: true })]);
+    expect(await draftInNewTurn()).toBe(false);
+    home.set(EVERY);
+    expect((await Promise.all([draftInNewTurn(), draftInNewTurn()])).sort()).toEqual([false, true]);
+    expect(await draftInNewTurn()).toBe(false);
+    expect(ran()).toEqual(["gmail/gmail_create_draft"]);
   });
+});
+
+it("looks nothing up in an account while reading about an action in a run nobody watches", async () => {
+  const { door, turn } = world({ unattended: { mayDraft: () => false } });
+  expect(await door.choices(turn, { app: "slack", action: "send_channel_message" }, "channel")).toBe("This bot may not look that up.");
 });
 
 describe("Gmail drafts", () => {

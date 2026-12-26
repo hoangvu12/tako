@@ -23,12 +23,12 @@ the URL, PID, data directory, and persistent log path, then stays attached to
 that exact child. The parent shell and the user's Tako data are
 untouched. Only `FAKE_CLAUDE_*` variables cross from the launcher's
 environment into that child, so a recipe can script the fake engine's mode,
-replies and tool calls without writing a wrapper CLI. Live calls add one
-exception: `TAKO_OPENAI_LIVE_URL` crosses when it is a loopback
-`http://127.0.0.1:PORT` (the fake GPT-Live that
-`node --experimental-strip-types apps/server/testing/fake-openai-live.ts` prints),
-and `TAKO_OPENAI_LIVE_KEY` crosses only with it, so that key can only ever
-reach the fake. The chat-app fakes' `TAKO_TELEGRAM_API_URL` and `TAKO_DISCORD_API_URL`
+replies and tool calls without writing a wrapper CLI. Voice service calls add one
+exception: `TAKO_DEEPGRAM_AGENT_URL` and `TAKO_DEEPGRAM_API` cross when both name
+a stand-in on 127.0.0.1, and `TAKO_DEEPGRAM_API_KEY` crosses only with them, so
+that key can only ever reach the stand-in. The other voice services' addresses
+(`TAKO_GEMINI_*`, `TAKO_ELEVENLABS_CALLS_API`, `TAKO_OPENAI_LIVE_URL`, `TAKO_XAI_*`)
+and dictation's (`TAKO_DICTATION_API`) cross only when they name 127.0.0.1. The chat-app fakes' `TAKO_TELEGRAM_API_URL` and `TAKO_DISCORD_API_URL`
 cross the same way, loopback only.
 
 Pass the printed URL explicitly from a second terminal:
@@ -58,7 +58,7 @@ Use only mapped, tested commands:
 - [Profile proposal and credential-card lifecycle](proposal-cards.md)
 - [Full Access without duplicate approvals](full-access.md)
 - [Gmail draft creation, send approval and revision](gmail-drafts.md)
-- [Purchases, email review and product cards](purchases.md)
+- [Purchases and email review](purchases.md)
 - [Exact command allowlist UI and saved rules](command-allowlist.md)
 - [The safety floor: a never-list no grant can allow](safety-floor.md)
 - [Peer approval denial, expiry, and cancellation](peer-approvals.md)
@@ -66,9 +66,9 @@ Use only mapped, tested commands:
 - [Chat UI, driven headlessly](chat-ui.md)
 - [Taking control of a bot's computer](take-control.md)
 - [What a bot can do on its VPS desktop](vps-computer-tools.md)
-- [Native dictation retention and send-to-stop](dictation.md)
+- [Dictation in the message box, and the Mac speech helper](dictation.md)
 - [Voice calls with the built-in voice](voice-calls.md)
-- [Proactive routines and the brief](proactive-routines.md)
+- [Proactive routines](proactive-routines.md)
 - [Waits: tell me when, with no AI while waiting](waits.md)
 - [Running commands: what a bot runs, what it prints, and Stop](running-commands.md)
 - [Chat widgets](widgets.md)
@@ -154,9 +154,6 @@ The [page health and recorded browser steps check](browser-steps.md) drives the
 real engine against a fixture page with failing requests and page errors, and
 reads the recorded steps back through the server.
 
-The [Local VM resume fixture](local-vm-resume.md) checks idle stop, restart
-recovery, guarded resume and the stopped-to-ready Computer panel flow.
-
 The [bot desktop interaction fixture](bot-desktop-interaction.md) has two bots work on two screens of one desktop at the same time, with agent-desktop and the app's browser relay, and checks what survives a restart.
 
 The [remote desktop viewer fixture](desktop-viewer.md) checks the bundled
@@ -181,11 +178,6 @@ The [sidebar fixture](sidebar.md) checks archive and delete confirmations, their
 default focus, keyboard wrapping and focus return against two disposable bots;
 its departments recipe drags bots to reorder them and into new departments.
 
-The [sidebar attention geometry fixture](sidebar-attention.md) measures the
-Active Threads popover's width and inset in the open sidebar and its column of
-avatars in a headless Electron window, so the menu never crosses the window's
-left edge and loses its title.
-
 The [independent threads fixture](threads.md) checks nested sidebar navigation,
 per-thread models, simultaneous direct conversations and thread-scoped Stop.
 
@@ -204,11 +196,9 @@ attachments and message-scoped download authorization using isolated fixtures.
 lineage snapshots, Chief continuations and exact-execution Stop without
 interrupting a newer request.
 
-The [Live calls fixture](live-calls.md) checks the call id on spoken requests,
-the one "call" row a finished call leaves, its generated title and the desktop's
-record row, against the fake GPT-Live in a disposable workspace. `control-tako`
-cannot start a call, so the recipe also calls the harness's own routes. It
-proves no real audio, OpenAI key or phone.
+The [voice service call checks](live-calls.md) hold whole calls against a stand-in
+for the service: jobs, results, questions and approvals by voice, stored words and
+troubles on the server, and sound both ways in Chrome.
 
 The [right-to-left fixture](bidi.md) checks per-block direction in bot replies
 and per-line direction in sent turns, with code pinned left-to-right.
@@ -221,8 +211,6 @@ The [automation reports recipe](automation-reports.md) checks that every run
 reports into the bot's chat as one captioned bot message, that quiet runs write
 nothing, that a run's question is answered in that chat, and the concurrency
 rule with the person's own turn, in the real renderer and end to end.
-
-The [Compose update fixture](../../scripts/testing/compose-update-smoke.py) uses an empty Linux Docker daemon with a local registry, the real server bundle and Caddy. In a disposable Linux Docker host with Python 3, curl and Compose v2.24.4+, run `pnpm build:server` and then `python3 scripts/testing/compose-update-smoke.py` from the checkout. It publishes fixture images only to the temporary registry, checks owner access, pins and a mismatched tag, then verifies manual replacement and an automatic upgrade after a fake-engine turn finishes. Its release feed and timer are local fixtures.
 
 The [server settings recipe](server-settings.md) checks browser provider sign-in
 with an offline CLI and custom-domain validation without touching live accounts.
@@ -253,9 +241,6 @@ flow, credential rotation, account ownership, and native Responses routing.
 
 The [mention fixture](mentions.md) checks candidate selection, composer highlighting,
 sent mentions, multiline scrolling and responsive wrapping in real chat views.
-
-The [Local VM routing notes](local-vm-routing.md) say which tests cover per-bot
-desktop routing, cancellation, and computer authority cleanup.
 
 ## Evidence
 

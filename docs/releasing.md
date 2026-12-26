@@ -21,27 +21,38 @@ name, size, or digest is absent or inconsistent.
 
 ## What every release carries
 
-[`scripts/release-assets.ts`](../scripts/release-assets.ts) holds the one list: the Mac, Windows and Linux installers
-(stable and versioned names), the Mac update zips and browser parts, **Tako.apk** (the newest phone app; a release
-that built none carries the last one forward), the **server and CLI package** `tako-<version>.tgz` plus its stable
-copy `tako.tgz` (the npm package `scripts/build-npm-package.mjs` assembles; `npm install -g <url>` works with Node
-24+ on any OS), a block map `<file>.blocks` beside each file the apps update from, `SHA256SUMS` and the signed
-`latest.json`. The Docker image is `ghcr.io/hoangvu12/tako:v<version>`
-(release.yml). Upstream's release workflow, `publish-downloads.sh` and `release-all.ts` all refuse a release that
-lacks one. For a release assembled by hand:
+`release.yml` uploads these files:
+
+| File | For |
+|---|---|
+| `Tako-<version>-arm64.dmg`, `Tako-<version>-arm64.zip` | Mac, Apple silicon: the installer, and the zip the app updates from. They join when the Mac build ends |
+| `Tako-<version>-setup.exe`, `Tako-<version>-win-x64.zip` | Windows: the installer and the portable app |
+| `Tako-<version>-amd64.deb`, `Tako-<version>-x86_64.AppImage` | Linux x64 |
+| `Tako-<version>.apk`, `Tako-<version>.apk.sha256` | Android phone |
+| `tako-<version>.tgz` | the server and CLI package (Node 24+, any OS) |
+| `tako.tgz` | the same package under a name without a version, so the guides' install command always gets the newest |
+| `SHA256SUMS`, `latest.json`, `LICENSE` | checksums, the signed update manifest, the license |
+
+Only the server package has a copy without a version. For every other file, a guide links the
+[latest release](https://github.com/hoangvu12/tako/releases/latest) and names the file. The run stops before it
+publishes when the README, a guide, the server package's readme or the release notes link a file that is not in
+this list (`scripts/guide-links.mjs`); a run with *publish* off checks the same.
+
+For a release assembled by hand:
 
 ```sh
 node scripts/release-assets.ts 0.2.32 --dir release/gh --pack-cli
 gh release upload v0.2.32 release/gh/* --repo hoangvu12/tako --clobber
 ```
 
-It writes `SHA256SUMS` and `latest.json` (signed with
-`TAKO_RELEASE_SIGNING_KEY`, else marked unsigned) and prints every file as ok or MISSING.
+It writes `SHA256SUMS` and `latest.json` (signed with `TAKO_RELEASE_SIGNING_KEY`, else marked unsigned) and prints
+every file as ok or MISSING. Its own list is longer than the one above: it also expects Intel Mac files, a copy of each
+installer without a version, and block maps, which `release.yml` does not upload.
 
 ### What latest.json says
 
 `{ v, version, sha256sums, signature }` as before, plus fields the apps and `tako update` read:
-`android: { version, code, url, sha256 }`, `cli: { version, url, sha256 }` and `docker`. Each `sha256` is that file's
+`android: { version, code, url, sha256 }` and `cli: { version, url, sha256 }`. Each `sha256` is that file's
 line in SHA256SUMS, whose own hash the signature vouches for.
 
 ### Block maps and delta updates
@@ -63,9 +74,9 @@ falls back to the whole download, which resumes from what the delta already wrot
 person. That covers no old file, no map or a map the sums do not vouch for, a source that ignores `Range`, a bad
 block, a full disk or a network that keeps failing.
 
-The Windows installer keeps its app archive diff friendly: `nsis.differentialPackage` (electron-builder) packs it
-non-solid with a 1 MB dictionary, so files that did not change keep their bytes. With a solid archive, two releases
-share almost nothing.
+The Windows installer packs its app archive solid (`nsis.differentialPackage: false`), which makes the download smaller.
+Two releases of a solid archive share almost nothing, so a Windows update fetches the whole installer. The release
+workflow (`.github/workflows/release.yml`) publishes no `.blocks` files, so today every update fetches the whole file.
 
 ## Release notes and the changelog
 
@@ -80,7 +91,7 @@ node scripts/release-notes.ts 0.2.32 --apply     # --since v0.2.31 --to HEAD by 
 It writes `release/notes/0.2.32.md` (the GitHub release body: what's new by area with issue and PR links, a downloads
 table with every file including the CLI and the APK's version, how each kind of install updates, and every merged PR,
 closed issue and uncurated commit folded away) and moves the curated lines into
-the changelog (`changelog.json`), which dusk.bot/changelog, the apps' What's new and `tako update`
+the changelog (`changelog.json`), which dusk.bot/changelog and the apps' What's new
 read. Draft lines from commits stay in the folded part until someone writes them in user words. `release-all.ts`
 refuses a version with no changelog entry; release.yml uses the generated body for the draft (falling back to GitHub's
 generated notes).
@@ -118,8 +129,7 @@ and uses it only after the size, SHA-256 and every Mach-O's signature check out.
 The `mac-desktop` job reuses the published zip when `browser-parts` already has one with that id
 (`pack-browser-part.mjs --reuse`), and packs a new one otherwise. `publish` uploads a new part before it creates the
 release (`.github/release/browser-parts.sh`), and stops when the release already holds different bytes under
-that name, since shipped apps pin its SHA-256. Windows and Linux still bundle the browser (Linux's AppArmor profile is
-bound to its install path).
+that name, since shipped apps pin its SHA-256. Windows and Linux carry no browser; Linux carries `agent-browser` alone.
 
 ### How the Mac app updates itself
 
@@ -179,15 +189,6 @@ check stayed green, helper paths resolving outside the app after bundling,
 stapling silently invalidating every published hash, and a finished release
 sitting invisible as a draft. Don't remove a gate without reading the comment
 above it.
-
-## Bundled browser gates
-
-Desktop builds also stage a pinned engine and Chromium Headless Shell before
-packaging. Pre-signing checks validate complete resources and upstream hashes;
-native browser smoke tests and macOS signature checks run on the packaged
-output. See [browser packaging](browser-packaging.md) for update ownership,
-license provenance and Linux sandbox constraints. Missing browser resources
-must fail the build, not ship an installer that downloads them on first use.
 
 ## One-time setup: release secrets
 
@@ -250,7 +251,7 @@ files, ship an app with it, and only then switch the secret.
 ### Entitlements
 
 `build/entitlements.mac.plist` covers the app and, through `entitlementsInherit`, every nested executable
-(Electron helpers, the speech helper, cloudflared, the headless browser, native modules):
+(Electron helpers, the speech helper, the headless browser, native modules):
 
 | Entitlement | Why |
 |---|---|
@@ -260,6 +261,6 @@ files, ship an app with it, and only then switch the secret.
 | `automation.apple-events` | `osascript`: opening Terminal, reading the screen size, bots driving apps the person allows |
 
 `cs.allow-unsigned-executable-memory` is deliberately absent: the app run as Node with only these entitlements and the
-hardened runtime ran optimized JIT code, WebAssembly and DuckDB on arm64 and x64 (2026-11-14). Add it back only with a
+hardened runtime ran optimized JIT code and WebAssembly on arm64 and x64 (2026-11-14). Add it back only with a
 crash that proves the need. No camera, location, contacts or calendar access is used on the Mac (`apps/desktop/app-permissions.mjs` keeps camera off).
 The matching purpose strings are in `mac.extendInfo` in `build/electron-builder.yml`.

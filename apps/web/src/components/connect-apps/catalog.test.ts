@@ -42,11 +42,6 @@ describe("popular apps", () => {
     const entries = [app("borneo", ["productivity"]), app("outlook", ["communication"]), app("asana", ["productivity"]), app("gmail", ["communication"]), app("attio", ["sales"])];
     expect(byPopularity(entries).map((entry) => entry.id)).toEqual(["gmail", "outlook", "asana", "borneo", "attio"]);
   });
-
-  it("come first in a category, after our own", () => {
-    const list = [app("borneo", ["productivity"]), app("own", ["productivity"], "native"), app("notion", ["productivity"]), app("googledrive", ["productivity"])];
-    expect(inCategory(list, "productivity").map((entry) => entry.id)).toEqual(["own", "googledrive", "notion", "borneo"]);
-  });
 });
 
 describe("search", () => {
@@ -77,7 +72,7 @@ describe("search", () => {
 
   it("answers mail with the apps that reach a mailbox, before the ones that only have mail in their name", () => {
     const listed = [["emailoctopus", "EmailOctopus"], ["mailchimp", "Mailchimp"], ["outlook", "Microsoft Outlook"]]
-      .map(([id, label]) => listingEntry({ id: id!, label: label!, about: "", categories: ["communication"], ways: [], actions: 1 }));
+      .map(([id, label]) => listingEntry({ id: id!, label: label!, about: "", categories: ["communication"], logo: "", ways: [], actions: 1 }));
     for (const query of ["mail", "email"]) {
       const found = searchApps([...nativeEntries(), ...listed], query).map((entry) => entry.id);
       expect(found[0], query).toBe("email");

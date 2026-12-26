@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { encodePng } from "../site-icons.ts";
+import { encodePng } from "../../../scripts/testing/png.ts";
 import type { Answer, PinnedRequest } from "./net.ts";
 import { createLinkPreviews, EMPTY_TTL_MS, PREVIEW_TTL_MS } from "./service.ts";
 import { syndicationToken } from "./sites.ts";
@@ -14,7 +14,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, "fixtures", name));
-const PNG = encodePng(2, 1, Buffer.alloc(8, 200));
+const PNG = encodePng(2, 1, () => [200, 200, 200]);
 
 function harness(answers: Record<string, Partial<Answer>>, dir = mkdtempSync(join(tmpdir(), "tako-link-preview-"))) {
   dirs.push(dir);
@@ -23,8 +23,8 @@ function harness(answers: Record<string, Partial<Answer>>, dir = mkdtempSync(joi
   const request: PinnedRequest = async (url) => {
     asked.push(url.href);
     const answer = answers[url.href];
-    if (!answer) return { status: 404, location: null, type: "", body: Buffer.alloc(0), truncated: false };
-    return { status: 200, location: null, type: "text/html", body: Buffer.alloc(0), truncated: false, ...answer };
+    if (!answer) return { status: 404, location: null, type: "", body: Buffer.alloc(0) };
+    return { status: 200, location: null, type: "text/html", body: Buffer.alloc(0), ...answer };
   };
   const resolve = async (host: string): Promise<LookupAddress[]> => [
     { address: isIP(host) ? host : host.startsWith("inside") ? "10.0.0.2" : "93.184.215.14", family: isIP(host) === 6 ? 6 : 4 },
@@ -125,6 +125,17 @@ describe("link previews", () => {
     expect(readdirSync(join(dir, "images")).some((name) => name.endsWith(".img"))).toBe(true);
   });
 
+  it("still finds a picture's address in the next process when its file had been cleaned up before the page was read again", async () => {
+    const answers: Record<string, Partial<Answer>> = { [ARTICLE]: { body: fixture("article.html") } };
+    const { previews, make, dir, tick } = harness(answers);
+    await previews.get(ARTICLE);
+    rmSync(join(dir, "images"), { recursive: true });
+    tick(PREVIEW_TTL_MS + 1);
+    const id = (await previews.get(ARTICLE))!.image!.src.split("/").pop()!;
+    answers[COVER] = { type: "image/png", body: PNG };
+    expect(await make().image(id)).toEqual({ type: "image/png", body: PNG });
+  });
+
   it("previews a link straight to a picture as that picture", async () => {
     const { previews } = harness({ "https://pics.example/sunset%20pier.png": { type: "image/png", body: PNG } });
     expect(await previews.get("https://pics.example/sunset%20pier.png")).toMatchObject({ title: "sunset pier.png", image: { width: null } });
@@ -143,7 +154,7 @@ describe("link previews", () => {
     const gates: Array<() => void> = [];
     const request: PinnedRequest = async (_url) => {
       await new Promise<void>((release) => gates.push(release));
-      return { status: 200, location: null, type: "text/html", body: fixture("article.html"), truncated: false };
+      return { status: 200, location: null, type: "text/html", body: fixture("article.html") };
     };
     const resolve = async (_host: string): Promise<LookupAddress[]> => [{ address: "93.184.215.14", family: 4 }];
     const dir = mkdtempSync(join(tmpdir(), "tako-link-preview-"));

@@ -6,7 +6,6 @@ export type Params = Record<string, unknown>;
 export type EventListener = (params: Params) => void;
 
 export interface SendOptions extends SendFlags {
-  /** 0 waits forever; the default is the connection's. */
   timeoutMs?: number;
 }
 
@@ -27,7 +26,6 @@ interface Message {
   sessionId?: string;
 }
 
-/** Ids, flat sessions, timeouts and the method guard over one transport. */
 export class CdpConnection {
   readonly root: CdpSession;
   readonly #transport: CdpTransport;
@@ -55,7 +53,6 @@ export class CdpConnection {
     this.#closed("closed by the driver");
   }
 
-  /** Sessions only send through here. */
   dispatch(session: CdpSession, method: string, params: Params, options: SendOptions): Promise<Params> {
     const refusal = methodRefusal(session.kind, method, params, options);
     if (refusal) return Promise.reject(new DriverError("forbidden-method", refusal, { method }));
@@ -65,12 +62,10 @@ export class CdpConnection {
     const message = session.id === null ? { id, method, params } : { id, method, params, sessionId: session.id };
     const timeoutMs = options.timeoutMs ?? this.#defaultTimeoutMs;
     return new Promise<Params>((resolve, reject) => {
-      const timer = timeoutMs > 0
-        ? setTimeout(() => {
-          this.#pending.delete(id);
-          reject(new DriverError("timeout", `${method} got no answer within ${timeoutMs} ms.`, { method, unanswered: true }));
-        }, timeoutMs)
-        : undefined;
+      const timer = setTimeout(() => {
+        this.#pending.delete(id);
+        reject(new DriverError("timeout", `${method} got no answer within ${timeoutMs} ms.`, { method, unanswered: true }));
+      }, timeoutMs);
       this.#pending.set(id, { method, session, resolve, reject, timer });
       this.#transport.send(JSON.stringify(message));
     });
@@ -86,7 +81,7 @@ export class CdpConnection {
       if (pending.timer) clearTimeout(pending.timer);
       if (message.error) {
         const detail = message.error.data ? ` (${message.error.data})` : "";
-        pending.reject(new CdpProtocolError(pending.method, `${message.error.message ?? "failed"}${detail}`, message.error.code));
+        pending.reject(new CdpProtocolError(pending.method, `${message.error.message ?? "failed"}${detail}`));
       } else {
         pending.resolve(message.result ?? {});
       }
@@ -172,8 +167,9 @@ export class CdpSession {
     return () => this.#detachListeners.delete(listener);
   }
 
-  /** The next `method` event that `match` accepts; rejects on timeout or when the session goes. */
   waitFor(method: string, { match = () => true, timeoutMs = 30_000 }: { match?: (params: Params) => boolean; timeoutMs?: number } = {}): Promise<Params> {
+    const closed = () => new DriverError("closed", `The ${this.kind} closed while waiting for ${method}.`);
+    if (this.#detached) return Promise.reject(closed());
     return new Promise<Params>((resolve, reject) => {
       const done = () => {
         off();
@@ -187,7 +183,7 @@ export class CdpSession {
       });
       const offDetach = this.onDetach(() => {
         done();
-        reject(new DriverError("closed", `The ${this.kind} closed while waiting for ${method}.`));
+        reject(closed());
       });
       const timer = setTimeout(() => {
         done();

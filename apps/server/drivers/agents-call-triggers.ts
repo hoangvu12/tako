@@ -1,3 +1,4 @@
+import { isRecord } from "../../../packages/shared/json.ts";
 import { normalizeCronSchedule } from "../../../packages/shared/routine-schedule.ts";
 import { MAX_CATCH_UP_MINUTES } from "../../../packages/shared/routines.ts";
 import { plainTimeZone } from "../../../packages/shared/plain-time-zone.ts";
@@ -16,11 +17,7 @@ const JOB_LIST_ROUTE = "/api/internal/jobs";
 const EVERY_WAIT_ROUTE = "/api/internal/waits/all";
 const USAGE_ROUTE = "/api/internal/trigger-usage";
 const REQUEST_ROUTE = "/api/internal/trigger-requests";
-const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain", "event"] as const;
-
-function jsonRecord(value: unknown): value is Json {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
+const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "watch", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain"] as const;
 
 const SHORT_WEEKDAYS = {
   mon: "monday",
@@ -34,6 +31,17 @@ const SHORT_WEEKDAYS = {
   sat: "saturday",
   sun: "sunday",
 } as const satisfies Record<string, (typeof WEEKDAYS)[number]>;
+
+function fullWeekdays(days: readonly unknown[]): string[] | { error: string } {
+  const full = new Set<string>();
+  for (const day of days) {
+    const lower = String(day).trim().toLowerCase();
+    const name = Object.hasOwn(SHORT_WEEKDAYS, lower) ? SHORT_WEEKDAYS[lower as keyof typeof SHORT_WEEKDAYS] : lower;
+    if (!(WEEKDAYS as readonly string[]).includes(name)) return { error: `Unsupported weekday "${String(day)}". Use full names: ${WEEKDAYS.join(", ")}.` };
+    full.add(name);
+  }
+  return [...full];
+}
 
 const SUPPORTED_SCHEDULES =
   'Supported schedules: {"type":"once","at":"2026-09-01T09:00:00+05:30"} (future RFC3339 with explicit offset), ' +
@@ -56,17 +64,16 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
       return { error: `The schedule must be a JSON object, not text. ${SUPPORTED_SCHEDULES}` };
     }
   }
-  if (!jsonRecord(raw)) return { error: `The schedule must be a JSON object. ${SUPPORTED_SCHEDULES}` };
+  if (!isRecord(raw)) return { error: `The schedule must be a JSON object. ${SUPPORTED_SCHEDULES}` };
   const type = typeof raw.type === "string" ? raw.type.trim().toLowerCase() : "";
-  // "at" carries its own offset, so a once schedule's timeZone says nothing more and is dropped.
   const fields = type === "once"
     ? ["type", "at", "timeZone"]
     : type === "weekly" || type === "daily"
-      ? ["type", "time", "weekdays", "timeZone", "exact"]
+      ? ["type", "time", "weekdays", "timeZone"]
       : type === "interval"
         ? ["type", "every_minutes", "everyMinutes", "starts_at", "anchorAt", "weekdays", "every_day", "window_start", "window_end", "window", "all_day", "ends_at", "endsAt", "never_ends"]
         : type === "cron"
-          ? ["type", "expression", "timeZone", "exact"]
+          ? ["type", "expression", "timeZone"]
           : type === "limit_reset"
             ? ["type", "engine", "repeat"]
             : null;
@@ -75,11 +82,9 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
   if (unsupported) {
     return { error: `Unsupported ${type} schedule field "${unsupported}". Weekly and daily times use the computer's timezone from trigger_info unless timeZone names another. ${SUPPORTED_SCHEDULES}` };
   }
-  if (raw.exact != null && typeof raw.exact !== "boolean") return { error: '"exact" must be true or false.' };
-  const exact = raw.exact === true ? { exact: true } : {};
   if (type === "cron") {
     try {
-      return { schedule: { ...normalizeCronSchedule({ type, expression: raw.expression, timeZone: raw.timeZone }), ...exact } };
+      return { schedule: { ...normalizeCronSchedule({ type, expression: raw.expression, timeZone: raw.timeZone }) } };
     } catch (error) {
       return { error: `${error instanceof Error ? error.message : "Invalid cron schedule"}. ${SUPPORTED_SCHEDULES}` };
     }
@@ -103,20 +108,11 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
       }
       weekdays = raw.weekdays;
     }
-    const normalized: string[] = [];
-    for (const day of weekdays) {
-      const lower = String(day).trim().toLowerCase();
-      const full = (WEEKDAYS as readonly string[]).includes(lower)
-        ? lower
-        : Object.hasOwn(SHORT_WEEKDAYS, lower)
-          ? SHORT_WEEKDAYS[lower as keyof typeof SHORT_WEEKDAYS]
-          : undefined;
-      if (!full) return { error: `Unsupported weekday "${String(day)}". Use full names: ${WEEKDAYS.join(", ")}.` };
-      if (!normalized.includes(full)) normalized.push(full);
-    }
-    if (raw.timeZone == null) return { schedule: { type: "weekly", time, weekdays: normalized, ...exact } };
+    const normalized = fullWeekdays(weekdays);
+    if (!Array.isArray(normalized)) return normalized;
+    if (raw.timeZone == null) return { schedule: { type: "weekly", time, weekdays: normalized } };
     if (typeof raw.timeZone !== "string" || !raw.timeZone.trim()) return { error: '"timeZone" must be an IANA timezone such as Europe/London.' };
-    return { schedule: { type: "weekly", time, weekdays: normalized, timeZone: raw.timeZone.trim(), ...exact } };
+    return { schedule: { type: "weekly", time, weekdays: normalized, timeZone: raw.timeZone.trim() } };
   }
   if (type === "interval") {
     for (const flag of ["every_day", "all_day", "never_ends"]) {
@@ -124,9 +120,9 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
         return { error: `"${flag}" must be true or false.` };
       }
     }
-    if (raw.window != null && (!jsonRecord(raw.window)
+    if (raw.window != null && (!isRecord(raw.window)
       || Object.keys(raw.window).some((key) => key !== "start" && key !== "end")
-      || typeof raw.window.start !== "string" || typeof raw.window.end !== "string")) {
+      || [raw.window.start, raw.window.end].some((time) => time !== null && typeof time !== "string"))) {
       return { error: '"window" must contain "start" and "end" in HH:MM, for example {"start":"09:00","end":"17:00"}.' };
     }
     const rawMinutes = raw.every_minutes ?? raw.everyMinutes;
@@ -135,7 +131,7 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
       return { error: 'An interval schedule needs "every_minutes": a whole number from 5 to 1440.' };
     }
     const rawStart = raw.starts_at ?? raw.anchorAt;
-    if (rawStart !== undefined && (typeof rawStart !== "string" || !rawStart.trim())) {
+    if (rawStart != null && (typeof rawStart !== "string" || !rawStart.trim())) {
       return { error: '"starts_at" must be an RFC3339 date-time with an explicit timezone offset.' };
     }
     if (raw.every_day === true && Array.isArray(raw.weekdays) && raw.weekdays.length > 0) {
@@ -144,44 +140,36 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
     let intervalWeekdays: string[] | null | undefined;
     if (raw.every_day === true) {
       intervalWeekdays = null;
-    } else if (raw.weekdays !== undefined) {
+    } else if (raw.weekdays != null) {
       if (!Array.isArray(raw.weekdays) || raw.weekdays.length === 0) {
         return { error: 'Interval "weekdays" must contain at least one full weekday name.' };
       }
-      intervalWeekdays = [];
-      for (const day of raw.weekdays) {
-        const lower = String(day).trim().toLowerCase();
-        const full = (WEEKDAYS as readonly string[]).includes(lower)
-          ? lower
-          : Object.hasOwn(SHORT_WEEKDAYS, lower)
-            ? SHORT_WEEKDAYS[lower as keyof typeof SHORT_WEEKDAYS]
-            : undefined;
-        if (!full) return { error: `Unsupported weekday "${String(day)}". Use full names: ${WEEKDAYS.join(", ")}.` };
-        if (!intervalWeekdays.includes(full)) intervalWeekdays.push(full);
-      }
+      const normalized = fullWeekdays(raw.weekdays);
+      if (!Array.isArray(normalized)) return normalized;
+      intervalWeekdays = normalized;
     }
-    const rawWindow = jsonRecord(raw.window) ? raw.window : undefined;
+    const rawWindow = isRecord(raw.window) ? raw.window : undefined;
     const windowStart = raw.window_start ?? rawWindow?.start;
     const windowEnd = raw.window_end ?? rawWindow?.end;
-    if (raw.all_day === true && (windowStart !== undefined || windowEnd !== undefined)) {
+    if (raw.all_day === true && (windowStart != null || windowEnd != null)) {
       return { error: 'Choose window_start + window_end or "all_day", not both.' };
     }
     let window: Json | null | undefined;
     if (raw.all_day === true) {
       window = null;
-    } else if (windowStart !== undefined || windowEnd !== undefined) {
+    } else if (windowStart != null || windowEnd != null) {
       if (typeof windowStart !== "string" || !windowStart.trim() || typeof windowEnd !== "string" || !windowEnd.trim()) {
         return { error: 'An interval time window needs both "window_start" and "window_end" in 24-hour HH:MM.' };
       }
       window = { start: windowStart.trim(), end: windowEnd.trim() };
     }
     const rawEnd = raw.ends_at ?? raw.endsAt;
-    if (raw.never_ends === true && rawEnd !== undefined) {
+    if (raw.never_ends === true && rawEnd != null) {
       return { error: 'Choose "ends_at" or "never_ends", not both.' };
     }
     let endsAt: string | null | undefined;
     if (raw.never_ends === true) endsAt = null;
-    else if (rawEnd !== undefined) {
+    else if (rawEnd != null) {
       if (typeof rawEnd !== "string" || !rawEnd.trim()) {
         return { error: '"ends_at" must be an RFC3339 date-time with an explicit timezone offset.' };
       }
@@ -198,13 +186,9 @@ function normalizeScheduleInput(args: Json): NormalizedSchedule {
       },
     };
   }
-  if (type === "hourly" || type === "minutes") {
-    return { error: `Use an interval schedule for every-N-minutes work. ${SUPPORTED_SCHEDULES}` };
-  }
   return { error: `Unknown schedule type "${type || "(missing)"}". ${SUPPORTED_SCHEDULES}` };
 }
 
-/** No engine means the bot's own, which the harness knows. */
 function limitResetSchedule(engine: unknown, repeat: unknown): NormalizedSchedule {
   if (engine != null && (typeof engine !== "string" || !engine.trim())) return { error: 'engine must be an engine id such as "claude" or "codex"; omit it for your own engine.' };
   if (repeat != null && repeat !== "once" && repeat !== "every_reset") return { error: 'repeat must be "once" or "every_reset".' };
@@ -262,7 +246,10 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   if (runOnStartup != null && typeof runOnStartup !== "boolean") {
     return { fields, error: "run_on_startup must be true or false." };
   }
-  if (args.overlap !== undefined && args.overlap !== "skip" && args.overlap !== "queue") {
+  if (args.watch != null && args.watch !== "once" && args.watch !== "repeating") {
+    return { fields, error: "watch must be once or repeating." };
+  }
+  if (args.overlap != null && args.overlap !== "skip" && args.overlap !== "queue") {
     return { fields, error: "overlap must be skip or queue." };
   }
   if (args.clear_timeout != null && typeof args.clear_timeout !== "boolean") {
@@ -284,8 +271,9 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   if (args.clear_catch_up === true) fields.catchUpMinutes = null;
   else if (catchUpMinutes != null) fields.catchUpMinutes = catchUpMinutes;
   if (typeof args.continuity === "boolean") fields.continuity = args.continuity;
-  if (args.overlap !== undefined) fields.overlap = args.overlap;
+  if (args.overlap != null) fields.overlap = args.overlap;
   if (typeof runOnStartup === "boolean") fields.runOnStartup = runOnStartup;
+  if (args.watch != null) fields.watch = args.watch;
   const check = routineCheck(args.check, args.clear_check);
   if (check.error) return { fields, error: check.error };
   if (check.probe !== undefined) fields.probe = check.probe;
@@ -300,7 +288,6 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   return { fields };
 }
 
-/** read_from, after and hand_to as the routine keeps them (its chain), replacing its links; null when clear_chain removes them. */
 function routineChain(args: Json): { chain?: Json | null; error?: string } {
   const given = ["read_from", "after", "hand_to"].filter((key) => args[key] !== undefined && args[key] !== null);
   if (args.clear_chain != null && typeof args.clear_chain !== "boolean") return { error: "clear_chain must be true or false." };
@@ -317,7 +304,7 @@ function routineChain(args: Json): { chain?: Json | null; error?: string } {
   let handTo: Json | undefined;
   if (args.hand_to != null) {
     const hand = args.hand_to;
-    const botId = jsonRecord(hand) && typeof hand.bot_id === "string" ? hand.bot_id.trim() : "";
+    const botId = isRecord(hand) && typeof hand.bot_id === "string" ? hand.bot_id.trim() : "";
     if (!botId) return { error: 'hand_to must be {"bot_id": "..."} with an id from list_bots.' };
     handTo = { botId };
   }
@@ -326,21 +313,20 @@ function routineChain(args: Json): { chain?: Json | null; error?: string } {
 
 function routineEvent(raw: unknown, script: Json | null | undefined): { probe?: Json; error?: string } {
   const event = typeof raw === "string" ? parsedJson(raw) : raw;
-  if (!jsonRecord(event)) return { error: 'event must be an object: {"app":"gmail","name":"...","input":{...},"says":"When Rosa writes"}. find_app_actions with events true gives the names.' };
+  if (!isRecord(event)) return { error: 'event must be an object: {"app":"gmail","name":"...","input":{...},"says":"When Rosa writes"}. find_app_actions with events true gives the names.' };
   if (script && script.kind !== "apps") return { error: "Beside an event only a check of kind apps goes." };
   return { probe: { kind: "event", url: "", event, ...(script ? { code: script.code } : {}) } };
 }
 
 const parsedJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return undefined; } };
 
-/** check as the routine keeps it (its probe); null when clear_check removes it. */
 function routineCheck(raw: unknown, clear: unknown): { probe?: Json | null; error?: string } {
   if (clear != null && typeof clear !== "boolean") return { error: "clear_check must be true or false." };
   if (clear === true) return raw == null ? { probe: null } : { error: "Choose check or clear_check, not both." };
   if (raw == null) return {};
   let value = raw;
   if (typeof value === "string") { try { value = JSON.parse(value); } catch { return { error: "check must be an object." }; } }
-  if (!jsonRecord(value)) return { error: 'check must be an object such as {"kind":"page","url":"https://example.com/status"} or {"kind":"script","command":"..."}.' };
+  if (!isRecord(value)) return { error: 'check must be an object such as {"kind":"page","url":"https://example.com/status"} or {"kind":"script","command":"..."}.' };
   const kind = value.kind;
   if (kind === "script") {
     if (typeof value.command !== "string" || !value.command.trim()) return { error: "A script check needs command: one shell command line." };
@@ -375,7 +361,7 @@ const SECRET_REFUSED = "Not saved: the name, instructions or script hold a secre
 function triggerFields(args: Json): { fields: Json; error?: string } {
   const { fields, error } = routineFields(args);
   if (error) return { fields, error };
-  if ([fields.name, fields.instructions, jsonRecord(fields.probe) ? fields.probe.code : undefined].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
+  if ([fields.name, fields.instructions, isRecord(fields.probe) ? fields.probe.code : undefined].some((text) => typeof text === "string" && secretInInstructions(text))) return { fields, error: SECRET_REFUSED };
   const eventTypes = args.webhook_event_types;
   if (eventTypes !== undefined && eventTypes !== null) {
     if (!Array.isArray(eventTypes) || eventTypes.some((value) => typeof value !== "string")) {
@@ -386,15 +372,13 @@ function triggerFields(args: Json): { fields: Json; error?: string } {
   return { fields };
 }
 
-/** A webhook's address as the bot reads it: what to paste, or why this turn does not get it. */
 function addressText(r: Json): string {
   if (typeof r.addressRefused === "string") return `\n\nIts address: ${r.addressRefused}`;
-  if (!jsonRecord(r.address)) return "";
+  if (!isRecord(r.address)) return "";
   if (typeof r.address.unavailable === "string") return `\n\nIts address: ${r.address.unavailable}`;
   return `\n\nIts private address, for you to paste into that app's setup yourself: ${JSON.stringify(r.address, null, 2)}\n\nNever write it in your reply: when the person pastes it into the app, tell them to use Copy address on this automation's card. It is on now and waits for calls. Test it once before you say it works: trigger action=run_now with this trigger_id and payload, a sample shaped as that app posts it, with the person's own name and email, so its real steps run end to end (the row lands, the email reaches them); then tell them it is live and what the test did.`;
 }
 
-/** What the bot should say about a schedule it just set: what it assumed, with the time zone and the next run in words. */
 function closingWords(r: Json, action: string, forOtherBot: boolean): string {
   if (typeof r.starts === "string") return `How it starts: ${r.starts} Tell the person in a sentence or two of plain words what you set up and how soon it starts, and that they can change, pause or stop it by saying so here.`;
   const zone = typeof r.timeZone === "string" ? r.timeZone : "";
@@ -408,14 +392,14 @@ function closingWords(r: Json, action: string, forOtherBot: boolean): string {
   return "Tell the person in one sentence what will happen.";
 }
 
-const resultIdOf = (r: Json) => typeof r.resultId === "string" ? r.resultId : jsonRecord(r.result) && typeof r.result.resultId === "string" ? r.result.resultId : "";
+const resultIdOf = (r: Json) => typeof r.resultId === "string" ? r.resultId : isRecord(r.result) && typeof r.result.resultId === "string" ? r.result.resultId : "";
 
 async function readBack(id: string, action: string, forBotId: unknown, context: ToolCallContext): Promise<string> {
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId, triggerId: id, ...(typeof forBotId === "string" ? { forBotId } : {}) });
   const r = await context.client.api(`${LIST_ROUTE}?${query.toString()}`).catch(() => null);
   if (!r) return "";
   const at = `Read back at ${typeof r.now === "string" ? r.now : new Date().toISOString()}`;
-  if (!jsonRecord(r.trigger)) return action === "delete" && typeof r.error === "string" && r.error.startsWith("No trigger with that id") ? `\n\n${at}: it is no longer stored.` : `\n\n${at}: ${typeof r.error === "string" ? r.error : "not found"}`;
+  if (!isRecord(r.trigger)) return action === "delete" && typeof r.error === "string" && r.error.startsWith("No trigger with that id") ? `\n\n${at}: it is no longer stored.` : `\n\n${at}: ${typeof r.error === "string" ? r.error : "not found"}`;
   const next = "nextRunAt" in r.trigger ? `; next run ${r.trigger.nextRunAt ?? "none"}` : "";
   return `\n\n${at}: "${String(r.trigger.name)}" is stored, ${r.trigger.enabled === false ? "paused" : "on"}${next}.`;
 }
@@ -428,7 +412,7 @@ function appliedText(r: Json, done: string, action: string, forOtherBot: boolean
     ? `\n\nThe script ran once and works. It returned what is below, which counts as seen: runs wake you only for what is new after it. Tell the person now if it matters to them.\n${r.scriptReturned}`
     : "\n\nThe script ran once and works. It found nothing now; runs wake you once it does.";
   const attention = r.settlementPending && typeof r.message === "string" ? `\n\nNeeds attention: ${r.message}`
-    : jsonRecord(r.result) && typeof r.result.message === "string" ? `\n\nNeeds attention: ${r.result.message}` : "";
+    : isRecord(r.result) && typeof r.result.message === "string" ? `\n\nNeeds attention: ${r.result.message}` : "";
   return {
     text: `${done}${id ? ` (trigger id ${id})` : ""}${typeof r.device === "string" ? ` on ${r.device}` : ""}. It applied at once; the person sees it ${typeof r.where === "string" ? r.where : "right here in the chat"}, with Pause, Edit and Undo.${summary}${detail}${script}${attention}${addressText(r)}${stored}\n\nDo not ask for confirmation. ${closingWords(r, action, forOtherBot)}`,
   };
@@ -443,14 +427,13 @@ async function request(body: Json, context: ToolCallContext, done: string): Prom
     const error = typeof r.error === "string" ? r.error : `HTTP ${status}`;
     return { text: `The trigger change did not apply: ${error}\n\nDo not claim it was applied. Fix what the error says, or tell the person plainly what is missing.`, isError: true };
   }
-  if (r.state === "pending") return { text: "Not applied yet: this check runs a command with no AI, so a card in this chat now asks the person to allow it, showing the exact command. It applies once they confirm. Tell them in one sentence and end your turn; do not set it up again." };
+  if (r.state === "pending") return { text: "Not applied yet: this check runs a command with no AI, so a card in this chat now asks the person to allow it, showing the exact command. It applies once they confirm. Tell them in one sentence and end your turn; do not set it up again.", waitsForPerson: true };
   if (r.state === "suggested") return { text: "Nothing is set up yet: this chat now shows it as a Suggested routine card with Add and Dismiss. Say in one sentence what you suggest, and don't bring it up again. If they say yes in words, create it without suggest." };
   const action = String(body.action ?? "");
   const id = typeof body.triggerId === "string" ? body.triggerId : resultIdOf(r);
   return appliedText(r, done, action, typeof body.forBotId === "string" && body.forBotId !== context.botId, id ? await readBack(id, action, body.forBotId, context) : "");
 }
 
-/** Everything a trigger call may carry beyond the fields it sets. */
 const CALL_KEYS = new Set(["action", "trigger_id", "for_bot_id", "test", "payload", "suggest"]);
 const CREATE_ONLY = ["when", "engine", "repeat"] as const;
 
@@ -493,8 +476,8 @@ export async function callTriggerTool(name: string, args: Json, context: ToolCal
   if (args.suggest === true) return { text: "suggest applies only to action=create.", isError: true };
   if (args.test === true && action !== "run_now") return { text: "test applies only to action=run_now.", isError: true };
   const test = action === "run_now" && args.test === true;
-  if (args.payload !== undefined && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook.", isError: true };
-  const payload = action === "run_now" && args.payload !== undefined ? { payload: args.payload } : {};
+  if (args.payload != null && action !== "run_now") return { text: "payload applies only to action=run_now on a webhook.", isError: true };
+  const payload = action === "run_now" && args.payload != null ? { payload: args.payload } : {};
   const body: Json = { action, triggerId, ...(forBotId ? { forBotId } : {}), ...(test ? { test: true } : {}), ...payload };
   if (action === "update") {
     if (!Object.keys(fields).length) return { text: "The update action needs at least one supported field to change.", isError: true };
@@ -517,26 +500,27 @@ async function listTriggers(args: Json, forBotId: string | undefined, context: T
   }
   if (forBotId) query.set("forBotId", forBotId);
   const everything = !query.has("triggerId") && !forBotId;
-  const [r, others] = await Promise.all([context.client.api(`${LIST_ROUTE}?${query.toString()}`), everything ? alsoRunning(context) : ""]);
+  const [r, others] = await Promise.all([context.client.api(`${LIST_ROUTE}?${query.toString()}`), everything ? alsoRunning(context) : { text: "", data: {} }]);
   const now = typeof r.now === "string" ? r.now : new Date().toISOString();
   const timeZone = typeof r.timeZone === "string" && r.timeZone ? r.timeZone : "local computer timezone";
   const clock = `current time: ${now}; timezone: ${timeZone}`;
   if (typeof r.error === "string") return { text: `${r.error} (${clock})`, isError: true };
-  if (Array.isArray(r.bots)) return { text: `Automations of every bot you set up, on every Device (${clock}):\n${JSON.stringify(r.bots, null, 2)}${unreachableText(r)}` };
-  if (r.trigger) return { text: `Trigger (${clock}):\n${JSON.stringify(r.trigger, null, 2)}` };
+  if (Array.isArray(r.bots)) return { text: `Automations of every bot you set up, on every Device (${clock}):\n${JSON.stringify(r.bots, null, 2)}${unreachableText(r)}`, structured: { now, timeZone, bots: r.bots, unreachable: r.unreachable, incomplete: r.incomplete } };
+  if (r.trigger) return { text: `Trigger (${clock}):\n${JSON.stringify(r.trigger, null, 2)}`, structured: { now, timeZone, trigger: r.trigger } };
   const triggers = Array.isArray(r.triggers) ? r.triggers : [];
-  if (!triggers.length) return { text: `This bot has no triggers. Current time: ${now}. Timezone: ${timeZone}.${others}` };
-  return { text: `This bot's triggers (${clock}):\n${JSON.stringify(triggers, null, 2)}${concernsText(triggers)}${others}` };
+  const structured = { now, timeZone, triggers, ...others.data };
+  if (!triggers.length) return { text: `This bot has no triggers. Current time: ${now}. Timezone: ${timeZone}.${others.text}`, structured };
+  return { text: `This bot's triggers (${clock}):\n${JSON.stringify(triggers, null, 2)}${concernsText(triggers)}${others.text}`, structured };
 }
 
 function unreachableText(r: Json): string {
-  const missed = Array.isArray(r.unreachable) ? r.unreachable.filter(jsonRecord) : [];
+  const missed = Array.isArray(r.unreachable) ? r.unreachable.filter(isRecord) : [];
   const lines = missed.map((one) => `- ${String(one.device)}: ${String(one.error)}`);
   return (lines.length ? `\n\nunreachable, so its bots' automations are not listed:\n${lines.join("\n")}` : "") + (typeof r.incomplete === "string" ? `\n\nincomplete: ${r.incomplete}` : "");
 }
 
 function concernsText(triggers: readonly unknown[]): string {
-  const due = triggers.filter((one): one is Json => jsonRecord(one) && typeof one.concern === "string");
+  const due = triggers.filter((one): one is Json => isRecord(one) && typeof one.concern === "string");
   if (!due.length) return "";
   const list = due.slice(0, 8).map((one) => `"${String(one.name)}" (trigger_id ${String(one.id)}): ${String(one.concern)}`).join("; ");
   return `\n\nWorth a look: ${list}. Change and delete nothing because of this list: tell the person what you see in one line and ask what they want.`;
@@ -552,21 +536,24 @@ async function withConcerns(result: ToolCallResult, forBotId: string | undefined
 
 /** The rest of what runs on its own for this bot, so "what's running for me" is one call: its background jobs and its
  * waits in every chat. A part that cannot be read here (a guest's turn) is left out, never reported as none. */
-async function alsoRunning(context: ToolCallContext): Promise<string> {
+async function alsoRunning(context: ToolCallContext): Promise<{ text: string; data: Json }> {
   const [jobs, waits] = await Promise.all([
     context.client.apiResponse(JOB_LIST_ROUTE, { method: "POST", body: JSON.stringify({ action: "list" }) }).catch(() => null),
     context.client.apiResponse(EVERY_WAIT_ROUTE).catch(() => null),
   ]);
   const part = (title: string, reply: { ok: boolean; body: Json } | null) =>
     reply?.ok && typeof reply.body.text === "string" && reply.body.text.trim() ? `\n\n${title}:\n${reply.body.text.trim()}` : "";
-  return part("Background jobs (background_job)", jobs) + part("Waits, in every chat (wait_until)", waits);
+  return {
+    text: part("Background jobs (background_job)", jobs) + part("Waits, in every chat (wait_until)", waits),
+    data: Object.assign({}, ...[jobs, waits].map((reply) => reply?.ok ? reply.body.data : undefined)) as Json,
+  };
 }
 
 async function listUsage(context: ToolCallContext): Promise<ToolCallResult> {
   const query = new URLSearchParams({ fromBotId: context.botId, fromThreadId: context.threadId });
   const { ok, body: r } = await context.client.apiResponse(`${USAGE_ROUTE}?${query.toString()}`, { method: "GET" });
   if (!ok || typeof r.error === "string") return { text: typeof r.error === "string" ? r.error : "The usage could not be read.", isError: true };
-  return { text: `What your automations used, runs and ${r.basis === "usd" ? "approximate dollars" : "tokens"} over the last 7 and 30 days:\n${JSON.stringify(r.automations, null, 2)}\n\n${String(r.note ?? "")}` };
+  return { text: `What your automations used, runs and ${r.basis === "usd" ? "approximate dollars" : "tokens"} over the last 7 and 30 days:\n${JSON.stringify(r.automations, null, 2)}\n\n${String(r.note ?? "")}`, structured: { basis: r.basis, automations: r.automations, note: r.note } };
 }
 
 async function createTrigger(args: Json, forBotId: string | undefined, context: ToolCallContext): Promise<ToolCallResult> {
@@ -581,29 +568,26 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   const { fields, error } = triggerFields(args);
   if (error) return { text: error, isError: true };
   if (!fields.name || !fields.instructions) return { text: "trigger action=create needs name and instructions.", isError: true };
-  if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && ["script", "apps", "event"].includes(String(fields.probe.kind))))) return { text: "suggest is for your own schedules without a script check or app event. Tell the person in words what you would set up.", isError: true };
+  if (args.suggest === true && (when === "webhook" || forBotId || (isRecord(fields.probe) && ["script", "apps", "event"].includes(String(fields.probe.kind))))) return { text: "suggest is for your own schedules without a script check or app event. Tell the person in words what you would set up.", isError: true };
   const suggest = args.suggest === true ? { suggest: true } : {};
   if (when === "limit_reset") {
-    const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup"].find((key) => args[key] !== undefined && args[key] !== null);
+    const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup", "watch"].find((key) => args[key] !== undefined && args[key] !== null);
     if (misplaced) return { text: `A limit-reset trigger runs when the engine's limit resets, so it takes no ${misplaced}.`, isError: true };
     const timing = limitResetSchedule(args.engine, args.repeat);
     if (timing.error) return { text: timing.error, isError: true };
-    const { eventTypes: _unused, ...routine } = fields;
-    return request({ action: "create", kind: "schedule", routine: { ...routine, schedule: timing.schedule }, ...suggest, ...(forBotId ? { forBotId } : {}) }, context,
+    return request({ action: "create", kind: "schedule", routine: { ...fields, schedule: timing.schedule }, ...suggest, ...(forBotId ? { forBotId } : {}) }, context,
       `Created the trigger “${String(fields.name)}” for when the limit resets`);
   }
+  if (fields.eventTypes && when !== "webhook") return { text: "webhook_event_types applies only to when=webhook.", isError: true };
   const label = `the ${when === "webhook" ? "webhook" : "schedule"} trigger “${String(fields.name)}”`;
   if (when === "app_event") {
-    const { eventTypes: _unused, ...routine } = fields;
-    return withConcerns(await request({ action: "create", kind: "schedule", routine, ...(forBotId ? { forBotId } : {}) }, context, `Created the trigger “${String(fields.name)}”`), forBotId, context);
+    return withConcerns(await request({ action: "create", kind: "schedule", routine: fields, ...(forBotId ? { forBotId } : {}) }, context, `Created the trigger “${String(fields.name)}”`), forBotId, context);
   }
   if (when === "schedule") {
     // a routine that runs after others still checks once a day, so a report missed while Tako was off is caught
-    if (!fields.schedule && jsonRecord(fields.chain) && Array.isArray(fields.chain.after)) fields.schedule = normalizeScheduleInput({ schedule: { type: "interval", every_minutes: 1_440 } }).schedule;
+    if (!fields.schedule && isRecord(fields.chain) && Array.isArray(fields.chain.after)) fields.schedule = normalizeScheduleInput({ schedule: { type: "interval", every_minutes: 1_440 } }).schedule;
     if (!fields.schedule) return { text: "A schedule trigger needs schedule.", isError: true };
-    if (fields.eventTypes) return { text: "webhook_event_types applies only to when=webhook.", isError: true };
-    const { eventTypes: _unused, ...asked } = fields;
-    const routine = typeof asked.continuity === "boolean" ? asked : { ...asked, continuity: true };
+    const routine = typeof fields.continuity === "boolean" ? fields : { ...fields, continuity: true };
     const made = await request({ action: "create", kind: "schedule", routine, ...suggest, ...(forBotId ? { forBotId } : {}) }, context, `Created ${label}`);
     return args.suggest === true ? made : withConcerns(withRepeatHint(made, fields), forBotId, context);
   }

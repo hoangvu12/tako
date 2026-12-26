@@ -145,6 +145,22 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
     else close(true);
   };
 
+  const modeRows = modes && (
+    <div className="flex flex-col p-1 pb-0" data-backup-modes="">
+      {(modes.none === false ? ["automatic"] as const : ["automatic", "none"] as const).map((mode) => (
+        <button key={mode} type="button" data-menu-row="" data-backup-mode={mode} aria-pressed={modes.current === mode}
+          onClick={() => { modes.onPick(mode); close(!phone); }}
+          className="flex min-h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] text-ink hover:bg-ink/[0.06] focus-visible:bg-ink/[0.06] focus-visible:outline-none touch:min-h-11">
+          <span className="min-w-0 flex-1">
+            <span className="block">{mode === "automatic" && modes.follow ? modes.follow : t(mode === "automatic" ? "botPanel.backupModel.automatic" : "botPanel.backupModel.none")}</span>
+            {mode === "automatic" && !modes.follow && <span className="block text-[12px] text-ink-secondary">{t("botPanel.backupModel.automaticHint")}</span>}
+          </span>
+          {modes.current === mode && <Check size={14} aria-hidden="true" className="shrink-0" />}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <>
       <button
@@ -156,6 +172,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
+        aria-owns={open ? menuId : undefined}
         disabled={disabled}
         onClick={() => (open ? close(false) : openMenu())}
         onKeyDown={(event) => {
@@ -175,6 +192,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
       {phone ? (
         <SheetPush open={open} onClose={() => close(false)} title={menuLabel ?? t("botPanel.backups.choose")} flush>
           <div data-model-picker-content="" data-presented="" className="flex min-h-0 flex-1 flex-col">
+            {modeRows}
             <SimpleModelMenu
               menu={menuFor()}
               query={query}
@@ -221,21 +239,7 @@ export function BackupChooser({ bot, current, exclude, onPick, label, title, but
           }}
           className={cn("menu-surface z-[80] flex flex-col overflow-hidden", motion.className)}
         >
-          {modes && (
-            <div className="flex flex-col p-1 pb-0" data-backup-modes="">
-              {(modes.none === false ? ["automatic"] as const : ["automatic", "none"] as const).map((mode) => (
-                <button key={mode} type="button" data-menu-row="" data-backup-mode={mode} aria-pressed={modes.current === mode}
-                  onClick={() => { modes.onPick(mode); close(true); }}
-                  className="flex min-h-8 items-center gap-2 rounded-[8px] px-2.5 text-left text-[13px] text-ink hover:bg-ink/[0.06] focus-visible:bg-ink/[0.06] focus-visible:outline-none">
-                  <span className="min-w-0 flex-1">
-                    <span className="block">{mode === "automatic" && modes.follow ? modes.follow : t(mode === "automatic" ? "botPanel.backupModel.automatic" : "botPanel.backupModel.none")}</span>
-                    {mode === "automatic" && !modes.follow && <span className="block text-[12px] text-ink-secondary">{t("botPanel.backupModel.automaticHint")}</span>}
-                  </span>
-                  {modes.current === mode && <Check size={14} aria-hidden="true" className="shrink-0" />}
-                </button>
-              ))}
-            </div>
-          )}
+          {modeRows}
           <SimpleModelMenu
             menu={menuFor()}
             query={query}

@@ -46,9 +46,9 @@ async function turn(bot: { id: string; threadId: string }, text: string, calls: 
   return sent;
 }
 
-async function botOn(name: string, computer: string) {
-  const { bot } = await api("POST", "/api/bots", { name, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
-  await api("PATCH", `/api/bots/${bot.id}`, { computer, browser: false, acknowledgeLocalAuto: true });
+async function botOn(name: string, surface?: string) {
+  const { bot } = await api("POST", "/api/bots", { name, settings: { browser: false }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
+  if (surface) await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface });
   return bot;
 }
 
@@ -61,7 +61,6 @@ beforeAll(async () => {
   resultsFile = join(home, "results.jsonl");
   askedLog = join(home, ".agent-desktop", "asked.jsonl");
   vpsState();
-  writeFileAtomic(join(home, "vm.json"), "{}");
   mkdirSync(data);
   mkdirSync(join(ui, "assets"), { recursive: true });
   writeFileSync(join(ui, "index.html"), "<title>Computer on first call</title>");
@@ -72,13 +71,13 @@ beforeAll(async () => {
   } } }));
   const port = await freePortBlock([0, 1]);
   base = `http://127.0.0.1:${port}`;
-  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
+  child = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/vps-hooks.mjs")).href, join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT, env: {
       TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
       PATH: engineFreePath(home), TAKO_TEST_SEALED_PATH: "1", ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
       HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data, APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
       TEMP: home, TMP: home, TMPDIR: home, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: ui,
-      TAKO_TEST_VM_STATE: join(home, "vm.json"), TAKO_TEST_VPS_STATE: vpsStateFile,
+      TAKO_TEST_VPS_STATE: vpsStateFile,
     }, stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout!.on("data", () => {});
@@ -96,8 +95,7 @@ afterAll(async () => {
 });
 
 describe("a turn on a server the desktop app did not start", () => {
-  it("does not offer This PC, and a bot already set to it answers as on Auto", async () => {
-    expect((await api("GET", "/api/config")).offersThisComputer).toBe(false);
+  it("answers without a computer for a bot set to the one it runs on", async () => {
     const bot = await botOn("Pepper fixture", "local");
     await turn(bot, "what is 2 + 2");
     const lines = await messages(bot.threadId);
@@ -131,7 +129,8 @@ describe("a turn on a server the desktop app did not start", () => {
   }, 60_000);
 
   it("gives a bot set to Off no computer tools", async () => {
-    const bot = await botOn("Ash fixture", "off");
+    const bot = await botOn("Ash fixture");
+    await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
     vpsState({ containers: { [bot.id]: "stopped" } });
     const sent: any = await turn(bot, "take a screenshot");
     expect(sent.mcpConfig.mcpServers.computer).toBeUndefined();

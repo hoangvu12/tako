@@ -7,7 +7,6 @@ import { chromeArgs, chromeEnv, type ChromeFlagsInput } from "./flags.ts";
 import { diagnoseLaunchFailure } from "./host-setup.ts";
 
 export interface LaunchOptions extends ChromeFlagsInput {
-  /** A resolved Chrome or Chrome for Testing executable. */
   executablePath: string;
   env?: NodeJS.ProcessEnv;
   /** A first launch on a fresh machine can take half a minute (font caches, a virus scan of the binary). */
@@ -16,9 +15,6 @@ export interface LaunchOptions extends ChromeFlagsInput {
 
 export interface BrowserVersion {
   product: string;
-  userAgent: string;
-  protocolVersion: string;
-  revision: string;
 }
 
 export interface ChromeExit {
@@ -30,18 +26,7 @@ export interface ChromeProcess {
   /** The pipe; nothing else can reach this Chrome's DevTools. */
   readonly transport: CdpTransport;
   readonly version: BrowserVersion;
-  /** Waits for Chrome to exit (after Browser.close), then terminates and finally kills it. */
   close(graceMs: number): Promise<ChromeExit>;
-}
-
-export class ChromeLaunchError extends Error {
-  readonly output: string;
-
-  constructor(message: string, output: string) {
-    super(message);
-    this.name = "ChromeLaunchError";
-    this.output = output;
-  }
 }
 
 const OUTPUT_LIMIT = 64 * 1024;
@@ -74,8 +59,7 @@ function handshake(transport: CdpTransport, exited: Promise<ChromeExit>, timeout
     transport.onMessage((text) => {
       if (done || !text.startsWith(`{"id":${HANDSHAKE_ID},`)) return;
       try {
-        const message = JSON.parse(text) as { id?: number; result?: BrowserVersion; error?: { message?: string } };
-        if (message.id !== HANDSHAKE_ID) return;
+        const message = JSON.parse(text) as { result?: BrowserVersion; error?: { message?: string } };
         if (message.error || !message.result) finish(new Error(`Chrome refused its DevTools pipe: ${message.error?.message ?? "no answer"}`));
         else finish(null, message.result);
       } catch {}
@@ -113,7 +97,7 @@ export async function launchChrome(options: LaunchOptions): Promise<ChromeProces
     killTree(child, "SIGKILL");
     await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2_000))]);
     const diagnosis = await diagnoseLaunchFailure({ executable: options.executablePath, output, env }).catch(() => null);
-    throw new ChromeLaunchError(diagnosis?.message ?? (error instanceof Error ? error.message : String(error)), output);
+    throw new Error(diagnosis?.message ?? (error instanceof Error ? error.message : String(error)));
   }
   const wait = (ms: number) => Promise.race([exited, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
   const close = async (graceMs: number): Promise<ChromeExit> => {

@@ -1,28 +1,20 @@
-// A routine's checks: plain code that reads Calendar and Gmail and other routines' runs on each tick, with no AI. What
-// needs no judgement goes to the brief straight away; what needs judgement goes to one run, and the cursors move only
-// once that run's answer is kept. State is ids and times only, one entry per routine, in routine-checks.json.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
 import { writeFileAtomic } from "../atomic.ts";
-import { READ_APP_NAMES, READ_APPS, SourceError, type CalendarEvent, type ConnectedReads, type EmailHeader, type ReadApp, type ReadState, type ReadTrouble } from "../connected-reads.ts";
+import { READ_APP_NAMES, READ_APPS, SourceError, type CalendarEvent, type ConnectedReads, type ReadApp, type ReadState, type ReadTrouble } from "../connected-reads.ts";
 import type { RoutineCheckContext } from "../routine-check-pacing.ts";
 import type { Routine, RoutineCheckResult, RoutineChecks, RoutineRun } from "../routines.ts";
 import {
-  clashes, emailSince, fingerprint, keepNewest, LOOKAHEAD_MS, mergeMeetings, nextMeetingDue, planMail, planMeetings, pruneMeetings, TRIAGE_BATCH, type MeetingRecord,
+  emailSince, fingerprint, keepNewest, LOOKAHEAD_MS, mergeMeetings, nextPrepDueAt, planMail, meetingsToPrepare, pruneMeetings, TRIAGE_BATCH, type MeetingRecord,
 } from "./check-plan.ts";
 import { afterRuns, nextHop } from "../routine-chain.ts";
-import { checkedPrompt, watchPrompt, type CheckItems } from "./check-prompts.ts";
-import { isQuiet, localMinute, type QuietHours } from "./proactive-prefs.ts";
+import { dealtWith } from "../routine-outcomes.ts";
+import { checkedPrompt, type CheckItems } from "./check-prompts.ts";
 
 const MINUTE = 60_000;
-const CHECK_MS = 15 * MINUTE;
-/** Between its scheduled checks, a brief routine looks again this often while the person is around. */
-export const PROACTIVE_MS = 30 * MINUTE;
-/** The local hours a proactive check may happen in: from the brief's morning to the evening. */
-const PROACTIVE_HOURS = { from: 8, until: 22 };
 const MAX_JUDGED = 1_000;
 /** A run that took items and was never heard of again gives them back after this long. */
 const PENDING_MS = 3 * 60 * MINUTE;
@@ -47,35 +39,15 @@ const failureSchema = z.object({ since: at, count: z.number().int().min(1), last
 const routineStateSchema = z.object({
   ...seenSchema.shape,
   otherMailboxes: z.record(mailbox, seenSchema).optional(),
-  meetings: z.record(id, z.object({ start: at, fingerprint: z.string().max(64), prepStartedAt: at.optional(), preppedAt: at.optional(), remindedAt: at.optional() })).optional(),
+  meetings: z.record(id, z.object({ start: at, fingerprint: z.string().max(64), prepStartedAt: at.optional(), preppedAt: at.optional() })).optional(),
   runsCursor: at.optional(),
   address: mailbox.optional(),
   pending: z.record(id, pendingSchema).optional(),
   failures: z.object({ gmail: failureSchema.optional(), googlecalendar: failureSchema.optional() }).optional(),
-  /** Its next wake is a proactive check, not a meeting's. */
-  proactiveWake: z.literal(true).optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), routines: z.record(id, routineStateSchema) });
 type RoutineState = z.infer<typeof routineStateSchema>;
 type Pending = z.infer<typeof pendingSchema>;
-
-/** What a check found that needs no AI, for a routine that delivers to the brief. */
-export interface CheckReport {
-  routine: Routine;
-  at: number;
-  /** The person's meetings in the next 36 hours, each once; undefined when Calendar was not read. */
-  meetings?: CalendarEvent[];
-  clashes?: Array<[CalendarEvent, CalendarEvent]>;
-  /** Meetings starting within 10 minutes, each reported once. */
-  remind?: CalendarEvent[];
-  /** Other routines' runs that finished since the last check. */
-  runs?: RoutineRun[];
-  trouble?: AppTrouble[];
-  /** New emails that wait for a later run, or true when there were more than one check reads. */
-  waiting?: number | true;
-  /** Mail and meetings that need an AI this bot's engine cannot fence, so they were not sorted. */
-  unfenced?: boolean;
-}
 
 export interface AppTrouble { app: ReadApp; why: ReadTrouble }
 
@@ -88,24 +60,6 @@ export interface RoutineChecksDeps {
   timeZone(): string | undefined;
   /** Every routine's runs, newest last. */
   runs(): RoutineRun[];
-  /** The person's recent dismissals of mail from these senders, newest first. */
-  dismissedFrom(): string[];
-  report(report: CheckReport): void | Promise<void>;
-  /** The bot is working (a turn of its own runs): a proactive check then skips its reads. Absent, always idle. */
-  busy?(botId: string): boolean;
-  /** The person's quiet hours (host/proactive-prefs.ts): no proactive check falls inside them. */
-  quietHours?(): QuietHours | null;
-}
-
-/** The next proactive check after `at`, while it falls inside the day's hours in `timeZone`; undefined after them, when
- * the brief's next scheduled check comes first. */
-export function nextProactiveAt(at: number, timeZone: string | undefined, quiet: QuietHours | null = null): number | undefined {
-  const next = at + PROACTIVE_MS;
-  if (isQuiet(quiet, localMinute(next, timeZone))) return undefined;
-  let hour: number;
-  try { hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", ...(timeZone ? { timeZone } : {}) }).format(next)); }
-  catch { hour = new Date(next).getHours(); }
-  return hour >= PROACTIVE_HOURS.from && hour < PROACTIVE_HOURS.until ? next : undefined;
 }
 
 const ACTIVE = new Set(["queued", "running", "waiting"]);
@@ -139,16 +93,9 @@ function seenIn(entry: RoutineState, address: string | undefined): z.infer<typeo
 }
 
 export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
-  /** Keeps a run's items: its answer was read, so every email and meeting it was given is settled, sorted or prepared
-   * or not, and none is handed out again. */
-  commit(key: string): void;
   /** The run with this key may write a draft answering this thread, to this address, once. */
   mayDraft(key: string, threadId: string, to: string | undefined): boolean;
   drafted(key: string, threadId: string): void;
-  /** The emails and meetings a run was handed, while it holds them. */
-  items(key: string): { mail: EmailHeader[]; prep: Array<{ key: string; event: CalendarEvent }> } | null;
-  pendingKeys(): string[];
-  forget(routineId: string): void;
 } {
   const file = join(deps.dataDir, CHECKS_FILE);
   const now = deps.now ?? Date.now;
@@ -160,9 +107,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.warn(`checks: ${file} is unreadable; starting fresh`);
   }
-  /** The headers and events a pending run was handed, while this process holds them: the state keeps only their ids. */
-  const handed = new Map<string, { mail: EmailHeader[]; prep: Array<{ key: string; event: CalendarEvent }> }>();
-
   const unsavedTestRuns = new Map<string, Pending>();
 
   const save = (): void => {
@@ -185,7 +129,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
 
   function release(key: string): void {
     const owner = ownerOf(key);
-    handed.delete(key);
     unsavedTestRuns.delete(key);
     if (!owner) return;
     const entry = of(owner[0]);
@@ -196,7 +139,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
 
   function commit(key: string): void {
     const owner = ownerOf(key);
-    handed.delete(key);
     if (!owner) return;
     const [routineId, pending] = owner;
     const entry = of(routineId);
@@ -236,18 +178,12 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   async function check(routine: Routine, context: RoutineCheckContext): Promise<RoutineCheckResult> {
     const entry: RoutineState = context.dryRun ? { ...structuredClone(of(routine.id)), pending: {} } : of(routine.id);
     const at = now();
-    const brief = routine.deliver === "brief";
-    const proactive = brief ? nextProactiveAt(at, deps.timeZone(), deps.quietHours?.() ?? null) : undefined;
-    if (brief && entry.proactiveWake && !context.manual && !context.scheduled && deps.busy?.(routine.botId)) {
-      return proactive !== undefined ? { wakeAt: proactive, held: true } : { held: true };
-    }
     const checks = routine.checks ?? [];
     for (const [key, pending] of Object.entries(entry.pending ?? {})) {
       const run = deps.runs().find((candidate) => candidate.checkKey === key);
       if ((run && !ACTIVE.has(run.status)) || (!run && at - pending.at > PENDING_MS)) release(key);
     }
     const aiAllowed = !context.hold && (routine.access !== "read-and-draft" || deps.fenced(routine.botId));
-    const report: CheckReport = { routine, at };
     const trouble: AppTrouble[] = [];
     const items: CheckItems = { mail: [], prep: [], runs: [] };
     const pending: Omit<Pending, "at"> = { mail: [], prep: [], replies: [] };
@@ -274,29 +210,17 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
         succeeded(entry, "googlecalendar");
         entry.meetings = pruneMeetings(entry.meetings ?? {}, at);
         const records = entry.meetings;
-        const jobs = planMeetings({ now: at, events: meetings, meetings: records, checkMs: CHECK_MS });
+        const due = meetingsToPrepare({ now: at, events: meetings, meetings: records });
         const record = (event: CalendarEvent): MeetingRecord => (records[event.id] ??= { start: event.start, fingerprint: "" });
-        for (const job of jobs) {
-          const kept = record(job.event);
-          if (kept.start !== job.event.start) Object.assign(kept, { start: job.event.start, preppedAt: undefined, remindedAt: undefined });
+        for (const event of due) {
+          const kept = record(event);
+          if (kept.start !== event.start) Object.assign(kept, { start: event.start, preppedAt: undefined });
+          if (held.has(event.id) || !aiAllowed) continue;
+          items.prep.push(event);
+          Object.assign(kept, { prepStartedAt: at, fingerprint: fingerprint(event) });
+          pending.prep.push(event.id);
         }
-        if (brief) {
-          report.meetings = meetings;
-          report.clashes = clashes(meetings, { now: at, timeZone: deps.timeZone() });
-          report.remind = jobs.filter((job) => job.kind === "remind").map((job) => job.event);
-          for (const event of report.remind) record(event).remindedAt = at;
-        }
-        for (const job of jobs) {
-          if (job.kind !== "prep" || held.has(job.event.id)) continue;
-          if (!aiAllowed) {
-            if (!context.hold) report.unfenced = true;
-            continue;
-          }
-          items.prep.push({ key: job.event.id, event: job.event, short: job.short });
-          Object.assign(record(job.event), { prepStartedAt: at, fingerprint: fingerprint(job.event), start: job.event.start });
-          pending.prep.push(job.event.id);
-        }
-        wakeAt = nextMeetingDue({ now: at, events: meetings, meetings: records });
+        wakeAt = nextPrepDueAt({ now: at, events: meetings, meetings: records });
       } catch (error) {
         trouble.push(failed(entry, "googlecalendar", error));
       }
@@ -316,12 +240,10 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
           pending.replies = plan.batch.map((email) => ({ threadId: email.threadId, to: addressOf(email.from) }));
           if (advanced !== undefined) pending.mailCursor = advanced;
         } else {
-          if (plan.batch.length && !context.hold) report.unfenced = true;
           const sorted = plan.batch.length && context.hold ? [] : [...plan.batch, ...plan.quiet];
           entry.judged = keepNewest([...new Set([...(entry.judged ?? []), ...sorted.map((email) => email.id)])], MAX_JUDGED);
           if (advanced !== undefined && !(plan.batch.length && context.hold)) entry.mailCursor = advanced;
         }
-        if (brief && (unreadBeyondLimit || listTruncated)) report.waiting = listTruncated ? true : unreadBeyondLimit;
       } catch (error) {
         trouble.push(failed(entry, "gmail", error));
       }
@@ -331,39 +253,24 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       const since = entry.runsCursor ?? routine.createdAt;
       const finished = routine.chain?.after?.length ? afterRuns(routine, deps.runs(), since)
         : deps.runs().filter((run) => run.routineId !== routine.id && run.finishedAt !== undefined && run.finishedAt > since && ["completed", "failed", "missed"].includes(run.status));
-      if (brief) {
-        report.runs = finished;
-        entry.runsCursor = at;
-      } else if (finished.length && aiAllowed) {
+      if (finished.length && aiAllowed) {
         items.runs = finished;
         pending.runsCursor = at;
       } else if (!finished.length) entry.runsCursor = at;
     }
 
-    if (trouble.length) report.trouble = trouble;
     let run: RoutineCheckResult["run"];
-    const work = brief ? items.mail.length + items.prep.length : items.mail.length + items.prep.length + items.runs.length;
-    if (work > 0) {
+    if (items.mail.length + items.prep.length + items.runs.length > 0) {
       const key = `chk-${randomUUID()}`;
       if (context.dryRun) unsavedTestRuns.set(key, { at, ...pending });
       else entry.pending = { ...entry.pending, [key]: { at, ...pending } };
-      handed.set(key, { mail: items.mail, prep: items.prep.map(({ key: meeting, event }) => ({ key: meeting, event })) });
       run = {
         key,
-        prompt: brief
-          ? watchPrompt({ instructions: routine.prompt, items, timeZone: deps.timeZone(), dismissedFrom: deps.dismissedFrom() })
-          : checkedPrompt({ instructions: routine.prompt, items, timeZone: deps.timeZone(), chained: Boolean(routine.chain?.after?.length) }),
+        prompt: checkedPrompt({ instructions: routine.prompt, items, timeZone: deps.timeZone(), chained: Boolean(routine.chain?.after?.length) }),
         ...(items.runs.length && routine.chain?.after?.length ? { hops: nextHop(items.runs) } : {}),
       };
     }
-    if (proactive !== undefined && (wakeAt === undefined || proactive < wakeAt)) {
-      wakeAt = proactive;
-      entry.proactiveWake = true;
-    } else delete entry.proactiveWake;
-    if (!context.dryRun) {
-      save();
-      if (brief) await deps.report(report);
-    }
+    if (!context.dryRun) save();
     const sentence = troubleSentence(trouble);
     return { ...(run ? { run } : {}), ...(sentence ? { trouble: sentence } : {}), ...(wakeAt !== undefined ? { wakeAt } : {}) };
   }
@@ -371,12 +278,12 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
   function settled(run: RoutineRun): void {
     const key = run.checkKey;
     if (!key) return;
-    if (unsavedTestRuns.has(key) || run.status !== "completed") release(key);
-    else if (run.deliver !== "brief") commit(key);
+    if (unsavedTestRuns.has(key) || !dealtWith(run)) release(key);
+    else commit(key);
   }
 
   return {
-    check, release, settled, commit,
+    check, release, settled,
     mayDraft(key, threadId, to) {
       const pending = pendingOf(key);
       const target = pending?.replies.find((reply) => reply.threadId === threadId);
@@ -386,13 +293,6 @@ export function createRoutineChecks(deps: RoutineChecksDeps): RoutineChecks & {
       const pending = pendingOf(key);
       if (!pending) return;
       pending.drafted = [...new Set([...(pending.drafted ?? []), threadId])];
-      save();
-    },
-    items: (key) => handed.get(key) ?? null,
-    pendingKeys: () => Object.values(state.routines).flatMap((entry) => Object.keys(entry.pending ?? {})),
-    forget(routineId) {
-      if (!state.routines[routineId]) return;
-      delete state.routines[routineId];
       save();
     },
   };

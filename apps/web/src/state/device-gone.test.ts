@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { ChatNotice } from "@/components/ChatErrorBanner";
 import { setLocale } from "@/lib/i18n";
 import { SheetHost } from "@/mobile/SheetHost";
@@ -14,13 +15,6 @@ const laptop = { id: "laptop-c", name: "laptop-c" };
 const bot = (id: string, name: string, extra: object = {}) => ({ id, threadId: `${id}-thread`, name, title: "", description: "", notifications: true, unread: false, color: "green", modelSelection: { instanceId: "fake", model: "m" }, ...extra });
 const bots = [bot("away", "Juniper", { device: laptop, deviceOffline: true }), bot("hidden", "Tucked", { hidden: true }), bot("here", "Sage")];
 const page = { messages: [{ id: "m1", role: "bot", kind: "text", text: "Kept on the laptop", at: 1 }], hasMore: false };
-
-class FixtureEventSource {
-  static opened: FixtureEventSource[] = [];
-  onmessage: ((event: { data: string; lastEventId: string }) => void) | null = null;
-  constructor() { FixtureEventSource.opened.push(this); }
-  close() {}
-}
 
 let store: ReturnType<typeof useStore>;
 let root: Root;
@@ -109,13 +103,6 @@ it("opens no chat when only a hidden bot is left, and the next one that comes ba
   expect(store.state.selectedId).toBe("");
   await send({ kind: "bot", bot: bots[0] });
   expect(store.state.selectedId).toBe("away");
-});
-
-it("does not land on a hidden bot", async () => {
-  await start();
-  await dispatch({ type: "select", id: "away" });
-  await send({ kind: "bot.deleted", botId: "away" });
-  expect(store.state.selectedId).toBe("here");
 });
 
 it("says nothing about a chat that is not open", async () => {

@@ -6,15 +6,15 @@ import { fixtureApi } from "../../scripts/testing/preview-fixture.ts";
 import { createTeamVpsFixture } from "../../scripts/testing/team-vps-fixture.ts";
 import { askMountedComputer, LOOK } from "./testing/mounted-computer.ts";
 
-// opening a viewer never wakes a screen, so after a restart join?viewer=proxy asks for the wake and provision does it
 it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot screens through provision after a same-container restart without revoking a healthy boot (viewer first: %s)", async viewerFirst => {
   const vps = await createTeamVpsFixture({ screens: true });
   let fixture: VerificationServer | undefined;
   try {
     fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" }, undefined, vps.localVm);
     const api = fixtureApi(fixture.info.url);
-    await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true, idleTimeoutMinutes: 0 } });
-    const bot = (await api("POST", "/api/bots", { name: "Restarted screen", settings: { computer: "cloud" } })).bot;
+    await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true } });
+    const bot = (await api("POST", "/api/bots", { name: "Restarted screen" })).bot;
+    await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     const physical = await api("GET", `/api/bots/${bot.id}/computer`);
     const recordPath = join(vps.records, `${physical.container_id}.json`);
     const record = JSON.parse(readFileSync(recordPath, "utf8"));

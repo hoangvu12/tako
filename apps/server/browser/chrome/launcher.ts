@@ -1,6 +1,3 @@
-// The Chrome agent-browser starts for the bots, prepared once per binary: found or downloaded, its identity read, and a
-// launcher written that gives it that identity. The engine's own browser stays when nothing here applies, or with
-// TAKO_BROWSER_LEGACY_SHELL=1; once a machine's choice is made it is not switched while the server runs.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
@@ -95,7 +92,6 @@ export class ChromeLauncher implements BrowserLaunch {
     return this.plan().kind === "legacy" && !legacyBrowserFound(this.host);
   }
 
-  /** What agent-browser's environment gains: nothing while the engine keeps its own browser. */
   env(): Record<string, string> {
     if (this.state.kind === "failed" || this.plan().kind === "legacy") return {};
     void this.prepare();
@@ -120,8 +116,6 @@ export class ChromeLauncher implements BrowserLaunch {
     Object.assign(spec.env, direct, { AGENT_BROWSER_ARGS: [direct.AGENT_BROWSER_ARGS, spec.env.AGENT_BROWSER_ARGS].filter(Boolean).join("\n") });
   }
 
-  /** The owner's app can give a Cloud its time zone at any time (apps/server/time-zone.ts): the next Chrome this starts tells
-   * time in it too, rather than the zone the server had when the launcher was written. */
   private followTimeZone(): void {
     const state = this.state;
     if (state.kind !== "ready") return;
@@ -186,7 +180,6 @@ export class ChromeLauncher implements BrowserLaunch {
     this.sidecars.forget(session);
   }
 
-  /** For the browser status, e.g. "Google Chrome 153 (installed)". */
   describe(): string {
     const state = this.state;
     if (state.kind === "ready") return `${product(state.chrome, state.identity)} ${state.identity.userAgentMetadata.fullVersion.split(".")[0]} (${SOURCES[state.chrome.source]})`;
@@ -225,7 +218,7 @@ export class ChromeLauncher implements BrowserLaunch {
       identity = await this.identityOf(chrome);
     } catch (error) {
       if (plan.kind !== "chrome" || plan.chrome.source !== "installed" || !plan.fallback) throw error;
-      this.log(`browser: Google Chrome at ${chrome.path} could not start headless (${message(error)}); using Chrome for Testing`);
+      this.log(`browser: ${product(chrome)} at ${chrome.path} could not start headless (${message(error)}); using Chrome for Testing`);
       chrome = await this.download(plan.fallback);
       identity = await this.identityOf(chrome);
     }
@@ -250,7 +243,6 @@ export class ChromeLauncher implements BrowserLaunch {
     return { path, source: "downloaded" };
   }
 
-  /** Read once per binary version and kept, since starting a browser to read it takes about a second. */
   private async identityOf(chrome: FoundChrome): Promise<CalibratedIdentity> {
     const env = this.chromeEnv();
     const injected = this.options.calibrate;
@@ -293,7 +285,7 @@ export class ChromeLauncher implements BrowserLaunch {
   private engineBrowser(): string {
     const named = this.options.env.AGENT_BROWSER_EXECUTABLE_PATH?.trim();
     if (named) return named;
-    return this.options.env.TAKO_RESOURCES_PATH ? "the bundled Chromium headless shell" : "agent-browser's own browser";
+    return this.options.platform === "darwin" && this.options.env.TAKO_RESOURCES_PATH ? "the bundled Chromium headless shell" : "agent-browser's own browser";
   }
 
   private log(line: string): void {
@@ -303,7 +295,7 @@ export class ChromeLauncher implements BrowserLaunch {
 
 function product(chrome: FoundChrome, identity?: ChromeIdentity): string {
   if (identity?.userAgentMetadata.brands.some(({ brand }) => brand === "Google Chrome")) return "Google Chrome";
-  if (chrome.source === "installed") return "Google Chrome";
+  if (chrome.name) return chrome.name;
   return chrome.source === "downloaded" || /for Testing|chrome-(?:linux|mac|win)/iu.test(chrome.path) ? "Chrome for Testing" : "Chromium";
 }
 

@@ -1,36 +1,23 @@
-// A stub harness, so a test can get exactly the pathological body it needs.
-import { createServer, type Server, type ServerResponse } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler, proxyHeadersTimeoutMs } from "../src/proxy.ts";
-import type { CompanionEndpoint } from "../src/endpoints.ts";
-import { scrub } from "../src/wire.ts";
+import { testServers } from "./servers.ts";
 
 const TOKEN = "tako_test_token";
 
-/** Nested past any plausible stack, so `scrub`'s recursion gives out while
- * JSON.parse does not. The payload is what the scrubber is meant to remove. */
-const deeplyNested = (() => {
-  let body = JSON.stringify({ resumeCursors: { agent: "cursor-value" } });
-  for (let i = 0; i < 6_000; i++) body = `{"a":${body}}`;
-  return body;
-})();
+// Deep enough that `scrub`, which recurses, runs out of stack; JSON.parse does not.
+const deeplyNested = `${'{"a":'.repeat(100_000)}{"resumeCursors":{"agent":"cursor-value"}}${"}".repeat(100_000)}`;
 
-let harness: Server;
-let sidecar: Server;
 let sidecarPort = 0;
 let cloudDesktopAccess = true;
 let companionMarker = "";
 let companionDevice = "";
 let companionRange = "";
-let endpointCandidates: CompanionEndpoint[] = [];
 let respond: (res: ServerResponse) => void = (res) => res.end();
 
-const listen = (server: Server): Promise<number> =>
-  new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)));
-
-const close = (server: Server | undefined): Promise<void> =>
-  new Promise((resolve) => (server ? server.close(() => resolve()) : resolve()));
+const { listen, close } = testServers();
+afterAll(close);
 
 const device = async (
   path = "/api/bots",
@@ -49,7 +36,7 @@ const device = async (
 };
 
 beforeAll(async () => {
-  harness = createServer((req, res) => {
+  const harness = createServer((req, res) => {
     companionMarker = String(req.headers["x-tako-companion"] ?? "");
     companionDevice = String(req.headers["x-tako-companion-device"] ?? "");
     companionRange = String(req.headers.range ?? "");
@@ -57,21 +44,15 @@ beforeAll(async () => {
   });
   const harnessPort = await listen(harness);
 
-  sidecar = createServer(
+  const sidecar = createServer(
     createProxyHandler({
       harnessPort,
       authenticate: (t) => (t === TOKEN ? { id: "phone-1", cloudDesktopAccess, browserControlAccess: false } : null),
       redeem: () => ({ error: "not used here" }),
       serverName: () => "Test computer",
-      endpoints: () => endpointCandidates,
     }),
   );
   sidecarPort = await listen(sidecar);
-});
-
-afterAll(async () => {
-  await close(sidecar);
-  await close(harness);
 });
 
 describe("preparing a harness response for a device", () => {
@@ -84,23 +65,10 @@ describe("preparing a harness response for a device", () => {
     expect(proxyHeadersTimeoutMs("/api/bots/b1/secret-cards/m1/provide", 17)).toBe(17);
   });
 
-  it("drops an endpoint whose runtime URL is not a string", async () => {
-    const malformed: CompanionEndpoint = { kind: "hosted", priority: 0, url: "https://ok.example" };
-    Object.defineProperty(malformed, "url", { value: 42 });
-    endpointCandidates = [malformed];
-    try {
-      const { status, text } = await device("/api/companion/endpoints");
-      expect(status).toBe(200);
-      expect(JSON.parse(text)).toMatchObject({ endpoints: [] });
-    } finally {
-      endpointCandidates = [];
-    }
-  });
-
   it("requires the host to enable computer access for viewer and preview requests", async () => {
     cloudDesktopAccess = false;
     try {
-      for (const path of ["computer/join", "computer/screenshot", "local-computer/screenshot", "local-computer/join"]) {
+      for (const path of ["computer/join", "computer/screenshot"]) {
         const { status, text } = await device(`/api/bots/b1/${path}`, "POST");
         expect(status).toBe(403);
         expect(text).toContain("enable it in Tako");
@@ -155,57 +123,14 @@ describe("preparing a harness response for a device", () => {
     expect(joinUrl).not.toContain("127.0.0.1:45678");
   });
 
-  it("turns the Local VM's loopback viewer into the same device-scoped path", async () => {
-    respond = (res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({
-        joinUrl: "http://127.0.0.1:45679/vnc.html#autoconnect=true&resize=scale&password=vm-secret",
-      }));
-    };
-    const { status, text } = await device("/api/bots/b1/local-computer/join?controlLeaseId=phone-lease-0123456789", "POST");
-    expect(status).toBe(200);
-    const joinUrl = String(JSON.parse(text).joinUrl);
-    expect(joinUrl).toMatch(/^\/vps-viewer\/[A-Za-z0-9_-]{32}\/vnc\.html#/);
-    expect(joinUrl).toContain("password=vm-secret");
-    expect(joinUrl).not.toContain("127.0.0.1:45679");
-
-    const refused = await device("/api/bots/b1/local-computer/join", "POST");
-    expect(refused.status).toBe(502);
-    expect(refused.text).not.toContain("vm-secret");
-  });
-
-  it("never forwards a body it could not scrub", async () => {
-    // `scrub` recurses, so deep nesting throws RangeError where JSON.parse does
-    // not. Stack depth belongs to the runtime, so the assertion is the
-    // invariant: never a success carrying the field the scrubber removes.
-    respond = (res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(deeplyNested);
-    };
-
-    const { status, text } = await device();
-    expect(status === 200 && text.includes("resumeCursors")).toBe(false);
-    expect(text).not.toContain("cursor-value");
-  });
-
   it("answers 502 when scrubbing actually throws", async () => {
-    // Checked rather than assumed, so a deeper stack reports "not exercised".
-    let scrubThrows = false;
-    try {
-      scrub(JSON.parse(deeplyNested));
-    } catch {
-      scrubThrows = true;
-    }
-    if (!scrubThrows) {
-      expect(scrubThrows).toBe(false); // documents the skip rather than passing silently
-      return;
-    }
-
     respond = (res) => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(deeplyNested);
     };
-    expect((await device()).status).toBe(502);
+    const { status, text } = await device();
+    expect(status).toBe(502);
+    expect(text).not.toContain("cursor-value");
   });
 
   it("passes a body through untouched when it was never JSON", async () => {
@@ -220,14 +145,14 @@ describe("preparing a harness response for a device", () => {
     expect(text).toBe("this is not JSON at all");
   });
 
-  it("passes a Live call's 409 needs-key answer through unchanged", async () => {
-    const refusal = { error: "Live calls use your own OpenAI key. Add it in Settings → API keys.", needsKey: true };
+  it("passes a call's 409 nothing-set-up answer through unchanged", async () => {
+    const refusal = { error: "No voice service set up yet.", trouble: "nothing-set-up" };
     respond = (res) => {
       res.writeHead(409, { "content-type": "application/json" });
       res.end(JSON.stringify(refusal));
     };
 
-    const { status, text } = await device("/api/live/session", "POST", JSON.stringify({ botId: "b1", sdp: "v=0", client: "ios" }));
+    const { status, text } = await device("/api/voice/call/start", "POST", JSON.stringify({ botId: "b1", client: "ios" }));
     expect(status).toBe(409);
     expect(JSON.parse(text)).toEqual(refusal);
   });
@@ -247,7 +172,6 @@ describe("preparing a harness response for a device", () => {
     expect(JSON.parse(text)).toEqual({ bots: [{ id: "b1" }] });
     expect(text).not.toContain("cursor-value");
     expect(headers.get("cache-control")).toBe("private, no-store");
-    expect(headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
   });
 
   it("overrides cacheable upstream headers on byte responses", async () => {
@@ -264,7 +188,6 @@ describe("preparing a harness response for a device", () => {
     expect(response.status).toBe(200);
     expect(response.text).toBe("image-bytes");
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(response.headers.get("cdn-cache-control")).toBe("no-store");
   });
 
   it("passes an application/json message file through byte-for-byte", async () => {

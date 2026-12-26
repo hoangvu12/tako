@@ -5,12 +5,11 @@ export const JOB_TOOL = "background_job";
 
 export async function callJobTool(args: Json, context: ToolCallContext): Promise<ToolCallResult> {
   const { ok, body } = await context.client.apiResponse("/api/internal/jobs", { method: "POST", body: JSON.stringify(args) });
-  return ok ? { text: String(body.text ?? "") } : { text: String(body.error ?? "The background job did not go through. Try again shortly."), isError: true };
+  return ok ? { text: String(body.text ?? ""), structured: body.data as Json | undefined, ...(body.requestId ? { waitsForPerson: true } : {}) } : { text: String(body.error ?? "The background job did not go through. Try again shortly."), isError: true };
 }
 
 export const JOB_TOOL_DEFINITION = {
   name: JOB_TOOL,
-  // Rides every turn: the start answer carries the rest (tako-notify, the Telegram fixes).
   description:
     "Your program that keeps running after this turn (a chat poller, a watcher); its tako-notify \"<text>\" wakes you. start: template telegram_watch (secret: Vault label of the bot token; optional chats, keywords) or command; secrets: ENV_NAME to Vault label. logs, stop: id.",
   inputSchema: {

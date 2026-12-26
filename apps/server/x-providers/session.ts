@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { at, isRow, postList, withReplies, X_MESSAGES, XResearchError, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
-import { findTimeline, timelinePosts, toProfile } from "./graphql.ts";
+import { findTimeline, postsOrChangedShape, timelinePosts, toProfile } from "./graphql.ts";
 import { XSkip, type PostInput, type SearchInput, type UserPostsInput, type XCall, type XProvider } from "./types.ts";
 
 export const X_ACCOUNT_FILE = "x-account.json";
@@ -98,7 +98,7 @@ export interface XSessionOptions {
 
 const GRAPHQL = /\/i\/api\/graphql\/[^/?]+\/([A-Za-z]+)(?:\?|$)/;
 const SIGNED_OUT = /^\/(?:login|i\/flow\/(?:login|signup)|i\/jf\/|logout)/;
-const CHALLENGE = /^\/(?:account\/access|i\/flow\/|account\/locked)|captcha|arkose/i;
+const CHALLENGE = /^\/(?:account\/access|account\/locked|i\/(?:flow\/|.*(?:captcha|arkose)))/i;
 /** X's error codes for a limited, locked or challenged account. */
 const LIMIT_CODES = new Set([88, 326, 64, 141, 239]);
 
@@ -129,9 +129,10 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
   };
 
   /** One read at a time per profile, each after its turn in the bucket. */
-  function paced<T>(target: XSessionTarget, work: () => Promise<T>): Promise<T> {
+  function paced<T>(target: XSessionTarget, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
     const previous = queues.get(target.key) ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(async () => {
+      if (signal?.aborted) throw new XSkip("busy");
       const record = store.get(target.key);
       if ((record.cooldownUntil ?? 0) > now()) throw new XSkip("cooling_down");
       const today = dayOf(now());
@@ -149,6 +150,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
         const wait = bucket.refillAt - now();
         if (wait > MAX_WAIT_MS) throw new XSkip("busy");
         await sleep(wait);
+        if (signal?.aborted) throw new XSkip("busy");
         bucket.refillAt += gap();
       }
       buckets.set(target.key, bucket);
@@ -169,8 +171,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
     }
     let path = "";
     try {
-      const parsed = new URL(page.url);
-      path = `${parsed.pathname}${parsed.search}`;
+      path = new URL(page.url).pathname;
     } catch {
       // about:blank, or a page that never loaded
     }
@@ -254,9 +255,9 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       const watch = `search:${input.sort}:${input.query.toLowerCase()}`;
       watchDue(where, watch, input.sinceId);
       const query = input.sinceId === undefined ? input.query : `${input.query} since_id:${input.sinceId}`;
-      const data = await paced(where, () => read(where, `${origin}/search?q=${encodeURIComponent(query)}&src=typed_query&f=${input.sort === "top" ? "top" : "live"}`, "SearchTimeline"));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/search?q=${encodeURIComponent(query)}&src=typed_query&f=${input.sort === "top" ? "top" : "live"}`, "SearchTimeline"));
+      const posts = postsOrChangedShape(findTimeline(data));
       watchRead(where, watch, input.sinceId);
-      const posts = timelinePosts(findTimeline(data));
       if (input.sort === "latest") posts.sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
       return postList(posts, { limit: input.limit, sinceId: input.sinceId, more: posts.length >= input.limit });
     },
@@ -265,9 +266,10 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       const watch = `user:${input.handle.toLowerCase()}:${input.includeReplies}`;
       watchDue(where, watch, input.sinceId);
       const op = input.includeReplies ? "UserTweetsAndReplies" : "UserTweets";
-      const data = await paced(where, () => read(where, `${origin}/${input.handle}${input.includeReplies ? "/with_replies" : ""}`, op));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/${input.handle}${input.includeReplies ? "/with_replies" : ""}`, op));
+      const listed = postsOrChangedShape(findTimeline(data), input.handle);
       watchRead(where, watch, input.sinceId);
-      const posts = timelinePosts(findTimeline(data), input.handle)
+      const posts = listed
         .filter((post) => input.includeReplies || post.isReply !== true)
         .sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
       const reached = input.sinceId !== undefined && posts.some((post) => BigInt(post.id) <= BigInt(input.sinceId!));
@@ -275,16 +277,16 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
     },
     async post(input: PostInput, call: XCall): Promise<XPostWithReplies> {
       const where = await target(call);
-      const data = await paced(where, () => read(where, `${origin}/${input.handle ?? "i"}/status/${input.id}`, "TweetDetail"));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/${input.handle ?? "i"}/status/${input.id}`, "TweetDetail"));
       const posts = timelinePosts(findTimeline(data));
       const post = posts.find((one) => one.id === input.id);
       if (!post) throw new XResearchError("not_found", X_MESSAGES.postNotFound);
       if (!input.replies) return { post };
-      return withReplies(post, posts.filter((one) => one.id !== input.id && BigInt(one.id) > BigInt(input.id)), true);
+      return withReplies(post, posts.filter((one) => one.id !== input.id && BigInt(one.id) > BigInt(input.id)));
     },
     async profile(handle: string, call: XCall): Promise<XProfile> {
       const where = await target(call);
-      const data = await paced(where, () => read(where, `${origin}/${handle}`, "UserByScreenName"));
+      const data = await paced(where, call.signal, () => read(where, `${origin}/${handle}`, "UserByScreenName"));
       const found = toProfile(at(data, "user", "result"));
       if (!found) throw new XResearchError("not_found", X_MESSAGES.accountNotFound(handle));
       return found;

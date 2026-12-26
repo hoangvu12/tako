@@ -5,9 +5,9 @@ import { tmpdir, platform, arch } from "node:os";
 import { join } from "node:path";
 import { monitorEventLoopDelay, performance } from "node:perf_hooks";
 import { setImmediate as yieldLoop, setTimeout as delay } from "node:timers/promises";
+import { percentileAbove } from "./bench-common.ts";
 
 const directory = mkdtempSync(join(tmpdir(), "tako-persistence-bench-"));
-const previousDataDir = process.env.TAKO_DATA_DIR;
 process.env.TAKO_DATA_DIR = directory;
 mkdirSync(join(directory, "events"));
 const db = await import("../apps/server/message-db.ts");
@@ -23,7 +23,7 @@ const bus = new EventBus((...args: Parameters<typeof appendFileSync>) => {
 const worker = process.argv.includes("--worker");
 const paced = process.argv.includes("--paced");
 const checkpointSeed = process.argv.includes("--checkpoint-seed");
-const percentile = (values: number[], p: number) => Number([...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * p))].toFixed(2));
+const rounded = (values: number[], p: number) => Number(percentileAbove(values, p).toFixed(2));
 try {
   const text = "Synthetic history for persistence measurement. ".repeat(24);
   const now = Date.now();
@@ -32,8 +32,6 @@ try {
     db.importThread(`thread-${thread}`, messages, "seed-999");
   }
   if (checkpointSeed) {
-    // Finish fixture construction I/O before timing. This is not a change to
-    // production checkpoint policy; retain uncheckpointed runs for comparison.
     const checkpoint = new DatabaseSync(join(directory, "messages.db"));
     try { checkpoint.exec("PRAGMA wal_checkpoint(TRUNCATE)"); }
     finally { checkpoint.close(); }
@@ -81,14 +79,12 @@ try {
     await delay(10);
     lag.disable();
     console.log(JSON.stringify({ concurrency, search, writes: writes.length, durationMs: Math.round(durationMs),
-      writeP95Ms: percentile(writes, .95), writeMaxMs: percentile(writes, 1), logBatchP95Ms: percentile(logs, .95), logBatchMaxMs: percentile(logs, 1), canonicalAppendMaxMs: Number(appendMaxMs.toFixed(2)), searchP95Ms: searches.length ? percentile(searches, .95) : null,
+      writeP95Ms: rounded(writes, 95), writeMaxMs: rounded(writes, 100), logBatchP95Ms: rounded(logs, 95), logBatchMaxMs: rounded(logs, 100), canonicalAppendMaxMs: Number(appendMaxMs.toFixed(2)), searchP95Ms: searches.length ? rounded(searches, 95) : null,
       eventLoopMaxMs: Number((lag.max / 1e6).toFixed(2)) }));
   }
 } finally {
   await bus.flush();
   await db.closeMessageSearch();
   db.closeMessageDb();
-  if (previousDataDir === undefined) delete process.env.TAKO_DATA_DIR;
-  else process.env.TAKO_DATA_DIR = previousDataDir;
   rmSync(directory, { recursive: true, force: true });
 }

@@ -263,7 +263,9 @@ const flexShare: Reader = (raw, path) => {
 const DATE_YEARS = { min: 1900, max: 2200 } as const;
 
 const isoDate: Reader = (raw) => {
-  if (typeof raw !== "string" || !ISO_DATE.test(raw) || Number.isNaN(Date.parse(`${raw}T00:00:00Z`))) return undefined;
+  if (typeof raw !== "string" || !ISO_DATE.test(raw)) return undefined;
+  const day = new Date(`${raw}T00:00:00Z`);
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== raw) return undefined;
   const year = Number(raw.slice(0, 4));
   return year >= DATE_YEARS.min && year <= DATE_YEARS.max ? raw : undefined;
 };
@@ -380,7 +382,7 @@ const chartData: Reader = (raw, path) => {
   return raw.map((row, index) => {
     if (!isRecord(row)) return fail(`${path}[${index}]`, "must be an object");
     const out: Record<string, string | number | null> = {};
-    for (const [key, value] of Object.entries(row).slice(0, 12)) {
+    for (const [key, value] of Object.entries(row)) {
       if (UNSAFE_KEYS.has(key)) continue;
       if (typeof value === "number" ? Number.isFinite(value) : typeof value === "string" || value === null) {
         // a chart library lays out what it is given: keep numbers within what every one of them can
@@ -503,6 +505,11 @@ function typeOf(raw: Record<string, unknown>): string {
   return typeof raw.type === "string" ? TYPE_ALIASES[raw.type] ?? raw.type : "";
 }
 
+function rowsWithDrawnColumns(chart: WidgetNode): Array<Record<string, unknown>> {
+  const drawn = new Set([chart.xAxis as { dataKey: string }, ...chart.series as Array<{ dataKey: string }>].map(({ dataKey }) => dataKey));
+  return (chart.data as Array<Record<string, unknown>>).map((row) => Object.fromEntries(Object.entries(row).filter(([key]) => drawn.has(key))));
+}
+
 function normalize(input: unknown, path: string, depth: number, slot: "root" | "any" | "items" | "rows" | "cells", context: Context): WidgetNode {
   if (!isRecord(input)) return fail(path, "must be an object with a type");
   let raw = input;
@@ -532,6 +539,7 @@ function normalize(input: unknown, path: string, depth: number, slot: "root" | "
     const value = read(source[key], `${path}.${key}`);
     if (value !== undefined) node[key] = value;
   }
+  if (type === "Chart") node.data = rowsWithDrawnColumns(node);
   if (type === "Button") node.style = buttonStyle(raw);
   if (type === "Icon") node.name ??= "dot";
   if (type === "Progress") {
@@ -730,11 +738,6 @@ function collectActions(root: WidgetRoot, strict: boolean): WidgetActionEntry[] 
 /** Every pressable thing in a canonical widget, in document order. */
 export function widgetActions(root: WidgetRoot): WidgetActionEntry[] {
   return collectActions(root, false);
-}
-
-/** The action a recorded label stands for, for the model's reading of a press. */
-export function widgetActionByLabel(root: WidgetRoot, label: string): WidgetActionEntry | undefined {
-  return widgetActions(root).find((entry) => !entry.client && entry.label === label);
 }
 
 /** Where a press collects its values: the nearest Form around the pressed

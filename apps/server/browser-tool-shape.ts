@@ -1,6 +1,7 @@
 // agent-browser 0.45.1's core profile advertises 36 tools, some with launch and session parameters a model must not set, and
 // every result arrives twice (text plus a 3-5x larger structuredContent that Codex keeps in history).
 import { withDialogTool } from "./browser-relayed-tools.ts";
+import { clip } from "./host/text-clip.ts";
 import { trimResultText } from "./mcp-trim.ts";
 import { recordsText } from "./records-block.ts";
 
@@ -117,6 +118,7 @@ export function parsePageState(result: unknown): PageState | null {
 
 const CHANGE_LINES = 20;
 const CHANGE_CHARS = 1_500;
+const CHANGE_LINE_CHARS = 500;
 
 function visibleLines(text: string): string[] {
   return text.split("\n").map((line) => line.trim()).filter(Boolean);
@@ -135,7 +137,8 @@ function linesOnlyIn(next: string[], previous: string[]): string[] {
 function listLines(lines: string[]): string {
   const shown: string[] = [];
   let chars = 0;
-  for (const line of lines) {
+  for (const whole of lines) {
+    const line = clip(whole, CHANGE_LINE_CHARS);
     if (shown.length === CHANGE_LINES || chars + line.length > CHANGE_CHARS) break;
     shown.push(JSON.stringify(line));
     chars += line.length;
@@ -144,13 +147,14 @@ function listLines(lines: string[]): string {
 }
 
 const SENSITIVE_PARAM = /token|code|key|secret|pass|pwd|auth|session|sig|otp|state|nonce|credential|ticket|email/iu;
+const HOST_AND_PORT = /^(?:localhost|[\w-]+(?:\.[\w-]+)+):\d{1,5}(?:[/?#]|$)/iu;
 /** A hash route names a page; any other fragment may carry a token, as OAuth's `#access_token=…` does. */
 const HASH_ROUTE = /^#!?\/[\w\-./~%]*$/u;
 
 /** Origin, path and query with sensitive values (and any email) replaced by `…`; no credentials, no fragment beyond a hash route. */
 export function sanitizeUrl(href: string): string {
   let url: URL;
-  try { url = new URL(href); } catch {
+  try { url = new URL(HOST_AND_PORT.test(href) ? `https://${href}` : href); } catch {
     try { url = new URL(`https://${href}`); } catch { return ""; }
     if (!url.hostname.includes(".")) return "";
   }
@@ -177,7 +181,7 @@ export function describePageChange(before: PageState, after: PageState): string 
   ].filter(Boolean).join(" ") + title;
 }
 
-export function shapeBrowserToolResult(result: unknown, options: { toolName?: string; budget?: number; save?: (text: string) => string } = {}): unknown {
+export function shapeBrowserToolResult(result: unknown, options: { budget?: number; save?: (text: string) => string } = {}): unknown {
   if (!isRecord(result) || !Array.isArray(result.content)) return result;
   const budget = options.budget ?? DEFAULT_BROWSER_RESULT_BUDGET;
   let textParts = 0;
@@ -186,7 +190,7 @@ export function shapeBrowserToolResult(result: unknown, options: { toolName?: st
     textParts++;
     const whole = withDialogTool(withoutLifecycle(part.text));
     if (options.save) return { ...part, text: options.save(asPageRecords(part, whole)) };
-    const outcome = trimResultText({ text: whole, budget, toolName: options.toolName });
+    const outcome = trimResultText({ text: whole, budget });
     const text = asPageRecords(part, outcome.text);
     return { ...part, text: outcome.trimmed ? text + BROWSER_NARROWING_HINT : text };
   });

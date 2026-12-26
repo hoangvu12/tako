@@ -1,4 +1,3 @@
-// The job runtime's public types: one record for every hand-off between bots, one lifecycle, one wake lane.
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import type { StoppedBy } from "../../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../../packages/shared/wire.ts";
@@ -169,9 +168,9 @@ export interface Assignment {
   deliveredAt?: number;
   redoOf?: string;
   folder?: JobFolder;
-  /** While parked: the exact question for the person. */
   /** Its reply only acknowledged: its requester takes no turn for it (status-reply.ts). */
   statusOnly?: boolean;
+  /** While parked: the exact question for the person. */
   question?: string;
   decide?: true;
   answer?: string;
@@ -303,6 +302,7 @@ export interface EndResult {
   continue?: { note: string; handoffPath?: string };
   /** The host's stall watchdog stopped the turn. */
   stalled?: boolean;
+  hostError?: boolean;
 }
 
 export interface Owner {
@@ -311,8 +311,6 @@ export interface Owner {
   runId?: string;
 }
 
-/** Display names the envelope needs. The host owns names; the runtime
- * owns ids. */
 export interface EnvelopeNames {
   requester: string;
   assignee: string;

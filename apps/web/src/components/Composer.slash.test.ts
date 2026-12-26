@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The / menu in the real composer: skills can be picked anywhere in a message, built-in commands only at its start.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -22,7 +21,6 @@ vi.mock("@/lib/use-slash-skills", () => ({
   useSlashSkills: (_botId: string | undefined, _threadId: string, active: boolean) =>
     active ? [{ name: "standup", description: "Writes the weekly standup note." }] : [],
 }));
-vi.mock("./CallView", () => ({ CallButton: () => null }));
 
 import { Composer } from "./Composer";
 

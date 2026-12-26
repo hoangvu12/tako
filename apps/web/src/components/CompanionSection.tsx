@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import {
   PhoneSetupFlowView,
@@ -13,7 +13,7 @@ import { PHONE_ADVANCED_PAGE } from "./settings-page-ids";
 import { SlidersHorizontal } from "../icons";
 
 export interface TailscalePairingStatus {
-  kind: "unchecked" | "unavailable" | "magicdns" | "ready" | "error";
+  ready: boolean;
   title: string;
 }
 
@@ -22,33 +22,18 @@ export function deriveTailscalePairingStatus(
   routeAvailable: boolean,
 ): TailscalePairingStatus {
   if (state.error) {
-    return {
-      kind: "error",
-      title: t("remote.status.attention"),
-    };
+    return { ready: false, title: t("remote.status.attention") };
   }
   if (routeAvailable && state.tailnetName) {
-    return {
-      kind: "ready",
-      title: t("remote.tailscale.ready", { name: state.tailnetName }),
-    };
+    return { ready: true, title: t("remote.tailscale.ready", { name: state.tailnetName }) };
   }
   if (state.tailscale) {
-    return {
-      kind: "magicdns",
-      title: t("remote.tailscale.magicDns"),
-    };
+    return { ready: false, title: t("remote.tailscale.magicDns") };
   }
   if (state.enabled) {
-    return {
-      kind: "unavailable",
-      title: t("remote.tailscale.notConnected"),
-    };
+    return { ready: false, title: t("remote.tailscale.notConnected") };
   }
-  return {
-    kind: "unchecked",
-    title: t("remote.tailscale.already"),
-  };
+  return { ready: false, title: t("remote.tailscale.already") };
 }
 
 export function CompanionSection() {
@@ -57,6 +42,13 @@ export function CompanionSection() {
   const pairingFlow = useRef<HTMLDivElement>(null);
   const sub = useSubPage();
   const advancedPage = sub.at === PHONE_ADVANCED_PAGE;
+  const [pairPresses, setPairPresses] = useState(0);
+  const pair = (start: () => void) => { start(); setPairPresses((count) => count + 1); };
+  useEffect(() => {
+    if (!advancedPage || !(c.localFallback || c.tailscaleFallback)) return;
+    pairingFlow.current?.scrollIntoView({ block: "start" });
+    pairingFlow.current?.focus({ preventScroll: true });
+  }, [advancedPage, c.localFallback, c.tailscaleFallback, pairPresses]);
   const phones = (
     <div hidden={advancedPage} className={advancedPage ? undefined : "contents"}><MobilePairingCard thisComputer={c} /></div>
   );
@@ -83,16 +75,17 @@ export function CompanionSection() {
   ].filter((route): route is { label: string; value: string } => Boolean(route));
   const problem = c.error ?? state.error;
 
-  // the connection's own page: Pair over Tailscale or Wi-Fi draws the pairing flow here, above the rows, and goes to it
+  const pairing = (
+    <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
+      <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
+    </div>
+  );
+
   if (advancedPage) {
     return (
       <>
         {phones}
-        {(c.localFallback || c.tailscaleFallback) && (
-          <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
-            <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
-          </div>
-        )}
+        {(c.localFallback || c.tailscaleFallback) && pairing}
         <SettingsRows>
           <SettingRow title={t("remote.title")}>
             <Switch
@@ -103,17 +96,11 @@ export function CompanionSection() {
             />
           </SettingRow>
           <SettingRow title={t("settings.w6.phone.tailscale")} subtitle={<span aria-live="polite">{tailscaleStatus.title}</span>}>
-            {tailscaleStatus.kind === "ready" ? (
+            {tailscaleStatus.ready ? (
               <button
                 type="button"
                 disabled={c.busy}
-                onClick={() => {
-                  c.useTailscale();
-                  window.requestAnimationFrame(() => {
-                    pairingFlow.current?.scrollIntoView({ block: "start" });
-                    pairingFlow.current?.focus({ preventScroll: true });
-                  });
-                }}
+                onClick={() => pair(c.useTailscale)}
                 className="ui-button"
               >
                 {t("settings.w6.phone.pair")}
@@ -130,7 +117,7 @@ export function CompanionSection() {
             )}
           </SettingRow>
           <SettingRow title={t("settings.w6.phone.wifi")}>
-            <button type="button" disabled={c.busy} onClick={c.useLocal} className="ui-button">{t("settings.w6.phone.pair")}</button>
+            <button type="button" disabled={c.busy} onClick={() => pair(c.useLocal)} className="ui-button">{t("settings.w6.phone.pair")}</button>
           </SettingRow>
           {localRoutes.map((route) => <ConnectionDetail key={`${route.label}:${route.value}`} {...route} />)}
           {problem && <NoteRow tone="danger">{problem}</NoteRow>}
@@ -142,11 +129,7 @@ export function CompanionSection() {
   return (
     <>
       {phones}
-      {c.phase !== "intro" && (
-        <div ref={pairingFlow} tabIndex={-1} data-phone-pairing="computer" className="scroll-mt-4 rounded-[14px] focus:outline-none">
-          <SettingsRows><PhoneSetupFlowView controller={c} /></SettingsRows>
-        </div>
-      )}
+      {c.phase !== "intro" && pairing}
 
       {c.phase === "intro" && c.error && <p role="alert" className="m-0 px-3.5 max-sm:px-4 text-[13px] leading-[18px] text-danger">{c.error}</p>}
       {advancedRow}

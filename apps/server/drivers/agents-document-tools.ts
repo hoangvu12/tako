@@ -1,4 +1,3 @@
-// The agents catalog's document tools and the internal route behind them (apps/server/routes/bot-documents.ts).
 import { DOCUMENT_TITLE_MAX } from "../../../packages/shared/documents.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
@@ -15,7 +14,7 @@ export async function callDocumentTool(name: string, args: Json, context: ToolCa
     method: "POST",
     body: JSON.stringify({ ...args, action: ACTIONS[name] }),
   });
-  return ok ? { text: String(body.text ?? "Done.") } : { text: String(body.error ?? "The document could not be saved. Try again shortly."), isError: true };
+  return ok ? { text: String(body.text ?? "Done."), structured: body.data as Json | undefined } : { text: String(body.error ?? "The document could not be saved. Try again shortly."), isError: true };
 }
 
 const DOCUMENT_ID = { type: "string", pattern: "^d_[0-9a-f]{12}$" };

@@ -72,10 +72,6 @@ describe("conversational replies", () => {
     const bubbles = [...document.querySelectorAll<HTMLElement>("[data-reply-segment]")];
     expect(bubbles).toHaveLength(3);
     expect(bubbles.every((el) => !el.classList.contains("reply-bubble-in"))).toBe(true);
-    for (const el of bubbles) expect([...el.classList]).toEqual(expect.arrayContaining(["chat-bubble-bot", "rounded-[18px]", "px-3", "text-[15px]", "leading-5", "min-w-9"]));
-    // grok's tail: only the group's last bubble tightens its bottom corner on the bot's side
-    expect(bubbles.map((el) => el.classList.contains("rounded-es-[6px]"))).toEqual([false, false, true]);
-    expect(document.querySelector("[data-conversational-reply]")!.classList).toContain("gap-1");
   });
 
   it("lets a reply that arrives while the chat is open rise as one row, with no bubble-by-bubble stagger", async () => {
@@ -88,7 +84,6 @@ describe("conversational replies", () => {
     await draw(profile({ replyStyle: "conversational", messages: fresh, activeLeafId: "m3" }));
     const bubbles = [...document.querySelectorAll<HTMLElement>("[data-reply-segment]")];
     expect(bubbles.map((el) => el.classList.contains("reply-bubble-in"))).toEqual([false, false, false]);
-    expect(bubbles.map((el) => el.style.animationDelay)).toEqual(["", "", ""]);
     expect(document.querySelector("[data-arrival]")).not.toBeNull();
   });
 
@@ -107,13 +102,5 @@ describe("conversational replies", () => {
     flushSync(() => more.click());
     const items = [...document.querySelectorAll('[role="menu"][aria-label="Message actions"] [role="menuitem"]')].map((item) => item.textContent);
     expect(items[0]).toBe("Copy message");
-    expect(items).not.toContain("reply");
-  });
-
-  it("puts a formatted reply in the bot's bubble", async () => {
-    const bubbleOf = () => document.querySelector("[data-mid='m2'] [data-chat-bubble]")!;
-    await draw(profile({}));
-    expect(bubbleOf().getAttribute("data-chat-bubble")).toBe("simple");
-    expect([...bubbleOf().classList]).toEqual(expect.arrayContaining(["chat-bubble-bot", "rounded-[18px]"]));
   });
 });

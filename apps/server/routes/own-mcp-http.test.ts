@@ -19,7 +19,6 @@ const routes = createOwnMcpHttpRoutes((token, kind) => {
   return minted?.kind === kind ? { botId: minted.botId, threadId: minted.threadId } : null;
 });
 
-/** This server's own internal endpoints, as the stdio proxies reach them: the turn's capability is checked there. */
 const internalCalls: Array<{ path: string; authorization?: string; body?: unknown }> = [];
 let server: Server;
 let base: string;
@@ -75,7 +74,7 @@ describe("Tako's own MCP servers over HTTP", () => {
     expect((await post("browser", { jsonrpc: "2.0", id: 1, method: "tools/list" }, {})).status).toBe(401);
     expect((await post("browser", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer stolen" })).status).toBe(401);
     expect((await post("agents", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer turn-capability" })).status).toBe(401);
-    expect((await post("data", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer agents-capability" })).status).toBe(401);
+    expect((await post("email", { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer agents-capability" })).status).toBe(401);
     expect((await post(SESSION_MCP_SERVER, { jsonrpc: "2.0", id: 1, method: "tools/list" }, { authorization: "Bearer agents-capability" })).status).toBe(401);
     expect(internalCalls).toEqual([]);
     expect((await fetch(`${base}${OWN_MCP_HTTP_PATH}browser`, { headers: { authorization: "Bearer turn-capability" } })).status).toBe(405);

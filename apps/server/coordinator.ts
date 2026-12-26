@@ -2,11 +2,9 @@ import { RuntimeCoordinator } from "./runtime-coordinator.ts";
 import type { StoppedBy } from "../../packages/shared/bot-work.ts";
 import type { PassedOnMessage } from "../../packages/shared/wire.ts";
 import type { WorkOrigin } from "./peer-provenance.ts";
-import type { LegacyThreadResolver } from "./runtime/import-legacy.ts";
 import type { OutputSchema } from "./runtime/output.ts";
 import type { Assignment, AwayState, Change, EnvelopeNames, Helper, JobFile, JobFolder, Level, Limits, Mode, Origin, Outcome, Owner, Reply, Requester, StatusView, TurnEvidence } from "./runtime/types.ts";
 
-export type { LegacyThreadResolver };
 
 export type HandoffStatus = "source" | "queued" | "running" | "waiting" | "resume" | "completed" | "failed" | "cancelled";
 
@@ -71,8 +69,6 @@ export interface HostTurnResult {
   evidence?: TurnEvidence;
   cap?: { note: string; handoffPath?: string };
   cards?: { question: string; ids: string[] };
-  /** The host's stall watchdog stopped the turn before it had an
-   * outcome: it failed as `stalled`, not as a provider error. */
   stalled?: boolean;
   hostError?: boolean;
 }
@@ -127,7 +123,6 @@ export interface CoordinatorHost {
   /** Recheck addresses and route permission immediately before every dispatch. */
   validate(node: HandoffView, parent?: HandoffView): string | undefined;
   busy(node: HandoffView): boolean;
-  /** Why a busy node waits, in words for the record. */
   holdReason?(node: HandoffView): string;
   /** For a root this is the person's own conversation continuing: person-visible, never internal. */
   run(node: HandoffView, resumed: boolean, signal: AbortSignal, composed: ComposedTurn): Promise<HostTurnResult>;
@@ -167,6 +162,7 @@ export interface Coordinator {
     options?: HandoffOptions): HandoffView;
   admit(target: ConversationAddress, job: JobFromAway): HandoffView;
   change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean;
+  changeNotRead(id: string, changeId: string): void;
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string;
   hasChange(id: string, changeId: string): boolean;
   worksIn(id: string, cwd: string): void;
@@ -184,7 +180,6 @@ export interface Coordinator {
   /** Undelivered inbox items for a polling requester, marked delivered. */
   poll(owner: Owner): { items: StatusView["inbox"]; assignments: HandoffView[] };
   deliveredInTurn(ids: readonly string[]): void;
-  /** Non-terminal work the conversation in this thread is waiting on. */
   outstandingFor(threadId: string): HandoffView[];
   beginTurn(req: BeginTurnRequest): HandoffView;
   endTurn(id: string, result: HostTurnResult): void;
@@ -212,11 +207,8 @@ export interface Coordinator {
   /** The next start goes on with this thread's turn, so a shutdown's "cut" line would be false. */
   continuesAfterRestart(threadId: string): boolean;
   tick(): void;
-  /** How soon the next tick() matters (Runtime.pace). */
   pace(): "busy" | "parked" | "idle";
   close(): void;
-  /** What the turn this thread is running waits for, for the record. */
-  held(threadId: string, why: string): void;
   awaitingAnswer(threadId: string): boolean;
 }
 
@@ -226,7 +218,6 @@ export interface CoordinatorOptions {
   now?: () => number;
   runtimeLimits?: Partial<Limits>;
   log?: (line: string) => void;
-  legacyThreads?: LegacyThreadResolver;
   /** After every write to the assignment store, so a host that ticks only when work is due can tick again. */
   wrote?: () => void;
 }

@@ -18,15 +18,15 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     assert.equal(event.sender, window.webContents);
     assert.equal(botId, bot.id);
     assert.equal(mode, "full");
-    assert.deepEqual(options, allThreads ? { allThreads: true, acknowledgeLocalAuto: false }
-      : { threadId: old.threadId, threadOnly: true, acknowledgeLocalAuto: false });
+    assert.deepEqual(options, allThreads ? { allThreads: true }
+      : { threadId: old.threadId, threadOnly: true });
     calls++;
     return grant(botId, mode, options);
   });
   const evaluate = js => window.webContents.executeJavaScript(js).catch(error => { throw new Error(`${error.message}: ${js}`); });
   const text = () => evaluate("document.body.innerText");
-  const selectFull = async () => {
-    await evaluate("document.querySelector('[data-tour=composer] button[aria-haspopup=menu][aria-label*=\" for \"]').click(); true");
+  const selectFull = async (menu) => {
+    await evaluate(`document.querySelector('${menu}').click(); true`);
     await until(() => evaluate("[...document.querySelectorAll('[role=menuitemradio]')].some(b => b.textContent.trim().startsWith('Just do it'))"));
     await evaluate("[...document.querySelectorAll('[role=menuitemradio]')].find(b => b.textContent.trim().startsWith('Just do it')).click(); true");
   };
@@ -41,8 +41,7 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     await until(async () => await evaluate("innerWidth") === 390);
     writeFileSync(join(evidence, "narrow.png"), (await window.webContents.capturePage()).toPNG());
     await until(() => evaluate("document.documentElement.scrollWidth <= innerWidth"));
-    // Full applies the moment it is picked: no confirmation dialog.
-    await selectFull();
+    await selectFull('[data-tour=composer] button[aria-haspopup=menu][aria-label*=" for "]');
     await until(async () => await readMode() === "full");
     assert.equal(await evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), false);
     await until(() => evaluate("document.querySelector('[data-tour=composer] button[aria-haspopup=menu][aria-label*=\" for \"]').getAttribute('aria-label').includes('Just do it')"));
@@ -58,16 +57,13 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     allThreads = true;
     await window.loadURL(`${preview.previewUrl}?bot=${bot.id}&permissions=1`);
     await until(() => evaluate("Boolean(document.querySelector('button[aria-haspopup=menu]'))"));
-    // In bot settings Full applies at once to the bot and every thread.
-    await evaluate("document.querySelector('button[aria-haspopup=menu]').click(); true");
-    await until(() => evaluate("[...document.querySelectorAll('[role=menuitemradio]')].some(b => b.textContent.trim().startsWith('Just do it'))"));
-    await evaluate("[...document.querySelectorAll('[role=menuitemradio]')].find(b => b.textContent.trim().startsWith('Just do it')).click(); true");
+    await selectFull("button[aria-haspopup=menu]");
     await until(async () => (await api("/api/bots?messages=0")).body.bots.find(candidate => candidate.id === bot.id).tasks.every(task => task.approvalMode === "full"));
     assert.equal(await evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), false);
     await until(async () => (await text()).includes("Just do it in every chat"));
     assert.equal(calls, 2);
     writeFileSync(join(evidence, "all-threads.png"), (await window.webContents.capturePage()).toPNG());
-    console.log(JSON.stringify({ ui: true, threadFullAtOnce: true, allThreadsFullAtOnce: true, noConfirmation: true, sentAfterGrant: true, narrowLayout: true, safetyGuidance: true, evidence }));
+    console.log(evidence);
   } catch (error) {
     console.error("Approval fixture UI:", await text());
     throw error;

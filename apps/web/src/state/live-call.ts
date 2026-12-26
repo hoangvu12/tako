@@ -1,8 +1,5 @@
-// The live call line as the server reports it (GET /api/live/call and the stream's frames), and the order of the app's
-// lookups of it (both re-exported by store.tsx).
 import type { LiveCallState } from "../../../../packages/shared/wire";
 
-/** A missing `call` key is malformed, never "the line is free". */
 export function liveCallFromFrame(frame: unknown): { call: LiveCallState | null } | null {
   if (!frame || typeof frame !== "object" || !Object.prototype.hasOwnProperty.call(frame, "call")) return null;
   const call: unknown = Reflect.get(frame, "call");

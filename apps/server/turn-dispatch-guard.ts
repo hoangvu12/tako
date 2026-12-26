@@ -4,13 +4,10 @@ export function isTurnAdmissionBlocked(error: unknown): boolean {
     (error.code === "thread_busy" || error.code === "thread_limit");
 }
 
-/** A mint for a turn whose grants were revoked. A Stop or handoff abort revokes them before setup's next mint, so with
- * the turn's claim gone this is that stop, not a failed reply; with the claim still held it stays a failure. */
 export class InactiveTurnError extends Error {
   constructor() { super("cannot mint an integration capability for an inactive turn"); }
 }
 
-/** An adapter may publish its process only after sendTurn resolves, so a Stop during that await can be a no-op: re-check and interrupt again. */
 export async function guardTurnDispatch<T>(
   started: Promise<T>,
   cancelled: () => boolean,
@@ -22,7 +19,6 @@ export async function guardTurnDispatch<T>(
   return { value, cancelled: true };
 }
 
-/** Turns cancelled during async startup: their late events must not settle a newer turn on the same thread. */
 export class RetiredTurnRegistry {
   readonly #turnIds = new Set<string>();
   readonly #limit: number;
@@ -71,7 +67,6 @@ export class ProviderTurnGenerationRegistry<Outcome = never> {
     if (owner && owner.threadId !== threadId) return null;
     this.#completed.retire(turnId);
     if (!owner) {
-      // Never attribute an unbound event to the thread's current generation.
       if (outcome !== undefined) {
         this.#earlyCompletions.set(turnId, { threadId, outcome });
         while (this.#earlyCompletions.size > this.#limit) {
@@ -109,7 +104,6 @@ export class ProviderTurnGenerationRegistry<Outcome = never> {
   }
 }
 
-/** Gates a thread between a winning Stop and the async provider turn id; reference-counted, and each owner expires so a hung adapter cannot hold it. */
 export class PendingTurnCancellations {
   readonly #ownersByThread = new Map<
     string,
@@ -119,7 +113,7 @@ export class PendingTurnCancellations {
   readonly #ttlMs: number;
 
   constructor(ttlMs = 30_000) {
-    this.#ttlMs = Math.max(1, Math.floor(ttlMs));
+    this.#ttlMs = ttlMs;
   }
 
   mark(threadId: string, ownerId: string): void {
@@ -127,7 +121,6 @@ export class PendingTurnCancellations {
     const previous = owners.get(ownerId);
     if (previous) clearTimeout(previous);
     const expiry = setTimeout(() => {
-      // A clear + re-mark may have installed a newer timer: a stale callback must not clear it.
       if (this.#ownersByThread.get(threadId)?.get(ownerId) !== expiry) return;
       this.clear(threadId, ownerId);
     }, this.#ttlMs);
@@ -148,18 +141,12 @@ export class PendingTurnCancellations {
     for (const resolve of waiters ?? []) resolve();
   }
 
-  /** Re-check after every wake: a cancellation can be renewed in the same microtask turn that clears an older owner. */
   async waitForClear(threadId: string): Promise<void> {
     while (this.has(threadId)) {
       await new Promise<void>((resolve) => {
         const waiters = this.#clearWaitersByThread.get(threadId) ?? new Set<() => void>();
         waiters.add(resolve);
         this.#clearWaitersByThread.set(threadId, waiters);
-        if (!this.has(threadId)) {
-          waiters.delete(resolve);
-          if (waiters.size === 0) this.#clearWaitersByThread.delete(threadId);
-          resolve();
-        }
       });
     }
   }

@@ -1,6 +1,6 @@
 // Grok Build: the official `grok` CLI over ACP stdio (`grok … agent stdio`) on the grok.com
 // subscription login (~/.grok/auth.json), not the xAI API key. Verified against grok 1.0.0.
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parse as parseYaml } from "yaml";
@@ -26,7 +26,6 @@ export const STATIC_GROK_MODELS: ModelCatalog = {
 
 const SLUG = /^[a-z0-9][a-z0-9._-]*$/i;
 
-/** `$GROK_HOME`, else `~/.grok`: Grok's sign-in, config and catalog. */
 export function grokHome(env: Record<string, string | undefined> = process.env): string {
   return env.GROK_HOME || harnessHome("grok", env);
 }
@@ -76,7 +75,6 @@ export function grokSignedIn(env: Record<string, string | undefined>): boolean {
   }
 }
 
-/** A turn grok refused for want of a login: signed out until auth.json changes. */
 export function grokTurnRefusedLogin(env: Record<string, string | undefined>): void {
   const path = grokAuthFile(env);
   const stamp = authFileStamp(path);
@@ -211,11 +209,10 @@ function suggestGrokSlug(host: string, model: string, taken: Set<string>): strin
   return slug;
 }
 
-function quoteToml(value: string): string {
+export function quoteToml(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-/** Write a [model.slug] block so `grok -m` can reach the injected host. */
 export function ensureGrokInjectSlug(
   modelId: string,
   env: Record<string, string | undefined> = process.env,
@@ -279,7 +276,9 @@ export function ensureGrokInjectSlug(
     "",
   ].join("\n");
   const next = text && !text.endsWith("\n") ? `${text}\n\n${block}` : `${text}${text ? "\n" : ""}${block}`;
-  writeFileSync(path, next);
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  writeFileSync(path, next, { mode: 0o600 });
+  chmodSync(path, 0o600);
   return slug;
 }
 
@@ -514,7 +513,7 @@ const support: AcpSupport = {
       const available = new Set([
         ...(turn.integrations?.agents ? ["agents"] : []), ...(turn.integrations?.apps ? ["apps"] : []),
         ...(turn.integrations?.browser ? ["browser"] : []), ...(turn.integrations?.localComputer ? ["computer"] : []),
-        ...(turn.integrations?.data ? ["data"] : []), ...(turn.integrations?.email ? ["email"] : []),
+        ...(turn.integrations?.email ? ["email"] : []),
         ...Object.keys(turn.integrations?.custom ?? {}),
       ].filter((name) => canUseMcpServer(turn.toolScope, name)));
       const deadline = Date.now() + 10_000;
@@ -579,9 +578,6 @@ const support: AcpSupport = {
   noteSignedOut: (env) => grokTurnRefusedLogin(env),
   noteSignedIn: (env) => grokSignInFinished(env),
   classifyError: classifyGrokError,
-
-  // `--append-system-prompt`/`--rules` do not reach the agent-stdio system prompt (1.0.0).
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const GrokAgentDriver = createAcpDriver(support);

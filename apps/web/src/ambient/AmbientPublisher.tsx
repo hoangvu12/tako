@@ -1,11 +1,7 @@
-// Mounted once in the app: while the island or the dock is on, it sums up the bots for them (from the store and the
-// live stream this page already reads, never a request of its own) and carries out what they ask. It also keeps main's
-// view of the working bots for ⌘Q (DesktopBots).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore, type AppState } from "@/state/store";
 import { onAnyTurnLive, turnLive } from "@/state/turn-status";
 import { activeLocale } from "@/lib/i18n";
-import { useWelcomingBot } from "@/lib/default-bot";
 import { openCreateBot } from "@/lib/create-bot-request";
 import { pendingApprovals } from "@/components/PendingApproval";
 import { sidebarPreviewMessages } from "@/components/sidebar-preview";
@@ -19,7 +15,6 @@ import { useAmbientAwayValue } from "./away";
 import { sendPointed } from "./send-pointed";
 import type { AmbientAct, AmbientViewing } from "./types";
 
-/** Summaries go out at most this often: a streaming reply changes a bot's status line many times a second. */
 export const PUBLISH_MS = 250;
 
 type Dispatch = ReturnType<typeof useStore>["dispatch"];
@@ -58,16 +53,11 @@ export function AmbientPublisher() {
   const away = useAmbientAwayValue();
   const awayNow = useRef(away);
   awayNow.current = away;
-  const welcoming = useWelcomingBot();
-  const welcomingNow = useRef(welcoming);
-  welcomingNow.current = welcoming;
   const latest = useRef(state);
   latest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sent = useRef("");
-  // what the person watched in this window: those bots stay quiet on the surfaces (summary.ts Watch)
   const watched = useRef(new Map<string, string>());
-  // the chat a surface is showing: that bot's summary carries a long stretch of it, loaded further back on request
   const viewing = useRef<AmbientViewing | null>(null);
 
   useEffect(() => {
@@ -87,7 +77,7 @@ export function AmbientPublisher() {
       const focused = document.hasFocus() && document.visibilityState === "visible";
       const snapshot = awayNow.current
         ? { bots: [], labels: {}, lang: activeLocale(), away: true as const }
-        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current, welcomingNow.current);
+        : ambientSnapshot(bots, instances, turnLive, activeLocale(), { selectedId, focused, watched: watched.current }, viewing.current);
       const key = JSON.stringify(snapshot);
       if (key === sent.current) return;
       sent.current = key;
@@ -95,19 +85,17 @@ export function AmbientPublisher() {
     }, PUBLISH_MS);
   }, [bridge]);
 
-  // nothing until the app has loaded its bots: an empty list at start-up would show an empty dock
   useEffect(() => {
     if (!wanted) { sent.current = ""; return; }
     if (!state.hydrated) return;
     schedule();
-  }, [wanted, away, welcoming, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
+  }, [wanted, away, state.hydrated, state.bots, state.instances, state.selectedId, schedule]);
   useEffect(() => (wanted ? onAnyTurnLive(schedule) : undefined), [wanted, schedule]);
   useEffect(() => (wanted ? onAnyLiveReply(() => { if (viewing.current) schedule(); }) : undefined), [wanted, schedule]);
   const asked = useRef("");
   useEffect(() => bridge?.onViewing?.((next) => {
     viewing.current = next && typeof next.botId === "string" ? { botId: next.botId, limit: Math.max(1, Math.min(VIEWED_MAX, Math.floor(next.limit) || 0)), ...(next.written === true ? { written: true } : {}) } : null;
     const bot = viewing.current && latest.current.bots.find((entry) => entry.id === viewing.current!.botId);
-    // more than the page holds: the next older page, once per stretch asked for
     const key = bot ? `${bot.threadId}:${viewing.current!.limit}` : "";
     if (bot && bot.hasMore && viewing.current!.limit > sidebarPreviewMessages(bot).length && asked.current !== key) {
       asked.current = key;

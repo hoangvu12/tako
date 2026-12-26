@@ -7,7 +7,7 @@ import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 const fixture = vi.hoisted(() => {
   vi.stubGlobal("window", {});
   return {
-    menus: [] as { ariaLabel: string; items: SidebarMenuItem[]; placement?: string; openOnHover?: boolean; trigger: string }[],
+    menus: [] as { ariaLabel: string; items: SidebarMenuItem[]; }[],
     dispatch: vi.fn(),
     find: vi.fn(),
     instances: [] as InstanceInfo[],
@@ -23,14 +23,14 @@ vi.mock("@/lib/chat-find", async (importOriginal) => ({
 }));
 vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   ...await importOriginal<typeof import("./SidebarPopoverMenu")>(),
-  SidebarPopoverMenu: (props: { ariaLabel: string; items: SidebarMenuItem[]; placement?: string; openOnHover?: boolean; renderTrigger: (state: { open: boolean }) => React.ReactNode }) => {
+  SidebarPopoverMenu: (props: { ariaLabel: string; items: SidebarMenuItem[]; renderTrigger: (state: { open: boolean }) => React.ReactNode }) => {
     const trigger = props.renderTrigger({ open: false });
-    fixture.menus.push({ ...props, trigger: renderToStaticMarkup(createElement("div", null, trigger)) });
+    fixture.menus.push(props);
     return trigger;
   },
 }));
 
-const { ChatMoreMenu, ChatShareMenu } = await import("./ChatMoreMenu");
+const { ChatMoreMenu } = await import("./ChatMoreMenu");
 afterAll(() => vi.unstubAllGlobals());
 
 const task = (threadId: string, title: string, at: number, extra: Partial<Task> = {}): Task => ({
@@ -62,27 +62,12 @@ beforeEach(() => {
 });
 
 describe("ChatMoreMenu, the round ⋯ for the bot panel", () => {
-  it("is a round 32px button labelled More, on the raised surface", () => {
-    const menu = menuOf(createElement(ChatMoreMenu, { bot }));
-    expect(menu.ariaLabel).toBe("More");
-    expect(menu.placement).toBeUndefined();
-    expect(menu.trigger).toContain('data-testid="chat-more"');
-    expect(menu.trigger).toMatch(/class="[^"]*\bsize-8\b[^"]*\brounded-full\b[^"]*\bbg-composer\b[^"]*\binset-ring\b/);
-  });
-
   it("offers no thread items and no developer inspector, everything unlocked", () => {
     const menu = menuOf(createElement(ChatMoreMenu, { bot }));
     expect(keys(menu.items)).toEqual(["find", "copy", "download"]);
     for (const item of menu.items) {
       expect(item.disabled, item.key).toBeFalsy();
-      expect(item.heading ?? "", item.key).not.toBe("in advanced mode");
     }
-  });
-
-  it("draws the same items for a bot with one conversation", () => {
-    const single = { ...bot, threadId: "main", tasks: [task("main", "Our chat", 1), task("routine", "Morning digest", 5, { routineRunId: "run-1" })] };
-    expect(keys(menuOf(createElement(ChatMoreMenu, { bot: single })).items)).toEqual(["find", "copy", "download"]);
-    expect(keys(menuOf(createElement(ChatMoreMenu, { bot: { ...bot, tasks: undefined } })).items)).not.toContain("threads");
   });
 
   it("opens the chat's find bar for the thread on screen", () => {
@@ -127,12 +112,5 @@ describe("the phone header's Model row", () => {
     expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Sign-in required");
     fixture.instances = [free];
     expect(modelRow({ instanceId: "codex", model: "gpt-5.6-sol" })).toBe("Unavailable");
-  });
-});
-
-describe("ChatShareMenu, the bot panel's Share", () => {
-  it("copies or downloads the conversation, in those words", () => {
-    const menu = menuOf(createElement(ChatShareMenu, { bot, className: "" }));
-    expect(menu.items.map((item) => [item.key, item.label])).toEqual([["copy", "Copy conversation"], ["download", "Download conversation"]]);
   });
 });

@@ -318,14 +318,16 @@ describe.skipIf(!enabled)("the right side", () => {
     expect(await tabs()).toEqual({ all: ["bot", "browser"], front: "bot" });
     await finish();
     await send("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
-    await send("PATCH", `/api/bots/${app.botId}`, { computer: "cloud" });
+    await send("PATCH", `/api/bots/${app.botId}/tasks/${app.threadId}`, { surface: "cloud" });
     await using("mcp__computer__screenshot", "use your computer");
+    await app.resize(1440, 600);
     await pressAsTheChatMoves("[data-turn-opens]");
+    await app.resize(1440, 900);
     expect(await tabs()).toEqual({ all: ["bot", "browser", "computer"], front: "computer" });
     await shot("computer-from-the-line-1440-light");
     await finish();
     await press(CLOSE);
-    await send("PATCH", `/api/bots/${app.botId}`, { computer: null });
+    await send("PATCH", `/api/bots/${app.botId}/tasks/${app.threadId}`, { surface: null });
     await send("PUT", "/api/config", { vps: { sshAlias: "" } });
     rmSync(calls);
     expect(app.errors).toEqual([]);

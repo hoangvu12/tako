@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cleanTranscript, cleanupWanted } from "./cleanup";
 import { providerReady, providerRunsOn, resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
 import { DEFAULT_VOICE_PREFS, parseVoicePrefs, type VoicePrefs } from "./prefs";
-import { joinDictation, previewText, PREVIEW_MAX_CHARS } from "./preview";
 import { voiceShortcut } from "./shortcut";
 
 const prefs = (change: Partial<VoicePrefs> = {}): VoicePrefs => ({ ...DEFAULT_VOICE_PREFS, ...change });
@@ -71,34 +70,6 @@ describe("which engine listens", () => {
   });
 });
 
-describe("the one-line preview", () => {
-  it("shows a short transcript whole", () => {
-    expect(previewText("  hello   there ")).toBe("hello there");
-  });
-
-  it("keeps only the latest words of a long one, cut at a word", () => {
-    const said = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen";
-    const shown = previewText(said, 40);
-    expect(shown.startsWith("…")).toBe(true);
-    expect(shown.length).toBeLessThanOrEqual(40);
-    expect(said.endsWith(shown.slice(1))).toBe(true);
-    expect(said.split(" ")).toContain(shown.slice(1).split(" ")[0]);
-  });
-
-  it("cuts an unspaced script by characters", () => {
-    const said = "あ".repeat(PREVIEW_MAX_CHARS + 30);
-    const shown = previewText(said);
-    expect(shown).toBe(`…${"あ".repeat(PREVIEW_MAX_CHARS - 1)}`);
-  });
-
-  it("joins landed words to the draft with one space", () => {
-    expect(joinDictation("", "hi")).toBe("hi");
-    expect(joinDictation("typed", "said")).toBe("typed said");
-    expect(joinDictation("typed\n", "said")).toBe("typed\nsaid");
-    expect(joinDictation("typed", "  ")).toBe("typed");
-  });
-});
-
 describe("the clean-up pass", () => {
   const on = { cleanup: { on: true, instanceId: "claude", model: "haiku" } };
   const off = { cleanup: { on: false, instanceId: "", model: "" } };
@@ -143,11 +114,11 @@ describe("stored voice settings", () => {
 
 describe("the voice shortcut", () => {
   const press = (init: Partial<KeyboardEvent>) => ({ metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, key: "d", code: "KeyD", repeat: false, ...init });
-  it("is ⌘⇧D on a Mac and Ctrl+Shift+D elsewhere", () => {
-    expect(voiceShortcut(press({ metaKey: true, shiftKey: true }), true)).toBe(true);
-    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true }), true)).toBe(false);
-    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true }), false)).toBe(true);
-    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true, repeat: true }), false)).toBe(false);
-    expect(voiceShortcut(press({ metaKey: true }), true)).toBe(false);
+  it("is ⌘D on a Mac and Ctrl+D elsewhere", () => {
+    expect(voiceShortcut(press({ metaKey: true }), true)).toBe(true);
+    expect(voiceShortcut(press({ ctrlKey: true }), true)).toBe(false);
+    expect(voiceShortcut(press({ ctrlKey: true }), false)).toBe(true);
+    expect(voiceShortcut(press({ ctrlKey: true, repeat: true }), false)).toBe(false);
+    expect(voiceShortcut(press({ ctrlKey: true, shiftKey: true }), false)).toBe(false);
   });
 });

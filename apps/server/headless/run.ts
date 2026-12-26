@@ -1,4 +1,3 @@
-// Exit codes: 0 done, 1 failed or stopped, 3 needs you, 4 timed out, 130 Ctrl-C (the work keeps running).
 import { messageFileTargets } from "../message-file.ts";
 import { EXIT, flag, HeadlessError, oneOf, parseCount, usageError } from "./args.ts";
 import { readJob, type HeadlessClient } from "./client.ts";
@@ -12,8 +11,6 @@ const enc = encodeURIComponent;
 
 const STOPPABLE = new Set(["running", "waiting", "needs_input", "resume"]);
 
-/** The teammate tasks a Stop ended: each one still at work after the conversation's Stop is stopped in its own
- * conversation, and one that was at work before it (`working`, node ids) and is cancelled now ended with it. */
 export async function stopTeammates(client: HeadlessClient, threadId: string, nodes: readonly Rec[], working: ReadonlySet<string> = new Set()): Promise<Rec[]> {
   const stopped: Rec[] = [];
   const done = new Set<string>();
@@ -37,8 +34,6 @@ export async function stopTeammates(client: HeadlessClient, threadId: string, no
   return stopped;
 }
 
-/** The job is read before the Stop (for its since, which the Stop moves past, and the teammates then at work) and
- * again after it. The Stop itself ends the teammates mid-turn; any still at work after it are stopped one by one. */
 export async function stopConversation(client: HeadlessClient, target: Target, tree: boolean): Promise<{ result: Rec; stopped: Rec[] }> {
   let threadId = target.taskId;
   if (tree && !threadId) {
@@ -53,7 +48,6 @@ export async function stopConversation(client: HeadlessClient, target: Target, t
   return { result, stopped: await stopTeammates(client, result.taskId, after.nodes ?? [], working) };
 }
 
-/** From the job's own state: MCP's `status` keeps older words (a lead whose work failed is "settled" there). */
 const exitFor = (result: Rec, strict: boolean): number => {
   if (result.state === "completed" || result.state === "idle") {
     const counts: Rec = result.job?.counts ?? {};
@@ -168,6 +162,7 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
   const mode = oneOf(flag(ctx.flags, "wait"), "--wait", ["job", "turn", "none"] as const, "job");
   waitPolicy(ctx);
   const out = flag(ctx.flags, "export")?.trim();
+  if (out && mode === "none") throw usageError("--export writes the finished job, so it needs a run that waits", "drop --wait none, or run tako export once the job is done");
   if (out) exportFolder(out, ctx.flags.force === true);
   const task = flag(ctx.flags, "task")?.trim() || (flag(ctx.flags, "thread") ? undefined : "new");
   const target = await resolveTarget({ ...ctx, flags: { ...ctx.flags, task: undefined } }, named ? undefined : first);
@@ -191,7 +186,6 @@ export async function runVerb(ctx: VerbContext): Promise<VerbOutcome> {
     try {
       sent = await client.tool("send_bot_message", args);
     } catch (error) {
-      // The same send id makes a retry land on the first send, never beside it.
       if (!passing(error) || attempt >= 3) throw error;
       await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
     }
@@ -245,6 +239,5 @@ export async function waitVerb(ctx: VerbContext): Promise<VerbOutcome> {
     throw error;
   }
   const { human } = report(waited, waited.result.taskId);
-  // control-tako and MCP read the tool's own result: keep it as it came.
   return { result: waited.stopped ? { ...waited.result, stopped: waited.stopped } : waited.result, exitCode: waited.exitCode, human };
 }

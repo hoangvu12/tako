@@ -1,4 +1,3 @@
-// The agents tool catalog and which tools a turn sees: definitions only, no environment, no calls.
 import { PEER_MESSAGE_MAX } from "../peer-brief.ts";
 import { CREDENTIAL_TARGETS, LOGIN_CREDENTIAL } from "../../../packages/shared/credential-request.ts";
 import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
@@ -17,6 +16,7 @@ import { ASSIGNMENT_CONTROL_DEFINITION } from "./agents-assignments.ts"; import 
 import { USAGE_LIMITS_TOOL_DEFINITION } from "./agents-usage-tool.ts";
 import { CHECKLIST_TOOL_DEFINITION } from "./agents-checklist-tool.ts";
 import { REACT_TOOL_DEFINITION } from "./agents-react-tool.ts";
+import { CARDS_TOOL_DEFINITION } from "./agents-cards-tool.ts";
 import { PURCHASE_TOOL_DEFINITIONS } from "./agents-purchase-tools.ts";
 import { DESIGN_TOOL_DEFINITIONS } from "./agents-design-tools.ts";
 import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts";
@@ -31,7 +31,7 @@ import { READ_PAGES_DEFINITION, READ_PAGES_TOOL } from "./agents-read-pages.ts";
 import { STATUS_TOOL_DEFINITION } from "./agents-status-tool.ts";
 import { SEND_MESSAGE_TOOL_DEFINITION } from "./agents-send-message-tool.ts";
 import type { CatalogProfile } from "./agents-catalog-profile.ts";
-import { listedOn } from "./tako-commands.ts";
+import { TAKO_SCRIPT_DEFINITION, TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 import { TRACKED_TASK_TOOL_DEFINITIONS } from "./agents-tracked-tasks.ts";
 import { advertisedSchema } from "./agents-schema.ts"; import { withDeviceOption } from "./agents-remote-threads.ts"; import { withOfferedPlaces } from "./agents-offered-places.ts"; import { withWorkerThreadTools } from "./agents-thread-messages.ts"; import { ENGINE_IDS, THREAD_TOOL_DEFINITIONS } from "./agents-thread-tools.ts";
 import { OTHER_CHATS, withoutOtherChats } from "./other-chats-catalog.ts"; import { CHAIN_FIELDS_SCHEMA, SCRIPT_SAVE_SCHEMA } from "./trigger-chain-schema.ts";
@@ -61,10 +61,6 @@ const ROUTINE_SCHEDULE_SCHEMA = {
       type: "string",
       maxLength: 128,
       description: "Required for cron: the person's IANA timezone, such as Asia/Kolkata or UTC; never a numeric offset or an abbreviation. For weekly/daily: a zone the person named (\"10:00 London\" = Europe/London).",
-    },
-    exact: {
-      type: "boolean",
-      description: "true when the person named the time: kept to the minute. Omit when you picked it; it may move a few minutes.",
     },
     at: {
       type: "string",
@@ -178,6 +174,11 @@ const TRIGGER_FIELDS_SCHEMA = {
     type: "boolean",
     description: "Repeating schedules only: also run once whenever Tako starts, for a computer often off when it is due.",
   },
+  watch: {
+    type: "string",
+    enum: ["once", "repeating"],
+    description: "Set it on every automation that watches for something to tell the person about, from what they mean in any language. once: it happens one time (\"tell me when the new iPad ships\"), so the first report ends it. repeating: it can happen again (\"alert me if a client replies\"), so it keeps telling them. Either way it ends after 30 days; tell them. Omit when it isn't a watch.",
+  },
   check: {
     type: "object",
     additionalProperties: false,
@@ -286,6 +287,7 @@ const TOOL_DEFINITIONS = [
   ASSIGNMENT_CONTROL_DEFINITION,
   ...BOT_TOOL_DEFINITIONS,
   USAGE_LIMITS_TOOL_DEFINITION,
+  TAKO_SCRIPT_DEFINITION,
   CHECKLIST_TOOL_DEFINITION,
   REACT_TOOL_DEFINITION,
   ...DOCUMENT_TOOL_DEFINITIONS,
@@ -293,7 +295,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "select_computer",
     description:
-      "Choose the computer this conversation works on. Call with no arguments to see which there are, whose each one is, whether it is on and whether the person lets you use it, and the current one. A computer the person named wins; never move that work to another one. Otherwise pick it yourself, and ask only when two fit and the difference matters to them. Work in their own apps, files or signed-in browser goes on their device that has them, by name; other screen work goes on a computer of your own, so theirs stays free, and web pages alone need only the browser. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one, and never picks one of the person's devices. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A pending result means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions, override Off, or switch a teammate, routine or channel.",
+      "Choose the computer your desktop and browser tools act on, from your next call on and on later turns of this conversation. Call with no arguments to see which there are, whose each one is, whether it is on and whether the person lets you use it, and the current one. A computer the person named wins; never move that work to another one. Otherwise pick it yourself, and ask only when two fit and the difference matters to them. Work in their own apps, files or signed-in browser goes on their device that has them, by name; other screen work goes on a computer of your own, so theirs stays free, and web pages alone need only the browser. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one, and never picks one of the person's devices. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A ready answer says how to work there: go on in this turn. A pending one means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions or a teammate's computer.",
     inputSchema: { type: "object", additionalProperties: false, properties: {
       surface: { type: "string", enum: ["auto", "cloud", "browser"],
         description: "auto = suitable computer of your own, cloud = your sandboxed computer on the person's own VPS, browser = built-in browser. Omit to list." }, computer: { type: "string", description: "A listed computer, by name. Lasts for this conversation." },
@@ -321,7 +323,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "vm_exec",
     description:
-      "Run a shell command on your Local VM or VPS desktop (as its desktop user, starting in /home/cua/workspace), and get its exit code, stdout and stderr back as text. Use this for all command-line work there: downloading with curl, calling an API, parsing a page or writing a CSV with python3, installing software, checking a file's size with ls -l. Never type commands into a terminal window and read screenshots. GUI programs you start appear on that desktop. Don't cut its output short just for size: a long one comes back as a saved file's path and opening part, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300). Only available while this turn has a Local VM or VPS desktop; your own machine uses your shell tool; a named Device uses run_command.",
+      "Run a shell command on your VPS desktop (as its desktop user, starting in /home/cua/workspace), and get its exit code, stdout and stderr back as text. Use this for all command-line work there: downloading with curl, calling an API, parsing a page or writing a CSV with python3, installing software, checking a file's size with ls -l. Never type commands into a terminal window and read screenshots. GUI programs you start appear on that desktop. Don't cut its output short just for size: a long one comes back as a saved file's path and opening part, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300). Only available while this turn has a VPS desktop; your own machine uses your shell tool; a named Device uses run_command.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -348,6 +350,7 @@ const TOOL_DEFINITIONS = [
   },
   ...CHAT_CARD_TOOL_DEFINITIONS,
   ...PURCHASE_TOOL_DEFINITIONS,
+  CARDS_TOOL_DEFINITION,
   {
     name: "create_bot",
     description:
@@ -382,7 +385,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "list_team_library",
-    description: "Ready-made bots (templates for create_bot); a Chief of Staff also gets ready-made teams with their roles (lead = the team's Chief).",
+    description: "Ready-made bots (templates for create_bot).",
     inputSchema: { type: "object", additionalProperties: false, properties: {} },
   },
   {
@@ -416,7 +419,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "propose_bot_deletion",
-    description: "Chief of Staff only: when the user explicitly asks to delete a named teammate, submit a separate deletion request for that exact bot. It cannot be undone: unless the person clearly said to delete that exact bot, ask yes or no first. Deletion removes its conversations, memory, instructions, skills, and any computer owned only by it; generated project files and shared team computers remain. Running work or an unavailable computer provider can block deletion safely. Never delete yourself, substitute an archive, or put deletion into a setup batch. If review is pending, the decision and result resume you once." + APPLIES_OUTCOME,
+    description: "Chief of Staff only: when the user explicitly asks to delete a named teammate, submit a separate deletion request for that exact bot. It cannot be undone: unless the person clearly said to delete that exact bot, ask yes or no first. Deletion removes its conversations, memory, instructions, skills, and any computer owned only by it; generated project files and the shared computer remain. Running work or an unavailable computer provider can block deletion safely. Never delete yourself, substitute an archive, or put deletion into a setup batch. If review is pending, the decision and result resume you once." + APPLIES_OUTCOME,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       bot_id: { type: "string", minLength: 1 }, reason: { type: "string", minLength: 1, maxLength: 500 },
     }, required: ["bot_id", "reason"] },
@@ -834,13 +837,11 @@ const TOOL_DEFINITIONS = [
 const SKILL_TOOL_NAMES = new Set(["skills_list", "skill_manage"]);
 export const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory_update", "recall_memory"]);
 // Never advertised when sharing is off: a model shown a tool it cannot use spends turns finding out.
-const VOICE_TOOL_NAMES = new Set(["send_voice_note"]);
 // create_bot and list_team_library are every bot's: the harness lets one that is not a Chief make a bot only on its person's own ask
 const CHIEF_ONLY_TOOL_NAMES = new Set([
   "list_team_setup", "propose_team_setup", "propose_bot_deletion", "retry_thread",
 ]);
 const CHIEF_TARGET_TOOL_NAMES = new Set(["propose_profile", "propose_model"]);
-const WATCHER_TOOL_NAMES = new Set(["create_options_card"]);
 
 export function availableTools(profile: CatalogProfile) {
   return withOfferedPlaces(profile, catalogTools(profile)).map((tool) => ({ ...tool, inputSchema: advertisedSchema(tool.inputSchema, tool.description) }));
@@ -855,10 +856,11 @@ export function fullInputSchema(name: string): unknown {
 
 function catalogTools(profile: CatalogProfile) {
   const BOT_SCOPED_TOOLS = withDeviceOption(profile, withWorkerThreadTools(TOOL_DEFINITIONS)).filter((tool) =>
-    (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || !WATCHER_TOOL_NAMES.has(tool.name)) &&
+    (profile.botId === WATCHER_OPTIONS_CARD_BOT_ID || tool.name !== "create_options_card") &&
     (profile.memoryEnabled !== false || !MEMORY_TOOL_NAMES.has(tool.name)) &&
     (profile.computerSelection === true || tool.name !== "select_computer") &&
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
+    (profile.scripts === true || tool.name !== TAKO_SCRIPT_TOOL) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));
   const AUTHORING_TOOLS = profile.skillAuthoring
@@ -866,7 +868,7 @@ function catalogTools(profile: CatalogProfile) {
     : BOT_SCOPED_TOOLS.filter((tool) => !SKILL_TOOL_NAMES.has(tool.name));
   const VOICE_READY_TOOLS = profile.voiceNotes
     ? AUTHORING_TOOLS
-    : AUTHORING_TOOLS.filter((tool) => !VOICE_TOOL_NAMES.has(tool.name));
+    : AUTHORING_TOOLS.filter((tool) => tool.name !== "send_voice_note");
   const RESEARCH_READY_TOOLS = VOICE_READY_TOOLS.filter((tool) => !RESEARCH_TOOL_NAMES.has(tool.name) ||
     (profile.xResearch === true && (profile.research === true || X_TOOL_NAMES.has(tool.name))));
   const ROLE_TOOLS = profile.chief
@@ -877,5 +879,5 @@ function catalogTools(profile: CatalogProfile) {
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
   const READ_TOOLS = profile.readsOtherChats === true ? ROLE_TOOLS : ROLE_TOOLS.map((tool) => tool.name === "session_search" ? withoutOtherChats(tool) : tool);
-  return [...READ_TOOLS, ...(profile.tako === true ? TAKO_TOOL_DEFINITIONS : [])].filter((tool) => listedOn(profile.takoCli, tool.name));
+  return [...READ_TOOLS, ...(profile.tako === true ? TAKO_TOOL_DEFINITIONS : [])];
 }

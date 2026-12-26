@@ -20,8 +20,6 @@ import { glassPopupTopInset } from "@/lib/glass-popup";
 import { markConnectAppsReturn, takeTemplatesHandoff } from "./SidebarTemplates";
 import { openConnectApps } from "./connect-apps/open";
 
-export { TeamImportDetails };
-
 export interface TeamImportResult {
   name: string;
   members: number;
@@ -42,7 +40,8 @@ function linkError(cause: unknown): string {
   const code = cause instanceof ApiError ? cause.body?.code : undefined;
   return typeof code === "string" && Object.hasOwn(GROK_ERRORS, code) ? t(GROK_ERRORS[code as GrokMarketplaceErrorCode]) : friendlyError(cause);
 }
-type TeamTab = "explore" | "import" | "scout";
+const TABS = [["explore", "templates.explore"], ["import", "templates.import"], ["scout", "templates.fromFolder"]] as const;
+type TeamTab = (typeof TABS)[number][0];
 
 interface ScoutResult {
   profile: { name: string; summary: string; stacks: string[] };
@@ -93,7 +92,6 @@ export function TeamLibraryPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState<TeamTab>("explore");
   const [handoff] = useState(takeTemplatesHandoff);
-  // the page slides in once, on arrival from Connect apps; a page swapped in later (a preview, back to the list) stays still
   const [slideIn, setSlideIn] = useState(handoff);
   const [pending, setPending] = useState<PendingTeamImport | null>(null);
   const [retimedRoutines, setRetimedRoutines] = useState<ReadonlySet<string>>(new Set());
@@ -106,16 +104,13 @@ export function TeamLibraryPanel({
   const [scoutFolder, setScoutFolder] = useState("");
   const [scouting, setScouting] = useState(false);
   const [scouted, setScouted] = useState<ScoutResult | null>(null);
-  // The folder the current result was read from: the import points the bots at this, never to the input's current value.
   const [scoutedFolder, setScoutedFolder] = useState("");
   const [directory, setDirectory] = useState<DirectoryCandidate[] | null>(null);
   const [pickedDirectory, setPickedDirectory] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
-  const [nestedDialog, setNestedDialog] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  // a close the person asks for fades out first; adding a bot closes at once, as its chat opens behind
   const leaveTimer = useRef<number | null>(null);
   const leave = useCallback(() => {
     if (leaveTimer.current !== null) return;
@@ -123,7 +118,6 @@ export function TeamLibraryPanel({
     leaveTimer.current = window.setTimeout(() => closeRef.current(), LEAVE_MS);
   }, []);
   useEffect(() => () => { if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current); }, []);
-  // Monotonic scout token: a late response from an older scout must never overwrite a newer one's state.
   const scoutRequest = useRef(0);
 
   const currentBotCount = state.bots.filter((bot) => !bot.hidden).length;
@@ -137,7 +131,6 @@ export function TeamLibraryPanel({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (nestedDialog) return;
       if (event.key === "Escape" && !importing) {
         event.preventDefault();
         event.stopPropagation();
@@ -165,7 +158,7 @@ export function TeamLibraryPanel({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [importing, leave, pending, nestedDialog]);
+  }, [importing, leave, pending]);
 
   const previewManifest = (preview: PendingTeamImport) => {
     setPending(preview);
@@ -180,9 +173,8 @@ export function TeamLibraryPanel({
     if (!file.name.toLowerCase().endsWith(".md")) {
       try {
         manifest = JSON.parse(raw);
-      } catch (cause) {
-        if (cause instanceof SyntaxError) throw new Error("That team file is not valid JSON.");
-        throw cause;
+      } catch {
+        throw new Error("That team file is not valid JSON.");
       }
     }
     previewManifest(teamImportPreview(manifest));
@@ -336,7 +328,6 @@ export function TeamLibraryPanel({
         aria-labelledby="team-library-title"
         tabIndex={-1}
         className="templates-sheet settings-dialog"
-        // Connect apps' window is 700px inside its 1px edge
         style={{ height: handoff ? "min(702px, 100vh - 32px)" : "min(700px, 100vh - 32px)" }}
         data-wipe-in={slideIn ? "push" : undefined}
         onAnimationEnd={(event) => { if ((event.target as Element).parentElement === event.currentTarget) setSlideIn(false); }}
@@ -435,48 +426,23 @@ export function TeamLibraryPanel({
           <>
             <div className="flex flex-col gap-3 px-6 pb-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex w-fit gap-0.5" role="tablist" aria-label={t("templates.source") }>
-                <button
-                  role="tab"
-                  aria-selected={tab === "explore"}
-                  onClick={() => {
-                    setTab("explore");
-                    setError("");
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "explore" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                  )}
-                >
-                  {t("templates.explore")}
-                </button>
-                <button
-                  role="tab"
-                  aria-selected={tab === "import"}
-                  onClick={() => {
-                    setTab("import");
-                    setError("");
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "import" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                  )}
-                >
-                  {t("templates.import")}
-                </button>
-                <button
-                  role="tab"
-                  aria-selected={tab === "scout"}
-                  onClick={() => {
-                    setTab("scout");
-                    setError("");
-                  }}
-                  className={cn(
-                    "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
-                      tab === "scout" ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
-                  )}
-                >
-                  {t("templates.fromFolder")}
-                </button>
+                {TABS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={tab === id}
+                    onClick={() => {
+                      setTab(id);
+                      setError("");
+                    }}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[13px] leading-[18px] tracking-[0.015em] transition-[background-color,color] duration-[120ms] ease-[ease]",
+                      tab === id ? "bg-ink/6 text-ink" : "text-ink/68 hover:bg-ink/6 hover:text-ink",
+                    )}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
               </div>
               {tab === "explore" && (
                 <label className="flex h-8 w-full items-center gap-1.5 rounded-full border border-transparent bg-transparent px-[11px]  sm:w-[280px]">
@@ -495,7 +461,7 @@ export function TeamLibraryPanel({
             <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-7 pt-3">
               {tab === "explore" && (
                 <div>
-                  <ReadyBotGallery search={search} onDialog={setNestedDialog} onAdded={onClose} />
+                  <ReadyBotGallery search={search} onAdded={onClose} />
                 </div>
               )}
 

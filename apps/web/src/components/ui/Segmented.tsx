@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useSystemControl } from "@/lib/system-control";
+import { useSystemSegments } from "@/lib/system-segments";
 import { useStretch } from "@/lib/use-stretch";
 import { MotionSpan, useMotionReduced } from "./SheetMotion";
 
@@ -10,11 +10,6 @@ export interface SegmentedOption<V extends string> {
   disabled?: boolean;
 }
 
-/** A pick-one of two to four short choices, all visible at once: a soft track and the chosen one lifted onto the card
- * (white in a light skin, a lighter tone of ink in a dark one: see .segmented-fill).
- * The lifted card is one pill that stretches to the chosen option: its leading edge runs ahead on a stiff spring and
- * the back edge catches up (use-stretch.ts); springs retarget, so a quick second pick carries on from where it is.
- * Reduced motion drops the slide. */
 export function Segmented<V extends string>({ value, options, onChange, disabled, className, "aria-label": label, ...rest }: {
   value: V;
   options: readonly SegmentedOption<V>[];
@@ -23,26 +18,10 @@ export function Segmented<V extends string>({ value, options, onChange, disabled
   className?: string;
   "aria-label": string;
   "data-settings-select"?: string;
-  "data-panel-select"?: string;
 }) {
   const group = useRef<HTMLDivElement>(null);
   const plain = options.every((option) => typeof option.label === "string" && !option.disabled);
-  const system = useSystemControl(
-    group,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: Math.max(0, options.findIndex((option) => option.value === value)),
-          disabled,
-          label,
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && !option.disabled && option.value !== value) onChange(option.value);
-    },
-  );
+  const system = useSystemSegments(group, { options, value, plain, selected: Math.max(0, options.findIndex((option) => option.value === value)), label, disabled }, onChange);
   const [pill, setPill] = useState<{ x: number; y: number; width: number; height: number; value: V; moved: boolean } | null>(null);
   const reduced = useMotionReduced();
   useLayoutEffect(() => {
@@ -53,7 +32,6 @@ export function Segmented<V extends string>({ value, options, onChange, disabled
       const chosen = root.querySelector<HTMLElement>(`[data-value="${CSS.escape(value)}"]`);
       if (!chosen || !chosen.offsetWidth) return setPill(null);
       const next = { x: chosen.offsetLeft, y: chosen.offsetTop, width: chosen.offsetWidth, height: chosen.offsetHeight };
-      // the first placement, and a resize, land without a slide; only a new pick animates
       setPill((last) => last && last.x === next.x && last.y === next.y && last.width === next.width && last.height === next.height ? last : { ...next, value, moved: last !== null && last.value !== value });
     };
     place();

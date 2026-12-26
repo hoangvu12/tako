@@ -8,7 +8,6 @@ import { HARNESS_NOTICE, isToolIdentifier } from "./normalize.ts";
 import type { SentinelRecord } from "./types.ts";
 
 const MAX_TEXT = 2_000;
-/** A log never read before is read from at most this far from its end. */
 const FIRST_READ_BYTES = 8 * 1024 * 1024;
 
 export function withReadOnlyDb<T>(file: string, read: (db: DatabaseSync) => T): T | null {
@@ -55,18 +54,31 @@ interface ActivityJson {
   from?: { botId?: string; name?: string };
 }
 
-/** Activity rows are UPDATEd when a tool finishes, so this rereads an `at` window instead of keeping a rowid cursor. */
-export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwners): SentinelRecord[] {
+export interface RowRef {
+  threadId: string;
+  id: string;
+}
+
+interface ToolRow { thread_id: string; id: string; at: number; json: string }
+
+/** Activity rows are UPDATEd when a tool finishes, so this rereads an `at` window, and the calls still `running` before it. */
+export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwners, running: readonly RowRef[] = []): { records: SentinelRecord[]; running: RowRef[] } {
   const rows = withReadOnlyDb(join(dataDir, "messages.db"), (db) => {
     const threads = db.prepare("SELECT DISTINCT thread_id FROM messages").all() as Array<{ thread_id: string }>;
     // messages_thread_at serves each of these; json_extract keeps the
     // successful calls, nearly all of them, from crossing into JS at all.
-    const failed = db.prepare(`SELECT thread_id, id, at, json FROM messages
-      WHERE thread_id = ? AND at >= ? AND kind = 'activity' AND json_extract(json, '$.tool.ok') = 0`);
-    return threads.flatMap(({ thread_id }) => failed.all(thread_id, sinceAt) as Array<{ thread_id: string; id: string; at: number; json: string }>);
+    const unsuccessful = `kind = 'activity' AND (json_extract(json, '$.tool.ok') = 0
+      OR (json_extract(json, '$.tool.ok') IS NULL AND json_extract(json, '$.tool.itemId') IS NOT NULL))`;
+    const recent = db.prepare(`SELECT thread_id, id, at, json FROM messages WHERE thread_id = ? AND at >= ? AND ${unsuccessful}`);
+    const earlier = db.prepare(`SELECT thread_id, id, at, json FROM messages WHERE thread_id = ? AND id = ? AND at < ? AND ${unsuccessful}`);
+    return [
+      ...threads.flatMap(({ thread_id }) => recent.all(thread_id, sinceAt) as unknown as ToolRow[]),
+      ...running.flatMap(({ threadId, id }) => earlier.all(threadId, id, sinceAt) as unknown as ToolRow[]),
+    ];
   }) ?? [];
   rows.sort((a, b) => a.at - b.at);
   const records: SentinelRecord[] = [];
+  const stillRunning: RowRef[] = [];
   for (const row of rows) {
     let message: ActivityJson;
     try {
@@ -74,9 +86,13 @@ export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwn
     } catch {
       continue;
     }
-    const name = message.tool?.name ?? "";
+    if (message.tool?.ok !== false) {
+      stillRunning.push({ threadId: row.thread_id, id: row.id });
+      continue;
+    }
+    const name = message.tool.name ?? "";
     const notice = !isToolIdentifier(name);
-    const text = notice ? withoutNames(name, who.names) : (message.tool?.output ?? message.tool?.summary ?? "");
+    const text = notice ? withoutNames(name, who.names) : (message.tool.output ?? message.tool.summary ?? "");
     const botId = message.from?.botId ?? who.owners.get(row.thread_id);
     records.push({
       type: "tool", id: row.id, threadId: row.thread_id, at: Number(row.at), ok: false,
@@ -85,12 +101,11 @@ export function readToolRecords(dataDir: string, sinceAt: number, who: ThreadOwn
       ...(botId ? { botId } : {}),
     });
   }
-  return records;
+  return { records, running: stillRunning };
 }
 
 function withoutNames(text: string, names: string[]): string {
   let out = text;
-  // longest first, so "Editor 10" is not left as "<bot>0"
   for (const name of [...names].sort((a, b) => b.length - a.length)) out = out.split(name).join("<bot>");
   return out;
 }
@@ -98,7 +113,6 @@ function withoutNames(text: string, names: string[]): string {
 export interface LogOffset {
   ino: number;
   offset: number;
-  /** Newest createdAt already read, so a log rewritten through a rename is not read twice. */
   hwm: number;
 }
 
@@ -144,7 +158,6 @@ export function readTurnRecords(dataDir: string, previous: Record<string, LogOff
   return { records, offsets };
 }
 
-/** From the start when the file was replaced or truncated; null when it cannot be read. */
 export function readLogTail(file: string, previous: LogOffset | undefined): { lines: string[]; offset: LogOffset; skipThrough: number } | null {
   let fd: number;
   try {
@@ -156,7 +169,6 @@ export function readLogTail(file: string, previous: LogOffset | undefined): { li
     const { size, ino } = statSync(file);
     const continues = previous !== undefined && previous.ino === ino && previous.offset <= size;
     const start = continues ? previous.offset : previous ? 0 : Math.max(0, size - FIRST_READ_BYTES);
-    // a rewritten file starts over at 0; its kept tail was read before
     const skipThrough = continues ? -Infinity : previous?.hwm ?? -Infinity;
     const offset: LogOffset = { ino, offset: start, hwm: previous?.hwm ?? 0 };
     if (size === start) return { lines: [], offset, skipThrough };
@@ -167,11 +179,9 @@ export function readLogTail(file: string, previous: LogOffset | undefined): { li
       if (count === 0) break;
       filled += count;
     }
-    // only whole lines: a half-written record is read next time
     const end = buffer.lastIndexOf(0x0a, filled - 1);
     if (end === -1) return { lines: [], offset, skipThrough };
     let text = buffer.subarray(0, end + 1).toString("utf8");
-    // a first read that began mid-file drops its partial first line
     if (!previous && start > 0) text = text.slice(text.indexOf("\n") + 1);
     offset.offset = start + end + 1;
     return { lines: text.split("\n").filter(Boolean), offset, skipThrough };
@@ -180,7 +190,6 @@ export function readLogTail(file: string, previous: LogOffset | undefined): { li
   }
 }
 
-/** A wait runs from `enqueued` or `resume_due` to the next `started`; one not started yet reports the time so far. */
 export function readQueueRecords(dataDir: string, sinceAt: number, now: number, who: ThreadOwners): SentinelRecord[] {
   const rows = withReadOnlyDb(join(dataDir, "runtime.db"), (db) => db.prepare(`
     SELECT e.id AS eid, e.assignment_id AS aid, e.at, e.kind, a.status, a.assignee_bot_id AS bot, a.assignee_thread_id AS thread

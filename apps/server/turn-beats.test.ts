@@ -298,6 +298,20 @@ describe("turn beats", () => {
     expect(posts.map((p) => p.kind)).toEqual(["ack", "plan"]);
   });
 
+  it("still sends the second message when the engine says something while it is being written", async () => {
+    const { beats, prompts, posts, send } = setup();
+    beats.start({ botId: "b", threadId: THREAD, text: "Research keyboard prices in India", attachments: 0, unattended: false });
+    send(event({ type: "turn.started" }));
+    send(toolStart("WebSearch", { query: "keyboard prices" }, "s1"));
+    await vi.advanceTimersByTimeAsync(PLAN_WRITE_MS + 500);
+    expect(prompts.map((p) => p.kind)).toEqual(["ack", "plan"]);
+    expect(posts.map((p) => p.kind)).toEqual(["ack"]);
+    send(said("Amazon blocked the page, so I'm trying Flipkart."));
+    await vi.advanceTimersByTimeAsync(PLAN_MIN_MS);
+    expect(prompts[2]!.prompt).toContain("Amazon blocked the page");
+    expect(posts.map((p) => p.kind)).toEqual(["ack", "plan"]);
+  });
+
   it("drops the second message once the engine is writing its result", async () => {
     const { beats, posts, send } = setup();
     beats.start({ botId: "b", threadId: THREAD, text: "Compare Notion and Coda for a team of five", attachments: 0, unattended: false });
@@ -525,7 +539,6 @@ describe("what a beat may promise", () => {
   const input = { name: "Forge", ask: "make a node cli todo app with tests, run them", steps: ["Writing index.js"], said: ["On it, writing the todo app."] };
   it("never asks the writer for a check before sending, and forbids promising one the steps do not show", () => {
     const plan = beatPrompt("plan", input);
-    expect(plan).not.toContain("the one check that will happen before sending");
     expect(plan).toContain("Never promise a check, a test, a price lookup or anything else that is not already among the steps");
   });
   it("knows the connected apps and never claims access to an app, chat or item it cannot see", () => {

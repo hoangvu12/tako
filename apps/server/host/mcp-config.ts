@@ -4,22 +4,15 @@ import { MAX_MCP_SERVERS, isRemoteMcpServer, parseStoredMcpServer, type McpRunsO
 import type { AppConfig } from "../config.ts";
 import type { ChatAppsMcp } from "../chat-apps-mcp.ts";
 import type { BusyFlag } from "../routes/config.ts";
-import type { SessionRegistry } from "../sessions.ts";
 
 export interface McpConfigDeps {
   cfg: Pick<AppConfig, "mcpServers">;
-  sessions: Pick<SessionRegistry, "isLive">;
   mcpOAuth: McpOAuthManager;
-  fallbackPublicUrl: string | null;
   mcpConfigBusy: BusyFlag;
-  /** Secrets as booleans, sign-in state attached. */
   mcpServerResponse(): Record<string, unknown>;
   persistMcpServers(next: Record<string, unknown>): void;
-  savedCustomDomain(): string | null;
   appCatalog?: Pick<ChatAppsMcp, "probeOptions" | "serverChanged" | "forgetServer"> & Partial<Pick<ChatAppsMcp, "hasApps">>;
-  /** Whether each command server starts for each bot: checked again when one is added, changed, turned on or restarted. */
   health?: { changed(name: string): void };
-  /** How Test starts a command server when no bot asks: as the turns of its bot, or of any bot (apps/server/mcp-probe.ts `asBot`). */
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;
 }
 
@@ -29,24 +22,18 @@ export type McpConfigResult = { status: number; body: Record<string, unknown> } 
 export interface McpConfig {
   add(name: string, server: StoredMcpServer): McpConfigResult;
   replace(name: string, server: StoredMcpServer): McpConfigResult;
-  /** Several servers at once, all or none; they arrive disabled. `read` runs with the flag held, so another writer is
-   * refused for the whole request, its body included. */
   addMany(read: () => Promise<{ servers: Record<string, StoredMcpServer> } | McpConfigRefusal>): Promise<McpConfigResult>;
   setEnabled(name: string, enabled: boolean): McpConfigResult;
-  /** The next turn of every bot that uses it starts a new process, with what is saved today: keys, sign-in and all. */
   restart(name: string): McpConfigResult;
   setApps(name: string, apps: boolean): McpConfigResult;
   remove(name: string): McpConfigResult;
-  /** A 200 carries the probe result as its body, failures included: only a refusal to probe is an error. */
   test(name: string, options: {
     asBot?: { cwd: string };
     signal: AbortSignal;
   }): Promise<McpConfigResult>;
-  /** The one flag every writer of `cfg.mcpServers` takes: two writers must not interleave a read with a save. */
   busy: BusyFlag;
 }
 
-/** A server of another computer's: its program, files or address are there, so it is never started or signed in to here. */
 export const runsElsewhere = (runsOn: McpRunsOn) => `This server runs on ${runsOn.label}, so it isn't started here.`;
 
 const MAX_CONCURRENT_MCP_PROBES = 2;
@@ -187,7 +174,6 @@ export function createMcpConfig(deps: McpConfigDeps & { changed(): void }): McpC
         const options = { ...appCatalog?.probeOptions(name, parsed.server), ...(asBot ? { asBot } : isRemoteMcpServer(target) ? {} : { asBot: deps.probeAs?.(target) ?? {} }) };
         const result = await probeMcpServer(target, undefined, signal, options);
         if (!result.ok && result.auth === "required" && isRemoteMcpServer(target)) {
-          // Only a Bearer we sent and the server refused drops the sign-in; a probe that sent none must not sign anyone out.
           if (sentSignIn) mcpOAuth.markNeedsSignIn(name, target.url);
           else mcpOAuth.requireSignIn(name, target.url);
         }

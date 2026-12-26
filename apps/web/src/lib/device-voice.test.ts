@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { Speaker } from "./tts";
-import { bestSystemVoice, deviceSpeaker, deviceVoiceAvailable, onDeviceVoiceChange, primeDeviceVoice, speakableChunks, webSpeaker, type DeviceSpeaker, type DeviceSpeakOptions, type DeviceSpeakResult } from "./device-voice";
-import { systemSpeak } from "./voice-call/fallback";
+import { bestSystemVoice, deviceSpeaker, deviceVoiceAvailable, onDeviceVoiceChange, speakableChunks, webSpeaker, type DeviceSpeaker, type DeviceSpeakOptions, type DeviceSpeakResult } from "./device-voice";
 import { registerPhoneVoice } from "./voice-input/device";
 
 class FakeUtterance {
@@ -82,6 +81,7 @@ describe("the most natural voice", () => {
     expect(bestSystemVoice([voice("Google US English", "en-US", { localService: false }), voice("Fred", "en-US")], "en-US")?.name).toBe("Google US English");
     expect(bestSystemVoice([voice("Zarvox", "en-US", { default: true }), voice("Samantha", "en-US")], "en-US")?.name).toBe("Samantha");
     expect(bestSystemVoice([voice("Anna", "de_DE"), voice("Samantha", "en-US")], "de-DE")?.name).toBe("Anna");
+    expect(bestSystemVoice([voice("Rishi", "en-IN", { default: true }), voice("Daniel", "en-GB")], "en-GB")?.name).toBe("Rishi");
   });
 
   it("hears the region in a lower-case language tag", () => {
@@ -160,13 +160,6 @@ describe("a browser's own voice", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     await expect(said).resolves.toBe("done");
   });
-
-  it("primes Safari with a silent line inside the tap that starts a call", () => {
-    const page = browser();
-    primeDeviceVoice();
-    expect(page.queue).toHaveLength(1);
-    expect(page.queue[0]!.volume).toBe(0);
-  });
 });
 
 describe("the phone app's own voice", () => {
@@ -184,12 +177,10 @@ describe("the phone app's own voice", () => {
     return { native, calls };
   }
 
-  it("wins over the web view's speech, and is not primed", () => {
-    const page = browser();
+  it("wins over the web view's speech", () => {
+    browser();
     const { native } = phone();
     expect(deviceSpeaker()).toBe(native);
-    primeDeviceVoice();
-    expect(page.queue).toHaveLength(0);
   });
 
   it("speaks a reply a sentence at a time, with the caption on the sentence being said", async () => {
@@ -229,17 +220,5 @@ describe("the phone app's own voice", () => {
     expect(native.speak).toHaveBeenCalledTimes(1);
     expect(speaker.state).toEqual({ status: "idle" });
     noteHostVoice(undefined);
-  });
-
-  it("speaks a built-in call's lines in the call's language, and stops when the call aborts", async () => {
-    const { native, calls } = phone();
-    const controller = new AbortController();
-    const said = systemSpeak("Hola. Adiós.", { speed: 1.1, signal: controller.signal, language: "es" });
-    await vi.waitFor(() => expect(calls).toHaveLength(1));
-    expect(native.speak).toHaveBeenCalledWith("Hola.", expect.objectContaining({ language: "es", rate: 1.1 }));
-    controller.abort();
-    await said;
-    expect(native.stop).toHaveBeenCalled();
-    expect(native.speak).toHaveBeenCalledTimes(1);
   });
 });

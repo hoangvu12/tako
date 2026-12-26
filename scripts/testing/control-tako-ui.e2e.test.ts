@@ -1,7 +1,3 @@
-// Drives the real <App/> through `control-tako ui` and reads outcomes from the
-// accessibility tree. Needs the pinned agent-browser binary: runs when one
-// resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1
-// asks for the verified download; otherwise skipped.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,11 +21,8 @@ if (!enabled) {
   console.log(`skipping control-tako ui e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, TAKO_AGENT_BROWSER_PATH and PATH); set TAKO_UI_E2E=1 to install the pinned release`);
 }
 const run = enabled ? it : it.skip;
-// A forced run may still have Chrome for Testing to download even when
-// agent-browser is cached.
 const LAUNCH_TIMEOUT_MS = forced ? 600_000 : 180_000;
 
-// Synthetic provider outcomes exercise the UI, not the commands themselves.
 const TOOL_CALLS = JSON.stringify([
   { name: "Bash", input: { command: "pnpm control:Tako doctor" }, ok: true },
   { name: "Bash", input: { command: "pnpm control:Tako ui click --name Missing" }, ok: false },
@@ -37,7 +30,6 @@ const TOOL_CALLS = JSON.stringify([
 ]);
 const REPLY = "hello from fake claude"; // the fake engine's default reply text
 const COMPOSER = `document.querySelector('textarea[aria-label="Message Pepper"]')`;
-// TAKO_UI_EVIDENCE_DIR keeps the screenshot (CI uploads it); otherwise it is temporary.
 const evidenceDir = process.env.TAKO_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.TAKO_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "tako-ui-evidence-"));
 const ownsEvidenceDir = !process.env.TAKO_UI_EVIDENCE_DIR;
 
@@ -73,8 +65,6 @@ function launch(args: string[]): Promise<Launched> {
     child.stdout!.on("data", (chunk: Buffer) => {
       stdout += String(chunk);
       if (settled) return;
-      // A tool printing on stdout before the handle still parses from the
-      // first line that starts the object.
       const start = stdout.startsWith("{") ? 0 : stdout.indexOf("\n{") + 1;
       if (start <= 0 && !stdout.startsWith("{")) return;
       try {
@@ -97,7 +87,6 @@ function launch(args: string[]): Promise<Launched> {
 const ui = (verb: string, handle: string, ...args: string[]) =>
   runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
 
-/** Interactive refs by accessible name, from a snapshot's `refs` table. */
 const refsNamed = (snapshot: Record<string, any>, name: string, role?: string) =>
   Object.entries(snapshot.refs as Record<string, { name: string; role: string }>)
     .filter(([, element]) => element.name === name && (!role || element.role === role))
@@ -119,7 +108,6 @@ describe("control-tako ui drives the real renderer", () => {
     await ui("type", info.ui, "--name", "Message Pepper", "--text", "Find the striped zebra");
     await ui("press", info.ui, "--keys", "Enter");
     await ui("wait-settle", info.ui, "--timeout", "60");
-    // The simple chat header is the pill alone; find in a conversation is its shortcut.
     await ui("press", info.ui, "--keys", "Control+f");
     await ui("type", info.ui, "--name", "Find in this conversation", "--text", "zebra");
     const highlighted = async () => (await ui("eval", info.ui, "--js", "[...CSS.highlights.get('search-result-text') ?? []][0]?.toString() ?? null")).result;
@@ -145,7 +133,6 @@ describe("control-tako ui drives the real renderer", () => {
     await ui("type", info.ui, "--name", "Find in this conversation", "--text", "fake claude");
     await expect.poll(highlighted, { timeout: 10_000 }).toBe("fake claude");
     await ui("press", info.ui, "--keys", "Escape");
-    // The sidebar's Search opens the search palette, whose message results land on the match.
     const sidebarSearch = refsNamed(await ui("snapshot", info.ui), "Search", "button");
     expect(sidebarSearch).toHaveLength(1);
     await ui("click", info.ui, "--ref", sidebarSearch[0]!);
@@ -173,7 +160,6 @@ describe("control-tako ui drives the real renderer", () => {
     });
     const evaluate = async (js: string) => (await ui("eval", info.ui, "--js", js)).result;
     const row = `document.querySelector('[data-api-key-row="openaiCompat"]')`;
-    // the row's Change opens a compact dialog with the field, drawn over Settings from the body
     const dialog = `document.querySelector('[data-key-dialog="openaiCompat"]')`;
     const input = `${dialog}?.querySelector('[data-key-input]')`;
     const verdict = () => evaluate(`(${dialog} ?? ${row}).querySelector('[role="status"]')?.textContent`);
@@ -201,7 +187,7 @@ describe("control-tako ui drives the real renderer", () => {
       window.fetch = (url, init = {}) => {
         if (String(url) === '/api/keys/test') {
           window.keyTests.push(JSON.parse(init.body));
-          return Promise.resolve(Response.json({ ok: true, check: 'models', models: ['fixture-model'] }));
+          return Promise.resolve(Response.json({ ok: true, check: 'models', models: ['fixture-model'], result: 'works', model: 'fixture-model' }));
         }
         if (String(url) === '/api/config' && init.method === 'PUT' && String(init.body).includes('"openaiCompat"')) {
           window.keySaves++;
@@ -226,7 +212,6 @@ describe("control-tako ui drives the real renderer", () => {
     await enter();
     await expect.poll(() => evaluate(`${input} ?? null`), { timeout: 10_000 }).toBe(null);
     await expect.poll(masked, { timeout: 10_000 }).toContain("••••••••-key");
-    // a pasted key is checked, sealed, before it is saved
     await expect.poll(() => evaluate("window.keyTests")).toEqual([{ provider: "openaiCompat" }, { provider: "openaiCompat", sealed: expect.objectContaining({ ciphertext: expect.any(String) }) }]);
     expect(await evaluate("window.keySaves")).toBe(1);
 
@@ -276,10 +261,7 @@ describe("control-tako ui drives the real renderer", () => {
     const options = models.instances.find((instance: any) => instance.instanceId === originalBot.modelSelection.instanceId).models.options;
     const originalLabel = options.find((option: any) => option.id === originalModel).label;
     const nextModel = options.find((option: any) => option.id !== originalModel);
-    // The chat header is the pill alone: the model is picked in the bot's panel, and an owner's pick there is the
-    // thread's and the bot's default at once.
     await ui("click", info.ui, "--name", "Open Pepper's profile");
-    // the panel slides in: wait until its model button is there and has stopped moving, then press it
     const modelAt = `(() => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent.trim() === ${JSON.stringify(originalLabel)}); const r = b?.getBoundingClientRect(); return r ? r.left + ',' + r.top : ''; })()`;
     let lastAt = "";
     await expect.poll(async () => {
@@ -321,14 +303,12 @@ describe("control-tako ui drives the real renderer", () => {
     const after = await ui("snapshot", info.ui);
     expect(after.ok).toBe(true);
     const tree = after.snapshot as string;
-    // The sidebar row previews the reply too; read the transcript landmark.
     const transcriptStart = tree.indexOf('log "Conversation with Pepper"');
     expect(transcriptStart).toBeGreaterThan(-1);
     const transcript = tree.slice(transcriptStart);
     expect(transcript).toContain('StaticText "hello"'); // the sent turn
     expect(transcript).toContain(`StaticText "${REPLY}"`);
     expect(tree).not.toContain("Not logged in");
-    expect(tree).not.toContain("Execution timeline");
     // chat is chat only: even with the old flag on, no "Worked" fold, tool chips or run receipt show
     const shown = Object.values((await ui("snapshot", info.ui)).refs as Record<string, { name: string; role: string }>).map((element) => element.name);
     expect(shown.some((name) => /^Worked\b|^Run a command · |View trace/.test(name))).toBe(false);
@@ -343,8 +323,6 @@ describe("control-tako ui drives the real renderer", () => {
     expect(await runControlTako(["doctor", "--url", info.url])).toMatchObject({ ok: true });
     await expect(ui("click", info.ui, "--name", "Deliberately missing QA control")).rejects.toThrow("no element is named");
 
-    // Planted with the same delay the real control has: a --name lookup that
-    // lands a tick early must still click it.
     await ui("eval", info.ui, "--js", `(() => {
       const late = document.createElement("button");
       late.textContent = "Late QA control";

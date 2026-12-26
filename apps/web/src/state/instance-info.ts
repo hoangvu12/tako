@@ -33,7 +33,7 @@ export interface InstanceInfo {
     computerMcp?: boolean;
     agentsMcp?: boolean;
     appsMcp?: boolean;
-    emailMcp?: boolean; dataMcp?: boolean;
+    emailMcp?: boolean;
     browserMcp?: boolean;
     images?: boolean;
     effortLevels?: readonly EffortLevel[];
@@ -43,7 +43,6 @@ export interface InstanceInfo {
     queueing?: boolean;
     localComputerMcp?: boolean;
     cancelActiveTool?: boolean;
-    approvalReview?: boolean;
     backgroundText?: boolean;
   };
   access?: "subscription" | "custom" | "api";

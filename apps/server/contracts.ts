@@ -139,10 +139,6 @@ export interface SendTurnInput {
   compact?: { focus: string };
   /** Hold the startup ACK until prompt dispatch (Claude: first model activity); a retired transient setup failure or sign-in refusal may reject with TurnNotStartedError. */
   startupRecovery?: boolean;
-  /** Given to a driver with `capabilities.engineAdmission`: awaited right before it starts an engine process ("process") or
-   * adds this thread's session to the running one whose pid is `joining` ("session"); rejects with TurnNotStartedError when
-   * the turn is stopped first. */
-  engineAdmission?: (start: "process" | "session", joining?: number) => Promise<void>;
   /** The turn with the conversation replayed inline, sent once on a fresh session when the provider refuses resumeCursor before reading the prompt. */
   recoveryText?: string;
   /** Prior turns for transcript-replay providers (API-backed drivers). */
@@ -163,22 +159,18 @@ export interface SendTurnInput {
   integrations?: {
     /** Tako's own tools for the person's connected apps; each call is checked and asked about on the server. */
     apps?: { command: string; args: string[]; env: Record<string, string> };
-    /** Stdio bridge to the selected host desktop, Local VM or sandboxed VPS computer. Provider credentials stay in the harness. */
+    /** Stdio bridge to the selected host desktop or sandboxed VPS computer. Provider credentials stay in the harness. */
     localComputer?: { command: string; args: string[]; env: Record<string, string> };
     /** Loopback URL and turn-scoped bearer for the engine's hook helper; hooks observe and inject context, never decide state. */
     hooks?: { url: string; token: string };
     secretRun?: { url: string; tokenFile: string; commandDir: string };
-    /** The `tako` command for the engine's own shell: the command tools, under this turn's own bearer. */
-    takoCli?: { url: string; tokenFile: string; commandDir: string };
     /** Peer-agent MCP proxy (list_bots / coordinate_bots); the harness owns turns, permissions and recursion limits. */
     agents?: { command: string; args: string[]; env: Record<string, string> };
     /** The built-in browser's MCP proxy: one tab per bot, in its own persistent partition. */
     browser?: { command: string; args: string[]; env: Record<string, string> };
     /** This computer's shell (run_command, find_files) for an engine with none of its own, on the desktop app's own server.
-     * `insteadOfVm`: the turn has no Local VM or VPS desktop, so a vm_exec call runs here as run_command, asked as it is. */
+     * `insteadOfVm`: the turn has no VPS desktop, so a vm_exec call runs here as run_command, asked as it is. */
     shell?: { command: string; args: string[]; env: Record<string, string>; insteadOfVm?: true };
-    /** The Data tools' MCP proxy: DuckDB on this bot's own database. */
-    data?: { command: string; args: string[]; env: Record<string, string> };
     /** The Email tools' MCP proxy: the harness holds the passwords and the per-bot verdict. */
     email?: { command: string; args: string[]; env: Record<string, string> };
     /** dweb daemon tools; `url` is the dweb HTTP base. */
@@ -198,8 +190,6 @@ export interface SendTurnInput {
   ownMcpNames?: readonly string[];
   /** The person's Claude Code servers that `custom` holds under another name: theirs, then the one in `custom`. */
   claudeMcpNames?: ReadonlyArray<readonly [string, string]>;
-  /** The person's own Claude Code folder (`~/.claude`): the turn also follows its CLAUDE.md, and its settings.json's hooks,
-   * attribution, deny and ask rules and env, never what could change its account or model, and what could approve an action only with `ownEngineSetup`. */
   claudeUserSetupDir?: string;
   ownEngineSetup?: boolean;
   ownSkills?: { folders: readonly string[]; linkedIn: string };
@@ -262,8 +252,6 @@ export interface ProviderAdapter {
     mcpToolsFoundByName?: boolean;
     /** The driver can mount the built-in browser MCP. */
     browserMcp?: boolean;
-    /** The driver can mount the Data tools MCP. */
-    dataMcp?: boolean;
     /** The driver can mount the Email tools MCP. */
     emailMcp?: boolean;
     /** The engine accepts images in the prompt (gates composer paste). */
@@ -275,7 +263,7 @@ export interface ProviderAdapter {
     /** Only a model whose catalog entry lists `effortLevels` takes one, and only those levels. */
     effortByModel?: boolean;
     /** A turn's effort is applied to that turn alone: an unset one is the engine's default again, and a change costs no
-     *  relaunch or prompt cache. Quick questions then run at low effort (turn-route.ts). */
+     *  relaunch or prompt cache. */
     effortPerTurn?: boolean;
     /** The driver validates and applies model-specific variant IDs per session. */
     modelVariants?: boolean;
@@ -292,14 +280,10 @@ export interface ProviderAdapter {
     strictResume?: boolean;
     /** sendTurn can register the harness's hook helper with the engine (integrations.hooks). */
     hooks?: boolean;
-    /** sendTurn puts integrations.takoCli's `tako` command in the engine's own shell. */
-    takoCli?: boolean;
     /** "confined": sendTurn honours `guestConfined`; absent, a guest turn is refused. */
     guestTurns?: "confined";
     /** false: the engine may stream no reasoning before its first tool call, so a turn's silence is not a sign it is idle. */
     thinkingSignal?: false;
-    /** sendTurn calls `engineAdmission` itself before it starts an engine process or joins one. */
-    engineAdmission?: boolean;
     /** The tool the model asks the person with: its question and choices become a card they answer with a tap. */
     askTool?: ToolIdentity;
     /** The person can cancel one in-flight tool of the live turn; the turn keeps running and the model sees the cancel. */
@@ -310,7 +294,9 @@ export interface ProviderAdapter {
   sendTurn(input: SendTurnInput): Promise<TurnStartResult>;
   /** A chat-completions engine's one streamed request, for another chat engine's turn to fall back to. */
   chatCompletion?: ChatCompletion;
-  interruptTurn(threadId: ThreadId, turnId?: TurnId): Promise<void>;
+  /** Whether this model may be sent pictures over this engine's own connection. */
+  chatSeesImages?: (model: string) => boolean;
+  interruptTurn(threadId: ThreadId, turnId?: TurnId, reason?: "reply-sent"): Promise<void>;
   /** A subagent or command the engine runs in the background is still running, and its end wakes the turn. Absent when
    * the engine never holds a turn for background work. */
   backgroundRunning?(threadId: ThreadId): boolean;
@@ -331,8 +317,10 @@ export interface ProviderAdapter {
    * - "steered": accepted into the live turn.
    * - "refused": provably not delivered; the caller may queue it.
    * - "indeterminate": maybe delivered; the caller must NOT re-queue, or it could run twice.
-   * A driver that cannot read an attached image refuses the whole steer. */
-  steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[], aside?: SteerAside): Promise<SteerOutcome>;
+   * A driver that cannot read an attached image refuses the whole steer.
+   * `unread` is called at most once, just before the turn ends, when the engine took a "steered" message but never read
+   * it: it will not run it any more, so the caller queues it. Not called when the turn was stopped, unless the stop was "reply-sent". */
+  steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[], aside?: SteerAside, unread?: () => void): Promise<SteerOutcome>;
   /** Whether this thread's live engine writes a quick reply itself to a message steered in with `aside.quickReply`;
    * settles once the engine has said, or false when it never does. */
   quickReplies?(threadId: ThreadId): Promise<boolean>;
@@ -609,7 +597,7 @@ export interface ProviderInstance {
   /** Also offer that provider's models released after the newest one `models` lists, for an engine that runs any model id
    * while its own list ships with the app. */
   readonly modelCatalogAdditions?: boolean;
-  /** False while the sign-in can refuse a model its catalog lists (Codex on a ChatGPT account): a short message and background text then stay on the bot's own model. */
+  /** False while the sign-in can refuse a model its catalog lists (Codex on a ChatGPT account): Saver mode and background text then stay on the bot's own model. */
   readonly quickModelsUsable?: () => boolean;
   /** Refresh a live catalog without recreating the provider instance. */
   readonly refreshModels?: () => Promise<void>;

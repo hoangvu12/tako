@@ -5,8 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { savedFilesDir } from "../conversation-folders.ts";
 import { EmailError, openGuard } from "./client.ts";
-import { outsideRouteRefused } from "../host/outside-fence.ts";
-import { createEmailHost, EMAIL_INTERNAL_MCP_PATH, emailAccess, emailAllowedFor, type EmailBot, type EmailHostDeps } from "./host.ts";
+import { createEmailHost, emailAccess, emailAllowedFor, type EmailBot, type EmailHostDeps } from "./host.ts";
 import { createEmailService } from "./service.ts";
 import type { CardEmail } from "./cards.ts";
 import type { EmailToolResult } from "./tools.ts";
@@ -105,6 +104,14 @@ describe("a turn's Email tools", () => {
     expect(marked).toEqual([]);
   });
 
+  it("a call whose arguments are no object hears nothing of an earlier call's mistakes", async () => {
+    const { call } = await fixture();
+    const wrong = (await call("EMAIL_SEND_MESSAGE", { made_up_field: 1 })).content[0]!.text;
+    expect(wrong).toContain("do not match the advertised input schema");
+    const noObject = (await call("EMAIL_SEND_MESSAGE", [] as never)).content[0]!.text;
+    expect(noObject).toBe("Tool arguments must be a JSON object with the fields of the advertised input schema.");
+  });
+
   it("marking without saying how changes nothing and says what to give", async () => {
     let changed = 0;
     const { call } = await fixture({ markMessages: (async () => { changed++; }) as never });
@@ -195,6 +202,18 @@ describe("a turn's Email tools", () => {
     expect(service.status().accounts[0]?.problem, "the Apps card says it needs them").toContain("stopped accepting");
   });
 
+  it("a mailbox that only receives stops asking for its password once a read works again", async () => {
+    let refused = true;
+    const { call, service } = await fixture({ listMessages: (async () => { if (refused) throw new EmailError("password", "no"); return { total: 0, messages: [] }; }) as never });
+    const { smtp: _smtp, ...receiving } = service.store.get("me@shop.example")!;
+    service.store.put({ ...receiving, problem: "Reading works. Sending doesn't yet: No outgoing mail server was found." });
+    await call("EMAIL_LIST_MESSAGES");
+    expect(service.status().accounts[0]?.problem).toContain("stopped accepting");
+    refused = false;
+    await call("EMAIL_LIST_MESSAGES");
+    expect(service.status().accounts[0]?.problem).toBe("Reading works. Sending doesn't yet.");
+  });
+
   it("an unconnected turn is told how to ask, and asks for a mailbox by name when there are several", async () => {
     const empty = await fixture({}, undefined, false);
     expect((await empty.call("EMAIL_LIST_MESSAGES")).content[0]!.text).toContain("request_credential");
@@ -228,10 +247,6 @@ describe("a turn's Email tools", () => {
     expect(emailAllowedFor({})).toBe(true);
     const list = await (await fixture({}, reader)).host.handle({ method: "tools/list" }, { botId: "b", threadId: "t" }, () => {}) as { tools: Array<{ name: string }> };
     expect(list.tools.map((tool) => tool.name)).toEqual(EMAIL_READ_TOOL_NAMES);
-  });
-
-  it("a confined turn still reaches its tools, which the engine asks a person about first", () => {
-    expect(outsideRouteRefused("POST", EMAIL_INTERNAL_MCP_PATH)).toBe(false);
   });
 
   it("each tool says whether it only reads, which is what an engine's normal approval goes by", async () => {

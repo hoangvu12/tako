@@ -1,30 +1,19 @@
-// One see-through overlay for the notch island or the bot dock: frameless, never in the Dock, Mission Control or the
-// window list, on every Space but hidden over full-screen apps, and click-through except where its page says the
-// pointer is on its shape (the page still hears the pointer moving, so it can tell).
 import { fileURLToPath } from "node:url";
 
 const overlays = new WeakSet();
-/** The longest a surface's closing animation may hold the keyboard before the panel gives it back anyway. */
 export const SETTLE_WAIT_MS = 1_000;
 export const isAmbientWindow = win => Boolean(win) && overlays.has(win);
 const PRELOAD = fileURLToPath(new URL("./ambient-preload.cjs", import.meta.url));
-/** How often main reads the pointer for a page that cannot hear it (Linux). */
+/** On Linux Electron cannot forward the pointer to a click-through window. */
 export const FEED_POINTER_MS = 50;
 
-/**
- * @param {{ BrowserWindow: any, surface: "island" | "dock", url: () => string | null, level: string,
- *   platform?: string, onMessage: (channel: string, payload: unknown) => void, log?: (line: string) => void }} deps
- */
 export function createAmbientWindow({ BrowserWindow, surface, url, level, platform = process.platform, onMessage, log = () => {}, trace = null, hoverKey = true,
   cursor = () => null, feedEveryMs = FEED_POINTER_MS }) {
   let win = null, loaded = false, interactive = false, bounds = null, page = null, keyed = false, typing = false;
-  // from the pointer reaching the surface until its page says it has finished closing: nothing moves or resizes the
-  // window meanwhile (a new place waits in `held`), so a closing animation always plays out where it started
   let settling = false, held = null;
   const queued = new Map();
   const live = () => Boolean(win && !win.isDestroyed());
   const note = (event, detail) => trace?.(surface, event, detail);
-  /** Every window action goes through here, so a trace (ambient-trace.mjs) sees each one with its time. */
   const call = (name, detail, fn) => { note(`win:${name}`, detail); return fn(); };
 
   // macOS shows a page's cursor (the pointing hand) only in the key window or the active app, and these panels are
@@ -37,7 +26,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
   // asked of the window itself each time: macOS can take the key away without telling us (another app clicked or
   // switched to while the pointer was here), and a remembered "we have it" would then leave its fields deaf
   function takeKey() {
-    if (!keyOnHover || win.isFocused?.()) return;
+    if (!keyOnHover || win.isFocused()) return;
     keyed = true;
     call("focus", "", () => win.focus());
   }
@@ -46,7 +35,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
   let settleWait = null;
   function setThrottled(on) {
     if (!live()) return;
-    win.webContents.setBackgroundThrottling?.(on);
+    win.webContents.setBackgroundThrottling(on);
   }
   function giveKeyBack() {
     clearTimeout(settleWait); settleWait = null;
@@ -56,7 +45,7 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
     if (held) { const next = held; held = null; setBounds(next); }
     if (!keyed || typing) return;
     keyed = false;
-    if (win.isFocused?.() !== false) call("blur", "", () => win.blur());
+    if (win.isFocused()) call("blur", "", () => win.blur());
   }
   function setBounds(next) {
     const now = win.getBounds();
@@ -193,7 +182,6 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
 
   return {
     surface,
-    /** Puts the window where `next` says, making it on the first call once there is a page to load. */
     place(next) {
       bounds = next;
       const address = url();
@@ -204,19 +192,14 @@ export function createAmbientWindow({ BrowserWindow, surface, url, level, platfo
         win = create(address);
         return;
       }
-      // never under a surface that is in use or still closing: it moves once that has played out
       if (settling || interactive) { held = next; note("place-held", JSON.stringify(next)); return; }
       setBounds(next);
     },
-    /** Sends now if the page is up; the newest of each kind is replayed when it loads. */
     send(channel, payload) {
       queued.set(channel, payload);
       if (live() && loaded) win.webContents.send(channel, payload);
     },
-    interactive: () => interactive,
-    /** Where the window is now, as the system has it, or null; never while it is in use or closing, when it stays put. */
     at: () => (live() && !interactive && !settling && !held ? win.getBounds() : null),
-    owns: contents => live() && contents === win.webContents,
     shown: () => live(),
     close,
   };

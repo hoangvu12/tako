@@ -1,5 +1,3 @@
-// A jobs host on a real loopback server, for the tests: the bot's tool route and tako-notify's route answer as in the
-// server, runs and chat lines are recorded instead of started.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -9,9 +7,9 @@ import { join } from "node:path";
 import { json, readBody } from "../harness/http.ts";
 import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host.ts";
 
-export const PERSON_TURN: JobTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
+export const PERSON_TURN: JobTurn = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
 
-export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number } = {}) {
+export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number; threadBusy?: () => boolean; now?: () => number } = {}) {
   const root = options.root ?? mkdtempSync(join(tmpdir(), "tako-jobs-host-"));
   const dataDir = options.dataDir ?? join(root, "data");
   const workspace = join(dataDir, "workspaces", "bot-a");
@@ -44,7 +42,8 @@ export async function jobsFixture(options: { root?: string; dataDir?: string; se
     },
     directChat: (_botId, threadId) => threadId === "t-1",
     mainThread: () => "t-main",
-    threadBusy: () => false,
+    threadBusy: options.threadBusy ?? (() => false),
+    now: options.now,
     wrote: () => {},
     notify: () => {},
     routines: () => ({

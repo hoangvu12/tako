@@ -21,6 +21,7 @@ import {
   type PhonePairingAttemptLock,
   type PhonePairingAttemptQueue,
 } from "./phone-setup";
+import { setLocale } from "./i18n";
 
 describe("phone setup flow", () => {
   it("refreshes Tailscale before validating an explicit tailnet route", async () => {
@@ -297,11 +298,18 @@ describe("phone setup flow", () => {
 
   it("turns a disabled start result into a stable actionable error", () => {
     expect(companionStartFailure({ enabled: true })).toBeNull();
-    // never a pointer to a Settings section that does not exist
-    expect(companionStartFailure({ enabled: false })).toBe("remote access could not start. try turning remote access on again.");
+    expect(companionStartFailure({ enabled: false })).toBe("Remote access could not be updated. Try again.");
     expect(companionStartFailure({ enabled: false, error: "Port 8811 is already in use" })).toBe(
       "Port 8811 is already in use",
     );
+  });
+
+  it("says why connecting failed in the app's language", () => {
+    setLocale("de");
+    try {
+      expect(companionStartFailure({ enabled: false })).toBe("Der Fernzugriff konnte nicht aktualisiert werden. Versuch es erneut.");
+      expect(companionPairingOpenFailure({ enabled: true, pairing: null })).toBe("Die Gerätekopplung konnte nicht vorbereitet werden. Versuch es erneut.");
+    } finally { setLocale("en"); }
   });
 
   it("requires pairing(true) to return a healthy live pairing window", () => {
@@ -315,9 +323,7 @@ describe("phone setup flow", () => {
       enabled: true,
       pairing: fresh,
     }, null, 1_000)).toBeNull();
-    expect(companionPairingOpenFailure({ enabled: true, pairing: null }, null, 1_000)).toContain(
-      "device pairing did not open",
-    );
+    expect(companionPairingOpenFailure({ enabled: true, pairing: null }, null, 1_000)).toBe("Device pairing could not be prepared. Try again.");
     expect(companionPairingOpenFailure({
       enabled: true,
       pairing: fresh,
@@ -326,10 +332,10 @@ describe("phone setup flow", () => {
     expect(companionPairingOpenFailure({
       enabled: true,
       pairing: fresh,
-    }, token, 1_000)).toContain("device pairing did not open");
+    }, token, 1_000)).toBe("Device pairing could not be prepared. Try again.");
     expect(companionPairingOpenFailure({
       enabled: true,
       pairing: { ...fresh, expiresAt: 999 },
-    }, null, 1_000)).toContain("device pairing did not open");
+    }, null, 1_000)).toBe("Device pairing could not be prepared. Try again.");
   });
 });

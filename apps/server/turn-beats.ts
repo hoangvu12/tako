@@ -1,11 +1,10 @@
-import { classifyTurn } from "./turn-route.ts";
 import { derivedLabel } from "./harness/derived-status.ts";
 import type { RuntimeEvent } from "./contracts.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { DEFAULT_VOICE } from "./character.ts";
 import { BRIDGE_TOOL } from "./drivers/openai-chat-habits.ts";
 
-const CARD_TOOL = /(?:^|_)(?:create_document|update_document|create_page|publish_page|data_export|attach_file|show_html)$/;
+const CARD_TOOL = /(?:^|_)(?:create_document|update_document|create_page|publish_page|attach_file|show_html)$/;
 
 function ranTool(name: string, rawArgs?: string): string {
   if (!BRIDGE_TOOL.test(name) || !rawArgs) return name;
@@ -169,6 +168,12 @@ interface Watch {
   timer: ReturnType<typeof setInterval>;
 }
 
+const ACTION_EN = /\b(build|fix|debug|implement|refactor|write|create|generate|deploy|install|run|test|search|find|look up|browse|open|edit|change|update|delete|remove|rename|move|migrate|analy[sz]e|review|compare|research|summari[sz]e|translate|draft|send|email|schedule|book|download|upload|scrape|clone|commit|push|merge|plan|design|calculate|convert)\b/i;
+const CODE = /```|`[^`\n]+`|\b(function|const|let|class|import|def|SELECT|FROM)\b|[{};]\s*$|\w+\.(ts|tsx|js|py|go|rs|json|md|sh|yml|yaml|sql|css|html)\b|https?:\/\/|(^|\s)[~.]?\/[\w.-]+\//m;
+const CONTINUE_EN = /^(yes|yep|yeah|ok(ay)?|sure|go( ahead| on)?|do it|continue|proceed|please do|sounds good|retry|try again)\b/i;
+const QUESTION_CHARS = 280;
+const QUESTION_LINES = 4;
+
 /** Asks that set something up or change it (a reminder, a watch, a routine, a correction): they run tools before any
  * reply, so their ack is written as the turn starts rather than after the first tool. */
 const SETUP_ASK = /\b(?:remind|reminder|notify|alert|ping me|tell me (?:when|if|as soon)|let me know|keep an eye|watch|monitor|track|every (?:day|morning|evening|night|week|weekday|month|hour|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d)|each (?:day|morning|week|monday|tuesday|wednesday|thursday|friday)|daily|weekly|cancel|stop (?:the|my)|turn off|make it|change it|instead|skip|move it|set up|set an?|add (?:a|an|it)|wait,|actually,)/i;
@@ -180,7 +185,9 @@ const SETUP_ASK_PT_ES = /\b(?:tod[oa]s (?:os|as|los|las) (?:dias|días|semanas|m
 
 /** Whether a message asks for work that is worth an ack before any tool has run. */
 export function looksLikeWork(text: string, attachments: number): boolean {
-  return classifyTurn({ text, attachments, priorTurnUsedTools: false }) === "complex" || SETUP_ASK.test(text) || MAKE_ASK.test(text) || SETUP_ASK_PT_ES.test(text);
+  const ask = text.trim();
+  return !ask || attachments > 0 || ask.length > QUESTION_CHARS || ask.split("\n").length > QUESTION_LINES || (ask.match(/\?/g) ?? []).length > 2 ||
+    [CODE, ACTION_EN, CONTINUE_EN, SETUP_ASK, MAKE_ASK, SETUP_ASK_PT_ES].some((work) => work.test(ask));
 }
 
 function personaLines(bot: { name: string; soul?: string; title?: string; description?: string }): string {
@@ -471,8 +478,9 @@ export function createTurnBeats(deps: TurnBeatsDeps) {
             watch.streaming = false;
             // Written before this message: once more, so it does not repeat it.
             if ((watch.plan.phase === "writing" || watch.plan.phase === "ready") && !watch.planRewritten) {
+              watch.plan.phase = "dropped";
               watch.plan.abort?.abort();
-              Object.assign(watch.plan, { phase: "idle", text: undefined, abort: undefined });
+              watch.plan = { phase: "idle" };
               watch.planRewritten = true;
             }
             watch.said.push(event.text.replace(/\s+/g, " ").trim().slice(0, SAID_CHARS));

@@ -1,4 +1,5 @@
 import { INDEPENDENT_DISPLAYS, independentScreenExecArgs, type IndependentScreenTarget, type ScreenContainer } from "./shared-desktop-screens.ts";
+import { SCREEN_BROWSER_LOW_MEMORY } from "./vps-browser-ready.ts";
 import { defaultRunner, vpsDockerArgs, type VpsCommandRunner } from "./vps-computer.ts";
 
 const VERSION_TIMEOUT_MS = 5_000;
@@ -7,14 +8,11 @@ const START_TIMEOUT_MS = 45_000;
 const STOP_TIMEOUT_MS = 15_000;
 const unavailable = () => Object.assign(new Error("Update the bot desktop image to use independent screens. Existing desktop files are kept; this setting does not replace the computer automatically."), { status: 409 });
 const cancelled = () => Object.assign(new Error("Independent screen setup cancelled"), { name: "AbortError", status: 499 });
-/** tako-screen's own words for a display another screen still holds: one more try after a stop gets past one still closing */
 const BUSY = /independent screen port is already in use|independent X display is already in use|independent X display belongs to a live process/;
-const SCREEN_LOW_MEMORY = "This computer is low on memory. Close an unused browser or use a larger computer, then retry.";
-/** what the person reads when a bot's screen can't start: never tako-screen's own cause, which goes to the log */
 export const SCREEN_START_FAILED = "The bot's screen didn't start. Retry in a moment.";
 const plainStartFailure = (error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
-  if (!/tako-screen:/.test(message) || message.includes(SCREEN_LOW_MEMORY)) return error;
+  if (!/tako-screen:/.test(message) || message.includes(SCREEN_BROWSER_LOW_MEMORY)) return error;
   console.warn(`vps screen: start failed (${message.replace(/\s+/g, " ").slice(0, 300)})`);
   return Object.assign(new Error(SCREEN_START_FAILED), { status: 503 });
 };
@@ -61,7 +59,7 @@ export function createVpsScreenRuntime({ runner = defaultRunner }: { runner?: Vp
         const ensure = () => run(pinned, "ensure", screen, START_TIMEOUT_MS, signal);
         const ready = parsed((await ensure().catch(async (error: unknown) => {
           if (signal.aborted || !BUSY.test(error instanceof Error ? error.message : "")) throw error;
-          await stop(pinned, screen);
+          await stop(pinned, screen).catch(() => { throw error; });
           return ensure();
         })).stdout);
         if (signal.aborted) throw cancelled();
@@ -69,7 +67,7 @@ export function createVpsScreenRuntime({ runner = defaultRunner }: { runner?: Vp
           throw Object.assign(new Error("The independent screen did not confirm its bot and generation. Retry screen setup."), { status: 409 });
         }
       } catch (error) {
-        await stop(pinned, screen);
+        await stop(pinned, screen).catch(() => {});
         if (signal.aborted) throw cancelled();
         throw missingController(error) ? unavailable() : plainStartFailure(error);
       }

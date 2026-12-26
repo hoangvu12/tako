@@ -43,14 +43,12 @@ export class ExtensionSetup {
     this.#relay = relay;
   }
 
-  /** At the app's start. An extension an earlier version left in the browser reloads itself as this version's. */
   async start(): Promise<void> {
     if (!this.#folder.exists()) return;
     await this.#endRelays();
     this.#folder.write(this.#source, this.#relay);
   }
 
-  /** Before the app quits. */
   async stop(): Promise<void> {
     this.#folder.close();
     await Promise.all([this.#endRelays(), this.#lastIsOver]);
@@ -61,20 +59,13 @@ export class ExtensionSetup {
     return browser && this.#connected(browser);
   }
 
-  /**
-   * Only after the person's yes: it opens their browser if it is closed, and works in it for some twenty seconds if the
-   * extension is missing. An error's message is for the bot.
-   * It ends as soon as the signal does. What it opened and registered is taken back right after that, as after a failure,
-   * and the next one waits until then.
-   */
   setUp(signal: AbortSignal, desktop: PersonsDesktop): Promise<OpenBrowser> {
     const undo: Undo = {};
     const done = this.#lastIsOver.then(() => this.#setUp(signal, desktop, undo));
     this.#lastIsOver = done.then(() => {}, async () => {
-      try {
-        await undo.window?.();
-        await undo.registration?.();
-      } catch (error) { console.warn(`[extension-setup] not everything was taken back: ${String(error)}`); }
+      for (const takeBack of [undo.window, undo.registration]) {
+        await takeBack?.().catch((error: unknown) => console.warn(`[extension-setup] not everything was taken back: ${String(error)}`));
+      }
     });
     const stopped = new Promise<never>((_resolve, reject) => { signal.addEventListener("abort", () => reject(signal.reason), { once: true }); });
     return Promise.race([done, stopped]);
@@ -83,7 +74,7 @@ export class ExtensionSetup {
   async #setUp(signal: AbortSignal, desktop: PersonsDesktop, undo: Undo): Promise<OpenBrowser> {
     const browser = await defaultBrowser(desktop);
     if (!browser) throw new Error(OTHER_DEFAULT_BROWSER);
-    const connected = this.#connected(browser);
+    const connected = await this.#connected(browser);
     if (connected) return connected;
     try {
       return await this.#add(browser, signal, desktop, undo);
@@ -136,12 +127,12 @@ export class ExtensionSetup {
     return extensionState(name, extensionId(this.#source));
   }
 
-  #connected({ name }: StableBrowser): OpenBrowser | null {
-    return openBrowsers(this.addresses).find(({ browser }) => browser === name) ?? null;
+  async #connected({ name }: StableBrowser): Promise<OpenBrowser | null> {
+    return (await openBrowsers(this.addresses)).find(({ browser }) => browser === name) ?? null;
   }
 
   async #endRelays(of?: string): Promise<void> {
-    await Promise.all(openBrowsers(this.addresses).filter(({ browser }) => !of || browser === of).map(endRelay));
+    await Promise.all((await openBrowsers(this.addresses)).filter(({ browser }) => !of || browser === of).map(endRelay));
   }
 }
 

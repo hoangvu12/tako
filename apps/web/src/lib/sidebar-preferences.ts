@@ -24,22 +24,17 @@ export function parseSidebarDensity(value: string | null): SidebarDensity {
   return value === AVATARS ? "icons" : "comfortable";
 }
 
-export function loadSidebarDensity(storage?: Pick<SavedStorage, "getItem"> | null): SidebarDensity {
+function loadSidebarDensity(): SidebarDensity {
   try {
-    const target = storage === undefined ? savedHere() : storage;
-    return parseSidebarDensity(target?.getItem(SIDEBAR_DENSITY_KEY) ?? null);
+    return parseSidebarDensity(savedHere().getItem(SIDEBAR_DENSITY_KEY));
   } catch {
     return "comfortable";
   }
 }
 
-export function saveSidebarDensity(
-  density: SidebarDensity,
-  storage?: Pick<SavedStorage, "setItem"> | null,
-): void {
+export function saveSidebarDensity(density: SidebarDensity): void {
   try {
-    const target = storage === undefined ? savedHere() : storage;
-    target?.setItem(SIDEBAR_DENSITY_KEY, density === "icons" ? AVATARS : density);
+    savedHere().setItem(SIDEBAR_DENSITY_KEY, density === "icons" ? AVATARS : density);
   } catch {
   }
 }
@@ -104,7 +99,6 @@ export function useSidebarFoldedByChoice(): boolean {
   return useSyncExternalStore(subscribeDensity, sidebarFolded, () => false);
 }
 
-/** The narrowest the open sidebar gets. */
 export const SIDEBAR_MIN_WIDTH = 240;
 
 export function clampSidebarWidth(width: number, viewportWidth: number, max = 480): number {
@@ -136,42 +130,7 @@ export function parsePinnedCircles(value: string | null): boolean {
   return value === "true";
 }
 
-let sessionPinnedCircles: boolean | undefined;
-const pinnedCircleListeners = new Set<() => void>();
-
-function notifyPinnedCircles(): void {
-  for (const listener of pinnedCircleListeners) listener();
-}
-
-function onPinnedCirclesStorage(event: StorageEvent): void {
-  if (event.key !== PINNED_CIRCLES_KEY && event.key !== null) return;
-  sessionPinnedCircles = undefined;
-  notifyPinnedCircles();
-}
-
-export function subscribePinnedCircles(listener: () => void): () => void {
-  pinnedCircleListeners.add(listener);
-  if (
-    pinnedCircleListeners.size === 1 &&
-    typeof window !== "undefined" &&
-    typeof window.addEventListener === "function"
-  ) {
-    window.addEventListener("storage", onPinnedCirclesStorage);
-  }
-  return () => {
-    pinnedCircleListeners.delete(listener);
-    if (
-      pinnedCircleListeners.size === 0 &&
-      typeof window !== "undefined" &&
-      typeof window.removeEventListener === "function"
-    ) {
-      window.removeEventListener("storage", onPinnedCirclesStorage);
-    }
-  };
-}
-
 export function loadPinnedCircles(storage?: Pick<SavedStorage, "getItem"> | null): boolean {
-  if (storage === undefined && sessionPinnedCircles !== undefined) return sessionPinnedCircles;
   try {
     const target = storage === undefined ? savedHere() : storage;
     return parsePinnedCircles(target?.getItem(PINNED_CIRCLES_KEY) ?? null);
@@ -180,16 +139,7 @@ export function loadPinnedCircles(storage?: Pick<SavedStorage, "getItem"> | null
   }
 }
 
-export function savePinnedCircles(
-  enabled: boolean,
-  storage?: Pick<SavedStorage, "setItem"> | null,
-): void {
-  try {
-    const target = storage === undefined ? savedHere() : storage;
-    target?.setItem(PINNED_CIRCLES_KEY, enabled ? "true" : "false");
-  } catch {
-  }
-}
+const subscribePinnedCircles = subscribeStoredChoice(PINNED_CIRCLES_KEY);
 
 export function usePinnedCircles(): boolean {
   return useSyncExternalStore(subscribePinnedCircles, loadPinnedCircles, () => false);
@@ -222,42 +172,7 @@ export function parseUniversalPins(value: string | null): boolean {
   return value === "true";
 }
 
-let sessionUniversalPins: boolean | undefined;
-const universalPinListeners = new Set<() => void>();
-
-function notifyUniversalPins(): void {
-  for (const listener of universalPinListeners) listener();
-}
-
-function onUniversalPinsStorage(event: StorageEvent): void {
-  if (event.key !== UNIVERSAL_PINS_KEY && event.key !== null) return;
-  sessionUniversalPins = undefined;
-  notifyUniversalPins();
-}
-
-export function subscribeUniversalPins(listener: () => void): () => void {
-  universalPinListeners.add(listener);
-  if (
-    universalPinListeners.size === 1 &&
-    typeof window !== "undefined" &&
-    typeof window.addEventListener === "function"
-  ) {
-    window.addEventListener("storage", onUniversalPinsStorage);
-  }
-  return () => {
-    universalPinListeners.delete(listener);
-    if (
-      universalPinListeners.size === 0 &&
-      typeof window !== "undefined" &&
-      typeof window.removeEventListener === "function"
-    ) {
-      window.removeEventListener("storage", onUniversalPinsStorage);
-    }
-  };
-}
-
 export function loadUniversalPins(storage?: Pick<SavedStorage, "getItem"> | null): boolean {
-  if (storage === undefined && sessionUniversalPins !== undefined) return sessionUniversalPins;
   try {
     const target = storage === undefined ? savedHere() : storage;
     return parseUniversalPins(target?.getItem(UNIVERSAL_PINS_KEY) ?? null);
@@ -266,16 +181,7 @@ export function loadUniversalPins(storage?: Pick<SavedStorage, "getItem"> | null
   }
 }
 
-export function saveUniversalPins(
-  enabled: boolean,
-  storage?: Pick<SavedStorage, "setItem"> | null,
-): void {
-  try {
-    const target = storage === undefined ? savedHere() : storage;
-    target?.setItem(UNIVERSAL_PINS_KEY, enabled ? "true" : "false");
-  } catch {
-  }
-}
+const subscribeUniversalPins = subscribeStoredChoice(UNIVERSAL_PINS_KEY);
 
 export function useUniversalPins(): boolean {
   return useSyncExternalStore(subscribeUniversalPins, loadUniversalPins, () => false);
@@ -372,9 +278,8 @@ function currentSidebarBotOrder(): SidebarBotOrder {
   try { return parseSidebarBotOrder(savedHere()?.getItem(SIDEBAR_BOT_ORDER_KEY) ?? null); } catch { return "custom"; }
 }
 
-function subscribeStoredChoice(key: string, changed: string) {
+function subscribeStoredChoice(key: string, changed = key) {
   return (listener: () => void): (() => void) => {
-    if (typeof window === "undefined" || typeof window.addEventListener !== "function") return () => {};
     const onStorage = (event: StorageEvent) => { if (event.key === key || event.key === null) listener(); };
     window.addEventListener("storage", onStorage);
     window.addEventListener(changed, listener);

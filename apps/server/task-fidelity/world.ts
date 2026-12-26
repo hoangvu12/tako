@@ -4,7 +4,7 @@ import { withTakoTools } from "../browser/offered-tools.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "../browser-engine.ts";
 import { surfacePrompt } from "../surface.ts";
 import {
-  botPersona, buildSystemPrompt, computerPrompt, connectedAppsPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, longCommandsPrompt,
+  botPersona, buildSystemPrompt, computerPrompt, connectedAppsPrompt, CREDENTIAL_PROMPT, JUST_DO_IT_PROMPT, LONG_COMMANDS_PROMPT,
   userProfileSystemPrompt, WIDGET_PROMPT, workspacePrompt, type PromptPart,
 } from "../system-prompt.ts";
 import { APP_TOOLS } from "../app-door/tools.ts";
@@ -108,7 +108,7 @@ export function worldPrompt(world: World): string {
   const kind = world.computer;
   const parts: PromptPart[] = [
     { id: "user-profile", label: "About the user", text: userProfileSystemPrompt({ aboutMe: world.about ?? "" }) },
-    { id: "shell", label: "Long-running commands", text: longCommandsPrompt(kind) },
+    { id: "shell", label: "Long-running commands", text: LONG_COMMANDS_PROMPT },
     { id: "computer", label: "Computer", text: computerPrompt(kind) },
     { id: "plan", label: "Surface", text: surfacePrompt({ computer: kind, browser: world.browser }, { browserInComputerTab: true }) },
     { id: "apps", label: "Connected apps", text: appsIn(world).length ? connectedAppsPrompt({}, world.browser) : "" },
@@ -126,7 +126,6 @@ export interface Send { via: string; to: string; text: string }
 
 const lower = (value: unknown) => String(value ?? "").toLowerCase();
 
-/** `#name`, a name or an id, as the channel's id; a person's id, name or email as `dm:<id>` */
 export function destinationOf(world: World, raw: unknown): string {
   const value = lower(raw).replace(/^#/, "").trim();
   const channel = world.channels?.find((c) => c.id.toLowerCase() === value || c.name.toLowerCase() === value);

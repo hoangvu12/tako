@@ -111,7 +111,6 @@ export interface AcpSession {
   launchModel?: string;
 }
 
-/** Extracts command names from an ACP `available_commands_update` notification. */
 export function availableCommandNames(update: unknown): string[] | null {
   if (!update || typeof update !== "object") return null;
   const record = update as { sessionUpdate?: unknown; availableCommands?: unknown };

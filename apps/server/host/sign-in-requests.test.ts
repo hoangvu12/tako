@@ -7,7 +7,7 @@ import type { Surface } from "../../../packages/shared/wire.ts";
 
 const bot = { id: "b1", name: "Pepper", color: "green" } as BotRecord;
 
-function harness(recover: LadderResult[] = [{ outcome: "check", homeTried: false, waitedMs: 45_000 }], place: Surface = "browser") {
+function harness(recover: LadderResult[] = [{ outcome: "check", waitedMs: 45_000 }], place: Surface = "browser") {
   const messages: Message[] = [];
   const pleas: Array<{ key: string; reason: unknown; ref: Record<string, unknown> }> = [];
   const watched: unknown[] = [];
@@ -29,6 +29,7 @@ function harness(recover: LadderResult[] = [{ outcome: "check", homeTried: false
     },
     connectorThread: () => ({ bot, group: undefined }),
     signInPlace: () => place,
+    computerInUse: () => ({ deviceId: "d1", name: "Laptop" }),
     threadLanguage: () => undefined,
     followCard: () => undefined,
     computerControl: {
@@ -48,26 +49,19 @@ const cards = (messages: Message[]) => messages.filter((message) => message.kind
 
 describe("a human check or bot block, before anyone is asked", () => {
   it("waits first: a check that clears by itself ends with no card, no plea and nothing said", async () => {
-    const run = harness([{ outcome: "cleared", via: "wait", waitedMs: 9_000 }]);
-    expect(await run.requestSignIn(bot, "t1", "https://pastebin.com/", "", true)).toEqual({ site: "pastebin.com", place: "browser", outcome: "cleared", via: "wait" });
+    const run = harness([{ outcome: "cleared", waitedMs: 9_000 }]);
+    expect(await run.requestSignIn(bot, "t1", "https://pastebin.com/", "", true)).toEqual({ site: "pastebin.com", place: "browser", outcome: "cleared" });
     expect(run.recoveries).toEqual([{ site: "pastebin.com", quick: false }]);
     expect(cards(run.messages)).toEqual([]);
     expect(run.pleas).toEqual([]);
   });
 
-  it("clears through the person's own connection without a card", async () => {
-    const run = harness([{ outcome: "cleared", via: "home", waitedMs: 70_000 }]);
-    expect(await run.requestSignIn(bot, "t1", "pastebin.com", "", true)).toMatchObject({ outcome: "cleared", via: "home" });
-    expect(cards(run.messages)).toEqual([]);
-  });
-
   it("sends the bot to other routes before any card, then asks once when the bot says none fits", async () => {
     const run = harness();
     const first = await run.requestSignIn(bot, "t1", "pastebin.com", "", true);
-    expect(first).toMatchObject({ outcome: "other-routes", homeTried: false });
+    expect(first).toMatchObject({ outcome: "other-routes" });
     expect((first as { hint: string }).hint).toMatch(/Pastebin has an API[\s\S]*GitHub gist[\s\S]*official API[\s\S]*connected app/);
     expect(cards(run.messages)).toEqual([]);
-    // the second call only looks once more: the wait already ran for this site in this task
     const made = await run.requestSignIn(bot, "t1", "pastebin.com", "", true, "the person asked for pastebin itself and has no API key");
     expect(run.recoveries).toEqual([{ site: "pastebin.com", quick: false }, { site: "pastebin.com", quick: true }]);
     expect(made).toMatchObject({ site: "pastebin.com", place: "browser", messageId: "m1" });
@@ -76,8 +70,8 @@ describe("a human check or bot block, before anyone is asked", () => {
   });
 
   it("never posts a card for a hard block nobody can tick past, and says which other routes there are", async () => {
-    const run = harness([{ outcome: "blocked", homeTried: true, waitedMs: 40_000 }]);
-    expect(await run.requestSignIn(bot, "t1", "shop.example", "", true, "tried everything")).toMatchObject({ outcome: "blocked", homeTried: true, hint: expect.stringContaining("official API") });
+    const run = harness([{ outcome: "blocked", waitedMs: 40_000 }]);
+    expect(await run.requestSignIn(bot, "t1", "shop.example", "", true, "tried everything")).toMatchObject({ outcome: "blocked", hint: expect.stringContaining("official API") });
     expect(cards(run.messages)).toEqual([]);
   });
 
@@ -87,7 +81,7 @@ describe("a human check or bot block, before anyone is asked", () => {
     expect(cards(run.messages)).toEqual([]);
   });
 
-  it("asks where the page cannot be read (the Local VM), still after the other routes", async () => {
+  it("asks where the page cannot be read, still after the other routes", async () => {
     const run = harness([{ outcome: "unreadable" }]);
     expect(await run.requestSignIn(bot, "t1", "shop.example", "", true)).toMatchObject({ outcome: "other-routes" });
     expect(await run.requestSignIn(bot, "t1", "shop.example", "", true, "no API")).toMatchObject({ messageId: "m1" });
@@ -111,7 +105,6 @@ describe("one ask per site per task", () => {
     run.messages.find((message) => message.kind === "signin")!.signIn!.done = true;
     expect(await run.requestSignIn(bot, "t1", "pastebin.com", "", true, "none fits")).toMatchObject({ outcome: "asked-before" });
     expect(cards(run.messages)).toHaveLength(1);
-    // a check on another site in the same task is its own ask
     expect(await run.requestSignIn(bot, "t1", "dpaste.org", "", true, "none fits")).toMatchObject({ site: "dpaste.org", messageId: expect.any(String) });
     run.person("and another one");
     run.later(11 * 60_000);

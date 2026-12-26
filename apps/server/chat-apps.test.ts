@@ -20,7 +20,6 @@ import type { Message, StoreChange } from "./store.ts";
 
 const THREAD = "thread-scout";
 const SCOUT = { id: "bot-scout", name: "Scout", color: "blue" as const };
-// Shapes the secret scrub recognises: an Anthropic key and a GitHub token.
 const API_KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwx";
 const GITHUB_TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123";
 const PAGE = "<!DOCTYPE html><html><head><style>body{margin:0}</style></head><body><h1>Sales</h1><p>Up 12%</p><script>draw()</script></body></html>";
@@ -224,7 +223,7 @@ describe("a folder page", () => {
       mkdirSync(dir, { recursive: true });
       for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
     }
-    return { mine, theirs, of: async () => ({ roots: [mine], vmWorkspace: null }) };
+    return { mine, theirs, of: async () => ([mine]) };
   }
   const FILES = { origin: "http://127.0.0.1:5174", folder: () => "/api/page-files/tok/" };
 
@@ -428,7 +427,6 @@ describe("model context", () => {
       "",
       "What changed?",
     ].join("\n"));
-    // A newer update between composing and accepting is not marked delivered.
     setAppContext(store, { threadId: THREAD, messageId: "m2", content: [{ type: "text", text: "Zoomed on Mumbai" }], now: 3 });
     composed.deliver();
     expect(row("m1").app!.context!.delivered).toBe(true);
@@ -476,6 +474,17 @@ describe("an app's message", () => {
     expect(fresh.reserve("k", "c", 0)).toBeNull();
   });
 
+  it("holds each of thousands of rows to its own hour, whatever is cleaned up between", () => {
+    const hour = 60 * 60_000, rate = new AppMessageRate(1), rows = Array.from({ length: 2_500 }, (_, at) => `t:m${at}`);
+    const taken = (now: number, from: string[]) => from.filter((row) => rate.reserve(row, undefined, now)).length;
+    expect(taken(hour, rows)).toBe(2_500);
+    expect(taken(hour * 1.5, ["late"])).toBe(1);
+    expect(taken(hour * 2 - 1, rows)).toBe(0);
+    expect(taken(hour * 2, rows)).toBe(2_500);
+    expect(taken(hour * 2, ["late", ...rows])).toBe(0);
+    expect(taken(hour * 2.5, ["late"])).toBe(1);
+  });
+
   it("rowRate allows `limit` per window per key", () => {
     const rate = rowRate(2, 1_000);
     expect([rate.take("a", 0), rate.take("a", 1), rate.take("a", 2), rate.take("b", 2), rate.take("a", 1_001)]).toEqual([true, true, false, true, true]);
@@ -496,7 +505,6 @@ describe("createChatApps", () => {
       expect(apps.withAppContext("hi", THREAD).text).toContain("--- app context ---");
       fake.emit({ type: "thread.deleted", threadId: "gone" });
       fake.emit({ type: "thread.deleted", threadId: "gone-too" });
-      // The deletions bring the startup sweep forward; one sweep covers both.
       await vi.advanceTimersByTimeAsync(2_000);
       expect(refs).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(60_000);

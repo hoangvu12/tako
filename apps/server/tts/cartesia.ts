@@ -1,10 +1,10 @@
 // Cartesia Sonic voices and Ink speech-to-text; TAKO_CARTESIA_API overrides the base URL in tests.
 import { z } from "zod";
 import type { Audio, Voice } from "./elevenlabs.ts";
-import { readAudio, verifyWith, voiceRefusal, type VerifyResult } from "./http-audio.ts";
+import { speakWith, verifyWith, voiceRefusal, type VerifyResult } from "./http-audio.ts";
 
-export const CARTESIA_TTS_MODEL = "sonic-3.6";
-export const CARTESIA_STT_MODEL = "ink-whisper";
+const CARTESIA_TTS_MODEL = "sonic-3.6";
+const CARTESIA_STT_MODEL = "ink-whisper";
 // Cartesia requires this header on every request; 2026-08-14 is the only version its API accepts.
 const VERSION = "2026-08-14";
 const api = () => (process.env.TAKO_CARTESIA_API || "https://api.cartesia.ai").replace(/\/+$/, "");
@@ -45,34 +45,22 @@ export function isSupportedVoice(voiceId: string | undefined): boolean {
 
 export async function synthesize(text: string, voiceId: string, key: string): Promise<Audio> {
   if (!isSupportedVoice(voiceId)) throw new Error("Pick a Cartesia voice from the voice list.");
-  let response: Response;
-  try {
-    response = await fetch(`${api()}/tts/bytes`, {
-      method: "POST",
-      redirect: "error",
-      headers: { ...headers(key), "content-type": "application/json" },
-      body: JSON.stringify({
-        model_id: CARTESIA_TTS_MODEL,
-        transcript: text,
-        voice: { id: voiceId },
-        output_format: { container: "mp3", sample_rate: 44_100, bit_rate: 64_000 },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
-  } catch {
-    throw new Error("Couldn't reach Cartesia to generate speech: check your connection.");
-  }
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(voiceRefusal("Cartesia", response.status, "Check the Cartesia key in Settings."));
-  }
-  return readAudio(response, "Cartesia");
+  return speakWith("Cartesia", `${api()}/tts/bytes`, {
+    headers: { ...headers(key), "content-type": "application/json" },
+    body: JSON.stringify({
+      model_id: CARTESIA_TTS_MODEL,
+      transcript: text,
+      voice: { id: voiceId },
+      output_format: { container: "mp3", sample_rate: 44_100, bit_rate: 64_000 },
+    }),
+  });
 }
 
-export async function transcribe(audio: Uint8Array, mime: string, key: string): Promise<string> {
+export async function transcribe(audio: Uint8Array, mime: string, key: string, language?: string): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([audio as Uint8Array<ArrayBuffer>], { type: mime }), "speech.wav");
   form.append("model", CARTESIA_STT_MODEL);
+  if (language) form.append("language", new Intl.Locale(language).language);
   let response: Response;
   try {
     response = await fetch(`${api()}/stt`, { method: "POST", headers: headers(key), body: form, redirect: "error", signal: AbortSignal.timeout(60_000) });

@@ -1,21 +1,7 @@
 const DESKTOP_PLATFORMS = new Set(["darwin", "linux", "win32"]);
 
-const FOR_PAGES_OF_OLDER_SERVERS = Object.freeze({
-  screenPreview: Object.freeze({ available: false, interaction: "none", reasonCode: "remote-server" }),
-  localComputer: Object.freeze({ available: false, support: "unsupported", enabled: false, status: "unavailable", reasonCode: "remote-server" }),
-});
-
 function normalizedPlatform(platform) {
   return DESKTOP_PLATFORMS.has(platform) ? platform : "other";
-}
-
-function nativeDesktopActions(platform) {
-  const appleNative = normalizedPlatform(platform) === "darwin";
-  return Object.freeze({
-    appleMediaPermissions: appleNative,
-    applePrivacySettings: appleNative,
-    appleSpeech: appleNative,
-  });
 }
 
 function linuxSession(platform, env) {
@@ -71,15 +57,11 @@ function desktopCapabilities({
     },
     windowChrome:
       isMac ? "mac-inset" : hostPlatform === "win32" ? "win-caption" : "native",
-    // Released pages draw a window bar over a Mac's traffic lights unless this is false.
-    ...(isMac ? { windowFrame: false } : {}),
     dictation,
-    ...(remote ? FOR_PAGES_OF_OLDER_SERVERS : {}),
   };
 }
 
 module.exports = {
   desktopCapabilities,
   linuxSession,
-  nativeDesktopActions,
 };

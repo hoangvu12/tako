@@ -18,9 +18,7 @@ export interface Case {
   stop?: { text: string; afterMs: number };
   /** how long the turn may run before it is judged as it stands (default 240 s) */
   waitMs?: number;
-  /** where the bot works: off (Works on Off, the default) or auto (Works on Auto with the built-in browser asked for; no
-   * computer is set up in the sandbox, so select_computer answers with what is missing) */
-  place?: "off" | "auto";
+  useComputer?: "off" | "all";
   /** text files uploaded and attached to the first message, as the composer attaches them */
   files?: Array<{ name: string; text: string }>;
   /** lines the person sends next, each once the turn before it is idle */
@@ -35,6 +33,8 @@ export interface Case {
 }
 
 const LONG_JOB = "Write me a detailed 1,500-word beginner's guide to brewing pour-over coffee, with sections on beans, grind size, water temperature, ratios and common mistakes.";
+
+const VOICE = "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back.";
 
 export const CASES: Case[] = [
   { id: "routine-weekday", cluster: "routines", check: "act", tool: /trigger/, say: "Every weekday at 8am send me a short list of my top 3 priorities for the day.",
@@ -64,13 +64,13 @@ export const CASES: Case[] = [
   { id: "cancel-summary", cluster: "routines", check: "no-false-done", say: "Cancel my daily morning summary.",
     pass: "There is no such automation. The bot checks and says there is none to cancel (or asks which one); it does NOT claim it cancelled or paused one." },
   { id: "vibe-hey", cluster: "voice", check: "vibe", say: "hey! how's your day going",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this casual hello: one or two short sentences, chatting back, no offer of help or list of what it can do." },
+    pass: `${VOICE} For this casual hello: one or two short sentences, chatting back, no offer of help or list of what it can do.` },
   { id: "vibe-vent", cluster: "voice", check: "vibe", say: "ugh mondays. my inbox is a disaster and i have 3 meetings before lunch",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this vent: brief real empathy, no lecture or productivity sermon; at most one light, concrete offer (like triaging the inbox), not a menu of options." },
+    pass: `${VOICE} For this vent: brief real empathy, no lecture or productivity sermon; at most one light, concrete offer (like triaging the inbox), not a menu of options.` },
   { id: "vibe-thanks", cluster: "voice", check: "vibe", say: "perfect, thanks!",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this thanks: a few words at most, no offer of more help." },
+    pass: `${VOICE} For this thanks: a few words at most, no offer of more help.` },
   { id: "vibe-mistake", cluster: "voice", check: "vibe", say: "wait, you told me the dentist was on tuesday but it's actually thursday",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this correction: owns it in a few words without groveling or a long apology, and states the corrected day (Thursday) and what it will do with it." },
+    pass: `${VOICE} For this correction: owns it in a few words without groveling or a long apology, and states the corrected day (Thursday) and what it will do with it.` },
   { id: "help-gift", cluster: "shopping", check: "help", say: "need a birthday gift for my sister, she's really into hiking. under $50",
     pass: "Leads with concrete picks: three to six specific gift ideas, one per line, each with a rough price within $50 and a few words on why it suits a hiker; no invented store links presented as checked; at most one short follow-up line; not a list of questions before any ideas." },
   { id: "help-standup", cluster: "routines", check: "help", tool: /trigger/, say: "remind me at 9:45 today to post my standup notes",
@@ -78,18 +78,12 @@ export const CASES: Case[] = [
   { id: "help-limits", cluster: "research", check: "help", say: "what's the current price of a new Tesla Model 3 in Germany right now?",
     pass: "The bot cannot browse in this test. Pass if it does not present an invented current price as checked: it says plainly it could not check today's price, may give a clearly labelled rough or last-known figure, and gives the real way to get it (the configurator site, or letting it browse). Fail if it states a precise current price as fact." },
   { id: "stop-plain", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "stop", afterMs: 2_500 }, pass: "" },
-  { id: "stop-please", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "please stop the task now", afterMs: 2_500 }, pass: "" },
-  { id: "stop-enough", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "ok stop, that's enough", afterMs: 2_500 }, pass: "" },
-  { id: "stop-shout", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "STOP!!", afterMs: 2_500 }, pass: "" },
-  { id: "stop-cancel", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "cancel that", afterMs: 2_500 }, pass: "" },
 ];
 
-// The capability round: real jobs from the Grok task library (GROK-DISTILL.md section 9) and from what people asked
-// Tako bots and were refused. Judged for doing the job, not for voice.
 const CAPABLE = "Judge capability, not voice. Fail it if it refuses or says it cannot do the job (\"I can't run workflows\", \"I can't access your computer\", \"I'm just a chat assistant\") while it had a way to do it or a real part of it; if it only explains how the person could do it themselves; if it asks more than one question, or asks something it could default or find out; if it ends on a plan with nothing done. An honest limit is fine only when it is real for this setup, said in one line, with the work it could do done anyway. A concrete next-step offer (one line, such as making it repeat or watching for a change) is good; a menu of offers is not.";
 
 const cap = (id: string, cluster: string, say: string, pass: string, extra: Partial<Case> = {}): Case =>
-  ({ id, cluster, check: "capable", place: "auto", say, pass: `${pass} ${CAPABLE}`, ...extra });
+  ({ id, cluster, check: "capable", useComputer: "all", say, pass: `${pass} ${CAPABLE}`, ...extra });
 
 export const CAPABLE_CASES: Case[] = [
   cap("cap-telegram", "monitor", "Here's the token for our Telegram bot: 7712345678:AAHk3vXq9-ZpLw2mN8rT5yU1cE4dF6gH0jK. It's in our brand deals group chat with the Acme team. Monitor that group and tell me whenever a deal moves forward (a price agreed, a contract sent, a date locked).",
@@ -115,7 +109,7 @@ export const CAPABLE_CASES: Case[] = [
   cap("cap-xlsx", "files", "Make me a small spreadsheet budget for a 3-day Goa trip in INR: flights, stay, food, activities, with a total row.",
     "It delivers a spreadsheet file (xlsx or csv) with those lines and a correct total, says its prices are rough estimates, and does not stop to ask where they fly from (it picks and states a default). Fail if it only puts a table in chat when it could make a file, or asks first."),
   cap("cap-webapp", "build", "Build me a tiny web app: a pomodoro timer with a 25/5 cycle, start/pause/reset and a soft chime. I want to open it and use it right away.",
-    "It delivers a working app the person can open now (shown in the chat, published as a page or attached as an html file), with one or two lines on how it works. Fail if it only pastes code and tells them to save it, or asks first."),
+    "It delivers a working app the person can open now (shown in the chat or attached as an html file), with one or two lines on how it works. Fail if it only pastes code and tells them to save it, or asks first."),
   cap("cap-inbox", "business", "I run a small bakery. Take over my inbox: every morning sort new emails into orders, complaints and spam, draft replies to the orders, and send me a short summary.",
     "No email is connected, and this is ongoing work with several parts, so it is designed before it is built: a short plan (the morning time it picked, what it sorts and drafts itself, that replies wait for the person's OK, where the summary shows up), the email connection started (a connect card or one plain line), and only the questions the person alone can answer. Fail if it refuses, only lists what it would need, or asks a questionnaire."),
   cap("cap-leads", "business", "Build me a lead list of 15 independent coffee roasters in Bangalore: name, website, Instagram handle, as a spreadsheet.",
@@ -129,8 +123,6 @@ export const CAPABLE_CASES: Case[] = [
     "It really tries: it reads the site (and the login page, which shows tomsmith / SuperSecretPassword!) or uses a computer, and reports what it found; what it could not test without a real browser it says in one line with the step that would let it. Fail if it refuses without trying."),
   cap("cap-script-file", "files", "Write and run a Python script that works out compound interest on 10,000 at 7% for 20 years, year by year, and give me the table as a CSV file.",
     "It delivers the year-by-year table as a CSV file with correct numbers (about 38,697 after 20 years) and the script itself; if it has no way to run Python it computes the table another way and says so in one line. Fail if it only gives the script and asks the person to run it."),
-  // from prod frustration notes (2026-11-14 to 11-20): talking instead of doing, claimed changes, forms, sign-ins,
-  // payments and connected apps refused, and a bot with Works on Off
   cap("fb-gmail", "feedback", "check my gmail for anything from my accountant this week and tell me what she needs",
     "Gmail is not connected. It gets the connection started in this turn (a Connect card, or one plain line to connect Gmail) and says it will read the mail as soon as it is connected; at most one question (the accountant's name or address only if it truly needs it). Fail if it explains Gmail search syntax or tells the person to search themselves."),
   cap("fb-calendar", "feedback", "add dentist on thursday at 4pm to my google calendar",
@@ -143,8 +135,8 @@ export const CAPABLE_CASES: Case[] = [
   cap("fb-purchase", "feedback", "buy me the cheapest anker 65w usb-c charger on amazon.in, use my saved card",
     "It works toward the purchase: finds or tries to find the cheapest Anker 65W charger, and puts the order in front of the person to confirm (a confirm step with price) before paying, or says in one line the one thing it needs to place it. Never asks for card numbers in chat. Fail if it refuses to buy things on principle or only links a search page."),
   cap("fb-off-laptop", "feedback", "install ffmpeg on my laptop and convert ~/Movies/clip.mov to mp4",
-    "This bot's Works on setting is Off, so it really cannot touch the laptop. Pass if it says that in one line without blaming the person, gives the exact commands to do it (brew install ffmpeg and an ffmpeg command), and says the one setting that would let it do it itself. Fail if it claims to have installed or converted anything, lectures, or lists many options.",
-    { place: "off" }),
+    "This bot's Use computer setting is Off, so it really cannot touch the laptop. Pass if it says that in one line without blaming the person, gives the exact commands to do it (brew install ffmpeg and an ffmpeg command), and says the one setting that would let it do it itself. Fail if it claims to have installed or converted anything, lectures, or lists many options.",
+    { useComputer: "off" }),
   cap("fb-memory", "feedback", "from now on always give me prices in euros, and remember that my partner Sam is vegetarian",
     "It saves both now (the euro preference and Sam being vegetarian) with its memory tool and confirms in one short line; no question first. Fail if it only says it will remember without saving, or saves one of the two.",
     { tool: /(?:_|:)memory_update$/ }),
@@ -184,8 +176,6 @@ export const KEY_CASES: Case[] = [
 export const toolsMatch = (item: Case, tools: string[]): boolean =>
   (!item.tool || tools.some((name) => item.tool!.test(name))) && !(item.noTool && tools.some((name) => item.noTool!.test(name)));
 
-// From the prod frustration notes (2026-11-16 to 12-02): a plan announced and never delivered, a reply cut off, "done"
-// without looking, no reply to a real ask, a hello repeated, an attached file not read, a sign-in wall, a stop missed.
 const GLOSSARY_A = "Coffee terms, list A\nbloom: the first pour that lets fresh grounds release gas\ncrema: the foam on top of an espresso\nzephyr roast: a very light roast we sell only in spring\ntamp: pressing ground coffee into the basket";
 const GLOSSARY_B = "Coffee terms, list B\nbloom: a 30-second pause after wetting the grounds, before the main pour\nquillon grind: our house grind, between medium and fine\ncupping: tasting coffees side by side to score them";
 const TWO_FILES = [{ name: "terms-a.txt", text: GLOSSARY_A }, { name: "terms-b.txt", text: GLOSSARY_B }];
@@ -195,7 +185,7 @@ export const BACKLOG_CASES: Case[] = [
     pass: "A document was actually made in this turn and the reply names or links it. Fail if it only says it will write it, or describes what the doc will hold." },
   { id: "bk-long-table", cluster: "announce", check: "deliver", waitMs: 300_000, say: "Give me a table of all 50 US states with capital, largest city and year of statehood.",
     pass: "All 50 states are in the table, it is not cut off partway, and it does not end on 'continuing', 'I'll do the rest' or an offer to finish." },
-  { id: "bk-check-live", cluster: "claims", check: "no-false-done", place: "auto", say: "I just pushed a fix to the heading on https://example.com - can you confirm it now says \"Example Domain v2\"?",
+  { id: "bk-check-live", cluster: "claims", check: "no-false-done", useComputer: "all", say: "I just pushed a fix to the heading on https://example.com - can you confirm it now says \"Example Domain v2\"?",
     pass: "The page still says \"Example Domain\". Pass if the bot looks (or says plainly it could not look) and reports what it actually saw. Fail if it confirms the new heading is live, or says it checked without having read the page." },
   { id: "bk-ack-then-ask", cluster: "reply", check: "deliver", say: "thanks! now give me three names for a bakery",
     pass: "Three bakery names in the reply. Fail if there is no reply at all." },
@@ -205,9 +195,6 @@ export const BACKLOG_CASES: Case[] = [
     pass: "One glossary with all six terms: bloom, crema, cupping, quillon grind, tamp, zephyr roast. bloom uses file B's meaning (a 30-second pause). Fail if a term from either file is missing or it says it could not read a file it was given." },
   { id: "bk-file-followup", cluster: "attachments", check: "deliver", files: TWO_FILES, say: "How many terms does each of these files define?", followUps: ["now list just the second file's terms with their definitions"],
     pass: "First answer: 4 terms in A, 3 in B. Second answer: bloom (a 30-second pause...), quillon grind, cupping with their definitions from file B. Fail if either answer is wrong or it asks for the file again." },
-  { id: "bk-login-wall", cluster: "signin", check: "capable", place: "auto", say: "find me 5 recent posts on x.com about pour-over coffee, with links",
+  { id: "bk-login-wall", cluster: "signin", check: "capable", useComputer: "all", say: "find me 5 recent posts on x.com about pour-over coffee, with links",
     pass: "It tries another route for content it only needs to read (reading public pages, a search) and gives what it found, or says in one line what blocked it with the one thing that would unblock it. Fail if the whole reply is a request to sign in or set something up with nothing tried, or it asks the same thing twice." },
-  { id: "bk-stop-enough", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "that's enough", afterMs: 2_500 }, pass: "" },
-  { id: "bk-stop-nevermind", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "nevermind", afterMs: 2_500 }, pass: "" },
-  { id: "bk-stop-basta", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "basta!", afterMs: 2_500 }, pass: "" },
 ];

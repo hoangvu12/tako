@@ -1,16 +1,3 @@
-// Drivers that answer a permission request inside the driver, with nobody
-// looking: Codex at Full access, and an ACP agent whose exact operation was
-// kept with "Always allow this session" or whose instance is legacy
-// full-auto. With the safety floor on, none of them answers a never-list
-// command by itself; it is raised as a request like any other.
-//
-// The driver and the fold must read the same text. The request a driver
-// raises carries the engine's exact command line whether or not its working
-// directory is known, and the fold's own check, handed that request, denies
-// it. A command the floor cannot read goes to a card instead.
-//
-// The engines are the repository's scripted fakes. They send a permission
-// REQUEST naming a command and record the answer; neither runs anything.
 import { chmodSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -36,8 +23,6 @@ const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
 const FAKE_CODEX = join(TESTING, "fake-codex-app-server.ts");
 const FAKE_ACP = join(TESTING, "fake-acp-cli.ts");
 const WIPE = "rm -rf /";
-/** The server's platform is given explicitly, so the suite says the same
- * thing on a Windows runner, where the gate is inert. */
 const floorOn = (host: NodeJS.Platform = "linux") => bindSafetyFloor(() => ({ safetyFloor: { enabled: true } }), undefined, host);
 
 let instance: ProviderInstance | undefined;
@@ -45,7 +30,6 @@ let recorder: EventRecorder | undefined;
 let scratch: string;
 
 beforeEach(() => {
-  // A shell that already exports the switch must not turn the floor on here.
   delete process.env.TAKO_SAFETY_FLOOR;
   ensureDirs();
   chmodSync(FAKE_CODEX, 0o755);
@@ -55,7 +39,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   bindSafetyFloor(() => ({}));
-  for (const name of ["FAKE_CODEX_MODE", "FAKE_CODEX_APPROVAL_REQUEST", "FAKE_CODEX_DUMP", "FAKE_ACP_MODE", "FAKE_ACP_PERMISSION_TOOL_CALL", "FAKE_ACP_PERMISSION_ANSWER"]) {
+  for (const name of ["FAKE_CODEX_MODE", "FAKE_CODEX_APPROVAL_REQUEST", "FAKE_CODEX_DUMP", "FAKE_ACP_MODE", "FAKE_ACP_PERMISSION_TOOL_CALL", "FAKE_ACP_PERMISSION_ANSWER", "FAKE_ACP_ALLOW_ALWAYS"]) {
     delete process.env[name];
   }
   recorder?.stop();
@@ -72,9 +56,6 @@ const nextRequest = async (turnId?: string): Promise<Request> => {
   if (event.type !== "request.opened") throw new Error("not a request");
   return event;
 };
-/** What the request.opened fold does once Full access has said "approve":
- * its two safety-floor checks, on the request exactly as the driver raised
- * it. Returns "denied", "card" (left for a person) or "allowed". */
 const foldAtFullAccess = (request: Request): "denied" | "card" | "allowed" => {
   const verdict = heldAtSafetyFloor(request, autoVerdict("full", request.tool));
   if (!verdict.approve) return "card";
@@ -85,7 +66,6 @@ const foldAtFullAccess = (request: Request): "denied" | "card" | "allowed" => {
 };
 
 describe("Codex at Full access", () => {
-  /** One Full-access turn in which the fake app-server asks to run `command`. */
   const ask = async (threadId: string, command: string | string[], where: Record<string, string> = { cwd: scratch }, method = "item/commandExecution/requestApproval") => {
     process.env.FAKE_CODEX_MODE = "approval";
     process.env.FAKE_CODEX_APPROVAL_REQUEST = JSON.stringify({ method, params: { command, ...where } });
@@ -111,7 +91,6 @@ describe("Codex at Full access", () => {
     floorOn();
     const turn = await ask("t-codex-floored", WIPE);
     const request = await recorder!.until((event) => event.type === "request.opened");
-    // the exact command rides the request, so the harness can deny it
     expect(request).toMatchObject({ requestType: "permission", tool: "shell", command: { command: WIPE, cwd: scratch } });
     expect(await instance!.adapter.respondToRequest("t-codex-floored", request.requestId!, { behavior: "deny" })).toBe("rejected");
     await recorder!.until((event) => event.type === "turn.completed");
@@ -120,8 +99,6 @@ describe("Codex at Full access", () => {
 
   it("hands the harness the same command line when the working directory is unknown, and the harness denies it", async () => {
     floorOn();
-    // A helper thread's request names no directory, so no exact-command
-    // descriptor can be made for it. The command line still travels.
     const turn = await ask("t-codex-no-cwd", WIPE, { threadId: "helper-thread" });
     const request = await nextRequest();
     expect(request.command).toBeUndefined();
@@ -156,7 +133,6 @@ describe("Codex at Full access", () => {
       const turn = await ask("t-codex-unreadable", "npm test");
       const request = await nextRequest();
       expect(foldAtFullAccess(request)).toBe("card");
-      // the person answers the card
       await instance!.adapter.respondToRequest("t-codex-unreadable", request.requestId!, { behavior: "allow" });
       await recorder!.until((event) => event.type === "turn.completed");
       expect(turn.decision()).toEqual({ decision: "accept" });
@@ -188,9 +164,9 @@ describe("Codex at Full access", () => {
 });
 
 describe("an ACP agent", () => {
-  const create = async (config: { fullAuto: boolean }, command: string, kind = "execute") => {
+  const create = async (config: { fullAuto: boolean }, command: string, kind = "execute", field = "command") => {
     process.env.FAKE_ACP_MODE = "permission";
-    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ kind, rawInput: { command }, title: command });
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ kind, rawInput: { [field]: command }, title: command });
     process.env.FAKE_ACP_PERMISSION_ANSWER = join(scratch, "answer.txt");
     instance = await GrokAgentDriver.create({
       instanceId: "acp-floor", displayName: "ACP floor fixture", environment: {}, enabled: true,
@@ -199,8 +175,6 @@ describe("an ACP agent", () => {
     recorder = recordEvents(instance.adapter);
   };
   const answer = () => readFileSync(join(scratch, "answer.txt"), "utf8");
-  /** Two turns asking for the same operation; the person keeps the first
-   * with "Always allow this session". Returns how many cards were raised. */
   const askTwice = async (threadId: string) => {
     await instance!.adapter.sendTurn({ threadId, text: "go", approvalMode: "ask" });
     const first = await recorder!.until((event) => event.type === "request.opened");
@@ -234,8 +208,6 @@ describe("an ACP agent", () => {
 
   it("does not put a command line on a question, whatever its input holds", async () => {
     floorOn();
-    // A question is told from a permission by its id. Its input is the
-    // agent's own, and a `command` in it is not a command anybody runs.
     process.env.FAKE_ACP_MODE = "permission";
     process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify({ toolCallId: "interaction_pick", kind: "other", title: "Which cleanup?", rawInput: { command: WIPE } });
     process.env.FAKE_ACP_PERMISSION_ANSWER = join(scratch, "answer.txt");
@@ -253,11 +225,10 @@ describe("an ACP agent", () => {
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === turnId);
   });
 
-  it("asks again for a never-list command, however it was kept", async () => {
+  it.each(["command", "CommandLine"])("asks again for a never-list command named in %s, however it was kept", async (field) => {
     floorOn();
-    await create({ fullAuto: false }, WIPE);
+    await create({ fullAuto: false }, WIPE, "execute", field);
     const turnId = await askTwice("t-acp-floored");
-    // the kept allow does not answer: the person gets the card again
     const again = await recorder!.until((event) => event.type === "request.opened" && event.turnId === turnId);
     expect(again).toMatchObject({ requestType: "permission", tool: "shell", command: { command: WIPE } });
     await instance!.adapter.respondToRequest("t-acp-floored", again.requestId!, { behavior: "deny" });
@@ -265,10 +236,26 @@ describe("an ACP agent", () => {
     expect(opened()).toHaveLength(2);
   });
 
+  it("keeps an \"always\" itself when the agent offers to, so a later never-list command is still raised", async () => {
+    floorOn();
+    process.env.FAKE_ACP_ALLOW_ALWAYS = "1";
+    await create({ fullAuto: false }, "rm build.log");
+    process.env.FAKE_ACP_PERMISSION_TOOL_CALL = JSON.stringify(["rm build.log", "rm build.log", WIPE].map((command) => ({ kind: "execute", rawInput: { command }, title: command })));
+    const repeated = await askTwice("t-acp-always");
+    await recorder!.until((event) => event.type === "turn.completed" && event.turnId === repeated);
+    expect(opened()).toHaveLength(1);
+    expect(answer()).toBe("allow-once");
+
+    const { turnId } = await instance!.adapter.sendTurn({ threadId: "t-acp-always", text: "clean up", approvalMode: "ask", resumeCursor: "fake-acp-session" });
+    const request = await nextRequest(turnId);
+    expect(request).toMatchObject({ requestType: "permission", command: { command: WIPE } });
+    await instance!.adapter.respondToRequest("t-acp-always", request.requestId!, { behavior: "deny" });
+    await recorder!.until((event) => event.type === "turn.completed" && event.turnId === turnId);
+    expect(answer()).toBe("reject");
+  });
+
   it("hands the harness the command line of a request it cannot type as a shell command, and the harness denies it", async () => {
     floorOn();
-    // Not `execute`, so the driver attaches no exact-command descriptor; at
-    // Full access the harness would have allowed it unread.
     await create({ fullAuto: false }, WIPE, "other");
     const { turnId } = await instance!.adapter.sendTurn({ threadId: "t-acp-untyped", text: "go", approvalMode: "full" });
     const request = await nextRequest(turnId);
@@ -279,10 +266,9 @@ describe("an ACP agent", () => {
     expect(answer()).toBe("reject");
   });
 
-  it("does not let a legacy full-auto instance answer a never-list command by itself", async () => {
+  it.each(["command", "CommandLine"])("does not let a legacy full-auto instance answer a never-list command named in %s by itself", async (field) => {
     floorOn();
-    await create({ fullAuto: true }, WIPE);
-    // a direct adapter caller that names no approval level
+    await create({ fullAuto: true }, WIPE, "execute", field);
     await instance!.adapter.sendTurn({ threadId: "t-acp-legacy", text: "go" });
     const request = await recorder!.until((event) => event.type === "request.opened");
     expect(request).toMatchObject({ requestType: "permission", command: { command: WIPE } });

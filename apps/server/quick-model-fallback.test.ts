@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -128,17 +128,30 @@ describe("QuickModelFallback", () => {
     await settled();
 
     expect([...fallback.refused("codex")]).toEqual(["gpt-5.4-mini"]);
-    expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ codex: ["gpt-5.4-mini"] });
     const restarted = new QuickModelFallback({ file, publish: () => {}, stopped: () => false });
     expect([...restarted.refused("codex")]).toEqual(["gpt-5.4-mini"]);
     expect([...restarted.refused("claude")]).toEqual([]);
 
     const catalog: ModelCatalog = { default: "gpt-5.4", options: [{ id: "gpt-5.4", label: "GPT-5.4" }, { id: "gpt-5.4-mini", label: "GPT-5.4 Mini" }] };
-    const bot = { replyStyle: "conversational" as const, modelSelection: { instanceId: "codex", model: "gpt-5.4" } };
+    const own = { instanceId: "codex", model: "gpt-5.4" };
     const codex = { models: catalog, adapter: { capabilities: { effortLevels: ["low", "high"] as const } } };
-    const hi = { text: "hey, how are you?", images: [] };
-    expect(routeDirectTurn(bot, {}, [], hi, codex, false, fallback.refused("other")).quickModel).toBe("GPT-5.4 Mini");
-    expect(routeDirectTurn(bot, {}, [], hi, codex, false, restarted.refused("codex")).quickModel).toBeUndefined();
+    expect(routeDirectTurn(own, codex, true, 0, fallback.refused("other")).quickModel).toBe("GPT-5.4 Mini");
+    expect(routeDirectTurn(own, codex, true, 0, restarted.refused("codex")).quickModel).toBeUndefined();
+  });
+
+  it("tries a refused quick model again a day later, also after a restart, and leaves it out for another day when refused again", () => {
+    let now = Date.UTC(2026, 11, 26);
+    const start = () => new QuickModelFallback({ file, publish: () => {}, stopped: () => false, now: () => now });
+    start().remember("codex", "gpt-5.4-mini");
+    const day = 24 * 60 * 60_000;
+    now += day - 1;
+    const running = start();
+    expect([...running.refused("codex")]).toEqual(["gpt-5.4-mini"]);
+    now += 1;
+    expect([...running.refused("codex")]).toEqual([]);
+    running.remember("codex", "gpt-5.4-mini");
+    now += day - 1;
+    expect([...start().refused("codex")]).toEqual(["gpt-5.4-mini"]);
   });
 
   it("keeps a quick turn that worked, and says which model it ran on as it settles", async () => {

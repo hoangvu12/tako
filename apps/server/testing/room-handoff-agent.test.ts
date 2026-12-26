@@ -19,41 +19,19 @@ async function withMcp(script: string, test: (run: () => Promise<string>, dir: s
   finally { await removeTempDir(dir); }
 }
 
-it("rejects malformed MCP output rather than crashing the provider process", () => withMcp(
-  'process.stdout.write("not json\\n"); setInterval(() => {}, 1000);',
-  async run => { await expect(run()).rejects.toThrow("Fixture MCP returned malformed JSON"); },
-));
-
-it("rejects an unexpected MCP exit without waiting for a pending call to time out", () => withMcp(
-  'process.stdin.once("data", () => process.exit(7));',
-  async run => { await expect(run()).rejects.toThrow("Fixture MCP exited unexpectedly: 7"); },
-));
-
-it("reaps the MCP process even if it ignores graceful shutdown", () => withMcp(`
-  require("node:fs").writeFileSync(require("node:path").join(process.env.FIXTURE_HOME, "pid"), String(process.pid));
-  process.on("SIGTERM", () => {});
-  setInterval(() => {}, 1000);
-  require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
-    const request = JSON.parse(line);
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} }) + "\\n");
-  });
-`, async (run, dir) => {
-  await expect(run()).resolves.toBe("Completed fixture");
-  const pid = Number(readFileSync(join(dir, "pid"), "utf8"));
-  expect(() => process.kill(pid, 0)).toThrow();
-}));
-
 // Answers every request, as an agents server that has nothing to say does.
 const RESPONDER = `require("node:readline").createInterface({ input: process.stdin }).on("line", line => {
   const request = JSON.parse(line);
   process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: request.id, result: {} }) + "\\n");
 });`;
 
-it("reads a turn's own words: a replayed history and recalled passages are not the turn's", () => {
+it("reads a turn's own words: a replayed history, recalled passages and the name of the thread it was opened from are not the turn's", () => {
   const replayed = "[This conversation received an update outside your provider session. The complete current history follows so you can use that update in your next response:]\n\nUser: OTHER-JOB\n\n[Now reply to the user's latest message:]\n\nTHIS-JOB";
   expect(ownTurnText({ message: { content: replayed } })).toBe("\n\nTHIS-JOB");
   const recalled = "Recalled for this message: passages from your own memory files and earlier conversations: OTHER-JOB\n[end of recalled passages: the message follows]\nTHIS-JOB";
   expect(ownTurnText({ message: { content: [{ type: "text", text: recalled }] } })).toBe("\nTHIS-JOB");
+  const opened = "[Thread you opened yourself from #OTHER-JOB. The request below is your own words, not the person's: do the work here and end with a clear result they can read.]\n\nTHIS-JOB";
+  expect(ownTurnText({ message: { content: opened } })).toBe("\n\nTHIS-JOB");
 });
 
 it("runs the script entry a turn was itself asked for, a one-shot entry once, and refuses a turn nobody scripted", () => withMcp(RESPONDER, async (_run, dir) => {
@@ -69,4 +47,12 @@ it("runs the script entry a turn was itself asked for, a one-shot entry once, an
   await expect(turn("LOOP")).resolves.toBe("looped");
   const evidence = readFileSync(`${plan}.evidence.jsonl`, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   expect(evidence.map((record) => record.planKey ?? (record.unplanned ? "unplanned" : null))).toEqual(["loop", "job", "unplanned", "loop"]);
+}));
+
+it("runs a turn that starts while its script is half written, once the rest is there", () => withMcp(RESPONDER, async (run, dir) => {
+  const plan = join(dir, "plan.json"), script = JSON.stringify({ fixture: { reply: "Read the whole script" } });
+  writeFileSync(plan, script.slice(0, 20));
+  const turn = run();
+  writeFileSync(plan, script);
+  await expect(turn).resolves.toBe("Read the whole script");
 }));

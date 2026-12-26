@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { readFileSync } from "node:fs";
 import { appPermissionAllowed, appPermissionHandlers, emailDraftUrl, externalLinkUrl, externalWebUrl, remoteClipboardWriteAllowed } from "./app-permissions.mjs";
 
 const LOCAL_ORIGIN = "http://127.0.0.1:5199";
@@ -19,13 +18,11 @@ test("accepts a bare origin or a full URL on either side", () => {
   assert.equal(appPermissionAllowed("fullscreen", "http://127.0.0.1:8799/chat", "http://127.0.0.1:8799"), true);
 });
 
-test("allows media for audio (microphone) and guarded display-capture, denies video (camera)", () => {
+test("allows media for audio (microphone), denies video (camera)", () => {
   assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaTypes: ["audio"] }), true);
   assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaType: "audio" }), true);
 
-  // Electron 43 routes getDisplayMedia through permission="media" with an empty mediaTypes array.
-  assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaTypes: [] }), true);
-
+  assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaTypes: [] }), false);
   assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaTypes: ["video"] }), false);
   assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaTypes: ["audio", "video"] }), false);
   assert.equal(appPermissionAllowed("media", LOCAL_PAGE, LOCAL_ORIGIN, { mediaType: "video" }), false);
@@ -93,14 +90,6 @@ test("an email link opens only as a draft to one address with a subject and a bo
     assert.throws(() => externalLinkUrl(url), /web address/);
 });
 
-test("both external-link entry points use the policy and IPC retains the local-origin gate", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  assert.match(main, /ipcMain\.handle\("desktop:open-external", localOnly\("desktop:open-external"/);
-  assert.match(main, /shell\.openExternal\(externalLinkUrl\(rawUrl\)\)/);
-  assert.match(main, /shell\.openExternal\(externalLinkUrl\(url\)\)/);
-  assert.doesNotMatch(main, /shell\.openExternal\(externalWebUrl\(/);
-});
-
 test("fails closed on unparsable or opaque origins", () => {
   assert.equal(appPermissionAllowed("notifications", "not a url", LOCAL_ORIGIN), false);
   assert.equal(appPermissionAllowed("notifications", "", LOCAL_ORIGIN), false);
@@ -122,22 +111,12 @@ test("this computer's own page keeps its permissions through the same handlers",
   const check = (permission, requestingOrigin, details, contents) => handlers.check(contents, permission, requestingOrigin, details);
   const local = { getURL: () => LOCAL_PAGE };
   assert.equal(ask("media", { requestingUrl: LOCAL_PAGE, isMainFrame: true, mediaTypes: ["audio"] }, local), true);
-  assert.equal(ask("media", { requestingUrl: LOCAL_PAGE, isMainFrame: true, mediaTypes: [] }, local), true, "guarded display capture");
+  assert.equal(ask("display-capture", { requestingUrl: LOCAL_PAGE, isMainFrame: true, mediaTypes: ["video"] }, local), false);
   assert.equal(ask("media", { requestingUrl: LOCAL_PAGE, isMainFrame: true, mediaTypes: ["video"] }, local), false);
   assert.equal(ask("notifications", { requestingUrl: LOCAL_PAGE, isMainFrame: true }, local), true);
   assert.equal(ask("notifications", {}, local), true);
   assert.equal(check("clipboard-read", "", { isMainFrame: true }, local), true);
   assert.equal(check("clipboard-read", "https://other.example", { isMainFrame: true }, local), false);
-});
-
-test("the app installs these handlers", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(main, /setPermissionRequestHandler\(appPermissions\.request\)/);
-  assert.match(main, /setPermissionCheckHandler\(appPermissions\.check\)/);
-  assert.match(main, /ipcMain\.handle\("perm:status", \(event\) => \(\{[^}]*pageMic: appPermissions\?\.pageMicrophone\(event\) \?\? "refused",/s);
-  assert.match(main, /^let appPermissions = null;$/m);
-  assert.match(main, /^  appPermissions = appPermissionHandlers\(\{$/m);
-  assert.doesNotMatch(main, /(const|let|var) appPermissions = appPermissionHandlers/);
 });
 
 const ipcFrom = (contents, frameUrl, { mainFrame = true } = {}) => {

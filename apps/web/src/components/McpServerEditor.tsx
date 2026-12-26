@@ -1,11 +1,10 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronRight, Loader2 } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { fieldLabelCls, mdPrimaryCls, mdSecondaryCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { t } from "@/lib/i18n";
 import { readMcpPaste, type McpPasteError } from "@/lib/mcp-paste";
-import { useSystemControl } from "@/lib/system-control";
 
 import { McpResultBudgetField, withResultBudget, type McpMessage } from "./McpResultBudgetField";
 import { McpSecretRows } from "./McpSecretRows";
@@ -24,33 +23,13 @@ const LABEL = cn(fieldLabelCls, "block");
 const TRANSPORTS = ["remote", "stdio"] as const;
 
 function TransportSegmented({ value, onChange }: { value: "remote" | "stdio"; onChange: (transport: "remote" | "stdio") => void }) {
-  const room = useRef<HTMLDivElement>(null);
   const items = TRANSPORTS.map((transport) => t(transport === "stdio" ? "mcp.transport.stdio" : "mcp.transport.remote"));
-  const selected = Math.max(0, TRANSPORTS.indexOf(value));
-  const system = useSystemControl(
-    room,
-    { kind: "segmented", items, selected, label: t("mcp.field.type") },
-    (index) => {
-      const picked = typeof index === "number" ? TRANSPORTS[index] : undefined;
-      if (picked && picked !== value) onChange(picked);
-    },
-  );
-  if (system) {
-    return (
-      <div ref={room} aria-hidden="true" data-segmented-room="" className="inline-flex h-9 items-center">
-        {items.map((label) => (
-          <span key={label} className="invisible whitespace-nowrap px-3.5 text-[15px] font-medium">{label}</span>
-        ))}
-      </div>
-    );
-  }
   return (
     <div
       className="inline-flex rounded-lg bg-raised p-0.5"
       role="radiogroup"
       aria-label={t("mcp.field.type")}
       data-segmented=""
-      style={{ "--seg-count": TRANSPORTS.length, "--seg-index": selected } as CSSProperties}
     >
       {TRANSPORTS.map((transport, index) => (
         <button key={transport} type="button" role="radio" aria-checked={value === transport} aria-pressed={value === transport} onClick={() => onChange(transport)}
@@ -67,8 +46,6 @@ function where(draft: McpDraft): string {
   try { return new URL(draft.url).host; } catch { return draft.url; }
 }
 
-/** Add: one box for a link, a setup command or a config block, and the form only for what it couldn't fill. Edit: the
- * form, or with `fixKeys` only the header values, typed again. */
 export function McpServerEditor({ server, fixKeys = false, taken, botChoices, busy, onCancel, onSubmit }: {
   server?: McpServerListing;
   fixKeys?: boolean;

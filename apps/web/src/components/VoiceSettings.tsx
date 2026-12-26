@@ -28,7 +28,7 @@ const FISH_MODELS = [
 ] as const;
 type FishModel = (typeof FISH_MODELS)[number]["value"];
 type ProviderChoice = NonNullable<NonNullable<ConfigStatus["tts"]>["provider"]>;
-const PROVIDERS: ReadonlyArray<{ value: Exclude<ProviderChoice, "system">; label: () => string }> = [
+export const READ_ALOUD_SERVICES: ReadonlyArray<{ value: Exclude<ProviderChoice, "system">; label: () => string }> = [
   { value: "elevenlabs", label: () => t("voice.elevenlabs.label") },
   { value: "fish", label: () => t("voice.fish.label") },
   { value: "xai", label: () => t("voice.grok.label") },
@@ -149,9 +149,8 @@ export function VoiceSettings({
     api(`/api/tts/voices${query ? `?${query}` : ""}`)
       .then((r: { voices?: typeof voices; error?: string }) => {
         if (!alive) return;
-        setListError(null);
+        setListError(r.error ?? null);
         setVoices(r.voices ?? []);
-        if (r.error) setError(r.error);
       })
       .catch((e: unknown) => {
         if (!alive) return;
@@ -166,7 +165,6 @@ export function VoiceSettings({
 
   const chooseVoice = (voiceId: string) => onPatch({ voice: voiceId });
 
-  // An add that settles after the bot or the provider changed belongs to neither: it must not set this voice.
   useEffect(() => {
     addGeneration.current += 1;
     setAddingVoice(null);
@@ -239,7 +237,7 @@ export function VoiceSettings({
   const selectedDescription = voices.find((voice) => voice.id === selectedVoice)?.description;
   const providerOptions = [
     ...(systemVoicesAvailable ? [{ value: "system", label: t("voice.macBuiltIn") }] : []),
-    ...PROVIDERS.map((option) => ({ value: option.value, label: option.label() })),
+    ...READ_ALOUD_SERVICES.map((option) => ({ value: option.value, label: option.label() })),
   ];
   const voiceHint = selectedDescription && !searchable ? selectedDescription : t("voice.description");
   const saveLabel = (busy: boolean) => <SteadyLabel words={[t("common.save")]}>{busy ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : t("common.save")}</SteadyLabel>;
@@ -302,17 +300,10 @@ export function VoiceSettings({
             </SettingRow>
           )}
 
-          {provider === "xai" && (
+          {(provider === "xai" || provider === "openai") && (
             <SettingRow
-              title={t("voice.providerKey", { provider: "Grok" })}
-              subtitle={configured ? t("voice.grok.ready") : modelsPageHere() ? <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></> : t("voice.keyOnBotsComputer", { service: "xAI" })}
-            >{null}</SettingRow>
-          )}
-
-          {provider === "openai" && (
-            <SettingRow
-              title={t("voice.providerKey", { provider: "OpenAI" })}
-              subtitle={configured ? t("voice.openai.ready") : modelsPageHere() ? <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></> : t("voice.keyOnBotsComputer", { service: "OpenAI" })}
+              title={t("voice.providerKey", { provider: provider === "xai" ? "Grok" : "OpenAI" })}
+              subtitle={configured ? t(provider === "xai" ? "voice.grok.ready" : "voice.openai.ready") : modelsPageHere() ? <>{t(provider === "xai" ? "voice.grok.missingKey" : "voice.openai.missingKey")} <KeysLink id={provider} /></> : t("voice.keyOnBotsComputer", { service: provider === "xai" ? "xAI" : "OpenAI" })}
             >{null}</SettingRow>
           )}
 
@@ -378,7 +369,11 @@ export function VoiceSettings({
             <SettingRow
               title={t("voice.title")}
               subtitle={voiceHint}
-              message={(listError || addError) && <div role="alert" className="text-danger">{listError ?? addError}</div>}
+              message={(listError || addError) && (
+                <div role="alert" className="text-danger">
+                  {[addError, listError].filter(Boolean).map((line) => <p key={line} className="m-0">{line}</p>)}
+                </div>
+              )}
             >
               <div className="flex items-center gap-2">
                 {searchable ? (

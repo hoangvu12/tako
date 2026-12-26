@@ -27,9 +27,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { writeFileAtomic } from "../atomic.ts";
-import { OPENAI_COMPATIBLE_NPM, PROVIDER_PRESETS, type ProviderPreset } from "./presets.ts";
+import { dataFileText } from "../packed-file.ts";
+import { SERVER_ROOT } from "../proxy-paths.ts";
 import {
   MODEL_CATALOG_SCHEMA,
   catalogStats,
@@ -52,7 +52,6 @@ export type CatalogOrigin = "cache" | "opencode" | "snapshot" | "empty";
 
 export interface ModelCatalog {
   origin: CatalogOrigin;
-  /** When the data was last known to match models.dev (ISO 8601). */
   updatedAt: string;
   providers: CatalogProviders;
 }
@@ -66,14 +65,12 @@ export interface ModelCatalogOptions {
   fetch?: typeof fetch;
   now?: () => number;
   readSnapshot?: () => string | undefined;
-  /** Defaults to OpenCode's XDG cache path; null skips it. */
   openCodeCachePath?: string | null;
   timeoutMs?: number;
   maxBytes?: number;
   log?: (message: string) => void;
 }
 
-/** Our cache, under providers/ so backups and Move to Cloud leave it out. */
 export function modelCatalogCachePath(dataDir: string): string {
   return join(dataDir, "providers", "model-providers", "models-dev.json");
 }
@@ -83,14 +80,7 @@ export function openCodeCatalogCachePath(env: NodeJS.ProcessEnv = process.env): 
   return join(env.XDG_CACHE_HOME || join(homedir(), ".cache"), "opencode", "models.json");
 }
 
-/** Beside this module in a checkout; under model-catalog/ beside the bundled server. */
-function readBundledSnapshot(): string | undefined {
-  const here = dirname(fileURLToPath(import.meta.url));
-  for (const path of [join(here, SNAPSHOT_FILE), join(here, "model-catalog", SNAPSHOT_FILE)]) {
-    if (existsSync(path)) return readFileSync(path, "utf8");
-  }
-  return undefined;
-}
+const readBundledSnapshot = (): string => dataFileText(join(SERVER_ROOT, "model-catalog", SNAPSHOT_FILE));
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/u;
@@ -135,12 +125,10 @@ export class ModelCatalogStore {
     return Boolean(this.options.fetchDisabled) || (this.options.env ?? process.env)[CATALOG_DISABLE_ENV] === "1";
   }
 
-  /** The newest usable catalog. Never throws; worst case an empty catalog. */
   get(): ModelCatalog {
     if (this.memo) return this.memo;
     const candidates = [this.ownCache(), this.openCodeCache(), this.snapshot()]
       .filter((candidate): candidate is Candidate => candidate !== undefined);
-    // Stable sort: on equal times the listed order (cache, OpenCode, snapshot) wins.
     candidates.sort((a, b) => b.updatedAt - a.updatedAt);
     for (const candidate of candidates) {
       let drops = 0;
@@ -310,62 +298,4 @@ async function readCapped(response: Response, maxBytes: number): Promise<string>
     text += decoder.decode(value, { stream: true });
   }
   return text + decoder.decode();
-}
-
-export interface CatalogEntry {
-  id: string;
-  catalogId?: string;
-  label: string;
-  env: string[];
-  /** For a preset it can differ from models.dev's `npm`, so OpenCode's block must set it along with baseURL. */
-  npm?: string;
-  /** OpenAI-compatible base URL. A preset's pinned URL wins over models.dev's. */
-  api?: string;
-  /** "Get a key" link; https only. */
-  doc?: string;
-  modelCount: number;
-  recommended?: number;
-  preset?: ProviderPreset;
-}
-
-function presetNpm(preset: ProviderPreset, provider: CatalogProviders[string] | undefined): string | undefined {
-  if (preset.npm) return preset.npm;
-  if (!provider?.npm) return undefined;
-  return provider.api === undefined || provider.api === preset.api ? provider.npm : OPENAI_COMPATIBLE_NPM;
-}
-
-export function catalogEntries(catalog: ModelCatalog, presets: readonly ProviderPreset[] = PROVIDER_PRESETS): CatalogEntry[] {
-  const entries: CatalogEntry[] = [];
-  const covered = new Set<string>();
-  for (const preset of presets) {
-    const provider = preset.catalogId ? catalog.providers[preset.catalogId] : undefined;
-    if (provider) covered.add(provider.id);
-    const entry: CatalogEntry = {
-      id: preset.id,
-      label: preset.label,
-      env: provider?.env ?? (preset.env ? [preset.env] : []),
-      api: preset.api,
-      modelCount: provider ? Object.keys(provider.models).length : 0,
-      preset,
-    };
-    if (provider) entry.catalogId = provider.id;
-    const npm = presetNpm(preset, provider);
-    if (npm) entry.npm = npm;
-    const doc = preset.doc ?? provider?.doc;
-    if (doc) entry.doc = doc;
-    if (preset.recommended !== undefined) entry.recommended = preset.recommended;
-    entries.push(entry);
-  }
-  for (const provider of Object.values(catalog.providers)) {
-    if (covered.has(provider.id) || presets.some((preset) => preset.id === provider.id)) continue;
-    const entry: CatalogEntry = { id: provider.id, catalogId: provider.id, label: provider.name, env: provider.env, modelCount: Object.keys(provider.models).length };
-    if (provider.npm) entry.npm = provider.npm;
-    if (provider.api) entry.api = provider.api;
-    if (provider.doc) entry.doc = provider.doc;
-    entries.push(entry);
-  }
-  return entries.sort((a, b) =>
-    (a.recommended ?? Infinity) - (b.recommended ?? Infinity) ||
-    a.label.localeCompare(b.label, "en", { sensitivity: "base" }) ||
-    a.id.localeCompare(b.id));
 }

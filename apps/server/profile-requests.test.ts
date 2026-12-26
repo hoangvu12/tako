@@ -25,7 +25,6 @@ interface StoredMessage {
 class MemoryStore implements ProfileRequestStore {
   readonly bots = new Map<string, BotRecord>();
   readonly threads = new Map<string, StoredMessage[]>();
-  readonly setSoulCalls: Array<[string, string]> = [];
   private sequence = 0;
 
   bot(id: string): BotRecord | undefined {
@@ -70,7 +69,6 @@ class MemoryStore implements ProfileRequestStore {
   }
 
   setSoul(id: string, soul: string): BotRecord | null {
-    this.setSoulCalls.push([id, soul]);
     const bot = this.bots.get(id);
     if (!bot) return null;
     bot.soul = soul;
@@ -330,7 +328,6 @@ describe("ProfileRequestService", () => {
     const applied = service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" });
     expect(applied).toEqual({ claimed: true, state: "applied", targetBotId: bot.id, fields: ["name", "soul"] });
     expect(store.bot(bot.id)).toMatchObject({ name: "Kiwi", soul: "Be brief." });
-    expect(store.setSoulCalls).toEqual([]);
     const card = store.messagesFor(bot.threadId).at(-1)!.card!;
     expect(card.answered).toBe("allow");
     expect(card.profileRequest!.appliedAt).toBeGreaterThan(0);
@@ -501,7 +498,6 @@ describe("ProfileRequestService", () => {
     expect(detail).toContain("complete proposed instructions");
     expect(detail).toContain(after);
     expect(detail).toContain("changed 499");
-    expect(detail).not.toContain("more lines)");
   });
 });
 

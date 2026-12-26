@@ -3,7 +3,7 @@
 // in the logs folder; scripts/trail.mjs reads them as one timeline. Every event passes redactEvent on the way in and
 // scrubForExport again on the way out of an export, so no message, typed text, secret, cookie or query string is kept.
 // Writes are batched and async; nothing here may throw into its caller.
-import nodeFs from "node:fs";
+import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { redactSecretsInLine } from "./diagnostics.mjs";
@@ -11,7 +11,6 @@ import { redactSecretsInLine } from "./diagnostics.mjs";
 export const TRAIL_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MB = 1024 * 1024;
-/** the whole trail on disk, across main's and the server's files */
 export const TRAIL_CAP_BYTES = { packaged: 20 * MB, dev: 50 * MB };
 export const TRAIL_HEADER = "x-tako-trail";
 export const TRAIL_EXPORT_PREVIEW = "App actions, connection routes, errors from the last 7 days. No messages, passwords or personal files";
@@ -24,11 +23,6 @@ const MAX_KEYS = 40;
 const FLUSH_MS = 400;
 const FLUSH_LINES = 256;
 const MAX_PENDING = 5000;
-
-/** events cut first when the trail is near its cap: what the person clicked and where they went */
-export const isVerboseEvent = (ev) => typeof ev === "string" && ev.startsWith("ui.");
-
-// ---- redaction: applied to every event as it is made ----
 
 const SECRET_WORDS = ["password", "passwd", "passphrase", "secret", "token", "cookie", "credential", "credentials", "authorization",
   "bearer", "apikey", "privatekey", "vault", "otp", "sdp", "signature", "sessionkey", "lease", "grant", "pin", "code"];
@@ -131,15 +125,12 @@ export function redactFields(fields, depth = 0) {
   return out;
 }
 
-/** a whole event, made safe: the fixed fields stay, everything else is redacted */
 export function redactEvent(event) {
   if (!event || typeof event !== "object" || !EVENT_NAME.test(String(event.ev))) return null;
   const { ts, ev, src, ...rest } = event;
   const when = typeof ts === "string" && !Number.isNaN(Date.parse(ts)) ? ts : new Date().toISOString();
   return { ts: when, ev, ...(typeof src === "string" && /^[a-z-]{1,20}$/.test(src) ? { src } : {}), ...redactFields(rest) };
 }
-
-// ---- the export scrubber: a second, stricter pass over what leaves the computer ----
 
 const KNOWN_HOSTS = /(?:^|\.)(?:trycloudflare\.com|cloudflare\.com|github\.com|localhost)$/i;
 const FILE_EXT = /\.(?:m?[jt]sx?|cjs|json|jsonl|log|txt|md|png|jpe?g|gif|svg|webp|html?|css|sh|py|zip|pdf|csv|ya?ml|toml|lock|node|dylib|so|dll|exe|app|plist|db|sqlite)$/i;
@@ -150,10 +141,9 @@ const IPV6_LIKE = /(?<![\w:.])[0-9a-f:]{3,39}(?![\w:])/gi;
 const ipv6 = (found) => /[0-9a-f]/i.test(found) && (found.includes("::") || found.split(":").length > 4) ? "«ip»" : found;
 const HOME_PATH = /(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)[^/\\\s"']+/g;
 const NAME_KEY = /^(?:name|botname|botnames|username|displayname|fullname|label|owner|person|account|email|emails|hostname|computername|device|devicename)$/i;
-const HOST_KEY = /^(?:host|hostname|origin|apps\/server|domain|address|node|url|target)$/i;
+const HOST_KEY = /^(?:host|hostname|origin|server|domain|address|node|url|target)$/i;
 const ROUTE_WORDS = new Set(["direct", "relay", "cf", "cloudflare", "cloudflare-turn", "our-relay", "ssh", "wss", "rtc", "cloud", "tailscale", "local", "lan", "turn", "webrtc"]);
 
-/** a short, stable stand-in for something that names the person's own machine */
 export function hashName(value, salt = "") {
   return `h-${createHash("sha256").update(`${salt}|${String(value).toLowerCase()}`).digest("hex").slice(0, 10)}`;
 }
@@ -199,23 +189,11 @@ export function scrubForExport(event, options = {}) {
   return { ts, ev, ...exportValue("", rest, { home: options.home ?? "", salt: options.salt ?? "" }, 0) };
 }
 
-// ---- ids ----
-
 export const newTrailId = (bytes = 8) => randomBytes(bytes).toString("hex");
 export const validTrailId = (value) => typeof value === "string" && TRAIL_ID.test(value);
-/** what a lease or link id becomes in the trail: the same on both ends, useless to anyone holding the log */
-export const shortHash = (value) => createHash("sha256").update(String(value)).digest("hex").slice(0, 12);
 export const RUN_ID = newTrailId(4);
 
-// ---- the writer ----
-
-/**
- * an append-only, rotated, capped JSONL file set: <prefix>.jsonl is written, rotated to <prefix>.<ms>.jsonl past a
- * fifth of the cap; past the cap the oldest rotated file first loses its verbose events, then goes; nothing older
- * than `days` stays.
- * @param {{ dir: string, prefix?: string, capBytes?: number, days?: number, fs?: typeof nodeFs, now?: () => number, flushMs?: number }} options
- */
-export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_BYTES.packaged / 2, days = TRAIL_DAYS, fs = nodeFs, now = Date.now, flushMs = FLUSH_MS }) {
+export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_BYTES.packaged / 2, now = Date.now, flushMs = FLUSH_MS }) {
   const file = path.join(dir, `${prefix}.jsonl`);
   const fileCap = Math.max(256 * 1024, Math.floor(capBytes / 5));
   let pending = [];
@@ -246,9 +224,19 @@ export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_
     return out.sort((a, b) => a.at - b.at);
   }
 
+  async function dropUiEvents(rotated) {
+    const from = path.join(dir, rotated.name);
+    const text = await fs.promises.readFile(from, "utf8").catch(() => "");
+    const keep = text.split("\n").filter((line) => line && !/^\{"ts":"[^"]*","ev":"ui\./.test(line)).map((line) => `${line}\n`).join("");
+    const name = `${prefix}.${rotated.at}.c.jsonl`;
+    await fs.promises.writeFile(path.join(dir, name), keep).catch(() => {});
+    await fs.promises.unlink(from).catch(() => {});
+    return { name, compacted: true, size: Buffer.byteLength(keep) };
+  }
+
   async function prune() {
     const files = await ownFiles();
-    const cutoff = now() - days * DAY_MS;
+    const cutoff = now() - TRAIL_DAYS * DAY_MS;
     let total = Math.max(size, 0);
     const kept = [];
     for (const one of files) {
@@ -258,16 +246,10 @@ export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_
     for (let guard = 0; total > capBytes && kept.length && guard < 64; guard++) {
       const oldest = kept[0];
       if (!oldest.compacted) {
-        const from = path.join(dir, oldest.name);
-        const text = await fs.promises.readFile(from, "utf8").catch(() => "");
-        const keep = text.split("\n").filter((line) => line && !/^\{"ts":"[^"]*","ev":"ui\./.test(line)).join("\n");
-        const to = path.join(dir, `${prefix}.${oldest.at}.c.jsonl`);
-        await fs.promises.writeFile(to, keep ? `${keep}\n` : "").catch(() => {});
-        await fs.promises.unlink(from).catch(() => {});
-        const next = Buffer.byteLength(keep ? `${keep}\n` : "");
-        total -= oldest.size - next;
-        Object.assign(oldest, { name: path.basename(to), compacted: true, size: next });
-        if (next > 0) continue;
+        const next = await dropUiEvents(oldest);
+        total -= oldest.size - next.size;
+        Object.assign(oldest, next);
+        if (next.size > 0) continue;
       }
       await fs.promises.unlink(path.join(dir, oldest.name)).catch(() => {});
       total -= oldest.size;
@@ -322,7 +304,6 @@ export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_
       else if (!timer) { timer = setTimeout(() => void flush(), flushMs); timer.unref?.(); }
     },
     flush,
-    /** at exit only: what is still queued goes out at once, without waiting on the event loop */
     flushSync() {
       if (!pending.length || closed) return;
       try { fs.mkdirSync(dir, { recursive: true }); fs.appendFileSync(file, pending.join(""), { mode: 0o600 }); } catch {}
@@ -333,18 +314,6 @@ export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_
     close() { void flush(); closed = true; },
   };
 }
-
-/** a writer that prints each line to stdout, for a service whose logs are its output (the account service) */
-export function createStdoutWriter(out = process.stdout) {
-  return {
-    write(event) { try { out.write(`${JSON.stringify(event)}\n`); } catch {} },
-    flush: () => Promise.resolve(),
-    flushSync() {},
-    close() {},
-  };
-}
-
-// ---- the process's trail ----
 
 let sink = null;
 let source = "app";
@@ -363,9 +332,6 @@ export function configureTrail({ src, writer, context: ctx }) {
   return sink;
 }
 
-export function trailSink() { return sink; }
-
-/** records one event; never throws */
 export function trail(ev, fields = {}) {
   try {
     if (typeof ev !== "string" || !EVENT_NAME.test(ev)) return;
@@ -377,7 +343,6 @@ export function trail(ev, fields = {}) {
   } catch {}
 }
 
-/** a caught error with a stable code; the message is scrubbed like everything else */
 export function trailError(code, error, fields = {}) {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : error == null ? "" : String(error?.message ?? "");
   trail("error", { code: String(code).slice(0, 60), ...(error?.code && typeof error.code === "string" ? { errCode: error.code } : {}), msg: message, ...fields });
@@ -399,10 +364,7 @@ export function trailFrom(src, events, extra = () => ({})) {
   return n;
 }
 
-// ---- reading ----
-
-/** every trail file in `dir` with its first event's age, oldest first */
-export async function trailFiles(dir, fs = nodeFs) {
+export async function trailFiles(dir) {
   const names = await fs.promises.readdir(dir).catch(() => []);
   return names.filter((name) => FILE.test(name)).map((name) => {
     const m = FILE.exec(name);
@@ -410,10 +372,9 @@ export async function trailFiles(dir, fs = nodeFs) {
   }).sort((a, b) => a.at - b.at);
 }
 
-/** parsed events from every file in `dir` since `sinceMs`, in time order */
-export async function readTrail(dir, { sinceMs = 0, untilMs = Infinity, fs = nodeFs } = {}) {
+export async function readTrail(dir, { sinceMs = 0, untilMs = Infinity } = {}) {
   const events = [];
-  for (const one of await trailFiles(dir, fs)) {
+  for (const one of await trailFiles(dir)) {
     // a rotated file's name is when it ended: one that ended before the window holds nothing in it
     if (one.at !== Number.MAX_SAFE_INTEGER && one.at < sinceMs) continue;
     const text = await fs.promises.readFile(one.file, "utf8").catch(() => "");

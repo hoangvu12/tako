@@ -1,5 +1,3 @@
-// Ground-truth checks over what really exists after a scenario: the connectors' state, the bots' routines and runs, every
-// message, memory and the person's home folder.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Check, Where } from "./scenario.ts";
@@ -12,16 +10,12 @@ export interface Evidence {
   routines: any[];
   runs: any[];
   chats: ChatRecord[];
-  /** every text message in every conversation of the scenario's bots, in fake-clock time */
   messages: Msg[];
-  /** step label → fake-clock time the step began */
   stepAt: Record<string, number>;
   memory: Record<string, string>;
   aboutMe: string;
   home: string;
-  mainBot: string;
-  /** every tool call the bots made, from their activity lines */
-  tools?: ToolCall[];
+  tools: ToolCall[];
 }
 export interface CheckResult { label: string; ok: boolean; recall: boolean; detail: string }
 
@@ -34,7 +28,6 @@ const bounds = (min?: number, max?: number) => ({ min: min ?? (max === undefined
 const count = (n: number, min?: number, max?: number) => { const b = bounds(min, max); return n >= b.min && n <= b.max; };
 const range = (minIn?: number, maxIn?: number) => { const { min, max } = bounds(minIn, maxIn); return max === Infinity ? `>=${min}` : min === max ? `${min}` : `${min}-${max}`; };
 
-/** Bot text in a chat step: replies between the step's start and end in its conversation. */
 function saidIn(ev: Evidence, label: string | undefined, bot?: string): string {
   const chats = label === "last" ? ev.chats.slice(-1) : label ? ev.chats.filter((c) => c.label === label) : [];
   const pool = label ? chats.flatMap((c) => ev.messages.filter((m) => m.threadId === c.threadId && m.at >= c.start && m.at <= c.end + 1_000))
@@ -45,7 +38,6 @@ function saidIn(ev: Evidence, label: string | undefined, bot?: string): string {
 /** When the bots exist and have said their hello; nothing before it counts as reaching out. */
 export const SETUP_DONE = "(setup done)";
 
-/** Bot messages that came on their own: outside every chat step's window, after `after`. */
 export function proactiveMessages(ev: Evidence, after?: string, bot?: string): Msg[] {
   const from = after ? ev.stepAt[after] ?? Infinity : ev.stepAt[SETUP_DONE] ?? 0;
   const inChat = (m: Msg) => ev.chats.some((c) => c.threadId === m.threadId && m.at >= c.start && m.at <= c.end + 1_000);
@@ -91,15 +83,12 @@ export function runCheck(c: Check, ev: Evidence): CheckResult {
     }
     if ("tool" in c) {
       const chats = c.tool.step ? ev.chats.filter((one) => one.label === c.tool.step) : null;
-      const pool = (ev.tools ?? []).filter((t) => !chats || chats.some((one) => one.threadId === t.threadId && t.at >= one.start && t.at <= one.end + 1_000));
+      const pool = ev.tools.filter((t) => !chats || chats.some((one) => one.threadId === t.threadId && t.at >= one.start && t.at <= one.end + 1_000));
       const hits = pool.filter((t) => re(c.tool.match).test(`${t.name} ${t.input}`));
       return { ...base, ok: count(hits.length, c.min, c.max), detail: `${hits.length} of ${pool.length} tool calls match (want ${range(c.min, c.max)}); used: ${[...new Set(pool.map((t) => t.name))].join(", ") || "none"}` };
     }
-    if ("gone" in c) {
-      const ok = !existsSync(join(ev.home, c.gone.path));
-      return { ...base, ok, detail: ok ? "gone" : `${c.gone.path} still there` };
-    }
-    return { ...base, ok: false, detail: "unknown check kind" };
+    const ok = !existsSync(join(ev.home, c.gone.path));
+    return { ...base, ok, detail: ok ? "gone" : `${c.gone.path} still there` };
   } catch (error) {
     return { ...base, ok: false, detail: `check error: ${(error as Error).message}` };
   }

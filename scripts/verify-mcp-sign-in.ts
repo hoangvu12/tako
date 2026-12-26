@@ -1,12 +1,9 @@
-// Real MCP panel + server + fake OAuth provider, only in a disposable workspace.
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { promisify } from "node:util";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { ensureUiBrowser } from "./testing/control-tako-ui.ts";
+import { agentBrowser, ensureUiBrowser } from "./testing/control-tako-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 import { startFakeOAuth } from "../apps/server/testing/fake-oauth-server.ts";
 import { startFakeHttpMcp } from "../apps/server/testing/fake-http-mcp-server.ts";
@@ -40,8 +37,6 @@ try {
         const body = await response.json();
         if (response.ok) {
           authorizationUrl = body.auth.authorizationUrl;
-          // The in-process provider uses HTTP; the renderer only opens HTTPS.
-          // Stand in for its public login page, without weakening that check.
           body.auth.authorizationUrl = "https://oauth.example.test/authorize";
         }
         res.writeHead(response.status, { "content-type": "application/json" }).end(JSON.stringify(body));
@@ -57,12 +52,7 @@ try {
     AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_NO_WEBMCP: "1",
     ...(chrome ? { AGENT_BROWSER_EXECUTABLE_PATH: chrome } : {}),
   };
-  const command = async (...args: string[]) => {
-    const { stdout } = await promisify(execFile)(binary, [...args, "--json"], { env, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 });
-    const result = JSON.parse(stdout);
-    assert.equal(result.success, true, JSON.stringify(result.error));
-    return result.data;
-  };
+  const command = (...args: string[]): Promise<Record<string, any>> => agentBrowser(binary, env, args);
   closeBrowser = () => command("close");
   const clickButton = async (name: string) => {
     await command("wait", "--fn", `[...document.querySelectorAll('button')].some(b => b.textContent.trim() === ${JSON.stringify(name)} && !b.disabled)`);
@@ -73,13 +63,11 @@ try {
   assert.equal(await evaluate(`(async () => (await fetch('/api/auth/pair', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:${JSON.stringify(pairing.code)},cookie:true,label:'MCP sign-in fixture'})})).status)()`), 200);
   await command("reload");
   await command("wait", "--fn", "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Sign in')");
-  // Simulate a blocked popup; the explicit reopen and paste UI must still work.
   await evaluate("window.open = () => null");
   const evidence = resolve(process.env.TAKO_UI_EVIDENCE_DIR ?? ".tako-scratch/mcp-oauth-evidence");
   mkdirSync(evidence, { recursive: true });
   await command("screenshot", join(evidence, "before.png"), "--full");
   await clickButton("Sign in");
-  // A remote browser with no https address to return to: the paste box is shown up front.
   await command("wait", "--fn", "document.body.textContent.includes('After you approve, your browser shows a page that can') && document.getElementById('mcp-callback-documents') !== null");
   await command("screenshot", join(evidence, "waiting.png"), "--full");
   await command("fill", "#mcp-callback-documents", "http://127.0.0.1:1/wrong?code=wrong&state=wrong");
@@ -94,8 +82,6 @@ try {
   assert.equal(await evaluate("document.querySelector('button[aria-busy=true]').disabled"), true);
   assert.equal(await evaluate("document.getElementById('mcp-callback-documents').value"), callbackUrl);
   await command("screenshot", join(evidence, "authenticating.png"), "--full");
-  // Cancel while the completion request is held, then retry before that old
-  // request settles. The new form must not inherit the old busy state.
   await clickButton("Cancel");
   await clickButton("Sign in");
   await command("wait", "--fn", "document.body.textContent.includes('After you approve, your browser shows a page that can') && document.getElementById('mcp-callback-documents') !== null");
@@ -109,7 +95,6 @@ try {
   await clickButton("Test");
   await command("wait", "--fn", "document.body.textContent.includes('Connected: 1 tool')");
   await command("screenshot", join(evidence, "signed-in.png"), "--full");
-  // Revoke the initiating browser while another attempt waits.
   await clickButton("Sign out");
   await clickButton("Test");
   await command("wait", "--fn", "[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Sign in')");

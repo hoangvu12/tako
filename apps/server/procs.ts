@@ -13,7 +13,6 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { basename } from "node:path";
-import { engineMemory } from "./engine-memory.ts";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
 
@@ -186,10 +185,7 @@ export function spawnCli(
     } catch {}
     linuxTrees.set(child, tree);
   }
-  if (process.platform !== "win32" && owner === "bot") {
-    rememberEngineSession(child);
-    engineMemory.track(child);
-  }
+  if (process.platform !== "win32" && owner === "bot") rememberEngineSession(child);
 
   // On Windows a stdin write between taskkill and pipe close errors asynchronously; unlistened, that crashes the harness.
   child.stdin?.on("error", () => {});
@@ -245,7 +241,7 @@ function cutOffError(cli: string, timeout: number | undefined): Error {
 }
 
 /** Concurrent probes on a busy machine can outlast the timeout, so a CLI that answered before keeps its last version. */
-export function cliVersionReader(cli: string): (err: Error | null, stdout: string) => { version: string } | { reason: string } {
+export function cliVersionReader(cli: string, missing = `\`${cli}\` CLI not found`): (err: Error | null, stdout: string) => { version: string } | { reason: string } {
   let last: string | null = null;
   return (err, stdout) => {
     const version = err ? "" : stdout.trim();
@@ -253,7 +249,7 @@ export function cliVersionReader(cli: string): (err: Error | null, stdout: strin
     const failure = err as (NodeJS.ErrnoException & { killed?: boolean }) | null;
     const timedOut = failure?.killed === true && typeof failure.code !== "string";
     if (timedOut && last) return { version: last };
-    return { reason: timedOut ? `\`${cli}\` took longer than 8 seconds to answer --version. The machine may be busy; check again.` : `\`${cli}\` CLI not found` };
+    return { reason: timedOut ? `\`${cli}\` took longer than 8 seconds to answer --version. The machine may be busy; check again.` : missing };
   };
 }
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { useSystemControl } from "@/lib/system-control";
+import { useSystemSegments } from "@/lib/system-segments";
 import { useStretch } from "@/lib/use-stretch";
 import { MotionSpan, useMotionReduced } from "./SheetMotion";
 
@@ -8,43 +8,22 @@ export interface SlidingPill<V extends string> {
   value: V;
   label: ReactNode;
   title?: string;
-  /** Extra attributes for the option's button, e.g. a data hook. */
   attrs?: HTMLAttributes<HTMLButtonElement> & Record<`data-${string}`, string | undefined>;
 }
 
-/** A menu's pick-one of equal pills on an ink-tinted track: the fill is one thumb that stretches to the picked pill (its
- * leading edge runs ahead, the back edge catches up: use-stretch.ts; springs, so a quick second pick carries on from
- * where it is), the words crossfade their ink, and a press barely gives. Nothing picked leaves the thumb faded out.
- * Reduced motion: the thumb jumps, the ink still fades.
- * (ui/Segmented is the settings pages' version: a lifted card on a soft track, sized to its labels.) */
 export function SlidingPills<V extends string>({ options, value, onPick, label, className, pillClassName = "px-2", ...rest }: {
   options: readonly SlidingPill<V>[];
   value: V | undefined;
   onPick: (value: V) => void;
   label?: string;
   className?: string;
-  /** The pills' side padding: narrower where more of them share the track. */
   pillClassName?: string;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">) {
   const at = options.findIndex((option) => option.value === value);
   const tabStop = Math.max(0, at);
   const group = useRef<HTMLDivElement>(null);
   const plain = options.every((option) => typeof option.label === "string");
-  const system = useSystemControl(
-    group,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: at,
-          label: label ?? rest["aria-label"],
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && option.value !== value) onPick(option.value);
-    },
-  );
+  const system = useSystemSegments(group, { options, value, plain, selected: at, label: label ?? rest["aria-label"] }, onPick);
   const reduced = useMotionReduced();
   const [thumb, setThumb] = useState<{ start: number; end: number; at: number; moved: boolean } | null>(null);
   useLayoutEffect(() => {
@@ -55,7 +34,6 @@ export function SlidingPills<V extends string>({ options, value, onPick, label, 
       const pill = root.querySelectorAll<HTMLElement>("[data-sliding-pill]")[Math.max(0, at)];
       if (!pill || !pill.offsetWidth) return;
       const next = { start: pill.offsetLeft, end: pill.offsetLeft + pill.offsetWidth };
-      // the first placement, and a resize, land at once; only a new pick stretches
       setThumb((last) => last && last.start === next.start && last.end === next.end ? last : { ...next, at, moved: last !== null && last.at !== at });
     };
     place();

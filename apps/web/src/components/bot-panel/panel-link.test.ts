@@ -26,20 +26,19 @@ describe("named links into a bot's settings", () => {
     expect(Object.keys(dispatch.mock.calls[0]![0])).not.toContain("botId");
   });
 
-  it("lands the access callers on the page or dialog that holds what they are about, else on Where it works", () => {
+  it("lands the access callers on the page or dialog that holds what they are about, else on the Access card", () => {
     expect(linkTarget("access", link({ section: "access", page: "library" }))).toEqual({ tab: "advanced", page: "library" });
-    // the working folder and Where it works are dialogs over the Advanced tab
     expect(linkTarget("access", link({ section: "access", page: "folder" }))).toEqual({ tab: "advanced" });
     expect(asked()).toBe("folder");
     expect(linkTarget("access", link({ section: "access", page: "mcp" }))).toEqual({ tab: "advanced", sheet: "tools" });
     expect(linkTarget("access", link({ section: "access", page: "tools" }))).toEqual({ tab: "advanced", sheet: "tools" });
-    expect(resolveTarget(linkTarget("access", link({ section: "access" })))).toEqual({ tab: "advanced" });
-    expect(asked()).toBe("where");
+    expect(resolveTarget(linkTarget("access", link({ section: "access" })))).toEqual({ tab: "advanced", anchor: "access" });
+    expect(asked()).toBeUndefined();
   });
 
   it("lands a link that names a card on that card, on its section's tab, and on no other section", () => {
     expect(linkTarget("overview", link({ section: "overview", anchor: "conversations" }))).toEqual({ tab: "details", anchor: "conversations" });
-    expect(linkTarget("access", link({ section: "access", anchor: "conversations" }))).toEqual({ tab: "advanced", sheet: "where", anchor: "conversations" });
+    expect(linkTarget("access", link({ section: "access", anchor: "conversations" }))).toEqual({ tab: "advanced", anchor: "conversations" });
     expect(linkTarget("usage", link({ section: "overview", anchor: "conversations" }))).toEqual(sectionTarget("usage"));
   });
 

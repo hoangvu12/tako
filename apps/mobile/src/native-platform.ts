@@ -20,12 +20,11 @@ const keystore = SecureStorage as unknown as {
 };
 const SECRET_PREFIX = "tako.";
 /** the prefix every Keychain/Keystore item had under the app's first name */
-import { BarcodeScanner, BarcodeFormat, GoogleBarcodeScannerModuleInstallState, Resolution } from "@capacitor-mlkit/barcode-scanning";
 import { keychainSecrets } from "@/mobile/keychain";
 import { guardCleartext } from "@/mobile/cleartext";
 import { friendlyError } from "@/lib/plain-error";
 import type { FlightGlide, FlightTarget } from "@/lib/composer-words";
-import { handleBack, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction, type TurnActivityBridge } from "@/mobile/platform";
+import { handleBack, pageCamera, type BackGestureEvent, type BarConfig, type CameraPermission, type CameraScanner, type DeliveredNotification, type MobileChrome, type NotificationAvatar, type MobilePlatform, type OrientationBridge, type ScanOverlay, type SystemMenuAction, type TurnActivityBridge } from "@/mobile/platform";
 import type { ControlPlace, SystemControl } from "@/lib/system-control";
 import type { SystemAlertOptions, SystemAlertOutcome, SystemDialogs, SystemFormOptions, SystemFormResult } from "@/lib/system-dialog";
 import type { NativeAction } from "@/mobile/phone-actions";
@@ -43,8 +42,6 @@ import { attachToComposer, PickProblem, setNativeAttach } from "@/lib/native-att
 import { FILE_MAX_BYTES } from "../../../packages/shared/upload-limits";
 import { t } from "@/lib/i18n";
 
-/** The app's own scanner on ios (ios/App/App/QrScannerPlugin.swift): the ML Kit plugin ships for CocoaPods only, and this
- * project links its plugins as Swift packages. */
 interface QrScannerPlugin {
   checkPermissions(): Promise<{ camera: string }>;
   requestPermissions(): Promise<{ camera: string }>;
@@ -208,6 +205,7 @@ function nativeDialogs(plugin: DialogPlugin): SystemDialogs {
 
 /** The app's own look on the system's surfaces (ios/App/App/AppearancePlugin.swift). */
 const TakoAppearance = registerPlugin<{ set(options: { scheme: "system" | "light" | "dark" }): Promise<void> }>("TakoAppearance");
+const TakoScreen = registerPlugin<{ keepOn(options: { on: boolean }): Promise<void> }>("TakoScreen");
 const TakoClipboard = registerPlugin<{ read(): Promise<{ text?: string }>; write(options: { text: string }): Promise<void> }>("TakoClipboard");
 
 /** The app's own dictation(ios/App/App/SpeechRecognizerPlugin.swift, android .../SpeechRecognizerPlugin.java): the
@@ -833,7 +831,7 @@ export interface ScanDriver {
   permission(): Promise<string>;
   request(): Promise<string>;
   openSettings(): Promise<void>;
-  listen(onCode: (text: string | undefined) => void, onError: (message: string) => void, onAction?: (key: string) => void): Promise<PluginListenerHandle[]>;
+  listen(onCode: (text: string | undefined) => void, onAction?: (key: string) => void): Promise<PluginListenerHandle[]>;
   /** with an overlay a scanner may draw the whole screen itself, and says so */
   start(overlay?: ScanOverlay): Promise<{ fullScreen?: boolean } | void>;
   busy?(on: boolean, label?: string): Promise<void>;
@@ -846,7 +844,7 @@ const iosScanner: ScanDriver = {
   permission: async () => (await QrScanner.checkPermissions()).camera,
   request: async () => (await QrScanner.requestPermissions()).camera,
   openSettings: () => QrScanner.openSettings(),
-  listen: async (onCode, _onError, onAction) => [
+  listen: async (onCode, onAction) => [
     await QrScanner.addListener("codeScanned", ({ text }) => onCode(text)),
     await QrScanner.addListener("scannerAction", ({ key }) => { if (typeof key === "string") onAction?.(key); }),
   ],
@@ -857,19 +855,30 @@ const iosScanner: ScanDriver = {
   torch: (on) => QrScanner.setTorch({ on }),
 };
 
-const androidScanner: ScanDriver = {
-  permission: async () => (await BarcodeScanner.checkPermissions()).camera,
-  request: async () => (await BarcodeScanner.requestPermissions()).camera,
-  openSettings: () => BarcodeScanner.openSettings(),
-  listen: async (onCode, onError) => [
-    await BarcodeScanner.addListener("barcodesScanned", ({ barcodes }) => onCode(barcodes.find((one) => typeof one?.rawValue === "string" && one.rawValue.length > 0)?.rawValue)),
-    await BarcodeScanner.addListener("scanError", ({ message }) => onError(message)),
-  ],
-  start: async () => { await BarcodeScanner.startScan({ formats: [BarcodeFormat.QrCode], resolution: Resolution["1920x1080"] }); },
-  stop: () => BarcodeScanner.stopScan(),
-  torchAvailable: async () => (await BarcodeScanner.isTorchAvailable()).available,
-  torch: (on) => (on ? BarcodeScanner.enableTorch() : BarcodeScanner.disableTorch()),
-};
+/** Android's own camera permission (android/.../CameraPermissionPlugin.java): the web view's page can't read it. */
+interface CameraPermissionPlugin {
+  checkPermissions(): Promise<{ camera: string }>;
+  requestPermissions(): Promise<{ camera: string }>;
+}
+const TakoCamera = registerPlugin<CameraPermissionPlugin>("TakoCamera");
+
+function androidCamera(page: CameraScanner): CameraScanner {
+  return {
+    permission: async () => cameraPermission((await TakoCamera.checkPermissions()).camera),
+    request: async () => cameraPermission((await TakoCamera.requestPermissions()).camera),
+    openSettings: () => TakoSpeech.openSettings(),
+    async start(options) {
+      setScanning(true);
+      try {
+        const session = await page.start(options);
+        return { ...session, stop: () => session.stop().finally(() => setScanning(false)) };
+      } catch (error) {
+        setScanning(false);
+        throw error;
+      }
+    },
+  };
+}
 
 /** One live scan under the page's own viewfinder: the camera draws behind the web view while `mobile-scanning` is on. */
 export function scannerCamera(driver: ScanDriver, scanning: (on: boolean) => void = setScanning): CameraScanner {
@@ -877,7 +886,7 @@ export function scannerCamera(driver: ScanDriver, scanning: (on: boolean) => voi
     permission: async () => cameraPermission(await driver.permission()),
     request: async () => cameraPermission(await driver.request()),
     openSettings: () => driver.openSettings(),
-    async start({ onCode, onError, overlay, onAction }) {
+    async start({ onCode, overlay, onAction }) {
       let handles: PluginListenerHandle[] = [];
       const deliver = distinctCodes(onCode);
       let stopped = false;
@@ -904,7 +913,6 @@ export function scannerCamera(driver: ScanDriver, scanning: (on: boolean) => voi
         scanning(true);
         handles = await driver.listen(
           (text) => { if (!stopped) deliver(text); },
-          (message) => { if (!stopped) onError?.(message); },
           (key) => { if (!stopped) onAction?.(key); },
         );
         const fullScreen = Boolean((await driver.start(overlay))?.fullScreen);
@@ -968,32 +976,6 @@ function setScanning(on: boolean) {
 
 /** Android: puts the bars' icons and the window's ground in step with the page, and with a live scan over it. */
 let paintBars: (() => void) | null = null;
-
-async function ensureBarcodeModule(): Promise<boolean> {
-  if ((await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()).available) return true;
-  return new Promise((resolve) => {
-    const handles: PendingHandle[] = [];
-    let settled = false;
-    const finish = (available: boolean) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      unsubscribe(handles)();
-      resolve(available);
-    };
-    const timeout = setTimeout(() => finish(false), 60_000);
-    void (async () => {
-      handles.push(BarcodeScanner.addListener("googleBarcodeScannerModuleInstallProgress", ({ state }) => {
-        if (state === GoogleBarcodeScannerModuleInstallState.COMPLETED) finish(true);
-        else if (state === GoogleBarcodeScannerModuleInstallState.CANCELED || state === GoogleBarcodeScannerModuleInstallState.FAILED) finish(false);
-      }));
-      await Promise.all(handles);
-      if (settled) return;
-      await BarcodeScanner.installGoogleBarcodeScannerModule();
-      if ((await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()).available) finish(true);
-    })().catch(() => finish(false));
-  });
-}
 
 export const onPhone = () => Capacitor.isNativePlatform();
 
@@ -1211,6 +1193,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     onPause(listener) {
       return unsubscribe([App.addListener("pause", listener)]);
     },
+    keepScreenOn: Capacitor.isPluginAvailable("TakoScreen") ? (on) => { void TakoScreen.keepOn({ on }).catch(() => {}); } : undefined,
     onNetworkChange(listener) {
       let last: string | null = null;
       return unsubscribe([Network.addListener("networkStatusChange", ({ connected, connectionType }) => {
@@ -1234,20 +1217,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     showMenu: kind === "ios" && Capacitor.isPluginAvailable("TakoPulldown") ? async (anchor, items) => {
       try { return (await TakoPulldown.show({ ...anchor, items, cancel: t("mobile.settings.cancel") }))?.key ?? null; } catch { return null; }
     } : undefined,
-    scanQr: kind === "android" ? async () => {
-      try {
-        let permission = await BarcodeScanner.checkPermissions();
-        if (permission.camera !== "granted" && permission.camera !== "limited") permission = await BarcodeScanner.requestPermissions();
-        if (permission.camera !== "granted" && permission.camera !== "limited") return null;
-        if (!await ensureBarcodeModule()) return null;
-        const { barcodes } = await BarcodeScanner.scan({ formats: [BarcodeFormat.QrCode] });
-        const text = barcodes[0]?.rawValue;
-        return typeof text === "string" ? { text } : null;
-      } catch {
-        return null;
-      }
-    } : undefined,
-    camera: kind === "ios" ? (Capacitor.isPluginAvailable("QrScanner") ? scannerCamera(iosScanner) : undefined) : scannerCamera(androidScanner),
+    camera: kind === "ios" ? (Capacitor.isPluginAvailable("QrScanner") ? scannerCamera(iosScanner) : undefined) : androidCamera(pageCamera()!),
     async readClipboard() {
       if (kind === "ios" && Capacitor.isPluginAvailable("TakoClipboard")) {
         try {
@@ -1323,7 +1293,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
       const { receive } = await PushNotifications.requestPermissions();
       return receive === "granted" || receive === "denied" ? receive : "prompt";
     } : undefined,
-    openPushSettings: pushOn ? (kind === "ios" ? iosScanner : androidScanner).openSettings : undefined,
+    openPushSettings: pushOn ? () => TakoSpeech.openSettings() : undefined,
     setViewingThread: notificationsOn ? (threadId) => { void TakoNotifications.setViewing({ threadId }).catch(() => {}); } : undefined,
     async deliveredNotifications() {
       try {

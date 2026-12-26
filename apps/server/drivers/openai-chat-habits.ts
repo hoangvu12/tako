@@ -10,8 +10,6 @@ const CLAIMED_CHANGE = new RegExp([
 ].join("|"), "im");
 const NOT_DONE = /\b(?:not|n['\u2019]t|never|nothing|no longer|could not|cannot|can['\u2019]t|unable|once you|after you|when you|if you|want me to|shall i|should i)\b[^.!?\n]{0,40}$/i;
 
-/** a reply that says it changed something outside the chat; `effectful` counts the turn's tool calls that succeeded
- * and were not lookups, so only a reply with none of those is held to it */
 export function claimsUnmadeChange(text: string, effectful: number): boolean {
   if (effectful > 0) return false;
   for (const line of text.split(/\n+/)) {
@@ -21,26 +19,24 @@ export function claimsUnmadeChange(text: string, effectful: number): boolean {
   return false;
 }
 
-// tools that only report: they never change anything a person would call done
 const LOOKUP_TOOL = /(?:^|_)(?:set_status|find_tool|ask_user|list_[a-z_]+|[a-z_]+_info|search[a-z_]*|read[a-z_]*|get[a-z_]*|describe|describe_tool|show|load|sql|recall)$/;
 
-/** a call that runs another tool by name: the agents bridge's use_tool, or call_tool of a server reached by tool search */
+const CHANGES_WHAT_IT_READS = /(?:^|_)(?:mark|send)_/;
+
 export const BRIDGE_TOOL = /(?:^|_)(?:use_tool|call_tool)$/;
 
-/** a tool call (its name and raw JSON arguments) that can have changed something; a bridged call counts by the tool it ran */
 export function effectfulCall(name: string, rawArgs: string): boolean {
   let args: unknown;
   try { args = JSON.parse(rawArgs); } catch { args = null; }
   const bridged = BRIDGE_TOOL.test(name) && args && typeof args === "object" && typeof (args as { name?: unknown }).name === "string" ? (args as { name: string }).name : name;
-  return !LOOKUP_TOOL.test(bridged);
+  return CHANGES_WHAT_IT_READS.test(bridged) || !LOOKUP_TOOL.test(bridged);
 }
 
-/** longest wait a mid-turn retry may take; a provider asking for more than this is a limit, not a hiccup */
 export const MAX_RETRY_WAIT_MS = 60_000;
 
 /** an HTTP failure carrying the provider's Retry-After, in ms, for the turn loop's next attempt, and the reset a limit
  * refusal's body names (OpenRouter puts X-RateLimit-Reset in error.metadata.headers) */
-export function withRetryAfter<T extends Error>(error: T, headers: Pick<Headers, "get">, now = Date.now(), body = ""): T {
+export function withRetryAfter<T extends Error>(error: T, headers: Pick<Headers, "get">, now = Date.now(), body = ""): T & { retryAfterMs?: number; limitResetAt?: number } {
   const named = body ? limitResetFromWords(body, now) : undefined;
   if (named !== undefined) Object.assign(error, { limitResetAt: named });
   const raw = headers.get("retry-after-ms") ?? headers.get("retry-after");
@@ -50,9 +46,6 @@ export function withRetryAfter<T extends Error>(error: T, headers: Pick<Headers,
   return Number.isFinite(ms) && ms >= 0 ? Object.assign(error, { retryAfterMs: Math.round(ms) }) : error;
 }
 
-/** how long to wait before sending a failed completion request again, or null when it must not go again: only a
- * transient failure, within the attempts, and never past MAX_RETRY_WAIT_MS. The request ran nothing, so tool calls
- * that already ran in this turn stay in its messages and are not repeated. */
 export function retryDelay(error: unknown, verdict: ErrorClassification, attempt: number): number | null {
   const { retryAfterMs: asked, limitResetAt: named, message } = (error ?? {}) as { retryAfterMs?: unknown; limitResetAt?: unknown; message?: unknown };
   const hinted = typeof asked === "number" ? asked : typeof named === "number" ? named - Date.now() : undefined;
@@ -63,17 +56,14 @@ export function retryDelay(error: unknown, verdict: ErrorClassification, attempt
   if ((!verdict.transient && !brief) || attempt >= retryAttempts(verdict.reason) - 1) return null;
   if (hinted !== undefined && hinted > MAX_RETRY_WAIT_MS) return null;
   const backoff = spaced ? jittered(spaced[attempt]!) : computeBackoff(attempt);
-  return Math.max(backoff, brief || hinted !== undefined ? Math.max(0, hinted!) : 0);
+  return Math.max(backoff, hinted !== undefined ? Math.max(0, hinted) : 0);
 }
 
-/** The waits before each further try for failures that clear on their own within the minute: a per-minute rate limit
- * that names no wait, and a connection that dropped or never opened (a network still coming back after a wake). */
 const SPACED_RETRIES: Partial<Record<string, readonly number[]>> = {
   rate_limited: [2_000, 8_000, 20_000],
   connection_reset: [1_000, 3_000, 8_000],
 };
 
-/** Every try a failed completion request gets for this reason, the first included. */
 export function retryAttempts(reason: string): number {
   return (SPACED_RETRIES[reason]?.length ?? RETRY_MAX_ATTEMPTS - 1) + 1;
 }
@@ -91,7 +81,6 @@ export function leakedToolSyntax(text: string): boolean {
 }
 
 export const CORRECTIVE_ROUND = "[Tako app: a tool call in this turn failed (its result is marked ok:false). Re-run the failed operations with corrected inputs where possible, check the results, then give your one final answer: what worked, what did not and what the person can do about it. Do not report results you did not get.]";
-/** rounds a model gets to fix a failed tool call, or say plainly what failed, before the turn stops on it */
 export const CORRECTIVE_ROUNDS = 2;
 
 export const REASONING_AGAIN = "[Tako app: your last reply was your own working notes about the request, not an answer, so the person did not see it. Do the work with your tools if it needs them, then answer the person directly in plain words.]";
@@ -113,7 +102,6 @@ const NOTES_START = /^\s*(?:we |the user|user |according to|let's |the system|th
  * notes (a reply that opens like notes is held to its end), and everything from a chat-format token on. What is held
  * reaches the person through `flush` once the whole reply is known not to be a leak. */
 export class LeakHoldback {
-  private seen = "";
   private held = "";
   private holding: "start" | "all" | null;
 
@@ -129,9 +117,8 @@ export class LeakHoldback {
     let out = "";
     if (this.holding === "start") {
       this.held += before;
-      this.seen += before;
-      if (this.seen.trimStart().length >= DECIDE_AT) {
-        if (NOTES_START.test(this.seen)) this.holding = "all";
+      if (this.held.trimStart().length >= DECIDE_AT) {
+        if (NOTES_START.test(this.held)) this.holding = "all";
         else { out = this.held; this.held = ""; this.holding = null; }
       }
     } else out = before;
@@ -154,10 +141,8 @@ export class LeakHoldback {
 }
 
 const FAILURE_WORDS = /\b(?:could(?:n['’]t| not)|can(?:['’]t|not)|did(?:n['’]t| not)|was(?:n['’]t| not)|is(?:n['’]t| not) (?:connected|available|set up)|failed|unable|not connected|nothing (?:was|went|got)|no (?:access|connection)|blocked|refused|went wrong)\b/i;
-// the languages the app ships in, plus French, Portuguese and Italian, said the plain way a model reports a step that broke
 const FAILURE_WORDS_MORE = /\b(?:(?:returned|got|hit|gave|threw) an error|an error (?:came back|occurred)|errored|timed out|ran into (?:a |an )?(?:problem|issue|error)|had trouble|unfortunately|(?:is|was|are|were) (?:currently )?unavailable|access denied|no pude|no se pudo|no he podido|fall[óo](?![a-z])|error al|konnte\b[^.!?\n]{0,60}\bnicht|fehlgeschlagen|je n['’]ai pas pu|impossible de|a échoué|não consegui|não foi possível|falhou|non (?:sono riuscit[oa]|è stato possibile|ho potuto)|non riesco)/i;
 
-/** a reply that tells the person a step failed and does not claim it worked: a failure card under it would say it twice */
 export function ownsFailure(reply: string): boolean {
   return (FAILURE_WORDS.test(reply) || FAILURE_WORDS_MORE.test(reply)) && !claimsUnmadeChange(reply, 0);
 }

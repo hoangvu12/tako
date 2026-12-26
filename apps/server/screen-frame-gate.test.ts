@@ -31,7 +31,6 @@ describe("screenTouchingTool", () => {
   });
 
   it("takes the server__tool spelling the desktop's own cards use", () => {
-    // A browser turn's approval card reads `browser__agent_browser_open`: the server segment without Claude's `mcp` prefix.
     expect(screenTouchingTool("browser__agent_browser_open")).toBe(true);
     expect(screenTouchingTool("browser__agent_browser_screenshot")).toBe(true);
     expect(screenSurfaceForTool("browser__agent_browser_open")).toBe("browser");

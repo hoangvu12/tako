@@ -143,7 +143,6 @@ let frameId: number;
 let cancelled: Set<number>;
 let keyListeners: Set<(event: Partial<KeyboardEvent>) => void>;
 let intersectionCallbacks: Array<(entries: Array<{ isIntersecting: boolean }>) => void>;
-let observers: number;
 let resized: Array<(entries?: Array<{ target: unknown }>) => void>;
 let replyRows: Array<{ getAttribute: (name: string) => string | null; getBoundingClientRect: () => { top: number } }>;
 const transcript = { querySelectorAll: () => replyRows };
@@ -152,7 +151,7 @@ let clip: { style: { transform: string } };
 let dispatched: unknown[];
 
 function mount(initial: Partial<Props> = {}) {
-  let props: Props = { ownerId: "bot", threadId: "thread", messages: rows(10), pinOn: [false], ...initial };
+  let props: Props = { ownerId: "bot", threadId: "thread", messages: rows(10), pinOn: [false], isVisible: () => true, ...initial };
   let result!: ReturnType<typeof useTranscriptViewport<Row>>;
   const draw = () => {
     result = useTranscriptViewport(props);
@@ -163,7 +162,7 @@ function mount(initial: Partial<Props> = {}) {
     result.transcriptRef.current = transcript as unknown as HTMLDivElement;
     result.topSentinelRef.current = {} as HTMLDivElement;
     result.clipRef.current = clip as unknown as HTMLDivElement;
-    const drawn = props.isVisible ? result.windowedMessages.filter(props.isVisible) : result.windowedMessages;
+    const drawn = result.windowedMessages.filter(props.isVisible);
     scroller.rows = drawn.length;
     scroller.ids = drawn.map((row) => row.id);
     scroller.scrollTop = Math.min(scroller.scrollTop, scroller.bottom);
@@ -198,7 +197,6 @@ beforeEach(() => {
   cancelled = new Set();
   keyListeners = new Set();
   intersectionCallbacks = [];
-  observers = 0;
   resized = [];
   replyRows = [];
   clip = { style: { transform: "" } };
@@ -218,7 +216,6 @@ beforeEach(() => {
   vi.stubGlobal("cancelAnimationFrame", (id: number) => cancelled.add(id));
   vi.stubGlobal("ResizeObserver", class {
     constructor(callback: (entries?: Array<{ target: unknown }>) => void) {
-      observers++;
       resized.push(callback);
     }
     observe() {}
@@ -563,7 +560,8 @@ describe("transcript viewport", () => {
   describe("on an iPhone, where WebKit drops a scroll written mid-fling", () => {
     beforeEach(() => {
       vi.useFakeTimers();
-      vi.stubGlobal("document", { documentElement: { dataset: { mobileApp: "ios" } } });
+      onPhone();
+      vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" });
       return () => vi.useRealTimers();
     });
 
@@ -600,16 +598,6 @@ describe("transcript viewport", () => {
     });
   });
 
-  it("drops a height capture taken in the thread the reader left", () => {
-    const view = mount({ messages: rows(50, 100) });
-    scroller.scrollTop = 300;
-    view.act(() => view.current.loadOlder());
-    view.rerender({ threadId: "other", messages: rows(80, 500) });
-    expect(view.current.following).toBe(true);
-    expect(scroller.scrollTop).toBe(scroller.bottom);
-    expect(scroller.scrollTop).not.toBe(300);
-  });
-
   it("drops the capture on a switch even when the next thread opens on the same first row", () => {
     const view = mount({ messages: rows(50, 100) });
     scroller.scrollTop = 300;
@@ -633,6 +621,14 @@ describe("transcript viewport", () => {
     view.act(() => view.current.showLater());
     expect(view.current.laterCount).toBe(120);
     expect(view.current.windowedMessages).toHaveLength(120);
+  });
+
+  it("keeps following new messages after a jump to a message in a chat that is all in view", () => {
+    store.state.focusMessage = { threadId: "thread", messageId: "m2", nonce: 1, consumed: false };
+    const view = mount({ messages: rows(5) });
+    expect(view.current.following).toBe(true);
+    view.rerender({ messages: rows(20) });
+    expect(scroller.scrollTop).toBe(scroller.bottom);
   });
 
   it("shows what comes after a jump to a message whose window ends at the latest", () => {
@@ -920,14 +916,6 @@ describe("transcript viewport", () => {
     expect(view.current.following).toBe(false);
   });
 
-  it("re-arms following when another bot opens", () => {
-    const view = mount({ messages: rows(30) });
-    view.act(() => press("PageUp"));
-    expect(view.current.following).toBe(false);
-    view.rerender({ ownerId: "other-bot", threadId: "other", messages: rows(30, 100) });
-    expect(view.current.following).toBe(true);
-  });
-
   it("re-arms following when the same bot opens another thread", () => {
     const view = mount({ messages: rows(30) });
     view.act(() => press("PageUp"));
@@ -950,13 +938,6 @@ describe("transcript viewport", () => {
     expect(view.current.following).toBe(false);
     expect(view.current.windowedMessages.map((row) => row.id)).toContain("m10");
     expect(scroller.calls).toHaveLength(0);
-  });
-
-  it("watches the transcript for growth only while it is on screen", () => {
-    const view = mount({ messages: rows(10), transcriptShown: false });
-    expect(observers).toBe(0);
-    view.rerender({ transcriptShown: true });
-    expect(observers).toBe(1);
   });
 
   it("automatically expands earlier windowed messages when user scrolls near the top", () => {

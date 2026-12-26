@@ -8,7 +8,6 @@ import { MAX_CHAIN_HOPS, MAX_CHAIN_LINKS, type RoutineChain } from "../../packag
 import type { Routine, RoutineInput, RoutineManager, RoutineRun } from "./routines.ts";
 import type { RoutineCheck } from "../../packages/shared/routines.ts";
 
-/** What a run reads of each routine it reads from, and how much of a finished run's report a chained run is shown. */
 export const CHAIN_READ_CHARS = 2_000;
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -20,7 +19,6 @@ function ids(value: unknown, field: string): string[] | undefined {
   return unique.length ? unique : undefined;
 }
 
-/** A chain as asked for: undefined for none, an error for one that cannot be kept. */
 export function cleanChain(value: unknown): RoutineChain | undefined {
   if (value == null) return undefined;
   if (typeof value !== "object" || Array.isArray(value)) throw new Error("chain must be an object");
@@ -39,7 +37,6 @@ export function cleanChain(value: unknown): RoutineChain | undefined {
 
 const finishedOrder = (run: RoutineRun) => run.finishedAt ?? run.createdAt;
 
-/** A finished run worth carrying on: it completed, said something, and was no test. */
 export const reportedRun = (run: RoutineRun): boolean =>
   run.status === "completed" && !run.dryRun && Boolean(run.output?.trim()) && run.report?.state !== "quiet" && Number.isFinite(finishedOrder(run));
 
@@ -51,8 +48,6 @@ function clipped(output: string): { output: string; truncated: boolean } {
   return { output: truncated ? `${redacted.slice(0, CHAIN_READ_CHARS - 1).trimEnd()}…` : redacted, truncated };
 }
 
-/** The latest report of each routine `routine` reads from, skipping quiet runs so a quiet stretch keeps the last real one.
- * A routine that is gone, or that is this one, is skipped. */
 export function chainReads(routine: Pick<Routine, "id" | "chain"> | undefined, routines: readonly Pick<Routine, "id" | "name">[], runs: readonly RoutineRun[]): ChainRead[] {
   return (routine?.chain?.readFrom ?? []).flatMap((id) => {
     const source = id === routine!.id ? undefined : routines.find((candidate) => candidate.id === id);
@@ -77,24 +72,19 @@ export function chainReadBlock(reads: readonly ChainRead[]): string {
   ].join("\n");
 }
 
-/** The runs a routine with `after` runs for: finished runs of those routines with something to say, no further down a
- * chain than MAX_CHAIN_HOPS allows. */
 export function afterRuns(routine: Pick<Routine, "id" | "chain">, runs: readonly RoutineRun[], since: number): RoutineRun[] {
   const after = new Set(routine.chain?.after ?? []);
   after.delete(routine.id);
   return runs.filter((run) => after.has(run.routineId) && run.triggerSource !== "webhook" && (run.finishedAt ?? 0) > since && reportedRun(run) && (run.chainHops ?? 0) < MAX_CHAIN_HOPS);
 }
 
-/** How far down its chain a run started by these finished runs is. */
 export const nextHop = (from: readonly Pick<RoutineRun, "chainHops">[]): number => Math.max(0, ...from.map((run) => run.chainHops ?? 0)) + 1;
 
-/** The routines a finished run wakes now: enabled, running after its routine. */
 export function wokenBy(run: RoutineRun, routines: readonly Routine[]): Routine[] {
   if (!reportedRun(run) || run.triggerSource === "webhook" || (run.chainHops ?? 0) >= MAX_CHAIN_HOPS) return [];
   return routines.filter((routine) => routine.enabled && routine.id !== run.routineId && routine.chain?.after?.includes(run.routineId));
 }
 
-/** The turn another bot's chat gets with a routine's report. */
 export function handPrompt(input: { routine: string; bot: string; finishedAt: number; output: string }): string {
   const kept = clipped(input.output);
   return [
@@ -105,7 +95,6 @@ export function handPrompt(input: { routine: string; bot: string; finishedAt: nu
   ].join("\n");
 }
 
-/** Whether these `after` links would make a loop, given every routine's links and this routine's new ones. */
 export function makesLoop(routineId: string, after: readonly string[], routines: readonly Pick<Routine, "id" | "chain">[]): boolean {
   const edges = new Map(routines.map((routine) => [routine.id, routine.chain?.after ?? []]));
   edges.set(routineId, [...after]);
@@ -125,7 +114,6 @@ export interface ChainGateContext<T extends RosterMember> {
   /** The bot asking, and the bot that will own the routine. */
   from: T;
   owner: string;
-  /** The routine an update changes. */
   routineId?: string;
   routines: readonly Routine[];
   bot(id: string): T | null | undefined;
@@ -177,7 +165,6 @@ export function routineChainHost(deps: { store: ChainStore; mainThread(botId: st
   };
 }
 
-/** The links a trigger request's routine or change asks for, as sent. */
 export function requestedChain(proposal: { routine?: unknown; changes?: unknown }): unknown {
   const asked = (proposal.routine ?? proposal.changes) as { chain?: unknown } | undefined;
   return asked && typeof asked === "object" ? asked.chain : undefined;
@@ -196,13 +183,11 @@ export interface ChainHost {
   handThread(botId: string): string | undefined;
 }
 
-/** A run that just completed with something to say goes on down its chain: the routines that run after its routine are
- * woken (true when any was), and its routine's hand_to gets its report. */
 export function carryOn(run: RoutineRun, routines: readonly Routine[], host: ChainHost | undefined, enqueue: RoutineManager["enqueueWebhook"], now: number): boolean {
   if (!reportedRun(run)) return false;
   const woken = wokenBy(run, routines);
   for (const routine of woken) if (routine.wakeAt === undefined || routine.wakeAt > now) routine.wakeAt = now;
-  const routine = run.triggerSource === "webhook" || run.dryRun ? undefined : routines.find((candidate) => candidate.id === run.routineId);
+  const routine = run.triggerSource === "webhook" ? undefined : routines.find((candidate) => candidate.id === run.routineId);
   const hand = routine?.chain?.handTo;
   if (!routine || !hand || !host || (run.chainHops ?? 0) >= MAX_CHAIN_HOPS) return woken.length > 0;
   try {

@@ -10,7 +10,7 @@ import { placeLinksAsWords } from "../app-places.ts";
 import { conversationLanguage } from "../server-lines.ts";
 import { isStopCommand } from "../stop-command.ts";
 import type { Message } from "../store.ts";
-import { cardChoices, cardText, questionText, type CardChoice } from "./cards.ts";
+import { cardChoices, cardText, choiceByReaction, questionText, type CardChoice } from "./cards.ts";
 import { GroupContext, withGroupContext, withQuoted } from "./group-context.ts";
 import type { MessengerLink } from "./secrets.ts";
 import type { MessengerState } from "./state.ts";
@@ -92,8 +92,6 @@ const RESET_CONFIRM_MS = 2 * 60_000;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const RETRY_AFTER_MS = [2_000, 10_000, 30_000, 120_000];
 const THANKS = /^(?:thanks?|thank (?:you|u)|thx|ty|tysm|thanks (?:a lot|so much)|many thanks|cheers)(?: (?:so much|a lot|again|mate|man))?[\s!.]*(?:🙏|❤️|👍)?[\s!.]*$/iu;
-const YES_REACTIONS = new Set(["👍", "❤", "❤️", "✅", "👌"]);
-const YES_CHOICE = /^\s*(?:yes|yep|yeah|sure|ok|okay|go ahead|do it|confirm|approve)\b/i;
 const LISTEN_ON = "From now on, when someone mentions me here I also read what the group said since my last reply (up to 30 messages from the last day). Telegram shows me those only while my privacy mode is off: in @BotFather send /setprivacy, pick me, then Disable. /unlisten stops it.";
 const LISTEN_DISCORD = "On Discord I only see messages that mention me or reply to me, so I can't read the rest of this channel.";
 const LISTEN_OFF = "I no longer read this group's messages that aren't for me.";
@@ -124,7 +122,7 @@ type Owed = "card" | "text" | "failed";
 const isShownInApp = (row: Message): boolean => row.kind === "widget" || row.kind === "ui" || row.kind === "app";
 const failure = (row: Message): boolean => row.kind === "activity" && Boolean(row.tool && failedTurnCause(row.tool.name) !== null && !row.tool.partial && !row.tool.limitHold);
 function owedAs(row: Message): Owed | null {
-  if (row.role !== "bot" || row.via || row.notSent || row.setupSuggestion) return null;
+  if (row.role !== "bot" || row.via || row.notSent) return null;
   if (cardChoices(row.card) || liveCardKind(row.card) === "question" || requestNeedsInput(row)) return "card";
   if (isShownInApp(row) || (row.kind === "text" && !row.handoff && !row.forModel && !row.autoSummary && !row.sideReply && (row.text?.trim() || row.attachments?.length))) return "text";
   return failure(row) ? "failed" : null;
@@ -325,18 +323,13 @@ export function createMessengerBridge(deps: MessengerBridgeDeps) {
       `${text}\n\n${result.ok ? `You chose: ${picked.label}` : result.error}`, tap ? { ...choice.ack, toast: result.ok ? picked.label : result.error } : undefined).catch(() => {});
   }
 
-  /** Security: a 👍 answers only a question card with exactly one yes-like choice among at most three, never an approval,
-   * a review or a send to others, and only from the owner (choose checks that). */
   async function reacted(reaction: InboundReaction): Promise<void> {
-    if (!YES_REACTIONS.has(reaction.emoji)) return;
     const one = state.offers().find((offer) => !offer.settled && offer.sentId === reaction.messageId && offer.platform === reaction.platform
       && offer.botId === reaction.botId && offer.chatId === reaction.chatId);
     const card = one && deps.messages(one.threadId).find((m) => m.id === one.cardMessageId)?.card;
-    if (!one || !card || liveCardKind(card) !== "question" || card.outboundRequest) return;
-    const choices = cardChoices(card) ?? [];
-    const yes = choices.flatMap((choice, index) => YES_CHOICE.test(choice.label) ? [index] : []);
-    if (yes.length !== 1 || choices.length > 3) return;
-    await choose({ platform: reaction.platform, botId: reaction.botId, chatId: reaction.chatId, senderId: reaction.senderId, data: `dk:${one.id}:${yes[0]}`, ack: { id: "" } }, false);
+    const picked = card ? choiceByReaction(card, reaction.emoji) : null;
+    if (!one || picked === null) return;
+    await choose({ platform: reaction.platform, botId: reaction.botId, chatId: reaction.chatId, senderId: reaction.senderId, data: `dk:${one.id}:${picked}`, ack: { id: "" } }, false);
   }
 
   async function files(message: InboundMessage): Promise<string[]> {

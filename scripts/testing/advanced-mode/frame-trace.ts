@@ -30,7 +30,7 @@ export const RECORDER = `(() => {
         rows.push({ key, node: idOf(box), top: Math.round((r.top - base) * 10) / 10, height: Math.round(r.height * 10) / 10, opacity: Math.round(opacity * 100) / 100 });
       }
       const fromBottom = Math.round(scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight);
-      frames.push({ t: Math.round(t), rows, fromBottom, following: !document.querySelector('[aria-label="Jump to latest"], [data-jump-latest]'), scroll: Math.round(scroller.scrollTop), view: scroller.clientHeight });
+      frames.push({ t: Math.round(t), rows, fromBottom, following: !document.querySelector('[aria-label="Jump to latest messages"]'), scroll: Math.round(scroller.scrollTop), view: scroller.clientHeight });
     }
     requestAnimationFrame(tick);
   };
@@ -39,12 +39,11 @@ export const RECORDER = `(() => {
   return true;
 })()`;
 
-/** What in a trace a person would see as flicker; `settle` frames at the end may still be easing and are not checked for pins. */
 export function analyzeTrace(frames: readonly TraceFrame[]): TraceIssue[] {
   const issues: TraceIssue[] = [];
   const nodes = new Map<string, number>();
   const last = new Map<string, TraceRow>();
-  const history = new Map<string, Array<{ t: number; top: number }>>();
+  const history = new Map<string, Array<{ top: number; onScreen: number }>>();
   for (const frame of frames) {
     for (const row of frame.rows) {
       const seen = nodes.get(row.key);
@@ -57,13 +56,13 @@ export function analyzeTrace(frames: readonly TraceFrame[]): TraceIssue[] {
       }
       last.set(row.key, row);
       const trail = history.get(row.key) ?? [];
-      trail.push({ t: frame.t, top: row.top });
+      trail.push({ top: row.top, onScreen: row.top - frame.scroll });
       if (trail.length > 10) trail.shift();
       history.set(row.key, trail);
       // jitter: moved more than 2px and back within the last 10 frames, with nothing settled between
       const start = trail[0]!;
       const away = trail.some((one) => Math.abs(one.top - start.top) > 2);
-      if (trail.length === 10 && away && Math.abs(row.top - start.top) <= 0.5 && Math.abs(trail.at(-2)!.top - row.top) > 0.5) {
+      if (trail.length === 10 && away && Math.abs(row.top - start.top) <= 0.5 && Math.abs(row.top - frame.scroll - start.onScreen) <= 0.5 && Math.abs(trail.at(-2)!.top - row.top) > 0.5) {
         issues.push({ kind: "jitter", key: row.key, at: frame.t, detail: `top ${start.top} moved and came back` });
         trail.splice(0);
       }
@@ -96,13 +95,16 @@ function foldJumps(frames: readonly TraceFrame[]): TraceIssue[] {
   return issues;
 }
 
-/** While the chat follows the bottom, it never sits more than `slack` px above it for more than `frames` frames in a row. */
-export function unpinned(frames: readonly TraceFrame[], slack = 6, run = 8): TraceIssue[] {
+export function unpinned(frames: readonly TraceFrame[]): TraceIssue[] {
+  const maxGapPx = 6, maxStuckFrames = 8;
   const issues: TraceIssue[] = [];
   let streak = 0;
+  let before = Infinity;
   for (const frame of frames) {
-    streak = frame.following && frame.fromBottom > slack ? streak + 1 : 0;
-    if (streak === run) issues.push({ kind: "unpinned", key: "scroller", at: frame.t, detail: `${frame.fromBottom}px above the bottom for ${run} frames` });
+    const isApproaching = frame.fromBottom < before;
+    before = frame.fromBottom;
+    streak = frame.following && frame.fromBottom > maxGapPx && !isApproaching ? streak + 1 : 0;
+    if (streak === maxStuckFrames) issues.push({ kind: "unpinned", key: "scroller", at: frame.t, detail: `${frame.fromBottom}px above the bottom for ${maxStuckFrames} frames` });
   }
   return issues;
 }

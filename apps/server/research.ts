@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { ServiceCredential } from "./service-credentials.ts";
-import { dollarsText, readCapped, tregAuthHeaders, tregErrorFor, XResearchError } from "./x-research.ts";
+import { dollarsText, isRow, readCapped, tregAuthHeaders, tregErrorFor, XResearchError } from "./x-research.ts";
 
 /** A catalog id, or a hub tool's versioned id; never a path or a URL (those would reach a team's own tools). */
 export const RESEARCH_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,159}(?:@[A-Za-z0-9._-]{1,40})?$/;
@@ -30,11 +30,10 @@ export interface ResearchCallResult {
 export interface ResearchClient {
   search(input: { job: string; limit: number }): Promise<unknown>;
   endpoint(id: string): Promise<unknown>;
-  call(input: ResearchCallInput, options?: { idempotencyKey?: string }): Promise<ResearchCallResult>;
+  call(input: ResearchCallInput): Promise<ResearchCallResult>;
 }
 
 type Row = Record<string, unknown>;
-const isRow = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown) => (typeof value === "string" && value.trim() ? value : undefined);
 
 /** One catalog endpoint as a bot needs it: enough to call it (params, a known-good example, an async task's poll
@@ -107,10 +106,9 @@ const dollarsFromMicro = (value: string | null) => {
   return Number.isFinite(amount) && amount >= 0 ? amount / 1_000_000 : undefined;
 };
 
-export function createResearchClient(credential: ServiceCredential, options: { fetcher?: typeof fetch; timeoutMs?: number; retryDelayMs?: number } = {}): ResearchClient {
+export function createResearchClient(credential: ServiceCredential, options: { fetcher?: typeof fetch; retryDelayMs?: number } = {}): ResearchClient {
   const fetcher = options.fetcher ?? fetch;
   const base = credential.api.replace(/\/+$/, "");
-  const timeoutMs = options.timeoutMs ?? TIMEOUT_MS;
 
   async function send(method: string, path: string, init: { body?: string; headers?: Record<string, string> } = {}) {
     let response: Response;
@@ -120,14 +118,18 @@ export function createResearchClient(credential: ServiceCredential, options: { f
         headers: { ...tregAuthHeaders(credential), accept: "application/json", ...(init.body === undefined ? {} : { "content-type": "application/json" }), ...init.headers },
         ...(init.body === undefined ? {} : { body: init.body }),
         redirect: "error",
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
       return null;
     }
-    const raw = await readCapped(response).catch((error: unknown) => {
-      throw error instanceof XResearchError ? new XResearchError("unavailable", "That answer was too large to read. Ask for fewer results.") : error;
-    });
+    let raw: string;
+    try {
+      raw = await readCapped(response);
+    } catch (error) {
+      if (error instanceof XResearchError) throw new XResearchError("unavailable", "That answer was too large to read. Ask for fewer results.");
+      return null;
+    }
     const body = parsed(raw);
     if (!response.ok) throw tregErrorFor(response.status, body, response.headers);
     return { body, headers: response.headers };
@@ -156,8 +158,8 @@ export function createResearchClient(credential: ServiceCredential, options: { f
     async endpoint(id) {
       return { endpoint: endpointView(await endpointRow(id)) };
     },
-    async call(input, callOptions = {}) {
-      const key = callOptions.idempotencyKey ?? randomUUID();
+    async call(input) {
+      const key = randomUUID();
       const row = await endpointRow(input.id);
       const built = researchRequest(row, input);
       const request = { method: String(row.method).toUpperCase(), path: `/call/${encodeURIComponent(input.id)}${built.search}`, ...(built.body === undefined ? {} : { body: built.body }) };
@@ -202,12 +204,12 @@ export interface TregKeyCheck {
 }
 
 /** Settings' check of a treg key: who the key belongs to, then its team's balance. Two free account reads. */
-export async function checkTregKey(key: string, options: { api: string; fetcher?: typeof fetch; timeoutMs?: number }): Promise<TregKeyCheck> {
+export async function checkTregKey(key: string, options: { api: string; fetcher?: typeof fetch }): Promise<TregKeyCheck> {
   const fetcher = options.fetcher ?? fetch;
   const base = options.api.replace(/\/+$/, "");
   const read = async (path: string) => {
     const response = await fetcher(`${base}${path}`, {
-      headers: { "x-treg-token": key, accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+      headers: { "x-treg-token": key, accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000),
     });
     return { status: response.status, body: parsed(await readCapped(response).catch(() => "")) };
   };

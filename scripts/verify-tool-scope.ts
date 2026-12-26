@@ -1,5 +1,3 @@
-// Real official Grok CLI with a synthetic provider, disposable HOME and MCP.
-// A contract probe, not a local-model benchmark or a sandbox claim.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -114,7 +112,7 @@ try {
   while (!events.slice(eventStart).some((event) => event.type === "turn.completed") && Date.now() < deadline) await delay(50);
   assert(events.slice(eventStart).some((event) => event.type === "runtime.error" && /outside the bot's selection/.test(event.message)));
   assert.equal(payloads.length, before, "An ambient MCP connection must prevent the main provider request");
-  console.log(JSON.stringify({ ok: true, evidence, approvals, withheldNativeExecuted: false, withheldMcpExecuted: false, auxiliarySessionTitleExcluded: true }));
+  console.log(JSON.stringify({ ok: true, evidence, approvals }));
 } finally {
   await instance.dispose(); provider.closeAllConnections(); await new Promise<void>((done) => provider.close(() => done()));
   rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

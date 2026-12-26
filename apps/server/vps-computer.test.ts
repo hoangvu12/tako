@@ -38,7 +38,6 @@ import {
   vpsStartsForTurn,
   vpsUnavailableHint,
   inspectVpsForAuto,
-  reuseVps,
   vpsTransportTiming,
   type VpsCommandOptions,
   type VpsCommandRunner,
@@ -429,11 +428,7 @@ describe("VPS computer", () => {
     expect(unowned.managed).toBe(false);
   });
 
-  it("lets explicit provisioning fetch the image and make the computer, but Auto only reuses", async () => {
-    const auto = fixture({ image: false, container: false });
-    expect(await reuseVps(CONFIG, BOT_ID, auto.runner)).toBeNull();
-    expect(auto.calls.some(({ args }) => ["run", "start", "build", "pull"].includes(args[2]!))).toBe(false);
-
+  it("lets explicit provisioning fetch the image and make the computer", async () => {
     const provision = fixture({ image: false, container: false });
     const status = await vpsComputerAction("provision", CONFIG, BOT_ID, provision.runner);
     expect(status.ready).toBe(true);
@@ -545,6 +540,54 @@ describe("VPS computer", () => {
     ]);
     expect(results.every((status) => status.ready)).toBe(true);
     expect(fake.calls.filter(({ args }) => creates(args))).toHaveLength(1);
+  });
+
+  it("finishes a shared start for the second bot when the first is stopped, and tells the second it is starting", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const fake = fixture({ image: false, container: false });
+    let reachPull!: () => void;
+    const pulling = new Promise<void>((resolve) => { reachPull = resolve; });
+    const runner: VpsCommandRunner = async (args, options) => {
+      if (args[2] === "pull") { reachPull(); await gate; }
+      return fake.runner(args, options);
+    };
+    let firstRuns = true;
+    const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => firstRuns });
+    await pulling;
+    let hearStarting!: () => void;
+    const toldStarting = new Promise<void>((resolve) => { hearStarting = resolve; });
+    const second = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { stillAllowed: () => true, onStarting: hearStarting });
+    await toldStarting;
+    firstRuns = false;
+    release();
+    expect((await Promise.all([first, second])).map((status) => status.ready)).toEqual([true, true]);
+    expect(fake.calls.filter(({ args }) => creates(args))).toHaveLength(1);
+  });
+
+  it("tells a bot that joins while the computer's image is being built that it is being built", async () => {
+    let finishBuild!: () => void;
+    const built = new Promise<void>((resolve) => { finishBuild = resolve; });
+    let reachBuild!: () => void;
+    const building = new Promise<void>((resolve) => { reachBuild = resolve; });
+    const fake = fixture({ image: false, container: false });
+    const runner: VpsCommandRunner = async (args, options) => {
+      if (args[2] === "pull") throw new Error("registry unreachable");
+      if (args[2] !== "build") return fake.runner(args, options);
+      reachBuild();
+      await built;
+      return fake.runner(args.with(2, "pull"), options);
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const first = vpsComputerAction("provision", CONFIG, BOT_ID, runner);
+    await building;
+    const told: string[] = [];
+    const second = vpsComputerAction("provision", CONFIG, BOT_ID, runner, { onProgress: (step) => told.push(step) });
+    finishBuild();
+    expect((await second).ready).toBe(true);
+    expect(told).toEqual(["building"]);
+    await first;
+    warn.mockRestore();
   });
 
   it("returns an already-ready provision after one fresh inspection", async () => {
@@ -734,7 +777,6 @@ describe("VPS computer", () => {
         const timeoutMs = options?.timeoutMs ?? 120_000;
         if (takesPicture(args)) {
           pictures.push(timeoutMs);
-          // Like defaultRunner: time out, terminate, then wait its 6s kill grace before settling.
           await new Promise((resolve) => setTimeout(resolve, timeoutMs + 6_000));
           throw new Error("Docker-over-SSH command timed out");
         }
@@ -769,7 +811,6 @@ describe("VPS computer", () => {
       let entered!: () => void;
       const capturing = new Promise<void>((resolve) => { entered = resolve; });
       let captures = 0;
-      // The real defaultRunner/cache path with only the child transport replaced; no real provider is reached.
       spawnMock.mockImplementation((_command: string, args: string[]) => {
         const child = Object.assign(new EventEmitter(), {
           stdin: new Writable({ write: (_chunk, _encoding, callback) => callback() }),
@@ -1190,12 +1231,12 @@ describe("VPS computer", () => {
     expect(vpsStartsForTurn({ wants: undefined, autoStartVps: true })).toBe(true);
     expect(vpsStartsForTurn({ wants: undefined, automationSource: "schedule" })).toBe(true);
     expect(vpsStartsForTurn({ wants: undefined, automationSource: "manual" })).toBe(true);
-    expect(vpsStartsForTurn({ wants: "vm", automationSource: "schedule" })).toBe(false);
+    expect(vpsStartsForTurn({ wants: "local", automationSource: "schedule" })).toBe(false);
     expect(vpsStartsForTurn({ wants: "off", autoStartVps: true })).toBe(false);
   });
 
   it("names the one way on that fits what Auto's VPS check found", () => {
-    const connection = "Check the VPS connection in Settings → Models → API keys.";
+    const connection = "Check the VPS connection in Settings → Computer.";
     expect(vpsUnavailableHint({ reachable: true })).toBe("To wake it, set where this bot works to Cloud desktop in its settings.");
     expect(vpsUnavailableHint({ reachable: false })).toBe(connection);
     expect(vpsUnavailableHint({ autoStartVps: true, reachable: true })).toBe(connection);
@@ -1205,7 +1246,6 @@ describe("VPS computer", () => {
   });
 });
 
-// A real loopback listener stands in for SSH; no host or remote daemon is used.
 describe("remote desktop tunnel ownership", () => {
   async function openFixture() {
     let server: Server | undefined;

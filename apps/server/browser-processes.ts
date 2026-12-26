@@ -36,7 +36,7 @@ function execText(file: string, args: string[], env: NodeJS.ProcessEnv = {}, tim
   return new Promise((done) => {
     const child = execFile(file, args, { encoding: "utf8", timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, LC_ALL: "C", ...env } }, (error, stdout) => done(error ? null : stdout));
     // nothing is ever written to it; windows powershell can wait on an open stdin before it exits
-    child?.stdin?.end();
+    child.stdin?.end();
   });
 }
 
@@ -227,7 +227,6 @@ const WINDOWS_PROFILE_BROWSERS = "$d = $env:TAKO_BROWSER_PROFILE; $all = @(Get-C
   + " ParentStarted = $(if ($q) { $q.CreationDate.ToUniversalTime().ToString('o') }); GrandparentId = $(if ($q) { $q.ParentProcessId });"
   + " GrandparentName = $(if ($g) { $g.Name }); GrandparentStarted = $(if ($g) { $g.CreationDate.ToUniversalTime().ToString('o') }) } })";
 
-/** One process's start time, read again right before it is stopped. */
 const WINDOWS_PROCESS_STARTED = "(Get-CimInstance Win32_Process -Filter ('ProcessId=' + [uint32]$env:TAKO_PROCESS_ID)).CreationDate.ToUniversalTime().ToString('o')";
 
 /** The images Chrome-family browsers run as, besides the configured Chrome's own: no other program on the list is ever stopped. */
@@ -262,7 +261,6 @@ const heldWindowsProfiles = new Map<string, { browser: number; daemon: number; i
 async function releaseWindowsProfile(dir: string, binaryPath?: string, chromePath?: string): Promise<void> {
   const lock = join(dir, "lockfile");
   if (lockReleased(lock)) { heldWindowsProfiles.delete(dir); return; }
-  // The Chrome kept last time still runs under the same daemon: every process is not listed again on each turn.
   const held = heldWindowsProfiles.get(dir);
   if (held && processAlive(held.browser) && await imageOf(held.daemon) === held.image && (held.shell === undefined || await imageOf(held.shell) === "cmd.exe")) return;
   heldWindowsProfiles.delete(dir);

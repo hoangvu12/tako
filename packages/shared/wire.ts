@@ -2,7 +2,6 @@
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { SkillSwitches } from "./app-skills.ts";
-import type { DataBroadcast } from "./data-surface.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ComputerAnswer, ComputerInUse, ComputerQuestion } from "./computer-use.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
@@ -16,12 +15,12 @@ import type { CredentialTargetId, CUSTOM_SECRET_TARGET, SecretDelivery } from ".
 import type { TeamSetupRequest } from "./team-setup.ts"; import type { DefaultBotFields, HelperIntroField } from "./default-bot.ts";
 import type { SetupCardFields } from "./setup-card.ts";
 import type { RoutineRequestCardData } from "./routine-request.ts";
-import type { WebhookRequestCardData } from "./webhook-request.ts"; import type { WaitCardField, WaitLineField } from "./wait-request.ts"; import type { PurchaseCardField } from "./purchase.ts"; import type { EmailCardField } from "./email-review.ts"; import type { MessageCardField } from "./message-review.ts"; import type { ProductsField } from "./products.ts";
+import type { WebhookRequestCardData } from "./webhook-request.ts"; import type { WaitCardField, WaitLineField } from "./wait-request.ts"; import type { PurchaseCardField } from "./purchase.ts"; import type { EmailCardField } from "./email-review.ts"; import type { MessageCardField } from "./message-review.ts"; import type { CardsField } from "./cards/index.ts";
 import type { ProfileRequestCardData } from "./profile-request.ts";
 import type { PlaceRow } from "./place-view.ts";
 import type { ModelRequestCardData } from "./model-request.ts";
 import type { ConnectorCardData } from "./connector-card.ts"; import type { McpChangeRequest } from "./mcp-request.ts";
-import type { SkillRequestCardData } from "./skill-request.ts"; import type { OutsideWriteCardField } from "./outside-write.ts";
+import type { SkillRequestCardData } from "./skill-request.ts";
 import type { SkillsChange } from "./skills-change.ts";
 import type { SettingsChange } from "./settings-change.ts";
 import type { QuestionRequestCardData } from "./ask-question.ts";
@@ -39,8 +38,9 @@ import type { ChangedList, LIST_CHANGED_FRAME } from "./list-changes.ts";
 import type { TRACKED_TASKS_FRAME } from "./tracked-task-view.ts";
 import type { SKILLS_FRAME } from "./app-skills.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
+import type { VoiceServiceId } from "./voice-services.ts";
 
-export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason, LiveKeySource, LiveProvider, LiveSettings } from "./live-call-wire.ts";
+export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason } from "./live-call-wire.ts";
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;
  * each driver declares the subset its CLI will take. */
@@ -65,7 +65,7 @@ export interface ModelSelection {
 export type CloudBackend = "box" | "vps";
 
 /** A place a bot can act. `cloud` uses the user's own VPS. */
-export type Surface = "cloud" | "vm" | "local" | "browser";
+export type Surface = "cloud" | "local" | "browser";
 
 export const TAKO_COLOR_NAMES = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral",
   "brown", "silver", "chrome", "plum", "lavender", "indigo", "lime", "grey"] as const;
@@ -190,7 +190,7 @@ export interface WireTask extends TaskCompactionFields {
   /** Where this conversation works when pinned; absent = follow the bot. */
   surface?: Surface;
   /** The pin above was set by the machine (an Auto turn or the bot's
-   * select_computer), not a person, so the next Works on change moves it.
+   * select_computer), not a person.
    * Derived at projection, never stored. */
   surfaceAuto?: true;
   usage?: TaskUsage;
@@ -241,9 +241,8 @@ export interface InstalledPackageMetadata {
   name: string;
   release: string;
   requiredApps: Array<{ slug: string; label: string; reason: string; optional?: boolean }>;
-  /** Absent means "file". */
-  source?: "file" | "org";
-  /** file: a random id per import; org: derived from the organization and package. */
+  source?: "file";
+  /** A random id per import. */
   installId?: string;
   /** This bot's key in the package, so a re-export keeps its identity. */
   agentKey?: string;
@@ -251,12 +250,6 @@ export interface InstalledPackageMetadata {
   presetKey?: string;
   /** What the package suggested. Never applied: imported bots start at the default level. */
   suggestedApproval?: "ask" | "auto";
-  /** org only */
-  publisher?: { organizationId: string; slug: string; name: string };
-  /** org only: "<publisher slug>/<package id>" */
-  ref?: string;
-  /** org only: the release bytes that were applied */
-  sha256?: string;
 }
 
 /** One service's connector tool grant: `"*"` widens to every tool on the
@@ -321,8 +314,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   /** The bot's model: every thread without a model of its own runs on it
    * and moves with it. Navigating tasks never changes this value. */
   modelSelection: ModelSelection;
-  /** where the bot works ("Works on"). Unset = auto. */
-  computer?: Surface | "off";
+  /** "Use computer": "off", or the id of the one Device or connected computer it may use. Unset = all of them. */
+  computer?: string;
   /** The remote computer backend. Legacy "box" input is normalized to the user's VPS. */
   cloudBackend?: CloudBackend;
   /** Auto mode may prepare/start this bot's managed VPS container. */
@@ -344,6 +337,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so bots don't all sound like one person. */
   voice?: string;
+  /** Its voice on a call, per service, so switching the service and back keeps each choice. */
+  voices?: Partial<Record<VoiceServiceId, string>>;
   voiceSpeed?: string;
   voiceLanguage?: string;
   /** Whether this bot may send voice notes. Absent/true = allowed; false
@@ -454,7 +449,7 @@ export const EXCERPT_SUMMARY_HEADER = "Historical excerpts in chronological orde
 export interface MediaSize { w: number; h: number }
 
 /** One transcript line, serialized as stored. */
-export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLineField, ProductsField, CompactedField {
+export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLineField, CardsField, CompactedField {
   roomRequest?: { id: string; phase: "request" | "result" }; handoff?: import("./handoff-line.ts").HandoffLine;
   /** The coordinator's "resumed with X's results" row: the chat folds it into the reply line it follows. */
   peerResume?: true; /** The bot's first line in a chat the person opened (/new, New chat): never read back by a later greeting. */ newChatGreeting?: true;
@@ -495,7 +490,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
    * bots' work) rather than the bot: replayed to the bot only as labelled
    * data, never as its own words, and never edited by a bot. */
   serverCard?: true;
-  setupSuggestion?: { kind: "watch"; answer?: "on" | "notNow" };
   /** A person's line Set me up turned into a setup request: the bot reads it as `/setup <text>`; the chat shows `text`. */
   setupRequest?: true;
   /** user rows: the typed yes that allowed the request `replyToId` names. */
@@ -611,7 +605,7 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   channelMode?: "chat" | "goal";
   /** Which bot said this. */
   from?: { botId: string; name: string; color: string };
-  /** On a conversational bot's user line: the picker label of the quick model its reply ran on. */
+  /** On a person's line sent in Saver mode: the picker label of the quick model its reply ran on. */
   quickModel?: string;
   /** On a "Sent to" hand-off row: the done_when the sender set, redacted, so the chip can show what counts as finished. */
   doneWhen?: string;
@@ -642,10 +636,6 @@ export interface WireMessage extends HelperIntroField, SetupCardFields, WaitLine
   /** Only the model reads this row; no client draws it. */
   forModel?: true;
   /** A document the bot made or changed (create_document, update_document): its file card. */ document?: import("./documents.ts").ChatDocumentCard;
-  /** A published Data result, linked to its bot's main viewer. */
-  dataResult?: { botId: string; cardId: string; title: string; kind: "table" | "chart" | "text"; sql?: string };
-  /** user messages: the Data result the person was viewing when they sent this. `text` stays exactly what they typed. */
-  dataContext?: { cardId: string; draftSql?: string };
   /** user messages waiting in the steer-queue while the bot is mid-turn. */
   queued?: boolean;
   /** steer-queue entry this drained user line came from. */
@@ -694,7 +684,7 @@ export function nextOpenThread<T extends OpenThreadCandidate>(tasks: readonly T[
   return [listed, open, own].map((candidates) => orderedThreadList(candidates)[0]).find((task) => task !== undefined);
 }
 
-export interface OptionCardData extends WaitCardField, OutsideWriteCardField, PurchaseCardField, EmailCardField, MessageCardField {
+export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailCardField, MessageCardField {
   /** calls: one per outbound call the card covers, in subtitle order. purchase: it buys, books, subscribes or moves money. */
   outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }>; purchase?: true }; /** A card asking to send: `key` hashes exactly what would go out (packages/shared/declined-sends.ts), never the content; `declined`: the person said no, so the same send is refused in this chat until they ask again. */ send?: { key: string; declined?: true };
   /** @deprecated team memory is retired; only older messages carry this. */
@@ -798,8 +788,6 @@ export interface SecretRequestCardData {
   /** An email card: the mailbox it is for, when known; off a phone the person can change it on the card. */ address?: string;
   /** A custom secret: the bot's own words on why; `description` adds what the bot may do with it, and helpUrl is empty. */
   reason?: string;
-  /** A file secret's Local VM target key, when the asking turn ran in one. */
-  vm?: string;
   /** When a custom secret was saved; its file goes a day later. */
   savedAt?: number;
   /** A custom secret: "vault", also saved to the Vault for this bot to use again; "once", used once, not kept. */ kept?: "vault" | "once";
@@ -829,6 +817,8 @@ export interface SignInRequestCardData {
   reason?: string;
   /** Where the login has to happen: the place the asking turn worked in. */
   place: Surface;
+  /** With `place: "local"`: the person's computer whose browser shows the page. */
+  computer?: { deviceId: string; name: string };
   done?: boolean;
   cancelled?: boolean;
   /** A newer request for the same site in this conversation replaced this
@@ -853,7 +843,7 @@ export interface SignInRequestCardData {
 /** The open sign-in request a bot's computer plea stands for, so whichever
  * panel shows the plea can settle that card. */
 export interface ComputerHelpRef {
-  /** The asking bot: a team computer's plea reaches every member's panel. */
+  /** The asking bot: the shared computer's plea reaches every bot's panel. */
   botId: string;
   threadId: string;
   messageId: string;
@@ -912,20 +902,14 @@ export type ServerFrame =
   | { kind: "mcp.changed" }
   /** `surface` names what the frame shows: the bot's desktop (`computer`) or its built-in browser. */
   | { kind: "screen"; botId: string; threadId: string; png: string; mime?: string; surface?: "browser" | "computer" }
-  /** A bot's computer is being set up or woken for a turn; the chat shows
-   * one progress line until its first screen frame. `place` names a cloud
-   * computer (absent: a Local VM). */
-  | { kind: "computer"; botId: string; state: "provisioning" | "waking"; place?: "cloud" }
   | { kind: "computer-use"; botId: string; threadId: string; using: ComputerInUse | null }
   | { kind: "computer-state"; botId: string; resourceKey: string; state: "starting" | "ready" | "stopped" | "failed"; problem?: string }
   | { kind: "computer-control"; botId: string; held: boolean; helpReason: string | null; help?: ComputerHelpRef | null }
   /** The desktop app's built-in browser is still downloading (apps/server/app-parts.ts): `botIds` are the bots that needed it
    * since, whose chats show one progress line until `phase` is "ready". */
   | { kind: "browser-part"; phase: "download" | "setup" | "failed" | "ready"; received: number; total: number; botIds: string[] }
-  /** Where a bot just acted on its computer, in the desktop's own pixels. */
-  | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
-  /** A bot's data sheet changed. Whole sheet each time. */
-  | DataBroadcast
+  /** Where a bot just acted on its computer, in the desktop's own pixels; with `surface: "browser"`, in its page, in the page's CSS pixels. */
+  | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click"; surface?: "browser" }
   | { kind: "bot.deleted"; botId: string } | import("./design/live.ts").DesignFrame
   /** The whole fleet in its new order (PUT /api/bots/order); a member is sent only the bots they see. */
   | { kind: "bots.order"; botIds: string[] }

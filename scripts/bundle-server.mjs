@@ -1,11 +1,10 @@
-// Bundles each harness-server entry point into a self-contained ESM file: the
-// packaged app ships no node_modules. Entry points keep their exact relative
-// paths under dist-server, where the server locates each proxy by path.
 import { build } from "esbuild";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { promisify } from "node:util";
+import { brotliCompress, constants } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { builtName, DRAWING_FILES } from "../apps/server/designs/drawing-files.ts";
+import { builtName, FILES_ONLY_THE_SERVER_HAS, ICON_FILES, isTwoColourIcon } from "../apps/server/designs/drawing-files.ts";
 import { serverLocalePlugin } from "./server-locale-plugin.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,21 +43,16 @@ const ENTRY_POINTS = [
   "message-search.worker.ts",
   // the `tako` command
   "tako.ts",
-  "pair-cli.ts",
   "workspace-backup.worker.ts",
   "pdf-text.worker.ts",
   "office-text.worker.ts",
   "designs/block.worker.ts",
   "designs/picture.worker.ts",
   "computers/code-mode/script.worker.ts",
-  // the container image's entry point
-  "server-launcher.ts",
   "proxy-paths.ts",
   // the hook helper Claude Code runs at PostToolUse/PreCompact/SessionStart/Stop
   "hooks/tako-hook.ts",
-  "hooks/own-hook.ts",
   "secret-run.ts",
-  "tako-cli.ts",
   "e2b-ssh-bridge.ts",
   "mcp-gate.ts",
   "dry-run-mcp.ts",
@@ -77,6 +71,10 @@ const ENTRY_POINTS = [
   "browser/open-browser/relay.ts",
 ];
 
+// With splitting, esbuild runs shared code before a program's own first imports and reorders files that import each
+// other. Node lets the app runner read no file but its own.
+const ONE_FILE_EACH = ["index.ts", "tako.ts", "workspace-backup.worker.ts", "app-actions/runner.ts"];
+
 /** The values of the env names packages/shared/native-connectors.json lists, the ones this build's environment has. */
 function nativeClients() {
   const { connectors } = JSON.parse(readFileSync(join(root, "packages", "shared", "native-connectors.json"), "utf8"));
@@ -84,14 +82,11 @@ function nativeClients() {
   return Object.fromEntries(names.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
 }
 
-await build({
-  entryPoints: ENTRY_POINTS.map((entry) => join(server, entry)),
+const bundling = {
   bundle: true,
   platform: "node",
   target: "node20",
   format: "esm",
-  outbase: server,
-  outdir: join(root, "dist-server"),
   // Function names stay in stack traces. Node prints a whole source line with an uncaught error, so no line may be long.
   minifyWhitespace: true,
   minifySyntax: true,
@@ -103,36 +98,36 @@ await build({
   banner: NODE_REQUIRE,
   // Tako's own OAuth clients (packages/shared/native-connectors.json), from the release environment
   define: { TAKO_BUILD_DEVICE_CLIENTS: JSON.stringify(JSON.stringify(nativeClients())) },
-});
+};
 
-// External MCP clients launch this as an independent stdio process, so release
-// users need no repository, TypeScript, pnpm or node_modules.
-await build({
-  entryPoints: [join(root, "scripts", "mcp-server.ts")],
-  bundle: true,
-  platform: "node",
-  target: "node20",
-  format: "esm",
-  outfile: join(root, "dist-server", "mcp-server.js"),
-  allowOverwrite: true,
-  logLevel: "info",
-  plugins: [serverLocalePlugin],
-});
+const inServer = (entry) => ({ in: join(server, entry), out: entry.replace(/\.ts$/, "") });
+const sharing = ENTRY_POINTS.filter((entry) => !ONE_FILE_EACH.includes(entry)).map(inServer);
+const outdir = join(root, "dist-server");
+await build({ ...bundling, outdir, entryPoints: ONE_FILE_EACH.map(inServer) });
+await build({ ...bundling, outdir, entryPoints: [...sharing, { in: join(root, "scripts", "mcp-server.ts"), out: "mcp-server" }], splitting: true });
 
 // The packaged desktop and the container launcher run this bootstrap to turn on Node's compile cache.
 // Copied, not bundled: esbuild would inline index.js into it.
 copyFileSync(join(root, "scripts", "desktop-server-entry.mjs"), join(root, "dist-server", "desktop-entry.mjs"));
 
+copyFileSync(join(server, "device-link", "tailscale-pipe.node"), join(outdir, "tailscale-pipe.node"));
+
 // The talking-style guides (apps/server/talking-style.ts) are read from prompts/talking-style beside the bundle.
 mkdirSync(join(root, "dist-server", "prompts", "talking-style"), { recursive: true });
 for (const style of ["casual", "warm", "native"]) copyFileSync(join(server, "prompts", "talking-style", `${style}.md`), join(root, "dist-server", "prompts", "talking-style", `${style}.md`));
 
-// The model catalog snapshot (apps/server/model-catalog/catalog.ts) is read from
-// disk, not inlined: 1.5 MB of JSON has no place in index.js. The bundle looks
-// for it under model-catalog/ beside itself. Its MIT notice is inside the file.
-const catalogSnapshot = join(root, "dist-server", "model-catalog", "models-dev.snapshot.json");
-mkdirSync(dirname(catalogSnapshot), { recursive: true });
-copyFileSync(join(server, "model-catalog", "models-dev.snapshot.json"), catalogSnapshot);
+const withoutTwoColourIcons = (set) => ({ ...set, icons: Object.fromEntries(Object.entries(set.icons).filter(([name]) => !isTwoColourIcon(name))) });
+
+async function pack(target, data) {
+  const params = { [constants.BROTLI_PARAM_LGWIN]: constants.BROTLI_MAX_WINDOW_BITS, [constants.BROTLI_PARAM_SIZE_HINT]: data.length };
+  writeFileSync(`${target}.br`, await promisify(brotliCompress)(data, { params }));
+}
+const packing = [];
+
+const modelCatalog = join(root, "dist-server", "model-catalog");
+mkdirSync(modelCatalog, { recursive: true });
+packing.push(pack(join(modelCatalog, "models-dev.snapshot.json"), readFileSync(join(server, "model-catalog", "models-dev.snapshot.json"))));
+copyFileSync(join(root, "third_party", "models-dev", "LICENSE"), join(modelCatalog, "LICENSE"));
 
 const pdfAssets = join(root, "dist-server", "pdf-assets");
 mkdirSync(pdfAssets, { recursive: true });
@@ -140,7 +135,7 @@ for (const path of ["cmaps", "standard_fonts", "LICENSE"]) cpSync(join(root, "no
 
 const appCatalog = join(root, "dist-server", "app-actions", "catalog");
 mkdirSync(appCatalog, { recursive: true });
-for (const file of ["apps.json", "actions.json", "events.json"]) copyFileSync(join(server, "app-actions", "catalog", file), join(appCatalog, file));
+for (const file of ["apps.json", "actions.json", "events.json"]) packing.push(pack(join(appCatalog, file), readFileSync(join(server, "app-actions", "catalog", file))));
 copyFileSync(join(root, "third_party", "activepieces", "LICENSE"), join(appCatalog, "LICENSE"));
 
 const extension = join("browser", "open-browser", "extension");
@@ -148,7 +143,12 @@ cpSync(join(server, extension), join(root, "dist-server", extension), { recursiv
 
 const designs = join(root, "dist-server", "designs");
 for (const folder of ["assets", "licenses"]) mkdirSync(join(designs, folder), { recursive: true });
-for (const file of DRAWING_FILES) copyFileSync(join(root, "node_modules", file), join(designs, "assets", builtName(file)));
+const iconFiles = new Set(Object.values(ICON_FILES));
+for (const file of FILES_ONLY_THE_SERVER_HAS) {
+  const source = join(root, "node_modules", file), target = join(designs, "assets", builtName(file));
+  if (iconFiles.has(file)) packing.push(pack(target, Buffer.from(JSON.stringify(withoutTwoColourIcons(JSON.parse(readFileSync(source, "utf8")))))));
+  else copyFileSync(source, target);
+}
 for (const name of ["canvaskit", "taffy", "design-fonts", "design-icons", "image-encoders", "fontkit"]) copyFileSync(join(root, "third_party", name, "LICENSES.txt"), join(designs, "licenses", `${name}.txt`));
 
 // Pi loads this through its own jiti and supplies TypeBox. Inline our local
@@ -166,3 +166,5 @@ await build({ entryPoints: [piMcpExtSrc], outfile: piMcpExtDest, bundle: true,
 // package.json, and the server reports this one (apps/server/environment.ts).
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 writeFileSync(join(root, "dist-server", "package.json"), `${JSON.stringify({ type: "module", version })}\n`);
+
+await Promise.all(packing);

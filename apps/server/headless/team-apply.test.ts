@@ -18,7 +18,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
   const state = {
     bots: (seed.bots ?? []).map((bot) => ({ busy: false, title: "", description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" }, ...bot })) as Rec[],
     sections: seed.sections ?? [],
-    briefs: {} as Record<string, string>,
     skills: {} as Record<string, Record<string, { text: string; enabled: boolean }>>,
     config: seed.config ?? { anthropic: { configured: false, everyClaudeBot: true } },
   };
@@ -40,11 +39,6 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
       if (method === "POST") state.sections.push(body.name);
       return { sections: state.sections };
     }
-    if (url.pathname === "/api/section-context") {
-      const section = url.searchParams.get("section")!;
-      if (method === "PUT") state.briefs[section] = body.text;
-      return { text: state.briefs[section] ?? "" };
-    }
     if (url.pathname === "/api/bots" && method === "GET") return { bots: state.bots };
     if (url.pathname === "/api/bots" && method === "POST") {
       const bot = { ...body.settings, id: `bot-${++ids}`, busy: false, name: body.name, title: body.title ?? "", description: body.description ?? "",
@@ -54,7 +48,7 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     }
     const bot = state.bots.find((candidate) => candidate.id === m[2]);
     if (m[1] === "bots" && m.length === 3 && method === "PATCH") {
-      const { applyToAllThreads: _all, requireAvailableModel: _require, acknowledgePeerScope: _peer, acknowledgeLocalAuto: _local, ...fields } = body;
+      const { applyToAllThreads: _all, requireAvailableModel: _require, acknowledgePeerScope: _peer, ...fields } = body;
       Object.assign(bot!, fields);
       if (fields.computer === null) delete bot!.computer;
       return { bot };
@@ -73,7 +67,7 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     throw new Error(`no route for ${method} ${path}`);
   };
   const client: HeadlessClient = {
-    baseUrl: "http://tako", explicit: true, json, raw: async () => { throw new Error("no raw reads here"); },
+    baseUrl: "http://tako", json, raw: async () => { throw new Error("no raw reads here"); },
     tool: async (name) => {
       writes.push(`tool ${name}`);
       return {};
@@ -87,11 +81,11 @@ const lead: DesiredBot = {
   model: { instanceId: "claude", model: "claude-sonnet-5" }, approval: "full", computer: "off", cwd: "/work/room", tools: { deny: [] },
   skills: [{ name: "launch-report", description: "Write it.", text: "---\nname: launch-report\ndescription: Write it.\n---\nBody\n", enabled: true, file: "skills/launch-report/SKILL.md" }],
 };
-const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], title: "Skeptical buyer", approval: "full", computer: "browser",
+const priya: DesiredBot = { name: "Priya", team: "Launch Room", manages: [], title: "Skeptical buyer", approval: "full", computer: "0a1b2c3d4e5f",
   browser: { enabled: true, profile: "guest" }, tools: { deny: ["mcp:mail:*"] }, skills: [] };
 const file = (patch: Partial<TeamFile> = {}): TeamFile => ({
   path: "/files/launch-room.yaml", engines: [], warnings: [],
-  teams: [{ name: "Launch Room", brief: "We rehearse a launch.", prune: true }],
+  teams: [{ name: "Launch Room", prune: true }],
   bots: [lead, priya],
   ...patch,
 });
@@ -104,7 +98,7 @@ describe("team apply", () => {
     expect(plan.lines).toEqual([
       'team "Launch Room": create',
       'bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5 · Full access · computer off)',
-      'bot "Priya": create (team Launch Room · Full access · computer browser)',
+      'bot "Priya": create (team Launch Room · Full access · computer 0a1b2c3d4e5f)',
     ]);
     expect(plan).toMatchObject({ created: 3, changed: 0, deleted: 0, writes: 0 });
     expect(writes).toEqual([]);
@@ -116,7 +110,7 @@ describe("team apply", () => {
       "POST /api/bots", "PATCH /api/bots/bot-1", "POST /api/bots", "PATCH /api/bots/bot-2",
       "POST /api/bots/bot-1/skill-template", "PATCH /api/bots/bot-1",
     ]);
-    expect(state.bots.find((bot) => bot.name === "Priya")).toMatchObject({ section: "Launch Room", computer: "browser",
+    expect(state.bots.find((bot) => bot.name === "Priya")).toMatchObject({ section: "Launch Room", computer: "0a1b2c3d4e5f",
       browserProfile: "guest", toolScope: { deny: ["mcp:mail:*"] } });
     expect(approvalModeFor(state.bots.find((bot) => bot.name === "Priya")!)).toBe("full");
     expect(state.bots.find((bot) => bot.name === "Room Lead")).toMatchObject({ chiefOfStaff: true, soul: "Lead the rehearsal.", cwd: "/work/room" });
@@ -125,6 +119,15 @@ describe("team apply", () => {
     const second = await reconcile(client, file(), options());
     expect(second).toMatchObject({ lines: [], created: 0, changed: 0, deleted: 0, writes: 0 });
     expect(writes).toEqual([]);
+  });
+
+  it("leaves which Claude bots use the key as it is when the file does not say", async () => {
+    const claude = { kind: "claude", key: { env: "ANTHROPIC_API_KEY" } };
+    const { client, writes, state } = workspace({ config: { anthropic: { configured: true, everyClaudeBot: false } } });
+    await reconcile(client, file({ engines: [claude], teams: [], bots: [] }), options());
+    expect(writes).toEqual([]);
+    await reconcile(client, file({ engines: [{ ...claude, everyClaudeBot: true }], teams: [], bots: [] }), options());
+    expect(state.config.anthropic.everyClaudeBot).toBe(true);
   });
 
   it("starts a bot the file gives no computer on the person's New bot default", async () => {
@@ -210,7 +213,7 @@ describe("team apply", () => {
       { id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell." },
       { id: "room-priya", name: "Priya", section: "Launch Room", title: "Buyer", approvalMode: "ask" }] });
     const applied = await reconcile(client, file(), options());
-    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; approval Ask → Full access; computer auto → browser; browser profile its own → guest; tools changed');
+    expect(applied.lines).toContain('bot "Priya": update title "Buyer" → "Skeptical buyer"; approval Ask → Full access; computer auto → 0a1b2c3d4e5f; browser profile its own → guest; tools changed');
     expect(state.bots.find((bot) => bot.id === "sales-priya")).toEqual({ id: "sales-priya", name: "Priya", section: "Sales", title: "Account manager", soul: "Sell.",
       busy: false, description: "", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } });
     expect(state.bots.find((bot) => bot.id === "room-priya")).toMatchObject({ title: "Skeptical buyer", approvalMode: "full" });
@@ -256,7 +259,7 @@ describe("team apply", () => {
 
 describe("botPatch", () => {
   const echo = { id: "b1", name: "Priya", section: "Launch Room", title: "Skeptical buyer", description: "", approvalMode: "full",
-    computer: "browser", browserProfile: "guest", toolScope: { deny: ["native:Bash", "native:Write"] }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5", effort: "high" } };
+    computer: "0a1b2c3d4e5f", browserProfile: "guest", toolScope: { deny: ["native:Bash", "native:Write"] }, modelSelection: { instanceId: "claude", model: "claude-sonnet-5", effort: "high" } };
 
   const same: DesiredBot = { ...priya, tools: { deny: ["native:Write", "native:Bash"] } };
 
@@ -273,24 +276,13 @@ describe("botPatch", () => {
     expect(botPatch({ ...same, tools: { allow: [] } }, { ...echo, toolScope: undefined }, "Launch Room").patch).toEqual({ toolScope: { allow: [] } });
   });
 
-  it("sends Auto on this computer's confirmation whenever the change leaves the bot there, and only then", () => {
-    expect(botPatch({ ...same, computer: "local", approval: "auto" }, echo, "Launch Room").patch).toMatchObject({
-      computer: "local", approvalMode: "auto", applyToAllThreads: true, acknowledgeLocalAuto: true });
-    expect(botPatch({ ...same, computer: "local" }, echo, "Launch Room").patch).not.toHaveProperty("acknowledgeLocalAuto");
-    expect(botPatch({ ...same, approval: "auto", computer: undefined }, { ...echo, computer: "local" }, "Launch Room").patch)
-      .toEqual({ approvalMode: "auto", applyToAllThreads: true, acknowledgeLocalAuto: true });
-    expect(botPatch({ ...same, approval: undefined, computer: "local" }, { ...echo, approvalMode: "auto" }, "Launch Room").patch)
-      .toEqual({ computer: "local", acknowledgeLocalAuto: true });
-    expect(botPatch({ ...same, approval: "auto" }, echo, "Launch Room").patch).not.toHaveProperty("acknowledgeLocalAuto");
-  });
-
-  it("changes the model, keeps an effort the file does not name, and moves a bot to Auto computer with null", () => {
+  it("changes the model, keeps an effort the file does not name, and gives a bot all computers with null", () => {
     expect(botPatch({ ...same, model: { instanceId: "claude", model: "claude-haiku-5" } }, echo, "Launch Room")).toEqual({
       patch: { modelSelection: { instanceId: "claude", model: "claude-haiku-5", effort: "high" }, requireAvailableModel: true },
       changes: ["model claude/claude-sonnet-5 (high) → claude/claude-haiku-5 (high)"] });
     expect(botPatch({ ...same, model: { instanceId: "codex", model: "gpt-6" } }, echo, "Launch Room").patch.modelSelection).toEqual({ instanceId: "codex", model: "gpt-6" });
     expect(botPatch({ ...same, effort: "low" }, echo, "Launch Room").patch.modelSelection).toEqual({ instanceId: "claude", model: "claude-sonnet-5", effort: "low" });
-    expect(botPatch({ ...same, computer: "auto" }, echo, "Launch Room")).toEqual({ patch: { computer: null }, changes: ["computer browser → auto"] });
+    expect(botPatch({ ...same, computer: "auto" }, echo, "Launch Room")).toEqual({ patch: { computer: null }, changes: ["computer 0a1b2c3d4e5f → auto"] });
   });
 });
 
@@ -322,6 +314,24 @@ describe("team export", () => {
     }
   });
 
+  it("carries which Claude bots use the key into a workspace set the other way", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tako-team-export-"));
+    try {
+      for (const everyClaudeBot of [true, false]) {
+        const from = workspace({ bots: [{ id: "bot-a", name: "Dev" }], config: { anthropic: { configured: true, everyClaudeBot } } });
+        const to = workspace({ config: { anthropic: { configured: true, everyClaudeBot: !everyClaudeBot } } });
+        const out = join(dir, `${everyClaudeBot}.yaml`);
+        const io = { out: () => undefined, err: () => undefined, readStdin: async () => "" };
+        await teamExportVerb({ verb: "team export", flags: { out }, positionals: [], env: {}, io, output: new Output(io, {}), client: async () => from.client,
+          signal: new AbortController().signal, defaultWaitMs: 1_000 } as VerbContext);
+        await reconcile(to.client, loadTeamFile(out), options());
+        expect(to.state.config.anthropic.everyClaudeBot).toBe(everyClaudeBot);
+      }
+    } finally {
+      await removeTempDir(dir);
+    }
+  });
+
   it("takes a key written into a soul or a skill out of the file, and apply leaves those as they are", async () => {
     const KEY = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789";
     const { client, writes, state } = workspace();
@@ -342,7 +352,6 @@ describe("team export", () => {
       const back = loadTeamFile(out);
       expect(back.bots.find((bot) => bot.name === "Room Lead")).not.toHaveProperty("soul");
       expect(back.bots.find((bot) => bot.name === "Room Lead")!.skills).toEqual([]);
-      expect(back.teams[0]).not.toHaveProperty("brief");
       expect(back.warnings).toEqual(expect.arrayContaining(['bot "Room Lead": its soul has a secret taken out («redacted …»), so it is left as it is']));
       writes.length = 0;
       expect(await reconcile(client, back, options())).toMatchObject({ created: 0, changed: 0, deleted: 0, writes: 0 });

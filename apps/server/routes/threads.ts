@@ -1,5 +1,6 @@
 import { basename, join } from "node:path";
 
+import { titledFileName } from "../../../packages/shared/file-name.ts";
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { linksPullRequest, pullRequestAddress, type PullRequestAddress } from "../../../packages/shared/pull-request.ts";
 import type { Look } from "../pull-requests.ts";
@@ -28,13 +29,13 @@ import { listReferenceFiles } from "../references.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 /** How many of each conversation's newest messages GET /api/transcripts sends when not asked for a number. */
-export const RECENT_PAGE = 50;
+const RECENT_PAGE = 50;
 const UPLOADED_NAME = /^[A-Za-z0-9-]+\.[A-Za-z0-9]{1,10}$/;
-export const DAMAGED_IMAGE = "The picture arrived damaged or isn't a PNG, JPEG, GIF or WebP. Send it again.";
+const DAMAGED_IMAGE = "The picture arrived damaged or isn't a PNG, JPEG, GIF or WebP. Send it again.";
 
 const ATTACHMENT_MAX_AGE_S = 365 * 24 * 60 * 60;
 
-export function attachmentCacheHeaders(name: string, mime: string, size: number) {
+function attachmentCacheHeaders(name: string, mime: string, size: number) {
   return {
     "content-type": mime,
     "cache-control": `private, max-age=${ATTACHMENT_MAX_AGE_S}, immutable`,
@@ -46,10 +47,9 @@ export function attachmentCacheHeaders(name: string, mime: string, size: number)
   };
 }
 
-export function etagMatches(header: string | string[] | undefined, etag: string): boolean {
-  const raw = Array.isArray(header) ? header.join(",") : header;
-  if (!raw) return false;
-  return raw.split(",").some((candidate) => {
+function etagMatches(header: string | undefined, etag: string): boolean {
+  if (!header) return false;
+  return header.split(",").some((candidate) => {
     const value = candidate.trim();
     return value === "*" || value === etag || value === `W/${etag}`;
   });
@@ -108,14 +108,13 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const limit = pageSize(url.searchParams.get("messages"));
       if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
       // tasks stays explicit: clients expect [] where wireBot() would omit the key.
-      const shownBots = store.bots;
       const selective = url.searchParams.has("selected");
       const requested = url.searchParams.get("selected");
-      const selected = shownBots.some((bot) => bot.id === requested)
-        ? requested : shownBots[0]?.id;
+      const selected = store.bots.some((bot) => bot.id === requested)
+        ? requested : store.bots[0]?.id;
       const loadedThreads: string[] = [];
-      const wiredBots = wireBots(shownBots);
-      const botViews = shownBots.map((bot, index) => {
+      const wiredBots = wireBots(store.bots);
+      const botViews = store.bots.map((bot, index) => {
         const wired = wiredBots[index]!;
         const shown = { ...wired, tasks: wired.tasks ?? [] };
         const inGroup = wired.tasks?.some((task) => task.threadId === shown.threadId && task.chatGroup);
@@ -144,7 +143,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         botQueuedMessages: queued,
         sections: [...store.sections],
         computerControl: Object.fromEntries(
-          shownBots.map((bot) => {
+          store.bots.map((bot) => {
             const snapshot = botComputerControlSnapshot(bot.id);
             return [bot.id, { held: snapshot.held, helpReason: snapshot.helpReason, ...(snapshot.help ? { help: snapshot.help } : {}) }];
           }),
@@ -162,7 +161,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
     }
 
     if (method === "GET" && path === "/api/transcripts") {
-      // every conversation the person can open, newest page each, in one reply: what a client keeps so any chat opens at once
       const limit = url.searchParams.has("limit") ? pageSize(url.searchParams.get("limit")) : RECENT_PAGE;
       if (limit === null || limit === undefined) return json(res, 400, { error: "limit must be a non-negative whole number" });
       const wanted = url.searchParams.get("threads");
@@ -175,7 +173,6 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       };
       for (const shown of wireBots(store.bots)) {
         if (typeof shown.threadId === "string") add(shown.threadId);
-        // the conversation the bot's chat opens to, when another of its threads is current
         const main = shown.mainThreadId;
         if (typeof main === "string" && main !== shown.threadId && shown.tasks?.some((task) => task.threadId === main)) add(main);
       }
@@ -289,11 +286,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         if (!messageReferencesFile(messageText, href)) {
           return json(res, 403, { error: "that bot message does not link to this file" });
         }
-        const senderId = directBot?.id ?? message.from?.botId;
-        // Membership is not consulted: removing a bot must not break files it already shared.
-        if (!senderId) {
-          return json(res, 403, { error: "the file's bot author could not be verified" });
-        }
+        const senderId = directBot.id;
         const runThread = message.automation?.executionThreadId;
         const fromRun = runThread && store.botByThread(runThread)?.id === senderId ? messageFileRootsForThread(senderId, runThread) : [];
         roots = [...new Set([...messageFileRootsForThread(senderId, threadId), ...fromRun])];
@@ -370,14 +363,12 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.resume();
         throw error;
       }
-      const rawType = Array.isArray(req.headers["content-type"]) ? req.headers["content-type"][0] : req.headers["content-type"];
+      const rawType = req.headers["content-type"];
       const mime = rawType?.split(";")[0]?.trim().toLowerCase();
       if (!mime || !extensionForMime(mime)) {
         return json(res, 400, { error: "content-type must be an image type" });
       }
-      const rawLength = Array.isArray(req.headers["content-length"])
-        ? req.headers["content-length"][0]
-        : req.headers["content-length"];
+      const rawLength = req.headers["content-length"];
       const declaredLength = rawLength === undefined ? undefined : Number(rawLength);
       if (declaredLength !== undefined && (!Number.isSafeInteger(declaredLength) || declaredLength < 0)) {
         req.resume();
@@ -436,12 +427,8 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         req.resume();
         return json(res, 400, { error: "name is required" });
       }
-      const rawType = Array.isArray(req.headers["content-type"])
-        ? req.headers["content-type"][0]
-        : req.headers["content-type"];
-      const rawLength = Array.isArray(req.headers["content-length"])
-        ? req.headers["content-length"][0]
-        : req.headers["content-length"];
+      const rawType = req.headers["content-type"];
+      const rawLength = req.headers["content-length"];
       const declaredLength = rawLength === undefined ? undefined : Number(rawLength);
       if (declaredLength !== undefined && (!Number.isSafeInteger(declaredLength) || declaredLength < 0)) {
         req.resume();
@@ -498,8 +485,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         return res.end();
       }
       if (attachment.mime.startsWith("audio/")) {
-        const rawRange = Array.isArray(req.headers.range) ? req.headers.range[0] : req.headers.range;
-        const range = parseAudioRange(rawRange, size);
+        const range = parseAudioRange(req.headers.range, size);
         if (range.kind === "unsatisfiable") {
           res.writeHead(416, { ...headers, "content-range": `bytes */${size}` });
           return res.end();
@@ -572,13 +558,12 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
         return json(res, 400, { error: "format must be markdown or json" });
       }
       const title = store.taskByThread(bot.id, threadId)?.title || bot.name;
-      const filename = (title.replace(/[^\w\- ]+/g, "").trim() || "conversation").slice(0, 60);
       const messages = store.activePath(threadId);
       if (format === "json") {
         const slim = messages.map(({ png: _png, mime: _mime, ...rest }) => rest);
         res.writeHead(200, {
           "content-type": "application/json",
-          "content-disposition": `attachment; filename="${filename}.json"`,
+          "content-disposition": messageFileDisposition(titledFileName(title, ".json", "conversation")),
         });
         return res.end(JSON.stringify({ name: title, threadId, messages: slim }, null, 2));
       }
@@ -598,7 +583,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       }
       res.writeHead(200, {
         "content-type": "text/markdown; charset=utf-8",
-        "content-disposition": `attachment; filename="${filename}.md"`,
+        "content-disposition": messageFileDisposition(titledFileName(title, ".md", "conversation")),
       });
       return res.end(lines.join("\n"));
     }

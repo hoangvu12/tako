@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import { phoneAppPrompted } from "@/lib/feature-flags";
-import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, useWelcomingBot, type IntroAsk } from "@/lib/default-bot";
+import { DEFAULT_BOT_NAME, introAsks, introAsksOffered, introChips, introStaged, stageIntro, type IntroAsk } from "@/lib/default-bot";
 import { activeLocale, t } from "@/lib/i18n";
 import { detectSetupWithin, localSetupImport, setupImportApi } from "@/lib/setup-import";
 import { useStore, type Bot, type InstanceInfo, type Message } from "@/state/store";
@@ -14,7 +14,7 @@ import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubb
 import { loadAppCards } from "./bot-settings/useBotApps";
 import { engineReady } from "./EngineLibrary";
 import { AskCard, AskChoices, AskReply, choiceLetter, returnFocusToComposer } from "./AskCard";
-import { IntroChips } from "./HelperSetup";
+import { IntroChips, withVoiceChipShown } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
 
@@ -45,7 +45,7 @@ export function introLine(input: { name: string; chief: boolean; person?: string
 /** Tako's three lines: who it is, what it does here, and that it is looking around. A Tako that is not the Chief
  * keeps its helper's lines. */
 export function introLines(input: { name: string; chief: boolean; person?: string }): string[] {
-  const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.helper");
+  const lead = input.chief ? t("helperIntro.lead.chiefOfStaff") : t("helperIntro.lead.notChief");
   const hello = input.chief ? t("helperIntro.hello", { name: input.name })
     : input.person ? t("helperIntro.hi.helperNamed", { name: input.name, person: input.person }) : t("helperIntro.hi.helper", { name: input.name });
   return [hello, lead, t("helperIntro.lookingAround")];
@@ -133,8 +133,6 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   botId: string; threadId: string; message: Message; answered: boolean; followup?: Message;
 }) {
   const { state, dispatch } = useStore();
-  const welcoming = useWelcomingBot();
-  const hidden = welcoming === botId;
   const bot = state.bots.find((candidate) => candidate.id === botId);
   const person = greetingName(state.config?.profile?.name) || undefined;
   const line = introLine({ name: bot?.name ?? DEFAULT_BOT_NAME, chief: Boolean(bot?.chiefOfStaff), person });
@@ -142,14 +140,13 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   const ai = thinksWith(bot, state.instances);
 
   const [first, setFirst] = useState(false);
-  const due = !hidden && introStaged(botId);
+  const due = introStaged(botId);
   useEffect(() => {
     if (!due) return;
     stageIntro(null);
     setFirst(true);
   }, [due]);
   const { shown, staged } = useArrival(first || due, look.settled);
-  if (hidden) return null;
 
   const saved = followup?.helperFollowup;
   // with no AI to think with there is no card yet: the message says what is missing
@@ -158,13 +155,15 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   // the card and chips belong under the message: none while the app connects, reconnects or the transcript is still loading
   const onScreen = state.connected && bot?.transcriptLoaded !== false && bubbles.length > 0;
   const open = !answered && onScreen && shown >= ALL && look.settled;
-  const chips = !open ? [] : introChips({
+  const ownBots = state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length;
+  const voice = state.config?.voice;
+  const chips = !open ? [] : withVoiceChipShown(introChips({
     aiReady: ai === "own",
-    ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
+    ownBots,
     appsConnected: Boolean(look.apps?.length),
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,
-  });
+  }), ownBots === 0 && voice !== undefined && !voice.callService && !voice.dictationService);
   const send = (text: string) => {
     dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text });
     returnFocusToComposer();

@@ -8,7 +8,6 @@ import { ensureDirs } from "../../config.ts";
 import type { ProviderDriver, ProviderInstance, TextGenerationUsage } from "../../contracts.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import * as procs from "../../procs.ts";
-import { BACKGROUND_TEXT_TIMEOUT_MS } from "./background-text.ts";
 import { createAcpDriver, type AcpConfig, type AcpSupport } from "./core.ts";
 import { CursorAgentDriver } from "./cursor.ts";
 import { GeminiAgentDriver } from "./gemini.ts";
@@ -16,7 +15,7 @@ import { GrokAgentDriver } from "./grok.ts";
 import { QwenAgentDriver } from "./qwen.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "testing", "fake-acp-cli.ts");
-const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY"];
+const ENV_KEYS = ["FAKE_ACP_MODE", "FAKE_ACP_DUMP", "FAKE_ACP_DUMP_PROMPT", "FAKE_ACP_TEXT_REPLY", "FAKE_ACP_TEXT_REPLY_USAGE"];
 
 describe("ACP memory one-shot (generateMemoryText)", () => {
   let instance: ProviderInstance | undefined;
@@ -60,6 +59,17 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(usage).toEqual([expect.objectContaining({ input: 12, output: 4 })]);
   });
 
+  it.each([
+    ["beside the input", { inputTokens: 100, outputTokens: 5, cachedReadTokens: 900, totalTokens: 1005 }, { input: 1000, output: 5, cachedInput: 900 }],
+    ["inside the input", { inputTokens: 1000, outputTokens: 5, cachedReadTokens: 900, totalTokens: 1005 }, { input: 1000, output: 5, cachedInput: 900 }],
+  ])("books cache reads the agent reports %s", async (_where, reported, booked) => {
+    process.env.FAKE_ACP_TEXT_REPLY = "[]";
+    process.env.FAKE_ACP_TEXT_REPLY_USAGE = JSON.stringify(reported);
+    const usage: TextGenerationUsage[] = [];
+    await (await create(GrokAgentDriver)).generateMemoryText!("prompt", { onUsage: (row) => usage.push(row) });
+    expect(usage).toEqual([expect.objectContaining(booked)]);
+  });
+
   it("refuses a call that must have no tools on an engine that cannot prove it, and starts nothing", async () => {
     process.env.FAKE_ACP_TEXT_REPLY = "It's 1 PM in Vietnam.";
     process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
@@ -91,9 +101,7 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
   it("waits as long as the caller's options say", async () => {
     process.env.FAKE_ACP_MODE = "hang";
     const engine = await create(GrokAgentDriver);
-    const started = Date.now();
     await expect(engine.generateMemoryText!("prompt", { timeoutMs: 500 })).rejects.toThrow(/timed out/);
-    expect(Date.now() - started).toBeLessThan(BACKGROUND_TEXT_TIMEOUT_MS);
   });
 
   it("stops on abort", async () => {

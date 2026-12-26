@@ -26,9 +26,6 @@ const PINS: Record<string, Omit<ChromeForTestingPin, "version">> = {
 
 const EXECUTABLES: Record<string, string> = {
   "mac-arm64": "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-  "mac-x64": "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-  win64: "chrome-win64/chrome.exe",
-  linux64: "chrome-linux64/chrome",
   "linux-arm64": "chrome-linux-arm64/chrome",
 };
 
@@ -112,11 +109,9 @@ export const extractZip: Extract = (archive, directory) => new Promise((resolve,
 
 const installs = new Map<string, Promise<string>>();
 
-/** One download per folder at a time; resolves to the browser executable. */
 export function installChromeForTesting(options: {
   dataDir: string;
   pin: ChromeForTestingPin;
-  fetchImpl?: typeof fetch;
   extract?: Extract;
   onProgress?: (progress: DownloadProgress) => void;
   url?: string;

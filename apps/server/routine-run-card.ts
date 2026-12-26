@@ -1,4 +1,3 @@
-// A routine run as its source conversation shows it: the card, and the plain text clients without cards read.
 import type { Message } from "./store.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { RoutineRun } from "./routines.ts";
@@ -23,8 +22,7 @@ export function routineRunCard(run: RoutineRun): NonNullable<Message["routineRun
   return card;
 }
 
-/** The words for where the run stands; null for a status with none. */
-function stateKey(card: NonNullable<Message["routineRun"]>): ServerLineKey | null {
+function stateKey(card: NonNullable<Message["routineRun"]>): ServerLineKey {
   switch (card.goalStatus) {
     case "needs-input": return "server.runs.state.needsInput";
     case "blocked": return "server.runs.state.blocked";
@@ -41,13 +39,11 @@ function stateKey(card: NonNullable<Message["routineRun"]>): ServerLineKey | nul
     case "queued": return card.deferredAt != null ? "server.runs.state.deferred" : "server.runs.state.queued";
     case "running": return "server.runs.state.running";
   }
-  return null;
 }
 
 /** In the language of the conversation's person (apps/server/server-lines.ts). */
 export function routineRunFallbackText(card: NonNullable<Message["routineRun"]>, language?: string): string {
-  const key = stateKey(card);
-  const state = key ? serverLine(language, key) : card.status;
+  const state = serverLine(language, stateKey(card));
   const detail = card.summary ?? card.error;
   return `${serverLine(language, "server.runs.card.line", { name: card.routineName, state })}${detail ? `\n\n${detail}` : ""}`;
 }

@@ -1,7 +1,3 @@
-// Stops a browser run that is spending without getting anywhere: the same action on a page that did not change, three
-// times, ends the turn with a blocker card (Take over, Skip, Stop). A page that says the sign-in details are wrong, the
-// account has no credit, or the site blocks automated visitors is told to the bot once as final; any further action
-// on that site in the same turn ends the turn the same way, so none of the three is ever retried.
 import type { BrowserBlocker } from "../../../packages/shared/failed-turn.ts";
 
 export const SAME_STEP_LIMIT = 3;
@@ -47,7 +43,6 @@ export function terminalKind(text: string): BrowserBlocker["kind"] | null {
 
 const RATE_LIMITED = /\brate[- ]limit(?:ed|s)?\b|\btoo many requests\b|\btry again later\b|\bover the (?:daily )?limit\b|\b(?:sending|posting) (?:messages )?too (?:fast|quickly)\b|\bslow down\b/i;
 
-/** A site saying "too fast, try later": the action result names it, or a short page does. */
 export function rateLimited(name: string, text: string): boolean {
   return RATE_LIMITED.test(text) && (ACTIONS.has(name) || text.length <= BLOCK_PAGE_MAX);
 }
@@ -70,7 +65,6 @@ export function createBrowserLoops(deps: { stop(stop: BrowserStop): void }) {
   };
 
   return {
-    /** What the bot is answered for one browser call: the result as it came, with a final note, or a stop. */
     answer(threadId: string, name: string, args: Record<string, unknown> | undefined, result: Result): Result {
       const state = thread(threadId);
       const target = name === "agent_browser_open" ? hostOf(args?.url) : null;
@@ -105,11 +99,8 @@ export function createBrowserLoops(deps: { stop(stop: BrowserStop): void }) {
       return { ...result, content: [...(result.content ?? []), { type: "text", text: `Tako app note: on ${state.site}, ${NOTE[kind]}. That is final: do not retry it, a variation of it, or this site in this turn. Tell the person what happened and what they can do.` }] };
     },
 
-    /** A turn's end forgets what its calls saw. */
     settle(threadId: string): void {
       threads.delete(threadId);
     },
   };
 }
-
-export type BrowserLoops = ReturnType<typeof createBrowserLoops>;

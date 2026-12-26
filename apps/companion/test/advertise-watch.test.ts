@@ -1,4 +1,3 @@
-// The watcher takes its addresses and its two moves as functions, so no sockets.
 import { describe, expect, it } from "vite-plus/test";
 
 import { createAddressWatcher, type AddressWatchOptions } from "../src/advertise-watch.ts";
@@ -13,6 +12,7 @@ function rig(initial: string[], overrides: Partial<AddressWatchOptions> = {}) {
       calls.push(`advertise ${[...addresses].sort().join(",")}`);
       return true;
     },
+    responderStillUp: () => true,
     withdraw: async () => {
       calls.push("withdraw");
     },
@@ -47,6 +47,24 @@ describe("address watcher", () => {
     await watcher.check();
     await watcher.check();
     expect(calls).toEqual(["advertise 192.168.1.42"]);
+  });
+
+  it("advertises again on the same addresses after a socket error closed the responder", async () => {
+    let up = false;
+    let tries = 0;
+    const { watcher } = rig(["192.168.1.42"], {
+      advertise: async () => {
+        tries += 1;
+        up = true;
+        return true;
+      },
+      responderStillUp: () => up,
+    });
+    await watcher.check();
+    up = false;
+    await watcher.check();
+    await watcher.check();
+    expect(tries).toBe(2);
   });
 
   it("re-advertises when DHCP moves the machine", async () => {
@@ -85,7 +103,6 @@ describe("address watcher", () => {
     });
     await watcher.check();
     await watcher.check();
-    // Tied to this network state: one attempt per state.
     expect(calls).toEqual(["advertise"]);
     expect(logs.join("\n")).toMatch(/could not advertise/);
     set(["10.0.0.7"]);
@@ -105,7 +122,6 @@ describe("address watcher", () => {
     });
     await watcher.check();
     expect(logs.join("\n")).toMatch(/label longer than 63 bytes/);
-    // a throw is not recorded as acted-on, so the same set is retried
     await watcher.check();
     expect(calls).toEqual(["advertise"]);
   });
@@ -124,7 +140,6 @@ describe("address watcher", () => {
       },
     });
     const first = watcher.check();
-    // lands while the first advertise is mid-rebind; must not fork a second
     const second = watcher.check();
     release();
     await Promise.all([first, second]);

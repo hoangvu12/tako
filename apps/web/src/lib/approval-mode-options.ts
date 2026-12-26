@@ -4,9 +4,6 @@ import { hasNativeAutoReview, supportsApprovalMode, type ApprovalMode } from "..
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
-// Lives outside ApprovalModeSelector so the Simple composer's + menu offers the same choices without the selector.
-
-/** Keys, not labels: a label resolved in this module-scope array would freeze the language the app booted in. */
 const APPROVAL_MODE_KEYS: ReadonlyArray<{
   mode: ApprovalMode;
   labelKey: LocaleKey;
@@ -61,7 +58,6 @@ export function approvalModeSelectionRequiresLocalDesktop(
   currentMode: ApprovalMode,
   trustedModesAvailable: boolean,
 ) {
-  // Custom cannot leave through HTTP even while the provider instance is missing, so the lock follows the durable mode.
   return currentMode === "custom" && !trustedModesAvailable;
 }
 

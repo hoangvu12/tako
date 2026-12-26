@@ -42,7 +42,6 @@ it("keeps the person's bubble as the same element when the server's copy replace
   const confirmed: Message = { ...optimistic, id: "server-1" };
   state = { ...state, bots: [{ ...bot, messages: [hello, confirmed], activeLeafId: confirmed.id }] };
   await act(async () => draw());
-  // the same node, so it neither remounts nor plays its entrance a second time
   expect(host.querySelector('[data-mid="server-1"]')).toBe(sentRow);
   expect(sentRow?.querySelector("[data-message-row]")).toBe(sentBubble);
   expect(host.textContent?.match(/plan my week/g)).toHaveLength(1);
@@ -80,7 +79,6 @@ it.each([
   const field = composer.querySelector("textarea")!;
   field.getBoundingClientRect = () => ({ top: 710, bottom: 750, height: 40, left: 40, right: 340, width: 300, x: 40, y: 710, toJSON: () => ({}) });
   noteSendLaunch("s1");
-  // the bubble at rest, measured as its morph starts
   const rest = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 500, bottom: 540, height: 40, left: 200, right: 360, width: 160, x: 200, y: 500, toJSON: () => ({}) });
   const optimistic: Message = { id: "optimistic-s1", kind: "text", role: "user", text: "plan my week", at: Date.now() + 5, sendId: "s1", parentId: "hello" };
   state = { ...state, bots: [{ ...bot, messages: [hello, optimistic], activeLeafId: optimistic.id }] };
@@ -92,12 +90,10 @@ it.each([
   const entrance = played.filter((one) => one.el === sent);
   expect(entrance).toHaveLength(1);
   if (phone) {
-    // one morph from the field's words to the bubble at rest, its words never faded
     expect(entrance[0]!.keyframes[0]!.transform).not.toBe("translate(0px, 0px) scale(1, 1)");
     expect(entrance[0]!.keyframes.at(-1)!.transform).toBe("translate(0px, 0px) scale(1, 1)");
     expect(entrance[0]!.keyframes.some((frame) => "opacity" in frame)).toBe(false);
   } else {
-    // one fade, a grow from 0.9 and a 16px rise from its tail corner, by the composer
     expect(entrance[0]!.keyframes).toEqual([
       { opacity: 0, transform: "translateY(16px) scale(0.9)" }, { opacity: 1, transform: "translateY(0px) scale(1)" },
     ]);
@@ -114,10 +110,8 @@ it.each([
 
   state = { ...state, bots: [{ ...bot, messages: [hello, confirmed, reply], activeLeafId: reply.id }] };
   await act(async () => draw());
-  // the reply waits on its typing beat, then lands whole
   await act(async () => new Promise((resolve) => setTimeout(resolve, 520)));
   const replyBubble = host.querySelector('[data-mid="reply"] [data-chat-bubble]')!;
-  // the phone's reply fades in where it rests, on the measured word fade; the desktop's grows out of the mascot
   expect(played.find((one) => one.el === replyBubble)?.keyframes).toEqual(phone
     ? [{ opacity: 0 }, { opacity: 1 }]
     : [{ opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "scale(1)" }]);

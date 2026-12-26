@@ -1,8 +1,3 @@
-// A person watching a bot's agent-browser page in a narrow panel, against the pinned agent-browser and its Chrome:
-// the page fills the panel at a desktop's width, a resize waits for the bot's running call, the bot's click lands on
-// the page as it is laid out, its screenshot of the tall page comes as JPEG, and the standard page returns once nobody
-// watches. Runs when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1 asks for
-// the download; otherwise skipped.
 import { randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdirSync, mkdtempSync } from "node:fs";
@@ -18,7 +13,11 @@ import { relay, relayDevTools, RelayPorts, relayTarget } from "../../apps/server
 import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec } from "../../apps/server/browser-runtime.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
+import { loginInput } from "../../apps/server/host/browser.ts";
+import { fillLogin } from "../../apps/server/login-fill.ts";
+import { imageDimensions } from "../../apps/server/media-size.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
+import { loginPlace } from "../../packages/shared/logins.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
 
 const forced = process.env.TAKO_UI_E2E === "1";
@@ -27,6 +26,7 @@ if (!enabled) {
   console.log(`skipping browser fill e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, TAKO_AGENT_BROWSER_PATH and PATH); set TAKO_UI_E2E=1 to install the pinned release`);
 }
 const LINKED = (name: string) => `<!doctype html><title>${name}</title><body style="margin:0"><h1>${name}</h1><a id="next" href="/b" style="position:absolute;left:0;top:100px;width:300px;height:100px;background:#ddd">Next</a>`;
+const LOGIN = `<!doctype html><title>Log in</title><form><input name="username" autocomplete="username"><input id="password" type="password" autocomplete="current-password"><button>Log in</button></form>`;
 const run = enabled ? it : it.skip;
 const posix = process.platform !== "win32";
 
@@ -45,16 +45,6 @@ async function until<T>(read: () => Promise<T> | T, check: (value: T) => boolean
     if (Date.now() > deadline) throw new Error(`still ${JSON.stringify(value)} after ${timeoutMs} ms`);
     await sleep(100);
   }
-}
-
-function jpegSize(bytes: Buffer): PageSize | null {
-  for (let at = 2; at + 9 < bytes.length;) {
-    if (bytes[at] !== 0xff) return null;
-    const marker = bytes[at + 1]!;
-    if (marker >= 0xc0 && marker <= 0xc2) return { height: bytes.readUInt16BE(at + 5), width: bytes.readUInt16BE(at + 7) };
-    at += 2 + bytes.readUInt16BE(at + 2);
-  }
-  return null;
 }
 
 class SseRecorder extends EventEmitter {
@@ -96,7 +86,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const browser = await ensureUiBrowser(process.env, () => {}, UI_TOOLS_DIR);
     server = createServer((req, res) => {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : PAGE);
+      res.end(req.url === "/a" ? LINKED("Page A") : req.url === "/b" ? LINKED("Page B") : req.url === "/login" ? LOGIN : PAGE);
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -166,10 +156,8 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const shot = await call("screenshot");
     const image = shot.content.find((part) => part.type === "image");
     expect(image?.mimeType).toBe("image/jpeg");
-    expect(jpegSize(Buffer.from(image!.data!, "base64"))).toEqual({ width: 1280, height: 2400 });
+    expect(imageDimensions(Buffer.from(image!.data!, "base64"))).toEqual({ w: 1280, h: 2400 });
 
-    // The bot's call holds the browser: the person's resize lands only after it. A page script that runs 1.5 s is a
-    // command the engine runs; wait_ms is answered beside the browser, so it holds nothing.
     const waited = call("eval", { script: "(() => { const end = Date.now() + 1500; while (Date.now() < end); return 1; })()" }).then((result) => {
       expect(result.isError, text(result)).not.toBe(true);
       return Date.now();
@@ -196,7 +184,7 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const act = (body: Record<string, unknown>) => live.action({ viewerId, botId: "bot-e2e", owner: "local-owner", body });
     const offered = () => view.events.filter((event) => event.type === "history").at(-1)?.data;
     const shows = async (title: string, canGoBack: boolean, canGoForward: boolean) => {
-      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward }));
+      await until(async () => ({ title: await page<string>("document.title"), ...offered() }), same({ title, canGoBack, canGoForward, loading: false }));
       console.log(`${title}: Back ${canGoBack ? "offered" : "greyed out"}, Forward ${canGoForward ? "offered" : "greyed out"}`);
     };
     await act({ type: "tab-new", url: `${base}/a` });
@@ -215,5 +203,26 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     await page("history.pushState({}, '', '/a#more')");
     await shows("Page A", true, false);
     view.destroy();
+  }, 300_000);
+
+  run("empties a login it left on a page after the bot went on in another tab", async () => {
+    const password = "fake-Tabs7!pass";
+    expect((await call("open", { url: `${base}/login` })).isError).not.toBe(true);
+    const input = loginInput(session, spec, relayTarget(spec, session).env);
+    const outcome = await fillLogin({
+      submit: false, available: async () => [],
+      candidates: async () => [{ ...loginPlace("127.0.0.1", [], true), id: "l1", username: "ada", source: "settings", secrets: async () => ({ password, totp: null }) }],
+    }, { ...input, remember: () => {} });
+    expect(outcome, outcome.text).toMatchObject({ ok: true, filled: ["username", "password"] });
+    const left = () => page<string>("document.querySelector('#password').value");
+    expect(await left()).toBe(password);
+    const { tabs } = (await input.engine(["tab"])) as { tabs: Array<{ tabId: string; active: boolean }> };
+    const filled = tabs.find((tab) => tab.active)!.tabId;
+    expect((await call("tab_new", { url: `${base}/a` })).isError).not.toBe(true);
+    expect(await page<string>("document.title")).toBe("Page A");
+    await outcome.held!.clear!();
+    await input.engine(["tab", filled]);
+    expect(await page<string>("document.title")).toBe("Log in");
+    expect(await left()).toBe("");
   }, 300_000);
 });

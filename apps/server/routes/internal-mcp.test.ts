@@ -24,7 +24,6 @@ import { PASS, type RouteContext } from "./table.ts";
 const BOT = "kiwi";
 const THREAD = "thread-1";
 const MAC = { environmentId: "env-mac", label: "Ada's Mac" };
-const OWNER_ONLY = "MCP servers are managed by the owner.";
 
 const linear = { type: "http", url: "https://mcp.linear.app/mcp", headers: {}, enabled: true };
 const notes = { command: "npx", args: ["-y", "notes-mcp"], env: { NOTES_TOKEN: "saved-token" }, enabled: true };
@@ -35,7 +34,6 @@ const userinfo = `https://ada:${USER_TOKEN}@mcp.example.com/mcp-server-productio
 
 interface Options {
   full?: boolean;
-  guest?: boolean;
   mcpServers?: string[];
   leftOut?: string[];
   servers?: Record<string, unknown>;
@@ -51,12 +49,10 @@ function fixture(options: Options = {}) {
   const mcpOAuth = new McpOAuthManager({ file: join(dataDir, "mcp-oauth.json") });
   let busy = false;
   const config = createMcpConfig({
-    cfg, sessions: { isLive: () => true }, mcpOAuth,
-    fallbackPublicUrl: null,
+    cfg, mcpOAuth,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     mcpServerResponse: () => ({ servers: listMcpServers(cfg.mcpServers) }),
     persistMcpServers: (next) => { cfg.mcpServers = next; },
-    savedCustomDomain: () => null,
     changed: () => {},
   });
   let clock = Date.now();
@@ -86,7 +82,6 @@ function fixture(options: Options = {}) {
     readBody: async () => body as Record<string, unknown>,
     sender, threadId: THREAD,
     fullAccess: () => options.full ?? true,
-    guestDriven: () => options.guest ?? false,
     canUse: (name) => !options.leftOut?.includes(name),
     config, cfg: () => cfg as AppConfig,
     authState: (name, url) => mcpOAuth.authState(name, url),
@@ -221,11 +216,6 @@ describe("internal mcp_server restart", () => {
     expect(await post({ action: "restart", name: "notes" })).toMatchObject({ status: 403, body: { error: "notes is off. Call mcp_server with action enable first." } });
     expect((await post({ action: "restart", name: "away" })).status, "on another computer").toBe(403);
     expect((await post({ action: "restart", name: "missing" })).status).toBe(404);
-  });
-
-  it("gives a guest's turn nothing", async () => {
-    probeWith({ ok: true, tools: [] });
-    expect(await fixture({ guest: true, servers: { notes } }).post({ action: "restart", name: "notes" })).toMatchObject({ status: 403, body: { error: OWNER_ONLY } });
   });
 
   it("says plainly that a test only proves the server started", async () => {
@@ -387,15 +377,6 @@ describe("internal mcp_server route, Full access", () => {
     expect(await post({ action: "test", name: "notes" })).toEqual({ status: 409, body: { error: "This server runs on Ada's Mac, so it isn't started here." } });
     expect(probe).not.toHaveBeenCalled();
     expect(lines).toEqual([]);
-  });
-
-  it("every action, list included, is refused in a guest-driven thread with \"MCP servers are managed by the owner.\"", async () => {
-    const { call, post, cfg } = fixture({ guest: true, servers: { linear } });
-    expect(await call("GET")).toEqual({ status: 403, body: { error: OWNER_ONLY } });
-    for (const action of ["list", "add", "update", "enable", "disable", "restart", "test", "sign_in", "sign_out", "remove"]) {
-      expect(await post({ action, name: "linear" }), action).toEqual({ status: 403, body: { error: OWNER_ONLY } });
-    }
-    expect(cfg.mcpServers).toEqual({ linear });
   });
 
   it("add for a bot whose tool selection leaves the server out says so and does not widen toolScope", async () => {

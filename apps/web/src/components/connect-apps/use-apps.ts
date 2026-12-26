@@ -18,7 +18,7 @@ import type { DirectoryApp } from "../../../../../packages/shared/connector-dire
 import type { OnePasswordStatus } from "../../../../../packages/shared/logins";
 import type { PillAction, RowState } from "./AppRow";
 import { grokCategories, type AppEntry, type Connection } from "./catalog";
-import { idsOf, mergeEntries } from "./merge";
+import { idsOf, mergeEntries, OWN_KINDS } from "./merge";
 import { CUSTOM_MCP, EMAIL, GMAIL, listingEntry, nativeEntries, OWN_SERVER_ICON, remoteIcon } from "./native-entries";
 import { connectsInOneClick, keyWay, needsNothing, signInWay, useAppConnections, type AppConnections } from "./use-app-connections";
 import { gmailBoxes, useMailboxes, type Mailboxes } from "./use-mailboxes";
@@ -29,14 +29,13 @@ import { formatCount } from "./window-parts";
 export type WayKey = "own" | "remote" | "sign-in" | "key" | "none";
 
 const MAX_WAIT_BEFORE_DRAWING_MS = 1_200;
-const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 
 const lastKnownByDevice = { hosted: new Map<string, HostedConnections>(), onePassword: new Map<string, OnePasswordStatus>() };
 const sessionRowOrder = new Map<string, number>();
 
-export function stableOrder(entries: readonly AppEntry[], order: Map<string, number> = sessionRowOrder): AppEntry[] {
-  for (const entry of entries) if (!order.has(entry.id)) order.set(entry.id, order.size);
-  return [...entries].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+function stableOrder(entries: readonly AppEntry[]): AppEntry[] {
+  for (const entry of entries) if (!sessionRowOrder.has(entry.id)) sessionRowOrder.set(entry.id, sessionRowOrder.size);
+  return [...entries].sort((a, b) => sessionRowOrder.get(a.id)! - sessionRowOrder.get(b.id)!);
 }
 
 function decodeImage(src: string): Promise<void> {
@@ -68,6 +67,8 @@ export interface Apps {
   mailboxes: Mailboxes;
   onePassword: OnePasswordStatus | null;
   setOnePassword: (status: OnePasswordStatus) => void;
+  onePasswordFailed: boolean;
+  retryOnePassword: () => void;
   setHosted: (connections: HostedConnections) => void;
   ownServerCount: number;
   replacing: { app: string; id: string } | null;
@@ -95,6 +96,8 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   const mcpServers = useMcpServers().servers;
   const [hosted, setHosted] = useState<HostedConnections | null>(() => lastKnownByDevice.hosted.get(device) ?? null);
   const [onePassword, setOnePassword] = useState<OnePasswordStatus | null>(() => lastKnownByDevice.onePassword.get(device) ?? null);
+  const [onePasswordFailed, setOnePasswordFailed] = useState(false);
+  const [onePasswordTry, setOnePasswordTry] = useState(0);
   const [replacing, setReplacing] = useState<{ app: string; id: string } | null>(null);
   const [waited, setWaited] = useState(false);
 
@@ -108,9 +111,11 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
   }, [device, hosted, onePassword]);
   useEffect(() => {
     let alive = true;
-    listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); }).catch(() => { if (alive) setOnePassword(null); });
+    setOnePasswordFailed(false);
+    listLogins(request).then((answer) => { if (alive) setOnePassword(answer.onePassword ?? { connected: false }); })
+      .catch(() => { if (alive) { setOnePassword(null); setOnePasswordFailed(true); } });
     return () => { alive = false; };
-  }, [request]);
+  }, [request, onePasswordTry]);
 
   useRereadOn(["logins"], () => { listLogins(request).then((answer) => setOnePassword(answer.onePassword ?? { connected: false }), () => {}); });
 
@@ -286,7 +291,7 @@ export function useApps({ forBot, open }: { forBot: boolean; open: (id: string) 
     && (connection(entry) === "connected" || againOf(entry) !== null || vendorAccounts(entry).length > 0);
 
   return {
-    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, setHosted, replacing,
+    entries, byId, ready, connections, remote, tokens, mailboxes, onePassword, setOnePassword, onePasswordFailed, retryOnePassword: () => setOnePasswordTry((tries) => tries + 1), setHosted, replacing,
     ownServerCount: ownServers.length, connection, ownConnected, isMine, listingOf, vendorOf, signsInItself, waysOf, wayInUse, rowOf,
   };
 }

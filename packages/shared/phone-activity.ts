@@ -18,7 +18,7 @@ export type PhoneCategory = (typeof PHONE_CATEGORY)[keyof typeof PHONE_CATEGORY]
 export const PHONE_ACTION = { approve: "tako.approve", deny: "tako.deny", reply: "tako.reply", answer: "tako.answer" } as const;
 export type PhoneActionId = (typeof PHONE_ACTION)[keyof typeof PHONE_ACTION];
 
-const REPLY_KINDS: ReadonlySet<string> = new Set(["done", "mention", "brief", "wait", "delegation-settled"]);
+const REPLY_KINDS: ReadonlySet<string> = new Set(["done", "mention", "wait", "delegation-settled"]);
 
 /** The actions a push offers: an approval with its ask id gets Approve and Deny, a question Answer, a bot's direct
  * message Reply. */
@@ -112,9 +112,16 @@ export function nextTurnActivity(state: TurnActivityState, event: TurnActivityEv
   }
 }
 
+const PAIRED_ASTERISKS = /(?<![\p{L}\p{N}*])\*(?=\S)([^*]*[^*\s])\*(?![\p{L}\p{N}*])/gu;
+const PAIRED_UNDERSCORES = /(?<![\p{L}\p{N}_/.])(__?)(?=[^\s_])((?:(?!\1[./-][\p{L}\p{N}]).)*?[^\s_])\1(?![./-]?[\p{L}\p{N}_])/gu;
+const withoutPairedMarks = (text: string): string => text.split(/(`[^`]+`)/).map((part, at) => (at % 2 ? part.slice(1, -1) : part
+  .replace(/\*\*|~~|`/g, "")
+  .replace(PAIRED_ASTERISKS, "$1")
+  .replace(PAIRED_UNDERSCORES, "$2"))).join("");
+
 /** The reply's first line as the lock screen shows it: markdown marks dropped, at most 120 characters. */
 export function replyFirstLine(text: string): string {
-  const line = text.split("\n").map((one) => one.replace(/^[#>*\-\s]+/, "").replace(/[*_`~]/g, "").trim()).find(Boolean) ?? "";
+  const line = text.split("\n").map((one) => withoutPairedMarks(one.replace(/^(?:[#>\-\s]|\*\s)+/, "")).trim()).find((one) => /[^*_\s]/.test(one)) ?? "";
   const chars = [...line];
   return chars.length > 120 ? `${chars.slice(0, 119).join("").trimEnd()}…` : line;
 }

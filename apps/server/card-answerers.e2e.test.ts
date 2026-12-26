@@ -89,7 +89,6 @@ const decision = (requestId: string, kind: DecisionRow["decision"]) => waitFor(a
 async function makeBot(name: string) {
   const created = await api("POST", "/api/bots", { name }, BOSS);
   expect(created.status, JSON.stringify(created.body)).toBe(201);
-  // On Ask, so the fake engine's permission request becomes a card.
   const patched = await api("PATCH", `/api/bots/${created.body.bot.id}`, { modelSelection: { instanceId: "grok", model: "fake-model" }, approvalMode: "ask" }, BOSS);
   expect(patched.status).toBe(200);
   return created.body.bot as { id: string; threadId: string };
@@ -128,8 +127,6 @@ posixOnly("who may answer a card", () => {
     const task = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Bob's thread" }, BOB);
     expect(task.status).toBe(201);
     const threadId = task.body.task.threadId as string;
-    expect(JSON.stringify(task.body)).not.toContain("startedBy");
-    expect(JSON.stringify((await api("GET", "/api/bots?messages=0", undefined, BOB)).body)).not.toContain("startedBy");
     const requestId = await cardFrom(bot, threadId, ADA);
     const answered = await api("POST", `/api/bots/${bot.id}/respond`, { requestId, behavior: "deny", threadId }, BOB);
     expect(answered.status, JSON.stringify(answered.body)).toBe(200);

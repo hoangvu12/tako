@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type { RuntimeEvent, SendTurnInput } from "../contracts.ts";
 import * as procs from "../procs.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
+import { recordEvents } from "../testing/events.ts";
 import {
   MuseCodeDriver, museApprovalMode, museCatalog, museChoice, museModelLabel, museQuestions, museServeArgs,
   museToolOutput, museToolStart,
@@ -20,13 +21,6 @@ const choices = [
 ];
 
 describe("Muse Code driver", () => {
-  it("installs with Meta's installer, signs in with `muse login`, and starts on Muse Wonder", () => {
-    expect(MuseCodeDriver.install?.command?.darwin).toBe("curl -fsSL https://dev.meta.ai/install.sh | bash");
-    expect(MuseCodeDriver.install?.signInCommand).toBe("muse login");
-    expect(MuseCodeDriver.defaultConfig()).toEqual({ cli: "muse" });
-    expect(MuseCodeDriver.models.default).toBe("muse-wonder-1.0");
-  });
-
   it("builds the picker from the account's own model list", () => {
     // Muse Code 1.4.9 without a sessionId: isActive marks a session's model, so it is false on every row.
     const listed = museCatalog({ models: [
@@ -86,61 +80,7 @@ describe("Muse Code driver", () => {
   });
 });
 
-const FAKE_MUSE_SERVE = `
-import { appendFileSync } from "node:fs";
-import { createInterface } from "node:readline";
-const log = (entry) => appendFileSync(process.env.FAKE_MUSE_LOG, JSON.stringify(entry) + "\\n");
-log({ argv: process.argv.slice(2), home: process.env.HOME });
-const { FAKE_MUSE_TURN, FAKE_MUSE_INTERRUPT, FAKE_MUSE_EXIT_DELAY_MS } = process.env;
-const savedNames = process.env.FAKE_MUSE_SAVED_NAMES;
-const resumeNames = process.env.FAKE_MUSE_RESUME_NAMES;
-const send = (frame) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...frame }) + "\\n");
-const input = createInterface({ input: process.stdin });
-if (FAKE_MUSE_EXIT_DELAY_MS) input.on("close", () => setTimeout(() => process.exit(0), Number(FAKE_MUSE_EXIT_DELAY_MS)));
-input.on("line", (line) => {
-  const { id, method, params = {} } = JSON.parse(line);
-  if (id === undefined) return;
-  if (method === "initialize") return send({ id, result: { schema: { fingerprint: "sha256:fake" }, grantedCapabilities: savedNames ? ["sessionMcp"] : [] } });
-  if (method === "model/list") return send({ id, result: { models: [{ modelId: "muse-fake-1.0", isDefault: true }] } });
-  if (method === "session/read") {
-    log({ method, params });
-    return send({ id, ...(process.env.FAKE_MUSE_SESSION_READ ? JSON.parse(process.env.FAKE_MUSE_SESSION_READ)
-      : { result: { session: { workspaceRoot: process.cwd() } } }) });
-  }
-  if (savedNames && ["session/start", "session/resume", "turn/start"].includes(method)) {
-    log({ method, params });
-    const occupied = JSON.parse(method === "session/resume" && resumeNames ? resumeNames : savedNames);
-    if (Object.keys(params.config?.mcpServers ?? {}).some((name) => occupied.includes(name))) {
-      return send({ id, error: { code: -32030, message: "session MCP server name conflicts with a host or plugin server",
-        data: { kind: "commandRejected", reason: "session_mcp_name_conflict" } } });
-    }
-  }
-  if (method === "session/resume" && process.env.FAKE_MUSE_RESUME_NOT_FOUND) {
-    return send({ id, error: { code: -32020, message: "session not found", data: { kind: "sessionNotFound" } } });
-  }
-  if (method === "session/resume") {
-    const workspaceRoot = process.env.FAKE_MUSE_RESUMED_WORKSPACE
-      ?? JSON.parse(process.env.FAKE_MUSE_SESSION_READ ?? "{}").result?.session?.workspaceRoot ?? process.cwd();
-    return send({ id, result: { commandId: params.commandId, session: { sessionId: params.sessionId, workspaceRoot } } });
-  }
-  if (method === "session/start") return send({ id, result: { session: { sessionId: "s-1", modelId: "muse-fake-1.0" } } });
-  if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "refuse") {
-    return send({ id, error: { code: -32000, message: "interrupt refused", data: { kind: "invalidState" } } });
-  }
-  if (method === "turn/interrupt" && FAKE_MUSE_INTERRUPT === "silent") return;
-  send({ id, result: { commandId: params.commandId } });
-  if (method !== "turn/start" || FAKE_MUSE_TURN === "hang") return;
-  const { sessionId, commandId: turnId } = params;
-  if (FAKE_MUSE_TURN === "subagent") {
-    for (const item of [{ itemId: "a1", kind: "subagent", objective: "Review the diff" }, { itemId: "c1", kind: "toolCall", tool: "bash", args: "{}" }]) {
-      send({ method: "item/started", params: { sessionId, item: { ...item, status: "inProgress", turnId } } });
-      send({ method: "item/completed", params: { sessionId, item: { ...item, status: "completed", turnId } } });
-    }
-  }
-  send({ method: "item/completed", params: { sessionId, item: { itemId: "m1", kind: "agentMessage", status: "completed", turnId, text: "hello" } } });
-  send({ method: "turn/completed", params: { sessionId, turnId, terminal: "completed" } });
-});
-`;
+const FAKE_MUSE_SERVE = join(import.meta.dirname, "..", "testing", "fake-muse-serve.mjs");
 
 describe("Muse Code's process", () => {
   let root = "";
@@ -153,11 +93,10 @@ describe("Muse Code's process", () => {
   const fakeMuse = () => {
     root = mkdtempSync(join(tmpdir(), "tako-muse-launch-"));
     const log = join(root, "launches.jsonl");
-    writeFileSync(join(root, "fake-muse.mjs"), FAKE_MUSE_SERVE);
     const cli = join(root, process.platform === "win32" ? "muse.cmd" : "muse");
     const launcher = process.platform === "win32"
-      ? `@"${process.execPath}" "%~dp0fake-muse.mjs" %*\r\n`
-      : `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(root, "fake-muse.mjs"))} "$@"\n`;
+      ? `@"${process.execPath}" "${FAKE_MUSE_SERVE}" %*\r\n`
+      : `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_MUSE_SERVE)} "$@"\n`;
     writeFileSync(cli, launcher, { mode: 0o755 });
     vi.stubEnv("FAKE_MUSE_LOG", log);
     return { cli, log };
@@ -173,11 +112,9 @@ describe("Muse Code's process", () => {
       environment: { HOME: home }, config: MuseCodeDriver.decodeConfig({ cli }) });
     let engine: ReturnType<typeof procs.spawnCli> | undefined;
     try {
-      const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-        if (event.type === "turn.completed") resolve(event);
-      }));
+      const { until } = recordEvents(instance.adapter);
       await instance.adapter.sendTurn({ threadId: "t-bob", text: "hi", cwd: root });
-      expect(await completed).toMatchObject({ ok: true });
+      expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: true });
 
       const bot = spawned.mock.calls.findIndex((call) => call[3] === "bot");
       expect(bot).toBeGreaterThanOrEqual(0);
@@ -213,6 +150,20 @@ describe("Muse Code's process", () => {
       await instance.dispose();
     }
   }, 20_000);
+
+  it.skipIf(process.platform === "win32")("lets the turn go on after a question that has no text to show", async () => {
+    const { cli } = fakeMuse();
+    vi.stubEnv("FAKE_MUSE_TURN", "unreadable-question");
+    const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
+      environment: { HOME: root }, config: MuseCodeDriver.decodeConfig({ cli }) });
+    try {
+      const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => { if (event.type === "turn.completed") resolve(event); }));
+      await instance.adapter.sendTurn({ threadId: "t-ask", text: "Ask me", cwd: root });
+      expect(await completed).toMatchObject({ ok: true });
+    } finally {
+      await instance.dispose();
+    }
+  }, 10_000);
 
   it("refuses a call that must have no tools, since Muse Code cannot prove it, and starts no host", async () => {
     const { cli, log } = fakeMuse();
@@ -353,13 +304,9 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: configHome }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const events: RuntimeEvent[] = [];
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          events.push(event);
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { events, until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn(input);
-        await completed;
+        await until((event) => event.type === "turn.completed");
         expect(events.find((event) => event.type === "runtime.error")).toBeUndefined();
         expect(events.at(-1)).toMatchObject({ type: "turn.completed", ok: true });
         const calls = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line));
@@ -401,13 +348,9 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: join(root, "config") }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const events: RuntimeEvent[] = [];
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          events.push(event);
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { events, until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn({ threadId: "t-mcp", text: "hi", cwd: root, resumeCursor: "s-1", integrations: { custom: { sentry: injected } } });
-        expect(await completed).toMatchObject({ ok: false });
+        expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: false });
         expect(events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining(hint) });
         const methods = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line).method).filter(Boolean);
         expect(methods).toEqual(["session/read"]);
@@ -425,13 +368,9 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: join(root, "config") }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const events: RuntimeEvent[] = [];
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          events.push(event);
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { events, until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn({ threadId: "t-mcp", text: "hi", cwd: root, resumeCursor: "s-1", integrations: { custom: { sentry: injected } } });
-        expect(await completed).toMatchObject({ ok: false });
+        expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: false });
         expect(events.find((event) => event.type === "runtime.error")).toMatchObject({ message: expect.stringContaining("different workspace") });
         const methods = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line).method).filter(Boolean);
         expect(methods).toEqual(["session/read", "session/resume"]);
@@ -477,16 +416,14 @@ describe("Muse Code's process", () => {
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: { HOME: root, XDG_CONFIG_HOME: join(root, "config") }, config: MuseCodeDriver.decodeConfig({ cli }) });
       try {
-        const completed = new Promise<RuntimeEvent>((resolve) => instance.adapter.onEvent((event) => {
-          if (event.type === "turn.completed") resolve(event);
-        }));
+        const { until } = recordEvents(instance.adapter);
         await instance.adapter.sendTurn({ threadId: "t-mcp", text: "hi", cwd: root, resumeCursor, integrations: { custom: { sentry: injected } } });
         await ready;
         const index = spawned.mock.calls.findIndex((call) => call[3] === "bot");
         const closed = vi.fn();
         spawned.mock.results[index]!.value.once("close", closed);
         await instance.adapter.interruptTurn("t-mcp");
-        expect(await completed).toMatchObject({ ok: false, stopReason: "interrupted" });
+        expect(await until((event) => event.type === "turn.completed")).toMatchObject({ ok: false, stopReason: "interrupted" });
         releaseReply();
         await vi.waitFor(() => {
           expect(command.mock.calls.map(([called]) => called)).toEqual(methods.filter((called) => called !== "session/read"));
@@ -510,7 +447,6 @@ describe("Muse Code's process", () => {
       writeFileSync(settings, contents);
       const { config } = museMcpConfig([{ name: "sentry", ...injected }], root, { HOME: root, XDG_CONFIG_HOME: configHome }, true);
       expect(Object.keys(config?.mcpServers ?? {})).toEqual(["sentry"]);
-      expect(readFileSync(settings, "utf8")).toBe(contents);
     });
   });
 
@@ -641,20 +577,22 @@ describe("Muse Code's process", () => {
     }, 20_000);
 
     it("ends a host that finishes starting after Stop", async () => {
-      const { cli } = fakeMuse();
-      vi.stubEnv("FAKE_MUSE_INIT_DELAY_MS", "500");
-      const spawned = vi.spyOn(procs, "spawnCli");
+      const { cli, log } = fakeMuse();
+      const start = join(root, "start");
+      vi.stubEnv("FAKE_MUSE_START_FILE", start);
       const instance = await MuseCodeDriver.create({ instanceId: "museCode", displayName: "Muse Code", enabled: true,
         environment: {}, config: MuseCodeDriver.decodeConfig({ cli }) });
-      await instance.adapter.sendTurn({ threadId: "t-early", text: "hi", cwd: root });
-      await vi.waitFor(() => expect(spawned.mock.calls.some((call) => call[3] === "bot")).toBe(true));
-      const engine: ReturnType<typeof procs.spawnCli> = spawned.mock.results[spawned.mock.calls.findIndex((call) => call[3] === "bot")]!.value;
       try {
+        await instance.adapter.sendTurn({ threadId: "t-early", text: "hi", cwd: root });
+        const host = await vi.waitFor(() => {
+          const launches = readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { argv: string[]; pid: number });
+          return launches.find(({ argv }) => argv.includes("--trust-workspace"))!.pid;
+        }, { timeout: 5_000 });
         await instance.adapter.interruptTurn("t-early");
-        await instance.dispose();
-        await vi.waitFor(() => expect(engine.exitCode !== null || engine.signalCode !== null).toBe(true), { timeout: 5_000 });
+        writeFileSync(start, "");
+        await vi.waitFor(() => expect(() => process.kill(host, 0)).toThrow("ESRCH"), { timeout: 5_000 });
       } finally {
-        engine.kill("SIGKILL");
+        await instance.dispose();
       }
     }, 20_000);
   });

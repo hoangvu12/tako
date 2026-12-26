@@ -94,9 +94,7 @@ function readHead(path: string, bytes: number): Buffer | null {
   }
 }
 
-/** Stored names never change bytes, so a measurement holds until the file goes. */
 const measured = new Map<string, MediaSize | null>();
-/** A missing file (cleared, or still on its way from another computer) is looked for again after a minute. */
 const absentUntil = new Map<string, number>();
 const ABSENT_RECHECK_MS = 60_000;
 
@@ -127,8 +125,6 @@ export function attachmentImageSize(name: string, dir = ATTACHMENTS_DIR): MediaS
 
 const NAME_IN_TEXT = /(?:<attached-image[\t ]+path="[^"\r\n]*?|\/api\/attachments\/)([A-Za-z0-9-]+\.(?:png|jpg|gif|webp))\b/g;
 
-/** Every stored picture a message shows: its own image attachments, the person's attached-image lines and any
- * /api/attachments/ link in its text. */
 export function messageImageNames(message: Pick<WireMessage, "text" | "attachments">): string[] {
   const names = new Set<string>();
   for (const attachment of message.attachments ?? []) {
@@ -147,7 +143,6 @@ export const SCREEN_MEDIA_KEY = "screen";
 
 type Measurable = Pick<WireMessage, "kind" | "text" | "attachments" | "media" | "png">;
 
-/** The `media` a message should carry, or null when it already has every size it can get. */
 export function missingMediaSizes(message: Measurable, dir = ATTACHMENTS_DIR): Record<string, MediaSize> | null {
   const have = message.media ?? {};
   const next: Record<string, MediaSize> = { ...have };
@@ -165,7 +160,6 @@ export function missingMediaSizes(message: Measurable, dir = ATTACHMENTS_DIR): R
   return changed ? next : null;
 }
 
-/** A message with the sizes of its pictures filled in; the same object when nothing was missing. */
 export function withMediaSizes<T extends Measurable>(message: T, dir = ATTACHMENTS_DIR): T {
   const media = missingMediaSizes(message, dir);
   return media ? { ...message, media } : message;

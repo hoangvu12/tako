@@ -77,6 +77,18 @@ function sameScroll(from: Element, to: Element) {
 }
 
 const MARK_DRAWING = "[data-tako-mark] > svg";
+const LIST = "[data-scroll-fade-frame]";
+const LIST_FLYERS = "[data-morph-list-flyers]";
+
+interface BarHeights { top: number; bottom: number }
+
+const barsAround = (list: DOMRect, sidebar: DOMRect): BarHeights => ({ top: list.top - sidebar.top, bottom: sidebar.bottom - list.bottom });
+const clipOutBars = ({ top, bottom }: BarHeights) => `inset(${top}px 0 ${bottom}px 0)`;
+
+function barsClippedNow(listFlyers: Element): BarHeights | null {
+  const [, top, bottom] = /^inset\(([\d.]+)px \S+ ([\d.]+)px\)$/.exec(getComputedStyle(listFlyers).clipPath) ?? [];
+  return top && bottom ? { top: Number(top), bottom: Number(bottom) } : null;
+}
 
 function mirrorMarks(mirror: MutationObserver, twins: Map<Node, Element>, from: Element, to: Element) {
   const copies = to.querySelectorAll(MARK_DRAWING);
@@ -90,9 +102,9 @@ function mirrorMarks(mirror: MutationObserver, twins: Map<Node, Element>, from: 
 
 let fading: { leaving: HTMLElement | null; arriving: Arriving } | null = null;
 
-function frameNow(frame: HTMLElement, arriving: Arriving | undefined, reached: number): HTMLElement {
+function frameNow(frame: HTMLElement, arriving: Arriving | undefined): HTMLElement {
   const held = [
-    ...(arriving?.fadeInWhole ?? []).map((node) => ({ node, name: "opacity" as const, now: String(reached) })),
+    ...(arriving?.fadeInWhole ?? []).map((node) => ({ node, name: "opacity" as const, now: getComputedStyle(node).opacity })),
     ...(arriving?.fadeInFillOnly ?? []).map((node) => ({ node, name: "backgroundColor" as const, now: getComputedStyle(node).backgroundColor })),
   ].map((one) => ({ ...one, own: one.node.style[one.name] }));
   for (const { node, name, now } of held) node.style[name] = now;
@@ -109,13 +121,18 @@ function sidebarPart(el: HTMLElement): GlidePart {
   const frame = frameOf();
   const box = el.getBoundingClientRect();
   const edgeBefore = edge();
-  const before = new Map([...morphKeys(el)].map(([key, node]) => [key, node.getBoundingClientRect()]));
-  for (const flyer of el.querySelectorAll<HTMLElement>("[data-morph-fly]")) before.set(flyer.dataset.morphFly!, flyer.getBoundingClientRect());
+  const listBox = () => el.querySelector(LIST)?.getBoundingClientRect();
+  const listBefore = listBox();
+  const listFlyersBefore = el.querySelector(LIST_FLYERS);
+  const barsBefore = (listFlyersBefore && barsClippedNow(listFlyersBefore)) ?? (listBefore && barsAround(listBefore, box));
+  const before = new Map<string, { box: DOMRect; inList: boolean }>();
+  for (const [key, node] of morphKeys(el)) before.set(key, { box: node.getBoundingClientRect(), inList: Boolean(node.closest(LIST)) });
+  for (const flyer of el.querySelectorAll<HTMLElement>("[data-morph-fly]")) before.set(flyer.dataset.morphFly!, { box: flyer.getBoundingClientRect(), inList: Boolean(flyer.closest(LIST_FLYERS)) });
   const interrupted = fading;
   const arrivingNow = interrupted?.arriving.fadeInWhole.find((node) => node.isConnected);
   const arrived = arrivingNow ? opacityOf(arrivingNow) : 1;
   const left = interrupted?.leaving?.isConnected ? opacityOf(interrupted.leaving) : 0;
-  const shown = frame && frameNow(frame, interrupted?.arriving, arrived);
+  const shown = frame && frameNow(frame, interrupted?.arriving);
 
   return {
     beforeCommit(glide) {
@@ -152,6 +169,14 @@ function sidebarPart(el: HTMLElement): GlidePart {
 
       const unclippedAvatarLayer = morphLayer({ zIndex: "31", left: "0", width: "0", height: "0", overflow: "visible" });
       glide.layer(el, unclippedAvatarLayer);
+      const listAfter = listBox();
+      const listFlyers = barsBefore && listAfter ? morphLayer({ zIndex: "31", left: "0", width: `${Math.max(box.width, after.width)}px`, height: `${after.height}px` }) : null;
+      if (listFlyers && barsBefore && listAfter) {
+        const bars = barsAround(listAfter, after);
+        listFlyers.setAttribute("data-morph-list-flyers", "");
+        glide.layer(el, listFlyers);
+        glide.play(listFlyers, [{ clipPath: clipOutBars({ top: barsBefore.top, bottom: Math.max(barsBefore.bottom, bars.bottom) }) }, { clipPath: clipOutBars(bars) }], { fill: "forwards" });
+      }
       const twins = new Map<Node, Element>();
       const mirror = new MutationObserver((changes) => {
         for (const { target } of changes) {
@@ -161,7 +186,8 @@ function sidebarPart(el: HTMLElement): GlidePart {
       });
       glide.onEnd(() => mirror.disconnect());
       for (const [key, node] of moved) {
-        const from = before.get(key);
+        const was = before.get(key);
+        const from = was?.box;
         const to = node.getBoundingClientRect();
         if (!from || !to.width || !from.width) continue;
         const dx = from.left - to.left, dy = from.top - to.top, scale = from.width / to.width;
@@ -170,7 +196,7 @@ function sidebarPart(el: HTMLElement): GlidePart {
         flyer.removeAttribute("data-morph");
         flyer.dataset.morphFly = key;
         Object.assign(flyer.style, { position: "absolute", margin: "0", left: `${to.left - after.left}px`, top: `${to.top - after.top}px`, width: `${to.width}px`, height: `${to.height}px` });
-        unclippedAvatarLayer.append(flyer);
+        (listFlyers && was?.inList && node.closest(LIST) ? listFlyers : unclippedAvatarLayer).append(flyer);
         mirrorMarks(mirror, twins, node, flyer);
         node.style.visibility = "hidden";
         glide.onEnd(() => { node.style.visibility = ""; });
@@ -179,7 +205,7 @@ function sidebarPart(el: HTMLElement): GlidePart {
 
       const from = turned ? left : arrived;
       const comeIn = { duration: GLIDE_MS * 0.7, delay: GLIDE_MS * 0.15, easing: EASE_OUT, fill: "backwards" } as const;
-      for (const node of arriving.fadeInWhole) glide.play(node, [{ opacity: from }, { opacity: 1 }], comeIn);
+      for (const node of arriving.fadeInWhole) glide.play(node, [{ opacity: from && from * opacityOf(node), offset: 0 }], comeIn);
       for (const node of arriving.fadeInFillOnly) glide.play(node, [{ backgroundColor: fillAt(node, from) }, { backgroundColor: fillAt(node, 1) }], comeIn);
       const now = { leaving, arriving };
       fading = now;

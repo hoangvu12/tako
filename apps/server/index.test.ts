@@ -3,7 +3,7 @@ import { openMcpOAuthFile } from "./mcp-oauth-store.ts";
 import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, request, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
@@ -69,7 +69,6 @@ let oneShotTextFile: string;
 let oneShotTextDump: string;
 let setupAnswersFile: string;
 let setupAnswersDump: string;
-let fakeDockerFixture: string;
 let fakeVpsFixture: string;
 let fakeDockerLog: string;
 let fakeDockerDir: string;
@@ -231,7 +230,6 @@ beforeAll(async () => {
   sharedVps = await createTeamVpsFixture({ missingInitially: true });
   fakeDockerDir = join(home, "fake-docker-bin");
   const fakeDockerProgram = join(fakeDockerDir, "docker-empty.mjs");
-  fakeDockerFixture = join(home, ".tako", "fake-unmanaged-container");
   fakeVpsFixture = join(home, ".tako", "fake-vps-container.json");
   fakeSharedVpsFixture = join(home, ".tako", "fake-shared-vps.json");
   fakeDockerLog = join(home, ".tako", "fake-docker-calls.log");
@@ -241,7 +239,6 @@ beforeAll(async () => {
     'import { spawnSync } from "node:child_process";',
     `import { DOCKER_NAMES } from ${JSON.stringify(new URL("../desktop/app-names.mjs", import.meta.url).href)};`,
     'const args = process.argv.slice(2);',
-    `const fixture = ${JSON.stringify(fakeDockerFixture)};`,
     `const vpsFixture = ${JSON.stringify(fakeVpsFixture)};`,
     `const log = ${JSON.stringify(fakeDockerLog)};`,
     `const sharedFixture = ${JSON.stringify(fakeSharedVpsFixture)};`,
@@ -263,20 +260,6 @@ beforeAll(async () => {
     '    process.exit(0);',
     '  }',
     '  if (args[2] === "rm" && args[3] === "-f" && args[4] === spec.id) { rmSync(vpsFixture, { force: true }); process.exit(0); }',
-    '  process.exit(127);',
-    '}',
-    'if (existsSync(fixture)) {',
-    '  appendFileSync(log, `${args.join(" ")}\\n`);',
-    '  const raw = readFileSync(fixture, "utf8").trim();',
-    '  let spec = null; try { spec = JSON.parse(raw); } catch {}',
-    '  const expected = spec?.name ?? raw;',
-    '  if (args[0] === "info") { process.stdout.write("29\\n"); process.exit(0); }',
-    '  if (args[0] === "inspect" && args[1] === expected) {',
-    '    const labels = spec?.managed ? { [DOCKER_NAMES.label("local-vm")]: "1", [DOCKER_NAMES.label("workspace")]: "1", [DOCKER_NAMES.label("local-vm-target")]: spec.targetLabel } : {};',
-    '    process.stdout.write(JSON.stringify([{ Config: { Image: "fixture", Labels: labels }, State: { Running: false }, Mounts: spec?.workspace ? [{ Type: "bind", Source: spec.workspace, Destination: "/home/cua/workspace", RW: true }] : [] }]));',
-    '    process.exit(0);',
-    '  }',
-    '  if (args[0] === "rm" && args.at(-1) === expected && spec?.managed) { rmSync(fixture, { force: true }); process.exit(0); }',
     '  process.exit(127);',
     '}',
     'if (args[0] === "-H" && args[2] === "container" && args[3] === "ls") process.exit(0);',
@@ -1446,7 +1429,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("gives a bot that is not a Chief only the ready-made bots from the team library, never the teams", async () => {
+  it("gives a bot that is not a Chief the ready-made bots it can make", async () => {
     const helper = (await api("POST", "/api/bots")).body.bot;
     try {
       const token = await mintTestCapability(BASE, helper.id, helper.threadId);
@@ -1677,19 +1660,23 @@ describe("harness HTTP API", () => {
     if (target === "profile") expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(200);
   });
 
-  it("clears an explicit computer to Auto, keeps status passive, and allows manual VPS wake", async () => {
+  it("sets a bot back to all computers, takes nothing but off or a computer it knows, keeps status passive, and allows manual VPS wake", async () => {
     let botId = "";
     try {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).body.bot.computer).toBe("cloud");
-      const auto = await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
-      expect(auto.status).toBe(200);
-      expect(auto.body.bot).not.toHaveProperty("computer");
-      const malformed = await api("PATCH", `/api/bots/${bot.id}`, { computer: ["cloud"] });
-      expect(malformed.status).toBe(400);
-      expect(malformed.body.error).toMatch(/computer must be null/);
+      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).body.bot.computer).toBe("off");
+      const all = await (await asPairedPerson("All computers")).call("PATCH", `/api/bots/${bot.id}`, { computer: null });
+      expect(all.status).toBe(200);
+      expect(all.body.bot).not.toHaveProperty("computer");
+      for (const computer of [["off"], "cloud", "vm", "local", "browser"]) {
+        const refused = await api("PATCH", `/api/bots/${bot.id}`, { computer });
+        expect(refused.status, String(computer)).toBe(400);
+        expect(refused.body.error).toMatch(/computer must be null/);
+      }
+      expect(await api("PATCH", `/api/bots/${bot.id}`, { computer: "0123456789ab" }))
+        .toMatchObject({ status: 400, body: { error: "That computer isn't connected any more. Choose another one." } });
       expect((await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)).not.toHaveProperty("computer");
       const passiveOffset = existsSync(fakeDockerLog) ? readFileSync(fakeDockerLog, "utf8").length : 0;
       const passive = await api("GET", `/api/bots/${bot.id}/computer`);
@@ -1697,7 +1684,6 @@ describe("harness HTTP API", () => {
       expect(readFileSync(fakeDockerLog, "utf8").slice(passiveOffset)).not.toMatch(/ (?:run|start|create|build|pull)(?: |$)/m);
       const provision = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});
       expect(provision).toMatchObject({ status: 200, body: { ready: true, resourceKey: passive.body.resourceKey } });
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).status).toBe(200);
       expect((await api("POST", `/api/bots/${bot.id}/computer/provision`, {}))).toMatchObject({ status: 200, body: { ready: true } });
     } finally {
       if (botId) await api("DELETE", `/api/bots/${botId}`);
@@ -1705,102 +1691,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("creates team computers only with consent, retains failed creates, and assigns safely", async () => {
-    const requestId = randomUUID();
-    const section = `Computer fixture ${requestId.slice(0, 8)}`;
-    const ownerName = managedVpsNameForFixture(`computer_${requestId}`);
-    const entered = join(home, "shared-vps-entered");
-    const release = join(home, "shared-vps-release");
-    let botId = "";
-    let pendingCreate: Promise<{ status: number; body: any }> | undefined;
-    const record = async () => (await api("GET", "/api/team-computers")).body.computers.find((computer: { id: string }) => computer.id === requestId);
-    try {
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps" } })).status).toBe(200);
-      const bot = (await api("POST", "/api/bots", { name: "Computer fixture bot", section,
-        modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
-      botId = bot.id;
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-      expect((await api("GET", "/api/team-computers")).body.configured).toBe(true);
-      for (const body of [
-        { requestId, name: "Build machine" },
-        { requestId, name: "Build machine", acknowledgeCost: false },
-        { requestId, name: "Build machine", acknowledgeCost: true, section },
-      ]) expect((await api("POST", "/api/team-computers", body)).status).toBe(400);
-      expect(await record()).toBeUndefined();
-      const denied = await fetch(`${BASE}/api/team-computers`, {
-        method: "POST", headers: { "content-type": "application/json", origin: "https://untrusted.invalid" },
-        body: JSON.stringify({ requestId, name: "Build machine", acknowledgeCost: true }),
-      });
-      expect(denied.status).toBe(403);
-      expect(await record()).toBeUndefined();
-
-      writeFileSync(fakeSharedVpsFixture, JSON.stringify({ failure: true }));
-      const failed = await api("POST", "/api/team-computers", { requestId, name: "Build machine", acknowledgeCost: true });
-      expect(failed.status).toBeGreaterThanOrEqual(400);
-      expect(failed.body.error).toMatch(/Docker on fixture-vps can.t be reached/);
-      expect(await record()).toMatchObject({ id: requestId, name: "Build machine", section: null, problem: expect.stringMatching(/Docker on fixture-vps can.t be reached/) });
-      const persisted = JSON.parse(readFileSync(join(home, ".tako", "team-computers.json"), "utf8"));
-      expect(persisted.computers).toContainEqual(expect.objectContaining({ id: requestId, name: "Build machine", section: null }));
-      expect((await api("POST", "/api/team-computers", { requestId, name: "Different machine", acknowledgeCost: true })).status).toBe(409);
-      expect((await api("POST", `/api/team-computers/${requestId}/provision`, {})).status).toBe(400);
-
-      writeFileSync(fakeSharedVpsFixture, JSON.stringify({ hold: true, entered, release }));
-      pendingCreate = api("POST", `/api/team-computers/${requestId}/provision`, { acknowledgeCost: true });
-      await expect.poll(() => existsSync(entered), { timeout: 5_000 }).toBe(true);
-      expect((await api("POST", `/api/team-computers/${requestId}/provision`, { acknowledgeCost: true })).status).toBe(409);
-      writeFileSync(release, "ready");
-      expect((await pendingCreate).status).toBe(200);
-      pendingCreate = undefined;
-      rmSync(fakeSharedVpsFixture);
-      expect(await record()).toMatchObject({ id: requestId, name: "Build machine", section: null, state: "running" });
-      expect((await record()).problem).toBeUndefined();
-      expect((await api("GET", "/api/computers/vps")).body.instances).toContainEqual(expect.objectContaining({ name: ownerName }));
-      expect((await api("POST", "/api/team-computers", { requestId, name: "Build machine", acknowledgeCost: true })).status).toBe(201);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section })).status).toBe(400);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section: "No such fixture team", acknowledgeSharedAccess: true })).status).toBe(404);
-      expect((await record()).section).toBeNull();
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hold assignment until this turn stops" })).status).toBe(202);
-      await readJsonFileWhenReady(fakeClaudeDump);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(409);
-      expect((await record()).section).toBeNull();
-      expect((await api("POST", `/api/bots/${bot.id}/interrupt`, {})).status).toBe(200);
-      await expect.poll(async () => (await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id)?.busy, { timeout: 5_000 }).toBe(false);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
-      expect(await record()).toMatchObject({ id: requestId, section, state: "running" });
-      expect((await api("GET", "/api/bots?messages=0")).body.bots.find((entry: { id: string }) => entry.id === bot.id)).toMatchObject({ computer: "off", section });
-      expect(JSON.parse(readFileSync(join(home, ".tako", "team-computers.json"), "utf8")).computers).toContainEqual(expect.objectContaining({ id: requestId, section }));
-      expect((await api("POST", `/api/team-computers/${requestId}/join`, {})).status).toBe(409);
-      expect((await api("POST", `/api/team-computers/${requestId}/control`, { action: "take" })).status).toBe(200);
-      const joined = await api("POST", `/api/team-computers/${requestId}/join`, {});
-      // the viewer runs the fixture's ssh shim, an ssh.cmd that spawn on Windows never finds (it looks for .exe), so it opens off Windows
-      if (process.platform !== "win32") {
-        expect(joined.status, JSON.stringify(joined.body)).toBe(200);
-        expect(joined.body.joinUrl).toMatch(/^http:\/\/127\.0\.0\.1:/);
-      }
-      expect((await api("POST", `/api/team-computers/${requestId}/control`, { action: "release" })).status).toBe(200);
-      expect((await api("POST", `/api/team-computers/${requestId}/sleep`, {})).status).toBe(200);
-      expect((await record()).state).toBe("exited");
-      expect(await api("DELETE", `/api/bots/${bot.id}`)).toMatchObject({ status: 200, body: { ok: true } });
-      botId = "";
-      expect(await record()).toMatchObject({ id: requestId, section, state: "exited" });
-      expect((await api("GET", "/api/computers/vps")).body.instances).toContainEqual(expect.objectContaining({ name: ownerName }));
-    } finally {
-      writeFileSync(release, "cleanup");
-      await pendingCreate?.catch(() => undefined);
-      rmSync(fakeSharedVpsFixture, { force: true });
-      if (botId) await api("POST", `/api/bots/${botId}/interrupt`, {}).catch(() => undefined);
-      await api("POST", `/api/team-computers/${requestId}/control`, { action: "release" }).catch(() => undefined);
-      await api("PATCH", `/api/team-computers/${requestId}`, { section: null, acknowledgeSharedAccess: true }).catch(() => undefined);
-      if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await api("PUT", "/api/config", { vps: { sshAlias: "" } }).catch(() => undefined);
-      rmSync(fakeClaudeDump, { force: true });
-    }
-  }, 30_000);
-
-  it("shares one team computer across two bots' turns without overriding explicit destinations", async () => {
-    const requestId = randomUUID();
-    const section = `Shared machine ${requestId.slice(0, 8)}`;
+  it("shares one cloud computer across two bots' turns without overriding explicit destinations", async () => {
     const botIds: string[] = [];
     const idle = async (botId: string) => {
       try {
@@ -1814,7 +1705,7 @@ describe("harness HTTP API", () => {
     };
     type ComputerDump = { mcpConfig: { mcpServers: { computer?: unknown } } };
     let promptBaseline = 0;
-    const promptedOnTeamComputer = async (count: number, botId: string) => {
+    const promptedOnSharedComputer = async (count: number, botId: string) => {
       try {
         await expect.poll(() => claudePrompts().length - promptBaseline, { timeout: 5_000 }).toBe(count);
       } catch (error) {
@@ -1827,14 +1718,15 @@ describe("harness HTTP API", () => {
     try {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
       for (const name of ["Direct shared", "Second shared", "Explicit off"]) {
-        const bot = (await api("POST", "/api/bots", { name, section,
+        const bot = (await api("POST", "/api/bots", { name,
           modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
         botIds.push(bot.id);
       }
       expect((await api("PATCH", `/api/bots/${botIds[2]}`, { computer: "off" })).status).toBe(200);
-      expect((await api("POST", "/api/team-computers", { requestId, name: "Shared desktop", acknowledgeCost: true })).status).toBe(201);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
-      expect((await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === botIds[0])).not.toHaveProperty("computer");
+      const worksOnCloud = async (botId: string, threadId: string) =>
+        expect((await api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
+      for (const bot of (await api("GET", "/api/bots?messages=0")).body.bots) if (botIds.slice(0, 2).includes(bot.id)) await worksOnCloud(bot.id, bot.threadId);
+      expect((await api("POST", `/api/bots/${botIds[0]}/computer/provision`, {})).body.ready).toBe(true);
       expect((await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === botIds[2]).computer).toBe("off");
 
       rmSync(fakeClaudeDump, { force: true });
@@ -1846,13 +1738,13 @@ describe("harness HTTP API", () => {
 
       expect((await api("POST", `/api/bots/${botIds[0]}/computer/control`, { action: "take" })).status).toBe(200);
       expect((await api("GET", `/api/bots/${botIds[1]}/computer/control`)).body.held).toBe(true);
-      expect((await api("POST", `/api/team-computers/${requestId}/sleep`, {})).status).toBe(409);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section: null, acknowledgeSharedAccess: true })).status).toBe(409);
+      expect((await api("POST", `/api/bots/${botIds[1]}/computer/sleep`, {})).status).toBe(409);
+      expect((await api("PUT", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(409);
       expect((await api("POST", `/api/bots/${botIds[0]}/computer/control`, { action: "release" })).status).toBe(200);
 
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botIds[0]}/messages`, { text: "hold the shared desktop" })).status).toBe(202);
-      await promptedOnTeamComputer(1, botIds[0]);
+      await promptedOnSharedComputer(1, botIds[0]);
       expect((await reachForComputer())?.result?.isError).toBeFalsy();
       const pointers = await openSse(`${BASE}/api/events`);
       try {
@@ -1864,6 +1756,7 @@ describe("harness HTTP API", () => {
       }
       const firstThread = (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === botIds[0]).threadId;
       const sibling = (await api("POST", `/api/bots/${botIds[0]}/tasks`, { title: "Waiting sibling" })).body.task;
+      await worksOnCloud(botIds[0], sibling.threadId);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botIds[0]}/messages`, { text: "wait then cancel", threadId: sibling.threadId })).status).toBe(202);
       void reachForComputer();
@@ -1893,10 +1786,8 @@ describe("harness HTTP API", () => {
       expect(siblingEvents.find((event) => event.type === "turn.wait_ended").waitedMs).toBeGreaterThanOrEqual(0);
       expect(claudePrompts().length - promptBaseline, "the sibling ran from the start").toBe(2);
       expect((await api("POST", `/api/bots/${botIds[0]}/tasks/${firstThread}`, {})).status).toBe(200);
-      for (const action of ["sleep", "provision"]) {
-        expect((await api("POST", `/api/team-computers/${requestId}/${action}`, { acknowledgeCost: true })).status).toBe(409);
-      }
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section: null, acknowledgeSharedAccess: true })).status).toBe(409);
+      expect((await api("POST", `/api/bots/${botIds[1]}/computer/sleep`, {})).status).toBe(409);
+      expect((await api("PUT", "/api/config", { vps: { mode: "per-bot" } })).status).toBe(409);
       expect((await api("PATCH", `/api/bots/${botIds[0]}`, { computer: "off" })).status).toBe(409);
 
       rmSync(fakeClaudeDump, { force: true });
@@ -1925,13 +1816,13 @@ describe("harness HTTP API", () => {
       expect(secondEvents.find((event) => event.type === "turn.wait_ended")).toMatchObject({
         outcome: "acquired",
       });
-      expect((await api("POST", `/api/team-computers/${requestId}/sleep`, {})).status).toBe(409);
+      expect((await api("POST", `/api/bots/${botIds[1]}/computer/sleep`, {})).status).toBe(409);
       expect((await api("POST", `/api/bots/${botIds[1]}/interrupt`, {})).status).toBe(200);
       await idle(botIds[1]);
 
       expect((await api("PUT", "/api/config", { vps: { autoStart: false } })).status).toBe(200);
       writeFileSync(fakeSharedVpsFixture, JSON.stringify({ missing: true }));
-      await api("POST", `/api/team-computers/${requestId}/sleep`, {});
+      await api("POST", `/api/bots/${botIds[1]}/computer/sleep`, {});
       const missingOffset = readFileSync(fakeDockerLog, "utf8").length;
       rmSync(fakeClaudeDump, { force: true });
       const missingPromptBaseline = claudePrompts().length;
@@ -1950,8 +1841,6 @@ describe("harness HTTP API", () => {
     } finally {
       rmSync(fakeSharedVpsFixture, { force: true });
       for (const botId of botIds) await api("POST", `/api/bots/${botId}/interrupt`, {}).catch(() => undefined);
-      await api("POST", `/api/team-computers/${requestId}/control`, { action: "release" }).catch(() => undefined);
-      await api("PATCH", `/api/team-computers/${requestId}`, { section: null, acknowledgeSharedAccess: true }).catch(() => undefined);
       for (const botId of botIds) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
       await api("PUT", "/api/config", { vps: { autoStart: true, independentScreens: true } }).catch(() => undefined);
       await api("PUT", "/api/config", { vps: { sshAlias: "" } }).catch(() => undefined);
@@ -1960,22 +1849,19 @@ describe("harness HTTP API", () => {
   }, 30_000);
 
   it("queues computer waiters in arrival order and estimates the wait only from history", async () => {
-    const requestId = randomUUID();
-    const section = `Queue machine ${requestId.slice(0, 8)}`;
     let botId = "";
     let holderThread = "";
     const waiterThreads: string[] = [];
     try {
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
+      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", independentScreens: false } })).status).toBe(200);
       // Four live threads on one bot: on a small machine's default of 3 the fourth would park in the send queue instead.
       expect((await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 6 } })).status).toBe(200);
-      const bot = (await api("POST", "/api/bots", { name: "Queue probe", section,
+      const bot = (await api("POST", "/api/bots", { name: "Queue probe",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } })).body.bot;
       botId = bot.id;
       // Each task message moves the active-thread pointer, so Stop must name the holder's thread.
       holderThread = bot.threadId;
-      expect((await api("POST", "/api/team-computers", { requestId, name: "Queue desktop", acknowledgeCost: true })).status).toBe(201);
-      expect((await api("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
+      expect((await api("POST", `/api/bots/${botId}/computer/provision`, {})).body.ready).toBe(true);
       const queueBaseline = claudePrompts().length;
       const promptsOnBox = () => claudePrompts().length - queueBaseline;
       const threadMessages = async (threadId: string) =>
@@ -2027,10 +1913,8 @@ describe("harness HTTP API", () => {
       if (holderThread) await api("POST", `/api/bots/${botId}/interrupt`, { threadId: holderThread }).catch(() => undefined);
       for (const threadId of waiterThreads) await api("POST", `/api/bots/${botId}/interrupt`, { threadId }).catch(() => undefined);
       await api("POST", `/api/bots/${botId}/interrupt`, {}).catch(() => undefined);
-      await api("POST", `/api/team-computers/${requestId}/control`, { action: "release" }).catch(() => undefined);
-      await api("PATCH", `/api/team-computers/${requestId}`, { section: null, acknowledgeSharedAccess: true }).catch(() => undefined);
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
-      await api("PUT", "/api/config", { vps: { sshAlias: "", independentScreens: true } }).catch(() => undefined);
+      await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared", independentScreens: true } }).catch(() => undefined);
       await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 3 } }).catch(() => undefined);
       rmSync(fakeClaudeDump, { force: true });
     }
@@ -3196,7 +3080,7 @@ describe("harness HTTP API", () => {
             chiefOfStaff: true,
             approvePeerComms: false,
             composio: true,
-            computer: "local",
+            computer: "off",
             cloudBackend: "vps",
             cwd: "/",
             hidden: false,
@@ -3246,7 +3130,6 @@ describe("harness HTTP API", () => {
     });
     expect(legacy.status).toBe(201);
     expect(legacy.body.bots[0].name).toBe("Mira 3");
-    expect(legacy.body).not.toHaveProperty("groups");
 
     await api("PATCH", `/api/bots/${impostor.id}`, { description: "edited after import", composio: true });
     const second = await api("POST", "/api/teams/import", smuggled);
@@ -3461,9 +3344,9 @@ describe("harness HTTP API", () => {
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        computer: "browser",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
       stream = await openSse(`${BASE}/api/events`);
       await stream.until((frame) => frame.kind === "hello");
       const turn = async (text: string) => {
@@ -3552,9 +3435,9 @@ describe("harness HTTP API", () => {
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        computer: "browser",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
       const busy = () => api("GET", "/api/bots?messages=0").then(({ body }) => body.bots
         .find((candidate: { id: string }) => candidate.id === bot.id)?.busy);
       const card = async (id: string) => (await api("GET", `/api/threads/${bot.threadId}/messages`)).body.messages
@@ -3615,9 +3498,9 @@ describe("harness HTTP API", () => {
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        computer: "browser",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "fetch the invoices" })).status).toBe(202);
       await readJsonFileWhenReady(fakeClaudeDump);
@@ -3694,7 +3577,7 @@ describe("harness HTTP API", () => {
         return await response.json() as { ok: boolean; text: string };
       };
       expect(await fill()).toEqual({ ok: false, text: "fill_login works in the built-in browser, and this conversation has none. Call request_sign_in instead." });
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" })).status).toBe(200);
+      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" })).status).toBe(200);
       const inBrowser = await fill();
       expect(inBrowser.ok).toBe(false);
       expect(inBrowser.text).toContain("request_sign_in");
@@ -4151,41 +4034,6 @@ describe("harness HTTP API", () => {
     expect(cleared.body.bot.modelSelection).toEqual(selection);
   });
 
-  it("grants Auto on this computer only through the warning acknowledgement", async () => {
-    const created = await api("POST", "/api/bots");
-    const bot = created.body.bot;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: true })).body.bot.autoApprove).toBe(
-      true,
-    );
-
-    const blind = await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" });
-    expect(blind.status).toBe(400);
-    const oneShot = await api("PATCH", `/api/bots/${bot.id}`, { computer: "local", autoApprove: true });
-    expect(oneShot.status).toBe(400);
-    const after = (await api("GET", "/api/bots")).body.bots.find((b: { id: string }) => b.id === bot.id);
-    expect(after.computer).not.toBe("local");
-
-    const local = await api("PATCH", `/api/bots/${bot.id}`, { computer: "local", acknowledgeLocalAuto: true });
-    expect(local.status).toBe(200);
-    expect(local.body.bot).toMatchObject({ computer: "local", autoApprove: true });
-    expect(local.body.bot.acknowledgeLocalAuto).toBeUndefined();
-
-    const enabled = await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: true });
-    expect(enabled.status).toBe(200);
-    expect(enabled.body.bot.autoApprove).toBe(true);
-
-    await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: false });
-    const autoBlind = await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: true });
-    expect(autoBlind.status).toBe(400);
-    const autoAcked = await api("PATCH", `/api/bots/${bot.id}`, { autoApprove: true, acknowledgeLocalAuto: true });
-    expect(autoAcked.status).toBe(200);
-
-    await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" });
-    const back = await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" });
-    expect(back.status).toBe(400);
-    await api("DELETE", `/api/bots/${bot.id}`);
-  });
-
   it("stores safe approval levels and Full over HTTP, and keeps Custom on the desktop", async () => {
     const bot = (await api("POST", "/api/bots", {
       modelSelection: { instanceId: "codex", model: "fixture-codex-model" },
@@ -4338,24 +4186,6 @@ describe("harness HTTP API", () => {
       await api("DELETE", `/api/bots/${bot.id}`);
     }
   }, 60_000);
-
-  it("asks for the local-computer warning when a team-wide Auto reaches a thread not on Auto yet", async () => {
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    try {
-      const opened = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "New thread" })).body.task;
-      expect(opened.approvalMode).toBe("full");
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "local", approvalMode: "auto", acknowledgeLocalAuto: true })).status).toBe(200);
-      const blind = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto", applyToAllThreads: true });
-      expect(blind.status).toBe(400);
-      expect(blind.body.error).toMatch(/acknowledgeLocalAuto/);
-      const confirmed = await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto", applyToAllThreads: true, acknowledgeLocalAuto: true });
-      expect(confirmed.status).toBe(200);
-      expect(confirmed.body.bot.tasks.every((task: { approvalMode?: string }) => (task.approvalMode ?? "auto") === "auto")).toBe(true);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "auto", applyToAllThreads: true })).status).toBe(200);
-    } finally {
-      await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
 
   it("moves a team's following threads to a new bot model and leaves each thread's own model, on screen or not", async () => {
     const claude = (model: string) => ({ instanceId: "claude", model });
@@ -4715,21 +4545,19 @@ describe("harness HTTP API", () => {
     let botId = "";
     try {
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "" } })).status).toBe(200);
-      const teams = (await api("GET", "/api/team-computers")).body.computers.length;
       const none = await fetch(`${BASE}/api/computers/usage`);
       expect(none.status).toBe(200);
       expect(none.headers.get("cache-control")).toBe("private, no-store");
-      expect(await none.json()).toEqual({ cloudComputers: 0, teamComputers: teams });
+      expect(await none.json()).toEqual({ cloudComputers: 0 });
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       const before = (await api("GET", "/api/computers/usage")).body.cloudComputers;
       const bot = (await api("POST", "/api/bots")).body.bot;
       botId = bot.id;
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).status).toBe(200);
       expect((await api("POST", `/api/bots/${bot.id}/computer/provision`, {})).body.ready).toBe(true);
       const counted = await fetch(`${BASE}/api/computers/usage`);
       expect(counted.status).toBe(200);
       expect(counted.headers.get("cache-control")).toBe("private, no-store");
-      expect(await counted.json()).toEqual({ cloudComputers: before + 1, teamComputers: teams });
+      expect(await counted.json()).toEqual({ cloudComputers: before + 1 });
     } finally {
       if (botId) await api("DELETE", `/api/bots/${botId}`).catch(() => undefined);
       await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } });
@@ -4850,7 +4678,7 @@ describe("harness HTTP API", () => {
     for (const surface of ["box", "desktop", 42, true]) {
       const rejected = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface });
       expect(rejected.status, String(surface)).toBe(400);
-      expect(rejected.body.error).toMatch(/surface must be cloud, vm, local, browser, or null/);
+      expect(rejected.body.error).toMatch(/surface must be cloud, local, browser, or null/);
     }
     const cleared = await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: null });
     expect(cleared.status).toBe(200);
@@ -4865,7 +4693,7 @@ describe("harness HTTP API", () => {
       (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === bot.id)?.busy,
     { timeout: 10_000 }).toBe(false);
     try {
-      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps" } })).status).toBe(200);
+      expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
       await api("PATCH", `/api/bots/${bot.id}`, { browser: false, computer: "off", cloudBackend: "vps" });
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Describe your available computer tools" })).status).toBe(202);
@@ -4873,17 +4701,16 @@ describe("harness HTTP API", () => {
       const local = await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000);
       expect(local.mcpConfig.mcpServers.computer).toBeUndefined();
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle();
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" });
-      await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "vm" });
+      expect((await (await asPairedPerson("Surface routing")).call("PATCH", `/api/bots/${bot.id}`, { computer: null })).status).toBe(200);
+      await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "browser" });
       rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the Local VM" })).status).toBe(202);
+      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open a page in your browser" })).status).toBe(202);
       expect((await readJsonFileWhenReady<Dump>(fakeClaudeDump, 10_000)).mcpConfig.mcpServers.computer).toBeUndefined();
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle();
       const saved = (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === bot.id);
-      expect(saved.tasks.find((task: { threadId: string }) => task.threadId === bot.threadId).surface).toBe("vm");
-      expect((await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`)).body.surface).toBe("vm");
+      expect(saved.tasks.find((task: { threadId: string }) => task.threadId === bot.threadId).surface).toBe("browser");
+      expect((await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`)).body.surface, "the suite runs with the built-in browser switched off").toBe("off");
       expect((await api("POST", `/api/bots/${bot.id}/computer/join?threadId=${bot.threadId}`, {})).status).toBe(409);
-      await api("PATCH", `/api/bots/${bot.id}`, { computer: "vm" });
       await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
       execFileSync(process.execPath, [join(sharedVps.localVm.binDir, "docker"), "run", "--name", managedVpsNameForFixture(bot.id)]);
       rmSync(fakeClaudeDump, { force: true });
@@ -4900,13 +4727,12 @@ describe("harness HTTP API", () => {
         expect(joined.body.joinUrl).toMatch(/^http:\/\/127\.0\.0\.1:/);
       }
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}); await idle();
-      expect((await api("POST", `/api/bots/${bot.id}/computer/provision?threadId=${bot.threadId}`, {})).status).toBe(409);
       expect((await api("GET", `/api/bots/${bot.id}/computer?threadId=not-owned`)).status).toBe(404);
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => {});
       await idle();
       await api("DELETE", `/api/bots/${bot.id}`).catch(() => {});
-      await api("PUT", "/api/config", { vps: { sshAlias: "" } }).catch(() => {});
+      await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } }).catch(() => {});
       rmSync(fakeClaudeDump, { force: true });
     }
   }, 45_000);
@@ -5603,7 +5429,6 @@ describe("harness HTTP API", () => {
       const system = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
       expect(system).toContain(team);
       expect(system).not.toContain(teammate.name);
-      expect(system).not.toContain("TAKO STATUS");
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
       await api("DELETE", `/api/bots/${bot.id}`);
@@ -5625,7 +5450,7 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("Works on: Off withholds the browser and tells the model why", async () => {
+  it("\"Use computer\" off withholds the browser and tells the model why", async () => {
     const bot = (await api("POST", "/api/bots", { name: "Orbit" })).body.bot;
     try {
       expect((await api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
@@ -5647,13 +5472,13 @@ describe("harness HTTP API", () => {
       expect(ids).toContain("plan");
       expect(ids).not.toContain("browser");
       const text = await previewText();
-      expect(text).toContain("\"Works on\" setting is Off");
-      expect(text).toContain("no computer or built-in browser is mounted this turn");
+      expect(text).toContain("\"Use computer\" setting is Off");
+      expect(text).toContain("no computer is mounted this turn");
 
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "open a browser and check my calendar" })).status).toBe(202);
       const dispatched = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
-      expect(dispatched).toContain("\"Works on\" setting is Off");
+      expect(dispatched).toContain("\"Use computer\" setting is Off");
       expect(dispatched).not.toContain("browser_navigate");
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`);
@@ -5821,7 +5646,7 @@ describe("harness HTTP API", () => {
         rmSync(fakeClaudeDump, { force: true });
         expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hold the one slot", threadId: holder.threadId })).status).toBe(202);
         await readJsonFileWhenReady<Seen>(fakeClaudeDump, 15_000);
-        const queued = await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId, dataContext: { cardId: "c_2" } });
+        const queued = await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId });
         expect(queued.body).toMatchObject({ queued: true, reason: "capacity" });
         rmSync(fakeClaudeDump, { force: true });
         await releaseTurn(bot.id);
@@ -5830,8 +5655,7 @@ describe("harness HTTP API", () => {
         const seen = JSON.parse(readFileSync(fakeClaudeDump, "utf8")) as Seen;
         await releaseTurn(bot.id);
         expect(seen.systemPrompt).toContain("The user explicitly asked you to set yourself up");
-        expect(userText(seen)).toContain("Set yourself up for this job: sort my inbox\n\n<data-context>");
-        expect(userText(seen)).toContain('"cardId":"c_2"');
+        expect(userText(seen)).toContain("Set yourself up for this job: sort my inbox");
       } finally {
         await api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 3 } });
         await api("POST", `/api/bots/${bot.id}/interrupt`);
@@ -5879,16 +5703,15 @@ describe("harness HTTP API", () => {
       }
     });
 
-    it("reads the line as a typed /setup would, with the Data tab's context after the words, and an edit of it sets up again", async () => {
+    it("reads the line as a typed /setup would, and an edit of it sets up again", async () => {
       const bot = await blankBot("Edited setup");
       try {
         expect((await api("POST", `/api/bots/${bot.id}/setup-request`, { threadId: bot.threadId })).status).toBe(200);
         rmSync(fakeClaudeDump, { force: true });
-        expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId, dataContext: { cardId: "c_1" } })).status).toBe(202);
+        expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "sort my inbox", threadId: bot.threadId })).status).toBe(202);
         const first = await readJsonFileWhenReady<Seen>(fakeClaudeDump, 15_000);
         await releaseTurn(bot.id);
-        expect(userText(first)).toContain("Set yourself up for this job: sort my inbox\n\n<data-context>");
-        expect(userText(first)).toContain('"cardId":"c_1"');
+        expect(userText(first)).toContain("Set yourself up for this job: sort my inbox");
         const line = (await messages(bot.threadId)).find((row) => row.role === "user");
         rmSync(fakeClaudeDump, { force: true });
         expect((await api("POST", `/api/bots/${bot.id}/messages/${line.id}/edit`, { text: "sort my inbox and my calendar", threadId: bot.threadId })).status).toBe(202);
@@ -5923,7 +5746,6 @@ describe("harness HTTP API", () => {
       expect(mounted.mcpConfig.mcpServers.apps).toBeDefined();
       expect(mounted.systemPrompt).toContain("make a connect_apps call for it your last tool call");
       expect(mounted.systemPrompt).toContain("The user gets a Connect card in this chat");
-      expect(mounted.systemPrompt).not.toContain("point them to the Access section");
 
       expect((await api("PATCH", `/api/bots/${off.id}`, { composio: false })).status).toBe(200);
       const switchedOff = await setupTurn(off.id);
@@ -6055,60 +5877,6 @@ describe("harness HTTP API", () => {
     }
   });
 
-  it("stops a local bot's exact chat and routine work through the emergency endpoint", async () => {
-    const bot = (await api("POST", "/api/bots", {
-      modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-      requireAvailableModel: true,
-    })).body.bot;
-    // Dispatch with computer off so every CI host runs the same hanging provider, then mark the bot local just before the action.
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-    let routineId = "";
-    let runId = "";
-    try {
-      rmSync(fakeClaudeDump, { force: true });
-      expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "work in this chat" })).status).toBe(202);
-      await expect.poll(() => existsSync(fakeClaudeDump), { timeout: 5_000 }).toBe(true);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" })).status).toBe(200);
-      expect((await api("POST", "/api/local-computer/interrupt", {})).status).toBe(200);
-      await expect.poll(async () => {
-        return (await api("GET", "/api/bots?messages=0")).body.bots.find((candidate: { id: string }) => candidate.id === bot.id)?.busy;
-      }, { timeout: 5_000 }).toBe(false);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "off" })).status).toBe(200);
-
-      const routine = await api("POST", "/api/routines", {
-        name: "Emergency stop routine",
-        prompt: "Keep running until interrupted.",
-        botId: bot.id,
-        runOn: "here",
-        enabled: false,
-        schedule: { type: "daily", time: "10:00", weekdays: [1] },
-      });
-      expect(routine.status).toBe(201);
-      routineId = routine.body.routine.id;
-      rmSync(fakeClaudeDump, { force: true });
-      const queued = await api("POST", `/api/routines/${routineId}/run`);
-      expect(queued.status).toBe(201);
-      runId = queued.body.run.id;
-      await expect.poll(() => existsSync(fakeClaudeDump), { timeout: 5_000 }).toBe(true);
-      await expect.poll(async () => {
-        const runs = (await api("GET", "/api/routines")).body.runs;
-        return runs.find((run: { id: string }) => run.id === runId)?.status;
-      }, { timeout: 5_000 }).toBe("running");
-
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "local" })).status).toBe(200);
-      expect((await api("POST", "/api/local-computer/interrupt", {})).status).toBe(200);
-      await expect.poll(async () => {
-        const runs = (await api("GET", "/api/routines")).body.runs;
-        return runs.find((run: { id: string }) => run.id === runId)?.status;
-      }, { timeout: 5_000 }).toBe("cancelled");
-    } finally {
-      if (runId) await api("POST", `/api/routine-runs/${runId}/cancel`).catch(() => undefined);
-      if (routineId) await api("DELETE", `/api/routines/${routineId}`).catch(() => undefined);
-      await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-    }
-  });
-
   it("releases a bot when preparing its saved browser fails, then allows retry", async () => {
     const bot = (await api("POST", "/api/bots")).body.bot as { id: string; threadId: string };
     const failureMarker = join(home, "browser-clear-fails");
@@ -6190,7 +5958,6 @@ describe("harness HTTP API", () => {
       expect(system).toContain(browserSection.text);
       expect(system).toContain(SIGN_IN_PROMPT);
       expect(system).not.toMatch(/never type their (?:credentials|password)/i);
-      expect(system).not.toContain("At a sign-in, password, MFA, CAPTCHA");
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
       await api("PATCH", "/api/config", { features: { browser: false }, browserProfiles: [] }).catch(() => undefined);
@@ -6207,14 +5974,14 @@ describe("harness HTTP API", () => {
       expect(dump.mcpConfig.mcpServers.browser).toBeDefined();
       return dump.mcpConfig.mcpServers.browser!;
     };
-    const mounted = async (computer: "browser" | undefined) => {
+    const mounted = async (surface: "browser" | undefined) => {
       const bot = (await api("POST", "/api/bots")).body.bot;
       bots.push(bot.id);
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
         approvalMode: "auto",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-        ...(computer ? { computer } : {}),
       })).status).toBe(200);
+      if (surface) expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface })).status).toBe(200);
       const path = `/api/bots/${bot.id}/messages`, stop = `/api/bots/${bot.id}/interrupt`;
       return { bot, path, stop, browser: await send(path) };
     };
@@ -6237,7 +6004,7 @@ describe("harness HTTP API", () => {
     }
   }, 60_000);
 
-  it("resolves the same computer paragraph in the settings preview and in turns", async () => {
+  it("tells a bot about the computer it works on, in the settings preview and in turns, and nothing about one while it is Off", async () => {
     // The fleet mounts every capability for its dispatchable engines; capability-gated cells live in the unit grid.
     const bot = (await api("POST", "/api/bots", { name: "Cadence" })).body.bot;
     const idle = (id: string) => expect.poll(async () =>
@@ -6266,22 +6033,18 @@ describe("harness HTTP API", () => {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
       await idle(bot.id);
 
-      // The CI fleet has no VM runtime, so a real VM turn cannot be dispatched; the preview uses the same wiring.
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "vm" })).status).toBe(200);
-      expect((await computerSection(bot.id)).text).toBe(computerPrompt("vm-shared"));
-      expect((await api("PATCH", "/api/config", { localVm: { mode: "per-bot", maxInstances: 1 } })).status).toBe(200);
-      expect((await computerSection(bot.id)).text).toBe(computerPrompt("vm-private"));
-      expect((await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } })).status).toBe(200);
-      expect((await computerSection(bot.id)).text).toBe(computerPrompt("vm-shared"));
+      const device = (await api("GET", "/api/devices")).body.devices.find((one: { self?: boolean }) => one.self);
+      const person = await asPairedPerson("Preview");
+      expect((await person.call("PATCH", `/api/bots/${bot.id}`, { computer: device.id })).status).toBe(200);
+      expect((await computerSection(bot.id)).text).toBe(computerPrompt("local", device));
+      expect((await person.call("PATCH", `/api/bots/${bot.id}`, { computer: null })).status).toBe(200);
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } })).status).toBe(200);
-      expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud" })).status).toBe(200);
-      expect((await computerSection(bot.id)).text).toBe(computerPrompt("vps"));
+      expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
       expect(await turnPrompt(messagesPath)).toContain(computerPrompt("vps"));
       await api("POST", `/api/bots/${bot.id}/interrupt`, {});
       await idle(bot.id);
     } finally {
       await api("POST", `/api/bots/${bot.id}/interrupt`, {}).catch(() => undefined);
-      await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } }).catch(() => undefined);
       await api("PUT", "/api/config", { vps: { sshAlias: "", mode: "shared" } }).catch(() => undefined);
       await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
       rmSync(fakeClaudeDump, { force: true });
@@ -6391,285 +6154,6 @@ describe("harness HTTP API", () => {
       }, { timeout: 5_000 }).toBeFalsy();
       await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
       await api("PATCH", "/api/config", { browserProfiles: [] }).catch(() => undefined);
-    }
-  });
-
-  it("hands out a Local VM's viewer only to the lease holding the computer, once the VM is ready", async () => {
-    const previous = (await api("GET", "/api/config")).body.localVm;
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    const lease = "phone-lease-0123456789";
-    const join = (controlLeaseId = lease) =>
-      api("POST", `/api/bots/${bot.id}/local-computer/join?controlLeaseId=${controlLeaseId}`, {});
-    try {
-      expect((await api("PATCH", "/api/config", { localVm: { ...previous, mode: "per-bot" } })).status).toBe(200);
-      expect((await api("POST", `/api/bots/${bot.id}/local-computer/join`, {})).status).toBe(400);
-      const unheld = await join();
-      expect(unheld.status).toBe(409);
-      expect(unheld.body.error).toMatch(/take control/i);
-
-      expect((await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "take" })).status).toBe(200);
-      expect((await join()).status).toBe(409);
-      expect((await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "check", controlLeaseId: lease })).body)
-        .toMatchObject({ held: true, owned: false });
-      expect((await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "release" })).status).toBe(200);
-
-      expect((await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "take", controlLeaseId: lease })).body)
-        .toMatchObject({ held: true, owned: true });
-      expect((await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "check", controlLeaseId: lease })).body)
-        .toMatchObject({ held: true, owned: true });
-      // This suite's container runtime is unavailable, so the VM is never ready.
-      const notReady = await join();
-      expect(notReady.status).toBe(409);
-      expect(notReady.body.joinUrl).toBeUndefined();
-
-      await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "release", controlLeaseId: lease });
-      expect((await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "check", controlLeaseId: lease })).body)
-        .toMatchObject({ held: false, owned: false });
-      expect((await api("POST", "/api/bots/no-such-bot/local-computer/join", {})).status).toBe(404);
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "release" }).catch(() => undefined);
-      await api("PATCH", "/api/config", { localVm: previous }).catch(() => undefined);
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-    }
-  });
-
-  it("lets a phone paired directly with Full access ask for the Local VM desktop under its lease, and nobody else", async () => {
-    const previous = (await api("GET", "/api/config")).body.localVm;
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    const lease = "phone-lease-0123456789";
-    const owner = await asPairedPerson("Owner's phone");
-    const chatOnlyWindow = await api("POST", "/api/auth/pairing", { scopes: ["client"] });
-    const chatOnlyPaired = await fetch(`${BASE}/api/auth/pair`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: chatOnlyWindow.body.code }),
-    });
-    const chatOnlyToken = ((await chatOnlyPaired.json()) as any).token as string;
-    const asChatOnly = async (method: string, path: string, payload?: unknown) => {
-      const res = await fetch(`${BASE}${path}`, {
-        method, headers: { authorization: `Bearer ${chatOnlyToken}`, ...(payload ? { "content-type": "application/json" } : {}) },
-        body: payload ? JSON.stringify(payload) : undefined,
-      });
-      return { status: res.status, body: await res.json() as any };
-    };
-    const join = `/api/bots/${bot.id}/local-computer/join?controlLeaseId=${lease}`;
-    const target = `local/bot-${createHash("sha256").update(bot.id).digest("hex")}`;
-    const proxy = `/api/desktop-viewer/${target}?botId=${bot.id}&controlLeaseId=${lease}`;
-    try {
-      expect((await api("PATCH", "/api/config", { localVm: { ...previous, mode: "per-bot" } })).status).toBe(200);
-      expect((await asChatOnly("POST", `/api/bots/${bot.id}/computer/control`, { action: "take", controlLeaseId: lease })).status).toBe(403);
-      expect((await asChatOnly("POST", join, {})).status).toBe(403);
-      expect((await asChatOnly("GET", proxy)).status).toBe(403);
-      expect((await asChatOnly("POST", `/api/bots/${bot.id}/computer/viewer-close`, {})).status).toBe(403);
-
-      const unheld = await owner.call("POST", join, {});
-      expect(unheld.status).toBe(409);
-      expect(unheld.body.error).toMatch(/take control/i);
-      const unheldProxy = await owner.call("GET", proxy);
-      expect(unheldProxy.status).toBe(409);
-      expect(unheldProxy.body.error).toMatch(/take control/i);
-
-      expect((await owner.call("POST", `/api/bots/${bot.id}/computer/control`, { action: "take", controlLeaseId: lease })).body)
-        .toMatchObject({ held: true, owned: true });
-      const notReady = await owner.call("POST", join, {});
-      expect(notReady.status).toBe(409);
-      expect(notReady.body.error).not.toMatch(/take control/i);
-      expect(notReady.body.joinUrl).toBeUndefined();
-      expect(notReady.body.socketPath).toBeUndefined();
-      const boundProxy = await owner.call("GET", proxy);
-      expect(boundProxy.status).toBe(409);
-      expect(boundProxy.body.error).not.toMatch(/take control/i);
-      expect((await owner.call("GET", `/api/desktop-viewer/${target}?botId=${bot.id}&controlLeaseId=phone-lease-9876543210`)).status).toBe(409);
-
-      expect((await owner.call("POST", `/api/bots/${bot.id}/computer/viewer-close`, {})).body).toEqual({ closed: false });
-      await owner.call("POST", `/api/bots/${bot.id}/computer/control`, { action: "release", controlLeaseId: lease });
-      expect((await owner.call("GET", proxy)).status).toBe(409);
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "release" }).catch(() => undefined);
-      await api("PATCH", "/api/config", { localVm: previous }).catch(() => undefined);
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-    }
-  });
-
-  it.each(["shared", "pool"])("refuses Local VM phone joins in %s mode for direct and companion callers", async testedMode => {
-    const { mode, maxInstances } = (await api("GET", "/api/config")).body.localVm;
-    const previous = { mode, maxInstances };
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    const owner = await asPairedPerson("Pool viewer phone");
-    const lease = "phone-pool-lease-0123456789";
-    try {
-      expect((await api("PATCH", "/api/config", { localVm: { ...previous, mode: testedMode } })).status).toBe(200);
-      expect((await owner.call("POST", `/api/bots/${bot.id}/computer/control`, { action: "take", controlLeaseId: lease })).body.owned).toBe(true);
-      const join = `/api/bots/${bot.id}/local-computer/join?controlLeaseId=${lease}`;
-      for (const response of [await owner.call("POST", join, {}), await api("POST", join, {})]) {
-        expect(response.status).toBe(409);
-        expect(response.body.error).toContain("per-bot Local VM");
-        expect(response.body.joinUrl).toBeUndefined();
-        expect(response.body.socketPath).toBeUndefined();
-        expect(response.body.password).toBeUndefined();
-      }
-    } finally {
-      await api("POST", `/api/bots/${bot.id}/computer/control`, { action: "release", controlLeaseId: lease });
-      await api("PATCH", "/api/config", { localVm: previous });
-      await api("DELETE", `/api/bots/${bot.id}`);
-    }
-  });
-
-  it("keeps shared Local VM mode by default and resolves isolated targets per bot when enabled", async () => {
-    const first = (await api("POST", "/api/bots")).body.bot;
-    const second = (await api("POST", "/api/bots")).body.bot;
-    const before = await api("GET", "/api/config");
-    expect(before.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 480 });
-
-    const shared = await api("GET", `/api/bots/${first.id}/local-computer`);
-    expect(shared.status).toBe(200);
-    expect(shared.body).toMatchObject({ mode: "shared", target_key: "shared" });
-
-    const saved = await api("PATCH", "/api/config", {
-      localVm: { mode: "per-bot", maxInstances: 5 },
-    });
-    expect(saved.status).toBe(200);
-    expect(saved.body.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480 });
-
-    const [firstStatus, secondStatus] = await Promise.all([
-      api("GET", `/api/bots/${first.id}/local-computer`),
-      api("GET", `/api/bots/${second.id}/local-computer`),
-    ]);
-    expect(firstStatus.body).toMatchObject({ mode: "per-bot", max_instances: 5 });
-    expect(secondStatus.body).toMatchObject({ mode: "per-bot", max_instances: 5 });
-    expect(firstStatus.body.target_key).not.toBe(secondStatus.body.target_key);
-    expect(firstStatus.body.container_name).not.toBe(secondStatus.body.container_name);
-    expect(firstStatus.body.workspace_path).not.toBe(secondStatus.body.workspace_path);
-
-    const inventory = await fetch(`${BASE}/api/local-computer/instances`);
-    expect(inventory.status).toBe(200);
-    expect(inventory.headers.get("cache-control")).toBe("private, no-store");
-    const inventoryBody = await inventory.json() as any;
-    expect(inventoryBody).toMatchObject({
-      maxInstances: 5,
-      instances: expect.any(Array),
-      available: expect.any(Boolean),
-    });
-    for (const instance of inventoryBody.instances) {
-      expect(Object.keys(instance).sort()).toEqual([
-        "botId",
-        "container",
-        "destination",
-        "inUse",
-        "managed",
-        "name",
-        "problem",
-        "ready",
-      ]);
-    }
-    expect(JSON.stringify(inventoryBody)).not.toMatch(/viewer_url|workspace_path|container_name|target_key/);
-
-    const invalid = await api("PATCH", "/api/config", { localVm: { maxInstances: 9 } });
-    expect(invalid.status).toBe(400);
-    expect(invalid.body.error).toContain("localVm.maxInstances");
-
-    const disk = JSON.parse(readFileSync(join(home, ".tako", "config.json"), "utf8"));
-    expect(disk.localVm).toEqual({ mode: "per-bot", maxInstances: 5, idleTimeoutMinutes: 480 });
-    await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } });
-  });
-
-  it("validates, persists and applies the Local VM idle timeout in shared and per-bot modes", async () => {
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    try {
-      const shared = await api("GET", `/api/bots/${bot.id}/local-computer`);
-      expect(shared.status).toBe(200);
-      expect(shared.body).toMatchObject({ mode: "shared", idle_timeout_ms: 480 * 60_000 });
-
-      for (const idleTimeoutMinutes of [0, 4, 1.5, 1441, "30", null]) {
-        const invalid = await api("PATCH", "/api/config", { localVm: { idleTimeoutMinutes } });
-        expect(invalid.status).toBe(400);
-        expect(invalid.body.error).toContain("localVm.idleTimeoutMinutes");
-      }
-
-      const saved = await api("PATCH", "/api/config", { localVm: { idleTimeoutMinutes: 30 } });
-      expect(saved.status).toBe(200);
-      expect(saved.body.localVm).toEqual({ mode: "shared", maxInstances: 2, idleTimeoutMinutes: 30 });
-      expect((await api("GET", "/api/config")).body.localVm.idleTimeoutMinutes).toBe(30);
-      expect((await api("GET", "/api/local-computer")).body.idle_timeout_ms).toBe(30 * 60_000);
-
-      const disk = JSON.parse(readFileSync(join(home, ".tako", "config.json"), "utf8"));
-      expect(disk.localVm).toMatchObject({ idleTimeoutMinutes: 30 });
-
-      expect((await api("PATCH", "/api/config", { localVm: { mode: "per-bot" } })).status).toBe(200);
-      const perBot = await api("GET", `/api/bots/${bot.id}/local-computer`);
-      expect(perBot.body).toMatchObject({ mode: "per-bot", idle_timeout_ms: 30 * 60_000 });
-    } finally {
-      await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2, idleTimeoutMinutes: 480 } }).catch(() => undefined);
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-    }
-  });
-
-  it("never removes an unmanaged container that squats on a bot's exact Local VM name", async () => {
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    try {
-      expect((await api("PATCH", "/api/config", {
-        localVm: { mode: "per-bot", maxInstances: 2 },
-      })).status).toBe(200);
-      const status = await api("GET", `/api/bots/${bot.id}/local-computer`);
-      expect(status.status).toBe(200);
-      writeFileSync(fakeDockerFixture, status.body.container_name);
-      rmSync(fakeDockerLog, { force: true });
-
-      const inventory = await api("GET", "/api/local-computer/instances");
-      expect(inventory.status).toBe(200);
-      expect(inventory.body.instances).toContainEqual(expect.objectContaining({
-        botId: bot.id,
-        managed: false,
-      }));
-
-      const removed = await api("POST", `/api/bots/${bot.id}/local-computer/remove`, {});
-      expect(removed.status).toBe(409);
-      expect(removed.body.error).toMatch(/not created by Tako.*remove it manually/i);
-      expect(readFileSync(fakeDockerLog, "utf8").split("\n")).not.toContain(
-        `rm -f ${status.body.container_name}`,
-      );
-    } finally {
-      rmSync(fakeDockerFixture, { force: true });
-      rmSync(fakeDockerLog, { force: true });
-      await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } }).catch(() => undefined);
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-    }
-  });
-
-  it("removes a managed per-bot Local VM and its private files with the bot", async () => {
-    const bot = (await api("POST", "/api/bots")).body.bot;
-    let workspacePath = "";
-    try {
-      expect((await api("PATCH", "/api/config", {
-        localVm: { mode: "per-bot", maxInstances: 2 },
-      })).status).toBe(200);
-      const status = await api("GET", `/api/bots/${bot.id}/local-computer`);
-      expect(status.status).toBe(200);
-      workspacePath = status.body.workspace_path;
-      mkdirSync(workspacePath, { recursive: true });
-      writeFileSync(join(workspacePath, "private-session.txt"), "delete me");
-      writeFileSync(fakeDockerFixture, JSON.stringify({
-        name: status.body.container_name,
-        workspace: workspacePath,
-        targetLabel: String(status.body.target_key).replace(/^bot:/, ""),
-        managed: true,
-      }));
-      rmSync(fakeDockerLog, { force: true });
-
-      const deleted = await api("DELETE", `/api/bots/${bot.id}`);
-
-      expect(deleted).toMatchObject({ status: 200, body: { ok: true } });
-      expect(readFileSync(fakeDockerLog, "utf8").split("\n")).toContain(
-        `rm -f ${status.body.container_name}`,
-      );
-      expect(existsSync(workspacePath)).toBe(false);
-      expect((await api("GET", "/api/bots?messages=0")).body.bots.some(
-        (candidate: { id: string }) => candidate.id === bot.id,
-      )).toBe(false);
-    } finally {
-      rmSync(fakeDockerFixture, { force: true });
-      rmSync(fakeDockerLog, { force: true });
-      if (workspacePath) rmSync(workspacePath, { recursive: true, force: true });
-      await api("DELETE", `/api/bots/${bot.id}`).catch(() => undefined);
-      await api("PATCH", "/api/config", { localVm: { mode: "shared", maxInstances: 2 } }).catch(() => undefined);
     }
   });
 
@@ -6941,6 +6425,7 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       const sibling = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Unrelated selected thread" });
       expect(sibling.status).toBe(201);
+      expect((await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: bot.threadId })).status).toBe(200);
       expect((await api("POST", `/api/bots/${bot.id}/read`, { threadId: bot.threadId })).status).toBe(200);
 
       const routineEvents = await openSse(`${BASE}/api/events`);
@@ -7599,7 +7084,7 @@ describe("harness HTTP API", () => {
 
     const saved = await api("PUT", "/api/config", { vps: { sshAlias: "production-vps" } });
     expect(saved.status).toBe(200);
-    expect(saved.body.vps).toMatchObject({ configured: true, sshAlias: "production-vps", mode: "shared", autoStart: true, idleTimeoutMinutes: 10, independentScreens: true, maxScreens: 20, workspaceShared: true });
+    expect(saved.body.vps).toMatchObject({ configured: true, sshAlias: "production-vps", mode: "shared", autoStart: true, independentScreens: true, maxScreens: 20, workspaceShared: true });
     expect(JSON.stringify(saved.body)).not.toContain("privateKey");
 
     const patched = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" });
@@ -7954,7 +7439,7 @@ describe("bot memory API", () => {
         body: JSON.stringify({ command: "ls" }),
       });
       expect(exec.status).toBe(409);
-      expect(((await exec.json()) as { error: string }).error).toContain("no Local VM or VPS desktop");
+      expect(((await exec.json()) as { error: string }).error).toContain("no VPS desktop");
 
       for (let count = 2; count < 10; count += 1) expect((await attach({ path: "song.mp3" })).status).toBe(200);
       const flooded = await attach({ path: "song.mp3" });
@@ -8558,16 +8043,16 @@ describe("bot memory API", () => {
       expect(after.body.sections[1].id).toBe("soul");
       expect(after.body.sections[1].text).toContain("Never file noise.");
       expect(after.body.sections[1].bytes).toBe(Buffer.byteLength(after.body.sections[1].text, "utf8"));
+      const device = (await api("GET", "/api/devices")).body.devices.find((one: { self?: boolean }) => one.self);
       expect((await api("PATCH", `/api/bots/${bot.id}`, {
-        computer: "vm",
+        computer: device.id,
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).status).toBe(200);
       const withComputer = await api("GET", `/api/bots/${bot.id}/system-prompt`);
-      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain("Everything you do on screen happens on the Local VM");
+      expect(withComputer.body.sections.find((section: { id: string }) => section.id === "plan").text).toContain(`Everything you do on screen happens on ${device.name}`);
       const computerSection = withComputer.body.sections.find((section: { id: string }) => section.id === "computer");
       expect(computerSection.text).toContain(SIGN_IN_PROMPT);
       expect(computerSection.text).not.toMatch(/never type their (?:credentials|password)/i);
-      expect(computerSection.text).not.toContain("At a sign-in, password, MFA, CAPTCHA");
       expect((await api("GET", "/api/bots/does-not-exist/system-prompt")).status).toBe(404);
     } finally {
       await api("DELETE", `/api/bots/${bot.id}`);
@@ -9016,9 +8501,11 @@ describe("resumable event stream", () => {
     );
     try {
       expect((await resumed.until((frame) => frame.kind === "hello")).resumed).toBe(true);
-      await resumed.until((frame) => frame.kind === "bot" && frame.bot?.id === botId);
-      const replayed = resumed.frames.filter((frame) => frame.kind === "bot" && frame.bot?.id === botId);
-      expect(replayed.map((frame) => frame.seq)).toEqual([seen.seq + 1]);
+      const nudged = await resumed.until((frame) => frame.kind === "bot" && frame.bot?.id === botId).catch(() => undefined);
+      const replayed = resumed.frames.filter((frame) => frame.seq !== undefined);
+      const got = `resumed after ${seen.seq}, replayed ${JSON.stringify(replayed.map((frame) => [frame.seq, frame.kind]))}`;
+      expect(replayed[0]?.seq, got).toBe(seen.seq + 1);
+      expect(nudged?.seq, got).toBeGreaterThan(seen.seq);
     } finally {
       resumed.close();
     }

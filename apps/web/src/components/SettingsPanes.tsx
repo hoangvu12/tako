@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { AnimatePresence } from "motion/react";
 import { importFirst, previousOpenAt } from "@/lib/import-first";
 import { ChevronRight } from "../icons";
-import { useStore, type AppSettingsSection } from "@/state/store";
+import { useStore } from "@/state/store";
 import { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
 import { t, tPreferred, tOptional } from "@/lib/i18n";
 import { RELEASES_URL, appVersion, openExternalLink } from "@/lib/app-links";
@@ -56,6 +56,7 @@ import { TalkShortcutRow } from "./TalkShortcutRow";
 import { ThemeRow, useSkinChoice } from "./ThemeRow";
 import { UsageSection } from "./UsageSection";
 import { WorkspaceBackupSettings } from "./WorkspaceBackupSettings";
+import { KeysPage } from "./keys/KeysPage";
 import { ModelDirectory } from "./models/ModelDirectory";
 import { OwnServerPage } from "./models/OwnServerPage";
 import { reportsUsage, useEngineLimits } from "@/lib/limit-resets";
@@ -63,13 +64,11 @@ import {
   BotOrderRow, CompactIdleChatsRow, ExperimentalFeaturesRow, NeedsYouTopRow, FollowUpRow, LanguageRow, QuickUpdatesRow, SendKeyRow, TalkingStyleRow,
 } from "./AppSettingsRows";
 
-export type Has = (id: AppSettingsSection) => boolean;
 export type RemoteAccessCards = Record<"phones" | "elsewhere", ReactNode>;
 
-/** A row that opens one of its pane's pages. */
-function PageRow({ page, title, value, hint, ...rest }: { page: string; title: string; value?: ReactNode; hint?: ReactNode; "data-settings-open"?: string }) {
+function PageRow({ page, title, hint }: { page: string; title: string; hint: string }) {
   const sub = useSubPage();
-  return <NavRow {...rest} data-panel-page={page} title={title} value={value} hint={hint} onClick={() => sub.open(page, title)} />;
+  return <NavRow data-panel-page={page} title={title} hint={hint} onClick={() => sub.open(page, title)} />;
 }
 
 export function AccountRows() {
@@ -96,7 +95,6 @@ export function AccountRows() {
   );
 }
 
-/** Grok's Accent select. Here it decides whether your messages wear the bot's colour. */
 export function AccentRow() {
   const bot = useColorUserBubbles();
   return (
@@ -112,19 +110,18 @@ export function AccentRow() {
   );
 }
 
-/** The Halloween look's bats and hats, while that look is on. */
 function DressUpRow() {
   const dressed = useDressUp();
   if (resolveSkin(useSkinChoice()) !== "halloween") return null;
   return <SwitchRow title={t("settings.skin.dressUp.title")} checked={dressed} onChange={() => setDressUp(!dressed)} />;
 }
 
-export function GeneralPane({ has }: { has: Has }) {
+export function GeneralPane() {
   const { at } = useSubPage();
   const { state } = useStore();
   if (at === "import") return <AdminOnly><ImportSettings /></AdminOnly>;
   const lead = importFirst({ completedAt: state.config?.onboarding?.completedAt, lastOpenAt: previousOpenAt(), bots: state.bots?.length ?? 0 });
-  const bring = has("import") && (
+  const bring = (
     <SettingsGroup label={tPreferred("settings.docs.bring", "settings.section.import")} block="import">
       <SettingsRows><ImportRow /></SettingsRows>
     </SettingsGroup>
@@ -132,19 +129,17 @@ export function GeneralPane({ has }: { has: Has }) {
   return (
     <>
       {lead && bring}
-      {has("general") && (
-        <SettingsGroup label={tPreferred("settings.docs.you", "settings.group.account")} block="general">
-          <SettingsRows>
-            <AccountRows />
-          </SettingsRows>
-        </SettingsGroup>
-      )}
+      <SettingsGroup label={tPreferred("settings.docs.you", "settings.group.account")} block="general">
+        <SettingsRows>
+          <AccountRows />
+        </SettingsRows>
+      </SettingsGroup>
       <SettingsGroup label={tPreferred("settings.docs.look", "settings.section.appearance")} block="appearance">
         <SettingsRows>
           <ThemeRow />
           <DressUpRow />
           <AccentRow />
-          <LanguageRow simple />
+          <LanguageRow />
           <BotOrderRow />
           <NeedsYouTopRow />
           <AmbientRows />
@@ -161,8 +156,8 @@ export function GeneralPane({ has }: { has: Has }) {
         <SettingsRows>
           <TalkShortcutRow />
           <PointSettingsRows />
-          <SendKeyRow simple />
-          <FollowUpRow simple />
+          <SendKeyRow />
+          <FollowUpRow />
         </SettingsRows>
       </SettingsGroup>
       <SettingsGroup label={tPreferred("settings.docs.notifications", "notifications.title")} block="notifications">
@@ -170,7 +165,7 @@ export function GeneralPane({ has }: { has: Has }) {
       </SettingsGroup>
       <SettingsGroup label={t("rail.thisComputer")} block="this-computer">
         <SettingsRows>
-          <OpenAtLoginRow simple />
+          <OpenAtLoginRow />
           <AppMenuEntryRow />
         </SettingsRows>
       </SettingsGroup>
@@ -179,7 +174,6 @@ export function GeneralPane({ has }: { has: Has }) {
   );
 }
 
-/** Grok's Import row: what it brings and Start Import, which opens the import page. */
 function ImportRow() {
   const sub = useSubPage();
   return (
@@ -189,23 +183,19 @@ function ImportRow() {
   );
 }
 
-/** Phone pairing and the paired devices' access, all on the pane: the code to scan or type first, then the phones. */
-export function TextingPane({ has, remoteAccess }: { has: Has; remoteAccess: RemoteAccessCards }) {
+export function TextingPane({ remoteAccess }: { remoteAccess: RemoteAccessCards }) {
   const { at } = useSubPage();
   const advanced = at === PHONE_ADVANCED_PAGE;
-  if (!advanced && !has("companion")) return null;
   return <PhonePaneBody advanced={advanced}>{remoteAccess.phones}</PhonePaneBody>;
 }
 
-/** The phone pane's parts (the code, the phones, the computer's own link) each load on their own: the pane shows once
- * they have, so nothing appears and moves the rows under it on open. */
 function PhonePaneBody({ advanced, children }: { advanced: boolean; children: ReactNode }) {
   const block = useRef<HTMLDivElement>(null);
   const shown = useSettledReveal(block);
   return <div ref={block} data-settings-block={advanced ? "companion-advanced" : "companion"} data-settled={shown ? "" : undefined} className={cn("flex flex-col gap-5", !shown && "invisible")}>{children}</div>;
 }
 
-export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: RemoteAccessCards }) {
+export function ComputerPane({ remoteAccess }: { remoteAccess: RemoteAccessCards }) {
   const sub = useSubPage();
   const { at } = sub;
   const [more, setMore] = useState(false);
@@ -213,7 +203,6 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
   const deviceId = deviceOnPage(at);
   if (deviceId) return <DevicePage key={deviceId} deviceId={deviceId} />;
   if (at === "elsewhere") return <div data-settings-block="remote" className="flex flex-col gap-5">{remoteAccess.elsewhere}</div>;
-  const elsewhere = has("companion") || has("desktopWorkspaces");
   return (
     <>
       <WorkspacesGroup onAdd={() => sub.open(PLACE_SERVER_PAGE, t("placeSetup.server"))} />
@@ -221,19 +210,16 @@ export function ComputerPane({ has, remoteAccess }: { has: Has; remoteAccess: Re
       <HomeGroup />
       <ComputersGroup />
       <SettingsFold title={t("settings.docs.advanced")} hint={t("settings.docs.advancedHint")} open={more} onToggle={() => setMore(!more)}>
-        {has("computer") && elsewhere && (
-          <SettingsRows>
-            <PageRow page="elsewhere" title={t("settings.simple.computer.browser")} hint={t("settings.hint.browser")} />
-          </SettingsRows>
-        )}
+        <SettingsRows>
+          <PageRow page="elsewhere" title={t("settings.simple.computer.browser")} hint={t("settings.hint.browser")} />
+        </SettingsRows>
         <KeepAwakeGroup phones={phoneAppEnabled()} />
-        {has("computer") && <BrowserGroup />}
+        <BrowserGroup />
       </SettingsFold>
     </>
   );
 }
 
-/** Grok's Vault: the logins bots sign in with, and 1Password. */
 export function VaultPane() {
   return <>
     <LoginsSettings />
@@ -244,22 +230,15 @@ export function VaultPane() {
 const versionTitle = () => `${productName()} ${appVersion()}`;
 
 function ServerUpdatesRow() {
-  const entry = useServerUpdateItem(true);
-  if (!entry) return null;
+  const entry = useServerUpdateItem();
   const status = entry.phase === "idle" ? undefined : [entry.label, entry.item.subtitle].filter(Boolean).join(" ");
-  const action = entry.pending ? t("settings.updates.updatingServer")
-    : entry.phase === "available" ? t(entry.check?.compose?.supported ? "settings.updates.updateNow" : "settings.simple.updates.seeRelease")
+  const action = entry.phase === "available" ? t("settings.simple.updates.seeRelease")
     : entry.phase === "reload" ? t("settings.simple.updates.reload")
       : entry.phase === "checking" ? t("common.checking") : t("settings.updates.check");
-  // beside this app's own row (another server's page) it is named as the server, so the two never read alike
   const other = showsOtherServer();
-  const title = entry.check && (other || entry.check.install === "docker") ? t("settings.updates.serverVersion", { version: entry.check.current })
+  const title = entry.check && other ? t("settings.updates.serverVersion", { version: entry.check.current })
     : other ? t("settings.updates.server") : versionTitle();
-  return <>
-    <UpdateRow data-settings-open="server-update" title={title} hint={status} action={action} disabled={entry.item.disabled} onClick={entry.item.onSelect} />
-    {entry.toggleAutomatic && <SwitchRow title={t("settings.updates.automaticServer")} checked={entry.check?.compose?.automatic === true}
-      disabled={entry.item.disabled} onChange={entry.toggleAutomatic} />}
-  </>;
+  return <UpdateRow data-settings-open="server-update" title={title} hint={status} action={action} disabled={entry.item.disabled} onClick={entry.item.onSelect} />;
 }
 
 export function WhatsNewRow() {
@@ -303,8 +282,6 @@ function HelpGroup() {
   );
 }
 
-export { ADVANCED_PAGES, type AdvancedPage } from "@/lib/open-settings";
-
 export const advancedTitle = (page: AdvancedPage) => t(ADVANCED_PAGES.find((entry) => entry.id === page)!.labelKey);
 
 const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
@@ -312,9 +289,7 @@ const ADVANCED_HINTS: Record<AdvancedPage, LocaleKey> = {
   backups: "settings.hint.backups",
 };
 
-/** The first screen of Advanced: its switches (off is normal mode), then the rarer pages and the archived bots while
- * there are any. */
-export function AdvancedIndex({ pages, onOpen }: { pages: readonly AdvancedPage[]; onOpen: (page: AdvancedPage) => void }) {
+export function AdvancedIndex({ onOpen }: { onOpen: (page: AdvancedPage) => void }) {
   const { state } = useStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedDone, setArchivedDone] = useState("");
@@ -323,7 +298,7 @@ export function AdvancedIndex({ pages, onOpen }: { pages: readonly AdvancedPage[
     <>
       <AdvancedSwitches />
       <RowsCard label={t("settings.docs.everythingElse")} data-settings-block="advanced-pages">
-        {ADVANCED_PAGES.filter((page) => pages.includes(page.id)).map((page) => (
+        {ADVANCED_PAGES.map((page) => (
           <NavRow key={page.id} data-settings-advanced={page.id} title={advancedTitle(page.id)} hint={t(ADVANCED_HINTS[page.id])} onClick={() => onOpen(page.id)} />
         ))}
         {archived.length > 0 && <NavRow data-settings-open="archived" title={t("settings.advanced.bots.archived")} hint={t("settings.hint.archived")} value={archived.length} onClick={() => { setArchivedDone(""); setArchivedOpen(true); }} />}
@@ -353,21 +328,20 @@ function AppsPage() {
   );
 }
 
-export function UsagePane({ has }: { has: Has }) {
+export function UsagePane() {
   const { at } = useSubPage();
   const limits = useEngineLimits().filter(reportsUsage);
   const showsFigures = limits.length > 0;
   if (at === "breakdown") {
-    return has("usage") && <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>;
+    return <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>;
   }
   return (
     <>
       <ProviderSummary limits={limits} />
-      {has("usage") && <AdminOnly note="settings.adminOnly.usage"><BatteryCard version={0} /><UsageGraph /></AdminOnly>}
-      {/* no limits yet: one quiet line in the same card as the breakdown, never a greyed-out row */}
+      <AdminOnly note="settings.adminOnly.usage"><BatteryCard version={0} /><UsageGraph /></AdminOnly>
       <RowsCard label={t("settings.docs.usageMore")} data-settings-block={showsFigures ? undefined : "usage"}>
         {showsFigures ? <UsageDisplayRow /> : <ItemRow title={t("settings.usage.empty.title")} hint={t("settings.s2.usage.emptyHint")} />}
-        {has("usage") && <PageRow page="breakdown" title={t("settings.usage.breakdown")} hint={t("settings.hint.breakdown")} />}
+        <PageRow page="breakdown" title={t("settings.usage.breakdown")} hint={t("settings.hint.breakdown")} />
       </RowsCard>
     </>
   );
@@ -377,29 +351,24 @@ function BackupsPage() {
   return <div data-settings-block="backups" className="flex flex-col gap-5"><AdminOnly><WorkspaceBackupSettings /></AdminOnly></div>;
 }
 
-/** Model providers and their sign-ins and API keys: what every bot's model picker draws from. */
-export function ModelsPane({ has, connections }: { has: Has; connections: ReactNode }) {
+export function ModelsPane() {
   const { at } = useSubPage();
-  if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly>{connections}</AdminOnly></div>;
+  if (at === "keys") return <div data-settings-block="connections" className="contents"><AdminOnly><KeysPage /></AdminOnly></div>;
   if (at === "companies") return <div data-settings-block="companies" className="contents"><AdminOnly><ModelDirectory ownServers={false} /></AdminOnly></div>;
   if (at === "own-server") return <div data-settings-block="ownServer" className="contents"><AdminOnly><OwnServerPage /></AdminOnly></div>;
-  const engines = has("engines") && <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
+  const engines = <div data-settings-block="engines" className="contents"><AdminOnly><EnginesSettings /></AdminOnly></div>;
   if (at) return engines;
   return (
     <>
       {engines}
-      {has("engines") && (
-        <RowsCard data-settings-block="more-models">
-          <PageRow page="companies" title={t("models.directory.title")} hint={t("models.directory.hint")} />
-          <PageRow page="own-server" title={t("settings.simple.ai.custom")} hint={t("settings.simple.ai.custom.hint")} />
-        </RowsCard>
-      )}
-      {has("connections") && (
-        <RowsCard label={t("settings.rows.more")} data-settings-block="models-more">
-          <PageRow page="keys" title={t("settings.section.connections")} hint={t("settings.hint.keys")} />
-        </RowsCard>
-      )}
-      {has("bots") && <BotDefaultsRows />}
+      <RowsCard data-settings-block="more-models">
+        <PageRow page="companies" title={t("models.directory.title")} hint={t("models.directory.hint")} />
+        <PageRow page="own-server" title={t("settings.simple.ai.custom")} hint={t("settings.simple.ai.custom.hint")} />
+      </RowsCard>
+      <RowsCard label={t("settings.rows.more")} data-settings-block="models-more">
+        <PageRow page="keys" title={t("settings.section.connections")} hint={t("settings.hint.keys")} />
+      </RowsCard>
+      <BotDefaultsRows />
     </>
   );
 }

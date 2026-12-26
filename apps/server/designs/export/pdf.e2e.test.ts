@@ -8,6 +8,7 @@ import { writeSampleFiles } from "../../../../packages/shared/design-drawing/tes
 import { designOf, SAMPLES, type SampleNode } from "../../../../packages/shared/design-drawing/testing/samples.ts";
 import { CHROME_PATH, openHeadlessChrome, type HeadlessPage } from "../../../../scripts/testing/headless-chrome.ts";
 import { decodePng, shareOfMisplacedPixels, type DecodedPng } from "../../../../scripts/testing/png.ts";
+import { chromeHost } from "../../browser/chrome/resolve.ts";
 import { listProcesses, userDataDirOf } from "../../testing/chrome-processes.ts";
 import { filesFolder } from "../kept-files.ts";
 import { createExporter } from "./exporter.ts";
@@ -31,7 +32,10 @@ interface Page { w: number; h: number; words: string; seen: DecodedPng; coloursI
 describe.skipIf(!enabled)("a Design exported as a PDF", () => {
   const root = mkdtempSync(join(tmpdir(), "tako-design-pdf-"));
   const dir = join(root, "designs");
-  const exporter = createExporter(dir, () => CHROME_PATH);
+  const exporter = createExporter(dir, () => ({
+    ...chromeHost({ dataDir: root, env: { AGENT_BROWSER_EXECUTABLE_PATH: CHROME_PATH } }),
+    exists: (path) => path === "/snap/bin/chromium" || existsSync(path),
+  }));
   let viewer: HeadlessPage;
 
   beforeAll(async () => {
@@ -100,10 +104,12 @@ describe.skipIf(!enabled)("a Design exported as a PDF", () => {
 
   it("leaves no browser and no file behind when it is done or cancelled", async () => {
     const exportsFolder = join(root, "tmp", "design-exports");
-    const browsers = async () => (await listProcesses())!.filter((one) => userDataDirOf(one)?.startsWith(exportsFolder));
+    const browsers = async (folder = exportsFolder) => (await listProcesses())!.filter((one) => userDataDirOf(one)?.startsWith(folder));
+    const hasStartedABrowser = () => existsSync(exportsFolder) && readdirSync(exportsFolder).some((print) => existsSync(join(exportsFolder, print, "browser")));
+    expect(await browsers(join(root, "viewer"))).not.toEqual([]);
     let isWanted = true;
     const made = saveIn(join(root, "cancelled"), exporter(GLASSES, { format: "pdf", scale: 1 }), () => isWanted);
-    await expect.poll(async () => (await browsers()).length, { interval: 5, timeout: 30_000 }).toBeGreaterThan(0);
+    await expect.poll(hasStartedABrowser, { interval: 5, timeout: 30_000 }).toBe(true);
     isWanted = false;
     expect(await made).toBeNull();
     expect([await browsers(), readdirSync(exportsFolder)]).toEqual([[], []]);

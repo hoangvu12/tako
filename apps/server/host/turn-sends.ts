@@ -100,6 +100,12 @@ export function createTurnSends(deps: TurnSendsDeps) {
       }
       const turn = turns.get(threadId);
       if (!turn || (turn.turnId && event.turnId && turn.turnId !== event.turnId)) return event;
+      if (event.type === "session.started" && turn.endArmed && !turn.interrupted) {
+        disarm(turn);
+        turn.privateText = "";
+        turn.endSent = false;
+        return event;
+      }
       if (event.type === "turn.completed") return turn.interrupted && !event.ok ? { ...event, ok: true, stopReason: "end_turn" } : event;
       if (event.type === "subagent.completed" || (event.type === "item.completed" && event.itemType === "tool" && event.backgroundEnded)) {
         turn.woken = true;
@@ -116,7 +122,8 @@ export function createTurnSends(deps: TurnSendsDeps) {
         turn.endCall = event.itemId ?? "";
         if (!event.itemId) arm(turn, threadId);
       } else if (!turn.endArmed && event.type === "item.completed" && event.itemType === "tool" && event.itemId === turn.endCall) {
-        arm(turn, threadId);
+        if (event.ok) arm(turn, threadId);
+        else turn.endCall = undefined;
       }
       return event;
     },
@@ -183,5 +190,3 @@ export function createTurnSends(deps: TurnSendsDeps) {
     },
   };
 }
-
-export type TurnSends = ReturnType<typeof createTurnSends>;

@@ -34,7 +34,6 @@ function inside(root: string, file: string): boolean {
   return path !== "" && !path.startsWith("..") && !isAbsolute(path);
 }
 
-/** `notHere`: no file of this conversation on this computer. */
 interface NotUploadable { error: string; notHere: boolean }
 
 function uploadable(file: string, allowed: readonly string[]): { file: string } | NotUploadable {

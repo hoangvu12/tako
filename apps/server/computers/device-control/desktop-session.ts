@@ -8,11 +8,8 @@ export interface DesktopProgram {
   command: string;
   args: string[];
   env: NodeJS.ProcessEnv;
-  /** "always" on a computer that is the bots' own, "asked" where a person works too. */
   realMouse: "asked" | "always";
-  /** agent-desktop's name for every session of this server, to tell them from the person's own. */
   sessionName: string;
-  /** Removes what agent-desktop kept of windows it read in a session that is over. */
   forget(sessionId: string): void;
 }
 
@@ -31,7 +28,7 @@ function wholeFrame(line: string): Frame | null {
 
 interface Refusal { message: string; details?: { kind?: string }; disposition?: { delivery: string } }
 
-function outcome<T>({ content }: DesktopAnswer): { data?: T; error?: Refusal } {
+export function outcome<T>({ content }: DesktopAnswer): { data?: T; error?: Refusal } {
   const answer = content.find((part) => part.type === "text");
   try { return JSON.parse(answer!.text) as { data?: T; error?: Refusal }; } catch { return {}; }
 }

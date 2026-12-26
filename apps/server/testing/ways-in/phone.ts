@@ -1,9 +1,8 @@
 import type { Answer } from "../../../../packages/shared/ways-in.ts";
 import { pageAndPhoneSources } from "./page-sources.ts";
 import { phoneFunctions } from "./phone-functions.ts";
-import { iPhoneWays } from "./read-phone-native.ts";
 
-export const phoneWays = (): string[] => [...phoneFunctions(pageAndPhoneSources()), ...iPhoneWays()];
+export const phoneWays = (): string[] => phoneFunctions(pageAndPhoneSources());
 
 const each = (at: string, answer: Answer, ...names: string[]): Record<string, Answer> => Object.fromEntries(names.map((name) => [`${at}.${name}`, answer]));
 
@@ -44,10 +43,11 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform.turnActivity", { notAPersons: "the page shows a running turn on the lock screen; the switch for it is tako.mobile.liveActivity in the saved list" }, "start", "update", "end"),
   ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps Siri's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
+  ...each("MobilePlatform", { notAPersons: "the page keeps the phone's screen on while a call is live" }, "keepScreenOn"),
   ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),
   ...each("PhoneVoice.voice", { notAPersons: "reads a bot's words aloud in a call or after Listen, and changes nothing" }, "speak", "stop"),
 
-  ...each("MobilePlatform", LINKING, "scanQr", "camera.request", "camera.openSettings", "camera.start", "camera.start().stop", "camera.start().torch.set"),
+  ...each("MobilePlatform", LINKING, "camera.request", "camera.openSettings", "camera.start", "camera.start().stop", "camera.start().torch.set"),
   ...each("MobilePlatform", CLIPBOARD, "readClipboard", "writeClipboard"),
   ...each("MobilePlatform", SHARING, "share", "shareFile"),
   ...each("MobilePlatform", { person: { spot: "sign-in-card" }, why: "opens a web page on the phone, for the person to sign in or download there" }, "openExternal"),
@@ -56,11 +56,6 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("PhoneVoice", { person: { place: "voice" }, why: "the phone lets only the person turn its microphone on for an app" }, "openSettings"),
   ...each("NativeAttach", PICKING, "photos", "files", "camera"),
 
-  "iPhone SendMessageIntent": PERSONS_MESSAGE,
-  "iPhone StartCallIntent": TALKING,
-  "iPhone OpenBotIntent": { action: "thread.open" },
-  "iPhone ApproveAskIntent": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
-  "iPhone CloseTurnActivityIntent": { notAPersons: "takes the card off the lock screen; the turn goes on" },
 
   "PhoneAction decide": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
   "PhoneAction reply": PERSONS_MESSAGE,

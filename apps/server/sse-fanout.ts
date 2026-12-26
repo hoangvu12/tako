@@ -5,7 +5,6 @@ export interface SseFanoutClient {
     once(event: "drain", listener: () => void): unknown;
   };
   backpressured: boolean;
-  /** The client's idempotent lifecycle owner: it leaves the fanout and stops the heartbeat before ending the response. */
   close(): void;
 }
 
@@ -14,12 +13,8 @@ export const SSE_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
 export type SseFanoutOutcome = "sent" | "dropped" | "disconnected";
 
-/** Only screen captures are skipped while backpressured; durable events are always written, or the client is disconnected to replay them. */
 export function deliverSseFrame(client: SseFanoutClient, kind: string, frame: string): SseFanoutOutcome {
-  if (client.res.writableLength > SSE_MAX_BUFFERED_BYTES) {
-    client.close();
-    return "disconnected";
-  }
+  if (client.res.writableLength > SSE_MAX_BUFFERED_BYTES) return "disconnected";
   if (client.backpressured && kind === "screen") return "dropped";
   try {
     if (!client.res.write(frame) && !client.backpressured) {
@@ -45,7 +40,6 @@ export interface SseHeartbeatStream {
 
 const SSE_HEARTBEAT_FRAME = `: keepalive\n\ndata: ${JSON.stringify({ kind: "ping" })}\n\n`;
 
-/** Heartbeats `res` while `live()` holds. The returned close stops the heartbeat and runs `onClose` once, before the response ends; it runs by itself when the stream ends, errors or stops being live. */
 export function openSseHeartbeat(res: SseHeartbeatStream, options: { everyMs: number; live: () => boolean; onClose: () => void }): () => void {
   let open = true;
   const close = () => {

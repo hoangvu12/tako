@@ -18,22 +18,19 @@ import { decodePng, encodePng } from "./png.ts";
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 const BASELINE = join(import.meta.dirname, "visual-baseline");
 
-/** The surfaces that carry the look: chat with its cards, the composer, settings, the bot panel, dialogs, first run (the cloud sheets run whole). */
-export const KEY_SURFACES = [
+const KEY_SURFACES = [
   "settings:general", "settings:appearance", "settings:engines", "settings:import", "settings:apps", "settings:usage",
   "panel:overview", "panel:routines", "panel:voice", "panel:model", "picker:model",
   "dialog:connect-apps", "dialog:shortcuts", "dialog:connect-ai-from-chat",
   "onboarding:welcome", "onboarding:account", "onboarding:ai",
   "chat:empty", "chat:typing", "chat:error", "chat:notice",
 ];
-/** the small surfaces a person meets daily: menus, pickers, inline states, a tooltip and toasts (not yet the avatar
- * editor, whose open card the overlap check still counts as its header's own paint) */
-export const KEY_SMALL = [
+const KEY_SMALL = [
   "bot-actions", "bot-context", "plus-menu", "mention-menu", "slash-menu", "message-actions", "account-menu", "sidebar-search",
   "panel-share", "panel-computer", "panel-advanced", "panel-rename", "settings-select", "settings-sending",
   "tooltip-mic", "toast-done", "toast-error",
 ].map((id) => `small:${id}`);
-export const KEY_CHATS = ["cards-pending", "cards-settled", "text"];
+const KEY_CHATS = ["cards-pending", "cards-settled", "text"];
 const UI_CARD_CHATS = ["ui-cards", "ui-card-inputs", "ui-card-functions", "ui-card-components"];
 const SKINS = "grok,grok-dark";
 const VIEWPORTS = "desktop,min";

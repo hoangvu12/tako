@@ -11,16 +11,18 @@
 //   shows the chat), because a browser has no native notification tap to fire.
 // It builds the UI and the phone app into a temp folder (--ui-dist / --phone-dist reuse a build), starts its own
 // fixtures and Chrome, and removes all of them at the end. It needs nothing but this checkout.
-import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
+import { becomesHealthy, buildApp, goesIdle, medianLow, newDataDir, spawnServer, PAST_ONBOARDING_STORAGE, type BotRow } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { launchChrome, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
@@ -46,24 +48,13 @@ const RUNS = Number(opts.runs);
 const RTT_MS = Number(opts.rtt);
 const only = new Set(opts.only!.split(",").map((part) => part.trim()));
 const QUIET_MS = 800;
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
 const OPEN_CHAT_KEY = "tako.mobile.openChat";
 
 const log = (line: string) => process.stderr.write(`bench-start: ${line}\n`);
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const median = (values: number[]) => {
-  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
-  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)]! : NaN;
-};
-const round = (value: number) => Math.round(value);
 const cleanups: Array<() => Promise<void>> = [];
 const work = mkdtempSync(join(tmpdir(), "tako-bench-start-"));
 cleanups.push(() => removeTempDir(work));
 
-async function buildInto(configFile: string, outDir: string) {
-  const { build } = await import("vite");
-  await build({ configFile, logLevel: "error", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
-}
 async function distFor(flag: string | undefined, config: string, name: string) {
   if (flag) {
     if (!existsSync(join(flag, "index.html"))) throw new Error(`${flag} has no index.html`);
@@ -71,23 +62,12 @@ async function distFor(flag: string | undefined, config: string, name: string) {
   }
   const out = join(work, name);
   log(`building ${name}`);
-  await buildInto(join(ROOT, config), out);
+  await buildApp(join(ROOT, config), out, { logLevel: "error" });
   return out;
 }
 
-interface BotRow { id: string; threadId: string; busy?: boolean; working?: boolean; status?: string; messages: Array<{ id: string; role: string }> }
-interface Fixture { url: string; stop(): Promise<void>; bots(withMessages?: boolean): Promise<BotRow[]>; api(method: string, path: string, body?: unknown): Promise<unknown> }
-
-function newDataDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "tako-bench-"));
-  mkdirSync(join(dir, "tmp"), { recursive: true });
-  writeFileSync(join(dir, "config.json"), JSON.stringify({
-    features: { smartSetupChoices: false },
-    language: "en",
-    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") } } },
-  }, null, 2));
-  return dir;
-}
+type FixtureBot = BotRow & { messages: Array<{ id: string; role: string }> };
+interface Fixture { url: string; stop(): Promise<void>; bots(withMessages?: boolean): Promise<FixtureBot[]>; api(method: string, path: string, body?: unknown): Promise<unknown> }
 
 function request(method: string, url: string, body?: unknown): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
@@ -103,48 +83,41 @@ function request(method: string, url: string, body?: unknown): Promise<{ status:
 }
 
 async function startFixture(staticDir: string): Promise<Fixture> {
-  const dataDir = newDataDir();
+  const dataDir = newDataDir(tmpdir());
   const port = await freePortBlock([0, 1]);
   const env = verificationServerEnvironment({}, dataDir, port);
   env.TAKO_STATIC_DIR = staticDir;
   env.TAKO_NO_TEST_BOTS = "1";
-  const logFd = openSync(join(work, `server-${port}.log`), "a", 0o600);
-  const child: ChildProcess = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", logFd, logFd] });
-  closeSync(logFd);
+  const logPath = join(work, `server-${port}.log`);
+  const child = spawnServer(verificationServerArgs(env), env, logPath);
   const url = `http://127.0.0.1:${port}`;
   const stop = async () => { await waitForExit(child, { signal: "SIGTERM" }); await removeTempDir(dataDir); };
   cleanups.push(stop);
-  for (const deadline = Date.now() + 60_000; ; await sleep(50)) {
-    if (child.exitCode !== null) throw new Error(`the fixture server exited; see ${join(work, `server-${port}.log`)}`);
-    if (await request("GET", `${url}/api/health`).then((res) => res.status === 200, () => false)) break;
-    if (Date.now() > deadline) throw new Error("the fixture server never answered /api/health");
-  }
+  const answers = () => request("GET", `${url}/api/health`).then((res) => res.status === 200, () => false);
+  if (!await becomesHealthy(child, answers, { pollMs: 50 })) throw new Error(child.exitCode === null ? "the fixture server never answered /api/health" : `the fixture server exited; see ${logPath}`);
   const api = async (method: string, path: string, body?: unknown) => {
     const res = await request(method, `${url}${path}`, body);
     if (res.status >= 400) throw new Error(`${method} ${path}: ${res.status} ${res.text.slice(0, 200)}`);
     return res.text ? JSON.parse(res.text) as unknown : null;
   };
-  const bots = async (withMessages = true) => ((await api("GET", `/api/bots${withMessages ? "" : "?messages=0"}`)) as { bots: BotRow[] }).bots;
+  const bots = async (withMessages = true) => ((await api("GET", `/api/bots${withMessages ? "" : "?messages=0"}`)) as { bots: FixtureBot[] }).bots;
   return { url, stop, bots, api };
 }
 
 interface Seeded { botId: string; lastMessageId: string; bots: number }
 
 async function seed(fixture: Fixture): Promise<Seeded> {
-  const script = join(ROOT, "scripts", "demo", "test-bots.mjs");
-  if (existsSync(script)) {
-    await new Promise<void>((resolve, reject) => {
-      const child = spawn(process.execPath, [script, "--url", fixture.url], { cwd: ROOT, stdio: "ignore" });
-      child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`test-bots exited ${code}`))));
-    });
-  }
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(process.execPath, [join(ROOT, "scripts", "demo", "test-bots.mjs"), "--url", fixture.url], { cwd: ROOT, stdio: "ignore" });
+    child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`test-bots exited ${code}`))));
+  });
   const have = (await fixture.bots(false)).length;
   for (let index = have; index < 8; index += 1) await fixture.api("POST", "/api/bots", { name: `Bench ${index}` });
   const fleet = await fixture.bots(false);
   const target = fleet[0]!;
   for (let turn = 0; turn < 6; turn += 1) {
     await fixture.api("POST", `/api/bots/${target.id}/messages`, { text: `start bench ${turn}`, threadId: target.threadId });
-    await settle(fixture, target.id);
+    if (!await goesIdle(() => fixture.bots(false), target.id)) throw new Error("the fixture's fake engine never went idle");
   }
   // a turn's tool and status rows fold into one row in the chat, so the row to wait for is the reply right after the last send
   const bot = (await fixture.bots()).find((candidate) => candidate.id === target.id)!;
@@ -153,20 +126,9 @@ async function seed(fixture: Fixture): Promise<Seeded> {
   return { botId: target.id, lastMessageId, bots: fleet.length };
 }
 
-async function settle(fixture: Fixture, botId: string) {
-  for (let tries = 0; tries < 400; tries += 1) {
-    const bot = (await fixture.bots(false)).find((candidate) => candidate.id === botId);
-    if (bot && !bot.busy && !bot.working && bot.status !== "working") return;
-    await sleep(50);
-  }
-  throw new Error("the fixture's fake engine never went idle");
-}
-
 const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2" };
 const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg", ".webmanifest"]);
 
-/** Serves `dist` and forwards everything else to the fixture, holding each request RTT/2 before the fixture sees it and
- * its answer's head RTT/2 before the browser does: one added round trip per request, no bandwidth limit. */
 async function delayProxy(dist: string, fixtureUrl: string, rttMs: number, delayStatic: boolean): Promise<{ url: string; close(): Promise<void> }> {
   const target = new URL(fixtureUrl);
   const gzipped = new Map<string, Buffer>();
@@ -242,7 +204,7 @@ const pageScript = (want: { composer: boolean; lastMessageId?: string; rows?: nu
 interface Opened { marks: Record<string, number>; settledMs: number; apiRequests: string[]; allRequests: number }
 
 async function open(chrome: Chrome, url: string, want: Parameters<typeof pageScript>[0], phone: boolean, waitFor: string): Promise<Opened> {
-  const page: Page = await chrome.newPage({ storage: STORAGE }, phone ? 390 : 1440, phone ? 844 : 900);
+  const page: Page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE }, phone ? 390 : 1440, phone ? 844 : 900);
   try {
     if (phone) {
       await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 3, mobile: true });
@@ -340,16 +302,16 @@ function print() {
   console.log(`\nstart time, median of ${RUNS} runs (phone: +${RTT_MS} ms per round trip${opts["delay-static"] ? ", files delayed too" : ", app files local"})`);
   for (const row of rows) {
     const isCount = row.measure.includes("(count)");
-    const text = `${isCount ? "" : "ms "}${round(median(row.values))}`;
-    console.log(`${`${row.area}: ${row.measure}`.padEnd(width)}  ${text.padStart(9)}   [${row.values.map(round).join(", ")}]`);
+    const text = `${isCount ? "" : "ms "}${Math.round(medianLow(row.values))}`;
+    console.log(`${`${row.area}: ${row.measure}`.padEnd(width)}  ${text.padStart(9)}   [${row.values.map(Math.round).join(", ")}]`);
   }
   if (opts.requests) {
     for (const [area, routes] of Object.entries(tally)) {
       console.log(`\n${area}: start-up API requests per load (median)`);
-      for (const [route, counts] of [...routes].sort((a, b) => median(b[1]) - median(a[1]))) console.log(`  ${String(median(counts)).padStart(3)}  ${route}`);
+      for (const [route, counts] of [...routes].sort((a, b) => medianLow(b[1]) - medianLow(a[1]))) console.log(`  ${String(medianLow(counts)).padStart(3)}  ${route}`);
     }
   }
-  if (opts.json) writeFileSync(opts.json, `${JSON.stringify({ at: new Date().toISOString(), runs: RUNS, rttMs: RTT_MS, rows: rows.map((row) => ({ ...row, median: round(median(row.values)) })) }, null, 2)}\n`);
+  if (opts.json) writeFileSync(opts.json, `${JSON.stringify({ at: new Date().toISOString(), runs: RUNS, rttMs: RTT_MS, rows: rows.map((row) => ({ ...row, median: Math.round(medianLow(row.values)) })) }, null, 2)}\n`);
 }
 
 let failure: unknown;

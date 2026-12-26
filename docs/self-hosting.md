@@ -2,7 +2,7 @@
 
 Run the harness server on an always-on Linux box (a VPS, a home server, a
 Mac mini in a closet) and pair browsers, the desktop app, or phones with it.
-The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
+The npm CLI supports Tailscale, your own domain, or your own proxy.
 
 > **Security first:** by default a self-hosted server trusts loopback as its
 > owner — any process that can reach `127.0.0.1:8799` has full control,
@@ -10,7 +10,7 @@ The npm CLI supports a managed public tunnel, Tailscale, or your own proxy.
 > this machine it signs in once (see [A browser signs in](#a-browser-signs-in)).
 > **Never expose that port directly and never bind it to a public interface.** Reach it through an SSH tunnel, a
 > private network you trust, or an authenticated remote path below. Requests
-> through the managed tunnel or a correctly configured proxy require a paired
+> through a correctly configured proxy require a paired
 > session. One server is one person's: whoever is signed in to it sees and uses
 > every bot. How far a local request is trusted is in
 > [Loopback trust](#loopback-trust-owner-or-service) below.
@@ -59,8 +59,7 @@ Runs fully on a server:
 - text-to-speech (with a key), the web UI (the server serves it itself)
 
 - a browser for bots, once the engine is installed on the server
-  (`tako browser install`, or nothing to do in the Docker image,
-  which ships it): each bot gets its own isolated, persistent session.
+  (`tako browser install`): each bot gets its own isolated, persistent session.
   Watching it live from the app is the next step.
   It reaches the public internet and the dev servers a bot starts itself,
   not this server's network or other services unless `browserEngine.egress.allow`
@@ -115,8 +114,6 @@ is present. Ways to make the server reachable from elsewhere:
   own certificate and the link uses this machine's MagicDNS name, so only
   devices on your tailnet can reach it. Needs Tailscale signed in and HTTPS
   certificates enabled for the tailnet (admin console → DNS).
-- `tako login` and `tako serve --tunnel` sign in to a secure access
-  service that dusk.bot does not run today, so they fail and say so.
 - **Your own domain, still one command:**
 
   ```sh
@@ -124,8 +121,8 @@ is present. Ways to make the server reachable from elsewhere:
   ```
 
   Point the domain's A record at this machine and open ports 80 and 443.
-  The server downloads a pinned Caddy once into its data dir, writes the
-  same Caddyfile the Docker stack uses, runs it as a child, and Caddy gets
+  The server downloads a pinned Caddy once into its data dir, writes its
+  Caddyfile, runs it as a child, and Caddy gets
   and renews the certificate from Let's Encrypt. On Linux, binding ports 80
   and 443 as a normal user needs one privilege grant; when Caddy reports the
   refusal, `serve` prints the exact `setcap` command to run once.
@@ -176,74 +173,11 @@ Give a self-hosted server its own domain when you start it:
 - Behind a reverse proxy of your own, start it with
   `tako serve --public-url https://bots.yourcompany.com`. Keep Tako on
   loopback, forward the original Host and proxy headers, and keep event streams
-  unbuffered; the [supplied Caddyfile](../deploy/Caddyfile) is the reference.
+  unbuffered; [Putting a proxy in front](#putting-a-proxy-in-front) has a Caddyfile that does.
 
 The desktop app's add-a-place flow shows the same command under **your own
 domain**. The public address is what new pairing links use; it does not change
 DNS, bots, conversations or existing sessions.
-
-## Docker (with HTTPS on your own domain)
-
-One tenant = one container for the server plus Caddy for HTTPS.
-Requirements: Docker with Compose, a DNS name pointing at the machine, and
-ports 80/443 open. Also open UDP 30000-30063 if you can: the live screen of a
-bot's computer then goes straight to the app (WebRTC) instead of through a
-relay. The image sets that range as `TAKO_SCREEN_DIRECT_PORTS` and the compose
-file publishes it; with it closed, screens still work over the relay.
-
-```sh
-git clone https://github.com/hoangvu12/tako && cd tako/deploy
-cp .env.example .env            # set DOMAIN
-docker compose pull tako && docker compose up -d
-```
-
-That uses the image published for each release
-(`ghcr.io/hoangvu12/tako`, tagged `v…` and `latest`, for amd64 and
-arm64, with Claude Code and Codex installed). Set `TAKO_IMAGE` in `.env` to
-pin a version. To build from your checkout instead, with the engines
-`ENGINES` lists: `docker compose up -d --build`. The server owner can also [update from the workspace](#update-an-official-compose-server-from-its-workspace) after installing the optional host helper.
-
-Then sign the engine CLIs in **inside the container** (their logins live on
-the `data` volume, so they survive restarts and image upgrades) and mint a
-pairing code for your first device:
-
-```sh
-docker compose exec tako claude                       # each CLI you listed in ENGINES
-docker compose exec tako node dist-server/tako.js pair # prints a code, a link and a QR
-```
-
-Open the link (`https://<DOMAIN>/pair#code=…`) in a browser and it is
-paired; see "Using it from your computer" for what a session is. Webhook
-URLs (`https://<DOMAIN>/hooks/wh_…`) work without a session, and that is the
-base the app prints on new hooks because the stack sets
-`TAKO_WEBHOOK_PUBLIC_URL`.
-
-What the stack does, so you can adapt it:
-
-- [`deploy/docker/Dockerfile`](../deploy/docker/Dockerfile) builds the UI and the self-contained
-  server bundle, and runs them as an unprivileged user with `HOME=/data`.
-  `--build-arg ENGINES="…"` (or `ENGINES=` in `.env`) bakes engine CLIs
-  into the image.
-- [`deploy/docker-compose.yml`](../deploy/docker-compose.yml) runs Caddy
-  **in the server's network namespace**, so Caddy reaches the server on
-  `127.0.0.1` and the server never binds anything public.
-- [`deploy/Caddyfile`](../deploy/Caddyfile) terminates TLS and forwards
-  the real `Host` plus `X-Forwarded-For`/`X-Forwarded-Proto`; the server's
-  own pairing is the login. A shared-password `basic_auth` block is there,
-  commented out, if you want a second wall in front of pairing.
-
-Upgrade with `docker compose pull tako && docker compose up -d` (or
-`git pull && docker compose up -d --build`). State (chats, routines,
-engine logins, paired sessions) is on the `data` volume; back that up.
-
-The published image has the Chrome for Testing that was current when its
-release was built. A build from source keeps the Chrome (and any `ENGINES`) it
-installed first, because those layers sit beneath the app and stay cached
-across code changes. To pick up the current ones, rebuild with a new tag:
-
-```sh
-docker compose build --build-arg CHROME_CACHE_TAG=$(date +%F) tako && docker compose up -d
-```
 
 ## From source
 
@@ -348,11 +282,10 @@ reach it. On the server:
 tako pair                             # the app's one-line install
 tako pair                         # npm install
 pnpm tako pair                                # from a checkout
-docker compose exec tako node dist-server/tako.js pair   # Docker
 ```
 
 It prints a 12-character code (single use, five minutes) and, when the
-server knows its public address (`TAKO_PUBLIC_URL`, set by the Docker stack),
+server knows its public address (`TAKO_PUBLIC_URL`, set by `--domain`, `--tailscale` and `--public-url`),
 a link like `https://tako.example.com/pair#code=XXXX-XXXX-XXXX`. Open the
 link, or open `/pair` on the address you use and type the code. The browser
 gets a session cookie (30 days, renewed on use up to 180 days from pairing, revocable) and the app loads. Sessions are
@@ -436,7 +369,7 @@ and still trusts programs on loopback as the owner, though never a browser
 by default, `--client` for a device that may chat but not change settings or
 pair others). Five bad codes from one address lock that address out for ten
 minutes. Over plain HTTP (a LAN address without TLS) the cookie is not
-marked `Secure` and travels in clear: use the Docker stack, Tailscale, or
+marked `Secure` and travels in clear: use `--domain`, Tailscale, or
 another TLS front for anything beyond a trusted private network.
 
 Native clients (CLI, scripts) send the token as `Authorization: Bearer …`
@@ -581,19 +514,33 @@ Any reverse proxy works, given three things:
 
 Plus one convenience: set `TAKO_PUBLIC_URL=https://your.domain` so pairing
 links, and `TAKO_WEBHOOK_PUBLIC_URL=https://your.domain` so hook URLs, are
-printed with the public address. [`deploy/Caddyfile`](../deploy/Caddyfile)
-is the reference implementation.
+printed with the public address. For Caddy on the same machine:
+
+```caddyfile
+tako.example.com {
+	encode zstd gzip
+
+	# webhooks carry their own secrets, so they stay outside any login you add
+	handle /hooks/* {
+		reverse_proxy 127.0.0.1:8800
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8799 {
+			flush_interval -1
+		}
+	}
+}
+```
 
 ## Opening a desktop from another device
 
 In a paired admin browser, as in the desktop app, **Take control** turns the
-Computer panel's picture into the live desktop for Local VMs and your own VPS,
+Computer panel's picture into the live desktop for your own VPS,
 through the same address as Tako; **Full screen** fills the window with
-the same session. Shared, per-bot and pool Local VMs connect through their
-managed container's loopback port. VPS desktops connect
-through an SSH tunnel opened by the server. Neither needs an additional public
-port or viewer origin setting. Keep Local VM VNC ports bound to loopback and
-VPS VNC ports private.
+the same session. VPS desktops connect through an SSH tunnel opened by the
+server, with no additional public port or viewer origin setting. Keep VPS VNC
+ports private.
 
 Your app reverse proxy must support WebSocket upgrades, preserve `Host`, and
 set `X-Forwarded-Proto` to the browser-facing scheme. This also applies when
@@ -601,8 +548,7 @@ using Tailscale Serve. Viewer requests require an admin session. Logging out
 or revoking that session closes open viewers. Client-only pairing does not
 grant desktop control.
 
-An open Local VM viewer keeps that VM's idle timer active. Remote VPS viewers
-share a tunnel; it closes 30 seconds after the last viewer leaves, allowing
+VPS viewers share a tunnel; it closes 30 seconds after the last viewer leaves, allowing
 reconnects during that interval. **Hand control back**, closing the panel or
 leaving the page gives the computer back to the bot.
 
@@ -612,7 +558,7 @@ window, with fullscreen available when the browser supports it. Hosted Cloud
 keeps its provider-issued viewer in its own window or tab.
 
 These controls are in the web app. The native phone apps have their own
-computer viewers; use a paired browser for interactive Local VM or VPS access.
+computer viewers; use a paired browser for interactive VPS access.
 For the proxy boundary and offline regression checks, see the
 [viewer verification recipe](verification/desktop-viewer.md).
 
@@ -645,12 +591,11 @@ Pair the phone app with `--phone`:
 ```sh
 tako pair --phone ios                                    # or android
 tako pair --phone ios --public-url https://your-domain   # an address the server does not know itself
-docker compose exec tako node dist-server/tako.js pair --phone android --public-url https://your-domain
 ```
 
 It prints a QR (scan it with the camera, or in the app under **Add a computer or
 server**). The phone reaches the server at its HTTPS address (`TAKO_PUBLIC_URL`,
-`--domain`, `--tailscale`, `--tunnel`, or the `--public-url` you pass, which the
+`--domain`, `--tailscale`, or the `--public-url` you pass, which the
 server first checks answers as itself). With none of those it makes no code and
 says so, with what to run. `--phone` also names the push
 service the line under the QR checks: `ios` is APNs, `android` is FCM. Pass it
@@ -679,7 +624,7 @@ on your private networks (Tailscale-aware) and issues its own per-device
 credentials, which are **not** `tako sessions` and are revoked from
 its own page at the `127.0.0.1:8811/#token=…` link it prints. It also serves phones over cleartext HTTP
 on port 8810, so do not expose it from a public server. It ships only in a
-git checkout: neither the npm package nor the Docker image contains it.
+git checkout: the npm package does not contain it.
 
 ```sh
 node --experimental-strip-types apps/companion/src/index.ts
@@ -1006,10 +951,8 @@ and restart it; the restart stops every running turn.
 
 ## Updating
 
-`tako update --check` tells you whether a newer Tako is out, lists
-what changed for the server and the CLI since your version (from
-https://dusk.bot/releases/changelog.json, with the issue or pull request for
-each line) and names the one step that updates this install. It never changes
+`tako update --check` tells you whether a newer Tako is out,
+links its release notes and names the one step that updates this install. It never changes
 anything. Exit code 0 means up to date, 10 an update is available, 1 the check
 failed; `--json` prints one document. `tako version` prints the version
 and how this copy was installed; `tako --version` prints only the number.
@@ -1019,7 +962,6 @@ What `tako update` does, by how the server was installed:
 | Install | What `tako update` does |
 |---|---|
 | npm (`npm install --global --prefix …`) | Downloads the release's `tako-X.Y.Z.tgz`, checks its sha256 against the release's `SHA256SUMS`, whose own hash the signed `latest.json` vouches for, installs it beside the running copy, starts it once (`--version`) and swaps it in, keeping the copy before as `.tako-previous`. A download on a terminal shows one progress line. Asks first; `--yes` skips the question, and without a terminal it only looks. Then restart the server (`sudo systemctl restart tako` for a `tako service install` unit). A server started with `tako serve` or its service does all of this by itself (below). |
-| Docker or Podman | Prints the host step: `docker compose pull tako && docker compose up -d` in the deploy folder, or the tag to set when `TAKO_IMAGE` is pinned. |
 | Desktop app | The app runs and updates its server. |
 | git checkout | Prints `git pull && pnpm install && pnpm build:server`, then restart. |
 | Tako cloud | Kept up to date for you. |
@@ -1063,26 +1005,6 @@ where you can.
 
 Stop the server before a filesystem backup so SQLite is copied consistently.
 Back up the entire app data directory and, separately, the service user's
-engine credentials, browser state, and external workspaces. For Docker, the
-whole `/data` volume includes the CLI homes. See the
+engine credentials, browser state, and external workspaces. See the
 [backup and restore instructions](deploy-vps.md#back-up) for the exact scope
 and stop/start commands.
-
-### Update an official Compose server from its workspace
-
-On a server running an official image release containing the update check, open **Settings → Updates → Check for updates** in the server's web UI or its linked desktop workspace. The check compares the running server version with the latest stable GitHub release. An operator using a version tag or digest keeps control of that pin. The normal `docker compose pull tako && docker compose up -d` procedure still works.
-
-**Bootstrapping from 0.2.22** requires one manual upgrade to a release containing this feature. Use the updated Compose file to identify your configured image and enable the optional host integration. Keep the existing project name, directory, overrides and `.env` (including `DOMAIN` and `TAKO_IMAGE`).
-
-#### Install the optional host updater
-
-The **Update now** action supports a single-owner workspace on a Linux Docker host using the published `ghcr.io/hoangvu12/tako:latest` image and the official Caddy sidecar. Run the helper as the host account that already manages this project, with its usual Docker context and Compose environment. It needs Python 3.9+ and Docker Compose v2 with `config --hash` and `up --wait`. Keep the deployment files and helper under the operator's control.
-
-1. In the existing `deploy` directory, create the socket directory with `install -d -m 700 .tako-updater && install -d -m 755 .tako-updater/socket`. Add the volume in [the updater override](../deploy/compose-updater/override.yml) to the existing `tako` service's overrides. If you have no override yet, copy that file to `docker-compose.override.yml`. Keep the override in every subsequent Compose invocation.
-2. At an idle moment, run `docker compose up -d --no-build Tako caddy` to mount the directory. The server gets a read-only mount containing one narrow control socket. Docker credentials and the Docker socket stay on the host.
-3. From the same directory, run `python3 compose-updater/updater.py`, or install [the example user service](../deploy/compose-updater/tako-compose-updater.service) in `~/.config/systemd/user/`. Set its `WorkingDirectory` to this deployment and supply any project environment your normal Compose commands need. Run `systemctl --user daemon-reload && systemctl --user enable --now tako-compose-updater.service`. For unattended operation the user service manager must run after logout and at boot.
-4. Sign in as the server owner and check again. Select **Update now**, or turn off **Automatically update this server when idle**. A helper started for the first time has automatic updates on; one installed before keeps the setting it had. The server checks the helper every five minutes and caches successful release lookups for one hour. After a failed install, inspect the message and retry manually.
-
-The updater pulls the official version tag and the configured `latest` image and checks that their image IDs match. Just before replacement the server reserves an idle window. New turns and workspace writes wait or receive a retry response. Compose replaces the server and reconnects Caddy with the project's existing volumes. The helper checks the resulting image ID, running version, health response and Caddy network namespace before reporting success.
-
-If the workspace cannot reconnect, run `docker compose ps -a` and `docker compose logs --tail=100 Tako caddy` on the host. For the example service, use `journalctl --user -u tako-compose-updater.service`. The helper's last result and opt-in live on the operator's host, outside the container and its workspace backups. Inspect the last result with `curl --unix-socket .tako-updater/socket/control.sock http://localhost/status`. To recover a failed deployment, set `TAKO_IMAGE` to the intended published tag in the existing project, then run the manual Compose upgrade when idle. Stopping the helper returns updates to manual operation.

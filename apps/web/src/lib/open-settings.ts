@@ -4,7 +4,9 @@ import { useSyncExternalStore } from "react";
 import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
-import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsRow } from "../../../../packages/shared/app-places";
+import { openBotSettings as openBotPanel } from "@/components/bot-panel/panel-link";
+import type { ServiceId } from "@/components/voice/choose/services";
+import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsPage } from "../../../../packages/shared/app-places";
 import { phoneApp } from "./store-app";
 
 export type AdvancedPage = (typeof PAGES)[number]["id"];
@@ -24,13 +26,9 @@ export function settingsLocation(section: AppSettingsSection): SettingsLocation 
   return { pane: SETTINGS_PANES.find((pane) => pane.sections.includes(section))?.id ?? "general" };
 }
 
-/** Pages that grew into their own pane: links to the old Advanced page still land. */
-const MOVED_PAGES = { ai: "models", billing: "usage" } as const satisfies Record<string, SettingsPane>;
-
 /** Open Settings at a pane, an Advanced page, or the section that holds a setting. */
-export function openSettings(target: SettingsPane | AdvancedPage | keyof typeof MOVED_PAGES | AppSettingsSection = "general"): Action {
-  const moved = (MOVED_PAGES as Record<string, SettingsPane>)[target];
-  const pane = SETTINGS_PANES.find((entry) => entry.id === (moved ?? target));
+export function openSettings(target: SettingsPane | AdvancedPage | AppSettingsSection = "general"): Action {
+  const pane = SETTINGS_PANES.find((entry) => entry.id === target);
   const page = ADVANCED_PAGES.find((entry) => entry.id === target);
   const section = pane ? pane.sections[0]! : page ? page.sections[0]! : (target as AppSettingsSection);
   return { type: "toggleAppSettings", open: true, section };
@@ -40,7 +38,7 @@ export function modelsPageHere(): boolean {
   return !phoneApp();
 }
 
-export type SettingsBotTarget = { id: string; row: BotSettingsRow; nonce: number };
+export type SettingsBotTarget = { id: string; row: BotSettingsPage; nonce: number };
 
 let botTarget: SettingsBotTarget | null = null;
 let nonce = 0;
@@ -48,17 +46,35 @@ const watchers = new Set<() => void>();
 const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
 
-export function openBotSettings(target: { id: string; row: BotSettingsRow }): Action {
+export function openBotSettings(target: { id: string; row: BotSettingsPage }): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();
   return { type: "toggleAppSettings", open: true, section: target.row === "skills" ? "skills" : "bots" };
 }
 
-export function openPlace({ target }: AppPlace, botId: string): Action {
+let voiceService: ServiceId | null = null;
+
+export function openVoiceService(service: ServiceId): Action {
+  voiceService = service;
+  notify();
+  return openSettings("voice");
+}
+
+export function useVoiceServiceTarget(): ServiceId | null {
+  return useSyncExternalStore(subscribe, () => voiceService, () => voiceService);
+}
+
+export function consumeVoiceServiceTarget(): void {
+  if (!voiceService) return;
+  voiceService = null;
+  notify();
+}
+
+export function openPlace({ target }: AppPlace, botId: string, dispatch: (action: Action) => void): void {
   switch (target.kind) {
-    case "settings": return { type: "toggleAppSettings", open: true, section: target.section, markedLabel: target.labelOnPage };
-    case "bot": return openBotSettings({ id: botId, row: target.row });
-    case "apps": return { type: "togglePlugins", open: true, surface: "apps" };
+    case "settings": return dispatch({ type: "toggleAppSettings", open: true, section: target.section, markedLabel: target.labelOnPage });
+    case "bot": return target.row === "computer" ? openBotPanel(dispatch, "access", { botId }) : dispatch(openBotSettings({ id: botId, row: target.row }));
+    case "apps": return dispatch({ type: "togglePlugins", open: true, surface: "apps" });
   }
 }
 

@@ -1,37 +1,20 @@
-// Real renderer and API against an explicit control-tako UI fixture handle.
-// The only substituted responses exercise unavailable-provider and retry UI.
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
-import { runControlTako } from "./control-tako.ts";
+import { driveUi } from "./testing/drive-ui.ts";
 
 const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-command-allowlist-ui.ts /path/to/fixture/ui.json");
-const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
-const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+const { ui, evaluate, snapshot, poll, visible } = driveUi(handle, { pollMs: 15_000 });
 const click = (name: string) => ui("click", "--name", name);
 const type = (name: string, text: string) => ui("type", "--name", name, "--text", text);
 const press = (keys: string) => ui("press", "--keys", keys);
-const snapshot = async () => (await ui("snapshot")).snapshot as string;
-const poll = async (read: () => Promise<unknown>, expected: unknown, label: string) => {
-  const end = Date.now() + 15_000;
-  let result;
-  do {
-    result = await read();
-    if (JSON.stringify(result) === JSON.stringify(expected)) return;
-    await delay(100);
-  } while (Date.now() < end);
-  assert.deepEqual(result, expected, label);
-};
-const visible = (text: string) => poll(async () => (await snapshot()).includes(text), true, text);
 const activeLabel = () => evaluate("document.activeElement?.getAttribute('aria-label')");
 const dialogOpen = () => evaluate("[...document.querySelectorAll('[role=dialog]')].some(e => e.querySelector('h2')?.textContent === 'Command allowlist')");
 const evidenceDir = resolve(".tako-scratch/verify-evidence/command-allowlist");
 mkdirSync(evidenceDir, { recursive: true });
 const screenshot = (name: string) => ui("screenshot", "--out", resolve(evidenceDir, `${name}.png`));
 
-// A successful ui verb validates that the handle still owns a live fixture.
 await visible("Message Pepper");
 const info = JSON.parse(readFileSync(handle, "utf8")) as { botId: string; logPath: string };
 const path = `/api/bots/${info.botId}/command-allowlist`;
@@ -44,8 +27,6 @@ assert.equal(typeof trigger, "string");
 await click(trigger);
 const menu = await snapshot();
 assert.ok(menu.includes('menuitem "Command allowlist"'));
-// Just do it is unavailable in the ordinary browser preview. Its exact
-// placement and unchanged callback are covered by the selector unit test.
 await click("Command allowlist");
 await visible("No commands saved yet.");
 assert.equal(await activeLabel(), "Close command allowlist");
@@ -111,8 +92,6 @@ assert.equal(await evaluate("document.activeElement?.textContent"), "Manage comm
 assert.ok((await snapshot()).includes('button "Close settings"'));
 console.log("PASS settings management opens the same allowlist; Escape and the close button leave settings open");
 
-// Restrict the stubs to the exact allowlist GET; all real writes and the
-// successful retry still pass through the isolated server.
 await evaluate(`(() => {
   const original = window.fetch.bind(window);
   window.fetch = async (input, init) => {

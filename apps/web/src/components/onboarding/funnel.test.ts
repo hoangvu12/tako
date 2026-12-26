@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AI_TILES, aiName, aiTiles, autoConnects, freeModel, funnelSteps, nextStep, previousStep } from "./funnel";
+import { aiName, aiTiles, autoConnects, freeModel, funnelSteps, nextStep, previousStep } from "./funnel";
 
 const ai = (instanceId: string, driverKind: string, ready = false, extra: Record<string, unknown> = {}) => ({
   instanceId, driverKind, displayName: instanceId, access: "subscription", snapshot: { state: ready ? "available" : "unavailable", ...extra },
@@ -21,14 +21,18 @@ describe("the funnel's steps", () => {
     expect(nextStep(["welcome"], "welcome"), "the chat").toBeNull();
   });
 
-  it("always has the grid's eight AIs, in the Connect an AI dialog's order", () => {
-    expect(AI_TILES.map((tile) => tile.id)).toEqual(["chatgpt", "claude", "grok", "antigravity", "cursor", "copilot", "openrouter", "local"]);
-  });
-
   it("asks about the person's skills last, and only where some were found", () => {
     expect(funnelSteps({ skillsFound: true })).toEqual(["welcome", "ai", "skills"]);
     expect(funnelSteps({ aiFound: true, skillsFound: true })).toEqual(["welcome", "skills"]);
     expect(funnelSteps({ skillsFound: false })).toEqual(["welcome", "ai"]);
+  });
+
+  it("asks about a voice after the AI and before the skills, on a computer with no voice yet", () => {
+    const steps = funnelSteps({ voiceMissing: true, skillsFound: true });
+    expect(steps).toEqual(["welcome", "ai", "voice", "skills"]);
+    expect(nextStep(steps, "ai")).toBe("voice");
+    expect(previousStep(steps, "skills")).toBe("voice");
+    expect(funnelSteps({ aiFound: true, voiceMissing: true })).toEqual(["welcome", "voice"]);
   });
 });
 

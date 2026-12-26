@@ -86,11 +86,6 @@ it("this computer's row takes the person into this computer and stops offering t
   expect(bridge.stay).toHaveBeenCalledTimes(1);
   expect(bridge.open).not.toHaveBeenCalled();
   expect(screen()).toBeNull();
-  // a page loaded later, after the choice, never shows the picker again
-  act(() => root.unmount());
-  root = createRoot(host);
-  await render();
-  expect(screen()).toBeNull();
 });
 
 it("never shows the picker once main says a place was already chosen", async () => {

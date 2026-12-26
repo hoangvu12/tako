@@ -13,7 +13,6 @@ function opencodeHost(apiUrl: string): boolean {
   }
 }
 
-/** A stable session id for one conversation: the same thread always maps to the same id, and the id says nothing about it. */
 export function conversationSession(thread: string): string {
   return `ses_${createHash("sha256").update(thread).digest("hex").slice(0, 26)}`;
 }

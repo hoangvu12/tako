@@ -36,7 +36,6 @@ export function parseArgs(argv) {
   return out;
 }
 
-/** "10m", "2h", "1d", "30s" ago, or an ISO time */
 export function parseWhen(value, now = Date.now()) {
   if (!value) return null;
   const rel = /^(\d+(?:\.\d+)?)(s|m|h|d)$/.exec(value);
@@ -49,9 +48,9 @@ export function parseWhen(value, now = Date.now()) {
 export function defaultLogDirs(env = process.env, platform = process.platform, home = os.homedir()) {
   if (env.TAKO_TRAIL_DIR) return [env.TAKO_TRAIL_DIR];
   if (env.TAKO_LOG_DIR) return [env.TAKO_LOG_DIR];
-  const names = ["tako", "Tako", "Tako", "tako"];
+  const names = ["tako"];
   const bases = platform === "darwin" ? [path.join(home, "Library", "Logs")]
-    : platform === "win32" ? [path.join(env.APPDATA ?? path.join(home, "AppData", "Roaming"))].flatMap((base) => [base])
+    : platform === "win32" ? [env.APPDATA ?? path.join(home, "AppData", "Roaming")]
       : [path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"))];
   const found = [];
   for (const base of bases) for (const name of names) {
@@ -79,7 +78,6 @@ export function matches(event, { grep, ev, cid }) {
 const FIXED = new Set(["ts", "ev", "src", "run"]);
 const flat = (value) => (value && typeof value === "object" ? `{${Object.entries(value).map(([k, v]) => `${k}=${flat(v)}`).join(" ")}}` : String(value));
 
-/** one event as one readable line: time, where it came from, what, and its fields with the path first */
 export function formatEvent(event) {
   const time = String(event.ts).replace("T", " ").replace(/Z$/, "").slice(5, 23);
   const order = ["path", "via", "link", "screen", "from", "to", "reason", "ok", "status", "ms", "cid", "bot"];

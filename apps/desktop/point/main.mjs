@@ -9,8 +9,6 @@ import { createPicking } from "./picking.mjs";
 import { DEFAULT_POINT_KEY, POINT_KEYS } from "./point-keys.mjs";
 import { handleOf, openBar, openScene } from "./windows.mjs";
 
-export { isPointWindow } from "./windows.mjs";
-
 const SAME_BOT_WITHIN_MS = 5 * 60_000;
 const NAME_STAYS_MS = 2_500;
 const SHRINKS_WITHIN_MS = 400;

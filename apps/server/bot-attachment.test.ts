@@ -6,7 +6,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 
-// attachments.ts reads DATA_DIR at import time.
 const DATA_ROOT = mkdtempSync(join(tmpdir(), "tako-attachment-"));
 process.env.TAKO_DATA_DIR = join(DATA_ROOT, "data");
 const { attachForTurn, deliveredCopy, guestWorkspaceToHost, saveBotAttachment, savedScreenAttachment } = await import("./bot-attachment.ts");
@@ -129,7 +128,6 @@ describe("saveBotAttachment", () => {
 });
 
 describe("saveBotAttachment for a file a turn saved outside its folders", () => {
-  // Where a person might ask for output: outside every root, not hidden.
   const DESIGNS = join(DATA_ROOT, "Desktop", "designs", "2026-10-08_News");
   const refuse = [process.env.TAKO_DATA_DIR!];
   const hourAgo = () => new Date(Date.now() - 3_600_000);
@@ -211,7 +209,6 @@ describe("saveBotAttachment for a file a turn saved outside its folders", () => 
 });
 
 describe("attachForTurn", () => {
-  /** A copy the test finishes by hand, so timing is never a guess. */
   const deferred = <T>() => {
     let resolve!: (value: T) => void;
     let reject!: (reason: unknown) => void;

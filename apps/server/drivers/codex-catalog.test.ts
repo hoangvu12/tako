@@ -165,6 +165,37 @@ base_url = "http://127.0.0.1:8317/v1"
     expect(catalog.options.map((option) => option.id)).toContain("gpt-5.6-sol");
   });
 
+  it("reads a model and an address that have a comment behind them", async () => {
+    const home = scratchHome({ "config.toml": `
+model_provider = "omlx" # at home
+model = "quick-one" # the quick one
+
+[model_providers.omlx]
+base_url = "http://127.0.0.1:9/v1" # the shed
+` });
+    const asked: string[] = [];
+    const catalog = await readCodexModelCatalog({ HOME: home }, async (input) => { asked.push(String(input)); return new Response("{}", { status: 500 }); });
+    expect(catalog.default).toBe(encodeCodexSelection("omlx", "quick-one"));
+    expect(asked).toContain("http://127.0.0.1:9/v1/models");
+  });
+
+  it("keeps a profile's model out of the main settings when the profile's heading has a comment", async () => {
+    const home = scratchHome({ "config.toml": `
+model_provider = "omlx"
+model = "mine"
+
+[model_providers.omlx]
+base_url = "http://127.0.0.1:9/v1"
+
+[profiles.work] # office
+name = "Work"
+base_url = "http://127.0.0.1:10/v1"
+` });
+    const asked: string[] = [];
+    await readCodexModelCatalog({ HOME: home }, async (input) => { asked.push(String(input)); return new Response("{}", { status: 500 }); });
+    expect(asked).toContain("http://127.0.0.1:9/v1/models");
+  });
+
   it("honors CODEX_HOME over HOME and merges live /v1/models", async () => {
     const ignored = scratchHome({
       "config.toml": `model_provider = "omlx"\nmodel = "ignored"\n`,
@@ -272,7 +303,6 @@ name = "oMLX"
     });
     try {
       expect(instance.models.options.some((option) => option.id === "omlx::MiniMax-M3-4bit" && option.custom)).toBe(true);
-      expect(instance.refreshModels).toEqual(expect.any(Function));
     } finally {
       await instance.dispose();
     }

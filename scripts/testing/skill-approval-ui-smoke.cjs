@@ -49,14 +49,12 @@ module.exports = async function verifySkillApprovalUi({ root, home, url, api, un
     for (const window of windows) await until(async () => !await pending(window));
     assert.equal((await readBot()).messages.find(message => message.id === first.id).card.answered, "deny");
 
-    // A missing stage must also remain dismissible; no reviewed code is run.
     await stage();
     await until(() => pending(windows[0]));
     writeFileSync(join(home, "skill-state", bot.id, "staged.json"), JSON.stringify({ writes: {} }));
     await click(windows[0], "Deny");
     for (const window of windows) await until(async () => !await pending(window));
 
-    // Reusing the name proves Deny did not leave an invisible reservation.
     const deletedCard = await stage();
     for (const window of windows) await until(() => pending(window));
     await click(windows[0], "All threads");
@@ -67,7 +65,6 @@ module.exports = async function verifySkillApprovalUi({ root, home, url, api, un
       remove.click(); return true;
     })()`);
     await until(async () => !(await readBot()).tasks.some(task => task.threadId === pendingTask.threadId));
-    // The second client receives only SSE, not the DELETE response.
     for (const window of windows) {
       await until(async () => (await state(window)).threadId === savedThreadId && !await pending(window));
       await until(async () => (await state(window)).messageIds.includes(keptMessageIds.at(-1)));
@@ -88,9 +85,7 @@ module.exports = async function verifySkillApprovalUi({ root, home, url, api, un
     });
     for (const window of windows) await until(async () => (await state(window)).messageIds.includes(reply.id));
     writeFileSync(join(evidence, "after-delete.png"), (await windows[0].webContents.capturePage()).toPNG());
-    const result = { deny: true, missingStageDeny: true, activeThreadDeletion: true, secondClient: true, savedConversationIntact: true, sentAfterDeletion: true, botRetained: true };
-    writeFileSync(join(evidence, "results.json"), JSON.stringify(result, null, 2));
-    console.log(JSON.stringify({ ...result, evidence }));
+    console.log(evidence);
   } catch (error) {
     writeFileSync(join(evidence, "failure.json"), JSON.stringify({ bot: await readBot(), ui: await state(windows[0]) }, null, 2));
     writeFileSync(join(evidence, "failure.png"), (await windows[0].webContents.capturePage()).toPNG());

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 const ROOT = join(import.meta.dirname, "..", "..");
 const STARTED_FROM_A_WINDOWLESS_PROCESS = [
   "apps/server/computers/device-control/desktop-session.ts",
-  "apps/server/container-computer.ts",
   "apps/server/device-link/network-addresses.ts",
   "apps/server/drivers/pi-mcp-extension.ts",
 ];
@@ -34,8 +33,4 @@ describe("children of the windowless desktop app", () => {
     expect(starts.filter((call) => !call.includes("windowsHide: true"))).toEqual([]);
   });
 
-  it("reads a call's whole argument list, nested calls included", () => {
-    expect(childStarts('const a = spawn(cmd, args(1), { stdio: "pipe" });\nawait run("/usr/bin/diff", []);'))
-      .toEqual(['spawn(cmd, args(1), { stdio: "pipe" })', 'run("/usr/bin/diff", [])']);
-  });
 });

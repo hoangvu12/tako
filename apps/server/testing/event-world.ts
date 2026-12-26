@@ -29,7 +29,7 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
   const door = createAppDoor({
     actions, accounts: { ...home.accounts, access: async () => ({ access: actions.accessFor("stand-in", { way: "key", values: { ...app.key } }), connectedAt: 1 }) },
     bot: (id) => ({ id, name: "Scout", color: "green", ...bot }) as DoorBot, choices: () => ({ defaults: {}, bots: {} }),
-    fullAccess: () => true, testRun: () => false, outsideDriven: () => false, unattended: { refusesAppCall: () => false, confines: () => false },
+    fullAccess: () => true, testRun: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false },
     hold: { hold: unused, reserve: unused, showSendResult: unused }, askForChange: unused, decide: () => {}, files: { read: unused },
   });
   let now = START, thread = 0;
@@ -59,17 +59,18 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
   const prepare = (event: Omit<RoutineAppEvent, "says">, code?: string) => prepareEvent({ actions, appName, choices: door.eventChoices, events, instant: () => instant().view() }, { botId: "b", outside: false,
     proposal: { action: "create", routine: { name: "Notes", instructions: "Tell me about it.", probe: { kind: "event", url: "", event: { says: "When a note is added", ...event }, ...(code ? { code } : {}) } } } });
 
-  async function pass(time: number, fails = false): Promise<string | null> {
+  async function pass(time: number, { fails = false, stopped = false, keepsRunning = false } = {}): Promise<string | null> {
     const before = prompts.length;
     now += time;
     await manager.tick();
-    await Promise.all(running.splice(0));
+    await Promise.allSettled(running.splice(0));
     for (let tries = 0; tries < 100 && manager.listRuns().some((run) => run.status === "queued"); tries++) {
       await new Promise((resolve) => setTimeout(resolve, 10));
       await manager.tick();
     }
-    for (const run of manager.listRuns().filter((one) => one.status === "running")) {
-      if (fails) manager.failThread(run.threadId!, "the AI stopped");
+    if (!keepsRunning) for (const run of manager.listRuns().filter((one) => one.status === "running")) {
+      if (stopped) await manager.cancelRun(run.id);
+      else if (fails) manager.failThread(run.threadId!, "the AI stopped");
       else manager.handleRuntimeEvent({ eventId: `done-${run.id}`, provider: "fake", threadId: run.threadId!, createdAt: new Date(now).toISOString(), type: "turn.completed", ok: true } as never);
     }
     return prompts.slice(before).join("\n") || null;
@@ -92,9 +93,9 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
       return routine.id;
     },
     restart() { ({ events, manager } = boot()); },
-    async afterMinutes(minutes: number, { fails = false } = {}): Promise<string | null> {
+    async afterMinutes(minutes: number, ends: { fails?: boolean; stopped?: boolean; keepsRunning?: boolean } = {}): Promise<string | null> {
       const asked: string[] = [];
-      for (let minute = 0; minute < minutes; minute++) asked.push(await pass(MINUTE, fails) ?? "");
+      for (let minute = 0; minute < minutes; minute++) asked.push(await pass(MINUTE, ends) ?? "");
       return asked.filter(Boolean).join("\n") || null;
     },
     remove: () => rmSync(dataDir, { recursive: true, force: true }),

@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
 import { triggerSystemControl, useSystemControl } from "@/lib/system-control";
-import { Icon, type IconName } from "../Icon";
+import { Icon } from "../Icon";
 import { useMenuMotion } from "../MenuMotion";
 import { systemMenu } from "@/lib/system-menu";
 import { useCloseWhenOff } from "../OfflineDevice";
@@ -12,12 +12,7 @@ export interface SelectPillOption<V extends string> {
   value: V;
   label: ReactNode;
   disabled?: boolean;
-  /** a native tooltip on the row, such as why it cannot be chosen */
   title?: string;
-  /** a leading glyph in the menu row, as Grok's menus have; the pill shows the label alone */
-  icon?: IconName;
-  /** a hairline above the row, setting an action apart from the choices */
-  separated?: boolean;
 }
 
 const GAP = 4;
@@ -38,9 +33,6 @@ export function placeMenu(box: { top: number; bottom: number; right: number }, h
   return { right: viewport.width - box.right, up, maxHeight, ...(up ? { bottom: viewport.height - box.top + GAP } : { top: box.bottom + GAP }) };
 }
 
-/** Grok's ghost select in a pane row ("Liora", "1x", "Auto-detect"): a 24px hairline pill sized to its value, and the
- * white 200px listbox under its right edge, 30px rows 2px apart with an inset highlight and a check on the chosen one.
- * Settings draws it as its filled chip (settings.css, [data-select-pill]). */
 export function SelectPill<V extends string>({ value, options, onChange, disabled, className, title, placeholder, "aria-label": label, ...rest }: {
   value: V;
   placeholder?: string;
@@ -72,7 +64,6 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
             key: option.value,
             label: option.label as string,
             disabled: option.disabled,
-            separated: option.separated,
           })),
           disabled,
           label,
@@ -100,9 +91,9 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
     if (disabled) return;
     const openFallback = () => {
       const menu = systemMenu();
-      if (menu && trigger.current && options.every((option) => typeof option.label === "string")) {
+      if (menu && trigger.current && plain) {
         void menu(trigger.current.getBoundingClientRect(), options.map((option) => ({
-          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled, separated: option.separated,
+          key: option.value, label: option.label as string, checked: option.value === value, disabled: option.disabled,
         }))).then((key) => { if (key !== null) choose(options.findIndex((option) => option.value === key)); });
         return;
       }
@@ -119,7 +110,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
   useLayoutEffect(() => {
     if (!open || !trigger.current) return;
     const box = trigger.current.getBoundingClientRect();
-    const height = options.length * (ROW + ROW_GAP) - ROW_GAP + 12 + options.filter((option) => option.separated).length * (9 + ROW_GAP);
+    const height = options.length * (ROW + ROW_GAP) - ROW_GAP + 12;
     setPlace(placeMenu(box, height, { width: window.innerWidth, height: window.innerHeight }));
   }, [open, options.length]);
 
@@ -127,7 +118,6 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
     if (open && place && active >= 0) document.getElementById(`${id}-${active}`)?.scrollIntoView?.({ block: "nearest" });
   }, [open, place, active, id]);
 
-  // the listbox mounts once it is placed: focus it then, so its keys (and Escape) are its own
   useEffect(() => {
     if (open && place) list.current?.focus({ preventScroll: true });
   }, [open, place]);
@@ -169,6 +159,7 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
+        aria-owns={open ? `${id}-list` : undefined}
         tabIndex={system ? -1 : undefined}
         title={title}
         disabled={disabled}
@@ -219,9 +210,8 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
               className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
             >
               {options.map((option, index) => (
-                <Fragment key={option.value}>
-                {option.separated && <div aria-hidden="true" className="mx-3.5 my-1 h-px shrink-0 bg-ink/8" />}
                 <div
+                  key={option.value}
                   id={`${id}-${index}`}
                   role="option"
                   aria-selected={option.value === value}
@@ -236,11 +226,9 @@ export function SelectPill<V extends string>({ value, options, onChange, disable
                     "aria-disabled:cursor-default aria-disabled:opacity-50",
                   )}
                 >
-                  {option.icon && <Icon name={option.icon} size={16} className="relative shrink-0" />}
                   <span className="relative min-w-0 flex-1 truncate">{option.label}</span>
                   {option.value === value && <Icon name="check" size={12} className="relative shrink-0" />}
                 </div>
-                </Fragment>
               ))}
             </div>
           ),

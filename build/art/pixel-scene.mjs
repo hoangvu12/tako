@@ -1,9 +1,5 @@
-// pixel sky scenes for the surfaces people meet outside the app window: the install window, installer pages,
-// the phone splash, share cards. one cell grid, flat brand colours, the bots drawn by the app's own pixel engine.
-import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { Resvg } from "@resvg/resvg-js";
-import { stillSvgPaths } from "../../apps/web/src/pixel/core.ts";
 
 export const C = {
   sky0: "#06bafd", sky1: "#3cd0fd", sky2: "#90e4fc", sky3: "#c2ecfc", canvas: "#eaf6fd",
@@ -14,16 +10,8 @@ export const C = {
 };
 
 const FONT_DIR = new URL("fonts/", import.meta.url);
-const METRICS = JSON.parse(readFileSync(new URL("metrics.json", FONT_DIR), "utf8"));
 export const FONT_FILES = ["general-sans-medium.ttf", "general-sans-semibold.ttf"].map((f) => new URL(f, FONT_DIR).pathname);
 const FAMILY = { medium: "General Sans Medium", semibold: "General Sans Semibold" };
-
-export function textWidth(s, size, weight = "semibold") {
-  const m = METRICS[weight];
-  let w = 0;
-  for (const ch of s) w += m[ch] ?? 0.55;
-  return w * size;
-}
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -36,7 +24,6 @@ function rng(seed) {
   };
 }
 
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const r = (x, y, w, h, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
 
 /** A W by H point canvas drawn on a grid of `cell` point squares. */
@@ -48,7 +35,6 @@ export function scene(W, H, { cell = 8, seed = 7 } = {}) {
 
   const api = {
     W, H, cell, rand,
-    raw(s) { out.push(s); return api; },
     rect(x, y, w, h, fill) { out.push(r(x, y, w, h, fill)); return api; },
 
     /** stacked sky bands, each [colour, top row]; every lighter band frays up into the one above in chunky steps */
@@ -98,58 +84,9 @@ export function scene(W, H, { cell = 8, seed = 7 } = {}) {
       return api;
     },
 
-    /** a stepped mound sitting on the ground line, lilac rim on top like the horizon */
-    hill(cx, row, w, steps = 3) {
-      for (let s = 0; s < steps; s++) {
-        const ww = w - s * 4;
-        const x = Math.round(cx / cell - ww / 2) * cell;
-        const y = (row - s - 1) * cell;
-        out.push(r(x, y - cell, ww * cell, cell, C.lilac));
-        out.push(r(x, y, ww * cell, (s + 1) * cell, C.lime));
-      }
-      return api;
-    },
-
     flower(x, y, fill = C.cloud, p = cell / 3) {
       out.push(r(x - p / 2, y - p * 1.5, p, p * 3, fill), r(x - p * 1.5, y - p / 2, p * 3, p, fill), r(x - p / 2, y - p / 2, p, p, C.lemon));
       return api;
-    },
-
-    /** one of the app's pixel bots, standing with its floor at (x, floor); `px` points per sprite pixel; eyes are white */
-    bot(body, fill, x, floor, px = cell / 2, { eyes = C.cloud, flip = false } = {}) {
-      const s = stillSvgPaths(body, { scale: 1 });
-      const tx = x - (s.G * px) / 2;
-      const ty = floor - s.G * px;
-      const m = flip ? `translate(${tx + s.G * px} ${ty}) scale(${-px} ${px})` : `translate(${tx} ${ty}) scale(${px})`;
-      out.push(`<g transform="${m}" shape-rendering="crispEdges"><path d="${s.body}" fill="${fill}"/><path d="${s.eyes}" fill="${eyes}"/></g>`);
-      return api;
-    },
-
-    text(x, y, s, { size = 16, weight = "semibold", fill = C.ink, anchor = "start", spacing = 0 } = {}) {
-      out.push(`<text x="${x}" y="${y}" font-family="${FAMILY[weight]}" font-size="${size}" fill="${fill}" text-anchor="${anchor}"${spacing ? ` letter-spacing="${spacing}"` : ""}>${esc(s)}</text>`);
-      return api;
-    },
-
-    /** the email speech bubble: white, square-stepped corners, a pink shadow underneath, a stepped tail.
-     *  (x, y) is the tail tip; the bubble sits above it. tail "left" | "right" | "centre" says where the tail leaves */
-    bubble(x, y, s, { size = 18, pad = 14, tail = "centre", u = Math.max(2, Math.round(size / 6)) } = {}) {
-      const tw = textWidth(s, size);
-      const w = Math.round(tw + pad * 2);
-      const h = Math.round(size * 1.15 + pad * 1.6);
-      const tailH = u * 4;
-      const bx = tail === "left" ? x - u * 4 : tail === "right" ? x - w + u * 6 : x - w / 2;
-      const by = y - tailH - h;
-      // shadow
-      out.push(r(bx + u, by + u, w - u, h, C.pink));
-      // body with stepped corners
-      out.push(r(bx + u, by, w - 2 * u, h, C.cloud), r(bx, by + u, w, h - 2 * u, C.cloud));
-      // tail: three steps narrowing to the tip
-      const tx = tail === "left" ? bx + u * 3 : tail === "right" ? bx + w - u * 7 : x - u * 2;
-      out.push(r(tx + u, by + h, u * 3, u, C.pink));
-      out.push(r(tx, by + h - u, u * 4, u * 2, C.cloud), r(tx + u, by + h + u, u * 2, u, C.cloud), r(tx + 2 * u, by + h + 2 * u, u, u, C.cloud));
-      out.push(r(tx + 2 * u, by + h + 3 * u, u, u, C.pink));
-      api.text(bx + w / 2, by + h / 2 + size * 0.36, s, { size, anchor: "middle" });
-      return { x: bx, y: by, w, h };
     },
 
     svg() {
@@ -161,10 +98,6 @@ export function scene(W, H, { cell = 8, seed = 7 } = {}) {
 
 export function renderPixels(svg, scale = 1) {
   return new Resvg(svg, { fitTo: { mode: "zoom", value: scale }, font: { loadSystemFonts: false, fontFiles: FONT_FILES, defaultFontFamily: FAMILY.semibold }, shapeRendering: 0 }).render();
-}
-
-export function renderPng(svg, scale = 1) {
-  return renderPixels(svg, scale).asPng();
 }
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

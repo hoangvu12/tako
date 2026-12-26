@@ -49,7 +49,6 @@ export class OnePasswordUnavailableError extends Error {
   }
 }
 
-/** Why the SDK did not load goes to the server log for whoever reads it; the person gets the plain words. */
 export function onePasswordUnavailable(error: unknown, log: (line: string) => void = (line) => console.warn(line)): OnePasswordUnavailableError {
   log(`1Password: the SDK did not load: ${(error instanceof Error ? error.message : String(error)).split("\n", 1)[0]}`);
   return new OnePasswordUnavailableError();
@@ -73,7 +72,6 @@ export async function sdkOnePasswordClient(sdk: OnePasswordSdk, token: string, v
 }
 
 
-/** One item's website hosts on one site. */
 interface Entry extends LoginPlace {
   id: string;
   vaultId: string;
@@ -83,7 +81,6 @@ interface Entry extends LoginPlace {
 }
 
 const ID_PREFIX = "1password:";
-const MAX_ITEMS = 500;
 const FIELDS_BATCH = 50;
 const STALE_MS = 10 * 60_000;
 
@@ -99,9 +96,15 @@ function bySite(hosts: Iterable<string>): Map<string, string[]> {
 export const ONE_PASSWORD_MALFORMED = "That is not a whole 1Password service account token. Copy all of it (it starts with ops_ and is very long), or make a new one in 1Password under Developer → Service accounts.";
 export const ONE_PASSWORD_REFUSED = "1Password did not accept the token: it may have been revoked, expired, or lost access to its vault. Make a new service account token in 1Password and paste it here.";
 
+class OnePasswordSupersededError extends Error {
+  constructor() {
+    super("1Password was disconnected or connected with another token while this one was being checked, so this one was not used.");
+  }
+}
+
 /** Words for the person, never the token. A fault of this installation is never blamed on the token. */
 export function onePasswordProblem(error: unknown): string {
-  if (error instanceof OnePasswordUnavailableError) return error.message;
+  if (error instanceof OnePasswordUnavailableError || error instanceof OnePasswordSupersededError) return error.message;
   const name = error instanceof Error ? error.name : "";
   const text = error instanceof Error ? error.message : String(error);
   if (name === "RateLimitExceededError" || /rate limit/iu.test(text)) return "1Password is limiting requests right now. Try again in a few minutes.";
@@ -119,10 +122,12 @@ export class OnePasswordLogins {
   private client: { token: string; client: OnePasswordClient } | null = null;
   private entries: Entry[] = [];
   private vaults: Array<Omit<OnePasswordVault, "bots">> = [];
-  private items = 0;
   private refreshedAt: number | null = null;
   private error: string | undefined;
   private refreshing: Promise<OnePasswordStatus> | null = null;
+  private latestRead = 0;
+  private latestConnect = 0;
+  private settledConnect = 0;
   private readonly lastUsed = new Map<string, number>();
 
   constructor(options: { token: () => string | null; connect: (token: string) => Promise<OnePasswordClient>; grants?: () => Record<string, LoginBots>; now?: () => number }) {
@@ -138,7 +143,7 @@ export class OnePasswordLogins {
 
   private connected(): OnePasswordStatus {
     const vaults: OnePasswordVault[] = this.vaults.map((vault) => ({ ...vault, bots: this.botsFor(vault.id) }));
-    return { connected: true, vaults, items: this.items, ...(this.error ? { error: this.error } : {}) };
+    return { connected: true, vaults, items: vaults.reduce((sum, vault) => sum + vault.items, 0), ...(this.error ? { error: this.error } : {}) };
   }
 
   status(): OnePasswordStatus {
@@ -165,7 +170,9 @@ export class OnePasswordLogins {
 
   private async read(candidate?: string): Promise<OnePasswordStatus> {
     const token = candidate ?? this.token();
-    if (!token) { this.clear(); return this.status(); }
+    if (!token) return this.status();
+    const read = ++this.latestRead;
+    const connect = candidate ? ++this.latestConnect : null;
     try {
       const client = await this.clientFor(token);
       const vaults = await client.vaults();
@@ -173,7 +180,7 @@ export class OnePasswordLogins {
       const counted: Array<Omit<OnePasswordVault, "bots">> = [];
       for (const vault of vaults) {
         let items = 0;
-        const logins = (await client.loginItems(vault.id)).slice(0, MAX_ITEMS);
+        const logins = await client.loginItems(vault.id);
         for (let start = 0; start < logins.length; start += FIELDS_BATCH) {
           const batch = logins.slice(start, start + FIELDS_BATCH);
           // The password in this answer is dropped here and read again at fill.
@@ -190,25 +197,33 @@ export class OnePasswordLogins {
         }
         counted.push({ id: vault.id, title: vault.title, items });
       }
+      if (connect === null) {
+        if (read !== this.latestRead) return this.status();
+      } else {
+        if (connect <= this.settledConnect) throw new OnePasswordSupersededError();
+        this.settledConnect = connect;
+      }
+      this.latestRead++;
       this.entries = entries.sort((a, b) => a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
       this.vaults = counted.sort((a, b) => a.title.localeCompare(b.title));
-      this.items = counted.reduce((sum, vault) => sum + vault.items, 0);
       this.refreshedAt = this.now();
       this.error = undefined;
       return this.connected();
     } catch (error) {
+      if (candidate) { this.client = null; throw new Error(onePasswordProblem(error)); }
+      if (read !== this.latestRead) return this.status();
       this.client = null;
-      if (candidate) throw new Error(onePasswordProblem(error));
       this.error = onePasswordProblem(error);
       return this.status();
     }
   }
 
   clear(): void {
+    this.latestRead++;
+    this.settledConnect = this.latestConnect;
     this.client = null;
     this.entries = [];
     this.vaults = [];
-    this.items = 0;
     this.refreshedAt = null;
     this.error = undefined;
     this.lastUsed.clear();

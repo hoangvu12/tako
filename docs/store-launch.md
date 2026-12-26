@@ -81,7 +81,7 @@ App Review refuses:
 
 | What the desktop app does | Under the sandbox |
 |---|---|
-| Spawning docker or podman, ssh to the person's servers, the bundled cloudflared | Child processes inherit the sandbox; they cannot reach the docker socket, other users' files, or arbitrary binaries outside the container |
+| Spawning docker or podman, ssh to the person's servers | Child processes inherit the sandbox; they cannot reach the docker socket, other users' files, or arbitrary binaries outside the container |
 | A local HTTP server run as `ELECTRON_RUN_AS_NODE`, a headless Chromium | Both are separate executables that would each need signing into the sandbox, and the server's file access would be confined to the container |
 | `osascript` Apple Events to other apps | Needs a temporary-exception entitlement per target app, which App Review rarely grants |
 | Downloading and running engines and tools after install | Guideline 2.5.2 (no downloaded code that changes features) |
@@ -151,7 +151,7 @@ archived `App.app`).
 - Required-reason APIs: `UserDefaults`, reason `CA92.1`, from `@capacitor/preferences`, which ships no manifest of its
   own. Checked every plugin's iOS source in the Swift package graph for UserDefaults, file timestamps, system boot time,
   disk space and active keyboards: Preferences is the only user. The Capacitor and Cordova frameworks and keychain-swift
-  ship their own manifests. ML Kit is Android-only (not in the iOS package).
+  ship their own manifests.
 - Collected data types: exactly the four rows of the nutrition label below. Keep the two in step.
 
 After the first signed archive: Xcode Organizer, right-click the archive, Generate Privacy Report, and compare it with
@@ -241,9 +241,9 @@ name exactly as typed, so lowercase is fine.
 | Subtitle (30) | Text your team of AI bots (25) |
 | Primary / secondary category | Productivity / Utilities |
 | Keywords (100) | `ai,agents,assistant,automation,remote,tasks,routines,approvals,chat,team,productivity,companion` (95) |
-| Support URL | https://dusk.bot/support |
-| Marketing URL | https://dusk.bot |
-| Privacy Policy URL | https://dusk.bot/privacy (live; covers the phone app, push, AI providers) |
+| Support URL | https://github.com/hoangvu12/tako/issues |
+| Marketing URL | https://github.com/hoangvu12/tako |
+| Privacy Policy URL | TODO: publish a privacy policy that covers the phone app, push and AI providers, and put its address here |
 | Copyright | 2026 [your legal name, as on the developer account] |
 | Promotional text (170) | Your AI bots keep working on your computer while you are out. Text them, approve what matters, and get a ping when the work is done. (132) |
 
@@ -388,9 +388,8 @@ requires: https://dusk.bot/delete-account, which works without the app installed
 |---|---|---|---|---|
 | Personal info: Email address | yes, when signed in | no | App functionality, Account management | yes |
 | Personal info: User IDs | yes, when signed in | no | App functionality, Account management | yes |
-| Device or other IDs | yes (push token; ML Kit, see below) | no | App functionality; Analytics (ML Kit) | no |
+| Device or other IDs | yes (push token) | no | App functionality | no |
 | Messages: Other in-app messages | yes, when the bot runs on our servers | no | App functionality | yes |
-| App info and performance: Diagnostics | yes (ML Kit, see below) | no | Analytics | no |
 | Audio: Voice or sound recordings | yes, during a voice call with a bot on our servers; processed ephemerally | no | App functionality | yes |
 
 Microphone: asked for the first time the person taps the microphone in the composer or starts a call, never at
@@ -404,10 +403,8 @@ when that computer is a Tako cloud one, hence the Audio row, which can be marked
 provider's own retention (for example OpenAI's API abuse-monitoring logs) is its policy, not ours. A voice service the
 person sets up on the phone (their own key) goes straight to that service.
 
-The Android QR scanner is Google's ML Kit (bundled `com.google.mlkit:barcode-scanning` plus
-`play-services-code-scanner`), which sends usage and diagnostics to Google. Check its current disclosure at
-https://developers.google.com/ml-kit/android-data-disclosure and copy its rows. Push on Android uses FCM
-(Firebase project `tako-514309`, `docs/phone-push.md`): the FCM registration token is the push token above.
+The app reads the pairing code's picture itself, on the phone. Push on Android uses FCM (Firebase project
+`tako-514309`, `docs/phone-push.md`): the FCM registration token is the push token above.
 
 ### Content rating (IARC questionnaire)
 
@@ -424,7 +421,7 @@ generative AI: yes. Target audience: 18 and over (keeps the Families policy out 
 | Full description | the iOS description, with "iPhone Keychain" changed to "Android Keystore" |
 | Category | Productivity |
 | Contact email | a real support address (required, shown publicly) |
-| Privacy policy | https://dusk.bot/privacy |
+| Privacy policy | TODO: the privacy policy address (Play requires one; none is published) |
 | App icon | `docs/store/play/icon-512.png` (512 x 512) |
 | Feature graphic | `docs/store/play/feature-graphic.png` (1024 x 500) |
 | Phone screenshots | `docs/store/play/phone/*.png` (1080 x 1920, eight) |
@@ -473,7 +470,9 @@ account exactly as written, walk every Review Notes step, and screen-record it i
 
 ## Site URLs
 
-Live on 2026-11-14: https://dusk.bot/support, https://dusk.bot/privacy, https://dusk.bot/terms,
+TODO: no privacy policy or terms page is published; both stores need a privacy policy address.
+
+Live on 2026-11-14: https://dusk.bot/support,
 https://dusk.bot/delete-account (Play's account deletion URL), and
 https://dusk.bot/.well-known/apple-app-site-association (applinks for `S85QBF7KWC.io.github.hoangvu12.tako.mobile`, `/m/open`,
 `/m/pair`). Marketing URL: https://dusk.bot.

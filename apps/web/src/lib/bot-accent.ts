@@ -4,15 +4,11 @@ import { contrastRatio, toneForSurface } from "./color-contrast";
 import { TAKO_COLORS, type TakoColor } from "./mascot";
 import { bothSchemes, type Scheme } from "./user-bubble-tone";
 
-/** The phone's grouped sheet: its page and the rows on it, in each scheme. */
 export const SHEET_SURFACES: Record<Scheme, { page: string; row: string }> = {
   light: { page: "#f0f0f1", row: "#ffffff" },
   dark: { page: "#1e1e1e", row: "#2a2a2d" },
 };
 
-/** A bot's accent inside its own sheet: `fill` for a switch that is on, `ink` for words on that fill, `text` for words
- * in the bot's colour. Words keep AA (4.5:1) on what they sit on, and
- * the fill keeps 3:1 against the rows and page, so a very light colour (yellow, silver) comes out a darker shade. */
 export type BotAccent = { fill: string; ink: string; text: string };
 
 const INKS = ["#fafafa", "#141414"] as const;
@@ -36,8 +32,6 @@ export function botAccentStyle(color: TakoColor): CSSProperties {
   } as CSSProperties;
 }
 
-/** What a bot's own sheet wears to take its accent: the mark the phone's css keys on and the colours; nothing for a colour
- * the app does not know, which keeps ink. */
 export function botAccentScope(color: string | undefined): { "data-bot-accent"?: ""; style?: CSSProperties } {
   return color && color in TAKO_COLORS ? { "data-bot-accent": "", style: botAccentStyle(color as TakoColor) } : {};
 }

@@ -38,7 +38,6 @@ vi.mock("@/state/api", async (importOriginal) => ({
   },
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
-vi.mock("./CallView", () => ({ CallButton: () => null }));
 
 import { Composer } from "./Composer";
 
@@ -154,6 +153,12 @@ describe("a key typed into the composer", () => {
     flushSync(() => box.dispatchEvent(event));
     return event;
   };
+
+  it("is caught in a paste too long to send as words, though a Secrets card is open", () => {
+    mount([card]);
+    expect(paste(`${"log line\n".repeat(110_000)}${VAULT_KEY}`).defaultPrevented).toBe(true);
+    expect(dialog()?.textContent).toContain("That looks like a key");
+  });
 
   describe("with no Secrets card waiting", () => {
     afterEach(() => { fixture.vault = []; fixture.refuse = null; fixture.saving = null; });

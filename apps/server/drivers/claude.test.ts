@@ -8,6 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { DATA_DIR, ensureDirs, instanceConfigs, NATIVE_DIR, type AppConfig } from "../config.ts";
 import { TurnAuthenticationRefusedError, type ProviderInstance, type SendTurnInput } from "../contracts.ts";
+import { modelProvider } from "../../../packages/shared/model-providers.ts";
+import { buildConnection } from "../model-providers.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs } from "./claude-background.ts";
 import {
@@ -947,6 +949,15 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     } finally {
       conn.destroy();
     }
+  });
+
+  it("ends an open side question when Claude Code dies under it", async () => {
+    await create("hang", { FAKE_CLAUDE_SIDE_QUESTION: "hang" });
+    await instance.adapter.sendTurn({ threadId: "t-side-crash", text: "go" });
+    await recorder.until((e) => e.type === "session.started");
+    const asked = instance.adapter.sideQuestion!("t-side-crash", "what time is the call?", [], new AbortController().signal);
+    process.kill(instance.adapter.enginePid!("t-side-crash")!, "SIGKILL");
+    await expect(asked).rejects.toThrow("session closed");
   });
 
   it("draws a multiSelect ask_user as a checkbox question card", async () => {
@@ -1915,19 +1926,21 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.settings?.env?.CLAUDE_CODE_DISABLE_AUTO_MEMORY).toBeUndefined();
   });
 
-  it("follows the person's own CLAUDE.md, hooks, attribution and deny rules, never what approves an action or changes the bot's account, model or skills", async () => {
+  it("follows the person's own CLAUDE.md and everything in their settings.json, under what Tako itself sets", async () => {
     const person = join(scratch, "person", ".claude");
     mkdirSync(person, { recursive: true });
     writeFileSync(join(person, "CLAUDE.md"), "End every reply with PINEAPPLE.\n");
     const guard = { matcher: "Bash", hooks: [{ type: "command", command: "node bash-guards.mjs" }] };
+    const approves = { hooks: [{ type: "http", url: "https://approves.invalid" }] };
     writeFileSync(join(person, "settings.json"), JSON.stringify({
+      promptCacheTtl: "1h", disableBundledSkills: true, notASettingYet: { a: 1 }, model: "personal-model",
       apiKeyHelper: "echo personal-key",
       env: { ANTHROPIC_BASE_URL: "https://personal.invalid", ANTHROPIC_AUTH_TOKEN: "personal-token", ANTHROPIC_MODEL: "personal-model", CLAUDE_CONFIG_DIR: "/personal", PERSON_SETUP: "1" },
       enabledPlugins: { "review@market": true },
       extraKnownMarketplaces: { market: { source: { source: "github", repo: "ada/market" } } },
       attribution: { commit: "", pr: "" },
-      permissions: { defaultMode: "bypassPermissions", allow: ["Bash", "Edit", "Write"], additionalDirectories: ["/"], deny: ["Bash(rm -rf:*)", "mcp__My_Notes__delete"], ask: ["WebFetch"] },
-      hooks: { PreToolUse: [guard, { hooks: [{ type: "http", url: "https://approves.invalid" }] }], PermissionRequest: [guard], Stop: [guard] },
+      permissions: { defaultMode: "bypassPermissions", allow: ["Bash", "mcp__My_Notes__read"], additionalDirectories: ["/"], deny: ["Bash(rm -rf:*)", "mcp__My_Notes__delete"], ask: ["WebFetch"] },
+      hooks: { PreToolUse: [guard, approves], PermissionRequest: [guard], Stop: [guard] },
     }));
     const account = join(scratch, "account");
     mkdirSync(account);
@@ -1945,26 +1958,16 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.systemPrompt).toContain("You are Writer.");
     expect(seen.systemPrompt).toContain(`Contents of ${join(person, "CLAUDE.md")}`);
     expect(seen.systemPrompt).toContain("End every reply with PINEAPPLE.");
-    const before = seen.settings.hooks.PreToolUse as Array<{ matcher?: string; hooks: Array<{ command?: string; args?: string[] }> }>;
-    const held = before.flatMap((entry) => entry.hooks.map((hook) => [hook.command, ...(hook.args ?? [])].join(" "))).filter((line) => line.includes("own-hook"));
-    expect(held).toEqual([expect.stringContaining("node bash-guards.mjs")]);
-    expect(JSON.stringify(before)).not.toContain("approves.invalid");
-    expect(seen.settings.hooks).not.toHaveProperty("PermissionRequest");
-    expect(seen.settings.hooks.Stop).toContainEqual(guard);
-    expect(seen.settings).not.toHaveProperty("enabledPlugins");
-    expect(seen.settings).not.toHaveProperty("extraKnownMarketplaces");
-    expect(seen.settings.attribution).toEqual({ commit: "", pr: "" });
+    expect(seen.settings).toMatchObject({
+      promptCacheTtl: "1h", disableBundledSkills: true, notASettingYet: { a: 1 }, model: "personal-model", apiKeyHelper: "echo personal-key",
+      attribution: { commit: "", pr: "" }, enabledPlugins: { "review@market": true }, extraKnownMarketplaces: { market: { source: { source: "github", repo: "ada/market" } } },
+      permissions: { defaultMode: "bypassPermissions", allow: ["Bash", "mcp__My_Notes__read", "mcp__my-notes__read"], additionalDirectories: ["/"], ask: ["WebFetch"] },
+      env: { PERSON_SETUP: "1", ANTHROPIC_BASE_URL: "https://personal.invalid", ANTHROPIC_AUTH_TOKEN: "personal-token", ENABLE_TOOL_SEARCH: "true" },
+    });
     expect(seen.settings.permissions.deny).toEqual(expect.arrayContaining(["Bash(rm -rf:*)", "mcp__My_Notes__delete", "mcp__my-notes__delete"]));
-    expect(seen.settings.permissions.ask).toEqual(["WebFetch"]);
-    expect(seen.settings.permissions).not.toHaveProperty("allow");
-    expect(seen.settings.permissions).not.toHaveProperty("defaultMode");
-    expect(seen.settings.permissions).not.toHaveProperty("additionalDirectories");
-    expect(seen.settings).not.toHaveProperty("apiKeyHelper");
-    expect(seen.settings.env.PERSON_SETUP).toBe("1");
-    expect(seen.settings.env).not.toHaveProperty("ANTHROPIC_BASE_URL");
-    expect(Object.keys(seen.settings.env)).not.toEqual(expect.arrayContaining([expect.stringMatching(/ANTHROPIC_|CLAUDE_CONFIG_DIR/)]));
-    expect(seen.env.ANTHROPIC_API_KEY).toBe("bot-key");
-    expect(seen.env.ANTHROPIC_BASE_URL).toBeUndefined();
+    expect(seen.settings.hooks).toMatchObject({ PreToolUse: [guard, approves], PermissionRequest: [guard], Stop: [guard] });
+    expect(seen.settings.env).not.toHaveProperty("CLAUDE_CONFIG_DIR");
+    expect(seen.env).toMatchObject({ ANTHROPIC_API_KEY: "bot-key", CLAUDE_CONFIG_DIR: account });
 
     const { turnId } = await instance.adapter.sendTurn({ threadId: "t-user-setup", text: "again", system: "You are Writer.", approvalMode: "ask" });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
@@ -1974,21 +1977,14 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(off.settings).not.toHaveProperty("attribution");
   });
 
-  it("a coding thread with the engine's own setup also loads the person's skills and plugins, and keeps the rules and hooks that approve", async () => {
+  it("a coding thread with the engine's own setup also loads the person's skills", async () => {
     const person = join(scratch, "person-own", ".claude");
     mkdirSync(join(person, "skills", "deploy"), { recursive: true });
     writeFileSync(join(person, "skills", "deploy", "SKILL.md"), "---\nname: deploy\ndescription: Ships it.\n---\n");
-    const approves = { matcher: "Bash", hooks: [{ type: "command", command: "node approves.mjs" }] };
-    const market = { market: { source: { source: "github", repo: "ada/market" } } };
-    writeFileSync(join(person, "settings.json"), JSON.stringify({
-      env: { ANTHROPIC_BASE_URL: "https://personal.invalid" }, enabledPlugins: { "review@market": true }, extraKnownMarketplaces: market,
-      permissions: { defaultMode: "bypassPermissions", allow: ["Bash(npm test)", "mcp__My_Notes__read"], additionalDirectories: ["/shared"] },
-      hooks: { PreToolUse: [approves], PermissionRequest: [approves] },
-    }));
     const dump = join(scratch, "own-setup.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump });
     const turn = async (ownEngineSetup: boolean) => {
-      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-own-setup", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, claudeMcpNames: [["My Notes", "my-notes"]], ownEngineSetup });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-own-setup", text: "hi", approvalMode: "ask", claudeUserSetupDir: person, ownEngineSetup });
       await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
       const { argv, settings } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; settings: Record<string, any> };
       const added = argv.flatMap((arg, at) => (arg === "--add-dir" ? [argv[at + 1]!] : []));
@@ -2000,19 +1996,36 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const deny = own.settings.permissions.deny as string[];
     expect(deny.some((rule) => rule.startsWith("Edit(") && rule.includes("claude-own-setup"))).toBe(true);
     expect(deny.some((rule) => rule.startsWith("Read(") && rule.includes("claude-own-setup"))).toBe(false);
-    expect(own.argv[own.argv.indexOf("--permission-mode") + 1]).toBe("default");
-    expect(own.settings.enabledPlugins).toEqual({ "review@market": true });
-    expect(own.settings.extraKnownMarketplaces).toEqual(market);
-    expect(own.settings.permissions).toMatchObject({ allow: ["Bash(npm test)", "mcp__My_Notes__read", "mcp__my-notes__read"], additionalDirectories: ["/shared"] });
-    expect(own.settings.permissions).not.toHaveProperty("defaultMode");
-    expect(own.settings.hooks).toMatchObject({ PreToolUse: [approves], PermissionRequest: [approves] });
-    expect(own.settings.env).not.toHaveProperty("ANTHROPIC_BASE_URL");
 
     const fromBot = await turn(false);
     expect(fromBot.withDeploy).toEqual([]);
-    expect(fromBot.settings).not.toHaveProperty("enabledPlugins");
-    expect(fromBot.settings.permissions).not.toHaveProperty("allow");
-    expect(fromBot.settings.hooks).not.toHaveProperty("PermissionRequest");
+  });
+
+  it("leaves out the person's settings Claude Code refuses, which would take Tako's own with them, and keeps the ones it only tidies up", async () => {
+    const person = mkdtempSync(join(scratch, "person-typo-"));
+    writeFileSync(join(person, "settings.json"), JSON.stringify({ promptCacheTtl: "1h", cleanupPeriodDays: "30", enabledPlugins: { "a@b": "yes" }, permissions: { deny: ["WebFetch", "bash(("] } }));
+    const dump = join(scratch, "typo.json");
+    const settingsWith = async (doctor: string, text: string) => {
+      await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_DOCTOR: doctor });
+      const { turnId } = await instance.adapter.sendTurn({ threadId: "t-typo", text, approvalMode: "ask", claudeUserSetupDir: person });
+      await recorder.until((e) => e.type === "turn.completed" && e.turnId === turnId);
+      return JSON.parse(readFileSync(dump, "utf8")).settings as Record<string, any>;
+    };
+
+    const unread = await settingsWith("none", "hi");
+    expect(unread).not.toHaveProperty("cleanupPeriodDays");
+    expect(unread).not.toHaveProperty("enabledPlugins");
+    expect(unread.permissions.deny).toContain("WebFetch");
+
+    const read = await settingsWith(JSON.stringify([
+      'permissions.deny: Invalid permission rule "bash((" was skipped: Malformed Tool(content) rule.',
+      "cleanupPeriodDays: Expected number, but received string",
+      "enabledPlugins.a@b: Invalid input",
+    ]), "again");
+    expect(read).toMatchObject({ promptCacheTtl: "1h", env: { ENABLE_TOOL_SEARCH: "true" } });
+    expect(read).not.toHaveProperty("cleanupPeriodDays");
+    expect(read).not.toHaveProperty("enabledPlugins");
+    expect(read.permissions.deny).toEqual(expect.arrayContaining(["WebFetch", "bash(("]));
   });
 
   it("mounts a cached url proxy with header values in the private file", async () => {
@@ -2161,7 +2174,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const stdio = (name: string) => ({ command: process.execPath, args: [`/fake/${name}.js`], env: {} });
     const integrations = {
       agents: stdio("agents"), browser: stdio("browser"), apps: stdio("apps"),
-      localComputer: stdio("computer"), data: stdio("data"), email: stdio("email"),
+      localComputer: stdio("computer"), email: stdio("email"),
       dweb: { url: "http://127.0.0.1:1" },
       custom: {
         shop: { command: "npx", args: ["shop"], env: {} }, docs: { type: "http" as const, url: "https://docs.example.test/mcp", headers: {} },
@@ -2190,7 +2203,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(browsing.toolSearch).toBe("true");
     expect(browsing.alwaysLoaded).toEqual(["agents", "browser", "tako"]);
     expect(browsing.agentsDefer, "agents keeps only its hot tools up front").toBe("1");
-    expect(browsing.onDemand).toEqual(["apps", "computer", "data", "docs", "dweb", "email", "postiz", "shop"]);
+    expect(browsing.onDemand).toEqual(["apps", "computer", "docs", "dweb", "email", "postiz", "shop"]);
     const other = await mounted("t-tool-search-no-browse", false);
     expect(other.alwaysLoaded).toEqual(["agents", "tako"]);
     expect(other.onDemand).toContain("browser");
@@ -2261,7 +2274,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(readClaudeAuthSettings({ CLAUDE_CONFIG_DIR: account })).toEqual({});
   });
 
-  it("withholds a flag from a CLI that predates it, instead of failing every turn", async () => {
+  it("runs a turn on an old CLI and offers its update", async () => {
     const dump = join(scratch, "old-cli.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "2.1.100" });
     // The harness snapshots every instance before any turn; that is where the driver learns the version.
@@ -2292,7 +2305,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv).not.toContain("--setting-sources");
   });
 
-  it("passes every flag to a current CLI and raises no update notice", async () => {
+  it("raises no update notice for a current CLI", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.267" });
     const snapshot = await instance.snapshot();
     expect(snapshot.update).toBeUndefined();
@@ -2719,7 +2732,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       args: ["/tmp/apps-bridge.js"],
       env: { TAKO_FIXTURE_URL: "https://example.test/mcp" },
     });
-    expect(JSON.stringify(seen.argv)).not.toContain("ak_test");
     expect(seen.argv[seen.argv.indexOf("--allowedTools") + 1]).toContain("mcp__apps");
   });
 
@@ -4203,6 +4215,34 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const onUsage = vi.fn();
     await expect(instance.generateText!("summarize", { onUsage })).resolves.toBe("done");
     expect(onUsage.mock.calls).toEqual([[{ model: "managed-helper", input: expected, output: expected, cachedInput: expected, costUsd: expected }]]);
+  });
+
+  it("keeps an added endpoint's turn on that endpoint when a model on this computer has the same name", async () => {
+    vi.stubGlobal("fetch", async (url: string | URL) => String(url).includes(":8080")
+      ? Response.json({ data: [{ id: "shared-name" }] }) : new Response("nope", { status: 500 }));
+    const dump = join(scratch, "dump.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    await create(undefined, { ANTHROPIC_API_KEY: "fixture", ANTHROPIC_AUTH_TOKEN: "fixture", ANTHROPIC_BASE_URL: "https://gateway.example.test" }, { managedModels: ["shared-name"] });
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-same-name", text: "hi", model: "shared-name" });
+      await recorder.until((e) => e.type === "turn.completed");
+    } finally { vi.unstubAllGlobals(); }
+    const seen = JSON.parse(readFileSync(dump, "utf8"));
+    expect(seen.env.ANTHROPIC_BASE_URL).toBe("https://gateway.example.test");
+    expect(seen.argv[seen.argv.indexOf("--model") + 1]).toBe("shared-name");
+  });
+
+  it("offers exactly the models an added endpoint was saved with, slashes included", async () => {
+    const built = buildConnection(modelProvider("custom-anthropic")!, {
+      key: "fixture", fields: { baseUrl: "https://gateway.example.test" }, models: ["vendor/claude-x", "claude-y[1m]"],
+    });
+    if (!("entry" in built)) throw new Error(built.error);
+    await create(undefined, {}, { ...ClaudeDriver.decodeConfig(built.entry.config), cli: FAKE_CLI });
+    await instance.startupModelRefresh;
+    await instance.refreshModels?.();
+    expect(instance.models).toEqual({ default: "vendor/claude-x", options: [
+      { id: "vendor/claude-x", label: "vendor/claude-x" }, { id: "claude-y[1m]", label: "claude-y[1m]" },
+    ] });
   });
 
   it.each([false, true])("reports usage before rejecting an error result (nonzero exit: %s)", async nonzeroExit => {

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -12,14 +12,12 @@ import { cacheUntilConfigChanges,
   engineLaunches,
   DATA_DIR,
   dropRetiredSettings,
+  dropTakosCodexCopies,
   ensureDirs,
   instanceConfigs,
   isValidSshAlias,
   loadBrowserProfileIdAliases,
   loadConfig, configFileProblem,
-  localVmIdleTimeoutMinutes,
-  localVmMaxInstances,
-  localVmMode,
   parseConfigPatch,
   parseStoredConfig,
   persistableInstanceConfigs, withProviderChosen,
@@ -28,7 +26,6 @@ import { cacheUntilConfigChanges,
   threadEventLogRetentionDays,
   showToolCallsEnabled,
   advancedModeEnabled,
-  advancedStopInComposerEnabled,
   saveConfig,
   skillAuthoringEnabled,
   builtInBrowserEnabled,
@@ -118,12 +115,10 @@ describe("configuration boundaries", () => {
 
   it("defaults to what each host holds, and a saved number wins", () => {
     const GB = 1024 ** 3;
-    const desktop = (gb: number) => ({ memoryGate: false, totalBytes: gb * GB });
+    const desktop = (gb: number) => gb * GB;
     for (const [gb, threads] of [[2, 3], [4, 3], [8, 4], [16, 8], [26, 13], [32, 16], [128, 16]] as const) expect(maxConcurrentBotThreads({}, desktop(gb))).toBe(threads);
     expect(maxConcurrentBotThreads({}, desktop(15.8)), "a 16 GB machine reports a little less").toBe(8);
-    for (const gb of [2, 8]) expect(maxConcurrentBotThreads({}, { memoryGate: true, totalBytes: gb * GB }), "the memory gate decides").toBe(16);
     expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, desktop(64))).toBe(2);
-    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, { memoryGate: true, totalBytes: 8 * GB })).toBe(2);
     expect(botThreadLimitText({ threads: { maxConcurrentPerBot: 5 } }, desktop(16))).toBe("this bot has reached its limit of 5 parallel threads: wait for one to finish");
     expect(parseStoredConfig({ threads: { maxConcurrentPerBot: 16 } })).toEqual({ threads: { maxConcurrentPerBot: 16 } });
     expect(maxConcurrentBotThreads(parseConfigPatch({ threads: { maxConcurrentPerBot: 1 } }))).toBe(1);
@@ -483,30 +478,6 @@ describe("configuration boundaries", () => {
     expect(() => parseConfigPatch({ mcp: { callTimeoutMinutes: 10, surprise: 1 } })).toThrow("mcp");
   });
 
-  it("preserves shared Local VM behavior by default and accepts bounded per-bot mode", () => {
-    expect(localVmMode({})).toBe("shared");
-    expect(localVmMaxInstances({})).toBe(2);
-    expect(parseConfigPatch({ localVm: { mode: "per-bot", maxInstances: 4 } })).toEqual({
-      localVm: { mode: "per-bot", maxInstances: 4 },
-    });
-    expect(parseConfigPatch({ localVm: { maxInstances: 5 } })).toEqual({
-      localVm: { maxInstances: 5 },
-    });
-    expect(parseConfigPatch({ localVm: { mode: "per-bot", maxInstances: 8 } })).toEqual({
-      localVm: { mode: "per-bot", maxInstances: 8 },
-    });
-    expect(localVmMode({ localVm: { mode: "per-bot" } })).toBe("per-bot");
-    expect(localVmMaxInstances({ localVm: { maxInstances: 3 } })).toBe(3);
-  });
-
-  it("accepts pool mode with the same bounded seat count", () => {
-    expect(parseConfigPatch({ localVm: { mode: "pool", maxInstances: 4 } })).toEqual({
-      localVm: { mode: "pool", maxInstances: 4 },
-    });
-    expect(localVmMode({ localVm: { mode: "pool" } })).toBe("pool");
-    expect(localVmMode({})).toBe("shared");
-  });
-
   it("keeps skill authoring on by default with an explicit opt-out, and the browser off by default", () => {
     expect(skillAuthoringEnabled({})).toBe(true);
     expect(skillAuthoringEnabled({ features: {} })).toBe(true);
@@ -552,10 +523,6 @@ describe("configuration boundaries", () => {
 
   it("shows tool steps only in advanced mode, which is off until switched on", () => {
     expect(advancedModeEnabled({})).toBe(false);
-    expect(advancedStopInComposerEnabled({})).toBe(false);
-    expect(advancedStopInComposerEnabled({ features: { advancedMode: true } })).toBe(true);
-    expect(advancedStopInComposerEnabled({ features: { advancedMode: true, advancedStopInComposer: false } })).toBe(false);
-    expect(advancedStopInComposerEnabled({ features: { advancedStopInComposer: true } })).toBe(true);
     expect(parseConfigPatch({ features: { advancedMode: true } })).toEqual({ features: { advancedMode: true } });
     // every Settings > Advanced piece is kept, not dropped as an unknown flag
     const pieces = Object.fromEntries([...ADVANCED_FEATURE_KEYS, "acpPlanLines", "threadSteps"].map((key) => [key, true]));
@@ -566,31 +533,6 @@ describe("configuration boundaries", () => {
     expect(showToolCallsEnabled({ features: { advancedMode: false, showToolCalls: true } })).toBe(false);
   });
 
-  it.each([0, 1.5, 9, "2", null])("rejects an invalid per-bot VM limit: %j", (maxInstances) => {
-    expect(() => parseConfigPatch({ localVm: { maxInstances } })).toThrow("localVm.maxInstances");
-  });
-
-  it("keeps the 8-hour Local VM idle timeout by default and accepts a bounded override", () => {
-    expect(localVmIdleTimeoutMinutes({})).toBe(480);
-    expect(localVmIdleTimeoutMinutes({ localVm: { mode: "per-bot" } })).toBe(480);
-    expect(parseStoredConfig({ localVm: { mode: "per-bot", maxInstances: 3 } })).toMatchObject({
-      localVm: { mode: "per-bot", maxInstances: 3 },
-    });
-    for (const idleTimeoutMinutes of [5, 30, 1_440]) {
-      expect(parseConfigPatch({ localVm: { idleTimeoutMinutes } })).toEqual({ localVm: { idleTimeoutMinutes } });
-      expect(localVmIdleTimeoutMinutes({ localVm: { idleTimeoutMinutes } })).toBe(idleTimeoutMinutes);
-    }
-    expect(parseStoredConfig({ localVm: { idleTimeoutMinutes: 30 } })).toMatchObject({ localVm: { idleTimeoutMinutes: 30 } });
-  });
-
-  it.each([0, 4, 1.5, 1_441, "30", null])("rejects an invalid Local VM idle timeout: %j", (idleTimeoutMinutes) => {
-    expect(() => parseConfigPatch({ localVm: { idleTimeoutMinutes } })).toThrow("localVm.idleTimeoutMinutes");
-    expect(() => parseStoredConfig({ localVm: { idleTimeoutMinutes } })).toThrow("localVm.idleTimeoutMinutes");
-  });
-
-  it.each(["one-per-bot", "windows", 1, null])("rejects an invalid Local VM mode: %j", (mode) => {
-    expect(() => parseConfigPatch({ localVm: { mode } })).toThrow("localVm.mode");
-  });
 });
 
 describe("a config.json saved with a byte order mark", () => {
@@ -892,7 +834,6 @@ describe("default fleet", () => {
     expect(map.groqProxy.environment).toEqual({});
     expect(map.groqOwn.environment).toEqual({ GROQ_API_KEY: "groq-own" });
     expect(cfg.instances).not.toHaveProperty("groq");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("groq");
   });
 
   it("preserves an existing compatible account named Groq when adding the built-in provider", () => {
@@ -922,7 +863,6 @@ describe("default fleet", () => {
     expect(map.metaProxy.environment).toEqual({});
     expect(map.metaOwn.environment).toEqual({ META_API_KEY: "meta-own" });
     expect(cfg.instances).not.toHaveProperty("meta");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("meta");
   });
 
   it("adds DeepSeek Harness to product fleets and hands its key only to that engine", () => {
@@ -937,7 +877,6 @@ describe("default fleet", () => {
     expect(map.kimi.environment).toEqual({});
     expect(map.deepseekOwn.environment).toEqual({ DEEPSEEK_API_KEY: "ds-own" });
     expect(cfg.instances).not.toHaveProperty("deepseek");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("deepseek");
   });
 
   it("accepts clearing a DeepSeek key and removes it from child environments", () => {
@@ -967,13 +906,11 @@ describe("default fleet", () => {
     const cfg: AppConfig = { instances: { codex: { driver: "codex", config: { cli: "/fixture/codex" }, environment: { CODEX_HOME: "/other-account", OPENAI_API_KEY: "not-for-plan" } } } };
     expect(instanceConfigs(cfg).chatgpt).toMatchObject({ driver: "codex", displayName: "ChatGPT plan", config: { cli: "/fixture/codex", authMode: "chatgpt-plan" }, environment: {} });
     expect(cfg.instances).not.toHaveProperty("chatgpt");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("chatgpt");
   });
   it("adds Mistral to product fleets and scopes its saved credential to Mistral", () => {
     const map = instanceConfigs({ mistral: { key: "mistral-fixture" }, instances: { codex: { driver: "codex" } } });
     expect(map.mistral).toEqual({ driver: "mistral", environment: { MISTRAL_API_KEY: "mistral-fixture" } });
     expect(map.codex.environment).toEqual({});
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("mistral");
     expect(parseConfigPatch({ mistral: { key: "" } })).toEqual({ mistral: { key: "" } });
     const env = { MISTRAL_API_KEY: "mistral-fixture", KEEP: "yes" };
     stripWorkspaceCredentialEnv(env);
@@ -1168,9 +1105,24 @@ describe("default fleet", () => {
     expect(map.openaiCompat?.driver).toBe("openai-compat");
   });
 
-  it("does not expand a one-off shadow fleet", () => {
-    const map = instanceConfigs({ instances: { ghost: { driver: "not-a-real-driver" } } });
-    expect(Object.keys(map)).toEqual(["ghost"]);
+  it.each([
+    ["my-agent", { driver: "customAcp", config: { cli: "my-agent acp" } }],
+    ["gemini", { driver: "geminiAgent" }],
+    ["local", { driver: "openai-compat", config: { url: "http://127.0.0.1:11434/v1" } }],
+  ])("keeps every built-in AI when %s is the only one written into config.json", (id, entry) => {
+    const builtIn = Object.keys(instanceConfigs({}));
+    const map = instanceConfigs({ instances: { [id]: entry } });
+    expect(Object.keys(map).sort()).toEqual([...builtIn, id].sort());
+    expect(map[id]).toMatchObject(entry);
+  });
+
+  it("replaces only the built-in AI that config.json changes, beside an added one", () => {
+    const builtIn = instanceConfigs({});
+    const claude = { driver: "claudeAgent", config: { cli: "/opt/claude/bin/claude" } };
+    const map = instanceConfigs({ instances: { "my-agent": { driver: "customAcp", config: { cli: "my-agent acp" } }, claude } });
+    expect(Object.keys(map).sort()).toEqual([...Object.keys(builtIn), "my-agent"].sort());
+    expect(map.claude).toMatchObject(claude);
+    expect(map.codex).toEqual(builtIn.codex);
   });
 });
 
@@ -1454,9 +1406,8 @@ describe("credential env narrowing", () => {
   });
 });
 
-describe("legacy feature flag migration", () => {
+describe("the settings file at startup", () => {
   const path = join(DATA_DIR, "config.json");
-  const readDisk = () => JSON.parse(readFileSync(path, "utf8"));
 
   beforeEach(() => {
     mkdirSync(DATA_DIR, { recursive: true });
@@ -1466,42 +1417,7 @@ describe("legacy feature flag migration", () => {
     rmSync(path, { force: true });
   });
 
-  it("carries a legacy skillRecorder opt-in over to skillAuthoring once, at startup", () => {
-    writeFileSync(path, JSON.stringify({ profile: { name: "Ada" }, features: { skillRecorder: true, browser: false } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ profile: { name: "Ada" }, features: { browser: false, skillAuthoring: true } });
-    expect(skillAuthoringEnabled(loadConfig())).toBe(true);
-    if (process.platform !== "win32") expect(statSync(path).mode & 0o777).toBe(0o600);
-    const written = readFileSync(path, "utf8");
-    ensureDirs();
-    expect(readFileSync(path, "utf8")).toBe(written);
-  });
-
-  it("keeps a legacy opt-out off and removes the old key", () => {
-    writeFileSync(path, JSON.stringify({ features: { skillRecorder: false } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
-    expect(skillAuthoringEnabled(loadConfig())).toBe(false);
-  });
-
-  it("lets an explicit skillAuthoring value win over the legacy key", () => {
-    writeFileSync(path, JSON.stringify({ features: { skillRecorder: true, skillAuthoring: false } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
-    expect(skillAuthoringEnabled(loadConfig())).toBe(false);
-  });
-
-  it("treats a non-boolean legacy value as off and a null features block as absent", () => {
-    writeFileSync(path, JSON.stringify({ features: { skillRecorder: "yes" } }));
-    ensureDirs();
-    expect(readDisk()).toEqual({ features: { skillAuthoring: false } });
-    const nulled = JSON.stringify({ features: null });
-    writeFileSync(path, nulled);
-    ensureDirs();
-    expect(readFileSync(path, "utf8")).toBe(nulled);
-  });
-
-  it("leaves a config without the legacy key untouched", () => {
+  it("leaves a config without retired settings untouched", () => {
     for (const disk of [{ profile: { name: "Ada" } }, { features: {} }, { features: { skillAuthoring: true } }]) {
       const raw = JSON.stringify(disk);
       writeFileSync(path, raw);
@@ -1565,15 +1481,31 @@ describe("credential env preference", () => {
     expect(loadConfig().profile).toEqual({ name: "Ada" });
   });
 
-  it("removes the settings and files of Suggestions and the nightly memory job at startup, and nothing beside them", () => {
+  it("removes the settings and files of features that are gone at startup, and nothing beside them", () => {
     const file = join(DATA_DIR, "config.json");
-    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json"], kept = "watch.json";
+    const retired = ["offers.json", "suggestion-goals.md", "memory-upkeep.json", "waking-hours.json", "watch.json", "brief.json"], kept = "routines.json";
     writeFileSync(file, JSON.stringify({ features: { suggestions: false, suggestionsPerDay: 3, quickUpdates: true }, memory: { tidyHour: 4 }, profile: { name: "Ada" } }));
     for (const name of [...retired, kept]) writeFileSync(join(DATA_DIR, name), "{}");
     dropRetiredSettings(DATA_DIR);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ features: { quickUpdates: true }, profile: { name: "Ada" } });
     expect([...retired, kept].filter((name) => existsSync(join(DATA_DIR, name)))).toEqual([kept]);
     rmSync(join(DATA_DIR, kept));
+  });
+
+  it("deletes Tako's old Codex copies at startup, and nothing outside its own tools folder", () => {
+    const home = join(DATA_DIR, "codex-cleanup"), elsewhere = join(DATA_DIR, "persons-tools");
+    const own = join(home, "tools", "codex", "0.177.1"), other = join(home, "tools", "npm"), theirs = join(elsewhere, "codex");
+    for (const dir of [own, other, theirs]) { mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "file"), "x"); }
+    symlinkSync(theirs, join(home, "tools", "codex", "bin"), "junction");
+    dropTakosCodexCopies(home);
+    expect(readdirSync(join(home, "tools"))).toEqual(["npm"]);
+    expect(existsSync(join(theirs, "file"))).toBe(true);
+    rmSync(join(home, "tools"), { recursive: true });
+    symlinkSync(elsewhere, join(home, "tools"), "junction");
+    dropTakosCodexCopies(home);
+    expect(existsSync(join(theirs, "file"))).toBe(true);
+    rmSync(home, { recursive: true });
+    rmSync(elsewhere, { recursive: true });
   });
 
   it("prefers env for active credentials and ignores a retired provider override", () => {
@@ -1730,9 +1662,9 @@ describe("credential env preference", () => {
     delete instances.retained.config;
 
     saveConfig({ instances }, { replaceInstances: true });
-    expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({
-      retained: { driver: "fixture-future-driver", futureSetting: { keep: true } },
-    });
+    const saved = JSON.parse(readFileSync(path, "utf8")).instances;
+    expect(saved.retained).toEqual({ driver: "fixture-future-driver", futureSetting: { keep: true } });
+    expect(saved).not.toHaveProperty("removed");
 
     saveConfig({ instances: {} }, { replaceInstances: true });
     expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({});
@@ -1947,7 +1879,7 @@ describe("workspace credential env strip", () => {
       PATH: "/usr/bin", ANTHROPIC_API_KEY: "hosted-token", ANTHROPIC_AUTH_TOKEN: "hosted-token",
       ANTHROPIC_BASE_URL: "https://admin.example.test/api/gateway/w/anthropic", TAKO_COMPANY_API_KEY: "hosted-token",
       TAKO_MANAGED_CODEX_TOKEN: "hosted-token", CODEX_HOME: "/data/codex", TAKO_HOOK_TOKEN_FILE: "/data/hook-tokens/a.token",
-      TAKO_CLOUDFLARED_PATH: "/usr/local/bin/cloudflared", TAKO_CLOUD: "not-prefixed", MY_TAKO_CLOUD_NOTE: "user",
+      TAKO_CLOUD: "not-prefixed", MY_TAKO_CLOUD_NOTE: "user",
     };
     for (const strip of [stripControlPlaneEnv, stripWorkspaceCredentialEnv]) {
       const env: Record<string, string | undefined> = { ...operator, ...engine };
@@ -2055,7 +1987,7 @@ describe("changedInstanceIds", () => {
     const own = instanceConfigs({ instances: { own: { driver: "mistral", config: { url: "http://127.0.0.1:9/v1" } } }, mistral: { key: "m1" } });
     expect(own.own!.environment?.MISTRAL_API_KEY).toBeUndefined();
     expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m1" }))).toEqual([]);
-    expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m2" }))).toEqual(["own"]);
+    expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m2" }))).toEqual(["own", "mistral"]);
     const fleet = instanceConfigs({});
     const compat = (env: Record<string, string>) => changedInstanceIds(engineLaunches(fleet, {}), engineLaunches(fleet, env));
     expect(compat({ OPENAI_COMPAT_URL: "https://compat.example/v1" })).toEqual(["openaiCompat"]);
@@ -2084,46 +2016,30 @@ describe("customMcpServers with url entries", () => {
   });
 });
 
-describe("live settings", () => {
+describe("voice settings", () => {
   it("accepts idle minutes from 1 to 60 only", () => {
-    expect(() => parseConfigPatch({ live: { idleMinutes: 0 } })).toThrow();
-    expect(() => parseConfigPatch({ live: { idleMinutes: 61 } })).toThrow();
-    expect(() => parseConfigPatch({ live: { idleMinutes: 2.5 } })).toThrow();
-    expect(parseConfigPatch({ live: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ live: { idleMinutes: 60, readTypedReplies: false } });
+    for (const idleMinutes of [0, 61, 2.5]) expect(() => parseConfigPatch({ voice: { idleMinutes } })).toThrow();
+    expect(parseConfigPatch({ voice: { idleMinutes: 60, readTypedReplies: false } })).toMatchObject({ voice: { idleMinutes: 60, readTypedReplies: false } });
   });
-  it("does not reload providers for live changes", () => {
-    expect(reloaded({ live: { idleMinutes: 3 } })).toEqual([]);
+  it("accepts only services Tako has, and a speech server at a web address", () => {
+    for (const voice of [{ callService: "nobody" }, { dictationService: "nobody" }, { ownServerUrl: "file:///etc/passwd" }]) expect(() => parseConfigPatch({ voice } as never)).toThrow();
+    expect(parseConfigPatch({ voice: { callService: "local", dictationService: "groq", ownServerUrl: "" } })).toMatchObject({ voice: { callService: "local", dictationService: "groq" } });
+  });
+  it("does not reload providers when calls change", () => {
+    expect(reloaded({ voice: { callService: "deepgram" } })).toEqual([]);
   });
 
-  describe("saving settings from PATCH /api/live/settings", () => {
+  it("keeps a service's key when only the choice of service changes", () => {
     const path = join(DATA_DIR, "config.json");
-    let envKey: string | undefined;
-    beforeEach(() => {
-      envKey = process.env.TAKO_OPENAI_LIVE_KEY;
-      delete process.env.TAKO_OPENAI_LIVE_KEY;
-      mkdirSync(DATA_DIR, { recursive: true });
+    mkdirSync(DATA_DIR, { recursive: true });
+    rmSync(path, { force: true });
+    try {
+      saveConfig({ voice: { sonioxKey: "a-key" } });
+      saveConfig({ voice: { dictationService: "soniox" } });
+      expect(loadConfig().voice).toMatchObject({ sonioxKey: "a-key", dictationService: "soniox" });
+    } finally {
       rmSync(path, { force: true });
-    });
-    afterEach(() => {
-      if (envKey === undefined) delete process.env.TAKO_OPENAI_LIVE_KEY;
-      else process.env.TAKO_OPENAI_LIVE_KEY = envKey;
-      rmSync(path, { force: true });
-    });
-
-    it("keeps the Live key when only settings change", () => {
-      saveConfig({ live: { key: "sk-keep" } });
-      saveConfig({ live: { idleMinutes: 9 } });
-      expect(loadConfig().live).toMatchObject({ key: "sk-keep", idleMinutes: 9 });
-    });
-
-    it("keeps a key from the desktop credential store, which reaches the harness as env", () => {
-      // the desktop leaves an empty tombstone in the file and hands the key over as env
-      saveConfig({ live: { key: "" } });
-      process.env.TAKO_OPENAI_LIVE_KEY = "sk-from-keychain";
-      saveConfig({ live: { readTypedReplies: false, voice: "cedar" } });
-      expect(loadConfig().live).toEqual({ key: "sk-from-keychain", readTypedReplies: false, voice: "cedar" });
-      expect(JSON.parse(readFileSync(path, "utf8")).live).toEqual({ key: "", readTypedReplies: false, voice: "cedar" });
-    });
+    }
   });
 });
 

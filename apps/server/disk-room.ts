@@ -18,7 +18,7 @@ const TURN_TEMP_MIN_BYTES = 4 * MIB;
 const CHECK_EVERY_MS = 250;
 
 export type DiskSpace = (path: string) => { totalBytes: number; freeBytes: number } | null;
-const statDisk: DiskSpace = (path) => {
+export const statDisk: DiskSpace = (path) => {
   try { const s = statfsSync(path); return { totalBytes: s.blocks * s.bsize, freeBytes: s.bavail * s.bsize }; } catch { return null; }
 };
 
@@ -26,7 +26,6 @@ interface Room { dir: string; file: string; spare: string; target: number; slice
 let room: Room | null = null;
 let checkedAt = 0, lastFree = Number.POSITIVE_INFINITY;
 
-/** The reserve size from TAKO_DISK_RESERVE_MB (0 turns it off), else 64 MiB. */
 export function reserveBytesFromEnv(value: string | undefined): number {
   if (value === undefined || value.trim() === "") return DEFAULT_RESERVE_BYTES;
   const mb = Number(value);
@@ -49,7 +48,6 @@ function reserveSize(r: Room): number {
   try { fd = openSync(r.file, "r"); return fstatSync(fd).size; } catch { return 0; } finally { if (fd !== null) closeSync(fd); }
 }
 
-/** Lets out one slice of the reserve; false when there is none left. */
 function letOut(r: Room): boolean {
   const size = reserveSize(r);
   if (size <= 0) return false;

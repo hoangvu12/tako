@@ -33,6 +33,8 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
     asked.push(`${init?.method ?? "GET"} ${String(input)}`);
     if (String(input) === "/api/instances?onDevice=laptop-c") return new Response(JSON.stringify({ instances: [engine("there", "Ledger AI", "ledger-model")] }));
+    if (String(input) === "/api/computers?onDevice=laptop-c") return new Response('{"computers":[{"id":"0123456789ab","name":"Render box"}]}');
+    if (String(input) === "/api/auth/session") return new Response('{"kind":"loopback"}');
     return new Response(String(input) === "/api/devices" ? '{"devices":[]}' : "{}");
   }));
 });
@@ -61,11 +63,10 @@ describe("the screens of a bot on another device", () => {
     expect(menu.textContent).not.toContain("desk-model");
   });
 
-  it("names the device a bot works on", async () => {
-    const onItsComputer: Bot = { ...juniper, computer: "local", browser: false };
-    const host = await show(onItsComputer, createElement(ComputerTab, { bot: onItsComputer }), { bots: [onItsComputer] });
-    expect(host.textContent).toContain("Where Juniper works: laptop-c");
-    expect(host.textContent).not.toMatch(/this computer/i);
+  it("names the one computer a bot may use, which only its own device is connected to", async () => {
+    const limited: Bot = { ...juniper, computer: "0123456789ab" };
+    const host = await show(limited, createElement(ComputerTab, { bot: limited }), { bots: [limited] });
+    expect(host.querySelector("[data-panel-row=use-computer]")!.textContent).toContain("Render box");
   });
 
   it("offline, names the device, turns its settings off and leaves that device alone", async () => {
@@ -97,7 +98,7 @@ describe("Connect apps from the settings of a bot on another device", () => {
   async function openFrom(surface: "apps" | "mcp") {
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       asked.push(`${init?.method ?? "GET"} ${String(input)}`);
-      return new Response(JSON.stringify(answers[String(input)] ?? {}));
+      return new Response(JSON.stringify(String(input) === "/api/auth/session" ? { kind: "loopback" } : answers[String(input)] ?? {}));
     }));
     const host = await show(juniper, createElement(Opener, { surface }), { bots: [juniper, { ...juniper, id: "atlas", name: "Atlas", device: undefined }] }, createElement(ConnectAppsHost));
     await act(async () => host.querySelector("button")!.click());
@@ -109,7 +110,6 @@ describe("Connect apps from the settings of a bot on another device", () => {
   it("shows the apps and bots of that device, and disconnects there", async () => {
     const page = await openFrom("apps");
     expect(page.querySelector("[data-app-row=slack]")?.textContent).toContain("2 accounts");
-    expect(document.body.textContent).not.toContain("is set up in settings on");
     await act(async () => page.querySelector<HTMLButtonElement>("[data-app-row=slack] button")!.click());
     await settle();
     expect([...page.querySelectorAll("[data-account-bot]")].map((row) => row.getAttribute("data-account-bot")), "the bots that use these accounts").toEqual(["juniper"]);

@@ -15,9 +15,7 @@ export interface WhenDraft {
   day: number;
   /** "YYYY-MM-DD", local, for "once". */
   date: string;
-  /** "hourly" only: the hours it runs in, null for all day, missing on a new one (the server picks the person's waking
-   * hours, quiet at night). */
-  window?: RoutineIntervalWindow | null;
+  window: RoutineIntervalWindow | null;
 }
 
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -32,7 +30,7 @@ const sameDays = (days: readonly number[], expected: readonly number[]) =>
 export function newWhenDraft(now = Date.now()): WhenDraft {
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
-  return { preset: "daily", time: "09:00", day: new Date(now).getDay(), date: toLocalDateInput(tomorrow.getTime()) };
+  return { preset: "daily", time: "09:00", day: new Date(now).getDay(), date: toLocalDateInput(tomorrow.getTime()), window: null };
 }
 
 /** A cron line that runs at one clock time on some days, read on this computer's clock; null for any other line, or one
@@ -95,7 +93,7 @@ export function scheduleFromDraft(draft: WhenDraft, now = Date.now()): { schedul
   if (draft.preset === "hourly") {
     if (draft.window && !(TIME.test(draft.window.start) && TIME.test(draft.window.end))) return { error: "routines.inline.error.time" };
     if (draft.window && draft.window.start >= draft.window.end) return { error: "routines.inline.error.hours" };
-    return { schedule: { type: "interval", everyMinutes: 60, anchorAt: nextLocalHour(now), weekdays: null, ...(draft.window === undefined ? {} : { window: draft.window }), endsAt: null } };
+    return { schedule: { type: "interval", everyMinutes: 60, anchorAt: nextLocalHour(now), weekdays: null, window: draft.window, endsAt: null } };
   }
   if (!TIME.test(draft.time)) return { error: "routines.inline.error.time" };
   if (draft.preset === "once") {
@@ -112,7 +110,7 @@ const NAME_CHARS = 48;
 
 /** A name for a routine saved without one: the first clause of what it does. */
 export function autoRoutineName(prompt: string): string {
-  const clause = prompt.trim().replace(/^please\s+/i, "").split(/[.!?\n:;]/)[0]?.trim() ?? "";
+  const clause = prompt.trim().replace(/^please\s+/i, "").split(/[.!?:;](?=\s|$)|\n/)[0]?.trim() ?? "";
   if (!clause) return "";
   const named = clause.charAt(0).toLocaleUpperCase() + clause.slice(1);
   if (named.length <= NAME_CHARS) return named;

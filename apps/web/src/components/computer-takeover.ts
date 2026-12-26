@@ -28,24 +28,20 @@ function post(path: string, body: unknown, cid?: string): void {
  * bot's computer calls wait. Leaving it in any way (Hand back, closing the panel or the page, another conversation)
  * gives the computer back, but only a hold this view took: another device's stays.
  */
-export function useComputerTakeover({ botId, session, held, request, viewerClose }: {
+export function useComputerTakeover({ botId, session, held, request }: {
   botId: string;
   /** The bot, conversation and computer being watched; a new one ends a session started on the old. */
   session: string;
   held: boolean;
   request: Request;
-  /** A VPS keeps its viewer tunnel until told; the Local VM's viewer runs with the VM. */
-  viewerClose: string | null;
 }) {
   const [here, setHere] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [handingBack, setHandingBack] = useState(false);
-  const lease = useRef<{ id: string; viewerClose: string | null; cid?: string; at?: number } | null>(null);
+  const lease = useRef<{ id: string; cid?: string; at?: number } | null>(null);
   const target = useRef(session);
   target.current = session;
   const generation = useRef(0);
-  const closeRef = useRef(viewerClose);
-  closeRef.current = viewerClose;
 
   const end = useCallback(() => {
     setHere(false);
@@ -60,7 +56,6 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
     if (!mine) return;
     trail("takeover.end", { bot: botId, cid: mine.cid, how: "left", heldMs: mine.at ? Math.round(performance.now() - mine.at) : undefined });
     post(`/api/bots/${botId}/computer/control`, { action: "release", controlLeaseId: mine.id }, mine.cid);
-    if (mine.viewerClose) post(mine.viewerClose, {});
   }, [botId, end]);
 
   const take = useCallback(async (expand = false) => {
@@ -77,14 +72,13 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
     }
     trail("takeover.start", { bot: botId, cid, ok: snap.held, owned: snap.owned === true, ms: Math.round(performance.now() - startedAt), screen: lastScreen() });
     if (!snap.held) throw new Error(`${productName()} could not confirm computer control`);
-    lease.current = snap.owned ? { id, viewerClose: closeRef.current, cid, at: performance.now() } : null;
+    lease.current = snap.owned ? { id, cid, at: performance.now() } : null;
     setHere(true);
     setExpanded(expand);
   }, [request, botId, session]);
 
   const handBack = useCallback(async (keepExpanded = false) => {
     generation.current += 1;
-    const close = lease.current?.viewerClose ?? closeRef.current;
     const mine = lease.current;
     lease.current = null;
     if (keepExpanded) setHere(false); else end();
@@ -94,7 +88,6 @@ export function useComputerTakeover({ botId, session, held, request, viewerClose
       await request("release", undefined, mine?.cid);
     } finally {
       setHandingBack(false);
-      if (close) post(close, {});
     }
   }, [end, request, botId]);
 

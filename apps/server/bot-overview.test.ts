@@ -10,9 +10,7 @@ function baseFacts(overrides: Partial<OverviewFacts> = {}): OverviewFacts {
       description: "Files bugs.",
       soul: "",
       computer: "off",
-      cloudBackend: undefined,
       cwd: undefined,
-      autoApprove: false,
       approvePeerComms: false,
       peers: [],
       composio: undefined,
@@ -68,25 +66,24 @@ describe("buildBotOverview", () => {
     expect(buildBotOverview(baseFacts()).wont).toEqual(WONT_ORDER.slice(1, -1));
   });
 
-  it("drops the first wont line when autoApprove is on", () => {
-    const overview = buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, autoApprove: true } }));
-    expect(overview.wont).toEqual(WONT_ORDER.slice(1));
+  it("drops only the first wont line at Auto", () => {
+    expect(buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, approvalMode: "auto" } })).wont).toEqual(WONT_ORDER.slice(1));
   });
 
-  it("uses the effective approval level rather than the legacy Auto bit", () => {
-    const bot = { ...baseFacts().bot, approvalMode: "full" as const, autoApprove: false };
+  it("drops the first wont line at Full access", () => {
+    const bot = { ...baseFacts().bot, approvalMode: "full" as const };
     expect(buildBotOverview(baseFacts({ bot })).wont).not.toContain(WONT_ORDER[0]);
     expect(buildBotOverview(baseFacts({ bot: { ...bot, approvalMode: "custom" } })).wont)
       .toContain("Command approvals follow the provider's custom configuration.");
   });
 
   it("does not promise duplicate profile approvals in Full Access, but keeps the person's ask before contacting other bots", () => {
-    const bot = { ...baseFacts().bot, peers: undefined, approvePeerComms: true, approvalMode: "full" as const, autoApprove: false };
+    const bot = { ...baseFacts().bot, peers: undefined, approvePeerComms: true, approvalMode: "full" as const };
     const full = buildBotOverview(baseFacts({ bot })).wont;
     expect(full).toContain("Asks before contacting other bots.");
     expect(full).not.toContain("Profile proposal cards require your approval.");
     for (const approvalMode of ["ask", "custom"] as const) {
-      const reviewed = buildBotOverview(baseFacts({ bot: { ...bot, approvalMode, autoApprove: true } })).wont;
+      const reviewed = buildBotOverview(baseFacts({ bot: { ...bot, approvalMode } })).wont;
       expect(reviewed).toContain("Asks before contacting other bots.");
       expect(reviewed).toContain("Profile proposal cards require your approval.");
     }
@@ -95,7 +92,7 @@ describe("buildBotOverview", () => {
   });
 
   it("does not advertise a browser disabled globally or unsupported by the engine", () => {
-    const facts = baseFacts({ bot: { ...baseFacts().bot, computer: "browser" }, browserEnabled: true, engine: { browserMcp: false } });
+    const facts = baseFacts({ bot: { ...baseFacts().bot, computer: undefined }, browserEnabled: true, engine: { browserMcp: false } });
     expect(buildBotOverview(facts).reaches).not.toContain("Has the built-in browser.");
     facts.engine = { browserMcp: true };
     facts.browserEnabled = false;
@@ -166,7 +163,7 @@ describe("buildBotOverview", () => {
 
   it("shows two connected services in reaches", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: true, services: ["gmail", "linear"] },
     });
@@ -177,7 +174,7 @@ describe("buildBotOverview", () => {
 
   it("reports connected apps could not be checked when unauthoritative, without also claiming none connected", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: false, services: [] },
     });
@@ -188,10 +185,8 @@ describe("buildBotOverview", () => {
   });
 
   it("states 'Has no connected apps.' when apps are off for the bot, even if the inventory is unverifiable", () => {
-    // Apps off is a definite negative that needs no inventory, saying
-    // "could not be checked" here would imply the bot might have apps.
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: false, computer: "local" },
+      bot: { ...baseFacts().bot, composio: false },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: false, services: [] },
     });
@@ -202,7 +197,7 @@ describe("buildBotOverview", () => {
 
   it("stays silent about apps in reaches when the engine cannot mount them", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: false },
       connectedApps: { available: true, authoritative: false, services: ["gmail"] },
     });
@@ -213,7 +208,7 @@ describe("buildBotOverview", () => {
 
   it("uses the singular for one connected app", () => {
     const facts = baseFacts({
-      bot: { ...baseFacts().bot, composio: true, computer: "local" },
+      bot: { ...baseFacts().bot, composio: true },
       engine: { appsMcp: true },
       connectedApps: { available: true, authoritative: true, services: ["gmail"] },
     });
@@ -228,6 +223,7 @@ describe("buildBotOverview", () => {
         { id: "c", name: "Review", enabled: true, schedule: { type: "daily", time: "08:00", weekdays: [3] }, nextRunAt: null },
         { id: "d", name: "Launch", enabled: true, schedule: { type: "once", at: Date.UTC(2026, 8, 5, 12) }, nextRunAt: null },
         { id: "e", name: "Hourly", enabled: true, schedule: { type: "interval", everyMinutes: 60 }, nextRunAt: null },
+        { id: "f", name: "Inbox", enabled: true, schedule: { type: "interval", everyMinutes: 15, weekdays: [1, 2, 3, 4, 5], window: { start: "09:00", end: "17:00" }, endsAt: Date.UTC(2026, 8, 30, 12) }, nextRunAt: null },
       ],
     }));
     expect(overview.does).toEqual([
@@ -236,6 +232,7 @@ describe("buildBotOverview", () => {
       "Weekly on Wednesday at 8:00 AM: Review.",
       "Once on September 5 at 12:00 PM: Launch.",
       "Every hour: Hourly.",
+      "Every 15 minutes on weekdays from 9:00 AM to 5:00 PM until September 30: Inbox.",
     ]);
   });
 
@@ -244,18 +241,15 @@ describe("buildBotOverview", () => {
       bot: { ...baseFacts().bot, computer: undefined, peers: undefined, approvePeerComms: false },
     });
     const overview = buildBotOverview(facts);
-    expect(overview.reaches).toContain("Computer preference: Auto; availability is checked when a task starts.");
+    expect(overview.reaches).toContain("May use all of the person's computers.");
     expect(overview.wont).not.toContain("Can't use a computer.");
-    expect(overview.wont).not.toContain("Won't contact other bots without asking.");
   });
 
-  it("names the bot's computer preference", () => {
+  it("names the computers the bot may use", () => {
     const reach = (computer: OverviewFacts["bot"]["computer"]) => buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, computer } })).reaches[0];
-    expect(reach("local")).toBe("Computer preference: this computer.");
-    expect(reach("vm")).toBe("Computer preference: Local VM.");
-    expect(reach("cloud")).toBe("Computer preference: cloud computer.");
-    expect(reach("browser")).toBe("Computer preference: browser only.");
-    expect(reach(undefined)).toBe("Computer preference: Auto; availability is checked when a task starts.");
+    expect(reach("0123456789ab")).toBe("Uses one computer only.");
+    expect(reach(undefined)).toBe("May use all of the person's computers.");
+    expect(reach("off")).toBe("Works in its private workspace.");
   });
 });
 
@@ -298,7 +292,6 @@ describe("grantsSummary", () => {
       { slug: "gmail", level: "partial", toolCount: 2 },
       { slug: "slack", level: "all", toolCount: 0 },
     ]);
-    // {} is the explicit no-tools record: an empty list, not an absent one
     expect(grantsSummary({})).toEqual([]);
     expect(buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, connectorTools: {} } })).grants).toEqual([]);
   });

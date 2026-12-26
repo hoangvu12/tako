@@ -1,53 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyTurn, fastModelFor, routeDirectTurn, routeTurn, type RouteInput } from "./turn-route.ts";
-import type { ModelCatalog } from "./contracts.ts";
-
-const plain = { attachments: 0, priorTurnUsedTools: false };
-
-describe("classifyTurn", () => {
-  it.each([
-    "hey, how are you?",
-    "what's the capital of france",
-    "thanks!",
-    "شلونك اليوم؟",
-  ])("a short chat line is simple: %s", (text) => {
-    expect(classifyTurn({ ...plain, text })).toBe("simple");
-  });
-
-  it.each([
-    "fix the failing test in apps/server/index.ts",
-    "can you research flights to tokyo next week",
-    "what does `useMemo` do here",
-    "here is my code:\n```js\nconst a = 1\n```",
-    "a".repeat(400),
-    "one?\ntwo?\nthree?\nfour?\nfive?",
-    "why? how? when?",
-  ])("work, code or a long ask is complex: %s", (text) => {
-    expect(classifyTurn({ ...plain, text })).toBe("complex");
-  });
-
-  it("treats attachments as complex", () => {
-    expect(classifyTurn({ text: "what is this", attachments: 1, priorTurnUsedTools: false })).toBe("complex");
-  });
-
-  it("keeps a go-ahead on the full model, with or without earlier tool work", () => {
-    expect(classifyTurn({ text: "yes do it", attachments: 0, priorTurnUsedTools: true })).toBe("complex");
-    expect(classifyTurn({ text: "sure", attachments: 0, priorTurnUsedTools: false })).toBe("complex");
-  });
-
-  it("keeps a follow-up after tool work on the full model, but not a thank you", () => {
-    expect(classifyTurn({ text: "and the other one?", attachments: 0, priorTurnUsedTools: true })).toBe("complex");
-    expect(classifyTurn({ text: "thanks!", attachments: 0, priorTurnUsedTools: true })).toBe("simple");
-  });
-});
+import type { ModelCatalog, ModelSelection } from "./contracts.ts";
+import { fastModelFor, routeDirectTurn } from "./turn-route.ts";
 
 const claude: ModelCatalog = {
   default: "claude-sonnet-5",
   options: [
-    { id: "claude-opus-5", label: "Claude Opus 5" },
+    { id: "claude-opus-5", label: "Claude Opus 5", contextWindow: 1_000_000 },
     { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
-    { id: "claude-haiku-4-5", label: "Claude Haiku 4.5" },
+    { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", contextWindow: 200_000 },
   ],
 };
 const mixed: ModelCatalog = {
@@ -80,103 +41,37 @@ describe("fastModelFor", () => {
   });
 });
 
-describe("routeTurn", () => {
-  const base: RouteInput = {
-    conversational: true, followsBotModel: true, automated: false,
-    signals: { text: "hi there", ...plain },
-    model: "claude-opus-5", effort: "high", variant: "v", catalog: claude, effortLevels: ["low", "medium", "high"],
-  };
+describe("the model and effort of a turn", () => {
+  const opus: ModelSelection = { instanceId: "claude", model: "claude-opus-5", effort: "high", variant: "v" };
+  const capabilities = { effortLevels: ["low", "medium", "high"] as const };
+  const instance = { models: claude, adapter: { capabilities } };
+  const own = { model: "claude-opus-5", effort: "high", variant: "v" };
+  const lowered = { ...own, effort: "low" };
 
-  it("moves a simple line of a conversational bot to the quick model", () => {
-    expect(routeTurn(base)).toEqual({ tier: "simple", model: "claude-haiku-4-5", quickModel: "Claude Haiku 4.5" });
+  it("are the bot's own, and an effort nobody picked stays unset", () => {
+    expect(routeDirectTurn(opus, instance, false)).toEqual(own);
+    expect(routeDirectTurn({ instanceId: "claude", model: "claude-opus-5" }, instance, false)).toEqual({ model: "claude-opus-5" });
   });
 
-  it("keeps the configured model and effort for complex work", () => {
-    expect(routeTurn({ ...base, signals: { ...base.signals, text: "deploy the app" } })).toEqual({ tier: "complex", model: "claude-opus-5", effort: "high", variant: "v" });
+  it("move to the quick model in Saver mode, on that model's own defaults", () => {
+    expect(routeDirectTurn(opus, instance, true)).toEqual({ model: "claude-haiku-4-5", quickModel: "Claude Haiku 4.5" });
   });
 
-  it("changes nothing for a default bot, a picked thread model or an automated turn", () => {
-    const kept = { tier: null, model: "claude-opus-5", effort: "high", variant: "v" };
-    expect(routeTurn({ ...base, conversational: false })).toEqual(kept);
-    expect(routeTurn({ ...base, followsBotModel: false })).toEqual(kept);
-    expect(routeTurn({ ...base, automated: true })).toEqual(kept);
+  it("keep the model at the lowest effort in Saver mode when there is no quick model, or it may be refused or was", () => {
+    expect(routeDirectTurn(opus, { ...instance, models: { default: "x", options: [{ id: "claude-opus-5", label: "Opus" }] } }, true)).toEqual(lowered);
+    expect(routeDirectTurn(opus, { ...instance, quickModelsUsable: () => false }, true)).toEqual(lowered);
+    expect(routeDirectTurn(opus, instance, true, 0, new Set(["claude-haiku-4-5"]))).toEqual(lowered);
   });
 
-  it("runs a default bot's quick question at low effort when its engine takes effort per turn and none was picked", () => {
-    const quick = { ...base, conversational: false, effort: undefined, effortPerTurn: true };
-    expect(routeTurn(quick)).toEqual({ tier: "simple", model: "claude-opus-5", effort: "low", variant: "v" });
-    expect(routeTurn({ ...quick, signals: { ...base.signals, text: "deploy the app" } })).toEqual({ tier: null, model: "claude-opus-5", effort: undefined, variant: "v" });
-    expect(routeTurn({ ...quick, effort: "high" }).effort).toBe("high");
-    expect(routeTurn({ ...quick, effortPerTurn: false }).effort).toBeUndefined();
-    expect(routeTurn({ ...quick, effortLevels: ["medium", "high"] }).effort).toBeUndefined();
-    expect(routeTurn({ ...quick, followsBotModel: false }).effort).toBeUndefined();
-    expect(routeTurn({ ...quick, automated: true }).effort).toBeUndefined();
+  it("never raise an effort of none in Saver mode", () => {
+    const codex = { models: { default: "x", options: [{ id: "x", label: "X" }] }, adapter: { capabilities: { effortLevels: ["none", "low", "high"] as const } } };
+    expect(routeDirectTurn({ instanceId: "codex", model: "x", effort: "none" }, codex, true).effort).toBe("none");
+    expect(routeDirectTurn({ instanceId: "codex", model: "x", effort: "high" }, codex, true).effort).toBe("low");
+    expect(routeDirectTurn({ instanceId: "codex", model: "gpt-5.4", effort: "none" }, { ...codex, models: mixed }, true)).toEqual({ model: "gpt-5.4-mini", effort: "none", quickModel: "GPT 5.4 Mini" });
   });
 
-  it("lowers an explicit effort when the engine has no quick model", () => {
-    expect(routeTurn({ ...base, catalog: { default: "x", options: [{ id: "claude-opus-5", label: "Opus" }] } }))
-      .toEqual({ tier: "simple", model: "claude-opus-5", effort: "low", variant: "v" });
-  });
-});
-
-describe("Saver mode", () => {
-  const base: RouteInput = {
-    conversational: false, followsBotModel: false, automated: false, saver: true,
-    signals: { text: "deploy the app and write the release notes", ...plain },
-    model: "claude-opus-5", effort: "high", variant: "v", catalog: claude, effortLevels: ["low", "medium", "high"],
-  };
-
-  it("runs every turn a person starts on the quick model, whatever the bot or thread chose", () => {
-    expect(routeTurn(base)).toEqual({ tier: "simple", model: "claude-haiku-4-5", quickModel: "Claude Haiku 4.5" });
-  });
-
-  it("lowers the effort where the engine has no quick model, and leaves automated turns alone", () => {
-    expect(routeTurn({ ...base, catalog: { default: "x", options: [{ id: "claude-opus-5", label: "Opus" }] } }))
-      .toEqual({ tier: "simple", model: "claude-opus-5", effort: "low", variant: "v" });
-    expect(routeTurn({ ...base, automated: true })).toEqual({ tier: null, model: "claude-opus-5", effort: "high", variant: "v" });
-  });
-});
-
-describe("long conversations", () => {
-  const windowed: ModelCatalog = { default: "claude-opus-5", options: [
-    { id: "claude-opus-5", label: "Claude Opus 5", contextWindow: 1_000_000 },
-    { id: "claude-haiku-4-5", label: "Claude Haiku 4.5", contextWindow: 200_000 },
-  ] };
-  const input: RouteInput = {
-    conversational: true, followsBotModel: true, automated: false, signals: { text: "hi there", ...plain },
-    model: "claude-opus-5", effort: "high", catalog: windowed,
-  };
-
-  it("stays on the configured model when the thread would crowd the quick model's window", () => {
-    expect(routeTurn({ ...input, contextTokens: 150_000 })).toEqual({ tier: "simple", model: "claude-opus-5", effort: "high", variant: undefined });
-    expect(routeTurn({ ...input, contextTokens: 40_000 }).quickModel).toBe("Claude Haiku 4.5");
-  });
-});
-
-describe("routeDirectTurn", () => {
-  const bot = { replyStyle: "conversational" as const, modelSelection: { instanceId: "claude", model: "claude-opus-5" } };
-  const instance = { models: claude, adapter: { capabilities: { effortLevels: ["low", "high"] as const } } };
-  const message = { text: "and the other one?", images: [] };
-
-  it("reads tool use after the last ask from the thread", () => {
-    const quiet = [{ role: "user", kind: "text" }, { role: "bot", kind: "text" }];
-    const worked = [{ role: "user", kind: "text" }, { role: "bot", kind: "activity" }, { role: "bot", kind: "text" }];
-    expect(routeDirectTurn(bot, {}, quiet, message, instance, false).quickModel).toBe("Claude Haiku 4.5");
-    expect(routeDirectTurn(bot, {}, worked, message, instance, false).tier).toBe("complex");
-  });
-
-  it("never moves a short line when the sign-in can refuse a catalog model, as Codex on a ChatGPT account does", () => {
-    const codex = { models: mixed, adapter: { capabilities: { effortLevels: ["low", "high"] as const } } };
-    const own = { replyStyle: "conversational" as const, modelSelection: { instanceId: "codex", model: "gpt-5.4", effort: "high" as const } };
-    const hi = { text: "hey, how are you?", images: [] };
-    expect(routeDirectTurn(own, {}, [], hi, codex, false).model).toBe("gpt-5.4-mini");
-    expect(routeDirectTurn(own, {}, [], hi, { ...codex, quickModelsUsable: () => false }, false))
-      .toEqual({ tier: "simple", model: "gpt-5.4", effort: "low", variant: undefined });
-    expect(routeDirectTurn(own, {}, [], hi, codex, false, new Set(["gpt-5.4-mini"])).quickModel).toBeUndefined();
-  });
-
-  it("leaves a thread with its own model and an automated turn alone", () => {
-    expect(routeDirectTurn(bot, { modelSelection: bot.modelSelection }, [], message, instance, false).tier).toBeNull();
-    expect(routeDirectTurn(bot, {}, [], message, instance, true).tier).toBeNull();
+  it("keep the model in Saver mode when the conversation would crowd the quick model's window", () => {
+    expect(routeDirectTurn(opus, instance, true, 150_000)).toEqual(lowered);
+    expect(routeDirectTurn(opus, instance, true, 40_000).quickModel).toBe("Claude Haiku 4.5");
   });
 });

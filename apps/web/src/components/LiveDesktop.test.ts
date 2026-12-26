@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 // The live desktop's own lifecycle, with the connection played by the test.
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { MobilePlatform } from "@/mobile/platform";
 
 type Events = { connected(): void; disconnected(): void; clipboard?(text: string): void };
 const fixture = vi.hoisted(() => ({
@@ -30,6 +31,9 @@ vi.mock("@/lib/desktop-connection", async (importOriginal) => ({
   },
   typeOnDesktop: (_client: unknown, text: string) => fixture.typed.push(text),
   pasteOnDesktop: (_client: unknown, text: string) => fixture.pasted.push(text),
+  copyFromDesktop: () => {},
+  desktopSize: () => ({ width: 1280, height: 800 }),
+  pointerOnDesktop: () => {},
 }));
 vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   ...await importOriginal<typeof import("./DesktopCapabilities")>(),
@@ -39,6 +43,7 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
 
 const { LiveDesktop } = await import("./LiveDesktop");
 const { publishBotPointer } = await import("@/lib/bot-pointer");
+const { PlatformContext } = await import("@/mobile/platform");
 let root: Root;
 let props: Parameters<typeof LiveDesktop>[0];
 const draw = (patch: Partial<typeof props> = {}) => {
@@ -58,7 +63,7 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   props = {
-    target: "local/shared", threadId: "thread", name: "Scout", poster: null, expanded: false,
+    target: "vps/scout", threadId: "thread", name: "Scout", poster: null, expanded: false,
     onExpandedChange: vi.fn(), onHandBack: vi.fn(), handingBack: false, onUnreachable: vi.fn(),
   };
   draw();
@@ -267,13 +272,77 @@ describe("the live desktop", () => {
     }
   });
 
+  describe("Copy on the phone", () => {
+    let onPhone: string, isRefused: boolean, draw: (target: string) => Promise<void>;
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const desktop = () => fixture.attempts.at(-1)!.events;
+    const copies = (text: string, on = desktop()) => act(async () => on.clipboard!(text));
+    const pressCopy = () => act(async () => { document.querySelector<HTMLElement>("[data-takeover-clipboard]")!.click(); });
+    const seen = () => [document.querySelector("[data-takeover-toast]")?.textContent, onPhone];
+    beforeEach(async () => {
+      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+      vi.useFakeTimers();
+      onPhone = "my own words";
+      isRefused = false;
+      const platform = {
+        kind: "android", native: true, appVersion: "test", deviceName: () => "Phone", haptic: () => {}, openExternal: async () => {},
+        prefs: { get: async () => null, set: async () => {}, remove: async () => {} }, secrets: { get: async () => null, set: async () => {}, remove: async () => {} },
+        setStatusBar: () => {}, setAppearance: () => {}, orientation: { allowLandscape: () => {}, rotate: () => {} }, showMenu: async () => "copy",
+        writeClipboard: async (text: string) => { if (!isRefused) onPhone = text; return !isRefused; },
+      } as unknown as MobilePlatform;
+      draw = async (target) => {
+        await act(async () => root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(LiveDesktop, { ...props, target, expanded: true }))));
+        await act(async () => desktop().connected());
+      };
+      await draw("local/shared");
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
+
+    it("copies nothing older when nothing is selected", async () => {
+      await copies("copied an hour ago");
+      onPhone = "my own words";
+      await pressCopy();
+      await wait(1_500);
+      expect(seen()).toEqual(["Nothing selected to copy", "my own words"]);
+    });
+
+    it("waits for a slow screen, and a second press meanwhile changes nothing", async () => {
+      await pressCopy();
+      await wait(1_000);
+      await pressCopy();
+      expect(seen()).toEqual([undefined, "my own words"]);
+      await copies("a slow answer");
+      expect(seen()).toEqual(["Copied to phone", "a slow answer"]);
+      await wait(1_500);
+      expect(seen()).toEqual(["Copied to phone", "a slow answer"]);
+    });
+
+    it("takes no answer from the screen that was open before", async () => {
+      const before = desktop();
+      await pressCopy();
+      await draw("vps/second");
+      await pressCopy();
+      await copies("words from the other screen", before);
+      expect(seen()).toEqual([undefined, "my own words"]);
+      await copies("words from this screen");
+      expect(seen()).toEqual(["Copied to phone", "words from this screen"]);
+    });
+
+    it("says when the phone refused the copy", async () => {
+      isRefused = true;
+      await pressCopy();
+      await copies("refused words");
+      expect(seen()).toEqual(["Could not copy", "my own words"]);
+    });
+  });
+
   it("draws the bot's pointer where it acts while watching, scaled to the picture, and none once a person drives", () => {
     const fit = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return (this instanceof HTMLCanvasElement ? { left: 10, top: 20, width: 640, height: 400 } : { left: 0, top: 0, width: 660, height: 440 }) as DOMRect;
     });
     const sized = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
     try {
-      draw({ viewOnly: true, botId: "bot-1" });
+      draw({ viewOnly: true, botId: "bot-1", bot: { color: "blue" } });
       flushSync(() => fixture.attempts[0]!.events.connected());
       expect(document.querySelector("[data-bot-pointer]")).toBeNull();
       flushSync(() => publishBotPointer({ kind: "computer-pointer", botId: "bot-1", x: 640, y: 400, phase: "click" }));

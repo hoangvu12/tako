@@ -25,7 +25,6 @@ export function publishGlassInsets(frame: HTMLElement): void {
 
 export type ScrollFade = "start" | "end" | "both";
 
-/** Which edges of a scrolling list have more of it past them. */
 export function scrollFadeOf({ scrollTop, scrollHeight, clientHeight }: Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientHeight">): ScrollFade | null {
   const start = scrollTop > 1;
   const end = scrollTop < scrollHeight - clientHeight - 1;
@@ -43,26 +42,24 @@ export function watchScrollFade(list: HTMLElement, frame: HTMLElement): () => vo
   };
   update();
   list.addEventListener("scroll", update, { passive: true });
-  const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-  resize?.observe(list);
-  for (const child of Array.from(list.children)) resize?.observe(child);
+  const resize = new ResizeObserver(update);
+  resize.observe(list);
+  for (const child of Array.from(list.children)) resize.observe(child);
   return () => {
     list.removeEventListener("scroll", update);
-    resize?.disconnect();
+    resize.disconnect();
     frame.removeAttribute("data-scroll-fade");
   };
 }
 
 const FadeFrame = createContext(false);
 
-/** The native bar stays out of sight: the overlay below stands in for it. */
 const NO_NATIVE_BAR = ["[scrollbar-width:none]", "[&::-webkit-scrollbar]:hidden"];
 const THUMB_INSET = 6;
 const THUMB_MIN = 24;
 
 export type ThumbBox = { top: number; height: number } | null;
 
-/** Where the overlay's thumb sits on a track `track` px tall for a list scrolled as `list` is; null when nothing scrolls. */
 export function thumbBox({ scrollTop, scrollHeight, clientHeight }: Pick<HTMLElement, "scrollTop" | "scrollHeight" | "clientHeight">, track: number): ThumbBox {
   if (scrollHeight <= clientHeight + 1 || track <= 0) return null;
   const room = track - THUMB_INSET * 2;
@@ -72,9 +69,6 @@ export function thumbBox({ scrollTop, scrollHeight, clientHeight }: Pick<HTMLEle
   return { top: THUMB_INSET + ratio * travel, height };
 }
 
-/** Grok's overlay scrollbar: a 5px thumb of 8% ink, 2px off the edge, that fades in while the pointer is over the list
- * (12% under the pointer itself) and out 150ms after it leaves. Dragging it scrolls the list. A touch screen has no
- * pointer to show it for, and gets none. */
 export const OverlayScrollbar = memo(function OverlayScrollbar(props: { scroller: HTMLElement | null; style?: CSSProperties }) {
   return canHover() ? <PointerScrollbar {...props} /> : null;
 });
@@ -83,7 +77,6 @@ const canHover = () => typeof matchMedia !== "function" || matchMedia("(any-hove
 
 const PointerScrollbar = memo(function PointerScrollbar({ scroller, style }: { scroller: HTMLElement | null; style?: CSSProperties }) {
   const track = useRef<HTMLDivElement>(null);
-  // the thumb's place follows the scroll straight in its style; only its size and presence re-render
   const box = useRef<ThumbBox>(null);
   const thumbEl = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState<number | null>(null);
@@ -109,17 +102,17 @@ const PointerScrollbar = memo(function PointerScrollbar({ scroller, style }: { s
     scroller.addEventListener("scroll", measure, { passive: true });
     scroller.addEventListener("pointerenter", enter);
     scroller.addEventListener("pointerleave", leave);
-    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    resize?.observe(scroller);
-    if (scroller.firstElementChild) resize?.observe(scroller.firstElementChild);
-    if (track.current) resize?.observe(track.current);
+    const resize = new ResizeObserver(measure);
+    resize.observe(scroller);
+    if (scroller.firstElementChild) resize.observe(scroller.firstElementChild);
+    if (track.current) resize.observe(track.current);
     return () => {
       cancelAnimationFrame(frame);
       scroller.classList.remove(...NO_NATIVE_BAR);
       scroller.removeEventListener("scroll", measure);
       scroller.removeEventListener("pointerenter", enter);
       scroller.removeEventListener("pointerleave", leave);
-      resize?.disconnect();
+      resize.disconnect();
     };
   }, [scroller]);
   const placeThumb = (el: HTMLDivElement | null) => {
@@ -143,7 +136,7 @@ const PointerScrollbar = memo(function PointerScrollbar({ scroller, style }: { s
   const shown = hover || dragging;
   return (
     <div ref={track} aria-hidden="true" data-overlay-scrollbar="" data-scrollable={size !== null ? "" : undefined}
-      className="pointer-events-none absolute right-[2px] z-30 w-[5px]" style={{ top: 0, bottom: 0, ...style }}>
+      className="pointer-events-none absolute right-[calc(2px+var(--divider-room,0px))] z-30 w-[5px]" style={{ top: 0, bottom: 0, ...style }}>
       {size !== null && (
         <div
           ref={placeThumb}
@@ -167,8 +160,6 @@ const PointerScrollbar = memo(function PointerScrollbar({ scroller, style }: { s
 
 const GLASS_SCROLLBAR_STYLE: CSSProperties = { top: "var(--glass-top, 0px)", bottom: "var(--glass-bottom, 0px)" };
 
-/** `fade` stacks the bars above and below the scroller instead of floating them over it as glass, and fades
- * the list's own rows out at an edge only while more of it lies past that edge (`.scroll-fade-list`). */
 export function GlassScrollFrame({ className, children, fade = false, ...rest }: HTMLAttributes<HTMLDivElement> & { children: ReactNode; fade?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
@@ -213,7 +204,6 @@ export function GlassScrollFrame({ className, children, fade = false, ...rest }:
   );
 }
 
-/** `fade` trades the glass for a plain fade into the canvas: what scrolls under the bar melts away towards the edge. */
 export function GlassBar({ edge, fade, className, children, ...rest }: HTMLAttributes<HTMLDivElement> & { edge: GlassEdge; fade?: boolean; children: ReactNode }) {
   const stacked = useContext(FadeFrame);
   return (

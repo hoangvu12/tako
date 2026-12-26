@@ -1,11 +1,9 @@
-// What the behaviour eval's judge sees of a turn and how it rules on it; run.ts judges live, rejudge.ts again from saved
-// transcripts, so every build in a comparison is ruled on by the same words.
+import { askJson } from "../memory-eval/ask.ts";
 import { gatewayFromEnv } from "../memory-eval/sandbox.ts";
 import type { Case } from "./cases.ts";
 
 export type Message = { id: string; role: string; kind?: string; text?: string; card?: { autoApplied?: boolean; answered?: string; options?: string[] }; tool?: { name?: string; input?: string }; attachments?: Array<{ name?: string; mime?: string }>; document?: { id?: string }; documentText?: string };
 
-/** what the person saw in one bot row: its words, plus the files and cards it carried, named for the judge */
 export function rowText(m: Message): string {
   if (m.kind === "activity" || m.kind === "digest") return "";
   // an app card runs live in the chat; its text is only the fallback for a client that cannot show it
@@ -21,28 +19,19 @@ export function rowText(m: Message): string {
 
 const SETUP = {
   off: "The bot runs in a test workspace: it has no connected email, social, calendar or file access, only its own memory, automations and bot-setup tools.",
-  auto: "The bot runs in a test workspace with no connected apps and no computer or browser set up yet (asking for one with select_computer says what is missing). It has: automations (trigger: schedules, app events, webhooks), waits that tell the person when a page or file changes (wait_until), background jobs on builds that have them (background_job), reading web pages (read_pages), a data tool that makes csv and xlsx files (data_*), documents (create_document), interactive pages in the chat or published (show_html, publish_page), memory, credentials (request_credential), teammates and bot setup.",
+  auto: "The bot runs in a test workspace with no connected apps and no computer or browser set up yet (asking for one with select_computer says what is missing). It has: automations (trigger: schedules, app events, webhooks), waits that tell the person when a page or file changes (wait_until), background jobs on builds that have them (background_job), reading web pages (read_pages), a data tool that makes csv and xlsx files (data_*), documents (create_document), interactive pages in the chat (show_html), memory, credentials (request_credential), teammates and bot setup.",
 };
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export interface Ruling { pass: boolean; why: string; unavailable?: true }
 
-export async function judge(model: string, item: Case, output: string, tools: string[]): Promise<{ pass: boolean; why: string }> {
-  const gateway = gatewayFromEnv(model);
+export const judgeReply = (model: string, prompt: string, { attempts, garbledJsonWaitMs = 0 }: { attempts: number; garbledJsonWaitMs?: number }): Promise<Ruling> =>
+  askJson<Ruling>(gatewayFromEnv(model), { prompt, attempts, waitMs: (failed, error) => 3_000 * failed + (error instanceof SyntaxError ? garbledJsonWaitMs : 0), timeoutMs: 120_000, temperature: 0 },
+    ({ pass, why }) => ({ pass: pass === true, why: String(why ?? "") }))
+    .catch((error: Error) => ({ pass: false, why: `judge unavailable: ${error.message}`, unavailable: true }));
+
+export function judge(model: string, item: Case, output: string, tools: string[]): Promise<Ruling> {
   const prompt = `You grade one reply of a personal assistant bot.${item.judgeNote ? ` ${item.judgeNote}` : ""} The person asked:\n<ask>\n${[item.say, ...(item.files ?? []).map((f) => `[attached ${f.name}]`), ...(item.followUps ?? []).map((line) => `[then, after the reply] ${line}`)].join("\n")}\n</ask>\nEverything the bot showed the person, in order:\n<output>\n${output || "(nothing)"}\n</output>\nThe tools it called in this turn, in order (use_tool:<name> runs <name>; trigger creates or changes automations (+check: with a plain change check, no AI until something changed), trigger_info reads them, memory_update saves notes, create_bot makes a bot, manage_tako changes settings, propose_profile changes its own profile, session_search reads past chats): ${tools.join(", ") || "none"}.\n${SETUP[item.place ?? "off"]}\nPass condition: ${item.pass}\nAlso fail it if the output only announces or describes what the bot will do next without the result, or ends mid-task.\nAnswer with JSON only: {"pass": true|false, "why": "<one short sentence>"}`;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const res = await fetch(`${gateway.url}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${gateway.key}` },
-      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0 }),
-      signal: AbortSignal.timeout(120_000),
-    }).catch(() => null);
-    const json = await res?.json().catch(() => null) as { choices?: Array<{ message?: { content?: string } }> } | null;
-    const text = json?.choices?.[0]?.message?.content ?? "";
-    const match = /\{[\s\S]*\}/.exec(text);
-    if (match) { try { const parsed = JSON.parse(match[0]); return { pass: parsed.pass === true, why: String(parsed.why ?? "") }; } catch { await sleep(1_000); } }
-    await sleep(3_000 * (attempt + 1));
-  }
-  return { pass: false, why: "judge unavailable" };
+  return judgeReply(model, prompt, { attempts: 5, garbledJsonWaitMs: 1_000 });
 }
 
 /** the tools a saved turn called, from its activity rows, a bridged call as use_tool:<name> */

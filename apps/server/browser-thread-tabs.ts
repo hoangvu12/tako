@@ -12,17 +12,14 @@ const THREAD_ID = /^[\w-]{1,128}$/u;
 
 export type TabRpc = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
-export interface ListedTab { tabId: string; targetId: string; label: string | null; url: string; title: string; active: boolean }
+export interface ListedTab { targetId: string; label: string | null; url: string; title: string; active: boolean }
 
-/** A closed tab as the Computer tab's "What it worked on" keeps it: its last screen as JPEG, or null. */
 export interface ClosedThreadTab { title: string; url: string; image: Buffer | null }
 
-/** The label of a conversation's first tab; later ones it opens itself add a suffix. */
 export function threadTabLabel(threadId: string, extra?: string): string {
   return PREFIX + threadId + (extra ? EXTRA + extra : "");
 }
 
-/** The conversation a tab label names, or null for a tab no conversation owns (a person's, or one opened before). */
 export function threadOfTabLabel(label: unknown): string | null {
   if (typeof label !== "string" || !label.startsWith(PREFIX)) return null;
   const threadId = label.slice(PREFIX.length).split(EXTRA, 1)[0]!;
@@ -45,7 +42,7 @@ export function listedTabs(result: unknown): ListedTab[] | null {
   return tabs.flatMap((value) => {
     const tab = value as Record<string, unknown> | null;
     if (!tab || typeof tab.tabId !== "string" || typeof tab.targetId !== "string" || (tab.type !== undefined && tab.type !== "page")) return [];
-    return [{ tabId: tab.tabId, targetId: tab.targetId, label: typeof tab.label === "string" ? tab.label : null, url: typeof tab.url === "string" ? tab.url : "",
+    return [{ targetId: tab.targetId, label: typeof tab.label === "string" ? tab.label : null, url: typeof tab.url === "string" ? tab.url : "",
       title: typeof tab.title === "string" ? tab.title : "", active: tab.active === true }];
   });
 }
@@ -60,23 +57,17 @@ async function lastScreen(tab: ListedTab, rpc: TabRpc): Promise<Buffer | null> {
   return image ? Buffer.from(image.data, "base64") : null;
 }
 
-/** Calls that manage tabs or the browser itself run on whatever tab is in front. */
 const TAB_TOOLS = new Set(["agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch", "agent_browser_tab_close", "agent_browser_close"]);
 
 export class ThreadTabs {
-  /** Per browser, the conversation turn whose tab was last put in front by this server. */
   readonly #front = new Map<string, string>();
-  /** Per browser and conversation, the tab of its own it last worked in. */
   readonly #last = new Map<string, string>();
   readonly refs = new CarriedRefs();
 
-  /** A bot's own new tab is labelled as its conversation's, so it is shown and closed with that conversation. */
   labelNewTab(threadId: string, args: Record<string, unknown>): Record<string, unknown> {
     return { ...args, label: threadTabLabel(threadId, Date.now().toString(36)) };
   }
 
-  /** Before a call from a conversation's turn: its tab goes in front unless one of its tabs already is (a switch clears
-   * the engine's refs, which are then carried over), and its first page opens in a new tab of its own. */
   async front(session: string, turn: { threadId: string; generation: string }, tool: string, rpc: TabRpc): Promise<void> {
     if (TAB_TOOLS.has(tool)) return;
     const key = `${turn.threadId}:${turn.generation}`;
@@ -112,7 +103,6 @@ export class ThreadTabs {
     }
   }
 
-  /** Closes a conversation's tabs, each pictured first, opening a blank one when they are all the browser has. */
   async close(session: string, threadId: string, rpc: TabRpc): Promise<{ closed: ClosedThreadTab[] }> {
     const tabs = listedTabs(await rpc("agent_browser_tab_list", {}));
     if (!tabs) return { closed: [] };

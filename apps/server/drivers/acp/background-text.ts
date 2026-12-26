@@ -1,31 +1,28 @@
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
-import type { killCliTree, spawnCli } from "../../procs.ts";
+import { killCliTree, spawnCli } from "../../procs.ts";
 import { stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
+import { authenticateWithRetry, type AuthenticateRetryPolicy } from "./authenticate-retry.ts";
+import { acpRpcError } from "./rpc-error.ts";
 import { availableCommandNames } from "./turn-state.ts";
 
-export const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
+const BACKGROUND_TEXT_TIMEOUT_MS = 120_000;
 export const BACKGROUND_TEXT_MAX_CHARS = 200_000;
 const MAX_STDOUT_BYTES = 4_000_000;
 
 export interface AcpOneShotInput {
   displayName: string;
-  spawn: typeof spawnCli;
-  kill: typeof killCliTree;
   command: string;
   argv: string[];
   env: Record<string, string | undefined>;
   cwd: string;
   prompt: string;
-  /** The model usage is booked to when the session names none. */
   defaultModel: string;
   pickAuthMethod: (methods: Array<{ id?: string }>) => string | null;
-  authRequired: boolean | "if-requested";
-  loginNote: string;
+  auth: AuthenticateRetryPolicy;
   clientCapabilitiesMeta?: Record<string, unknown>;
   sanitizePromptText?: (text: string, availableCommands: readonly string[], cwd?: string) => string;
-  configure?: (ctx: { request: (method: string, params: unknown, timeoutMs?: number) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
+  configure?: (ctx: { request: (method: string, params: unknown) => Promise<any>; sessionId: string; session: any }) => Promise<void>;
   options?: TextGenerationOptions;
-  timeoutMs?: number;
 }
 
 const REFUSAL = "Tako background text allows no tools, files, terminals or approvals.";
@@ -39,7 +36,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
   const name = input.displayName;
   if (signal?.aborted) return Promise.reject(new Error(`${name} background call aborted`));
   return new Promise<string>((resolve, reject) => {
-    const child = input.spawn(input.command, input.argv, { cwd: input.cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
+    const child = spawnCli(input.command, input.argv, { cwd: input.cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
     let settled = false;
     let buffer = "";
     let received = 0;
@@ -59,7 +56,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       for (const waiter of pending.values()) waiter.reject(error ?? new Error(`${name} background call closed`));
       pending.clear();
       // Windows keeps the session folder locked until the process exits.
-      await input.kill(child).catch(() => undefined);
+      await killCliTree(child).catch(() => undefined);
       if (!error && usage) {
         try {
           onUsage?.(usage);
@@ -73,7 +70,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       else resolve(cleaned);
     };
     const abort = () => finish(new Error(`${name} background call aborted`));
-    const timer = setTimeout(() => finish(new Error(`${name} background call timed out`)), input.timeoutMs ?? input.options?.timeoutMs ?? BACKGROUND_TEXT_TIMEOUT_MS);
+    const timer = setTimeout(() => finish(new Error(`${name} background call timed out`)), input.options?.timeoutMs ?? BACKGROUND_TEXT_TIMEOUT_MS);
     timer.unref?.();
 
     const send = (message: unknown) => {
@@ -94,7 +91,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
         const waiter = pending.get(msg.id);
         pending.delete(msg.id);
         if (!waiter) return;
-        if (msg.error) waiter.reject(new Error(`${name} background ${typeof msg.error?.message === "string" ? msg.error.message.slice(0, 200) : "request failed"}`));
+        if (msg.error) waiter.reject(new Error(`${name} background ${typeof msg.error?.message === "string" ? msg.error.message.slice(0, 200) : "request failed"}`, { cause: msg.error }));
         else waiter.resolve(msg.result);
         return;
       }
@@ -128,7 +125,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
 
     child.stdout.setEncoding("utf8");
     child.stderr.resume();
-    child.on("error", (error) => finish(error instanceof Error ? error : new Error(String(error))));
+    child.on("error", finish);
     child.on("close", (code) => finish(new Error(`${name} background process exited ${code ?? "on a signal"}`)));
     child.stdout.on("data", (chunk: string) => {
       if (settled) return;
@@ -165,13 +162,12 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       const methods: Array<{ id?: string }> = Array.isArray(init?.authMethods) ? init.authMethods : [];
       const methodId = input.pickAuthMethod(methods);
       if (methodId) {
-        try {
-          await request("authenticate", { methodId });
-        } catch {
-          if (input.authRequired) throw new Error(input.loginNote);
-        }
-      } else if (input.authRequired === true) {
-        throw new Error(input.loginNote);
+        await authenticateWithRetry(input.auth, () => request("authenticate", { methodId })
+          .catch((error: Error) => { throw acpRpcError(error.cause ?? error, "authenticate"); }), () => {
+          if (settled) throw new Error(`${name} background call closed`);
+        });
+      } else if (input.auth.authFailure === "fail") {
+        throw new Error(input.auth.loginNote);
       }
       const session = await request("session/new", { cwd: input.cwd, mcpServers: [] });
       if (typeof session?.sessionId !== "string") throw new Error(`${name} background session/new returned no sessionId`);
@@ -185,8 +181,18 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       const result = await request("session/prompt", { sessionId, prompt: [{ type: "text", text: promptText }] });
       const reported = result?.usage ?? result?._meta ?? {};
       const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
-      if (count(reported.inputTokens) !== undefined || count(reported.outputTokens) !== undefined) {
-        usage = { model: model ?? input.defaultModel, input: count(reported.inputTokens), output: count(reported.outputTokens) };
+      const inputTokens = count(reported.inputTokens), outputTokens = count(reported.outputTokens);
+      if (inputTokens !== undefined || outputTokens !== undefined) {
+        // opencode 1.18.25 reports cache reads beside inputTokens; other agents count them inside.
+        const cached = count(reported.cachedReadTokens) || undefined;
+        const total = count(reported.totalTokens);
+        const beside = cached !== undefined && (total === undefined || total >= (inputTokens ?? 0) + (outputTokens ?? 0) + cached);
+        usage = {
+          model: model ?? input.defaultModel,
+          input: beside ? (inputTokens ?? 0) + cached : inputTokens,
+          output: outputTokens,
+          ...(cached !== undefined ? { cachedInput: beside ? cached : Math.min(cached, inputTokens ?? 0) } : {}),
+        };
       }
       if (result?.stopReason !== "end_turn") throw new Error(`${name} background call stopped: ${String(result?.stopReason ?? "unknown")}`);
       finish();

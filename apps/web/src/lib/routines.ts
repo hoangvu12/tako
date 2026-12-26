@@ -14,6 +14,5 @@ export type {
   RoutineInput,
   RoutineProbe,
   RoutineStripEntry,
-  RoutineTiming,
 } from "../../../../packages/shared/routines";
 export { ROUTINE_PROBLEM_STATUSES, isRoutineProblemRun, isPassedOnceRoutine } from "../../../../packages/shared/routines";

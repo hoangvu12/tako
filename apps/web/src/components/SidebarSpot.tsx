@@ -11,7 +11,6 @@ import { SIMPLE_TOP_BUTTON } from "./SidebarSimpleTop";
 import { UpdatedDialog } from "./UpdatedDialog";
 import { RELEASES_PAGE } from "../../../../packages/shared/release-notes";
 
-/** this app's own updater, wherever main gives this page one (apps/desktop/preload.cjs) */
 function ownBridge() {
   return window.takoDesktop?.appUpdate;
 }
@@ -32,7 +31,6 @@ export type SpotState =
   | { kind: "move"; version: string }
   | { kind: "manual"; version: string };
 
-/** what the spot shows for main's update state; `asked`: the person pressed it, and the download it started has not failed */
 export function spotFor(update: AppUpdateState, asked: boolean, restarting: boolean): SpotState {
   const ready = update.ready;
   if (ready) return { kind: "restart", version: ready, restarting };

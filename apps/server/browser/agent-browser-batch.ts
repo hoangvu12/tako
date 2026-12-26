@@ -1,5 +1,3 @@
-// agent_browser_batch and settled page reads on the agent-browser engine. Steps take agent-browser's own tool names and
-// arguments, checked against the tool list the engine advertised, and run one by one through the single-call path.
 import { z } from "zod";
 
 import type { BatchStepOf } from "./batch.ts";
@@ -8,11 +6,9 @@ import { PROBE_EXPRESSION } from "./cdp/settle.ts";
 import { agentBrowserArguments } from "./agent-browser-args.ts";
 import { BATCH_TOOL, MAX_BATCH_MS, MAX_BATCH_PICTURES, MAX_BATCH_STEPS } from "./tools.ts";
 
-/** No eval, upload, close or tab steps: those need a look at the page first, or end what the later steps act on. */
 export const AGENT_BROWSER_BATCH_ACTIONS = ["open", "click", "fill", "type", "press", "select", "check", "uncheck", "hover", "scroll",
   "wait_ms", "wait_for_selector", "wait_for_text", "wait_for_load", "read", "get_text", "snapshot", "screenshot", "back", "forward", "reload"] as const;
 
-/** Reads that first wait out a self-clearing bot check and loading placeholders, as open does. */
 export const SETTLED_READS: ReadonlySet<string> = new Set(["agent_browser_snapshot", "agent_browser_read", "agent_browser_get_text"]);
 
 const INPUT = z.object({
@@ -36,7 +32,6 @@ type Listed = { name?: unknown; inputSchema?: unknown };
 
 const schemas = new WeakMap<object, z.ZodType | null>();
 
-/** The listed tool's own argument schema, unknown fields refused; null when it cannot be read. */
 function schemaOf(tool: Listed & object): z.ZodType | null {
   if (schemas.has(tool)) return schemas.get(tool)!;
   let schema: z.ZodType | null = null;
@@ -65,10 +60,8 @@ function propertiesOf(tool: Listed & object): ReadonlySet<string> | null {
 
 const issues = (error: z.ZodError) => error.issues.slice(0, 3).map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ");
 
-/** One step as the agent-browser call it stands for, checked against that tool's advertised schema. */
 export function agentBrowserStep(step: BatchStepOf, tools: unknown): { ok: true; call: AgentBrowserCall } | { ok: false; error: string } {
   const { do: action, ...given } = step;
-  if (!(AGENT_BROWSER_BATCH_ACTIONS as readonly string[]).includes(action)) return { ok: false, error: `${action} cannot run in a batch` };
   const name = `agent_browser_${action}`;
   const tool = listedTool(tools, name);
   if (!tool) return { ok: false, error: `${action} is not a tool this browser offers` };
@@ -105,7 +98,6 @@ export function stepAction(step: unknown): unknown {
 
 export type BatchPlan = { ok: true; steps: BatchStepOf[]; limitMs: number } | { ok: false; error: string };
 
-/** Every step is checked before the first runs, so a typo in step 9 does not leave a form half filled. */
 export function planAgentBrowserBatch(args: unknown, tools: unknown): BatchPlan {
   const given = args && typeof args === "object" && !Array.isArray(args) ? args as Record<string, unknown> : {};
   const input = INPUT.safeParse(Array.isArray(given.steps) ? { ...given, steps: given.steps.map(stepAction) } : given);

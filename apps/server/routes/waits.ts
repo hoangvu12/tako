@@ -2,11 +2,12 @@ import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { WAIT_HOURS, WAIT_KINDS, type WaitKind, type WaitsFor } from "../../../packages/shared/waits.ts";
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import { expandHome } from "../wait-probes.ts";
-import { waitList, type WaitManager } from "../waits.ts";
+import { waitList, type WaitManager, type WaitRecord } from "../waits.ts";
 import { PASS } from "./table.ts";
 
 const WAITS = "/api/internal/waits";
@@ -16,15 +17,18 @@ const EVERY_CHAT = "/api/internal/waits/all";
 export const WAIT_MESSAGES = {
   notYours: "This conversation is not yours.",
   notPerson: "Only the person can set up or stop a wait, in their own chat with you; work handed to you by a bot, a routine or an outside event cannot.",
-  guest: "File and program waits are only for the owner of this computer. Use url_contains, url_missing or bot_idle.",
-  guestFollowUp: "Guests can be told when something happens, but can't set a follow-up. Make the wait without follow_up.",
-  otherComputer: "You work on another computer this turn (a private desktop or a cloud desktop), and file and program waits look at the one Tako runs on. Use url_contains, url_missing or bot_idle.",
+  otherComputer: "You work on another computer this turn (a cloud desktop), and file and program waits look at the one Tako runs on. Use url_contains, url_missing or bot_idle.",
   noPeer: "No bot you can reach goes by that name. Use a name or id from list_bots.",
   self: "You cannot wait for yourself to finish. Tell the person yourself when you are done.",
   noWait: "None of your waits in this chat has that id. Use list_waits.",
   none: "You are not waiting for anything in this chat.",
   noneToCancel: "You are not waiting for anything in this chat, so there is nothing to cancel.",
 } as const;
+
+const waitsAnswer = (waits: readonly WaitRecord[]) => ({
+  text: waits.length ? waitList(waits) : WAIT_MESSAGES.none,
+  data: { waits: waits.map(({ id, threadId, label, condition, followUp, createdAt, expiresAt }) => ({ id, threadId, label, condition, followUp, createdAt, expiresAt })) },
+});
 
 export interface WaitRequest {
   label: string; kind: WaitKind; url?: string; text?: string; path?: string; process?: string; bot?: string; followUp?: string; hours: number;
@@ -54,7 +58,6 @@ export function isNetworkPath(path: string): boolean {
   return /^[\\/]{2}/.test(plain);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const absent = (value: unknown) => value === undefined || value === null;
 const joinWords = (words: readonly string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -129,7 +132,6 @@ export function parseWaitRequest(body: unknown, home: string, now = Date.now()):
 
 const MAX_AHEAD_MS = WAIT_HOURS.max * 3_600_000;
 
-/** A time wait's moment from at (RFC3339 with an offset) or minutes from now; a sentence when it cannot be used. */
 function timeOf(at: unknown, minutes: unknown, now: number): number | string {
   if (absent(at) === absent(minutes)) return "time needs at (an RFC3339 date-time with its offset) or minutes from now, not both.";
   let when: number;
@@ -145,16 +147,15 @@ function timeOf(at: unknown, minutes: unknown, now: number): number | string {
 }
 
 export function waitSourceRefusal(turn: {
-  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean; guest: boolean;
+  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean;
 }): string | null {
   if (!turn.owned) return WAIT_MESSAGES.notYours;
-  if (turn.depth > 0 || turn.handedOff || turn.routineRun || turn.outsideDriven || !(turn.personStarted || turn.guest)) return WAIT_MESSAGES.notPerson;
+  if (turn.depth > 0 || turn.handedOff || turn.routineRun || turn.outsideDriven || !turn.personStarted) return WAIT_MESSAGES.notPerson;
   return null;
 }
 
-export function hostWaitRefusal(turn: { guest: boolean; place: Surface | null }): string | null {
-  if (turn.guest) return WAIT_MESSAGES.guest;
-  if (turn.place === "vm" || turn.place === "cloud") return WAIT_MESSAGES.otherComputer;
+export function hostWaitRefusal(place: Surface | null): string | null {
+  if (place === "cloud") return WAIT_MESSAGES.otherComputer;
   return null;
 }
 
@@ -179,8 +180,6 @@ export interface WaitRouteContext {
   readBody: () => Promise<unknown>;
   sourceRefusal: () => string | null;
   hostRefusal: () => string | null;
-  /** A Cloud guest's turn: its follow-up would run later as the owner's, so a guest's wait only tells. */
-  guest: () => boolean;
   peer: (nameOrId: string) => { id: string; name: string } | "self" | null;
   /** A follow-up would work in this chat, as any turn here does; else its run works apart. */
   followUpHere?: () => boolean;
@@ -194,13 +193,13 @@ export function createWaitRoutes(deps: { waits: Pick<WaitManager, "create" | "li
     if (ctx.method === "GET" && ctx.path === WAITS) {
       if (ctx.sourceRefusal() === WAIT_MESSAGES.notYours) return void json(res, 403, { error: WAIT_MESSAGES.notYours });
       const mine = here();
-      return void json(res, 200, { text: mine.length ? waitList(mine) : WAIT_MESSAGES.none });
+      return void json(res, 200, waitsAnswer(mine));
     }
     if (ctx.method === "GET" && ctx.path === EVERY_CHAT) {
       // Security: a wait's label can say what the owner is watching in another chat; only the owner's own turn lists them.
       if (ctx.sourceRefusal() !== null) return void json(res, 403, { error: WAIT_MESSAGES.notYours });
       const mine = deps.waits.list(ctx.botId);
-      return void json(res, 200, { text: mine.length ? waitList(mine) : WAIT_MESSAGES.none });
+      return void json(res, 200, waitsAnswer(mine));
     }
     if (ctx.method !== "POST" || (ctx.path !== WAITS && ctx.path !== CANCEL)) return PASS;
 
@@ -220,7 +219,6 @@ export function createWaitRoutes(deps: { waits: Pick<WaitManager, "create" | "li
     const parsed = parseWaitRequest(body, home());
     if (!parsed.ok) return void json(res, 400, { error: parsed.error });
     const { request } = parsed;
-    if (request.followUp && ctx.guest()) return void json(res, 403, { error: WAIT_MESSAGES.guestFollowUp });
     if (request.kind.startsWith("file_") || request.kind.startsWith("process_")) {
       const away = ctx.hostRefusal();
       if (away) return void json(res, 403, { error: away });

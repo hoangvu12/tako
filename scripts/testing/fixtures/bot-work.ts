@@ -39,7 +39,6 @@ const eventsAt = (now: number): WireEvent[] => [
   { kind: "wait", for: "browser", state: "waiting", why: "Juno is using it." },
   { kind: "wait", for: "browser", state: "done", ms: 40_000 },
   { kind: "wait", for: "browser", state: "stopped", ms: 10 * MINUTE },
-  { kind: "wait", for: "cloud", state: "waiting" },
   { kind: "ai", state: "switched", name: "Codex", until: now + 90 * MINUTE, why: "Claude reached its limit for these 5 hours." },
   { kind: "ai", state: "switched", name: "Claude Opus 5.6", pickModel: true, why: "The model this bot used isn't offered anymore." },
   { kind: "ai", state: "answered-instead", name: "Codex" },
@@ -55,7 +54,6 @@ const eventsAt = (now: number): WireEvent[] => [
   { kind: "routine", state: "stopped", name: "Morning summary", why: "This run was costing 3 times its usual." },
   { kind: "routine", state: "done", name: "Tickets for Friday" },
   { kind: "routine", state: "could-not-check", name: "Price of the kettle", why: "The page didn't load 3 times in a row." },
-  { kind: "routine", state: "checking-again", name: "Price of the kettle", at: now + 45 * MINUTE },
   { kind: "same-name", name: "Sam" },
   { kind: "answered-for-you", peer: JUNO },
 ];

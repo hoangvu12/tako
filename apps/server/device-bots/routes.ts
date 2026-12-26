@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { ATTACHMENTS_DIR, FILE_MIMES, imageMimeOf, saveNamedAttachment } from "../attachments.ts";
 import { CHAT_ATTACHMENT } from "../cloud-send-chats.ts";
+import { decodeAttachmentAttribute } from "../message-file.ts";
 import { onJsonBody, peekBody, peekedBody, replacePeekedBody } from "../harness/http.ts";
 import { runsOn } from "../bot-moves.ts";
 import { livesOn, type MovedOutEntries } from "../device-move/moved-out.ts";
@@ -42,8 +43,8 @@ interface Chat { bots?: Wire[]; sections?: string[]; computerControl?: Record<st
 type Relay = "passed on" | "handled by relay()" | "stays on its device";
 const RELAY_OF: Record<ServerFrame["kind"], Relay> = {
   message: "passed on", "message.patch": "passed on", thread: "passed on", runtime: "passed on", "bot.deleted": "passed on",
-  "notifications.read": "passed on", "design.changed": "passed on", "design.deleted": "passed on", data: "passed on",
-  computer: "passed on", "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on",
+  "notifications.read": "passed on", "design.changed": "passed on", "design.deleted": "passed on",
+  "computer-state": "passed on", "computer-control": "passed on", "computer-use": "passed on", "computer-pointer": "passed on", "browser-part": "passed on",
   "mcp.changed": "passed on", [TRACKED_TASKS_FRAME]: "passed on", [SKILLS_FRAME]: "passed on", [LIST_CHANGED_FRAME]: "passed on",
   bot: "handled by relay()", notify: "handled by relay()", config: "handled by relay()", "bot.queued": "handled by relay()", waits: "handled by relay()",
   routine: "handled by relay()", "routine.deleted": "handled by relay()", "routine.run": "handled by relay()",
@@ -347,7 +348,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const message = JSON.parse(body.toString("utf8")) as { text?: unknown };
     if (typeof message.text !== "string") return body;
     let text = message.text;
-    for (const [tag, local, name] of message.text.matchAll(ATTACHED)) text = text.replace(tag, tag.replace(local!, await handOver(deviceId, local!, name!)));
+    for (const [tag, local, name] of message.text.matchAll(ATTACHED)) {
+      const there = await handOver(deviceId, local!, decodeAttachmentAttribute(name!));
+      text = text.replace(tag, () => tag.replace(local!, () => there));
+    }
     return text === message.text ? body : Buffer.from(JSON.stringify({ ...message, text }));
   }
 
@@ -383,8 +387,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       const stored = IN_AN_ATTACHMENTS_FOLDER.exec(path!)?.[1];
       if (!stored) continue;
       const here = join(ATTACHMENTS_DIR, stored);
-      if (!existsSync(here)) await bringAttachment(stored, name!);
-      text = text.replace(tag, tag.replace(path!, here));
+      if (!existsSync(here)) await bringAttachment(stored, decodeAttachmentAttribute(name!));
+      text = text.replace(tag, () => tag.replace(path!, () => here));
     }
     if (text !== message.text) replacePeekedBody(req, Buffer.from(JSON.stringify({ ...message, text })));
   }

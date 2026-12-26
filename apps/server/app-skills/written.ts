@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
@@ -9,8 +9,8 @@ import { readSavedStateOrEmpty, writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { LEARN_SOURCE_PREFIX } from "../skill-learn.ts";
-import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, putBackAppSkill, removeAppSkill, replaceAppSkill, type AppSkill } from "./list.ts";
-import type { SkillText } from "./files.ts";
+import { addAppSkill, appSkill, appSkills, appSkillText, appSkillWire, hash, putBackAppSkill, removeAppSkill, replaceAppSkill, type AppSkill } from "./list.ts";
+import { sha256Hex, type SkillText } from "./files.ts";
 
 export const MAX_STAGED_SKILLS = 20;
 export const STAGED_GIST_MAX = 240;
@@ -25,7 +25,6 @@ const REFERENCES_ADVICE =
 export type WrittenFile = { path: string; content: string };
 export type StagedSkillAction = "create" | "update";
 
-const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const stagedSchema = z.object({
   id: z.string(),
   action: z.enum(["create", "update"]),
@@ -44,7 +43,7 @@ const stagedFile = z.object({ writes: z.record(z.string(), stagedSchema) });
 
 const stagedPath = (botId: string) => join(DATA_DIR, "skill-state", botId, "staged.json");
 const isAsStaged = ({ files, ...staged }: StagedSkillWrite) =>
-  files[0]?.path === "SKILL.md" && sha256(files[0].content) === staged.sha256 && skillReferencesSha256(files) === staged.referencesSha256;
+  files[0]?.path === "SKILL.md" && sha256Hex(files[0].content) === staged.sha256 && skillReferencesSha256(files) === staged.referencesSha256;
 const readStaged = (botId: string): Record<string, StagedSkillWrite> =>
   Object.fromEntries(Object.entries(readSavedStateOrEmpty(stagedPath(botId), stagedFile, { writes: {} }).writes).filter(([, staged]) => isAsStaged(staged)));
 function writeStaged(botId: string, writes: Record<string, StagedSkillWrite>): void {
@@ -52,12 +51,11 @@ function writeStaged(botId: string, writes: Record<string, StagedSkillWrite>): v
   writeFileAtomic(stagedPath(botId), `${JSON.stringify({ writes }, null, 2)}\n`, { mode: 0o600 });
 }
 
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const byPath = (a: WrittenFile, b: WrittenFile) => (a.path < b.path ? -1 : 1);
 
 export function skillReferencesSha256(files: readonly WrittenFile[]): string | undefined {
   const references = files.filter((file) => file.path !== "SKILL.md").sort(byPath);
-  return references.length ? sha256(references.map((file) => `${file.path}\0${sha256(file.content)}\n`).join("")) : undefined;
+  return references.length ? sha256Hex(references.map((file) => `${file.path}\0${sha256Hex(file.content)}\n`).join("")) : undefined;
 }
 
 const formatKb = (text: string) => `${(Buffer.byteLength(text, "utf8") / 1024).toFixed(1)}KB`;
@@ -94,7 +92,6 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
   gist?: string;
   source?: string;
   namedByPerson?: boolean;
-  keepReferences?: boolean;
 }): StagedSkillWrite | { error: string } {
   const given = input.files.map((file) => ({ path: file.path, content: redactSecretsInText(file.content) }));
   const skillMd = given.find((file) => file.path === "SKILL.md")?.content;
@@ -123,7 +120,7 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
     if (!current) return { error: "the stored skill's files changed outside the app: ask the person to remove it before proposing an update" };
     const missing = removed.find((path) => !current.some((file) => file.path === path));
     if (missing) return { error: `cannot remove ${missing}: the skill has no such reference file` };
-    if (input.keepReferences !== false) kept = current.filter((file) => file.path !== "SKILL.md" && !removed.includes(file.path) && !written.some((one) => one.path === file.path));
+    kept = current.filter((file) => file.path !== "SKILL.md" && !removed.includes(file.path) && !written.some((one) => one.path === file.path));
   }
   const references = [...kept, ...written].sort(byPath);
   const refused = referenceError(references, Math.max(MAX_SKILL_REFERENCES, (current?.length ?? 1) - 1));
@@ -142,7 +139,7 @@ export function stageSkillWrite(bot: SkillSwitches & { id: string }, input: {
     gist: redactSecretsInText(input.gist ?? parsed.description).replace(/\s+/g, " ").trim().slice(0, STAGED_GIST_MAX) || parsed.description.slice(0, STAGED_GIST_MAX),
     source: redactSecretsInText(input.source?.trim() || `${LEARN_SOURCE_PREFIX}${parsed.name}`),
     files,
-    sha256: sha256(skillMd),
+    sha256: sha256Hex(skillMd),
     ...(digest ? { referencesSha256: digest } : {}),
     warnings: [...scanSkillText(skillMd), ...references.flatMap((file) => scanSkillText(file.content).map((warning) => `${file.path}: ${warning}`))],
     createdAt: new Date().toISOString(),

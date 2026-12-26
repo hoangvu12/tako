@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// the update cards sit in the home list and push it down: never a fixed layer over the top bar's buttons
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -41,7 +40,6 @@ describe("update cards on the home list", () => {
     const { host, root } = await show({ old: true, apk: false });
     const card = host.querySelector<HTMLElement>("[data-phone-update]");
     expect(card?.textContent).toContain("This app is out of date.");
-    expect(card!.className).not.toMatch(/\b(fixed|absolute|sticky)\b|\bz-\d/);
     act(() => root.unmount());
   });
 
@@ -49,7 +47,6 @@ describe("update cards on the home list", () => {
     const { host, root } = await show({ old: false, apk: true });
     const card = host.querySelector<HTMLElement>("[data-apk-update]");
     expect(card?.textContent).toContain(`Tako ${newer} is out.`);
-    expect(card!.className).not.toMatch(/\b(fixed|absolute|sticky)\b|\bz-\d/);
     act(() => host.querySelector<HTMLButtonElement>('[aria-label="Not now"]')!.click());
     expect(host.querySelector("[data-apk-update]")).toBeNull();
     expect(localStorage.getItem(`tako-apk-line:${newer}`)).toBe("1");

@@ -32,4 +32,84 @@ jobs:
     uses: ./.github/workflows/ready.yml
     with:
       base: ${{ needs.since.outputs.base }}
-      shards: "[1, 2, 3, 4, 5, 6, 7, 8]"
+      every-test: true
+
+  browser:
+    name: browser (${{ matrix.name }})
+    needs: [since, checks]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 1/5
+          - name: 2/5
+          - name: 3/5
+          - name: 4/5
+          - name: 5/5
+          - name: every button of the app
+            press: app
+          - name: every button of the chat cards
+            press: gallery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          fetch-depth: 0
+          filter: blob:none
+      - id: changed
+        working-directory: src
+        env:
+          BASE: ${{ needs.since.outputs.base }}
+        run: |
+          if git diff --quiet "$BASE...HEAD" -- apps packages scripts package.json pnpm-lock.yaml vitest.config.ts .github/workflows/main.yml; then
+            echo "Nothing the browser suites open has changed."
+          else
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.app
+        uses: ./src/.github/actions/install
+      - name: let the Chrome the suites download use its sandbox
+        if: steps.changed.outputs.app
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the app in a browser, one suite at a time
+        if: steps.changed.outputs.app
+        id: suites
+        working-directory: src
+        env:
+          TAKO_UI_E2E: "1"
+          TAKO_CDP_CHROME: /usr/bin/google-chrome
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "1"
+          TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
+        run: |
+          if [ -n "$TAKO_DEAD_CLICKS_ONLY" ]; then
+            echo scripts/testing/dead-clicks.e2e.test.ts > "$RUNNER_TEMP/suites"
+          else
+            node scripts/testing/browser-suites.ts ${{ matrix.name }} | tee "$RUNNER_TEMP/suites"
+          fi
+          vp test run $(cat "$RUNNER_TEMP/suites") --reporter=default --reporter=github-actions
+      - name: the built app in a browser
+        if: ${{ !cancelled() && steps.changed.outputs.app && matrix.press == 'gallery' }}
+        working-directory: src
+        env:
+          TAKO_UI_E2E: "1"
+          TAKO_VITEST_E2E: all
+        run: |
+          pnpm build
+          vp test run scripts/testing/web-app-ui.e2e.test.ts --reporter=default --reporter=github-actions
+      - name: once more, what was red (the job stays red)
+        if: ${{ failure() && steps.suites.outcome == 'failure' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        working-directory: src
+        env:
+          TAKO_UI_E2E: "1"
+          TAKO_CDP_CHROME: /usr/bin/google-chrome
+          TAKO_VITEST_E2E: all
+          TAKO_VITEST_WORKERS: "1"
+          TAKO_DEAD_CLICKS_ONLY: ${{ matrix.press }}
+        run: |
+          vp test run --last-failed --reporter=default
+          echo "### SHAKY: what was red in this part is green the second time" >> "$GITHUB_STEP_SUMMARY"

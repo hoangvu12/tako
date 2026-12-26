@@ -2,6 +2,7 @@
 // redacted again before it is cut. An environment assignment's value never leaves: the target skips assignments and the
 // detail masks their values.
 import { progressFile, type LiveStep } from "../../packages/shared/turn-progress.ts";
+import { hostOf } from "./harness/derived-status.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { COMMAND_SUMMARY_MAX } from "./tool-summary.ts";
 
@@ -13,7 +14,7 @@ const cut = (text: string, limit: number): string => {
   return clean.length > limit ? `${clean.slice(0, limit - 1).trimEnd()}…` : clean;
 };
 
-const ASSIGNMENT = /(^|[\s;&|(`])([A-Za-z_][A-Za-z0-9_]*)=(?:«redacted \d+ chars»|"(?:[^"\\]|\\.)*"|'[^']*'|[^\s;&|)`]*)/g;
+const ASSIGNMENT = /(^|[\s;&|(`])([A-Za-z_][A-Za-z0-9_]*)=(?:«redacted \d+ chars»|\$'(?:[^'\\]|\\[^])*(?:'|\\?$)|"(?:[^"\\]|\\[^])*(?:"|\\?$)|'[^']*(?:'|$)|\\[^]|[^\s;&|)`"'\\])*/g;
 
 export function maskAssignments(command: string): string {
   return command.replace(ASSIGNMENT, "$1$2=…");
@@ -23,16 +24,18 @@ function splitSegments(command: string): string[] {
   const out: string[] = [];
   let current = "";
   let quote: string | null = null;
+  let escapes = false;
   let depth = 0;
   for (let i = 0; i < command.length; i++) {
     const c = command[i]!;
     if (quote) {
       current += c;
       if (c === quote) quote = null;
-      else if (c === "\\" && quote === "\"" && i + 1 < command.length) current += command[++i];
+      else if (c === "\\" && escapes && i + 1 < command.length) current += command[++i];
       continue;
     }
-    if (c === "'" || c === "\"" || c === "`") { quote = c; current += c; continue; }
+    if (c === "$" && command[i + 1] === "'") { quote = "'"; escapes = true; current += c + command[++i]; continue; }
+    if (c === "'" || c === "\"" || c === "`") { quote = c; escapes = c === "\""; current += c; continue; }
     if (c === "\\" && i + 1 < command.length) { current += c + command[++i]; continue; }
     if (c === "(") depth++;
     else if (c === ")") depth = Math.max(0, depth - 1);
@@ -50,6 +53,7 @@ function splitSegments(command: string): string[] {
 
 // A backslash escapes only what a POSIX shell would otherwise read as syntax, so a Windows path keeps its separators.
 const ESCAPED_IN_QUOTES = new Set(["\"", "\\", "$", "`"]);
+const ESCAPED_IN_ANSI_C_QUOTES = new Set(["'", "\"", "\\"]);
 const ESCAPED_BARE = new Set([...ESCAPED_IN_QUOTES, "'", " ", "&", "|", ";", "(", ")", "<", ">"]);
 
 function splitWords(segment: string): string[] {
@@ -57,15 +61,17 @@ function splitWords(segment: string): string[] {
   let word = "";
   let started = false;
   let quote: string | null = null;
+  let escaped: ReadonlySet<string> | null = null;
   for (let i = 0; i < segment.length; i++) {
     const c = segment[i]!;
     if (quote) {
       if (c === quote) quote = null;
-      else if (c === "\\" && quote === "\"" && ESCAPED_IN_QUOTES.has(segment[i + 1] ?? "")) word += segment[++i];
+      else if (c === "\\" && escaped?.has(segment[i + 1] ?? "")) word += segment[++i];
       else word += c;
       continue;
     }
-    if (c === "'" || c === "\"") { quote = c; started = true; continue; }
+    if (c === "$" && segment[i + 1] === "'") { quote = "'"; escaped = ESCAPED_IN_ANSI_C_QUOTES; started = true; i++; continue; }
+    if (c === "'" || c === "\"") { quote = c; escaped = c === "\"" ? ESCAPED_IN_QUOTES : null; started = true; continue; }
     if (c === "\\" && ESCAPED_BARE.has(segment[i + 1] ?? "")) { word += segment[++i]; started = true; continue; }
     if (/\s/.test(c)) {
       if (started) out.push(word);
@@ -93,7 +99,7 @@ const PREPARING = new Set(["cd", "pushd", "popd", "export", "set", "unset", "sou
 const PLUMBING = new Set(["echo", "printf", "cat", "tee", "head", "tail", "grep", "egrep", "rg", "sort", "uniq", "wc", "sed", "awk",
   "cut", "tr", "jq", "xargs", "less", "more", "column", "sleep", "date", "wait", "test", "[", "ls", "pwd", "which"]);
 const INTERPRETER = /^(?:python[0-9.]*|pypy[0-9.]*|node|nodejs|deno|bun|ruby|perl|php|Rscript|tsx|ts-node|osascript|pwsh|powershell|cmd|lua|julia|java|sh|bash|zsh|dash|ksh|fish)$/i;
-const RUNNERS = new Set(["npm", "pnpm", "yarn", "bun", "uv", "poetry", "pdm", "hatch", "deno", "pipenv", "rye"]);
+const RUNNERS = new Set(["npm", "pnpm", "yarn", "uv", "poetry", "pdm", "hatch", "pipenv", "rye"]);
 const RUNNER_VERBS = new Set(["run", "exec", "x", "dlx", "run-script", "task"]);
 const SCRIPT = /\.(?:py|js|mjs|cjs|ts|mts|tsx|sh|bash|zsh|rb|pl|php|lua|r|jl|ps1|jar)$/i;
 
@@ -129,18 +135,8 @@ function plainArgs(args: string[]): string[] {
   return out;
 }
 
-function siteOf(raw: string): string | undefined {
-  if (!/^https?:\/\//i.test(raw)) return undefined;
-  try {
-    const host = new URL(raw).hostname.replace(/^www\./i, "");
-    return host || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function shortArg(word: string): string {
-  const site = siteOf(word);
+  const site = hostOf(word);
   if (site) return site;
   const name = /[\\/]/.test(word) ? baseName(word) : word;
   return name.length > ARG_MAX ? `${name.slice(0, ARG_MAX - 1)}…` : name;
@@ -178,7 +174,7 @@ function segmentTarget(segment: string): string | undefined {
   if (SCRIPT.test(name)) return name;
   if (INTERPRETER.test(name)) return interpreterTarget(name, args);
   const plain = plainArgs(name === "git" ? args.filter((_, i) => !/^-[Cc]$/.test(args[i - 1] ?? "")) : args);
-  const site = plain.map(siteOf).find(Boolean);
+  const site = plain.map(hostOf).find(Boolean);
   if (site) return `${name} ${site}`;
   const first = plain[0];
   if (!first) return name;
@@ -237,7 +233,6 @@ const WEB_SEARCH = /web.?search|search.?(?:the.?)?web|google.?search|brave.?sear
 const FETCH = /fetch|read.?page|read.?url|get.?page|scrape|crawl|browser_(?:open|navigate|read)$|open.?url|navigate$/i;
 const EXEC = /(?:^|_)(?:vm_exec|exec|run_command|shell|terminal)$/i;
 
-/** A search tool's query: its `query`, or the first of a batch's `queries` (web_search_many). */
 function searchQuery(parsed: Record<string, unknown> | string | undefined): string | undefined {
   if (typeof parsed === "string" && !parsed.trimStart().startsWith("{")) return parsed;
   const one = inputField(parsed, ["query", "q", "search_query", "searchQuery"]);
@@ -279,7 +274,7 @@ export function toolStep(call: { title?: string; summary?: string; input?: strin
   }
   const url = inputField(parsed, ["url", "uri", "href", "link"]);
   if (url && FETCH.test(title)) {
-    const site = siteOf(url.trim());
+    const site = hostOf(url.trim());
     if (!site) return undefined;
     const { hostname, pathname } = new URL(url.trim());
     return withDetail({ activity: "fetch", target: cut(site, STEP_TARGET_MAX) }, `${hostname.replace(/^www\./i, "")}${pathname === "/" ? "" : pathname}`);

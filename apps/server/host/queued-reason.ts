@@ -3,10 +3,8 @@ import type { HandoffView } from "../coordinator.ts";
 
 export interface QueuedReasonDeps {
   botName(botId: string): string | undefined;
-  /** The handoff already ran and is parked until a computer another turn uses is free. */
   waitsForComputer(node: HandoffView): boolean;
   threadBusy(botId: string, threadId: string): boolean;
-  /** The bot's threads that hold a slot now, and how many it may run at once when a bot starts the work. */
   slots(botId: string): { busy: { threadId: string; title: string }[]; limit: number };
   behindPerson(node: HandoffView): { kind: PersonWaitKind; title: string } | undefined;
 }

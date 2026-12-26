@@ -4,30 +4,27 @@ import { z } from "zod";
 
 import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
 import { ROUTINE_CHECKS, type RoutineCheck } from "../../packages/shared/routines.ts";
-import { loadProbe, loadTicks, mayMove } from "./routine-quiet.ts";
-import { ROUTINE_PARTS, type PartPair, type RoutinePart } from "./package-parts.ts";
+import { loadProbe, loadTicks } from "./routine-quiet.ts";
 import { loadAttachments, loadCatchUpMinutes, loadTimeoutMinutes } from "./routine-attachments.ts";
 import { MAX_DATE_MS } from "./routine-intervals.ts";
 import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
 import { loadSchedule } from "./routine-schedules.ts";
 import { loadAsk } from "./routine-waits.ts";
-import type { Routine, RoutineGoalStatus, RoutinePackageStamp, RoutineRequestReceipt, RoutineRun, RoutineTarget } from "./routines.ts";
+import type { Routine, RoutineGoalStatus, RoutineRequestReceipt, RoutineRun, RoutineTarget } from "./routines.ts";
+import type { EventRunReceipt } from "./routine-event-receipts.ts";
+import type { RoutineOwnerNotice } from "./routine-recovery.ts";
+
+export interface RoutineFile {
+  version: 1;
+  routines: Routine[];
+  runs: RoutineRun[];
+  routineRequestReceipts?: RoutineRequestReceipt[];
+  webhookRunReceipts?: EventRunReceipt[];
+  startupLaunchId?: string;
+  ownerNotices?: RoutineOwnerNotice[];
+}
 
 const persistedSourceThreadId = z.string().trim().min(1).optional().catch(undefined);
-
-const HASH = /^[a-f0-9]{64}$/;
-export function loadInstalledPackage(value: unknown): RoutinePackageStamp | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const stamp = value as Partial<RoutinePackageStamp>;
-  if (typeof stamp.installId !== "string" || !/^[a-f0-9]{32}$/.test(stamp.installId) || typeof stamp.key !== "string" || !stamp.key || stamp.key.length > 80) return undefined;
-  const parts = stamp.parts as Record<string, Partial<PartPair>> | undefined;
-  if (!parts || typeof parts !== "object" || !ROUTINE_PARTS.every((part) => HASH.test(String(parts[part]?.r)) && HASH.test(String(parts[part]?.w)))) return undefined;
-  return {
-    installId: stamp.installId,
-    key: stamp.key,
-    parts: Object.fromEntries(ROUTINE_PARTS.map((part) => [part, { r: parts[part]!.r!, w: parts[part]!.w! }])) as Record<RoutinePart, PartPair>,
-  };
-}
 
 function loadTarget(value: unknown): RoutineTarget {
   return value === "room-goal" ? "room-goal" : "bot";
@@ -56,18 +53,15 @@ export function loadChecks(value: unknown): RoutineCheck[] | undefined {
   return checks.length ? checks : undefined;
 }
 
-/** A routine's checks, access and delivery as it may hold them; a field out of range is left out. */
-export function withCheckFields<T extends Pick<Routine, "target" | "checks" | "access" | "deliver" | "probe" | "timing" | "ticks" | "schedule">>(routine: T): T {
+export function withCheckFields<T extends Pick<Routine, "target" | "checks" | "access" | "probe" | "ticks">>(routine: T): T {
   const probe = routine.target === "bot" ? loadProbe(routine.probe) : undefined;
   const loaded = routine.target === "bot" ? loadChecks(routine.checks)?.filter((check) => check !== "probe" || probe) : undefined;
   const checks = loaded?.length ? loaded : undefined;
   const clean = { ...routine, checks,
     access: routine.access === "read-and-draft" ? "read-and-draft" as const : undefined,
-    deliver: routine.target === "bot" && routine.deliver === "brief" ? "brief" as const : undefined,
     probe: checks?.includes("probe") ? probe : undefined,
-    timing: routine.timing === "around" && mayMove(routine.schedule) && !checks ? "around" as const : undefined,
     ticks: checks ? loadTicks(routine.ticks) : undefined };
-  return withoutUndefined(clean, ["checks", "access", "deliver", "probe", "timing", "ticks"]);
+  return withoutUndefined(clean, ["checks", "access", "probe", "ticks"]);
 }
 
 const instant = (value: unknown): number | undefined =>
@@ -77,6 +71,9 @@ function withoutUndefined<T extends object>(record: T, keys: ReadonlyArray<keyof
   for (const key of keys) if (record[key] === undefined) delete record[key];
   return record;
 }
+
+export const isRetiredDayWatch = (routine: Routine): boolean =>
+  routine.name === "Keep an eye on my day" && (routine as { deliver?: unknown }).deliver === "brief";
 
 /** Null when its schedule cannot load: the caller keeps it on disk, unscheduled. */
 export function loadRoutine(routine: Routine, now: number): Routine | null {
@@ -95,9 +92,9 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     resultsThreadId: persistedSourceThreadId.parse(routine.resultsThreadId),
     overlap: routine.overlap === "queue" ? "queue" : undefined,
     runOnStartup: routine.runOnStartup === true ? true : undefined,
+    watch: routine.watch === "once" || routine.watch === "repeating" ? routine.watch : undefined,
     skippedRuns: Number.isSafeInteger(routine.skippedRuns) && routine.skippedRuns! > 0 ? routine.skippedRuns : undefined,
     lastSkippedAt: Number.isSafeInteger(routine.lastSkippedAt) && routine.lastSkippedAt! >= 0 && routine.lastSkippedAt! <= MAX_DATE_MS ? routine.lastSkippedAt : undefined,
-    installedPackage: loadInstalledPackage(routine.installedPackage),
     checkedAt: instant(routine.checkedAt),
     checkTrouble: typeof routine.checkTrouble === "string" && routine.checkTrouble ? routine.checkTrouble.slice(0, 300) : undefined,
     wakeAt: instant(routine.wakeAt),
@@ -107,7 +104,8 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     notes: typeof routine.notes === "string" && routine.notes.trim() ? routine.notes.slice(0, ROUTINE_NOTES_MAX) : undefined,
   };
   delete loaded.failureStreak;
-  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
+  delete (loaded as { deliver?: unknown }).deliver;
+  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "watch", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
 }
 
 export function loadRun(run: RoutineRun): RoutineRun {
@@ -122,11 +120,10 @@ export function loadRun(run: RoutineRun): RoutineRun {
     sourceThreadId: persistedSourceThreadId.parse(run.sourceThreadId),
     resultsThreadId: persistedSourceThreadId.parse(run.resultsThreadId),
     access: run.access === "read-and-draft" ? "read-and-draft" : undefined,
-    deliver: run.deliver === "brief" ? "brief" : undefined,
-    checkKey: typeof run.checkKey === "string" && /^[\w-]{1,128}$/.test(run.checkKey) ? run.checkKey : undefined,
+    checkKey: typeof run.checkKey === "string" && /^[\w:-]{1,128}$/.test(run.checkKey) ? run.checkKey : undefined,
     asked: loadAsk(run.asked),
   };
-  return withoutUndefined(loaded, ["timeoutMinutes", "access", "deliver", "checkKey", "asked"]);
+  return withoutUndefined(loaded, ["timeoutMinutes", "access", "checkKey", "asked"]);
 }
 
 const REQUEST_ACTIONS = new Set<RoutineRequestOperation["action"]>(["create", "update", "pause", "resume", "run_now", "delete"]);

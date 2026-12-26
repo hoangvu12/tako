@@ -13,7 +13,6 @@ const HOUR = 3_600_000;
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-/** A fake clock whose timers fire only when the test moves time past them. */
 function fakeTime() {
   let now = START;
   let seq = 0;
@@ -156,7 +155,6 @@ describe("holding a turn at a usage limit", () => {
     const time = fakeTime();
     const first = harness({ file, time });
     first.hold.hold({ botId: "kai", threadId: "t1", engine: "claude", engineName: "Claude", resetsAt: START + HOUR, request: "Finish the report" });
-    first.hold.stop();
     expect(JSON.parse(readFileSync(file, "utf8"))).toHaveLength(1);
 
     const second = harness({ file, time });

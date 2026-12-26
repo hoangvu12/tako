@@ -1,6 +1,6 @@
 import type { ServiceCredential } from "../service-credentials.ts";
 import type { ResearchClient } from "../research.ts";
-import type { XResearchClient } from "../x-research.ts";
+import type { ReadAnswer, ResponseRead } from "./cdp-read.ts";
 import { createOembedProvider } from "./oembed.ts";
 import { XRouter } from "./router.ts";
 import { createSessionProvider, graphqlOp, XAccountStore, type XAskAnswer, type XSessionProvider, type XSessionTarget } from "./session.ts";
@@ -9,22 +9,14 @@ import { createTregProvider } from "./treg.ts";
 import { createWebSearchProvider } from "./websearch.ts";
 import { createXPageProvider } from "./xpage.ts";
 
-export interface XRouterDeps {
-  research?: (credential: ServiceCredential) => ResearchClient;
-  treg?: (credential: ServiceCredential) => XResearchClient;
-  session?: XSessionProvider;
-  fetcher?: typeof fetch;
-}
-
-export function createXRouter(deps: XRouterDeps = {}): XRouter {
-  const http = deps.fetcher ? { fetcher: deps.fetcher } : {};
+export function createXRouter(deps: { research: (credential: ServiceCredential) => ResearchClient; session?: XSessionProvider }): XRouter {
   return new XRouter({
     providers: [
-      createSyndicationProvider(http),
-      createXPageProvider(http),
-      createOembedProvider(http),
-      createWebSearchProvider({ ...http, ...(deps.research ? { research: deps.research } : {}) }),
-      createTregProvider(deps.treg ? { client: deps.treg } : {}),
+      createSyndicationProvider(),
+      createXPageProvider(),
+      createOembedProvider(),
+      createWebSearchProvider({ research: deps.research }),
+      createTregProvider(),
     ],
     ...(deps.session ? { session: deps.session } : {}),
   });
@@ -35,7 +27,7 @@ export function createServerXRouter(deps: {
   research: (credential: ServiceCredential) => ResearchClient;
   askPerson: (input: { botId: string; threadId: string; title: string; subtitle: string; options: string[] }) => Promise<XAskAnswer>;
   target: (botId: string, threadId?: string) => Promise<XSessionTarget | null>;
-  readResponses: (target: XSessionTarget, request: { url: string; wanted: (url: string) => string | null; enough: (names: ReadonlySet<string>) => boolean; timeoutMs: number }) => Promise<{ url: string; responses: Array<{ name: string; status: number; body: string }> }>;
+  readResponses: (target: XSessionTarget, request: ResponseRead) => Promise<ReadAnswer>;
 }): XRouter {
   return createXRouter({
     research: deps.research,

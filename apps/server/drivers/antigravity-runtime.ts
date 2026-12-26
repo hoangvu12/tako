@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, statSync } from "node:fs";
 import {
   access,
   chmod,
@@ -19,6 +19,7 @@ import {
 } from "node:fs/promises";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 
+import { compareVersions } from "../../../packages/shared/update-guard.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { DATA_DIR } from "../config.ts";
 import { antigravityRuntimesRoot } from "../engine-roots.ts";
@@ -26,7 +27,6 @@ import { augmentedPath } from "../env-path.ts";
 import { InstallFailure, installFailureReason } from "../install-failure.ts";
 import { downloadMeter, type ProgressSink } from "../install-progress.ts";
 import {
-  compareSemver,
   fetchAntigravityCliRelease,
   resolveAntigravityReleaseAsset,
   type AntigravityReleaseAsset,
@@ -49,7 +49,6 @@ export function transientWindowsFileError(error: unknown): boolean {
 
 export interface RetryOptions {
   attempts?: number;
-  delayMs?: number;
   sleep?: (ms: number) => Promise<void>;
 }
 
@@ -63,7 +62,7 @@ export async function retryOnWindowsFileLock<T>(step: () => Promise<T>, options:
       return await step();
     } catch (error) {
       if (attempt >= attempts || !transientWindowsFileError(error)) throw error;
-      await sleep(Math.min(2_000, (options.delayMs ?? 250) * 2 ** (attempt - 1)));
+      await sleep(Math.min(2_000, 250 * 2 ** (attempt - 1)));
     }
   }
 }
@@ -107,10 +106,6 @@ function runtimeRoot(baseDir = DATA_DIR): string {
   return join(antigravityRuntimesRoot(baseDir), `${process.platform}-${process.arch}`);
 }
 
-function cliExecutableName(platform: NodeJS.Platform = process.platform): string {
-  return platform === "win32" ? "agy.exe" : "antigravity";
-}
-
 function pathExecutableNames(platform: NodeJS.Platform = process.platform): string[] {
   return platform === "win32" ? ["agy.exe", "antigravity.exe"] : ["agy", "antigravity"];
 }
@@ -144,7 +139,7 @@ async function inspectManagedRelease(directory: string, expectedReleaseId: strin
     if (
       record.releaseId !== expectedReleaseId ||
       typeof record.version !== "string" || !record.version.trim() ||
-      record.executable?.name !== cliExecutableName() ||
+      record.executable?.name !== (process.platform === "win32" ? "agy.exe" : "antigravity") ||
       !Number.isSafeInteger(record.executable.bytes) || record.executable.bytes <= 0
     ) {
       return null;
@@ -169,15 +164,6 @@ async function activeManagedRelease(baseDir = DATA_DIR): Promise<AntigravityRunt
     return inspectManagedRelease(join(versions, active.releaseId), active.releaseId);
   } catch {
     return null;
-  }
-}
-
-async function hasLegacyManagedInstall(baseDir = DATA_DIR): Promise<boolean> {
-  try {
-    const entries = await readdir(join(runtimeRoot(baseDir), "versions"));
-    return entries.some((entry) => RELEASE_ID_PATTERN.test(entry));
-  } catch {
-    return false;
   }
 }
 
@@ -207,12 +193,16 @@ const versionProbes = new Map<string, Promise<string | null>>();
 const warnedOld = new Set<string>();
 const refusedAcp = new Set<string>();
 
-/** A CLI Tako did not install that turned `agy acp --login` away as an unknown command is skipped from now on,
- * so the next status read offers the managed install instead of the same failed sign-in. */
+const fileKey = (path: string): string => {
+  const info = statSync(path, { throwIfNoEntry: false });
+  return info ? `${path}\0${info.size}\0${info.mtimeMs}` : path;
+};
+
 export function markAntigravityRuntimeOutdated(runtime: AntigravityRuntime): void {
-  if (runtime.source === "managed" || refusedAcp.has(runtime.executablePath)) return;
-  refusedAcp.add(runtime.executablePath);
-  console.warn(`antigravity: skipping ${runtime.executablePath} from now on (it does not know acp --login)`);
+  const key = fileKey(runtime.executablePath);
+  if (runtime.source === "managed" || refusedAcp.has(key)) return;
+  refusedAcp.add(key);
+  console.warn(`antigravity: skipping ${runtime.executablePath} until it is updated (it does not know acp --login)`);
 }
 
 export function parseAntigravityVersion(output: string): string | null {
@@ -221,13 +211,8 @@ export function parseAntigravityVersion(output: string): string | null {
 
 export type AntigravityVersionProbe = (executablePath: string, env: NodeJS.ProcessEnv) => Promise<string | null>;
 
-/** `--version` of a CLI Tako did not install, cached per file; null when it could not be read. */
 const probeVersion: AntigravityVersionProbe = async (executablePath, env) => {
-  let key = executablePath;
-  try {
-    const info = await stat(executablePath);
-    key = `${executablePath}\0${info.size}\0${info.mtimeMs}`;
-  } catch {}
+  const key = fileKey(executablePath);
   const cached = versionProbes.get(key);
   if (cached) return cached;
   const running = new Promise<string | null>((resolveProbe) => {
@@ -255,12 +240,10 @@ export function setAntigravityVersionProbe(probe: AntigravityVersionProbe | null
   refusedAcp.clear();
 }
 
-/** A CLI found on PATH that reports a version older than `agy acp`, or that sign-in found too old, is skipped; one
- * whose version cannot be read is still tried. */
 async function usableExternal(runtime: AntigravityRuntime, env: NodeJS.ProcessEnv): Promise<AntigravityRuntime | null> {
-  if (refusedAcp.has(runtime.executablePath)) return null;
+  if (refusedAcp.has(fileKey(runtime.executablePath))) return null;
   const version = await versionProbe(runtime.executablePath, env);
-  if (version && compareSemver(version, ANTIGRAVITY_MIN_ACP_VERSION) < 0) {
+  if (version && compareVersions(version, ANTIGRAVITY_MIN_ACP_VERSION) < 0) {
     if (!warnedOld.has(runtime.executablePath)) {
       warnedOld.add(runtime.executablePath);
       console.warn(`antigravity: skipping ${runtime.executablePath} (version ${version}, needs ${ANTIGRAVITY_MIN_ACP_VERSION} or newer for acp)`);
@@ -284,7 +267,7 @@ export async function resolveAntigravityRuntime(
       const found = await externalRuntime(candidate, "override");
       if (!found) continue;
       if (!legacyCli) {
-        if (refusedAcp.has(found.executablePath)) {
+        if (refusedAcp.has(fileKey(found.executablePath))) {
           throw new AntigravitySetupError(
             "The custom Antigravity executable is too old for Tako. Clear the custom path or point it at Antigravity 1.5 or newer.",
           );
@@ -320,8 +303,7 @@ export async function resolveAntigravityRuntime(
       `Google does not publish an Antigravity runtime for ${process.platform}-${process.arch}. Set a custom executable path.`,
     );
   }
-  const hadLegacy = legacyCli || tooOld || (await hasLegacyManagedInstall(baseDir));
-  throw new AntigravitySetupError(hadLegacy
+  throw new AntigravitySetupError(legacyCli || tooOld
     ? "Antigravity now uses Google's official Antigravity CLI. Choose Install official Antigravity, then Sign in with Google."
     : "Antigravity is not installed. Install the official Google runtime to continue.");
 }
@@ -374,7 +356,7 @@ async function extractTarGzExecutable(
     filter: (entryPath, entry) => {
       const type = "type" in entry ? entry.type : undefined;
       const name = entryPath.replace(/^(?:\.\/)+/u, "");
-      if (type !== "File" || name !== executableName || name.includes("/") || name.includes("\\")) {
+      if (type !== "File" || name !== executableName) {
         unsafe = true;
         return false;
       }
@@ -406,7 +388,6 @@ async function pruneInactiveReleases(versionsDirectory: string, activeReleaseId:
   } catch {}
 }
 
-/** Anything that stops the download, short of a full disk, is the network's: a proxy, VPN or filter between here and Google. */
 function downloadFailure(error: unknown): InstallFailure {
   if (error instanceof InstallFailure) return error;
   const reason = installFailureReason(error);
@@ -556,7 +537,6 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
     failed = true;
     throw error;
   } finally {
-    // Cleanup must never replace the real error; only this attempt's directory is touched.
     try {
       await removeReleaseDirectory(staging);
     } catch (cleanupError) {
@@ -573,8 +553,4 @@ export function installAntigravityRuntime(options: AntigravityInstallOptions = {
   const running = installOnce(options).finally(() => installs.delete(key));
   installs.set(key, running);
   return running;
-}
-
-export function antigravityManagedInstallAvailable(): boolean {
-  return resolveAntigravityReleaseAsset() !== null;
 }

@@ -1,13 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { motionReduced } from "@/lib/ghost-exit";
 
 /** The longest overlay exit in styles/overlays.css: a dialog's 150ms (a menu is gone after 50ms). */
 export const MENU_MOTION_MS = 150;
-
-function reducedMotion(): boolean {
-  if (typeof document === "undefined") return false;
-  if (document.documentElement.dataset.reducedMotion === "true") return true;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 export interface MenuMotion {
   shown: boolean;
@@ -25,7 +20,7 @@ export function useMenuMotion(open: boolean): MenuMotion {
       return;
     }
     if (!mounted) return;
-    if (reducedMotion()) {
+    if (motionReduced()) {
       setMounted(false);
       return;
     }
@@ -33,8 +28,6 @@ export function useMenuMotion(open: boolean): MenuMotion {
     return () => window.clearTimeout(timer);
   }, [open, mounted]);
 
-  // Read `open` itself, not only the trailing state, so the menu shows on the render its trigger flips and goes inert
-  // on the render it closes.
   const closing = !open && mounted;
   return {
     shown: open || mounted,

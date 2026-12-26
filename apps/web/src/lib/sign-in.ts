@@ -6,9 +6,5 @@ export async function answerSignIn(ref: Pick<ComputerHelpRef, "botId" | "threadI
     method: "POST",
     body: JSON.stringify({ threadId: ref.threadId }),
   });
-  if (ref.place === "vm" || ref.place === "cloud") void window.takoDesktop?.desktopViewer?.close(ref.botId).catch(() => false);
-}
-
-export function signInHostIsHere(): boolean {
-  return Boolean(window.takoDesktop);
+  if (ref.place === "cloud") void window.takoDesktop?.desktopViewer?.close(ref.botId).catch(() => false);
 }

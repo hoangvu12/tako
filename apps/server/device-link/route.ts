@@ -32,7 +32,6 @@ export const deviceSettings = z.object({
   alwaysOn: z.boolean().optional(),
 } satisfies Record<keyof typeof DEVICE_SETTINGS, z.ZodType>).strict();
 
-/** Where a web browser reaches Tako: these ports under any name of the device, and these hosts. */
 export const webAddresses = z.object({ ports: z.array(z.number().int()), hosts: z.array(z.string()) });
 export type WebAddresses = z.infer<typeof webAddresses>;
 

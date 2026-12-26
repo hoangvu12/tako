@@ -9,14 +9,14 @@ import { join, dirname, isAbsolute, normalize } from "node:path";
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
 import { openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
 import { writeFileAtomicIfChanged } from "../atomic.ts";
-import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
+import { secretRunEnv } from "../secret-run-command.ts";
 import { augmentedPath } from "../env-path.ts";
 import { cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli } from "../procs.ts";
 import { claudeAuthStatus, type ClaudeAuthStatus } from "./claude-auth-status.ts";
 import { claudeLoginRenewed, claudeRefusalIsSignOut, enterClaudeRenewal, killClaudeTree } from "./claude-stored-login.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
 import { claudeOwnSetupFolder } from "./claude-own-setup.ts";
-import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings } from "./claude-bot-settings.ts";
+import { botSettingsFor, compactionSettingsFor, nodeHook, userInstructionsFor, userSettingsFor, withBotSettings, withoutTakoEnv } from "./claude-bot-settings.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeCommands, claudeTasksFolder } from "./claude-commands.ts"; import { createEngineCommands } from "./engine-commands.ts";
 import { claudeAuthFailure, claudeAuthRecovery } from "./claude-auth-recovery.ts";
@@ -26,6 +26,7 @@ import { claudeToolSearchSetting } from "./claude-tool-search.ts"; import { AGEN
 import { cliExitCode } from "../../../packages/shared/usage-signals.ts";
 import { claudeElicitations } from "./claude-elicitation.ts";
 import { claudeQuickReplies } from "./claude-quick-replies.ts";
+import { holdsUnread, keepUnread, queueUnread, trackRead, type ClaudeUnread } from "./claude-unread.ts";
 import { claudeSideQuestions } from "./claude-side-questions.ts";
 import { canUseToolResponse, sessionQuestionsMcp, type PersonAnswer, type PersonAsk } from "./claude-asks.ts";
 import { ownMcpOverHttp } from "./turn-mcp.ts";
@@ -63,7 +64,7 @@ import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS, 
 import { claudeApiErrorMessage, claudeLimitFacts, claudeLimitRefusal, claudeUsageLimit, claudeLimitMessage, claudeVersionTooOld, type ClaudeLimit } from "./claude-limits.ts";
 import { createOrgModelBlocks, modelSwapNotice, withOrgBlocks } from "./claude-model-access.ts";
 import { TEAM_TOOLS_FAILED, failedCustomMcp, teamToolsFailed } from "./team-tools.ts";
-import { armIdleClose, engineIdleMs, sessionIdlePolicy, stopIdleClose } from "./session-idle.ts";
+import { armIdleClose, sessionIdleMs, stopIdleClose } from "./session-idle.ts";
 import { launchNeedsNote, promptHalves, withVolatileNote } from "./prompt-split.ts"; import { CLAUDE_OWN_MEMORY_OFF } from "./claude-own-memory.ts";
 import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
@@ -308,14 +309,13 @@ export function readClaudeModelCatalog(env: Record<string, string | undefined> =
 }
 
 const DWEB_PROXY_PATH = SPAWNED_PROXIES.dweb;
-const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "data", "email", "apps"] as const;
+const OWN_HTTP_SERVERS = ["agents", "browser", "computer", "email", "apps"] as const;
 /** Claude Code 2.1.332 gives up on an HTTP MCP call after 60 s without an answer, or after 300 s without one on a stream,
  * unless the server's own `timeout` (ms) allows longer; a stdio server has no such limit. */
 const OWN_HTTP_CALL_MS: Record<(typeof OWN_HTTP_SERVERS)[number], number> = {
   agents: AGENTS_TOOL_TIMEOUT_SECONDS * 1_000,
   browser: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   computer: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
-  data: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   email: COMPUTER_TOOL_TIMEOUT_SECONDS * 1_000,
   apps: APPS_TOOL_TIMEOUT_SECONDS * 1_000,
 };
@@ -417,9 +417,9 @@ export function hookTokenFile(threadId: string, botId?: string): string {
 /** Hooks for the private --settings file. Claude Code runs each command with the event JSON on
  * stdin and applies any hookSpecificOutput it prints. */
 export function claudeHookSettings(helperPath: string, platform: NodeJS.Platform = process.platform): Record<string, unknown> {
-  const hook = { type: "command", ...nodeHook(helperPath, [], platform), timeout: 5 };
+  const hook = { type: "command", ...nodeHook(helperPath, platform), timeout: 5 };
   const entry = [{ matcher: "", hooks: [hook] }];
-  return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: entry, Stop: entry };
+  return { PreToolUse: [{ matcher: "Bash", hooks: [hook] }], PostToolUse: entry, PostToolUseFailure: entry, PreCompact: entry, SessionStart: [{ matcher: "compact", hooks: [hook] }], Stop: entry };
 }
 
 export function createAskBroker(opts: {
@@ -523,7 +523,7 @@ function decodeConfig(raw: unknown): ClaudeConfig {
   if (o.configDir !== undefined && typeof o.configDir !== "string") throw new Error("claude: configDir must be a string");
   const configDir = typeof o.configDir === "string" ? o.configDir.trim() : undefined;
   if (configDir) resolveClaudeConfigDir(configDir);
-  if (o.managedModels !== undefined && (o.managed !== true || !Array.isArray(o.managedModels) || !o.managedModels.length || o.managedModels.some(model => typeof model !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$/.test(model)))) throw new Error("Invalid hosted Claude models.");
+  if (o.managedModels !== undefined && (!Array.isArray(o.managedModels) || !o.managedModels.length || o.managedModels.some(model => typeof model !== "string" || !/^[A-Za-z0-9][\w.:/@[\]-]{0,159}$/.test(model)))) throw new Error("Invalid Claude models.");
   return {
     cli: typeof o.cli === "string" ? o.cli : "claude",
     ...(configDir ? { configDir } : {}),
@@ -619,8 +619,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
 
   async create(input: DriverCreateInput<ClaudeConfig>): Promise<ProviderInstance> {
     const { instanceId, config } = input;
+    const fixedModels = config.managed || config.managedModels !== undefined;
     const environment = (model?: string | null) =>
-      claudeEnvironment(config.managed ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
+      claudeEnvironment(fixedModels ? undefined : model, { ...process.env, ...input.environment }, config.configDir, input.environment);
     const catalogEnv = environment();
     if (inheritsUserConfig(catalogEnv)) {
       console.error(`claude (${instanceId}): TAKO_CLAUDE_INHERIT_USER_CONFIG=1, bots inherit this machine's Claude Code MCP servers, skills, hooks and CLAUDE.md on every turn; remove it unless a bot needs a user-scope server`);
@@ -633,15 +634,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       models = catalog;
       return orgBlocks.refresh(true).then(() => true, () => false);
     };
-    const readModels = async () => !config.managed && useModels(await modelList.read());
+    const readModels = async () => !fixedModels && useModels(await modelList.read());
     const refreshModels = async () => {
-      if (config.managed) return;
+      if (fixedModels) return;
       const { catalog, listed } = await modelList.probe();
       if (!(await useModels(catalog)) || !listed) unconfirmedModelCatalog(models);
       try { writeStartupModelCache(instanceId, models); } catch {}
       if (!listed) throw new Error("Claude Code listed no models; its last list is kept.");
     };
-    const startupModelRefresh = config.managed ? null : (await openStartupModelCatalog({
+    const startupModelRefresh = fixedModels ? null : (await openStartupModelCatalog({
       instanceId,
       use: (catalog) => { models = catalog; modelList.remember(catalog); },
       current: () => models,
@@ -660,7 +661,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if ("version" in probe) [cliVersion, cliVersionChecked] = [parseClaudeCliVersion(probe.version), true];
     };
     const listeners = new Set<RuntimeEventListener>();
-    const active = new Map<string, { stop: () => void; turnId: string; broker?: ReturnType<typeof createAskBroker> }>();
+    const active = new Map<string, { stop: (reason?: "reply-sent") => void; turnId: string; broker?: ReturnType<typeof createAskBroker> }>();
 
     // Under --input-format stream-json the CLI settles a turn with `result` while stdin stays open,
     // takes the next stdin message as a new turn, and folds one sent mid-turn into the running turn
@@ -684,7 +685,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       /** the mode `init` reports: the CLI accepts `--permission-mode auto` for any model but runs
        * "default" silently where auto is unavailable (Haiku 4.5, Sonnet 4.5, an org that disabled it) */
       nativePermissionMode: string | null;
-      replaysUserMessages: boolean;
+      echoesWhatItRead: boolean;
       shells: ClaudeShellTasks;
       commands: ReturnType<typeof claudeCommands>;
       /** Claude Code (2.1.354) watches its skill folders about 2 s behind; this request makes it look now. */
@@ -705,11 +706,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         limit?: ClaudeLimit | null;
         limitReached?: boolean;
         explained?: boolean;
-        stopRequested?: boolean;
+        stopRequested?: boolean | "reply-sent";
         compacted?: boolean;
-        /** Steer uuids no model call has taken in yet. Without --replay-user-messages the CLI never
-         * says whether a steer was folded in or runs next. */
-        pendingSteers: Set<string>;
+        pendingSteers: ClaudeUnread;
+        unansweredSteers: ClaudeUnread;
+        unreadWhenStopped?: number;
         deferred: NativeTurnResult | null;
         continuationGrace: ReturnType<typeof setTimeout> | null;
         armGrace?: () => void;
@@ -733,7 +734,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
     const warmContracts = new Map<string, KeepWarmContract>();
     const notesInSession = new Map<string, { sessionId: string; volatile: string }>();
     const warmHolds = new Map<string, number>();
-    const sessionIdle = sessionIdlePolicy("CLAUDE");
+    const sessionIdle = sessionIdleMs("CLAUDE");
 
     const stopSession = (session: Session) => {
       void killClaudeTree(session.child, environment()).then((stopped) => {
@@ -766,7 +767,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (!s) return;
       if (s.idleTimer) clearTimeout(s.idleTimer);
       const held = (warmHolds.get(threadId) ?? 0) - Date.now();
-      s.idleTimer = armIdleClose(`${instanceId}\0${threadId}`, Math.min(2_147_483_647, Math.max(engineIdleMs(threadId, sessionIdle), held)), { close: () => closeSession(threadId, "idle"),
+      s.idleTimer = armIdleClose(`${instanceId}\0${threadId}`, Math.min(2_147_483_647, Math.max(sessionIdle, held)), { close: () => closeSession(threadId, "idle"),
         idle: () => sessions.get(threadId) === s && !s.closing && !s.turn && !active.has(threadId) && (warmHolds.get(threadId) ?? 0) <= Date.now() });
     };
     const forks = claudeForks({ cli: config.cli, contracts: warmContracts, holds: warmHolds, armIdle, supports: (flag) => cliVersion === null || claudeCliSupports(cliVersion, flag),
@@ -822,7 +823,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       turnId,
       createdAt: new Date().toISOString(),
     });
-    const retryState = new Map<string, { attempt: number; cancelled: boolean; rebuilt?: boolean }>();
+    const retryState = new Map<string, { attempt: number; cancelled: boolean; rebuilt?: boolean; unread?: ClaudeUnread }>();
 
     const sendTurn = async (turn: SendTurnInput, logicalTurnId?: string) => {
       if (startupModelRefresh) await startupModelRefresh;
@@ -856,6 +857,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (!relaunch) {
         retry.cancelled = false;
         retry.rebuilt = false;
+        delete retry.unread;
       }
       retryState.set(threadId, retry);
       const retryScale = Number(process.env.FAKE_CLAUDE_RETRY_SCALE ?? "1");
@@ -881,9 +883,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (turn.guestConfined && !claudeCliSupports(cliVersion, "--restricted")) {
         throw new Error(withWhy("This Claude Code is too old to run this turn without a shell. Update Claude Code.", turn.confinedWhy));
       }
-      const replaysUserMessages = cliVersion === null || versionAtLeast(cliVersion, CLAUDE_REPLAY_FLOOR);
-      if (replaysUserMessages) args.push("--replay-user-messages");
+      if (cliVersion === null || versionAtLeast(cliVersion, CLAUDE_REPLAY_FLOOR)) args.push("--replay-user-messages");
       const isolated = !inheritsUserConfig(turnEnvironment);
+      // Never for a guest: a hook is a command.
+      const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
+      const userSettings = userSetupDir ? await userSettingsFor(userSetupDir, config.cli, turnEnvironment, turn.claudeMcpNames) : {};
       const disallowed = [...(config.disallowedTools ?? []), ...unusableBuiltIns({ isolated, listsTools: config.tools !== undefined, guest: Boolean(turn.guestConfined) })];
       if (disallowed.length) args.push("--disallowedTools", disallowed.join(","));
       if (turn.toolScope !== undefined && (!isolated || cliVersion === null || !claudeCliSupports(cliVersion, "--strict-mcp-config"))) {
@@ -898,8 +902,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (cliVersionChecked && claudeCliSupports(cliVersion, "--system-prompt-snapshot")) {
         args.push("--system-prompt-snapshot", "off");
       }
-      const turnModel = config.managed ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment);
-      const injected = config.managed ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
+      const turnModel = fixedModels ? turn.model : await resolveClaudeTurnModel(turn.model, turnEnvironment);
+      const injected = fixedModels ? { model: turnModel ?? null, injected: false } : applyClaudeInject({ ...turnEnvironment }, turnModel);
       if (injected.model) args.push("--model", injected.model);
       const effortControl = effortByControl();
       if (turn.effort && !effortControl) args.push("--effort", turn.effort);
@@ -938,7 +942,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           : { ...turn.integrations.browser };
         allowed.push("mcp__browser");
       }
-      if (turn.integrations?.data) { mcpServers.data = { ...turn.integrations.data }; allowed.push("mcp__data"); }
       if (turn.integrations?.email) { mcpServers.email = { ...turn.integrations.email }; allowed.push(...EMAIL_READ_TOOL_NAMES.map((tool) => `mcp__email__${tool}`)); } // Only its reads: a send asks as any tool of a person's own server does.
       if (turn.integrations?.dweb) {
         mcpServers.dweb = {
@@ -1012,8 +1015,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         // in the packaged app process.execPath is Electron, run the helper as node
         if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       }
-      const secretRun = turn.integrations?.secretRun, takoCli = turn.integrations?.takoCli;
-      Object.assign(env, secretRunEnv(secretRun), takoCliEnv(takoCli));
+      const secretRun = turn.integrations?.secretRun;
+      Object.assign(env, secretRunEnv(secretRun));
       const cwd = turn.cwd ?? homedir();
       // Every MCP server without alwaysLoad loads on demand behind ToolSearch (claude-tool-search.ts).
       const toolSearch = claudeToolSearchSetting(cwd, env);
@@ -1023,8 +1026,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (hooks) own.hooks = claudeHookSettings(HOOK_HELPER_PATH);
       const skillsOff = (turn.projectSkills ?? []).filter((skill) => !skill.on).map((skill) => skill.name);
       if (skillsOff.length) own.skillOverrides = Object.fromEntries(skillsOff.map((name) => [name, "off"]));
-      // Never for a guest: a hook is a command.
-      const userSetupDir = isolated && !turn.guestConfined ? turn.claudeUserSetupDir : undefined;
       const ownSetupFolder = userSetupDir && turn.ownEngineSetup ? claudeOwnSetupFolder(userSetupDir, DATA_DIR) : undefined;
       if (turn.guestConfined) own.permissions = GUEST_CLAUDE_PERMISSIONS;
       else {
@@ -1042,7 +1043,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       if (userSetupDir && process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
       const userInstructions = userSetupDir ? userInstructionsFor(userSetupDir) : null;
       const botSettings = withBotSettings(isolated ? compactionSettingsFor(resolveClaudeConfigDir(undefined, env)) : {},
-        turn.guestConfined ? {} : withBotSettings(userSetupDir ? userSettingsFor(userSetupDir, env, turn.claudeMcpNames, turn.ownEngineSetup) : {}, botSettingsFor(turn.botSettingsFile, cwd, env)));
+        turn.guestConfined ? {} : withBotSettings(withoutTakoEnv(userSettings, env), botSettingsFor(turn.botSettingsFile, cwd, env)));
       const settings = withBotSettings(botSettings, own);
       const authSettingsPath = mcpConfigPath && Object.keys(settings).length
         ? join(dirname(mcpConfigPath), "auth-settings.json") : null;
@@ -1060,7 +1061,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         base: env.ANTHROPIC_BASE_URL ?? null,
         configDir: env.CLAUDE_CONFIG_DIR ?? null,
         hooks: Boolean(hooks),
-        secretRun: Boolean(secretRun), takoCli: Boolean(takoCli),
+        secretRun: Boolean(secretRun),
         toolSearch,
         botSettings: createHash("sha256").update(JSON.stringify(botSettings)).digest("hex"),
         skillsOff,
@@ -1074,9 +1075,9 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       const live = sessions.get(threadId);
       if (!turn.sessionReset && live && !live.turn && !live.closing && live.child.exitCode === null && live.argsKey === argsKey && (!sessionId || sessionId === live.sessionId)) {
         if (live.idleTimer) clearTimeout(live.idleTimer);
-        live.turn = { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, awaitingInit: true, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null };
-        active.set(threadId, { stop: () => {
-          if (live.turn) live.turn.stopRequested = true;
+        live.turn = { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, awaitingInit: true, pendingSteers: new Map(), unansweredSteers: new Map(), deferred: null, continuationGrace: null, continuationSilence: null };
+        active.set(threadId, { stop: (reason) => {
+          if (live.turn) live.turn.stopRequested = reason ?? true;
           closeSession(threadId, "interrupted");
           retry.cancelled = true;
           retryAbort.abort();
@@ -1201,6 +1202,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         throw error;
       }
       renewal.track(child);
+      appendNative(threadId, { dir: "out", source: "claude.session", msg: { open: sessionId ? "resumed" : "new" } });
       if (turn.guestConfined) warmContracts.delete(threadId);
       else {
         warmContracts.set(threadId, {
@@ -1237,7 +1239,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         sessionId: sessionId ?? newSessionId,
         sawInit: false,
         nativePermissionMode: null,
-        replaysUserMessages,
+        echoesWhatItRead: false,
         shells: claudeShellTasks(movesCommandsToBackground ? (toolUseId) => {
           const request = { type: "control_request", request_id: randomUUID(), request: { subtype: "background_tasks", tool_use_id: toolUseId } };
           appendNative(threadId, { dir: "out", source: "claude.session", msg: request });
@@ -1247,7 +1249,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         reloadSkills: () => void writeControl({ type: "control_request", request_id: randomUUID(), request: { subtype: "reload_skills" } }),
         subagents: new Map(),
         compaction: new ClaudeCompaction(),
-        turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Set(), deferred: null, continuationGrace: null, continuationSilence: null },
+        turn: { turnId, input: turn, retryAbort, settled: false, sawStreamDelta: false, pendingSteers: new Map(), unansweredSteers: new Map(), deferred: null, continuationGrace: null, continuationSilence: null },
         idleTimer: null,
         closing: false,
         stderr: "",
@@ -1264,6 +1266,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         const t = session.turn;
         if (!t || t.settled) return;
         t.settled = true;
+        if (t.stopRequested !== true) queueUnread(retryState.get(threadId));
         if (t.continuationGrace) {
           clearTimeout(t.continuationGrace);
           t.continuationGrace = null;
@@ -1293,12 +1296,18 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         // `claude update` cannot change code this child already loaded, and a signed-out child can keep holding the shared OAuth refresh lock: retire both before completing.
         if (stopReason === "update_required" || stopReason === "auth_required") closeSession(threadId, stopReason === "auth_required" ? "authentication required" : "update required");
         else if (session.teamToolsFailed) closeSession(threadId, "team tools did not connect");
+        else if (t.unreadWhenStopped) closeSession(threadId, "stopped for a message it had not started");
         const cost = turnCostFromRunningTotal(total, session.costTotal ?? null);
         if (total !== null) session.costTotal = total;
         emit({ ...base(threadId, t.turnId), type: "turn.completed", ok, stopReason, cost, ...(usage ? { usage } : {}) });
         if (session.child.exitCode === null && !session.closing) armIdle(threadId);
       };
       const settleResult = (result: NativeTurnResult) => settle(result.ok, result.stopReason, result.cost, result.usage);
+      const settleHeld = (t: NonNullable<Session["turn"]>) => {
+        if (!holdsUnread(t, session)) return settleResult(t.deferred!);
+        t.unreadWhenStopped = t.pendingSteers.size;
+        stopSession(session);
+      };
       const currentTurnId = () => session.turn?.turnId ?? turnId;
       const reachLimit = (frame: { api_error_params?: { rate_limit_info?: unknown } }, words: unknown) => {
         const t = session.turn;
@@ -1336,6 +1345,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           if (current) current.volatile = null;
           notesInSession.delete(threadId);
         }
+        trackRead(session.turn, session, o);
         if (session.closing) return;
         // A replayed stdin message carries its images again: keep their bytes out of the log.
         appendNative(threadId, { dir: "in", source: "claude.sdk.message", msg: o?.type === "user" && o.isReplay === true && o.message ? diagnosticClaudeUserMessage(o) : o });
@@ -1395,7 +1405,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                     type: "runtime.error",
                     message: "Claude began a steered message but went silent; the turn was closed.",
                   });
-                  settleResult(held.deferred);
+                  settleHeld(held);
                 }, STEERED_CONTINUATION_SILENCE_MS * steerSilenceScale());
                 held.continuationSilence.unref?.();
               }
@@ -1514,7 +1524,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             // --replay-user-messages: a model call took this stdin message in.
             if (o.isReplay === true) {
               if (typeof o.uuid === "string") {
-                session.turn?.pendingSteers.delete(o.uuid);
                 session.shells.read(o.uuid);
                 session.quick.read(o.uuid);
               }
@@ -1607,15 +1616,16 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             if (t && !t.settled && (queuedTurns > 0 || t.pendingSteers.size > 0 || backgroundRunning())) {
                 // Hold the result: a turn.completed now would revoke the turn's capabilities under
                 // the continuation (its internal tools would answer 401).
-              if (!session.replaysUserMessages) t.pendingSteers.clear();
+              if (!session.echoesWhatItRead) t.pendingSteers.clear();
               t.deferred = sumNativeTurnResults(t.deferred, native);
+              if (t.unreadWhenStopped) t.unreadWhenStopped = t.pendingSteers.size;
               t.armGrace = () => {
                 if (t.continuationGrace) clearTimeout(t.continuationGrace);
                 t.continuationGrace = setTimeout(() => {
                   if (session.turn !== t || t.settled) return;
                   if (t.stopRequested || session.closing) return;
                   t.continuationGrace = null;
-                  if (t.deferred) settleResult(t.deferred);
+                  settleHeld(t);
                 }, STEERED_CONTINUATION_GRACE_MS * steerGraceScale());
                 t.continuationGrace.unref?.();
               };
@@ -1654,6 +1664,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       let closeFinalized = false;
       const finalizeClose = async (code: number | null) => {
         if (closeFinalized) return;
+        session.side.close();
         // The root can close while its MCP helpers run: reap them before releasing the turn.
         if (!(await killCliTree(child, 0))) {
           session.broker?.close();
@@ -1663,6 +1674,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         if (closeFinalized) return;
         closeFinalized = true;
+        keepUnread(retryState.get(threadId), session.turn, session);
         session.commands.processExited();
         session.quick.close();
         if (session.turn?.stopRequested && !session.turn.settled) {
@@ -1670,7 +1682,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         } else if (session.turn?.deferred && !session.turn.settled) {
           // A result is held, so the prompt already ran: never relaunch.
           const held = session.turn.deferred;
-          if (session.turn.continuationGrace) {
+          if (session.turn.continuationGrace || session.turn.unreadWhenStopped === session.turn.pendingSteers.size + session.turn.unansweredSteers.size) {
             settleResult(held);
           } else {
             emit({
@@ -1687,6 +1699,13 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           const message = `claude exited ${code} before result${session.stderr ? `: ${session.stderr.trim().slice(-300)}` : ""}`;
           const verdict = classifyError({ exitCode: code, stderr: message });
           const endedBeforeTurn = session.turn.awaitingInit === true;
+          const relaunchFailed = (error: unknown) => {
+            if (active.get(threadId)?.turnId === turnId) active.delete(threadId);
+            if (!retry.cancelled) queueUnread(retry);
+            retryState.delete(threadId);
+            emit({ ...base(threadId, turnId), type: "runtime.error", message: error instanceof Error ? error.message : String(error) });
+            emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "exit_before_result", cost: null });
+          };
           if (
             !retry.cancelled &&
             (endedBeforeTurn || (
@@ -1747,20 +1766,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
                 const cursor = session.sessionId ?? sessionId ?? undefined;
                 await sendTurn({ ...turn, sessionReset: false, resumeCursor: cursor }, turnId);
               } catch (e) {
-                if (active.get(threadId)?.turnId === turnId) active.delete(threadId);
-                retryState.delete(threadId);
-                emit({
-                  ...base(threadId, turnId),
-                  type: "runtime.error",
-                  message: e instanceof Error ? e.message : String(e),
-                });
-                emit({
-                  ...base(threadId, turnId),
-                  type: "turn.completed",
-                  ok: false,
-                  stopReason: "exit_before_result",
-                  cost: null,
-                });
+                relaunchFailed(e);
               }
             })();
             return;
@@ -1801,19 +1807,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
               try {
                 await sendTurn({ ...turn, resumeCursor: undefined, recoveryText: undefined, text: recovery.text }, turnId);
               } catch (e) {
-                if (active.get(threadId)?.turnId === turnId) active.delete(threadId);
-                retryState.delete(threadId);
-                emit({
-                  ...base(threadId, turnId),
-                  type: "runtime.error",
-                  message: e instanceof Error ? e.message : String(e),
-                });
-                emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "exit_before_result", cost: null });
+                relaunchFailed(e);
               }
             })();
             return;
           }
-          retryState.delete(threadId);
           emit({
             ...base(threadId, currentTurnId()),
             type: "runtime.error",
@@ -1838,8 +1836,8 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         void session.finishClose().finally(markClosed);
       });
 
-      const stop = () => {
-        if (session.turn) session.turn.stopRequested = true;
+      const stop = (reason?: "reply-sent") => {
+        if (session.turn) session.turn.stopRequested = reason ?? true;
         // taskkill is asynchronous on Windows: retire steering and approvals before the child submits more.
         closeSession(threadId, "interrupted");
         retry.cancelled = true;
@@ -1861,11 +1859,11 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return { turnId };
     };
 
-    const steer = async (threadId: string, text: string, images?: readonly ClaudeImage[], aside?: SteerAside): Promise<SteerOutcome> => {
+    const steer = async (threadId: string, text: string, images?: readonly ClaudeImage[], aside?: SteerAside, unread?: () => void): Promise<SteerOutcome> => {
       const prompt = prompting.get(threadId);
       if (prompt) await prompt;
       const s = sessions.get(threadId);
-      if (!s || !s.turn || s.turn.settled || s.closing || s.child.exitCode !== null) return "refused";
+      if (!s || !s.turn || s.turn.settled || s.turn.unreadWhenStopped || s.closing || s.child.exitCode !== null) return "refused";
       const turn = s.turn;
       let message: ClaudeUserMessage;
       try {
@@ -1875,13 +1873,15 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       }
       // Counted before the write: a `result` read while the words are in flight must hold for them.
       const id = aside?.id ?? randomUUID();
-      turn.pendingSteers.add(id);
+      turn.pendingSteers.set(id, undefined);
       if (aside) s.quick.asides.set(id, aside);
       if (!(await writeUser(s, threadId, { ...message, uuid: id, ...(aside?.quickReply ? { quick_reply: true } : {}) }))) {
         turn.pendingSteers.delete(id);
         s.quick.asides.delete(id);
         return "refused";
       }
+      if (turn.settled && s.echoesWhatItRead && turn.pendingSteers.has(id)) return "refused";
+      for (const held of [turn.pendingSteers, turn.unansweredSteers]) if (held.has(id)) held.set(id, unread);
       if (!turn.settled && turn.continuationGrace) turn.armGrace?.();
       s.shells.steered(id);
       return "steered";
@@ -2012,7 +2012,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       get models() {
         return models;
       },
-      ...(config.managed || config.managedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
+      ...(fixedModels ? {} : { modelCatalogKey: "anthropic", modelCatalogAdditions: true }),
       refreshModels,
       ...(startupModelRefresh ? { startupModelRefresh } : {}),
       snapshot,
@@ -2032,7 +2032,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
           computerMcp: true,
           appsMcp: true, mcpToolsFoundByName: true,
           browserMcp: true,
-          dataMcp: true, emailMcp: true,
+          emailMcp: true,
           images: true,
           nativeImageInput: true,
           effortLevels: ["low", "medium", "high", "xhigh", "max"],
@@ -2045,14 +2045,14 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
             return cliVersionChecked && cliVersion !== null && claudeCliSupports(cliVersion, "--system-prompt-snapshot");
           },
           localComputerMcp: true,
-          hooks: true, takoCli: true, askTool: { kind: "mcp", server: "tako", name: "ask_user" },
+          hooks: true, askTool: { kind: "mcp", server: "tako", name: "ask_user" },
           nativeCompact: true,
         },
         sendTurn: (turn) => authRecovery.send(turn, sendTurn),
         steer,
         quickReplies: (threadId) => sessions.get(threadId)?.quick.supported ?? Promise.resolve(false),
         sideQuestion,
-        interruptTurn: async (threadId) => active.get(threadId)?.stop(),
+        interruptTurn: async (threadId, _turnId, reason) => active.get(threadId)?.stop(reason),
         backgroundRunning: (threadId) => { const session = sessions.get(threadId); return session !== undefined && sessionBackgroundRunning(session); },
         respondToRequest: async (threadId, requestId, decision) => {
           const elicited = await sessions.get(threadId)?.elicit.answer(requestId, decision.behavior);

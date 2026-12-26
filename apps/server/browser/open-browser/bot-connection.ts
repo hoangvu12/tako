@@ -7,7 +7,6 @@ interface CdpError { code: number; message: string }
 export const botCommand = z.object({ id: z.number().int(), method: z.string(), params: z.record(z.string(), z.unknown()).optional(), sessionId: z.string().optional() });
 export type BotCommand = z.output<typeof botCommand>;
 export interface BrowserAnswer { id: number; result?: Fields; error?: CdpError }
-/** `bot` is set on what happens to a tab, and names the tab's owner; the rest belongs to a page's session. */
 export interface BrowserEvent { method: string; params: Fields; sessionId?: string; bot?: string }
 
 class Refusal extends Error {
@@ -43,17 +42,15 @@ export interface BotConnectionDeps {
   userAgent: string;
   toBot(message: object): void;
   toBrowser(command: object): void;
-  /** Ends this connection after what was sent to the bot. */
   end(): void;
-  /** Ends every connection of the bot, whatever its program is waiting for on them. */
   endAll(): void;
 }
 
-/** One agent-browser connection: the browser as if it held only the bot's own tabs. */
 export class BotConnection {
   readonly #deps: BotConnectionDeps;
   readonly #sessions = new Set<string>();
   readonly #pictured = new Set<string>();
+  readonly #photosUnderWay = new Map<string, number>();
   readonly #waiting = new Map<number, (answer: BrowserAnswer) => void>();
   readonly #downloads: OwnDownloads;
   #attachesNewTabs = false;
@@ -180,20 +177,37 @@ export class BotConnection {
     if (method === "Page.bringToFront") return {};
     if (!PAGE_METHODS.has(method)) throw new Refusal(`${method} is not available in the person's browser`);
     if (method === "Page.navigate") onlyWeb(params.url);
-    if (method === "Page.captureScreenshot") return this.#captureHiddenTab(params, sessionId);
-    if (method === "Page.startScreencast") this.#pictured.add(sessionId);
-    if (method === "Page.stopScreencast") this.#pictured.delete(sessionId);
+    if (method === "Page.captureScreenshot") return this.#photograph(params, sessionId);
+    if (method === "Page.startScreencast") return this.#showToView(params, sessionId);
+    if (method === "Page.stopScreencast") {
+      this.#pictured.delete(sessionId);
+      if (this.#photosUnderWay.has(sessionId)) return {};
+    }
     return this.#ask(method, params, sessionId);
   }
 
+  async #showToView(params: Fields, sessionId: string): Promise<Fields> {
+    const photosScreencastRuns = this.#photosUnderWay.has(sessionId) && !this.#pictured.has(sessionId);
+    this.#pictured.add(sessionId);
+    // Chrome refuses a second screencast on a page.
+    const [, started] = await Promise.all([photosScreencastRuns && this.#ask("Page.stopScreencast", {}, sessionId), this.#ask("Page.startScreencast", params, sessionId)]);
+    return started;
+  }
+
   // Chrome on Windows (159) gives a hidden tab no new frame to capture unless a screencast asks for one.
-  async #captureHiddenTab(params: Fields, sessionId: string): Promise<Fields> {
-    if (this.#pictured.has(sessionId)) return this.#ask("Page.captureScreenshot", params, sessionId);
-    await this.#ask("Page.startScreencast", { format: "jpeg", quality: 1 }, sessionId);
+  async #photograph(params: Fields, sessionId: string): Promise<Fields> {
+    const othersUnderWay = this.#photosUnderWay.get(sessionId) ?? 0;
+    this.#photosUnderWay.set(sessionId, othersUnderWay + 1);
     try {
+      if (!othersUnderWay && !this.#pictured.has(sessionId)) await this.#ask("Page.startScreencast", { format: "jpeg", quality: 1 }, sessionId);
       return await this.#ask("Page.captureScreenshot", params, sessionId);
     } finally {
-      await this.#ask("Page.stopScreencast", {}, sessionId);
+      const left = this.#photosUnderWay.get(sessionId)! - 1;
+      if (left) this.#photosUnderWay.set(sessionId, left);
+      else {
+        this.#photosUnderWay.delete(sessionId);
+        if (!this.#pictured.has(sessionId)) await this.#ask("Page.stopScreencast", {}, sessionId);
+      }
     }
   }
 }

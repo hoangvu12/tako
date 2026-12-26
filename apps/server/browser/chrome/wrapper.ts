@@ -79,7 +79,6 @@ const MAC_SCREEN = `ObjC.import("AppKit"); const size = $.NSScreen.screens.objec
 /** WPF reports the primary screen in device-independent pixels, the unit of a page's `screen.width`. */
 const WINDOWS_SCREEN = "Add-Type -AssemblyName PresentationFramework; '{0}x{1}' -f [System.Windows.SystemParameters]::PrimaryScreenWidth, [System.Windows.SystemParameters]::PrimaryScreenHeight";
 
-/** The primary display, as headed Chrome reports `screen` on it; a server has none and declares 1920×1080. */
 export async function primaryScreen(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, runCommand: Run = run): Promise<Screen> {
   const parse = (output: string): Screen | null => {
     const match = SIZE.exec(output);
@@ -92,7 +91,9 @@ export async function primaryScreen(platform: NodeJS.Platform, env: NodeJS.Proce
     if (platform === "win32") return parse(await runCommand("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SCREEN], 15_000)) ?? SERVER_SCREEN;
     if (platform === "linux" && env.DISPLAY) {
       const lines = (await runCommand("xrandr", ["--current"], 5_000)).split("\n").filter((line) => / connected /u.test(line));
-      return parse(lines.find((line) => / primary /u.test(line)) ?? lines[0] ?? "") ?? SERVER_SCREEN;
+      const pixels = parse(lines.find((line) => / primary /u.test(line)) ?? lines[0] ?? "") ?? SERVER_SCREEN;
+      const scale = Number(env.GDK_SCALE) || 1;
+      return { width: Math.round(pixels.width / scale), height: Math.round(pixels.height / scale) };
     }
   } catch {}
   return SERVER_SCREEN;

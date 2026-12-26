@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { BULK_DELETE_CHUNK, chunkIds, isIdle, summarizeDelete } from "./bulk-select";
+import { chunkIds, isIdle, summarizeDelete } from "./bulk-select";
 
 describe("isIdle", () => {
   it("rejects working and busy conversations, accepts idle and waiting ones", () => {
@@ -12,7 +12,6 @@ describe("isIdle", () => {
 
 describe("chunkIds", () => {
   it("splits at the server-friendly chunk size and keeps order", () => {
-    expect(BULK_DELETE_CHUNK).toBe(200);
     const ids = Array.from({ length: 450 }, (_, i) => `t${i}`);
     const parts = chunkIds(ids);
     expect(parts.map((p) => p.length)).toEqual([200, 200, 50]);

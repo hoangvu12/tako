@@ -3,8 +3,7 @@
 On 2026-11-14 fourteen files were over their line limit in
 `scripts/file-size-limits.mjs` while several agents were editing them at the same time. Splitting them
 then would have caused conflicts, so their numbers were raised to their size plus a small margin.
-This is the plan to pay that back. The numbers still only go down:
-`scripts/tighten-ratchets.mjs` lowers them at each release, and nothing may grow past them meanwhile.
+This is the plan to pay that back. The numbers still only go down, and nothing may grow past them meanwhile.
 
 Later on 2026-11-14 three more files grew past their numbers under active work and were raised the same way:
 `electron/cloud-account.mjs` to 1,190 (1,173 then; the account context redirect contract, 45946fefb, by the account
@@ -40,7 +39,6 @@ Follow `apps/server/host/README.md`, which already governs `apps/server/index.ts
 | `apps/server/drivers/codex.ts` | 1,776 | Move config and permission-profile translation (`decodeConfig`, `managedCodexArgs`, `chatgptPlanCodexArgs`, `grantedPermissions`, `withResolvedSandbox`, the approval-param helpers) to `apps/server/drivers/codex-config.ts`, and the native log message mapping to `apps/server/drivers/codex-log.ts`. |
 | `apps/server/vps-computer.ts` | 1,488 | Split into `vps-computer-status.ts` (status probing: `computeVpsComputerStatus`, `vpsComputerStatus`, status problem helpers), `vps-computer-inventory.ts` (`scanManagedVpsAlias`, `listManagedVpsComputers`, `removeManagedVpsComputer`) and keep lifecycle actions (`vpsComputerAction`, join, replace) in the original. |
 | `scripts/mcp-server.ts` | 1,415 | Move the `TOOLS` catalogue (lines ~157-476) to `scripts/mcp-server-tools.ts` and the argument validation and projection helpers (`validateToolArguments`, `*Arg`, `project*`) to `scripts/mcp-server-args.ts`. |
-| `apps/server/container-computer.ts` | 1,232 | Move image constants and `managedImageDockerfile` to `server/container-image.ts`, and runtime detection (`containerRuntimeStatus`, `installed`) to `server/container-runtime.ts`. |
 | `electron/cloud-account.mjs` | 1,111 | `createCloudAccountClient` holds most of it: split the plan and checkout calls and the sign-in/session handling into two helper modules the factory composes. |
 | `apps/server/browser-runtime.ts` | 1,063 | Move `BrowserClient` (the transport, lines ~134-336) to `server/browser-client.ts`; keep `BrowserRuntime` and the small result helpers. |
 | `packages/shared/wire.ts` | 1,012 | Move the card data interfaces (`OptionCardData`, `SecretRequestCardData`, `SignInRequestCardData`, `QuotaSwitchCardData` and friends) to `shared/wire-cards.ts` and re-export them from `packages/shared/wire.ts`. |

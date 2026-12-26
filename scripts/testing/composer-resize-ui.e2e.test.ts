@@ -1,7 +1,3 @@
-// Dragging the desktop composer's top edge to make the message field taller, in the real app against a disposable
-// fake-engine server, with real pointer and key input from a headless Chrome: the field follows the pointer, stops at
-// half the chat, is kept across a reload, steps with the arrow keys and goes back to its text on a double-click.
-// TAKO_COMPOSER_RESIZE_SHOTS=<prefix> also writes <prefix>-rest.png, -hover.png, -dragged.png and -max.png.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,30 +61,24 @@ const EDGE = '[role="separator"][data-composer-resize]';
     await delay(250);
     await shot("hover");
 
-    // dragged up 160px, the field grows by as much and the pill follows it at once
     await mouse("mousePressed", edge.x, edge.y);
     for (let step = 1; step <= 8; step++) { await mouse("mouseMoved", edge.x, edge.y - step * 20, { buttons: 1 }); await delay(24); }
-    await delay(120);
-    const dragged = await field();
-    expect(dragged).toBeGreaterThan(rest + 120);
+    await expect.poll(field).toBeGreaterThan(rest + 120);
     expect(await kept(), "nothing kept until it is let go").toBeNull();
     await mouse("mouseReleased", edge.x, edge.y - 160);
-    await delay(200);
-    expect(Number(await kept())).toBe(Math.round(dragged));
+    await expect.poll(async () => Number(await kept()) - Math.round(await field())).toBe(0);
+    const dragged = await field();
     await shot("dragged");
 
-    // a reload keeps it
     await open();
     expect(Math.round(await field())).toBe(Math.round(dragged));
 
-    // the arrow keys step it, and the separator says how tall it is
     await evaluate(`document.querySelector('${EDGE}').focus()`);
     await key("ArrowUp", 38);
     await delay(100);
     expect(Math.round(await field())).toBe(Math.round(dragged) + 16);
     expect(Number(await evaluate(`document.querySelector('${EDGE}').getAttribute('aria-valuenow')`))).toBe(Math.round(dragged) + 16);
 
-    // dragged far up, it stops where the composer takes half the chat
     const top = await box(EDGE);
     await mouse("mousePressed", top.x, top.y);
     for (let step = 1; step <= 10; step++) { await mouse("mouseMoved", top.x, top.y - step * 80, { buttons: 1 }); await delay(24); }
@@ -99,12 +89,10 @@ const EDGE = '[role="separator"][data-composer-resize]';
     expect(half.composer).toBeGreaterThan(half.chat / 2 - 40);
     await shot("max");
 
-    // typing still works in the taller field
     await evaluate(`document.querySelector('${FIELD}').focus()`);
     await send("Input.insertText", { text: "A longer note" });
     expect(await evaluate(`document.querySelector('${FIELD}').value`)).toBe("A longer note");
 
-    // a double-click lets it size to its text again and forgets the height
     const again = await box(EDGE);
     await mouse("mousePressed", again.x, again.y, { clickCount: 1 });
     await mouse("mouseReleased", again.x, again.y, { clickCount: 1 });

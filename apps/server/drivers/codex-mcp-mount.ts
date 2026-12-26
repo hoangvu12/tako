@@ -17,7 +17,6 @@ export function mountMcpServer(
   /** Written into the mount's own `env` table: its process gets them, Codex's command shell does not. */
   literalEnv: Record<string, string> = {},
   written: Set<string> = new Set(),
-  /** The built-in this mount is, when it may go over HTTP; set only on a Codex that takes the endpoint. */
   ownServer?: string,
 ): void {
   const endpoint = ownServer && OWN_SERVERS.has(ownServer) ? ownMcpOverHttp({ name: ownServer, ...server }) : null;
@@ -35,8 +34,7 @@ export function mountMcpServer(
   if (approval !== "prompt") appServerArgs.push("-c", `${prefix}.default_tools_approval_mode="${approval}"`);
 }
 
-/** The built-in mounts that may be Tako's own proxies; a person's server of the same shape stays a process. */
-const OWN_SERVERS = new Set(["agents", "browser", "data", "email", "apps"]);
+const OWN_SERVERS = new Set(["agents", "browser", "email", "apps"]);
 
 /** The env family holding own-server endpoint tokens and headers; it never reaches Codex's command shell. */
 export const OWN_MCP_ENV_FAMILY = "TAKO_OWN_MCP_";
@@ -80,7 +78,7 @@ export function mountOwnMcpOverHttp(
 
 /** Built-in servers whose calls are independent requests, so one model step's calls to them may run at once. The
  * computer and the browser drive one screen and a person's own server is unknown: those stay one call at a time. */
-const PARALLEL_SERVERS = new Set(["agents", "data", "email", "apps"]);
+const PARALLEL_SERVERS = new Set(["agents", "email", "apps"]);
 /** codex-cli 0.167.0 runs one server's calls one after another unless `supports_parallel_tool_calls` is set. */
 export const PARALLEL_MCP_MIN_CODEX: VersionTriple = [0, 167, 0];
 

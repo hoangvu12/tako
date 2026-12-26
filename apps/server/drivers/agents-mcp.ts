@@ -1,12 +1,10 @@
-// The "agents" MCP server's answers (JSON-RPC 2.0, no MCP SDK), every tool routed through the harness. `env` is what the
-// harness sets for it (see agents-proxy.ts): the stdio proxy an engine starts and the HTTP endpoint an engine reaches
-// both answer through it.
 import { resolveAgentsCall } from "../../../packages/shared/agents-tool-names.ts";
 import { BRIDGE_HOT_TOOL_NAMES, TOOL_BRIDGE_ENV, createToolBridge } from "./agents-bridge.ts";
 import { AGENTS_DEFER_ENV } from "./agents-mcp-env.ts";
 import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import { callTool, capResult, toolCallContextFromEnv, type McpImage } from "./agents-call.ts";
 import { DEVICE_INSTRUCTIONS } from "./agents-device-tools.ts";
+import { REACT_TOOL } from "./agents-react-tool.ts";
 import { sendToolReceipt } from "./agents-timing.ts";
 import type { Json } from "./agents-client.ts";
 import { fitToolListResult } from "../mcp-tool-schema.ts";
@@ -17,12 +15,13 @@ import { toolSchemaProfileFromEnv } from "../tool-schema-profile.ts";
 /** Claude Code reads this per tool; false keeps one tool of an always-loaded server behind tool search. */
 const ALWAYS_LOAD_META = "anthropic/alwaysLoad";
 
-/** What the agents server lists for `env`, before any tool limit. */
+const CLAUDE_UPFRONT_TOOL_NAMES: ReadonlySet<string> = new Set([...BRIDGE_HOT_TOOL_NAMES, REACT_TOOL]);
+
 export function agentsToolList(env: NodeJS.ProcessEnv) {
   const available = availableTools(catalogProfileFromEnv(env));
   const bridge = env[TOOL_BRIDGE_ENV] === "1" ? createToolBridge(available) : undefined;
   const listed = bridge ? bridge.listed : env[AGENTS_DEFER_ENV] === "1"
-    ? available.map((tool) => BRIDGE_HOT_TOOL_NAMES.has(tool.name) ? tool : { ...tool, _meta: { [ALWAYS_LOAD_META]: false } })
+    ? available.map((tool) => CLAUDE_UPFRONT_TOOL_NAMES.has(tool.name) ? tool : { ...tool, _meta: { [ALWAYS_LOAD_META]: false } })
     : available;
   return { available, bridge, listed };
 }
@@ -36,9 +35,8 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
   const context = toolCallContextFromEnv(env, stop);
   const ok = (id: unknown, result: unknown): Json => ({ jsonrpc: "2.0", id, result } as Json);
   const rpcErr = (id: unknown, code: number, message: string): Json => ({ jsonrpc: "2.0", id, error: { code, message } } as Json);
-  const textResult = (id: unknown, text: string, isError = false, structuredContent?: Json, images: McpImage[] = []) =>
-    ok(id, { content: [{ type: "text", text }, ...images], isError, ...(structuredContent ? { structuredContent } : {}) });
-  const structuredCommands = catalogProfileFromEnv(env).takoCli === "commands";
+  const textResult = (id: unknown, text: string, isError = false, images: McpImage[] = []) =>
+    ok(id, { content: [{ type: "text", text }, ...images], isError });
   return async (msg) => {
     const id = msg.id;
     const method = msg.method as string | undefined;
@@ -74,10 +72,10 @@ export function agentsMcp(env: NodeJS.ProcessEnv, stop?: AbortSignal): (msg: Jso
         }
         const startedAt = Date.now();
         try {
-          const { text, isError, images, structured } = await callTool(name, args, context);
+          const { text, isError, images } = await callTool(name, args, context);
           await sendToolReceipt(context, name, args, startedAt, { ok: !isError, error: text });
           const shown = await capResult(text, context, !isError && bridged?.writeToFile === true);
-          return textResult(id, isError ? withNextStep(shown) : shown, isError, structuredCommands && !isError ? structured : undefined, images);
+          return textResult(id, isError ? withNextStep(shown) : shown, isError, images);
         } catch (e) {
           await sendToolReceipt(context, name, args, startedAt, { ok: false, error: (e as Error).message });
           return textResult(id, withNextStep(await capResult((e as Error).message, context)), true);

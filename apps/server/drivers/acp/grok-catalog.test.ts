@@ -1,9 +1,9 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { GrokAgentDriver, readGrokModelCatalog, STATIC_GROK_MODELS } from "./grok.ts";
+import { ensureGrokInjectSlug, GrokAgentDriver, readGrokModelCatalog, STATIC_GROK_MODELS } from "./grok.ts";
 
 const scratchDirs: string[] = [];
 
@@ -105,9 +105,15 @@ describe("GrokAgentDriver catalog", () => {
     });
     try {
       expect(instance.models.options.some((o) => o.id === "local-glm" && o.label === "GLM local")).toBe(true);
-      expect(instance.refreshModels).toEqual(expect.any(Function));
     } finally {
       await instance.dispose();
     }
   });
+});
+
+it("writes a picked local model for a Grok that has no folder yet", () => {
+  const home = mkdtempSync(join(tmpdir(), "tako-grok-new-"));
+  scratchDirs.push(home);
+  ensureGrokInjectSlug("ollama::qwen3", { HOME: home });
+  expect(readFileSync(join(home, ".grok", "config.toml"), "utf8")).toContain('model = "qwen3"');
 });

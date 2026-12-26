@@ -3,16 +3,16 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vite-plus/test";
 import { BUNDLED_FONTS } from "../../packages/shared/design-drawing/fonts.ts";
-import { CANVAS, CARD, CLOSE, COMPOSER, openDesignsApp, SURFACE, type DesignsApp } from "./designs-app.ts";
+import { CANVAS, canvasView, CARD, CLOSE, COMPOSER, openDesignsApp, SCREEN_H, SCREEN_W, SURFACE, TODAY_TO_TRIP, type DesignsApp } from "./designs-app.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
 if (!enabled) console.log("skipping the Canvas: set TAKO_UI_E2E=1 to run it in an isolated browser");
 
 const BAR = 60;
+const PAST_THE_DIVIDER = 14;
 const PILL = "[data-chathead-pill]";
 const BOT_SETTINGS = '[data-palette-row="cmd:bot-settings"]';
 const DRAWING_FILES = /\.wasm$/;
-const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 
 describe.skipIf(!enabled)("a Design in the chat", () => {
   let app: DesignsApp;
@@ -29,10 +29,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     await app.until(`!document.querySelector('${CANVAS}')`, "the closed tab");
     await app.settled();
   };
-  const view = async () => {
-    const today = await app.box("[data-canvas-screen=today]"), trip = await app.box("[data-canvas-screen=trip]");
-    return { x: today.x, y: today.y + today.height, zoom: (trip.x - today.x) / TODAY_TO_TRIP };
-  };
+  const view = () => canvasView(app);
   const zoom = async () => (await view()).zoom;
   const width = async (selector: string) => Math.round((await app.box(selector)).width);
   const visible = (selector: string) => app.evaluate(`(() => { const box = document.querySelector('${selector}')?.getBoundingClientRect(); return Boolean(box?.width) && box.right > 0 && box.left < innerWidth; })()`);
@@ -58,7 +55,7 @@ describe.skipIf(!enabled)("a Design in the chat", () => {
     const dragged = await view();
     expect(dragged.x - first.x).toBeCloseTo(-120, 0);
     expect(dragged.y - first.y).toBeCloseTo(60, 0);
-    await app.drag({ x: surface.x + 8, y: middle.y }, { x: surface.x - 200, y: middle.y });
+    await app.drag({ x: surface.x + PAST_THE_DIVIDER, y: middle.y }, { x: surface.x - 200, y: middle.y });
     for (const x of [40, 160]) await app.move(surface.x + x, middle.y);
     expect(await view()).toEqual(dragged);
 

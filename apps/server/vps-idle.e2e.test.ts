@@ -28,10 +28,10 @@ async function harness(slow = false) {
     if (method !== "GET") evidence.push({ method, path, status: response.status });
     return result;
   };
-  const configured = await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", idleTimeoutMinutes: 0 } });
+  const configured = await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
   expect(configured.status).toBe(200);
   const bot = (await api("POST", "/api/bots", { name: "Idle fixture" })).body.bot;
-  expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "cloud", browser: false, approvalMode: "full" })).status).toBe(200);
+  expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false, approvalMode: "full" })).status).toBe(200);
   const name = vpsContainerName(bot.id);
   const row = (): { Id: string; Name: string; State: { Running: boolean } } | null => {
     const entries = readdirSync(vps.records).filter((file) => file.endsWith(".json"))
@@ -44,7 +44,7 @@ async function harness(slow = false) {
   });
   const mutations = () => commands().filter((args) => ["start", "stop", "rm"].includes(args[0]!) && args.at(-1) === row()?.Id).map((args) => args[0]);
   const enable = async () => {
-    const result = await api("PUT", "/api/config", { vps: { idleTimeoutMinutes: 10 } });
+    const result = await api("PUT", "/api/config", { vps: { lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 10 } } });
     expect(result.status, JSON.stringify(result.body)).toBe(200);
   };
   const wake = async () => {
@@ -90,7 +90,6 @@ it.skipIf(process.platform === "win32")("sleeps despite read-only watch traffic,
     expect((await h.api("POST", `/api/bots/${h.bot.id}/computer/control`, { action: "release", controlLeaseId: lease })).body.released).toBe(true);
     await expect.poll(() => h.row()?.State.Running, { timeout: 8_000, interval: 50 }).toBe(false);
     expect(h.mutations().filter((action) => action === "stop")).toHaveLength(2);
-    // only explicit zeros keep it awake; a legacy idleTimeoutMinutes 0 no longer does
     expect((await h.api("PUT", "/api/config", { vps: { lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } })).status).toBe(200);
     await h.wake();
     await delay(1_700);

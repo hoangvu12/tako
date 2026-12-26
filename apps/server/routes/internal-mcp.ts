@@ -23,10 +23,7 @@ const ACTIONS = ["list", "add", "update", "enable", "disable", "restart", "test"
 type McpAction = (typeof ACTIONS)[number];
 const MAX_TOOL_NAMES = 100;
 
-const OWNER_ONLY = "MCP servers are managed by the owner.";
 
-/** When a change reaches the bot's tools: a turn's servers are fixed when it starts, and the person's answer to a card
- * resumes the bot with a new turn that already has them. */
 const WHEN = {
   live: { arrive: "The new tools arrive on your next turn.", leave: "Its tools leave on your next turn." },
   approved: { arrive: "Its tools are yours from this turn.", leave: "Its tools are gone from this turn." },
@@ -46,8 +43,6 @@ export interface InternalMcpDeps {
   sender: { id: string; name: string; mcpServers?: string[] };
   threadId: string;
   fullAccess(): boolean;
-  /** Refuses every action, list included. */
-  guestDriven(): boolean;
   /** The bot's tool selection reaches this server; never widened here. */
   canUse(name: string): boolean;
   config: McpConfig;
@@ -57,36 +52,27 @@ export interface InternalMcpDeps {
   redeem(body: Record<string, unknown>): { ok: true; value: Record<string, unknown>; commit(): void } | { ok: false; error: string };
   addToBotList(name: string): void;
   botAdd(current: Record<string, unknown>, body: unknown, audience: McpAudience): BotMcpServerAdd;
-  /** The add path's folder rules for a command server the bot changes. */
   botKeep(server: StoredStdioMcpServer): BotKept;
   ownCwd(): string;
-  /** A change applied with no card, for the decision log. */
   decide(summary: string, applied: Applied): void;
   activity(label: string, call: McpCall): void;
   language(): string | undefined;
-  /** The other bots that use this server now, by name. */
   usedBy(name: string): string[];
   ownServers(): OwnServer[];
   openedThreadTitle?: string;
-  /** Shows the person a card for a change below Full access; the bot ends its turn and their answer resumes it. */
   requestApproval(proposal: { action: McpCardAction; name: string; subtitle: string; targetHash: string; fields?: McpUpdateFields }): { text: string };
-  /** Shows the person a Sign in card for a server reached by URL; the bot ends its turn and Tako resumes it when
-   * they finish or set the card aside. */
   requestSignIn(name: string, server: StoredRemoteMcpServer): { posted: true } | { status: number; error: string };
 }
 
 type Deps = Omit<InternalMcpDeps, "readBody">;
-/** `approved`: applying what the person allowed on a card, so the turn it resumes already has the change. */
 type Ctx = Deps & { approved?: true };
 
 type Outcome = { status: number; text: string; dropped?: string[] } | { status: number; error: string; busy?: true };
-/** Which call a line is about, to find that call's own row. */
 export type McpCall = { action: McpAction; name?: string };
 
 export function createInternalMcpRoutes(deps: InternalMcpDeps): RouteHandler {
   return async ({ res, path, method, json }) => {
     if (path !== PATH || (method !== "GET" && method !== "POST")) return PASS;
-    if (deps.guestDriven()) return json(res, 403, { error: OWNER_ONLY });
     const controller = new AbortController();
     const disconnect = () => { if (!res.writableEnded) controller.abort(); };
     res.once("close", disconnect);
@@ -104,7 +90,6 @@ const CHANGED: Partial<Record<McpAction, "added" | "updated" | "removed">> = { a
 const LABEL_SEPARATOR = " · ";
 const isMcpServerTool = (name: string) => SERVER_PREFIXES.some((prefix) => name === `${prefix}mcp_server`);
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** `"key": "value"` in a call's JSON input preview, however it is spaced. */
 const field = (key: string, value: string) => new RegExp(`"${key}"\\s*:\\s*${literal(JSON.stringify(value))}`);
 
 /** The line goes on this call's own open mcp_server row in this turn, so the chat shows one
@@ -246,7 +231,6 @@ async function add(deps: Deps, name: string, fields: Record<string, unknown>, au
   return { status: 201, text: `Added MCP server ${name} and turned it on. ${outcome.text}${selection(deps, name)}${where} ${WHEN.live.arrive}` };
 }
 
-/** The update merged onto the saved entry, its secretRefs redeemed but not spent until `commit`. */
 function planUpdate(deps: Deps, name: string, existing: StoredMcpServer, fields: Record<string, unknown>):
   { server: StoredMcpServer; dropped: string[]; commit(): void } | { status: number; error: string } {
   const remote = isRemoteMcpServer(existing);
@@ -480,7 +464,6 @@ function refused(result: McpConfigRefusal): { status: number; error: string; bus
   return result.error === MCP_CONFIG_BUSY ? { status: result.status, error: `${result.error} Try again in a moment.`, busy: true } : { status: result.status, error: result.error };
 }
 
-/** Same command, arguments and environment: nothing a bot's folder rules judge has changed. */
 function sameRun(a: StoredStdioMcpServer, b: StoredStdioMcpServer): boolean {
   const env = (server: StoredStdioMcpServer) => JSON.stringify(Object.entries(server.env).sort(([x], [y]) => x.localeCompare(y)));
   return a.command === b.command && a.args.length === b.args.length && a.args.every((arg, i) => arg === b.args[i]) && env(a) === env(b);
@@ -505,7 +488,6 @@ function movedText(deps: Deps, moved: ReadonlyArray<{ to: string }>): string {
   return moved.length ? ` Its files were in this conversation's temporary folder, so they were copied to ${moved.map(({ to }) => relative(deps.ownCwd(), to)).join(", ")} in your own folder, and it runs from there: change them there.` : "";
 }
 
-/** A secretRef with spaces around it counts as a resupplied key, so it must redeem to the bare value. */
 function trimmedRefs(body: Record<string, unknown>): Record<string, unknown> {
   const trim = (value: unknown) => (typeof value === "string" && isSecretRef(value) ? value.trim() : value);
   const each = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value)

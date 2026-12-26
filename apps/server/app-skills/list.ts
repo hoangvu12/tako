@@ -15,17 +15,7 @@ import { APP_SKILLS_DIR, dropFilesExcept, filesHere, filesIntact, keepSkillFiles
 const LIST_FILE = join(APP_SKILLS_DIR, "skills.json");
 const KEEP_EARLIER_MS = 30 * 24 * 60 * 60_000;
 
-const hash = z.string().regex(/^[a-f0-9]{64}$/);
-
-export const packageStampSchema = z.object({
-  installId: z.string().regex(/^[a-f0-9]{32}$/),
-  key: z.string().min(1).max(64),
-  release: z.string().min(1).max(40),
-  r: hash,
-  w: hash,
-  via: z.literal("preset").optional(),
-});
-export type SkillPackageStamp = z.infer<typeof packageStampSchema>;
+export const hash = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const originSchema = z.object({
   device: z.string(),
@@ -56,7 +46,6 @@ export const appSkillSchema = z.object({
   foundBy: z.string().optional(),
   origins: z.array(originSchema).default([]),
   appliedStageId: z.string().optional(),
-  package: packageStampSchema.optional(),
 });
 export type AppSkill = z.infer<typeof appSkillSchema>;
 
@@ -207,7 +196,7 @@ export function placeSkill(skills: AppSkill[], skill: AppSkill, nameSuffix: stri
   return { skill: added, added: true };
 }
 
-export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" | "appliedStageId" | "package">> {
+export interface NewSkill extends Partial<Pick<AppSkill, "everyBot" | "foundBy" | "appliedStageId">> {
   text: SkillText;
   trusted?: boolean;
   source: string;

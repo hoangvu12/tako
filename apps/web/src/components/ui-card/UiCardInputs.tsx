@@ -3,7 +3,7 @@ import { Minus, Plus } from "../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { JsonValue } from "../../../../../packages/shared/json";
-import { uiInputValue, uiString, type UiComponent, type UiScope } from "../../../../../packages/shared/ui-card";
+import { uiAccessibleLabel, uiInputValue, uiString, type UiComponent, type UiScope } from "../../../../../packages/shared/ui-card";
 import type { WidgetNode, WidgetValues } from "../../../../../packages/shared/widget";
 import {
   WIDGET_FIELD_ACTION, WidgetCheckbox, WidgetDatePicker, WidgetFormProvider, widgetFieldId, type WidgetForm,
@@ -96,8 +96,7 @@ export function UiCardInput({ component, scope, at, style }: { component: UiComp
   const uid = `${at.uid}-${name}`;
   const locked = at.card.done === true;
   const label = uiString(component.label, scope, data) || undefined;
-  const accessibility = component["@accessibility"];
-  const spoken = label ?? (accessibility && typeof accessibility === "object" && !Array.isArray(accessibility) ? uiString(accessibility.label, scope, data) : "");
+  const spoken = label ?? uiAccessibleLabel(component) ?? "";
   const current = uiInputValue(at.card, component, scope);
   const enter = (value: JsonValue) => at.enter(id, scope, value);
   const wrap = (children: ReactNode, className = "flex min-w-0 flex-col gap-1.5") => (

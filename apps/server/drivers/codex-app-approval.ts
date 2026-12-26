@@ -1,5 +1,3 @@
-// The MCP app-access approval forms Codex asks for, moved out of codex.ts (file-size ratchet).
-
 export type McpApprovalForm = {
   tool: string;
   summary: string;
@@ -28,7 +26,7 @@ export function boundedLabel(value: unknown): string | null {
 function ordinaryApprovalValue(value: string): boolean {
   const normalized = value.trim().toLowerCase();
   if (/session|always|permanent|forever|persistent/.test(normalized)) return false;
-  return normalized === "once" || /^(?:accept|approve|allow)(?:ed|[-_]?once)?$/.test(normalized);
+  return normalized === "once" || /^(?:accept(?:ed)?|approved?|allow(?:ed)?|(?:accept|approve|allow)[-_]?once)$/.test(normalized);
 }
 
 /** Only schema-backed app-access approvals; any other MCP form (credentials, free text, URLs) stays
@@ -81,6 +79,5 @@ export function mcpAppApprovalForm(params: unknown): McpApprovalForm | null {
     content[key] = chosen;
   }
 
-  const tool = boundedLabel(appName) ?? boundedLabel(request.serverName) ?? "app_access";
-  return { tool, summary: message, allowResult: { action: "accept", content } };
+  return { tool: appName, summary: message, allowResult: { action: "accept", content } };
 }

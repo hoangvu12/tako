@@ -42,7 +42,7 @@ export const BOT_FIELD_ANSWERS = answers(
   [action("bot.set-section"), fields("section")],
   [action("bot.set-sidebar-hidden"), fields("sidebarHidden")],
   [action("bot.set-soul"), fields("soul")],
-  [action("bot.set-voice"), fields("speakReplies voice voiceLanguage voiceNotes voiceSpeed")],
+  [action("bot.set-voice"), fields("speakReplies voice voices voiceLanguage voiceNotes voiceSpeed")],
   [action("bot.set-tool-scope"), fields("toolScope")],
   [action("bot.set-x-research"), fields("xResearch")],
   [action("bot.pin-message"), fields("pinnedMessageId")],
@@ -56,6 +56,6 @@ export const BOT_FIELD_ANSWERS = answers(
   [no("the server writes it down as it works"), fields("activity approvalGrant autoApprove busy createdAt defaultBot id lastProfileRequestId lastTeamSetupReceipt mainThreadId modelChosen movedTo resumeCursors rewound soulDrift soulHash threadId waitingForTeammates welcomed")],
   [no("the list the thread Actions change"), fields("tasks")],
   [no("the list the folder Actions change"), fields("projects")],
-  [no("comes with an installed team or bot package"), fields("installedPackage packageBase playbooks")],
+  [no("comes with an installed team or bot package"), fields("installedPackage playbooks")],
   [no("the older body shape, which no page sets anymore"), fields("mascotBody")],
 );

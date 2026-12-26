@@ -1,7 +1,4 @@
-// A conversation message as the Tako MCP server shows it to an agent: its text plus the state of any card on it.
-export function isRecord(value: unknown): value is Record<string, any> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "../packages/shared/json.ts";
 
 export function projectMessage(message: Record<string, any>) {
   const card = isRecord(message.card)

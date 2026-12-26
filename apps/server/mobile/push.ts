@@ -14,17 +14,12 @@ export interface PushMessage {
   botName: string;
   threadId: string;
   environmentId?: string;
-  /** an approval's or question's ask, so the notification's buttons answer that one */
   requestId?: string;
-  /** the preview line sealed to the phone's push key (PUSH_PREVIEW_SEAL) */
   sealed?: string;
-  /** the app icon's count: unread notifications */
   badge?: number;
-  /** a read: every notification of the conversation it takes away, `id` the newest */
   ids?: string[];
 }
 
-/** One Live Activity push: an update, the end, or (push-to-start) the start of one. Never carries `line`. */
 export interface ActivityPush {
   event: "update" | "end" | "start";
   state: Omit<TurnActivityState, "line">;
@@ -32,9 +27,7 @@ export interface ActivityPush {
   timestamp: number;
   /** end only: when the lock screen lets it go, epoch seconds */
   dismissAt?: number;
-  /** start only */
   attributes?: TurnActivityAttributes;
-  /** 10 for what the person must see now (an ask, the end), 5 for a step */
   priority: 5 | 10;
 }
 
@@ -42,7 +35,6 @@ export interface PushTarget {
   service: PushService;
   token: string;
   environment?: "sandbox" | "production";
-  /** FCM: the app draws the notification itself, so the push is data-only and wakes it while it is closed */
   draws?: boolean;
 }
 
@@ -59,7 +51,6 @@ export interface PushSender {
   sendActivity?(target: PushTarget, push: ActivityPush): Promise<PushOutcome>;
 }
 
-/** The APNs body of a Live Activity push. */
 export function activityApnsBody(push: ActivityPush): object {
   return {
     aps: {
@@ -73,7 +64,6 @@ export function activityApnsBody(push: ActivityPush): object {
   };
 }
 
-/** One APNs or FCM request; a dead connection is dropped and the push tried once more on a new one. */
 export const SERVICE_TIMEOUT_MS = 6_000;
 
 function jwt(header: object, claims: object, key: KeyObject): string {
@@ -95,21 +85,22 @@ function messageData(message: PushMessage): Record<string, string> {
 const iconCount = (badge: number | undefined) => badge !== undefined && Number.isSafeInteger(badge) && badge >= 0 ? Math.min(badge, 9999) : undefined;
 const badgeOf = (message: PushMessage) => iconCount(message.badge);
 
+export const TEST_KIND = "test";
+const clearLine = (message: PushMessage) => message.kind === TEST_KIND ? message.title : "New message";
+
 /** Each push stacks under its conversation (`thread-id`); the app's extension opens the sealed preview (`mutable-content`). */
 export function apnsAlertBody(message: PushMessage): object {
   const category = pushCategory(message);
   const badge = badgeOf(message);
   return {
     aps: {
-      alert: { title: message.botName, body: "New message" }, sound: "default", "thread-id": message.threadId, "mutable-content": 1,
+      alert: { title: message.botName, body: clearLine(message) }, sound: "default", "thread-id": message.threadId, "mutable-content": 1,
       ...(badge !== undefined ? { badge } : {}), ...(category ? { category } : {}),
     },
     tako: messageData(message),
   };
 }
 
-/** This conversation was read, up to `id`: a data-only push to an Android app that draws its own notifications, and a
- * background push to an iPhone, whose app takes the conversation's notifications away. */
 export const READ_KIND = "read";
 
 /** Apple wakes the app for it in the background (content-available), shows nothing, and may hold or drop it: an iPhone
@@ -126,8 +117,6 @@ export function apnsCollapseId(id: string): string {
 
 export const badgeApnsBody = (badge: number): object => ({ aps: { badge } });
 
-/** The FCM message. An app that draws its own gets data only, which Android hands it even while it is closed; an older
- * app gets the system-drawn notification. */
 export function fcmMessage(target: PushTarget, message: PushMessage): object {
   if (target.draws) {
     const badge = badgeOf(message);
@@ -139,7 +128,7 @@ export function fcmMessage(target: PushTarget, message: PushMessage): object {
     };
   }
   return {
-    token: target.token, notification: { title: message.botName, body: "New message" }, data: messageData(message),
+    token: target.token, notification: { title: message.botName, body: clearLine(message) }, data: messageData(message),
     android: { priority: "high", notification: { channel_id: "messages", tag: message.threadId } },
   };
 }
@@ -150,7 +139,6 @@ export function createPushSender(env: NodeJS.ProcessEnv = process.env, deps: {
   now?: () => number;
   readFile?: (path: string) => string | Buffer;
   log?: (message: string) => void;
-  /** SERVICE_TIMEOUT_MS */
   serviceTimeoutMs?: number;
 } = {}): PushSender {
   const serviceTimeoutMs = deps.serviceTimeoutMs ?? SERVICE_TIMEOUT_MS;

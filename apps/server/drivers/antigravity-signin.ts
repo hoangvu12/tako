@@ -8,17 +8,18 @@ import { writeFileAtomic } from "../atomic.ts";
 
 export const ANTIGRAVITY_SIGNIN_KEEP_SUFFIX = ".keep";
 const MAX_TOKEN_BYTES = 1024 * 1024;
+/** Another program has the file open (Windows says any of the three), or this process has no file handle left. */
+const PASSING_READ_ERRORS = new Set(["EBUSY", "EMFILE", "ENFILE", ...(process.platform === "win32" ? ["EPERM", "EACCES"] : [])]);
 
 export interface AntigravityTokenPaths {
   tokenPath: string;
   legacyTokenPath?: string;
 }
 
-export type TokenState = "durable" | "short-lived" | "missing" | "corrupt";
+export type TokenState = "durable" | "short-lived" | "missing" | "corrupt" | "busy";
 
 const gates = new Map<string, Promise<unknown>>();
 
-/** Runs `task` after every earlier task for the same key finished, so two callers never renew or restore one sign-in at once. */
 export function withAntigravitySignInGate<T>(key: string, task: () => Promise<T>): Promise<T> {
   const previous = gates.get(key) ?? Promise.resolve();
   const run = previous.then(task, task);
@@ -55,8 +56,9 @@ async function readToken(path: string): Promise<{ state: TokenState; raw: string
     if (!info.isFile() || info.size <= 0 || info.size > MAX_TOKEN_BYTES) return { state: info.isFile() && info.size > 0 ? "corrupt" : "missing", raw: "" };
     const raw = await readFile(path, "utf8");
     return { state: classifyTokenFile(raw), raw };
-  } catch {
-    return { state: "missing", raw: "" };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    return { state: PASSING_READ_ERRORS.has(code) ? "busy" : code === "ENOENT" ? "missing" : "corrupt", raw: "" };
   }
 }
 
@@ -68,8 +70,6 @@ export async function antigravityTokenState(tokenPath: string): Promise<TokenSta
 
 export type SignInCheck = "kept" | "restored" | "none";
 
-/** The live file is the truth while it holds a refresh token: the copy follows it. When it does not, the copy comes
- * back. A live file with a different refresh token (a new sign-in, a renewal) always wins over the copy. */
 export function ensureAntigravitySignIn(paths: AntigravityTokenPaths): Promise<SignInCheck> {
   return withAntigravitySignInGate(paths.tokenPath, async () => {
     const live = await readToken(paths.tokenPath);
@@ -78,6 +78,7 @@ export function ensureAntigravitySignIn(paths: AntigravityTokenPaths): Promise<S
       if ((await readToken(keepPath)).raw !== live.raw) writeFileAtomic(keepPath, live.raw, { mode: 0o600 });
       return "kept";
     }
+    if (live.state === "busy") return "kept";
     const kept = await readToken(keepPath);
     if (kept.state !== "durable") return "none";
     writeFileAtomic(paths.tokenPath, kept.raw, { mode: 0o600 });
@@ -119,7 +120,6 @@ export async function forgetAntigravitySignIn(paths: AntigravityTokenPaths): Pro
   });
 }
 
-/** A sign-in the person just made replaces whatever the copy held, even if the new file carries no refresh token. */
 export async function acceptNewAntigravitySignIn(paths: AntigravityTokenPaths): Promise<void> {
   await withAntigravitySignInGate(paths.tokenPath, () =>
     rm(antigravityKeepPath(paths.tokenPath), { force: true, maxRetries: 4, retryDelay: 250 }));

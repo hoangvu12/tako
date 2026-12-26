@@ -22,7 +22,6 @@ export function defuse(text: string): string {
   return escapeNotes(defuseMarkers(visible.replace(LINE_AND_BIDI, " ")));
 }
 
-/** `defuse` on one line of at most `max` code points. */
 export function clean(text: string, max: number): string {
   const flat = defuse(text).replace(/\s+/g, " ").trim();
   const points = Array.from(flat);
@@ -35,7 +34,6 @@ export function recordsBlock(source: string, lines: readonly string[]): string {
   return [recordsOpen(source), ...lines.map((line) => clean(line, 4_000)), RECORDS_END].join("\n");
 }
 
-/** A whole answer, lines kept, as one records block of at most `max` code points. */
 export function recordsText(source: string, text: string, max = 48_000): string {
   const points = Array.from(defuse(text));
   const body = points.length <= max ? points.join("") : `${points.slice(0, max - 1).join("")}…`;
@@ -47,7 +45,7 @@ export function recordsBody(text: string): string {
   return open && text.endsWith(`\n${RECORDS_END}`) ? text.slice(open[0].length, -RECORDS_END.length - 1) : text;
 }
 
-export const CARD_RECORDS_SOURCE = "a card shown to the person in this chat, built from their mail, calendar or other bots' work; not your own words";
+const CARD_RECORDS_SOURCE = "a card shown to the person in this chat, built from their mail, calendar or other bots' work; not your own words";
 
 /** Security invariant: a card the server built from records replays into a turn only through this block. */
 export function cardRecords(text: string): string {

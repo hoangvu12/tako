@@ -1,7 +1,7 @@
 import { vpsStartsForTurn } from "./vps-computer.ts";
 
 export function vpsTurnStartPlan(input: {
-  wants: "cloud" | "vm" | "local" | "off" | undefined;
+  wants: "cloud" | "local" | "off" | undefined;
   autoStart: boolean;
   autoStartVps?: boolean;
   automationSource?: string;

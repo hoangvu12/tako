@@ -2,19 +2,20 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 
 import { killCliTree } from "../procs.ts";
-import { armIdleClose, sessionIdlePolicy, stopIdleClose } from "./session-idle.ts";
+import { armIdleClose, sessionIdleMs, stopIdleClose } from "./session-idle.ts";
 
 /** How long a native thread stays loaded in a warm app-server after its last turn, and an idle app-server stays up. */
 export const CODEX_IDLE_MS = 5 * 60_000;
 const UNSUBSCRIBE_TIMEOUT_MS = 5_000;
+/** A SIGTERM keeps codex-cli 0.180.0 up for 2 s when it has local MCP servers, and the next message waits for that. */
+const REPLACED_GRACE_MS = 250;
 
 /** TAKO_CODEX_SESSION_IDLE_MS (or TAKO_SESSION_IDLE_MS) when set, else five minutes or the box's shorter default. */
 export function codexIdleMs(env: Record<string, string | undefined> = process.env): number {
-  const policy = sessionIdlePolicy("CODEX", env);
-  return env.TAKO_CODEX_SESSION_IDLE_MS || env.TAKO_SESSION_IDLE_MS ? policy.idleMs : Math.min(CODEX_IDLE_MS, policy.idleMs);
+  const idleMs = sessionIdleMs("CODEX", env);
+  return env.TAKO_CODEX_SESSION_IDLE_MS || env.TAKO_SESSION_IDLE_MS ? idleMs : Math.min(CODEX_IDLE_MS, idleMs);
 }
 
-/** TAKO_CODEX_WARM=0 starts one app-server per turn, as before warm reuse. */
 export function codexWarmEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env.TAKO_CODEX_WARM !== "0";
 }
@@ -40,7 +41,6 @@ export interface LoadedThread {
   lastUsed: number;
 }
 
-/** What the turn holding the process hears from it. */
 export interface AppServerSink {
   message(message: any): void;
   stderr(chunk: string): void;
@@ -56,7 +56,6 @@ export type CompactionSeen = (server: CodexAppServer, nativeThreadId: string, ph
 export class CodexAppServer {
   readonly threads = new Map<string, LoadedThread>();
   readonly sideForks = new Set<string>();
-  /** The initialize reply, once the process answered it. */
   initialized: unknown = undefined;
   leased = false;
   /** Closes when released: it may hold a thread another process now runs. */
@@ -111,7 +110,6 @@ export class CodexAppServer {
     if (this.sink === sink) this.sink = null;
   }
 
-  /** A request of the pool's own while no turn holds the process. */
   request(method: string, params: unknown, timeoutMs: number): Promise<any> {
     return new Promise((resolve, reject) => {
       const id = this.id();
@@ -245,11 +243,14 @@ export class CodexAppServerPool {
     });
   }
 
-  /** Stops the process and drops it. */
-  close(server: CodexAppServer): Promise<boolean> {
+  close(server: CodexAppServer, graceMs?: number): Promise<boolean> {
     this.forget(server);
     if (!server.alive()) return Promise.resolve(true);
-    return killCliTree(server.child);
+    return killCliTree(server.child, graceMs);
+  }
+
+  closeForWaitingMessage(server: CodexAppServer): Promise<boolean> {
+    return this.close(server, REPLACED_GRACE_MS);
   }
 
   /** Every idle process; a leased one closes when its turn releases it. */
@@ -257,14 +258,6 @@ export class CodexAppServerPool {
     const idle = [...this.servers].filter((server) => !server.leased);
     for (const server of this.servers) if (server.leased) server.retiring = true;
     return (await Promise.all(idle.map((server) => this.close(server)))).every(Boolean);
-  }
-
-  size(): number {
-    return this.servers.size;
-  }
-
-  idleCount(): number {
-    return [...this.servers].filter((server) => !server.leased).length;
   }
 
   /** Settles once no other process of this pool still holds `nativeThreadId` (Codex lets one process at a time write a
@@ -280,7 +273,7 @@ export class CodexAppServerPool {
     for (const server of this.servers) {
       if (server === keep || !server.threads.has(nativeThreadId)) continue;
       server.threads.delete(nativeThreadId);
-      if (!server.leased) { letting.push(this.close(server)); continue; }
+      if (!server.leased) { letting.push(this.closeForWaitingMessage(server)); continue; }
       server.retiring = true;
       letting.push(server.request("thread/unsubscribe", { threadId: nativeThreadId }, UNSUBSCRIBE_TIMEOUT_MS).catch(() => this.close(server)));
     }

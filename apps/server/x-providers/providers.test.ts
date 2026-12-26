@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { ResearchClient } from "../research.ts";
 import { XResearchError } from "../x-research.ts";
 import { createOembedProvider, readEmbed } from "./oembed.ts";
-import { createSyndicationProvider, syndicationToken } from "./syndication.ts";
+import { createSyndicationProvider } from "./syndication.ts";
 import { XSkip, type XCall } from "./types.ts";
 import { createWebSearchProvider, statusLinks, webQuery } from "./websearch.ts";
 import { createXPageProvider, embeddedAnswers } from "./xpage.ts";
@@ -16,7 +16,6 @@ const POST_ID = "2123899406550528422";
 const call: XCall = { botId: "bot-1", credential: null };
 const credential = { token: "t", api: "https://treg.example.test" };
 
-/** Answers by URL prefix; anything else is a 404. */
 function fakeFetch(routes: Array<[string, number, string]>) {
   return vi.fn(async (input: string | URL | Request) => {
     const url = String(input);
@@ -26,18 +25,13 @@ function fakeFetch(routes: Array<[string, number, string]>) {
 }
 
 describe("syndication", () => {
-  it("derives the embed token the way X's embed script does", () => {
-    expect(syndicationToken("20")).toBe(((20 / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, ""));
-    expect(syndicationToken(POST_ID)).toMatch(/^[a-z0-9]+$/);
-  });
-
   it("reads a post with its counts, author and quoted post", async () => {
     const fetcher = fakeFetch([["https://cdn.syndication.twimg.com/tweet-result", 200, fixture("syndication-openai.json")]]);
     const { post } = await createSyndicationProvider({ fetcher }).post!({ id: POST_ID, replies: false }, call);
     expect(post).toMatchObject({ id: POST_ID, author: "@OpenAI", authorName: "OpenAI", url: `https://x.com/OpenAI/status/${POST_ID}`, createdAt: "2026-11-20T22:00:53.000Z", likes: 1425, replies: 97 });
     expect(post.text).toContain("neurodegenerative");
     expect(post.quoted?.url).toBe("https://x.com/OpenAI/status/2112899854569762936");
-    expect(String(fetcher.mock.calls[0]![0])).toContain(`token=${syndicationToken(POST_ID)}`);
+    expect(String(fetcher.mock.calls[0]![0])).toContain("token=55cfd3i23v");
   });
 
   it("says not found for a missing post or a tombstone, and fails on an outage", async () => {
@@ -109,6 +103,11 @@ describe("x.com signed-out pages", () => {
     expect(nothingNew).toMatchObject({ more: false, posts: [] });
   });
 
+  it("fails, never answers a watch with nothing new, when the page's posts come in a shape it cannot read", async () => {
+    const changed = pages("OpenAI", 200, fixture("xpage-profile-openai.html").replaceAll("tweet_results", "post_results"));
+    await expect(changed.userPosts!({ handle: "OpenAI", limit: 20, includeReplies: false, sinceId: "2123899406550528422" }, call)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
   it("leaves replies-included timelines to routes that read them", async () => {
     await expect(pages("OpenAI", 200, fixture("xpage-profile-openai.html")).userPosts!({ handle: "OpenAI", limit: 5, includeReplies: true }, call)).rejects.toBeInstanceOf(XSkip);
   });
@@ -163,6 +162,16 @@ describe("web search fallback", () => {
 
   it("is never used for a watch", async () => {
     await expect(createWebSearchProvider({ fetcher: fakeFetch([]) }).search!({ query: "x", sort: "latest", limit: 5, sinceId: "5" }, call)).rejects.toBeInstanceOf(XSkip);
+  });
+
+  it("fails rather than answering empty when X refuses every post it found", async () => {
+    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], ["https://cdn.syndication.twimg.com", 503, "busy"]]);
+    await expect(createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call)).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("fails too when the posts X did not refuse are deleted", async () => {
+    const fetcher = fakeFetch([["https://search.brave.com", 200, fixture("brave-from-openai.html")], [`https://cdn.syndication.twimg.com/tweet-result?id=${POST_ID}`, 503, "busy"]]);
+    await expect(createWebSearchProvider({ fetcher }).search!({ query: "from:OpenAI science", sort: "top", limit: 10 }, call)).rejects.toMatchObject({ code: "unavailable" });
   });
 
   it("fails rather than answering empty when the index can't be reached", async () => {

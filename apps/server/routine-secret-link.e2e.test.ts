@@ -1,6 +1,3 @@
-// A person corrects a routine with a link that carries a key. The routine's instructions show on its card and in every
-// run's prompt, so the bot's update that copies the key is refused, the key goes to the Vault from the person's own
-// message, and the instructions end up naming only its label.
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

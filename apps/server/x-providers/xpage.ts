@@ -2,14 +2,13 @@
 // of its own (no replies, no reposts), and a post's page carries the post and its first few replies. The page embeds
 // the GraphQL answers it was rendered from as JSON text (`kind:"Result.Ok",value:"…"`, measured 2026-11-21); search
 // is not served signed out.
-import { X_MESSAGES, XResearchError, at, postList, withReplies, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
-import { timelinePosts, toProfile } from "./graphql.ts";
-import { httpGet, unavailable, type HttpOptions } from "./http.ts";
+import { X_MESSAGES, XResearchError, at, postList, unavailable, withReplies, type XPostList, type XPostWithReplies, type XProfile } from "../x-research.ts";
+import { postsOrChangedShape, timelinePosts, toProfile } from "./graphql.ts";
+import { httpGet, type HttpOptions } from "./http.ts";
 import { XSkip, type PostInput, type UserPostsInput, type XProvider } from "./types.ts";
 
 const EMBEDDED = /kind:"Result\.Ok",value:"((?:[^"\\]|\\.)*)"/g;
 
-/** The GraphQL answers a page was rendered from, in page order. */
 export function embeddedAnswers(html: string): unknown[] {
   const answers: unknown[] = [];
   for (const match of html.matchAll(EMBEDDED)) {
@@ -56,7 +55,7 @@ export function createXPageProvider(options: HttpOptions = {}): XProvider {
         if (status === 404) throw new XResearchError("not_found", X_MESSAGES.accountNotFound(input.handle));
         throw unavailable();
       }
-      const posts = timelinePosts(timeline, input.handle).sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
+      const posts = postsOrChangedShape(timeline, input.handle).sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1));
       // The page shows only the latest few, so a watch is answered only when they reach back to the post it last saw;
       // otherwise there may be posts between, and the next route must read them.
       if (input.sinceId !== undefined && !posts.some((post) => BigInt(post.id) <= BigInt(input.sinceId!))) {
@@ -76,7 +75,7 @@ export function createXPageProvider(options: HttpOptions = {}): XProvider {
       if (!input.replies) return { post };
       const thread = answers.map((answer) => at(answer, "data", "threaded_conversation_with_injections_v2")).find((one) => one !== undefined);
       const replies = timelinePosts(thread).filter((one) => one.id !== input.id && BigInt(one.id) > BigInt(input.id));
-      return withReplies(post, replies, true);
+      return withReplies(post, replies);
     },
   };
 }

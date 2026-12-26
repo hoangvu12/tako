@@ -213,7 +213,7 @@ machine). Changing keys needs a session with full access.
 
 ## The team file
 
-A team file says what the workspace should have: teams and their briefs, bots
+A team file says what the workspace should have: teams, bots
 with their standing instructions, models, approval levels and computers,
 skills, and the engines they run on. Write it in YAML or JSON.
 
@@ -227,8 +227,8 @@ tako team export --team "Launch Room" --out exported.yaml
 Apply prints its plan, then makes the changes:
 
 ```text
-team "Launch Room": create · brief set (5 lines)
-bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5-5 · Full access · computer local)
+team "Launch Room": create
+bot "Room Lead": create (Chief of Launch Room · claude/claude-sonnet-5-5 · Full access · computer off)
 bot "Priya": update title "Buyer" → "Skeptical procurement manager"; soul 3 lines changed
 bot "Old visitor": not in file (kept; --prune deletes it)
 Plan: 6 to create, 1 to change, 0 unchanged, 0 to delete.
@@ -249,8 +249,7 @@ waiting up to `--wait-idle` (2 minutes) and then reporting it.
 
 Every change goes through the same requests the app makes, with the same
 checks. Apply adds no confirmations of its own: where the server needs one
-(Auto on this computer, a Chief's access to other teams), the file saying so
-is the confirmation.
+(a Chief's access to other teams), the file saying so is the confirmation.
 
 ### Fields
 
@@ -264,7 +263,6 @@ engines:                                    # optional; needs full access
 defaults: BOT FIELDS                        # every bot gets these unless it sets its own
 teams:
   - name: Launch Room                       # 1-60 characters
-    brief: TEXT | { file: PATH }            # the team's shared instructions
     prune: false                            # --prune may delete its bots the file leaves out
 bots:                                       # at least one
   - name: Room Lead                         # 1-100 characters, unique
@@ -278,7 +276,7 @@ bots:                                       # at least one
     model: claude/claude-sonnet-5-5         # INSTANCE/MODEL; tako models lists them
     effort: none | low | medium | high | xhigh | max
     approval: ask | edits | auto | full     # a new bot starts at full; Custom is set in the desktop app
-    computer: auto | off | browser | local | vm | cloud
+    computer: auto | off | ID               # auto: all computers; ID: only that device or connected computer
     cwd: /work/room                         # a full path that exists on the server
     browser: true | false | { enabled: true, profile: guest }
     tools: { allow: [SELECTOR], deny: [SELECTOR] }   # docs/tool-selection.md; {} means every tool
@@ -293,12 +291,12 @@ path on the server (`/work/room`, or `C:\work\room` on a Windows server; `~`
 is refused too: it would not mean the same there), a missing file or
 environment variable, a key written into the file, and anything longer than
 the app takes (a name or title on more than one line or over 100 or 200
-characters, a soul or team brief over 24,000 bytes, a skill over 256 KiB). It warns about a bot with no `computer`: on
-`auto` it may ask which computer to use, and nobody is there to answer a
-headless run. An engine's key, and a base URL kept as a secret, are read only
+characters, a soul over 24,000 bytes, a skill over 256 KiB). It warns about a bot with no `computer`: on
+`auto` Tako may ask before it uses one of your devices, and nobody is there
+to answer a headless run. An engine's key, and a base URL kept as a secret, are read only
 when they have to be written: when the engine has no key yet, or with
 `--rotate-secrets` (on an engine that has a key, the plan says its base URL
-could not be compared). Souls, briefs and skills are read with LF line ends,
+could not be compared). Souls and skills are read with LF line ends,
 and paths in the file may use either separator, so the same file applies
 alike from a Windows checkout and from Linux CI.
 
@@ -312,8 +310,8 @@ tool: the bot's selection is cleared.
 
 `team export` writes the workspace in this format, skills as `SKILL.md` files
 beside it and engine keys as `{ env: SET_ME }` placeholders, so applying an
-export to the same workspace prints `No changes.`. A key written into a soul,
-a brief or a skill is taken out (`«redacted N chars»`), as the app's own team
+export to the same workspace prints `No changes.`. A key written into a soul
+or a skill is taken out (`«redacted N chars»`), as the app's own team
 export takes it out, and the export says where; apply leaves a field with that
 mark as it is, so the secret stays only on the server.
 
@@ -337,19 +335,13 @@ defaults:
   team: Launch Room
   model: claude/claude-haiku-5-5
   approval: full                             # nobody is there to answer a permission card
-  computer: browser                          # works only in its own built-in browser
+  computer: auto                             # its built-in browser needs a bot that may use a computer
   browser: { enabled: true, profile: guest } # a fresh temporary profile per bot
   cwd: /work/visitors                        # where screenshots go (create it first)
 
 teams:
   - name: Launch Room
     prune: true
-    brief: |
-      We rehearse a product launch before it happens. Visitors use the site the way a
-      first-time visitor would. Never sign up with real details, pay, post or email anyone.
-      Never ask the person anything: if something blocks you, say exactly what and stop.
-      Save a screenshot at every step as <your-name>-<step>.png in your folder, and end
-      your report with a Markdown list linking each one.
 
 bots:
   - name: Room Lead
@@ -358,7 +350,7 @@ bots:
     description: Hands the site to every visitor, then writes the launch report.
     model: claude/claude-sonnet-5-5
     effort: medium
-    computer: local
+    computer: off
     cwd: /work/room
     browser: false
     soul: { file: souls/room-lead.md }
@@ -370,11 +362,17 @@ bots:
     soul: |
       You are Priya, 41, who buys software for a 200-person company. You distrust vague
       claims and look for pricing, security and who else uses it before anything else.
+      Never sign up with real details, pay, post or email anyone, and never ask the person
+      anything. Save a screenshot at every step as <your-name>-<step>.png in your folder,
+      and end your report with a Markdown list linking each one.
   - name: Marcus
     title: Rushed founder on a phone-sized screen
     soul: |
       You are Marcus, 29, running a two-person startup. You give a site 30 seconds,
       skim headlines, and try the main button first. Use a 390x844 viewport.
+      Never sign up with real details, pay, post or email anyone, and never ask the person
+      anything. Save a screenshot at every step as <your-name>-<step>.png in your folder,
+      and end your report with a Markdown list linking each one.
 ```
 
 Then rehearse, wait for every visitor, and keep the report, transcripts and

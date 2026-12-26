@@ -6,11 +6,11 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 import { BOT_PROFILE_LIMITS, fitsOnOneLine } from "../../../packages/shared/bot-profile.ts";
+import { onlyComputer } from "../../../packages/shared/computers.ts";
 import { parseSkillMd } from "../../../packages/shared/skill-md.ts";
 import { parseToolScope, type ToolScope } from "../../../packages/shared/tool-scope.ts";
 import { usageError } from "./args.ts";
 
-export const TEAM_BRIEF_MAX_BYTES = 24_000;
 export const SKILL_MAX_BYTES = 262_144;
 
 const secret = z.union([
@@ -44,7 +44,7 @@ const botFields = {
   model: z.string().regex(/^[\w.-]+\/\S.*$/, "must be INSTANCE/MODEL, such as claude/claude-sonnet-5-5").optional(),
   effort: z.enum(["none", "low", "medium", "high", "xhigh", "max"]).optional(),
   approval: z.enum(["ask", "edits", "auto", "full"], { error: "must be ask, edits, auto or full (custom is set in the desktop app)" }).optional(),
-  computer: z.enum(["auto", "off", "browser", "local", "vm", "cloud"]).optional(),
+  computer: z.string().refine((value) => value === "auto" || value === "off" || onlyComputer(value) !== null, "must be auto (all computers), off, or the id of one device or computer").optional(),
   cwd: z.string().min(1).optional(),
   browser: z.union([z.boolean(), z.object({ enabled: z.boolean(), profile: z.string().trim().min(1).max(100).optional() }).strict()]).optional(),
   tools: z.object({ allow: z.array(z.string()).optional(), deny: z.array(z.string()).optional() }).strict().optional(),
@@ -57,7 +57,6 @@ const teamFileSchema = z.object({
   defaults: z.object(botFields).strict().optional(),
   teams: z.array(z.object({
     name: z.string().trim().min(1).max(60),
-    brief: textOrFile.optional(),
     prune: z.boolean().optional(),
   }).strict()).optional(),
   bots: z.array(z.object({
@@ -86,14 +85,14 @@ export interface DesiredBot {
   model?: { instanceId: string; model: string };
   effort?: string;
   approval?: "ask" | "edits" | "auto" | "full";
-  computer?: "auto" | "off" | "browser" | "local" | "vm" | "cloud";
+  computer?: string;
   cwd?: string;
   browser?: { enabled: boolean; profile?: string };
   /** null: no selection, so every tool (a file's `tools: {}` or `{ deny: [] }`). */
   tools?: ToolScope | null;
   skills: DesiredSkill[];
 }
-export interface DesiredTeam { name: string; brief?: string; prune: boolean }
+export interface DesiredTeam { name: string; prune: boolean }
 export interface DesiredEngine { kind: string; key: Secret; baseUrl?: string | Secret; everyClaudeBot?: boolean; install?: boolean }
 
 export interface TeamFile {
@@ -176,13 +175,7 @@ export function checkTeamFile(input: TeamFileInput, file: string, dir: string): 
     if (seen.has(key(bot.name))) throw usageError(`bots: "${bot.name}" is listed twice (names are compared without case)`);
     seen.set(key(bot.name), bot.name);
   }
-  const teams: DesiredTeam[] = (input.teams ?? []).map((team) => {
-    const brief = kept(text(dir, team.brief, `team "${team.name}" brief`), `team "${team.name}": its brief`);
-    if (brief !== undefined && Buffer.byteLength(brief.trimEnd(), "utf8") > TEAM_BRIEF_MAX_BYTES) {
-      throw usageError(`team "${team.name}": brief is over ${TEAM_BRIEF_MAX_BYTES} bytes`);
-    }
-    return { name: team.name, ...(brief !== undefined ? { brief } : {}), prune: team.prune === true };
-  });
+  const teams: DesiredTeam[] = (input.teams ?? []).map((team) => ({ name: team.name, prune: team.prune === true }));
   const teamSeen = new Set<string>();
   for (const team of teams) {
     if (teamSeen.has(key(team.name))) throw usageError(`teams: "${team.name}" is listed twice`);
@@ -217,7 +210,7 @@ export function checkTeamFile(input: TeamFileInput, file: string, dir: string): 
       return [{ name: parsed.name, description: parsed.description, text: body, enabled: skill.enabled !== false, file: skill.file }];
     });
     if (new Set(skills.map((skill) => skill.name)).size !== skills.length) throw usageError(`${where}: two skills share a name`);
-    if (bot.computer === undefined) warnings.push(`${where} has no computer set: on auto it may ask which computer to use, and nobody answers a headless run`);
+    if (bot.computer === undefined) warnings.push(`${where} has no computer set: with all computers Tako may ask before it uses one of your devices, and nobody answers a headless run`);
     const slash = bot.model?.indexOf("/") ?? -1;
     const browser = bot.browser === undefined ? undefined : typeof bot.browser === "boolean" ? { enabled: bot.browser } : bot.browser;
     return {

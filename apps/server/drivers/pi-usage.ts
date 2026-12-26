@@ -16,7 +16,6 @@ export class PiRunUsage {
   // pi sends a model call's usage on its assistant message_end, before any tool runs, and again on turn_end.
   private counted = false;
 
-  /** Counts the current model call's usage once, so a stop while a tool runs still books it. */
   add(usage: PiUsage | undefined): void {
     if (!usage || this.counted) return;
     this.counted = true;
@@ -32,7 +31,6 @@ export class PiRunUsage {
     if (cost) this.cost = (this.cost ?? 0) + cost;
   }
 
-  /** turn_end closes a model call; the next call is counted again. */
   endTurn(usage: PiUsage | undefined): void {
     this.add(usage);
     this.counted = false;

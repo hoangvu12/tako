@@ -2,7 +2,7 @@
 // The desktop app's performance baseline, on isolated fixtures only: a temporary HOME and data folder per server, the
 // fake engine, and a headless Chrome with its own profile. Prints one JSON object, so a change can show before/after.
 //   node --experimental-strip-types scripts/bench-desktop.ts [--only bundle,server,start,screens,idle,stream,big,routines,interactions]
-//     [--chrome PATH] [--idle-seconds 30] [--bots 150] [--threads 300] [--messages 2000] [--advanced] [--out FILE] [--keep]
+//     [--chrome PATH] [--idle-seconds 30] [--bots 150] [--threads 300] [--messages 2000] [--out FILE] [--keep]
 //     [--screenshots DIR]
 // bundle: the production build's first-load JavaScript and which libraries it pulls in eagerly.
 // server: fixture server spawn to /api/health, from source and as the packaged bundle with its compile cache; timer
@@ -15,16 +15,18 @@
 //   thread switch and read-marker writes, and a streamed reply there.
 // interactions: frame work, missed intervals and React renders while dragging all three edges, navigating and chatting.
 // routines: routines.json with a full run history: its route, and the bytes one run rewrites.
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, closeSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync, createReadStream } from "node:fs";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { cpus, tmpdir, totalmem } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
+import { becomesHealthy, buildApp, medianHigh, newDataDir, percentile, round, spawnServer, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { runControlTako, verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { FRAMES_START, FRAMES_STOP, launchChrome, switchExpression, TRANSCRIPT_BOX, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
@@ -42,7 +44,6 @@ const { values } = parseArgs({
     bots: { type: "string", default: "150" },
     threads: { type: "string", default: "300" },
     messages: { type: "string", default: "2000" },
-    advanced: { type: "boolean", default: false },
     out: { type: "string" },
     keep: { type: "boolean", default: false },
     screenshots: { type: "string" },
@@ -51,17 +52,11 @@ const { values } = parseArgs({
 const only = new Set((values.only ?? PHASES.join(",")).split(",").map((phase) => phase.trim()).filter(Boolean));
 for (const phase of only) if (!(PHASES as readonly string[]).includes(phase)) throw new Error(`unknown phase ${phase}; phases: ${PHASES.join(", ")}`);
 const IDLE_MS = Number(values["idle-seconds"]) * 1000;
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": values.advanced ? "1" : "0" };
 const log = (line: string) => process.stderr.write(`bench-desktop: ${line}\n`);
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
-const median = (samples: number[]) => { const sorted = [...samples].sort((a, b) => a - b); return sorted.length ? sorted[Math.floor(sorted.length / 2)]! : NaN; };
-const percentile = (samples: number[], p: number) => { const sorted = [...samples].sort((a, b) => a - b); return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))] ?? NaN; };
 const kb = (bytes: number) => round(bytes / 1024);
 const work = mkdtempSync(join(tmpdir(), "tako-bench-work-"));
 const cleanups: Array<() => Promise<void>> = [];
 
-// A long markdown answer the fake engine streams in small chunks, after a run of tool calls.
 const LONG_REPLY = Array.from({ length: 14 }, (_, i) => [
   `## Part ${i + 1}`,
   `This section walks through **step ${i + 1}** of the plan with enough words to wrap a few lines in the chat, a [link](https://example.com/${i}) and \`inline code\`.`,
@@ -76,9 +71,9 @@ const STREAM_ENV = {
   FAKE_CLAUDE_TOOL_CALLS: JSON.stringify(TOOL_CALLS),
 };
 
-interface Tally { cpu: { user: number; system: number }; memory: { rss: number; heapUsed: number }; fired: Record<string, number>; intervals: Record<string, number>; writes: Record<string, { bytes: number; calls: number }>; fsyncs: number; renames: number; spawns: number; spawned?: Record<string, number> }
+interface Tally { cpu: { user: number; system: number }; memory: { rss: number; heapUsed: number }; fired: Record<string, number>; writes: Record<string, { bytes: number; calls: number }>; fsyncs: number; renames: number; spawns: number; spawned?: Record<string, number> }
 interface Fixture {
-  url: string; dataDir: string; pid: number; readyMs: number; logPath: string;
+  url: string; dataDir: string; readyMs: number;
   api(method: string, path: string, body?: unknown): Promise<{ status: number; ms: number; bytes: number; body: any }>;
   tally(): Promise<Tally>;
   close(keepData?: boolean): Promise<void>;
@@ -88,17 +83,6 @@ function platformEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...extra };
   for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) if (process.env[key]) env[key] = process.env[key];
   return env;
-}
-
-function newDataDir(): string {
-  const dir = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "tako-bench-"));
-  mkdirSync(join(dir, "tmp"), { recursive: true });
-  writeFileSync(join(dir, "config.json"), JSON.stringify({
-    features: { smartSetupChoices: false },
-    language: "en",
-    instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli: join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts") } } },
-  }, null, 2));
-  return dir;
 }
 
 /** One fake-engine server on its own data folder, with the tally hook. `bundle` runs the packaged server entry instead of source. */
@@ -113,23 +97,16 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
   const hook = ["--import", pathToFileURL(join(ROOT, "scripts", "testing", "bench-server-tally.mjs")).href];
   const args = options.bundle ? [...hook, options.bundle.entry] : [...hook, ...verificationServerArgs(env)];
   const logPath = join(work, `server-${port}.log`);
-  const logFd = openSync(logPath, "a", 0o600);
   const started = performance.now();
-  const child: ChildProcess = spawn(process.execPath, args, { cwd: ROOT, env, stdio: ["ignore", logFd, logFd] });
-  closeSync(logFd);
+  const child = spawnServer(args, env, logPath);
   const url = `http://127.0.0.1:${port}`;
-  let readyMs = NaN;
-  for (const deadline = Date.now() + 60_000; Date.now() < deadline;) {
-    if (child.exitCode !== null) break;
-    try {
-      const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) });
-      if (response.ok && (await response.json() as { app?: string }).app === "tako") { readyMs = performance.now() - started; break; }
-    } catch { /* not listening yet */ }
-    await sleep(25);
-  }
+  const takoAnswers = () => fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) })
+    .then(async (response) => response.ok && (await response.json() as { app?: string }).app === "tako").catch(() => false);
+  const ready = await becomesHealthy(child, takoAnswers, { pollMs: 25 });
+  const readyMs = performance.now() - started;
   let closed = false;
   const fixture: Fixture = {
-    url, dataDir, pid: child.pid!, readyMs, logPath,
+    url, dataDir, readyMs,
     async api(method, path, body) {
       const at = performance.now();
       const response = await fetch(`${url}${path}`, { method, headers: { origin: url, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -158,7 +135,7 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
     },
   };
   cleanups.push(() => fixture.close());
-  if (!Number.isFinite(readyMs)) throw new Error(`fixture server did not become ready; see ${logPath}`);
+  if (!ready) throw new Error(`fixture server did not become ready; see ${logPath}`);
   return fixture;
 }
 
@@ -216,15 +193,11 @@ interface ChunkInfo { fileName: string; isEntry: boolean; isDynamicEntry: boolea
 const HEAVY: Record<string, RegExp> = {
   vega: /node_modules\/(vega|vega-[\w-]+)\//,
   codemirror: /node_modules\/(@codemirror\/|codemirror\/|@lezer\/)/,
-  three: /node_modules\/three\//,
   mermaid: /node_modules\/(mermaid|@mermaid-js|cytoscape|dagre|d3-|d3\/|khroma|elkjs)/,
   katex: /node_modules\/(katex|rehype-katex|remark-math)\//,
   shiki: /node_modules\/(shiki|@shikijs)\//,
-  "highlight.js/prism": /node_modules\/(highlight\.js|lowlight|prismjs|refractor)\//,
   markdown: /node_modules\/(react-markdown|remark-|rehype-|micromark|mdast-|hast-|unified|unist-)/,
   novnc: /node_modules\/@novnc\//,
-  duckdb: /node_modules\/@duckdb\//,
-  analytics: /node_modules\/(posthog-js|@posthog)\//,
   locales: /\/src\/locales\//,
   mascot: /\/src\/(lib\/mascot|components\/(Avatar|mascot)|pixel\/)/i,
 };
@@ -241,14 +214,11 @@ const packageOf = (id: string) => {
 };
 
 async function buildUi(outDir: string, profiling: boolean) {
-  const { build } = await import("vite");
   const chunks: ChunkInfo[] = [];
   const assets: Array<{ fileName: string; bytes: number }> = [];
   const started = performance.now();
-  await build({
-    configFile: join(ROOT, "apps", "web", "vite.config.ts"), logLevel: "warn", mode: "production",
-    build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000, ...(profiling ? { rolldownOptions: { output: { keepNames: true } } } : {}) },
-    ...(profiling ? { resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] } } : {}),
+  await buildApp(join(ROOT, "apps", "web", "vite.config.ts"), outDir, {
+    ...(profiling ? { build: { rolldownOptions: { output: { keepNames: true } } }, resolve: { alias: [{ find: /^react-dom\/client$/, replacement: "react-dom/profiling" }] } } : {}),
     plugins: [{
       name: "bench-stats",
       generateBundle(_options: unknown, bundle: Record<string, any>) {
@@ -274,7 +244,6 @@ async function buildUi(outDir: string, profiling: boolean) {
   const initial = new Set<string>();
   const visit = (name: string) => { if (initial.has(name)) return; initial.add(name); for (const next of byName.get(name)?.imports ?? []) visit(next); };
   visit(entry.fileName);
-  // main.tsx starts the App chunk's fetch at once, so an app launch loads it too; only /pair and /home stop at the entry.
   const entryOnly = [...initial].map((name) => byName.get(name)!);
   const appChunk = chunks.find((chunk) => Object.keys(chunk.modules).some((id) => id.endsWith("/src/App.tsx")));
   if (appChunk) visit(appChunk.fileName);
@@ -374,7 +343,7 @@ const cpuDelta = (before: Record<string, number>, after: Record<string, number>)
   Object.fromEntries(Object.keys(after).map((type) => [type, Math.round((after[type]! - (before[type] ?? 0)) * 1000)]));
 
 const COMPONENT_GROUPS: Record<string, RegExp> = {
-  sidebar: /^(Sidebar|BotThreadList|BotListItem|GroupListItem|PinnedCircle|ThreadRow|PlacesRail)/,
+  sidebar: /^(Sidebar|BotListItem|PinnedCircle|ThreadRow)/,
   composer: /Composer|MentionTextarea/,
   transcript: /^(ChatView|ChatRows?|MessagesList|Bubble|MessageActions|ReactionChips|AttachmentGallery|ActivityChip|TurnPresence|CallRecordRow)/,
   markdown: /Markdown/,
@@ -399,7 +368,6 @@ const RUNNING_ANIMATIONS = `(() => {
   return named;
 })()`;
 
-/** Nothing happens for IDLE_MS: what the page, Chrome and the server still do. */
 async function idleWindow(chrome: Chrome, pages: Record<string, Page>, fixture: Fixture) {
   for (const page of Object.values(pages)) await page.evaluate("window.__bench.reset()");
   const metrics0 = Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([name, page]) => [name, await page.metrics()])));
@@ -447,7 +415,6 @@ async function waitTurn(fixture: Fixture, botId: string) {
   return await runControlTako(["wait", "--bot", botId, "--timeout", "180", "--for", "turn", "--url", fixture.url]) as { status?: string; messages?: Array<{ id?: string; kind?: string; role?: string }> };
 }
 
-/** One streamed reply with tool calls into `botId`'s open chat, measured in the page, Chrome and the server. */
 async function streamTurn(chrome: Chrome, page: Page, fixture: Fixture, botId: string) {
   await page.evaluate("window.__bench.reset()");
   const metrics0 = await page.metrics();
@@ -502,7 +469,7 @@ async function main() {
   let commit = "unknown";
   try { commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim(); } catch { /* not a checkout */ }
   const chromePath = values.chrome ?? installedChrome() ?? "";
-  result.meta = { commit, date: new Date().toISOString(), node: process.version, platform: `${process.platform}-${process.arch}`, cpu: cpus()[0]?.model, cores: cpus().length, memoryGb: round(totalmem() / 2 ** 30), chrome: chromePath, mode: values.advanced ? "advanced" : "simple", idleSeconds: IDLE_MS / 1000 };
+  result.meta = { commit, date: new Date().toISOString(), node: process.version, platform: `${process.platform}-${process.arch}`, cpu: cpus()[0]?.model, cores: cpus().length, memoryGb: round(totalmem() / 2 ** 30), chrome: chromePath, idleSeconds: IDLE_MS / 1000 };
   const needsUi = ["start", "screens", "idle", "stream", "big", "interactions"].some((phase) => only.has(phase));
   const dist = join(work, "dist");
   const profileDist = join(work, "dist-profile");
@@ -591,7 +558,7 @@ async function main() {
     log("small workspace: start, screens, idle, stream");
     const fixture = await startFixture({ staticDir: dist, fake: STREAM_ENV });
     const botId = await newBot(fixture, "Pepper");
-    const page = await chrome.newPage({ storage: STORAGE });
+    const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     if (only.has("start")) {
       const loads = [];
       for (let i = 0; i < 3; i++) loads.push(await pageLoad(page, fixture.url));
@@ -606,10 +573,10 @@ async function main() {
       const firstOpen: Record<string, Record<string, number>> = {};
       for (const [condition, { cpu, latencyMs }] of Object.entries(conditions)) {
         firstOpen[condition] = {};
-        for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog", "TeamMapPage"]) {
+        for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog"]) {
           const file = assets.find((asset) => asset.startsWith(`${name}-`) && asset.endsWith(".js"));
-          if (!file) continue;
-          const open = await chrome.newPage({ storage: STORAGE });
+          if (!file) throw new Error(`the build has no chunk for the screen ${name}`);
+          const open = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
           await pageLoad(open, fixture.url);
           await sleep(2_500);
           if (cpu) await open.send("Emulation.setCPUThrottlingRate", { rate: cpu });
@@ -622,7 +589,7 @@ async function main() {
           await open.close();
         }
       }
-      const pair = await chrome.newPage({ storage: STORAGE });
+      const pair = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
       await pair.send("Page.navigate", { url: `${fixture.url}/pair` });
       await sleep(2_000);
       const signIn = await pair.evaluate<Record<string, unknown>>(`(() => ({
@@ -632,7 +599,7 @@ async function main() {
       result.screens = { firstOpenMs: firstOpen, signInPage: signIn };
     }
     if (only.has("idle")) {
-      const rail = await chrome.newPage({ storage: STORAGE, railBridge: true }, 72, 900);
+      const rail = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE, railBridge: true }, 72, 900);
       await rail.send("Page.navigate", { url: `${fixture.url}/rail` });
       await sleep(5_000);
       const railMetrics = await rail.metrics();
@@ -647,7 +614,7 @@ async function main() {
     await page.close();
     if (only.has("stream")) {
       const preview = await serveDist(profileDist, fixture.url);
-      const profiled = await chrome.newPage({ storage: STORAGE });
+      const profiled = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
       await pageLoad(profiled, preview.url);
       await profiled.evaluate(`document.querySelector('[data-sidebar-bot-row="${botId}"]')?.click()`);
       await sleep(1_500);
@@ -671,7 +638,7 @@ async function main() {
   if (chrome && only.has("interactions")) {
     const { dataDir, seeded } = seedWorkspace();
     const sample = await startFixture({ dataDir, staticDir: profileDist, fake: STREAM_ENV });
-    const browser = await chrome.newPage({ storage: STORAGE });
+    const browser = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     await pageLoad(browser, sample.url);
     result.interactions = await interactions(browser, seeded, async () => {
       const reply = await streamTurn(chrome!, browser, sample, seeded.bigBotId);
@@ -686,11 +653,11 @@ async function main() {
     const booted = await fixture.tally();
     const big: Record<string, unknown> = { seeded: { bots: seeded.bots, threads: seeded.threads, messages: seeded.bigMessages, botsJsonKb: kb(statSync(join(dataDir, "bots.json")).size), messagesDbKb: kb(statSync(join(dataDir, "messages.db")).size) }, serverReadyMs: Math.round(fixture.readyMs) };
     const routes: Record<string, unknown> = {};
-    for (const path of ["/api/bots?messages=200", "/api/bots?messages=0", "/api/config", "/api/instances", "/api/routines", "/api/notifications", "/api/live/call", "/api/auth/session"]) {
+    for (const path of ["/api/bots?messages=200", "/api/bots?messages=0", "/api/config", "/api/instances", "/api/routines", "/api/notifications", "/api/voice/call", "/api/auth/session"]) {
       const samples = [];
       let bytes = 0;
       for (let i = 0; i < 5; i++) { const answer = await fixture.api("GET", path); samples.push(answer.ms); bytes = answer.bytes; }
-      routes[path] = { firstMs: Math.round(samples[0]!), medianMs: round(median(samples.slice(1))), kb: kb(bytes) };
+      routes[path] = { firstMs: Math.round(samples[0]!), medianMs: round(medianHigh(samples.slice(1))), kb: kb(bytes) };
     }
     big.routes = routes;
     const writes: Record<string, unknown> = {};
@@ -709,7 +676,7 @@ async function main() {
       afterStartupRoutes: { rss: round(after.memory.rss / 1048576), heap: round(after.memory.heapUsed / 1048576) } };
 
     log("big workspace: page");
-    const page = await chrome.newPage({ storage: STORAGE });
+    const page = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     const load = await pageLoad(page, fixture.url);
     const lastDrawn = await page.waitFor(`document.querySelector('[data-mid="${seeded.bigLastMessageId}"]')`, 30_000);
     big.load = { ...load, bigConversationShown: lastDrawn, rendererRssMb: Math.max(...await chrome.rendererRssMb()) };
@@ -729,13 +696,16 @@ async function main() {
     const box = await page.evaluate<{ x: number; y: number; rows: number; nodes: number; top: number; height: number } | null>(TRANSCRIPT_BOX);
     if (!box) big.scroll = { error: "no scrolling transcript" };
     else {
-      await page.evaluate(FRAMES_START);
-      for (let i = 0; i < 400; i++) {
-        await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: box.x, y: box.y, deltaX: 0, deltaY: -600 });
-        await sleep(16);
-      }
-      await sleep(1_000);
-      const scroll = await page.evaluate<{ frames: number[]; longTasks: Array<[number, number]>; rows: number; nodes: number; top: number; height: number; firstRow?: string; lastRow?: string }>(FRAMES_STOP);
+      const scrollThrough = async (deltaY: number) => {
+        await page.evaluate(FRAMES_START);
+        for (let i = 0; i < 400; i++) {
+          await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: box.x, y: box.y, deltaX: 0, deltaY });
+          await sleep(16);
+        }
+        await sleep(1_000);
+        return await page.evaluate<{ frames: number[]; longTasks: Array<[number, number]>; rows: number; nodes: number; top: number; height: number; firstRow?: string; lastRow?: string }>(FRAMES_STOP);
+      };
+      const scroll = await scrollThrough(-600);
       const memoryAfter = await page.metrics();
       big.scroll = {
         wheelEvents: 400, frames: scroll.frames.length, frameMsP50: round(percentile(scroll.frames, 50)), frameMsP95: round(percentile(scroll.frames, 95)), frameMsMax: round(Math.max(...scroll.frames)),
@@ -744,13 +714,7 @@ async function main() {
         jsHeapMbBefore: round(memoryBefore.JSHeapUsedSize! / 1048576), jsHeapMbAfter: round(memoryAfter.JSHeapUsedSize! / 1048576),
         rendererRssMbAfter: Math.max(...await chrome.rendererRssMb()),
       };
-      await page.evaluate(FRAMES_START);
-      for (let i = 0; i < 400; i++) {
-        await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: box.x, y: box.y, deltaX: 0, deltaY: 600 });
-        await sleep(16);
-      }
-      await sleep(1_000);
-      const down = await page.evaluate<{ frames: number[]; longTasks: Array<[number, number]>; rows: number; nodes: number; top: number; height: number; firstRow?: string; lastRow?: string }>(FRAMES_STOP);
+      const down = await scrollThrough(600);
       big.scrollBackDown = {
         wheelEvents: 400, frameMsP95: round(percentile(down.frames, 95)), framesOver33ms: down.frames.filter((ms) => ms > 33.4).length,
         longTasks: down.longTasks.length, longestTaskMs: Math.max(0, ...down.longTasks.map((task) => task[1])), rowsAfter: down.rows, domNodesAfter: down.nodes,
@@ -783,7 +747,7 @@ async function main() {
     await page.close();
     log("big workspace: profiling build");
     const preview = await serveDist(profileDist, fixture.url);
-    const profiled = await chrome.newPage({ storage: STORAGE });
+    const profiled = await chrome.newPage({ storage: PAST_ONBOARDING_STORAGE });
     await pageLoad(profiled, preview.url);
     await profiled.waitFor(`document.querySelector('[data-mid="${seeded.bigLastMessageId}"]')`, 30_000);
     await sleep(1_500);
@@ -854,7 +818,7 @@ async function main() {
     const run = tallyDelta(idleAfter, afterRun);
     result.routines = {
       runs: saved.runs.length, routinesJsonKb: fileKb, serverReadyMs: Math.round(fixture.readyMs),
-      getRoutines: { firstMs: Math.round(samples[0]!), medianMs: round(median(samples.slice(1))), kb: kb(bytes) },
+      getRoutines: { firstMs: Math.round(samples[0]!), medianMs: round(medianHigh(samples.slice(1))), kb: kb(bytes) },
       idleServerCpuPct: round(tallyDelta(idleBefore, idleAfter).cpuMs / Math.min(IDLE_MS, 30_000) * 100, 2),
       oneRun: { status, routinesJson: run.writes["routines.json"] ?? null, writtenKb: run.writtenKb, fsyncs: run.fsyncs, serverCpuMs: run.cpuMs },
     };

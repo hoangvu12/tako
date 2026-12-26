@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -7,6 +7,7 @@ import {
   bearerToken,
   cleanDeviceName,
   DeviceRegistry,
+  MAX_DEVICES,
   MAX_PAIRING_ATTEMPTS,
   PAIRING_TTL_MS,
 } from "../src/devices.ts";
@@ -16,6 +17,13 @@ const pair = (registry: DeviceRegistry, name = "iPhone") => {
   const result = registry.redeem(code, name);
   if ("error" in result) throw new Error(`pairing failed: ${result.error}`);
   return result;
+};
+
+/** A directory in the file's place, so every save fails. */
+const blockDevicesFile = () => {
+  const file = join(DATA_DIR, "devices.json");
+  rmSync(file, { force: true });
+  mkdirSync(file, { recursive: true });
 };
 
 describe("DeviceRegistry", () => {
@@ -54,7 +62,7 @@ describe("DeviceRegistry", () => {
     expect(new DeviceRegistry().authenticate(token)).not.toBeNull();
   });
 
-  it("completes a record that is missing its labels", () => {
+  it("completes a record that is missing its labels and leaves every access off", () => {
     const registry = new DeviceRegistry();
     const { token, device } = pair(registry);
 
@@ -64,15 +72,14 @@ describe("DeviceRegistry", () => {
     delete stored.devices[0].lastSeenAt;
     delete stored.devices[0].createdAt;
     delete stored.devices[0].cloudDesktopAccess;
+    delete stored.devices[0].browserControlAccess;
     writeFileSync(file, JSON.stringify(stored));
 
     const reloaded = new DeviceRegistry();
     const [listed] = reloaded.list();
-    expect(listed.id).toBe(device.id);
-    expect(listed.name).toBe("Companion");
-    expect(Number.isFinite(listed.lastSeenAt)).toBe(true);
+    expect(listed).toMatchObject({ id: device.id, name: "Companion", cloudDesktopAccess: false, browserControlAccess: false });
     expect(Number.isFinite(listed.createdAt)).toBe(true);
-    expect(listed.cloudDesktopAccess).toBe(false);
+    expect(Number.isFinite(listed.lastSeenAt)).toBe(true);
     expect(reloaded.authenticate(token)?.id).toBe(device.id);
   });
 
@@ -111,7 +118,7 @@ describe("DeviceRegistry", () => {
     expect(registry.pairing()).toBeNull();
 
     expect(registry.redeem(code, "iPhone")).toMatchObject({ error: expect.stringContaining("no pairing") });
-    expect(registry.count()).toBe(0);
+    expect(registry.list()).toHaveLength(0);
   });
 
   it("spends a code exactly once", () => {
@@ -119,7 +126,7 @@ describe("DeviceRegistry", () => {
     const { code } = registry.openPairing();
     expect(registry.redeem(code, "iPhone")).toHaveProperty("token");
     expect(registry.redeem(code, "iPad")).toMatchObject({ error: expect.stringContaining("no pairing") });
-    expect(registry.count()).toBe(1);
+    expect(registry.list()).toHaveLength(1);
   });
 
   it("points an out-of-window pairing attempt to Phone settings", () => {
@@ -138,7 +145,7 @@ describe("DeviceRegistry", () => {
 
     expect(first).toHaveProperty("token");
     expect(replay).toEqual(first);
-    expect(registry.count()).toBe(1);
+    expect(registry.list()).toHaveLength(1);
     expect(registry.redeem(credential, "iPhone", "different-request-id")).toMatchObject({
       error: expect.stringContaining("no pairing"),
     });
@@ -179,7 +186,7 @@ describe("DeviceRegistry", () => {
       expect(registry.redeem(credential, "iPhone", requestId)).toMatchObject({
         error: expect.stringContaining("no pairing"),
       });
-      expect(registry.count()).toBe(1);
+      expect(registry.list()).toHaveLength(1);
     } finally {
       vi.useRealTimers();
     }
@@ -191,22 +198,20 @@ describe("DeviceRegistry", () => {
 
     expect(device.cloudDesktopAccess).toBe(false);
     expect(registry.authenticate(token)?.cloudDesktopAccess).toBe(false);
-    expect(registry.setCloudDesktopAccess(device.id, true)).toBe(true);
+    expect(registry.setAccess(device.id, "cloudDesktopAccess", true)).toBe(true);
     expect(registry.authenticate(token)?.cloudDesktopAccess).toBe(true);
     expect(new DeviceRegistry().authenticate(token)?.cloudDesktopAccess).toBe(true);
-    expect(registry.setCloudDesktopAccess(device.id, false)).toBe(true);
+    expect(registry.setAccess(device.id, "cloudDesktopAccess", false)).toBe(true);
     expect(registry.authenticate(token)?.cloudDesktopAccess).toBe(false);
-    expect(registry.setCloudDesktopAccess("missing", true)).toBe(false);
+    expect(registry.setAccess("missing", "cloudDesktopAccess", true)).toBe(false);
   });
 
   it("rolls cloud desktop access back when it cannot be saved", () => {
     const registry = new DeviceRegistry();
     const { token, device } = pair(registry);
-    (registry as unknown as { persist: () => void }).persist = () => {
-      throw new Error("ENOSPC: no space left on device");
-    };
+    blockDevicesFile();
 
-    expect(() => registry.setCloudDesktopAccess(device.id, true)).toThrow("ENOSPC");
+    expect(() => registry.setAccess(device.id, "cloudDesktopAccess", true)).toThrow();
     expect(registry.authenticate(token)?.cloudDesktopAccess).toBe(false);
   });
 
@@ -219,12 +224,10 @@ describe("DeviceRegistry", () => {
     expect(registry.redeem(code, "iPad")).toMatchObject({
       error: expect.stringContaining("no pairing"),
     });
-    expect(registry.count()).toBe(1);
+    expect(registry.list()).toHaveLength(1);
   });
 
   it("refuses an expired window without a timer", () => {
-    // Move the clock, not the object: expiry is evaluated on read against the
-    // wall clock.
     vi.useFakeTimers();
     try {
       const registry = new DeviceRegistry();
@@ -248,7 +251,7 @@ describe("DeviceRegistry", () => {
     const registry = new DeviceRegistry();
     const phone = pair(registry, "iPhone");
     const tablet = pair(registry, "iPad");
-    expect(registry.count()).toBe(2);
+    expect(registry.list()).toHaveLength(2);
 
     expect(registry.revoke(phone.device.id)).toBe(true);
     expect(registry.revoke(phone.device.id)).toBe(false);
@@ -267,7 +270,7 @@ describe("DeviceRegistry", () => {
     for (const contents of ["{ not json", "null", '{"devices":"none"}']) {
       writeFileSync(file, contents);
       const registry = new DeviceRegistry();
-      expect(registry.count()).toBe(0);
+      expect(registry.list()).toHaveLength(0);
       expect(registry.devicesUnreadable()).toBe(true);
     }
     rmSync(file);
@@ -284,14 +287,61 @@ describe("DeviceRegistry", () => {
   });
 });
 
+describe("a device list that cannot be read at start", () => {
+  const file = join(DATA_DIR, "devices.json");
+  beforeEach(() => {
+    rmSync(DATA_DIR, { recursive: true, force: true });
+  });
+
+  it("keeps the phones in it when it can be read again by the next pairing", () => {
+    const first = pair(new DeviceRegistry(), "iPhone");
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    const registry = new DeviceRegistry();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, saved);
+
+    const second = pair(registry, "Pixel");
+    for (const phone of [first, second]) expect(new DeviceRegistry().authenticate(phone.token)?.id).toBe(phone.device.id);
+  });
+
+  it("still allows no more phones than the limit once it can be read again", () => {
+    const full = new DeviceRegistry();
+    for (let n = 0; n < MAX_DEVICES; n += 1) pair(full, `Phone ${n}`);
+    const saved = readFileSync(file, "utf8");
+    rmSync(file);
+    mkdirSync(file);
+    const registry = new DeviceRegistry();
+    rmSync(file, { recursive: true });
+    writeFileSync(file, saved);
+
+    expect(registry.redeem(registry.openPairing().code, "One more")).toEqual({ error: "too many paired devices: remove one first" });
+    expect(new DeviceRegistry().count()).toBe(MAX_DEVICES);
+  });
+
+  it("is left where it is while it still cannot be read, and the pairing says it was not saved", () => {
+    mkdirSync(file, { recursive: true });
+    const registry = new DeviceRegistry();
+    expect(registry.redeem(registry.openPairing().code, "Pixel")).toEqual({ error: expect.stringMatching(/^could not save the pairing: /) });
+    expect(readdirSync(DATA_DIR)).toEqual(["devices.json"]);
+  });
+
+  it("sets a damaged one aside before the next pairing writes a new one", () => {
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(file, "{ damaged");
+    pair(new DeviceRegistry());
+    const aside = readdirSync(DATA_DIR).filter((name) => name.startsWith("devices.json.unreadable-"));
+    expect(aside.map((name) => readFileSync(join(DATA_DIR, name), "utf8"))).toEqual(["{ damaged"]);
+  });
+});
+
 describe("authenticate under a failing disk", () => {
   it("still authenticates when the lastSeenAt write throws", () => {
     const registry = new DeviceRegistry();
     const { token, device } = pair(registry);
 
     let attempted = 0;
-    // `persist` is private; shadowed on this instance so the failing disk is
-    // simulated where the disk is used, not by mocking node:fs.
     (registry as unknown as { persist: () => void }).persist = () => {
       attempted++;
       throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
@@ -335,15 +385,12 @@ describe("a pairing that cannot be saved", () => {
 
   it("is not left live in memory", () => {
     const registry = new DeviceRegistry();
-    (registry as unknown as { persist: () => void }).persist = () => {
-      throw new Error("EROFS: read-only file system");
-    };
+    blockDevicesFile();
 
     const { code } = registry.openPairing();
     const result = registry.redeem(code, "iPhone");
 
     expect("error" in result).toBe(true);
-    expect(registry.count()).toBe(0);
     expect(registry.list()).toEqual([]);
   });
 });
@@ -395,29 +442,18 @@ describe("browser control capability", () => {
     expect(registry.list()[0].browserControlAccess).toBe(false);
   });
 
-  it("reads a record written before the capability existed as off", () => {
-    const registry = new DeviceRegistry();
-    const { device } = pair(registry);
-    const path = join(DATA_DIR, "devices.json");
-    const stored = JSON.parse(readFileSync(path, "utf8"));
-    delete stored.devices[0].browserControlAccess;
-    writeFileSync(path, JSON.stringify(stored));
-
-    expect(new DeviceRegistry().list().find((d) => d.id === device.id)?.browserControlAccess).toBe(false);
-  });
-
   it("grants and revokes per device, leaving the other one alone", () => {
     const registry = new DeviceRegistry();
     const first = pair(registry, "First").device;
     const second = pair(registry, "Second").device;
 
-    expect(registry.setBrowserControlAccess(first.id, true)).toBe(true);
+    expect(registry.setAccess(first.id, "browserControlAccess", true)).toBe(true);
 
     const byId = (id: string) => registry.list().find((d) => d.id === id)!;
     expect(byId(first.id).browserControlAccess).toBe(true);
     expect(byId(second.id).browserControlAccess).toBe(false);
 
-    expect(registry.setBrowserControlAccess(first.id, false)).toBe(true);
+    expect(registry.setAccess(first.id, "browserControlAccess", false)).toBe(true);
     expect(byId(first.id).browserControlAccess).toBe(false);
   });
 
@@ -425,7 +461,7 @@ describe("browser control capability", () => {
     const registry = new DeviceRegistry();
     const { device } = pair(registry);
 
-    registry.setCloudDesktopAccess(device.id, true);
+    registry.setAccess(device.id, "cloudDesktopAccess", true);
 
     expect(registry.list()[0].cloudDesktopAccess).toBe(true);
     expect(registry.list()[0].browserControlAccess).toBe(false);
@@ -434,9 +470,9 @@ describe("browser control capability", () => {
   it("survives a restart and refuses an unknown device", () => {
     const registry = new DeviceRegistry();
     const { device } = pair(registry);
-    registry.setBrowserControlAccess(device.id, true);
+    registry.setAccess(device.id, "browserControlAccess", true);
 
     expect(new DeviceRegistry().list()[0].browserControlAccess).toBe(true);
-    expect(registry.setBrowserControlAccess("nobody", true)).toBe(false);
+    expect(registry.setAccess("nobody", "browserControlAccess", true)).toBe(false);
   });
 });

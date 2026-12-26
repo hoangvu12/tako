@@ -1,10 +1,11 @@
+import { serverVersion } from "../environment.ts";
 import { codexToolSurfaceArgs } from "./codex-tool-surface.ts";
 import { chatgptPlanCodexArgs, managedCodexArgs } from "./codex-launch-args.ts";
 import { codexShellDisabled, GUEST_CONFINED_CODEX_ARGS } from "./codex-guest.ts";
 import { TEAM_TOOLS_FAILED, teamToolsFailed } from "./team-tools.ts";
 import { enabledMcpMounts, mcpStartupTracker, supportsMcpStartup } from "./codex-mcp-startup.ts";
 import { codexMountsOwnMcpOverHttp, codexParallelMcpArgs, type McpApprovalMode, mountMcpServer, OWN_MCP_ENV_FAMILY } from "./codex-mcp-mount.ts";
-import { codexDynamicToolReply, codexStatusThreadParams } from "./codex-status-tool.ts"; import { harnessClientFromEnv } from "./agents-client.ts";
+import { codexDynamicToolReply, codexDynamicToolParams } from "./codex-dynamic-tools.ts"; import { harnessClientFromEnv } from "./agents-client.ts";
 import { reportUnsupportedCalls, rolloutMark, type RolloutMark } from "./codex-unsupported-calls.ts";
 // The `codex` CLI headless over its app-server JSON-RPC (NDJSON on stdio): completion is
 // `turn/completed`, approvals arrive as server→client requests, resumeCursor is the codex thread id.
@@ -16,11 +17,10 @@ import { homedir } from "node:os";
 import { codexConfigChoices, codexConfigMcp, mountedMcpServerName } from "./codex-mcp-names.ts";
 
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "../config.ts";
-import { secretRunEnv, takoCliEnv } from "../secret-run-command.ts";
+import { secretRunEnv } from "../secret-run-command.ts";
 import { engineReadScope } from "./engine-read-scope.ts";
-import { assertProfileApplied, namedApprovalParams, type CodexApprovalParams } from "./codex-read-profile.ts";
+import { assertProfileApplied, namedApprovalParams, withResolvedSandbox, type CodexApprovalParams } from "./codex-read-profile.ts";
 import { laterStartup, openStartupModelCatalog, unconfirmedModelCatalog, writeStartupModelCache } from "../startup-model-catalog.ts";
-import { initializeCodexAppServer, noteCodexTurnFailure, reportCodexTurn } from "./codex-launch-report.ts";
 import { ChatGptPlanAuthController } from "./chatgpt-plan-auth.ts";
 import { captureCliTree, cliVersionReader, describeSpawnFailure, execCli, killCliTree, spawnCli, waitForExit } from "../procs.ts";
 import { CodexAppServerPool, codexSpawnKey, codexWarmEnabled, type CodexUsageTotal } from "./codex-app-server-pool.ts";
@@ -70,15 +70,12 @@ import { codexImageInputs } from "./codex-images.ts";
 import { codexNativeIncomingLogMessage, codexNativeLogMessage } from "./codex-native-log.ts";
 import { parseProtocolAskQuestions, questionChoices } from "../../../packages/shared/ask-question.ts";
 import { codexQuestionReply, openAsyncQuestion, type CodexAsk } from "./codex-questions.ts";
-import { codexReleaseUpdate, codexUpdateCommand } from "./codex-update.ts";
-export { codexUpdateCommand };
-import { effectiveApprovalPolicy, effectiveApprovalsReviewer } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
+import { codexReleaseUpdate } from "./codex-update.ts";
+import { additionalPermissionSummary, effectiveApprovalPolicy, effectiveApprovalsReviewer, grantedPermissions } from "./codex-approval-config.ts"; import { AGENTS_TOOL_TIMEOUT_SECONDS } from "./agents-tool-limit.ts"; import { APPS_TOOL_TIMEOUT_SECONDS, COMPUTER_TOOL_TIMEOUT_SECONDS } from "../harness-budget.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 import { assertToolScopeSupported } from "../../../packages/shared/tool-scope-support.ts";
 import { appMountFor, gateServer, mcpStdioServer } from "../mcp-gate-config.ts";
 import { CALL_TOOL, DESCRIBE_TOOL, SEARCH_TOOL, directoryCallTarget } from "../mcp-directory.ts"; import { codexCommandOutput, codexPatchProgress } from "./tool-progress.ts";
-
-export { decodeCodexSelection, readCodexModelCatalog, STATIC_CODEX_MODELS } from "./codex-catalog.ts";
 
 const DRIVER_KIND = "codex";
 const CODEX_TOOL_ITEMS = new Set(["commandExecution", "fileChange", "mcpToolCall", "webSearch", "dynamicToolCall"]);
@@ -89,7 +86,6 @@ function codexSubagentTitle(agentPath: unknown): string {
   return name?.replace(/[_-]+/g, " ").trim() || "Subagent";
 }
 
-/** A warm app-server holds the turn's thread under other settings than this turn asks for. */
 class StaleWarmThread extends Error {}
 
 export interface CodexConfig {
@@ -137,23 +133,6 @@ function noteRenamedMcpServer(name: string, mountName: string): void {
   console.error(`codex: MCP server ${JSON.stringify(name)} is also declared in Codex's own config.toml: mounted as ${JSON.stringify(mountName)} for this bot so the two do not merge`);
 }
 
-
-/** RequestPermissionProfile uses null for permission families that were not
- * requested; GrantedPermissionProfile requires those keys to be absent. */
-function grantedPermissions(raw: unknown): Record<string, unknown> {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  return Object.fromEntries(
-    Object.entries(raw as Record<string, unknown>).filter(([, value]) => value !== null && value !== undefined),
-  );
-}
-
-function additionalPermissionSummary(permissions: unknown, reason: unknown): string {
-  const requested = grantedPermissions(permissions);
-  const exact = JSON.stringify(requested);
-  const prefix = typeof reason === "string" && reason.trim() ? `${reason.trim()}: ` : "";
-  return `${prefix}Requested permissions: ${exact}`;
-}
-
 /** Thread-config overrides adding `patterns` to the person's shell exclusions. Codex keeps two
  * representations, the `exclude`/`include_only` lists and the `filters` table, and a higher layer
  * that writes one drops the other below it (codex-cli 0.160, which reports unset fields as null). */
@@ -175,20 +154,6 @@ function extendShellExclusions(policy: Record<string, unknown>, patterns: readon
     ...Object.entries(table).filter(([pattern]) => !ours.has(pattern.toLowerCase())),
     ...patterns.map(pattern => [pattern, "exclude"]),
   ]) };
-}
-
-
-function withResolvedSandbox(params: CodexApprovalParams, session: unknown): CodexApprovalParams {
-  const requested = plainRecord(params.turn.sandboxPolicy);
-  if (!requested) return params;
-  const sandbox = plainRecord(plainRecord(session)?.sandbox);
-  if (!sandbox || typeof sandbox.type !== "string") {
-    throw new Error("Codex did not return its resolved sandbox policy. Update Codex, then retry; the turn was not started because its permissions could not be verified.");
-  }
-  if (sandbox.type !== requested.type) {
-    throw new Error("Codex did not apply the requested sandbox mode; cannot safely start the turn.");
-  }
-  return { ...params, turn: { ...params.turn, sandboxPolicy: sandbox } };
 }
 
 function legacyCustomApprovalParams(config: Record<string, unknown>): CodexApprovalParams {
@@ -230,9 +195,7 @@ function configuredPermissionProfile(config: Record<string, unknown>): string | 
 }
 
 function customApprovalParams(raw: unknown): CodexApprovalParams {
-  const config = raw && typeof raw === "object" && !Array.isArray(raw)
-    ? raw as Record<string, unknown>
-    : {};
+  const config = plainRecord(raw) ?? {};
   const fallback = legacyCustomApprovalParams(config);
   const permissions = configuredPermissionProfile(config);
   const approvalPolicy = effectiveApprovalPolicy(config.approval_policy);
@@ -330,7 +293,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       }
       try { writeStartupModelCache(instanceId, models); } catch {}
     };
-    // Only ChatGPT's refusal of a model for this account hides it from the account's list; other errors never do.
     const hideAccountRefusedModel = (model: string | undefined, raw: string, route: CodexRoute) => {
       if (!model || config.managed || !codexAccountRefusedModel(raw, route)) return;
       if (!planAuth) {
@@ -393,7 +355,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     });
     const listeners = new Set<RuntimeEventListener>();
     interface Turn {
-      stop: () => Promise<boolean>;
+      stop: (replySent?: boolean) => Promise<boolean>;
       steer?: (text: string) => Promise<SteerOutcome>;
       sideQuestion?: (question: string, history: readonly SideExchange[], signal: AbortSignal) => Promise<string>;
       turnId: string;
@@ -432,7 +394,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const planToken = planAuth ? await planAuth.accessToken() : undefined;
       assertPlanCurrent();
       if (planAuth) {
-        // ChatGPT refused this model for this account in an earlier turn: carry on with the account's first usable model.
         const refused = planAuth.refusedModels();
         if (turn.model && refused.includes(turn.model)) {
           if (!models.options.length) { await refreshModels(); assertPlanCurrent(); }
@@ -460,7 +421,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           throw new Error("Company model access is unavailable: CODEX_HOME is missing. Reconnect your organization; personal billing will not be used.");
         }
       }
-      // Interrupt state belongs to this turn so activity on other threads cannot cancel or revive its retry.
       let stopRequested = false;
       let promptSubmitted = false;
       let recoveredMissingSession = false;
@@ -471,7 +431,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       const approvalMode: ApprovalMode = turn.approvalMode ?? (config.fullAuto ? "full" : "ask");
       for (const [name, server] of Object.entries(turn.integrations?.custom ?? {})) {
         if ("url" in server) continue;
-        // Saving a server refuses every TAKO_ name, so only the harness itself puts the restart count and the test-run wrapper here.
         const reserved = Object.entries(server.env).find(([key, value]) => !HARNESS_SET_MCP_ENV.has(key) && isReservedMcpEnvEntry(key, value));
         if (reserved) {
           throw new Error(`Custom MCP server “${name}” cannot set reserved environment variable “${reserved[0]}”`);
@@ -509,6 +468,14 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         }
         return null;
       };
+      const launch = (attempt: number, cold = false) => void launchAttempt(attempt, cold).catch((error: Error) => {
+        const ours = active.get(threadId)?.turnId === turnId;
+        if (announced && !ours) return;
+        if (ours) active.delete(threadId);
+        if (!announced) emit({ ...base(threadId, turnId), type: "turn.started" });
+        emit({ ...base(threadId, turnId), type: "runtime.error", ...describeSpawnFailure(error, config.cli, turn.cwd ?? homedir()) });
+        emit({ ...base(threadId, turnId), type: "turn.completed", ok: false, stopReason: "spawn_error", cost: null });
+      });
       const launchAttempt = async (attempt: number, cold = false): Promise<void> => {
         const env = childEnv();
         const launchedLogin = chatgptTurn ? storedCodexLogin(env) : null;
@@ -523,7 +490,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const selectedMcp = new Map<string, StdioMcpSpec>();
         const selectedApprovals = new Map<string, McpApprovalMode>();
         const directoryMounts = new Set<string>();
-        const directMounts: string[] = [];
         const literalEnvs = new Map<string, Record<string, string>>();
         const scopedServer = (name: string, mountName: string, server: McpServerSpec): StdioMcpSpec | null => {
           if (!canUseMcpServer(turn.toolScope, name)) return null;
@@ -549,7 +515,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           return { command: proxy.command, args: proxy.args ?? [], env: shared };
         };
-        const mountSelected = (name: string, mountName: string, server: McpServerSpec, approval: McpApprovalMode = "auto") => {
+        const mountSelected = (name: string, mountName: string, server: McpServerSpec, approval: McpApprovalMode = "auto", toolTimeoutSeconds?: number) => {
           const selected = scopedServer(name, mountName, server);
           if (selected) {
             selectedMcp.set(mountName, selected);
@@ -557,25 +523,25 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             mountMcpServer(appServerArgs, env, mountName, selected, approval, literalEnvs.get(mountName), mountedNames, turn.toolScope === undefined && codexMountsOwnMcpOverHttp(cliVersionSeen) ? name : undefined);
             if (turn.toolScope !== undefined && approval === "prompt") appServerArgs.push("-c", `mcp_servers.${mountName}.default_tools_approval_mode="prompt"`);
             appServerArgs.push(...codexParallelMcpArgs(name, mountName, cliVersionSeen));
+            if (toolTimeoutSeconds) appServerArgs.push("-c", `mcp_servers.${mountName}.tool_timeout_sec=${toolTimeoutSeconds}`);
           }
         };
-        if (turn.integrations?.apps) mountSelected("apps", "tako_apps", turn.integrations.apps, "approve");
-        if (selectedMcp.has("tako_apps")) appServerArgs.push("-c", `mcp_servers.tako_apps.tool_timeout_sec=${APPS_TOOL_TIMEOUT_SECONDS}`);
+        if (turn.integrations?.apps) mountSelected("apps", "tako_apps", turn.integrations.apps, "approve", APPS_TOOL_TIMEOUT_SECONDS);
         if (turn.integrations?.agents) {
           // Tako's own coordination tools never ask: "auto" quiets only read-only tools.
-          mountSelected("agents", "agents", turn.integrations.agents, "approve"); if (selectedMcp.has("agents")) appServerArgs.push("-c", `mcp_servers.agents.tool_timeout_sec=${AGENTS_TOOL_TIMEOUT_SECONDS}`);
+          mountSelected("agents", "agents", turn.integrations.agents, "approve", AGENTS_TOOL_TIMEOUT_SECONDS);
         }
         if (turn.integrations?.localComputer) {
           // OpenAI refuses a tool namespace named "computer" (400 reserved namespace, 2026-11); codex ends an mcp call after 60 s by default, and waking a computer can take longer
-          mountSelected("computer", "tako_computer", turn.integrations.localComputer); if (selectedMcp.has("tako_computer")) appServerArgs.push("-c", `mcp_servers.tako_computer.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
+          mountSelected("computer", "tako_computer", turn.integrations.localComputer, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS);
         }
         if (turn.integrations?.browser) {
           // OpenAI's Responses API refuses a tool namespace named "browser" (400 "reserved namespace 'browser'", 2026-11).
           // codex ends an mcp call after 60 s by default, while Tako may take up to its 120 s budget to answer one; a
           // call codex gave up on still holds the browser, so every next call waited behind it and was refused as busy
-          mountSelected("browser", "tako_browser", turn.integrations.browser); if (selectedMcp.has("tako_browser")) appServerArgs.push("-c", `mcp_servers.tako_browser.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`);
+          mountSelected("browser", "tako_browser", turn.integrations.browser, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS);
         }
-        for (const name of ["data", "email"] as const) if (turn.integrations?.[name]) { mountSelected(name, name, turn.integrations[name]); if (selectedMcp.has(name)) appServerArgs.push("-c", `mcp_servers.${name}.tool_timeout_sec=${COMPUTER_TOOL_TIMEOUT_SECONDS}`); }
+        if (turn.integrations?.email) { mountSelected("email", "email", turn.integrations.email, "auto", COMPUTER_TOOL_TIMEOUT_SECONDS); }
         // A `-c` override merges with a same-named server in config.toml, and stdio over url is
         // "invalid configuration" that kills the turn, so such a server mounts under its own name.
         const codexConfig = codexConfigMcp(env), declaredInCodexConfig = codexConfig.names;
@@ -605,7 +571,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             command: server.command, args: server.args, env_vars: Object.keys(server.env), env: {}, default_tools_approval_mode: selectedApprovals.get(name) ?? "prompt",
           }]),
         ) } };
-        Object.assign(env, secretRunEnv(turn.integrations?.secretRun), takoCliEnv(turn.integrations?.takoCli));
+        Object.assign(env, secretRunEnv(turn.integrations?.secretRun));
         const commandCwd = permissionLaunchCwd(turn.cwd ?? homedir());
         // A guest's turn never shares a process with another turn.
         const warm = codexWarmEnabled() && !turn.guestConfined;
@@ -674,7 +640,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           const timer = setTimeout(() => {
             if (rpcPending.delete(id)) reject(new Error(`codex ${method} timed out after ${timeoutMs}ms`));
           }, timeoutMs);
-          if (typeof timer.unref === "function") timer.unref();
+          timer.unref();
           rpcPending.set(id, {
             resolve: (v) => {
               clearTimeout(timer);
@@ -724,10 +690,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         return stopped;
       });
       let completeStoppedTurn: (() => void) | undefined;
-      // Interrupt over the protocol before any signal: killing first surfaced routine stops as
-      // "codex exited null (signal SIGTERM) before turn/completed".
       let interruptRequested = false;
-      const stop = async () => {
+      let reusable = true;
+      let released = false;
+      const stop = async (replySent = false) => {
+        if (released) return true;
+        reusable &&= replySent;
         captureCliTree(child);
         stopRequested = true;
         stopSignal.abort();
@@ -744,16 +712,16 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           }
           // Sign-out must wait until the child holding its token has exited.
         }
+        if (released) return true;
+        reusable = false;
         const stopped = await terminate();
         if (stopped) completeStoppedTurn?.();
         return stopped;
       };
 
-      // `keep`: the app-server ended the turn itself, so it may serve the next one.
       const settle = async (ok: boolean, stopReason: string | null, keep = false) => {
         if (state.settled) return;
         state.settled = true;
-        reportCodexTurn(server, config.cli, ok, stopReason);
         for (const finish of Array.from(asks.values())) finish("deny", "Tako: the turn ended", "system");
         for (const p of rpcPending.values()) p.reject(new Error("turn settled"));
         rpcPending.clear();
@@ -764,13 +732,15 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         };
         completeStoppedTurn = complete;
         // A sign-in problem may be the process's own stale credentials: the next turn starts a new one.
-        if (keep && !abandoned && !stopRequested && !interruptRequested && !state.lastErrorSetup && !server.retiring && server.alive()) {
+        const leftRunning = interruptRequested && (shellCommands.running(server) || subagentThreads.size > 0);
+        if (keep && !abandoned && reusable && !leftRunning && !state.lastErrorSetup && !server.retiring && server.alive()) {
           server.detach(sink);
           const loaded = codexThreadId ? server.threads.get(codexThreadId) : undefined;
           if (loaded) {
             loaded.lastUsed = Date.now();
             if (state.usageTotal) loaded.usage = state.usageTotal;
           }
+          released = true;
           appServers.release(server);
           complete();
           return;
@@ -781,22 +751,19 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         complete();
       };
 
-      // A warm process that died, stalled or holds the thread under other settings: once, a new process takes the turn
-      // at no retry cost, since nothing reached the model.
       const restartCold = async () => {
         warmRetried = true;
         abandoned = true;
         server.detach(sink);
         for (const p of rpcPending.values()) p.reject(new Error("warm app-server replaced"));
         rpcPending.clear();
-        await appServers.close(server);
+        await appServers.closeForWaitingMessage(server);
         if (stopRequested) return settle(false, "interrupted");
-        void launchAttempt(attempt, true).catch(() => {});
+        launch(attempt, true);
       };
       const warmRestartable = () => reused !== null && !warmRetried && !stopRequested && !state.settled && !abandoned
         && codexTurnId === null && earlyNotifications.length === 0 && !state.sawStreamDelta;
 
-      // Retires this process before anything async, so a late rpc timer rejection cannot relaunch again.
       const relaunch = async (reason: string, failure: string, failedStop: string, errorCode?: string, quiet = false) => {
         const delayMs = computeBackoff(attempt);
         attempt++;
@@ -809,7 +776,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           return settle(false, failedStop);
         }
         await interruptibleDelay(Math.max(1, Math.round(delayMs * retryScale)), stopSignal.signal).promise;
-        if (!stopRequested) void launchAttempt(attempt).catch(() => {});
+        if (!stopRequested) launch(attempt);
         else await settle(false, "interrupted");
       };
 
@@ -841,7 +808,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const legacy = method === "execCommandApproval" || method === "applyPatchApproval";
         const isMcpElicitation = method === "mcpServer/elicitation/request";
         const isLegacyMcpPermission =
-          method === "mcpServer/elicitation/request" &&
+          isMcpElicitation &&
           params?._meta?.codex_approval_kind === "mcp_tool_call";
         const mcpAppApproval = isMcpElicitation ? mcpAppApprovalForm(params) : null;
         const isMcpPermission = isLegacyMcpPermission || mcpAppApproval !== null;
@@ -932,11 +899,9 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             ? params.command
             : protocolQuestions
               ? protocolQuestions.map(({ question }) => question.question).join(" · ")
-            : Array.isArray(params.questions)
-              ? params.questions.map((q: any) => q.question ?? q.header).filter(Boolean).join(" · ")
-              : typeof params.reason === "string"
-                ? params.reason
-                : tool;
+            : typeof params.reason === "string"
+              ? params.reason
+              : tool;
         const choices =
           isQuestion && protocolQuestions ? questionChoices(protocolQuestions.map(({ question }) => question)) : undefined;
         const finish = (behavior: "allow" | "deny" | "answer", message?: string, source: "user" | "timeout" | "system" = "user") => {
@@ -1011,7 +976,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const refused = !policy && chatgptTurn && loginMark() !== null && (codexSignInRefused(error) ||
           (state.authRecovery && !/\b403\b|forbidden/i.test(raw) && /\b401\b|unauthorized/i.test(raw)));
         if ((abandoned && refusedModelRetried) || retryLoginRace(raw, refused)) return; // a relaunched attempt's last words
-        // a refused sign-in is a sign-out; a model ChatGPT refused this account (a CLI older than it) runs once more, unseen, on the default
         if (refused) state.signInRefused = true; else if (policy) { state.policyRefused = true; console.warn(`codex: OpenAI refused a request under a usage policy: ${raw.slice(0, 300)}`); }
         else if (route === "own" && !refusedModelRetried && !state.streamed && attempt < RETRY_MAX_ATTEMPTS - 1 && codexAccountRefusedModel(raw, route)) {
           hideRefusedModel(raw);
@@ -1360,7 +1324,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       try {
         let initialized = server.initialized as { userAgent?: unknown } | undefined;
         if (initialized === undefined) {
-          initialized = await initializeCodexAppServer(request, config.cli, () => abandoned);
+          // Named permission profiles are an experimental app-server field in Codex 0.151.
+          initialized = await request("initialize", { clientInfo: { name: "tako", title: "Tako", version: serverVersion() }, capabilities: { experimentalApi: true } });
           send({ jsonrpc: "2.0", method: "initialized", params: {} });
           server.initialized = initialized ?? null;
         }
@@ -1502,7 +1467,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             });
             if (recoveredMissingSession || stopRequested || state.settled ||
                 !turn.recoveryText?.trim() || !(missingNativeCodexThread(error, cursor) || archivedNativeCodexThread(error, cursor)) || !mayReplay(failure)) throw error;
-            // Codex no longer has the thread: rebuild once, or every later turn fails the same way.
             recoveredMissingSession = true;
             const rebuild = recoveryPromptFor({ recoveryText: turn.recoveryText, currentText: turn.text, failure });
             rebuiltFromReplay = rebuild.replayed;
@@ -1519,7 +1483,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
               ...(selection.modelProvider ? { modelProvider: selection.modelProvider } : {}),
               ...approvalParams.thread,
               ...(turn.guestConfined ? { environments: [] } : {}),
-              ...codexStatusThreadParams(cliVersionSeen),
+              ...codexDynamicToolParams(cliVersionSeen),
               ephemeral: false,
             });
           let started;
@@ -1576,7 +1540,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
             ...(turn.effort ? { effort: turn.effort } : {}),
           });
         };
-        const waitNames = !warmThread && supportsMcpStartup(initialized?.userAgent) ? enabledMcpMounts([...selectedMcp.keys(), ...directMounts], effectiveConfig, turn.toolScope !== undefined) : [];
+        const waitNames = !warmThread && supportsMcpStartup(initialized?.userAgent) ? enabledMcpMounts([...selectedMcp.keys()], effectiveConfig, turn.toolScope !== undefined) : [];
         const mcpReady = await mcpStartup.settled(waitNames, stopSignal.signal);
         if (!mcpReady || stopRequested || state.settled) return releaseSlot();
         try {
@@ -1586,7 +1550,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
           approvalParams = approvalParams.fallback;
           await startTurn();
         }
-        // Only after turn/start accepted the input may the receipt claim delivery.
         if (commitVolatile && !turn.compact) commitVolatile();
         releaseSlot();
       } catch (e) {
@@ -1597,7 +1560,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         const message = refused ? codexSignInExpired(raw) : codexUserError(raw, route);
         const needsAuth = refused || /(?:\b401\b|unauthorized|missing bearer|authentication required)/i.test(raw);
         const verdict = classifyError(failure);
-        noteCodexTurnFailure(server, verdict.reason);
         if (warmRestartable() && (e instanceof StaleWarmThread || !server.alive() || /\btimed out after\b/.test(raw))) return restartCold();
         if (!state.settled && !abandoned && !recoveredMissingSession && !stopRequested && !needsAuth && codexTurnId === null && earlyNotifications.length === 0 && verdict.transient && attempt < RETRY_MAX_ATTEMPTS - 1 && state.sawStreamDelta === false) {
           return relaunch(verdict.reason, message, "rpc_error");
@@ -1615,11 +1577,12 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
       }
     };
 
-    void launchAttempt(0).catch(() => {});
+    launch(0);
     return { turnId };
   };
 
-  const versionOf = cliVersionReader(config.cli);
+  const versionOf = cliVersionReader(config.cli, config.cli === "codex"
+    ? "Tako can't find Codex on this computer. Install your own copy with npm install -g @openai/codex, then check again." : undefined);
   const snapshot = async (): Promise<ProviderSnapshot> => {
     const env = childEnv();
     const probe = await new Promise<ReturnType<typeof versionOf>>((resolve) => {
@@ -1650,8 +1613,6 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     };
   };
 
-  /** The background one-shot: `codex exec` with no tools or session, in an empty folder. Never
-   * generateText, or titles and compaction would each start a Codex process. */
   const generateMemoryText = async (prompt: string, options: TextGenerationOptions = {}): Promise<string> => {
     if (startupModelRefresh) await startupModelRefresh;
     if (disposed) throw new Error("This provider was removed.");
@@ -1744,22 +1705,21 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
         guestTurns: "confined",
         queueing: true,
         nativeCompact: true,
-        takoCli: true,
         computerMcp: true,
         localComputerMcp: true,
         appsMcp: true,
         agentsMcp: true,
       customMcp: true,
         browserMcp: true,
-        dataMcp: true, emailMcp: true,
+        emailMcp: true,
         images: true,
         nativeImageInput: true,
         effortLevels: ["low", "medium", "high", "xhigh", "max"],
         strictResume: true,
       },
       sendTurn,
-      interruptTurn: async (threadId) => {
-        await active.get(threadId)?.stop();
+      interruptTurn: async (threadId, _turnId, reason) => {
+        await active.get(threadId)?.stop(reason === "reply-sent");
       },
       steer: async (threadId, text) => {
         const turn = active.get(threadId);

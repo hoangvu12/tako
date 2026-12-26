@@ -5,7 +5,6 @@ import { Script } from "node:vm";
 
 type Args = Record<string, unknown>;
 
-/** Tools whose element is named by `selector`. */
 const SELECTOR_TOOLS: ReadonlySet<string> = new Set(["click", "fill", "type", "check", "uncheck", "select", "hover", "upload", "get_text",
   "wait_for_selector", "scroll", "snapshot", "screenshot"].map((name) => `agent_browser_${name}`));
 const LOAD_STATES = new Set(["load", "domcontentloaded", "networkidle"]);
@@ -16,13 +15,12 @@ const firstText = (args: Args, keys: readonly string[]): string | undefined => {
   for (const key of keys) { const value = text(args[key]); if (value !== undefined) return value; }
   return undefined;
 };
-const wholeMs = (value: unknown): number | undefined => {
+const wholeMs = (value: unknown, unitMs = 1): number | undefined => {
   const number = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-  return typeof number === "number" && Number.isFinite(number) ? Math.min(60_000, Math.max(0, Math.round(number))) : undefined;
+  return typeof number === "number" && Number.isFinite(number) ? Math.min(60_000, Math.max(0, Math.round(number * unitMs))) : undefined;
 };
 const tabId = (value: unknown): unknown => typeof value === "number" || (typeof value === "string" && /^\d+$/u.test(value)) ? `t${value}` : value;
 
-/** A ref in any of the ways models write one, as agent-browser's @eN. */
 export function refSelector(value: string): string {
   const ref = REF.exec(value.trim())?.[1];
   return ref ? `@${ref}` : value;
@@ -37,12 +35,10 @@ const compiles = (source: string): boolean => {
   try { new Script(source); return true; } catch { return false; }
 };
 const FUNCTION_SOURCE = /^\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/u;
-// an expression that evidently answers with a promise, which could keep the browser waiting
 const PROMISED = /\bfetch\s*\(|\.then\s*\(|\bnew\s+Promise\b|\basync\b/u;
 const bounded = (call: string) =>
   `Promise.race([${call}, new Promise((_, reject) => setTimeout(() => reject(new Error("the script did not finish within ${PAGE_SCRIPT_MS / 1_000} s")), ${PAGE_SCRIPT_MS}))])`;
 
-/** The body as an async function's, its last expression returned when it returns nothing itself. */
 function asyncBody(body: string): string {
   const fn = (inner: string) => `(async () => {\n${inner}\n})()`;
   const trimmed = body.replace(/[\s;]+$/u, "");
@@ -71,7 +67,6 @@ export function pageScript(script: string): string {
   return bounded(asyncBody(script));
 }
 
-/** `args` with the names and types agent-browser takes for `name`; arguments it would refuse are rewritten, never dropped. */
 export function agentBrowserArguments(name: string, given: Args): Args {
   const args: Args = { ...given };
   if (SELECTOR_TOOLS.has(name)) {
@@ -117,7 +112,7 @@ export function agentBrowserArguments(name: string, given: Args): Args {
       break;
     }
     case "agent_browser_wait_ms": {
-      const ms = wholeMs(args.ms) ?? wholeMs(args.timeoutMs) ?? wholeMs(args.time) ?? (wholeMs(args.seconds) !== undefined ? Math.min(60_000, wholeMs(args.seconds)! * 1_000) : undefined);
+      const ms = wholeMs(args.ms) ?? wholeMs(args.timeoutMs) ?? wholeMs(args.time) ?? wholeMs(args.seconds, 1_000);
       if (ms !== undefined) args.ms = ms;
       delete args.timeoutMs; delete args.time; delete args.seconds;
       break;
@@ -141,10 +136,6 @@ export function agentBrowserArguments(name: string, given: Args): Args {
   return args;
 }
 
-/**
- * A selector agent-browser cannot read but a person's words or Playwright's can: text=, role=, label=, placeholder=,
- * :has-text(), :text-is(), :text(), :visible, >> chains, or plain words with no CSS in them. CSS, xpath= and refs pass.
- */
 export function needsPageSelector(selector: string): boolean {
   const value = selector.trim();
   if (!value || value.startsWith("@") || REF.test(value) || value.startsWith("xpath=")) return false;
@@ -154,17 +145,12 @@ export function needsPageSelector(selector: string): boolean {
   return !/[#.[\]:>~+*=()'"]/u.test(value) && /\s|[A-Z]/u.test(value);
 }
 
-/** An xpath written without its prefix. */
 export function plainXpath(selector: string): string | null {
   return /^\(?\/\//u.test(selector.trim()) ? `xpath=${selector.trim()}` : null;
 }
 
 export const PICK_ATTRIBUTE = "data-tako-pick";
 
-/**
- * Finds the one element a selector names in the page (light DOM), marks it with PICK_ATTRIBUTE and answers
- * {"found": n, "pick": "<css>"} as JSON; {"found": 0} when nothing visible matches.
- */
 const RESOLVE = String.raw`(selector, attribute) => {
   const norm = (value) => String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
   const visible = (element) => { const box = element.getBoundingClientRect(); const style = getComputedStyle(element); return (box.width > 0 || box.height > 0) && style.visibility !== "hidden" && style.display !== "none"; };
@@ -277,7 +263,6 @@ export function resolveSelectorScript(selector: string): string {
 
 export type PageSelector = { found: 0; invalid?: boolean } | { found: number; pick: string; invalid?: never };
 
-/** agent-browser's eval answer to resolveSelectorScript; null when it did not run. */
 export function pageSelectorOf(result: unknown): PageSelector | null {
   const record = result as { isError?: unknown; content?: unknown } | null;
   if (!record || record.isError === true || !Array.isArray(record.content)) return null;
@@ -300,10 +285,6 @@ type Rpc = (name: string, args: Args, timeoutMs: number) => Promise<unknown>;
 export type PickedCall = { params: unknown; note?: string } | { refusal: string };
 const PICK_WAIT_MS = 5_000, PICK_POLL_MS = 250;
 
-/**
- * A call whose selector agent-browser cannot read, with that selector swapped for the element it names in the page.
- * An action waits up to 5 s for the element to show, wait_for_selector up to its own timeout.
- */
 export async function pickPageSelector(params: unknown, rpc: Rpc, remainingMs: () => number, sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))): Promise<PickedCall> {
   const record = params as { name?: unknown; arguments?: unknown } | null;
   const args = record?.arguments as Args | undefined;
@@ -327,7 +308,6 @@ export async function pickPageSelector(params: unknown, rpc: Rpc, remainingMs: (
   }
 }
 
-/** A call's params with its arguments as agent-browser takes them. */
 export function withAgentBrowserArguments(params: unknown): unknown {
   const record = params as { name?: unknown; arguments?: unknown } | null;
   if (typeof record?.name !== "string") return params;
@@ -341,7 +321,6 @@ export function withNote(result: unknown, note: string | undefined): unknown {
 }
 export const withPickNote = (result: unknown, picked: PickedCall): unknown => withNote(result, "note" in picked ? picked.note : undefined);
 
-/** Calls after which the page may be another one. */
 export const NAVIGATING: ReadonlySet<string> = new Set(["open", "click", "press", "fill", "back", "forward", "reload", "tab_new", "batch"].map((name) => `agent_browser_${name}`));
 /** Google's "This browser or app may not be secure" page: it refuses every sign-in in a browser driven by automation. */
 export function refusesAutomatedSignIn(url: string): boolean {

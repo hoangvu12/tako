@@ -3,10 +3,9 @@
 // read them only stalls. Only plain reads count: one of the reading commands below made of plain words alone, or a read
 // tool's own paths, with every path inside the bot's own folders once every link is followed.
 import { realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
-import { isReadOnlyAgentTool } from "./agent-tool-policy.ts";
-import { TAKO_COMMAND_TOOL_NAMES, toolName } from "./drivers/tako-commands.ts";
+import { isInside } from "./sentinel/paths.ts";
 
 /** Commands that only read the files they name, with the flags that keep them that way: none that follows links out
  * (grep -R, rg -L), runs a program (rg --pre), follows a file forever (tail -f) or writes (sed -i). */
@@ -44,7 +43,6 @@ function words(command: string): string[] | null {
   return out.length ? out : null;
 }
 
-/** The paths a shell command reads when it is one of the plain readers, or null when it might do anything else. */
 export function readOnlyPaths(command: string): string[] | null {
   const parts = words(command);
   if (!parts) return null;
@@ -69,14 +67,6 @@ export function readOnlyPaths(command: string): string[] | null {
   return scriptTaken && patternTaken && paths.length ? paths : null;
 }
 
-export function takoReadCommand(command: string): boolean {
-  const parts = words(command);
-  if (!parts || parts[0] !== "tako" || parts[1] === undefined) return false;
-  if (parts[1] === "help" || parts[1] === "find") return true;
-  const tool = toolName(parts[1]);
-  return TAKO_COMMAND_TOOL_NAMES.has(tool) && isReadOnlyAgentTool(tool);
-}
-
 /** The files a read tool's ask names (Claude's Read, Grep, Glob, LS, NotebookRead), or undefined for any other tool or
  * a search that could reach past the path it names. */
 export function readToolPaths(tool: unknown, input: unknown): string[] | undefined {
@@ -89,7 +79,6 @@ export function readToolPaths(tool: unknown, input: unknown): string[] | undefin
   return typeof path === "string" && isAbsolute(path) ? [path] : undefined;
 }
 
-/** The files an ACP read call names: its locations and the usual path fields of its input. */
 export function acpReadPaths(toolCall: { kind?: unknown; locations?: unknown; rawInput?: unknown }): string[] | undefined {
   if (toolCall.kind !== "read") return undefined;
   const input = toolCall.rawInput && typeof toolCall.rawInput === "object" && !Array.isArray(toolCall.rawInput) ? toolCall.rawInput as Record<string, unknown> : {};
@@ -97,11 +86,6 @@ export function acpReadPaths(toolCall: { kind?: unknown; locations?: unknown; ra
   const paths = [...located, input.filePath, input.file_path, input.path].filter((path): path is string => typeof path === "string");
   return paths.length && paths.every((path) => isAbsolute(path)) ? [...new Set(paths)] : undefined;
 }
-
-const inside = (path: string, root: string) => {
-  const rel = relative(root, path);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-};
 
 function real(path: string): string | null {
   try { return realpathSync(path); } catch { return null; }
@@ -119,11 +103,10 @@ export function readsOnly(paths: readonly string[], cwd: string, roots: readonly
   if (!paths.length || !roots.length) return false;
   return paths.every((path) => {
     const full = real(resolve(cwd, path));
-    return full !== null && roots.some((root) => inside(full, root));
+    return full !== null && roots.some((root) => isInside(full, root));
   });
 }
 
-/** Whether this ask only reads the bot's own files: a plain reading command in its shell, or a read tool's paths. */
 export function readsOwnFiles(dataDir: string, botId: string, ask: { command?: { command: string; cwd: string }; reads?: readonly string[] }): boolean {
   const roots = ownReadRoots(dataDir, botId);
   if (ask.reads?.length) return readsOnly(ask.reads, "/", roots);

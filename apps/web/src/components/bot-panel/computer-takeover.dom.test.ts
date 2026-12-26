@@ -4,8 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const f = vi.hoisted(() => ({
-  signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "vm" | "local"; requestId: number; consumed: boolean },
-  computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "vm" | "local" } | null }>,
+  signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "local"; requestId: number; consumed: boolean },
+  computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "local" } | null }>,
   browser: false,
 }));
 
@@ -25,14 +25,6 @@ vi.mock("../DesktopCapabilities", async (original) => ({
   ...await original<typeof import("../DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }),
 }));
-vi.mock("@/lib/use-place-views", () => ({
-  usePlaceViews: () => ({
-    local: { offered: false, reachable: false, view: { line: "" } },
-    browser: { offered: true, reachable: true, view: { line: "" } },
-    cloud: { offered: true, reachable: true, view: { line: "" } },
-    vm: { offered: false, reachable: false, view: { line: "" } },
-  }),
-}));
 vi.mock("@/lib/other-server", () => ({
   desktopShowsOtherServer: () => false,
   useOtherServerName: () => null,
@@ -48,7 +40,7 @@ import { ComputerTab } from "./ComputerTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "cloud" } as never;
+const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "0a1b2c3d4e5f" } as never;
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
@@ -77,7 +69,6 @@ describe("ComputerTab browser sign-in takeover on bots with a cloud desktop", ()
     f.signInFocus = { botId: "micro", messageId: "m1", url: "https://youtube.com/", site: "youtube.com", place: "browser", requestId: 1, consumed: false };
     await render();
     expect(host.querySelector("[data-stub-local-browser]")).not.toBeNull();
-    // Stays on the browser even after LocalBrowserSection marks signInFocus consumed
     f.signInFocus = { ...f.signInFocus, consumed: true };
     await render();
     expect(host.querySelector("[data-stub-local-browser]")).not.toBeNull();

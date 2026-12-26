@@ -1,4 +1,3 @@
-// xAI API driver over the OpenAI chat-completions contract, with the shared retry policy.
 import type { ModelCatalog, ProviderDriver } from "../contracts.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 import { requireHttpsOrThisNetwork } from "./openai-compat.ts";
@@ -15,6 +14,8 @@ const MODELS = {
     { id: "grok-3-mini", label: "Grok 3 Mini" },
   ],
 };
+
+const WORKSPACE_KEY_ENV = "XAI_API_KEY";
 
 const NOT_CHAT = /image|imagine|video|embed|tts|voice|audio/;
 
@@ -46,7 +47,7 @@ function decodeConfig(raw: unknown): GrokConfig {
   return {
     ...(config.tools !== undefined ? { tools: config.tools as boolean } : {}),
     url,
-    apiKeyEnv: typeof config.apiKeyEnv === "string" ? config.apiKeyEnv : "XAI_API_KEY",
+    apiKeyEnv: typeof config.apiKeyEnv === "string" ? config.apiKeyEnv : WORKSPACE_KEY_ENV,
   };
 }
 
@@ -59,7 +60,8 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
 
   async create(input) {
     const { config } = input;
-    const apiKey = input.environment[config.apiKeyEnv] ?? process.env[config.apiKeyEnv] ?? "";
+    const mayUseServerKey = config.url === DEFAULT_URL || config.apiKeyEnv !== WORKSPACE_KEY_ENV;
+    const apiKey = input.environment[config.apiKeyEnv] ?? (mayUseServerKey ? process.env[config.apiKeyEnv] : undefined) ?? "";
     let catalog: ModelCatalog = MODELS;
     const refreshModels = async () => {
       if (!apiKey) return;
@@ -78,7 +80,7 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       apiKey,
       apiUrl: config.url,
       tools: config.tools,
-      computerUse: true, imageInput: (model) => /^grok-(?:4|2-vision)/i.test(model) && !/code/i.test(model),
+      imageInput: (model) => /^grok-(?:4|2-vision)/i.test(model) && !/code/i.test(model),
       models: () => catalog,
       refreshModels,
       effort: { levels: ["low", "medium", "high", "xhigh"], forModel: xaiEffortLevels },
@@ -87,7 +89,6 @@ export const GrokDriver: ProviderDriver<GrokConfig> = {
       missingKeyError: `Save an xAI API key in Settings → Models → API keys, or set ${config.apiKeyEnv}.`,
       unavailableReason: "No xAI API key: open Settings → Models → API keys.",
       timeoutMs: 120_000,
-      retryScale: Number(process.env.FAKE_GROK_RETRY_SCALE ?? "1"),
       generateModel: () => "grok-3-mini",
       nativeLog: {
         source: "xai.chat.completions",

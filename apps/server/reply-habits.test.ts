@@ -48,7 +48,6 @@ it("drafts a message to anyone else by default, with one ask covering one messag
     expect(habits).toContain("One ask covers that message, to those people, once");
     expect(habits).toContain("is never an ask to send, and replying is sending");
     expect(habits).toContain("one they declined or that expired is final");
-    expect(habits).not.toContain("their ask is the go-ahead");
   }
 });
 
@@ -134,6 +133,5 @@ it("keeps draft-first for messages sent as the person, not posts the bot sends a
 it("names a blocker once instead of a status line on every wake", () => {
   for (const habits of both) {
     expect(habits).toContain("finish what is open, and name a blocker once, when it first blocks.");
-    expect(habits).not.toContain("say in one line what blocks the rest");
   }
 });

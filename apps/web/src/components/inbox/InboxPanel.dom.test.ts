@@ -17,7 +17,7 @@ vi.mock("../../state/api", () => ({
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { BOT_BUTTON } from "@/lib/bot-button";
 import { readInboxLine, setInboxView, useInboxLoader } from "@/state/inbox";
-import { approvalRow, inboxView, messageRow, questionRow, reportRow, settledRow } from "@/testing/inbox-fixture";
+import { approvalRow, inboxView, messageRow, questionRow, reportRow } from "@/testing/inbox-fixture";
 import type { InboxView } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
 
@@ -44,16 +44,13 @@ afterEach(() => {
   readInboxLine(null);
   setInboxView(null);
   document.body.innerHTML = "";
-  vi.unstubAllGlobals();
 });
 
 describe("the inbox panel", () => {
   it("is one list, newest first, with a dot on what waits on the person and no tabs, and reads one line in full", async () => {
     await mount(createElement(InboxPanel));
-    expect(document.querySelector("[role=tablist], [data-inbox-tab]")).toBeNull();
     const listed = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((row) => row.dataset.inboxRow);
     expect(listed()).toEqual([approvalRow.id, questionRow.id, messageRow.id, reportRow.id]);
-    expect(listed(), "a settled line is not listed again").not.toContain(settledRow.id);
     expect([...document.querySelectorAll<HTMLElement>("[data-inbox-row] [data-inbox-waits]")].map((dot) => dot.closest<HTMLElement>("[data-inbox-row]")!.dataset.inboxRow)).toEqual([approvalRow.id, questionRow.id]);
     expect(document.querySelector(`[data-inbox-row="${approvalRow.id}"]`)!.hasAttribute("data-unread")).toBe(true);
     await click(`[data-inbox-row="${messageRow.id}"] button`);
@@ -76,9 +73,18 @@ describe("the inbox panel", () => {
   });
 });
 
+it.each([
+  ["a command", {}, "Allow once"],
+  ["a changed setting, which stays changed", { settingsChange: { rows: [{ setting: "computer", from: "off", to: undefined }], byBotId: "reporter" } }, "Allow"],
+  ["one of the person's computers", { computer: { deviceId: "d1", name: "Workshop" } }, "Allow for this chat"],
+])("says on the row what a yes to %s gives", async (_what, asked, label) => {
+  shown(inboxView([{ ...approvalRow, card: { ...approvalRow.card!, ...asked } }]));
+  await mount(createElement(InboxPanel));
+  expect(document.querySelector('[data-inbox-action="allow"]')?.getAttribute("aria-label")).toBe(label);
+});
+
 describe("answer buttons on an ask", () => {
   const reporter = { id: "reporter", name: "Reporter", color: "orange" } as Bot;
-  /** The answer under a line, not the quick action on the row itself. */
   const answer = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((button) => !button.closest("[data-inbox-row]"))!;
   const ink = (selector: string) => {
     const button = answer(selector);

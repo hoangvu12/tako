@@ -32,15 +32,12 @@ export interface UsageRow {
   input: number;
   output: number;
   cachedInput?: number;
-  promptBytes?: { stable: number; volatile: number };
   costUsd: number | null;
   costSource?: CostSource;
   trigger: UsageTrigger;
-  /** Trace fields, on rows booked since traces were recorded: older rows have none and show as untimed. */
   turnId?: string;
   startedAt?: string;
   endedAt?: string;
-  /** The turn that delegated, handed off or resumed into this one. */
   parent?: TraceParent;
   outcome?: { status: TraceStatus; reason?: string; failure?: UsageFailure };
   steps?: number;
@@ -85,14 +82,6 @@ const clean = (value: unknown): number =>
 const finiteOrNull = (value: unknown): number | null =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 
-const promptBytesOf = (value: unknown): { stable: number; volatile: number } | null => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const record = value as { stable?: unknown; volatile?: unknown };
-  return typeof record.stable === "number" && typeof record.volatile === "number"
-    ? { stable: clean(record.stable), volatile: clean(record.volatile) }
-    : null;
-};
-
 export function monthKey(at: Date): string {
   return `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, "0")}`;
 }
@@ -106,15 +95,12 @@ export function usageRowKey(row: Pick<UsageRow, "at" | "threadId" | "botId">): s
 }
 
 export function appendUsage(dataDir: string, row: Omit<UsageRow, "at"> & { at?: string }): Promise<boolean> {
-  const { promptBytes: rawPromptBytes, ...rest } = row;
-  const promptBytes = promptBytesOf(rawPromptBytes);
   const record: UsageRow = {
-    ...rest,
+    ...row,
     at: row.at ?? new Date().toISOString(),
     input: clean(row.input),
     output: clean(row.output),
     ...(typeof row.cachedInput === "number" ? { cachedInput: clean(row.cachedInput) } : {}),
-    ...(promptBytes ? { promptBytes } : {}),
     costUsd: finiteOrNull(row.costUsd),
   };
   if (record.costUsd === null) delete record.costSource;

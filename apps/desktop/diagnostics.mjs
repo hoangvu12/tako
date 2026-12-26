@@ -25,7 +25,6 @@ export const CREDENTIAL_ENV_NAMES = [
   "TAKO_DEEPGRAM_API_KEY",
   "TAKO_CARTESIA_API_KEY",
   "TAKO_ASSEMBLYAI_API_KEY",
-  "TAKO_OPENAI_LIVE_KEY",
   "TAKO_TREG_KEY",
   "COMPOSIO_API_KEY",
   "TAKO_COMPOSIO_BROKER_TOKEN",
@@ -47,7 +46,23 @@ const CREDENTIAL_TOKEN_FORMATS = [
   /\bAKIA[0-9A-Z]{16}\b/g,
   /\bAIza[0-9A-Za-z_-]{30,}/g,
   /\bnpm_[A-Za-z0-9]{20,}/g,
+  /\bom[dg]_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g,
+  /\bcsk-[A-Za-z0-9]{32,}/g,
+  /\bLLM\|\d{6,}\|[A-Za-z0-9_-]{16,}/g,
+  /\bhf_[A-Za-z0-9]{30,}/g,
+  /\bpypi-AgE[A-Za-z0-9_-]{82,}/g,
+  /\bgl(?:pat|dt|rtr?)-[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*/g,
+  /\bxapp-\d-[A-Za-z0-9-]{20,}/g,
+  /\bxoxe-\d-[A-Za-z0-9-]{20,}/g,
+  /\bwhsec_[A-Za-z0-9_-]{20,}/g,
+  /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+  /\btako_(?:sess|pair)_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
+  /\btako_tick_[A-Za-z0-9_-]{32}(?![A-Za-z0-9_-])/g,
 ];
+const SECRET_FLAG =
+  /(--(?:token|password|passwd|api-key|apikey|secret|access-key|auth-token)\s+)("[^"]*"|'[^']*'|[^\s"',;)\]}«-][^\s"',;)\]}]*)/gi;
 const KEY_VALUE_PAIR =
   /\b([A-Za-z0-9_.-]*(?:api[_-]?key|apikey|secret|token|password|passwd|authorization|auth[_-]?token|access[_-]?key|private[_-]?key)s?)["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^\s"',;)\]}]+)/gi;
 const AUTHORIZATION =
@@ -66,10 +81,10 @@ const VALUE_PART = String.raw`("[^"]*"|'[^']*'|[^\s"',;)\]}]+)`;
 export function redactSecretsInLine(line) {
   let out = String(line ?? "");
   // signed redirect urls keep host and path, never userinfo, query or fragment.
-  out = out.replace(/\bhttps?:\/\/[^\s"'<>]+/gi, (url) => {
+  out = out.replace(/\b(?:https?|tako):\/\/[^\s"'<>]+/gi, (url) => {
     const query = url.search(/[?#]/);
     const address = query < 0 ? url : url.slice(0, query);
-    return address.replace(/^(https?:\/\/)[^/]*@/i, "$1«redacted credentials»@")
+    return address.replace(/^([a-z]+:\/\/)[^/]*@/i, "$1«redacted credentials»@")
       + (query < 0 ? "" : "?«redacted URL parameters»");
   });
   const alreadyMasked = (value) => String(value).includes("«redacted");
@@ -86,6 +101,7 @@ export function redactSecretsInLine(line) {
   out = out.replace(KEY_VALUE_PAIR, (_match, key, value) =>
     alreadyMasked(value) ? _match : `${key}=${mask(unquote(value))}`,
   );
+  out = out.replace(SECRET_FLAG, (_match, flag, value) => `${flag}${mask(unquote(value))}`);
   for (const format of CREDENTIAL_TOKEN_FORMATS) out = out.replace(format, (found) => mask(found));
   return out;
 }
@@ -101,12 +117,12 @@ export function decodeLogTail(buffer, truncated = false) {
 }
 
 /** The pre/post-open identity check closes the Windows gap where O_NOFOLLOW is unavailable. */
-export function readSafeLogTail(logPath, maxBytes = 256 * 1024, platform = process.platform) {
+export function readSafeLogTail(logPath, maxBytes = 256 * 1024) {
   let handle = null;
   try {
     const before = fs.lstatSync(logPath);
     if (!before.isFile() || before.nlink !== 1) return null;
-    const flags = fs.constants.O_RDONLY | (platform === "win32" ? 0 : fs.constants.O_NOFOLLOW);
+    const flags = fs.constants.O_RDONLY | (process.platform === "win32" ? 0 : fs.constants.O_NOFOLLOW);
     handle = fs.openSync(logPath, flags);
     const after = fs.fstatSync(handle);
     if (!after.isFile() || after.nlink !== 1) return null;
@@ -227,11 +243,6 @@ export function installDesktopCrashListeners({
   processTarget.on("uncaughtExceptionMonitor", onMainFailure);
   appTarget.on("render-process-gone", onRendererGone);
   appTarget.on("child-process-gone", onChildGone);
-  return () => {
-    processTarget.off("uncaughtExceptionMonitor", onMainFailure);
-    appTarget.off("render-process-gone", onRendererGone);
-    appTarget.off("child-process-gone", onChildGone);
-  };
 }
 
 const APP_INFO_KEYS = ["version", "platform", "arch", "electron", "node", "packaged", "uptimeSeconds"];

@@ -9,11 +9,14 @@ import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { processAlive } from "../browser-processes.ts";
 
-export const RENEWAL_LOCK_STALE_MS = 60_000;
-export const RENEWAL_WAIT_MS = 45_000;
-export const RENEWAL_HOLD_MS = 20_000;
+const RENEWAL_LOCK_STALE_MS = 60_000;
+const RENEWAL_WAIT_MS = 45_000;
+const RENEWAL_HOLD_MS = 20_000;
 const POLL_MS = 200;
+
+const poll = () => new Promise<void>((resolve) => { setTimeout(resolve, POLL_MS).unref(); });
 
 /** What a login file says about its renewal. `version` changes when the tokens do. */
 export interface RenewalSource {
@@ -24,13 +27,9 @@ export interface RenewalSource {
 }
 
 export interface RenewalClock {
-  now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
   /** Where lock files live. */
   lockDir?: string;
   waitMs?: number;
-  holdMs?: number;
-  staleMs?: number;
 }
 
 export interface RenewalHold {
@@ -45,15 +44,11 @@ export const fingerprint = (text: string): string => createHash("sha256").update
 
 const lockPath = (key: string, dir: string) => join(dir, `${createHash("sha256").update(key).digest("hex").slice(0, 24)}.lock`);
 
-function alive(pid: number): boolean {
-  try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
-}
-
-function stale(path: string, now: number, staleMs: number): boolean {
+function stale(path: string): boolean {
   try {
     const owner = Number(readFileSync(path, "utf8").split(" ")[0]);
-    if (Number.isInteger(owner) && owner > 0 && !alive(owner)) return true;
-    return now - statSync(path).mtimeMs > staleMs;
+    if (Number.isInteger(owner) && owner > 0 && !processAlive(owner)) return true;
+    return Date.now() - statSync(path).mtimeMs > RENEWAL_LOCK_STALE_MS;
   } catch {
     return false;
   }
@@ -70,23 +65,36 @@ function tryTake(path: string): boolean {
   }
 }
 
+function removeStale(path: string): boolean {
+  const turnToRemove = `${path}.removing`;
+  if (!tryTake(turnToRemove)) {
+    if (stale(turnToRemove)) rmSync(turnToRemove, { force: true });
+    return false;
+  }
+  try {
+    if (!stale(path)) return false;
+    rmSync(path, { force: true });
+    return true;
+  } finally {
+    rmSync(turnToRemove, { force: true });
+  }
+}
+
 /** Resolves at once when the login is not due. Otherwise waits for the lock (never longer than `waitMs`: a turn is not
  * held back for good) and gives it up again, with nothing to track, when the renewal landed while it waited. */
 export async function enterRenewal(source: RenewalSource | null, clock: RenewalClock = {}): Promise<RenewalHold> {
-  const now = clock.now ?? Date.now;
-  if (!source || !source.due(now())) return NONE;
-  const sleep = clock.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.()));
+  if (!source || !source.due(Date.now())) return NONE;
   const dir = clock.lockDir ?? join(tmpdir(), "tako-login-renewal");
   const path = lockPath(source.key, dir);
   try { mkdirSync(dir, { recursive: true, mode: 0o700 }); } catch { return NONE; }
-  const end = now() + (clock.waitMs ?? RENEWAL_WAIT_MS);
+  const end = Date.now() + (clock.waitMs ?? RENEWAL_WAIT_MS);
   let held = false;
   try {
     while (!(held = tryTake(path))) {
-      if (stale(path, now(), clock.staleMs ?? RENEWAL_LOCK_STALE_MS)) { try { rmSync(path, { force: true }); } catch {} continue; }
-      if (now() >= end) return NONE;
-      await sleep(POLL_MS);
-      if (!source.due(now())) return NONE;
+      if (stale(path) && removeStale(path)) continue;
+      if (Date.now() >= end) return NONE;
+      await poll();
+      if (!source.due(Date.now())) return NONE;
     }
   } catch {
     return NONE;
@@ -96,7 +104,7 @@ export async function enterRenewal(source: RenewalSource | null, clock: RenewalC
     held = false;
     try { rmSync(path, { force: true }); } catch {}
   };
-  if (!source.due(now())) { release(); return NONE; }
+  if (!source.due(Date.now())) { release(); return NONE; }
   const before = source.version();
   let tracking = false;
   return {
@@ -104,12 +112,12 @@ export async function enterRenewal(source: RenewalSource | null, clock: RenewalC
     track(child) {
       if (tracking) return;
       tracking = true;
-      const limit = now() + (clock.holdMs ?? RENEWAL_HOLD_MS);
+      const limit = Date.now() + RENEWAL_HOLD_MS;
       void (async () => {
         try {
-          while (held && now() < limit && child.exitCode === null && child.signalCode === null) {
-            await sleep(POLL_MS);
-            try { if (source.version() !== before || !source.due(now())) break; } catch { break; }
+          while (held && Date.now() < limit && child.exitCode === null && child.signalCode === null) {
+            await poll();
+            try { if (source.version() !== before || !source.due(Date.now())) break; } catch { break; }
           }
         } finally { release(); }
       })();

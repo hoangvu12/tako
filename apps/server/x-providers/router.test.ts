@@ -167,6 +167,23 @@ describe("x_search router", () => {
     expect(session.ask).toHaveBeenCalledOnce();
   });
 
+  it("never gives another bot what was read with one person's X account", async () => {
+    let answer!: (yes: boolean) => void;
+    const answered = new Promise<boolean>((resolve) => { answer = resolve; });
+    let allowed = false;
+    const session = sessionStub({ usable: (asking) => allowed && asking.botId === "bot-1", askable: (asking) => asking.botId === "bot-1",
+      ask: async () => { allowed = await answered; return allowed; }, search: async () => list("99") });
+    const router = new XRouter({ providers: [provider("websearch", { search: async () => ({ more: false, freshness: "days", posts: [post("1")] }) })], session });
+    const search = { query: "q", sort: "latest" as const, limit: 5 }, other: XCall = { ...call, botId: "bot-2" };
+    const own = router.client(call).search(search);
+    await vi.waitFor(() => expect(session.ask).toHaveBeenCalledOnce());
+    const during = router.client(other).search(search);
+    answer(true);
+    expect((await own).posts[0]!.id).toBe("99");
+    expect((await during).posts[0]!.id).toBe("1");
+    expect((await router.client(other).search(search)).posts[0]!.id).toBe("1");
+  });
+
   it("keeps the older posts when the person says not now, and never asks for or answers a watch from them", async () => {
     const session = sessionStub({ askable: true, ask: async () => false });
     // a route that wrongly answers a watch from the web index is not believed
@@ -177,18 +194,19 @@ describe("x_search router", () => {
   });
 });
 
-function sessionStub(options: { usable?: boolean | (() => boolean); askable?: boolean; ask?: () => Promise<boolean>; search?: XProvider["search"] }): XSessionProvider & { ask: ReturnType<typeof vi.fn> } {
+function sessionStub(options: { usable?: boolean | ((asking: XCall) => boolean); askable?: boolean | ((asking: XCall) => boolean); ask?: () => Promise<boolean>; search?: XProvider["search"] }): XSessionProvider & { ask: ReturnType<typeof vi.fn> } {
   const usable = typeof options.usable === "function" ? options.usable : () => options.usable === true;
+  const askable = typeof options.askable === "function" ? options.askable : () => options.askable === true;
   const target = { key: "bot:bot-1", session: "s" };
   const stub = {
     id: "session" as const,
     emptyIsAnswer: true,
     personal: true,
-    usable: async () => (usable() ? target : null),
-    askable: async () => (options.askable ? target : null),
+    usable: async (asking: XCall) => (usable(asking) ? target : null),
+    askable: async (asking: XCall) => (askable(asking) ? target : null),
     ask: vi.fn(options.ask ?? (async () => false)),
     search: async (input: Parameters<NonNullable<XProvider["search"]>>[0], c: XCall) => {
-      if (!usable()) throw new XSkip("not_set_up");
+      if (!usable(c)) throw new XSkip("not_set_up");
       return options.search ? options.search(input, c) : list();
     },
   };

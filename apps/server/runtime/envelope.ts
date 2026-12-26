@@ -44,7 +44,6 @@ function requesterLabel(a: Assignment, names: EnvelopeNames): string {
   }
 }
 
-/** The note's sender field: the requester with what it is. */
 function requesterWho(a: Assignment, names: EnvelopeNames): string {
   const who = label(names.requester, a.requester.botId ?? "the requester");
   switch (a.requester.kind) {
@@ -122,7 +121,7 @@ function answerLine(a: Assignment): string {
   return `${question ? `Your question was: "${question}". ` : ""}The person answered: "${quote(a.answer, QUOTE_MAX)}".`;
 }
 
-const ASKS_FOR_A_SKILL = /(^|\s)\/[a-z][\w-]*(?![\w/.-])|\bskill\b/i;
+const ASKS_FOR_A_SKILL = /(^|\s)\/(?!(?:tmp|home|root|etc|usr|var|opt|mnt|srv|dev|bin|data|workspaces?|projects?|repos?|app|src|media|users|applications|library|volumes)(?![\w-]))[a-z][\w-]*(?![\w/.-])|\bskill\b/i;
 
 export function composeEnvelope(a: Assignment, names: EnvelopeNames): string {
   const requester = requesterLabel(a, names);

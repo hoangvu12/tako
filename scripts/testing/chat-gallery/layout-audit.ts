@@ -77,6 +77,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     const position = getComputedStyle(element).position;
     return position !== "absolute" && position !== "fixed";
   };
+  const coversWhatScrollsUnderIt = (element: Element) => getComputedStyle(element).position === "sticky";
   // what a row paints: its box plus anything inside that escapes it and is not clipped on the way out
   const inkRect = (element: Element) => {
     const rect = element.getBoundingClientRect();
@@ -87,6 +88,9 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
         if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0 || folded(child)) continue;
         // a drawing surface (the bot's mark) keeps transparent room around what it draws: its box is not its paint
         if (child.tagName === "CANVAS") continue;
+        const cutToAnotherShape = style.clipPath.startsWith("url(");
+        if (cutToAnotherShape) continue;
+        const paintsOnlyThroughItsChildren = child.tagName === "g";
         // an open menu or popover floats over the rows on purpose: it is an overlay, not the row's own paint
         if (child.matches('[role="menu"], [role="listbox"], .popover-surface, .menu-surface, [role="dialog"]:not([aria-modal="true"])')) continue;
         // a resize grip straddles its pane's edge on purpose, a transparent strip to drag
@@ -95,7 +99,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
         if (style.position === "fixed" && !child.children.length && !child.textContent?.trim() && (parse(style.backgroundColor)?.a ?? 0) === 0
           && style.backgroundImage === "none" && style.boxShadow === "none" && parseFloat(style.borderTopWidth) + parseFloat(style.borderLeftWidth) === 0) continue;
         const box = child.getBoundingClientRect();
-        if (box.width > 0 && box.height > 0) {
+        if (!paintsOnlyThroughItsChildren && box.width > 0 && box.height > 0) {
           const t = Math.max(box.top, clip.top), b = Math.min(box.bottom, clip.bottom);
           if (b > t) { top = Math.min(top, t); bottom = Math.max(bottom, b); left = Math.min(left, Math.max(box.left, clip.left)); right = Math.max(right, Math.min(box.right, clip.right)); }
         }
@@ -146,7 +150,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     // 2. in-flow siblings inside a card never sit on one another
     if (element.children.length > 1 && style.display !== "contents" && !element.matches(rowsSelector)) {
       // inline runs wrap: their boxes span lines and say nothing about overlap
-      const kids = flowChildren(element).filter((kid) => inFlow(kid) && visible(kid) && !kid.matches("svg, svg *, colgroup") && getComputedStyle(kid).display !== "inline");
+      const kids = flowChildren(element).filter((kid) => inFlow(kid) && !coversWhatScrollsUnderIt(kid) && visible(kid) && !kid.matches("svg, svg *, colgroup") && getComputedStyle(kid).display !== "inline");
       for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
         // what each sibling paints, so a control spilling out of its own capped box is caught where it lands
         const a = inkRect(kids[i]!), b = inkRect(kids[j]!);
@@ -259,8 +263,6 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       target.focus({ preventScroll: true });
       if (document.activeElement !== target) continue;
       const after = look(target);
-      // a field wrapped by a styled box shows focus on the wrapper (focus-within)
-      // focus-within on a wrapper, or a peer-focus look on what draws a screen-reader-only input
       const wrappers: Element[] = [];
       for (let node = target.parentElement, depth = 0; node && depth < 3; node = node.parentElement, depth++) wrappers.push(node);
       for (let node = target.nextElementSibling, depth = 0; node && depth < 2; node = node.nextElementSibling, depth++) wrappers.push(node, ...Array.from(node.children));
@@ -305,9 +307,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     }
   }
 
-  // 8. text contrast against what is painted behind it
   const behind = (element: Element) => {
-    let fill = { r: 255, g: 255, b: 255, a: 0 };
     const layers: Array<{ r: number; g: number; b: number; a: number }> = [];
     for (let node: Element | null = element; node; node = node.parentElement) {
       const style = getComputedStyle(node);
@@ -316,7 +316,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       if (color && color.a > 0) { layers.push(color); if (color.a >= 1) break; }
     }
     if (!layers.length) return null;
-    fill = { ...layers.pop()!, a: 1 };
+    let fill = { ...layers.pop()!, a: 1 };
     for (const layer of layers.reverse()) fill = { r: layer.r * layer.a + fill.r * (1 - layer.a), g: layer.g * layer.a + fill.g * (1 - layer.a), b: layer.b * layer.a + fill.b * (1 - layer.a), a: 1 };
     return fill;
   };
@@ -326,7 +326,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
   };
   for (const element of inScope) {
     if (!Array.from(element.childNodes).some((node) => node.nodeType === 3 && (node.textContent ?? "").trim())) continue;
-    if (!visible(element) || hiddenByAncestor(element) || element.closest("pre, code, .shiki, [aria-disabled=true], :disabled, [data-gallery-allow-contrast]")) continue;
+    if (!visible(element) || hiddenByAncestor(element) || element.closest("pre, code, .shiki, [aria-disabled=true], :disabled")) continue;
     const style = getComputedStyle(element);
     const ink = parse(style.color), paper = behind(element);
     if (!ink || !paper) continue;

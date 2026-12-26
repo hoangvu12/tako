@@ -1,16 +1,6 @@
-// the mac app installs its own updates. a signed latest.json names the version and the sha256 of that
-// release's SHA256SUMS; the zip for this mac's arch is downloaded from the release (app-update-download.mjs), checked
-// against those sums, and handed to Electron's autoUpdater (Squirrel.Mac) through a
-// feed on 127.0.0.1 that only this process knows.
-// Squirrel.Mac installs only an app signed with the same Developer ID as the running one (its designated requirement),
-// and only one it can replace where it runs, so an unsigned build, or one run from a disk image or a translocated copy,
-// is shown how to update by hand instead. Windows does the same with the release's NSIS installer (app-update-windows.mjs)
-// and an AppImage by replacing its own file (app-update-linux.mjs); a .deb is shown a link to its own installer.
-// a downloaded update installs when the app quits, or at a quiet moment (locked, or no window focused and nobody touched
-// the mac for QUIET_IDLE_MS, with no turn, call or dictation running), and the app shows "restart to update" while it waits.
 import { execFile } from "node:child_process";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
-import { accessSync, constants, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -23,92 +13,23 @@ const RELEASES = "https://github.com/hoangvu12/tako/releases";
 export const DESKTOP_MANIFEST_URL = `${RELEASES}/download/feed/latest.json`;
 export const zipUrl = (version, name) => `${RELEASES}/download/v${version}/${name}`;
 export const sumsUrl = (version) => zipUrl(version, "SHA256SUMS");
-export const MANIFEST_SOURCES = Object.freeze([DESKTOP_MANIFEST_URL]);
-export const sumsSources = (version) => [sumsUrl(version)];
-/** a lookup tries every source once per round, waiting this long before each next round */
 export const LOOKUP_BACKOFF_MS = Object.freeze([3_000, 15_000]);
 // failure codes that mean this computer reached no server at all (offline, DNS down, a dropped wifi)
 const UNREACHABLE = new Set(["enotfound", "eai_again", "eai_fail", "timeout", "etimedout", "und_err_connect_timeout", "und_err_headers_timeout", "und_err_socket",
   "enetunreach", "enetdown", "ehostunreach", "ehostdown", "econnrefused", "econnreset", "econnaborted", "epipe", "terminated", "fetch_failed"]);
 export const unreachable = (reason) => UNREACHABLE.has(String(reason));
-/** an unreachable check counts as a failure only after this many in a row (hours apart), or when the person asked */
 export const OFFLINE_CHECKS_BEFORE_FAILED = 6;
-/** Squirrel.Mac going nowhere for its timeout is tried again quietly this many times before the person is told */
 export const SLOW_UNPACKS_BEFORE_FAILED = 3;
-const slowUnpack = (error) => error instanceof UpdateError && error.stage === "install" && /did not unpack in time|squirrel never asked for the update in time|squirrel stopped taking the update in time/.test(error.message);
+const slowUnpack = (error) => error instanceof UpdateError && error.stage === "install" && [SQUIRREL_NEVER_ASKED, SQUIRREL_STOPPED, NOT_UNPACKED].some((text) => error.message.includes(text));
 export const RELEASE_KEYS = Object.freeze([{ kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" }]);
 const CHECK_EVERY_MS = 30 * 60_000;
 const JITTER_MS = 10 * 60_000;
-export const POLICY_SOURCES = Object.freeze([]);
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
-/** `{ serial, floor, blocked, paused, rollout }` from a `{ body, signature }` policy a pinned key signed, or null */
-export function verifiedPolicy(doc, keys = RELEASE_KEYS) {
-  if (typeof doc?.body !== "string" || typeof doc?.signature !== "string" || doc.body.length > 64_000) return null;
-  const parts = doc.signature.trim().split(".");
-  if (parts.length !== 4 || parts[0] !== "r1" || !/^[A-Za-z0-9_-]+$/.test(parts[2]) || !/^[A-Za-z0-9_-]+$/.test(parts[3])) return null;
-  const key = keys.find((item) => item.kid === parts[1]);
-  if (!key) return null;
-  try {
-    const publicKey = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: key.x }, format: "jwk" });
-    if (!verify(null, Buffer.from(parts.slice(0, 3).join(".")), publicKey, Buffer.from(parts[3], "base64url"))) return null;
-    const m = JSON.parse(Buffer.from(parts[2], "base64url").toString("utf8"));
-    if (m.v !== 1 || m.kind !== "update-policy" || m.name !== "update-policy" || m.sha256 !== createHash("sha256").update(doc.body).digest("hex")) return null;
-    const p = JSON.parse(doc.body);
-    if (!Number.isSafeInteger(p.serial) || m.version !== String(p.serial) || (p.floor !== null && !SEMVER.test(p.floor ?? "")) || !Array.isArray(p.blocked)) return null;
-    const rollout = p.rollout && typeof p.rollout === "object" ? Object.fromEntries(Object.entries(p.rollout).filter(([v, share]) => SEMVER.test(v) && Number.isInteger(share))) : {};
-    return { serial: p.serial, floor: p.floor, blocked: p.blocked.filter((v) => typeof v === "string"), paused: p.paused === true, rollout };
-  } catch {
-    return null;
-  }
-}
-
-/** why the policy holds `version` back from this install (`bucket`: 0 to 99, fixed per install), or null; a staged
- * rollout never holds back a version the person's own linked server (`serverRuns`) already runs */
-export function policyHolds(policy, version, bucket, serverRuns = () => null) {
-  if (!policy) return null;
-  if (policy.paused) return "paused";
-  if (policy.blocked.includes(version)) return "blocked";
-  if (policy.floor && newer(policy.floor, version)) return "below_floor";
-  const share = policy.rollout?.[version];
-  if (share === undefined || bucket() < share) return null;
-  const server = serverRuns();
-  return typeof server === "string" && SEMVER.test(server) && !newer(version, server) ? null : "rollout";
-}
-
-/** this install's fixed rollout bucket, 0 to 99, kept beside the update folder */
-export function storedBucket(file, random = Math.random) {
-  try { const n = JSON.parse(readFileSync(file, "utf8")).bucket; if (Number.isInteger(n) && n >= 0 && n < 100) return n; } catch { /* first time */ }
-  const bucket = Math.floor(random() * 100);
-  try { writeFileSync(file, JSON.stringify({ bucket })); } catch { /* a new one next launch */ }
-  return bucket;
-}
-/** the signed policy as the updater reads it, for anything else that would tell of a release (apps/desktop/update-notice.mjs):
- * `held(version)` reads the newest policy and says why it holds that version back from this install, or null */
-export function createPolicyGuard({ fetchImpl = fetch, keys = RELEASE_KEYS, sources = POLICY_SOURCES, bucket, serverRuns = () => null }) {
-  let policy = null, mine = null;
-  /** the newest signed policy any source gives; one that fails or is older than the one held changes nothing */
-  async function refresh() {
-    for (const url of sources) {
-      try {
-        const answer = await fetchImpl(url, { signal: AbortSignal.timeout(15_000), cache: "no-store" });
-        if (!answer.ok) { await answer.body?.cancel?.().catch(() => {}); continue; }
-        const text = await answer.text();
-        const found = text.length <= 64 * 1024 ? verifiedPolicy(JSON.parse(text), keys) : null;
-        if (found && found.serial > (policy?.serial ?? 0)) policy = found;
-        if (found) return;
-      } catch { /* the next source */ }
-    }
-  }
-  const holds = (version) => policyHolds(policy, version, () => (mine ??= bucket()), serverRuns);
-  return { refresh, holds, async held(version) { await refresh(); return holds(version); } };
-}
 export const QUIET_IDLE_MS = 10 * 60_000;
-/** the idle wait once the app's own linked server already runs the downloaded version: the two should not stay apart */
 export const SKEWED_IDLE_MS = 2 * 60_000;
 
-/** `{ version, sums }` from a desktop release manifest signed by a pinned key, or null */
 export function verifiedRelease(body, keys = RELEASE_KEYS) {
   const parts = typeof body?.signature === "string" ? body.signature.trim().split(".") : [];
   if (parts.length !== 4 || parts[0] !== "r1" || !/^[A-Za-z0-9_-]+$/.test(parts[2]) || !/^[A-Za-z0-9_-]+$/.test(parts[3])) return null;
@@ -133,15 +54,12 @@ export function newer(a, b) {
   return false;
 }
 
-/** this arch's zip in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export const zipIn = (sums, version, arch) => releaseAsset(sums, `${version}-${arch}.zip`);
-/** the windows installer in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export const setupIn = (sums, version) => releaseAsset(sums, `${version}-setup.exe`);
 
 export const releaseFileName = (afterPrefix) => `Tako-${afterPrefix}`;
 export const releaseAsset = (sums, afterPrefix) => assetIn(sums, releaseFileName(afterPrefix));
 
-/** `name` in a SHA256SUMS text: `{ name, sha256 }`, or null */
 export function assetIn(sums, name) {
   for (const line of String(sums).split("\n")) {
     const match = /^([0-9a-f]{64}) {2}(\S+)$/.exec(line.trim());
@@ -158,7 +76,7 @@ export function developerIdSigned(bundle, run = (file, args) => new Promise((res
   return run("/usr/bin/codesign", ["-dv", "--verbose=4", bundle]).then((out) => /^Authority=Developer ID Application: /m.test(out) && /^TeamIdentifier=[A-Z0-9]{10}$/m.test(out), () => false);
 }
 
-const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
+export const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
 
 /**
  * whether Squirrel.Mac can replace the app at `bundle`: "move" for a copy macOS translocated (opened straight from
@@ -270,11 +188,6 @@ export function squirrelInstaller({ autoUpdater, timeoutMs = 15 * 60_000, longes
   }
 }
 
-/**
- * quiet enough to restart: nothing runs on this computer's server or in a call (update-when-quiet-main.mjs quietSignals),
- * and the screen is locked, or no window of this app is focused and nobody touched this mac or typed in the app for
- * QUIET_IDLE_MS
- */
 export async function quietNow(signals, now = Date.now(), { skewed = false } = {}) {
   if (signals.busy?.()) return false;
   const wait = skewed ? SKEWED_IDLE_MS : QUIET_IDLE_MS;
@@ -283,10 +196,6 @@ export async function quietNow(signals, now = Date.now(), { skewed = false } = {
   try { return (await signals.work()) === null; } catch { return false; }
 }
 
-/**
- * whether this launch is the first of a newer version (so the window can say "updated to" once); remembers `current`.
- * with nothing remembered (a version before this one did not), `installedHere` says this updater left `current`'s zip.
- */
 export function justUpdated(memory, current, installedHere = () => false) {
   let before = null;
   try { before = memory.read()?.version ?? null; } catch { /* first run, or unreadable */ }
@@ -298,12 +207,7 @@ export function justUpdated(memory, current, installedHere = () => false) {
 export const DOWNLOAD_PAGE = RELEASES;
 export const releaseLinkOrDownloadPage = (url) => (typeof url === "string" && url.startsWith("https://github.com/") ? url : DOWNLOAD_PAGE);
 export const zipSources = (version, name) => [zipUrl(version, name)];
-export const blocksSources = (version, name) => [zipUrl(version, name)];
 
-/**
- * the file a delta update of `name` (`version`'s asset) starts from: the newest other version of the same asset left in
- * `dir` (the update this app installed itself), else the first of `others` that is a file; null when there is none
- */
 export function deltaBase(dir, name, version, others = [], list = readdirSync) {
   const at = name.indexOf(version);
   if (at < 0) return null;
@@ -321,9 +225,6 @@ export function deltaBase(dir, name, version, others = [], list = readdirSync) {
 }
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export const setupSources = (version, name) => [zipUrl(version, name)];
-
-/** the installer someone on `platform` runs by hand, named as SHA256SUMS names it, or null */
 export function installerIn(sums, version, platform, { appImage = false } = {}) {
   const end = platform === "win32" ? "setup.exe" : platform === "linux" ? (appImage ? "x86_64.AppImage" : "amd64.deb") : null;
   if (!end) return null;
@@ -339,21 +240,9 @@ export async function installerUrl(version, name, fetchImpl = fetch) {
   return DOWNLOAD_PAGE;
 }
 
-/**
- * keeps the app current. on a mac or a windows install (`installs`) that may install it (`signed()`, a Developer ID on a
- * mac) and runs from a place it may replace (`blocked()` is null), it downloads the update (`asset(sums, version)` from
- * `sources(version, name)`) and restarts into it; otherwise the state names what the person can do: `blocked: "move"`
- * (move the app to Applications) or `manual` (`{ version, url }`, a link to download the release by hand). a version
- * `installer.failed(version)` says did not install is offered by hand too, until `check({ again: true })` (the person
- * asked) tries it once more. `fallback.check()` (update-notice.mjs) also tells an unsigned build, and any failure.
- * `onState` hears: `available` (a newer version), `progress` (0 to 1) while it downloads, `retrying` while a failed try
- * waits for the next, `ready` once it waits for a restart, `checking` while a check runs, `failed` when the last could
- * not finish. `onFailed(message, { stage, reason })`: `reason` is a short word, never a path. `awake()` holds the app out
- * of App Nap, which throttles its disk and timers, while it downloads and installs, and returns the release.
- */
 export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys = RELEASE_KEYS, installs = true, platform = "darwin", appImage = false, signed, blocked = async () => null,
   asset = (sums, version) => zipIn(sums, version, arch), sources = zipSources, keep = [], bases = () => [], installer, quiet, fallback, onState = () => {}, onFailed = () => {}, log = () => {}, firstDelayMs = 20_000, intervalMs = CHECK_EVERY_MS, jitterMs = JITTER_MS, random = Math.random,
-  quietEveryMs = 60_000, timers = globalThis, download = {}, awake = () => () => {}, policySources = POLICY_SOURCES, bucket = () => storedBucket(join(dirname(dir), "update-bucket.json")), serverRuns = () => null }) {
+  quietEveryMs = 60_000, timers = globalThis, download = {}, awake = () => () => {}, serverRuns = () => null }) {
   let ready = null, available = null, progress = null, timer = null, quietTimer = null, checking = null, installing = false, failed = false, retrying = false, stuck = null, manual = null, kick = null, again = false;
   const toldBlocked = new Set();
   const state = () => ({ ready, available, progress, checking: checking !== null, failed, retrying, blocked: stuck, manual });
@@ -378,18 +267,11 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
 
   const retryable = (error) => { const reason = failReason(error); return unreachable(reason) || /^http_(5\d\d|429)$/.test(reason); };
 
-  /** what `accept` makes of the first of `urls` it takes. every source is tried each round, and another round follows
-   * (after a wait) only while every failure is retryable. throws the last round's first failure that is not, else its first */
-  async function firstOf(urls, limit, accept) {
+  async function verified(url, accept) {
     for (let round = 0; ; round += 1) {
-      let first = null, telling = null;
-      for (const url of urls) {
-        try { return accept(await textFrom(url, limit)); } catch (error) {
-          first ??= error;
-          if (!retryable(error)) telling ??= error;
-        }
+      try { return accept(await textFrom(url, 64 * 1024)); } catch (error) {
+        if (!retryable(error) || round >= LOOKUP_BACKOFF_MS.length) throw error;
       }
-      if (telling || round >= LOOKUP_BACKOFF_MS.length) throw telling ?? first;
       await wait(LOOKUP_BACKOFF_MS[round]);
     }
   }
@@ -402,45 +284,20 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     return release;
   };
 
-  /** the newer signed release from `urls`, fetched together. a source that fails or does not verify is skipped when
-   * another verifies; when none verifies, the rounds and the thrown failure are the same as firstOf */
-  async function newestRelease(urls, limit) {
-    for (let round = 0; ; round += 1) {
-      const outcomes = await Promise.all(urls.map(async (url) => {
-        try { return { release: signedRelease(await textFrom(url, limit)) }; } catch (error) { return { error }; }
-      }));
-      let best = null, first = null, telling = null;
-      for (const outcome of outcomes) {
-        if (outcome.release) {
-          if (!best || newer(outcome.release.version, best.version)) best = outcome.release;
-          continue;
-        }
-        first ??= outcome.error;
-        if (!retryable(outcome.error)) telling ??= outcome.error;
-      }
-      if (best) return best;
-      if (telling || round >= LOOKUP_BACKOFF_MS.length) throw telling ?? first;
-      await wait(LOOKUP_BACKOFF_MS[round]);
-    }
-  }
   const matchingSums = (release) => (text) => {
     if (createHash("sha256").update(text).digest("hex") !== release.sums) throw new UpdateError("checksum", "sums_mismatch", "SHA256SUMS does not match the signed manifest");
     return text;
   };
 
-  /** the newest signed release when it is newer than this app: `{ version, sums }` (the verified SHA256SUMS text) */
   async function lookup() {
-    const release = await newestRelease(MANIFEST_SOURCES, 64 * 1024);
+    const release = await verified(DESKTOP_MANIFEST_URL, signedRelease);
     if (!newer(release.version, current)) return null;
-    const sums = await firstOf(sumsSources(release.version), 64 * 1024, matchingSums(release));
+    const sums = await verified(sumsUrl(release.version), matchingSums(release));
     return { version: release.version, sums };
   }
 
-  let heldBack = null;
-  const { refresh: refreshPolicy, holds } = createPolicyGuard({ fetchImpl, keys, sources: policySources, bucket, serverRuns });
-
   async function run() {
-    if (ready) { await refreshPolicy(); return ready; }
+    if (ready) return ready;
     const release = await lookup();
     if (!release) { available = manual = stuck = null; return null; }
     const { version, sums } = release;
@@ -454,13 +311,6 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     if (where === "portable") { stuck = null; manual = { version, url: await byHand() }; report(version, "portable"); return null; }
     if (installer.failed?.(version) && !again) { stuck = null; manual = { version, url: await byHand() }; report(version, "did_not_install"); return null; }
     stuck = manual = null;
-    await refreshPolicy();
-    const hold = holds(version);
-    if (hold) {
-      if (heldBack !== `${version}:${hold}`) { heldBack = `${version}:${hold}`; log(`app update: ${version} is held back (${hold})`); }
-      available = null;
-      return null;
-    }
     const zip = asset(sums, version);
     if (!zip) throw new UpdateError("manifest", "no_zip", `release ${version} has no update for ${platform} ${arch}`);
     mkdirSync(dir, { recursive: true });
@@ -474,10 +324,9 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     const asleepAgain = awake();
     try {
       await updateDownload({ sources: sources(version, zip.name), file, sha256: zip.sha256, fetchImpl, ...download, log, dropBase,
-        base, map: blocks && { sha256: blocks.sha256, sources: blocksSources(version, blocks.name) },
+        base, map: blocks && { sha256: blocks.sha256, sources: zipSources(version, blocks.name) },
         setKick: (fn) => { kick = fn; },
         onProgress: (fraction) => {
-          // whole percents, so the window hears at most a hundred changes
           const now = fraction === null ? progress : Math.min(99, Math.floor(fraction * 100)) / 100;
           if (now !== progress || retrying) { progress = now; retrying = false; tell(); }
         },
@@ -509,7 +358,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
       try { onFailed(message, { stage: error instanceof UpdateError ? error.stage : null, reason: failReason(error) }); } catch {}
       await fallback.check();
       return null;
-    }).finally(() => { checking = null; tell(); });
+    }).finally(() => { checking = null; again = false; tell(); });
     tell();
     return checking;
   }
@@ -521,7 +370,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
       if (installing) return;
       const server = serverRuns();
       const skewed = typeof server === "string" && SEMVER.test(server) && !newer(ready, server);
-      if (!holds(ready) && await quiet({ skewed }).catch(() => false)) return restart();
+      if (await quiet({ skewed }).catch(() => false)) return restart();
       quietTimer = timers.setTimeout(look, quietEveryMs);
       quietTimer?.unref?.();
     };
@@ -537,7 +386,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     return true;
   }
 
-  const later = (delay) => { timer = timers.setTimeout(() => { void check().finally(() => later(intervalMs + Math.floor(random() * jitterMs))); }, delay); timer?.unref?.(); };
+  const later = (delay) => { if (timer) timers.clearTimeout(timer); timer = timers.setTimeout(() => { void check().finally(() => later(intervalMs + Math.floor(random() * jitterMs))); }, delay); timer?.unref?.(); };
   return {
     check, restart,
     state,
@@ -549,10 +398,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
      * comes after `delayMs` (the network needs a moment), then every half hour from there */
     soon(delayMs = 30_000) {
       kick?.();
-      if (!timer) return;
-      timers.clearTimeout(timer);
-      later(delayMs);
+      if (timer) later(delayMs);
     },
-    stop() { if (timer) timers.clearTimeout(timer); if (quietTimer) timers.clearTimeout(quietTimer); timer = quietTimer = null; },
   };
 }

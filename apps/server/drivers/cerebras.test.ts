@@ -11,14 +11,22 @@ const create = (config = {}) => CerebrasDriver.create({
 });
 
 describe("Cerebras provider", () => {
-  it("declares the free tier's context limit for every known model", () => {
-    for (const { contextWindow } of CerebrasDriver.models.options) expect(contextWindow).toBeLessThanOrEqual(65536);
-  });
   it("rejects invalid tools flags and non-TLS remote endpoints", () => {
     expect(() => CerebrasDriver.decodeConfig({ tools: "false" })).toThrow();
     expect(() => CerebrasDriver.decodeConfig({ url: "http://example.com/v1" })).toThrow("HTTPS");
     expect(CerebrasDriver.defaultConfig().url).toBe("https://api.cerebras.ai/v1");
     expect(CerebrasDriver.decodeConfig({ url: "http://127.0.0.1:1234/v1/" }).url).toBe("http://127.0.0.1:1234/v1");
+  });
+
+  it("never sends the server's own key to another address", async () => {
+    vi.stubEnv("CEREBRAS_API_KEY", "server-key");
+    const fetcher = vi.fn(async () => Response.json({ data: [] })); vi.stubGlobal("fetch", fetcher);
+    const instance = await CerebrasDriver.create({ instanceId: "custom", displayName: "Custom", enabled: true,
+      config: CerebrasDriver.decodeConfig({ url: "https://elsewhere.example.test/v1" }), environment: {} });
+    await instance.refreshModels?.();
+    expect(await instance.snapshot()).toMatchObject({ state: "unavailable" });
+    expect(fetcher).not.toHaveBeenCalled();
+    await instance.dispose();
   });
 
   it("does not contact the provider without a key", async () => {

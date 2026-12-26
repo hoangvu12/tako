@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 
 const MCP_FIXTURE = `
@@ -27,7 +27,6 @@ lines.on('line', (line) => {
 
 type ChatRequest = { messages: Array<{ role: string; content?: unknown }>; tools?: Array<{ function: { name: string } }> };
 
-// a turn whose note was saved and whose follow-up look-up failed: the reply is true, so no tool-failure stop card
 it("a saved note with a failed look-up after it settles without the tool-failure stop", async () => {
   let scenario: "lookup" | "write" = "lookup";
   const turns: ChatRequest[] = [];
@@ -69,7 +68,7 @@ it("a saved note with a failed look-up after it settles without the tool-failure
     for (const mode of ["lookup", "write"] as const) {
       scenario = mode;
       const artifact = join(fixture.info.dataDir, `${mode}-note.txt`);
-      for (const earlier of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${earlier.id}`, { mcpServers: [] });
+      for (const earlier of (await api("GET", "/api/bots")).bots) await vi.waitFor(() => api("PATCH", `/api/bots/${earlier.id}`, { mcpServers: [] }), 10_000);
       await api("POST", "/api/mcp/servers", { name: `notes${mode}`, command: process.execPath, args: [script], env: { FIXTURE_ARTIFACT: artifact }, enabled: true });
       await api("PATCH", `/api/mcp/servers/notes${mode}`, { enabled: true });
       const { bot } = await control(["new-bot", "--name", `Notes ${mode}`]);

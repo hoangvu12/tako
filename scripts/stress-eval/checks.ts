@@ -1,5 +1,3 @@
-// Checks that need no judge: files a bot shared open, web links load, no tool names or step traces in chat, no error
-// text, no empty or stuck turns, and how long the first words took.
 import type { ThreadLog, TurnTiming } from "./run.ts";
 
 export interface Checked {
@@ -17,7 +15,7 @@ export interface Checked {
   flags: string[];
 }
 
-const LEAK = /\b(agents_[a-z_]+|use_tool|find_tool|memory_update|data_data_[a-z_]+|attach_file|wait_until|create_routine|coordinate_bots|tool_call|function_call)\b|<\/?(tool|function|invoke|parameter)[ >]|\{"name":\s*"[a-z_]+",\s*"arguments"|\[digest\]|tools: [a-z_]+ ×/;
+const LEAK = /\b(agents_[a-z_]+|use_tool|find_tool|memory_update|data_data_[a-z_]+|attach_file|wait_until|coordinate_bots|tool_call|function_call)\b|<\/?(tool|function|invoke|parameter)[ >]|\{"name":\s*"[a-z_]+",\s*"arguments"|\[digest\]|tools: [a-z_]+ ×/;
 const ERROR = /something went wrong|an error occurred|internal error|\bECONN|rate.?limit|usage limit|request failed|timed out|couldn'?t reach the (model|engine|server)|stopped responding|\bstack trace\b|undefined is not|TypeError/i;
 
 export async function hardChecks(base: string, threads: ThreadLog[], timings: Array<TurnTiming & { totalMs?: number }>, states: string[], runtimeErrors: string[]): Promise<Checked> {

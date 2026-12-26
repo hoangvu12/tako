@@ -25,7 +25,7 @@ const uses = (bot: BotRecord) => switchedOn(skills, store.bot(bot.id)!).map((ski
 const named = () => appSkills().map((skill) => skill.name);
 
 const OWNER_TURN: ControlTurn = {
-  owned: true, guest: false, locked: false,
+  owned: true, locked: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -59,14 +59,14 @@ afterEach(() => {
 
 interface Turn extends Partial<ControlTurn> { pulled?: boolean; said?: string[] }
 
-function conversation(botsHere: BotRecord[], { link = linkedDevices("Laptop")[0]!, elsewhere = [] as (RosterMember & { owner: string; device: string })[] } = {}) {
+function conversation(botsHere: BotRecord[], { link = linkedDevices("Laptop")[0]!, importsFrom = aloneLink as Parameters<typeof createSkillImport>[0]["link"], elsewhere = [] as (RosterMember & { owner: string; device: string })[] } = {}) {
   const lines: SkillsChange[] = [];
   let message = 0, turn: Turn = {};
   const manage = createBotSkillManage({
     link, home: () => null, botsHere: () => botsHere.map((bot) => store.bot(bot.id)!),
     everyBot: async () => ({ members: [...botsHere.map((bot) => ({ ...bot, owner: link.id, device: link.name })), ...elsewhere] }),
     ownerControl: (_bot, _thread, writes) => ownerControlRefusal({ ...OWNER_TURN, ...turn, readOutside: Boolean(turn.readOutside || (turn.pulled && writes !== "own folders")), writesInstructions: Boolean(writes) }),
-    imports: createSkillImport({ link: aloneLink, machine: () => ({ ...thisMachine(), home, env: {} }) }),
+    imports: createSkillImport({ link: importsFrom, machine: () => ({ ...thisMachine(), home, env: {} }) }),
     skills, requestMessageId: () => String(message), personsWords: () => turn.said ?? [], tell: (_bot, _thread, change) => { lines.push(change); },
   });
   async function ask(sender: RosterMember, body: Record<string, unknown>, now: Turn & { sameMessage?: true } = {}) {
@@ -101,7 +101,7 @@ describe("manage_bot_skills: which turns and bots", () => {
     const chief = newBot({ name: "Chief" }), { ask } = conversation([chief]);
     claudeCodeSkill("pdf");
     const travel = skillInApp("travel");
-    for (const turn of [{ outsideDriven: true }, { guest: true }, { handedOn: true }, { personStarted: false }]) {
+    for (const turn of [{ outsideDriven: true }, { handedOn: true }, { personStarted: false }]) {
       for (const body of [{ action: "import" }, { action: "add", skillMd: skillMd("x") }, { action: "enable", skills: ["travel"] }, { action: "remove", skills: ["travel"] }, { action: "list" }]) {
         expect((await ask(chief, body, turn)).status, JSON.stringify(body)).toBe(403);
       }
@@ -149,6 +149,21 @@ describe("manage_bot_skills: what a person asks for", () => {
     expect(said).toContain("Not imported yet: Claude Code has travel.");
     expect((await ask(nova, { action: "list", skills: ["pdf"] })).said).toContain("Steps for pdf.");
     expect(await ask(nova, { action: "list", skills: ["nothing-here"] })).toMatchObject({ status: 404 });
+  });
+
+  it("says that nothing was imported when the device with the skill goes away before its text is read", async () => {
+    const [here, studio] = linkedDevices("Laptop", "Studio") as [Link, Link];
+    const there = join(home, "studio"), file = join(there, ".claude", "skills", "pdf", "SKILL.md");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, skillMd("pdf"));
+    createSkillImport({ link: studio, machine: () => ({ ...thisMachine(), home: there, env: {} }) });
+    const importsFrom: Link = { ...here, call: async (device, route, input) => {
+      if (route.name === "skill-original") throw new DeviceLinkError(504, "Studio did not answer.");
+      return here.call(device, route, input);
+    } };
+    const nova = newBot({ name: "Nova" }), { ask, lines } = conversation([nova], { importsFrom });
+    expect(await ask(nova, { action: "import", skills: ["pdf"] })).toEqual({ status: 400, said: "Nothing was imported: the text of pdf can't be used." });
+    expect([named(), uses(nova), lines]).toEqual([[], [], []]);
   });
 
   it("imports the named skill, or all of them, on for the bot asked or the ones named, and Undo takes them out again", async () => {

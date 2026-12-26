@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { FOLDER_DRAG_TYPE } from "@/lib/folder-order";
 import { pushSyncedPrefsSoon } from "@/lib/synced-prefs";
 import { t } from "@/lib/i18n";
 import {
+  collapsedSidebarSections,
   mergeSectionOrder,
   moveSection,
   orderedSidebarSections,
@@ -29,9 +29,7 @@ import {
 
 const SECTION_DRAG_TYPE = "application/x-tako-sidebar-section";
 
-/** The sidebar's sections on this device: which are collapsed, their saved order, and dragging or Alt+Up/Down a
- * heading to reorder them. Simple and Advanced each keep their own order, so a move in one leaves the other as it was. */
-export function useSidebarSections({ simple, rail, density, query, label, sidebarRef }: {
+export function useSidebarSections({ rail, density, query, label, sidebarRef }: {
   simple: boolean;
   rail: boolean;
   density: SidebarDensity;
@@ -76,7 +74,6 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
       if (!interactive) return;
       setCollapsedIds((current) => { const next = toggleCollapsedSection(current, id); saveCollapsedSections(next); return next; });
     },
-    /** A department's new name keeps its place and its collapsed state. */
     renamed: (from: string, to: string) => {
       const replace = (ids: string[]) => [...new Set(ids.map((id) => (id === userSectionId(from) ? userSectionId(to) : id)))];
       setCollapsedIds((current) => { const next = replace(current); saveCollapsedSections(next); return next; });
@@ -85,17 +82,14 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
       focusHeader(to);
     },
     arrange(natural: string[]) {
-      const orderedIds = orderedSidebarSections(natural, savedOrder);
-      const ownOrder = simple || rail;
-      const sectionIds = ownOrder ? simpleOrderedSections(orderedIds, simpleOrder) : orderedIds;
+      const sectionIds = rail ? collapsedSidebarSections(natural, savedOrder, simpleOrder) : simpleOrderedSections(orderedSidebarSections(natural, savedOrder), simpleOrder);
       const reorder = (id: string, next: string[]) => {
         if (sameSectionOrder(next, sectionIds)) return;
-        const saved = ownOrder ? simpleOrder : savedOrder;
-        const merged = mergeSectionOrder(saved, next);
-        if (interactive && !sameSectionOrder(merged, saved)) {
-          (ownOrder ? setSimpleOrder : setSavedOrder)(merged);
-          (ownOrder ? saveSimpleSectionOrder : saveSectionOrder)(merged);
-          pushSyncedPrefsSoon([ownOrder ? SIMPLE_SIDEBAR_SECTION_ORDER_KEY : SIDEBAR_SECTION_ORDER_KEY]);
+        const merged = mergeSectionOrder(simpleOrder, next);
+        if (interactive && !sameSectionOrder(merged, simpleOrder)) {
+          setSimpleOrder(merged);
+          saveSimpleSectionOrder(merged);
+          pushSyncedPrefsSoon([SIMPLE_SIDEBAR_SECTION_ORDER_KEY]);
         }
         const position = next.indexOf(id);
         if (position >= 0) setAnnouncement(t("sidebar.section.moved", { name: label(id), position: position + 1, count: next.length }));
@@ -126,7 +120,6 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
             setDropTarget(over);
           },
           onDrop: (event: DragEvent<HTMLElement>) => {
-            if (event.dataTransfer.types.includes(FOLDER_DRAG_TYPE)) return;
             event.preventDefault();
             const from = event.dataTransfer.getData(SECTION_DRAG_TYPE) || event.dataTransfer.getData("text/plain") || drag.current.from;
             const over = drag.current.over;

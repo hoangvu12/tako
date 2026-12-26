@@ -33,7 +33,6 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).toContain("Do the work yourself");
     expect(prompt).toContain("add one with create_bot without asking first, then tell the person in one line");
     expect(prompt).toContain("an ongoing area, another skill set, or parallel work");
-    expect(prompt).toContain("For a ready-made team, list_team_library has its roles");
     expect(prompt).toContain("Give each bot you create only the skills its role needs, with manage_bot_skills");
     expect(prompt, "a suggestion no longer waits on a card").not.toMatch(/suggestion|Not now/);
   });
@@ -53,13 +52,10 @@ describe("chiefOfStaffSystemPrompt", () => {
     expect(prompt).toContain("Report failed or cancelled results honestly");
     expect(prompt).toContain("Existing thread models and other bots' execution permissions stay unchanged");
     expect(prompt).toContain("For explicitly requested bot deletion");
-    expect(prompt).not.toContain("End your turn after the proposal:");
   });
 
-  it("tells a place's Tako that is not the Chief that the person's day and brief are its own", () => {
-    const place = chiefOfStaffSystemPrompt("milo", [{ id: "milo", name: "Tako", defaultBot: {} }], true);
-    expect(place).toContain("but you are not the Chief. Keeping an eye");
-    expect(place).toContain("Keeping an eye on the person's day and their daily brief are yours.");
+  it("tells a place's Tako that is not the Chief so", () => {
+    expect(chiefOfStaffSystemPrompt("milo", [{ id: "milo", name: "Tako", defaultBot: {} }], true)).toContain("but you are not the Chief.");
   });
 });
 

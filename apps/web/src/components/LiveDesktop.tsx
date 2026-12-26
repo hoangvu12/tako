@@ -3,7 +3,7 @@ import { RefreshCw } from "../icons";
 import type RFB from "@novnc/novnc";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
-import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, keyOnDesktop, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
+import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { PlatformContext } from "@/mobile/platform";
@@ -18,35 +18,29 @@ import { useLaunchFeedback } from "./launch-feedback";
 
 type Connection = "connecting" | "connected" | "disconnected";
 
+const COPY_WAIT_MS = 1_500;
+
 /** The computer the person took control of, live and drivable where they were watching it. */
 export function LiveDesktop({ target, threadId, botId, bot, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, onReadyChange, onTakeControl, onOpenPreview, onScreenSize, waking, viewOnly = false, wake = false, taking = false, asked = false }: {
   target: string;
-  /** Whose pointer to draw over the screen while it is watched. */
   botId?: string;
   bot?: BotAvatarProps["bot"];
   viewOnly?: boolean;
-  /** The computer is waking: the picture is asked for beside the wake and shows the moment the desktop answers. */
   wake?: boolean;
-  /** Take control was asked for and the answer is on its way. */
   taking?: boolean;
-  /** The bot asked for the person's hands (a sign-in): handing back reads I'm done rather than Stop. */
   asked?: boolean;
-  /** What shows until the first frame: the bot waking up, never a connecting line. */
   waking?: (expanded: boolean) => ReactNode;
-  /** The desktop's own size in pixels, once its first frame arrives, so the frame around it can match its shape. */
   onScreenSize?: (width: number, height: number) => void;
   onReadyChange?: (ready: boolean) => void;
   onTakeControl?: () => void;
   onOpenPreview?: () => void;
   threadId: string;
   name: string;
-  /** The last watched frame, shown until the first live one arrives. */
   poster: string | null;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   onHandBack: () => void;
   handingBack: boolean;
-  /** The desktop never came up, so the person cannot drive it. */
   onUnreachable: () => void;
 }) {
   const screen = useRef<HTMLDivElement>(null);
@@ -73,7 +67,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const [aspect, setAspect] = useState<number | undefined>(undefined);
   const platform = useContext(PlatformContext);
   const phoneKeyboard = useRef<HTMLInputElement>(null);
-  const remoteClipboard = useRef<string | null>(null);
   const [trackpadMode, setTrackpadMode] = useState(true);
   const [recenterNonce, setRecenterNonce] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
@@ -87,7 +80,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const remoteInput = useMemo<RemoteInput>(() => ({
     size: () => rfb.current && desktopSize(rfb.current),
     pointer: (x, y, mask) => { if (rfb.current) pointerOnDesktop(rfb.current, x, y, mask); },
-    key: (keysym, code) => { if (rfb.current) keyOnDesktop(rfb.current, keysym, code); },
+    key: (keysym, code) => { rfb.current?.sendKey(keysym, code); },
     text: (typed) => { if (rfb.current && !rfb.current.viewOnly) typeOnDesktop(rfb.current, typed); },
   }), []);
 
@@ -105,7 +98,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       reportReady?.(false);
       setConnection("disconnected");
       if (live.current !== identity || attempt > 0) unreachable.current();
-      else if (attempt === 0) retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
+      else retry = setTimeout(() => setRetry({ identity, attempt: 1 }), 1_000);
     };
     setConnection("connecting");
     void connectDesktop(screen.current!, target, {
@@ -132,14 +125,13 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           sized.current?.(width, height);
         },
         disconnected: lost,
-        // in control, what the person copies on the desktop reaches their own clipboard, so pasting it back works too
         clipboard: (copied) => {
-          if (copied) remoteClipboard.current = copied;
-          if (copyFallback.current !== null) {
-            clearTimeout(copyFallback.current);
-            copyFallback.current = null;
+          if (controller.signal.aborted) return;
+          if (copyWait.current !== null) {
+            clearTimeout(copyWait.current);
+            copyWait.current = null;
             if (copied) void writeClipboard.current(copied, true);
-            else showToastRef.current(t("desktopViewer.nothingSelected"));
+            else showToast(t("desktopViewer.nothingSelected"));
             return;
           }
           if (!watching.current && copied) void writeClipboard.current(copied, false);
@@ -153,7 +145,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
       connected.focusOnClick = !connected.viewOnly;
     }, () => { if (!controller.signal.aborted) lost(); });
     const disconnect = () => {
-      // on the phone its view comes back often (a tab, the sheet): it starts again on the last picture, not an empty frame
       const owner = whose.current;
       if (decoded && owner && phoneApp()) {
         try { rememberScreen(owner, threadId, screen.current?.querySelector("canvas")?.toDataURL("image/jpeg", 0.8)); } catch { /* a canvas it cannot read */ }
@@ -168,6 +159,8 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     window.addEventListener("pageshow", restore);
     return () => {
       disconnect();
+      if (copyWait.current !== null) clearTimeout(copyWait.current);
+      copyWait.current = null;
       window.removeEventListener("pagehide", disconnect);
       window.removeEventListener("pageshow", restore);
       if (rfb.current === client) rfb.current = null;
@@ -226,10 +219,10 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     }
   }, [platform]);
 
-  const handlePasteFromPhone = useCallback(async (provided?: string) => {
+  const handlePasteFromPhone = useCallback(async () => {
     const client = rfb.current;
     if (!client || viewOnly) return;
-    const clip = provided !== undefined ? provided : await platform?.readClipboard?.().catch(() => null);
+    const clip = await platform?.readClipboard?.().catch(() => null);
     if (!clip) {
       showToast(t("desktopViewer.clipboardEmpty"));
       return;
@@ -238,7 +231,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     showToast(t("desktopViewer.pasted"));
   }, [platform, showToast, viewOnly]);
 
-  const copyFallback = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyWait = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
   const writeClipboard = useRef(async (_value: string, _announce: boolean) => {});
@@ -246,20 +239,17 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     const ok = platform?.writeClipboard
       ? await platform.writeClipboard(value).catch(() => false)
       : (await copyText(value)) === "copied";
-    if (announce && ok) showToast(t("desktopViewer.copiedToPhone"));
+    if (announce) showToast(t(ok ? "desktopViewer.copiedToPhone" : "common.copyFailed"));
   };
-  useEffect(() => () => { if (copyFallback.current !== null) clearTimeout(copyFallback.current); }, []);
 
   const handleCopyToPhone = useCallback(() => {
     const client = rfb.current;
-    if (!client || viewOnly) return;
+    if (!client || viewOnly || copyWait.current !== null) return;
     copyFromDesktop(client);
-    if (copyFallback.current !== null) clearTimeout(copyFallback.current);
-    copyFallback.current = setTimeout(() => {
-      copyFallback.current = null;
-      if (remoteClipboard.current) void writeClipboard.current(remoteClipboard.current, true);
-      else showToast(t("desktopViewer.nothingSelected"));
-    }, 350);
+    copyWait.current = setTimeout(() => {
+      copyWait.current = null;
+      showToast(t("desktopViewer.nothingSelected"));
+    }, COPY_WAIT_MS);
   }, [showToast, viewOnly]);
 
   const desktopFrame = (
@@ -268,7 +258,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           <img src={poster} alt="" aria-hidden="true" className={cn("absolute inset-0 h-full w-full object-contain", !phoneApp() && "opacity-50")} />
         )}
         <div ref={screen} role="application" aria-label={label} data-live-desktop-screen="" data-watching={viewOnly ? "" : undefined} className="absolute inset-0" />
-        {botId && viewOnly && connection === "connected" && <BotPointer host={screen} botId={botId} />}
+        {botId && bot && viewOnly && connection === "connected" && <BotPointer host={screen} botId={botId} color={bot.color} />}
         {phoneTrackpad && <ScreenTrackpad screen={screen} input={remoteInput} keyboard={phoneKeyboard} haptic={platform?.haptic} label={label} mode={trackpadMode ? "trackpad" : "direct"} recenterNonce={recenterNonce} />}
         {launching && (
           <span data-launch-spinner="" aria-hidden="true" className="pointer-events-none absolute z-[3] size-7 -translate-x-1/2 -translate-y-1/2" style={{ left: launching.x, top: launching.y }}>
@@ -299,7 +289,6 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     <div data-live-desktop="" data-state={connection} data-view-only={viewOnly ? "true" : undefined}
       data-expanded={expanded ? "true" : undefined} className="relative h-full w-full">
       <ComputerFullscreen
-        embedded
         expanded={expanded}
         label={label}
         bot={bot}
@@ -312,10 +301,9 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         trackpadMode={trackpadMode}
         onToggleTrackpad={phoneTrackpad ? () => setTrackpadMode((on) => !on) : undefined}
         onRecenterPointer={phoneTrackpad ? () => setRecenterNonce((n) => n + 1) : undefined}
-        onPasteFromPhone={phoneTrackpad ? (text) => void handlePasteFromPhone(text) : undefined}
+        onPasteFromPhone={phoneTrackpad ? () => void handlePasteFromPhone() : undefined}
         onCopyToPhone={phoneTrackpad ? handleCopyToPhone : undefined}
         frame={desktopFrame}
-        note={null}
         control={viewOnly
           ? { held: false, onTake: onTakeControl, busy: connection !== "connected" || handingBack || taking, pending: taking }
           : { held: true, onDone: onHandBack, asked, busy: handingBack }}

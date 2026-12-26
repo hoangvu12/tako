@@ -130,6 +130,8 @@ export interface VerificationServer {
 /** A temporary home in `dataDir` (beside it, as on a person's computer, with TAKO_VERIFY_HOME_OUTSIDE=1: a workspace
  * backup refuses a home inside the folder it backs up), the fake engine's knobs from `parentEnv`, node on PATH, and
  * nothing else from the parent shell or this machine's CLIs. */
+const isInTempFolder = (path: string | undefined): boolean => isAbsolute(path ?? "") && !relative(tmpdir(), path!).startsWith("..");
+
 export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, dataDir: string, port: number): NodeJS.ProcessEnv {
   const childEnv: NodeJS.ProcessEnv = {};
   const platformKeys = new Set(["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]);
@@ -141,7 +143,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   const fixtureTemp = join(dataDir, "tmp");
   const home = verificationHome(parentEnv, dataDir);
   Object.assign(childEnv, {
-    TAKO_ZEN_LIVE_MODELS: "0",
     TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
     HOME: home,
     USERPROFILE: home,
@@ -180,19 +181,23 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   // The built-in voice's downloaded models, so a fixture with a throwaway home does not fetch them again.
   if (parentEnv.TAKO_VOICE_MODELS_DIR) childEnv.TAKO_VOICE_MODELS_DIR = parentEnv.TAKO_VOICE_MODELS_DIR;
   // A loopback fake only: the key never reaches a real provider.
-  const liveUrl = parentEnv.TAKO_OPENAI_LIVE_URL?.trim() ?? "";
-  if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(liveUrl)) {
-    childEnv.TAKO_OPENAI_LIVE_URL = liveUrl;
-    if (parentEnv.TAKO_OPENAI_LIVE_KEY) childEnv.TAKO_OPENAI_LIVE_KEY = parentEnv.TAKO_OPENAI_LIVE_KEY;
+  const callUrl = parentEnv.TAKO_DEEPGRAM_AGENT_URL?.trim() ?? "";
+  const callApi = parentEnv.TAKO_DEEPGRAM_API?.trim() ?? "";
+  if (/^ws:\/\/127\.0\.0\.1:\d{1,5}(?:\/|$)/.test(callUrl) && /^http:\/\/127\.0\.0\.1:\d{1,5}(?:\/|$)/.test(callApi)) {
+    childEnv.TAKO_DEEPGRAM_AGENT_URL = callUrl;
+    childEnv.TAKO_DEEPGRAM_API = callApi;
+    if (parentEnv.TAKO_DEEPGRAM_API_KEY) childEnv.TAKO_DEEPGRAM_API_KEY = parentEnv.TAKO_DEEPGRAM_API_KEY;
   }
+  for (const key of ["TAKO_GEMINI_LIVE_URL", "TAKO_GEMINI_API", "TAKO_ELEVENLABS_CALLS_API", "TAKO_OPENAI_LIVE_URL", "TAKO_XAI_REALTIME_URL", "TAKO_XAI_VOICE_API", "TAKO_DICTATION_API"]) if (/^(?:ws|http):\/\/127\.0\.0\.1:\d{1,5}(?:\/|$)/.test(parentEnv[key]?.trim() ?? "")) childEnv[key] = parentEnv[key]!.trim();
   // Loopback chat-app fakes only (apps/server/testing/fake-telegram.ts, fake-discord.ts): a test token never reaches the real ones.
   for (const key of ["TAKO_TELEGRAM_API_URL", "TAKO_DISCORD_API_URL", "TAKO_E2B_API_URL"]) if (/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(parentEnv[key]?.trim() ?? "")) childEnv[key] = parentEnv[key]!.trim();
   // A public hook origin on the reserved .invalid domain only (RFC 6761): it can never resolve, so nothing leaves the machine.
   if (/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.invalid$/.test(parentEnv.TAKO_WEBHOOK_PUBLIC_URL?.trim() ?? "")) childEnv.TAKO_WEBHOOK_PUBLIC_URL = parentEnv.TAKO_WEBHOOK_PUBLIC_URL!.trim();
   if (/^\d{1,2}$/.test(parentEnv.TAKO_TELEGRAM_POLL_SECONDS ?? "")) childEnv.TAKO_TELEGRAM_POLL_SECONDS = parentEnv.TAKO_TELEGRAM_POLL_SECONDS!;
   // A Tailscale CLI in the temp folder only (a fake): a fixture never joins this machine's tailnet.
-  if (isAbsolute(parentEnv.TAKO_TAILSCALE_CLI ?? "") && !relative(tmpdir(), parentEnv.TAKO_TAILSCALE_CLI!).startsWith("..")) childEnv.TAKO_TAILSCALE_CLI = parentEnv.TAKO_TAILSCALE_CLI;
+  if (isInTempFolder(parentEnv.TAKO_TAILSCALE_CLI)) childEnv.TAKO_TAILSCALE_CLI = parentEnv.TAKO_TAILSCALE_CLI;
   if (/^\d{1,5}$/.test(parentEnv.TAKO_LINK_PORT ?? "")) childEnv.TAKO_LINK_PORT = parentEnv.TAKO_LINK_PORT;
+  if (isInTempFolder(parentEnv.TAKO_TEST_RECORDED_PAGES)) childEnv.TAKO_TEST_RECORDED_PAGES = parentEnv.TAKO_TEST_RECORDED_PAGES;
   if (parentEnv.TAKO_APP_CATALOG_DIR) childEnv.TAKO_APP_CATALOG_DIR = parentEnv.TAKO_APP_CATALOG_DIR;
   childEnv.TAKO_SAVED_SECRETS_KEY_FILE = fixtureSealingKeyFile(dataDir);
   const keyFile = parentEnv.TAKO_SAVED_SECRETS_KEY_FILE?.trim() ?? "";
@@ -222,8 +227,6 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.TAKO_TEST_STALL_CLOCK === "1") childEnv.TAKO_TEST_STALL_CLOCK = "1";
   // Date.now() jumps when a marker file says so, as it does when a suspended machine wakes; timers don't.
   if (parentEnv.TAKO_TEST_RESUME_CLOCK === "1") childEnv.TAKO_TEST_RESUME_CLOCK = "1";
-  // The memory gate runs here too, on the memory a fixture file says this machine has.
-  if (parentEnv.TAKO_TEST_MEMORY_GATE === "1") childEnv.TAKO_TEST_MEMORY_GATE = "1";
   if (parentEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1") childEnv.TAKO_TEST_VPS_IDLE_CLOCK = "1";
   if (/^[1-9][0-9]?$/.test(parentEnv.TAKO_VPS_MAX_DESKTOPS ?? "")) childEnv.TAKO_VPS_MAX_DESKTOPS = parentEnv.TAKO_VPS_MAX_DESKTOPS;
   if (parentEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1") childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD = "1";
@@ -257,12 +260,12 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.TAKO_TEST_RESUME_CLOCK === "1" ? hook("resume-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_LINK_CLOCK === "1" ? hook("link-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_TAILNET_IN_PROCESS === "1" ? hook("tailnet-in-process-hooks.mjs") : []),
-    ...(childEnv.TAKO_TEST_MEMORY_GATE === "1" ? hook("memory-gate-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1" ? hook("vps-idle-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1" ? hook("local-browser-guard.mjs") : []),
     ...(childEnv.TAKO_E2B_API_URL ? hook("e2b-endpoint-hooks.mjs") : []),
+    ...(childEnv.TAKO_TEST_RECORDED_PAGES ? hook("recorded-pages-hooks.mjs") : []),
     ...(childEnv.TAKO_SERVER_COMPILE_CACHE ? ["--import", new URL("./desktop-server-entry.mjs?preload", import.meta.url).href] : []),
-    join(ROOT, "apps", "server", "index.ts"),
+    process.env.TAKO_TEST_SERVER_ENTRY ?? join(ROOT, "apps", "server", "index.ts"),
   ];
 }
 
@@ -281,7 +284,7 @@ export async function launchVerificationServer(
   if (localVm) {
     const endpoint = new URL(localVm.host);
     if (endpoint.protocol !== "ssh:" || endpoint.hostname !== "127.0.0.1" || endpoint.password) {
-      throw new ControlTakoError("Local VM verification requires an explicit loopback Podman machine");
+      throw new ControlTakoError("VPS verification requires an explicit loopback Podman machine");
     }
   }
   // TAKO_TEST_PORTS=19975-19999 keeps a recipe's fixture in a range of its own.
@@ -312,7 +315,7 @@ export async function launchVerificationServer(
     features: { smartSetupChoices: false, llmThreadTitles: false },
     instances: {
       // the engines every server lists by default, off unless a fixture stands in below: never the real CLIs on PATH
-      ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
+      ...Object.fromEntries(["codex", "cursor", "githubCopilot", "qwen", "hermes", "pi", "grok", "kimi", "droid", "antigravity", "opencodeGo"].map((id) => [id, { driver: "not-a-real-driver" }])),
       ...(extraProviders.includes("codex") ? { codex: {
         driver: "codex", displayName: "Verification Codex", config: { cli: fileURLToPath(new URL("../apps/server/testing/fake-codex-app-server.ts", import.meta.url)) },
         // a model new upstream: write ids into this file and Codex's model/list offers them
@@ -361,8 +364,6 @@ export async function launchVerificationServer(
 
   const log = openSync(logPath, "a", 0o600);
   const childEnv = verificationServerEnvironment(parentEnv, dataDir, port);
-  // Opt-in live Local VM fixture: keep the temporary home and fake engine,
-  // granting only the explicitly selected machine connection and static UI.
   if (localVm) Object.assign(childEnv, {
     TAKO_EXTRA_PATH: [localVm.binDir, ...(process.platform === "win32" ? [join(childEnv.SYSTEMROOT || "C:\\Windows", "System32")] : [])].join(delimiter),
     CONTAINER_HOST: localVm.host,
@@ -404,10 +405,11 @@ export async function launchVerificationServer(
       try {
         const timeout = AbortSignal.timeout(1_000);
         const response = await fetch(`${url}/api/health`, {
+          headers: { origin: url },
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         });
-        const body = response.ok ? await response.json() as { app?: string } : null;
-        if (body?.app === "tako") break;
+        const body = response.ok ? await response.json() as { pid?: number } : null;
+        if (body?.pid === child.pid) break;
       } catch {
       }
       if (Date.now() >= deadline) throw new Error(`verification server did not become ready; see ${logPath}${logTail()}`);

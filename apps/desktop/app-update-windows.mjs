@@ -7,10 +7,10 @@
 // is started with CreateProcess (child_process.spawn), so no SmartScreen prompt shows. Smart App Control (Windows 11)
 // can still refuse an unsigned installer; the next launch then sees the version did not change (`failed`).
 import { spawn as spawnProcess } from "node:child_process";
-import { accessSync, constants, existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { newer } from "./app-update.mjs";
+import { newer, writableDir } from "./app-update.mjs";
 
 export const TRIED = "installing.json";
 export const INSTALL_MAX_AGE_MS = 15 * 60_000;
@@ -19,15 +19,9 @@ export const RESOURCES_WAIT_MS = 2 * 60_000;
 export const UNTRACKED_RESOURCES_WAIT_MS = 30_000;
 export const INSTALL_POLL_MS = 500;
 
-/** the installer's arguments: silent, as an update, and starting the app after it when `relaunch` */
 export const setupArgs = (relaunch) => ["/S", "--updated", ...(relaunch ? ["--force-run"] : [])];
 
-const writableDir = (dir) => { try { accessSync(dir, constants.W_OK); return true; } catch { return false; } };
 
-/**
- * whether the installer can update the app at `exe`: "portable" for the zip build (no NSIS uninstaller beside it; the
- * installer would add a second copy elsewhere), "readonly" when its folder can't be written, else null
- */
 export function windowsPlace(exe, { list = readdirSync, writable = writableDir } = {}) {
   const dir = dirname(exe);
   let names = [];
@@ -68,13 +62,7 @@ function readInstalling(tried, read = (file) => readFileSync(file, "utf8")) {
   }
 }
 
-/**
- * guards packaged Windows startup while a silent NSIS update is still unpacking `resources\server` and `resources\ui`.
- * returns `{ action: "quit", version }` when an older binary is reopened while a newer installer is still running so
- * Windows does not hold an executable lock, else waits until unpacking finishes (within bounded timeouts) and returns
- * `{ action: "continue", waited, complete }`. Windows reuses pids, so a recorded installer pid causes at most one quit
- * or one wait: it is marked settled after either, and later starts ignore it.
- */
+/** Windows reuses pids, so a recorded installer pid causes at most one quit or one wait. */
 export async function waitForWindowsInstall({
   dir,
   resourcesPath,
@@ -89,9 +77,7 @@ export async function waitForWindowsInstall({
   now = Date.now,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   pollMs = INSTALL_POLL_MS,
-  maxAgeMs = INSTALL_MAX_AGE_MS,
   installWaitMs = INSTALL_WAIT_MS,
-  resourcesWaitMs = RESOURCES_WAIT_MS,
   untrackedWaitMs = UNTRACKED_RESOURCES_WAIT_MS,
 }) {
   const tried = join(dir, TRIED);
@@ -103,7 +89,7 @@ export async function waitForWindowsInstall({
       && !pending.settled
       && age !== null
       && age >= -60_000
-      && age <= maxAgeMs
+      && age <= INSTALL_MAX_AGE_MS
       && alive(pending.pid),
     );
     const resourcesReady = packagedResourcesReady(resourcesPath, exists);
@@ -124,7 +110,7 @@ export async function waitForWindowsInstall({
   }
 
   const targetVersion = first.pending?.version === current ? current : first.freshPid ? (first.pending?.version ?? null) : null;
-  const deadline = now() + (first.freshPid ? installWaitMs : targetVersion ? resourcesWaitMs : untrackedWaitMs);
+  const deadline = now() + (first.freshPid ? installWaitMs : targetVersion ? RESOURCES_WAIT_MS : untrackedWaitMs);
   log(
     `app update: waiting for Windows install to finish unpacking`
     + `${targetVersion ? ` (${targetVersion})` : ""}`
@@ -155,10 +141,6 @@ export async function waitForWindowsInstall({
   return result;
 }
 
-/**
- * packaged Windows startup's wait for an unfinished update, on the splash; false when this older copy should quit
- * because a newer installer is still running (it says so in a notification).
- */
 export async function startAfterWindowsInstall({ screen, Notification, ...options }) {
   const result = await waitForWindowsInstall({
     ...options,
@@ -180,12 +162,6 @@ export async function startAfterWindowsInstall({ screen, Notification, ...option
   return true;
 }
 
-/**
- * `prepare(file, version)` keeps the verified installer for the quit; `install()` quits to run it and start the new
- * version; `quitting({ ending })` (from will-quit) runs it, without starting the app, also on a plain quit, but never while
- * Windows ends the session (it could be killed half way). `failed(version)`: that version's installer ran and this app is
- * still older.
- */
 export function nsisInstaller({ dir, current, quit, spawn = spawnProcess, log = () => {}, now = Date.now }) {
   const tried = join(dir, TRIED);
   let file = null, version = null, relaunch = false, ran = false;

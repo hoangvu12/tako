@@ -16,7 +16,6 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
 });
 
-/** A stand-in harness that answers `status` and records what reached it. */
 async function harness(status = 200): Promise<{ port: number; seen: Seen[] }> {
   const seen: Seen[] = [];
   const server = createServer((req, res) => {
@@ -41,13 +40,12 @@ describe("notifyDeviceRevoked", () => {
     const { port, seen } = await harness();
     await expect(notifyDeviceRevoked({ harnessPort: port, deviceId: "phone-1", mutationToken: TOKEN })).resolves.toBe(true);
     expect(seen).toHaveLength(1);
-    expect(seen[0]).toMatchObject({ method: "POST", url: "/api/live/device-revoked", body: "" });
+    expect(seen[0]).toMatchObject({ method: "POST", url: "/api/voice/device-revoked", body: "" });
     expect(seen[0].headers).toMatchObject({
       "x-tako-companion": "1",
       "x-tako-companion-device": "phone-1",
       "x-tako-companion-auth": TOKEN,
     });
-    // the phone's bearer means nothing to the harness and never travels
     expect(seen[0].headers.authorization).toBeUndefined();
     expect(seen[0].headers.origin).toBeUndefined();
   });

@@ -1,13 +1,18 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { LoginBots } from "../../packages/shared/logins.ts";
 import { fillLogin, type FillCandidate } from "./login-fill.ts";
-import { loginFields, ONE_PASSWORD_MALFORMED, ONE_PASSWORD_REFUSED, OnePasswordLogins, onePasswordProblem, onePasswordUnavailable, OnePasswordUnavailableError, sdkOnePasswordClient } from "./onepassword.ts";
+import { LoginStore } from "./login-store.ts";
+import { loginFields, ONE_PASSWORD_MALFORMED, ONE_PASSWORD_REFUSED, OnePasswordLogins, onePasswordProblem, onePasswordUnavailable, OnePasswordUnavailableError, sdkOnePasswordClient, type OnePasswordClient } from "./onepassword.ts";
+import type { SavedSecretStore } from "./saved-secrets.ts";
 import { FakeLoginPage, LOGIN_FORM } from "./testing/fake-login-page.ts";
 import { fakeOnePasswordSdk } from "./testing/fake-onepassword.ts";
 import { parseTotpKey, totpCode } from "./totp.ts";
+import { vaultOps } from "./vault-ops.ts";
 
-// Obvious fakes only; no network.
 const TOKEN = "ops_fake-service-account-token";
 const VAULT_PASSWORD = "fake-1P-Passw0rd";
 const KEY = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example";
@@ -36,7 +41,12 @@ function setup(options: { token?: string | null; fail?: () => Error | null; now?
 }
 
 let page: FakeLoginPage | null = null;
-afterEach(() => { page?.close(); page = null; });
+const dirs: string[] = [];
+afterEach(() => {
+  page?.close();
+  page = null;
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 describe("the 1Password SDK adapter", () => {
   it("reads a Login item's username, password and one-time-password field, by id first, then by type and title", () => {
@@ -147,7 +157,6 @@ describe("1Password logins", () => {
 
   it("never blames the token when this installation cannot load 1Password, and says so plainly", async () => {
     const logged: string[] = [];
-    // As the server connects: a require that fails becomes onePasswordUnavailable.
     const connect = async () => { throw onePasswordUnavailable(new Error("Cannot find module '@1password/sdk'\nRequire stack:\n- /app/dist-server/index.js"), (line) => logged.push(line)); };
     const source = new OnePasswordLogins({ token: () => null, connect });
     const refused = source.refresh(TOKEN);
@@ -176,6 +185,76 @@ describe("1Password logins", () => {
     expect(source.list()).toHaveLength(3);
     expect(source.status().vaults).toHaveLength(2);
     expect(onePasswordProblem(new Error("getaddrinfo ENOTFOUND my.1password.com"))).toBe("Could not reach 1Password. Check the internet connection and try again.");
+  });
+
+  const account = (logins: number, name: string, ready: Promise<void> = Promise.resolve()): OnePasswordClient => ({
+    vaults: async () => { await ready; return [{ id: name, title: name }]; },
+    loginItems: async () => Array.from({ length: logins }, (_, n) => ({ id: `${name}${n}`, title: name, urls: [`https://${name}${n}.example.com`] })),
+    fields: async (_vault, ids) => new Map(ids.map((id) => [id, { username: name, password: "fake-pw", totp: null }])),
+  });
+
+  it("offers every login of a vault with more than 500", async () => {
+    const source = new OnePasswordLogins({ token: () => TOKEN, grants: () => ({}), connect: async () => account(620, "big") });
+    expect(await source.refresh()).toMatchObject({ items: 620 });
+    expect(source.list()).toHaveLength(620);
+  });
+
+  it("keeps the new account's logins when a read of the old one ends after the reconnect", async () => {
+    let finishOld!: () => void, token = "ops_fake-old";
+    const old = new Promise<void>((resolve) => { finishOld = resolve; });
+    const source = new OnePasswordLogins({ token: () => token, grants: () => ({}), connect: async (value) => value === "ops_fake-old" ? account(1, "old", old) : account(1, "new") });
+    const reading = source.refresh();
+    await source.refresh("ops_fake-new");
+    token = "ops_fake-new";
+    finishOld();
+    await reading;
+    expect(source.list().map((login) => login.username)).toEqual(["new"]);
+  });
+
+  it("keeps the new account's logins when a read of the old one starts during the reconnect", async () => {
+    let finishNew!: () => void, finishOld!: () => void, token = "ops_fake-old";
+    const fresh = new Promise<void>((resolve) => { finishNew = resolve; }), old = new Promise<void>((resolve) => { finishOld = resolve; });
+    const source = new OnePasswordLogins({ token: () => token, grants: () => ({}), connect: async (value) => value === "ops_fake-old" ? account(1, "old", old) : account(1, "new", fresh) });
+    const connecting = source.refresh("ops_fake-new");
+    const reading = source.refresh();
+    finishNew();
+    expect((await connecting).vaults?.map((vault) => vault.title)).toEqual(["new"]);
+    token = "ops_fake-new";
+    finishOld();
+    await reading;
+    expect(source.list().map((login) => login.username)).toEqual(["new"]);
+  });
+
+  function vaultOf(connect: (token: string) => Promise<OnePasswordClient>) {
+    const dir = mkdtempSync(join(tmpdir(), "tako-1password-"));
+    dirs.push(dir);
+    const logins = new LoginStore({ dataDir: dir });
+    const onePassword = new OnePasswordLogins({ token: () => logins.onePasswordToken(), connect });
+    return { logins, vault: vaultOps({ logins, onePassword, secrets: {} as SavedSecretStore }) };
+  }
+
+  it("stays disconnected when 1Password is disconnected while a new token is still being checked", async () => {
+    let finish!: () => void;
+    const ready = new Promise<void>((resolve) => { finish = resolve; });
+    const { logins, vault } = vaultOf(async () => account(1, "late", ready));
+    const connecting = vault.onePasswordConnect("ops_fake-late");
+    vault.onePasswordDisconnect();
+    finish();
+    await expect(connecting).rejects.toThrow("so this one was not used");
+    expect(vault.onePasswordStatus()).toEqual({ connected: false });
+    expect(logins.onePasswordToken()).toBeNull();
+  });
+
+  it("keeps the account connected last when the check of an earlier token ends after it", async () => {
+    let finishFirst!: () => void;
+    const first = new Promise<void>((resolve) => { finishFirst = resolve; });
+    const { logins, vault } = vaultOf(async (token) => token === "ops_fake-first" ? account(1, "first", first) : account(1, "second"));
+    const connecting = vault.onePasswordConnect("ops_fake-first");
+    await vault.onePasswordConnect("ops_fake-second");
+    finishFirst();
+    await expect(connecting).rejects.toThrow("so this one was not used");
+    expect(vault.onePasswordList().map((login) => login.username)).toEqual(["second"]);
+    expect(logins.onePasswordToken()).toBe("ops_fake-second");
   });
 
   it("reads 1Password again only once its index is stale, and forgets everything when disconnected", async () => {

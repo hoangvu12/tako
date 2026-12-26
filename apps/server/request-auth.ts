@@ -7,7 +7,7 @@ import { isIP } from "node:net";
 import { BOT_PROFILE_PATCH_FIELDS } from "./bot-profile.ts";
 import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
 import { denyReason as companionDenial, isCompanionNotice } from "./device-link/companion-routes.ts";
-import { applyMobileCors, isMobileOrigin, takeViewerAccessToken } from "./mobile/request.ts";
+import { applyMobileCors, isMobileOrigin, takeSocketAccessToken } from "./mobile/request.ts";
 import { hasTokenPrefix } from "../desktop/app-names.mjs";
 export { answerMobilePreflight } from "./mobile/request.ts";
 
@@ -20,18 +20,20 @@ export type RequestAuth =
     kind: "loopback"; scopes: readonly Scope[]; trust?: "service";
     /** Set only on the verified companion-token path: the sidecar's id for the phone that authenticated. */
     companionDevice?: string;
-    relayedPerson?: true;
+    fromPerson?: true;
+    askedInThread?: string;
   }
   | { kind: "session"; session: SessionRecord; via: "bearer" | "cookie" | "ticket"; scopes: readonly Scope[] };
 
 export const LINK_PERSON_HEADER = "x-tako-link-person";
 
-/** A bot's shell is a loopback caller too on a headless server, so only a paired session, the desktop app, or the person on
- * another of their devices proves a person. */
+/** A bot's shell is a loopback caller too on a headless server, so only a paired session, the desktop app, the person on
+ * another of their devices, or their yes on a card proves a person. */
 export function madeByPerson(auth: RequestAuth, desktopManaged: boolean): boolean {
-  return auth.kind === "session" || desktopManaged || (auth.kind === "loopback" && auth.relayedPerson === true);
+  return auth.kind === "session" || desktopManaged || (auth.kind === "loopback" && auth.fromPerson === true);
 }
 
+export const allowedByPerson = (auth: RequestAuth): RequestAuth => (auth.kind === "loopback" ? { ...auth, fromPerson: true } : auth);
 export const pressedByPerson = (auth: RequestAuth, req: IncomingMessage, desktopManaged: boolean): boolean => madeByPerson(auth, desktopManaged) || fromBrowser(req);
 
 export interface RequestAuthResult {
@@ -166,8 +168,6 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 
 let publicOriginSource: () => string | null = () => null;
 
-/** The address a front serves this server at (--public-url, --domain, --tunnel, --tailscale or a saved custom domain);
- * the server entry sets it once. */
 export function setPublicOriginSource(read: () => string | null): void {
   publicOriginSource = read;
 }
@@ -340,12 +340,9 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/bots$/ },
   // the start-up reads in one reply: each part is read again through this gate, so one refused here comes back refused
   { methods: ["GET"], path: /^\/api\/boot$/ },
-  { methods: ["GET"], path: /^\/api\/team-map$/ },
   { methods: ["GET"], path: /^\/api\/search$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/image$/ },
-  // a site's own icon for a link or a login: public https sites only, re-encoded (apps/server/site-icons.ts)
-  { methods: ["GET"], path: /^\/api\/site-icon$/ },
   // a link's preview and its picture: public http(s) pages only, text and sniffed raster images (apps/server/link-preview)
   { methods: ["GET"], path: /^\/api\/link-preview(?:\/image\/[a-f0-9]{32})?$/ },
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/messages\/[\w-]+\/tool$/ },
@@ -358,8 +355,6 @@ export const CLIENT_ALLOW: ReadonlyArray<{ methods: readonly string[]; path: Reg
   { methods: ["GET"], path: /^\/api\/threads\/[\w-]+\/job$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/messages$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/ui-input$/ },
-  // Only says whether a line is a stop, so the Team map knows where an @everyone line goes (routes/stop-line.ts).
-  { methods: ["POST"], path: /^\/api\/stop-line$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/messages\/[\w-]+\/edit$/ },
   { methods: ["POST"], path: /^\/api\/bots\/[\w-]+\/messages\/[\w-]+\/truncate$/ },
   { methods: ["POST", "DELETE"], path: /^\/api\/bots\/[\w-]+\/setup-request$/ }, // Set me up: what a typed /setup could do
@@ -488,8 +483,6 @@ export interface ResolveOptions {
   linkPersonToken?: string;
   /** resolveLoopbackTrust's `localBrowsers`: a development server lets this machine's browsers use loopback trust. */
   trustLocalBrowser?: boolean;
-  /** The sentence a person reads when their session lacks the scope for this request; null keeps the bare refusal. */
-  scopeRefusal?(method: string, path: string): string | null;
 }
 
 const CLI_OWNER_HEADER = "x-tako-cli-owner";
@@ -504,10 +497,12 @@ function mutatingPublicRoute(method: string, path: string): boolean {
     upper === "GET" &&
     /^\/api\/bots\/[\w-]+\/connector-cards\/[\w-]+\/status$/.test(path)
   ) return true;
+  // Shows what a bot sees in its browser, and lets the viewer act there.
+  if (upper === "GET" && /^\/api\/bots\/[\w-]+\/browser\/live$/.test(path)) return true;
   // Hands out a desktop's VNC password and control.
   if (path.startsWith("/api/desktop-viewer/")) return true;
-  // Hand out a stored secret to a loopback reader: a webhook's address, a Local VM's viewer password.
-  if (upper === "GET" && (/^\/api\/webhooks\/[\w-]+\/address$/.test(path) || /^\/api\/(?:bots\/[\w-]+\/)?local-computer$/.test(path))) return true;
+  // Hand out a stored secret to a loopback reader: a webhook's address.
+  if (upper === "GET" && /^\/api\/webhooks\/[\w-]+\/address$/.test(path)) return true;
   // Hands out what a Grok Bot wrote about the person, from their Downloads folder.
   if (upper === "GET" && path === "/api/setup-import/grok") return true;
   // Hands out other agent apps' bots: their personas, memory and routines.
@@ -581,8 +576,8 @@ function sharedServerLoopback(req: IncomingMessage, method: string, path: string
 }
 
 function ownerLoopback(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {
-  const relayedPerson = options.linkPersonToken !== undefined && secureTokenMatch(headerValue(req.headers[LINK_PERSON_HEADER]), options.linkPersonToken);
-  return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, ...(relayedPerson ? { relayedPerson: true as const } : {}) }, status: 401, error: "" };
+  const fromPerson = options.linkPersonToken !== undefined && secureTokenMatch(headerValue(req.headers[LINK_PERSON_HEADER]), options.linkPersonToken);
+  return { auth: { kind: "loopback", scopes: LOOPBACK_SCOPES, ...(fromPerson ? { fromPerson: true as const } : {}) }, status: 401, error: "" };
 }
 
 export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions): RequestAuthResult {
@@ -591,7 +586,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
   const deny = (status: 401 | 403, error: string): RequestAuthResult => ({ auth: null, status, error });
 
   // A presented session credential wins over the loopback rule.
-  const accessToken = takeViewerAccessToken(req, options.url);
+  const accessToken = takeSocketAccessToken(req, options.url);
   if (accessToken === null) return deny(401, "unauthorized: invalid viewer session");
   const bearer = accessToken ?? bearerToken(req.headers.authorization);
   if (isMobileOrigin(req.headers.origin) && !hasTokenPrefix(bearer, "sess")) return deny(403, "forbidden: cross-origin request");
@@ -620,7 +615,7 @@ export function resolveRequestAuth(req: IncomingMessage, options: ResolveOptions
     }
     const needed = requiredScope(method, path);
     if (!session.scopes.includes(needed)) {
-      return deny(403, options.scopeRefusal?.(method, path) ?? `forbidden: this session lacks the ${needed} scope`);
+      return deny(403, `forbidden: this session lacks the ${needed} scope`);
     }
     // Redeeming a stream ticket does not renew: an unattended open stream must not keep a session alive.
     if (via !== "ticket") options.sessions.renew(session.id);

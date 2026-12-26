@@ -1,30 +1,11 @@
-import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE_PART, itemKey, parseSendSummary, pendingRows, planSend } from "./cloud-send-parts.mjs";
+import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE_PART, itemKey, list, parseSendSummary, pendingRows, planSend, record, sentence } from "./cloud-send-parts.mjs";
 import { createMoveKinds, mergeRoutines } from "./cloud-send-kinds.mjs";
-import { checkChats, checkPassed, manifestGaps, missingAttachments, rowIdChunks } from "./cloud-send-check.mjs";
+import { checkChats, checkPassed, manifestGaps, missingAttachments } from "./cloud-send-check.mjs";
 
-const LOCAL_ROUTE = /^\/api\/(?:cloud-send|cloud-send\?move=1|cloud-send\/manifest|cloud-send\/chats|cloud-send\/chats\?attachments=1|cloud-send\/kind\?key=[\w%.-]{1,300}|cloud-send\/memory|cloud-send\/memory\?bot=[\w-]{1,128}|cloud-send\/files|cloud-send\/files\?path=[\w%.()~!*'-]{1,12000}&offset=\d{1,16}&length=\d{1,9}|cloud-send\/chats\/rows\?thread=[\w-]{1,200}&after=\d{1,16}&id=[\w%.-]{0,600}|cloud-send\/chats\/ids\?thread=[\w-]{1,200}&from=\d{1,9}|cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}|bots\?messages=0|bots\/[\w-]{1,128}\/(?:memory|memory\/file\?path=[\w%.-]{1,200})|attachments\/[A-Za-z0-9-]{1,80}\.(?:png|jpg|gif|webp))$/u;
 const CHATS_BATCH_BYTES = 4 * 1024 * 1024;
 const CHATS_BATCH_PAGES = 40;
 const ATTACHMENT_NAMES = 2000;
-const ROW_IDS = 10_000;
-const ROW_ID_CONVERSATIONS = 200;
 const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
-const OUTDATED_FOR_MOVE = "The other computer runs an older version of Tako. Update it there, then start the move again.";
-
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const sentence = (value) => (typeof value === "string" && value.trim() ? value.trim().replace(/\s+/g, " ").slice(0, 300) : null);
-
-
-export class CloudSendError extends Error {
-  constructor(code, message, options) { super(message, options); this.name = "CloudSendError"; this.code = code; }
-}
-
-export function unanswered(error, depth = 0) {
-  if (!error || depth > 4) return false;
-  if ((error.name === "TypeError" && /fetch/iu.test(error.message ?? "")) || error.name === "TimeoutError" || error.name === "AbortError") return true;
-  if (Number.isInteger(error.status) && error.status >= 500) return true;
-  return unanswered(error.cause, depth + 1);
-}
 
 function refusal(answer, fallback) {
   if (answer.status === 401 || answer.status === 403) return "The other computer did not let this app make the change. Connect to it again in this app, then try again.";
@@ -47,7 +28,6 @@ export function botPatch(bot, parts, cloudBots) {
   return body;
 }
 
-const outcomeOf = (value) => record(value) && Number.isSafeInteger(value.at) && record(value.result) ? value : null;
 export function parseSendState(value) {
   const clouds = {};
   if (record(value?.clouds)) {
@@ -55,42 +35,33 @@ export function parseSendState(value) {
       if (!/^https?:\/\/[^/\s]+$/u.test(origin) || !record(entry)) continue;
       clouds[origin] = {
         sent: record(entry.sent) ? entry.sent : {},
-        off: record(entry.off) ? Object.fromEntries(Object.entries(entry.off).filter(([, why]) => why === "you" || why === "removed")) : {},
-        last: outcomeOf(entry.last),
+        off: record(entry.off) ? Object.fromEntries(Object.entries(entry.off).filter(([, why]) => why === "removed")) : {},
         chats: record(entry.chats) ? Object.fromEntries(Object.entries(entry.chats).filter(([threadId, cursor]) => /^[\w-]{1,200}$/u.test(threadId)
           && (cursor === "removed" || (record(cursor) && Number.isSafeInteger(cursor.after) && typeof cursor.id === "string")))) : {},
         created: record(entry.created) ? Object.fromEntries(Object.entries(entry.created).filter(([key, on]) => key.startsWith("bot:") && on === true)) : {},
         creating: record(entry.creating) ? Object.fromEntries(Object.entries(entry.creating).filter(([key, on]) => key.startsWith("bot:") && on === true)) : {},
         files: record(entry.files) ? Object.fromEntries(Object.entries(entry.files).filter(([path, sha]) => typeof sha === "string" && /^[a-f0-9]{64}$/u.test(sha) && path.length <= 4096)) : {},
-        on: record(entry.on) ? Object.fromEntries(Object.entries(entry.on).filter(([key, on]) => /^(?:routine|call|webhook|app-event):[\w-]{1,128}$/u.test(key) && typeof on === "boolean")) : {},
+        failed: [],
       };
     }
   }
   return { v: 1, clouds };
 }
 
-function emptyResult() {
-  return { bots: [], updatedBots: [], chats: null, failed: [], notes: [], moved: 0, memory: 0, files: { sent: 0, kept: 0 }, conversationSettings: 0 };
-}
-
-export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
+export function createCloudSend({ local, cloud, store, bot }) {
   let saved = parseSendState(safeRead(store));
   const scoped = (route) => `${route}${route.includes("?") ? "&" : "?"}bot=${bot}`;
   const SUMMARY = scoped("/api/cloud-send?move=1");
 
   function safeRead(source) { try { return source.read(); } catch { return null; } }
   function persist() { try { store.write(saved); } catch {} }
-  const entry = (origin) => (saved.clouds[origin] ??= { sent: {}, off: {}, last: null, chats: {}, created: {}, creating: {}, files: {}, on: {} });
-  const removedOnly = (off) => Object.fromEntries(Object.entries(off).filter(([, why]) => why === "removed"));
-  const allowed = (route) => LOCAL_ROUTE.test(route.replace(/[?&]bot=[\w-]{1,128}$/u, ""));
+  const entry = (origin) => (saved.clouds[origin] ??= { sent: {}, off: {}, chats: {}, created: {}, creating: {}, files: {}, failed: [] });
   async function localJson(route) {
-    if (!allowed(route)) throw new CloudSendError("invalid", "Unsupported local request.");
     const response = await local(route);
-    if (!response.ok) throw new CloudSendError("local", "Tako on this computer did not answer. Try again in a moment.");
+    if (!response.ok) throw new Error("Tako on this computer did not answer. Try again in a moment.");
     return response.json();
   }
   async function localBytes(route) {
-    if (!allowed(route)) throw new CloudSendError("invalid", "Unsupported local request.");
     const response = await local(route);
     if (!response.ok) return null;
     return new Uint8Array(await response.arrayBuffer());
@@ -99,7 +70,7 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
 
   function plan(origin, mine, theirs) {
     const kept = entry(origin);
-    const planned = planSend({ local: mine, cloud: theirs, sent: kept.sent, off: removedOnly(kept.off), force: Object.keys(kept.created) });
+    const planned = planSend({ local: mine, cloud: theirs, sent: kept.sent, off: kept.off, force: Object.keys(kept.created) });
     let changed = false;
     for (const [key, parts] of Object.entries(planned.baseline)) { kept.sent[key] = { ...kept.sent[key], ...parts }; changed = true; }
     for (const key of planned.removed) { kept.off[key] = "removed"; delete kept.sent[key]; delete kept.created[key]; changed = true; }
@@ -121,37 +92,24 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
 
   async function send() {
     const origin = cloud.origin();
-    if (!origin) throw new CloudSendError("no_cloud", "This computer has no other computer to move to yet.");
+    if (!origin) throw new Error("This computer has no other computer to move to yet.");
     const kept = entry(origin);
-    try {
-      const mine = parseSendSummary(await localJson(SUMMARY));
-      if (!mine) throw new CloudSendError("local", "Tako on this computer did not answer. Try again in a moment.");
-      const result = emptyResult();
-      const latest = await sendItems(origin, mine, result);
-      kept.last = { at: now(), result };
-      persist();
-      plan(origin, mine, latest);
-      return kept.last;
-    } catch (error) {
-      kept.last = { at: now(), result: emptyResult(), error: sentence(error?.message) ?? "Nothing could be sent to the other computer. Try again." };
-      persist();
-      throw error;
-    }
-  }
-
-  async function assertTakesMove(session) {
-    const described = await session.call("GET", "/.well-known/tako/environment");
-    if (!(Number(described.body?.capabilities?.move) >= 1)) throw new CloudSendError("outdated", OUTDATED_FOR_MOVE);
+    const mine = parseSendSummary(await localJson(SUMMARY));
+    if (!mine) throw new Error("Tako on this computer did not answer. Try again in a moment.");
+    const result = { failed: [] };
+    const latest = await sendItems(origin, mine, result);
+    kept.failed = result.failed;
+    persist();
+    plan(origin, mine, latest);
+    return { result };
   }
 
   async function sendItems(origin, mine, result) {
-    const session = await cloud.open().catch((error) => { throw new CloudSendError("session", sentence(error?.message) ?? "This app could not sign in to the other computer. Try again.", { cause: error }); });
+    const session = await cloud.open();
     try {
       const before = await session.call("GET", SUMMARY);
-      if (before.status === 404) throw new CloudSendError("outdated", OUTDATED_FOR_MOVE);
       const theirs = before.ok ? parseSendSummary(before.body) : null;
-      if (!theirs) throw new CloudSendError("unreachable", refusal(before, "The other computer did not answer. Try again."));
-      await assertTakesMove(session);
+      if (!theirs) throw new Error(refusal(before, "The other computer did not answer. Try again."));
       settleCreating(origin, theirs);
       const planned = planPass(origin, mine, theirs);
       const rows = pendingRows(planned);
@@ -175,13 +133,10 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       const after = parseSendSummary((await session.call("GET", SUMMARY)).body);
       if (after) remember(origin, ctx, after);
       const latest = after ?? theirs;
-      if (latest.chats) {
-        try {
-          await sendChatRows(origin, session, latest, result);
-          await stampHeld(origin, session, latest);
-        } catch (error) { result.failed.push({ key: "chats", kind: "chats", label: "Chats", error: sentence(error?.message) ?? "The chats could not be added." }); }
-      }
-      try { result.conversationSettings = await kinds.moveSettings(ctx); }
+      try {
+        await sendChatRows(origin, session, await listedChats(latest), result);
+      } catch (error) { result.failed.push({ key: "chats", kind: "chats", label: "Chats", error: sentence(error?.message) ?? "The chats could not be added." }); }
+      try { await kinds.moveSettings(ctx); }
       catch (error) { result.failed.push({ key: "conversation-settings", kind: "chats", label: "Chats", error: sentence(error?.message) ?? "The chats' settings could not be added." }); }
       const last = rows.filter((entry) => automations.has(entry.kind));
       for (const row of last) await goRow(row);
@@ -196,36 +151,28 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
     return [...ctx.cloudBots].filter((id) => bots.has(id) && ctx.localItems.has(itemKey.bot(id))).map((id) => ({ id, name: bots.get(id).name }));
   }
 
-  async function chatsWaiting(origin, theirs) {
+  async function listedChats(theirs) {
     const listed = await localJson(scoped("/api/cloud-send/chats"));
-    const kept = entry(origin);
     const cloudBots = new Set(theirs.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id));
-    const id = (value) => typeof value === "string" && /^[\w-]{1,128}$/u.test(value);
-    const thread = (value) => typeof value === "string" && /^[\w-]{1,200}$/u.test(value);
-    const keptHere = (botId) => kept.off[itemKey.bot(botId)] === "removed";
-    const conversations = (Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head)
-      && id(head.bot) && thread(head.threadId) && Number.isSafeInteger(head.last) && typeof head.lastId === "string");
-    const waiting = conversations.filter((head) => {
-      const cursor = kept.chats[head.threadId];
-      if (cursor === "removed" || !cloudBots.has(head.bot) || keptHere(head.bot)) return false;
-      return !cursor || cursor.after !== head.last || cursor.id !== head.lastId;
-    });
-    return { dataDir: typeof listed?.dataDir === "string" ? listed.dataDir : "", ready: waiting.filter((head) => !head.busy), busy: waiting.filter((head) => head.busy).length };
+    return { dataDir: typeof listed?.dataDir === "string" ? listed.dataDir : "", heads: list(listed?.conversations).filter((head) => record(head) && cloudBots.has(head.bot)
+      && typeof head.threadId === "string" && /^[\w-]{1,200}$/u.test(head.threadId) && Number.isSafeInteger(head.last) && typeof head.lastId === "string") };
   }
 
-  async function sendChatRows(origin, session, theirs, result) {
-    const { dataDir, ready, busy } = await chatsWaiting(origin, theirs);
+  async function sendChatRows(origin, session, { dataDir, heads }, result) {
     const kept = entry(origin);
+    const ready = heads.filter((head) => {
+      const cursor = kept.chats[head.threadId];
+      return !head.busy && cursor !== "removed" && kept.off[itemKey.bot(head.bot)] !== "removed" && (!cursor || cursor.after !== head.last || cursor.id !== head.lastId);
+    });
     const held = new Set();
     let batch = [], bytes = 0;
-    result.chats = { conversations: 0, messages: 0, left: busy };
     const flush = async () => {
       if (!batch.length) return;
       const names = [...new Set(batch.flatMap((page) => page.attachments))];
       for (let i = 0; i < names.length; i += ATTACHMENT_NAMES) {
         const asked = names.slice(i, i + ATTACHMENT_NAMES);
         const checked = await session.call("POST", "/api/cloud-send/chats/attachments", { names: asked });
-        if (!checked.ok) throw new CloudSendError("refused", refusal(checked, "The other computer could not take the chats' attachments."));
+        if (!checked.ok) throw new Error(refusal(checked, "The other computer could not take the chats' attachments."));
         for (const name of Array.isArray(checked.body?.missing) ? checked.body.missing.filter((name) => asked.includes(name)) : []) {
           const file = await localBytes(`/api/cloud-send/chats/attachment/${name}`);
           if (!file) continue;
@@ -236,24 +183,21 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
               : "An attachment is bigger than the other computer takes, so it did not go. Its chat went without it.", ...(stored.status === 413 ? { final: true } : {}) });
             continue;
           }
-          if (!stored.ok) throw new CloudSendError("refused", refusal(stored, "The other computer could not take an attachment of the chats."));
+          if (!stored.ok) throw new Error(refusal(stored, "The other computer could not take an attachment of the chats."));
         }
       }
-      const answer = await session.call("POST", "/api/cloud-send/chats", { v: 1, dataDir, 
+      const answer = await session.call("POST", "/api/cloud-send/chats", { v: 1, dataDir,
         conversations: batch.map(({ bot, threadId, task, rows, leaf, sent }) => ({ bot, threadId, task, rows, leaf, sent })) });
-      if (!answer.ok) throw new CloudSendError("refused", refusal(answer, "The other computer could not add the chats."));
+      if (!answer.ok) throw new Error(refusal(answer, "The other computer could not add the chats."));
       const accepted = new Set(Array.isArray(answer.body?.accepted) ? answer.body.accepted : []);
       const removed = new Set(Array.isArray(answer.body?.removed) ? answer.body.removed : []);
       for (const page of batch) {
         if (accepted.has(page.threadId) && typeof page.lastId === "string") kept.chats[page.threadId] = { after: page.last, id: page.lastId };
         else {
-          if (!held.has(page.threadId) && !(removed.has(page.threadId) && page.sent)) result.chats.left++;
           held.add(page.threadId);
           if (removed.has(page.threadId) && page.sent) kept.chats[page.threadId] = "removed";
         }
       }
-      result.chats.conversations += Number.isSafeInteger(answer.body?.conversations) ? answer.body.conversations : 0;
-      result.chats.messages += Number.isSafeInteger(answer.body?.messages) ? answer.body.messages : 0;
       persist();
       batch = []; bytes = 0;
     };
@@ -274,29 +218,6 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
         } else if (page.lastId) kept.chats[head.threadId] = { after: page.last, id: page.lastId };
         if (!page.more || !page.lastId) break;
         cursor = { after: page.last, id: page.lastId };
-      }
-    }
-    await flush();
-  }
-
-  async function stampHeld(origin, session, theirs) {
-    const listed = await localJson(scoped("/api/cloud-send/chats"));
-    const kept = entry(origin);
-    const cloudBots = new Set(theirs.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id));
-    const threads = (Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head) && cloudBots.has(head.bot)
-      && typeof head.threadId === "string" && /^[\w-]{1,200}$/u.test(head.threadId) && kept.chats[head.threadId] !== "removed").map((head) => head.threadId);
-    let batch = [], ids = 0;
-    const flush = async () => {
-      if (!batch.length) return;
-      const answer = await session.call("POST", "/api/cloud-send/chats/owner", { v: 1, conversations: batch });
-      if (!answer.ok) throw new CloudSendError("refused", refusal(answer, "The other computer could not keep the chats' lines as yours."));
-      batch = []; ids = 0;
-    };
-    for (const threadId of threads) {
-      for await (const chunk of rowIdChunks(localJson, threadId)) {
-        if (ids + chunk.ids.length > ROW_IDS || batch.length >= ROW_ID_CONVERSATIONS) await flush();
-        batch.push({ threadId, ids: chunk.ids });
-        ids += chunk.ids.length;
       }
     }
     await flush();
@@ -354,38 +275,31 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
     return ctx.bots;
   }
   async function sendRow(ctx, row) {
-    if (MOVE_KINDS.includes(row.kind)) { await kinds.sendKind(ctx, row); ctx.result.moved++; return done(ctx, row.key); }
+    if (MOVE_KINDS.includes(row.kind)) { await kinds.sendKind(ctx, row); return done(ctx, row.key); }
     return row.state === "only-here" ? addBot(ctx, row) : updateBot(ctx, row);
   }
 
   async function patchBot(ctx, bot, parts) {
-    const refused = {};
-    const whole = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, botPatch(bot, parts, ctx.cloudBots));
-    if (whole.ok) return refused;
+    const patch = (body) => ctx.session.call("PATCH", `/api/bots/${bot.id}`, body);
+    if ((await patch(botPatch(bot, parts, ctx.cloudBots))).ok) return;
     for (const part of parts) {
       const body = botPatch(bot, [part], ctx.cloudBots);
-      if (!Object.keys(body).length) continue;
-      const one = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, body);
-      if (!one.ok) refused[part] = refusal(one, "The other computer refused this setting.");
+      if (Object.keys(body).length) await patch(body);
     }
-    return refused;
   }
 
   async function sendPicture(ctx, bot) {
     const name = typeof bot.avatarUrl === "string" ? /^\/api\/attachments\/([A-Za-z0-9-]{1,80}\.(png|jpg|gif|webp))$/u.exec(bot.avatarUrl) : null;
-    if (!name) return null;
-    const bytes = await localBytes(`/api/attachments/${name[1]}`);
-    if (!bytes) return "The picture could not be read on this computer.";
+    const bytes = name && await localBytes(`/api/attachments/${name[1]}`);
+    if (!bytes) return;
     const uploaded = await ctx.session.upload("/api/attachments", bytes, PICTURE_TYPES[name[2]]);
     const stored = typeof uploaded.body?.path === "string" ? uploaded.body.path.replaceAll("\\", "/").split("/").pop() : null;
-    if (!uploaded.ok || !stored) return refusal(uploaded, "The other computer could not store the picture.");
-    const set = await ctx.session.call("PATCH", `/api/bots/${bot.id}`, { avatarUrl: `/api/attachments/${stored}` });
-    return set.ok ? null : refusal(set, "The other computer could not use the picture.");
+    if (uploaded.ok && stored) await ctx.session.call("PATCH", `/api/bots/${bot.id}`, { avatarUrl: `/api/attachments/${stored}` });
   }
 
   async function addBot(ctx, row) {
     const bot = (await localBots(ctx)).get(row.id);
-    if (!bot) throw new CloudSendError("gone", "This bot is no longer on this computer.");
+    if (!bot) throw new Error("This bot is no longer on this computer.");
     const model = record(bot.modelSelection) ? pick(bot.modelSelection, ["instanceId", "model", "effort", "variant"]) : null;
     const base = { id: bot.id, threadId: bot.threadId, name: bot.name, useDefaults: false };
     entry(ctx.origin).creating[row.key] = true;
@@ -396,64 +310,47 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       created = await ctx.session.call("POST", "/api/bots", base);
       modelKept = false;
     }
-    if (!created.ok) throw new CloudSendError("refused", refusal(created, "The other computer could not add this bot."));
+    if (!created.ok) throw new Error(refusal(created, "The other computer could not add this bot."));
     ctx.cloudBots.add(bot.id);
     markCreated(ctx, row.key);
     const parts = Object.keys(BOT_PARTS).filter((part) => part !== "name" && (part !== "model" || modelKept));
-    const refused = await patchBot(ctx, bot, parts);
-    Object.assign(refused, await kinds.sendBotFields(ctx, bot.id, Object.keys(MOVE_BOT_PARTS)));
-    const picture = await sendPicture(ctx, bot);
-    if (picture) refused[PICTURE_PART] = picture;
+    await patchBot(ctx, bot, parts);
+    await kinds.sendBotFields(ctx, bot.id, Object.keys(MOVE_BOT_PARTS));
+    await sendPicture(ctx, bot);
     done(ctx, row.key);
-    ctx.result.bots.push(bot.name);
-    if ((!modelKept && model) || refused.model) ctx.result.notes.push({ kind: "model", bot: bot.name });
-    if (Object.keys(refused).some((part) => part !== "model")) ctx.result.notes.push({ kind: "settings", bot: bot.name });
   }
 
   async function updateBot(ctx, row) {
     const bot = (await localBots(ctx)).get(row.id);
-    if (!bot) throw new CloudSendError("gone", "This bot is no longer on this computer.");
+    if (!bot) throw new Error("This bot is no longer on this computer.");
     const parts = row.parts ?? [];
     const fields = parts.filter((part) => part !== PICTURE_PART && !MOVE_BOT_PARTS[part]);
-    const refused = fields.length ? await patchBot(ctx, bot, fields) : {};
+    if (fields.length) await patchBot(ctx, bot, fields);
     const moveParts = parts.filter((part) => MOVE_BOT_PARTS[part]);
-    if (moveParts.length) Object.assign(refused, await kinds.sendBotFields(ctx, bot.id, moveParts));
-    if (parts.includes(PICTURE_PART)) {
-      const picture = await sendPicture(ctx, bot);
-      if (picture) refused[PICTURE_PART] = picture;
-    }
+    if (moveParts.length) await kinds.sendBotFields(ctx, bot.id, moveParts);
+    if (parts.includes(PICTURE_PART)) await sendPicture(ctx, bot);
     done(ctx, row.key, parts);
-    if (Object.keys(refused).length < parts.length) ctx.result.updatedBots.push(bot.name);
-    if (refused.model) ctx.result.notes.push({ kind: "model", bot: bot.name });
-    if (Object.keys(refused).some((part) => part !== "model")) ctx.result.notes.push({ kind: "settings", bot: bot.name });
   }
 
   async function check() {
     const origin = cloud.origin();
-    if (!origin) throw new CloudSendError("no_cloud", "This computer has no other computer to move to yet.");
+    if (!origin) throw new Error("This computer has no other computer to move to yet.");
     const kept = entry(origin);
-    const session = await cloud.open().catch((error) => { throw new CloudSendError("session", sentence(error?.message) ?? "This app could not sign in to the other computer. Try again.", { cause: error }); });
+    const session = await cloud.open();
     try {
-      await assertTakesMove(session);
       const here = await localJson(scoped("/api/cloud-send/manifest"));
       const answer = await session.call("GET", scoped("/api/cloud-send/manifest"));
-      if (!answer.ok) throw new CloudSendError("unreachable", refusal(answer, "The other computer did not answer. Try again."));
+      if (!answer.ok) throw new Error(refusal(answer, "The other computer did not answer. Try again."));
       const removed = new Set([...Object.entries(kept.off).filter(([, why]) => why === "removed").map(([key]) => key),
         ...Object.entries(kept.chats).filter(([, cursor]) => cursor === "removed").map(([threadId]) => threadId)]);
-      const refused = new Set((kept.last?.result.failed ?? []).filter((failure) => failure.final === true).map((failure) => failure.key));
+      const refused = new Set(kept.failed.filter((failure) => failure.final === true).map((failure) => failure.key));
       const gaps = manifestGaps(here, answer.body, { sent: kept.sent, removed, skip: refused });
-      if (!gaps) throw new CloudSendError("unreachable", "The other computer did not say what it has. Try again.");
+      if (!gaps) throw new Error("The other computer did not say what it has. Try again.");
       const bots = new Set((here.items ?? []).filter((item) => item.kind === "bot" && !removed.has(item.key) && !refused.has(item.key)).map((item) => item.id));
       const threads = (here.conversations ?? []).filter((head) => !removed.has(head.threadId) && bots.has(head.bot)).map((head) => head.threadId);
       const chats = await checkChats({ localJson, session, threads });
       const attachments = await missingAttachments(session, Array.isArray(here.attachments) ? here.attachments : []);
-      const ok = checkPassed({ gaps, chats, attachments });
-      // What the person knows things by, for what stayed behind (move-gaps.mjs): bots by name, and the bot
-      // each conversation the check found short belongs to.
-      const short = new Set([...gaps.conversations, ...gaps.settings, ...chats.filter((entry) => entry.missing || entry.unstamped || entry.path === "broken").map((entry) => entry.threadId)]);
-      const names = ok ? {} : Object.fromEntries((here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]));
-      const owners = ok ? {} : Object.fromEntries((here.conversations ?? []).filter((head) => short.has(head.threadId)).map((head) => [head.threadId, head.bot]));
-      return { ok, gaps, chats, attachments, names, owners };
+      return { ok: checkPassed({ gaps, chats, attachments }) };
     } finally {
       try { await session.close(); } catch {}
     }

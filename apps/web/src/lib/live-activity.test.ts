@@ -27,6 +27,7 @@ describe("liveActivityLabel", () => {
   it("maps common native and MCP tool names when narration is unavailable", () => {
     expect(liveActivityLabel(activity("Bash: pnpm test"))).toBe("Running a command");
     expect(liveActivityLabel(activity("mcp__computer__click"))).toBe("Using the screen");
+    expect(liveActivityLabel(activity("mcp__my_server__click"))).toBe("Using the screen");
     expect(liveActivityLabel(activity("web_search"))).toBe("Searching the web");
     expect(liveActivityLabel(activity("delegate_bot"))).toBe("Handing off a task");
     expect(liveActivityLabel(activity("ask_bot"))).toBe("Asking a teammate");
@@ -147,18 +148,18 @@ describe("phraseCycle: the working line's shuffle bag", () => {
 
 describe("turnNowPhrases: what the status line says is happening now", () => {
   it("says what the server just said about the turn, in its first sentence, until the engine reports", () => {
-    const waiting = activity("notice: waiting for memory on this cloud. running now: 1. Ahead of this one: 0.", { ok: true });
-    expect(turnNowPhrases(null, waiting)?.phrases).toEqual(["waiting for memory on this cloud"]);
-    expect(friendlyNowPhrases(null, waiting).phrases).toEqual(["waiting for memory on this cloud"]);
+    const waiting = activity("notice: waiting for the browser. Juno is using it.", { ok: true });
+    expect(turnNowPhrases(null, waiting)?.phrases).toEqual(["waiting for the browser"]);
+    expect(friendlyNowPhrases(null, waiting).phrases).toEqual(["waiting for the browser"]);
     expect(turnNowPhrases(null, activity("notice: 在等待。运行中：1。", { ok: true }))?.phrases).toEqual(["在等待"]);
     expect(turnNowPhrases({ activity: "thinking" }, waiting)?.phrases[0]).toBe("Thinking");
   });
 
   it("says an app line only while it is going on, in the words the chat shows", () => {
-    const cloud = { ...activity("notice: Running now: 3.", { ok: true }), event: { kind: "wait", for: "cloud", state: "waiting" } as const };
-    expect(turnNowPhrases(null, cloud)?.phrases).toEqual(["Waiting for room on this cloud"]);
-    expect(turnNowPhrases(null, { ...cloud, forModel: true })).toBeNull();
-    expect(turnNowPhrases(null, { ...cloud, event: { kind: "ai", state: "switched", name: "Codex" } })).toBeNull();
+    const wait = { ...activity("notice: Juno is using it.", { ok: true }), event: { kind: "wait", for: "browser", state: "waiting" } as const };
+    expect(turnNowPhrases(null, wait)?.phrases).toEqual(["Waiting for the browser"]);
+    expect(turnNowPhrases(null, { ...wait, forModel: true })).toBeNull();
+    expect(turnNowPhrases(null, { ...wait, event: { kind: "ai", state: "switched", name: "Codex" } })).toBeNull();
   });
 
   it("never cuts a long notice off mid-sentence: it says a short label and leaves the words to the chat", () => {

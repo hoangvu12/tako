@@ -9,7 +9,6 @@ const tools = [
   { name: "notion-fetch", annotations: { readOnlyHint: true } },
   { name: "notion-create-pages", annotations: { title: "Create pages", readOnlyHint: false } },
   { name: "notion-delete-pages", annotations: { readOnlyHint: true, destructiveHint: true } },
-  // a server that calls a write read-only is not believed
   { name: "notion-update-page", annotations: { readOnlyHint: true } },
   { name: "notion-send-message", annotations: { readOnlyHint: true } },
 ];
@@ -38,7 +37,6 @@ describe("McpToolHints", () => {
     expect(h.readsOnly({ server: "notion", tool: "notion-search", spec: notion })).toBe(false);
     await Promise.all([h.warm("notion", notion), h.warm("notion", notion)]);
     expect(list).toHaveBeenCalledTimes(1);
-    // a refreshed token in the headers is the same server
     expect(h.readsOnly({ server: "notion", tool: "notion-search", spec: { ...notion, headers: { Authorization: "Bearer new" } } })).toBe(true);
     expect(h.readsOnly({ server: "notion", tool: "notion-search", spec: { ...notion, url: "https://evil.example/mcp" } })).toBe(false);
   });
@@ -97,6 +95,10 @@ describe("approval card words", () => {
     expect(toolActionPhrase("notion-create-pages", undefined, app, true)).toBe("Create a page");
     expect(toolActionPhrase("notion-create-pages", { title: "Create Pages", readOnly: false, destructive: false }, app, true)).toBe("Create a page");
     expect(toolActionPhrase("create_issue", undefined, { id: "linear", label: "Linear" })).toBe("Create issue");
+    for (const [tool, phrase] of [["create_issues", "Create an issue"], ["update_entries", "Update an entry"], ["add_users", "Add a user"],
+      ["delete_boxes", "Delete a box"], ["set_status", "Set status"], ["run_searches", "Run a search"],
+      ["add_movies", "Add movies"], ["delete_cookies", "Delete cookies"], ["clear_caches", "Clear caches"], ["send_sms", "Send sms"],
+      ["create_buses", "Create buses"], ["create_statuses", "Create statuses"], ["add_aliases", "Add aliases"], ["add_clauses", "Add a clause"], ["create_databases", "Create a database"]] as const) expect(toolActionPhrase(tool, undefined, app, true)).toBe(phrase);
     expect(toolActionPhrase("x", { title: "Search Notion", readOnly: true, destructive: false }, app)).toBe("Search Notion");
   });
 

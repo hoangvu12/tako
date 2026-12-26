@@ -14,7 +14,7 @@ let sessions: SessionRegistry;
 let phone: ReturnType<SessionRegistry["issue"]>;
 const origins = ["capacitor://localhost", "https://localhost", "http://localhost"];
 const cookieName = "fixture_session";
-const viewer = "/api/desktop-viewer/local/shared/websockify";
+const viewer = "/api/desktop-viewer/vps/scout/websockify";
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "tako-mobile-cors-"));
@@ -109,6 +109,15 @@ it("strips viewer tokens and preserves the other parameters", () => {
   expect(req.url).toBe(`${viewer}?rfb=server`);
   expect(url.search).toBe("?rfb=server");
   expect(result.auth?.kind).toBe("session");
+});
+
+it.each(["/api/voice/call/call-1/sound", "/api/voice/dictation"])("signs the phone app's page in to %s from its address, and no other website", (path) => {
+  const open = (origin: string) => request({ origin, upgrade: "websocket" }, "GET", `${path}?access_token=${phone.token}`);
+  const app = open(origins[0]);
+  expect(resolveRequestAuth(app.req, app.options).auth).toMatchObject({ kind: "session", via: "bearer" });
+  expect(app.req.url).toBe(path);
+  const website = open("https://elsewhere.example");
+  expect(resolveRequestAuth(website.req, website.options)).toMatchObject({ auth: null, status: 401 });
 });
 
 it("does not accept query tokens on ordinary HTTP routes or use cookies after a bad token", () => {

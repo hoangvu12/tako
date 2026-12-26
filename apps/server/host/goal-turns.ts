@@ -1,8 +1,6 @@
-// A goal lead's own turns: their text is held back until the private envelope is stripped.
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 
 export type GoalLeadTurn = {
-  token: symbol;
   turnId?: string;
   assistantItems: string[];
   /** A timed-out provider may still emit: keep swallowing until its real completion arrives. */
@@ -33,7 +31,6 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
       .some((turn) => turn.discard && !turn.turnId);
   }
 
-  /** Per provider turn, never per chat; most adapters emit turn.started before sendTurn resolves. */
   function forEvent(event: RuntimeEvent): GoalLeadTurn | undefined {
     const turns = turnsByThread.get(event.threadId);
     if (!turns?.size) return undefined;
@@ -41,20 +38,17 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
     if (event.turnId) {
       const exact = candidates.find((turn) => turn.turnId === event.turnId);
       if (exact) return exact;
-      // Until an interrupted handshake returns its own id, no new id can be attributed safely.
       const unboundDiscarded = candidates.filter((turn) => turn.discard && !turn.turnId);
       if (unboundDiscarded.length > 0) {
-        // More than one unbound candidate is genuinely ambiguous and stays gated.
         if (candidates.length === 1) {
           unboundDiscarded[0]!.turnId = event.turnId;
-          // Tombstone at once so no later event of this abandoned turn can settle a replacement.
           deps.retireProviderTurn(event.turnId);
           return unboundDiscarded[0];
         }
         return undefined;
       }
       const pending = candidates.findLast((turn) => !turn.turnId && !turn.discard);
-      if (pending && !pending.turnId) {
+      if (pending) {
         pending.turnId = event.turnId;
         return pending;
       }
@@ -65,7 +59,7 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
   }
 
   function begin(threadId: string): GoalLeadTurn {
-    const turn: GoalLeadTurn = { token: Symbol("goal-coordinator-turn"), assistantItems: [], discard: false };
+    const turn: GoalLeadTurn = { assistantItems: [], discard: false };
     add(threadId, turn);
     return turn;
   }
@@ -73,7 +67,6 @@ export function createGoalTurns(deps: { retireProviderTurn(turnId: string): void
   function end(threadId: string, turn: GoalLeadTurn, outcome: string | undefined): void {
     if (!turnsByThread.get(threadId)?.has(turn)) return;
     if (outcome === "timed_out" || outcome === "stalled") {
-      // interruptTurn is async: keep a discard-only guard so a late private envelope never reaches the chat; the token check keeps an old timer off a newer turn.
       turn.discard = true;
       turn.assistantItems = [];
       const cleanupTimer = setTimeout(() => {

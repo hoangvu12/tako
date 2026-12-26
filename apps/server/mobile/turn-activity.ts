@@ -1,5 +1,3 @@
-// The iPhone Live Activities a turn keeps up to date by push: the ones a phone started for a thread (and registered its
-// token for), and, when a bot needs the person and no phone shows that thread, one started by push (iOS 17.2+).
 import { createCipheriv, createPublicKey, diffieHellman, generateKeyPairSync, hkdfSync, randomBytes } from "node:crypto";
 
 import {
@@ -11,13 +9,10 @@ import type { ActivityPush, PushOutcome } from "./push.ts";
 
 /** ActivityKit ends an activity after eight hours whatever it is told */
 const ACTIVITY_MAX_MS = 8 * 60 * 60_000;
-/** a step changes far more often than anyone reads the lock screen; one push per this at most */
 export const STEP_PUSH_GAP_MS = 5_000;
 const MAX_PER_THREAD = 8;
 const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/;
-/** how long a thread's newest turn is kept for an activity whose token lands after it moved on */
 const TURN_KEPT_MS = 10 * 60_000;
-/** an activity's start is the phone's clock; a turn that began this much before it may still be its own */
 const PHONE_CLOCK_SLACK_MS = 2_000;
 
 /** A thread's newest turn as an activity would show it: iOS hands over an activity's token a moment after it starts, and
@@ -40,11 +35,6 @@ export function turnActivityAttributes(bot: { id: string; name: string; color: s
   return { botId: bot.id, botName: [...bot.name].slice(0, 80).join(""), threadId, color: bot.color, body: mascotBodyOf(bot.mascotBody) };
 }
 
-/** The reply's first line, readable only with the private half of `key` (X25519, base64url). */
-function sealTurnLine(key: string, line: string): string {
-  return sealToPhone(key, line, TURN_LINE_SEAL);
-}
-
 /** `text` readable only with the private half of `key` (X25519, base64url), under `seal`'s salt and info. */
 export function sealToPhone(key: string, text: string, seal: { salt: string; info: string }): string {
   const ephemeral = generateKeyPairSync("x25519");
@@ -59,10 +49,8 @@ export function sealToPhone(key: string, text: string, seal: { salt: string; inf
 
 export function createTurnActivities(deps: {
   send(target: ActivityTarget, push: ActivityPush): Promise<PushOutcome>;
-  /** the push-to-start tokens of phones an ask may open an activity on */
   startTargets(): Array<ActivityTarget & { deviceId: string }>;
   now?: () => number;
-  log?: (line: string) => void;
 }) {
   const now = deps.now ?? Date.now;
   const threads = new Map<string, Activity[]>();
@@ -80,11 +68,9 @@ export function createTurnActivities(deps: {
 
   function sealFor(activity: Activity, line: string): string | undefined {
     if (!line || !activity.key) return undefined;
-    try { return sealTurnLine(activity.key, line); } catch { return undefined; }
+    try { return sealToPhone(activity.key, line, TURN_LINE_SEAL); } catch { return undefined; }
   }
 
-  /** the turn this new activity belongs to, if it moved on before the activity's token came: the newest turn of its
-   * thread, begun no earlier than the activity */
   function catchUp(threadId: string, activity: Activity) {
     const turn = turns.get(threadId);
     if (!turn || now() - turn.at > TURN_KEPT_MS || turn.firstAt < activity.state.startedAt * 1000 - PHONE_CLOCK_SLACK_MS) return;
@@ -153,7 +139,6 @@ export function createTurnActivities(deps: {
     forgetDevice(deviceId: string) {
       for (const [threadId, list] of threads) for (const one of list) if (one.deviceId === deviceId) drop(threadId, one);
     },
-    /** `attributes` lets an ask start an activity by push where no phone shows the thread; `reply` is the done turn's text */
     event(threadId: string, event: TurnActivityEvent, context: { attributes?: TurnActivityAttributes; reply?: string } = {}) {
       noteTurn(threadId, event, context.reply);
       const list = threads.get(threadId);

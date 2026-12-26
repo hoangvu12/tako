@@ -16,10 +16,9 @@ import { rewordedRpcError } from "./rpc-error.ts";
 // (macOS) or auth.v2.keyring, falling back to auth.v2.file (names from the 0.196.0 binary).
 const AUTH_FILES = ["auth.v2.file", "auth.v2.loginkeychain", "auth.v2.keyring"];
 
-function authFilePaths(env: Record<string, string | undefined>) {
-  const home = env.FACTORY_HOME_OVERRIDE || userHome(env);
-  return AUTH_FILES.map((name) => join(home, ".factory", name));
-}
+const factoryDir = (env: Record<string, string | undefined>) => join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory");
+
+const authFilePaths = (env: Record<string, string | undefined>) => AUTH_FILES.map((name) => join(factoryDir(env), name));
 
 // `custom:` providers, modelFavorites and sessionDefaultSettings.model live in ~/.factory/settings.json.
 interface FactoryCustomModel {
@@ -55,7 +54,7 @@ export function ensureDroidInjectModel(
   if (!host) return modelId;
 
   const id = droidInjectId(inject.host, inject.model);
-  const dir = join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory");
+  const dir = factoryDir(env);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "settings.json");
   let settings: FactorySettings & Record<string, unknown> = {};
@@ -104,11 +103,10 @@ export function applyDroidLocalAuthEnv(
 }
 
 function readSettings(env: Record<string, string | undefined>): FactorySettings {
-  return JSON.parse(readFileSync(join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory", "settings.json"), "utf8")) as FactorySettings;
+  return JSON.parse(readFileSync(join(factoryDir(env), "settings.json"), "utf8")) as FactorySettings;
 }
 
-async function resolveModels(env: Record<string, string | undefined>) {
-  let catalog = MODELS;
+function ownModels(env: Record<string, string | undefined>) {
   try {
     const settings = readSettings(env);
     const custom = (settings.customModels ?? []).flatMap((m) => {
@@ -123,13 +121,13 @@ async function resolveModels(env: Record<string, string | undefined>) {
     const options = merged.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
 
     const configured = settings.sessionDefaultSettings?.model;
-    const fallback = options[0]?.id ?? MODELS.default;
-    catalog = {
-      default: configured && options.some((o) => o.id === configured) ? configured : fallback,
+    return {
+      default: configured && options.some((o) => o.id === configured) ? configured : MODELS.default,
       options,
     };
-  } catch {}
-  return mergeLocalInject(catalog, env);
+  } catch {
+    return MODELS;
+  }
 }
 
 // droid rejects a setting with a bare message ("Model not recognized") naming neither engine nor setting.
@@ -196,8 +194,8 @@ const support: AcpSupport = {
   pickAuthMethod: () => null,
   authFailure: "continue",
   isAuthenticated: (env) => authFilePaths(env).some(existsSync) || Boolean(env.FACTORY_API_KEY),
-  resolveModels,
-  resolveTurnModel: (model, env) => (model ? ensureDroidInjectModel(model, env) : model),
+  resolveModels: async (env) => mergeLocalInject(ownModels(env), env),
+  resolveTurnModel: (model, env) => (model ? ensureDroidInjectModel(model, env) : ownModels(env).default),
   applyTurnEnv: (env, { requestedModel }) => {
     applyDroidLocalAuthEnv(env, requestedModel);
   },
@@ -208,8 +206,6 @@ const support: AcpSupport = {
     const modelId = turn.model ?? MODELS.default;
     await applySetting(request, "session/set_model", { sessionId, modelId }, `model "${modelId}"`);
   },
-
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const DroidAgentDriver = createAcpDriver(support);

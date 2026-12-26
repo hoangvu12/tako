@@ -11,7 +11,6 @@ export type ToolHooks = Parameters<ToolCaller>[4];
 
 export interface ClientDeps {
   env: NodeJS.ProcessEnv;
-  /** control-tako: a verb that changes something never runs on a server it merely found. */
   requireExplicitForMutations?: boolean;
   callTool?: ToolCaller;
   request?: Requester;
@@ -33,9 +32,7 @@ export async function loadMcp(): Promise<McpModule> {
 
 export interface HeadlessClient {
   baseUrl: string;
-  explicit: boolean;
   json<T = any>(path: string, init?: RequestInit): Promise<T>;
-  /** `stream` lifts the request timeout. */
   raw(path: string, init?: RequestInit & { stream?: boolean }): Promise<Response>;
   tool(name: string, args: Record<string, unknown>, hooks?: ToolHooks, signal?: AbortSignal): Promise<any>;
 }
@@ -106,7 +103,6 @@ export async function openClient(flags: Flags, deps: ClientDeps, mutating: boole
   const fetcher = (path: string, init: RequestInit = {}) => request(path, withAuth(init), baseUrl);
   return {
     baseUrl,
-    explicit: named !== undefined,
     json: (path, init) => fetcher(path, init),
     async raw(path, init = {}) {
       const { stream, ...rest } = init;
@@ -119,7 +115,7 @@ export async function openClient(flags: Flags, deps: ClientDeps, mutating: boole
 }
 
 export function serverWords(message: string): string {
-  const body = /^(?:Tako|Takodachi) API error \(\d+\): ([\s\S]*)$/i.exec(message)?.[1];
+  const body = /^Tako API error \(\d+\): ([\s\S]*)$/i.exec(message)?.[1];
   if (body === undefined) return message;
   try {
     const said = (JSON.parse(body) as { error?: unknown }).error;

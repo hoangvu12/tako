@@ -8,7 +8,6 @@ import type { EngineLimit } from "../../../../packages/shared/limit-reset";
 import type { Bot, InstanceInfo } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
-  advanced: false,
   api: vi.fn(async (..._args: unknown[]) => ({}) as unknown),
 }));
 vi.mock("@/state/store", async (importOriginal) => ({
@@ -45,7 +44,7 @@ const limits = await import("@/lib/limit-resets");
 
 let root: Root;
 let host: HTMLDivElement;
-const render = (contained = false) => flushSync(() => root.render(createElement(ModelPicker, { bot: scout, threadId: scout.threadId, contained })));
+const render = () => flushSync(() => root.render(createElement(ModelPicker, { bot: scout, threadId: scout.threadId })));
 const chip = () => host.querySelector<HTMLButtonElement>('[data-tour="model"]')!;
 const remember = (engines: EngineLimit[]) => flushSync(() => {
   fixture.api.mockImplementation(async () => ({ checkedAt: NOW, engines }));
@@ -55,7 +54,6 @@ const remember = (engines: EngineLimit[]) => flushSync(() => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
-  fixture.advanced = false;
   remember([usage(38)]);
   document.documentElement.dataset.reducedMotion = "true";
   vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
@@ -70,30 +68,20 @@ afterEach(() => {
 });
 
 describe("the model button's usage bars", () => {
-  for (const advanced of [false, true]) {
-    it(`sit just after the model name and before the chevron, and name the usage for a screen reader (${advanced ? "Advanced" : "Simple"})`, () => {
-      fixture.advanced = advanced;
-      render();
-      const parts = [...chip().querySelectorAll("[data-usage-bars], svg.gi-chevron-down")];
-      expect(parts.map((part) => part.hasAttribute("data-usage-bars") ? "bars" : "chevron")).toEqual(["bars", "chevron"]);
-      expect(chip().textContent).toContain("Claude Sonnet 5");
-      // the reset time reads in the machine's own clock, so match it the way the app formats it
-      const resets = new Date(RESET).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-      expect(chip().textContent!.indexOf(`Claude: 38% used, resets ${resets}`)).toBeGreaterThan(chip().textContent!.indexOf("Claude Sonnet 5"));
-    });
-  }
+  it("sit just after the model name and before the chevron, and name the usage for a screen reader", () => {
+    render();
+    const parts = [...chip().querySelectorAll("[data-usage-bars], svg.gi-chevron-down")];
+    expect(parts.map((part) => part.hasAttribute("data-usage-bars") ? "bars" : "chevron")).toEqual(["bars", "chevron"]);
+    expect(chip().textContent).toContain("Claude Sonnet 5");
+    // the reset time reads in the machine's own clock, so match it the way the app formats it
+    const resets = new Date(RESET).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    expect(chip().textContent!.indexOf(`Claude: 38% used, resets ${resets}`)).toBeGreaterThan(chip().textContent!.indexOf("Claude Sonnet 5"));
+  });
 
   it("draw nothing for an engine that reports no usage", () => {
     remember([{ ...usage(0), usedPercent: null, window: null, resetsAt: null, windows: [] }]);
     render();
     expect(chip().querySelector("[data-usage-bars]")).toBeNull();
     expect(chip().textContent).toBe("Claude Sonnet 5");
-  });
-
-  it("keep showing in the bot panel, which has no narrow header", () => {
-    fixture.advanced = true;
-    render(true);
-    expect(chip().className).not.toContain("has-[[data-usage-warn]]");
-    expect(chip().querySelector("[data-usage-glyph]")?.getAttribute("class")).not.toContain("@max-4xl/chathead:hidden");
   });
 });

@@ -4,7 +4,6 @@ import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { DISCOVERY_CLIENT_NAME, discoverAcpModels, resolveCustomAcpModels } from "./custom-model-catalog.ts";
 
-/** Lets a test see a process that reports it would not stop; the real stop still runs. */
 const stop = vi.hoisted(() => ({ refuses: false }));
 vi.mock("../../procs.ts", async (original) => {
   const procs = await original<typeof import("../../procs.ts")>();
@@ -24,6 +23,7 @@ import { createInterface } from 'node:readline';
 let current='deep';
 const mode=process.env.CATALOG_MODE;
 const modelOptions=[{value:'deep',name:'Deep'},{value:'flash',name:'Flash'},{value:'silent',name:'Silent'},{value:'rejected',name:'Rejected'}];
+if(mode==='unanswered')for(let i=1;i<9;i++)modelOptions.push({value:'more-'+i,name:'More '+i});
 function result(){return {sessionId:'fake-session',configOptions:[{id:'model',type:'select',category:'model',currentValue:current,options:modelOptions},...(current==='silent'?[]:[{id:current==='flash'?'thought_level':'reasoning_effort',type:'select',category:'thought_level',currentValue:current==='flash'?'low':'max',options:[{value:current==='flash'?'low':'max',name:current==='flash'?'Low':'Max'}]}])]};}
 function emit(value){process.stdout.write(JSON.stringify(value)+'\\n');}
 function legacyResult(){const r=result();return {...r,models:{currentModelId:current,availableModels:modelOptions.map(x=>({modelId:x.value,name:x.name}))},configOptions:r.configOptions.filter(x=>x.id!=='model')}}
@@ -43,6 +43,7 @@ for await(const line of createInterface({input:process.stdin})){
  }
  if(msg.method==='session/set_model'){current=msg.params.modelId;emit({jsonrpc:'2.0',id:msg.id,result:legacyResult()});continue;}
  if(msg.method==='session/set_config_option'){
+  if(mode==='unanswered')continue;
   if(msg.params.value==='rejected'){emit({jsonrpc:'2.0',id:msg.id,error:{code:-32602,message:'secret-provider-details'}});continue;}
   if(mode==='stale'&&msg.params.value==='flash'){emit({jsonrpc:'2.0',id:msg.id,result:result()});continue;}
   current=msg.params.value;
@@ -110,6 +111,21 @@ describe("custom ACP catalog discovery (isolated fake CLI)", () => {
     const requests = await fixture.requests();
     await expect(readFile(requests[0].cwd)).rejects.toMatchObject({ code: "ENOENT" });
   });
+
+  it("keeps every model it was told about when reading their levels runs out of time", async () => {
+    const fixture = await fake("unanswered");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let result: unknown;
+      void resolveCustomAcpModels(fixture.env, fixture.config).then((catalog) => { result = catalog.options.map((option) => option.id); }, (error: unknown) => { result = error; });
+      await vi.waitFor(async () => expect((await fixture.requests()).some((r) => r.method === "session/set_config_option")).toBe(true), 10_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(result).toBeDefined(), 10_000);
+      expect(result).toEqual(["agent-default", "deep", "flash", "silent", "rejected", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `more-${n}`)]);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
 
   it("fails instead of replacing a previous catalog with an empty response", async () => {
     const fixture = await fake("no-models");

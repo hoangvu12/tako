@@ -4,10 +4,11 @@ import { createInterface } from "node:readline";
 import { allowsTool, parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import { ERROR_DUMP_REFUSAL, sendsErrorDump } from "../../packages/shared/failed-turn.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 import { bridgedCallTarget } from "./drivers/agents-bridge.ts";
 import { resolveCliSpawn } from "./env-path.ts";
-import { APP_ONLY_REFUSAL, AppObserver, GATE_APPS_ENV, modelVisible, parseAppMount, withUiExtension } from "./mcp-app-observer.ts";
+import { APP_ONLY_REFUSAL, AppObserver, GATE_APPS_ENV, keepModelVisible, parseAppMount, requestKey, withUiExtension } from "./mcp-app-observer.ts";
 import { CALL_TOOL, directoryCallTarget, isDirectoryTool } from "./mcp-directory.ts";
 import { fitToolList } from "./mcp-tool-schema.ts";
 import { trimStructured } from "./mcp-trim.ts";
@@ -35,7 +36,6 @@ function gateEnvironment(): NodeJS.ProcessEnv {
     process.stderr.write("mcp-gate: invalid private configuration\n"); process.exit(1);
   }
 }
-/** The gate's own settings never reach the upstream server's environment. */
 const GATE_ENV_KEYS = ["TAKO_GATE_NAME", "TAKO_GATE_OUTPUT_DIR", "TAKO_GATE_BUDGET", "TAKO_GATE_UPSTREAM", "TAKO_GATE_TOOL_SCOPE", "TAKO_GATE_DIRECTORY", GATE_APPS_ENV];
 const gateEnv = gateEnvironment();
 const NAME = gateEnv.TAKO_GATE_NAME || "mcp";
@@ -60,15 +60,6 @@ function toolScope(): ToolScope | undefined {
   if (!parsed.ok || parsed.scope === undefined) fail("invalid tool selection; check the bot's Access settings");
   if (!/^[a-z][a-z0-9_-]{0,31}$/.test(NAME)) fail("invalid MCP server identity for tool selection");
   return parsed.scope;
-}
-
-function isRecord(value: unknown): value is Json {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function requestKey(id: unknown): string | undefined {
-  return typeof id === "string" || (typeof id === "number" && Number.isFinite(id))
-    ? `${typeof id}:${id}` : undefined;
 }
 
 function rejectRequest(id: unknown, code: number, message: string): void {
@@ -97,13 +88,13 @@ function upstreamSpec(): Upstream {
 
 const isTextBlock = (block: unknown): block is Json & { text: string } => isRecord(block) && block.type === "text" && typeof block.text === "string";
 
-function saveCallResult(result: Json, tool: string, toFile: boolean): boolean {
-  if (BUDGET === 0) return false;
+function saveCallResult(result: Json, tool: string, toFile: boolean): void {
+  if (BUDGET === 0) return;
   const content = Array.isArray(result.content) ? result.content : [];
   const textBlocks = content.filter(isTextBlock);
   const text = textBlocks.length ? textBlocks.map((block) => block.text).join("\n") : isRecord(result.structuredContent) ? JSON.stringify(result.structuredContent) : "";
   const pathOnly = toFile && result.isError !== true;
-  if (!pathOnly && Buffer.byteLength(text) <= Math.min(BUDGET, SPILL_BYTES)) return false;
+  if (!pathOnly && Buffer.byteLength(text) <= Math.min(BUDGET, SPILL_BYTES)) return;
   const saved = saveOutputIn(() => {
     if (!OUTPUT_DIR) throw new Error(`no output folder for ${tool}`);
     return OUTPUT_DIR;
@@ -115,7 +106,6 @@ function saveCallResult(result: Json, tool: string, toFile: boolean): boolean {
     const structured = trimStructured(result.structuredContent, Math.min(BUDGET, PREVIEW_BYTES));
     if (structured) result.structuredContent = structured.value as Json;
   }
-  return true;
 }
 
 // Validate before starting a process: corrupt policy must never become pass-through.
@@ -136,7 +126,6 @@ for (const [key, value] of Object.entries(process.env)) {
   if (value !== undefined && !key.startsWith("TAKO_")) childEnv[key] = value;
 }
 Object.assign(childEnv, spec.env);
-for (const key of Object.keys(childEnv)) if (key.startsWith("TAKO_GATE_")) delete childEnv[key];
 
 // CreateProcess cannot exec an npm .cmd shim or a node-shebang script, and a shell would re-interpret JSON argv.
 const resolved = resolveCliSpawn(spec.command, spec.args ?? []);
@@ -213,7 +202,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   if (message?.method === "tools/call" && typeof params?.name === "string") {
     const target = callTarget(params.name, params.arguments);
     if (target !== undefined && appOnly.has(target)) return rejectRequest(message.id, -32602, APP_ONLY_REFUSAL);
-    // Tako's own agents tools write into its own chats; every other server's send reaches someone outside.
     if (NAME !== "agents" && target !== undefined && isOutboundTool(target) && sendsErrorDump([{ arguments: params.arguments }])) {
       return rejectRequest(message.id, -32602, ERROR_DUMP_REFUSAL);
     }
@@ -268,15 +256,9 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   if (id !== undefined) pending.delete(id);
   const result = message.result;
   if (request?.kind === "initialize") observer?.initialized(result);
-  // A tool only an MCP app's view may call is never listed to the model, and a call to it is refused.
   if (request?.kind === "list" && message.error === undefined && isRecord(result) && Array.isArray(result.tools)) {
     observer?.listed(result);
-    for (const tool of result.tools) {
-      if (!isRecord(tool) || typeof tool.name !== "string") continue;
-      if (modelVisible(tool)) appOnly.delete(tool.name);
-      else appOnly.add(tool.name);
-    }
-    result.tools = result.tools.filter(modelVisible);
+    result.tools = keepModelVisible(result.tools, appOnly);
   }
   if (scope && request?.kind === "list" && message.error === undefined) {
     if (!isRecord(result) || !Array.isArray(result.tools)
@@ -307,4 +289,10 @@ createInterface({ input: child.stdout }).on("line", (line) => {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 });
 
-child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+const QUIET_MS = 1_000;
+child.on("exit", (code, signal) => {
+  const leave = () => process.stdout.write("", () => process.exit(code ?? (signal ? 1 : 0)));
+  child.on("close", leave);
+  const quiet = setTimeout(leave, QUIET_MS);
+  child.stdout.on("data", () => quiet.refresh());
+});

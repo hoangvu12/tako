@@ -4,23 +4,29 @@ A call from a chat's composer with no key or account: the page's microphone
 (echo-cancelled by Chromium, so the person can talk over the bot), a turn
 detector in the page, Moonshine base hearing on the harness, the bot's normal
 turn (marked `via: "call"` with the call's id, and told its reply is spoken),
-and Kokoro-82M saying the reply once it is in the chat. The models (about 160 MB)
-are fetched by the desktop app's harness (and a Cloud's) while it is quiet: 90 s
-after start, making way for turns and batteries, resuming, retrying 10 minutes
-after a failure (`apps/server/local-voice/prefetch.ts`). They come from each model's
-pinned upstream revision, hash-checked.
+and Kokoro-82M saying the reply once it is in the chat. The models and ONNX
+Runtime, which no package carries (208 MB together on Windows), are downloaded only
+when a person asks for them; a download that stopped resumes where it was. They come
+from each one's pinned upstream revision, hash-checked. On Windows they include
+Microsoft's C++ runtime, unpacked beside the voice, since a new PC may not have it.
 
 ## Sub-features
 
-- `GET /api/voice/local` says whether the runtime loads here, the download's
-  progress, and the voices; `POST /api/voice/local/prepare` downloads and warms;
-  `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe`
-  takes a WAV of one spoken turn.
+- `GET /api/voice/local` says whether the runtime exists for this computer, the
+  download's `size` in bytes, its state, and the voices and speeds. The state is
+  `missing`, `downloading` with bytes `received` of `total`, `unfinished` with the same
+  two counts when a cut-short download left files here, `ready`, or `failed` (with
+  `offline` when there is no connection).
+- `POST /api/voice/local/prepare` downloads and warms; `POST /api/voice/local/cancel`
+  stops the download, also when none is running, and leaves a finished voice alone;
+  `DELETE /api/voice/local` removes the voice (409 while it downloads). Both empty the
+  voice's folders of every file, known or not.
+- `POST /api/voice/local/speak` answers a WAV; `POST /api/voice/local/transcribe` takes
+  a WAV of one spoken turn.
 - A line said on a call carries `voiceCall: { callId }`; the route turns it into
   `via: "call"` and puts the spoken-reply note before the prompt.
-- The call bar: the bot, a waveform (bars for whoever talks, dots in silence),
-  voice and speed, transcript, mute, hang up. Without the transcript the chat
-  steps back behind the bot.
+- The call bar on the message box: a waveform, the call's time, the gear (speed,
+  language), what was said, mute, hang up.
 - Talking over the bot dips it at once and stops it after a further 160 ms of
   voice; a short noise only dips it. A turn goes by how finished it sounds
   (`apps/web/src/lib/voice-call/turn-end.ts`): a question as soon as the turn detector
@@ -31,24 +37,15 @@ pinned upstream revision, hash-checked.
   same line.
 - A reply that lands while the person is still talking waits for them to
   finish; it is never started and then cut off as a barge-in.
-- A call hears with Parakeet TDT 0.6B v3 when it is on this computer (picked in
-  Settings > Voice), else Moonshine base. Heard names are mended against the
+- A call hears with Moonshine base. Heard names are mended against the
   person's bots, their name and common products (`apps/web/src/lib/voice-input/vocabulary.ts`).
-- Until the built-in voice has downloaded, a voice service set up in Settings
-  (ElevenLabs, Fish Audio…) speaks for the whole call; with none, the
-  computer's own voice does.
-- A call starts as soon as the microphone opens. Until a half of the models has
-  arrived, the computer's own voice speaks (the best Premium or Enhanced system
-  voice) and its own recognizer hears (the dictation helper; none on Linux
-  without a key, where the turn waits for the models); the call takes turns
-  while they stand in, and takes each half as it lands, sentence by sentence.
-  No download text is ever shown.
+- Without the voice on this computer a call does not start and downloads nothing: the
+  call bar says nothing is set up.
 - A call's language is the bot's own (Voice chat → Language), else Settings → Voice's,
   else the app's, else the computer's. The built-in voice knows only English, so a call
   in another language never uses it: it hears through the speech service chosen in
-  Settings → Voice (`POST /api/tts/transcribe?language=<tag>`, full duplex) or else the
-  computer's recognizer in that language, and speaks with the voice set up in Settings
-  or else the computer's voice for that language. The bot is told to answer in the
+  Settings → Voice (`POST /api/tts/transcribe?language=<tag>`, full duplex) and speaks
+  with the voice set up in Settings, or is not offered. The bot is told to answer in the
   language it was spoken to in.
 - Voices come out near -16 LUFS: the built-in voice is normalised on the
   harness, and every played clip (read-aloud too) goes through a soft
@@ -65,21 +62,21 @@ TAKO_VITEST_WORKERS=2 pnpm exec vp test run apps/server/local-voice apps/server/
 TAKO_VOICE_MODELS_DIR=~/Library/Caches/io.github.hoangvu12.tako/voice pnpm exec vp test run apps/server/local-voice/engine.e2e.test.ts
 ```
 
-By hand, a whole call in headless Chromium with a WAV as the microphone:
+A whole call in headless Chrome with a recording as the microphone, with the models in DIR:
 
 ```sh
-# terminal 1 (TAKO_VOICE_MODELS_DIR crosses into the fixture)
-TAKO_VOICE_MODELS_DIR=~/Library/Caches/io.github.hoangvu12.tako/voice FAKE_CLAUDE_STREAM_CADENCE=10:30 \
-  FAKE_CLAUDE_REPLIES='["You have two meetings tomorrow."]' \
-  node --experimental-strip-types scripts/control-tako.ts ui launch --tool-calls '[]'
-# terminal 2: Chromium with --use-fake-ui-for-media-stream --use-fake-device-for-media-stream
-# --use-file-for-fake-audio-capture=<16-bit WAV: silence, a question, long silence>, microphone permission granted;
-# open previewUrl, click [data-call-button="composer"], read [data-voice-call] for the phase and
-# [data-turn-ms] for endpoint,transcribed,sent,firstAudio in ms after the person stopped.
+node --experimental-strip-types scripts/voice-sound-check.ts --models DIR "on this computer"
 ```
 
-Expected: the phase goes connecting, listening, hearing, thinking, speaking,
-listening; the chat shows the question "Via call" and the reply.
+In a packaged app, on any system (its own data and models folders, removed at the end):
+
+```sh
+node scripts/smoke-local-voice.mjs release/win-unpacked/Tako.exe --recording FILE.wav --words "what it says"
+```
+
+It checks that nothing downloads unasked, that Cancel leaves nothing on disk, that the
+voice says a sentence and understands both itself and the recording, and that Remove
+frees the space.
 
 ## Gotchas
 
@@ -90,6 +87,10 @@ listening; the chat shows the question "Via call" and the reply.
 - Playwright's video has no sound; listen to the voice through the samples.
 
 ## Last exercised
+
+2026-12-25, a GitHub Windows machine, the packaged app, with Microsoft's C++ runtime on
+the machine and again with it taken away: 208 MB downloaded in 6 s, 3.3 s of speech made
+in 7 s, both recordings understood.
 
 2026-11-19, macOS on an M5 Pro, headless Chromium 151, fake engine, models
 already on the computer. From the person stopping to the bot's first sound:
@@ -106,5 +107,5 @@ microphone, fake engine, 5 alternating runs per side (first run is warm-up and
 left out). Clip "I want to workshop an idea." 1.1 s pause, then a 20-word
 question: before, the opener went alone at 0.85 to 1.2 s and the rest became a
 second turn in every run; after, one turn in every run. A plain statement went
-at 1.2 s with Moonshine (no full stop heard) and at 0.85 s with Parakeet.
+at 1.2 s (no full stop heard).
 Questions unchanged (sent about 0.68 s after the person stopped).

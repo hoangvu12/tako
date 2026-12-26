@@ -10,6 +10,8 @@
 //   FAKE_CLAUDE_RATE_LIMIT  JSON rate_limit_info reported in a `rate_limit_event` after init
 //   FAKE_CLAUDE_LIMITED_FILE  path: while it exists, every turn plays usage-limit with the file's JSON rate_limit_info
 //   FAKE_CLAUDE_API_ERROR_FILE  path: while it exists, every turn plays api-error with the file's text
+//   FAKE_CLAUDE_DOCTOR  JSON array: what `doctor` says of the --settings file, each `<field>: <why>` (2.1.354's lines); "none": it
+//     fails, as a CLI without a readable doctor
 //   FAKE_CLAUDE_MCP_FAILED  comma list of MCP servers init reports as failed (`mcp_servers`)
 //   FAKE_CLAUDE_ANSWER_MODEL  the `model` of its assistant frames, as when the CLI answers with another model than asked
 //   FAKE_CLAUDE_RELEASE  with hang: the turn ends normally once this file exists; a scripted call's `hold` ends then too
@@ -104,6 +106,9 @@
 //   FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS  --model values where `--permission-mode auto` runs "default" (2.1.266)
 //   FAKE_CLAUDE_LATE_STEER_GATE  path: a late steer runs as the next native turn (2.1.282), replying once it exists
 //   FAKE_CLAUDE_LATE_STEER_INIT_GATE  path: that late turn's `init` also waits for it
+//   FAKE_CLAUDE_LATE_STEER_ON_STOP  1: SIGTERM starts that late turn whatever the init gate says, and the CLI exits once it ends
+//   FAKE_CLAUDE_LATE_STEER_DIES  1: the CLI dies instead of starting that late turn
+//   FAKE_CLAUDE_STEER_CRASH  path: the first message sent mid-turn, across launches, ends the CLI with a 503; the file marks it done
 //   FAKE_CLAUDE_LATE_STEER_SILENT  1: the late turn prints `init` and nothing else
 //   FAKE_CLAUDE_SLOW_FINISH_GATE  path: `slow` replies once it exists; a body of "fail" ends as is_error
 //   FAKE_CLAUDE_SLOW_ACK  text `slow` says as soon as its turn starts, before it waits
@@ -320,7 +325,7 @@ const autoCompactOff = process.env.DISABLE_AUTO_COMPACT === "1" || (() => {
     return false;
   }
 })();
-const settingsHooks: Record<string, Array<{ hooks?: Array<{ type?: string; command?: string; args?: string[]; timeout?: number }> }>> = (() => {
+const settingsHooks: Record<string, Array<{ matcher?: string; hooks?: Array<{ type?: string; command?: string; args?: string[]; timeout?: number }> }>> = (() => {
   if (process.env.FAKE_CLAUDE_HOOKS !== "1") return {};
   const i = argv.indexOf("--settings");
   if (i === -1) return {};
@@ -334,6 +339,7 @@ const settingsHooks: Record<string, Array<{ hooks?: Array<{ type?: string; comma
 function runHooks(event: string, payload: Record<string, unknown>): string {
   let stdout = "";
   for (const entry of settingsHooks[event] ?? []) {
+    if (event === "SessionStart" && entry.matcher && entry.matcher !== payload.source) continue;
     for (const hook of entry.hooks ?? []) {
       if (hook.type !== "command" || !hook.command) continue;
       // Like Claude Code: a hook with `args` starts `command` itself; otherwise `command` is a shell line.
@@ -408,6 +414,14 @@ if (probe) {
 if (argv[0] === "--version") {
   // FAKE_CLAUDE_VERSION stands in for an older CLI.
   process.stdout.write(`${process.env.FAKE_CLAUDE_VERSION ?? "2.1.232"} (Claude Code)\n`);
+  process.exit(0);
+}
+
+if (argv.at(-1) === "doctor") {
+  const said = process.env.FAKE_CLAUDE_DOCTOR ?? "[]";
+  if (said === "none") process.exit(1);
+  const file = argv[argv.indexOf("--settings") + 1];
+  process.stdout.write(["Claude Code doctor", "", "Invalid settings", ...(JSON.parse(said) as string[]).map((line) => `- ${file} › ${line}`), ""].join("\n"));
   process.exit(0);
 }
 
@@ -542,7 +556,7 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
     process.exit(1);
   }
   // Background one-shots never overwrite the shared turn dump; FAKE_CLAUDE_TEXT_DUMP records them.
-  const backgroundCall = /You are the (?:CAPTURE|TIDY|ORGANIZE) step of a memory system|^You check a finished piece of work before it reaches the person|^Name the (?:conversation|voice call)/.test(prompt);
+  const backgroundCall = /^Name the (?:conversation|voice call)|^You are .+ The person you help just opened a fresh chat with you\./.test(prompt);
   const oneShotDump = process.env.FAKE_CLAUDE_TEXT_DUMP ?? (backgroundCall ? undefined : process.env.FAKE_CLAUDE_DUMP);
   if (oneShotDump) {
     writeDumpAtomic(
@@ -609,6 +623,10 @@ const replay = (sent: JsonValue) => {
 const replaySteered = () => {
   for (const message of steeredMessages.splice(0)) replay(message);
 };
+const readSteered = (): readonly string[] => {
+  replaySteered();
+  return steered;
+};
 const lateSteers: JsonValue[] = [];
 let lateContinuation = false;
 let lateTurnWaiting = false;
@@ -653,15 +671,25 @@ const steeredText = (prompt: JsonValue): string => {
     .join(" ");
 };
 
+let stopping = false;
+if (process.env.FAKE_CLAUDE_LATE_STEER_ON_STOP) process.on("SIGTERM", () => {
+  stopping = true;
+  if (!lateTurnWaiting) finishIfDone();
+});
+
 const startLateTurn = (): boolean => {
   if (lateTurnWaiting) return true;
   const late = lateSteers[0];
   if (late === undefined) return false;
+  if (process.env.FAKE_CLAUDE_LATE_STEER_DIES) {
+    process.stdout.write("", () => process.exit(1));
+    return true;
+  }
   const initGate = process.env.FAKE_CLAUDE_LATE_STEER_INIT_GATE;
-  if (initGate && !existsSync(initGate)) {
+  if (initGate && !stopping && !existsSync(initGate)) {
     lateTurnWaiting = true;
     const poll = setInterval(() => {
-      if (!existsSync(initGate)) return;
+      if (!stopping && !existsSync(initGate)) return;
       clearInterval(poll);
       lateTurnWaiting = false;
       finishIfDone();
@@ -676,7 +704,7 @@ const startLateTurn = (): boolean => {
 const finishIfDone = () => {
   if (turnRunning) return;
   if (startLateTurn()) return;
-  if (stdinEnded) process.exit(0);
+  if (stdinEnded || stopping) process.exit(0);
   if (process.env.FAKE_CLAUDE_EXIT_AFTER_TURN === "1") process.stdout.write("", () => process.exit(0));
   const gone = process.env.FAKE_CLAUDE_GONE_AFTER_TURN;
   if (gone) process.stdout.write("", () => {
@@ -1193,8 +1221,8 @@ const playTurn = (prompt: JsonValue, late = false) => {
     } catch {}
     const quota = Number(process.env.FAKE_CLAUDE_TRANSIENTS) || 0;
     writeFileSync(process.env.FAKE_CLAUDE_STATE, String(launched + 1));
-    out({ type: "system", subtype: "init", session_id: sessionId, model, permissionMode, tools, ...mcpStatus() });
     if (launched < quota) {
+      out({ type: "system", subtype: "init", session_id: sessionId, model, permissionMode, tools, ...mcpStatus() });
       if (process.env.FAKE_CLAUDE_PARTIAL_FAILS) {
         out({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text: "half an answer" } } });
       }
@@ -1256,14 +1284,14 @@ const playTurn = (prompt: JsonValue, late = false) => {
       ? { type: "assistant", message: { content: [{ type: "tool_use", id: call.id, name: `mcp__agents__${call.tool}`, input: call.args }] } }
       : { type: "user", message: { content: [{ type: "tool_result", tool_use_id: call.id, is_error: !call.ok, content: [{ type: "text", text: call.text ?? "" }] }] } });
     const askPermission = (ask: { tool_name: string; input: Record<string, unknown> }) => relayAsk({ id: `fixture-${process.pid}-${++toolUseCount}`, tool: ask.tool_name, input: ask.input });
-    void runRoomHandoffAgent(argv, process.env.FAKE_CLAUDE_ROOM_PLAN, prompt, undefined, progress, () => steered, toolCall, askPermission).then(text => {
-      replaySteered();
+    void runRoomHandoffAgent(argv, process.env.FAKE_CLAUDE_ROOM_PLAN, prompt, undefined, progress, readSteered, toolCall, askPermission).then(text => {
+      lateSteers.push(...steeredMessages.splice(0));
       const contextTokens = Number(process.env.FAKE_CLAUDE_CONTEXT_TOKENS);
       const cacheRead = configuredCacheRead();
       const usage = Number.isSafeInteger(contextTokens) && contextTokens > 0 ? { input_tokens: contextTokens, output_tokens: 5 }
         : cacheRead ? { input_tokens: 10, cache_read_input_tokens: cacheRead, output_tokens: 5, ...cacheCreation() } : undefined;
       out({ type: "assistant", message: { content: [{ type: "text", text }], ...(usage ? { usage } : {}) } });
-      out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 } });
+      out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 }, queued_turn_count: lateSteers.length });
     }).catch(error => {
       out({ type: "result", is_error: true, result: String(error), stop_reason: "error" });
     }).finally(() => { turnRunning = false; finishIfDone(); });
@@ -1635,6 +1663,12 @@ process.stdin.on("data", (c) => {
       continue;
     }
     if (turnRunning || lateTurnWaiting) {
+      const crashed = process.env.FAKE_CLAUDE_STEER_CRASH;
+      if (crashed && !existsSync(crashed)) {
+        writeFileSync(crashed, "crashed");
+        process.stderr.write("claude: API error (503): service temporarily unavailable\n");
+        process.exit(5);
+      }
       const marked = prompt as { quick_reply?: unknown; uuid?: unknown };
       const quickReply = process.env.FAKE_CLAUDE_QUICK_REPLY;
       if (quickReply && marked.quick_reply === true && typeof marked.uuid === "string") {

@@ -1,13 +1,10 @@
-// Settings > Check for updates on the phone: this app's version and the server's, whether either is behind, and the one
-// tap that fixes it (the newest APK, the App Store, or the server's own update). Settings > What's new: the changelog.
 import { useCallback, useEffect, useState } from "react";
 import { RELEASES_URL } from "@/lib/app-links";
 import { productName } from "@/lib/brand";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
-import { friendlyError } from "@/lib/plain-error";
 import { PHONE_AREAS, loadLatestFeed, loadReleases, type LatestFeed, type Release } from "@/lib/release-notes";
-import { followServerUpdate, serverCheckPhase, type ServerUpdateCheck } from "@/lib/server-update";
+import { serverCheckPhase, type ServerUpdateCheck } from "@/lib/server-update";
 import { UpdateArt, UpdateNotes } from "@/components/WhatsNewDialog";
 import { WorkingDots } from "@/components/WorkingIndicator";
 import { api } from "@/state/store";
@@ -15,15 +12,12 @@ import { apkBehind, releasesFor } from "../../../../../packages/shared/release-n
 import { ExternalLink, Server, Smartphone } from "../../icons";
 import { haptic } from "../haptics";
 import { usePlatform, type MobilePlatform } from "../platform";
-import { storeUrl } from "../connection/phone-update";
 import { Sheet } from "../Sheet";
 import { SettingsRow, SettingsSection } from "./SettingsRow";
 
 type Phone = { state: "checking" } | { state: "done"; feed: LatestFeed | null };
 
-/** what the phone's own row says: Android compares itself with latest.json, an iPhone is updated by the App Store */
 export function phoneAppRow(kind: MobilePlatform["kind"], version: string, phone: Phone): { detail?: string; value?: string; url?: string } {
-  if (kind === "ios") return { detail: t("mobile.updates.appStore"), value: t("mobile.updates.openStore"), url: storeUrl("ios") };
   if (kind !== "android") return {};
   if (phone.state === "checking") return { value: t("common.checking") };
   const feed = phone.feed?.android;
@@ -33,15 +27,11 @@ export function phoneAppRow(kind: MobilePlatform["kind"], version: string, phone
   return { detail: t("sidebar.update.upToDate") };
 }
 
-type ServerRow = { state: "checking" } | { state: "failed"; reason?: string } | { state: "done" | "updating"; check: ServerUpdateCheck };
+type ServerRow = { state: "checking" } | { state: "failed" } | { state: "done"; check: ServerUpdateCheck };
 
-const checkedServer = (check: ServerUpdateCheck): ServerRow => ({ state: check.compose?.phase === "updating" ? "updating" : "done", check });
-
-/** what the server's row says, and what its tap does */
-export function serverRow(row: ServerRow): { label: string; detail?: string; value?: string; act?: "apply" | "copy" | "release" | "check" } {
+export function serverRow(row: ServerRow): { label: string; detail?: string; value?: string; act?: "copy" | "release" | "check" } {
   if (row.state === "checking") return { label: t("mobile.updates.serverTitle"), value: t("common.checking") };
-  if (row.state === "failed") return { label: t("mobile.updates.serverTitle"), detail: row.reason ?? t("sidebar.update.checkFailed"), value: t("settings.updates.check"), act: "check" };
-  if (row.state === "updating") return { label: t("mobile.updates.serverTitle"), detail: t("settings.updates.updatingServer") };
+  if (row.state === "failed") return { label: t("mobile.updates.serverTitle"), detail: t("sidebar.update.checkFailed"), value: t("settings.updates.check"), act: "check" };
   const { check } = row;
   const label = t("mobile.updates.serverVersion", { version: check.current });
   if (check.install === "desktop") {
@@ -49,9 +39,7 @@ export function serverRow(row: ServerRow): { label: string; detail?: string; val
     return { label, detail: check.available && check.latest ? `${t("mobile.updates.serverOut", { version: check.latest })} ${how}` : how };
   }
   if (serverCheckPhase(check, check.current) !== "available" || !check.latest) return { label, detail: t("sidebar.update.upToDate") };
-  const out = [check.compose?.message, t("mobile.updates.serverOut", { version: check.latest })].filter(Boolean).join(" ");
-  if (check.compose?.supported) return { label, detail: out, value: t("settings.updates.updateNow"), act: "apply" };
-  if (check.pinned) return { label, detail: `${out} ${t("settings.updates.pinned", { image: check.pinned })}` };
+  const out = t("mobile.updates.serverOut", { version: check.latest });
   if (check.command) return { label, detail: `${out} ${t("sidebar.update.how", { command: check.command })}`, value: t("mobile.updates.copy"), act: "copy" };
   return { label, detail: out, ...(check.releaseUrl ? { value: t("settings.simple.updates.seeRelease"), act: "release" as const } : {}) };
 }
@@ -68,14 +56,9 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
   }, [platform.kind]);
   const checkServer = useCallback(() => {
     setServer({ state: "checking" });
-    void api<ServerUpdateCheck>("/api/updates/check", { timeoutMs: 20_000 }).then((check) => setServer(checkedServer(check)), () => setServer({ state: "failed" }));
+    void api<ServerUpdateCheck>("/api/updates/check", { timeoutMs: 20_000 }).then((check) => setServer({ state: "done", check }), () => setServer({ state: "failed" }));
   }, []);
   useEffect(() => { checkPhone(); checkServer(); }, [checkPhone, checkServer]);
-  const updating = server.state === "updating" && server.check.compose?.phase === "updating" ? server.check : null;
-  useEffect(() => {
-    if (!updating) return;
-    return followServerUpdate(updating, (check) => setServer(check ? { state: "done", check } : { state: "failed", reason: t("settings.updates.hostUnreachable") }));
-  }, [updating]);
 
   const app = phoneAppRow(platform.kind, platform.appVersion, phone);
   const srv = serverRow(server);
@@ -88,11 +71,6 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
     const check = (server as { check: ServerUpdateCheck }).check;
     if (srv.act === "release" && check.releaseUrl) return void platform.openExternal(check.releaseUrl);
     if (srv.act === "copy" && check.command) return void (platform.writeClipboard?.(check.command) ?? copyText(check.command).then((result) => result === "copied")).then((ok) => setCopied(ok));
-    if (srv.act === "apply") {
-      setServer({ state: "updating", check });
-      void api<NonNullable<ServerUpdateCheck["compose"]>>("/api/updates/apply", { method: "POST", body: "{}", timeoutMs: 30_000 })
-        .then((compose) => setServer(checkedServer({ ...check, compose })), (cause: unknown) => setServer({ state: "failed", reason: friendlyError(cause) }));
-    }
   } : undefined;
   return (
     <Sheet open onClose={onClose} title={t("settings.simple.page.updates")}>
@@ -110,7 +88,6 @@ export function UpdatesPage({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** the newest notes for the phone, as the desktop's What's new: the scene, then New, Better and Fixed */
 export function WhatsNewPage({ onClose, notes, updatedTo }: { onClose: () => void; notes?: readonly Release[]; updatedTo?: string }) {
   const platform = usePlatform();
   const [read, setRead] = useState<readonly Release[] | null>(null);

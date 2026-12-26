@@ -11,15 +11,12 @@ import { PASS } from "./table.ts";
 
 const LIMITS = "/api/internal/engine-limits";
 
-export const ENGINE_LIMITS_GUEST = "Usage limits belong to the owner of this computer's AI accounts, and this conversation was started by someone else.";
 
 export interface EngineLimitsDeps {
   instances(): readonly EngineLimitInstance[];
   configs(): InstanceConfigMap;
   status(instanceId: string): ProviderSnapshot | undefined;
-  /** Never a forced refresh: a bot calling in a loop is served the same read. */
   load(accounts: PlanAccount[]): Promise<PlanUsageReport>;
-  guestDriven(threadId: string): boolean;
 }
 
 export interface EngineLimitsContext {
@@ -33,9 +30,8 @@ export interface EngineLimitsContext {
 export function createEngineLimitsRoutes(deps: EngineLimitsDeps) {
   return async (ctx: EngineLimitsContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "GET" || ctx.path !== LIMITS) return PASS;
-    if (deps.guestDriven(ctx.threadId)) return void ctx.json(ctx.res, 403, { error: ENGINE_LIMITS_GUEST });
     const report = await deps.load(planAccountsFromInstances(deps.configs())).catch(() => null);
     const accounts = engineLimitsFor({ instances: deps.instances(), status: deps.status, report });
-    return void ctx.json(ctx.res, 200, { text: JSON.stringify({ accounts }) });
+    return void ctx.json(ctx.res, 200, { text: JSON.stringify({ accounts }), data: { accounts } });
   };
 }

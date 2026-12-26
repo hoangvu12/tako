@@ -1,6 +1,3 @@
-// A widget's chart is a Vega-Lite spec drawn with the shared config. These
-// render it headless, as the server renders the Data panel's charts, and read
-// what Vega drew.
 import { None, logger, parse, View } from "vega";
 import { compile, type Config, type TopLevelSpec } from "vega-lite";
 import { describe, expect, it } from "vite-plus/test";
@@ -65,6 +62,12 @@ describe("widgetChartSpec", () => {
     expect(marks(svg, "area mark")).toBe(type === "area" ? 2 : 0);
     // a mark is called by its tip
     expect(svg).toContain('aria-label="Wed · Alpha: 9"');
+  });
+
+  it("draws a column that stands far to the right in a wide table", async () => {
+    const wide = [1, 2].map((day) => ({ day: `Day ${day}`, ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`c${i}`, i])), total: day * 10 }));
+    const { bars } = await draw(chart({ data: wide, series: [{ type: "bar", dataKey: "total", label: "Total" }] }));
+    expect(bars.map((bar) => bar.tip)).toEqual(["Day 1 · Total: 10", "Day 2 · Total: 20"]);
   });
 
   it("puts bars that share a stack in one column, the first series at the foot, and the others side by side", async () => {

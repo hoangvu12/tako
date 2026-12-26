@@ -1,5 +1,3 @@
-// Harness-native approval cards for peer comms (approvePeerComms), resolved before an answer reaches the provider adapter.
-
 import { newId } from "./contracts.ts";
 import { optionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";
@@ -34,7 +32,6 @@ export function peerApprovalFailure(outcome: PeerApprovalFailure): {
 
 export interface ApprovalBus {
   store: Store;
-  broadcast: (payload: Record<string, unknown>) => void;
   notify?: (notification: Notification | null) => void;
   autoApply?: (botId: string, threadId: string) => boolean;
 }
@@ -145,7 +142,6 @@ export function requestPeerApproval(
   });
 }
 
-/** Call before forwarding an answer to the provider adapter; true when it settled a peer approval. */
 export function resolvePeerComms(
   _bus: ApprovalBus,
   requestId: string,

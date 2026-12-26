@@ -1,5 +1,3 @@
-// The relocation guard's scan is the only VPS call this route makes; the mocked scan stands in for SSH
-// and lets each test mutate the store mid-scan deterministically.
 import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -46,14 +44,13 @@ function fixture() {
   const cfg = { vps: { sshAlias: "production-vps" } } as AppConfig;
   const activeVpsThreads = new Set<string>();
   const privateThreads = new Set<string>();
-  // Only what a vpsAlias patch touches; any other dependency is absent, and a route that reached for one would throw.
   const deps = {
     store,
     cfg,
     requestedTaskBot: () => null,
     activeVpsThreads,
     wireBot: (record: BotRecord) => record as unknown as WireBot,
-    assertTeamComputerChangeIdle: () => {},
+    assertComputerChangeIdle: () => {},
     activeGroupTurnForBot: () => null,
     routines: () => null,
     mainThreadTasks: (botId: string) => store.tasks(botId).filter((task) => !privateThreads.has(task.threadId)),
@@ -79,6 +76,13 @@ function fixture() {
   };
   return { store, bot, activeVpsThreads, privateThreads, patch };
 }
+
+it("refuses hidden or unread as text, and leaves the bot in the list", async () => {
+  const { store, bot, patch } = fixture();
+  expect(await patch(bot.id, { hidden: "no" })).toEqual({ status: 400, body: { error: "hidden must be true or false" } });
+  expect(await patch(bot.id, { unread: "yes" })).toMatchObject({ status: 400 });
+  expect(store.bot(bot.id)!.hidden).toBeFalsy();
+});
 
 describe("PATCH /api/bots/:id vpsAlias relocation guard", () => {
   it("accepts legacy backend input as the user's VPS without moving its files", async () => {
@@ -180,6 +184,7 @@ describe("PATCH /api/bots/:id vpsAlias relocation guard", () => {
 
     expect(blocked.status).toBe(409);
     expect(blocked.body.error).toBe(VPS_BOT_ALIAS_RESOURCES_ERROR);
+    expect(blocked.body.error).toContain("(Settings → Computer)");
   });
 
   it("refuses while a VPS computer action is still running, before or during the scan", async () => {

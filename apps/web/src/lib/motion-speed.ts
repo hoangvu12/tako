@@ -124,3 +124,17 @@ export function springCurve(stiffness: number, damping: number, velocity = 0): {
   while (envelope(end) > 0.001 && end < 2) end += 0.005;
   return { at, end };
 }
+
+const rides = new WeakMap<Element, Animation>();
+
+export function rideFrom(el: Element, axis: "x" | "y", startPx: number, timing: SpringTiming): Animation | null {
+  const riding = rides.get(el);
+  const stillPx = riding?.playState === "running" ? parseFloat(getComputedStyle(el).translate.split(" ")[axis === "x" ? 0 : 1] ?? "0") : 0;
+  if (Math.abs(startPx) < 0.5) return null;
+  riding?.cancel();
+  const from = `${startPx + stillPx}px`;
+  const ride = el.animate([{ translate: axis === "x" ? from : `0 ${from}` }, { translate: "0 0" }], timing);
+  ride.startTime = document.timeline.currentTime;
+  rides.set(el, ride);
+  return ride;
+}

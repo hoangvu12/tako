@@ -2,11 +2,13 @@
 // and a reply's hops from send to the first visible text. See docs/verification/speed.md.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { answersHealth, becomesHealthy, fillDataDir, goesIdle, medianLow, round, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { verificationServerEnvironment } from "./control-tako.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -29,12 +31,6 @@ const phases = new Set(opts.only!.split(","));
 
 type Fixture = { url: string; dataDir: string; child: ChildProcess; marks: Record<string, number>; t0: number; stampFile: string; log: string[] };
 
-const median = (values: number[]) => {
-  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
-  return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : NaN;
-};
-const round = (value: number) => Math.round(value * 10) / 10;
-
 function engineWrapper(dataDir: string): { cli: string; stampFile: string } {
   const stampFile = join(dataDir, "engine-stamps.ndjson");
   const cli = join(dataDir, "timed-fake-claude.mjs");
@@ -55,16 +51,9 @@ await import(${JSON.stringify(fake)});
 async function startFixture(dataDir: string | null, cpuProf?: string, server = opts.server): Promise<Fixture> {
   const port = await freePortBlock([0, 1], 21_000, 2_000);
   const url = `http://127.0.0.1:${port}`;
-  const fresh = !dataDir;
   const dir = dataDir ?? mkdtempSync(join(tmpdir(), "tako-bench-"));
   const { cli, stampFile } = engineWrapper(dir);
-  if (fresh) {
-    mkdirSync(join(dir, "tmp"), { recursive: true });
-    writeFileSync(join(dir, "config.json"), JSON.stringify({
-      features: { smartSetupChoices: false },
-      instances: { claude: { driver: "claudeAgent", displayName: "Bench fixture", config: { cli } } },
-    }, null, 2));
-  }
+  if (!dataDir) fillDataDir(dir, cli);
   const env = { ...verificationServerEnvironment(process.env, dir, port), TAKO_STATIC_DIR: join(ROOT, "dist"), TAKO_DEV_TRUST_LOCAL_BROWSER: "1" };
   const entry = server === "ts"
     ? ["--experimental-strip-types", join(ROOT, "apps", "server", "index.ts")]
@@ -84,16 +73,8 @@ async function startFixture(dataDir: string | null, cpuProf?: string, server = o
   };
   child.stdout!.on("data", onLine);
   child.stderr!.on("data", onLine);
-  const deadline = Date.now() + 60_000;
-  for (;;) {
-    if (child.exitCode !== null) throw new Error(`server exited:\n${log.slice(-30).join("\n")}`);
-    try {
-      const response = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(2_000) });
-      if (response.ok) { marks.health = performance.now() - t0; break; }
-    } catch {}
-    if (Date.now() > deadline) throw new Error(`server never answered:\n${log.slice(-30).join("\n")}`);
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
+  if (!await becomesHealthy(child, answersHealth(url, 2_000), { pollMs: 5 })) throw new Error(`server ${child.exitCode === null ? "never answered" : "exited"}:\n${log.slice(-30).join("\n")}`);
+  marks.health = performance.now() - t0;
   const bots = await fetch(`${url}/api/bots`, { headers: { origin: url } });
   await bots.arrayBuffer();
   marks.bots = performance.now() - t0;
@@ -127,8 +108,8 @@ const api = (fixture: Fixture, path: string, init: { method?: string; body?: str
 
 const results: Record<string, number> = {};
 const report = (name: string, values: number[]) => {
-  results[name] = round(median(values));
-  console.log(`${name.padEnd(48)} p50 ${String(round(median(values))).padStart(8)} ms   [${values.map(round).join(", ")}]`);
+  results[name] = round(medianLow(values));
+  console.log(`${name.padEnd(48)} p50 ${String(round(medianLow(values))).padStart(8)} ms   [${values.map((value) => round(value)).join(", ")}]`);
 };
 
 async function coldStart() {
@@ -136,11 +117,9 @@ async function coldStart() {
   const listening: number[] = [], health: number[] = [], bots: number[] = [], restartHealth: number[] = [];
   for (let run = 0; run < runs; run += 1) {
     const fixture = await startFixture(null, run === 0 ? opts["cpu-prof"] : undefined);
-    if (process.env.TAKO_BENCH_TRACE) console.log(fixture.log.filter((line) => line.includes(process.env.TAKO_BENCH_TRACE!)).join("\n"));
     listening.push(fixture.marks.listening); health.push(fixture.marks.health); bots.push(fixture.marks.bots);
     await stop(fixture, true);
     const again = await startFixture(fixture.dataDir, run === 0 ? opts["cpu-prof"] : undefined);
-    if (process.env.TAKO_BENCH_TRACE) console.log(again.log.filter((line) => line.includes(process.env.TAKO_BENCH_TRACE!)).join("\n"));
     restartHealth.push(again.marks.health);
     await stop(again);
   }
@@ -164,20 +143,19 @@ async function ui() {
   const fixture = await startFixture(null, undefined, "ts");
   const browser = await chromium.launch({ headless: true, args: ["--use-mock-keychain", "--password-store=basic"] });
   try {
-    await api(fixture, "/api/config", { method: "PATCH", body: JSON.stringify({ language: "en" }) }).catch(() => {});
     await seedBots(fixture, Number(opts.bots));
     const fleet = (await api(fixture, "/api/bots?messages=0")).bots as Array<{ id: string; name: string; threadId: string }>;
     const longBot = fleet[0];
     for (let index = 0; index < 200; index += 1) {
       await api(fixture, `/api/bots/${longBot.id}/messages`, { method: "POST", body: JSON.stringify({ text: `message ${index} ${"lorem ipsum ".repeat(index % 7 * 6)}`, threadId: longBot.threadId }) });
-      if (index % 20 === 19) await waitIdle(fixture, longBot.id);
+      if (index % 20 === 19) await idle(fixture, longBot.id);
     }
-    await waitIdle(fixture, longBot.id);
+    await idle(fixture, longBot.id);
     const firstPaint: number[] = [], sidebar: number[] = [], composer: number[] = [], load: number[] = [], switchMs: number[] = [], longOpen: number[] = [];
     const routes = new Map<string, number[]>();
     for (let run = 0; run < Number(opts.runs); run += 1) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-      await context.addInitScript((storage: Record<string, string>) => { for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value); }, { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1" });
+      await context.addInitScript((storage: Record<string, string>) => { for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value); }, PAST_ONBOARDING_STORAGE);
       const page = await context.newPage();
       const started = new Map<any, number>();
       page.on("request", (request: any) => started.set(request, performance.now()));
@@ -191,7 +169,7 @@ async function ui() {
       await page.goto(fixture.url, { waitUntil: "commit" });
       await page.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length > 0, null, { timeout: 30_000, polling: 5 });
       firstPaint.push(await page.evaluate(() => performance.getEntriesByName("first-contentful-paint")[0].startTime));
-      await page.locator(`[data-sidebar-bot-row="${fleet[fleet.length - 1].id}"]`).first().waitFor({ timeout: 30_000 }).catch(async (error: unknown) => { if (process.env.TAKO_BENCH_SHOT) await page.screenshot({ path: process.env.TAKO_BENCH_SHOT }); console.log("rows", await page.locator("[data-sidebar-bot-row]").count()); throw error; });
+      await page.locator(`[data-sidebar-bot-row="${fleet[fleet.length - 1].id}"]`).first().waitFor({ timeout: 30_000 });
       sidebar.push(performance.now() - t0);
       await page.locator("textarea").first().waitFor({ state: "visible", timeout: 30_000 });
       composer.push(performance.now() - t0);
@@ -215,19 +193,15 @@ async function ui() {
     report("ui: navigation -> network idle", load);
     report("ui: switch chat -> composer of that bot", switchMs);
     report("ui: open 200-message chat -> last message shown", longOpen);
-    for (const [route, times] of [...routes].sort((a, b) => median(b[1]) - median(a[1])).slice(0, 25)) report(`api: ${route} (x${times.length})`, times);
+    for (const [route, times] of [...routes].sort((a, b) => medianLow(b[1]) - medianLow(a[1])).slice(0, 25)) report(`api: ${route} (x${times.length})`, times);
   } finally {
     await browser.close();
     await stop(fixture);
   }
 }
 
-async function waitIdle(fixture: Fixture, botId: string) {
-  for (let tries = 0; tries < 400; tries += 1) {
-    const bot = (await api(fixture, "/api/bots?messages=0")).bots.find((candidate: any) => candidate.id === botId);
-    if (bot && !bot.busy && !bot.working && bot.status !== "working") return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
+async function idle(fixture: Fixture, botId: string) {
+  if (!await goesIdle(async () => (await api(fixture, "/api/bots?messages=0")).bots, botId)) throw new Error(`bot ${botId} never went idle`);
 }
 
 async function reply() {
@@ -275,28 +249,24 @@ async function reply() {
       const wall0 = Date.now();
       await api(fixture, `/api/bots/${bot.id}/messages`, { method: "POST", body: JSON.stringify({ text: `ping ${run}`, threadId: bot.threadId }) });
       marks.accepted = performance.now();
-      await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, 30_000))]);
+      await Promise.race([settled, sleep(30_000).then(() => { throw new Error(`reply ${run} did not finish in 30 s`); })]);
       const stamps = readFileSync(fixture.stampFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { event: string; at: number });
       const at = (event: string) => { const hit = stamps.find((stamp) => stamp.event === event); return hit ? hit.at - wall0 : NaN; };
       accepted.push(marks.accepted - t0);
       spawned.push(at("spawn")); firstEngineText.push(at("first-text"));
       firstFrame.push(marks.frame - t0); done.push(marks.done - t0);
       overhead.push(at("stdin")); delivered.push(marks.frame - t0 - at("first-text"));
-      if (process.env.TAKO_BENCH_TRACE) {
-        console.log(fixture.log.filter((line) => line.includes(process.env.TAKO_BENCH_TRACE!)).join("\n"));
-        console.log(`stamps: ${stamps.map((stamp) => `${stamp.event}@${stamp.at - wall0}`).join(" ")} frame@${round(marks.frame - t0)} sent@${round(t0 - fixture.t0)} accepted@${round(marks.accepted - fixture.t0)}`);
-        fixture.log.length = 0;
-      }
-      await waitIdle(fixture, bot.id);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await idle(fixture, bot.id);
+      await sleep(300);
     }
-    report(`reply${opts.cold ? " (new chat)" : ""}: send -> POST answered`, accepted);
-    report(`reply${opts.cold ? " (new chat)" : ""}: send -> engine process spawned`, spawned);
-    report(`reply${opts.cold ? " (new chat)" : ""}: send -> prompt written to engine (overhead)`, overhead);
-    report(`reply${opts.cold ? " (new chat)" : ""}: send -> engine first text`, firstEngineText);
-    report(`reply${opts.cold ? " (new chat)" : ""}: send -> first text frame on /api/events`, firstFrame);
-    report(`reply${opts.cold ? " (new chat)" : ""}: engine first text -> frame on /api/events`, delivered);
-    report(`reply${opts.cold ? " (new chat)" : ""}: send -> turn.completed frame`, done);
+    const label = opts.cold ? "reply (new chat)" : "reply";
+    report(`${label}: send -> POST answered`, accepted);
+    report(`${label}: send -> engine process spawned`, spawned);
+    report(`${label}: send -> prompt written to engine (overhead)`, overhead);
+    report(`${label}: send -> engine first text`, firstEngineText);
+    report(`${label}: send -> first text frame on /api/events`, firstFrame);
+    report(`${label}: engine first text -> frame on /api/events`, delivered);
+    report(`${label}: send -> turn.completed frame`, done);
     void reader.cancel().catch(() => {});
   } finally {
     await stop(fixture);
@@ -312,8 +282,8 @@ async function writes() {
     const read: number[] = [], switched: number[] = [];
     for (let run = 0; run < Number(opts.runs) + 2; run += 1) {
       await api(fixture, `/api/bots/${bot.id}/messages`, { method: "POST", body: JSON.stringify({ text: `read ${run}`, threadId: bot.threadId }) });
-      await waitIdle(fixture, bot.id);
-      await new Promise((resolve) => setTimeout(resolve, 1_200));
+      await idle(fixture, bot.id);
+      await sleep(1_200);
       let t0 = performance.now();
       await api(fixture, `/api/bots/${bot.id}/read`, { method: "POST", body: JSON.stringify({ threadId: bot.threadId }) });
       read.push(performance.now() - t0);

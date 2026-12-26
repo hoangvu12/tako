@@ -15,7 +15,6 @@ import { schemaBytes, TOOL_SCHEMA_PROFILE_ENV } from "./tool-schema-profile.ts";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GATE = join(HERE, "mcp-gate.ts");
 
-/** Answers tools/call with whatever its script says and echoes anything else, to prove pass-through. */
 const UPSTREAM = `
 const { createInterface } = require("node:readline");
 const { readFileSync } = require("node:fs");
@@ -59,7 +58,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 });
 `;
 
-/** Answers tools/list with its script as the catalog. */
 const LISTING_UPSTREAM = `
 const { createInterface } = require("node:readline");
 const { readFileSync } = require("node:fs");
@@ -303,6 +301,20 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(reply.result).toBeUndefined();
   });
 
+  it("passes on the whole of a long answer that arrives as its upstream has already quit", async () => {
+    start({}, {}, `
+      const { spawn } = require("node:child_process");
+      process.stdin.once("data", (line) => {
+        const afterMyExit = "process.on('disconnect', () => console.log(JSON.stringify({ jsonrpc: '2.0', id: Number(process.argv[1]), result: { said: 'goodbye'.repeat(1_000_000) } }))); process.send('up');";
+        spawn(process.execPath, ["-e", afterMyExit, String(JSON.parse(line).id)], { stdio: ["ignore", "inherit", "ignore", "ipc"] }).once("message", () => process.exit(0));
+      });
+    `);
+    const closed = once(gate!, "close");
+    send({ jsonrpc: "2.0", id: 1, method: "ping" });
+    expect((await closed)[0]).toBe(0);
+    expect(lines.map((line) => JSON.parse(line).result.said.length)).toEqual([7_000_000]);
+  });
+
   it("closes a restricted connection instead of forwarding an unreadable upstream frame", async () => {
     start({ malformedFrame: true }, selected, SCOPED_UPSTREAM);
     const closed = once(gate!, "close");
@@ -321,7 +333,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
     expect(existsSync(join(scratch, "reply.json.calls"))).toBe(false);
   });
 
-  // Lists the directory's three names beside a plain tool and answers every call with a long text, recording what it ran.
   const DIRECTORY_UPSTREAM = `
 const { createInterface } = require("node:readline");
 const { appendFileSync } = require("node:fs");

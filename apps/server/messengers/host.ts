@@ -20,7 +20,6 @@ import { createTelegramApi, createTelegramPoller, createTelegramTransport, readT
 
 const PAIR_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const MAX_PAIR_MISSES = 20;
-/** What Telegram's command menu lists; the bridge reads them (apps/server/messengers/bridge.ts). */
 export const TELEGRAM_COMMANDS: ReadonlyArray<{ command: string; description: string }> = [
   { command: "reset", description: "Start this conversation over. Memory carries over" },
 ];
@@ -95,7 +94,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   const runtime = new Map<string, Runtime>();
   const channelNames = new Map<string, string>();
   const ownerChats = new Map<string, string>();
-  const link = (botId: string, platform: MessengerPlatform): MessengerLink | null => (secrets.ready() ? secrets.link(botId, platform) : null);
+  const ready = () => secrets.ready() && state.ready();
+  const link = (botId: string, platform: MessengerPlatform): MessengerLink | null => (ready() ? secrets.link(botId, platform) : null);
   const token = (platform: MessengerPlatform) => (botId: string) => link(botId, platform)?.token ?? null;
   const transports: Record<MessengerPlatform, MessengerTransport> = {
     telegram: hidingSecrets(createTelegramTransport(telegram, token("telegram"))),
@@ -189,10 +189,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
 
   function resumeReturned(botId: string): void {
     if (!away.delete(botId)) return;
-    for (const platform of MESSENGER_PLATFORMS) if (link(botId, platform)) void start(botId, platform, false).catch(() => {});
+    for (const platform of MESSENGER_PLATFORMS) if (link(botId, platform)) void start(botId, platform).catch(() => {});
   }
 
-  async function startTelegram(botId: string, explicit: boolean): Promise<void> {
+  async function startTelegram(botId: string): Promise<void> {
     stopRunner(botId, "telegram");
     const one = link(botId, "telegram");
     if (!one) return;
@@ -200,15 +200,10 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     try {
       const info = await telegram.call<{ url?: string }>(one.token, "getWebhookInfo");
       if (info.url) {
-        if (!explicit) {
-          setRuntime(botId, "telegram", { state: "error", error: "Another app receives this Telegram bot's messages. Connect it again here to take it over." });
-          return;
-        }
-        await telegram.call(one.token, "deleteWebhook", { drop_pending_updates: false });
+        setRuntime(botId, "telegram", { state: "error", error: "Another app receives this Telegram bot's messages. Connect it again here to take it over." });
+        return;
       }
-    } catch (error) {
-      if (explicit) throw platformError("telegram", error);
-    }
+    } catch {}
     if (away.has(botId) || runners.has(runKey(botId, "telegram"))) return;
     const poller = createTelegramPoller({
       api: telegram, log,
@@ -237,8 +232,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     gateway.start();
   }
 
-  async function start(botId: string, platform: MessengerPlatform, explicit: boolean): Promise<void> {
-    if (platform === "telegram") await startTelegram(botId, explicit);
+  async function start(botId: string, platform: MessengerPlatform): Promise<void> {
+    if (platform === "telegram") await startTelegram(botId);
     else startDiscord(botId);
   }
 
@@ -269,28 +264,38 @@ export function createMessengerHost(deps: MessengerHostDeps) {
         ? "That isn't a Telegram bot token. BotFather gives one like 123456789:AA… when you create a bot with /newbot."
         : "That isn't a Discord bot token. Copy it from the Developer Portal, your app, Bot, Reset Token.");
     }
+    if (!ready()) throw new MessengerSecretsUnavailable();
     let account;
     try { account = platform === "telegram" ? await telegramMe(telegram, value) : await discordMe(discord, value); }
     catch (error) { throw platformError(platform, error); }
-    const taken = secrets.links().find((one) => one.platform === platform && one.account.id === account.id && one.botId !== botId);
-    const answersFor = taken && deps.bot(taken.botId);
-    if (answersFor) throw new MessengerError(409, `That ${MESSENGER_LABELS[platform]} bot already answers for ${answersFor.name}. Disconnect it there first, or make a new one.`);
+    const linkElsewhere = () => {
+      const found = secrets.links().find((one) => one.platform === platform && one.account.id === account.id && one.botId !== botId);
+      const answersFor = found && deps.bot(found.botId);
+      if (answersFor) throw new MessengerError(409, `That ${MESSENGER_LABELS[platform]} bot already answers for ${answersFor.name}. Disconnect it there first, or make a new one.`);
+      return found;
+    };
+    linkElsewhere();
+    let otherAppReceives = false;
+    if (platform === "telegram") {
+      try { otherAppReceives = Boolean((await telegram.call<{ url?: string }>(value, "getWebhookInfo")).url); } catch (error) { throw platformError(platform, error); }
+    }
+    const taken = linkElsewhere();
     const old = link(botId, platform);
     const same = old?.account.id === account.id;
     // one person let in where the bot came from is its owner there: they need no pairing here
     const carriedPeople = (carried.allowed ?? []).filter((one) => one.kind === "person");
     const soleCarried = carriedPeople.length === 1 ? carriedPeople[0] : undefined;
     const allowed = [...(same ? groupsIn(old!) : []), ...(carried.allowed ?? []).filter((one) => one.kind === "chat")].filter((one, index, all) => all.findIndex((other) => other.id === one.id) === index).slice(0, 200);
-    stopRunner(botId, platform);
-    if (old && !same) bridge.forgetBot(botId, platform);
-    if (taken) secrets.remove(taken.botId, platform);
     secrets.put({
       botId, platform, token: value, account, allowed, connectedAt: Date.now(),
       ...(same && old!.owner ? { owner: old!.owner } : soleCarried ? { owner: soleCarried } : { pairCode: pairCode() }),
     });
+    stopRunner(botId, platform);
+    if (old && !same) bridge.forgetBot(botId, platform);
+    if (taken) secrets.remove(taken.botId, platform);
     setRuntime(botId, platform, { state: "connecting" });
-    try { await start(botId, platform, true); }
-    catch (error) { throw platformError(platform, error); }
+    if (otherAppReceives) await telegram.call(value, "deleteWebhook", { drop_pending_updates: false }).catch(() => {});
+    await start(botId, platform);
     return status(botId, platform);
   }
 
@@ -370,7 +375,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     text: z.string().max(4000).optional(),
   });
 
-  /** The owner's own direct chat with this chat-app bot. */
   async function ownerChat(botId: string, platform: MessengerPlatform): Promise<string> {
     const one = link(botId, platform);
     if (!one?.owner) throw new MessengerError(409, "Nobody has claimed this bot yet.");
@@ -404,7 +408,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     return ctx.json(ctx.res, 200, { text: `Sent to ${one.owner.name ?? "the person"} on ${label}.` });
   }
 
-  /** The newest token of the platform's shape in the person's own lines of this conversation. */
   function pastedToken(threadId: string, platform: MessengerPlatform): string | null {
     const shape = new RegExp(`(?<![\\w:.-])(${(platform === "telegram" ? TELEGRAM_TOKEN : DISCORD_TOKEN).source.slice(1, -1)})(?![\\w.-])`, "g");
     for (const message of [...deps.messages(threadId)].reverse()) {
@@ -422,7 +425,8 @@ export function createMessengerHost(deps: MessengerHostDeps) {
       const lines = [`${label}: ${one.handle}, ${one.state === "error" ? `not working: ${one.error}` : one.state === "online" ? "working" : "starting"}.`];
       if (one.pairUrl) lines.push(`Not claimed yet. Give the person this link to open on the phone or computer they use ${label} on: ${one.pairUrl}`);
       else if (one.pairCode) lines.push(`Not claimed yet. The person sends this code to the bot in a direct message on ${label}: ${one.pairCode}. Add it to a server with ${one.openUrl}`);
-      else lines.push(`Owner: ${one.owner?.name ?? "someone"}. Open: ${one.openUrl}`);
+      else if (one.owner) lines.push(`Owner: ${one.owner.name ?? "someone"}. Open: ${one.openUrl}`);
+      else lines.push("Not claimed, and its code stopped working after too many wrong tries. Connect it again with its token for a new one.");
       if (one.groups.length) lines.push(`Groups let in: ${one.groups.map((entry) => `${entry.name ?? entry.id} (${entry.id})`).join("; ")}.`);
       if (one.waiting.length) lines.push(`Groups waiting for the person's yes: ${one.waiting.map((entry) => `${entry.name} (${entry.id})`).join("; ")}.`);
       return lines.join("\n");
@@ -462,12 +466,12 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   let readyTimer: ReturnType<typeof setTimeout> | null = null;
   let stopReadyWait: (() => void) | null = null;
   function begin(): void {
-    if (!secrets.ready()) {
-      if (deps.key.onReady) {
+    if (!ready()) {
+      if (deps.key.onReady && !secrets.hasKey()) {
         if (!stopReadyWait) {
           stopReadyWait = deps.key.onReady(() => {
             stopReadyWait = null;
-            if (stopWatching && secrets.ready()) begin();
+            if (stopWatching && secrets.hasKey()) begin();
           });
         }
         return;
@@ -482,7 +486,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     for (const one of secrets.links()) {
       const bot = deps.bot(one.botId);
       if (bot?.moved) leaveMoved(one.botId);
-      else if (bot) void start(one.botId, one.platform, false).catch(() => {});
+      else if (bot) void start(one.botId, one.platform).catch(() => {});
     }
     bridge.resume(deps.threadsToResume(secrets.links().map((one) => one.botId)));
   }
@@ -490,7 +494,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   return {
     routes,
     internal,
-    isEarlierThread: (threadId: string) => state.isEarlierThread(threadId),
+    isEarlierThread: (threadId: string) => state.ready() && state.isEarlierThread(threadId),
     connect,
     allow,
     disconnect,
@@ -510,7 +514,7 @@ export function createMessengerHost(deps: MessengerHostDeps) {
     start(): void {
       if (stopWatching) return;
       stopWatching = deps.onStoreChange((change) => {
-        if (change.type === "thread.deleted" && change.threadId) bridge.forgetThread(change.threadId);
+        if (change.type === "thread.deleted" && change.threadId && state.ready()) bridge.forgetThread(change.threadId);
         if (change.type === "bot.left" && change.botId) leaveMoved(change.botId);
         if (change.type === "bot.deleted" && change.botId) {
           for (const platform of MESSENGER_PLATFORMS) if (link(change.botId, platform)) disconnect(change.botId, platform);

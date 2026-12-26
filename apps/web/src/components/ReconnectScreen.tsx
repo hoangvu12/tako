@@ -3,32 +3,26 @@ import { activeLocale, t } from "@/lib/i18n";
 import type { ReconnectBridge, ReconnectView } from "../../../desktop/workspace-reconnect.mjs";
 import { deviceHourCycle } from "@/lib/format-time";
 
-/** Whole seconds until the next look, never below zero; null while a look is under way or none is planned. */
 export function secondsLeft(view: ReconnectView | null, now = Date.now()): number | null {
   if (!view || view.checking || view.nextAt === null) return null;
   return Math.max(0, Math.ceil((view.nextAt - now) / 1000));
 }
 
-/** The page's lines: who it waits on and when it looks again. */
 export function reconnectText(view: ReconnectView | null, now = Date.now()): { title: string; next: string | null } {
   if (!view) return { title: t("reconnect.opening"), next: null };
   const seconds = secondsLeft(view, now);
   return { title: t(view.neverConnected ? "reconnect.notYet" : "reconnect.title", { name: view.name }), next: seconds === null ? t("reconnect.checking") : t("reconnect.next", { seconds: String(seconds) }) };
 }
 
-/**
- * This computer's own page while the chosen server isn't answering: its place stays chosen, its chats as last seen show
- * read only (nothing here asks it for anything), and the next look counts down. Main looks again by itself; this page
- * asks sooner when the network comes back or the window comes to the front, and the person may open another workspace.
- */
 export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
   const [view, setView] = useState<ReconnectView | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const show = (next: ReconnectView | null) => { setView(next); setNow(Date.now()); };
   useEffect(() => {
     let alive = true;
-    const stop = bridge.onState((next) => setView(next));
-    const again = () => { void bridge.retry().then((next) => { if (alive) setView(next); }).catch(() => {}); };
-    void bridge.state().then((next) => { if (alive) setView(next); }).catch(() => {});
+    const stop = bridge.onState(show);
+    const again = () => { void bridge.retry().then((next) => { if (alive) show(next); }).catch(() => {}); };
+    void bridge.state().then((next) => { if (alive) show(next); }).catch(() => {});
     window.addEventListener("online", again);
     window.addEventListener("focus", again);
     return () => { alive = false; stop(); window.removeEventListener("online", again); window.removeEventListener("focus", again); };
@@ -52,7 +46,7 @@ export function ReconnectScreen({ bridge }: { bridge: ReconnectBridge }) {
         {text.next && <p data-reconnect-next className="text-[13px] tabular-nums text-ink-secondary">{text.next}</p>}
         {view && <div className="mt-1 flex flex-wrap gap-2">
           <button type="button" data-reconnect-retry className="ui-button" disabled={view.checking}
-            onClick={() => { void bridge.retry().then(setView).catch(() => {}); }}>{t("reconnect.retry")}</button>
+            onClick={() => { void bridge.retry().then(show).catch(() => {}); }}>{t("reconnect.retry")}</button>
           {view.neverConnected && <button type="button" data-reconnect-remove className="ui-button"
             onClick={() => { void bridge.remove().catch(() => {}); }}>{t("reconnect.remove")}</button>}
         </div>}

@@ -1,5 +1,3 @@
-// Runs one agents tool: check arguments, call the harness, render the model's text. Stateless;
-// per-turn limits are the harness's, since one proxy can serve many turns of a warm engine.
 import { coordinateCall } from "./agents-coordinate-call.ts";
 import { callSubmitOutput } from "./agents-submit-output.ts";
 import { SUBMIT_OUTPUT_TOOL } from "../runtime/output.ts";
@@ -12,6 +10,7 @@ import { CREDENTIAL_TARGETS, isCredentialTargetId, LOGIN_CREDENTIAL } from "../.
 import { EMAIL_CREDENTIAL } from "../../../packages/shared/email.ts";
 import { requestCustomSecret, requestEmailCard, requestLoginCard, useSecret } from "./agents-call-credentials.ts";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { isoSecond } from "../../../packages/shared/device-link.ts";
 import { localDay, localMinute } from "../local-time.ts";
 import { peerName } from "../peer-roster.ts";
@@ -29,29 +28,32 @@ import { callReadPages, READ_PAGES_TOOL } from "./agents-read-pages.ts";
 import { ASSIGNMENT_CONTROL_TOOL, callAssignmentControl } from "./agents-assignments.ts";
 import { callDeviceTool, DEVICE_TOOL_NAMES } from "./agents-device-tools.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
+import { callTakoScript, TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
 import { callReactTool, REACT_TOOL } from "./agents-react-tool.ts";
+import { callCardsTool, CARDS_TOOL } from "./agents-cards-tool.ts";
 import { callPurchaseTool, PURCHASE_TOOL_NAMES } from "./agents-purchase-tools.ts";
 import { callDesignTool, DESIGN_TOOL_NAMES } from "./agents-design-tools.ts";
 import { callDocumentTool, DOCUMENT_TOOL_NAMES } from "./agents-document-tools.ts";
 import { callWaitTool, WAIT_TOOL_NAMES } from "./agents-wait-tools.ts";
 import { callJobTool, JOB_TOOL } from "./agents-job-tools.ts";
 import { callTakoTool, TAKO_TOOL_NAMES } from "./agents-tako-tools.ts";
-import { callPersonTool, PERSON_TOOL_NAMES } from "./agents-person-tools.ts";
+import { callPersonTool, PERSON_TOOL } from "./agents-person-tools.ts";
 import { callProactiveTool, PROACTIVE_TOOL_NAMES } from "./agents-proactive-tools.ts";
-import { APP_SETTINGS_TOOL_NAMES, callAppSettingsTool } from "./agents-app-settings-tool.ts";
-import { BOT_SETUP_TOOL_NAMES, callBotSetupTool } from "./agents-skill-tools.ts";
-import { AI_KEY_TOOL_NAMES, callAiKeyTool } from "./agents-ai-key-tool.ts";
+import { APP_SETTINGS_TOOL, callAppSettingsTool } from "./agents-app-settings-tool.ts";
+import { BOT_SETUP_TOOL, callBotSetupTool } from "./agents-skill-tools.ts";
+import { AI_KEY_TOOL, callAiKeyTool } from "./agents-ai-key-tool.ts";
 import { MANAGE_TOOL_NAMES, callManageTool } from "./agents-manage-tool.ts"; import { BOT_TOOL_NAMES, callBotTool } from "./agents-bot-tools.ts";
 import { callMessengerTool, MESSENGER_TOOL } from "./agents-messenger-tool.ts";
-import { STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
+import { SEND_MESSAGE_TOOL, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import { callStatusTool } from "./agents-status-tool.ts";
-import { callSendMessageTool, SEND_MESSAGE_TOOL } from "./agents-send-message-tool.ts";
+import { callSendMessageTool } from "./agents-send-message-tool.ts";
 import { recallLink } from "./recall-link.ts"; import { callEngineList } from "./agents-thread-tools.ts";
 import { callTrackedTaskTool, TRACKED_TASK_TOOL_NAMES } from "./agents-tracked-tasks.ts";
 import { callRemoteThread, remoteThreadLines, threadExists, threadState } from "./agents-remote-threads.ts"; import { callMessageThread, callWorkerThread, MESSAGE_THREAD_TOOL, READ_THREAD_TOOL, STOP_THREAD_TOOL } from "./agents-thread-messages.ts";
 
-/** What a turn with no computer still does: most "use your computer" asks are reads a page fetch answers. */
+const pickAnswer = ({ guide, ...answer }: Record<string, unknown>) => JSON.stringify(answer) + (typeof guide === "string" ? `\n\n${guide}` : "");
+
 export const NO_COMPUTER_NOTE = "\nNo computer is available here, but reading pages and searching the web need none: do every part of the task you can with those and your other tools, and say in one line only what setup would let you do the rest.";
 
 export interface ToolCallContext {
@@ -68,6 +70,7 @@ export interface ToolCallResult {
   isError?: boolean;
   images?: McpImage[];
   structured?: Json;
+  waitsForPerson?: true;
 }
 
 export interface McpImage { type: "image"; mimeType: string; data: string }
@@ -86,7 +89,6 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSigna
 const SIGN_IN_PLACES: Record<string, string> = {
   browser: "your built-in browser",
   local: "this computer",
-  vm: "the Local VM",
   cloud: "your VPS computer",
 };
 
@@ -111,7 +113,7 @@ function timing(a: Json): string {
   const at = (label: string, value: unknown) => (typeof value === "number" ? [`${label} ${ago(now - value)}`] : []);
   const restarts = typeof a.restarts === "number" && a.restarts > 0
     ? [a.restarts === 1 ? "restarted once after a server restart" : `restarted ${a.restarts} times after server restarts`] : [];
-  const last: Json = jsonRecord(a.lastStep) ? a.lastStep : {};
+  const last: Json = isRecord(a.lastStep) ? a.lastStep : {};
   const step = typeof last.step === "string" && typeof last.at === "number" ? [`last step: ${last.step}, ${ago(now - last.at)}`] : [];
   const parts = [...at("sent", a.createdAt), ...at("started", a.startedAt), ...restarts, ...at("ended", a.finishedAt), ...step];
   return parts.length ? ` (${parts.join("; ")})` : "";
@@ -140,18 +142,18 @@ const JOB_STATES: Record<string, string> = { working: "working", waiting: "not s
 
 function openJobLine(job: Json): string {
   const between = typeof job.to === "string" ? `you gave it to @${peerName(job.to)}` : `@${peerName(String(job.from))} gave it to you`;
-  const subagents = Array.isArray(job.subagents) ? job.subagents.filter(jsonRecord).map((one) => `#${String(one.title)} [thread id: ${String(one.threadId)}]`) : [];
+  const subagents = Array.isArray(job.subagents) ? job.subagents.filter(isRecord).map((one) => `#${String(one.title)} [thread id: ${String(one.threadId)}]`) : [];
   return `- job ${String(job.job)}: "${String(job.title)}" (${between} ${ago(Date.now() - Number(job.askedAt))}, ${JOB_STATES[String(job.state)] ?? String(job.state)}${typeof job.waiting === "string" ? `: ${job.waiting}` : ""}${typeof job.question === "string" ? `: ${JSON.stringify(job.question)}` : ""})${subagents.length ? `, with ${subagents.join(", ")} at work on it` : ""}`;
 }
 
 function renderAssignmentStatus(r: Json, id: string): string {
-  const raw = jsonRecord(r.assignment) ? r.assignment : r;
+  const raw = isRecord(r.assignment) ? r.assignment : r;
   const a: Json = { id, ...raw, botName: raw.botName ?? r.toBotName };
   const state = workState(a.status);
   const pending = a.status === "needs_input";
   const lines = [`Job ${assignmentLine(a)}`, `workState: ${state}. hasPendingQuestion: ${pending ? "yes" : "no"}.`];
   const worktree = a.worktree;
-  if (jsonRecord(worktree)) lines.push(`Worktree: ${worktree.path}${typeof worktree.branch === "string" ? ` on branch ${worktree.branch}` : ""}.`);
+  if (isRecord(worktree)) lines.push(`Worktree: ${worktree.path}${typeof worktree.branch === "string" ? ` on branch ${worktree.branch}` : ""}.`);
   const question = typeof a.question === "string" ? a.question.trim() : "";
   if (question && pending && a.asksYou === true) {
     lines.push(`It is blocked on a question for you: ${JSON.stringify(question)}. Answer it with coordinate_bots job "${id}" when the answer follows from the task or the user's instructions; otherwise ask the user, then answer it. Never guess an answer.`);
@@ -163,7 +165,7 @@ function renderAssignmentStatus(r: Json, id: string): string {
   if (report) lines.push(report);
   else if (result) lines.push(`Result: ${result}`);
   if (Object.hasOwn(a, "output")) lines.push(`Output: ${JSON.stringify(a.output)}`);
-  const children = Array.isArray(r.children) ? r.children.filter(jsonRecord) : [];
+  const children = Array.isArray(r.children) ? r.children.filter(isRecord) : [];
   if (children.length) lines.push("Its own jobs:", ...children.map((child) => `- ${assignmentLine(child)}`));
   if (state !== "result_available") lines.push(a.reply === "poll" ? "Read it again with wait_ms to wait for its end." : "Its end wakes you; do not wait on it or poll it.");
   return lines.join("\n");
@@ -181,14 +183,17 @@ function ordinal(n: number): string {
   return `${n}${rem10 === 1 ? "st" : rem10 === 2 ? "nd" : rem10 === 3 ? "rd" : "th"}`;
 }
 
-function jsonRecord(value: unknown): value is Json {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+function withoutUnreviewedText(skills: Json[], staged: Json[]) {
+  return {
+    skills: skills.map(({ name, enabled, editable }) => ({ name, enabled, editable: editable === true })),
+    staged: staged.map(({ action, name }) => ({ action, name })),
+  };
 }
 
 /** Full Access is decided by the harness, never inferred from a model claim or a local flag. */
 function completedProposalResult(r: Json, subject: string): { text: string; isError?: boolean } | undefined {
   const state = r.state;
-  const result = jsonRecord(r.result) ? r.result : undefined;
+  const result = isRecord(r.result) ? r.result : undefined;
   const error = typeof r.error === "string" ? r.error : typeof result?.error === "string" ? result.error : undefined;
   const attention = error ?? (r.settlementPending && typeof r.message === "string" ? r.message : undefined);
   if ((!state || state === "pending") && !error) return undefined;
@@ -200,7 +205,7 @@ function completedProposalResult(r: Json, subject: string): { text: string; isEr
   return { text: `Applied ${subject}.${summary}${details}${attention ? `\n\nNeeds attention: ${attention}` : ""}\n\nNo additional confirmation is needed. Continue the requested work; do not wait for a review card or ask the user to approve this change again.` };
 }
 
-function confirmationResult(r: Json, fallback: string, noun = "routine"): { text: string; isError?: boolean } {
+function confirmationResult(r: Json, fallback: string, noun: string): { text: string; isError?: boolean } {
   const completed = completedProposalResult(r, fallback);
   if (completed) return completed;
   const summary = typeof r.summary === "string" && r.summary.trim() ? `\n\n${r.summary.trim()}` : "";
@@ -215,11 +220,8 @@ function recallSpeaker(hit: Json): string {
   return hit.role === "user" ? "user" : "you";
 }
 
-/** Local time: every other date the bot sees (since/until, the brief, daily logs) is local. */
 function recallWhen(at: unknown, dateOnly: boolean): string {
   if (typeof at !== "number" || !Number.isFinite(at)) return "";
-  const said = new Date(at);
-  if (!Number.isFinite(said.getTime())) return "";
   return dateOnly ? localDay(at) : localMinute(at);
 }
 
@@ -283,20 +285,22 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === ASSIGNMENT_CONTROL_TOOL) return callAssignmentControl(args, context);
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
   if (TAKO_TOOL_NAMES.has(name)) return callTakoTool(name, args, context);
-  if (PERSON_TOOL_NAMES.has(name)) return callPersonTool(name, args, context);
+  if (name === PERSON_TOOL) return callPersonTool(args, context);
   if (PROACTIVE_TOOL_NAMES.has(name)) return callProactiveTool(name, args, context);
-  if (APP_SETTINGS_TOOL_NAMES.has(name)) return callAppSettingsTool(name, args, context);
-  if (BOT_SETUP_TOOL_NAMES.has(name)) return callBotSetupTool(name, args, context);
-  if (AI_KEY_TOOL_NAMES.has(name)) return callAiKeyTool(name, args, context);
+  if (name === APP_SETTINGS_TOOL) return callAppSettingsTool(args, context);
+  if (name === BOT_SETUP_TOOL) return callBotSetupTool(args, context);
+  if (name === AI_KEY_TOOL) return callAiKeyTool(args, context);
   if (MANAGE_TOOL_NAMES.has(name)) return callManageTool(name, args, context);
-  if (name === MESSENGER_TOOL) return callMessengerTool(name, args, context);
+  if (name === MESSENGER_TOOL) return callMessengerTool(args, context);
   if (TRIGGER_TOOL_NAMES.has(name)) return callTriggerTool(name, args, context);
   if (WAIT_TOOL_NAMES.has(name)) return callWaitTool(name, args, context);
   if (name === JOB_TOOL) return callJobTool(args, context);
   if (name === USAGE_LIMITS_TOOL) return callUsageLimitsTool(context);
+  if (name === TAKO_SCRIPT_TOOL) return callTakoScript(args, context);
   if (name === CHECKLIST_TOOL) return callChecklistTool(args, context);
   if (name === REACT_TOOL) return callReactTool(args, context);
-  if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(name, args, context);
+  if (PURCHASE_TOOL_NAMES.has(name)) return callPurchaseTool(args, context);
+  if (name === CARDS_TOOL) return callCardsTool(args, context);
   if (DOCUMENT_TOOL_NAMES.has(name)) return callDocumentTool(name, args, context);
   if (DESIGN_TOOL_NAMES.has(name)) return callDesignTool(name, args, context);
   if (name === STATUS_TOOL) return callStatusTool();
@@ -305,16 +309,16 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (TRACKED_TASK_TOOL_NAMES.has(name)) return callTrackedTaskTool(name, args, context);
   if (name === READ_THREAD_TOOL || name === STOP_THREAD_TOOL) return callWorkerThread(name === READ_THREAD_TOOL ? "read" : "stop", args, context);
   if (name === READ_FILE_TOOL) {
-    if (typeof args.path !== "string" || (["offset", "limit", "column"] as const).some((key) => args[key] !== undefined && !Number.isSafeInteger(args[key]))) {
+    const range = Object.fromEntries((["offset", "limit", "column"] as const).flatMap((key) => args[key] === undefined || args[key] === null ? [] : [[key, args[key]]]));
+    if (typeof args.path !== "string" || !Object.values(range).every(Number.isSafeInteger)) {
       return { text: "read_file takes the file's path and whole-number offset, limit and column.", isError: true };
     }
     if (savedOutputName(args.path) === null) {
-      const { path, offset, limit, column } = args;
-      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path, offset, limit, column }), signal: AbortSignal.timeout(60_000) });
+      const { ok, body } = await apiResponse("/api/internal/document-text", { method: "POST", body: JSON.stringify({ path: args.path, ...range }), signal: AbortSignal.timeout(60_000) });
       return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(ok ? {} : { isError: true }) };
     }
-    const query = new URLSearchParams({ path: String(args.path) });
-    for (const key of ["offset", "limit", "column"] as const) if (typeof args[key] === "number") query.set(key, String(args[key]));
+    const query = new URLSearchParams({ path: args.path });
+    for (const [key, value] of Object.entries(range)) query.set(key, String(value));
     const { ok, body } = await apiResponse(`/api/internal/read-file?${query}`, { signal: AbortSignal.timeout(30_000) });
     return { text: String(body.text ?? body.error ?? "Could not read that file."), ...(!ok || body.isError ? { isError: true } : {}) };
   }
@@ -322,7 +326,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const call = coordinateCall(args);
     if ("text" in call) return call;
     const r = await api("/api/internal/coordinate-bots", { method: "POST", body: JSON.stringify(call.request) });
-    return { text: JSON.stringify(r), ...(r.error ? { isError: true } : {}) };
+    return { text: JSON.stringify(r) };
   }
   if (name === SUBMIT_OUTPUT_TOOL) return callSubmitOutput(args, context);
   if (name === "assignment_status") {
@@ -330,7 +334,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (id && !/^[\w-]{4,64}$/.test(id)) {
       return { text: 'assignment_status takes an optional "id" (the job id from a coordinate_bots receipt or list_threads) and an optional "wait_ms" (0-240000). Omit id to list every open job of this conversation.', isError: true };
     }
-    if (args.wait_ms !== undefined && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
+    if (args.wait_ms !== undefined && args.wait_ms !== null && (typeof args.wait_ms !== "number" || !Number.isFinite(args.wait_ms) || args.wait_ms < 0)) {
       return { text: "assignment_status wait_ms must be a whole number of milliseconds from 0 to 240000.", isError: true };
     }
     const waitMs = Math.min(Math.trunc(Number(args.wait_ms) || 0), 240_000);
@@ -344,9 +348,10 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       return { text: why, isError: true };
     }
     if (id) return { text: renderAssignmentStatus(r, id) };
-    const outstanding = Array.isArray(r.outstanding) ? r.outstanding.filter(jsonRecord) : [];
-    if (!outstanding.length) return { text: "Nothing outstanding: no job of this conversation is still open." };
+    const outstanding = Array.isArray(r.outstanding) ? r.outstanding.filter(isRecord) : [];
+    if (!outstanding.length) return { text: "Nothing outstanding: no job of this conversation is still open.", structured: { jobs: outstanding } };
     return {
+      structured: { jobs: outstanding },
       text: `Open jobs of this conversation (${outstanding.length}):\n${outstanding.map((a) => `- ${assignmentLine(a)}`).join("\n")}\n${outstanding.some((a) => a.reply === "poll") ? "Read one with its id and wait_ms to wait for its end." : "Each wakes you when it ends; do not wait on them or poll them."}`,
     };
   }
@@ -354,31 +359,32 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === "select_computer") {
     if (args.computer !== undefined) {
       const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name a listed computer; omit computer to list them." };
-      return chosen.error ? { text: String(chosen.error), isError: true } : { text: JSON.stringify(chosen) };
+      return chosen.error ? { text: String(chosen.error), isError: true } : { text: pickAnswer(chosen) };
     }
-    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
-      return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
+    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "browser"].includes(args.surface))) {
+      return { text: "Choose auto, cloud or browser; omit surface to inspect connected choices.", isError: true };
     }
-    const result = await api("/api/internal/computer/select", args.surface === undefined ? undefined : {
-      method: "POST", body: JSON.stringify({ surface: args.surface }),
-    });
-    const options = Array.isArray(result.options) ? result.options.filter(jsonRecord) : [];
-    const owned = args.surface === undefined ? await api("/api/internal/computer/choice") : {};
-    const computers = Array.isArray(owned.computers) ? owned.computers.filter(jsonRecord) : [];
-    const none = (Boolean(result.error) || (options.length > 0 && !options.some((option) => option.available === true))) && !computers.some((computer) => computer.state === "on");
-    return { text: JSON.stringify(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + (none ? NO_COMPUTER_NOTE : "") };
+    const { ok, status, body: result } = args.surface === undefined
+      ? { ok: true, status: 200, body: await api("/api/internal/computer/select") }
+      : await apiResponse("/api/internal/computer/select", { method: "POST", body: JSON.stringify({ surface: args.surface }) });
+    const options = Array.isArray(result.options) ? result.options.filter(isRecord) : [];
+    const noneOffered = options.length > 0 && !options.some((option) => option.available === true);
+    const owned = args.surface === undefined || noneOffered ? await api("/api/internal/computer/choice") : {};
+    const computers = Array.isArray(owned.computers) ? owned.computers.filter(isRecord) : [];
+    const note = noneOffered && !computers.some((computer) => computer.state === "on") ? NO_COMPUTER_NOTE : "";
+    if (!ok) return { text: String(result.error ?? `HTTP ${status}`) + note, isError: true };
+    return { text: pickAnswer(computers.length ? { ...result, computers, chosenComputer: owned.chosen } : result) + note };
   }
   if (name === "list_threads") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });
     const r = await api(`/api/internal/threads?${query.toString()}`);
-    if (r.error) return { text: `Couldn't list threads: ${String(r.error)}`, isError: true };
-    const threads = Array.isArray(r.threads) ? r.threads.filter(jsonRecord) : [];
-    const remote = await remoteThreadLines(context), jobs = Array.isArray(r.jobs) ? r.jobs.filter(jsonRecord) : [];
+    const threads = Array.isArray(r.threads) ? r.threads.filter(isRecord) : [];
+    const remote = await remoteThreadLines(context), jobs = Array.isArray(r.jobs) ? r.jobs.filter(isRecord) : [];
     const lines = threads.map((thread) => {
       const where = thread.own === true ? "yours" : `on @${String(thread.botName)}`;
       const unread = thread.unread === true ? ", unread for the person" : "";
       const job = typeof thread.job === "string" ? ` for job ${thread.job}` : "";
-      const asked = jsonRecord(thread.asksThePerson) ? thread.asksThePerson : undefined;
+      const asked = isRecord(thread.asksThePerson) ? thread.asksThePerson : undefined;
       const waiting = asked ? `: asks the person ${JSON.stringify(asked.question)}, since ${isoSecond(Number(asked.since))}` : "";
       return `- #${String(thread.title)} (${where}${job}, ${threadState(thread)}${waiting}${unread}) [thread id: ${String(thread.threadId)}]`;
     });
@@ -387,13 +393,12 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       ...(remote.length ? [`Threads you started on other devices, newest first:\n${remote.join("\n")}`] : []),
       ...(jobs.length ? [`Open jobs between you and other bots:\n${jobs.map(openJobLine).join("\n")}`] : []),
     ];
-    return { text: parts.join("\n\n") || "No threads yet: you have none of your own beyond this one, and no job with another bot is open.", structured: { threads, jobs } };
+    return { text: parts.join("\n\n") || "No threads yet: you have none of your own beyond this one, and no job with another bot is open.", structured: { threads, jobs, ...(remote.length ? { onOtherDevices: remote } : {}) } };
   }
   if (name === "close_thread") {
     const threadId = String(args.thread_id ?? "").trim();
     if (!threadId) return { text: "close_thread needs the thread_id from list_threads or start_thread.", isError: true };
     const r = await api(`/api/internal/threads/${encodeURIComponent(threadId)}/close`, { method: "POST", body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID }) });
-    if (r.error) return { text: `Couldn't close that thread: ${String(r.error)}`, isError: true };
     return { text: `Closed #${String(r.title)}${r.botName ? ` on @${String(r.botName)}` : ""}. It stays in the person's sidebar, idle, with a note that you closed it.` };
   }
   if (name === "list_engines" || name === "list_models") return callEngineList(name, args, context);
@@ -410,7 +415,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     if (skills.length) body.skills = skills;
     if (Array.isArray(args.mcp_servers) && args.mcp_servers.length) body.mcpServers = args.mcp_servers;
     if (args.model_selection !== undefined) {
-      const fields = jsonRecord(args.model_selection) ? args.model_selection : null;
+      const fields = isRecord(args.model_selection) ? args.model_selection : null;
       if (!fields || typeof fields.instanceId !== "string" || !fields.instanceId.trim() || typeof fields.model !== "string" || !fields.model.trim()) {
         return { text: "start_thread model_selection needs instanceId and model.", isError: true };
       }
@@ -420,7 +425,6 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       ? await callRemoteThread({ ...body, device: args.device, plain: args.plain === true }, context) : null;
     if (remote && !("here" in remote)) return remote;
     const r = await api("/api/internal/threads", { method: "POST", body: JSON.stringify(body) });
-    if (r.error && r.state !== "failed") return { text: `Couldn't open that thread: ${String(r.error)}`, isError: true };
     const threadTitle = String(r.title), threadId = String(r.threadId);
     const opened = `Opened thread #${threadTitle} on yourself${remote ? ` here on ${remote.here}, this device` : ""} [thread id: ${threadId}].`;
     const tracked = typeof r.taskId === "string" ? ` Task ${r.taskId}.` : "";
@@ -436,10 +440,12 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     return { text: `${opened} It could not start: ${String(r.error ?? "unknown reason")}. The thread exists but nothing is running in it; tell the person.`, isError: true };
   }
   if (name === "list_team_setup") {
-    return { text: JSON.stringify(await api("/api/internal/team-setup-catalog")) };
+    const structured = await api("/api/internal/team-setup-catalog");
+    return { text: JSON.stringify(structured), structured };
   }
   if (name === "list_team_library") {
-    return { text: JSON.stringify(await api("/api/internal/team-library")) };
+    const structured = await api("/api/internal/team-library");
+    return { text: JSON.stringify(structured), structured };
   }
   if (name === "propose_team_setup" || name === "propose_bot_deletion") {
     const deleting = name === "propose_bot_deletion";
@@ -479,7 +485,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     });
     const shown = botName || (typeof r.name === "string" ? r.name : "") || "the new bot";
     if (r.state === "pending") {
-      return { text: `One review card is visible: ${String(r.title)}. @${shown} has not been created yet. End this turn; the decision and structured result resume you automatically once. Do not ask again, poll, or repeat this request.` };
+      return { text: `One review card is visible: ${String(r.title)}. @${shown} has not been created yet. End this turn; the decision and structured result resume you automatically once. Do not ask again, poll, or repeat this request.`, waitsForPerson: true };
     }
     if (!r.id) return completedProposalResult(r, `creating @${shown}`) ?? { text: `@${shown} was not created.`, isError: true };
     const routines = Array.isArray(r.suggestedRoutines) ? r.suggestedRoutines.filter((line): line is string => typeof line === "string") : [];
@@ -606,7 +612,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   }
   if (name === "propose_model") {
     const raw = args.model_selection;
-    const fields = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw as Record<string, unknown> : null;
+    const fields = isRecord(raw) ? raw : null;
     if (!fields || typeof fields.instanceId !== "string" || !fields.instanceId.trim() || typeof fields.model !== "string" || !fields.model.trim()) {
       return { text: "propose_model needs model_selection with instanceId and model.", isError: true };
     }
@@ -633,10 +639,10 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (member === "memory_update") {
     const { ok, body: r } = await apiResponse("/api/internal/memory", {
       method: "POST",
-      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, replaces: args.replaces, ...(jsonRecord(args.meta) ? { meta: args.meta } : {}) }),
+      body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, action: args.action, type: args.type, fact: args.fact, replaces: args.replaces, ...(isRecord(args.meta) ? { meta: args.meta } : {}) }),
     });
     if (!ok || r.ok !== true) return { text: String(r.error ?? "Memory update was not confirmed."), isError: true };
-    if (r.status === "unconfirmed") return { text: String(r.note) };
+    if (r.status === "unconfirmed") return { text: String(r.note), waitsForPerson: true };
     if (r.status === "forgotten") return { text: `Forgotten from ${String(r.path)}. Confirm it to the person in one plain line.` };
     if (r.status === "known") return { text: `Already saved in ${String(r.path)}: nothing to add.` };
     return { text: `Saved in ${String(r.path)}. Acknowledge it in a few words.` };
@@ -650,8 +656,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       method: "POST",
       body: JSON.stringify({ fromBotId: BOT_ID, fromThreadId: THREAD_ID, toBotId: botId, toThreadId: threadId, ...(note ? { note } : {}) }),
     });
-    if (r.error) return { text: `Couldn't retry that thread: ${String(r.error)}`, isError: true };
-    return { text: typeof r.message === "string" ? r.message : "The thread is running again. Its result stays in that thread; you are not woken for it: check it later with session_search or list_threads if you need to." };
+    return { text: String(r.message) };
   }
   if (member === "recall_memory") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });
@@ -684,7 +689,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const otherBot = typeof args.bot === "string" ? args.bot.trim() : "";
     if (otherBot) query.set("bot", otherBot);
     const r = await api(`/api/internal/session-search?${query.toString()}`);
-    if (typeof r.otherBot === "string") return { text: otherChatsText(r.otherBot, Array.isArray(r.hits) ? (r.hits as Json[]) : [], q ? `matches "${q}"` : `is there since ${since}`, { when: recallWhen, speaker: recallSpeaker }) };
+    if (typeof r.otherBot === "string") return { text: otherChatsText(r.otherBot, Array.isArray(r.hits) ? (r.hits as Json[]) : [], q ? `matches "${q}"` : `is there since ${since}`, RECALL_FORMAT) };
     const hits = Array.isArray(r.hits) ? (r.hits as Json[]) : [];
     const asked = q ? `matches "${q}"` : `is there since ${since}${until ? ` until ${until}` : ""}`;
     if (!hits.length) {
@@ -721,7 +726,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     } catch (error) {
       return { text: `Couldn't read message ${JSON.stringify(messageId.slice(0, 80))} in thread ${JSON.stringify(threadId.slice(0, 80))}: ${error instanceof Error ? error.message : String(error)}. Copy thread_id and message_id exactly from a session_search hit's "thread …" and "message …" fields.`, isError: true };
     }
-    if (typeof r.otherBot === "string") return { text: otherChatMessage(r.otherBot, r, messageId, { when: recallWhen, speaker: recallSpeaker }) };
+    if (typeof r.otherBot === "string") return { text: otherChatMessage(r.otherBot, r, messageId, RECALL_FORMAT) };
     const when = recallWhen(r.at, true);
     const readTask = typeof r.task === "string" && r.task ? `task "${r.task}"` : "an earlier task";
     const where = threadId === THREAD_ID ? "this conversation" : readTask;
@@ -738,26 +743,19 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (name === "skills_list") {
     const query = new URLSearchParams({ fromBotId: BOT_ID, fromThreadId: THREAD_ID });
     const r = await api(`/api/internal/skills?${query.toString()}`);
-    const skills = Array.isArray(r.skills) ? r.skills : [];
-    const staged = Array.isArray(r.staged) ? r.staged : [];
+    const skills = Array.isArray(r.skills) ? r.skills.filter(isRecord) : [];
+    const staged = Array.isArray(r.staged) ? r.staged.filter(isRecord) : [];
+    const structured = withoutUnreviewedText(skills, staged);
     if (!skills.length && !staged.length) {
-      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result." };
+      return { text: "This bot has no imported skills and nothing staged. Save one with skill_manage action=\"create\", then follow its applied or pending result.", structured };
     }
     const live = skills.length
-      ? skills.map((skill) => {
-        const row = skill as Json;
-        // Unreviewed imports: a hostile description is still prompt content, so only names and status.
-        return `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable === true ? "learned/editable" : "imported"})`;
-      }).join("\n")
+      ? structured.skills.map((row) => `- ${row.name} (${row.enabled ? "enabled" : "disabled"}, ${row.editable ? "learned/editable" : "imported"})`).join("\n")
       : "(none)";
     const pending = staged.length
-      ? staged.map((entry) => {
-        const row = entry as Json;
-        // A pending proposal is unreviewed too.
-        return `- ${row.action} ${row.name}`;
-      }).join("\n")
+      ? structured.staged.map((row) => `- ${row.action} ${row.name}`).join("\n")
       : "(none)";
-    return { text: `Imported skills:\n${live}\n\nStaged (waiting for the user's decision):\n${pending}` };
+    return { text: `Imported skills:\n${live}\n\nStaged (waiting for the user's decision):\n${pending}`, structured };
   }
   if (name === "skill_manage") {
     if (args.action !== "create" && args.action !== "update") {
@@ -797,6 +795,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
     const proposal = args.action === "update" ? `updating skill “${nameLabel}”` : `new skill “${nameLabel}”`;
     return {
       text: `A confirmation card is now visible to the user for ${proposal}.${warningText}\n\n${status} End this turn and wait for the decision.`,
+      waitsForPerson: true,
     };
   }
   if (name === "mcp_server") {

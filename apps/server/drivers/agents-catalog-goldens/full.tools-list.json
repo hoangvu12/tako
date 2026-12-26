@@ -311,6 +311,29 @@
       }
     },
     {
+      "name": "run_tako_script",
+      "description": "Run JavaScript that calls Tako's tools. Worth using for many similar calls, or a chain where one result feeds the next: only what the script returns or logs comes back to you. `await tako(tool, args)` calls one tool of this server by its name with that tool's own arguments, e.g. `await tako(\"list_bots\", {})`. It returns the tool's data, an object where the tool has one and its text otherwise, and throws when the call fails. Lookups, searches and quiet changes work in a script; sends, secrets, cards and tako_action changes stay direct calls. A call that is refused or needs the person's approval ends the script; what already ran stays done. Also there: `await sleep(ms)` and console.log; no files, network or shell. Limits: 500 calls, 120 seconds, 20000 characters of output.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "script": {
+            "type": "string",
+            "description": "The body of an async function."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 120000,
+            "description": "Default 30000."
+          }
+        },
+        "required": [
+          "script"
+        ]
+      }
+    },
+    {
       "name": "checklist",
       "description": "Progress list for doing the same thing for 5+ items (DM a list of people, post to many groups). Sends as them begin only once their draft is approved. start with every item before the first; done right after each item, one call each; skip with a note if one cannot be done. Ticked items are final: never redo one. Items still open when your turn ends carry on by themselves, so never stop to ask whether to continue. Site says too fast or try later: pause, then end your turn.",
       "inputSchema": {
@@ -381,6 +404,10 @@
           "message_id": {
             "type": "string",
             "description": "Omit for their latest message; else an id from a session_search hit in this chat. Other ids are refused."
+          },
+          "end_turn": {
+            "type": "boolean",
+            "description": "true when the reaction is your whole reply: it ends the turn right there."
           }
         },
         "required": [
@@ -611,7 +638,7 @@
     },
     {
       "name": "select_computer",
-      "description": "Choose the computer this conversation works on. Call with no arguments to see which there are, whose each one is, whether it is on and whether the person lets you use it, and the current one. A computer the person named wins; never move that work to another one. Otherwise pick it yourself, and ask only when two fit and the difference matters to them. Work in their own apps, files or signed-in browser goes on their device that has them, by name; other screen work goes on a computer of your own, so theirs stays free, and web pages alone need only the browser. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one, and never picks one of the person's devices. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A pending result means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions, override Off, or switch a teammate, routine or channel.",
+      "description": "Choose the computer your desktop and browser tools act on, from your next call on and on later turns of this conversation. Call with no arguments to see which there are, whose each one is, whether it is on and whether the person lets you use it, and the current one. A computer the person named wins; never move that work to another one. Otherwise pick it yourself, and ask only when two fit and the difference matters to them. Work in their own apps, files or signed-in browser goes on their device that has them, by name; other screen work goes on a computer of your own, so theirs stays free. A computer comes last: when one of your MCP servers, connected apps or skills covers the site or job, use it and start no computer; auto points you to such a tool instead of starting one, and never picks one of the person's devices. Tako reuses an existing computer first; with a configured provider it can start or provision one for the task, never for ordinary chat or just to inspect availability; their own VPS needs no provider key. A ready answer says how to work there: go on in this turn. A pending one means end this turn at once: Tako resumes the original request with that computer's real tools, and you then carry it out without redoing what is done; until then, don't use the old tools or claim it done. This cannot change permissions or a teammate's computer.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1068,7 +1095,7 @@
     },
     {
       "name": "vm_exec",
-      "description": "Run a shell command on your Local VM or VPS desktop (as its desktop user, starting in /home/cua/workspace), and get its exit code, stdout and stderr back as text. Use this for all command-line work there: downloading with curl, calling an API, parsing a page or writing a CSV with python3, installing software, checking a file's size with ls -l. Never type commands into a terminal window and read screenshots. GUI programs you start appear on that desktop. Don't cut its output short just for size: a long one comes back as a saved file's path and opening part, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300). Only available while this turn has a Local VM or VPS desktop; your own machine uses your shell tool; a named Device uses run_command.",
+      "description": "Run a shell command on your VPS desktop (as its desktop user, starting in /home/cua/workspace), and get its exit code, stdout and stderr back as text. Use this for all command-line work there: downloading with curl, calling an API, parsing a page or writing a CSV with python3, installing software, checking a file's size with ls -l. Never type commands into a terminal window and read screenshots. GUI programs you start appear on that desktop. Don't cut its output short just for size: a long one comes back as a saved file's path and opening part, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300). Only available while this turn has a VPS desktop; your own machine uses your shell tool; a named Device uses run_command.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1283,50 +1310,34 @@
       }
     },
     {
-      "name": "show_products",
-      "description": "Show shopping results as cards: photo, name, price, link, instead of the one-per-line list when each has a photo and price. Real products from pages you read, https links and image addresses.",
+      "name": "show_cards",
+      "description": "Show what you found as cards in the chat instead of a list in text: links (web pages), x (a post or profile), shopping (products), places (on a map, restaurants too), hotels, flights, cars (rentals), weather, events. Call it with only kind to get that kind's fields, then with fields. Give only what you read: a price, rating or count needs the source page it came from, and what you did not read is left out.",
       "inputSchema": {
         "type": "object",
-        "additionalProperties": false,
+        "additionalProperties": true,
         "properties": {
-          "title": {
-            "type": "string"
+          "kind": {
+            "type": "string",
+            "enum": [
+              "links",
+              "x",
+              "shopping",
+              "places",
+              "hotels",
+              "flights",
+              "cars",
+              "weather",
+              "events"
+            ]
           },
-          "products": {
-            "type": "array",
-            "maxItems": 12,
-            "items": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "price": {
-                  "type": "string"
-                },
-                "url": {
-                  "type": "string"
-                },
-                "image": {
-                  "type": "string"
-                },
-                "merchant": {
-                  "type": "string"
-                },
-                "note": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name",
-                "url"
-              ]
-            }
+          "fields": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "That kind's fields."
           }
         },
         "required": [
-          "products"
+          "kind"
         ]
       }
     },
@@ -1433,7 +1444,7 @@
     },
     {
       "name": "list_team_library",
-      "description": "Ready-made bots (templates for create_bot); a Chief of Staff also gets ready-made teams with their roles (lead = the team's Chief).",
+      "description": "Ready-made bots (templates for create_bot).",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1557,7 +1568,7 @@
     },
     {
       "name": "propose_bot_deletion",
-      "description": "Chief of Staff only: when the user explicitly asks to delete a named teammate, submit a separate deletion request for that exact bot. It cannot be undone: unless the person clearly said to delete that exact bot, ask yes or no first. Deletion removes its conversations, memory, instructions, skills, and any computer owned only by it; generated project files and shared team computers remain. Running work or an unavailable computer provider can block deletion safely. Never delete yourself, substitute an archive, or put deletion into a setup batch. If review is pending, the decision and result resume you once. Its result says whether the change applied, waits on the person's card (end your turn), or failed. It never raises another bot's execution permissions.",
+      "description": "Chief of Staff only: when the user explicitly asks to delete a named teammate, submit a separate deletion request for that exact bot. It cannot be undone: unless the person clearly said to delete that exact bot, ask yes or no first. Deletion removes its conversations, memory, instructions, skills, and any computer owned only by it; generated project files and the shared computer remain. Running work or an unavailable computer provider can block deletion safely. Never delete yourself, substitute an archive, or put deletion into a setup batch. If review is pending, the decision and result resume you once. Its result says whether the change applied, waits on the person's card (end your turn), or failed. It never raises another bot's execution permissions.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1916,7 +1927,7 @@
     },
     {
       "name": "tell_me_about",
-      "description": "Save what the person wants to hear about without asking, in their words: rule tell (bring it up), never (don't), or quiet (hours with no messages, two times in text, \"21:30 to 08:00\"). The day watch and every routine read it. Only from the person's own message.",
+      "description": "Save what the person wants to hear about without asking, in their words: rule tell (bring it up), never (don't), or quiet (hours with no messages, two times in text, \"21:30 to 08:00\"). Every routine reads it. Only from the person's own message.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -1941,7 +1952,7 @@
     },
     {
       "name": "commitment",
-      "description": "Track an explicit promise to or from someone, in the person's words: text, who is waiting or owes it, and due when there is a date. done with the text as saved closes it. The day watch and their automations read these.",
+      "description": "Track an explicit promise to or from someone, in the person's words: text, who is waiting or owes it, and due when there is a date. done with the text as saved closes it. Their automations read these.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2567,10 +2578,6 @@
                 "maxLength": 128,
                 "description": "Required for cron: the person's IANA timezone, such as Asia/Kolkata or UTC; never a numeric offset or an abbreviation. For weekly/daily: a zone the person named (\"10:00 London\" = Europe/London)."
               },
-              "exact": {
-                "type": "boolean",
-                "description": "true when the person named the time: kept to the minute. Omit when you picked it; it may move a few minutes."
-              },
               "at": {
                 "type": "string",
                 "description": "Only for type once: future RFC3339 date-time with an explicit timezone offset, for example 2026-09-01T09:00:00+05:30 or 2026-09-01T03:30:00Z."
@@ -2680,6 +2687,14 @@
           "run_on_startup": {
             "type": "boolean",
             "description": "Repeating schedules only: also run once whenever Tako starts, for a computer often off when it is due."
+          },
+          "watch": {
+            "type": "string",
+            "enum": [
+              "once",
+              "repeating"
+            ],
+            "description": "Set it on every automation that watches for something to tell the person about, from what they mean in any language. once: it happens one time (\"tell me when the new iPad ships\"), so the first report ends it. repeating: it can happen again (\"alert me if a client replies\"), so it keeps telling them. Either way it ends after 30 days; tell them. Omit when it isn't a watch."
           },
           "check": {
             "type": "object",

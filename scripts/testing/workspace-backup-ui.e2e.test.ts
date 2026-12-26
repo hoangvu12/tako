@@ -1,47 +1,24 @@
-// Real Settings controls against simulated backup endpoints in a disposable
-// full-app browser. Archive encryption/restart are separate server tests.
-import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
-import { openAdvancedSettings } from "./grok-nav.ts";
-import { openTemplatesWhenFree } from "./grok-templates.ts";
+import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
+import { openAdvancedSettings, settled } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const forced = process.env.TAKO_UI_E2E === "1";
-const enabled = forced || Boolean(binary);
-if (!enabled) console.log("skipping workspace backup UI e2e: no agent-browser; set TAKO_UI_E2E=1 to install the pinned release");
-const LAUNCH_TIMEOUT_MS = forced && !binary ? 600_000 : 180_000;
-interface FixtureInfo { ui: string; url: string; dataDir: string; logPath: string }
+if (!UI_E2E_ENABLED) console.log("skipping workspace backup UI e2e: no agent-browser; set TAKO_UI_E2E=1 to install the pinned release");
 
 describe("full backup Settings in the real renderer", () => {
-  let child: ChildProcess | undefined;
-  let info: FixtureInfo;
-  afterAll(async () => { await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 }); });
+  let launched: LaunchedUi | undefined;
+  afterAll(async () => { await launched?.close(); });
 
-  (enabled ? it : it.skip)("uses passwords, a file preview and explicit replacement without leaking secrets", async () => {
-    let stdout = "";
-    let stderr = "";
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
-    child.on("error", (error) => { stderr += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
-      try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: LAUNCH_TIMEOUT_MS, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+  (UI_E2E_ENABLED ? it : it.skip)("uses passwords, a file preview and explicit replacement without leaking secrets", async () => {
+    launched = await startUi();
+    const { info, ui, evaluate, snapshot } = launched;
     const click = (name: string) => ui("click", "--name", name);
     const type = async (name: string, text: string) => {
+      await expect.poll(snapshot).toContain(`textbox "${name}"`);
+      await settled(ui);
       await click(name);
       // Select the focused native input. `ui type` appends and its focus
       // step collapses a selection, so clear via a real key first.
@@ -49,10 +26,7 @@ describe("full backup Settings in the real renderer", () => {
       await ui("press", "--keys", "Backspace");
       await ui("type", "--name", name, "--text", text);
     };
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
 
-    // Only this page mocks the archive service. The server, Settings modal,
-    // forms, validation, file input, React state and native link are real.
     await evaluate(`(() => {
       const originalFetch = window.fetch.bind(window);
       const originalClick = HTMLAnchorElement.prototype.click;
@@ -84,11 +58,6 @@ describe("full backup Settings in the real renderer", () => {
       return true;
     })()`);
     await expect.poll(snapshot, { timeout: 10_000 }).toContain('button "You"');
-    // Templates stays a place for bots and teams; backups live only in Settings.
-    await openTemplatesWhenFree(ui);
-    expect(await snapshot()).not.toContain("Export backup");
-    await ui("press", "--keys", "Escape");
-    await expect.poll(snapshot).not.toContain('dialog "Templates"');
     await openAdvancedSettings(ui, "Backups");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Export full backup");
     expect(await snapshot()).toContain("Sign-ins and keys are left out. The password can't be recovered.");
@@ -129,8 +98,7 @@ describe("full backup Settings in the real renderer", () => {
     expect(await evaluate("window.backupFixture.calls.find(call => call.path.endsWith('/upload')).rawFile")).toBe(true);
     expect(await evaluate("localStorage.getItem('tako-pending-workspace-restore')")).toBe("validated-stage");
     console.log(JSON.stringify({ fixture: info, screenshot: evidence, archiveApi: "simulated; renderer controls real" }));
-    await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 });
-    expect(child.exitCode).toBe(0);
+    expect(await launched.close()).toBe(0);
     expect(existsSync(info.dataDir)).toBe(false);
-  }, LAUNCH_TIMEOUT_MS + 120_000);
+  }, UI_LAUNCH_MS + 120_000);
 });

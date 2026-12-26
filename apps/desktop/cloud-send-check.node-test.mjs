@@ -10,7 +10,6 @@ const manifest = (extra = {}) => ({
     { key: "webhook:w1", kind: "webhook", label: "Digest", id: "w1", bot: "ember", parts: { def: "d1" } },
     { key: "bot:juno", kind: "bot", label: "Juno", id: "juno", parts: { soul: "j1" } },
   ],
-  memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1" }],
   conversations: [{ threadId: "t-ember", bot: "ember", rows: 4, newest: "e4" }, { threadId: "t-juno", bot: "juno", rows: 1, newest: "j1" }],
   attachments: [],
   ...extra,
@@ -33,16 +32,15 @@ test("a part changed on both sides since it last went keeps the other computer's
     "changed only here, and not on the other computer: it should have gone");
 });
 
-test("a move's check names what the other computer lacks: items, parts, memory and conversations, leaving out what was removed there", () => {
+test("a move's check names what the other computer lacks: items, parts and conversations, leaving out what was removed there", () => {
   const here = manifest();
   const there = manifest({ items: here.items.filter((item) => item.key !== "webhook:w1" && item.key !== "bot:juno").map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s2", team: "t1" } } : item),
-    memory: [], conversations: [] });
+    conversations: [] });
   assert.deepEqual(manifestGaps(here, there), {
     items: [{ key: "webhook:w1", kind: "webhook", label: "Digest" }, { key: "bot:juno", kind: "bot", label: "Juno" }],
     parts: [{ key: "bot:ember", label: "Ember", parts: ["soul"] }],
-    memory: [{ bot: "ember", path: "MEMORY.md" }],
     conversations: ["t-ember", "t-juno"],
-    files: [], runs: [], journal: [], learned: [], teams: [], settings: [],
+    files: [], runs: [], settings: [],
   });
   const removed = new Set(["bot:juno"]);
   const gaps = manifestGaps(here, there, { removed, skip: new Set(["webhook:w1"]) });
@@ -50,7 +48,7 @@ test("a move's check names what the other computer lacks: items, parts, memory a
   assert.equal(manifestGaps(null, there), null);
 });
 
-function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped = [] }) {
+function chatsSides({ rows, path, cloudRows = rows, cloudPath = path }) {
   const asked = [];
   const localJson = async (route) => {
     const from = Number(/from=(\d+)/u.exec(route)[1]);
@@ -62,7 +60,7 @@ function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped 
       const { threadId, ids, path: chunk } = body.conversations[0];
       let at = chunk?.after ? cloudPath.indexOf(chunk.after) + 1 : 0, holds = true, last = chunk?.after ?? null;
       for (const id of chunk?.ids ?? []) { const found = cloudPath.indexOf(id, at); if (found < 0) { holds = false; break; } at = found + 1; last = id; }
-      return { ok: true, status: 200, body: { v: 1, conversations: [{ threadId, missing: ids.filter((id) => !cloudRows.includes(id)), unstamped: ids.filter((id) => unstamped.includes(id)).length,
+      return { ok: true, status: 200, body: { v: 1, conversations: [{ threadId, missing: ids.filter((id) => !cloudRows.includes(id)),
         ...(chunk ? { path: { holds, at: last, ...(chunk.last ? { leaf: cloudPath.at(-1), length: cloudPath.length } : {}) } } : {}) }] } };
     },
   };
@@ -73,30 +71,27 @@ test("each conversation's check says the rows the other computer lacks and wheth
   const ids = (count, prefix = "r") => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
   const long = ids(12_001);
   const equal = chatsSides({ rows: long, path: long });
-  assert.deepEqual(await checkChats({ localJson: equal.localJson, session: equal.session, threads: ["t-a"] }), [{ threadId: "t-a", missing: 0, unstamped: 0, path: "equal" }]);
+  assert.deepEqual(await checkChats({ localJson: equal.localJson, session: equal.session, threads: ["t-a"] }), [{ threadId: "t-a", missing: 0, path: "equal" }]);
   assert.equal(equal.asked.length, 3, "ids and the path go in chunks of 5,000");
   assert.deepEqual(equal.asked.map((chunk) => chunk.path.after), [null, "r4999", "r9999"]);
 
   const woven = chatsSides({ rows: ids(4), path: ids(4), cloudRows: [...ids(4), "c1"], cloudPath: ["r0", "r1", "c1", "r2", "r3"] });
-  assert.deepEqual(await checkChats({ localJson: woven.localJson, session: woven.session, threads: ["t-b"] }), [{ threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }]);
+  assert.deepEqual(await checkChats({ localJson: woven.localJson, session: woven.session, threads: ["t-b"] }), [{ threadId: "t-b", missing: 0, path: "inside" }]);
 
   const hidden = chatsSides({ rows: ids(6), path: ids(6), cloudPath: ["r3", "r4", "r5"] });
-  assert.deepEqual(await checkChats({ localJson: hidden.localJson, session: hidden.session, threads: ["t-c"] }), [{ threadId: "t-c", missing: 0, unstamped: 0, path: "broken" }]);
+  assert.deepEqual(await checkChats({ localJson: hidden.localJson, session: hidden.session, threads: ["t-c"] }), [{ threadId: "t-c", missing: 0, path: "broken" }]);
   const short = chatsSides({ rows: ids(3), path: ids(3), cloudRows: ["r0"], cloudPath: ["r0"] });
-  assert.deepEqual(await checkChats({ localJson: short.localJson, session: short.session, threads: ["t-d"] }), [{ threadId: "t-d", missing: 2, unstamped: 0, path: "broken" }]);
-  const held = chatsSides({ rows: long, path: long, unstamped: ["r3", "r7000"] });
-  assert.deepEqual(await checkChats({ localJson: held.localJson, session: held.session, threads: ["t-e"] }), [{ threadId: "t-e", missing: 0, unstamped: 2, path: "equal" }]);
+  assert.deepEqual(await checkChats({ localJson: short.localJson, session: short.session, threads: ["t-d"] }), [{ threadId: "t-d", missing: 2, path: "broken" }]);
 });
 
-test("a move's check passes only when nothing is missing, every path holds, and every line of the owner's carries them", () => {
-  const passing = { gaps: { items: [], parts: [], memory: [], conversations: [] },
-    chats: [{ threadId: "t-a", missing: 0, unstamped: 0, path: "equal" }, { threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }],
+test("a move's check passes only when nothing is missing and every path holds", () => {
+  const passing = { gaps: { items: [], parts: [], conversations: [] },
+    chats: [{ threadId: "t-a", missing: 0, path: "equal" }, { threadId: "t-b", missing: 0, path: "inside" }],
     attachments: [] };
   assert.equal(checkPassed(passing), true);
   for (const [why, failing] of [
-    ["a gap", { ...passing, gaps: { ...passing.gaps, memory: [{ bot: "ember", path: "MEMORY.md" }] } }],
+    ["a gap", { ...passing, gaps: { ...passing.gaps, conversations: ["t-a"] } }],
     ["a missing row", { ...passing, chats: [{ ...passing.chats[0], missing: 1 }] }],
-    ["a line of the owner's that does not carry them", { ...passing, chats: [{ ...passing.chats[0], unstamped: 1 }] }],
     ["a path that does not hold", { ...passing, chats: [{ ...passing.chats[0], path: "broken" }] }],
     ["a missing attachment", { ...passing, attachments: ["00000001.png"] }],
   ]) assert.equal(checkPassed(failing), false, why);
@@ -115,36 +110,24 @@ test("the attachments the other computer lacks are named", async () => {
   assert.deepEqual(checked, [2_000, 500]);
 });
 
-test("a move's check finds what only a move carries: memory pieces, journal rows, learned facts, teams, files kept beside, finished runs and conversations' settings", () => {
+test("a move's check finds files kept beside, finished runs and conversations' settings", () => {
   const here = manifest({
     items: [...manifest().items, { key: "routine:r1", kind: "routine", label: "Morning", id: "r1", bot: "ember", parts: { def: "d" } }],
-    memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1", lines: ["a", "b"] }],
-    journal: [{ bot: "ember", ids: ["j1", "j2"] }],
-    learned: ["Lives in Pune", "Hates spam"],
-    teams: [{ section: "Ops", context: ["c1"], memory: ["person:dana"] }],
     files: [{ path: "workspaces/ember/notes.md", size: 4, sha256: "f1" }, { path: "workspaces/juno/x.md", size: 1, sha256: "f2" }],
     runs: [{ id: "run-1", routine: "r1" }, { id: "run-9", routine: "r-starter" }],
     conversations: manifest().conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 5, projectId: "p1" } } : head),
   });
   const there = {
     ...here,
-    memory: [{ bot: "ember", path: "MEMORY.md", hash: "other", lines: ["c", "b", "a"] }],
-    journal: [{ bot: "ember", ids: ["j9", "j2", "j1"] }],
-    learned: ["Lives in Pune"], forgotten: ["Hates spam"],
-    teams: [{ section: "Ops", context: ["c0", "c1"], memory: ["person:dana", "term:po"] }],
     files: [{ path: "workspaces/ember/notes.md", size: 5, sha256: "theirs" }, { path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "f1" }],
     runs: [{ id: "run-1", routine: "r1" }],
     conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 1, projectId: "p1", approvalMode: "ask" } } : head),
   };
   const removed = new Set(["bot:juno", "t-juno"]);
-  assert.equal(noGaps(manifestGaps(here, there, { removed })), true, "merged, kept beside, removed there, or of a routine a move never carried: nothing is missing");
-  const gaps = manifestGaps(here, { ...there, memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1", lines: ["a"] }], journal: [{ bot: "ember", ids: ["j1"] }], learned: [], forgotten: [],
-    teams: [{ section: "Ops", context: [], memory: [] }], files: [{ path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "other" }], runs: [],
+  assert.equal(noGaps(manifestGaps(here, there, { removed })), true, "kept beside, removed there, or of a routine a move never carried: nothing is missing");
+  const gaps = manifestGaps(here, { ...there, files: [{ path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "other" }], runs: [],
     conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { projectId: "p1" } } : head) }, { removed });
-  assert.deepEqual({ memory: gaps.memory, journal: gaps.journal, learned: gaps.learned, teams: gaps.teams, files: gaps.files, runs: gaps.runs, settings: gaps.settings }, {
-    memory: [{ bot: "ember", path: "MEMORY.md" }], journal: ["ember"], learned: ["Lives in Pune", "Hates spam"], teams: ["Ops"], files: ["workspaces/ember/notes.md"],
-    runs: ["run-1"], settings: ["t-ember"],
+  assert.deepEqual({ files: gaps.files, runs: gaps.runs, settings: gaps.settings }, {
+    files: ["workspaces/ember/notes.md"], runs: ["run-1"], settings: ["t-ember"],
   });
-  const full = { bot: "ember", ids: Array.from({ length: 500 }, (_, i) => `mine-${i}`) };
-  assert.deepEqual(manifestGaps(here, { ...there, journal: [full] }, { removed }).journal, [], "a journal showing its latest 500 rows of the other computer's own may no longer show older ones");
 });

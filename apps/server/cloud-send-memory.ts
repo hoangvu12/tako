@@ -1,8 +1,6 @@
-// Admin scope.
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import type { CloudOwner } from "./cloud-owner-lines.ts";
 import { factIdentity, parseMemoryEntries } from "./memory-entries.ts";
 import { botScope, factsIn, restoreFact, type Scope } from "./memory-library.ts";
 import { carriedFactSchema, type CarriedFact } from "../../packages/shared/memory-library.ts";
@@ -22,11 +20,10 @@ export interface MoveMemoryDeps {
   bot(id: string): BotRecord | undefined;
   aboutMe(): string;
   saveAboutMe(text: string): void;
-  owner(auth: RequestAuth): CloudOwner | null;
+  owner(auth: RequestAuth): boolean;
   profileScope(): Scope | null;
 }
 
-/** One piece of a memory file as a merge compares it: a dated entry with the lines it runs over, or any other line. */
 function blocks(text: string): Array<{ text: string; identity: string; dated: boolean }> {
   const lines = text.split("\n");
   const entries = new Map(parseMemoryEntries(text).map((entry) => [entry.line, entry]));
@@ -44,7 +41,6 @@ function blocks(text: string): Array<{ text: string; identity: string; dated: bo
   return out;
 }
 
-/** The identities of a memory file's pieces, in short hashes: what a move's check compares. */
 export function memoryLines(text: string): string[] {
   const body = text.replace(FRONTMATTER, "");
   return [...new Set(blocks(body).map((block) => createHash("sha256").update(block.identity).digest("hex").slice(0, 12)))];
@@ -69,13 +65,11 @@ export function addsOnlyDatedEntriesWithinBudget(theirs: string, mine: string): 
   return blocks(mine.replace(FRONTMATTER, "")).every(({ identity, dated }) => dated || known.has(identity)) && !memoryOverBudget(mergeMemoryText(theirs, mine));
 }
 
-/** A bot's memory files with words in them, its index unless it is only the starter text. */
 export function memoryFiles(botId: string): Array<{ path: string; text: string }> {
   const files: Array<{ path: string; text: string }> = [];
   const index = readMemoryFile(botId).text;
   if (index.trim()) files.push({ path: MEMORY_INDEX, text: index });
-  let overview;
-  try { overview = memoryOverview(botId); } catch { return files; }
+  const overview = memoryOverview(botId);
   for (const file of [...overview.topics, ...overview.logs]) {
     const doc = readMemoryDoc(botId, file.path);
     if (doc.exists && doc.text.trim()) files.push({ path: file.path, text: doc.text });
@@ -105,12 +99,10 @@ const mergeSchema = z.object({
   library: z.array(carriedFactSchema).max(20_000).optional(),
   profile: z.array(carriedFactSchema).max(5_000).optional(),
   about: z.object({ learned: z.array(learnedSchema).max(500), removed: z.array(z.string().max(400)).max(1_000) }).optional(),
-  // older computers still send department notes; they are accepted and dropped
-  teams: z.array(z.unknown()).max(200).optional(),
 });
 
 async function merge(deps: MoveMemoryDeps, body: z.infer<typeof mergeSchema>) {
-  const out = { files: 0, journal: 0, about: 0, library: 0, teams: 0, failed: [] as string[] };
+  const out = { files: 0, journal: 0, about: 0, library: 0, failed: [] as string[] };
   if (body.bot) {
     for (const file of body.files ?? []) {
       try {
@@ -130,21 +122,20 @@ async function merge(deps: MoveMemoryDeps, body: z.infer<typeof mergeSchema>) {
   if (body.about) {
     const adopted = adoptLearned(body.about.learned as LearnedFact[], body.about.removed, deps.aboutMe());
     if (!adopted) out.failed.push("about-me");
-    else if (adopted.added) { deps.saveAboutMe(adopted.aboutMe); out.about = adopted.added; }
+    else if (adopted.added) { deps.saveAboutMe(adopted.aboutMe); out.about += adopted.added; }
   }
   return out;
 }
 
-/** False when the path is not this route. */
 export async function moveMemoryRoute(deps: MoveMemoryDeps, { req, res, path, method, url, auth, json, readBody }: RouteContext): Promise<boolean> {
   if (path !== "/api/cloud-send/memory") return false;
   res.setHeader("cache-control", "no-store");
   if (method === "GET") {
     const botId = url.searchParams.get("bot");
     const profile = deps.profileScope();
-    if (botId === null) json(res, 200, { v: 1, about: learnedState(), profile: profile ? libraryRows(profile) : [], teams: [] });
+    if (botId === null) json(res, 200, { v: 1, about: learnedState(), profile: profile ? libraryRows(profile) : [] });
     else if (!/^[\w-]{1,128}$/u.test(botId) || !deps.bot(botId)) json(res, 404, { error: "no such bot" });
-    else json(res, 200, { v: 1, files: memoryFiles(botId), journal: readMemoryJournal(botId, JOURNAL_ROWS).map(({ before: _before, ...entry }) => entry), library: libraryRows(botScope(botId)) });
+    else json(res, 200, { v: 1, files: memoryFiles(botId), journal: readMemoryJournal(botId, JOURNAL_ROWS), library: libraryRows(botScope(botId)) });
     return true;
   }
   if (method !== "POST") { json(res, 405, { error: "method not allowed" }); return true; }

@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState, type JSX } from "react";
-import { Copy, Cpu, Download, Gauge, Monitor, MoreHorizontal, Search, Share, UserRound } from "../icons";
+import { Copy, Cpu, Download, Gauge, Monitor, MoreHorizontal, Search, UserRound } from "../icons";
 import { currentTaskBot, useStore, visibleMessages, type Bot } from "@/state/store";
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
 import {
-  copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
-  slugifyTranscriptFilename,
+  transcriptFilename,
 } from "@/lib/export-transcript";
 import { cn } from "@/lib/cn";
-import { COPY_FEEDBACK_MS } from "@/lib/copy-text";
+import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { answeringModelName } from "@/lib/simple-model-menu";
 import { answeringModel } from "@/lib/thread-backup";
@@ -20,8 +19,6 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { openBotSettings } from "./bot-panel/panel-link";
 import { UsageBars } from "./EngineUsage";
 
-/** One item list for the chat's ⋯ menu wherever it sits. The Simple bot panel draws the same items as rows, and its
- * Share button holds the two that export. */
 export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: SidebarMenuItem[]; on: boolean } {
   const bot = useMemo(() => currentTaskBot(profile), [profile]);
   const messages = useMemo(() => visibleMessages(bot), [bot]);
@@ -38,7 +35,6 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const transcript = () => formatTranscriptMarkdown({ title: bot.name, messages, botName: bot.name });
   const selection = profile.modelSelection;
   const modelName = phoneHeader && selection ? answeringModelName(state.instances, answeringModel(profile, bot.threadId, selection)) : "";
-  // On a phone the header drops the profile pill's click target, the model chip and the Bot's screen button; they live here.
   const phoneItems: SidebarMenuItem[] = phoneHeader ? [
     {
       key: "profile",
@@ -84,14 +80,14 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       disabled: !hasMessages,
       keepOpen: true,
       trailing: copyStatus && <span role="status" className="text-[11px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
-      onSelect: () => { void copyTranscriptToClipboard(transcript()).then((ok) => setCopyStatus(ok ? "copied" : "failed")); },
+      onSelect: () => { void copyText(transcript()).then((result) => setCopyStatus(result === "copied" ? "copied" : "failed")); },
     },
     {
       key: "download",
       label: t("chat.export.download"),
       icon: <Download size={16} />,
       disabled: !hasMessages,
-      onSelect: () => downloadMarkdownTranscript(slugifyTranscriptFilename(bot.name), transcript()),
+      onSelect: () => downloadMarkdownTranscript(transcriptFilename(bot.name), transcript()),
     },
     ...(usage ? [{
       key: "usage",
@@ -130,38 +126,7 @@ function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolea
   );
 }
 
-/**
- * The chat's ⋯ menu as a round button, for a spot outside the chat such as the bot panel's top bar: find in
- * conversation (opens the chat's find bar), threads the sidebar hides, share, usage and activity.
- */
 export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHeader?: boolean }): JSX.Element {
   // Keyed by thread so a "Copied" note never follows the panel into another conversation.
   return <RoundChatMoreMenu key={bot.threadId} bot={bot} phoneHeader={phoneHeader} />;
-}
-
-const EXPORT_ITEMS = ["copy", "download"];
-
-export function ChatShareMenu({ bot, className }: { bot: Bot; className: string }): JSX.Element {
-  return <ShareMenu key={bot.threadId} bot={bot} className={className} />;
-}
-
-const exportItems = (items: SidebarMenuItem[]): SidebarMenuItem[] => items.filter((item) => EXPORT_ITEMS.includes(item.key)).map((item) => ({
-  ...item, heading: undefined, separatorBefore: false, label: t(item.key === "copy" ? "chat.export.copyConversation" : "chat.export.downloadConversation"),
-}));
-
-function ShareMenu({ bot, className }: { bot: Bot; className: string }) {
-  const { items } = useChatMoreItems(bot);
-  return (
-    <SidebarPopoverMenu
-      items={exportItems(items)}
-      ariaLabel={t("chat.export.heading")}
-      triggerClassName="rounded-full"
-      triggerTitle={t("chat.export.heading")}
-      renderTrigger={({ open }) => (
-        <span data-panel-share className={cn(className, open && ELEVATED_OPEN)}>
-          <Share size={16} aria-hidden="true" />
-        </span>
-      )}
-    />
-  );
 }

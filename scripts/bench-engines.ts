@@ -7,15 +7,17 @@
 //   node --experimental-strip-types scripts/bench-engines.ts [--engines claude,codex,grokBuild,opencode,openai]
 //     [--runs 5] [--mode cold,warm,idle] [--set quick|work|remind|mixed|setup] [--effort low] [--server built|ts] [--idle-ms N] [--json FILE]
 //     [--keep] [--trace] [--dump-dir DIR] [--engine-args claude:--debug] [--claude-as gpt-6.2-sol]
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
+import { execFileSync, type ChildProcess } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
 import { createServer, request as httpRequest, Agent as HttpAgent, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
+import { answersHealth, becomesHealthy, goesIdle, medianLow, percentile, spawnServer } from "./bench-common.ts";
 import { gatewayFromEnv } from "./memory-eval/sandbox.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 
@@ -51,7 +53,6 @@ const QUESTIONS = [
   "What is 7 squared plus 5?",
 ];
 
-// work asks: the ack the harness posts while the engine starts on real work, then the result
 const WORK = [
   "Look up today's weather in Tokyo and Paris and tell me which is warmer.",
   "Find the current population of Delhi and Mumbai and compare them in one line.",
@@ -61,7 +62,6 @@ const WORK = [
   "Find out who won the most recent FIFA World Cup and where it was held.",
 ];
 
-// reminders: one-off and recurring automations, the commonest ask that runs tools
 const REMIND = [
   "Remind me tomorrow at 9am to call mom.",
   "Remind me in 2 hours to take the laundry out.",
@@ -71,7 +71,6 @@ const REMIND = [
   "Every Sunday at 7pm remind me to plan my week.",
 ];
 
-// the stress eval's slowest first words: watches, routines, charts and changes that run several tools before replying
 const SETUP = [
   "Tell me when the price of the Sony WH-1000XM5 on amazon.in drops below ₹20,000.",
   "Every Monday at 9am give me a summary of the week's top AI news in 5 bullets.",
@@ -83,7 +82,6 @@ const SETUP = [
   "Make it 9:30 instead, and skip Fridays.",
 ];
 
-// alternating quick questions and short asks the router counts as work (no tools needed): quick, work, quick, ...
 const MIXED = [
   "What is 15 times 24?",
   "Write a two-line poem about rain.",
@@ -109,10 +107,6 @@ interface EngineSpec {
 }
 
 const gateway = gatewayFromEnv("unused");
-const median = (values: number[]) => { const sorted = values.filter(Number.isFinite).sort((a, b) => a - b); return sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)]! : NaN; };
-const round = (value: number) => Math.round(value);
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 interface ModelCall { at: number; firstByte: number; end: number; path: string; bytes: number; model: string; cacheRead: number; input: number; status: number }
 const calls: ModelCall[] = [];
 
@@ -217,19 +211,19 @@ function engineSpecs(proxy: string, dataDir: string): EngineSpec[] {
   return specs.filter((spec) => wanted.has(spec.id));
 }
 
-interface Fixture { url: string; dataDir: string; child: ChildProcess; stampDir: string; logPath: string }
+interface Fixture { specs: EngineSpec[]; url: string; dataDir: string; child: ChildProcess; stampDir: string; logPath: string }
 
-async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixture> {
+async function startFixture(proxyUrl: string): Promise<Fixture> {
   const root = mkdtempSync(join("/tmp", "tako-bench-engines-"));
   const dataDir = join(root, "data");
   const home = join(root, "home");
   const stampDir = join(root, "stamps");
   for (const dir of [dataDir, home, stampDir, join(dataDir, "tmp")]) mkdirSync(dir, { recursive: true });
-  const ready = engineSpecs(proxyUrl, dataDir).filter((spec) => specs.some((wanted) => wanted.id === spec.id));
+  const specs = engineSpecs(proxyUrl, dataDir);
   writeFileSync(join(root, "engine-stamp.sh"), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(join(ROOT, "scripts", "testing", "bench-engine-stamp.mjs"))} "$@"\n`, { mode: 0o755 });
-  for (const spec of ready) spec.setup?.(home);
+  for (const spec of specs) spec.setup?.(home);
   const instances: Record<string, unknown> = {};
-  for (const spec of ready) {
+  for (const spec of specs) {
     const instance = structuredClone(spec.instance) as { environment?: Record<string, string> };
     if (spec.cli) instance.environment = { ...instance.environment, BENCH_REAL_CLI: spec.cli, BENCH_STAMP_FILE: join(stampDir, `${spec.id}.ndjson`),
       ...(opts["engine-args"]?.startsWith(`${spec.id}:`) ? { BENCH_ENGINE_ARGS: opts["engine-args"].slice(spec.id.length + 1) } : {}) };
@@ -237,31 +231,22 @@ async function startFixture(specs: EngineSpec[], proxyUrl: string): Promise<Fixt
   }
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ features: { smartSetupChoices: false }, language: "en", instances }, null, 2), { mode: 0o600 });
   const port = await freePortBlock([0, 1], 7_400, 500);
-  const pathDirs = [dirname(process.execPath), ...ready.flatMap((spec) => spec.cli ? [dirname(spec.cli)] : []), "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+  const pathDirs = [dirname(process.execPath), ...specs.flatMap((spec) => spec.cli ? [dirname(spec.cli)] : []), "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
   const env: NodeJS.ProcessEnv = {
     PATH: [...new Set(pathDirs)].join(":"), HOME: home, TMPDIR: join(dataDir, "tmp"), LANG: process.env.LANG ?? "en_US.UTF-8", TZ: process.env.TZ,
     XDG_CONFIG_HOME: join(home, ".config"), XDG_CACHE_HOME: join(home, ".cache"), XDG_DATA_HOME: join(home, ".local", "share"),
-    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_NO_TEST_BOTS: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
-    TAKO_MODEL_DIR: join(tmpdir(), "tako-bench-models"),
+    TAKO_DATA_DIR: dataDir, TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DEV_TRUST_LOCAL_BROWSER: "1", TAKO_ALLOW_REAL_ENGINES: "1", TAKO_TEST_SEALED_PATH: "1",
     ...(opts["idle-ms"] ? { TAKO_SESSION_IDLE_MS: opts["idle-ms"], TAKO_SESSION_IDLE_MIN_MS: "1" } : {}),
   };
   for (const pair of opts.env ?? []) { const cut = pair.indexOf("="); env[pair.slice(0, cut)] = pair.slice(cut + 1); }
   const logPath = join(root, "server.log");
-  const log = openSync(logPath, "a", 0o600);
   // built: the packaged server entry with its compile cache, as the desktop app runs it (pnpm build:server first)
   const entry = opts.server === "ts" ? ["--experimental-strip-types", join(ROOT, "apps", "server", "index.ts")] : [join(ROOT, "dist-server", "desktop-entry.mjs")];
   if (opts.server !== "ts") env.TAKO_SERVER_COMPILE_CACHE = join(tmpdir(), "tako-bench-compile-cache");
-  const child = spawn(process.execPath, entry, { cwd: ROOT, env, stdio: ["ignore", log, log] });
-  closeSync(log);
+  const child = spawnServer(entry, env, logPath);
   const url = `http://127.0.0.1:${port}`;
-  for (const deadline = Date.now() + 90_000; ;) {
-    if (child.exitCode !== null) throw new Error(`server exited; see ${logPath}`);
-    const ok = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) }).then((r) => r.ok).catch(() => false);
-    if (ok) break;
-    if (Date.now() > deadline) throw new Error(`server did not start; see ${logPath}`);
-    await sleep(100);
-  }
-  return { url, dataDir: root, child, stampDir, logPath };
+  if (!await becomesHealthy(child, answersHealth(url), { pollMs: 100, timeoutMs: 90_000 })) throw new Error(`server ${child.exitCode === null ? "did not start" : "exited"}; see ${logPath}`);
+  return { specs, url, dataDir: root, child, stampDir, logPath };
 }
 
 const keepAlive = new HttpAgent({ keepAlive: true });
@@ -365,20 +350,10 @@ async function runTurn(fixture: Fixture, events: ReturnType<typeof listen>, engi
   return { engine, mode, marks: relative, ok, text: text.slice(0, 80), modelCalls: turnCalls.length, promptBytes: main[0]?.bytes ?? 0, cacheRead: main[0]?.cacheRead ?? 0, inputTokens: main[0]?.input ?? 0 };
 }
 
-async function waitIdle(fixture: Fixture, botId: string) {
-  for (let tries = 0; tries < 300; tries += 1) {
-    const bot = (await api(fixture, "GET", "/api/bots?messages=0")).bots.find((candidate: any) => candidate.id === botId);
-    if (bot && !bot.busy && !bot.working && bot.status !== "working") return;
-    await sleep(100);
-  }
-}
-
 const HOPS = ["accepted", "spawned", "ready", "firstModelRequest", "modelRequest", "modelFirstByte", "engineText", "bubble", "message", "firstVisible", "done"] as const;
-const p90 = (values: number[]) => { const sorted = values.filter(Number.isFinite).sort((a, b) => a - b); return sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.9) - 1)]! : NaN; };
-
 const proxy = await startProxy();
-const specs = engineSpecs(proxy.url, "/nonexistent");
-const fixture = await startFixture(specs, proxy.url);
+const fixture = await startFixture(proxy.url);
+const { specs } = fixture;
 const events = listen(fixture);
 const samples: Sample[] = [];
 const modes = opts.mode!.split(",");
@@ -390,7 +365,7 @@ try {
     if (specs.some((spec) => spec.id === row.instanceId)) console.error(`engine ${row.instanceId}: ${row.snapshot?.state ?? "?"}${row.snapshot?.reason ? ` (${row.snapshot.reason})` : ""}`);
   }
   let q = 0;
-  for (const spec of specs) {
+  engines: for (const spec of specs) {
     const { bot } = await api(fixture, "POST", "/api/bots", { name: `Bench ${spec.id}`, greeting: false });
     await api(fixture, "PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: spec.id, model: spec.model, ...(opts.effort ? { effort: opts.effort } : {}) } });
     for (const mode of modes) {
@@ -412,7 +387,10 @@ try {
         if ((mode === "warm" || mode === "idle") && run === 0) { sample.mode = `${mode}-first`; }
         samples.push(sample);
         console.error(`${spec.id} ${sample.mode} #${run}: ${sample.ok ? "ok" : "FAILED"} ${HOPS.map((hop) => `${hop}=${sample.marks[hop] ?? "-"}`).join(" ")} calls=${sample.modelCalls} prompt=${sample.promptBytes}b cache=${sample.cacheRead}/${sample.inputTokens} "${sample.text}"`);
-        await waitIdle(fixture, bot.id);
+        if (!await goesIdle(async () => (await api(fixture, "GET", "/api/bots?messages=0")).bots, bot.id, { pollMs: 100, reads: 300 })) {
+          console.error(`${spec.id}: bot ${bot.id} never went idle, its other turns are left out`);
+          continue engines;
+        }
         await sleep(500);
       }
     }
@@ -427,13 +405,13 @@ try {
       const set = samples.filter((sample) => sample.engine === engine && sample.mode === mode && sample.ok);
       if (!set.length) continue;
       const row: Record<string, number> = { n: set.length };
-      for (const hop of HOPS) row[hop] = round(median(set.map((sample) => sample.marks[hop] ?? NaN)));
-      row.firstVisibleP90 = round(p90(set.map((sample) => sample.marks.firstVisible ?? NaN)));
-      row.doneP90 = round(p90(set.map((sample) => sample.marks.done ?? NaN)));
-      row.promptKB = Math.round(median(set.map((sample) => sample.promptBytes)) / 1024);
-      row.cacheRead = median(set.map((sample) => sample.cacheRead));
-      row.input = median(set.map((sample) => sample.inputTokens));
-      row.calls = median(set.map((sample) => sample.modelCalls));
+      for (const hop of HOPS) row[hop] = Math.round(medianLow(set.map((sample) => sample.marks[hop] ?? NaN)));
+      row.firstVisibleP90 = Math.round(percentile(set.map((sample) => sample.marks.firstVisible ?? NaN), 90));
+      row.doneP90 = Math.round(percentile(set.map((sample) => sample.marks.done ?? NaN), 90));
+      row.promptKB = Math.round(medianLow(set.map((sample) => sample.promptBytes)) / 1024);
+      row.cacheRead = medianLow(set.map((sample) => sample.cacheRead));
+      row.input = medianLow(set.map((sample) => sample.inputTokens));
+      row.calls = medianLow(set.map((sample) => sample.modelCalls));
       summary[`${engine}/${mode}`] = row;
     }
   }

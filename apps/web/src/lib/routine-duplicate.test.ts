@@ -36,7 +36,6 @@ describe("what a duplicated routine is created with", () => {
       access: "read-and-draft",
       chain: { readFrom: ["routine-0"], handTo: { botId: "bot-b" } },
       attachments: [{ id: "file-1", kind: "file", name: "notes.md", path: "notes.md", size: 12 }],
-      timing: "around",
     };
     expect(duplicateRoutineInput(set)).toMatchObject({
       modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
@@ -50,11 +49,9 @@ describe("what a duplicated routine is created with", () => {
       access: "read-and-draft",
       chain: { readFrom: ["routine-0"], handTo: { botId: "bot-b" } },
       attachments: [{ id: "file-1", kind: "file", name: "notes.md", path: "notes.md", size: 12 }],
-      timing: "around",
     });
     const script = { kind: "script" as const, url: "", command: "./check.sh", post: true as const };
     expect(duplicateRoutineInput({ ...source, checks: ["probe"], probe: script })).toMatchObject({ checks: ["probe"], probe: script });
-    expect(duplicateRoutineInput({ ...source, deliver: "brief" }).deliver).toBe("brief");
   });
 
   it("keeps every kind of schedule as it is", () => {

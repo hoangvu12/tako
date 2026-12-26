@@ -69,7 +69,6 @@ it("a bot on Ask adds a server switched off, the person taps Turn on, and the bo
   expect(resumed.mcpConfig.mcpServers.notes, "the resumed turn already has the server").toBeDefined();
   await expect.poll(async () => (await card()).card.mcpRequest.resumed, { timeout: 20_000 }).toBe(true);
   expect((await card()).card.answered).toBe("allow");
-  // A local browser's approval is refused while any bot works, and the resumed turn may still be working.
   await idle();
   expect((await api("POST", `/api/threads/${iris.threadId}/respond`, { requestId: shown.card.requestId, behavior: "allow" })).alreadySettled).toBe(true);
 }), 90_000);

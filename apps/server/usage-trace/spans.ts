@@ -36,19 +36,18 @@ export interface ToolSpan {
 
 export type SpanRecord = StepSpan | ToolSpan;
 
-export const SPAN_RETENTION_DAYS = 90;
+const SPAN_RETENTION_DAYS = 90;
 const DAY_MS = 24 * 60 * 60_000;
 const BATCH_MS = 1_000;
 const DIR = join("usage", "spans");
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.jsonl$/;
 
-export const spanDay = (at: number): string => new Date(at).toISOString().slice(0, 10);
+const spanDay = (at: number): string => new Date(at).toISOString().slice(0, 10);
 
 export function spansDir(dataDir: string): string {
   return join(dataDir, DIR);
 }
 
-/** Every UTC day from `from` to `to`, inclusive. */
 export function daysBetween(from: number, to: number): string[] {
   const days: string[] = [];
   for (let day = Math.floor(from / DAY_MS) * DAY_MS; day <= to; day += DAY_MS) days.push(spanDay(day));
@@ -99,7 +98,6 @@ function drain(dataDir: string, writer: Writer): Promise<void> {
   return writer.chain;
 }
 
-/** Queues spans for the next batch; `now` writes the batch at once (a turn just ended). */
 export function appendSpans(dataDir: string, spans: readonly SpanRecord[], now = false): void {
   if (!spans.length) return;
   const writer = writerFor(dataDir);
@@ -128,10 +126,9 @@ const isSpan = (value: unknown): value is SpanRecord => {
     typeof span.turnId === "string" && typeof span.startedAt === "number" && Number.isFinite(span.startedAt);
 };
 
-/** Spans of the turns in `turns` (`threadId:turnId`) from the given days' files, streamed, the last line per id winning. */
 export async function readSpans(dataDir: string, days: Iterable<string>, turns: ReadonlySet<string>): Promise<Map<string, SpanRecord[]>> {
   const latest = new Map<string, SpanRecord>();
-  for (const day of new Set(days)) {
+  for (const day of days) {
     const stream = createReadStream(join(spansDir(dataDir), `${day}.jsonl`), { encoding: "utf8" });
     const opened = await new Promise<boolean>((resolve) => {
       stream.once("open", () => resolve(true));

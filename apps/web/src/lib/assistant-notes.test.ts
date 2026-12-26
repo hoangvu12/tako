@@ -8,7 +8,7 @@ vi.mock("./own-profile", () => ({ saveTeamProfile: vi.fn() }));
 import { setLocale } from "@/lib/i18n";
 import type { Action } from "@/state/store";
 import { NOTES_FORMAT } from "../../../../packages/shared/assistant-notes";
-import { GrokImportError } from "../../../../packages/shared/grok-import";
+import { GrokImportError, grokMovePlan, readBot } from "../../../../packages/shared/grok-import";
 import {
   aboutMeSaver, bringOfferedNotesIn, copyNotesPrompt, dismissNotesOffer, importNotes, notesOffer, looksLikeNotes, notesErrorLine, notesInFiles, notesOutcomeLine, notesWaiting, notesWatch, REMIND_AFTER_MS, scheduleNotesReminder, stopWaiting,
   takeNotesFromDownloads, WATCH_FOR_MS,
@@ -106,6 +106,30 @@ describe("facts the moved bots knew about the person", () => {
     expect(about.split("\n\n"), "the person's own words, then one list").toHaveLength(2);
     expect(about.match(/learned by Grok Bot/g)).toHaveLength(4);
   });
+
+  it("are handed back to the bot when About me is full", async () => {
+    const save = aboutMeSaver({ aboutMe: "x".repeat(23_990), dispatch: vi.fn() });
+    expect(await save(["Name: Priya Lennox"], "Grok Bot")).toEqual({ noRoomFor: ["Name: Priya Lennox"] });
+  });
+
+  it("have the same room after a save that failed", async () => {
+    const facts = Array.from({ length: 40 }, (_, i) => `Fact number ${i} about the bakery`);
+    const save = aboutMeSaver({ aboutMe: "", dispatch: vi.fn() });
+    f.api.mockRejectedValueOnce(new Error("offline"));
+    await expect(save(facts, "Grok Bot")).rejects.toThrow("offline");
+    f.api.mockResolvedValue({ profile: {} });
+    expect(await save(facts, "Grok Bot")).toEqual({ noRoomFor: [] });
+  });
+
+  it("are handed back past the 40 one move may add, each either in About me or with the bot, never both", async () => {
+    let about = "";
+    f.api.mockImplementation(async (_path: string, init?: { body?: string }) => ({ profile: { aboutMe: about = JSON.parse(init!.body!).profile.aboutMe as string } }));
+    const save = aboutMeSaver({ aboutMe: "", dispatch: vi.fn() });
+    const facts = Array.from({ length: 45 }, (_, i) => `Fact number ${i} about the bakery`);
+    expect(await save(facts.slice(0, 25), "Grok Bot")).toEqual({ noRoomFor: [] });
+    expect(await save(facts.slice(25), "Grok Bot")).toEqual({ noRoomFor: facts.slice(40) });
+    expect(about.split("\n").map((line) => line.split(" · ").at(-1))).toEqual(facts.slice(0, 40));
+  });
 });
 
 describe("bringing notes in", () => {
@@ -133,8 +157,6 @@ describe("bringing notes in", () => {
 
   it("keeps open threads in the first bot's notes, adds a later part's memories to the bot an earlier part made, and says so in its chat", async () => {
     const recipe = { name: "Recipe helper", instructions: "", memories: ["Sam bakes sourdough."] };
-    const { grokMovePlan } = await import("../../../../packages/shared/grok-import");
-    const { readBot } = await import("../../../../packages/shared/grok-import");
     const packageId = grokMovePlan(readBot({ name: "Recipe helper", instructions: "Scale recipes." }), { from: { name: "Claude", key: "claude" } }).packageId;
     const library = notesLibrary();
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
@@ -215,6 +237,35 @@ describe("bringing notes in", () => {
     expect(note).toMatchObject({ facts: 80, aboutInMemory: 12 });
   });
 
+  it("keeps a fact a full About me has no room for in the first bot's memory, and leaves About me as it was", async () => {
+    const library = notesLibrary();
+    let aboutMe = "x".repeat(23_990);
+    f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
+      if (path === "/api/config") return { profile: { aboutMe: aboutMe = JSON.parse(init!.body!).profile.aboutMe as string } };
+      return library.answer(path, init) ?? { ok: true };
+    });
+    const outcome = await importNotes(notes({ instructions: "", bots: [] }), { bots: [], aboutMe, firstBotId: "tako", dispatch: vi.fn() });
+    expect(library.kept.get("tako:memory/about-you-from-claude.md")).toEqual(["- Name is Sam."]);
+    expect(aboutMe).toBe("x".repeat(23_990));
+    expect(outcome).toMatchObject({ facts: 0, aboutInMemory: 1 });
+  });
+
+  it("brings in every long memory, however many requests that takes", async () => {
+    const memories = Array.from({ length: 15 }, (_, i) => `Passage ${i}: ${Array.from({ length: 380 }, (_, k) => `story${i}x${k}`).join(" ")}`);
+    const held: string[] = [];
+    f.api.mockImplementation(async (path: string, init?: { body?: string }) => {
+      if (path !== "/api/bots/tako/library/held") return { ok: true };
+      const { chunks } = JSON.parse(init!.body!) as { chunks: string[] };
+      if (chunks.length > 10) throw new Error("too many");
+      held.push(...chunks);
+      return { ok: true };
+    });
+    await importNotes(notes({ about_me: [], instructions: "", bots: [], memories }), { bots: [], aboutMe: "", firstBotId: "tako", dispatch: vi.fn() });
+    expect(held.length).toBeGreaterThan(10);
+    const words = held.join(" ").split(/\s+/);
+    expect(memories.join(" ").split(/\s+/).filter((word) => !words.includes(word))).toEqual([]);
+  });
+
   it("makes the person's own routines real, paused routines and their skills switched-off skills of the first bot, once", async () => {
     const routines: Array<Record<string, unknown>> = [];
     const skills: Array<{ name: string }> = [];
@@ -254,12 +305,16 @@ describe("bringing notes in", () => {
       .toBe("Nothing new from Gemini. It was all here already. The end was cut off. Ask for the rest and paste it here too.");
   });
 
+  it("does not call notes already here when they could not be saved", () => {
+    expect(notesOutcomeLine({ from: "Gemini", facts: 0, memories: 0, bots: 0, failed: [], lost: ["about"], partial: false })).not.toContain("here already");
+    expect(notesOutcomeLine({ from: "Gemini", facts: 0, memories: 0, bots: 0, failed: ["Milo"], partial: false })).not.toContain("here already");
+  });
+
   it("finds notes among dropped files, skipping other kinds and other text", async () => {
     const file = (name: string, text: string) => ({ name, size: text.length, text: async () => text });
     expect(await notesInFiles([file("photo.png", notes()), file("readme.md", "# hi {"), file("claude-notes.json", notes())]))
       .toEqual({ names: ["claude-notes.json"], text: notes() });
     expect(await notesInFiles([file("readme.md", "plain")])).toBeNull();
-    // the file the prompt asks for now: markdown with front matter, dropped or picked into any chat
     const md = "---\nformat: tako-notes\nversion: 3\nfrom: Grok\n---\n\n# Memories\n- Likes tea\n\nEND OF TAKO NOTES\n";
     expect(looksLikeNotes(md)).toBe(true);
     expect(await notesInFiles([file("notes.md", "# my notes\n- nothing here"), file("tako-notes.md", md)])).toEqual({ names: ["tako-notes.md"], text: md });

@@ -6,11 +6,9 @@ import { holdTako, stillTakoMarkup, takoSourceId, type TakoHold } from "@/tako/e
 import type { MoveName } from "@/tako/moves";
 import { roomAround } from "@/tako/room";
 import { takoBodyId, takoLookId } from "../../../../packages/shared/tako-looks";
-import { EXPRESSION_STATES, type MarkGaze, type MarkReaction } from "./mascot-engine";
+import type { MarkGaze, MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { onMascotCue } from "./mascot-events";
-
-const useClientLayoutEffect = typeof document === "undefined" ? useEffect : useLayoutEffect;
 
 const WATCH_MS = 1400;
 const COMPOSER_GAZE = { x: 0.15, y: 0.75 };
@@ -26,10 +24,7 @@ export interface TakoMarkProps {
   state?: string;
   size?: number;
   animated?: boolean;
-  /** Where the mark looks, -1..1 on each axis with y down; null looks about on its own. */
   gaze?: MarkGaze | null;
-  /** Index into the older expression list, held until it changes. */
-  expression?: number;
   label?: string | null;
   hovered?: boolean;
   idleBeats?: boolean;
@@ -41,22 +36,18 @@ export interface TakoMarkProps {
 export interface TakoMarkHandle {
   blink: () => void;
   spin: () => void;
-  setExpression: (index: number) => void;
   greet: () => void;
   react: (kind: MarkReaction) => void;
 }
 
-const expressionState = (index: number) => EXPRESSION_STATES[((index % EXPRESSION_STATES.length) + EXPRESSION_STATES.length) % EXPRESSION_STATES.length]!;
-
 export const TakoMark = forwardRef<TakoMarkHandle, TakoMarkProps>(function TakoMark(
-  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, expression, label, hovered = false, idleBeats = false, botId, className, style },
+  { look, body, colour, eyes, state = "idle", size = 44, animated = true, gaze = null, label, hovered = false, idleBeats = false, botId, className, style },
   ref,
 ) {
   const lookId = takoLookId(look), bodyId = takoBodyId(body);
   const hold = useRef<TakoHold | null>(null);
   const svg = useRef<SVGSVGElement>(null);
-  const [held, setHeld] = useState<string | null>(null);
-  const shown = markState(held ?? (expression !== undefined ? expressionState(expression) : state));
+  const shown = markState(state);
   const reducedMotion = usePrefersReducedMotion();
   const [woken, setWoken] = useState(animated || idleBeats);
   if ((animated || idleBeats) && !woken) setWoken(true);
@@ -75,7 +66,7 @@ export const TakoMark = forwardRef<TakoMarkHandle, TakoMarkProps>(function TakoM
     hold.current?.setGaze(to ? [to.x, -to.y] : null);
   };
 
-  useClientLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
     const surface = svg.current;
@@ -116,7 +107,6 @@ export const TakoMark = forwardRef<TakoMarkHandle, TakoMarkProps>(function TakoM
   useImperativeHandle(ref, () => ({
     blink: () => hold.current?.blink(),
     spin: () => hold.current?.play(REACTION.spin),
-    setExpression: (index: number) => setHeld(expressionState(index)),
     greet: () => hold.current?.greet(),
     react: (kind: MarkReaction) => hold.current?.play(REACTION[kind]),
   }), []);

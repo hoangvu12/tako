@@ -20,7 +20,8 @@ import { DeviceSplit, devicesInSplit } from "./usage/DeviceSplit";
 import { SettingsSelect } from "./SettingsSelect";
 import { Card as RowsCard, ItemRow, NavRow, NoteRow, RowText, rowCls } from "./ListRows";
 import { TraceView } from "./usage/TraceView";
-import { LiveBadge, modelName, totalsStats } from "./usage/TraceWaterfall";
+import { modelName } from "@/lib/model-label";
+import { LiveBadge, totalsStats } from "./usage/TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 import { EmptyNote } from "./ui/TakoPicture";
@@ -186,14 +187,13 @@ export function RunRow({ root, onOpen }: { root: TraceRootSummary; onOpen: () =>
   );
 }
 
-/** The Usage page: a period's totals, where the money went, and every run as a trace. */
 export function UsageSection() {
   const [period, setPeriod] = useState<UsagePeriod>("month");
   const range = useMemo(() => usagePeriodRange(period), [period]);
   const [version, setVersion] = useState(0);
   const { value: first, failed, retry } = useDeviceParts<TraceList>(tracesPath(range, 0), version);
   const [longer, setLonger] = useState<{ startsWith: TraceList; list: TraceList } | null>(null);
-  const [moreError, setMoreError] = useState<string | null>(null);
+  const [moreError, setMoreError] = useState<{ range: typeof range; text: string } | null>(null);
   const [open, setOpen] = useState<{ id: string; at: number } | null>(null);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const list = longer?.startsWith === first ? longer.list : first;
@@ -214,7 +214,7 @@ export function UsageSection() {
     setMoreError(null);
     void api<TraceList>(readPath(tracesPath(range, list.next), "now"))
       .then((page) => setLonger({ startsWith: first, list: { ...page, roots: [...list.roots, ...page.roots] } }))
-      .catch((cause) => setMoreError(friendlyError(cause)));
+      .catch((cause) => setMoreError({ range, text: friendlyError(cause) }));
   };
   const runsUnknown = list?.notAskedYet?.some(({ partFrom }) => partFrom === undefined);
   const untimed = list?.roots.some((root) => !root.timed);
@@ -257,7 +257,7 @@ export function UsageSection() {
                   </ul>
                 )}
               {!isAsking(list) && list.next !== undefined && <NavRow drill={false} title={t("usage.page.more")} onClick={more} />}
-              {moreError && <NoteRow tone="danger">{moreError}</NoteRow>}
+              {moreError?.range === range && <NoteRow tone="danger">{moreError.text}</NoteRow>}
             </RowsCard>
           </section>}
         </>

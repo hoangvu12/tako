@@ -1,7 +1,3 @@
-// A conversation's turn ended with a card still open: it rests on the person, on every surface, until the card settles.
-// The state follows the card rows, so every way a card opens or closes (saved, declined, replaced, stopped, answered in
-// the chat, a restart, another branch) reads the same. A card a person isn't looking at reaches them by notification,
-// and a turn that ends resting on them says so instead of "finished".
 import { openPersonWait, personWait, restingOnPerson, type PersonWait } from "../../../packages/shared/person-wait.ts";
 import type { Notification } from "../../../packages/shared/notification.ts";
 import { NEEDS_YOU_WINDOW_MS } from "../../../packages/shared/today.ts";
@@ -12,11 +8,8 @@ import type { Message, Store } from "../store.ts";
 export interface PersonWaitsDeps {
   store: Pick<Store, "activePath" | "botByThread" | "setTaskActivity" | "taskByThread" | "onChange">;
   notify(notification: Notification | null): void;
-  /** The conversations that may hold an open card asked since then. */
   threadsWithCards(since: number): readonly string[];
-  /** Closes the cards in `threadId` the person has moved on from, before what it waits on is read. */
   settle?(threadId: string): void;
-  now?: () => number;
 }
 
 const NOTIFIED_ELSEWHERE: ReadonlySet<PersonWait["kind"]> = new Set(["question", "approval"]);
@@ -24,14 +17,12 @@ export const CARD_ROWS: ReadonlySet<Message["kind"]> = new Set(["secret", "signi
 
 export function createPersonWaits(deps: PersonWaitsDeps) {
   const { store } = deps;
-  const now = deps.now ?? Date.now;
   const resting = new Map<string, PersonWait>();
   const withCards = new Set<string>();
 
-  /** What this conversation rests on: a card older than the Needs you window has been left, and no longer asks. */
   const restsOn = (threadId: string, turnStartedAt?: number): PersonWait | undefined => {
     const wait = restingOnPerson(store.activePath(threadId), turnStartedAt);
-    return wait && now() - wait.at < NEEDS_YOU_WINDOW_MS ? wait : undefined;
+    return wait && Date.now() - wait.at < NEEDS_YOU_WINDOW_MS ? wait : undefined;
   };
 
   function show(threadId: string, wait: PersonWait | undefined): void {
@@ -70,7 +61,6 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
       case "password": return buildNotification("secret", target, threadId, detail, { ...extra, label: wait.label });
       case "sign-in": return buildNotification("sign-in", target, threadId, detail, { ...extra, site: wait.label, ...(check ? { check } : {}) });
       case "connect": return buildNotification("sign-in", target, threadId, detail, { ...extra, app: wait.label });
-      case "question": return buildNotification("question", target, threadId, detail, extra);
       default: return buildNotification("approval", target, threadId, detail, extra);
     }
   }
@@ -80,7 +70,6 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
       if (!CARD_ROWS.has(change.message.kind)) return;
       withCards.add(change.threadId);
       refresh(change.threadId);
-      // A proposal applied at once (Full access) settles in the same tick it is added: only one left open asks.
       if (change.type === "message") setImmediate(() => announce(change.threadId, change.message.id));
     } else if (change.type === "thread") {
       if (withCards.has(change.threadId)) refresh(change.threadId);
@@ -96,25 +85,19 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
   });
 
   return {
-    /** Nothing is running after a restart: what rested on the person still does. */
     boot(): void {
-      for (const threadId of deps.threadsWithCards(now() - NEEDS_YOU_WINDOW_MS)) {
+      for (const threadId of deps.threadsWithCards(Date.now() - NEEDS_YOU_WINDOW_MS)) {
         withCards.add(threadId);
         refresh(threadId);
       }
     },
-    /** Every conversation resting on the person, newest first, by its card's kind: what an inbox lists beside the questions
-     * and approvals a running turn waits on. */
     waiting(): Array<PersonWait & { threadId: string; botId: string }> {
       return [...resting].flatMap(([threadId, wait]) => {
         const bot = store.botByThread(threadId);
         return bot ? [{ ...wait, threadId, botId: bot.id }] : [];
       }).sort((a, b) => b.at - a.at);
     },
-    /** What this conversation waits on the person for, a running turn's approval included. */
     open: (threadId: string): PersonWait | undefined => openPersonWait(store.activePath(threadId)),
-    /** At a turn's end: whether it rests on the person, so it isn't news that it finished. A card the person wrote past no
-     * longer rests on them. */
     atTurnEnd(threadId: string, turnStartedAt: number | undefined): boolean {
       return restsOn(threadId, turnStartedAt) !== undefined;
     },

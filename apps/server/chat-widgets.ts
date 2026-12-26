@@ -1,5 +1,4 @@
 import { isRecord } from "../../packages/shared/json.ts";
-import { parseProductsCard, productsText } from "../../packages/shared/products.ts";
 // A bot's widget tree is normalised, scrubbed of secrets and given its text fallback here, once; everything after reads the stored message.
 import {
   parseWidgetInput, resolveWidgetAction, widgetActions, widgetFields, widgetToText, WIDGET_LIMITS,
@@ -8,6 +7,7 @@ import {
 import type { TakoColor } from "../../packages/shared/wire.ts";
 import type { ChatApps } from "./chat-apps.ts";
 import type { BotFolders } from "./pages/bundle.ts";
+import { makeCard } from "./cards/index.ts";
 import { createOptionsCard } from "./options-card.ts";
 import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";
@@ -100,16 +100,23 @@ export interface AgentCardArgs {
   input: unknown;
   /** The row a widget call wrote: the calling session made it, so it is never offered back to it as unseen. */
   authored?(messageId: string): void;
-  /** The server built this card from records, not the bot. */
-  serverCard?: true;
   apps?: Pick<ChatApps, "createAppCard" | "recordMcpAppCall">;
   /** The bot's own folders, for a page shown from a folder. */
   folders?: BotFolders;
 }
 
-export type McpAppCardInput = { tool: "mcp_app" } & Record<string, unknown>;
+async function showCards({ store, threadId, authored }: AgentCardArgs, given: Record<string, unknown>): Promise<AgentCardResult> {
+  const made = await makeCard(given);
+  if (!made.ok) return { ok: false, status: 400, error: made.error };
+  const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: made.text, cards: made.card });
+  authored?.(message.id);
+  return { ok: true, messageId: message.id };
+}
 
-export function createAgentCard(args: AgentCardArgs & { input: McpAppCardInput }): Promise<AgentCardResult>;
+export type McpAppCardInput = { tool: "mcp_app" } & Record<string, unknown>;
+export type ShowCardsInput = { tool: "show_cards" } & Record<string, unknown>;
+
+export function createAgentCard(args: AgentCardArgs & { input: McpAppCardInput | ShowCardsInput }): Promise<AgentCardResult>;
 export function createAgentCard(args: AgentCardArgs & { folders: BotFolders }): AgentCardResult | Promise<AgentCardResult>;
 export function createAgentCard(args: AgentCardArgs): AgentCardResult;
 export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<AgentCardResult> {
@@ -123,12 +130,9 @@ export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<
     if (!args.apps) return { ok: false, status: 400, error: "Pages are not available on this computer." };
     return args.apps.createAppCard({ bot, threadId, input, ...(args.authored ? { authored: args.authored } : {}), ...(args.folders ? { folders: args.folders } : {}) });
   }
-  if (input.tool === "show_products") {
-    const parsed = parseProductsCard(input);
-    if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
-    const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: productsText(parsed.value), products: parsed.value });
-    args.authored?.(message.id);
-    return { ok: true, messageId: message.id };
+  if (input.tool === "show_cards") {
+    const { tool: _, ...given } = input;
+    return showCards(args, given);
   }
   if (input.tool === "show_ui") return showUiCard({ store, threadId, input, ...(args.authored ? { authored: args.authored } : {}) });
   if (input.tool !== "show_widget" && input.tool !== "update_widget") {
@@ -139,16 +143,15 @@ export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<
     const widget = canonicalWidget(input);
     if (!widget.ok) return widget;
     // No `from`: in a direct thread a bot-authored row carrying one is replayed as another bot's line.
-    const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: widget.text, widget: { v: 1, root: widget.root }, ...(args.serverCard ? { serverCard: true as const } : {}) });
+    const message = store.appendMessage(threadId, { role: "bot", kind: "widget", text: widget.text, widget: { v: 1, root: widget.root } });
     args.authored?.(message.id);
     return { ok: true, messageId: message.id, ...(widget.masked ? { masked: true as const } : {}) };
   }
 
   const existing = store.messagesFor(threadId).find((message) => message.id === input.widget_id);
-  // A server-built card keeps `serverCard` through an edit, and that mark is what replay and presses trust; only the server
-  // may edit it, and a bot is told nothing more than that the id is missing.
+  // Security invariant: a card the server built is trusted by its mark, so no bot may edit it.
   if (!existing || existing.kind !== "widget" || !existing.widget || (existing.from && existing.from.botId !== bot.id) ||
-      (existing.serverCard && !args.serverCard)) {
+      existing.serverCard) {
     return { ok: false, status: 404, error: NO_SUCH_WIDGET };
   }
   if (existing.widget.settled) return { ok: false, status: 409, error: "The person already answered that widget. Show a new one." };

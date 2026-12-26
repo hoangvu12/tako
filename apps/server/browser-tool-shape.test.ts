@@ -31,7 +31,6 @@ describe("browser tool shaping", () => {
     expect(slim.tools[0].inputSchema.required).toEqual(["interactive"]);
     expect(slim.tools[0].inputSchema.additionalProperties).toBe(false);
     expect(slim.tools[1]).toEqual({ name: "agent_browser_close" });
-    // the fixture covers the whole set, so a new owned parameter cannot slip past this test
     for (const name of HARNESS_OWNED_BROWSER_PARAMS) expect(snapshotTool.inputSchema.properties).toHaveProperty(name);
     expect(snapshotTool.inputSchema.properties).toHaveProperty("session");
   });
@@ -72,7 +71,6 @@ describe("browser tool shaping", () => {
     expect(shaped).not.toHaveProperty("structuredContent");
     expect(shaped.content).toEqual(small.content);
     expect(shaped.isError).toBe(false);
-    // an image-only result has no text form to fall back to, so its structured payload stays
     const imageOnly = { content: [{ type: "image", data: "AAAA", mimeType: "image/png" }], structuredContent: { ok: true } };
     expect(shapeBrowserToolResult(imageOnly)).toEqual(imageOnly);
     expect(shapeBrowserToolResult({ error: "x" })).toEqual({ error: "x" });
@@ -80,7 +78,7 @@ describe("browser tool shaping", () => {
 
   it("cuts oversized text to the budget and says how to narrow the next call", () => {
     const text = "line of accessibility tree\n".repeat(4_000);
-    const shaped = shapeBrowserToolResult({ content: [{ type: "text", text }], structuredContent: {} }, { toolName: "agent_browser_snapshot" }) as { content: Array<{ text: string }> };
+    const shaped = shapeBrowserToolResult({ content: [{ type: "text", text }], structuredContent: {} }) as { content: Array<{ text: string }> };
     expect(shaped.content[0].text.length).toBeLessThan(DEFAULT_BROWSER_RESULT_BUDGET + 600);
     expect(shaped.content[0].text).toContain("TRUNCATED by Tako");
     expect(shaped.content[0].text).toContain("agent_browser_get_text");
@@ -99,7 +97,7 @@ describe("browser tool shaping", () => {
       "agent_browser_forward", "agent_browser_reload", "agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch",
       "agent_browser_tab_close", BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "agent_browser_dialog", "agent_browser_batch", "agent_browser_skills_get",
     ]);
-    const hint = (shapeBrowserToolResult({ content: [{ type: "text", text: "x\n".repeat(40_000) }] }, { toolName: "agent_browser_snapshot" }) as { content: Array<{ text: string }> }).content[0].text;
+    const hint = (shapeBrowserToolResult({ content: [{ type: "text", text: "x\n".repeat(40_000) }] }) as { content: Array<{ text: string }> }).content[0].text;
     for (const text of [BUILT_IN_BROWSER_SYSTEM_PROMPT, browserGuide().content[0]!.text, hint]) {
       const names = text.match(/agent_browser_[a-z_]+/g) ?? [];
       expect(names.length).toBeGreaterThan(0);
@@ -166,6 +164,13 @@ describe("browser tool shaping", () => {
       .toBe('The page is now https://app.example.com/callback?code=…&lang=en ("Welcome"). Refs from earlier snapshots do not apply to it; take a snapshot before acting on refs.');
   });
 
+  it("starts a long paragraph that appeared, and still names what came after it", () => {
+    const page = (text: string) => ({ url: "https://news.test/", title: "News", text });
+    const summary = describePageChange(page(""), page(`The council voted ${"on and on ".repeat(200)}\nOrder placed`));
+    expect(summary).toContain('"The council voted on and on');
+    expect(summary).toContain('…", "Order placed"');
+  });
+
   it("keeps page addresses free of tokens, credentials and fragments, but keeps a hash route", () => {
     expect(sanitizeUrl("https://user:pass@app.example.com/cb?code=abc&state=xyz&lang=en#id_token=secret")).toBe("https://app.example.com/cb?code=…&state=…&lang=en");
     expect(sanitizeUrl("https://app.example.com/invite?to=ada@example.com")).toBe("https://app.example.com/invite?to=…");
@@ -173,6 +178,8 @@ describe("browser tool shaping", () => {
     expect(sanitizeUrl("https://app.example.com/#/callback?access_token=fake")).toBe("https://app.example.com/");
     // A bare host, as agent-browser opens it, is read as https.
     expect(sanitizeUrl("example.com/reset?token=abc")).toBe("https://example.com/reset?token=…");
+    expect(sanitizeUrl("localhost:3000/orders?token=abc")).toBe("https://localhost:3000/orders?token=…");
+    expect(sanitizeUrl("example.com:8443/a")).toBe("https://example.com:8443/a");
     expect(sanitizeUrl("javascript:alert(1)")).toBe("javascript:…");
     expect(sanitizeUrl("about:blank")).toBe("about:blank");
     expect(sanitizeUrl("not a url")).toBe("");

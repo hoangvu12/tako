@@ -25,7 +25,6 @@ export interface ApiAccess {
 }
 
 export interface Vendor {
-  /** Who the token signs in as, or a TokenCheckError. */
   check(fields: TokenFields, fetchImpl: Fetch, signal: AbortSignal): Promise<string>;
   /** The vendor's own MCP server, when it takes this token in a header. */
   mcp?(fields: TokenFields): { url: string; headers: Record<string, string> };
@@ -161,10 +160,22 @@ export const VENDORS: Record<string, Vendor> = {
   cloudflare: {
     async check(fields, fetchImpl, signal) {
       const headers = bearer(need(fields, "token", "API token"));
-      const verified = await read(fetchImpl, "https://api.cloudflare.com/client/v4/user/tokens/verify", { headers }, signal);
-      if (verified.success === false) throw new TokenCheckError("refused", "Cloudflare didn't accept this token. Check it and try again.");
-      const accounts = await read(fetchImpl, "https://api.cloudflare.com/client/v4/accounts?per_page=1", { headers }, signal).catch(() => null);
-      return text(accounts?.result?.[0]?.name) ?? "Cloudflare";
+      const ask = async (path: string) => {
+        const body = await read(fetchImpl, `https://api.cloudflare.com/client/v4/${path}`, { headers }, signal);
+        if (body.success === false) throw new TokenCheckError("refused", "Cloudflare didn't accept this token. Check it and try again.");
+        return body;
+      };
+      const isUserToken = await ask("user/tokens/verify").then(() => true, (error: TokenCheckError) => {
+        if (error.kind !== "refused") throw error;
+        return false;
+      });
+      const accounts = await ask("accounts?per_page=1").catch((error: TokenCheckError) => {
+        if (!isUserToken) throw error;
+        return null;
+      });
+      const account = accounts?.result?.[0];
+      if (!isUserToken && !account) throw new TokenCheckError("refused", "Cloudflare didn't accept this token. Check it and try again.");
+      return text(account?.name) ?? "Cloudflare";
     },
     // Cloudflare's API MCP server takes user and account API tokens as a bearer
     mcp: (fields) => ({ url: "https://mcp.cloudflare.com/mcp", headers: bearer(fields.token!) }),
@@ -173,7 +184,6 @@ export const VENDORS: Record<string, Vendor> = {
 
 const at = (body: unknown, path: string): unknown => path.split(".").reduce<unknown>((value, key) => (value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined), body);
 
-/** A native connector's vendor, from its row alone: the check and the way bots use it. */
 export function configuredVendor(connector: NativeConnector): Vendor {
   const auth = (token: string) => (connector.check.auth === "raw" ? { authorization: token } : bearer(token));
   return {
@@ -188,7 +198,6 @@ export function configuredVendor(connector: NativeConnector): Vendor {
   };
 }
 
-/** A pasted-token app's own vendor entry, else the native connector's row. */
 export function vendorFor(id: string): Vendor | undefined {
   const own = Object.hasOwn(VENDORS, id) ? VENDORS[id] : undefined;
   if (own) return own;

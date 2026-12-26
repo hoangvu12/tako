@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { installFailedText, installReasonOf } from "@/lib/install-failure";
 import { InstanceProviderMark } from "../ProviderIcons";
-import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedState, shownKeyEntry, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
+import { keyEntry, keyForInstance, keyedInAllModels, looksLikeOtherKey, savedState, type KeyEntry, type KeyId, type SavedState } from "./key-catalog";
 import { checkKey, cleanKey, looksLikeKey, saveKey } from "./key-save";
 import { keyCheckView, keyWorks, type KeyCheckAnswer } from "./key-check-view";
 import { KeyCheckNote } from "./KeyCheckNote";
@@ -206,8 +206,8 @@ export function KeyRow({
     (goal === "input" ? inputRef.current : replaceRef.current)?.focus();
   });
 
-  const entry = shownKeyEntry(id, state.config);
-  const row = rowId ? shownKeyEntry(rowId, state.config) : entry;
+  const entry = keyEntry(id);
+  const row = rowId ? keyEntry(rowId) : entry;
   const target = entry.target;
   if (!target) throw new Error(`${id} is not saved by a key row`);
   const pointer = row.id !== entry.id;
@@ -248,9 +248,18 @@ export function KeyRow({
     setProblem(null);
   };
 
-  const runCheck = async () => {
+  const start = () => {
+    busyRef.current = true;
+    return ++generation.current;
+  };
+  const finish = (mine: number) => {
+    if (mine !== generation.current) return;
+    busyRef.current = false;
+    setBusy(null);
+  };
+
+  const runCheck = async (mine: number) => {
     if (!target.test) return;
-    const mine = ++generation.current;
     setBusy("checking");
     try {
       const answer = await checkKey(target.test, undefined, api);
@@ -274,8 +283,7 @@ export function KeyRow({
       setNotice(t("keys.notAKey"));
       return;
     }
-    busyRef.current = true;
-    const mine = ++generation.current;
+    const mine = start();
     const hadFocus = document.activeElement === inputRef.current;
     setProblem(null);
     setNotice(null);
@@ -309,12 +317,11 @@ export function KeyRow({
       if (!now.configured) setProblem(t("keys.row.notKept"));
       onSaved?.(now.configured);
       if (checked && now.configured) showCheck(checked);
-      else if (!checked && !confirmed && now.configured && target.test) await runCheck();
+      else if (!checked && !confirmed && now.configured && target.test) await runCheck(mine);
     } catch (cause) {
-      setProblem(errorText(cause));
+      if (mine === generation.current) setProblem(errorText(cause));
     } finally {
-      busyRef.current = false;
-      setBusy(null);
+      finish(mine);
     }
   };
 
@@ -334,14 +341,13 @@ export function KeyRow({
 
   const recheck = async () => {
     if (busyRef.current) return;
-    busyRef.current = true;
+    const mine = start();
     setVerdict(null);
     setProblem(null);
     try {
-      await runCheck();
+      await runCheck(mine);
     } finally {
-      busyRef.current = false;
-      setBusy(null);
+      finish(mine);
     }
   };
 
@@ -381,10 +387,25 @@ export function KeyRow({
     focusAfter.current = "input";
   };
 
-  const cancelReplace = () => {
-    setReplacing(false);
-    setDraft("");
+  const changeDraft = (value: string) => {
+    if (draft) finish(++generation.current);
+    setDraft(value);
     setNotice(null);
+    setProblem(null);
+    setCheck(null);
+    setUnsure(null);
+  };
+
+  const dropDraft = () => {
+    if (draft) changeDraft("");
+    setReplacing(false);
+    setNotice(null);
+    setProblem(null);
+  };
+
+  const cancelReplace = () => {
+    if (busy === "saving") return;
+    dropDraft();
     focusAfter.current = "replace";
   };
 
@@ -393,16 +414,12 @@ export function KeyRow({
       <KeyInput
         ref={inputRef}
         value={draft}
-        onChange={(event) => { setDraft(event.target.value); setNotice(null); setProblem(null); setCheck(null); setUnsure(null); }}
+        onChange={(event) => changeDraft(event.target.value)}
         onPaste={(event) => {
           const pasted = cleanKey(event.clipboardData.getData("text"));
           if (!pasted) return;
           event.preventDefault();
-          setDraft(pasted);
-          setNotice(null);
-          setProblem(null);
-          setCheck(null);
-          setUnsure(null);
+          changeDraft(pasted);
           if (looksLikeKey(pasted) && !looksLikeOtherKey(row, pasted)) void save(pasted);
         }}
         onKeyDown={(event) => {
@@ -530,10 +547,7 @@ export function KeyRow({
     const closeDialog = () => {
       if (busy === "saving") return;
       setDialog(false);
-      setReplacing(false);
-      setDraft("");
-      setNotice(null);
-      setProblem(null);
+      dropDraft();
     };
     const name = title ?? t(row.labelKey);
     const onlyHere = state.config?.apiKeys?.onlyHere.includes(entry.id);

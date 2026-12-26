@@ -19,8 +19,8 @@ export class DesktopUnreachable extends Error {
   }
 }
 
-/** Security: only desktop pixels and input cross the VM boundary. The app's own noVNC client talks RFB through the
- * desktop proxy; the VM never supplies page code. A VPS opens its tunnel first; a Local VM's viewer runs with it. */
+/** Security: only desktop pixels and input cross the desktop's boundary. The app's own noVNC client talks RFB through the
+ * desktop proxy; the desktop never supplies page code. */
 export async function connectDesktop(screen: HTMLElement, target: string, options: {
   threadId?: string | null;
   signal: AbortSignal;
@@ -33,17 +33,15 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   const { signal: cancelled, events } = options;
   const signal = AbortSignal.any([cancelled, AbortSignal.timeout(options.wake ? 75_000 : 30_000)]);
   let config: { password?: string | null } | undefined;
-  if (target.startsWith("vps/")) {
-    const query = `?${new URLSearchParams({ viewer: "proxy", ...(options.wake ? { wake: "1" } : {}), ...(options.threadId ? { threadId: options.threadId } : {}) })}`;
-    const joined = await fetch(`/api/bots/${target.slice(4)}/computer/join${query}`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: "{}", signal,
-    });
-    if (!joined.ok) throw new DesktopUnreachable();
-    const result = await joined.json();
-    if (result?.viewer && (result.viewer.password === null || typeof result.viewer.password === "string")) config = result.viewer;
-  }
+  const joinQuery = new URLSearchParams({ viewer: "proxy", ...(options.wake ? { wake: "1" } : {}), ...(options.threadId ? { threadId: options.threadId } : {}) });
+  const joined = await fetch(`/api/bots/${target.slice(4)}/computer/join?${joinQuery}`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}", signal,
+  });
+  if (!joined.ok) throw new DesktopUnreachable();
+  const result = await joined.json();
+  if (result?.viewer && (result.viewer.password === null || typeof result.viewer.password === "string")) config = result.viewer;
   const path = `/api/desktop-viewer/${target}`;
-  const query = target.startsWith("vps/") && options.threadId ? `?${new URLSearchParams({ threadId: options.threadId })}` : "";
+  const query = options.threadId ? `?${new URLSearchParams({ threadId: options.threadId })}` : "";
   if (!config) {
     const response = await fetch(`${path}${query}`, { signal, credentials: "same-origin", cache: "no-store" });
     if (!response.ok) throw new DesktopUnreachable();
@@ -51,7 +49,7 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   }
   cancelled.throwIfAborted();
   // a VPS server answers the desktop's handshake itself, so the first picture is one round trip away, not five
-  const socketQuery = target.startsWith("vps/") ? `?${new URLSearchParams({ ...(options.threadId ? { threadId: options.threadId } : {}), rfb: "server" })}` : query;
+  const socketQuery = `?${new URLSearchParams({ ...(options.threadId ? { threadId: options.threadId } : {}), rfb: "server" })}`;
   // a server on another machine is asked for a direct (WebRTC) path first; whatever fails, the relay carries it as before
   let direct: Extract<DirectScreen, { channel: RTCDataChannel }> | undefined;
   let fallback: string | undefined;
@@ -66,10 +64,9 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   if (fallback) websocket.searchParams.set("direct", fallback);
   // the trail: which way this screen goes (webrtc direct, cloudflare's turn, or the websocket over the link)
   const screenPath = direct ? direct.path ?? "direct" : "websocket";
-  const kind = target.startsWith("vps/") ? "vps" : "vm";
   const openedAt = performance.now();
-  noteScreen(target, screenPath, fallback);
-  trail("desktop.stream.start", { kind, bot: target.startsWith("vps/") ? target.slice(4) : undefined, path: screenPath, ...(fallback ? { fallback } : {}), viewOnly: options.viewOnly === true });
+  noteScreen(screenPath, fallback);
+  trail("desktop.stream.start", { bot: target.slice(4), path: screenPath, ...(fallback ? { fallback } : {}), viewOnly: options.viewOnly === true });
   const client = new RFB(screen, direct?.channel ?? websocket.href, {
     credentials: { password: config?.password ?? "", username: "", target: "" },
   });
@@ -86,7 +83,7 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
   const trailEnd = (reason: string) => {
     if (endTrailed) return;
     endTrailed = true;
-    trail("desktop.stream.end", { kind, path: screenPath, reason, ms: Math.round(performance.now() - openedAt), sawPicture: decoded });
+    trail("desktop.stream.end", { path: screenPath, reason, ms: Math.round(performance.now() - openedAt), sawPicture: decoded });
   };
   cancelled.addEventListener("abort", () => trailEnd("closed"), { once: true });
   function end() {
@@ -110,7 +107,7 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
         clearTimeout(deadline);
         client.viewOnly = options.viewOnly === true;
         client.focusOnClick = !client.viewOnly;
-        trail("desktop.stream.picture", { kind, path: screenPath, ms: Math.round(performance.now() - openedAt) });
+        trail("desktop.stream.picture", { path: screenPath, ms: Math.round(performance.now() - openedAt) });
         events.connected();
       } else frameCheck = setTimeout(showFirstFrame, 32);
     } catch {
@@ -210,9 +207,4 @@ export function pointerOnDesktop(client: RFB, x: number, y: number, mask: number
   const rx = maxX !== null ? Math.min(maxX, Math.max(0, Math.round(x))) : Math.round(x);
   const ry = maxY !== null ? Math.min(maxY, Math.max(0, Math.round(y))) : Math.round(y);
   send(internals._sock, rx, ry, mask);
-}
-
-/** One key press on the desktop by X keysym, as a key down and up. */
-export function keyOnDesktop(client: RFB, keysym: number, code: string): void {
-  client.sendKey(keysym, code);
 }

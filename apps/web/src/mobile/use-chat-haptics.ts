@@ -4,7 +4,6 @@ import { haptic, type HapticAction } from "./haptics";
 
 type Last = { id: string; optimistic: boolean; userId: string | null; replied: boolean } | null;
 
-/** The newest row, the person's newest message, and whether a bot has said something in words since it. */
 function lastOf(state: AppState, chatId: string | null): Last {
   if (!chatId) return null;
   const owner = state.bots.find((bot) => bot.id === chatId);
@@ -39,6 +38,7 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
   sent.current = onSent;
   const last = useRef<Last>(null);
   const shownChat = useRef<string | null>(null);
+  const historyShown = useRef(false);
   const error = useRef<string | null>(null);
   const lastTouch = useRef(-Infinity);
 
@@ -46,10 +46,13 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
     const next = lastOf(state, chatId);
     const prev = last.current;
     last.current = next;
+    const bot = state.bots.find((one) => one.id === chatId);
+    const hadHistory = historyShown.current;
+    historyShown.current = bot !== undefined && bot.transcriptLoaded !== false;
     if (shownChat.current !== chatId) { shownChat.current = chatId; return; }
     if (!next || next.id === prev?.id) return;
     if (next.optimistic) { haptic("send"); sent.current?.(); }
-    else if (next.replied && !(prev?.replied && prev.userId === next.userId)) haptic("reply");
+    else if (hadHistory && next.replied && !(prev?.replied && prev.userId === next.userId)) haptic("reply");
   }, [state, chatId]);
 
   useEffect(() => {
@@ -62,7 +65,6 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
       const action = tapHaptic(event.target);
       if (action) haptic(action);
     };
-    // a long press that brings up a message's actions answers with a tick, as a context menu does
     const shown = new MutationObserver((records) => {
       // the system's context menu gives its own haptic
       if (document.documentElement.dataset.nativeMenu !== undefined) return;

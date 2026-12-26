@@ -1,11 +1,9 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight, Trash2, type GlyphIcon } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TAKO_COLOR_NAMES, type TakoColor } from "@/lib/mascot";
-import { useSystemControl } from "@/lib/system-control";
-import { systemMenu } from "@/lib/system-menu";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import { rowCls, RowText, SwitchRow as ListSwitchRow } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
@@ -38,19 +36,14 @@ export function SwitchRow({ color, ...props }: Omit<Parameters<typeof ListSwitch
   return <ListSwitchRow {...props} tone={SWITCH_TONE[color]} />;
 }
 
-export function PillRow({ label, children, row }: { label: string; children: ReactNode; row: string }) {
+export function PillRow({ label, hint, children, row }: { label: string; hint?: string; children: ReactNode; row: string }) {
   return (
     <div
       data-panel-row={row}
       data-select-row=""
       className={cn(rowCls, "relative gap-1.5")}
-      onClick={(event) => {
-        if (!systemMenu()) return;
-        const pill = event.currentTarget.querySelector<HTMLButtonElement>("[data-select-pill]");
-        if (pill && !pill.contains(event.target as Node)) pill.click();
-      }}
     >
-      <RowText title={label} />
+      <RowText title={label} hint={hint} />
       {children}
     </div>
   );
@@ -58,20 +51,6 @@ export function PillRow({ label, children, row }: { label: string; children: Rea
 
 export function ColRow({ children, ...rest }: { children: ReactNode; "data-panel-row"?: string }) {
   return <div {...rest} className={cn(rowCls, "flex-col items-stretch gap-[9px]")}>{children}</div>;
-}
-
-export function LinkRow({ children, onClick, icon: Icon = ChevronRight, ...rest }: {
-  children: ReactNode;
-  onClick: () => void;
-  icon?: GlyphIcon;
-  "data-panel-link"?: string;
-}) {
-  return (
-    <button type="button" {...rest} onClick={onClick} className="flex min-h-[30px] w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] leading-[18px] tracking-[0.015em] text-ink-secondary outline-none hover:bg-ink/[0.035] hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-      <span className="min-w-0 flex-1">{children}</span>
-      <Icon size={14} className="shrink-0" aria-hidden="true" />
-    </button>
-  );
 }
 
 /** Arrow keys move through a radiogroup's rows and pick the one they land on, as native radios do. */
@@ -103,40 +82,6 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   /** Grok's tab pills instead of a filled track: 26px, the chosen one on a 6% ink wash. */
   compact?: boolean;
 }) {
-  const room = useRef<HTMLDivElement>(null);
-  const allDisabled = options.length > 0 && options.every((option) => option.disabled);
-  const plain = options.every((option) => typeof option.label === "string" && (allDisabled || !option.disabled));
-  const system = useSystemControl(
-    room,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: options.findIndex((option) => option.value === value),
-          disabled: allDisabled,
-          label,
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && !option.disabled && option.value !== value) onChange(option.value);
-    },
-  );
-  if (system) {
-    return (
-      <div
-        ref={room}
-        aria-hidden="true"
-        data-segmented-room=""
-        className={cn(compact ? "inline-flex h-9 max-w-full items-center" : "flex h-9 w-full items-center")}
-        style={{ visibility: "hidden" }}
-      >
-        {options.map((option) => (
-          <span key={option.value} className={cn("whitespace-nowrap px-3 text-[15px] font-medium", !compact && "flex-1 text-center")}>{option.label}</span>
-        ))}
-      </div>
-    );
-  }
   if (compact) {
     return (
       <div role="group" aria-label={label} className="flex min-w-0 gap-0.5">

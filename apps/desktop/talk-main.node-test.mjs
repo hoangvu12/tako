@@ -5,11 +5,11 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDesktopPrefs } from "./desktop-prefs.mjs";
-import { installTalk, isTalkPanel } from "./talk-main.mjs";
+import { installTalk } from "./talk-main.mjs";
+import { isTalkPanel } from "./talk-panel.mjs";
 import { TALK_SHORTCUT_UNAVAILABLE } from "./talk-shortcut.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const main = readFileSync(join(here, "main.mjs"), "utf8").replace(/\r\n/g, "\n");
 const preload = readFileSync(join(here, "preload.cjs"), "utf8");
 const settle = async () => { for (let i = 0; i < 10; i += 1) await new Promise(resolve => setImmediate(resolve)); };
 const json = body => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
@@ -75,25 +75,6 @@ function harness({ packaged = true, appleSpeech = true, platform = "darwin", reg
   h.painted = async () => { h.box().webContents.emit("did-finish-load"); await settle(); return h.box().webContents.scripts.filter(script => script.startsWith("render(")).map(script => JSON.parse(script.slice(7, -1))); };
   return h;
 }
-
-test("every list of the app's windows leaves the talk box out", () => {
-  // the one other use only listens for Windows session end on every window, talk box included (browser-flush.mjs)
-  assert.equal(main.match(/BrowserWindow\.getAllWindows\(\)/g).length, 2);
-  assert.match(main, /installSessionEndFlush\(\{ app, windows: \(\) => BrowserWindow\.getAllWindows\(\),/);
-  assert.match(main, /function appWindows\(\) \{\s*return BrowserWindow\.getAllWindows\(\)\.filter\(\(win\) => !isTalkPanel\(win\) && !isAmbientWindow\(win\) && !isPointWindow\(win\) && !isInUseBar\(win\)\);/);
-  // a Dock click reveals a window chosen from the app's own windows, or opens one (revealForLink, ae44ce520)
-  assert.match(main, /app\.on\("activate", \(\) => revealForLink\(\)\);/);
-  assert.match(main, /windowToReveal\(\{ splash: startupScreen\?\.window \?\? null, main: mainWindow, others: appWindows\(\) \}\)/);
-  assert.match(main, /allWindows: \(\) => appWindows\(\)/);
-});
-
-test("main hands the talk wiring its speech sinks, this computer's own server and window, and closes it first on quit", () => {
-  assert.match(main, /const talk = installTalk\(\{ ipcMain, localOnly, placePage: event => Boolean\(activePageOrigin\(event\)\), BrowserWindow, appleSpeech: nativeActions\.appleSpeech,\s*speech: \{ start: startSpeech, stop: stopSpeech, finish: finishSpeech, busy: speechBusy \},/);
-  assert.match(main, /packaged: app\.isPackaged, devUrl: DEV_URL, nativeImage, iconPath: APP_ICON, openLink: queueChatLink, reveal: revealForLink, log: slog \}\);/);
-  assert.match(main, /talk\.start\(\{ globalShortcut, screen, prefs: desktopPrefs, starting: \(\) => !serverReady, localRequest: localServerRequest, dataDir: desktopDataDir \}\);/);
-  assert.match(main, /app\.on\("before-quit", \(e\) => \{\s*talk\.close\(\);/);
-  assert.doesNotMatch(main, /ipcMain\.handle\("(?:speech|talk-shortcut|call):/);
-});
 
 test("the talk bridge keys stay off unknown pages; any place the person chose listens and reports its call", () => {
   const list = name => preload.match(new RegExp(`const ${name} = (?:new Set\\()?\\[([^\\]]*)\\]`))[1];

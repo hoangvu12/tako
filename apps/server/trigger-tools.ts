@@ -67,7 +67,7 @@ const STARTS: Record<RoutineStarts, string> = {
 const agentEvent = ({ app, name, account, input, filter, says }: RoutineAppEvent, starts: RoutineStarts = "minute") =>
   ({ when: says, event: { app, name, ...(account ? { account } : {}), ...(input ? { input } : {}), ...(filter ? { filter } : {}) }, starts: STARTS[starts] });
 
-export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?: string | null, whole = false) {
+function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?: string | null, whole = false) {
   return {
     id: routine.id,
     kind: "schedule" as const,
@@ -76,6 +76,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?:
     continuity: routine.continuity === true,
     overlap: routine.overlap ?? "skip",
     runOnStartup: routine.runOnStartup === true,
+    watch: routine.watch,
     skippedRuns: routine.skippedRuns ?? 0,
     lastSkippedAt: timestamp(routine.lastSkippedAt),
     failureStreak: routine.failureStreak ?? 0,
@@ -96,7 +97,7 @@ export function agentRoutine(routine: Routine, latestRun?: RoutineRun, concern?:
   };
 }
 
-export function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun, whole = false) {
+function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun, whole = false) {
   return {
     id: webhook.id,
     kind: "webhook" as const,
@@ -112,10 +113,10 @@ export function agentWebhook(webhook: WebhookTrigger, latestRun?: RoutineRun, wh
   };
 }
 
-export const FAILING_STREAK = 3;
+const FAILING_STREAK = 3;
 const UNDER_WAY: ReadonlySet<string> = new Set(["queued", "running", "waiting"]);
 
-export function concernAbout(routine: Routine, latestRun: RoutineRun | undefined, siblings: readonly Routine[]): string | null {
+function concernAbout(routine: Routine, latestRun: RoutineRun | undefined, siblings: readonly Routine[]): string | null {
   const streak = routine.failureStreak ?? 0;
   if (streak >= FAILING_STREAK) {
     const cause = latestRun?.error ? ` (${redactSecretsInText(latestRun.error).slice(0, 160)})` : "";
@@ -143,7 +144,6 @@ export interface TriggerListing {
   error?: string;
 }
 
-/** One bot's triggers of every kind, or one trigger with its recent fires. Runs are listed newest first. */
 export function listTriggers(input: {
   botId: string;
   triggerId?: string;
@@ -155,7 +155,6 @@ export function listTriggers(input: {
 }): TriggerListing {
   const routines = input.routines.filter((routine) => routine.botId === input.botId);
   const linked = new Map(input.webhooks.filter((webhook) => webhook.routineId && routines.some((routine) => routine.id === webhook.routineId)).map((webhook) => [webhook.id, webhook.routineId!]));
-  // a routine's own address runs that routine: its fires are the routine's
   const ownerOf = (run: RoutineRun) => linked.get(run.routineId) ?? run.routineId;
   const latest = new Map<string, RoutineRun>();
   for (const run of input.runs) {
@@ -200,12 +199,11 @@ export type ParsedTriggerRequest =
 
 const WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
 // a day said relative to when the automation was made: true that day, wrong every day after
-const RELATIVE_DAY = new RegExp(`\\s*[,(-]?\\s*\\b(?:(?:due|on|for|by|until)\\s+)?(?:today|tonight|tomorrow(?:\\s+(?:morning|afternoon|evening|night))?|yesterday|this\\s+(?:morning|afternoon|evening|week|weekend|month)|next\\s+(?:week|month|weekend|${WEEKDAY})|in\\s+\\d+\\s+(?:days?|weeks?))\\b\\s*\\)?`, "gi");
+const CLOCK_TIME = "(?:at\\s+(?:noon|midnight|\\d{1,2}(?::\\d{2})?(?:\\s*[ap]\\.?m\\b)?)|\\d{1,2}:\\d{2}(?:\\s*[ap]\\.?m\\b)?|\\d{1,2}\\s*[ap]\\.?m\\b)";
+const TRAILING_RELATIVE_DAY = new RegExp(`\\s*[,(-]?\\s*\\b(?:(?:due|on|for|by|until)\\s+)?(?:today|tonight|tomorrow(?:\\s+(?:morning|afternoon|evening|night))?|yesterday|this\\s+(?:morning|afternoon|evening|week|weekend|month)|next\\s+(?:week|month|weekend|${WEEKDAY})|in\\s+\\d+\\s+(?:days?|weeks?))\\b(?:,?\\s+${CLOCK_TIME})?\\s*\\)?[\\s.!]*$`, "i");
 
-/** An automation's name without a day said relative to now ("Calculus midterm tomorrow" names it "Calculus midterm"),
- * so it stays true after that day; a name that is nothing but such a day stays as it was. */
 export function timelessName(name: string): string {
-  const kept = name.replace(RELATIVE_DAY, " ").replace(/\s{2,}/g, " ").replace(/^[\s,:;-]+|[\s,:;-]+$/g, "");
+  const kept = name.replace(TRAILING_RELATIVE_DAY, " ").replace(/\s{2,}/g, " ").replace(/^[\s,:;-]+|[\s,:;-]+$/g, "");
   return kept.length >= 2 ? kept : name;
 }
 

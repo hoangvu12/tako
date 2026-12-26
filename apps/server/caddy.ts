@@ -1,9 +1,6 @@
-// `serve --domain`: a pinned Caddy, run as a child, gets and renews the Let's Encrypt certificate and forwards with the real
-// Host and forwarded headers; the loopback bind never changes. The operator owns DNS and reachable ports 80 and 443.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
 export const CADDY_VERSION = "2.11.4";
@@ -26,7 +23,6 @@ export function pinnedCaddyPath(dataDir: string, platform: NodeJS.Platform = pro
   return join(dataDir, "caddy", `${CADDY_VERSION}-${caddyTarget(platform, arch)}`, platform === "win32" ? "caddy.exe" : "caddy");
 }
 
-/** TAKO_CADDY_PATH, then the pinned download, then a `caddy` on PATH. */
 export function resolveCaddyBinary(options: { dataDir: string; env?: NodeJS.ProcessEnv; platform?: NodeJS.Platform; arch?: string; exists?: (p: string) => boolean } ): string | null {
   const env = options.env ?? process.env;
   const exists = options.exists ?? existsSync;
@@ -79,23 +75,21 @@ export async function ensureCaddy(options: {
   }
   const digest = createHash("sha512").update(body).digest("hex");
   if (digest !== asset.sha512) throw new Error("the Caddy download failed its SHA-512 check; nothing was installed");
-  const scratch = mkdtempSync(join(tmpdir(), "tako-caddy-"));
+  const scratch = mkdtempSync(`${destination}.`);
   try {
     const archive = join(scratch, asset.name);
     writeFileSync(archive, body, { mode: 0o600 });
     const extracted = spawnSync("tar", ["-xzf", archive, "-C", scratch, "caddy"], { stdio: "ignore" });
     if (extracted.status !== 0) throw new Error("the Caddy archive could not be extracted (is `tar` installed?)");
-    const staging = `${destination}.${randomBytes(6).toString("hex")}.part`;
-    renameSync(join(scratch, "caddy"), staging);
-    chmodSync(staging, 0o755);
-    renameSync(staging, destination);
+    const extractedBinary = join(scratch, "caddy");
+    chmodSync(extractedBinary, 0o755);
+    renameSync(extractedBinary, destination);
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
   return destination;
 }
 
-/** Certificates and state live under the data dir, so they survive restarts and upgrades. */
 export function caddyfileFor(input: { domain: string; appPort: number; webhookPort: number }): string {
   return [
     "# Written by tako serve --domain. Edit the command, not this file.",
@@ -131,7 +125,6 @@ export interface RunningCaddy {
   stop(): Promise<void>;
 }
 
-/** Whether a Caddy exit was the ports refusing to bind (a privilege problem, not a config one). */
 export function portPermissionRefused(output: string): boolean {
   return /permission denied|bind: operation not permitted|EACCES/i.test(output) && /:80|:443|listen/i.test(output);
 }
@@ -148,7 +141,6 @@ export async function startCaddy(options: {
   domain: string;
   appPort: number;
   webhookPort: number;
-  env?: NodeJS.ProcessEnv;
   log?: (line: string) => void;
   settleMs?: number;
 }): Promise<RunningCaddy> {
@@ -158,7 +150,7 @@ export async function startCaddy(options: {
   const configFile = join(home, "Caddyfile");
   writeFileSync(configFile, caddyfileFor(options), { mode: 0o600 });
   const child: ChildProcess = spawn(options.binary, ["run", "--config", configFile, "--adapter", "caddyfile"], {
-    env: { ...(options.env ?? process.env), XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config") },
+    env: { ...process.env, XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";

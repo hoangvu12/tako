@@ -4,13 +4,11 @@
 // OpenAI-compatible gateway). The only trace is the thread's rollout file, so the turn reads what it appended there.
 import { closeSync, fstatSync, openSync, readSync, statSync } from "node:fs";
 
-/** Where the thread's rollout file ended when the turn started. */
 export interface RolloutMark {
   path: string;
   offset: number;
 }
 
-/** A turn reads at most this much of what it appended, from its start. */
 export const ROLLOUT_SCAN_MAX_BYTES = 16 * 1024 * 1024;
 const UNSUPPORTED = /^unsupported call: ([\w.:-]{1,200})/;
 const MARKER = "unsupported call: ";
@@ -57,7 +55,6 @@ export function unsupportedCallsIn(text: string | Buffer): string[] {
   return [...tools];
 }
 
-/** The tools codex refused since `mark`; none when the file cannot be read. */
 export function unsupportedCallsSince(mark: RolloutMark | null, maxBytes = ROLLOUT_SCAN_MAX_BYTES): string[] {
   if (!mark) return [];
   let fd: number | undefined;
@@ -83,7 +80,6 @@ export function unsupportedCallsNotice(tools: readonly string[]): string {
   return `Couldn't use ${named} with this model. Pick another model for this bot to use ${tools.length === 1 ? "it" : "them"}.`;
 }
 
-/** Logs and tells the thread about every call codex refused since `mark`, so a dropped namespace is never silent. */
 export function reportUnsupportedCalls(mark: RolloutMark | null, notice: (message: string) => void): void {
   const tools = unsupportedCallsSince(mark);
   if (!tools.length) return;

@@ -36,6 +36,9 @@ describe("what a step says it did", () => {
     expect(stepLabel("agent_browser_tab_switch", { tab: "t2" })).toBe('Switched to tab "t2"');
     expect(stepLabel("agent_browser_tab_close", {})).toBe("Closed the tab");
     expect(stepLabel("agent_browser_eval", { script: "document.cookie" })).toBe("Ran a script on the page");
+    expect(stepLabel("agent_browser_upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] })).toBe('Uploaded "cv.pdf" to the element "#cv"');
+    expect(stepLabel("agent_browser_hover", { selector: "@e2" }, button)).toBe('Hovered over the "Start free trial" button');
+    expect(stepLabel("agent_browser_dialog", { accept: true })).toBe("Answered OK to the page's question");
     expect(stepLabel("agent_browser_close", {})).toBe("Closed the browser");
   });
 
@@ -43,7 +46,6 @@ describe("what a step says it did", () => {
     expect(stepLabel("agent_browser_fill", { selector: "@e5", text: "fake-hunter2" }, { role: "textbox", name: "Password" })).toBe('Filled the "Password" textbox with ••••');
     expect(stepLabel("agent_browser_type", { selector: "#otp-code", text: "123456" })).toBe('Typed •••• into the element "#otp-code"');
     expect(stepLabel("agent_browser_fill", { selector: "@e7", text: "4111" }, { role: "textbox", name: "Card number" })).not.toContain("4111");
-    // A character pressed into a secret field is typing; a named key is not.
     const code = { role: "textbox", name: "Code", editable: true, valueLength: 2, secret: true, rect: { x: 0, y: 0, w: 1, h: 1 } };
     expect(stepLabel("agent_browser_press", { key: "7" }, undefined, code)).toBe('Pressed •••• in the "Code" textbox');
     expect(stepLabel("agent_browser_press", { key: "Enter" }, undefined, code)).toBe('Pressed "Enter" in the "Code" textbox');
@@ -97,6 +99,10 @@ describe("what the geometry script reads from a page", () => {
     expect(read().unmasked).toBe(1);
   });
 
+  it.each(["PIN", "SSN", "API token", "Client secret"])("counts a %s shown in a plain text field", (name) => {
+    expect(page(`<label>${name} <input type="text" value="0000"></label>`).read().unmasked).toBe(1);
+  });
+
   it("follows the focus into an open shadow root, and stops at a frame no page script can see into", () => {
     const { document, read } = page('<div id="host"></div><iframe id="card" title="Secure card number input frame"></iframe>');
     const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
@@ -130,7 +136,6 @@ describe("the refs a bot holds", () => {
   });
 });
 
-/** `clock`: time moves only when the steps wait, or when a test moves it. */
 async function setup(options: { record?: boolean; stopped?: () => boolean; hidesPage?: boolean; clock?: boolean } = {}) {
   const daemon = await new FakeRelay("bot-steps").start();
   const root = join(mkdtempSync(join(tmpdir(), "tako-steps-")), "evidence");
@@ -173,6 +178,32 @@ describe("around every bot's browser call", () => {
     expect(JSON.stringify(out)).not.toContain("hunter2");
   });
 
+  it("says where on the page a bot presses and points, for the person watching", async () => {
+    const { daemon, steps, run } = await setup();
+    const pointed: unknown[] = [];
+    steps.pointed = ({ botId, threadId }, pointer) => pointed.push({ botId, threadId, ...pointer });
+    daemon.boxes["@e2"] = { x: 434.06, y: 79.88, width: 96.02, height: 21 };
+    await run("click", { selector: "@e2" });
+    await run("hover", { selector: "@e2" });
+    await run("click", { x: 12, y: 340 });
+    await run("click", { selector: "@gone" });
+    await run("snapshot");
+    const at = { botId: "bot-1", threadId: "thread-1" };
+    expect(pointed).toEqual([{ ...at, x: 482, y: 90, phase: "click" }, { ...at, x: 482, y: 90, phase: "move" }, { ...at, x: 12, y: 340, phase: "click" }]);
+  });
+
+  it("points at a target below the visible page only once the press has scrolled it into view", async () => {
+    const { daemon, steps, run } = await setup();
+    const pointed: unknown[] = [];
+    steps.pointed = (_, pointer) => pointed.push(pointer);
+    daemon.boxes["@e9"] = { x: 400, y: 1900, width: 100, height: 40 };
+    await run("click", { selector: "@e9" }, () => {
+      expect(pointed).toEqual([]);
+      daemon.boxes["@e9"] = { x: 400, y: 340, width: 100, height: 40 };
+    });
+    expect(pointed).toEqual([{ x: 450, y: 360, phase: "click" }]);
+  });
+
   it("never reads a browser whose Chrome is not connected, so it never starts one", async () => {
     const { daemon, run } = await setup({ record: true });
     daemon.connected = false;
@@ -201,6 +232,14 @@ describe("around every bot's browser call", () => {
     expect(readFileSync(evidence.imageFile("thread-1", record.generation, record.image!)!)).toEqual(daemon.picture);
     expect(daemon.commands.find((command) => command.action === "screenshot")).toMatchObject({ format: "jpeg", quality: 70 });
     expect(JSON.stringify(record)).not.toContain("hunter2");
+  });
+
+  it("records an upload, a hover and an answered page question like any other action", async () => {
+    const { evidence, run } = await setup({ record: true });
+    await run("upload", { selector: "#cv", files: ["/home/sam/cv.pdf"] });
+    await run("hover", { selector: "#menu" });
+    await run("dialog", { accept: false });
+    expect(evidence.list("thread-1").steps.map((step) => step.kind)).toEqual(["upload", "hover", "dialog"]);
   });
 
   it("takes no screenshot while a secret shows on the page, or once a person takes the browser", async () => {
@@ -252,7 +291,6 @@ describe("around every bot's browser call", () => {
     await run("click", { selector: "#done" });
     daemon.geometry = { ...daemon.geometry, url: "https://app.example.com/signup" };
     await run("click", { selector: "#again" });
-    // Typing that went into a cross-origin frame the focus stopped at, whose title says secret.
     daemon.geometry = { ...daemon.geometry, focus: { role: "iframe", name: "Secure CVC input frame", editable: false, valueLength: 0, secret: true, rect: { x: 0, y: 0, w: 10, h: 10 }, frame: "cross" } };
     await run("type", { selector: "#cvc", text: "123" });
     const kept = evidence.list("thread-1").steps;
@@ -267,6 +305,14 @@ describe("around every bot's browser call", () => {
     expect(kept.at(-1)!.verify).toMatchObject({ landed: null });
     expect(JSON.stringify(kept.map(step => ({ ...step, at: 0 })))).not.toContain("4242");
   });
+
+  it.each([["account_pin", true], ["pin_code", true], ["cardPin", true], ["PIN", true], ["PINCODE", true], ["Shipping address", false], ["Opinion", false], ["Pinterest link", false], ["PINTEREST", false]])(
+    "hides what was typed into a field named %s: %s", async (name, hidden) => {
+      const { evidence, run } = await setup({ record: true });
+      await run("snapshot", {}, undefined, { content: [{ type: "text", text: `- textbox "${name}" [ref=e1]` }] });
+      await run("fill", { selector: "@e1", text: "4821" });
+      expect(evidence.list("thread-1").steps.at(-1)!.action).toBe(`Filled the "${name}" textbox with ${hidden ? "••••" : '"4821"'}`);
+    });
 
   it("records closing the browser without a screenshot, and forgets its page", async () => {
     const { daemon, evidence, run } = await setup({ record: true });
@@ -402,11 +448,9 @@ describe("around every bot's browser call", () => {
       daemon.console.push({ type: "error", text: "Wrong password for ada@example.com" });
       daemon.requests.push({ ...failure, requestId: id, url: "https://app.example.com/api/login" });
     };
-    // Handed back, then a read: nothing of it, and no picture from before the hold stands in for a frame.
     personsTurn("held-1");
     expect(steps.recentFrame(daemon.session)).toBeNull();
     expect((await run("snapshot")).parts).toEqual([]);
-    // Handed back, then an action: only what the action itself caused.
     personsTurn("held-2");
     const out = await run("click", { selector: "#go" }, () => { daemon.console.push({ type: "error", text: "the click's own" }); });
     expect(out.parts.map((part) => part.text).join("\n")).toContain("1 console error: \"the click's own\"");

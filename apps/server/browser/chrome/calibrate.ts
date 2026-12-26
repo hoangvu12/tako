@@ -143,7 +143,6 @@ function readCalibration(file: string, fingerprint: string): CalibratedIdentity 
   }
 }
 
-/** Calibrates once per binary and version, about a second, and keeps the result in `browser/identity/`. */
 export async function loadOrCalibrateIdentity(
   dataDir: string,
   options: CalibrateOptions,

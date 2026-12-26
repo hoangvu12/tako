@@ -12,7 +12,7 @@ import { imeComposing } from "@/lib/send-key";
 import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { useBotEditor } from "../bot-settings/BotEditorContext";
-import { buttonCls, fieldCls, Segmented } from "../bot-panel/rows";
+import { buttonCls, fieldCls } from "../bot-panel/rows";
 import { BackupPill, MainAiPill } from "../bot-panel/OwnModelPills";
 import { SelectPill } from "../ui/SelectPill";
 import { Toggle } from "../ui/Toggle";
@@ -87,11 +87,11 @@ const dayName = (day: number) => new Date(2026, 0, 4 + day).toLocaleDateString(a
 
 const PROBE_KINDS = ["page", "feed", "price"] as const;
 const webKind = (probe: RoutineProbe | null) => PROBE_KINDS.find((kind) => kind === probe?.kind);
-const WAKING = { start: "07:00", end: "23:00" };
+const DAYTIME = { start: "07:00", end: "23:00" };
 
-/** One routine's name, when and what, edited in place: a new one for `bot`, or `routine` as it is saved, with how exact
- * its time is, the hours an hourly one keeps, and an optional page, feed or price it checks before waking the bot.
- * Everything else a routine carries (where it runs, where results go, files) is kept as it is. */
+/** One routine's name, when and what, edited in place: a new one for `bot`, or `routine` as it is saved, with the
+ * hours an hourly one keeps, and an optional page, feed or price it checks before waking the bot. Everything else a
+ * routine carries (where it runs, where results go, files) is kept as it is. */
 export function RoutineForm({ bot, routine, onDone }: {
   bot: Bot;
   routine?: Routine;
@@ -104,8 +104,6 @@ export function RoutineForm({ bot, routine, onDone }: {
   const [prompt, setPrompt] = useState(routine?.prompt ?? "");
   const [savedWhen] = useState<WhenDraft | null>(() => (routine ? whenDraftFor(routine.schedule) : null));
   const [when, setWhen] = useState<WhenDraft>(() => savedWhen ?? newWhenDraft());
-  // a new daily routine runs around its time unless the person pins it
-  const [timing, setTiming] = useState<"exact" | "around">(routine ? (routine.timing === "around" ? "around" : "exact") : "around");
   const [probe, setProbe] = useState<RoutineProbe | null>(routine?.probe ?? null);
   const [watching, setWatching] = useState(Boolean(routine?.probe));
   const [catchUp, setCatchUp] = useState(routine?.catchUpMinutes === undefined ? "" : String(routine.catchUpMinutes));
@@ -131,7 +129,6 @@ export function RoutineForm({ bot, routine, onDone }: {
     const { schedule, error: whenError } = savedWhen ? editedSchedule(savedWhen, when) : scheduleFromDraft(when);
     if (whenError) { setError(t(whenError)); return; }
     const named = name.trim() || autoRoutineName(what);
-    const timed = when.preset !== "hourly" && when.preset !== "keep" ? { timing: timing === "around" ? "around" as const : null } : {};
     const kept = routine?.probe;
     const unchanged = watching && kept && probe && probe.kind === kept.kind && probe.url.trim() === kept.url;
     const watched = unchanged ? {} : watching && probe?.url.trim() ? { probe: { kind: probe.kind, url: probe.url.trim() } } : kept ? { probe: null } : {};
@@ -142,8 +139,8 @@ export function RoutineForm({ bot, routine, onDone }: {
       ...(JSON.stringify(backups) === JSON.stringify(routine?.fallback) ? {} : { fallback: backups ?? null }),
     };
     const body: Partial<RoutineInput> = routine
-      ? { name: named, prompt: what, ...(schedule ? { schedule } : {}), ...timed, ...watched, ...late, ...models, ...(schedule && !routine.enabled && isDone(routine) ? { enabled: true } : {}) }
-      : { name: named, prompt: what, botId: bot.id, enabled: true, schedule, ...timed, ...watched, ...late, ...models };
+      ? { name: named, prompt: what, ...(schedule ? { schedule } : {}), ...watched, ...late, ...models, ...(schedule && !routine.enabled && isDone(routine) ? { enabled: true } : {}) }
+      : { name: named, prompt: what, botId: bot.id, enabled: true, schedule, ...watched, ...late, ...models };
     setSaving(true);
     setError("");
     try {
@@ -189,13 +186,6 @@ export function RoutineForm({ bot, routine, onDone }: {
             <TimeField value={when.time} onChange={(time) => patchWhen({ time: time ?? "" })} />
           )}
         </div>
-        {when.preset !== "hourly" && when.preset !== "keep" && (
-          <div className="mt-1.5">
-            <Segmented label={upperFirst(t("routines.timing.label"))} attr="routine-timing" compact value={timing} onChange={setTiming}
-              options={[{ value: "exact", label: upperFirst(t("routines.timing.exact")) }, { value: "around", label: upperFirst(t("routines.timing.around")) }]} />
-            {timing === "around" && routine?.runOn === "cloud" && <p className="m-0 mt-1 text-[12px] leading-4 text-ink-secondary">{t("routines.timing.aroundHint")}</p>}
-          </div>
-        )}
         {when.preset === "hourly" && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-routine-quiet="">
             {phoneApp() ? (
@@ -204,12 +194,12 @@ export function RoutineForm({ bot, routine, onDone }: {
                 <Toggle
                   checked={when.window !== null}
                   aria-label={upperFirst(t("routines.hours.quietAtNight"))}
-                  onClick={() => patchWhen({ window: when.window === null ? (routine ? WAKING : undefined) : null })}
+                  onClick={() => patchWhen({ window: when.window ? null : DAYTIME })}
                 />
               </div>
             ) : (
               <label className="flex items-center gap-1.5 text-[13px] leading-[18px] text-ink">
-                <input type="checkbox" checked={when.window !== null} onChange={(event) => patchWhen({ window: event.target.checked ? (routine ? WAKING : undefined) : null })} />
+                <input type="checkbox" checked={when.window !== null} onChange={(event) => patchWhen({ window: event.target.checked ? DAYTIME : null })} />
                 {upperFirst(t("routines.hours.quietAtNight"))}
               </label>
             )}
@@ -220,7 +210,6 @@ export function RoutineForm({ bot, routine, onDone }: {
                 <TimeField value={when.window.end} onChange={(end) => patchWhen({ window: { ...when.window!, end: end ?? "" } })} />
               </>
             )}
-            {when.window === undefined && <span className="text-[12px] leading-4 text-ink-secondary">{t("routines.hours.learned")}</span>}
           </div>
         )}
       </div>

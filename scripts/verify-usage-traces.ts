@@ -1,24 +1,13 @@
-// The Usage page and its traces on a disposable fake-engine home: real delegated runs through the scripted engine, one of
-// them left running for the Live view, then their recorded timings stretched and filled with tool spans so the page shows
-// a realistic job, plus two rows from before traces existed.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
+import { fixtureApi, mountPreview, parkUntilSignal, untilFixture, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, { scripted: true });
 let ui: MountedPreview | undefined;
 const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
 const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
-async function until<T>(check: () => T | Promise<T>): Promise<NonNullable<T>> {
-  const deadline = Date.now() + 60_000;
-  for (;;) {
-    const value = await check();
-    if (value) return value as NonNullable<T>;
-    if (Date.now() > deadline) throw new Error(`Fixture timed out; see ${fixture.info.logPath}`);
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-}
+const until = <T>(check: () => T | Promise<T>) => untilFixture(fixture, check, 60_000, 200);
 
 try {
   const bot = async (name: string, section: string) => (await control(["new-bot", "--name", name, "--section", section])).bot;
@@ -29,7 +18,7 @@ try {
   await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
   const gate = join(fixture.info.dataDir, "live-gate");
   const plan = (steps: unknown[], reply: string, extra: Record<string, unknown> = {}) => ({ steps, reply, ...extra });
-  const ask = (ids: string[], message: string) => ({ arguments: { bot_ids: ids, message } });
+  const ask = (ids: string[], message: string) => ({ arguments: { bot_ids: ids, title: message, message } });
   writeFileSync(join(fixture.info.dataDir, "room-plan.json"), JSON.stringify({
     [clive.id]: { byPrompt: [
       { promptIncludes: "Draft the launch email", plan: plan([ask([writer.id], "Draft the launch email")], "Writer is on it", { resumeReply: "Email drafted" }) },
@@ -57,7 +46,6 @@ try {
   await until(() => ledger().length >= before + 5);
   await new Promise((resolve) => setTimeout(resolve, 1_500));
 
-  // Stretch the launch run to a realistic length and give its turns the tools a real job would use.
   const launch = ledger().slice(before);
   const usageFile = join(fixture.info.dataDir, "usage", readdirSync(join(fixture.info.dataDir, "usage")).find((name) => name.endsWith(".jsonl"))!);
   const T = Date.now() - 8 * 60_000;
@@ -80,10 +68,6 @@ try {
       model: s.model, driverKind: s.driverKind, costUsd: s.cost, costSource: "reported", input: s.input, cachedInput: s.cached, output: s.output, usageStatus: "complete" });
     if (!isResume) turns[row.botId] = { threadId: row.threadId, turnId: row.turnId };
   }
-  const old = (day: number, botId: string, name: string, cost: number) => ({ at: new Date(Date.now() - day * 86_400_000).toISOString(), botId, botName: name,
-    threadId: botId, instanceId: "claude", driverKind: "claude", model: "claude-sonnet-5-5", input: 9_000, output: 700, cachedInput: 6_000, costUsd: cost,
-    costSource: "reported", trigger: { kind: "owner" } });
-
   const spans: object[] = [];
   let serial = 0;
   const step = (owner: string, start: number, end: number, output: number, input = 4_000) => {
@@ -140,7 +124,7 @@ try {
     Object.assign(row, { steps: own.filter((span) => span.kind === "step").length, tools: own.filter((span) => span.kind === "tool").length,
       toolErrors: own.filter((span) => span.status === "error").length, ...(owner === coder.id ? { outcome: { status: "ok" } } : {}) });
   }
-  writeFileSync(usageFile, [old(2, researcher.id, "Researcher", 0.03), old(1, writer.id, "Writer", 0.02), ...rows].map((row) => JSON.stringify(row)).join("\n") + "\n");
+  writeFileSync(usageFile, rows.map((row) => JSON.stringify(row)).join("\n") + "\n");
   const spansDir = join(fixture.info.dataDir, "usage", "spans");
   const day = new Date(at(0)).toISOString().slice(0, 10);
   const dayFile = join(spansDir, `${day}.jsonl`);

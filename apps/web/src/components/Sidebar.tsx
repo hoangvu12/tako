@@ -2,13 +2,13 @@ import { StartFreshHost } from "./bot-panel/StartFresh";
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { motion, type MotionStyle } from "motion/react";
 import { createPortal } from "react-dom";
-import { Bot as BotIcon, Crown, Library, Loader2, MoreHorizontal, Phone, Pin, Plus } from "../icons";
-import { api, useStore, formatTime, visibleMessages, openBot, openThread, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
+import { Crown, Loader2, MoreHorizontal, Pin, Plus } from "../icons";
+import { api, useStore, formatTime, visibleMessages, openBot, type Action, type AppState, type Bot, type InstanceInfo, type Message } from "@/state/store";
 import { SidebarWorkingStep, SidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { awayFromMainThread } from "@/state/thread-navigation";
 import { listedMessages, openListedBot } from "./open-listed-bot";
 import { useMainThreadLine } from "./main-thread-line";
-import { liveCallEnabled, llmThreadTitlesEnabled } from "@/lib/feature-flags";
+import { llmThreadTitlesEnabled } from "@/lib/feature-flags";
 
 import { BotAvatar } from "./Avatar";
 import { hoverGaze } from "./mascot-engine";
@@ -18,7 +18,7 @@ import { useBotMarkState } from "./mascot-presence";
 import { markMoves } from "@/tako/director";
 import { SIDEBAR_IDLE_BEATS } from "@/tako/engine";
 import { cn } from "@/lib/cn";
-import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
+import { useHeldMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
 import { botMatches, botPreview, lastLine, waitingLine, withNewerPreview } from "./sidebar-preview";
 import { activeLocale, t } from "@/lib/i18n";
@@ -28,7 +28,6 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { MIN_QUERY, SearchResults } from "./SearchResults";
 import { TeamLibraryPanel } from "./lazy-screens";
-import { warmTeamCatalog } from "@/lib/team-catalog-cache";
 import { openCommandPalette } from "./CommandPalette";
 import { RenameTitle } from "./RenameTitle";
 import { navigateThreadMenu } from "./BotProjects";
@@ -37,7 +36,7 @@ import { setSidebarDensity, useSidebarBotOrder, useSidebarDensity, useSidebarNee
 import { busyOnRow } from "@/lib/bot-row";
 import { showsOwnPicture } from "../../../../packages/shared/bot-avatar";
 import { botShowsUnread } from "@/lib/bot-unread";
-import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
+import { BOTS_SECTION_ID, PINNED_SECTION_ID, activeBotsFirst, botActivityAt, byRecentActivity, mainBotLeads, partitionSidebarBots, pinnedCircleThreadListVisible, sidebarSectionLabel, userSectionId, userSectionName } from "@/lib/sidebar-layout";
 import { stepKey } from "@/lib/sidebar-bot-drop";
 import { botRowDropClass, useSidebarBotDrag, type BotRowDrag } from "./SidebarBotDrag";
 import { useSidebarSections } from "./SidebarSections";
@@ -53,7 +52,7 @@ import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SectionRows } from "./SidebarSectionRows";
 import { Icon } from "./Icon";
-import { MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
+import { MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
 import { SidebarResizeHandle, useSidebarWidth } from "./SidebarResizeHandle";
 import { SidebarMoreUnreads } from "./SidebarMoreUnreads";
 import { onOpenTemplates } from "./SidebarTemplates";
@@ -74,13 +73,11 @@ import { AvatarMark, FadedWhenOffline, RowStatusText, rowSurface, type RowMark }
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
 
-import { useLiveMedia } from "@/lib/live-call-media";
 import { MASCOT_INK } from "@/lib/mascot";
-import { LiveCallPill, liveBadgeFor } from "./LiveCallPill";
-import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
-import { myDefaultBot, useWelcomingBot } from "@/lib/default-bot";
+import { OnCallMark, useBotOnCall } from "./voice/call/places";
+import { myDefaultBot } from "@/lib/default-bot";
 import { PinnedBotRoster, PinnedCircleThreadSection } from "./PinnedCircleThreads";
-import { archiveBotWithNotice, onArchiveNotice } from "./bot-archive";
+import { archiveBotWithNotice } from "./bot-archive";
 import { SidebarEmpty } from "./SidebarEmpty";
 import { ArchivedBotsPanel, botConfirmProps, type BotConfirmKind } from "./ArchivedBotsPanel";
 
@@ -222,7 +219,6 @@ export const ROW_PRESS = "[--row-ease:cubic-bezier(.22,1,.36,1)] [transition:tra
 
 export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const { bot, selected, deleting, mascotMotion, pendingQueued, instances, liveCall, density, dispatch, onMenu, renameRequest, botDrag: drag, botDragging: dragging, main = false, tabStop, ago } = props;
-  const liveMedia = useLiveMedia();
   const [renaming, setRenaming] = useState(false);
   // grok's row name is plain text: the field mounts only for a rename, from the menu or a double-click
   const [nameField, setNameField] = useState(false);
@@ -256,10 +252,10 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const bold = simpleRow && unread && !waiting;
   const shown = useMemo(() => withNewerPreview(visible, bot.previewMessages), [visible, bot.previewMessages]);
   const mainLine = useMainThreadLine(bot, simpleRow && awayFromMainThread(bot) && !lastLine(bot, shown, instances), instances);
-  const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
+  const onLiveCall = useBotOnCall(bot.id, liveCall);
+  const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : onLiveCall ? t("call.onCall") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
   const grokName = [bot.name, main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : "", ago ? localizedRelativeTime(botActivityAt(bot), activeLocale()) : ""].filter(Boolean).join(", ");
-  const onLiveCall = liveBadgeFor(bot.id, liveMedia, liveCall);
   const avatarAnimated = working || waiting || markMoves(markState);
   const body = (
     <>
@@ -304,12 +300,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
         {onLiveCall && iconOnly && (
           <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-            <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge" />
+            <OnCallMark size="icon" bot={bot} />
           </span>
         )}
       </span>
       <div data-row-words className={cn("min-w-0 flex-1", iconOnly && "hidden", simpleRow && "flex flex-col gap-px")}>
-        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "group-has-[:focus-visible]:pr-7 touch:pr-7 max-md:pr-7"))}>
+        <div className={cn("flex items-baseline justify-between gap-2", simpleRow && (slot ? "pr-11" : "group-focus-seen:pr-7 touch:pr-7 max-md:pr-7"))}>
           <span className={cn("flex min-w-0 grow items-center gap-1.5 truncate text-ink", simpleRow ? `text-[14px] ${bold ? "font-semibold" : "font-medium"} leading-5 tracking-[0.01em]` : "text-[15px] font-semibold leading-5")}>
             {!simpleRow && bot.pinned && <Pin size={12} className="shrink-0 text-ink-secondary" />}
             {simpleRow && !nameField ? <span dir="auto" data-tip-clipped={bot.name} className="self-baseline truncate">{bot.name}</span> : <RenameTitle
@@ -326,11 +322,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
                 <title>{t("sidebar.bot.chiefOfStaff")}</title>
               </Crown>
             )}
-            {onLiveCall && !iconOnly && !renaming && (
-              <Phone className="size-3 shrink-0 text-success" role="img" aria-label={t("call.live.badge")} data-testid="live-call-badge">
-                <title>{t("call.live.badge")}</title>
-              </Phone>
-            )}
+            {onLiveCall && !iconOnly && !renaming && <OnCallMark size="row" bot={bot} since={liveCall?.startedAt} />}
             {!simpleRow && title && !renaming && <SidebarBotRole role={title} />}
           </span>
           {ago && !renaming ? (
@@ -394,7 +386,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
           simpleRow && !renaming && !deleting ? grokName : !renaming && iconOnly
             ? deleting
               ? t("sidebar.bot.deletingAria", { name: bot.name })
-              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.live.badge")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
+              : `${bot.name}${bot.title?.trim() ? ` · ${bot.title.trim()}` : ""}${bot.chiefOfStaff ? ` · ${t("sidebar.bot.chiefOfStaff")}` : ""}${onLiveCall ? ` · ${t("call.onCall")}` : ""}${waiting ? ` · ${t("sidebar.preview.waiting")}` : working ? ` · ${t("chat.activity.working")}` : teammateWait ? ` · ${teammateWaitLabel}` : queued ? ` · ${t("task.queued")}` : ""}${unread ? ` · ${t("task.unread")}` : ""}`
             : undefined
         }
         aria-busy={deleting || undefined} aria-keyshortcuts={drag?.steps() ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
@@ -422,7 +414,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
       {!renaming && !deleting && !iconOnly && <>
         <button type="button" data-bot-actions={bot.id} aria-label={t("sidebar.bot.actions", { name: bot.name })} title={t("sidebar.bot.actions", { name: bot.name })} aria-haspopup="menu" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); onMenu({ botId: bot.id, x: rect.left, y: rect.bottom }); }}
           className={cn("absolute right-1 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded text-ink-secondary transition-[opacity,background-color,color] duration-[180ms] ease-out hover:bg-raised hover:text-ink max-md:size-10 max-md:rounded-full", simpleRow && "right-2 top-1 translate-y-0 rounded-lg max-md:right-1 max-md:top-0",
-            simpleRow ? "pointer-events-none opacity-0 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70"
+            simpleRow ? "pointer-events-none opacity-0 group-focus-seen:pointer-events-auto group-focus-seen:opacity-100 aria-expanded:pointer-events-auto aria-expanded:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70"
               : selected ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 max-md:pointer-events-auto max-md:opacity-70 touch:pointer-events-auto touch:opacity-70")}><MoreHorizontal size={15} /></button>
       </>}
       {deleting && iconOnly && (
@@ -470,8 +462,6 @@ export function Sidebar({ open, onClose, beside }: {
   const [deletingTeam, setDeletingTeam] = useState<string | null>(null);
   const [teamDeletePending, setTeamDeletePending] = useState(false);
   const teamDeleteRunning = useRef(false);
-  const [plusOpen, setPlusOpen] = useState(false);
-  const plusMotion = useMenuMotion(plusOpen);
   const [teamLibraryOpen, setTeamLibraryOpen] = useState(false);
   const [teamInstallUrl, setTeamInstallUrl] = useState<string | null>(null);
   const [archivedBotsOpen, setArchivedBotsOpen] = useState(false);
@@ -511,9 +501,6 @@ export function Sidebar({ open, onClose, beside }: {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [open, onClose, confirm]);
 
-  const plusMenuRef = useRef<HTMLDivElement>(null);
-  usePopoverDismiss(plusOpen, plusMenuRef, () => setPlusOpen(false));
-
   useEffect(() => {
     return window.takoDesktop?.onPackageInstall?.((url) => {
       setTeamInstallUrl(url);
@@ -522,11 +509,6 @@ export function Sidebar({ open, onClose, beside }: {
   }, []);
 
   useEffect(() => onOpenTemplates(() => setTeamLibraryOpen(true)), []);
-  useEffect(() => {
-    if (!plusOpen) return;
-    void TeamLibraryPanel.preload().catch(() => {});
-    warmTeamCatalog();
-  }, [plusOpen]);
 
   useEffect(() => {
     if (!teamFeedback) return;
@@ -544,8 +526,6 @@ export function Sidebar({ open, onClose, beside }: {
     const bot = currentArchivableBot(state.bots, id);
     if (bot) await archiveBotWithNotice(bot, { bots: state.bots, selectedId: state.selectedId, dispatch, notify: setTeamFeedback });
   };
-  // Archives from the bot panel report here too, with the same Undo.
-  useEffect(() => onArchiveNotice(setTeamFeedback), []);
 
   const undoBotArchive = async (bot: { id: string; name: string }) => {
     setTeamFeedback(null);
@@ -588,10 +568,9 @@ export function Sidebar({ open, onClose, beside }: {
   const matchingBots = state.bots
     .filter((b) => !b.hidden)
     .filter((b) => !q || botMatches(b, visibleMessages(b), state.instances, q));
-  const parts = partitionSidebarBots(botDrag.preview(matchingBots), { welcoming: useWelcomingBot() });
+  const parts = partitionSidebarBots(botDrag.preview(matchingBots));
   const mainBotId = myDefaultBot(state.bots)?.id ?? parts.unsectionedChief?.id ?? parts.sectionChiefs[0]?.id;
-  // grok keeps its main bot a row like any other, in its own section, marked with a star
-  const placed = simpleDesk
+  const placed = simpleDesk || rail
     ? { ...parts, primary: null, unsectionedChief: null, unsectionedBots: parts.unsectionedChief ? [parts.unsectionedChief, ...parts.unsectionedBots] : parts.unsectionedBots }
     : { ...parts, primary: null };
   // By recent activity, a bot with something new comes first in its list, pinned ones still above the rest. In the
@@ -630,9 +609,8 @@ export function Sidebar({ open, onClose, beside }: {
     ...sectionNames.map(userSectionId),
   ];
   const layout = sections.arrange(naturalSectionIds);
-  // the main bot alone outside every department leads the list with no "Unassigned" header over it
-  const loneMain = simple && unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
-  const sectionIds = loneMain ? [BOTS_SECTION_ID, ...layout.sectionIds.filter((id) => id !== BOTS_SECTION_ID)] : layout.sectionIds;
+  const loneMain = unsectionedBots.length === 1 && unsectionedBots[0]!.id === mainBotId;
+  const sectionIds = loneMain ? mainBotLeads(layout.sectionIds, { belowPinned: rail }) : layout.sectionIds;
   const showPinnedCircleThreads = !simpleDesk && pinnedCircleThreadListVisible(pinnedCircles, density, pinnedBots.length);
   const tiles = simpleDesk && pinnedBots.length > 0;
   const primaryHeadless = primary !== null && simple && sectionIds[0] === BOTS_SECTION_ID;
@@ -666,48 +644,18 @@ export function Sidebar({ open, onClose, beside }: {
     event.preventDefault();
     rows[next]?.focus();
   };
-  const plusItem = cn(MENU_ITEM, "text-ink hover:bg-menu-hover");
   const plusControl = teamSettingsAllowed !== false && (
-    <div ref={plusMenuRef} className="relative">
     <button
       ref={importReturnRef}
       type="button"
       data-morph="sidebar-new"
-      aria-expanded={plusOpen}
-      onClick={() => setPlusOpen((o) => !o)}
-      aria-label={t("sidebar.newOrShare")}
+      onClick={() => dispatch({ type: "newBot" })}
+      aria-label={t("sidebar.newBotSimple")}
       className={phone ? PHONE_TOP_BUTTON : SIMPLE_TOP_BUTTON}
-      title={t("sidebar.newOrShare")}
+      title={t("sidebar.newBotSimple")}
     >
       {phone ? <Plus size={20} strokeWidth={2} /> : <Icon name="plus" size={16} />}
     </button>
-    {plusMotion.shown && (
-      <>
-        <div role="menu" aria-label={t("sidebar.newOrShare")} onKeyDown={navigateThreadMenu} className={cn(
-          "absolute z-40 w-max min-w-[200px] overflow-hidden", MENU_SHEET,
-          rail ? "left-full top-0 ml-3" : "right-0 top-full mt-1.5",
-          plusMotion.className,
-        )} {...plusMotion.exitProps}>
-          <button
-            onClick={() => { setPlusOpen(false); dispatch({ type: "newBot" }); }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <BotIcon size={16} className="text-ink-secondary" />
-            <span className="flex-1">{t("sidebar.newBotSimple")}</span>
-          </button>
-          <button
-            onClick={() => { setPlusOpen(false); setTeamLibraryOpen(true); }}
-            role="menuitem"
-            className={plusItem}
-          >
-            <Library size={16} className="text-ink-secondary" />
-            {t("sidebar.teamLibrary")}
-          </button>
-        </div>
-      </>
-    )}
-    </div>
   );
 
   return (
@@ -808,13 +756,7 @@ export function Sidebar({ open, onClose, beside }: {
           {simpleDesk && <SidebarMoreUnreads edge="top" />}
           {!q && !rail && state.sharedList && <p data-sidebar-shared-list={state.sharedList} role="status" className="m-0 px-3 py-1 text-[12px] leading-4 text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
           {primary && !primaryHeadless && <BotListItem {...botRow(primary)} />}
-          {unsectionedChief && (phone ? (
-            <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />
-          ) : (
-            <div className="mb-1.5">
-              <BotListItem {...botRow(unsectionedChief)} />
-            </div>
-          ))}
+          {unsectionedChief && <PhoneHero bot={unsectionedChief} selected={botRow(unsectionedChief).selected} onOpen={() => openListedBot(dispatch, unsectionedChief, botRow(unsectionedChief).selected)} onMenu={setMenu} />}
           {sectionIds.map((id, index) => {
             const sectionName = userSectionName(id);
             const listedChiefs = sectionName
@@ -912,12 +854,6 @@ export function Sidebar({ open, onClose, beside }: {
       </p>
 
       <GlassBar edge="bottom">
-      {liveCallEnabled() && <LiveCallPill
-        currentBotId={state.activeView === "chat" ? state.selectedId : null}
-        onOpen={(botId, threadId) => openThread(dispatch, { botId, threadId }, state)}
-        iconOnly={density === "icons"}
-      />}
-
       {phone && !rail ? <SidebarPhoneBar query={query} onQuery={setQuery} /> : <SidebarFooter rail={rail} archived={archivedEntry} />}
       </GlassBar>
       </GlassScrollFrame>

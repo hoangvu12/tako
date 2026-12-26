@@ -396,16 +396,3 @@ export function pruneRetiredFacts(olderThanMs: number, now = Date.now()): number
   const result = db().prepare("DELETE FROM memory_facts WHERE status = 'suppressed' AND retired_at IS NOT NULL AND retired_at < ?").run(now - olderThanMs);
   return Number(result.changes);
 }
-
-export function factStats(owners: readonly string[]): Record<FactStatus, number> & { embedded: number } {
-  const out = { active: 0, superseded: 0, merged: 0, expired: 0, suppressed: 0, embedded: 0 };
-  if (!owners.length) return out;
-  const rows = db()
-    .prepare(`SELECT status, COUNT(*) AS n, SUM(embedding IS NOT NULL) AS e FROM memory_facts WHERE owner IN (${owners.map(() => "?").join(", ")}) GROUP BY status`)
-    .all(...owners) as Array<{ status: FactStatus; n: number; e: number }>;
-  for (const row of rows) {
-    out[row.status] = row.n;
-    out.embedded += row.e ?? 0;
-  }
-  return out;
-}

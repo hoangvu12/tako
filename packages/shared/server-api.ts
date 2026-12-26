@@ -10,8 +10,6 @@ export const SERVER_FEATURES = {
   allowance: 1,
   /** GET /api/connectors/directory: the vendors' own MCP servers in Connect apps. */
   connectorDirectory: 1,
-  /** GET /api/computer/egress: route a linked VPS's traffic through this computer. */
-  computerEgress: 1,
   /** GET /api/updates/digest: "Updated to 1.4.2" once after a self-update. */
   updateDigest: 1,
 } as const;

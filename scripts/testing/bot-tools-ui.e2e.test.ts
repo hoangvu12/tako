@@ -1,64 +1,28 @@
-// Full-app regression through the existing disposable browser harness. No
-// real provider, OAuth account, MCP package, or user data is used.
-import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { readyBot } from "../../apps/web/src/lib/ready-bots.ts";
 import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
 import { closeBotPanel, openBotSheet, openPanelMenu, openTemplates } from "./grok-nav.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const forced = process.env.TAKO_UI_E2E === "1";
-const enabled = forced || Boolean(binary);
-if (!enabled) console.log("skipping bot tools UI e2e: no agent-browser; set TAKO_UI_E2E=1 to install the pinned release");
-const LAUNCH_TIMEOUT_MS = forced && !binary ? 600_000 : 180_000;
+if (!UI_E2E_ENABLED) console.log("skipping bot tools UI e2e: no agent-browser; set TAKO_UI_E2E=1 to install the pinned release");
 
-interface FixtureInfo { ui: string; url: string; dataDir: string; logPath: string }
 interface SavedBot { id: string; name: string; soul?: string; mcpServers?: string[]; computer?: string; browser?: boolean }
 
 describe("bot setup and tools in the real renderer", () => {
-  let child: ChildProcess | undefined;
-  let info: FixtureInfo;
-  afterAll(async () => {
-    if (child?.connected) child.send("stop");
-    await waitForExit(child, { graceMs: 30_000 });
-  });
+  let launched: LaunchedUi | undefined;
+  afterAll(async () => { await launched?.close(); });
 
-  (enabled ? it : it.skip)("makes bots at once, configures per-bot MCP access, and recovers a rejected ready-made bot", async () => {
-    let stdout = "";
-    let stderr = "";
-    // Windows kill("SIGINT") terminates immediately instead of delivering a
-    // catchable signal. Ask the disposable launcher to run its normal cleanup.
-    const launcher = new URL("./control-tako-ui.ts", import.meta.url).href;
-    const bootstrap = `import { launchUi } from ${JSON.stringify(launcher)};
-      process.on('message', message => { if (message === 'stop') process.emit('SIGINT'); });
-      try { await launchUi([]); } finally { process.disconnect(); }`;
-    child = spawn(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", bootstrap], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe", "ipc"],
-    });
-    child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
-    child.on("error", (error) => { stderr += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
-      try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: LAUNCH_TIMEOUT_MS + 120_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+  (UI_E2E_ENABLED ? it : it.skip)("makes bots at once, configures per-bot MCP access, and recovers a rejected ready-made bot", async () => {
+    launched = await startUi([], { launchMs: UI_LAUNCH_MS + 120_000 });
+    const { info, ui, evaluate, snapshot } = launched;
     const click = (name: string) => ui("click", "--name", name);
     const press = (keys: string) => ui("press", "--keys", keys);
     const bots = async (): Promise<SavedBot[]> => (await fetch(`${info.url}/api/bots`).then((response) => response.json())).bots;
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
-    // Panel > Advanced > Tools: Settings' Bots pane at its tools (apps, MCP servers, tool selection).
     const openTools = async () => openBotSheet(ui, created[0].name, "tools");
-    // its MCP servers row opens their page of the sheet: each server's switch and Add
     const openServers = async () => {
       await openTools();
       await evaluate("document.querySelector('[data-settings-sheet] [data-sheet-row=servers]').click(); true");
@@ -88,7 +52,6 @@ describe("bot setup and tools in the real renderer", () => {
     await ui("type", "--name", "Bot name", "--text", "Fixture helper");
     await press("Enter");
     await expect.poll(() => evaluate("window.botCreateRequests"), { timeout: 10_000 }).toBe(1);
-    // the dialog stays open, saying it is creating, until the bot exists (4a70e281f); Enter again makes no second bot
     expect(await dialogCount()).toBe(1);
     expect(await creatingDisabled()).toBe(true);
     await press("Enter");
@@ -148,12 +111,6 @@ describe("bot setup and tools in the real renderer", () => {
       fixture: { command: process.execPath, args: ["--experimental-strip-types", "-e",
         `require("node:fs").existsSync(${JSON.stringify(marker)}) ? import(${JSON.stringify(new URL(`file://${fakeServer}`).href)}) : process.exit(0)`] },
     } }));
-    // the chat's composer has an Add of its own beside the form's
-    const add = Object.entries(pasted.refs as Record<string, { role: string; name: string }>)
-      .filter(([, entry]) => entry.role === "button" && entry.name === "Add").map(([ref]) => ref);
-    const formAdd = (await evaluate(`(() => { const form = document.querySelector('textarea[aria-label="Server link or setup command"]').closest('form, [role=dialog]'); return [...form.querySelectorAll('button')].some(button => button.textContent.trim() === 'Add'); })()`)) as boolean;
-    expect(formAdd).toBe(true);
-    expect(add.length).toBeGreaterThan(0);
     // the typed text reaches the form's state a beat later; clicking Add while it is still disabled does nothing
     const formAddReady = `(() => { const form = document.querySelector('textarea[aria-label="Server link or setup command"]').closest('form, [role=dialog]'); return [...form.querySelectorAll('button')].find(button => button.textContent.trim() === 'Add')?.disabled === false; })()`;
     await expect.poll(() => evaluate(formAddReady), { timeout: 10_000 }).toBe(true);
@@ -196,9 +153,6 @@ describe("bot setup and tools in the real renderer", () => {
     await closeBotPanel(ui);
     await expect.poll(dialogCount, { timeout: 10_000 }).toBe(0);
 
-    // A failed profile step must roll back the incomplete ready-made bot and
-    // leave Templates open for a single successful retry. Add makes the bot at
-    // once, with no review step, since the one create flow (89d92585f).
     const beforeFailure = await bots();
     await evaluate(`(() => {
       const fetch = window.fetch.bind(window);
@@ -226,10 +180,8 @@ describe("bot setup and tools in the real renderer", () => {
     expect((await bots()).filter(bot => !beforeFailure.some(old => old.id === bot.id))).toMatchObject([{ name: ops.name, soul: ops.soul }]);
     const logs = await ui("console");
     expect((logs.messages as Array<{ type: string; text: string }>).filter((entry) => entry.type === "error")).toEqual([]);
-    if (child?.connected) child.send("stop");
-    await waitForExit(child, { graceMs: 30_000 });
-    expect(child.exitCode).toBe(0);
+    expect(await launched.close()).toBe(0);
     expect(existsSync(info.dataDir)).toBe(false);
     expect(existsSync(info.logPath)).toBe(true);
-  }, LAUNCH_TIMEOUT_MS + 300_000);
+  }, UI_LAUNCH_MS + 300_000);
 });

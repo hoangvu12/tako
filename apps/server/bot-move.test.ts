@@ -11,7 +11,6 @@ import { plantAgentTools, plantHermes, plantOpenClawList, SENTINEL } from "./tes
 
 let home: string;
 
-/** The real package path over a throwaway home, with a bot of the person's own already there. */
 async function installation() {
   home = mkdtempSync(join(tmpdir(), "tako-move-install-"));
   vi.resetModules();
@@ -41,7 +40,6 @@ async function installation() {
     images: { save: () => "" },
     defaultSelection: () => ({ instanceId: "claude", model: "default-model" }),
   };
-  /** Every bot found, moved unless a bot here already carries its package id: the check the app makes before moving. */
   const moveAll = (fixtureHome: string) => {
     const look = lookForBots({ ...thisMachine(), home: fixtureHome, platform: "darwin", env: {} });
     const added: string[] = [];
@@ -51,7 +49,7 @@ async function installation() {
         const plan = grokMovePlan(bot, { timeZone: "UTC", from: moveFrom(app) });
         facts.push(...plan.facts);
         if (store.bots.some((here) => here.installedPackage?.id === plan.packageId)) continue;
-        const result = importer.importPackageDocument(plan.document, { trust: "file", mode: "add" }, deps);
+        const result = importer.importPackageDocument(plan.document, { mode: "add" }, deps);
         if (result.alreadyAdded) throw new Error("unexpected");
         added.push(...result.bots.map((one) => one.id));
       }
@@ -89,14 +87,12 @@ describe("bots from other apps, through the real package path", () => {
       expect(app.workspace.readMemoryFile(molty.id).text).toContain("Sam's sister is called Ana.");
       expect(app.workspace.readMemoryTopic(molty.id, "about-you.md"), "facts about the person go to About me").toBeNull();
       expect(first.facts).toContain("Timezone: Europe/Lisbon");
-      // instructions in the working shape, with the source's words whole and where its notes went
       expect(molty.soul).toContain("## Your instructions from OpenClaw\n# SOUL.md - Who You Are");
       expect(molty.soul).toContain("memory/openclaw-tools.md");
       expect(molty.avatarCrop, "its picture came along").toBe("circle");
       const reviewer = moved[4]!;
       expect(reviewer).toMatchObject({ color: "blue", description: "Expert code review specialist. Use right after writing or changing code." });
       expect(reviewer.soul).toContain("You are a senior code reviewer.");
-      // daily logs never land as they are: they wait for the bot's engine to condense them
       expect(app.workspace.readMemoryTopic(molty.id, "openclaw-daily-notes.md")).toBeNull();
       expect(app.skills.everySkill(molty).filter((skill) => ["groceries", "weather"].includes(skill.name)).map((skill) => [skill.name, skill.enabled]))
         .toEqual([["groceries", false], ["weather", false]]);

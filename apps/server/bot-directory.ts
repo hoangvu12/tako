@@ -22,8 +22,6 @@ export interface MatchedDirectoryBot extends DirectoryBot {
   matched: string[];
 }
 
-type Fetcher = typeof fetch;
-
 function text(value: unknown, max: number): string | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const normalized = value.trim();
@@ -66,11 +64,7 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
   const oversized = () => new Error("The bot directory response is too large");
   const announced = Number(response.headers.get("content-length") ?? 0);
   if (announced > maxBytes) throw oversized();
-  if (!response.body) {
-    const raw = await response.text();
-    if (Buffer.byteLength(raw) > maxBytes) throw oversized();
-    return raw;
-  }
+  if (!response.body) return "";
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -87,7 +81,7 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export async function fetchBotDirectory(fetcher: Fetcher = fetch): Promise<DirectoryBot[]> {
+export async function fetchBotDirectory(fetcher: typeof fetch = fetch): Promise<DirectoryBot[]> {
   const response = await fetcher(BOT_DIRECTORY_API_URL, {
     headers: { accept: "application/json" },
     redirect: "error",

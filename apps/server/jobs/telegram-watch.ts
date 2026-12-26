@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { request as httpRequest } from "node:http";
+import { request as httpRequest, type ClientRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { join } from "node:path";
 import { connect as tlsConnect } from "node:tls";
@@ -34,20 +34,16 @@ export function messagesOf(updates: readonly Update[]): TelegramMessage[] {
   return out;
 }
 
-/** Only the chats and words the person cares about; an empty list keeps everything. Matched without case. */
 export function wanted(message: TelegramMessage, chats: readonly string[], keywords: readonly string[]): boolean {
   const lower = (value: string) => value.toLowerCase();
   if (chats.length && !chats.some((chat) => lower(message.chat).includes(lower(chat)) || String(message.chatId) === chat)) return false;
   return !keywords.length || keywords.some((word) => lower(message.text).includes(lower(word)));
 }
 
-/** One note to hand the bot, and the getUpdates offset that is safe to save once it is delivered. */
 export interface WatchNote { text: string; offset: number }
 
 const header = (count: number) => `New Telegram messages (${count}), each with all this watch knows of it: chat, sender, time, message id and text:\n`;
 
-/** Every wanted message of one poll as notes of at most `limit` characters, none left out: a message too long for one
- *  note goes out in parts. A note's offset never passes an update whose text is not in it or in an earlier note. */
 export function notesFor(updates: readonly Update[], chats: readonly string[], keywords: readonly string[], limit = 3_800): WatchNote[] {
   const pieces: Array<{ line: string; done: number | null }> = [];
   for (const update of updates) {
@@ -89,7 +85,12 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
   const target = new URL(url);
   const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Telegram did not answer in time")), timeoutMs);
+    const sent: ClientRequest[] = [];
+    const timer = setTimeout(() => {
+      reject(new Error("Telegram did not answer in time"));
+      for (const request of sent) request.destroy();
+    }, timeoutMs);
+    const send = (request: ClientRequest) => { sent.push(request); request.on("error", failed).end(); };
     const done = (value: { status: number; body: string }) => { clearTimeout(timer); resolve(value); };
     const failed = (error: Error) => { clearTimeout(timer); reject(error); };
     const settle = (res: import("node:http").IncomingMessage) => {
@@ -100,22 +101,20 @@ function get(url: string, timeoutMs: number): Promise<{ status: number; body: st
       res.on("error", failed);
     };
     if (target.protocol === "http:") {
-      httpRequest(target, { method: "GET" }, settle).on("error", failed).end();
+      send(httpRequest(target, { method: "GET" }, settle));
       return;
     }
     if (!proxy) {
-      httpsRequest(target, { method: "GET" }, settle).on("error", failed).end();
+      send(httpsRequest(target, { method: "GET" }, settle));
       return;
     }
     const via = new URL(proxy);
-    httpRequest({ host: via.hostname, port: Number(via.port || 80), method: "CONNECT", path: `${target.hostname}:443` })
+    send(httpRequest({ host: via.hostname, port: Number(via.port || 80), method: "CONNECT", path: `${target.hostname}:443` })
       .on("connect", (res, socket) => {
         if (res.statusCode !== 200) { socket.destroy(); failed(new Error(`the proxy refused Telegram (${res.statusCode})`)); return; }
         const secure = tlsConnect({ socket, servername: target.hostname });
-        httpsRequest(target, { method: "GET", createConnection: () => secure }, settle).on("error", failed).end();
-      })
-      .on("error", failed)
-      .end();
+        send(httpsRequest(target, { method: "GET", createConnection: () => secure }, settle));
+      }));
   });
 }
 
@@ -131,7 +130,13 @@ async function call<T>(token: string, method: string, query: Record<string, stri
   try { return JSON.parse(answer.body); } catch { return { ok: false, error_code: answer.status, description: `Telegram answered ${answer.status}` }; }
 }
 
-const list = (value: string | undefined) => (value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+function listFromJsonOrCommas(value = ""): string[] {
+  try {
+    const names: unknown = JSON.parse(value);
+    if (Array.isArray(names)) return names.map(String);
+  } catch {}
+  return value.split(",").map((part) => part.trim()).filter(Boolean);
+}
 
 /** A token Telegram refuses never starts working by itself: say so once and end, so the job is not restarted. */
 async function refused(): Promise<void> {
@@ -144,7 +149,7 @@ interface State { offset?: number; toldPrivacy?: boolean; toldConflict?: boolean
 async function main(): Promise<void> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set: start the job with the token's Vault label in secret.");
-  const chats = list(process.env.TELEGRAM_WATCH_CHATS), keywords = list(process.env.TELEGRAM_WATCH_KEYWORDS);
+  const chats = listFromJsonOrCommas(process.env.TELEGRAM_WATCH_CHATS), keywords = listFromJsonOrCommas(process.env.TELEGRAM_WATCH_KEYWORDS);
   const dir = process.env.TAKO_JOB_DIR ?? ".";
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "telegram-watch.json");
@@ -190,7 +195,6 @@ async function main(): Promise<void> {
     let taken = true;
     for (const note of notesFor(updates, chats, keywords)) {
       const sent = await sendJobNote(note.text, false);
-      // Not taken (Tako restarting, too many at once): what was not delivered is read again on the next poll.
       if (!sent.ok) { taken = false; console.error(`tako-notify: ${sent.body}`); break; }
       if (note.offset > (state.offset ?? 0)) { state.offset = note.offset; save(); }
     }

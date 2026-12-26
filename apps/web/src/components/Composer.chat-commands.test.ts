@@ -19,7 +19,6 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/use-slash-skills", () => ({ useSlashSkills: () => [] }));
-vi.mock("./CallView", () => ({ CallButton: () => null }));
 
 import { Composer } from "./Composer";
 
@@ -79,7 +78,7 @@ describe("chat commands in the composer", () => {
     await asked();
     expect(document.activeElement).toBe(dialogButton("Cancel"));
     expect(spies.api).not.toHaveBeenCalled();
-    expect(actions().some((action) => action.type === "send" || action.type === "newTask")).toBe(false);
+    expect(actions().some((action) => action.type === "send")).toBe(false);
     expect(input().value).toBe("");
     dialogButton("Reset").click();
     await vi.waitFor(() => expect(spies.api).toHaveBeenCalledWith(...resetCall));
@@ -119,7 +118,6 @@ describe("chat commands in the composer", () => {
   it("sends /new with words after it as an ordinary message", () => {
     fill("/new ideas for the launch");
     enter();
-    expect(actions().some((action) => action.type === "newTask")).toBe(false);
     expect(actions().find((action) => action.type === "send")).toMatchObject({ text: "/new ideas for the launch" });
   });
 

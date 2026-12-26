@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { CardResponse } from "@/lib/card-answer";
 import { useAnswerWords } from "@/state/inbox";
-import { askPrimary, ASK_ICON_SHAPE, type Asker } from "../AskCard";
+import { askPrimary, ASK_ICON_SHAPE } from "../AskCard";
 import { recommendedOf } from "./inbox-answer";
 import { closeResponse } from "./inbox-view";
 
@@ -25,10 +25,9 @@ export function questionResponse(row: InboxRow, question: AskQuestion, picked: r
 
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 
-export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
+export function InboxQuestionAnswer({ row, question, onAnswer }: {
   row: InboxRow;
   question: AskQuestion;
-  asker?: Asker;
   onAnswer(response: CardResponse, note: string): void;
 }) {
   const [picked, setPicked] = useState<string[]>([]);
@@ -109,7 +108,7 @@ export function InboxQuestionAnswer({ row, question, asker, onAnswer }: {
             className="block max-h-32 min-h-9 flex-1 resize-none bg-transparent py-2 text-[13px] leading-5 text-ink outline-none placeholder:text-ink-tertiary [field-sizing:content]" />
         ) : <span className="flex-1" />}
         <button type="submit" data-inbox-send disabled={!response} aria-label={t("chat.send")} title={t("chat.send")}
-          {...askPrimary(asker?.color, ASK_ICON_SHAPE)}>
+          className={askPrimary(ASK_ICON_SHAPE)}>
           <ArrowUp size={16} strokeWidth={2.4} aria-hidden="true" />
         </button>
       </form>

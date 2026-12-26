@@ -9,8 +9,8 @@
 // Security invariant: tokens are only compared here, never returned, logged or kept.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
+import { userHome } from "../env-path.ts";
 import { killCliTree } from "../procs.ts";
 import { enterRenewal, type RenewalClock, type RenewalHold, type RenewalSource } from "./login-renewal.ts";
 
@@ -30,7 +30,7 @@ const ENV_LOGINS = ["CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_A
 
 export function claudeCredentialsFile(env: NodeJS.ProcessEnv): string | null {
   if (ENV_LOGINS.some((name) => env[name]?.trim())) return null;
-  const home = env.HOME || env.USERPROFILE || homedir();
+  const home = userHome(env);
   const configured = env.CLAUDE_CONFIG_DIR?.trim() || join(home, ".claude");
   const dir = configured.startsWith("~/") ? join(home, configured.slice(2)) : configured;
   return isAbsolute(dir) ? join(dir, ".credentials.json") : null;
@@ -55,7 +55,6 @@ export function readClaudeStoredLogin(file: string | null): ClaudeStoredLogin {
   return { state: "oauth", expiresAt, renewable: refresh.length > 0, accessHash: createHash("sha256").update(access).digest("hex") };
 }
 
-/** The CLI will renew this login the next time it starts. */
 export function claudeRenewalDue(login: ClaudeStoredLogin, now = Date.now()): boolean {
   return login.state === "oauth" && login.renewable && login.expiresAt !== null && login.expiresAt - now <= CLAUDE_RENEWAL_MARGIN_MS;
 }
@@ -89,10 +88,9 @@ export async function killClaudeTree(
   child: Parameters<typeof killCliTree>[0],
   env: NodeJS.ProcessEnv,
   timeoutMs?: number,
-  kill: typeof killCliTree = killCliTree,
 ): Promise<boolean> {
   await settleClaudeRenewal(claudeCredentialsFile(env), { gone: () => child.exitCode !== null || child.signalCode !== null });
-  return kill(child, timeoutMs);
+  return killCliTree(child, timeoutMs);
 }
 
 /** The renewal of the login `env` signs Claude in with, null when it has none in a file (a Mac keeps it in the Keychain,
@@ -116,24 +114,35 @@ export function enterClaudeRenewal(env: NodeJS.ProcessEnv, clock?: RenewalClock)
 const AUTH_FAILURE_DEDUPE_MS = 5_000;
 const authFailures = new Map<string, { at: number; count: number; signOut: boolean }>();
 
+function refusableLogin(env: NodeJS.ProcessEnv): { login: ClaudeStoredLogin; key: string | null } {
+  const file = claudeCredentialsFile(env), login = readClaudeStoredLogin(file);
+  return { login, key: login.state === "oauth" ? login.accessHash : file };
+}
+
 /** Whether a turn the CLI refused as signed out is a sign-out. A login whose file still holds its tokens is not one the
  * first time: a refresh in another process, a provider's bad minute or a token the CLI has not renewed yet all answer
  * 401 for one turn, and the next turn works. The same stored token refused again is a revoked login. A file that is
  * blank or gone is a sign-out at once, and a login with no file here (Keychain, environment) says nothing more than
  * the CLI did. Asking twice about one refusal (a few seconds apart) counts it once. */
 export function claudeRefusalIsSignOut(env: NodeJS.ProcessEnv, now = Date.now()): boolean {
-  const login = readClaudeStoredLogin(claudeCredentialsFile(env));
-  if (login.state !== "oauth" || !login.renewable) return true;
-  const known = authFailures.get(login.accessHash);
+  const { login, key } = refusableLogin(env);
+  if (!key) return true;
+  const known = authFailures.get(key);
   if (known && now - known.at < AUTH_FAILURE_DEDUPE_MS) return known.signOut;
   const count = (known?.count ?? 0) + 1;
-  const verdict = { at: now, count, signOut: count >= 2 };
-  authFailures.set(login.accessHash, verdict);
+  const verdict = { at: now, count, signOut: login.state !== "oauth" || !login.renewable || count >= 2 };
+  authFailures.set(key, verdict);
   if (authFailures.size > 32) authFailures.delete(authFailures.keys().next().value!);
   return verdict.signOut;
 }
 
+/** Whether the login in use now, also one a Mac keeps in its Keychain, is one Anthropic keeps refusing, which only a new sign-in replaces. */
+export function claudeStoredLoginRefused(env: NodeJS.ProcessEnv): boolean {
+  const { key } = refusableLogin(env);
+  return key !== null && authFailures.get(key)?.signOut === true;
+}
+
 export function claudeLoginRenewed(env: NodeJS.ProcessEnv): void {
-  const login = readClaudeStoredLogin(claudeCredentialsFile(env));
-  if (login.state === "oauth") authFailures.delete(login.accessHash);
+  const { key } = refusableLogin(env);
+  if (key) authFailures.delete(key);
 }

@@ -1,5 +1,4 @@
-// `tako update` and `tako version [--check]`: is there a newer server, what changed for it, and the one right way
-// to update this install. The version comes from the signed release manifest (latest.json); the npm package is
+// The version comes from the signed release manifest (latest.json); the npm package is
 // installed only after its sha256 matches the release's SHA256SUMS, whose own sha256 the signature vouches for.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -14,17 +13,14 @@ import { parseReleaseKeys } from "./release-signing.ts";
 import { dataDirFor } from "../desktop/app-names.mjs";
 import { automaticOff, updateSelfUpdate } from "./self-update-state.ts";
 import { LAUNCHD_LABEL, SYSTEMD_UNIT_NAME } from "./service-unit.ts";
-import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, OFFICIAL_SERVER_IMAGE, RELEASES_PAGE, tracksOfficialLatest, verifiedDesktopRelease } from "./update-check.ts";
+import { DESKTOP_RELEASE_KEYS, installKind, newerVersion, RELEASES_PAGE, verifiedDesktopRelease, type InstallKind } from "./update-check.ts";
 
 export const RELEASE_FEED = `${RELEASES_PAGE}/download`;
 export const CHANGELOG_PAGE = "https://github.com/hoangvu12/tako/releases";
 export const SERVER_DOCS = "https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md";
-const ISSUES = "https://github.com/hoangvu12/tako";
 /** exit code of `update --check` (and of an `update` that did not install) when a newer release is out */
 export const EXIT_UPDATE_AVAILABLE = 10;
 const PACKAGE_CAP = 512 * 1024 * 1024;
-
-export type UpdateInstall = "desktop" | "docker" | "podman" | "npm" | "git" | "unknown";
 
 export interface UpdateArgs {
   command: "update" | "version";
@@ -111,50 +107,12 @@ export function npmInstallOf(serverRoot: string, platform: NodeJS.Platform): { p
   return { prefix: parts.slice(0, at - 1).join(sep) || sep, packageDir: join(modules, "tako"), modules };
 }
 
-export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): UpdateInstall {
+export function detectInstall(probes: Pick<UpdateProbes, "env" | "serverRoot" | "exists">): InstallKind {
   return installKind({
     desktopManaged: probes.env.TAKO_DESKTOP_PARENT === "1",
     serverRoot: probes.serverRoot,
     exists: probes.exists,
   });
-}
-
-export interface ChangeItem { text: string; area: string; issue?: number; pr?: number; url?: string }
-export interface ChangeRelease { version: string; date?: string; title?: string; items: ChangeItem[] }
-
-const AREAS = new Set(["desktop", "phone", "server", "cli", "all"]);
-const SERVER_AREAS = new Set(["server", "cli", "all"]);
-// the changelog is not signed: keep its text to one plain line a terminal cannot be steered by
-// oxlint-disable-next-line no-control-regex
-const plain = (value: string, max = 300) => value.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const positive = (value: unknown) => typeof value === "number" && Number.isInteger(value) && value > 0 && value < 1e7 ? value : undefined;
-
-/** the server and CLI changes between `current` (not included) and `latest`, newest first; [] for a missing or odd file */
-export function serverChanges(body: unknown, current: string, latest: string): ChangeRelease[] {
-  const releases = body && typeof body === "object" ? (body as { releases?: unknown }).releases : undefined;
-  if (!Array.isArray(releases)) return [];
-  const out: ChangeRelease[] = [];
-  for (const entry of releases.slice(0, 500)) {
-    if (!entry || typeof entry !== "object") continue;
-    const { version, date, title, items } = entry as Record<string, unknown>;
-    if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version) || !Array.isArray(items)) continue;
-    if (!newerVersion(version, current) || newerVersion(version, latest)) continue;
-    const kept: ChangeItem[] = [];
-    for (const item of items.slice(0, 200)) {
-      if (!item || typeof item !== "object") continue;
-      const { text, area, issue, pr } = item as Record<string, unknown>;
-      if (typeof text !== "string" || !plain(text) || typeof area !== "string" || !AREAS.has(area) || !SERVER_AREAS.has(area)) continue;
-      const change: ChangeItem = { text: plain(text), area };
-      if (positive(issue)) change.issue = positive(issue);
-      if (positive(pr)) change.pr = positive(pr);
-      if (change.issue) change.url = `${ISSUES}/issues/${change.issue}`;
-      else if (change.pr) change.url = `${ISSUES}/pull/${change.pr}`;
-      kept.push(change);
-    }
-    if (!kept.length) continue;
-    out.push({ version, ...(typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? { date } : {}), ...(typeof title === "string" && plain(title, 120) ? { title: plain(title, 120) } : {}), items: kept });
-  }
-  return out.sort((a, b) => (newerVersion(a.version, b.version) ? -1 : newerVersion(b.version, a.version) ? 1 : 0));
 }
 
 /** a plain sentence for the person, the raw cause for --verbose */
@@ -204,8 +162,7 @@ export interface UpdateReport {
   current: string;
   latest: string | null;
   available: boolean;
-  install: UpdateInstall;
-  changes: ChangeRelease[];
+  install: InstallKind;
   changelog: string;
   action: { kind: "none" | "install" | "command" | "app" | "manual"; message: string; command?: string };
   installed?: string;
@@ -213,20 +170,10 @@ export interface UpdateReport {
 }
 
 /** what to do for this install, worded for the person reading it */
-function actionFor(install: UpdateInstall, latest: string, probes: UpdateProbes): UpdateReport["action"] {
+function actionFor(install: InstallKind, latest: string, probes: UpdateProbes): UpdateReport["action"] {
   switch (install) {
     case "desktop":
       return { kind: "app", message: `The Tako app runs this server and updates it. Update the app, or get it from ${RELEASES_PAGE}` };
-    case "docker":
-    case "podman": {
-      const tool = install === "podman" ? "podman compose" : "docker compose";
-      const image = probes.env.TAKO_COMPOSE_IMAGE;
-      if (image && !tracksOfficialLatest(image) && image.startsWith(OFFICIAL_SERVER_IMAGE)) {
-        return { kind: "command", command: `${tool} up -d`, message: `This server runs in a container pinned to ${image}. On the host, set TAKO_IMAGE to ${OFFICIAL_SERVER_IMAGE}:v${latest}, then run: ${tool} up -d` };
-      }
-      const command = `${tool} pull tako && ${tool} up -d`;
-      return { kind: "command", command, message: `This server runs in a container and is updated from the host. In the folder with its compose file, run: ${command}` };
-    }
     case "npm": {
       const where = npmInstallOf(probes.serverRoot, probes.platform);
       if (!where) return { kind: "manual", message: `This copy of tako does not run from a lasting npm install, so it can't update itself. Install it as ${SERVER_DOCS} shows.` };
@@ -444,7 +391,12 @@ export function rollbackNpm(where: { packageDir: string; modules: string }): boo
   const failed = join(where.modules, ".tako-failed");
   rmSync(failed, { recursive: true, force: true });
   renameSync(where.packageDir, failed);
-  renameSync(previous, where.packageDir);
+  try {
+    renameSync(previous, where.packageDir);
+  } catch (error) {
+    renameSync(failed, where.packageDir);
+    throw error;
+  }
   rmSync(failed, { recursive: true, force: true });
   return true;
 }
@@ -457,14 +409,6 @@ function printReport(report: UpdateReport, probes: UpdateProbes): void {
     return;
   }
   probes.log(`Tako ${latest} is out (you have ${current}).`);
-  if (report.changes.length) {
-    probes.log("");
-    probes.log("What's new for your server:");
-    for (const release of report.changes) {
-      probes.log(`  ${release.version}${release.title ? `: ${release.title}` : ""}`);
-      for (const item of release.items) probes.log(`  - ${item.text}${item.url ? `  ${item.url}` : ""}`);
-    }
-  }
   probes.log(`Full changelog: ${report.changelog}`);
   probes.log("");
   probes.log(report.action.message);
@@ -497,7 +441,7 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     return 0;
   }
   const report: UpdateReport = {
-    current: probes.current, latest: null, available: false, install, changes: [], changelog: CHANGELOG_PAGE, action: { kind: "none", message: "" },
+    current: probes.current, latest: null, available: false, install, changelog: CHANGELOG_PAGE, action: { kind: "none", message: "" },
   };
   const fail = (error: unknown): number => {
     const plainLine = error instanceof UpdateError ? error.message : "Something went wrong while updating. Run it again with --verbose to see why.";
@@ -509,17 +453,10 @@ export async function runUpdate(args: UpdateArgs, probes: UpdateProbes): Promise
     return 1;
   };
   try {
-    const feed = feedOf(probes.env);
-    const [release, changelogText] = await Promise.all([
-      fetchSignedRelease(probes),
-      getText(probes, `${feed.base}/feed/changelog.json`, "GitHub").catch(() => null),
-    ]);
+    const release = await fetchSignedRelease(probes);
     const latest = release.latest;
     report.latest = latest;
     report.available = newerVersion(latest, probes.current);
-    if (changelogText && changelogText.status !== 404) {
-      try { report.changes = serverChanges(JSON.parse(changelogText.text), probes.current, latest); } catch { report.changes = []; }
-    }
     if (!report.available) {
       report.action = { kind: "none", message: "Nothing to do." };
       if (args.json) probes.log(JSON.stringify(report, null, 2));

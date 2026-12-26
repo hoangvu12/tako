@@ -1,13 +1,8 @@
-// The dead-click crawl: from a starting screen, press every control (probe.ts) and follow every layer a press opens (a
-// menu, a dialog, a sheet, a panel, a settings section) up to three presses deep, reopening the screen between presses
-// so each control is pressed from the same state. Page-agnostic: the caller supplies how to evaluate in the page and
-// how to reopen the starting screen (CDP for the gallery and the app in CI, Playwright for the desktop app locally).
 import type { LanePool } from "../ui-lanes.ts";
 import { installDeadClickProbe, type ClickResult, type ClickTarget } from "./probe.ts";
 
 export interface CrawlPage {
   evaluate<T = unknown>(expression: string): Promise<T>;
-  /** Reload the starting screen from scratch (navigate, wait for it to draw). */
   open(): Promise<void>;
 }
 
@@ -20,29 +15,22 @@ export interface CrawlReport {
   dead: DeadClick[];
 }
 
-/** Presses that would reach outside the test: the OS (pickers, microphone, Finder), a real browser, money, or the end of
- * the session. The live desktop app needs these skipped; the CI page has no such reach and passes a narrower list. */
-export const UNSAFE_IN_APP = /microphone|dictat|voice|\bcalls?\b|camera|screen record|attach|upload|choose file|import|finder|folder|reveal|in browser|open link|website|docs|help center|learn more|privacy|terms|download|export|update now|install|add files|photo|image|share screen|feedback|report a problem|github|quit|sign ?out|log ?out|uninstall|restart|relaunch|buy|checkout|upgrade|subscribe|\bpay\b|delete|remove|erase|reset|switch server|forget|disconnect|unpair|archive|move to|scan|qr/i;
+const UNSAFE = /microphone|dictat|voice|\bcalls?\b|camera|screen record|attach|upload|choose file|import|finder|folder|reveal|in browser|open link|website|docs|help center|learn more|privacy|terms|download|export|update now|install|add files|photo|image|share screen|feedback|report a problem|github|quit|sign ?out|log ?out|uninstall|restart|relaunch|buy|checkout|upgrade|subscribe|\bpay\b|delete|remove|erase|reset|switch server|forget|disconnect|unpair|archive|move to|scan|qr/i;
 
 const LAYERS = "[role=dialog],[role=menu],[role=listbox],[aria-modal=true],[data-panel-slot=open]";
 const PROBE = `(${installDeadClickProbe.toString()})()`;
 
 const json = (value: unknown) => JSON.stringify(value);
 
-/** Each screen found is swept on whichever lane is free (each lane its own fixture and page), several at once. */
 export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane: Lane) => CrawlPage, options: {
   name: string;
   scope?: string;
-  unsafe?: RegExp;
-  /** How many screens (the start and every layer or state found) to sweep at most. */
   budget?: number;
   depth?: number;
-  waitMs?: number;
-  /** Also sweep the same place again when a press swaps its controls (a settings section, a tab, a step). */
   states?: boolean;
   log?: (line: string) => void;
 }): Promise<CrawlReport> {
-  const { unsafe = UNSAFE_IN_APP, budget = 40, depth = 3, waitMs = 1000, states = true, log = () => {} } = options;
+  const { budget = 40, depth = 3, states = true, log = () => {} } = options;
   const queue = [{ name: options.name, path: [] as Array<{ key: string; scope: string }>, scope: options.scope ?? "body" }];
   const seen = new Set<string>([queue[0]!.scope]);
   const report: CrawlReport = { surfaces: [], pressed: 0, skipped: [], dead: [] };
@@ -67,17 +55,17 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
     };
     await enter(surface.path);
     const baseLayers = await layers();
-    const baseline = await targets(surface.scope);
+    const baseline = await page.evaluate<ClickTarget[]>(`window.__deadClicks.targets(${json(surface.scope)})`);
     const baseKeys = baseline.map((target) => target.key);
     report.surfaces.push({ name: surface.name, scope: surface.scope, path: surface.path.map((step) => step.key), targets: baseline.length });
     log(`${surface.name}: ${baseline.length} controls`);
     for (const target of baseline) {
-      const why = target.skipped ?? (unsafe.test(target.name) ? "reaches outside the test" : null);
+      const why = target.skipped ?? (UNSAFE.test(target.name) ? "reaches outside the test" : null);
       if (why) { report.skipped.push({ surface: surface.name, key: target.key, why }); continue; }
       let keys = (await targets(surface.scope)).map((one) => one.key);
       if (!keys.includes(target.key)) { await enter(surface.path); keys = (await targets(surface.scope)).map((one) => one.key); }
-      if (!keys.includes(target.key)) continue;
-      const result = await press(target.key, surface.scope, waitMs).catch((error: Error) => ({ key: target.key, effects: [`error ${error.message.slice(0, 80)}`] }) as ClickResult);
+      if (!keys.includes(target.key)) { report.skipped.push({ surface: surface.name, key: target.key, why: "gone when the screen was opened again" }); continue; }
+      const result = await press(target.key, surface.scope).catch((error: Error) => ({ key: target.key, effects: [`error ${error.message.slice(0, 80)}`] }) as ClickResult);
       report.pressed += 1;
       if (!result.missing && !result.covered && !result.chosen && result.effects.length === 0) {
         report.dead.push({ surface: surface.name, key: target.key, html: target.html });
@@ -93,7 +81,6 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
           queue.push({ name: `${surface.name} > ${target.name}`.slice(0, 140), path: next, scope: layer });
           wake();
         }
-        // the same place showing other controls (a settings section, a tab, a step) is a screen of its own
         const fresh = now.filter((key) => !baseKeys.includes(key));
         const state = `${surface.scope}::${fresh.slice(0, 6).join("|")}`;
         if (states && fresh.length >= 3 && !seen.has(state)) {
@@ -114,7 +101,6 @@ export async function crawlDeadClicks<Lane>(lanes: LanePool<Lane>, pageOf: (lane
       continue;
     }
     const lane = await lanes.take();
-    // breadth first even while deeper screens are being found: the shallowest waiting screen goes next
     const shallowest = queue.reduce((best, one, index) => one.path.length < queue[best]!.path.length ? index : best, 0);
     const surface = queue.splice(shallowest, 1)[0]!;
     claimed += 1;

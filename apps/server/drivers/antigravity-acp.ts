@@ -6,7 +6,7 @@
 // Drivers/AntigravityDriver.ts.
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 
@@ -36,10 +36,6 @@ import {
   sweepAntigravityTemp,
 } from "./antigravity-temp.ts";
 
-export * from "./antigravity-oauth.ts";
-
-// Legacy 1.4 standalone server printed this prefix on stderr.
-export const ANTIGRAVITY_AUTH_PREFIX = "Open the following link to authenticate the ACP server: ";
 const LOGOUT_TIMEOUT_MS = 90_000;
 // Cold start can take tens of seconds, especially on Windows.
 export const STARTUP_TIMEOUT_MS = 90_000;
@@ -50,14 +46,13 @@ const UNPACK_COUNT_BUDGET_MS = 5_000;
 // A new session names thinking levels only for its current model, so discovery switches through the rest (~1.5 s each).
 const VARIANT_SURVEY_MS = 15_000;
 const MAX_PROTOCOL_LINE_BYTES = 16 * 1024 * 1024;
-// Past the 16 KiB ceiling parseAntigravityAuthorizationUrl accepts, so no partial link is dropped.
 export const MAX_DIAGNOSTIC_LINE_CHARS = 64 * 1024;
 // A forced stop on Windows skips the runtime's cleanup of what it unpacked; exiting on its own removes it.
-export const GRACEFUL_EXIT_MS = 5_000;
+const GRACEFUL_EXIT_MS = 5_000;
 
 export const ANTIGRAVITY_APP_DATA_DIR = "antigravity-acp";
 export const ANTIGRAVITY_CLI_TOKEN_FILE = "antigravity-oauth-token";
-export const ANTIGRAVITY_LEGACY_TOKEN_FILE = "acp_token.json";
+const ANTIGRAVITY_LEGACY_TOKEN_FILE = "acp_token.json";
 
 export interface AntigravityProfile {
   directory: string;
@@ -150,10 +145,7 @@ function startupHint(line: string): string | undefined {
   return undefined;
 }
 
-/** Google announces the link two ways, both on stderr: through $BROWSER (our helper re-emits it
- * JSON-encoded behind a private marker, preferred) and in plain text for terminal users. */
 export function authorizationUrlFromLine(line: string): string | null {
-  if (line.startsWith(ANTIGRAVITY_AUTH_PREFIX)) return line.slice(ANTIGRAVITY_AUTH_PREFIX.length).trim();
   if (!line.startsWith(BROWSER_MARKER)) return null;
   try {
     const url = JSON.parse(line.slice(BROWSER_MARKER.length));
@@ -176,15 +168,6 @@ export async function removeAntigravityProfile(instanceId: string, baseDir = DAT
     .catch((error) => {
       console.warn(`antigravity: could not remove a removed account's profile: ${error instanceof Error ? error.message : String(error)}`);
     });
-}
-
-/** Signing out forgets only this account's stored Google sign-in; its profile stays for the next sign-in. */
-export async function removeAntigravitySignIn(instanceId: string, baseDir = DATA_DIR): Promise<void> {
-  const acpDirectory = join(antigravityProfileDirectory(instanceId, baseDir), ANTIGRAVITY_APP_DATA_DIR);
-  await forgetAntigravitySignIn({
-    tokenPath: join(acpDirectory, ANTIGRAVITY_CLI_TOKEN_FILE),
-    legacyTokenPath: join(acpDirectory, ANTIGRAVITY_LEGACY_TOKEN_FILE),
-  });
 }
 
 function resolveLinuxCaBundle(baseEnv: NodeJS.ProcessEnv, platform: NodeJS.Platform): string | undefined {
@@ -219,7 +202,6 @@ export async function prepareAntigravityProfile(input: {
   const acpDirectory = join(directory, ANTIGRAVITY_APP_DATA_DIR);
   await mkdir(acpDirectory, { recursive: true, mode: 0o700 });
   if (process.platform !== "win32") {
-    const { chmod } = await import("node:fs/promises");
     await chmod(directory, 0o700);
     await chmod(acpDirectory, 0o700);
   }
@@ -286,17 +268,35 @@ export function withAntigravityHome(environment: NodeJS.ProcessEnv, home: string
   return { ...next, HOME: home, USERPROFILE: home };
 }
 
-/** Signed in while the profile holds a readable Google token; a lost or half-written file is first put back from the copy. */
-export async function antigravityProfileAuthenticated(profile: Pick<AntigravityProfile, "tokenPath"> & Partial<Pick<AntigravityProfile, "legacyTokenPath">>): Promise<boolean> {
+/** Signed in while the profile holds a Google token, or a file another program has locked right now; a lost or half-written file is first put back from the copy. */
+export async function antigravityProfileAuthenticated(profile: Pick<AntigravityProfile, "tokenPath">): Promise<boolean> {
   await ensureAntigravitySignIn(profile).catch(() => "none");
   const state = await antigravityTokenState(profile.tokenPath);
-  return state === "durable" || state === "short-lived";
+  return state === "durable" || state === "short-lived" || state === "busy";
 }
 
 interface PendingRpc {
   resolve(value: any): void;
   reject(error: Error): void;
   timer?: ReturnType<typeof setTimeout>;
+}
+
+/** End input so the runtime exits by itself and removes what it unpacked; force-stop after
+ * GRACEFUL_EXIT_MS. On Windows killCliTree does nothing once the runtime exited. */
+export async function stopGracefully(child: ChildProcess, exited: Promise<void>): Promise<boolean> {
+  try {
+    child.stdin?.end();
+  } catch {}
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    exited,
+    new Promise<void>((resolveWait) => {
+      timer = setTimeout(resolveWait, GRACEFUL_EXIT_MS);
+      timer.unref?.();
+    }),
+  ]);
+  clearTimeout(timer);
+  return killCliTree(child);
 }
 
 export class AntigravityAcpClient {
@@ -309,7 +309,6 @@ export class AntigravityAcpClient {
   private startupOutputBytes = 0;
   private startupDiagnosticBytes = 0;
   private nativeStartupHint?: string;
-  /** What it printed since it last answered, masked (sign-in links are taken out before), for the exit message. */
   private readonly stderrTail = new StderrTail();
   private closed = false;
   private stopping?: Promise<boolean>;
@@ -422,7 +421,6 @@ export class AntigravityAcpClient {
     this.pending.clear();
   }
 
-  /** When `timeoutMs` passes, `expired` decides: a number waits that many milliseconds more, an Error fails the request. */
   request(
     method: string,
     params: unknown,
@@ -452,7 +450,6 @@ export class AntigravityAcpClient {
     });
   }
 
-  /** `complete` is false when the count ran out of time: `bytes` is then only a lower bound. */
   private async unpackedBytes(): Promise<{ bytes: number; complete: boolean }> {
     if (!this.tempDirectory) return { bytes: 0, complete: true };
     return folderBytes(this.tempDirectory, Date.now() + UNPACK_COUNT_BUDGET_MS);
@@ -491,29 +488,11 @@ export class AntigravityAcpClient {
     return initialized;
   }
 
-  /** End input so the runtime exits by itself and removes what it unpacked; force-stop after
-   * GRACEFUL_EXIT_MS. On Windows killCliTree does nothing once the runtime exited. */
   close() {
     if (this.closed) return;
     this.closed = true;
     this.failAll(new Error("Antigravity ACP was closed."));
-    this.stopping = this.stopGracefully();
-  }
-
-  private async stopGracefully(): Promise<boolean> {
-    try {
-      this.child.stdin?.end();
-    } catch {}
-    let timer: NodeJS.Timeout | undefined;
-    await Promise.race([
-      this.exited,
-      new Promise<void>((resolveWait) => {
-        timer = setTimeout(resolveWait, GRACEFUL_EXIT_MS);
-        timer.unref?.();
-      }),
-    ]);
-    clearTimeout(timer);
-    return killCliTree(this.child);
+    this.stopping = stopGracefully(this.child, this.exited);
   }
 
   async closeAndWait(timeoutMs = 12_000): Promise<boolean> {
@@ -568,7 +547,6 @@ export function catalogFromAntigravityConfigOptions(
 export async function probeAntigravityModels(input: {
   runtime: AntigravityRuntime;
   profile: AntigravityProfile;
-  cwd?: string;
   fallbackDefault: string;
   timeoutMs?: number;
 }): Promise<ModelCatalog> {
@@ -578,39 +556,45 @@ export async function probeAntigravityModels(input: {
     if (milliseconds <= 0) throw new Error("Antigravity model discovery timed out.");
     return Math.min(milliseconds, STARTUP_TIMEOUT_MS);
   };
-  return withAntigravitySignInGate(`${input.profile.tokenPath}#process`, () => probeUnderGate(input, deadline, remaining));
+  return new Promise((resolve, reject) => {
+    const queued = setTimeout(() => reject(new Error("Antigravity model discovery timed out.")), input.timeoutMs ?? STARTUP_CAP_MS);
+    void withAntigravitySignInGate(`${input.profile.tokenPath}#process`, async () => {
+      clearTimeout(queued);
+      remaining();
+      const client = new AntigravityAcpClient(input.runtime, input.profile, input.profile.directory);
+      await readModels(client, input, deadline, remaining).then(resolve, reject);
+      await client.closeAndWait().catch(() => {});
+      await client.exited;
+      await ensureAntigravitySignIn(input.profile).catch(() => {});
+    }).catch(reject);
+  });
 }
 
-async function probeUnderGate(
-  input: { runtime: AntigravityRuntime; profile: AntigravityProfile; cwd?: string; fallbackDefault: string },
+async function readModels(
+  client: AntigravityAcpClient,
+  input: { profile: AntigravityProfile; fallbackDefault: string },
   deadline: number,
   remaining: () => number,
 ): Promise<ModelCatalog> {
-  const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
-  try {
-    await client.initialize(remaining(), deadline);
-    await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
-    const session = await client.request(
-      "session/new",
-      { cwd: input.cwd ?? input.profile.directory, mcpServers: [] },
-      remaining(),
-    );
-    const catalog = catalogFromAntigravityConfigOptions(session?.configOptions, input.fallbackDefault);
-    if (!catalog) throw new Error("Antigravity did not return a model catalog for this Google account.");
-    const budget = Math.min(VARIANT_SURVEY_MS, deadline - Date.now());
-    if (budget <= 0) return catalog;
-    const surveyed = await surveyModelVariants((method, params) => client.request(method, params, budget), session, budget);
-    return {
-      ...catalog,
-      options: catalog.options.map((option) => {
-        const variants = surveyed.get(option.id);
-        return !option.variants?.length && variants?.length ? { ...option, variants } : option;
-      }),
-    };
-  } finally {
-    client.close();
-    void client.closeAndWait().then(() => ensureAntigravitySignIn(input.profile)).catch(() => {});
-  }
+  await client.initialize(remaining(), deadline);
+  await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
+  const session = await client.request(
+    "session/new",
+    { cwd: input.profile.directory, mcpServers: [] },
+    remaining(),
+  );
+  const catalog = catalogFromAntigravityConfigOptions(session?.configOptions, input.fallbackDefault);
+  if (!catalog) throw new Error("Antigravity did not return a model catalog for this Google account.");
+  const budget = Math.min(VARIANT_SURVEY_MS, deadline - Date.now());
+  if (budget <= 0) return catalog;
+  const surveyed = await surveyModelVariants((method, params) => client.request(method, params, budget), session, budget);
+  return {
+    ...catalog,
+    options: catalog.options.map((option) => {
+      const variants = surveyed.get(option.id);
+      return !option.variants?.length && variants?.length ? { ...option, variants } : option;
+    }),
+  };
 }
 
 // ACP advertises optional operations as capability objects (even empty); older runtimes send booleans.
@@ -631,11 +615,7 @@ export function isValidAntigravityInitializeResult(
   if (!initialized || (initialized.protocolVersion !== 1 && initialized.protocolVersion !== 2)) return false;
   const name = initialized.agentInfo?.name;
   if (typeof name !== "string" || !VALID_AGENT_NAMES.has(name)) return false;
-  const actualVersion = initialized.agentInfo?.version;
-  if (typeof actualVersion !== "string") return false;
-  const normalizedActual = actualVersion.replace(/^agy_acp_server_/u, "").trim();
-  const normalizedExpected = expectedVersion.replace(/^agy_acp_server_/u, "").trim();
-  if (actualVersion !== expectedVersion && normalizedActual !== normalizedExpected) return false;
+  if (initialized.agentInfo?.version !== expectedVersion) return false;
   if (
     initialized.agentCapabilities?.loadSession !== true ||
     !capabilityAdvertised(initialized.agentCapabilities?.sessionCapabilities?.resume) ||
@@ -736,5 +716,7 @@ export async function logoutAntigravity(
     await client.closeAndWait();
   }
   // Antigravity CLI 1.5+ logout clears only antigravity-oauth-token, leaving any 1.4 acp_token.json and our copy behind.
-  await forgetAntigravitySignIn(profile).catch(() => {});
+  await forgetAntigravitySignIn(profile).catch((error: unknown) => {
+    throw new Error("Antigravity's sign-in file on this computer could not be deleted, so you may still be signed in. Close other Antigravity windows and sign out again.", { cause: error });
+  });
 }

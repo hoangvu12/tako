@@ -81,7 +81,6 @@ interface CodexAppServerModel {
 export function readCodexAppServerModelCatalog(
   cli: string,
   env: Record<string, string | undefined>,
-  timeoutMs = 8_000,
 ): Promise<ModelCatalog | null> {
   return new Promise((resolve) => {
     const child = spawnCli(cli, ["app-server"], {
@@ -115,7 +114,7 @@ export function readCodexAppServerModelCatalog(
     const requestModels = (cursor: string | null) => {
       request("model/list", { cursor, limit: 100 }, "models");
     };
-    const timer = setTimeout(() => finish(null), timeoutMs);
+    const timer = setTimeout(() => finish(null), 8_000);
     timer.unref?.();
 
     child.stdout.setEncoding("utf8");
@@ -176,7 +175,7 @@ export function readCodexAppServerModelCatalog(
           return;
         }
         finish({
-          default: defaultModel && seen.has(defaultModel) ? defaultModel : options[0].id,
+          default: defaultModel ?? options[0].id,
           options,
         });
       }
@@ -188,11 +187,7 @@ export function readCodexAppServerModelCatalog(
 }
 
 function unquote(raw: string): string {
-  let value = raw.trim();
-  const hash = value.indexOf(" #");
-  if (hash !== -1 && !(value.startsWith('"') || value.startsWith("'"))) {
-    value = value.slice(0, hash).trim();
-  }
+  const value = tomlValueWithoutComment(raw);
   if (value.length >= 2) {
     const quote = value[0];
     if ((quote === '"' || quote === "'") && value.endsWith(quote)) {
@@ -203,6 +198,7 @@ function unquote(raw: string): string {
 }
 
 const BARE_KEY = /^[A-Za-z0-9_-]+$/;
+const TABLE_HEADING = /^\[\[?((?:"[^"]*"|'[^']*'|[^\]"'])+)\]\]?\s*(?:#.*)?$/;
 
 function tomlValueWithoutComment(raw: string): string {
   const value = raw.trim();
@@ -250,8 +246,8 @@ function parseCodexToml(text: string): CodexToml {
   for (const line of text.split(/\r?\n/)) {
     const stripped = line.trim();
     if (!stripped || stripped.startsWith("#")) continue;
-    if (stripped.startsWith("[") && stripped.endsWith("]")) {
-      const inner = stripped.slice(1, -1);
+    const inner = TABLE_HEADING.exec(stripped)?.[1];
+    if (inner !== undefined) {
       const match = /^model_providers\.(.+)$/.exec(inner);
       if (match) {
         let id = match[1];
@@ -425,7 +421,7 @@ async function catalogAround(
   const named = collectCatalogNames(home);
   const extras: Array<{ provider: string; model: string }> = [];
 
-  const remember = (provider: string | undefined, model: string | undefined) => {
+  const remember = (provider: string | null | undefined, model: string | null | undefined) => {
     if (!provider || !model) return;
     if (!PROVIDER_ID.test(provider) || !MODEL_ID.test(model)) return;
     // A local provider may serve an official slug: keep its row provider-qualified.
@@ -447,9 +443,9 @@ async function catalogAround(
     remember(profile.modelProvider ?? main.modelProvider, profile.model);
   }
 
-  for (const [encoded, _label] of named) {
+  for (const encoded of named.keys()) {
     const decoded = decodeCodexSelection(encoded);
-    if (decoded.model && decoded.modelProvider) remember(decoded.modelProvider, decoded.model);
+    remember(decoded.modelProvider, decoded.model);
   }
 
   const live = await Promise.all(

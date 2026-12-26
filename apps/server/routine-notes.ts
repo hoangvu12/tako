@@ -11,8 +11,6 @@ export const ROUTINE_NOTE_MESSAGES = {
   failReason: "reason: one line saying why the job could not be done.",
 } as const;
 
-/** trigger action=note from a routine run: replaces the notes of the run's own automation, never another's. Null for any
- * other trigger request. */
 export function routineNoteRequest(body: unknown, run: RoutineRun | null, setNotes: (routineId: string, notes: string) => Routine | null): { status: number; body: Record<string, unknown> } | null {
   if (!body || typeof body !== "object" || (body as { action?: unknown }).action !== "note") return null;
   if (!run || run.target !== "bot" || run.triggerSource === "webhook") return { status: 403, body: { error: ROUTINE_NOTE_MESSAGES.notInRun } };
@@ -27,8 +25,6 @@ export function routineNoteRequest(body: unknown, run: RoutineRun | null, setNot
 
 const FAIL_REASON_MAX = 200;
 
-/** trigger action=fail from a routine run: the run in progress ends as failed with the reason, like any failed run. Null for
- * any other trigger request. */
 export function routineFailRequest(body: unknown, run: RoutineRun | null, markFailed: (runId: string, reason: string) => boolean): { status: number; body: Record<string, unknown> } | null {
   if (!body || typeof body !== "object" || (body as { action?: unknown }).action !== "fail") return null;
   if (!run || run.target !== "bot") return { status: 403, body: { error: ROUTINE_NOTE_MESSAGES.failNotInRun } };

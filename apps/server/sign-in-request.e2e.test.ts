@@ -1,4 +1,3 @@
-// Nothing here reaches a real browser, the user's data or port 8799.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,11 +10,9 @@ const asked = (turn: any): string => JSON.stringify(turn.prompt?.message?.conten
 const ASKED_REPLY = "I asked you to sign in to example.com; I will continue once you have.";
 const SIGNED_IN_REPLY = "You are signed in, so I opened the dashboard.";
 
-/** A server whose bot asks for a sign-in on its first turn and reports the dashboard on its second. */
 async function signInFixture(repliesBetween: readonly string[] = []) {
   const tools = mkdtempSync(join(tmpdir(), "tako-sign-in-e2e-"));
   const binaryPath = join(tools, "agent-browser");
-  // Answers the saved-login check the mount makes; every other command succeeds silently.
   writeFileSync(binaryPath, `#!/bin/sh\nif [ "$1" = session ] && [ "$2" = list ]; then printf '{"success":true,"data":{"sessions":[]}}'; fi\nexit 0\n`, { mode: 0o755 });
   const fixture = await launchVerificationServer({}, undefined, undefined, { binaryPath, executablePath: join(tools, "chrome") }, { scripted: true });
   const url = fixture.info.url;
@@ -38,7 +35,6 @@ async function signInFixture(repliesBetween: readonly string[] = []) {
   try {
     expect((await api("PATCH", "/api/config", { features: { browser: true } })).status).toBe(200);
     const bot = (await api("POST", "/api/bots", { name: "Signer" })).body.bot;
-    expect((await api("PATCH", `/api/bots/${bot.id}`, { computer: "browser" })).status).toBe(200);
     writeFileSync(planPath, JSON.stringify({ [bot.id]: { turns: [
       { steps: [{ tool: "request_sign_in", arguments: { site: "https://www.example.com/dashboard", reason: "The dashboard is behind a login." } }],
         reply: ASKED_REPLY },
@@ -55,7 +51,6 @@ async function signInFixture(repliesBetween: readonly string[] = []) {
   }
 }
 
-// The browser stand-in is a shell script; the mount only needs it to exist.
 it.skipIf(process.platform === "win32")("asks the person to sign in from a real turn, and runs the bot's next turn when they press Done", async () => {
   const { bot, api, evidence, messages, send, wait, stream, close } = await signInFixture();
   try {
@@ -69,7 +64,6 @@ it.skipIf(process.platform === "win32")("asks the person to sign in from a real 
     const cards = (await messages()).filter((message) => message.kind === "signin");
     expect(cards).toHaveLength(1);
     expect(cards[0].signIn).toMatchObject({ site: "example.com", url: "https://www.example.com/dashboard", place: "browser", reason: "The dashboard is behind a login." });
-    // With no page open in the bot's browser, a login saved from the card would fill on the card's site only.
     expect(await api("GET", `/api/bots/${bot.id}/sign-in-cards/${cards[0].id}/save-login?threadId=${bot.threadId}`)).toEqual({ status: 200, body: { site: "example.com" } });
     expect((await api("GET", `/api/bots/${bot.id}/sign-in-cards/${cards[0].id}/save-login?threadId=other`)).status).toBe(404);
     const notices = stream.frames.filter((frame) => frame.kind === "notify" && frame.notification?.kind === "sign-in");

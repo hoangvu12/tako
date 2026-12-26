@@ -21,6 +21,7 @@ let surfaceProps: {
   onControl?: (control: PreviewStreamControl | null) => void;
   onMessage?: (message: Readonly<Record<string, unknown>>) => void;
   onConnectedChange?: (connected: boolean) => void;
+  input?: (input: PreviewStreamInput) => void;
 } = {};
 
 vi.mock("@/state/store", () => ({
@@ -41,9 +42,9 @@ vi.mock("./ScreenTrackpad", () => ({
 
 let shellProps: { onExit?: () => void } = {};
 vi.mock("./PhoneTakeoverViewer", () => ({
-  PhoneTakeoverShell: (props: { onExit?: () => void; frame?: unknown }) => {
+  PhoneTakeoverShell: (props: { onExit?: () => void; frame?: unknown; toast?: string | null }) => {
     shellProps = props;
-    return createElement("div", { "data-testid": "stub-takeover-shell" }, props.frame as never);
+    return createElement("div", { "data-testid": "stub-takeover-shell" }, props.frame as never, props.toast);
   },
 }));
 
@@ -72,24 +73,21 @@ const stubBot = {
 } as never;
 
 describe("opensBrowserTakeoverDirectly", () => {
-  it("opens directly for local Mac/PC bots using auto (undefined), local, or browser computer modes", () => {
+  it("opens directly for a bot that may use every computer, or only a Mac or PC", () => {
     expect(opensBrowserTakeoverDirectly({ id: "b1" }, {})).toBe(true);
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: undefined }, {})).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "local" }, {})).toBe(true);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "browser" }, {})).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "3f1f4c2e-8f6b-4a52-9d3e-1c2b3a4d5e6f" }, {})).toBe(true);
   });
 
-  it("falls back to the computer sheet for disabled, off, VM, or cloud desktop bots unless browser help is active", () => {
+  it("falls back to the computer sheet for disabled, off or cloud desktop bots unless browser help is active", () => {
     expect(opensBrowserTakeoverDirectly({ id: "b1", browser: false }, {})).toBe(false);
     expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "off" }, {})).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "vm" }, {})).toBe(false);
     // a ready NAS desktop picked on a Mac or PC host opens that desktop, not the browser
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, { config: { vps: { configured: true } } })).toBe(false);
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud", vpsAlias: "nas" }, {})).toBe(false);
-    // with no desktop of its own yet, "cloud" on this computer still opens the browser
-    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "cloud" }, {})).toBe(true);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "0a1b2c3d4e5f" }, { config: { vps: { configured: true } } })).toBe(false);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "0a1b2c3d4e5f", vpsAlias: "nas" }, {})).toBe(false);
+    expect(opensBrowserTakeoverDirectly({ id: "b1", computer: "0a1b2c3d4e5f" }, {})).toBe(true);
     expect(opensBrowserTakeoverDirectly(
-      { id: "b1", computer: "cloud" },
+      { id: "b1", computer: "0a1b2c3d4e5f" },
       { config: { vps: { configured: true } }, computerControl: { b1: { help: { place: "browser" } } } },
     )).toBe(true);
   });
@@ -110,7 +108,7 @@ describe("PhoneBrowserTakeover direct launch", () => {
 
       flushSync(() => {
         surfaceProps.onClient?.(client);
-        surfaceProps.onControl?.({ canOperate: true, controller: "unclaimed", owned: false } as PreviewStreamControl);
+        surfaceProps.onControl?.({ controller: "unclaimed", owned: false } as PreviewStreamControl);
         surfaceProps.onConnectedChange?.(true);
       });
       await vi.waitFor(() => expect(take).toHaveBeenCalledOnce());
@@ -147,6 +145,28 @@ describe("PhoneBrowserTakeover direct launch", () => {
       flushSync(() => { surfaceProps.onMessage?.({ type: "tabs", tabs: [{ tabId: "tab-1", url: "about:blank", title: "", active: true }] }); });
       await vi.waitFor(() => expect(take).toHaveBeenCalledOnce());
       expect(sent).toEqual([]);
+    } finally {
+      root.unmount();
+    }
+  });
+
+  it.each([
+    ["while a step of the bot runs says that the press wasn't sent", true, [], "Micro was busy, so that wasn’t sent. Try again."],
+    ["between two steps passes the press on without a word", false, [{ type: "reload" }], ""],
+  ])("pressed %s", async (_when, waited, passedOn, says) => {
+    take.mockResolvedValueOnce({ waited });
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    try {
+      flushSync(() => root.render(createElement(
+        PlatformContext.Provider,
+        { value: stubPlatform },
+        createElement(PhoneBrowserTakeover, { bot: stubBot, signIn: null, onClose: () => {} }),
+      )));
+      flushSync(() => {
+        surfaceProps.onClient?.(client);
+        surfaceProps.input?.({ type: "reload" });
+      });
+      await vi.waitFor(() => expect([sent, document.body.textContent]).toEqual([passedOn, says]));
     } finally {
       root.unmount();
     }

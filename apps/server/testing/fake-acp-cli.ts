@@ -7,7 +7,8 @@
 //   FAKE_ACP_CACHED_LIVE_LOAD  a live session/load is acknowledged but keeps the old MCP credentials, like Qwen
 //   FAKE_ACP_PLAIN_TEXT=1  message chunks stay plain text; unset, once a prompt says only send_message reaches the person,
 //     each run of chunks is sent through send_message when the next frame comes
-//   FAKE_ACP_TEXT_REPLY  answer every session/prompt with only this text, after FAKE_ACP_TEXT_REPLY_MS when set
+//   FAKE_ACP_TEXT_REPLY  answer every session/prompt with only this text, after FAKE_ACP_TEXT_REPLY_MS when set,
+//     reporting FAKE_ACP_TEXT_REPLY_USAGE (JSON) when set
 //   FAKE_ACP_MODE  happy (default) | image | empty-reply | reasoning-only | exit-early | fail-after-text | crash-in-prompt
 //     | abort-in-prompt (a sign-in link, then a TCMalloc CHECK line on stderr, then exit 134 as bubblewrap reports SIGABRT) | hang
 //     | hang-initialize | unkeyed-tool | finished-tools (tool_call frames that arrive already completed or failed, one updated again)
@@ -31,6 +32,8 @@
 //   FAKE_ACP_TEXT_ROUTES  path of {"marker": "reply"}: a prompt containing a marker gets that reply at once
 //   FAKE_ACP_MCP_TRANSPORTS  remote MCP transports advertised in initialize, e.g. "http,sse"
 //   FAKE_ACP_PERMISSION_OPTIONS  JSON options override in permission mode
+//   FAKE_ACP_PERMISSION_TOOL_CALL  JSON tool call to ask for in permission mode, or a list with one for each prompt; a
+//     program answered with allow_always is not asked for again
 //   FAKE_ACP_DUMP  path for {argv, env}; with FAKE_ACP_MODES, FAKE_ACP_MODELS or FAKE_ACP_DUMP_PROMPT=1 also
 //     <dump>.prompts.jsonl (each prompt's blocks too with FAKE_ACP_DUMP_PROMPT=1)
 //   FAKE_ACP_LAUNCH_COUNT_FILE  process counter incremented at startup
@@ -480,7 +483,6 @@ const emitConfigUpdates = (after: string, sessionId: string) => {
     });
   }
 };
-// Response and updates go in one chunk to exercise wire ordering.
 const resultAndConfigUpdates = (id: unknown, res: unknown, after: string, sessionId: string) => {
   const updates = configUpdates.filter((entry) => entry.after === after).map((update) => ({
     jsonrpc: "2.0", method: "session/update", params: {
@@ -505,7 +507,10 @@ const recordMethod = (method: string, sessionId?: unknown) => {
 const configCalls: Array<{ method: string; params: unknown }> = [];
 
 let pendingPermissionId: number | null = null;
-let onPermissionAnswered: ((allowed: boolean) => void) | null = null;
+let onPermissionAnswered: ((allowed: boolean, optionId?: string) => void) | null = null;
+let permissionPrompts = 0;
+const alwaysAllowedPrograms = new Set<string>();
+const programOf = (toolCall: any) => String(toolCall.rawInput?.command ?? toolCall.rawInput?.CommandLine ?? toolCall.title).split(" ")[0]!;
 let lastPermissionCancelled = false;
 let pendingAskQuestionId: number | null = null;
 let onAskQuestionAnswered: (() => void) | null = null;
@@ -772,7 +777,6 @@ function heldByHoldFile(msg: any): boolean {
   return true;
 }
 
-/** Applies one ACP message while preserving the fake CLI's launcher-owned MCP behavior. */
 function handle(msg: any) {
   if (msg.id !== undefined && (msg.result !== undefined || msg.error !== undefined) && msg.id === pendingAskQuestionId) {
     pendingAskQuestionId = null;
@@ -791,7 +795,7 @@ function handle(msg: any) {
     lastPermissionCancelled = msg.result?.outcome?.outcome === "cancelled";
     // FAKE_ACP_PERMISSION_ANSWER: the option the client picked.
     if (process.env.FAKE_ACP_PERMISSION_ANSWER) writeFileSync(process.env.FAKE_ACP_PERMISSION_ANSWER, String(chosen ?? "cancelled"));
-    onPermissionAnswered?.(typeof chosen === "string" && chosen.startsWith("allow"));
+    onPermissionAnswered?.(typeof chosen === "string" && chosen.startsWith("allow"), chosen);
     return;
   }
   if (!msg.method) return;
@@ -1121,8 +1125,10 @@ function handle(msg: any) {
         mkdirSync(logDir, { recursive: true });
         appendFileSync(join(logDir, "opencode.log"), `timestamp=${new Date().toISOString()} level=ERROR run=fake message="stream error" providerID=opencode modelID=${String(currentModel).split("/").pop()} session.id=${msg.params?.sessionId} small=false agent=build mode=primary error.error="AI_APICallError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go"\n`);
       }
-      if ((process.env.FAKE_ACP_EMPTY_MODELS ?? "").split(",").includes(String(currentModel))) {
-        result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 0 } });
+      const answersNothing = (process.env.FAKE_ACP_EMPTY_MODELS ?? "").split(",").includes(String(currentModel));
+      const endWithNoReply = () => result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 0 } });
+      if (answersNothing && !process.env.FAKE_ACP_TOOL_LIMIT) {
+        endWithNoReply();
         return;
       }
       if (hangModels.includes(String(currentModel))) {
@@ -1141,6 +1147,7 @@ function handle(msg: any) {
               data: { service: "session", errorName: "APIError" } } });
             return;
           }
+          if (answersNothing) return endWithNoReply();
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `tools: ${counts.join(",")}` } } } });
           result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 10, outputTokens: 5 } });
         });
@@ -1149,7 +1156,7 @@ function handle(msg: any) {
       if (process.env.FAKE_ACP_TEXT_REPLY !== undefined) {
         const reply = () => {
           out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: msg.params?.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: process.env.FAKE_ACP_TEXT_REPLY } } } });
-          result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 4 } });
+          result(msg.id, { stopReason: "end_turn", _meta: process.env.FAKE_ACP_TEXT_REPLY_USAGE ? JSON.parse(process.env.FAKE_ACP_TEXT_REPLY_USAGE) : { inputTokens: 12, outputTokens: 4 } });
         };
         if (process.env.FAKE_ACP_TEXT_REPLY_MS) setTimeout(reply, Number(process.env.FAKE_ACP_TEXT_REPLY_MS));
         else reply();
@@ -1596,8 +1603,17 @@ function handle(msg: any) {
         return;
       }
       if (mode === "permission") {
+        const asked = process.env.FAKE_ACP_PERMISSION_TOOL_CALL
+          ? JSON.parse(process.env.FAKE_ACP_PERMISSION_TOOL_CALL)
+          : { kind: "execute", rawInput: { command: "echo hi" }, title: "echo hi" };
+        const toolCall = Array.isArray(asked) ? asked[permissionPrompts++] : asked;
+        if (alwaysAllowedPrograms.has(programOf(toolCall))) {
+          complete();
+          return;
+        }
         pendingPermissionId = 9001;
-        onPermissionAnswered = () => {
+        onPermissionAnswered = (_allowed, optionId) => {
+          if (optionId === "allow-always") alwaysAllowedPrograms.add(programOf(toolCall));
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "handled the permission decision" } } } });
           complete();
         };
@@ -1606,9 +1622,7 @@ function handle(msg: any) {
           id: pendingPermissionId,
           method: "session/request_permission",
           params: {
-            toolCall: process.env.FAKE_ACP_PERMISSION_TOOL_CALL
-              ? JSON.parse(process.env.FAKE_ACP_PERMISSION_TOOL_CALL)
-              : { kind: "execute", rawInput: { command: "echo hi" }, title: "echo hi" },
+            toolCall,
             options: process.env.FAKE_ACP_PERMISSION_OPTIONS ? JSON.parse(process.env.FAKE_ACP_PERMISSION_OPTIONS) : [
               { optionId: "allow-once", kind: "allow_once" },
               // Grok offers a session-wide allow on some requests and omits it on others.

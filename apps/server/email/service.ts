@@ -1,7 +1,4 @@
-// The person's mailboxes: connecting one (find its servers, prove it reads a real header, keep the password sealed),
-// what the app shows of them, and a guard over where they connect. Shared by the Apps card, the card in a chat and a
-// move from the person's computer.
-import { EMAIL_ACCOUNTS_MAX, EMAIL_SLUG, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../../packages/shared/email.ts";
+import { EMAIL_ACCOUNTS_MAX, type EmailAccountView, type EmailConnectAnswer, type EmailConnectRequest, type EmailStatus } from "../../../packages/shared/email.ts";
 import { secretForms } from "../login-store.ts";
 import { HELD_SECRET_MASK } from "../redact.ts";
 import { EmailError, openGuard, testMailbox, testSending, type EmailGuard } from "./client.ts";
@@ -10,7 +7,6 @@ import { EmailStore, type EmailAccount, type EmailServer } from "./store.ts";
 
 const ADDRESS = /^[^\s@<>()",;:]{1,200}@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/iu;
 const HOST = /^[a-z0-9.-]{1,253}$/iu;
-/** How long connecting may look for a server that answers. */
 const FIND_MS = 60_000;
 
 export interface EmailServiceDeps {
@@ -19,7 +15,6 @@ export interface EmailServiceDeps {
   discover?: DiscoverDeps;
   guard?: EmailGuard;
   test?: { mailbox: typeof testMailbox; sending: typeof testSending };
-  now?(): number;
 }
 
 const view = (account: EmailAccount): EmailAccountView => ({
@@ -40,12 +35,10 @@ function typed(request: EmailConnectRequest): MailCandidates | null {
 
 export function createEmailService(deps: EmailServiceDeps) {
   const store = new EmailStore(deps.dataDir);
-  /** Masks every saved password, in every form it might be written, in whatever a bot or a transcript can read. */
   const scrub = (text: string) => store.secretValues().flatMap(secretForms).reduce((safe, form) => (safe.includes(form) ? safe.split(form).join(HELD_SECRET_MASK) : safe), text);
   const guard = deps.guard ?? openGuard;
   const live = deps.test ?? { mailbox: testMailbox, sending: testSending };
   const discover = deps.discover ?? liveDiscoverDeps;
-  const now = deps.now ?? Date.now;
 
   const status = (): EmailStatus => ({ state: store.list().length ? "connected" : "signed-out", accounts: store.list().map(view) });
 
@@ -55,7 +48,7 @@ export function createEmailService(deps: EmailServiceDeps) {
     const names = username ? [username] : found.username === "localpart" ? [local] : found.username === "address" ? [address] : [address, local];
     let last: EmailError | null = null;
     for (const imap of found.imap) {
-      if (now() > deadline) break;
+      if (Date.now() > deadline) break;
       for (const name of names) {
         try {
           return { imap, username: name, inbox: await live.mailbox({ username: name, password, imap }, guard) };
@@ -63,7 +56,7 @@ export function createEmailService(deps: EmailServiceDeps) {
           const failed = error instanceof EmailError ? error : new EmailError("network", "The mail server did not answer.");
           if (failed.code !== "password") { last = failed; break; }
           last = failed;
-          if (name === names.at(-1)) throw failed;
+          if (name === names.at(-1)) return failed;
         }
       }
     }
@@ -76,7 +69,6 @@ export function createEmailService(deps: EmailServiceDeps) {
     status,
     scrub,
     mounted: () => store.list().length > 0,
-    slug: EMAIL_SLUG,
 
     /** Connects a mailbox, or says why not. Nothing is saved until a real header has been read back. */
     async connect(request: EmailConnectRequest): Promise<EmailConnectAnswer> {
@@ -87,39 +79,37 @@ export function createEmailService(deps: EmailServiceDeps) {
       for (const host of [request.imapHost, request.smtpHost]) if (host?.trim() && !HOST.test(host.trim())) return { ok: false, error: "A mail server is a name like mail.example.com.", needsServer: true };
       const existing = store.get(address);
       if (!existing && store.list().length >= EMAIL_ACCOUNTS_MAX) return { ok: false, error: `You can connect at most ${EMAIL_ACCOUNTS_MAX} mailboxes.` };
-      const deadline = now() + FIND_MS;
+      const deadline = Date.now() + FIND_MS;
       const found = typed(request) ?? await discoverMailServers(address, discover);
       if (existing && !request.imapHost?.trim()) {
         found.imap = [existing.imap, ...found.imap.filter((server) => server.host !== existing.imap.host || server.port !== existing.imap.port)];
         if (existing.smtp) found.smtp = [existing.smtp, ...found.smtp.filter((server) => server.host !== existing.smtp!.host || server.port !== existing.smtp!.port)];
       }
       let signedIn: Awaited<ReturnType<typeof signIn>>;
-      try { signedIn = await signIn(address, password, request.username?.trim() || undefined, found, deadline); } catch (error) {
+      try { signedIn = await signIn(address, password, request.username?.trim() || existing?.username, found, deadline); } catch (error) {
         const failed = error instanceof EmailError ? error : new EmailError("server", "The mail server said no.");
         return { ok: false, error: failed.code === "password" ? passwordHelp(address) : failed.message };
       }
       if (signedIn instanceof EmailError) {
-        if (signedIn.code === "refused") return { ok: false, needsServer: true, error: signedIn.message };
+        if (signedIn.code === "password") return { ok: false, error: passwordHelp(address) };
         return { ok: false, needsServer: true, error: request.imapHost?.trim() ? "That mail server did not answer over a secure connection. Check its name and port." : "We couldn't find your mail server. Type its name, which your mail provider's help pages list." };
       }
       let smtp: EmailServer | undefined;
-      let problem: string | undefined;
+      let problem = "No outgoing mail server was found.";
       for (const server of found.smtp) {
-        if (now() > deadline) break;
+        if (Date.now() > deadline) break;
         try {
           await live.sending({ username: signedIn.username, password }, server, guard);
           smtp = server;
-          problem = undefined;
           break;
         } catch (error) {
           problem = error instanceof EmailError && error.code === "password" ? "The outgoing server did not accept this password." : "No outgoing mail server answered.";
           if (error instanceof EmailError && error.code === "password") break;
         }
       }
-      if (!found.smtp.length) problem = "No outgoing mail server was found.";
-      const account: EmailAccount = { address, username: signedIn.username, password, imap: signedIn.imap, ...(smtp ? { smtp } : {}), connectedAt: now(), ...(smtp ? {} : { problem: `Reading works. Sending doesn't yet: ${problem ?? "No outgoing mail server was found."}` }) };
+      const account: EmailAccount = { address, username: signedIn.username, password, imap: signedIn.imap, ...(smtp ? { smtp } : {}), connectedAt: Date.now(), ...(smtp ? {} : { problem: `Reading works. Sending doesn't yet: ${problem}` }) };
       store.put(account);
-      return { ok: true, account: view(account), inbox: signedIn.inbox, sending: smtp ? { ok: true } : { ok: false, problem: problem ?? "No outgoing mail server was found." } };
+      return { ok: true, account: view(account), inbox: signedIn.inbox, sending: smtp ? { ok: true } : { ok: false, problem } };
     },
 
     disconnect(address: string): EmailStatus {
@@ -131,7 +121,6 @@ export function createEmailService(deps: EmailServiceDeps) {
 
 export type EmailService = ReturnType<typeof createEmailService>;
 
-/** Why a password failed, with what the big providers need instead. */
 function passwordHelp(address: string): string {
   const domain = address.slice(address.lastIndexOf("@") + 1).toLowerCase();
   if (/^(?:gmail|googlemail)\.com$/u.test(domain)) return "Google needs an app password here, not your normal password. For Gmail, the Gmail app in Connected apps is easier.";

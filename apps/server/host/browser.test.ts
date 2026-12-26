@@ -52,7 +52,7 @@ function setup({ server = false, holder, bots: botIds = ["scout"], turnResources
     turnResources: turnResources ?? { free: () => true, holder: holder ?? (() => undefined), onClaim: () => () => {}, onRelease: () => () => {} },
     activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "side-chat"].map((threadId) => [threadId, turn.generation])),
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
-    rememberSecret: () => {}, DESKTOP_MANAGED: !server,
+    rememberSecret: () => {}, DESKTOP_MANAGED: !server, broadcast: () => {},
     PORT: 4100,
     webAddresses: () => ({ ports: [], hosts: [] }),
     boxChrome,
@@ -69,25 +69,6 @@ function withAgentBrowser() {
   });
   afterEach(() => { vi.mocked(browserEngineStatus).mockImplementation(previousStatus!); });
 }
-
-describe("the bots' browser host and the engine memory guard", () => {
-  it("hands the guard the browsers each thread's turn starts or holds", () => {
-    const told: unknown[] = [];
-    const host = createBrowserHost({
-      cfg: { features: { browser: true } } as unknown as AppConfig,
-      store: () => ({ bots: [], bot: () => undefined, botByThread: () => undefined }) as unknown as Pick<Store, "bots" | "bot" | "botByThread">,
-      turnResources: { free: () => true, holder: () => undefined, onClaim: () => () => {}, onRelease: () => () => {} },
-      activeInternalGenerationByThread: new Map(),
-      mintInternalCapability: () => "capability-token",
-      rememberSecret: () => {}, DESKTOP_MANAGED: false,
-      PORT: 4100,
-      webAddresses: () => ({ ports: [], hosts: [] }),
-      engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } },
-    });
-    hosts.push(host);
-    expect(told).toEqual([host.engineBrowsers]);
-  });
-});
 
 describe("the bots' browser host", () => {
   withAgentBrowser();
@@ -123,7 +104,6 @@ describe("the bots' browser host", () => {
     const desktop = setup();
     desktop.cfg.browserEngine = { egress: { allow: ["10.0.0.5"] } };
     expect(desktop.host.engineSummary(unavailable).serverSites).toBeUndefined();
-    // The desktop's own default stays: its browsers reach the local network unless egress.localNetwork is false.
     expect(browserEgress.rules().localNetwork).toBe(true);
   });
 });
@@ -158,6 +138,43 @@ describe("the browser on an assigned VPS computer", () => {
       expect.objectContaining({ botId: "scout", ...turn }), expect.objectContaining({ botId: "scout", ...turn }),
       expect.objectContaining({ botId: "quill", ...second }),
     ]);
+  });
+
+  it("does not go on in the earlier computer's browser when closing it fails, and closes it at the next try", async () => {
+    let endpoint = "http://127.0.0.1:49222";
+    const { host } = setup({ boxChrome: async () => endpoint });
+    await host.browserIntegration("scout", undefined, turn);
+    endpoint = "http://127.0.0.1:49333";
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+    for (let attempt = 0; attempt < 2; attempt++) await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser(endpoint));
+  });
+
+  it("does not use a browser left from before a restart that will not close", async () => {
+    const { host } = setup({ boxChrome: async () => "http://127.0.0.1:49222" });
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false);
+    await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
+    expect((await host.browserIntegration("scout", undefined, turn))?.spec.env.AGENT_BROWSER_CDP).toBe(relayAddressForAgentBrowser("http://127.0.0.1:49222"));
+  });
+
+  it("knows which computer the browser is on after two changes at once, the first of which failed", async () => {
+    let endpoint = "http://127.0.0.1:49222";
+    const { host } = setup({ boxChrome: async () => endpoint });
+    await host.browserIntegration("scout", undefined, turn);
+    let firstCloses: ((closed: boolean) => void) | undefined;
+    vi.mocked(closeBrowserSession).mockImplementationOnce(() => new Promise((resolve) => { firstCloses = resolve; }));
+    endpoint = "http://127.0.0.1:49333";
+    const first = host.browserIntegration("scout", undefined, turn).then(() => "went on", () => "refused");
+    await vi.waitFor(() => expect(firstCloses).toBeDefined());
+    endpoint = "http://127.0.0.1:49444";
+    const second = host.browserIntegration("scout", undefined, turn);
+    await new Promise((resolve) => setImmediate(resolve));
+    firstCloses!(false);
+    expect(await first).toBe("refused");
+    await second;
+    endpoint = "http://127.0.0.1:49222";
+    vi.mocked(closeBrowserSession).mockResolvedValueOnce(false);
+    await expect(host.browserIntegration("scout", undefined, turn)).rejects.toThrow("still connected to this bot's earlier computer");
   });
 
   it("prepares no browser or capability while the person owns the shared computer", async () => {
@@ -219,32 +236,6 @@ describe("the browser on an assigned VPS computer", () => {
   });
 });
 
-describe("what the memory guard sees of a bot's browser", () => {
-  it("counts a browser a bot's turn may start, but not one it can't use", () => {
-    const { host, bots } = setup({ server: true });
-    const bot = bots[0] as { browser: boolean; browserProfile?: string };
-    expect(host.engineBrowsers.starts("thread-1")).toBe(true);
-    bot.browser = false;
-    expect(host.engineBrowsers.starts("thread-1")).toBe(false);
-  });
-
-  it("counts a temporary browser before its first call without making its session", () => {
-    const { host, bots } = setup({ server: true });
-    (bots[0] as { browserProfile?: string }).browserProfile = "guest";
-    expect(host.engineBrowsers.starts("thread-1")).toBe(true);
-    expect(host.temporaryBrowserSessions.size).toBe(0);
-  });
-
-  it("closes nothing for a stopped turn whose bot's browser is not running", async () => {
-    const { host } = setup({ server: true });
-    await host.browserIntegration("scout", undefined, turn);
-    vi.mocked(closeBrowserSession).mockClear();
-    host.engineBrowsers.stopped("thread-1");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(closeBrowserSession).not.toHaveBeenCalled();
-  });
-});
-
 describe("a deleted bot's browser", () => {
   const PATH_ENGINE = "/usr/local/bin/agent-browser";
   const MANAGED_ENGINE = "/data/.tako/tools/agent-browser";
@@ -253,7 +244,6 @@ describe("a deleted bot's browser", () => {
     vi.unstubAllEnvs();
     for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
-  /** agent-browser on PATH, as the Cloud image installs it; with `managed`, also the one Tako installed. */
   function engines({ managed = false }: { managed?: boolean } = {}) {
     vi.mocked(browserEngineStatus).mockImplementation((options) => (options?.managedOnly && !managed
       ? { kind: "unavailable", reason: "not installed", installable: true }

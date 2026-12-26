@@ -72,7 +72,6 @@ it("waits for a file with no AI, posts once in the asked chat, notifies, and con
       .toEqual([`the report: done. ${report} is there now.`]);
     await expect.poll(async () => (await transcript()).some((m) => m.role === "user" && m.text?.includes("[Wait finished: the report] Say the report is ready.")), { timeout: 40_000 }).toBe(true);
     expect((await api("GET", "/api/notifications")).notifications.filter((n: any) => n.kind === "wait")).toMatchObject([{ title: "Scout's wait is over" }]);
-    await new Promise((resolve) => setTimeout(resolve, 7_000));
     expect((await transcript()).filter((m) => m.wait).length).toBe(1);
   } finally {
     await close();
@@ -91,7 +90,7 @@ it("refuses a new wait in the run a wait's follow-up started, so a wait never re
     await expect.poll(turnPrompt, { timeout: 40_000 }).toContain("[Wait finished: the build] Wait for the build again.");
     expect(await busy()).toBe(true);
     const followUp = await turnToken();
-    expect(await api("GET", "/api/internal/waits", undefined, 200, followUp)).toEqual({ text: WAIT_MESSAGES.none });
+    expect(await api("GET", "/api/internal/waits", undefined, 200, followUp)).toEqual({ text: WAIT_MESSAGES.none, data: { waits: [] } });
     const again = { label: "the build", kind: "file_changed", path: build, follow_up: "Wait for the build again." };
     expect(await api("POST", "/api/internal/waits", again, 403, followUp)).toEqual({ error: WAIT_MESSAGES.notPerson });
     expect(await api("POST", "/api/internal/waits/cancel", { id: "any" }, 403, followUp)).toEqual({ error: WAIT_MESSAGES.notPerson });

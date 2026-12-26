@@ -2,8 +2,7 @@ import { toolPhrase } from "../../../packages/shared/spoken-progress.ts";
 
 function describeCodeBlock(fence: string): string {
   const lang = fence.trim().split(/\s+/)[0]?.replace(/[^a-z0-9+#]/gi, "") ?? "";
-  type SpokenLanguages = Record<string, string>;
-  const spoken: SpokenLanguages = {
+  const spoken: Record<string, string> = {
     ts: "TypeScript",
     tsx: "TypeScript",
     js: "JavaScript",
@@ -35,11 +34,9 @@ export function speakable(input: string): string {
   if (!input) return "";
   let text = input;
 
-  // Fenced code first: nothing inside it may meet the rules below.
   text = text.replace(/```([^\n]*)\n[\s\S]*?(?:```|$)/g, (_m, fence: string) => describeCodeBlock(fence));
   text = text.replace(/~~~([^\n]*)\n[\s\S]*?(?:~~~|$)/g, (_m, fence: string) => describeCodeBlock(fence));
 
-  // Images before links: the syntax differs by one character.
   text = text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_m, alt: string) => (alt ? `. (image: ${alt}) ` : ". (an image) "));
   text = text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
   text = text.replace(/ › /g, ", ");
@@ -66,8 +63,8 @@ export function speakable(input: string): string {
   text = text.replace(/^\s*>\s?/gm, "");
   text = text.replace(/^\s*(?:[-*_]\s*){3,}$/gm, "");
 
-  text = text.replace(/(\*\*|__)(.*?)\1/g, "$2");
-  text = text.replace(/(\*|_)(?=\S)(.*?)(?<=\S)\1/g, "$2");
+  text = text.replace(/\*\*(.*?)\*\*|(?<![\p{L}\p{N}])__(.*?)__(?![\p{L}\p{N}])/gu, "$1$2");
+  text = text.replace(/\*(?=\S)(.*?)(?<=\S)\*|(?<![\p{L}\p{N}_])_(?=\S)(.*?)(?<=\S)_(?![\p{L}\p{N}_])/gu, "$1$2");
   text = text.replace(/~~(.*?)~~/g, "$1");
 
   text = text.replace(/\[[ xX]\]\s*/g, "");
@@ -94,16 +91,13 @@ export function speakable(input: string): string {
   return /[\p{L}\p{N}]/u.test(text) ? text : "";
 }
 
-// The first spoken block bounds time-to-first-audio, so the voice path caps it
-// tighter than the general maxChars.
 export const VOICE_FIRST_BLOCK_MAX_CHARS = 90;
 
 const BOUNDARY = /(?<!\b(?:e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|No|approx))(?<![.\d])([.!?])(["')\]]*)\s+/g;
 
 export function toUtterances(
   input: string,
-  { minChars = 12, maxChars = 320, firstBlockMaxChars }: {
-    minChars?: number;
+  { maxChars = 320, firstBlockMaxChars }: {
     maxChars?: number;
     firstBlockMaxChars?: number;
   } = {},
@@ -111,7 +105,6 @@ export function toUtterances(
   const text = speakable(input);
   if (!text) return [];
 
-  // A sentinel, not " ": the boundary match consumes the trailing space.
   const MARK = "\u0000";
   const rough = text
     .replace(BOUNDARY, `$1$2${MARK}`)
@@ -124,15 +117,13 @@ export function toUtterances(
     const parts = piece.length <= maxChars ? [piece] : splitLong(piece, maxChars);
     for (const part of parts) {
       const prev = out[out.length - 1];
-      if (prev && (prev.length < minChars || part.length < minChars)) {
+      if (prev && (prev.length < 12 || part.length < 12)) {
         out[out.length - 1] = `${prev} ${part}`;
       } else {
         out.push(part);
       }
     }
   }
-  // The cap goes on the assembled first block: the minChars merge above can
-  // glue a later piece onto it, so capping the first rough piece is not enough.
   const first = out[0];
   if (firstBlockMaxChars !== undefined && first !== undefined && first.length > firstBlockMaxChars) {
     out.splice(0, 1, ...splitLong(first, firstBlockMaxChars));

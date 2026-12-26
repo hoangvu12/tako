@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
 import type { AppSettingsSection } from "@/state/store";
-import { SETTINGS_PANES, SettingsModal, openSettings, settingsLocation } from "./SettingsModal";
-import { ADVANCED_PAGES, ComputerPane, TextingPane } from "./SettingsPanes";
+import { ADVANCED_PAGES, SETTINGS_PANES, openSettings, settingsLocation } from "@/lib/open-settings";
+import { SettingsModal } from "./SettingsModal";
+import { ComputerPane, TextingPane } from "./SettingsPanes";
 import { SubPageContext } from "./ListRows";
 
 const fixture = vi.hoisted(() => ({
@@ -12,7 +13,6 @@ const fixture = vi.hoisted(() => ({
   config: {} as Record<string, unknown>,
   dispatch: vi.fn(),
   ownerOrAdmin: null as boolean | null,
-  advancedMode: false,
 }));
 
 vi.mock("./DesktopCapabilities", async (original) => ({ ...await original<typeof import("./DesktopCapabilities")>(), useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }) }));
@@ -37,8 +37,6 @@ beforeEach(() => {
   fixture.section = "general";
   fixture.config = { features: { browser: false }, browserEngine: { kind: "bundled", installable: true } };
   fixture.ownerOrAdmin = null;
-  fixture.advancedMode = false;
-  // these drawings are of the phone app offered; one test hides it
   vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
   vi.stubGlobal("window", { location: { hostname: "localhost" }, addEventListener: vi.fn(), removeEventListener: vi.fn(), takoDesktop: { environments: {} } });
   vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn(), documentElement: { dataset: {} } });
@@ -70,8 +68,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(groups(html)).toEqual(["Bring your stuff", "You", "How it looks", "How your bots behave", "Typing and sending", "Notifications", "This computer"]);
     expect(html).not.toContain("data-settings-fold");
     expect(html).toContain("Bring in from other apps");
-    // the import row names the apps it brings bots from; the Grok move itself lives on the import page
-    expect(html).not.toContain("Move from Grok bot");
     expect(markers(html)).toEqual([]);
     expect(html).toContain('data-panel-page="import"');
     expect(markers(open("import"))).toEqual(["import"]);
@@ -157,10 +153,6 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(panes(open("companion"))).not.toContain("texting");
     expect(current(open("companion"))).toBe("general");
     expect(current(open("texting"))).toBe("general");
-    // a build that offers the phone app keeps Phone
-    vi.stubEnv("VITE_TAKO_PHONE_APP", "1");
-    expect(panes(open("general"))).toEqual(["general", "voice", "computer", "texting", "vault", "models", "skills", "usage", "storage", "updates", "advanced"]);
-    expect(current(open("companion"))).toBe("texting");
     const groups = [...open("general").matchAll(/data-settings-rail-group="([^"]+)" class="settings-nav-group"><p aria-hidden="true" class="settings-nav-label">([^<]+)</g)].map((match) => `${match[1]}:${match[2]}`);
     expect(groups).toEqual(["you:You", "bots:Your bots", "app:This app"]);
   });
@@ -168,7 +160,7 @@ describe("Settings, drawn as Grok Bot's", () => {
   it("draws Computer's use in a browser as its one simple page, without the phones", () => {
     const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
     const elsewhere = renderToStaticMarkup(createElement(SubPageContext.Provider, { value: { at: "elsewhere", open: () => {}, back: () => {} } },
-      createElement(ComputerPane, { has: () => true, remoteAccess })));
+      createElement(ComputerPane, { remoteAccess })));
     expect(elsewhere).toContain("ELSEWHERE");
     expect(elsewhere).not.toContain("PHONES");
   });
@@ -182,11 +174,9 @@ describe("Settings, drawn as Grok Bot's", () => {
     expect(current(open("logins"))).toBe("vault");
   });
 
-  it("draws the phones on the pane itself, and nothing when there is no phone to pair", () => {
+  it("draws the phones on the pane itself", () => {
     const remoteAccess = { phones: "PHONES", elsewhere: "ELSEWHERE" };
-    const without = renderToStaticMarkup(createElement(TextingPane, { has: (id) => id !== "companion", remoteAccess }));
-    expect(without).toBe("");
-    const paired = renderToStaticMarkup(createElement(TextingPane, { has: () => true, remoteAccess }));
+    const paired = renderToStaticMarkup(createElement(TextingPane, { remoteAccess }));
     expect(paired).toContain("PHONES");
     expect(paired).not.toContain("data-panel-page");
   });
@@ -220,8 +210,6 @@ describe("where every section lives now", () => {
   });
 
   it("opens Settings at a pane, an Advanced page or a section", () => {
-    expect(openSettings("ai")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
-    expect(openSettings("billing")).toEqual({ type: "toggleAppSettings", open: true, section: "usage" });
     expect(openSettings("models")).toEqual({ type: "toggleAppSettings", open: true, section: "engines" });
     expect(openSettings("advanced")).toEqual({ type: "toggleAppSettings", open: true, section: "advanced" });
     expect(openSettings("logins")).toEqual({ type: "toggleAppSettings", open: true, section: "logins" });

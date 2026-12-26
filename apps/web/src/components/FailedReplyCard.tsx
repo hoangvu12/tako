@@ -2,13 +2,13 @@ import { createContext, useMemo, useState } from "react";
 import { t } from "@/lib/i18n";
 import { botEngine, claudeUpdateTarget, signedInChatGpt } from "@/lib/failed-turn";
 import { modelSelectionForPick } from "@/lib/model-choices";
-import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, failedReplyTitle, mostActionable, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
+import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
 import { statusActivity } from "@/lib/activity-runs";
 import { resetTime } from "@/lib/limit-resets";
 import { providerName } from "@/lib/simple-model-menu";
 import { useOtherDevice } from "@/lib/other-device";
-import { openPlaceAction, placeRowViewFor, usePlaceSeat, useWorksOnInline } from "@/lib/place-view";
-import { useStore, type InstanceInfo, type Message, type ModelSelection } from "@/state/store";
+import { openPlaceAction, placeRowViewFor, usePlaceSeat } from "@/lib/place-view";
+import { useStore, type Bot, type InstanceInfo, type Message, type ModelSelection } from "@/state/store";
 import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import { failurePlan, type FailureAction } from "../../../../packages/shared/failure-plan";
 import { openExternalLink } from "@/lib/app-links";
@@ -18,7 +18,6 @@ import { ConnectAiDialog } from "./onboarding/ConnectAi";
 import { aiTileOf, type AiTileId } from "./onboarding/funnel";
 import { CARD_ACTION, ChatErrorCard } from "./ChatErrorBanner";
 
-// the card's second way on, next to its one main action: the same pill, without the fill until hovered
 const QUIET_CARD_ACTION = "ui-button ui-button-sm ui-button-pill border-transparent bg-transparent text-ink-secondary hover:bg-ink/[0.06] hover:text-ink";
 import { ClaudeUpdatePrompt } from "./ClaudeUpdatePrompt";
 import { aiRunsOnServer } from "./ComposerSignInNotice";
@@ -27,26 +26,24 @@ import { useLimitResetContinue } from "./EngineUsage";
 import { openBotSettings } from "./bot-panel/panel-link";
 import type { RoutineRetry } from "@/lib/routine-retry";
 
-// a card someone closed stays closed for this run of the app; a newer failure is a new card
 const dismissed = new Set<string>();
-// the AI each failure was first shown under: a switch of model, or connecting an AI of one's own, closes it
-const shownUnder = new Map<string, string>();
+const aiWhenFirstShown = new Map<string, FirstShown>();
 
-/** True once the AI a failure was first shown under has changed since (another model or engine, or one's own AI). */
-export function aiChangedSince(seen: Map<string, string>, messageId: string, selection: ModelSelection | undefined, ownAi: boolean): boolean {
-  const now = `${selection?.instanceId ?? ""}/${selection?.model ?? ""}/${ownAi ? 1 : 0}`;
+interface FirstShown { model: string; ownAi?: boolean }
+
+export function aiChangedSince(seen: Map<string, FirstShown>, messageId: string, selection: ModelSelection | undefined, ownAi: boolean | undefined): boolean {
+  const model = `${selection?.instanceId ?? ""}/${selection?.model ?? ""}`;
   const first = seen.get(messageId);
-  if (first === undefined) { seen.set(messageId, now); return false; }
-  return first !== now;
+  if (!first) { seen.set(messageId, { model, ownAi }); return false; }
+  first.ownAi ??= ownAi;
+  return first.model !== model || ownAi !== undefined && first.ownAi !== ownAi;
 }
 
-/** The notice rows the card above the composer says, so the transcript leaves them out. */
 export const FoldedNoticesContext = createContext<ReadonlySet<string>>(new Set());
 
 export type TrailingRows = ReturnType<typeof trailingRows>;
 
-/** What the card shows for a thread, or nothing while its turn still runs. */
-export function useTrailingRows(messages: readonly Message[], live = true): TrailingRows | null {
+export function useTrailingRows(messages: readonly Message[], live: boolean): TrailingRows | null {
   return useMemo(() => live ? trailingRows(messages) : null, [messages, live]);
 }
 
@@ -73,17 +70,11 @@ const openKeys = { type: "toggleAppSettings", open: true, section: "connections"
 
 type CardAction = { label: string; onClick: () => void };
 
-/** grok's failed-reply card: one card just above the composer for every reply the newest turn lost, gone once anything
- * newer lands or it is closed. In a group it names who couldn't reply and says the reason a person can fix. */
-export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId, onRetry, routine }: {
+export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, routine }: {
   rows: TrailingRows | null;
-  group?: boolean;
-  /** a direct chat's bot, whose rows carry no sender */
   botId?: string;
   threadId?: string;
-  /** retries the last turn, when it can be retried */
   onRetry?: () => void;
-  /** the failed turn was a routine's run: trying again runs that routine again, never resends its prompt */
   routine?: RoutineRetry;
 }) {
   const { state, dispatch } = useStore();
@@ -93,27 +84,23 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const platform = capabilities.host?.platform;
   const seat = usePlaceSeat(platform);
   const [, setClosed] = useState(0);
-  // a retry that may repeat what a cut turn already did asks once more first; keyed by the row it is for
   const [confirming, setConfirming] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<boolean | AiTileId>(false);
-  // an AI the person connected is ready: the free backup's failure is then an ordinary one
   const ownAi = state.instances.some((instance) => !freeFallback(instance) && engineReady(instance));
+  const aisLoaded = state.instances.length > 0 || state.sync.peripherals === "idle";
   const failures = rows?.failures ?? [];
   const notices = (rows?.notices ?? []).filter((m) => !dismissed.has(m.id));
   const items = failures.filter((m) => !dismissed.has(m.id)).map((message) => {
     const id = message.from?.botId ?? ownBotId;
     const bot = state.bots.find((candidate) => candidate.id === id);
-    const engineNow = botEngine(bot, state.instances);
-    // the free backup ran out, and this bot answers on another AI now: nothing left to fix
-    const freeGone = message.tool?.reason === "no_ai" && engineNow !== undefined && !freeFallback(engineNow);
-    if (freeGone || aiChangedSince(shownUnder, message.id, bot?.modelSelection, ownAi)) { dismissed.add(message.id); return null; }
     const engine = botEngine(bot, state.instances);
+    const answersOnOwnAiNow = message.tool?.reason === "no_ai" && engine !== undefined && !freeFallback(engine);
+    if (answersOnOwnAiNow || aiChangedSince(aiWhenFirstShown, message.id, bot?.modelSelection, aisLoaded ? ownAi : undefined)) { dismissed.add(message.id); return null; }
     return { message, bot, engine, kind: failedReplyKind(message.tool!, engine, ownAi) };
   }).filter((item) => item !== null);
-  const lead = mostActionable(items);
+  const lead = items[0];
   const tool = lead?.message.tool;
   const leadBotId = lead?.bot?.id ?? ownBotId;
-  const worksOn = useWorksOnInline(lead?.bot?.computer);
   const resume = useLimitResetContinue(leadBotId, threadId, lead?.kind === "usage_limit" ? tool?.limitResetsAt : undefined);
   const signInNotice = notices.find((m) => m.tool?.setup === true || m.tool?.signIn === true);
   const close = () => {
@@ -121,9 +108,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     for (const notice of notices) dismissed.add(notice.id);
     setClosed((n) => n + 1);
   };
-  // the turn waits for its AI's limit to reset and carries on by itself: no failure to fix, only a wait to stop
   const held = lead?.kind === "usage_limit" ? tool?.limitHold : undefined;
-  const heldBotId = lead?.bot?.id ?? ownBotId;
   if (held) {
     const ai = lead?.engine ? providerName(lead.engine) : t("failedReply.limitHold.anAi");
     const title = held.retryAt ? t("failedReply.limitHold.retry", { ai, time: resetTime(held.retryAt) })
@@ -132,18 +117,16 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="" data-limit-hold="">
         <ChatErrorCard tone="info" icon="gauge" title={title} onDismiss={close}
-          actions={heldBotId && threadId && (
-            <button type="button" onClick={() => dispatch({ type: "interrupt", botId: heldBotId, threadId })} className={QUIET_CARD_ACTION}>{t("failedReply.stopWaiting")}</button>
+          actions={leadBotId && threadId && (
+            <button type="button" onClick={() => dispatch({ type: "interrupt", botId: leadBotId, threadId })} className={QUIET_CARD_ACTION}>{t("failedReply.stopWaiting")}</button>
           )} />
       </div>
     );
   }
   if (!lead || !tool) {
-    // only notices: the newest one is the card, the one way on its pill
     const last = notices.at(-1);
     if (!last) return null;
     const notice = signInNotice ?? last;
-    // a notice that asks for an AI opens the connect flow; a sign-out of one AI opens that AI in settings
     const signIn = signInNotice?.tool?.signIn ? () => setConnecting(true) : () => dispatch(openEngines);
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="">
@@ -154,20 +137,17 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     );
   }
 
-  // the free backup ran out while the person has a working AI of their own: never leave the bot on the free one
+  const switchTo = (bot: Bot, instance: InstanceInfo, model: string) => {
+    dispatch({ type: "setModel", botId: bot.id, threadId: threadId ?? bot.threadId, updateBotDefault: true, selection: modelSelectionForPick(bot.modelSelection, instance, model) });
+    if (onRetry) setTimeout(onRetry, 0);
+  };
   const instead = tool.reason === "no_ai" && lead.bot && (!lead.engine || freeFallback(lead.engine)) ? ownAiInstead(state.instances) : undefined;
   if (instead && lead.bot) {
     const bot = lead.bot;
-    const useIt = () => {
-      close();
-      dispatch({ type: "setModel", botId: bot.id, ...(group ? {} : { threadId: threadId ?? bot.threadId, updateBotDefault: true }),
-        selection: modelSelectionForPick(bot.modelSelection, instead, instead.models.default) });
-      if (onRetry) setTimeout(onRetry, 0);
-    };
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="" data-free-limit-own-ai="">
         <ChatErrorCard tone="info" icon="key" title={t("failedReply.freeOut.title")} onDismiss={close}
-          actions={<button type="button" onClick={useIt} className={CARD_ACTION}>{t("failedReply.freeOut.use", { ai: instead.displayName })}</button>}>
+          actions={<button type="button" onClick={() => { close(); switchTo(bot, instead, instead.models.default); }} className={CARD_ACTION}>{t("failedReply.freeOut.use", { ai: instead.displayName })}</button>}>
           <p dir="auto" className="text-ink-secondary">{t("failedReply.freeOut", { bot: bot.name, ai: instead.displayName })}</p>
         </ChatErrorCard>
       </div>
@@ -175,7 +155,6 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   }
 
   if (lead.kind === "no_ai") {
-    // no AI of the person's own yet: the first reply is the way to connect one, not an error
     return (
       <div className="mb-2 w-full px-5" data-failed-reply="" data-connect-ai-card="">
         <ChatErrorCard tone="info" icon="key" title={t("failedReply.noAi.title")} onDismiss={close}
@@ -194,27 +173,23 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   const engineName = lead.engine?.displayName ?? t("failedReply.yourAi");
   const cause = failedTurnCause(tool.name) ?? "";
   const ownKeys = ownKeyCommand(lead.engine);
-  // a failure the server could not name, beside its AI's sign-out: being signed out is the reason
   const shownKind = lead.kind === "other" && signInNotice ? "signed_out" : lead.kind;
   let detail: string | null = device && shownKind === "signed_out"
     ? t("failedReply.signedOutDevice", { engine: engineName, device: device.name }) : failedReplyDetail(shownKind, engineName, onServer, ownKeys);
   let did: string | null = null;
   const actions: CardAction[] = [];
-  const retry = onRetry;
   let update = null;
   const chatGpt = lead.bot && signedInChatGpt(lead.engine, state.instances, lead.bot.modelSelection.model);
-  const switchChatGpt = chatGpt && lead.bot ? () => {
-    const bot = lead.bot!;
-    dispatch({ type: "setModel", botId: bot.id, ...(group ? {} : { threadId: threadId ?? bot.threadId, updateBotDefault: true }),
-      selection: modelSelectionForPick(bot.modelSelection, chatGpt.instance, chatGpt.model) });
-    // the retry reads the bot's model from the next render
-    if (retry) setTimeout(retry, 0);
-  } : null;
+  const switchChatGpt = chatGpt && lead.bot ? () => switchTo(lead.bot!, chatGpt.instance, chatGpt.model) : null;
+  const signInAction = (here: boolean): CardAction => {
+    const tile = here && lead.engine && aiTileOf(lead.engine);
+    return { label: t("chat.notice.signIn"), onClick: switchChatGpt ?? (() => tile ? setConnecting(tile) : dispatch(openEngines)) };
+  };
   if (lead.kind === "place" && tool.place && leadBotId) {
-    const view = placeRowViewFor(tool.place, seat, worksOn);
+    const view = placeRowViewFor(tool.place, seat);
     detail = currentFailureWords(view.line);
     const id = view.action?.id;
-    if (id === "try-again") { if (retry) actions.push({ label: t("failedReply.tryAgain"), onClick: retry }); }
+    if (id === "try-again") { if (onRetry) actions.push({ label: t("failedReply.tryAgain"), onClick: onRetry }); }
     else if (id && view.action) actions.push({ label: id === "open-computer-panel" ? t("chat.error.openScreen") : view.action.label, onClick: () => { openPlaceAction(id, { botId: leadBotId, threadId }, dispatch); } });
   } else if (lead.kind === "blocker" && tool.blocker) {
     const botId = leadBotId;
@@ -224,16 +199,15 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     actions.push({ label: t("chat.blocker.stop"), onClick: close });
   } else if (lead.kind === "claude_update") {
     const target = claudeUpdateTarget(lead.engine);
-    if (target) { detail = null; update = <ClaudeUpdatePrompt instance={target} onRetry={retry} />; }
+    if (target) { detail = null; update = <ClaudeUpdatePrompt instance={target} onRetry={onRetry} />; }
   } else if (lead.kind === "restart_interrupted") {
     did = restartAlreadyDid(cause);
-    if (retry && confirming === lead.message.id) {
+    if (onRetry && confirming === lead.message.id) {
       detail = t("failedReply.retryRepeats");
-      actions.push({ label: t("failedReply.retryAnyway"), onClick: () => { setConfirming(null); retry(); } });
+      actions.push({ label: t("failedReply.retryAnyway"), onClick: () => { setConfirming(null); onRetry(); } });
       actions.push({ label: t("failedReply.retryCancel"), onClick: () => setConfirming(null) });
-    } else if (retry) actions.push({ label: t("failedReply.tryAgain"), onClick: () => setConfirming(lead.message.id) });
-  } else if (lead.kind === "no_answer" && !group && tool.rescue) {
-    // the first reply never came: what the person can change is the AI, or whose subscription it runs on
+    } else if (onRetry) actions.push({ label: t("failedReply.tryAgain"), onClick: () => setConfirming(lead.message.id) });
+  } else if (lead.kind === "no_answer" && tool.rescue) {
     const { rescue } = tool;
     const ai = state.instances.find((instance) => instance.instanceId === rescue.instanceId)?.displayName || rescue.ai;
     detail = t("chat.rescue.over", { bot: lead.bot?.name ?? "", ai });
@@ -244,12 +218,10 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
     const kind = refusal?.setting === "sign_in" ? "signed_out" : refusal?.setting === "model" ? "model_not_found" : lead.kind;
     if (refusal) detail = refusalLine(refusal, lead.engine, engineName, lead.bot?.modelSelection.model || lead.engine?.models.default);
     const offer = (action: FailureAction | undefined): CardAction | null => {
-      if (action === "retry") return retry ? { label: t("failedReply.tryAgain"), onClick: retry } : null;
+      if (action === "retry") return onRetry ? { label: t("failedReply.tryAgain"), onClick: onRetry } : null;
       if (action === "continue_after_reset") return resume ?? null;
       if (action === "sign_in") {
-        // Connect an AI, opened on this AI's card; an AI the flow can't sign in opens at its place in settings
-        const tile = (canOfferSignIn(kind, lead.engine) || signInNotice) && lead.engine && aiTileOf(lead.engine);
-        return { label: t("chat.notice.signIn"), onClick: switchChatGpt ?? (() => tile ? setConnecting(tile) : dispatch(openEngines)) };
+        return signInAction(canOfferSignIn(kind, lead.engine) || signInNotice !== undefined);
       }
       if (action === "verify_account") return { label: t("failedReply.verifyAccount"), onClick: () => void openExternalLink(verifyPage(tool.verifyUrl)) };
       // a key saved in Settings never reaches an AI that keeps its own: its setup shows the command that changes it
@@ -257,7 +229,7 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
         : { label: t("failedReply.updateKey"), onClick: () => dispatch(lead.engine?.addedConnection ? openEngines : openKeys) };
       if (action === "open_folder") return leadBotId ? { label: t("botPanel.page.folder"), onClick: () => openBotSettings(dispatch, "access", { botId: leadBotId, page: "folder" }) } : null;
       if (action === "set_up_engine") return { label: t("failedReply.setUp", { engine: engineName }), onClick: () => dispatch(openEngines) };
-      if (action === "new_chat") return !group && leadBotId ? { label: t("failedReply.newChat"), onClick: () => { close(); dispatch({ type: "newTask", botId: leadBotId }); } } : null;
+      if (action === "new_chat") return leadBotId ? { label: t("failedReply.newChat"), onClick: () => { close(); dispatch({ type: "newTask", botId: leadBotId }); } } : null;
       if (action === "switch_ai") return leadBotId ? { label: t(lead.kind === "region_blocked" || refusal?.setting === "model" ? "failedReply.chooseModel" : "chat.rescue.switchAi"), onClick: () => openBotSettings(dispatch, "model", { botId: leadBotId }) } : null;
       return null;
     };
@@ -269,16 +241,13 @@ export function FailedReplyCard({ rows, group = false, botId: ownBotId, threadId
   }
   if (routine?.state === "paused") actions.splice(1, 0, { label: t("routines.inline.open"), onClick: () => dispatch({ type: "openRoutine", routineId: routine.routineId, botId: leadBotId }) });
   if (actions.length === 0 && !update && lead.kind !== "place" && leadBotId) actions.push({ label: t("chat.rescue.switchAi"), onClick: () => openBotSettings(dispatch, "model", { botId: leadBotId }) });
-  // a sign-out notice beside a failure for another reason: still one card, its Sign in a pill on it
-  const signInTile = lead.engine && aiTileOf(lead.engine);
-  if (signInNotice && !actions.some((action) => action.label === t("chat.notice.signIn"))) actions.unshift({ label: t("chat.notice.signIn"), onClick: switchChatGpt ?? (() => signInTile ? setConnecting(signInTile) : dispatch(openEngines)) });
-  // a usage limit is a wait, not a failure: a calm notice that says until when
+  if (signInNotice && !actions.some((action) => action.label === t("chat.notice.signIn"))) actions.unshift(signInAction(true));
   const limited = lead.kind === "usage_limit";
   const limitAi = lead.engine ? providerName(lead.engine) : t("failedReply.limitHold.anAi");
   const title = limited ? (tool.limitResetsAt ? t("failedReply.limitHit", { ai: limitAi, time: resetTime(tool.limitResetsAt) }) : t("failedReply.limitHitUnknown", { ai: limitAi }))
     : lead.kind === "blocker" ? t("chat.blocker.title")
-    : lead.kind === "region_blocked" && !group ? t(onServer ? "failedReply.regionTitleServer" : "failedReply.regionTitle", { model: modelLabel(lead.engine, lead.bot?.modelSelection.model) })
-    : failedReplyTitle(items.map((item) => item.bot?.name ?? item.message.from?.name ?? ""), group);
+    : lead.kind === "region_blocked" ? t(onServer ? "failedReply.regionTitleServer" : "failedReply.regionTitle", { model: modelLabel(lead.engine, lead.bot?.modelSelection.model) })
+    : t("failedReply.title");
   return (
     <div className="mb-2 w-full px-5" data-failed-reply="" {...(limited ? { "data-limit-notice": "" } : {})}>
       <ChatErrorCard

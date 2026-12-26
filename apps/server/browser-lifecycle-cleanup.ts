@@ -131,8 +131,6 @@ function validTarget(kind: BrowserCleanupKind, id: string, partitionId: string):
 }
 
 
-/** Crash-safe handoff to Electron: a deletion is journaled as prepared before its config/store mutation and committed after;
- * only committed entries are dispatched, so a crash can block id reuse but never trigger a wipe from an ambiguous snapshot. */
 export class BrowserCleanupCoordinator {
   readonly #file: string;
   readonly #send: (message: BrowserCleanupWireRequest) => boolean;
@@ -204,7 +202,6 @@ export class BrowserCleanupCoordinator {
     return request;
   }
 
-  /** This marker is the only authority startup replay uses: in-memory loaders recover parse failures as empty state. */
   commit(request: BrowserCleanupRequest): BrowserCleanupRequest {
     this.#assertHealthy();
     const current = this.#pending.get(request.requestId);
@@ -251,7 +248,6 @@ export class BrowserCleanupCoordinator {
       && (request.id === profileId || request.partitionId.toLowerCase() === foldedPartitionId));
   }
 
-  /** Prepared entries are excluded: their primary config deletion may not have committed. */
   committedProfileIds(): string[] {
     this.#assertHealthy();
     return [...new Set(
@@ -407,7 +403,6 @@ export class BrowserSweep {
     engine: () => string | null;
     owns: (session: string) => boolean;
     live: (session: string) => boolean;
-    /** A turn holds it until it finishes: never closed while one does. */
     held: (session: string) => boolean;
     closeIdle: (session: string) => Promise<boolean>;
     intervalMs?: number;
@@ -451,7 +446,6 @@ export class BrowserSweep {
     }
     this.#hadDaemons = owned !== null;
     for (const session of owned ?? []) {
-      // Read per browser, after the awaits before it: a turn may have started using it.
       if (this.#held(session)) continue;
       if (this.#live(session)) {
         if (await this.#closeIdle(session)) console.info(`browser ${session}: closed after it sat unused`);

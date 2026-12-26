@@ -214,14 +214,10 @@ describe("connecting an AI", () => {
     expect(f.api.mock.calls.some(([path, init]) => path === "/api/instances/claude" && init?.method === "PATCH"), "not connected by itself").toBe(false);
   });
 
-  it("waits on free models while they download, and offers Set up later when none is coming", async () => {
-    f.state = { ...f.state, instances: nothingSignedIn(), config: { ...(f.state.config as object), freeBackupDownloading: true } };
+  it("goes on with the free models of an OpenCode that is there, and offers Set up later when there is none", async () => {
+    f.state = { ...f.state, instances: [freeOpenCode, ...nothingSignedIn()] };
     await show();
     await press("Get started");
-    expect(button("Continue")?.disabled, "nothing to answer yet").toBe(true);
-    expect(document.body.querySelector("[data-funnel-free-line]")?.textContent).toContain("getting ready");
-    f.state = { ...f.state, instances: [freeOpenCode, ...nothingSignedIn()], config: { ...(f.state.config as object), freeBackupDownloading: undefined } };
-    await show();
     expect(button("Continue")?.disabled).toBe(false);
 
     f.state = { ...f.state, instances: nothingSignedIn() };
@@ -239,6 +235,44 @@ describe("connecting an AI", () => {
     await show({ initialBeat: "ai" });
     expect(document.body.querySelector("[data-funnel-ai=claude][data-connected]")).not.toBeNull();
     expect(button("Continue")?.disabled).toBe(false);
+  });
+});
+
+describe("choosing a voice", () => {
+  const noVoiceYet = () => {
+    f.state = { ...f.state, config: { onboarding: EMPTY_ONBOARDING, profile: { name: "" }, voice: { callService: null, dictationService: null, language: "auto" } } };
+    const base = f.api.getMockImplementation()!;
+    f.api.mockImplementation((path: string, init?: object) => (
+      path === "/api/voice/services" ? Promise.resolve({ services: [{ id: "deepgram", calls: true, dictation: true, configured: false }] })
+        : path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "missing" }, size: 185 * 1024 * 1024, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" })
+          : base(path, init)));
+  };
+  const voiceSaves = () => f.api.mock.calls.filter(([path]) => path === "/api/voice/settings");
+
+  it("comes after the AI on a computer with no voice, and skipping it saves nothing", async () => {
+    noVoiceYet();
+    await show();
+    await press("Get started");
+    await goesOn();
+    expect(step()).toBe("voice");
+    expect(button("Continue"), "nothing is ready to go on with").toBeUndefined();
+    await press("Skip for now");
+    await act(async () => {});
+    expect(f.onDone, "the chat comes after it").toHaveBeenCalledOnce();
+    expect(voiceSaves()).toEqual([]);
+  });
+
+  it("uses the voice on this computer for calls and dictation once its download is under way", async () => {
+    noVoiceYet();
+    const base = f.api.getMockImplementation()!;
+    f.api.mockImplementation((path: string, init?: object) => (
+      path === "/api/voice/local" ? Promise.resolve({ available: true, model: { phase: "downloading", received: 1, total: 2 }, size: 2, speeds: { kind: "stops", stops: [1] }, voices: [], defaultVoice: "" }) : base(path, init)));
+    await show();
+    await press("Get started");
+    await goesOn();
+    await press("On this computer");
+    await press("Continue");
+    expect(voiceSaves().map(([, init]) => JSON.parse(init.body))).toEqual([{ callService: "local", dictationService: "local" }]);
   });
 });
 
