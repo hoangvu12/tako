@@ -168,7 +168,7 @@ import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
 
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
-import { openAppAndKeyCards, openCardRows, readCommandReceipt, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, optionCardsForTools, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { createOtherBotChats, cutToRead } from "./host/other-bot-chats.ts"; import { searchOwnMessages } from "./own-message-search.ts";
+import { openAppCards, openCardRows, readCommandReceipt, readMessageText, recentMessages, closeMessageSearch, closeMessageDb, chatFollowups, cancelledChatFollowup, settleChatFollowups, threadsReferencing, logNotification, recentNotificationLog,threadsWithCardsSince, optionCardsForTools, runningCompactionMessages, workingDesignCards, designCards } from "./message-db.ts"; import { createDesigns } from "./designs/host.ts"; import { createPastChats } from "./host/past-chats-host.ts"; import { createOtherBotChats, cutToRead } from "./host/other-bot-chats.ts"; import { searchOwnMessages } from "./own-message-search.ts";
 import { parseSince, parseUntil } from "./recent-work.ts";
 import { createFailureNotices } from "./host/failure-notices.ts";
 import { createHandoffTicks } from "./handoff-ticks.ts"; import { IDLE_HTTP_SERVER } from "./due-timer.ts";
@@ -339,7 +339,7 @@ import { recentTabs } from "./browser-recent-tabs.ts";
 import { browserEvidence, stepContext } from "./browser-steps.ts"; import { WakeGate } from "./wake-gate.ts"; import { startRunHealth } from "./run-health.ts";
 import { parseLoginFields, parseTotpField, createLoginRoutes } from "./routes/logins.ts";
 import { loginSite } from "../../packages/shared/logins.ts";
-import { browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
+import { BUILT_IN_BROWSER_SYSTEM_PROMPT, browserEngineStatus, browserMissingPrompt, browserMissingWhy, type BrowserMissing, whichBrowserLine } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts"; import { chromeHost } from "./browser/chrome/resolve.ts";
 import { botThreadLimitText, maxConcurrentBotThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserCall } from "./host/browser-call.ts"; import { createBrowserHost } from "./host/browser.ts";import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
 import { screenFrameHash, settledFrameIsNews } from "./screen-frame-gate.ts"; import { screenSurfaceForTool, screenTouchingTool } from "../../packages/shared/tool-surface.ts";
@@ -477,7 +477,7 @@ import { createAppSettings } from "./host/app-settings.ts"; import { createTakoM
 import { linePersonKey } from "./host/thread-person.ts"; import { MAX_THREAD_DEPTH, THREAD_DEPTH_REFUSAL, threadDepth } from "./host/self-threads.ts"; import { createThreadResults, openedOnItself } from "./host/thread-results.ts"; import { createResultWakes, THREAD_RESULT_NOTE } from "./host/result-wakes.ts"; import { createJobHelpers } from "./host/job-helpers.ts"; import { createWorkerThreadHost } from "./host/worker-thread-host.ts";
 import { createThreadRoutes } from "./routes/threads.ts"; import { createPullRequests } from "./pull-requests.ts";
 import { createWebhookRoutes } from "./routes/webhooks.ts";
-import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { personalDocs } from "./home/personal-docs.ts"; import { createKeptValueRoutes } from "./home/kept-values.ts"; import { createScreenPrefRoutes, createSharedSettings } from "./home/settings.ts"; import { profilePictures } from "./home/profile-picture.ts"; import { homeElsewhere, leaveToHomesMainBot, retireTakoOffHome } from "./one-tako.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { settleOldCards } from "./host/old-cards.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts"; import type { PersonaRead } from "./remote-threads/persona.ts";
+import { startDeviceLink, whyNotOnline } from "./device-link/link.ts"; import { botRunsHere, createDeviceMoves } from "./device-move/device-moves.ts"; import { movedOutEntries } from "./device-move/moved-out.ts"; import { startDeletedBots } from "./device-move/deleted-bots.ts"; import { createParcels } from "./device-move/parcel.ts"; import { staysBehind } from "./device-move/stays-behind.ts"; import { sharedDocs } from "./home/docs.ts"; import { savedHome, startHome } from "./home/home.ts"; import { personalDocs } from "./home/personal-docs.ts"; import { createKeptValueRoutes } from "./home/kept-values.ts"; import { createScreenPrefRoutes, createSharedSettings } from "./home/settings.ts"; import { profilePictures } from "./home/profile-picture.ts"; import { homeElsewhere, leaveToHomesMainBot, retireTakoOffHome } from "./one-tako.ts"; import { createHomePlan } from "./routes/home-plan.ts"; import { exportBotLedger } from "./tracked-task-move.ts"; import { serveIndexOnHome } from "./home-index/on-home.ts"; import { indexHome } from "./home-index/device.ts"; import { startSidebarOnHome } from "./home/sidebar-on-home.ts"; import { reopenInterruptedSignIns } from "./host/interrupted-sign-ins.ts"; import { homeVault } from "./home/vault.ts"; import { vaultOps } from "./vault-ops.ts"; import { receiveLoginHandoff } from "./login-handoff.ts"; import { sshForConnection } from "./vps-ssh.ts"; import { startComputers } from "./computers/computers.ts"; import { startDeviceBots } from "./device-bots/start.ts"; import { RELAYED_FIELD } from "./device-bots/serve.ts"; import { pushedFrame } from "./mobile/pushed-to.ts"; import { clippedReport, createRemoteThreads, endedWithoutResult } from "./remote-threads/remote-threads.ts"; import { createTeammates, type Teammate } from "./teammates/teammates.ts";import { onThreadSeen, personAsks as personAskAt, sawThread } from "./thread-presence.ts"; import { createNewChat } from "./host/chat-commands-host.ts"; import type { PersonaRead } from "./remote-threads/persona.ts";
 
 let recheckRemoteViewers = () => {};
 const PORT = harnessPort(), WEBHOOK_PORT = Number(process.env.TAKO_WEBHOOK_PORT || PORT + 1);
@@ -1695,7 +1695,7 @@ async function computerOfBrowser(turn: TurnOwner & { botId: string }): Promise<R
 const {
   browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions,
   currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
-  browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
+  browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, closeBrowser, eraseDeletedBrowser, engineSummary, signedInSitesTarget, uploadPaths, flushBrowsers,
 } = createBrowserHost({ cfg, rememberSecret: (value, kind) => heldSecrets.remember(value, kind), store: () => store, webAddresses: () => deviceLink.webAddresses(), boxChrome: botBoxChrome, onVirtualComputer, turnResources, activeInternalGenerationByThread, mintInternalCapability: capability => mintInternalCapability({ ...capability,
   ...(sharedComputerTurns.get(capability.threadId) ? { sharedComputerId: sharedComputerTurns.get(capability.threadId)!.computerId } : {}),
   ...(turnVpsTargets.get(capability.threadId)?.screenLease ? { screenGeneration: turnVpsTargets.get(capability.threadId)!.screenLease!.target.generation } : {}),
@@ -7051,10 +7051,9 @@ async function beginTurn(
       const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : READ_AND_DRAFT_TOOLS).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
       const vaultSays = await vaultRead;
-      const localModel = modelPlace(bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd)) !== "hosted";
       const canSelect = setting !== "off" && (picksComputers || computerSelectionTurns.has(threadId));
       const screenRules = (at: typeof mountedComputer, note = "") => surfacePrompt({ computer: at, browser: Boolean(integrations.browser) }, { deviceName: deviceInUse(bot.id, threadId)?.name, note, canSelect, botOpened: plan.botOpened, browserInComputerTab });
-      const browserRules = (at: Surface | null) => integrations.browser ? browserPromptFor(at, Boolean(integrations.agents), vaultSays, localModel) : "";
+      const browserRules = (at: Surface | null) => integrations.browser ? browserPromptFor(at, Boolean(integrations.agents), vaultSays) : "";
       const startsOnNone = picksComputers && !startsAt;
       if (integrations.localComputer) turnComputers.set(threadId, {
         generation: dispatchClaimId,
@@ -7363,7 +7362,7 @@ function routineSourceOwner(run: Pick<RoutineRun, "botId" | "sourceThreadId" | "
   return null;
 }
 
-function mainThreadTasks(botId: string) { return store.tasks(botId).filter((task) => !task.chatGroup).map((task) => messengerHost.isEarlierThread(task.threadId) ? { ...task, chatApp: true } : task); }
+function mainThreadTasks(botId: string) { return store.tasks(botId).filter((task) => !task.chatGroup); }
 
 function botMainThread(botId: string): string | undefined {
   return mainThread(mainThreadTasks(botId), store.bot(botId)?.threadId, store.bot(botId)?.mainThreadChoice);
@@ -8008,7 +8007,7 @@ function undoSkillCard(botId: string, threadId: string, messageId: string): Undo
   const undone = undoSkillWrite({
     stagedId: request.stagedId,
     action: request.action,
-    ...(request.previous ? { previous: { ...request.previous, skillMd: request.previous.preview } } : {}),
+    previous: request.previous,
   });
   if (!undone) return { claimed: true, state: "invalid", error: UNDO_STALE, status: 409, stale: true };
   if ("error" in undone) return { claimed: true, state: "invalid", error: undone.error, status: 409 };
@@ -8702,8 +8701,8 @@ async function saveLoginFromCard(botId: string, threadId: string, messageId: str
 }
 
 /** Saved logins appear by site and username only. */
-function browserPromptFor(place: Surface | null, agentsMounted: boolean, vaultSays: VaultLines, localModel = false): string {
-  return browserSystemPrompt({ localModel }) + (hasItsOwnBrowser(place) ? "" : whichBrowserLine(chromeLauncher.describe())) + (agentsMounted ? vaultSays.logins : "");
+function browserPromptFor(place: Surface | null, agentsMounted: boolean, vaultSays: VaultLines): string {
+  return BUILT_IN_BROWSER_SYSTEM_PROMPT + (hasItsOwnBrowser(place) ? "" : whichBrowserLine(chromeLauncher.describe())) + (agentsMounted ? vaultSays.logins : "");
 }
 
 type VaultLines = { logins: string; secrets: string };
@@ -9123,7 +9122,6 @@ ROUTES.push(createThreadRoutes({
 }));
 ROUTES.push(createBotCreateRoutes({
   store, cfg, presetStore,
-  desktopManaged: DESKTOP_MANAGED,
   maxWorkspaceBots: MAX_WORKSPACE_BOTS,
   routines: () => routines,
   storedAvatarExists, defaultSelection, checkedModelSelection, wireBot, skills: skillsHost,
@@ -9615,23 +9613,13 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       const wantsCookie = body?.cookie === true;
       const label = typeof body?.label === "string" ? body.label : "";
       const attemptId = typeof body?.attemptId === "string" ? body.attemptId : undefined;
-      // A browser sign-in redeems only a window opened for one, and only into this browser's cookie.
-      const browser = body?.browser === true;
-      if (browser && body?.preview === true) {
-        // Shown before the person continues; redeems nothing.
-        const preview = sessions.previewBrowserSignIn(code);
-        return preview ? json(res, 200, preview) : json(res, 401, { error: "this sign-in link has expired or was already used" });
-      }
-      if (browser && !wantsCookie) return json(res, 400, { error: "a browser sign-in sets this browser's cookie; send cookie: true" });
-      const result = sessions.exchange({ code, label, attemptId, browser, source: requestSource(req), fallbackLabel: labelFromUserAgent(req.headers["user-agent"]) });
+      const result = sessions.exchange({ code, label, attemptId, source: requestSource(req), fallbackLabel: labelFromUserAgent(req.headers["user-agent"]) });
       if (!result.ok) {
         console.warn(`pairing refused from ${requestSource(req)}: ${result.error}`);
         return json(res, result.status, { error: result.error });
       }
       const environment = environmentDescriptor({ environmentId: ENVIRONMENT_ID });
       if (wantsCookie) {
-        const previous = browser ? sessions.authenticate(parseCookies(req.headers.cookie).get(SESSION_COOKIE)) : null;
-        if (previous && previous.id !== result.session.id) sessions.revoke(previous.id);
         const secure = requestOrigin(req)?.startsWith("https://") === true;
         res.setHeader("set-cookie", serializeSessionCookie(SESSION_COOKIE, result.token, { secure, maxAgeSeconds: cookieMaxAgeSeconds(result.session) }));
         return json(res, 200, { session: result.session, environment });
@@ -9711,7 +9699,6 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
               expiresAt: auth.session.expiresAt,
               via: auth.via,
               environmentId: ENVIRONMENT_ID,
-              ...(auth.session.owner ? { owner: auth.session.owner } : {}),
               ...(isHomeOwner(auth) ? { own: true } : {}),
             },
       );
@@ -11250,7 +11237,6 @@ if (process.platform === "linux" || process.env.TAKO_VPS_DOCKER === "local") {
 // Before any row below settles: an interrupted dispatch's words come back with a review notice, never to a model a second time.
 followupAtBoot("");
 for (const row of chatFollowups()) {
-  if (row.kind === "aside") { settleChatFollowups([row.id], null); continue; }
   if (row.status !== "dispatching" && row.status !== "interrupted") continue;
   if (!store.taskByThread(row.ownerId, row.threadId)) { settleChatFollowups([row.id], "cancelled"); continue; }
   settleChatFollowups([row.id], "interrupted");
@@ -11301,7 +11287,7 @@ const firstSnapshot = whenFirstSnapshotServed(server); server.listen(PORT, "127.
   engineProgressReady = true;
   console.log(`tako server on http://127.0.0.1:${PORT}`);
   void wslPortShareWarning(PORT).then((warning) => { if (warning) console.warn(warning); }, () => {});
-  settleOldCards({ store, cards: openAppAndKeyCards(), hasApp: (app) => appActions.apps().some((listing) => listing.id === app), releaseCardNode });
+  reopenInterruptedSignIns(store, openAppCards());
   personWaits.boot(); chatBackup.boot(); browserSweep.start(); if (!sealedFixture() && browserPart.pending()) browserPart.start(); autoInstallBrowserEngine();  void afterFirstEngineRead().then(() => { if (builtInBrowserEnabled(cfg)) chromeLauncher.start(); }); void Promise.resolve(updateState?.boot()).then((result) => { if (updateState) serverUpdates.settle(result ? result.ok : updateState.report().selfTest !== "failed"); }, (error) => console.warn("[update] self-test failed to run:", error)); if (updateState) routineHost.rerunFree(updateState.takeFreeReruns());
   followupsReady = true;
   drainQueuedSends();

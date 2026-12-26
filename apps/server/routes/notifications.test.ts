@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "../config.ts";
 import { json, readBody } from "../harness/http.ts";
-import { closeMessageDb, insertNotificationLog, recentNotificationLog } from "../message-db.ts";
+import { closeMessageDb, insertNotificationLog, markNotificationLogRead, recentNotificationLog } from "../message-db.ts";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import { createNotificationRoutes } from "./notifications.ts";
 import { dispatchRoutes } from "./table.ts";
@@ -25,6 +25,7 @@ async function serve(
   rmSync(DATA_DIR, { recursive: true, force: true });
   mkdirSync(DATA_DIR, { recursive: true });
   for (const entry of entries.toReversed()) insertNotificationLog(entry);
+  markNotificationLogRead(entries.filter((entry) => entry.read).map((entry) => entry.id));
   const routes = [createNotificationRoutes(broadcast)];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
@@ -67,7 +68,8 @@ describe("notification routes", () => {
     await fetch(`${base}/api/notifications/n3/read`, { method: "POST" });
     expect(frames).toEqual([{ kind: "notifications.read", threadId: "t2", ids: ["n3"] }]);
     frames.length = 0;
-    await fetch(`${base}/api/notifications/read-all`, { method: "POST" });
+    const unreadAgain = await serve(entries, (payload) => frames.push(payload));
+    await fetch(`${unreadAgain}/api/notifications/read-all`, { method: "POST" });
     expect(frames).toEqual([
       { kind: "notifications.read", threadId: "t1", ids: ["n1", "n2"] },
       { kind: "notifications.read", threadId: "t2", ids: ["n3"] },

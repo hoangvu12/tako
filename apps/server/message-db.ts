@@ -187,7 +187,7 @@ export interface FollowupPayload {
 export type FollowupStatus = "pending" | "dispatching" | "interrupted" | "cancelled";
 export interface ChatFollowup {
   id: string;
-  kind: "bot" | "channel" | "aside";
+  kind: "bot" | "channel";
   ownerId: string;
   threadId: string;
   status: FollowupStatus;
@@ -554,12 +554,10 @@ export function openCardRows(): Array<{ threadId: string; id: string; at: number
   ).all() as Array<{ threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }>;
 }
 
-export function openAppAndKeyCards(): Array<{ threadId: string; id: string }> {
+export function openAppCards(): Array<{ threadId: string; id: string }> {
   const without = (...fields: string[]) => fields.map((field) => `coalesce(json_extract(json, '$.${field}'), 0) = 0`).join(" AND ");
   return db().prepare(
-    `SELECT thread_id AS threadId, id FROM messages INDEXED BY messages_cards_at WHERE ${CARD_KINDS} AND (` +
-    `(kind = 'connector' AND json_extract(json, '$.connector.status') <> 'connected' AND ${without("connector.dismissed", "connector.superseded", "connector.stopped")}) OR ` +
-    `(kind = 'secret' AND ${without("secret.provided", "secret.dismissed", "secret.superseded", "secret.stopped")}))`,
+    `SELECT thread_id AS threadId, id FROM messages INDEXED BY messages_cards_at WHERE ${CARD_KINDS} AND kind = 'connector' AND json_extract(json, '$.connector.status') <> 'connected' AND ${without("connector.dismissed", "connector.superseded", "connector.stopped")}`,
   ).all() as Array<{ threadId: string; id: string }>;
 }
 
