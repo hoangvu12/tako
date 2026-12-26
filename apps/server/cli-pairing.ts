@@ -35,7 +35,7 @@ type LoopbackPost = (path: string, init: { method: string; body?: string; timeou
 
 export type PhonePairingResult =
   | { ok: true; block: string }
-  | { ok: false; message: string };
+  | { ok: false; reason: "no_address" | "origin_unverified" | "refused" | "old_server" | "failed"; message: string };
 
 export const PHONE_NEEDS_ADDRESS = [
   "The phone app cannot pair with this server yet, so it could not get notifications.",
@@ -49,14 +49,15 @@ export async function phonePairing(post: LoopbackPost, input: { label?: string; 
   const request = { ...(input.label ? { label: input.label } : {}), ...(input.client ? { scopes: ["client"] } : {}), ...(input.origin ? { origin: input.origin } : {}) };
   let got: { status: number; body: any };
   try { got = await post("/api/mobile/pairing", { method: "POST", body: JSON.stringify(request), timeoutMs: 30_000 }); }
-  catch (error) { return { ok: false, message: `The server did not answer the pairing request (${error instanceof Error ? error.message : String(error)}).` }; }
+  catch (error) { return { ok: false, reason: "failed", message: `The server did not answer the pairing request (${error instanceof Error ? error.message : String(error)}).` }; }
   const { status, body } = got;
   if (status === 200 && typeof body?.link === "string" && Array.isArray(body?.payload?.via) && body.payload.via.length) {
     return { ok: true, block: phoneAppBlock(body as MobilePairingResponse, input.phone) };
   }
-  if (body?.code === "origin_unverified") return { ok: false, message: `${input.origin} does not answer as this server over HTTPS, so a phone could not use it. Check the proxy or tunnel points at this server, then try again.` };
-  if (body?.code === "unreachable") return { ok: false, message: PHONE_NEEDS_ADDRESS };
-  return { ok: false, message: typeof body?.error === "string" ? body.error : `The server refused to pair a phone (${status}).` };
+  if (status === 404 || status === 405) return { ok: false, reason: "old_server", message: "This server is too old to pair the phone app. Update it (tako update), then run tako pair --phone again." };
+  if (body?.code === "origin_unverified") return { ok: false, reason: "origin_unverified", message: `${input.origin} does not answer as this server over HTTPS, so a phone could not use it. Check the proxy or tunnel points at this server, then try again.` };
+  if (body?.code === "unreachable") return { ok: false, reason: "no_address", message: PHONE_NEEDS_ADDRESS };
+  return { ok: false, reason: status === 403 ? "refused" : "failed", message: typeof body?.error === "string" ? body.error : `The server refused to pair a phone (${status}).` };
 }
 
 export async function pushReadiness(post: LoopbackPost, phone?: "ios" | "android"): Promise<string | null> {

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { conversationsDb as openDb } from "../message-db.ts";
+import { phonePushDb as openDb } from "../message-db.ts";
 import type { HeldPush } from "./desktop-holds.ts";
 import type { PhonePushLog } from "./link.ts";
 

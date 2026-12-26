@@ -1,13 +1,13 @@
 import type { RuntimeEvent } from "../contracts.ts";
 import { closed, counts, openItems, progressLine, type Checklist } from "../batch-checklist.ts";
 
-const MAX_BATCH_CONTINUES = 200;
+export const MAX_BATCH_CONTINUES = 200;
 export const MAX_PAUSES_IN_A_ROW = 6;
 const NOTE_ITEMS_MAX = 40;
 const START_DELAY_MS = 400;
 const NO_CARRY_ON = new Set(["cancelled", "interrupted", "auth_required", "setup_required"]);
 
-export type BatchLine = { kind: "paused"; progress: string; done: number; total: number; until: number; minutes: number };
+export type BatchLine = { kind: "continuing"; progress: string } | { kind: "paused"; progress: string; done: number; total: number; until: number; minutes: number };
 
 export interface BatchContinueDeps {
   /** The bot of a one-on-one chat this may carry on, or null. */
@@ -18,6 +18,7 @@ export interface BatchContinueDeps {
   /** The turn that just ended was refused by its AI's usage limit: the wait for the reset carries the list on. */
   limited?(threadId: string, turnId?: string): boolean;
   carryOn(botId: string, threadId: string, note: string): Promise<unknown>;
+  /** The quiet line the person sees: "12 of 94 sent, continuing with the rest". */
   line(threadId: string, line: BatchLine): void;
   later?: (run: () => void, ms: number) => void;
   now?: () => number;
@@ -86,8 +87,11 @@ export function createBatchContinue(deps: BatchContinueDeps) {
         state.ours = true;
         state.continues += 1;
         state.pauses = paused ? state.pauses + 1 : 0;
+        deps.line(threadId, { kind: "continuing", progress: progressLine(current) });
         deps.carryOn(state.botId, threadId, batchNote(current)).catch(() => threads.delete(threadId));
       }, wait);
     },
   };
 }
+
+export type BatchContinue = ReturnType<typeof createBatchContinue>;

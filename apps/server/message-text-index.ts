@@ -10,6 +10,9 @@ export function describeMissingFts5(error: unknown): Error | null {
 }
 
 export function ensureRecallIndex(db: DatabaseSync): void {
+  const existed = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'messages_fts'")
+    .get();
   try {
     db.exec(`
       CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
@@ -31,6 +34,7 @@ export function ensureRecallIndex(db: DatabaseSync): void {
       INSERT INTO messages_fts(rowid, text) VALUES (new.rowid, new.text);
     END;
   `);
+  if (!existed) db.exec("INSERT INTO messages_fts(messages_fts) VALUES ('rebuild')");
 }
 
 const searchableText = (row: "new" | "messages") =>
@@ -41,7 +45,8 @@ const searchableText = (row: "new" | "messages") =>
  * A trigram index of what search can match: a text message's text and an activity's tool name. It is contentless
  * with detail=none, so it stores only which rows hold each trigram, and it only narrows a search to candidate rows:
  * the search query's own comparison decides every match. SQLite's case folding is older than JavaScript's, so a
- * search names each trigram as it can be written rather than relying on it.
+ * search names each trigram as it can be written rather than relying on it. The triggers use SQLite built-ins only, so
+ * an older Tako can still write to a database this one opened.
  */
 export function ensureMessageSearchIndex(database: DatabaseSync): void {
   const existed = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'messages_search'").get();

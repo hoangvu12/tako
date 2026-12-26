@@ -11,7 +11,6 @@ import { AWAITED_SENT_NEXT } from "../peer-brief.ts";
 import { peerDeliveryReceipt, type PeerDeliveryReceipt } from "../peer-delivery.ts";
 import type { JobFile, JobFolder } from "../runtime/types.ts";
 import { personOnly } from "../runtime/questions.ts";
-import { terminal } from "../runtime/types.ts";
 import type { BotRecord, Store, TaskRecord } from "../store.ts";
 import type { Teammate } from "../teammates/teammates.ts";
 import { jobFile, nameOfFile, withNote, type JobFiles } from "./job-files.ts";
@@ -74,7 +73,8 @@ export interface BotJobsDeps {
   kickAway(): void;
 }
 
-export const ended = (job: Pick<HandoffView, "status">): boolean => job.status !== "source" && terminal(job.status);
+const ENDED: ReadonlySet<HandoffView["status"]> = new Set(["completed", "failed", "cancelled"]);
+export const ended = (job: Pick<HandoffView, "status">): boolean => ENDED.has(job.status);
 
 const refuse = (status: number, error: string): JobAnswer => ({ status, body: { error } });
 

@@ -1,14 +1,14 @@
 // Append-only per-bot profile history (0600, redacted); a history write never fails the change it records.
 import { appendFile } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
-import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 
 import { PROFILE_REQUEST_FIELDS, type ProfileRequestChanges } from "../../packages/shared/profile-request.ts";
 import { botFolder } from "./bot-folder.ts";
 import { redactSecrets } from "./redact.ts";
 
-export type HistoryActor = "user" | "bot" | "file";
+export type HistoryActor = "user" | "bot" | "file" | "import" | "system";
 
 export interface HistoryRow {
   id: string;
@@ -64,6 +64,7 @@ function withRestoreEligibility(row: HistoryRow): HistoryRow {
 async function writeRows(botId: string, rows: HistoryRow[]): Promise<void> {
   if (!existsSync(botFolder(botId))) return;
   const file = historyFile(botId);
+  mkdirSync(botFolder(botId), { recursive: true, mode: 0o700 });
   const text = rows.map((row) => JSON.stringify(withRestoreEligibility(row))).join("\n") + "\n";
   await appendFile(file, text, { mode: 0o600 });
 }

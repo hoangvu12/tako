@@ -15,7 +15,9 @@ export function engineIsFresh(input: {
 }): boolean {
   const { instanceId, lastInstanceId, resumeCursors, transcript } = input;
   if (!transcript.some((m) => m.role === "user")) return false;
-  return lastInstanceId !== instanceId || resumeCursors[instanceId] === undefined;
+  if (lastInstanceId !== undefined) return lastInstanceId !== instanceId || resumeCursors[instanceId] === undefined;
+  const cursorIds = Object.keys(resumeCursors);
+  return !(cursorIds.length === 1 && cursorIds[0] === instanceId);
 }
 
 const REWOUND_PREAMBLE =
@@ -28,24 +30,20 @@ const EXTERNAL_UPDATE_PREAMBLE =
 const RECOVERED_PREAMBLE =
   "[Your previous session for this conversation could not be resumed, so this is a new session. The conversation so far:]";
 
-function replayText(preamble: string, transcript: TurnContextInput["transcript"], text: string): string {
-  return [
-    preamble,
-    "",
-    ...transcript.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`),
-    "",
-    "[Now reply to the user's latest message:]",
-    "",
-    text,
-  ].join("\n");
-}
-
 export function buildRecoveryText(input: {
   text: string;
   transcript: Array<{ role: "user" | "assistant"; text: string }>;
 }): string | undefined {
   if (input.transcript.length === 0) return undefined;
-  return replayText(RECOVERED_PREAMBLE, input.transcript, input.text);
+  return [
+    RECOVERED_PREAMBLE,
+    "",
+    ...input.transcript.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`),
+    "",
+    "[Now reply to the user's latest message:]",
+    "",
+    input.text,
+  ].join("\n");
 }
 
 export function buildTurnContext(input: TurnContextInput): {
@@ -57,7 +55,15 @@ export function buildTurnContext(input: TurnContextInput): {
   const replay = !resume && !replaysNatively && transcript.length > 0;
   if (!replay) return { turnText: text, resume };
   return {
-    turnText: replayText(rewound ? REWOUND_PREAMBLE : externallyUpdated ? EXTERNAL_UPDATE_PREAMBLE : FRESH_PREAMBLE, transcript, text),
+    turnText: [
+      rewound ? REWOUND_PREAMBLE : externallyUpdated ? EXTERNAL_UPDATE_PREAMBLE : FRESH_PREAMBLE,
+      "",
+      ...transcript.map((m) => `${m.role === "user" ? "User" : "Assistant"}: ${m.text}`),
+      "",
+      "[Now reply to the user's latest message:]",
+      "",
+      text,
+    ].join("\n"),
     resume,
   };
 }

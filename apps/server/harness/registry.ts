@@ -31,7 +31,7 @@ import type {
 export interface ShadowInstance {
   instanceId: InstanceId;
   driverKind: string;
-  displayName: string;
+  displayName: string | undefined;
   cli: string | undefined;
   shadow: true;
   reason: string;
@@ -56,8 +56,12 @@ export type InstallResult = true | { useCli: string };
 
 function cliDefaultOf(driver: AnyProviderDriver | undefined): string | undefined {
   if (!driver) return undefined;
-  const cfg = driver.defaultConfig() as { cli?: unknown };
-  return typeof cfg.cli === "string" ? cfg.cli : undefined;
+  try {
+    const cfg = driver.defaultConfig() as { cli?: unknown };
+    return typeof cfg?.cli === "string" ? cfg.cli : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function cliOfRaw(raw: unknown): string | undefined {
@@ -569,7 +573,7 @@ export class ProviderRegistry {
           return {
             instanceId: entry.instanceId,
             driverKind: entry.shadow.driverKind,
-            displayName: entry.shadow.displayName,
+            displayName: entry.shadow.displayName ?? entry.shadow.driverKind,
             snapshot: { state: "unavailable", reason: entry.shadow.reason } satisfies ProviderSnapshot,
             models: { default: "", options: [] },
             capabilities: { computerMcp: false, agentsMcp: false, localComputerMcp: false },

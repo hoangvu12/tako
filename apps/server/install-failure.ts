@@ -1,5 +1,6 @@
-import type { InstallFailReason } from "../../packages/shared/install-fail-reasons.ts";
+import { INSTALL_FAIL_REASONS, type InstallFailReason } from "../../packages/shared/install-fail-reasons.ts";
 
+export { INSTALL_FAIL_REASONS, type InstallFailReason };
 
 export class InstallFailure extends Error {
   readonly reason: InstallFailReason;
@@ -26,6 +27,7 @@ function codeOf(error: unknown): string | undefined {
 function chain(error: unknown): unknown[] {
   const seen: unknown[] = [];
   for (let current = error; current !== undefined && current !== null && seen.length < 5; ) {
+    if (seen.includes(current)) break;
     seen.push(current);
     current = typeof current === "object" ? Reflect.get(current, "cause") : undefined;
   }
@@ -33,10 +35,10 @@ function chain(error: unknown): unknown[] {
 }
 
 export function installFailureReason(error: unknown): InstallFailReason {
-  const links = chain(error);
-  for (const link of links) {
+  for (const link of chain(error)) {
     if (link instanceof InstallFailure) return link.reason;
   }
+  const links = chain(error);
   const codes = links.map(codeOf).filter((code): code is string => Boolean(code));
   const text = links.map((link) => (link instanceof Error ? link.message : typeof link === "string" ? link : "")).join(" ");
   if (codes.includes("ENOSPC") || /no space left|not enough (?:free )?(?:space|disk)|free space to install|disk (?:is )?full/iu.test(text)) return "disk";

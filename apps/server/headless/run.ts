@@ -11,7 +11,7 @@ const enc = encodeURIComponent;
 
 const STOPPABLE = new Set(["running", "waiting", "needs_input", "resume"]);
 
-async function stopTeammates(client: HeadlessClient, threadId: string, nodes: readonly Rec[], working: ReadonlySet<string>): Promise<Rec[]> {
+export async function stopTeammates(client: HeadlessClient, threadId: string, nodes: readonly Rec[], working: ReadonlySet<string> = new Set()): Promise<Rec[]> {
   const stopped: Rec[] = [];
   const done = new Set<string>();
   for (const node of nodes) {

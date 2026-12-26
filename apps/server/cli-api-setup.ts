@@ -29,6 +29,7 @@ function httpFailure(status: number, completion: boolean): SetupApiError {
   if (status === 401 || status === 403) return new SetupApiError(`${prefix} Check the API key and its access permissions.`);
   if (status === 402) return new SetupApiError(`${prefix} Check the provider's credits and billing settings.`);
   if (status === 429) return new SetupApiError(`${prefix} A rate or quota limit was reached. Check credits and limits, then try again later.`);
+  if (status >= 300 && status < 400) return new SetupApiError(`${prefix} Redirects are not followed. Use the provider's direct API base URL.`);
   if (completion && [400, 404, 422].includes(status)) return new SetupApiError(`${prefix} Check the model ID and access, or choose a model that supports Chat Completions at this API URL.`);
   if (status === 404) return new SetupApiError(`${prefix} Check the API base URL: it must provide a /models endpoint.`);
   if (status >= 500) return new SetupApiError(`${prefix} The provider is unavailable. Try again later.`);
@@ -37,9 +38,11 @@ function httpFailure(status: number, completion: boolean): SetupApiError {
 
 async function setupJson(url: string, key: string, body?: Record<string, unknown>): Promise<unknown> {
   const base = normalizeApiUrl(url);
+  // Existing credentials are tested exactly as the runtime sends them, never silently repaired only here.
+  const token = key;
   // Header credentials must not contain control characters or whitespace.
   // eslint-disable-next-line no-control-regex
-  if (!key || /[\u0000-\u0020\u007f]/u.test(key)) throw new SetupApiError("Enter a non-empty API key without spaces or line breaks.");
+  if (!token || /[\u0000-\u0020\u007f]/u.test(token)) throw new SetupApiError("Enter a non-empty API key without spaces or line breaks.");
   const completion = body !== undefined;
   const operation = completion ? "The test reply" : "The model list";
   const timeoutMs = completion ? 30_000 : 8_000;
@@ -50,7 +53,7 @@ async function setupJson(url: string, key: string, body?: Record<string, unknown
       (async () => {
         const response = await fetch(`${base}${completion ? "/chat/completions" : "/models"}`, {
           method: completion ? "POST" : "GET",
-          headers: { authorization: `Bearer ${key}`, ...(completion ? { "content-type": "application/json" } : {}) },
+          headers: { authorization: `Bearer ${token}`, ...(completion ? { "content-type": "application/json" } : {}) },
           ...(completion ? { body: JSON.stringify(body) } : {}),
           signal: abort.signal,
           redirect: "error",

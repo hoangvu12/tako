@@ -24,6 +24,7 @@ export interface AppDocData {
 }
 
 interface Manifest {
+  v: 1;
   source: AppSource;
   html: string;
   data: string | null;
@@ -36,7 +37,7 @@ export interface StoredAppDoc {
   data?: AppDocData;
 }
 
-export type AppDocPut = { ok: true; doc: string } | { ok: false; reason: "too-large" };
+export type AppDocPut = { ok: true; doc: string; bytes: number } | { ok: false; reason: "too-large" };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
@@ -105,7 +106,7 @@ export class AppDocs {
     const data = withFiles ? JSON.stringify(withFiles) : null;
     const htmlId = sha256(html);
     const dataId = data === null ? null : sha256(data);
-    const manifest: Manifest = { source: input.source, html: htmlId, data: dataId };
+    const manifest: Manifest = { v: 1, source: input.source, html: htmlId, data: dataId };
     const manifestText = JSON.stringify(manifest);
     const doc = sha256(JSON.stringify({ html: htmlId, data: dataId }));
     const exists = (kind: Kind, id: string | null) => {
@@ -122,14 +123,14 @@ export class AppDocs {
     this.write("html", htmlId, html);
     if (data !== null && dataId !== null) this.write("data", dataId, data);
     this.write("doc", doc, manifestText);
-    return { ok: true, doc };
+    return { ok: true, doc, bytes: Buffer.byteLength(html) };
   }
 
   read(doc: string): StoredAppDoc | null {
     if (!ID.test(doc)) return null;
     try {
       const manifest = JSON.parse(readFileSync(this.path("doc", doc), "utf8")) as Manifest;
-      if (!ID.test(manifest.html) || (manifest.data !== null && !ID.test(manifest.data))) return null;
+      if (manifest.v !== 1 || !ID.test(manifest.html) || (manifest.data !== null && !ID.test(manifest.data))) return null;
       if (manifest.source !== "html" && manifest.source !== "mcp") return null;
       const html = readFileSync(this.path("html", manifest.html), "utf8");
       const data = manifest.data ? JSON.parse(readFileSync(this.path("data", manifest.data), "utf8")) as AppDocData : undefined;

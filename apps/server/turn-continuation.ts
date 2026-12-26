@@ -26,7 +26,8 @@ export interface HandoffInput {
 }
 
 function handoffPrefix(threadId: string): string {
-  return `cap-${threadId.slice(0, 8)}-${createHash("sha256").update(threadId).digest("hex").slice(0, 12)}-`;
+  const id = String(threadId);
+  return `cap-${id.slice(0, 8)}-${createHash("sha256").update(id).digest("hex").slice(0, 12)}-`;
 }
 
 function pruneHandoffs(dir: string, prefix: string, keep: number): void {
@@ -42,7 +43,7 @@ export function writeTurnHandoff(input: HandoffInput, now = Date.now()): string 
     mkdirSync(dir, { recursive: true });
     const stamp = new Date(now).toISOString().replace(/[:.]/g, "-");
     const prefix = handoffPrefix(input.threadId);
-    const file = join(dir, `${prefix}${stamp}-${input.turnId.slice(0, 8)}.md`);
+    const file = join(dir, `${prefix}${stamp}-${String(input.turnId).slice(0, 8)}.md`);
     const L: string[] = [];
     L.push("# Handoff - turn ended without a final answer", "");
     L.push(`- Thread: ${input.threadId}`);
@@ -57,7 +58,7 @@ export function writeTurnHandoff(input: HandoffInput, now = Date.now()): string 
     const firstText = firstUser && typeof firstUser.content === "string"
       ? firstUser.content
       : JSON.stringify(firstUser?.content ?? null);
-    L.push(firstText.slice(0, 8000), "```", "");
+    L.push(String(firstText).slice(0, 8000), "```", "");
     L.push("## Work performed (tool calls in order)", "");
     let n = 0;
     for (const m of input.messages) {
@@ -94,7 +95,7 @@ export function writeTurnHandoff(input: HandoffInput, now = Date.now()): string 
   }
 }
 
-const CAP_STOP = /^stopped after \d+ [a-z ]+ without a final answer/i;
+const CAP_STOP = /^(?:stopped after \d+ [a-z ]+ without a final answer|model-call limit reached)/i;
 
 export function classifyContinuable(_stopReason: string | null | undefined, failure: string | undefined): "cap" | null {
   return failure && CAP_STOP.test(failure) ? "cap" : null;

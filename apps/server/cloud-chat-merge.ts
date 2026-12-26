@@ -41,6 +41,17 @@ export function activePath(rows: readonly Message[], leaf: string | null): Messa
   return path.reverse();
 }
 
+/** A conversation's own context summary describes the other computer's session, so it is not added to one both have. */
+function withoutSummaries(thread: ThreadRows, have: ReadonlySet<string>): ThreadRows {
+  const dropped = new Map(thread.rows.filter((row) => !have.has(row.id) && row.kind === "compaction").map((row) => [row.id, row.parentId ?? null]));
+  if (!dropped.size) return thread;
+  const above = (id: string | null) => { for (let hops = 0; id !== null && dropped.has(id) && hops <= dropped.size; hops++) id = dropped.get(id)!; return id; };
+  return {
+    rows: thread.rows.filter((row) => !dropped.has(row.id)).map((row) => row.parentId && dropped.has(row.parentId) ? { ...row, parentId: above(row.parentId) } : row),
+    leaf: above(thread.leaf),
+  };
+}
+
 function turns(rows: readonly Message[]): Message[][] {
   const out: Message[][] = [];
   for (const row of rows) if (!out.length || row.role === "user") out.push([row]); else out.at(-1)!.push(row);
@@ -54,13 +65,17 @@ function interleave(here: Message[][], added: Message[][]): Message[] {
   return out;
 }
 
-export function mergeThread(from: ThreadRows, to: ThreadRows): { added: Message[]; relinked: Link[]; leaf: string | null; synced: number } {
+/** `keepSummaries`: `from` is this conversation's own rows as another computer sends them, its context summaries too. */
+export interface MergeOptions { keepSummaries?: boolean }
+
+export function mergeThread(from: ThreadRows, to: ThreadRows, { keepSummaries = false }: MergeOptions = {}): { added: Message[]; relinked: Link[]; leaf: string | null; synced: number } {
   const have = new Set(to.rows.map((row) => row.id));
   const synced = newest(from.rows.filter((row) => have.has(row.id)).map((row) => row.at));
-  const added = from.rows.filter((row) => !have.has(row.id));
+  const source = keepSummaries ? from : withoutSummaries(from, have);
+  const added = source.rows.filter((row) => !have.has(row.id));
   const unchanged = { added, relinked: [], leaf: to.leaf, synced };
   if (!added.length) return unchanged;
-  const path = activePath(from.rows, from.leaf), first = path.findIndex((row) => !have.has(row.id));
+  const path = activePath(source.rows, source.leaf), first = path.findIndex((row) => !have.has(row.id));
   const fresh = first < 0 ? [] : path.slice(first);
   const fork = fresh[0]?.parentId ?? null, visible = activePath(to.rows, to.leaf);
   const after = fork === null ? 0 : visible.findIndex((row) => row.id === fork) + 1;
@@ -89,7 +104,7 @@ function carriedTask(task: TaskRecord, rows: readonly Message[], projects: Reado
  * A conversation `to` lacks is added unless `to` once had it: one with a message no newer than the
  * newest message both share was there, so `to` deleted it since.
  */
-export function planChatMerge(from: ChatsSide, to: ChatsSide): ChatMergePlan {
+export function planChatMerge(from: ChatsSide, to: ChatsSide, options: MergeOptions = {}): ChatMergePlan {
   const owners = new Set(to.bots.map((bot) => bot.id));
   const homes = new Map<string, string>();
   for (const conversation of conversations(to)) homes.set(conversation.threadId, conversation.botId);
@@ -102,7 +117,7 @@ export function planChatMerge(from: ChatsSide, to: ChatsSide): ChatMergePlan {
     if (!owners.has(botId)) { missing.add(botId); continue; }
     const home = homes.get(threadId);
     if (home === botId) {
-      const merged = mergeThread(rows, to.thread(threadId));
+      const merged = mergeThread(rows, to.thread(threadId), options);
       synced = Math.max(synced, merged.synced);
       if (!merged.added.length) continue;
       plan.threads.push({ botId, threadId, added: merged.added, relinked: merged.relinked, leaf: merged.leaf, ...(task && "outside" in task && task.outside ? { outside: true as const } : {}) });
@@ -182,7 +197,7 @@ export interface SentChatsResult {
   removed: string[];
 }
 
-export const listedIn = (owner: { threadId: string; tasks?: ReadonlyArray<{ threadId: string }> }, threadId: string) =>
+const listedIn = (owner: { threadId: string; tasks?: ReadonlyArray<{ threadId: string }> }, threadId: string) =>
   owner.threadId === threadId || (owner.tasks ?? []).some((task) => task.threadId === threadId);
 const removedHere = (store: ChatStore, conversation: SentConversation, listed: boolean) =>
   conversation.sent && !listed && !store.messagesFor(conversation.threadId).length;
@@ -205,7 +220,7 @@ export function addSentChats(store: ChatStore, dataDir: string, sourceDataDir: s
     const arriving = owner ? { ...conversation, rows: stampOwner(conversation.rows, owner) } : conversation;
     const from = botSide(store, arriving);
     if (from === "waiting" || from === "removed") { result[from].push(conversation.threadId); continue; }
-    const plan = planChatMerge(from, liveChats(store, (threadId) => store.storedLeaf(threadId)));
+    const plan = planChatMerge(from, liveChats(store, (threadId) => store.storedLeaf(threadId)), { keepSummaries: true });
     applyFrom(store, dataDir, plan, sourceDataDir);
     result.conversations += plan.conversations;
     result.messages += plan.messages;

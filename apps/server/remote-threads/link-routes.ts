@@ -17,14 +17,14 @@ export const remoteParent = z.object({ botId: z.string().min(1), botName: z.stri
 export const startRemoteThread = linkRoute("remote-thread-start",
   z.object({
     parent: remoteParent,
-    startId: z.string(),
+    startId: z.string().optional(),
     title: z.string().trim().min(1).max(80),
     projectId: z.string().optional(),
     message: z.string().trim().min(1).max(100_000),
     modelSelection,
-    engineNamed: z.boolean(),
+    engineNamed: z.boolean().default(true),
     origin: workOriginSchema,
-    passedOn: passedOnSchema,
+    passedOn: passedOnSchema.optional(),
     botId: z.string().min(1),
     ownerDeviceId: z.string().min(1).optional(),
     botName: z.string(),
@@ -54,4 +54,4 @@ export const reportRemoteThread = linkRoute("remote-thread-report",
 
 export const remoteThreadStates = linkRoute("remote-thread-states",
   z.object({ threadIds: z.array(z.string().min(1)).max(500) }),
-  z.object({ states: z.record(z.string(), remoteThreadState), lastActivityAt: z.record(z.string(), z.number()) }));
+  z.object({ states: z.record(z.string(), remoteThreadState), lastActivityAt: z.record(z.string(), z.number()).optional() }));

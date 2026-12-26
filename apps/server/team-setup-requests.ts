@@ -1,15 +1,16 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { TAKO_COLOR_NAMES, type OptionCardData } from "../../packages/shared/wire.ts";
+import { TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
+import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { newId, type ModelSelection } from "./contracts.ts";
 import { fitsOnOneLine, parseBotProfilePatch } from "./bot-profile.ts";
-import { profileSnapshot } from "./profile-revision.ts";
+import { profileSnapshot, snapshotMatchingOlderRevisions } from "./profile-revision.ts";
 import { validateBotCwd } from "./bot-cwd.ts";
 import { UNDO_STALE, type DirectApply } from "./direct-apply.ts";
 import { harnessCapabilityLines, type DriverCapabilities } from "./harness-capabilities.ts";
 import { redactSecretsInText } from "./redact.ts"; import { chiefLevel } from "./chief-level.ts";
-import type { BotRecord } from "./store.ts";
+import type { BotRecord, OptionCardData } from "./store.ts";
 import type { TeamSetupFields, TeamSetupOperation, TeamSetupRequest, TeamSetupResult, TeamSetupUndo } from "../../packages/shared/team-setup.ts";
 
 const section = (value?: string) => value?.trim() || "";
@@ -39,6 +40,11 @@ const planSchema = z.object({
   ])).min(1).max(24),
 }).strict();
 
+const withDroppedLooksAsPlain = (request: TeamSetupRequest): TeamSetupRequest => ({
+  ...request,
+  operations: request.operations.map((operation) => (typeof operation.fields.look === "string" ? { ...operation, fields: { ...operation.fields, look: takoLookId(operation.fields.look) } } : operation)),
+});
+
 export class TeamSetupError extends Error {
   readonly status: number;
   readonly code?: string;
@@ -49,7 +55,7 @@ export class TeamSetupError extends Error {
 export function teamSetupRevision(bot: BotRecord, fields?: TeamSetupFields): string {
   if (fields === undefined) {
     return createHash("sha256").update(JSON.stringify({
-      ...profileSnapshot(bot), section: section(bot.section), modelSelection: bot.modelSelection,
+      ...snapshotMatchingOlderRevisions(bot), section: section(bot.section), modelSelection: bot.modelSelection,
       hidden: Boolean(bot.hidden), chiefOfStaff: Boolean(bot.chiefOfStaff), peers: bot.peers,
       approvalMode: bot.approvalMode, autoApprove: bot.autoApprove, approvalGrant: bot.approvalGrant,
       receipt: bot.lastTeamSetupReceipt?.requestId,
@@ -74,6 +80,7 @@ interface SetupStore {
   appendMessage(threadId: string, message: { role: "bot"; kind: "options"; card: OptionCardData; from?: { botId: string; name: string; color: string } }): { id: string };
   patchMessage(threadId: string, messageId: string, patch: { card: OptionCardData }): unknown;
   applyTeamSetup(request: TeamSetupRequest): TeamSetupResult;
+  patchBot(id: string, patch: Partial<BotRecord>): unknown;
 }
 
 interface Options {
@@ -285,7 +292,8 @@ export class TeamSetupRequestService {
           lines.push(...soulDiffLines(current?.soul ?? "", value as string));
         } else if (key === "modelSelection") {
           lines.push(`Default AI and model: ${current ? `${modelSelectionText(current.modelSelection)} → ` : ""}${modelSelectionText(value as ModelSelection)}`);
-          if (current && (value as ModelSelection).instanceId !== current.modelSelection.instanceId && this.options.driverCapabilities) {
+          if (current && typeof value === "object" && value !== null &&
+              (value as ModelSelection).instanceId !== current.modelSelection.instanceId && this.options.driverCapabilities) {
             lines.push(...harnessCapabilityLines(
               this.options.driverCapabilities(current.modelSelection.instanceId),
               this.options.driverCapabilities((value as ModelSelection).instanceId),
@@ -322,7 +330,8 @@ export class TeamSetupRequestService {
     return { requestId: request.requestId, messageId: message.id, title, summary: title, detail };
   }
 
-  private async apply(request: TeamSetupRequest, immediate = false, canCommit?: () => boolean): Promise<TeamSetupResult> {
+  private async apply(stored: TeamSetupRequest, immediate = false, canCommit?: () => boolean): Promise<TeamSetupResult> {
+    const request = withDroppedLooksAsPlain(stored);
     const receipt = this.options.store.bot(request.botId)?.lastTeamSetupReceipt;
     if (receipt?.requestId === request.requestId) return receipt.result;
     try {
@@ -379,7 +388,7 @@ export class TeamSetupRequestService {
       if (!bot) continue;
       const fields: Record<string, unknown> = {};
       for (const key of Object.keys(operation.fields) as Array<keyof TeamSetupFields>) {
-        fields[key] = key === "section" ? section(bot.section) : key === "chiefOfStaff" ? Boolean(bot.chiefOfStaff) : structuredClone(bot[key]) ?? "";
+        if (key !== "cwd") fields[key] = key === "section" ? section(bot.section) : key === "chiefOfStaff" ? Boolean(bot.chiefOfStaff) : structuredClone(bot[key]) ?? "";
       }
       before.push({ botId: bot.id, fields });
     }
@@ -434,7 +443,7 @@ export class TeamSetupRequestService {
     const message = this.options.store.messagesFor(args.threadId).find((item) => item.card?.requestId === args.requestId && item.card.teamSetupRequest);
     const card = message?.card, request = card?.teamSetupRequest;
     if (!message || !card || !request) return null;
-    if (request.botId !== args.botId || request.threadId !== args.threadId) throw new TeamSetupError("This setup belongs to another conversation", 403);
+    if (request.botId !== args.botId || request.threadId !== args.threadId || request.requestId !== args.requestId) throw new TeamSetupError("This setup belongs to another conversation", 403);
     if (args.behavior !== "allow" && args.behavior !== "deny") throw new TeamSetupError("Confirm or cancel this setup", 400);
     // A card closed by Stop/dismiss must never resurrect its review or wake the stopped conversation.
     if (card.answered || card.dismissed || card.expired) {

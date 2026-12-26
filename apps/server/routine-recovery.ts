@@ -73,7 +73,7 @@ const FIRST_START: Record<RoutineRetryCause, string> = {
 
 export function classifyRoutineFailure(failure: string, facts: RoutineFailureFacts = {}): RoutineFailureClass {
   if (facts.cause === "busy") return { kind: "busy" };
-  if (facts.cause === "cap") return { kind: "final" };
+  if (facts.cause === "stalled" || facts.cause === "cap") return { kind: "final" };
   if (facts.stopReason && NOT_RETRIED_STOPS.has(facts.stopReason)) return { kind: "final" };
   if (classifyContinuable(facts.stopReason, failure) === "cap") return { kind: "final" };
   if (facts.stalled) return { kind: "retry", cause: "stalled" };
@@ -130,7 +130,7 @@ export function requeueForLimit(run: RoutineRun, failure: string, now: number, r
   if (run.target !== "bot") return false;
   if (run.retried === undefined) {
     const at = resetsAt ? resetsAt + AFTER_RESET_MS : now + (rate ? RATE_LIMIT_FIRST_WAIT_MS : LIMIT_RECHECK_MS);
-    requeueOnce(run, "usage_limit", failure, now, at);
+    if (!requeueOnce(run, "usage_limit", failure, now, at)) return false;
     if (!resetsAt) run.attention = `Waiting for the AI's usage limit to reset; checking again at ${when(at)}`;
     return true;
   }
