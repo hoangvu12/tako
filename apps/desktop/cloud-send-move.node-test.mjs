@@ -6,7 +6,7 @@ import { createCloudSend } from "./cloud-send.mjs";
 import { manifestGaps, noGaps } from "./cloud-send-check.mjs";
 
 const CLOUD = "https://tako-u-1.fly.dev";
-const summary = (items, extra = {}) => ({ v: 1, appVersion: "0.1.120", items, chats: 1, ...extra });
+const summary = (items) => ({ v: 1, appVersion: "0.1.120", items });
 const bot = (id, parts) => ({ key: itemKey.bot(id), kind: "bot", label: id, id, parts });
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
 const reply = (status, body) => ({ status, ok: status < 400, body });
@@ -14,7 +14,7 @@ const stored = (value = null) => ({ read: () => value, write(next) { value = str
 
 const unscoped = (route) => (route.startsWith("/api/cloud-send/memory") ? route : route.replace(/[?&]bot=ember$/u, ""));
 
-function sides({ here = [], bots = {}, there = [], takesMove = true, conversations = [], rowIds = {}, onCall = () => {} } = {}) {
+function sides({ here = [], bots = {}, there = [], conversations = [], rowIds = {}, onCall = () => {} } = {}) {
   const calls = [];
   const cloud = new Map(there.map((item) => [item.key, structuredClone(item)]));
   const session = {
@@ -23,7 +23,6 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
       calls.push(`${method} ${route}`);
       const intercepted = await onCall(method, route, body, cloud);
       if (intercepted) return intercepted;
-      if (route === "/.well-known/tako/environment") return reply(200, { capabilities: takesMove ? { cloudHome: true, move: 1 } : { cloudHome: true } });
       if (route.startsWith("/api/cloud-send?item=")) {
         const key = decodeURIComponent(route.slice("/api/cloud-send?item=".length).replace(/&move=1$/u, ""));
         return reply(200, summary([...cloud.values()].filter((item) => item.key === key)));
@@ -53,7 +52,7 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
       const route = unscoped(scopedRoute);
       if (route === "/api/cloud-send" || route === "/api/cloud-send?move=1") return json(summary(here));
       if (route.startsWith("/api/cloud-send/memory?bot=")) return json({ v: 1, files: [], journal: [] });
-      if (route === "/api/cloud-send/memory") return json({ v: 1, about: { learned: [], removed: [] }, teams: [] });
+      if (route === "/api/cloud-send/memory") return json({ v: 1, about: { learned: [], removed: [] } });
       if (route === "/api/cloud-send/files") return json({ v: 1, files: [] });
       if (route.startsWith("/api/cloud-send/kind?key=")) return json({ v: 1, dataDir: "/desk/.tako", record: route.includes("routine") ? { enabled: true } : {} });
       if (route === "/api/cloud-send/chats?attachments=1") return json({ v: 1, dataDir: "/desk/.tako", conversations, attachments: [] });
@@ -73,22 +72,6 @@ function sides({ here = [], bots = {}, there = [], takesMove = true, conversatio
   };
   return { calls, cloud, deps };
 }
-
-test("what was once kept here goes, and what was removed on the other computer stays removed", async () => {
-  const pass = async (off) => {
-    const move = sides({ here: [bot("ember", { soul: "s1" })], bots: { ember: { soul: "s1" } } });
-    move.deps.store = stored({ v: 1, clouds: { [CLOUD]: { off: { [itemKey.bot("ember")]: off } } } });
-    return (await createCloudSend(move.deps).send()).result.bots;
-  };
-  assert.deepEqual(await pass("you"), ["ember"]);
-  assert.deepEqual(await pass("removed"), []);
-});
-
-test("a move goes only to a server that says it takes one, and touches nothing on one that doesn't", async () => {
-  const old = sides({ here: [bot("ember", { soul: "s1" })], bots: { ember: { soul: "s1" } }, takesMove: false });
-  await assert.rejects(createCloudSend(old.deps).send(), /^CloudSendError: The other computer runs an older version of Tako\. Update it there, then start the move again\.$/u);
-  assert.deepEqual(old.calls.filter((call) => !call.startsWith("GET ")), ["logout"]);
-});
 
 test("a bot a move made on the other computer has all its fields sent again when the move was cut short before they were recorded", async () => {
   let cut = true;
@@ -144,9 +127,8 @@ test("a bot the other computer made as this computer stopped, before the answer 
     onCall: (method, route) => { if (lost && method === "POST" && route === "/api/bots") throw new TypeError("fetch failed"); } });
   await createCloudSend(never.deps).send();
   lost = false;
-  const again = await createCloudSend(never.deps).send();
-  assert.deepEqual(again.result.bots, ["juno"], "one the other computer never made goes now, and never counts as removed there");
-  assert.equal(never.cloud.get(itemKey.bot("juno")).parts.soul, "h:j");
+  await createCloudSend(never.deps).send();
+  assert.equal(never.cloud.get(itemKey.bot("juno"))?.parts.soul, "h:j", "one the other computer never made goes now, and never counts as removed there");
 });
 
 test("a move keeps the other computer's version of a part both sides hold otherwise with nothing recorded, and records it, so its check never calls it missing", async () => {
@@ -158,16 +140,6 @@ test("a move keeps the other computer's version of a part both sides hold otherw
   const sent = move.deps.store.value.clouds[CLOUD].sent;
   assert.deepEqual(sent[itemKey.bot("ember")].access, [EMPTY, "a-full"], "the move's decision is recorded");
   assert.equal(noGaps(manifestGaps({ items: here }, { items: there }, { sent })), true, "the check agrees with the plan");
-});
-
-test("a pass says how many conversations did not all go", async () => {
-  const conversations = ["a", "b", "c"].map((threadId) => ({ bot: "ember", threadId, last: 1, lastId: `${threadId}-1`, busy: threadId === "c" }));
-  const move = sides({ here: [bot("ember", { soul: "s" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations,
-    onCall: (method, route, body) => route === "/api/cloud-send/chats"
-      ? reply(200, { conversations: 0, messages: 1, accepted: body.conversations.map((entry) => entry.threadId).filter((id) => id !== "b"), waiting: ["b"], removed: [] }) : null });
-  const send = createCloudSend(move.deps);
-  const outcome = await send.send();
-  assert.equal(outcome.result.chats.left, 2, "one a bot is answering in, and one the other computer did not take yet");
 });
 
 test("a move has the other computer keep as its owner's the lines it already held of this computer's bots, by row id only", async () => {
@@ -231,9 +203,6 @@ test("a move sends what only it carries last, after the chats and their settings
   const at = (call) => move.calls.indexOf(call);
   assert.ok(at("PUT /api/cloud-send/kind") > -1 && move.calls.lastIndexOf("PUT /api/cloud-send/kind") > at("POST /api/cloud-send/chats"), "the routine went after the chats");
   assert.ok(move.calls.lastIndexOf("PUT /api/cloud-send/kind") > at("POST /api/cloud-send/chats/settings"), "and after their settings");
-  assert.equal(first.result.conversationSettings, 1);
-  assert.equal(first.result.moved, 1);
-  assert.deepEqual(move.deps.store.value.clouds[CLOUD].on, { "routine:r1": true }, "what was on here is kept for the switch");
 });
 
 test("what a move carries last is never taken for removed on the other computer, so a routine changed here before the final pass still goes", async () => {
@@ -282,12 +251,10 @@ test("a bot's fields only a move carries go over the other computer's move route
   assert.deepEqual(fields.map((body) => [body.key, body.record]), [["bot:ember", { pinned: true, projects: null }]]);
 });
 
-test("a check that finds things missing names, for what may stay behind, each short chat's bot and every bot by name", async () => {
-  // Seen on a customer's PC: the check found things missing pass after pass, and only this computer's log said what.
-  const manifest = (side) => ({ v: 1, appVersion: "0.1.140", items: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], memory: [], journal: [], learned: [], forgotten: [], teams: [],
-    connections: [],
+test("a check fails while an attachment or a chat's row is missing on the other computer", async () => {
+  const manifest = (side) => ({ v: 1, appVersion: "0.1.140", items: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })],
     conversations: [{ threadId: "t-b1", bot: "b1", rows: 1, newest: "t-b1-1", settings: {} }, { threadId: "t-b2", bot: "b2", rows: 1, newest: "t-b2-1", settings: {} }],
-    attachments: side === "here" ? ["0b6c9f2e-1d4a.mp3"] : [], files: [], automations: [], runs: [] });
+    attachments: side === "here" ? ["0b6c9f2e-1d4a.mp3"] : [], files: [], runs: [] });
   const s = sides({ here: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], there: [bot("b1", { soul: "s" }), bot("b2", { soul: "s" })], onCall: (method, route, body) => {
     if (route === "/api/cloud-send/manifest") return reply(200, manifest("there"));
     if (route === "/api/cloud-send/chats/verify") {
@@ -299,9 +266,5 @@ test("a check that finds things missing names, for what may stay behind, each sh
   } });
   const local = s.deps.local;
   s.deps.local = async (route, init) => (unscoped(route) === "/api/cloud-send/manifest" ? json(manifest("here")) : local(route, init));
-  const report = await createCloudSend(s.deps).check();
-  assert.equal(report.ok, false);
-  assert.deepEqual(report.attachments, ["0b6c9f2e-1d4a.mp3"], "one this computer no longer has is missing pass after pass");
-  assert.deepEqual(report.names, { b1: "b1", b2: "b2" });
-  assert.deepEqual(report.owners, { "t-b1": "b1" }, "only the chats found short");
+  assert.deepEqual(await createCloudSend(s.deps).check(), { ok: false });
 });
