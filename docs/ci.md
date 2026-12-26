@@ -1,9 +1,10 @@
 # CI
 
-- `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests that import
-  what the branch changed. A test that starts the whole server as its own program imports nothing, so for each changed
-  server file the five end-to-end tests that most often changed together with it run too
-  (`scripts/testing/changed-together.mjs`). The `static and rules` job picks the tests and cuts them into one, two, four or eight
+- `ready.yml` runs on a push to `ready/<name>`: guards, languages, lint, types, the rule tests and the tests nearest to
+  what the branch changed (`scripts/testing/nearest-tests.ts`): every changed test, then those at most three imports away,
+  nearest and quickest first, up to 800 recorded seconds. A test that starts the whole server as its own program imports
+  nothing, so for each changed server file the five end-to-end tests that most often changed together with it
+  (`scripts/testing/changed-together.mjs`) count as one import away. What this leaves out runs on `main` after the merge. The `static and rules` job picks the tests and cuts them into one, two, four or eight
   parts by their recorded seconds (`scripts/testing/ready-parts.ts`), so a small change takes one machine for its tests
   and a change with nothing to test takes none. When a guard, language, lint, type or rule check is red, the tests are not
   started and the `ready` job says so. `main.yml` covers the rest and runs its tests either way. To run every check and every test on another
