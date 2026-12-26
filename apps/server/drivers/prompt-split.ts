@@ -107,6 +107,11 @@ export function splitSessionPrompt(
   return { text: withContextNote(note, text), receipt: { ...fingerprints, turnsSinceFull: turnsSinceFull + 1 } };
 }
 
+export function launchNeedsNote(volatile: string, heldBySession = "", mentionTurn = false): boolean {
+  const notes = volatile.trim();
+  return notes !== heldBySession.trim() || (mentionTurn && notes !== "");
+}
+
 /** The volatile half as a reminder in a Claude turn, by the CLI's own out-of-band convention: on a
  * live session when it changed, and in a new process's first message (`launch`), so the launched
  * system prompt is the stable half alone and a relaunch keeps a prefix the provider already cached. */
