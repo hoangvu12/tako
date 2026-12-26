@@ -41,6 +41,7 @@ async function show(slug: string, label: string, connector: Partial<NonNullable<
     connector: { slug, label, description: `Connect ${label} so the bot can continue`, status: "required", resumeKey: "r1", ...connector } };
   await act(async () => root.render(createElement(ConnectorCard, { botId: "atlas", threadId: "thread", message })));
 }
+const openWindow = () => document.body.querySelector(":not([data-leaving]) > [role=dialog]");
 const press = (label: string) => act(async () => { [...document.body.querySelectorAll("button")].find((button) => button.textContent === label)!.click(); });
 async function type(name: string, value: string) {
   const input = host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
@@ -73,11 +74,11 @@ it("says what connecting Gmail means in a small window first, and starts the sig
   vi.stubGlobal("open", () => null);
   await show("gmail", "Gmail");
   await press("Connect");
-  expect(document.body.querySelector("[role=dialog]")?.textContent).toContain("Connect to Gmail");
+  expect(openWindow()?.textContent).toContain("Connect to Gmail");
   expect(sent).toEqual([]);
   await press("Continue");
   expect(sent).toEqual([{ path: "/api/connectors/apps/gmail/sign-in", body: {} }]);
-  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  expect(openWindow()).toBeNull();
   expect(host.textContent).toContain("Waiting for Gmail authorization…");
 });
 
@@ -85,7 +86,7 @@ it("closes the small window without starting anything", async () => {
   await show("gmail", "Gmail");
   await press("Connect");
   await act(async () => { document.body.querySelector<HTMLButtonElement>("[role=dialog] button[aria-label=Close]")!.click(); });
-  expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  expect(openWindow()).toBeNull();
   expect(sent).toEqual([]);
 });
 

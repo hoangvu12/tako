@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "motion/react";
 
 import { api, type Message } from "@/state/store";
 import { ApiError } from "@/state/api";
@@ -278,7 +279,7 @@ export function ConnectorCard({ botId, threadId, message }: { botId: string; thr
         </button>}
       </>}
     >
-      {asking && <ConnectorCardWindow app={{ label: connector.label, ...icon }} onContinue={() => void signInForCard()} onClose={() => setAsking(false)} />}
+      <AnimatePresence>{asking && <ConnectorCardWindow key="connect" app={{ label: connector.label, ...icon }} onContinue={() => void signInForCard()} onClose={() => setAsking(false)} />}</AnimatePresence>
       {!form && waitingLine}
       {(isMcp || oneClick) && <div className="px-4 pb-3 empty:hidden"><CardHint id="spot.connector" /></div>}
       {form && (
