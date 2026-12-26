@@ -202,7 +202,6 @@ export interface MobilePlatform {
    * true when the link was its kind; the link that launched the app waits for the first listener that takes it. */
   onAppUrl?(listener: (url: string) => boolean): () => void;
   onResume?(listener: () => void): () => void;
-  /** While on, the phone does not dim or lock its screen by itself. */
   keepScreenOn?(on: boolean): void;
   /** The app went to the background. */
   onPause?(listener: () => void): () => void;

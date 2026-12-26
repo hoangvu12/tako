@@ -6,7 +6,6 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** While on, the phone does not dim or lock its screen by itself: a voice call is quiet for the touch screen. */
 @CapacitorPlugin(name = "TakoScreen")
 public class ScreenAwakePlugin extends Plugin {
 

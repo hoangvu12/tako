@@ -79,7 +79,6 @@ function CallBackPill({ shown: { call, foldingAway }, onOpenChat }: { shown: Sho
   );
 }
 
-/** Under the chat's top row: this chat's call as its bar or card, another chat's call as the pill that leads back to it. */
 export function PhoneCallInChat({ bot, onOpenChat }: { bot: Bot; onOpenChat(botId: string): void }) {
   const { state } = useStore();
   const shown = useShownCall();

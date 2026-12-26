@@ -42,7 +42,6 @@ export interface CallLink {
   mute(on: boolean): void;
   change(patch: { voice?: string; speed?: number; language?: string }): void;
   retry(): void;
-  /** Closes the microphone and the voice and puts the call on hold, where its service is not connected. */
   pause(): void;
   resume(): void;
   hangUp(): void;
