@@ -350,12 +350,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "it only reads the words sent to it",
-    routes: [
-      "POST /api/stop-line",
-    ],
-  },
-  {
     because: "this device's shared folders",
     routes: [
       "GET /api/sync/changes", "POST /api/sync/changes",
@@ -365,12 +359,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "public setups from the internet",
     routes: [
       "POST /api/team-library/github", "POST /api/team-library/grok",
-    ],
-  },
-  {
-    because: "this device's own history, which no screen shows",
-    routes: [
-      "GET /api/team-map",
     ],
   },
   {

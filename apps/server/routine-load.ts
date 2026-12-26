@@ -16,7 +16,6 @@ import type { RoutineOwnerNotice } from "./routine-recovery.ts";
 
 export interface RoutineFile {
   version: 1;
-  frozenResultsCleared?: true;
   routines: Routine[];
   runs: RoutineRun[];
   routineRequestReceipts?: RoutineRequestReceipt[];

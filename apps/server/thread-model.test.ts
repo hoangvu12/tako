@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
-import { Store, toWireTask, type BotRecord, type TaskRecord } from "./store.ts";
+import { Store, toWireTask, type TaskRecord } from "./store.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
 import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 
@@ -85,46 +85,6 @@ describe("threads follow their bot's model", () => {
     expect(ownModel(store, bot.id, fresh.threadId)).toBeUndefined();
     const same = store.createTask(bot.id, "Same", false, undefined, undefined, undefined, sonnet)!;
     expect(ownModel(store, bot.id, same.threadId)).toBeUndefined();
-  });
-
-  it("the one-time cleanup clears the copies older builds made and keeps a different model", () => {
-    mkdirSync(DATA_DIR, { recursive: true });
-    const task = (threadId: string, modelSelection?: ModelSelection): TaskRecord => ({
-      threadId, title: threadId, createdAt: 1, updatedAt: 1, resumeCursors: {}, ...(modelSelection ? { modelSelection } : {}),
-    });
-    const bot = {
-      id: "legacy", threadId: "copy", name: "Legacy", title: "", description: "", soul: "", notifications: true, color: "#000",
-      unread: false, modelSelection: sonnet, resumeCursors: {}, createdAt: 1,
-      tasks: [task("copy", { ...sonnet }), task("different", codex), task("other-effort", { ...sonnet, effort: "high" })],
-    } as unknown as BotRecord;
-    writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify([bot]));
-
-    const store = open();
-    expect(ownModel(store, "legacy", "copy")).toBeUndefined();
-    expect(ownModel(store, "legacy", "different")).toEqual(codex);
-    expect(ownModel(store, "legacy", "other-effort")).toEqual({ ...sonnet, effort: "high" });
-    const saved = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"))[0].tasks as TaskRecord[];
-    expect(saved.map((entry) => entry.modelSelection)).toEqual([undefined, codex, { ...sonnet, effort: "high" }]);
-
-    store.patchBot("legacy", { modelSelection: codex });
-    const again = open();
-    expect(ownModel(again, "legacy", "different")).toEqual(codex);
-    again.patchBot("legacy", { modelSelection: opus });
-    expect(runsOn(again, "legacy", "different")).toEqual(codex);
-    expect(runsOn(again, "legacy", "copy")).toEqual(opus);
-  });
-
-  it("the cleanup waits for a bot list it can read", () => {
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(join(DATA_DIR, "bots.json"), "{ not json");
-    open();
-    const bot = {
-      id: "legacy", threadId: "copy", name: "Legacy", title: "", description: "", soul: "", notifications: true, color: "#000",
-      unread: false, modelSelection: sonnet, resumeCursors: {}, createdAt: 1,
-      tasks: [{ threadId: "copy", title: "copy", createdAt: 1, updatedAt: 1, resumeCursors: {}, modelSelection: { ...sonnet } }],
-    };
-    writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify([bot]));
-    expect(ownModel(open(), "legacy", "copy")).toBeUndefined();
   });
 
   it("followBotModel clears exactly the listed threads' own model, in one write, and keeps Full across engines (#2697)", () => {
@@ -227,16 +187,5 @@ describe("threadModelFallback", () => {
 
   it("never gives way to the same model", () => {
     expect(threadModelFallback(sonnet, sonnet, engines({ claude: undefined }))).toBeNull();
-  });
-});
-
-describe("the cleanup marker", () => {
-  beforeEach(() => {
-    rmSync(DATA_DIR, { recursive: true, force: true });
-  });
-
-  it("is written once the bots are saved", () => {
-    open().createBot();
-    expect(existsSync(join(DATA_DIR, "thread-model-copies-cleared"))).toBe(true);
   });
 });

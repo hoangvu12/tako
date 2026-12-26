@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { mainThread, oldestThread, wasOldestThread } from "./main-thread.ts";
+import { mainThread, oldestThread } from "./main-thread.ts";
 
 const first = { threadId: "first", createdAt: 1 };
 const later = { threadId: "later", createdAt: 2 };
@@ -57,19 +57,6 @@ describe("the oldest thread", () => {
     expect(oldestThread([latest, later, { ...first, routineRunId: "run" }])).toBe("later");
     expect(oldestThread([latest, { ...first, archivedAt: 4 }])).toBe("latest");
     expect(oldestThread([{ ...latest, archivedAt: 6 }, { ...later, archivedAt: 5 }])).toBe("later");
-  });
-});
-
-describe("a thread saved on a routine as the oldest one", () => {
-  it("is a conversation no open thread is older than, open still or archived since", () => {
-    expect(wasOldestThread([latest, later, first], "first")).toBe(true);
-    expect(wasOldestThread([latest, later, { ...first, archivedAt: 9 }], "first")).toBe(true);
-    expect(wasOldestThread([latest, { ...later, archivedAt: 9 }, { ...first, archivedAt: 8 }], "later")).toBe(true);
-    expect(wasOldestThread([latest, later, first], "later")).toBe(false);
-    expect(wasOldestThread([latest, { ...later, archivedAt: 9 }, first], "later")).toBe(false);
-    expect(wasOldestThread([latest, later, { ...first, routineRunId: "run" }], "later")).toBe(true);
-    expect(wasOldestThread([latest, { ...later, routineRunId: "run" }], "later")).toBe(false);
-    expect(wasOldestThread([latest, later], "deleted")).toBe(false);
   });
 });
 

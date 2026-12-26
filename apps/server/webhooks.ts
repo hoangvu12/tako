@@ -76,7 +76,7 @@ export interface WebhookManagerOptions {
   pendingRuns?: (webhookId: string) => number;
   /** delivery:"post" sink: lands in the trigger's own stable thread, never a caller-supplied one. */
   post?: (botId: string, threadId: string, text: string, endpointId: string, deliveryId: string) => void;
-  resolvePostThread?: (trigger: WebhookTrigger, forceNew: boolean) => string | undefined;
+  resolvePostThread?: (trigger: WebhookTrigger) => string | undefined;
   findRun?: (webhookId: string, deliveryId: string) => { id: string } | null;
   findPost?: (endpointId: string, deliveryId: string) => boolean;
   /** A routine's instructions now, for a webhook that runs it; null once that routine is gone. */
@@ -756,7 +756,7 @@ export class WebhookManager {
     const { deliveryId } = admitted;
     if (trigger.delivery === "post") {
       if (!this.options.post) fail(503, "This server cannot post webhook messages to chat");
-      const threadId = this.options.resolvePostThread?.(trigger, false);
+      const threadId = this.options.resolvePostThread?.(trigger);
       if (!threadId) fail(503, "This server could not resolve a destination thread for this delivery");
       if (threadId !== trigger.resultsThreadId) {
         trigger.resultsThreadId = threadId;

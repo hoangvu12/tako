@@ -1,12 +1,9 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
-import { waitForExit } from "./testing/cleanup.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
 it("runs every routine in the bot's main chat as an ordinary turn, with no run conversation, line or card, and its approvals there", async () => {
@@ -196,17 +193,9 @@ it("runs a routine in the starred chat, never a conversation of its own, and fol
   }
 }, 90_000);
 
-/** Saved conversations from before /new marked side ones. */
-function withoutSideConversations(dataDir: string) {
-  const bots = JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as any[];
-  for (const saved of bots) for (const each of saved.tasks ?? []) delete each.side;
-  writeFileSync(join(dataDir, "bots.json"), JSON.stringify(bots));
-}
-
 async function resultsFixture() {
   const fixture = await launchVerificationServer();
-  const { dataDir, url, logPath } = fixture.info;
-  let server: ChildProcess | undefined;
+  const { url } = fixture.info;
   const api = async (method: string, path: string, body?: unknown, status = 200) => {
     const response = await fetch(`${url}${path}`, {
       method, headers: { "content-type": "application/json", origin: url },
@@ -230,30 +219,10 @@ async function resultsFixture() {
       { timeout: 20_000 }).toBe("completed");
     return run.resultsThreadId as string;
   };
-  const restart = async (edit?: (file: any) => void, stopped?: (dataDir: string) => void) => {
-    await waitForExit(server ?? fixture.child, { signal: "SIGTERM" });
-    const path = join(dataDir, "routines.json");
-    if (edit) {
-      const file = JSON.parse(readFileSync(path, "utf8"));
-      edit(file);
-      writeFileSync(path, JSON.stringify(file));
-    }
-    stopped?.(dataDir);
-    const log = openSync(logPath, "a", 0o600);
-    server = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
-      cwd: fileURLToPath(new URL("../..", import.meta.url)),
-      env: verificationServerEnvironment({}, dataDir, Number(new URL(url).port)), stdio: ["ignore", log, log],
-    });
-    closeSync(log);
-    await expect.poll(async () => {
-      try { return (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) })).ok; } catch { return false; }
-    }, { timeout: 20_000 }).toBe(true);
-  };
   const close = async () => {
-    await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
   };
-  return { api, control, messages, savedBot, destination, routine, report, restart, close };
+  return { api, control, messages, savedBot, destination, routine, report, close };
 }
 
 it("runs in the chat /new starred while the person writes in another, and in the one they star next", async () => {
@@ -277,66 +246,6 @@ it("runs in the chat /new starred while the person writes in another, and in the
     const saved = await f.savedBot(bot.id);
     expect(saved.mainThreadId).toBe(oldest);
     expect(saved.tasks.some((candidate: any) => candidate.routineRunId)).toBe(false);
-    expect(await f.destination(routine)).toBeUndefined();
-  } finally {
-    await f.close();
-  }
-}, 90_000);
-
-it("after the upgrade, reports into and opens the conversation the person last wrote in before it, not the one left selected", async () => {
-  const f = await resultsFixture();
-  try {
-    const { bot } = await f.control("new-bot", "--name", "Upgraded");
-    const oldest = bot.activeTaskId as string;
-    const { task } = await f.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Their chat" }, 201);
-    const theirs = task.threadId as string;
-    await f.api("POST", `/api/bots/${bot.id}/messages`, { threadId: theirs, text: "Good morning.", sendId: randomUUID() }, 202);
-    expect((await f.control("wait", "--bot", bot.id, "--task", theirs, "--timeout", "20")).status).toBe("settled");
-    await f.api("POST", `/api/bots/${bot.id}/tasks/${oldest}?messages=0`);
-    const routine = await f.routine(bot.id);
-    await f.restart((file) => {
-      delete file.frozenResultsCleared;
-      file.routines.find((candidate: any) => candidate.id === routine).resultsThreadId = oldest;
-    }, (dataDir) => {
-      const bots = JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as any[];
-      for (const saved of bots) for (const each of saved.tasks ?? []) { delete each.askedAt; delete each.side; }
-      writeFileSync(join(dataDir, "bots.json"), JSON.stringify(bots));
-      rmSync(join(dataDir, "asked-at-filled"), { force: true });
-    });
-    const saved = await f.savedBot(bot.id);
-    expect(saved.threadId).toBe(oldest);
-    expect(saved.mainThreadId).toBe(theirs);
-    expect(await f.report(routine)).toBe(theirs);
-  } finally {
-    await f.close();
-  }
-}, 90_000);
-
-it("clears the oldest thread v0.1.98 to v0.1.107 saved as a routine's destination, once, also one archived since", async () => {
-  const f = await resultsFixture();
-  try {
-    const { bot } = await f.control("new-bot", "--name", "Frozen destination");
-    const oldest = bot.activeTaskId as string;
-    const { task } = await f.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Later chat" }, 201);
-    const routine = await f.routine(bot.id);
-    const { bot: tidied } = await f.control("new-bot", "--name", "Archived destination");
-    const archived = tidied.activeTaskId as string;
-    const { task: kept } = await f.api("POST", `/api/bots/${tidied.id}/tasks`, { title: "Kept chat" }, 201);
-    const tidiedRoutine = await f.routine(tidied.id);
-    await f.api("PATCH", `/api/bots/${tidied.id}/tasks/${archived}`, { archivedAt: Date.now() });
-    await f.restart((file) => {
-      delete file.frozenResultsCleared;
-      file.routines.find((candidate: any) => candidate.id === routine).resultsThreadId = oldest;
-      file.routines.find((candidate: any) => candidate.id === tidiedRoutine).resultsThreadId = archived;
-    }, withoutSideConversations);
-    expect(await f.destination(routine)).toBeUndefined();
-    expect(await f.report(routine)).toBe(task.threadId);
-    expect(await f.destination(tidiedRoutine)).toBeUndefined();
-    expect(await f.report(tidiedRoutine)).toBe(kept.threadId);
-    expect((await f.api("PATCH", `/api/routines/${routine}`, { resultsThreadId: oldest })).routine.resultsThreadId).toBe(oldest);
-    await f.restart();
-    expect(await f.destination(routine)).toBe(oldest);
-    expect(await f.report(routine)).toBe(task.threadId);
     expect(await f.destination(routine)).toBeUndefined();
   } finally {
     await f.close();

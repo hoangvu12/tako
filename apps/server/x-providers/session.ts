@@ -282,7 +282,7 @@ export function createSessionProvider(options: XSessionOptions): XSessionProvide
       const post = posts.find((one) => one.id === input.id);
       if (!post) throw new XResearchError("not_found", X_MESSAGES.postNotFound);
       if (!input.replies) return { post };
-      return withReplies(post, posts.filter((one) => one.id !== input.id && BigInt(one.id) > BigInt(input.id)), true);
+      return withReplies(post, posts.filter((one) => one.id !== input.id && BigInt(one.id) > BigInt(input.id)));
     },
     async profile(handle: string, call: XCall): Promise<XProfile> {
       const where = await target(call);
