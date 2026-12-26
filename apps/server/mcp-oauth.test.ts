@@ -12,7 +12,7 @@ import { startFakeOAuth, type FakeOAuth, type FakeOAuthOptions } from "./testing
 import { engineMcpSignIn, MCP_OAUTH_PROXY_PATH, mcpOAuthProxyRoutes } from "./mcp-oauth-proxy.ts";
 import { PASS } from "./routes/table.ts";
 import { decryptBrowserState } from "./browser-sites.ts";
-import { withFreeSignInPort } from "./testing/ports.ts";
+import { withFreeSignInPort } from "./testing/sign-in-port.ts";
 
 let dir: string;
 let oauth: FakeOAuth;
