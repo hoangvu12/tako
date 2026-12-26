@@ -128,7 +128,7 @@ assignment's status, outcome and result, or everything a conversation still
 waits on; it is read-only and refuses an id handed out in the same turn.
 
 ```sh
-pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts apps/server/runtime/import-legacy.test.ts
+pnpm exec vp test run apps/server/runtime-paths.e2e.test.ts apps/server/runtime-coordinator.test.ts
 pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "holds coordinated work behind a peer's approval"
 pnpm exec vp test run apps/server/independent-threads-api.test.ts -t "unanswered|what became of each teammate approval"
 pnpm exec vp test run apps/server/comms.test.ts apps/server/thread-capacity-api.test.ts -t "free slot"
