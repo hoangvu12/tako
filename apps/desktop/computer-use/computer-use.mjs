@@ -63,10 +63,13 @@ function createComputerUse({ prefs, server, log }) {
       guard.stop("failed");
       return null;
     });
-    async function point(bot, spot, phase) {
+    function mouseOf(bot) {
       const opening = mice.get(bot.id) ?? openMouse({ bot, signal: closing.signal });
       mice.set(bot.id, opening);
-      try { (await opening).point(spot, phase); } catch (error) {
+      return opening;
+    }
+    async function point(bot, spot, phase) {
+      try { (await mouseOf(bot)).point(spot, phase); } catch (error) {
         mice.delete(bot.id);
         if (!closing.signal.aborted) log(`computer use: no mouse (${error.message})`);
       }
@@ -77,7 +80,7 @@ function createComputerUse({ prefs, server, log }) {
       closing.abort(new Error("Nobody uses this computer any more."));
       void bar.then((shown) => shown?.close());
     }
-    return { guard, bar, point, finish };
+    return { guard, bar, mouseOf, point, finish };
   }
 
   const sayWho = async ({ bar }) => {
@@ -107,11 +110,12 @@ function createComputerUse({ prefs, server, log }) {
       stoppedTurns.delete(chat);
       working.set(chat, { turn, bot });
       use ??= startUse();
-      const { guard, point } = use;
+      const { guard, mouseOf, point } = use;
       const bar = await sayWho(use);
       const { id, answer } = await guard.begin(real, targets);
       if (answer === "stopped") return { stopped: stoppedTurns.get(chat).why };
       if (answer !== "go") return answer;
+      mouseOf(bot).catch(() => {});
       if (real) bar.letClicksThrough(true);
       calls.set(call, { guard, bar, id, real, bot, point });
       return answer;
