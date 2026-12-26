@@ -36,6 +36,8 @@ const LATIN_AMERICAN: Readonly<Record<string, string>> = { "es-mx": "es-419" };
 
 export const baseLanguage = (language: string): string => language.toLowerCase().split("-")[0]!;
 
+export const heardOnThisComputer = (language: string): boolean => language === "auto" || language === "en";
+
 export function publishedCode(published: readonly string[], language: string): string | undefined {
   const wanted = language.toLowerCase(), plain = baseLanguage(language);
   const listed = (code: string | undefined) => published.find((one) => one.toLowerCase() === code);

@@ -4,7 +4,7 @@ import type { CallRefused } from "../contract.ts";
 import { closeSocket, jsonIn } from "../service-socket.ts";
 import type { DictationEvent, DictationLine } from "./contract.ts";
 
-export type Trouble = Extract<DictationEvent, { type: "failed" }>["why"];
+export type Trouble = Exclude<CallRefused["why"], "expired">;
 
 export const troubleOf = (why: CallRefused["why"]): Trouble => why === "expired" ? "service" : why;
 
