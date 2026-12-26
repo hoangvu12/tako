@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { NotificationLogEntry } from "../../../packages/shared/notification.ts";
 import type { BotQueuedMessages } from "../../../packages/shared/wire.ts";
 import type { DeviceLink, RawHandler } from "../device-link/link.ts";
-import { DeviceLinkError, linkRoute } from "../device-link/route.ts";
+import { linkRoute } from "../device-link/route.ts";
 import { pushedFrame } from "../mobile/pushed-to.ts";
 import { LINK_PERSON_HEADER } from "../request-auth.ts";
 
@@ -24,21 +24,6 @@ const unheardNotification = z.object({ notification: z.custom<NotificationLogEnt
 export const appEvents = linkRoute("app-events",
   z.object({ stream: z.string().nullable(), after: z.number().int(), waitMs: z.number().int().min(0).max(20_000), heardUntil: z.number().optional() }),
   z.object({ stream: z.string(), reset: z.boolean(), last: z.number().int(), frames: z.array(frame), heardUntil: z.number().optional(), unheard: z.array(unheardNotification).optional() }));
-
-export const EXPORTS_CHOSEN_BOTS = "exports-chosen-bots";
-export const MOVES_WHOLE_BOTS = "moves-all-places-of-bots";
-export const KEEPS_DESIGNS = "keeps-designs";
-export const ONE_SKILL_LIST = "one-skill-list";
-const appFeatures = linkRoute("app-features", z.object({}), z.object({ features: z.array(z.string()) }));
-
-export async function deviceSupports(link: Pick<DeviceLink, "call">, deviceId: string, feature: string, timeoutMs: number): Promise<boolean> {
-  try {
-    return (await link.call(deviceId, appFeatures, {}, { timeoutMs })).features.includes(feature);
-  } catch (error) {
-    if (error instanceof DeviceLinkError && error.status === 404) return false;
-    throw error;
-  }
-}
 
 export const APP_STREAM = "app-stream";
 export const APP_DID_NOT_ANSWER = "This device's app did not answer.";
@@ -186,7 +171,6 @@ function ownFrames(own: Loopback, ownQueues: () => BotQueuedMessages) {
 
 export function serveOwnApp(link: DeviceLink, own: Loopback, ownQueues: () => BotQueuedMessages): void {
   link.handle(appRequest, (input) => ownRequest(own, input));
-  link.handle(appFeatures, async () => ({ features: [EXPORTS_CHOSEN_BOTS, MOVES_WHOLE_BOTS, KEEPS_DESIGNS, ONE_SKILL_LIST] }));
   link.handle(appEvents, ownFrames(own, ownQueues));
   link.handleRawRequest(APP_STREAM, ownStream(own));
 }

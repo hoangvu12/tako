@@ -51,7 +51,7 @@ export function parseSendState(value) {
 export function createCloudSend({ local, cloud, store, bot }) {
   let saved = parseSendState(safeRead(store));
   const scoped = (route) => `${route}${route.includes("?") ? "&" : "?"}bot=${bot}`;
-  const SUMMARY = scoped("/api/cloud-send?move=1");
+  const SUMMARY = scoped("/api/cloud-send");
 
   function safeRead(source) { try { return source.read(); } catch { return null; } }
   function persist() { try { store.write(saved); } catch {} }
@@ -239,7 +239,7 @@ export function createCloudSend({ local, cloud, store, bot }) {
   async function recordItem(ctx, key) {
     const keys = [...ctx.sentKeys].filter((sent) => !ctx.recorded.has(sent));
     if (!keys.length) return;
-    const answer = await ctx.session.call("GET", scoped(`/api/cloud-send?item=${encodeURIComponent(key)}&move=1`));
+    const answer = await ctx.session.call("GET", scoped(`/api/cloud-send?item=${encodeURIComponent(key)}`));
     const after = answer.ok ? parseSendSummary(answer.body) : null;
     if (!after) return;
     remember(ctx.origin, ctx, after, keys);

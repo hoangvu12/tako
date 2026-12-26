@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "vite-plus/test";
@@ -44,3 +44,8 @@ export const readJsonFileWhenReady = async <T = unknown>(file: string, timeout =
   }, { timeout }).toBe(true);
   return parsed as T;
 };
+
+export function readEventLog(dataDir: string, threadId: string): any[] {
+  const file = join(dataDir, "events", `${threadId}.ndjson`);
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+}

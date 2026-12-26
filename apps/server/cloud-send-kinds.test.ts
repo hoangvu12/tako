@@ -49,16 +49,16 @@ const take = (d: MoveKindsDeps, key: string, record: unknown, runs?: unknown[]) 
 describe("what a move compares", () => {
   it("hashes a definition the same on both servers once each names its own data folder, apart from its switch and next time", () => {
     const here = routinesHeld([routine()], [run("run-1", "completed")]);
-    const [mine] = moveItems(deps(HERE, { routines: () => here }), new Set(["b1"])).filter((item) => item.kind === "routine");
+    const [mine] = moveItems(deps(HERE, { routines: () => here }), "b1");
     const cloud = "/data/.tako";
     const moved = routine({ prompt: `Read ${cloud}/workspaces/b1/notes.md`, attachments: [{ id: "a1", kind: "file", name: "plan.md", path: `${cloud}/attachments/plan.md`, size: 4 }] as never,
       enabled: false, nextRunAt: null, updatedAt: 99 });
-    const [theirs] = moveItems(deps(cloud, { routines: () => routinesHeld([moved], [run("run-1", "completed", { output: `Wrote ${cloud}/workspaces/b1/out.md` })]) }), new Set(["b1"]));
+    const [theirs] = moveItems(deps(cloud, { routines: () => routinesHeld([moved], [run("run-1", "completed", { output: `Wrote ${cloud}/workspaces/b1/out.md` })]) }), "b1");
     expect(theirs).toEqual(mine);
     expect(mine).toMatchObject({ key: itemKey.moved("routine", "r1"), kind: "routine", bot: "b1" });
-    const edited = moveItems(deps(HERE, { routines: () => routinesHeld([routine({ prompt: "Something else" })], [run("run-1", "completed")]) }), new Set(["b1"]))[0]!;
+    const edited = moveItems(deps(HERE, { routines: () => routinesHeld([routine({ prompt: "Something else" })], [run("run-1", "completed")]) }), "b1")[0]!;
     expect(edited.parts.def).not.toBe(mine!.parts.def);
-    const ranAgain = moveItems(deps(HERE, { routines: () => routinesHeld([routine()], [run("run-1", "completed"), run("run-2", "failed")]) }), new Set(["b1"]))[0]!;
+    const ranAgain = moveItems(deps(HERE, { routines: () => routinesHeld([routine()], [run("run-1", "completed"), run("run-2", "failed")]) }), "b1")[0]!;
     expect([ranAgain.parts.def, ranAgain.parts.runs === mine!.parts.runs]).toEqual([mine!.parts.def, false]);
   });
 
@@ -68,7 +68,7 @@ describe("what a move compares", () => {
   });
 
   it("carries automations only of the bots a move carries", () => {
-    const items = moveItems(deps(HERE, { routines: () => routinesHeld([routine(), routine({ id: "r2", botId: "starter" })]) }), new Set(["b1"]));
+    const items = moveItems(deps(HERE, { routines: () => routinesHeld([routine(), routine({ id: "r2", botId: "starter" })]) }), "b1");
     expect(items.map((item) => item.key)).toEqual([itemKey.moved("routine", "r1")]);
   });
 });

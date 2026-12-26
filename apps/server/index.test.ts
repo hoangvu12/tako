@@ -1,4 +1,4 @@
-import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readJsonFileWhenReady } from "./testing/http-fixture.ts";
+import { SERVER_DIR, ROOT, FAKE_CLAUDE_CLI, TEST_CAPABILITY_KEY, mintTestCapability, readEventLog, readJsonFileWhenReady } from "./testing/http-fixture.ts";
 import { openMcpOAuthFile } from "./mcp-oauth-store.ts";
 import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 // The config pins one deliberately unknown driver, so the suite is deterministic with or without agent CLIs installed.
@@ -1771,10 +1771,9 @@ describe("harness HTTP API", () => {
       const stoppedChip = siblingMessages.find((message) => (message.tool?.name ?? "").startsWith("Stopped waiting for the computer after "));
       expect(stoppedChip?.tool?.ok).toBe(true);
       // the thread's event log takes the wait's end a beat after the chip that says it
-      const readSiblingEvents = async () => ((await api("GET", `/api/threads/${sibling.threadId}/events`)).body.entries as Array<{ kind: string; data: any }>)
-        .filter((entry) => entry.kind === "runtime").map((entry) => entry.data);
-      await expect.poll(async () => (await readSiblingEvents()).some((event) => event.type === "turn.wait_ended"), { timeout: 10_000 }).toBe(true);
-      const siblingEvents = await readSiblingEvents();
+      const readSiblingEvents = () => readEventLog(join(home, ".tako"), sibling.threadId);
+      await expect.poll(() => readSiblingEvents().some((event) => event.type === "turn.wait_ended"), { timeout: 10_000 }).toBe(true);
+      const siblingEvents = readSiblingEvents();
       expect(siblingEvents.find((event) => event.type === "turn.wait_started")).toMatchObject({
         holder: { name: "Direct shared" },
         resource: expect.stringMatching(/^computer:/),
@@ -1808,8 +1807,7 @@ describe("harness HTTP API", () => {
       ).messages;
       expect(waitedMessages.flatMap((message) => message.event ?? []), "one line, changed in place").toEqual([expect.objectContaining({ kind: "wait", for: "computer", state: "done", ms: expect.any(Number) })]);
       const secondThread = (await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === botIds[1]).threadId;
-      const secondEvents = ((await api("GET", `/api/threads/${secondThread}/events`)).body.entries as Array<{ kind: string; data: any }>)
-        .filter((entry) => entry.kind === "runtime").map((entry) => entry.data);
+      const secondEvents = readEventLog(join(home, ".tako"), secondThread);
       expect(secondEvents.find((event) => event.type === "turn.wait_started")).toMatchObject({
         resource: expect.stringMatching(/^computer:/),
       });
@@ -1866,9 +1864,6 @@ describe("harness HTTP API", () => {
       const promptsOnBox = () => claudePrompts().length - queueBaseline;
       const threadMessages = async (threadId: string) =>
         ((await api("GET", `/api/threads/${threadId}/messages`)).body.messages as Array<{ tool?: { name?: string } }>);
-      const threadEvents = async (threadId: string) =>
-        (((await api("GET", `/api/threads/${threadId}/events`)).body.entries as Array<{ kind: string; data: any }>)
-          .filter(entry => entry.kind === "runtime").map(entry => entry.data));
 
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botId}/messages`, { text: "hold the queue desktop" })).status).toBe(202);
@@ -1884,7 +1879,7 @@ describe("harness HTTP API", () => {
         await expect.poll(async () => JSON.stringify(await threadMessages(task.threadId)), { timeout: 5_000 })
           .toMatch(new RegExp(`${index + 1}(st|nd|rd) in queue`));
         expect((await threadMessages(task.threadId)).some(message => (message.tool?.name ?? "").includes("recent waits here"))).toBe(false);
-        await expect.poll(async () => (await threadEvents(task.threadId)).find(event => event.type === "turn.wait_started"), { timeout: 5_000 })
+        await expect.poll(() => readEventLog(join(home, ".tako"), task.threadId).find(event => event.type === "turn.wait_started"), { timeout: 5_000 })
           .toMatchObject({ position: index + 1 });
       }
 
@@ -7340,19 +7335,6 @@ describe("harness HTTP API", () => {
     } finally {
       await api("DELETE", `/api/bots/${botId}`);
     }
-  });
-
-  it("validates the event inspector limit at the HTTP boundary", async () => {
-    const bot = (await api("GET", "/api/bots")).body.bots[0];
-    for (const value of ["nope", "0", "-1", "1.5", "Infinity"]) {
-      const response = await api("GET", `/api/threads/${bot.threadId}/events?limit=${value}`);
-      expect(response.status).toBe(400);
-      expect(response.body.error).toContain("positive whole number");
-    }
-    const ok = await api("GET", `/api/threads/${bot.threadId}/events?limit=1`);
-    expect(ok.status).toBe(200);
-    expect(Array.isArray(ok.body.entries)).toBe(true);
-    expect(ok.body.total).toEqual({ runtime: expect.any(Number), native: expect.any(Number) });
   });
 });
 
