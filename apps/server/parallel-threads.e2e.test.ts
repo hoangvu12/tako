@@ -282,6 +282,7 @@ describe("two threads of a bot on the shared computer", () => {
     f.extraEnv = { TAKO_COMPUTER_CALL_WAIT_MS: "500", TAKO_EXTRA_PATH: vps.localVm.binDir, CONTAINER_HOST: vps.localVm.host, CONTAINER_SSHKEY: vps.localVm.sshKey };
     await f.start();
     const { botId, threads } = await botWithThreads(f, CLAUDE, 2);
+    for (const threadId of threads) expect((await f.api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
 
     await send(f, botId, threads[0]!, "First job");
     await send(f, botId, threads[1]!, "Second job");

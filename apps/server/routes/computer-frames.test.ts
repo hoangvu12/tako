@@ -18,6 +18,7 @@ describe("map computers", () => {
     const nodes = mapComputers({ bots, machine: (owner) => machines.get(owner), working: () => false });
     expect(nodes).toEqual([
       { id: "ada", name: "Ada", state: "idle" },
+      { id: "cy", name: "Cy", state: "idle" },
       { id: "dee", name: "Dee", state: "off" },
       { id: "gus", name: "Gus", state: "asleep" },
     ]);

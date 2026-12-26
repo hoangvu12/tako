@@ -96,7 +96,7 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
       const leaving = await api("PATCH", `/api/bots/${ada.id}`, { computer: "off" });
       expect(leaving.status).toBe(409);
       expect(leaving.body.error).toContain("release computer control");
-      expect((await apiOk("GET", "/api/bots?messages=0")).bots.find((bot: { id: string }) => bot.id === ada.id).computer).toBe("cloud");
+      expect((await apiOk("GET", "/api/bots?messages=0")).bots.find((bot: { id: string }) => bot.id === ada.id)).not.toHaveProperty("computer");
       const joined = await api("POST", `/api/bots/${ada.id}/computer/join?threadId=${ada.threadId}`, {});
       expect(joined.status, `the desktop link waited on the preview: ${JSON.stringify(joined.body)}`).toBe(200);
       // Ada's own screen on the shared computer opens in the app's screen viewer

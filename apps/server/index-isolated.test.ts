@@ -364,10 +364,12 @@ describe("harness HTTP API", () => {
       peerId = peer.id;
       const peerState = async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === peerId)?.tasks.find((task: any) => task.threadId === peer.threadId);
+      for (const { id, threadId } of [bot, peer]) expect((await isolatedApi("PATCH", `/api/bots/${id}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
       const sibling = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Waiting sibling" })).body.task;
       siblingThreadId = sibling.threadId;
+      expect((await isolatedApi("PATCH", `/api/bots/${botId}/tasks/${siblingThreadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "wait past the ceiling", threadId: sibling.threadId })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await isolatedApi("GET", `/api/threads/${sibling.threadId}/messages`)).body),
         { timeout: 5_000 }).toMatch(/Waiting for its turn on this computer/);

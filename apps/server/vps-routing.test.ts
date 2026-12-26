@@ -537,6 +537,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     try {
       for (const [bot, instanceId] of [[first, "vps"], [second, "asker"]] as const) {
         expect((await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId, model: "fake-model" } })).status).toBe(200);
+        expect((await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" })).status).toBe(200);
       }
       expect((await api("PATCH", `/api/bots/${outsider.id}`, { vpsAlias: "outsider-vps" })).status).toBe(200);
       const status = await api("GET", `/api/bots/${first.id}/computer`);
@@ -593,6 +594,7 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     const inventoryEmpty = join(fixtureDir, "inventory-empty");
     try {
       await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "vps", model: "fake-model" } });
+      await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
       if (state === "missing") writeFileSync(missing, "missing");
       else writeFileSync(template, original.replace('"Running":true', '"Running":false'));
       writeFileSync(gateFile, "open");
