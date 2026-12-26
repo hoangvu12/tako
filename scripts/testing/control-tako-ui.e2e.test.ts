@@ -187,7 +187,7 @@ describe("control-tako ui drives the real renderer", () => {
       window.fetch = (url, init = {}) => {
         if (String(url) === '/api/keys/test') {
           window.keyTests.push(JSON.parse(init.body));
-          return Promise.resolve(Response.json({ ok: true, check: 'models', models: ['fixture-model'] }));
+          return Promise.resolve(Response.json({ ok: true, check: 'models', models: ['fixture-model'], result: 'works', model: 'fixture-model' }));
         }
         if (String(url) === '/api/config' && init.method === 'PUT' && String(init.body).includes('"openaiCompat"')) {
           window.keySaves++;
