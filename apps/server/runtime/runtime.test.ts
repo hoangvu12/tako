@@ -5,12 +5,12 @@ import { checkInvariants } from "./invariants.ts";
 import { PARENT_NOT_ACTIVE, Runtime, type BeginRequest } from "./runtime.ts";
 import { openRuntimeStore, type RuntimeStore } from "./store.ts";
 import { CUT_TWICE, INTERRUPTED_OUTWARD, outwardDetail } from "./tree.ts";
-import type { Assignment, Clock, EnqueueRequest, RunInput, RunResult, TurnRunner } from "./types.ts";
+import type { Assignment, Clock, EnqueueRequest, Limits, RunInput, RunResult, TurnRunner } from "./types.ts";
 
 const flush = () => new Promise<void>(resolve => setImmediate(resolve));
 
 interface FakeClock extends Clock { t: number; advance(ms: number): void }
-const fakeClock = (start = 1_000_000): FakeClock => ({ t: start, now() { return this.t; }, advance(ms) { this.t += ms; } });
+const fakeClock = (start = 1_000_000): FakeClock => ({ t: start, now() { return this.t; }, monotonic() { return this.t; }, advance(ms) { this.t += ms; } });
 
 type Script = (a: Assignment, input: RunInput) => RunResult | "hold" | undefined;
 
@@ -75,16 +75,16 @@ const toBot = (botId: string, parentId: string, brief = `Build it, ${botId}`, pa
   brief, levels: { own: "ask", chief: "auto" }, driverKind: "claudeAgent", ...patch,
 });
 
-interface World { store: RuntimeStore; runner: Fake; clock: FakeClock; runtime: Runtime; logs: string[] }
-function world(script?: Script, store = openRuntimeStore(":memory:"), ports: Pick<TurnRunner, "outward" | "progress"> = {}): World {
+interface World { store: RuntimeStore; runner: Fake; clock: FakeClock; runtime: Runtime; logs: string[]; limits: Partial<Limits> }
+function world(script?: Script, limits: Partial<Limits> = {}, store = openRuntimeStore(":memory:"), ports: Pick<TurnRunner, "outward" | "progress"> = {}): World {
   const runner = fakeRunner(script);
   if (ports.outward) runner.outward = ports.outward;
   if (ports.progress) runner.progress = ports.progress;
   const clock = fakeClock();
   const logs: string[] = [];
-  const runtime = new Runtime(store, runner, { clock, log: line => logs.push(line) });
+  const runtime = new Runtime(store, runner, { clock, limits, log: line => logs.push(line) });
   runtime.open();
-  return { store, runner, clock, runtime, logs };
+  return { store, runner, clock, runtime, logs, limits };
 }
 const ok = (a: EnqueueResult): Assignment => { if (!a.ok) throw new Error(a.reason); return a.assignment; };
 type EnqueueResult = ReturnType<Runtime["enqueue"]>;
@@ -139,7 +139,7 @@ describe("Runtime: one tree, one lane", () => {
       if (event?.kind === "started" && a.parentId && failOnce) { failOnce = false; throw new Error("disk full"); }
       inner.update(a, event);
     } };
-    const w = world(undefined, flaky);
+    const w = world(undefined, {}, flaky);
     const root = w.runtime.begin(beginReq());
     const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
     w.runtime.tick();
@@ -199,8 +199,8 @@ describe("Runtime: one tree, one lane", () => {
     expect(w.runner.runs.find(r => r.a.id === helper.id)?.input.envelope).toContain("Your level for this is Edits, lowered to @chief's level: a helper never runs above the turn that asked for it");
   });
 
-  it("keeps a queue entry that cannot start waiting, and parks a question", async () => {
-    const w = world();
+  it("keeps a queue entry that cannot start waiting, and expires a question nobody answered, never as completed", async () => {
+    const w = world(undefined, { inputWaitMs: 5_000 });
     const root = w.runtime.begin(beginReq());
     w.runner.canStartAnswer = "builder is busy on another thread";
     const stuck = ok(w.runtime.enqueue(toBot("builder", root.id)));
@@ -222,6 +222,13 @@ describe("Runtime: one tree, one lane", () => {
     expect(w.store.get(asks.id)).toMatchObject({ status: "needs_input", question: "Which bucket?" });
     expect(w.runner.parks).toEqual([{ a: expect.objectContaining({ id: asks.id }), question: "Which bucket?" }]);
     expect(w.store.inbox({ threadId: "chief-chat" }).map(i => [i.assignmentId, i.kind])).toEqual([[stuck.id, "settled"], [asks.id, "needs_input"]]);
+    w.clock.advance(4_999);
+    w.runtime.tick();
+    expect(w.store.get(asks.id)?.status).toBe("needs_input");
+    w.clock.advance(2);
+    w.runtime.tick();
+    expect(w.store.get(asks.id)).toMatchObject({ status: "failed", outcome: "expired", outcomeDetail: "the person did not answer" });
+    expect(w.runner.reports.map(r => r.a.id)).toEqual([stuck.id, asks.id]);
     w.runtime.end(root.id, { ok: true, text: "" });
     w.runtime.tick(); await flush();
     invariants(w);
@@ -274,7 +281,7 @@ describe("Runtime: one tree, one lane", () => {
   });
   it("reconciles a restart from stored data: rerun once, cut after handing out work, re-park, fail a rerun cut again", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(() => "hold", store);
+    const first = world(() => "hold", {}, store);
     const root = first.runtime.begin(beginReq());
     const solo = ok(first.runtime.enqueue(toBot("solo", root.id)));
     const lead = ok(first.runtime.enqueue(toBot("lead", root.id)));
@@ -288,7 +295,7 @@ describe("Runtime: one tree, one lane", () => {
     await first.runner.release(lead.id, { kind: "failed", outcome: "provider_error", text: "killed" });
     expect(store.get(lead.id)?.status).toBe("running");
 
-    const second = world(undefined, store);
+    const second = world(undefined, {}, store);
     expect(store.get(solo.id)).toMatchObject({ status: "queued", restart: "rerun", restarts: 1 });
     expect(store.get(lead.id)).toMatchObject({ status: "waiting", restart: "cut", restarts: 0 });
     expect(store.get(asker.id)?.status).toBe("needs_input");
@@ -324,16 +331,16 @@ describe("Runtime: one tree, one lane", () => {
     expect(store.get(root.id)?.status).toBe("completed");
     invariants(second);
 
-    const third = world(() => "hold", store);
+    const third = world(() => "hold", {}, store);
     const root2 = third.runtime.begin(beginReq());
     const twice = ok(third.runtime.enqueue(toBot("twice", root2.id)));
     third.runtime.tick();
     third.runtime.close();
-    const fourth = world(() => "hold", store);
+    const fourth = world(() => "hold", {}, store);
     expect(store.get(twice.id)).toMatchObject({ status: "queued", restarts: 1 });
     fourth.runtime.tick();
     fourth.runtime.close();
-    const fifth = world(undefined, store);
+    const fifth = world(undefined, {}, store);
     expect(store.get(twice.id)).toMatchObject({ status: "failed", outcome: "interrupted", restarts: 1, result: CUT_TWICE });
     expect(fifth.runner.reports.map(r => r.a.id)).toEqual([twice.id]);
     expect(store.get(root2.id)).toMatchObject({ status: "waiting", restart: "cut", restarts: 0 });
@@ -737,7 +744,7 @@ describe("access rechecked while work runs", () => {
 describe("a resume turn a restart cut", () => {
   it("runs again with the same settled results, as a rerun, not as a fresh resume", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(() => "hold", store);
+    const first = world(() => "hold", {}, store);
     const root = first.runtime.begin(beginReq());
     const child = ok(first.runtime.enqueue(toBot("builder", root.id)));
     first.runtime.tick();
@@ -748,7 +755,7 @@ describe("a resume turn a restart cut", () => {
     expect(resume.input.turn).toBe("resume");
     expect(resume.input.settled?.map(s => s.id)).toEqual([child.id]);
     first.runtime.close();
-    const second = world(() => "hold", store);
+    const second = world(() => "hold", {}, store);
     expect(store.get(root.id)).toMatchObject({ status: "resume", restart: "rerun", restarts: 1 });
     second.runtime.tick();
     const rerun = second.runner.runs.find(r => r.a.id === root.id)!;
@@ -1003,11 +1010,11 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
 
   it("tells a rerun what its cut turn already did, so it carries on instead of starting over", () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(undefined, store);
+    const first = world(undefined, {}, store);
     first.runtime.begin(beginReq({ id: "root-cut" }));
     first.runtime.close();
     const asked: string[] = [];
-    const second = world(() => "hold", store, { progress: a => { asked.push(a.id); return ["web_search (fares to Lisbon): done", "write_file (notes.md): cut off, may not have finished"]; } });
+    const second = world(() => "hold", {}, store, { progress: a => { asked.push(a.id); return ["web_search (fares to Lisbon): done", "write_file (notes.md): cut off, may not have finished"]; } });
     second.runtime.tick();
     const note = second.runner.runs[0]!.input.restartNote;
     expect(asked).toEqual(["root-cut"]);
@@ -1019,13 +1026,13 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
 
   it("open() re-parks a root on its cards without a new item, and reruns a cut root once before failing it interrupted", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(undefined, store);
+    const first = world(undefined, {}, store);
     const parked = first.runtime.begin(beginReq({ id: "root-parked" }));
     first.runtime.end(parked.id, { ok: true, text: "", needsInput: cards });
     const cut = first.runtime.begin(beginReq({ id: "root-cut", assignee: { botId: "chief", destination: { kind: "standing_thread", threadId: "other-chat" } } }));
     first.runtime.close();
 
-    const second = world(() => "hold", store);
+    const second = world(() => "hold", {}, store);
     expect(second.runner.parks).toEqual([{ a: expect.objectContaining({ id: "root-parked", cards: ["msg-1", "msg-2"] }), question: "Connect GitHub" }]);
     expect(store.get("root-parked")).toMatchObject({ status: "needs_input", restarts: 0 });
     expect(store.get("root-cut")).toMatchObject({ status: "queued", restart: "rerun", restarts: 1, executions: 1 });
@@ -1036,7 +1043,7 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
     expect(store.get("root-cut")).toMatchObject({ status: "running", executions: 2 });
     second.runtime.close();
 
-    const third = world(undefined, store);
+    const third = world(undefined, {}, store);
     expect(store.get("root-cut")).toMatchObject({ status: "failed", outcome: "interrupted", restarts: 1, result: CUT_TWICE });
     expect(store.get("root-cut")?.restart).toBeUndefined();
     expect(third.runner.reports.map(r => [r.a.id, r.parent])).toEqual([["root-cut", undefined]]);
@@ -1067,7 +1074,7 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
 describe("Runtime: a cut turn that already acted outward (contract §5)", () => {
   it("open() asks the host once per cut node, ends one that acted outward failed(interrupted) with what it did, and the requester's note names it", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(() => "hold", store);
+    const first = world(() => "hold", {}, store);
     const root = first.runtime.begin(beginReq());
     const sender = ok(first.runtime.enqueue(toBot("sender", root.id)));
     const quiet = ok(first.runtime.enqueue(toBot("quiet", root.id)));
@@ -1077,7 +1084,7 @@ describe("Runtime: a cut turn that already acted outward (contract §5)", () => 
     first.runtime.close();
 
     const asked: string[] = [];
-    const second = world(undefined, store, { outward: a => { asked.push(a.assignee.botId); return a.assignee.botId === "sender" ? ["GMAIL_SEND_EMAIL"] : []; } });
+    const second = world(undefined, {}, store, { outward: a => { asked.push(a.assignee.botId); return a.assignee.botId === "sender" ? ["GMAIL_SEND_EMAIL"] : []; } });
     expect(asked.sort()).toEqual(["quiet", "sender"]);
     expect(store.get(sender.id)).toMatchObject({ status: "failed", outcome: "interrupted", restarts: 0, executions: 1,
       outcomeDetail: `${INTERRUPTED_OUTWARD} sent an email (GMAIL_SEND_EMAIL); not resumed, so nothing is done twice.` });
@@ -1104,10 +1111,10 @@ describe("Runtime: a cut turn that already acted outward (contract §5)", () => 
 
   it("a root cut during its own turn that acted outward ends alone, reported into its own conversation, and is never run", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(undefined, store);
+    const first = world(undefined, {}, store);
     const root = first.runtime.begin(beginReq());
     first.runtime.close();
-    const second = world(undefined, store, { outward: () => ["git push"] });
+    const second = world(undefined, {}, store, { outward: () => ["git push"] });
     expect(store.get(root.id)).toMatchObject({ status: "failed", outcome: "interrupted", restarts: 0, executions: 1, result: `${INTERRUPTED_OUTWARD} pushed (git push); not resumed, so nothing is done twice.` });
     expect(second.runner.reports).toEqual([{ a: expect.objectContaining({ id: root.id, outcome: "interrupted" }) }]);
     expect(store.inbox({ threadId: "chief-chat" })).toEqual([]);
@@ -1184,7 +1191,7 @@ describe("Runtime: a teammate's question reaches the requester waiting on it", (
 
   it("a question parked before a restart resumes the requester once after it, and not again after the next restart", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world(asks, store);
+    const first = world(asks, {}, store);
     const root = first.runtime.begin(beginReq());
     const builder = ok(first.runtime.enqueue(toBot("builder", root.id)));
     ok(first.runtime.enqueue(toBot("tester", root.id)));
@@ -1193,14 +1200,14 @@ describe("Runtime: a teammate's question reaches the requester waiting on it", (
     expect(store.get(builder.id)?.status).toBe("needs_input");
     first.runtime.close();
 
-    const second = world(asks, store);
+    const second = world(asks, {}, store);
     second.runtime.tick();
     expect(runsOf(second, root.id).map(r => r.input.asked?.map(a => a.id))).toEqual([[builder.id]]);
     await flush();
     expect(store.get(root.id)?.status).toBe("waiting");
     second.runtime.close();
 
-    const third = world(asks, store);
+    const third = world(asks, {}, store);
     third.runtime.tick(); await flush(); third.runtime.tick(); await flush();
     expect(runsOf(third, root.id).map(r => [r.input.asked, r.input.settled?.map(a => a.outcome)])).toEqual([[undefined, ["interrupted"]]]);
     expect(store.get(root.id)?.status).toBe("waiting");
@@ -1307,7 +1314,7 @@ describe("Runtime: a teammate's question reaches the requester waiting on it", (
 
   it("a restart during the question turn reruns it once with the question, and no later turn carries it again", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world((a, input) => a.assignee.botId === "chief" && input.asked ? "hold" : asks(a, input), store);
+    const first = world((a, input) => a.assignee.botId === "chief" && input.asked ? "hold" : asks(a, input), {}, store);
     const root = first.runtime.begin(beginReq());
     const builder = ok(first.runtime.enqueue(toBot("builder", root.id)));
     const tester = ok(first.runtime.enqueue(toBot("tester", root.id)));
@@ -1317,7 +1324,7 @@ describe("Runtime: a teammate's question reaches the requester waiting on it", (
     expect(runsOf(first, root.id).map(r => r.input.asked?.map(a => a.id))).toEqual([[builder.id]]);
     first.runtime.close();
 
-    const second = world(asks, store);
+    const second = world(asks, {}, store);
     second.runtime.tick(); await flush();
     second.runtime.tick(); await flush(); second.runtime.tick(); await flush();
     const reruns = runsOf(second, root.id);
@@ -1432,7 +1439,7 @@ describe("Runtime: at Full access a question is its requester's to answer, and o
 
   it("keeps the question open when the requester's carrying turn is cut by a restart after handing out more work", async () => {
     const store = openRuntimeStore(":memory:");
-    const first = world((a, input) => a.assignee.botId === "chief" && input.asked?.length ? "hold" : a.assignee.botId === "tester" ? "hold" : decides(a, input), store);
+    const first = world((a, input) => a.assignee.botId === "chief" && input.asked?.length ? "hold" : a.assignee.botId === "tester" ? "hold" : decides(a, input), {}, store);
     const root = first.runtime.begin(beginReq({ level: "full" }));
     const builder = ok(first.runtime.enqueue(full("builder", root.id)));
     first.runtime.end(root.id, { ok: true, text: "Handed out" });
@@ -1442,7 +1449,7 @@ describe("Runtime: at Full access a question is its requester's to answer, and o
     ok(first.runtime.enqueue(toBot("tester", root.id)));
     first.runtime.close();
 
-    const second = world(() => "hold", store);
+    const second = world(() => "hold", {}, store);
     expect(store.get(root.id)).toMatchObject({ status: "waiting", restart: "cut" });
     expect(store.get(builder.id)).toMatchObject({ status: "needs_input", decide: true });
     expect(store.get(builder.id)?.answer).toBeUndefined();
@@ -1545,7 +1552,7 @@ describe("Runtime: a job and the threads its turns opened", () => {
 
   it("a result given to a turn that a restart cut is given again, once", async () => {
     const store = openRuntimeStore(":memory:");
-    const w = world(() => "hold", store);
+    const w = world(() => "hold", {}, store);
     const root = w.runtime.begin(beginReq());
     const job = ok(w.runtime.enqueue(toBot("builder", root.id)));
     w.runtime.tick();
@@ -1557,7 +1564,7 @@ describe("Runtime: a job and the threads its turns opened", () => {
     expect(w.runner.runs.at(-1)!.input.helpers).toEqual({ results: ["#Part finished"], open: [] });
     w.runtime.close();
 
-    const after = world(undefined, store);
+    const after = world(undefined, {}, store);
     after.runtime.tick();
     const again = after.runner.runs.find((run) => run.a.id === job.id)!;
     expect(again.input).toMatchObject({ turn: "resume", helpers: { results: ["#Part finished"] } });

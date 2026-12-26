@@ -25,6 +25,8 @@ const READ: CalibratedIdentity = {
     platform: "macOS", platformVersion: "26.3.1", architecture: "arm", model: "", mobile: false, bitness: "64", wow64: false, formFactors: ["Desktop"],
   },
   product: "Chrome/153.0.8010.47",
+  fingerprint: "",
+  calibratedAt: "2026-10-16T00:00:00.000Z",
 };
 
 type NavigationAnswer = "commits" | "stays blank" | "silence" | `net::${string}`;
@@ -85,7 +87,7 @@ describe("reading a Chrome's own identity", () => {
     const dir = folder();
     const chrome = join(dir, "chrome");
     writeFileSync(chrome, `#!/bin/sh\n{ printf '%s\\n' "$HOME" "$@"; echo ::end::; } >> '${dir}/runs'\nexit 3\n`, { mode: 0o755 });
-    await expect(calibrateIdentity({ executablePath: chrome, host: "desktop", env: { PATH: "/usr/bin:/bin", HOME: "/tmp/not-a-home" } })).rejects.toThrow(/exited|closed its DevTools pipe/);
+    await expect(calibrateIdentity({ executablePath: chrome, host: "desktop", env: { PATH: "/usr/bin:/bin", HOME: "/tmp/not-a-home" }, tmpRoot: dir, handshakeTimeoutMs: 10_000 })).rejects.toThrow(/exited|closed its DevTools pipe/);
     const runs = readFileSync(join(dir, "runs"), "utf8").split("::end::\n").filter(Boolean).map((run) => run.split("\n").filter(Boolean));
     expect(runs.map(([home]) => home)).toEqual(runs.map(() => userInfo().homedir));
     const [launch, ...diagnosis] = runs;
@@ -103,7 +105,7 @@ describe("reading a Chrome's own identity", () => {
     writeFileSync(chrome, "#!/bin/sh\nexec sleep 30\n", { mode: 0o755 });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      const outcome = calibrateIdentity({ executablePath: chrome, host: "desktop", env: { PATH: "/usr/bin:/bin" } })
+      const outcome = calibrateIdentity({ executablePath: chrome, host: "desktop", env: { PATH: "/usr/bin:/bin" }, tmpRoot: dir })
         .then(() => "read", (error: Error) => error.message);
       await vi.advanceTimersByTimeAsync(FIRST_START_MS - 1_000);
       expect(await Promise.race([outcome, Promise.resolve("still waiting")])).toBe("still waiting");
