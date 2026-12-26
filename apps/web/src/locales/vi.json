@@ -3805,9 +3805,9 @@
   "voice.every.words.remove": "Xóa {word}",
   "voice.every.words.full": "Đã có {count} từ, là mức tối đa Tako lưu. Xóa một từ để thêm từ khác.",
   "voice.every.words.long": "Một tên hoặc từ dài tối đa {count} ký tự.",
-  "voice.every.words.deepgramCost": "Deepgram tính thêm {price} mỗi phút khi đọc chính tả có danh sách từ.",
   "voice.every.noEffect.calls": "Không ảnh hưởng đến cuộc gọi qua {service}.",
   "voice.every.noEffect.dictation": "Không ảnh hưởng đến đọc chính tả qua {service}.",
   "voice.every.noEffect.localCalls": "Không ảnh hưởng đến cuộc gọi dùng giọng nói trên máy tính này.",
-  "voice.every.noEffect.localDictation": "Không ảnh hưởng đến đọc chính tả trên máy tính này."
+  "voice.every.noEffect.localDictation": "Không ảnh hưởng đến đọc chính tả trên máy tính này.",
+  "voice.every.noEffect.both": "Không có tác dụng với các dịch vụ đang dùng."
 }

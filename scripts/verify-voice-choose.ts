@@ -803,6 +803,26 @@ try {
       await save("options-09c-voice-page-hundred-words");
       await clearTyped();
       await point("[data-voice-words-edit]");
+
+      const NOTHING_ACTS = { pause: false, wordsInCalls: false, wordsInDictation: false };
+      const staged = async (state: string, picture: string, calls: string, dictation: string, ignores: Record<string, Partial<VoiceServiceStatus["acts"]>> = {}) => {
+        now = scene({ configured: ["deepgram", "openai", "xai", "groq"] });
+        now.local.model = { phase: "ready" };
+        now.services.push({ ...service("deepgram", true, true), id: "local", acts: NOTHING_ACTS } as unknown as VoiceServiceStatus);
+        for (const [id, acts] of Object.entries(ignores)) Object.assign(found(id)!.acts, acts);
+        now.voice = { ...now.voice, callService: calls, dictationService: dictation, words: ["Nova", "Quill", "Brightwater"] } as VoiceSettings;
+        await open("settings", '[data-settings-select="voice-pause"]');
+        await delay(600);
+        said[state] = { pause: await rowSays("Pause before it answers"), words: await rowSays("Words to know") };
+        await look(state, picture);
+      };
+      await staged("staged, every setting acts", "options-13-staged-every-setting-acts", "deepgram", "deepgram");
+      await staged("staged, the pause has no effect", "options-13a-staged-pause-note", "xai", "deepgram", { xai: { pause: false } });
+      await staged("staged, the words have no effect on calls", "options-13b-staged-words-note-calls", "openai", "deepgram", { openai: { wordsInCalls: false } });
+      await staged("staged, the words have no effect on dictation", "options-13c-staged-words-note-dictation", "deepgram", "groq", { groq: { wordsInDictation: false } });
+      await staged("staged, the words have no effect on either", "options-13d-staged-words-one-note-for-both", "openai", "groq", { openai: { wordsInCalls: false }, groq: { wordsInDictation: false } });
+      await staged("staged, calls with the voice on this computer", "options-13e-staged-this-computer-calls", "local", "deepgram");
+      await staged("staged, calls and dictation on this computer", "options-13f-staged-this-computer-both", "local", "local");
     }
 
     if (wanted("microphone")) {
@@ -849,6 +869,7 @@ try {
       for (const { what, px } of movesFrom("key saved", state)) wrong.push(`from key saved to ${state}, ${what} moved ${px} px`);
     }
     report.callsRowMovesWithMoreReasons = Object.fromEntries(["three", "four", "five"].map((count) => [count, { lines: saidOf[`${count} reasons`].lines, moved: movesFrom("key saved", `${count} reasons`) }]));
+    for (const count of ["three", "four", "five"]) for (const { what, px } of movesFrom("key saved", `${count} reasons`)) wrong.push(`from key saved to ${count} reasons, ${what} moved ${px} px`);
     if (saidOf["two reasons"].warns !== "“Front desk” can't take calls yet: it is public and has no tool that hands a job to your bot.") wrong.push(`sentence 84 reads: ${saidOf["two reasons"].warns}`);
     const gonePage = saidOf["Tako's agent gone"], again = saidOf["Tako's agent made again"];
     if (gone.picker !== "Not set") wrong.push(`with Tako's agent deleted at ElevenLabs itself, the Calls picker says "${gone.picker}"`);
@@ -871,13 +892,14 @@ try {
       ["deepgram, dictation not in use", "deepgram, as saved"], ["deepgram, as saved", "deepgram, answering list open"], ["deepgram, as saved", "deepgram, another model picked"],
       ["deepgram, as saved", "deepgram, saved model dropped"], ["deepgram, as saved", "deepgram, picked again"],
       ["voice page, no words", "voice page, Deepgram in use"], ["voice page, Deepgram in use", "voice page, words being filled in", true],
-      ["voice page, Grok in use", "voice page, Deepgram in use, three services"],
+      ["voice page, Grok in use", "voice page, OpenAI in use"], ["voice page, Grok in use", "voice page, Deepgram in use, three services"],
+      ...["the pause has no effect", "the words have no effect on calls", "the words have no effect on dictation", "the words have no effect on either", "calls with the voice on this computer", "calls and dictation on this computer"]
+        .map((state): [string, string] => ["staged, every setting acts", `staged, ${state}`]),
       ["gemini, not in use", "gemini, in use"], ["gemini, in use", "gemini, list not read"], ["gemini, in use", "gemini, list read again"],
       ["elevenlabs, key saved", "elevenlabs, Tako's agent in use"], ["elevenlabs, Tako's agent in use", "elevenlabs, own agent in use"],
     ];
     const moves: Record<string, unknown> = {};
     report.optionsMoves = moves;
-    report.optionsMovesWhereANoteTakesASecondLine = { "voice page, Grok in use -> voice page, OpenAI in use": moved("voice page, Grok in use", "voice page, OpenAI in use") };
     for (const [from, to, underTheWordsBox] of pairs) {
       const compared = Object.keys(optionsPlaces[from]!).filter((what) => what in optionsPlaces[to]!).length;
       moves[`${from} -> ${to}`] = { compared, moved: moved(from, to, underTheWordsBox) };

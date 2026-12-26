@@ -4245,9 +4245,9 @@
   "voice.every.words.remove": "Remover {word}",
   "voice.every.words.full": "São {count} palavras, o máximo que o Tako guarda. Remova uma para adicionar outra.",
   "voice.every.words.long": "Um nome ou palavra pode ter no máximo {count} caracteres.",
-  "voice.every.words.deepgramCost": "O Deepgram cobra {price} a mais por minuto no ditado com palavras.",
   "voice.every.noEffect.calls": "Sem efeito nas chamadas com {service}.",
   "voice.every.noEffect.dictation": "Sem efeito no ditado com {service}.",
   "voice.every.noEffect.localCalls": "Sem efeito nas chamadas com a voz deste computador.",
-  "voice.every.noEffect.localDictation": "Sem efeito no ditado neste computador."
+  "voice.every.noEffect.localDictation": "Sem efeito no ditado neste computador.",
+  "voice.every.noEffect.both": "Sem efeito com os serviços em uso."
 }

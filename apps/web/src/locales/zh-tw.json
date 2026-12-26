@@ -4313,9 +4313,9 @@
   "voice.every.words.remove": "移除 {word}",
   "voice.every.words.full": "已有 {count} 個詞，這是 Tako 儲存的上限。移除一個才能新增。",
   "voice.every.words.long": "一個名稱或詞語最多 {count} 個字元。",
-  "voice.every.words.deepgramCost": "使用詞語進行語音輸入時，Deepgram 每分鐘加收 {price}。",
   "voice.every.noEffect.calls": "對 {service} 通話沒有作用。",
   "voice.every.noEffect.dictation": "對 {service} 語音輸入沒有作用。",
   "voice.every.noEffect.localCalls": "對使用這台電腦語音的通話沒有作用。",
-  "voice.every.noEffect.localDictation": "對這台電腦的語音輸入沒有作用。"
+  "voice.every.noEffect.localDictation": "對這台電腦的語音輸入沒有作用。",
+  "voice.every.noEffect.both": "對使用中的服務沒有作用。"
 }

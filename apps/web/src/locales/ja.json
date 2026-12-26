@@ -4329,9 +4329,9 @@
   "voice.every.words.remove": "{word} を削除",
   "voice.every.words.full": "Tako が保存できる上限の {count} 語に達しました。追加するには 1 つ削除してください。",
   "voice.every.words.long": "名前や単語は {count} 文字までです。",
-  "voice.every.words.deepgramCost": "単語を指定した音声入力では、Deepgram の料金が 1 分あたり {price} 増えます。",
   "voice.every.noEffect.calls": "{service} の通話には効果がありません。",
   "voice.every.noEffect.dictation": "{service} の音声入力には効果がありません。",
   "voice.every.noEffect.localCalls": "このコンピューターの音声を使う通話には効果がありません。",
-  "voice.every.noEffect.localDictation": "このコンピューターでの音声入力には効果がありません。"
+  "voice.every.noEffect.localDictation": "このコンピューターでの音声入力には効果がありません。",
+  "voice.every.noEffect.both": "使用中のサービスには効果がありません。"
 }

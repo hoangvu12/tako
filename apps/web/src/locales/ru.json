@@ -4315,9 +4315,9 @@
   "voice.every.words.remove": "Удалить {word}",
   "voice.every.words.full": "Уже {count} слов — больше Tako не хранит. Удали одно, чтобы добавить другое.",
   "voice.every.words.long": "Имя или слово может быть не длиннее {count} символов.",
-  "voice.every.words.deepgramCost": "Deepgram берёт на {price} в минуту больше за диктовку со словами.",
   "voice.every.noEffect.calls": "Не влияет на звонки через {service}.",
   "voice.every.noEffect.dictation": "Не влияет на диктовку через {service}.",
   "voice.every.noEffect.localCalls": "Не влияет на звонки с голосом на этом компьютере.",
-  "voice.every.noEffect.localDictation": "Не влияет на диктовку на этом компьютере."
+  "voice.every.noEffect.localDictation": "Не влияет на диктовку на этом компьютере.",
+  "voice.every.noEffect.both": "Не действует для используемых сервисов."
 }

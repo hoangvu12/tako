@@ -2945,9 +2945,9 @@
   "voice.every.words.remove": "Видалити {word}",
   "voice.every.words.full": "Уже {count} слів — більше Tako не зберігає. Видали одне, щоб додати інше.",
   "voice.every.words.long": "Ім'я або слово може бути не довшим за {count} символів.",
-  "voice.every.words.deepgramCost": "Deepgram бере на {price} за хвилину більше за диктування зі словами.",
   "voice.every.noEffect.calls": "Не впливає на дзвінки через {service}.",
   "voice.every.noEffect.dictation": "Не впливає на диктування через {service}.",
   "voice.every.noEffect.localCalls": "Не впливає на дзвінки з голосом на цьому комп'ютері.",
-  "voice.every.noEffect.localDictation": "Не впливає на диктування на цьому комп'ютері."
+  "voice.every.noEffect.localDictation": "Не впливає на диктування на цьому комп'ютері.",
+  "voice.every.noEffect.both": "Не діє для сервісів, що використовуються."
 }

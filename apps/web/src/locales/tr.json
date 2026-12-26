@@ -3805,9 +3805,9 @@
   "voice.every.words.remove": "{word} sözcüğünü kaldır",
   "voice.every.words.full": "{count} sözcük oldu; Tako en fazla bu kadarını saklar. Yenisini eklemek için birini kaldır.",
   "voice.every.words.long": "Bir ad veya sözcük en fazla {count} karakter olabilir.",
-  "voice.every.words.deepgramCost": "Deepgram, sözcüklerle yapılan dikte için dakikada {price} daha fazla ücret alır.",
   "voice.every.noEffect.calls": "{service} aramalarında etkisi yok.",
   "voice.every.noEffect.dictation": "{service} diktesinde etkisi yok.",
   "voice.every.noEffect.localCalls": "Bu bilgisayardaki sesle yapılan aramalarda etkisi yok.",
-  "voice.every.noEffect.localDictation": "Bu bilgisayardaki diktede etkisi yok."
+  "voice.every.noEffect.localDictation": "Bu bilgisayardaki diktede etkisi yok.",
+  "voice.every.noEffect.both": "Kullanılan hizmetlerde etkisi yok."
 }

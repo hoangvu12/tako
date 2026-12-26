@@ -16,7 +16,7 @@ const WORDS = {
   hearing: { title: "voice.models.hearing", hint: "voice.models.hearingHint" },
 } as const;
 
-export const usd = (amount: number): string => new Intl.NumberFormat(activeLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(amount);
+const usd = (amount: number): string => new Intl.NumberFormat(activeLocale(), { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(amount);
 
 export function Warning({ children }: { children: ReactNode }) {
   return (

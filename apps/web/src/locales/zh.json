@@ -5175,9 +5175,9 @@
   "voice.every.words.remove": "移除 {word}",
   "voice.every.words.full": "已有 {count} 个词，这是 Tako 保存的上限。移除一个才能添加新的。",
   "voice.every.words.long": "一个名称或词语最多 {count} 个字符。",
-  "voice.every.words.deepgramCost": "使用词语进行听写时，Deepgram 每分钟多收 {price}。",
   "voice.every.noEffect.calls": "对 {service} 通话无效。",
   "voice.every.noEffect.dictation": "对 {service} 听写无效。",
   "voice.every.noEffect.localCalls": "对使用本机语音的通话无效。",
-  "voice.every.noEffect.localDictation": "对本机听写无效。"
+  "voice.every.noEffect.localDictation": "对本机听写无效。",
+  "voice.every.noEffect.both": "对使用中的服务没有作用。"
 }

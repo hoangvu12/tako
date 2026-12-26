@@ -241,7 +241,6 @@ describe("the settings for every service", () => {
   });
 
   it("add words with Enter or a comma, remove one, and save the whole list each time", async () => {
-    home.voice.dictationService = "elevenlabs";
     await show("home");
     const row = () => rowTitled("Words to know");
     const edit = () => row().querySelector<HTMLButtonElement>("[data-voice-words-edit]")!;
@@ -310,15 +309,12 @@ describe("the settings for every service", () => {
     expect(words()).toBe("Names and words to get right.");
   });
 
-  it("say once that Deepgram bills dictation with words a little more, and only when there are words", async () => {
+  it("say it in one note when neither the calls nor the dictation in use take the words", async () => {
+    home.voice.callService = "openai";
+    home.services = home.services.map((one) => (one.id === "deepgram" ? { ...one, acts: { ...one.acts, wordsInDictation: false } } : one));
     await show("home");
-    const row = () => rowTitled("Words to know");
-    expect(says(row())).toBe("Names and words to get right.");
-    await press(row().querySelector("[data-voice-words-edit]")!);
-    await type(row().querySelector<HTMLInputElement>("[data-voice-words-box] input")!, "Marlow");
-    await press(row().querySelector("[data-voice-words-edit]")!);
-    expect(says(row())).toBe("Names and words to get right. Adds $0.0013 a minute to Deepgram dictation.");
-    await choose("voice-dictation", "OpenAI");
-    expect(says(row())).toBe("Names and words to get right.");
+    expect(says(rowTitled("Words to know"))).toBe("Names and words to get right. No effect with the services in use.");
+    await choose("voice-calls", "Deepgram");
+    expect(says(rowTitled("Words to know"))).toBe("Names and words to get right. No effect on Deepgram dictation.");
   });
 });

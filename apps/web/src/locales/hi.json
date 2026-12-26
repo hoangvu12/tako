@@ -2718,9 +2718,9 @@
   "voice.every.words.remove": "{word} हटाएँ",
   "voice.every.words.full": "{count} शब्द हो गए, Tako इससे ज़्यादा नहीं रखता. नया जोड़ने के लिए कोई एक हटाएँ.",
   "voice.every.words.long": "कोई नाम या शब्द ज़्यादा से ज़्यादा {count} अक्षरों का हो सकता है.",
-  "voice.every.words.deepgramCost": "शब्दों के साथ बोलकर लिखने पर Deepgram प्रति मिनट {price} ज़्यादा लेता है.",
   "voice.every.noEffect.calls": "{service} की कॉल पर कोई असर नहीं.",
   "voice.every.noEffect.dictation": "{service} से बोलकर लिखने पर कोई असर नहीं.",
   "voice.every.noEffect.localCalls": "इस कंप्यूटर की आवाज़ वाली कॉल पर कोई असर नहीं.",
-  "voice.every.noEffect.localDictation": "इस कंप्यूटर पर बोलकर लिखने पर कोई असर नहीं."
+  "voice.every.noEffect.localDictation": "इस कंप्यूटर पर बोलकर लिखने पर कोई असर नहीं.",
+  "voice.every.noEffect.both": "उपयोग में ली जा रही सेवाओं पर कोई असर नहीं."
 }

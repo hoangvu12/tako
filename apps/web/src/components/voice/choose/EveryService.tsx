@@ -7,13 +7,10 @@ import { t } from "@/lib/i18n";
 import { SettingRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { SettingsSelect } from "../../SettingsSelect";
 import { SteadyLabel } from "../../ui/SteadyLabel";
-import { usd, Warning } from "./ModelRow";
+import { Warning } from "./ModelRow";
 import { serviceName, useVoiceSettings, type CallChoice, type ServiceId } from "./services";
 
 const PAUSES = [["eager", "voice.every.pause.short"], ["normal", "voice.every.pause.normal"], ["patient", "voice.every.pause.long"]] as const satisfies ReadonlyArray<readonly [PauseStep, string]>;
-
-/** What Deepgram adds to a minute of dictation that carries words (deepgram.com/pricing, read 2026-12-26). */
-const DEEPGRAM_WORDS_USD_A_MINUTE = 0.0013;
 
 type Limit = "full" | "long";
 
@@ -95,11 +92,11 @@ export function ForEveryService({ services, callsUse }: { services: readonly Voi
   const actsWith = (id: ServiceId | null) => services.find((service) => service.id === id)?.acts;
   const calls = actsWith(callsUse), dictation = actsWith(dictationUses);
   const noEffectOnCalls = (acts: boolean | undefined) => (callsUse && acts === false
-    ? ` ${callsUse === "local" ? t("voice.every.noEffect.localCalls") : t("voice.every.noEffect.calls", { service: serviceName(callsUse) })}` : "");
+    ? callsUse === "local" ? t("voice.every.noEffect.localCalls") : t("voice.every.noEffect.calls", { service: serviceName(callsUse) }) : null);
   const noEffectOnDictation = dictationUses && dictation?.wordsInDictation === false
-    ? ` ${dictationUses === "local" ? t("voice.every.noEffect.localDictation") : t("voice.every.noEffect.dictation", { service: serviceName(dictationUses) })}` : "";
-  const costsMore = dictationUses === "deepgram" && dictation?.wordsInDictation && words.length > 0
-    ? ` ${t("voice.every.words.deepgramCost", { price: usd(DEEPGRAM_WORDS_USD_A_MINUTE) })}` : "";
+    ? dictationUses === "local" ? t("voice.every.noEffect.localDictation") : t("voice.every.noEffect.dictation", { service: serviceName(dictationUses) }) : null;
+  const wordsInCalls = noEffectOnCalls(calls?.wordsInCalls);
+  const withItsNote = (hint: string, note: string | null) => (note ? `${hint} ${note}` : hint);
   const languages = [{ value: "auto", label: t("voice.use.automatic") }, ...VOICE_LANGUAGES.filter(([code]) => code !== "auto").map(([code, name]) => ({ value: code as string, label: name as string }))];
   return (
     <SettingsGroup label={t("voice.every.title")} block="voice-every">
@@ -108,11 +105,11 @@ export function ForEveryService({ services, callsUse }: { services: readonly Voi
           <SettingsSelect data-settings-select="voice-language" aria-label={t("settings.voice.language")} value={voice?.language ?? "auto"}
             options={languages} onChange={(event) => void save({ language: event.target.value })} />
         </SettingRow>
-        <SettingRow title={t("voice.every.pause")} subtitle={`${t("voice.every.pauseHint")}${noEffectOnCalls(calls?.pause)}`}>
+        <SettingRow title={t("voice.every.pause")} subtitle={withItsNote(t("voice.every.pauseHint"), noEffectOnCalls(calls?.pause))}>
           <SettingsSelect data-settings-select="voice-pause" aria-label={t("voice.every.pause")} value={voice?.pause ?? "normal"}
             options={PAUSES.map(([value, label]) => ({ value, label: t(label) }))} onChange={(event) => void save({ pause: event.target.value as PauseStep })} />
         </SettingRow>
-        <WordsRow words={words} note={`${t("voice.every.wordsHint")}${noEffectOnCalls(calls?.wordsInCalls)}${noEffectOnDictation}${costsMore}`} onSave={(next) => void save({ words: next })} />
+        <WordsRow words={words} note={withItsNote(t("voice.every.wordsHint"), wordsInCalls && noEffectOnDictation ? t("voice.every.noEffect.both") : wordsInCalls ?? noEffectOnDictation)} onSave={(next) => void save({ words: next })} />
       </SettingsRows>
     </SettingsGroup>
   );

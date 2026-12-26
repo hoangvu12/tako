@@ -239,6 +239,11 @@ function KeyGroup({ service, agentStays }: { service: VoiceServiceStatus & { id:
   );
 }
 
+function TwoLines({ text }: { text: string }) {
+  const [cut, setCut] = useState(false);
+  return <span ref={(el) => { if (el) setCut(el.scrollHeight > el.clientHeight); }} title={cut ? text : undefined} className="line-clamp-2 min-w-0">{text}</span>;
+}
+
 function UseGroup({ kind, inUse, action, actions, busy, onAct, onStop, rows = [], footnote }: {
   kind: "calls" | "dictation";
   inUse: boolean;
@@ -389,7 +394,8 @@ function ElevenLabsCalls({ state, own, modelRows, dictationGroup, fallback }: {
       <UseGroup kind="calls" inUse={pickedInUse && takesCalls && !failing} action={action} busy={busy}
         actions={[t("voice.settings.useForCalls"), t("common.checkAgain"), t("voice.settings.agent.setUpAgain"), t("voice.settings.stopUsing")]}
         onAct={() => void change(picked, () => turnCallsOn(picked))} onStop={() => void change(picked, stopTakingCalls)}
-        rows={modelRows} footnote={failing ? <Warning>{failing}</Warning> : modelRows.length > 0 && whereTheModelsAreSet} />
+        rows={modelRows}
+        footnote={<span className="block min-h-[2lh]">{failing ? <Warning><TwoLines text={failing} /></Warning> : modelRows.length > 0 && whereTheModelsAreSet}</span>} />
       {dictationGroup}
       <SettingsGroup label={t("voice.settings.agent.title")} block="voice-agent" actions={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
         footnote={own && ("trouble" in own

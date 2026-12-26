@@ -4207,9 +4207,9 @@
   "voice.every.words.remove": "Rimuovi {word}",
   "voice.every.words.full": "Sono {count} parole, il massimo che Tako conserva. Rimuovine una per aggiungerne un'altra.",
   "voice.every.words.long": "Un nome o una parola può avere al massimo {count} caratteri.",
-  "voice.every.words.deepgramCost": "Deepgram addebita {price} in più al minuto per la dettatura con le parole.",
   "voice.every.noEffect.calls": "Nessun effetto sulle chiamate con {service}.",
   "voice.every.noEffect.dictation": "Nessun effetto sulla dettatura con {service}.",
   "voice.every.noEffect.localCalls": "Nessun effetto sulle chiamate con la voce su questo computer.",
-  "voice.every.noEffect.localDictation": "Nessun effetto sulla dettatura su questo computer."
+  "voice.every.noEffect.localDictation": "Nessun effetto sulla dettatura su questo computer.",
+  "voice.every.noEffect.both": "Nessun effetto con i servizi in uso."
 }

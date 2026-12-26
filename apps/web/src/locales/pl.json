@@ -4319,9 +4319,9 @@
   "voice.every.words.remove": "Usuń {word}",
   "voice.every.words.full": "Masz już słów: {count}. Więcej Tako nie przechowuje. Usuń jedno, aby dodać kolejne.",
   "voice.every.words.long": "Nazwa lub słowo może mieć najwyżej {count} znaków.",
-  "voice.every.words.deepgramCost": "Deepgram dolicza {price} za minutę dyktowania ze słowami.",
   "voice.every.noEffect.calls": "Nie wpływa na rozmowy przez {service}.",
   "voice.every.noEffect.dictation": "Nie wpływa na dyktowanie przez {service}.",
   "voice.every.noEffect.localCalls": "Nie wpływa na rozmowy z głosem na tym komputerze.",
-  "voice.every.noEffect.localDictation": "Nie wpływa na dyktowanie na tym komputerze."
+  "voice.every.noEffect.localDictation": "Nie wpływa na dyktowanie na tym komputerze.",
+  "voice.every.noEffect.both": "Bez wpływu na usługi w użyciu."
 }
