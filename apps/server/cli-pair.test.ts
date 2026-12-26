@@ -26,7 +26,6 @@ const ttyDescriptors = [process.stdin, process.stdout].map((stream) => Object.ge
 let dataDir: string;
 let options: CliOptions;
 let publicUrl: string | null;
-/** what POST /api/mobile/pairing answers in this test */
 let mobilePairing: (body: Record<string, unknown>) => Response;
 const fetchMock = vi.fn<typeof fetch>();
 const local = () => `http://127.0.0.1:${options.port}`;
@@ -37,7 +36,6 @@ const httpsPairing = (origin: string) => Response.json({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // The shared test setup supplies a throwaway HOME before module imports.
   dataDir = mkdtempSync(join(process.env.HOME!, "cli-pair-"));
   vi.stubEnv("TAKO_DATA_DIR", dataDir);
   options = { command: "pair", port: 18451, dataDir, tailscale: false, client: false, pair: true, json: false };
@@ -57,7 +55,6 @@ beforeEach(() => {
     }
     if (url === `${local()}/api/mobile/pairing` && init?.method === "POST") return mobilePairing(JSON.parse(String(init.body)));
     if (url === `${local()}/api/mobile/push`) return Response.json({ own: ["apns", "fcm"] });
-    // No real network fallback is allowed, including stale saved addresses.
     throw new Error(`Unexpected fixture request: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -82,7 +79,6 @@ const qrLink = /open this link on the phone: {2}tako:\/\/pair\?v=2&p=fixture(\s|
 function expectPhonePairing(origin?: string): void {
   expect(posts()).toEqual([{ url: "/api/mobile/pairing", body: expect.objectContaining({ scopes: ["client"], ...(origin ? { origin } : {}) }) }]);
   if (!origin) expect(posts()[0]!.body).not.toHaveProperty("origin");
-  // the server checks the address itself; the CLI never sends anything to it
   expect(transcript()).toMatch(/[▀▄█]/);
   expect(transcript()).toContain("notifications:  iPhone (APNs) through this server's own keys");
   expect(transcript()).toMatch(qrLink);
@@ -131,8 +127,6 @@ describe("guided phone pairing", () => {
   });
 });
 
-// `tako pair --label iPhone --phone ios --public-url https://tako.example` on a server with no link service must pair
-// the phone app, never make a browser sign-in the phone takes as a pairing that push cannot use
 describe("tako pair --phone", () => {
   beforeEach(() => {
     for (const stream of [process.stdin, process.stdout]) Object.defineProperty(stream, "isTTY", { value: false, configurable: true });

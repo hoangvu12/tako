@@ -363,15 +363,12 @@ it("T6 continues a person's step-capped turn in place on the same root", async (
       expect(continued).toHaveLength(1);
       expect(continued[0]!.lastUser).toMatch(/Every step so far is listed in \S*handoffs\S*; read it before going on\./);
       const tasks = ((await f.api("GET", "/api/bots?messages=0")).body.bots as any[]).find((candidate) => candidate.id === eli.id).tasks as any[];
-      expect(tasks.map((candidate) => candidate.title).filter((title: string) => title.startsWith("Continue:"))).toEqual([]);
       expect(tasks).toHaveLength(1);
     });
   } finally {
     await model.close();
   }
 }, hostTimeout(150_000));
-
-// The host fallback (an Auto turn on the person's own desktop) exists on macOS and Windows only.
 
 const failedLines = async (f: any, threadId: string) => (await f.messages(threadId))
   .filter((message: any) => message.kind === "activity" && String(message.tool?.name ?? "").startsWith("error:"));

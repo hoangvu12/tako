@@ -21,7 +21,6 @@ const PERSON_ONLY = new RegExp([
   "welche[snm]? (?:(?!des |der |dem |von )[\\w-]+ ){0,3}[\\w-]*(?:konto|konten|postf|login|zugang|anmeldung)",
 ].map((stem) => `\\b${stem}`).join("|"), "iu");
 
-/** Whether a question asks for something no bot can give: a sign-in, a payment, a secret or the person's own account. */
 export function personOnly(question: string): boolean {
   return PERSON_ONLY.test(question);
 }
@@ -36,7 +35,6 @@ const CONSEQUENTIAL = new RegExp([
   "announc", "notify", "go live", "l(?:ö|oe)sch", "entfern", "kündig", "endgültig", "senden", "schick", "veröffentlich", "kosten", "bestell",
 ].map((stem) => `\\b${stem}`).join("|"), "iu");
 
-/** Whether a question is still the person's at Full access: what only they can give, or a deletion, money or a send. */
 export function asksThePerson(question: string): boolean {
   return personOnly(question) || CONSEQUENTIAL.test(question);
 }

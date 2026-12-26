@@ -44,7 +44,6 @@ function requesterLabel(a: Assignment, names: EnvelopeNames): string {
   }
 }
 
-/** The note's sender field: the requester with what it is. */
 function requesterWho(a: Assignment, names: EnvelopeNames): string {
   const who = label(names.requester, a.requester.botId ?? "the requester");
   switch (a.requester.kind) {

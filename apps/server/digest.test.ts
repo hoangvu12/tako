@@ -54,8 +54,6 @@ describe("buildTurnDigest", () => {
     ]);
   });
 
-  // Codex titles a commandExecution chip with the whole command line and ACP prefers rawInput.command, so a chip title is a
-  // command, not a tool identity: keyed on it, the digest leaked the command into an FTS-indexed, replayed row.
   it("buckets command-titled chips under one shell tool instead of the command line", () => {
     const d = buildTurnDigest({
       ...base,
@@ -72,7 +70,6 @@ describe("buildTurnDigest", () => {
     ]);
   });
 
-  // The phones split the tools part after "×N" / "(N failed)", so nothing may follow the count.
   it("renders command-titled chips as a bare shell count with no command text", () => {
     const d = buildTurnDigest({
       ...base,

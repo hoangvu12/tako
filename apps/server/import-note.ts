@@ -1,10 +1,8 @@
-// The first bot's note after a bring-in (packages/shared/import-note.ts), in the words of the conversation's language.
 import { importNoteSchema, type ImportNoteFacts } from "../../packages/shared/import-note.ts";
 import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
 const MAX_NAMED = 8;
 
-/** A few short lines; null when nothing came in and nothing needs saying. */
 export function importNoteText(input: ImportNoteFacts, language?: string): string | null {
   const facts = importNoteSchema.parse(input);
   const say = (key: ServerLineKey, params?: Record<string, string | number>) => serverLine(language, key, params);

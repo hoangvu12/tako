@@ -1,5 +1,3 @@
-// Records each turn's AI steps and tool calls from the runtime events every engine emits, plus the receipts Tako's own tools
-// send, and hands the turn's timing, parent and outcome to its usage row when the turn is booked.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events.ts";
 import { usedActionName, usedAppAction } from "../../../packages/shared/own-apps.ts";
@@ -10,7 +8,6 @@ import { onJsonBody, parsedBodyOf } from "../harness/http.ts";
 import { errorLine, pageTitle, toolDetail, toolErrorLine } from "./detail.ts";
 import { appendSpans, type SpanRecord, type StepSpan, type ToolSpan } from "./spans.ts";
 
-/** What a booked turn adds to its usage row. */
 export interface TurnTraceFields {
   turnId: string;
   startedAt: string;
@@ -27,7 +24,6 @@ export interface TurnTraceFields {
   usageStatus: TraceUsageStatus;
 }
 
-/** A tool call Tako itself served, timed on the server whatever engine made it. */
 export interface ToolReceipt {
   name: string;
   startedAt: number;
@@ -49,7 +45,6 @@ export interface LiveTurnView {
 }
 
 interface Tool extends ToolSpan {
-  /** The engine's own item id, when the engine reported this call. */
   itemId?: string;
 }
 
@@ -63,7 +58,6 @@ interface Turn {
   status?: TraceStatus;
   reason?: string;
   lastError?: string;
-  /** the last error's whole text (bounded) and the driver's code, read into a usage reason when the turn fails */
   lastErrorFull?: { text: string; code?: string };
   failure?: UsageFailure;
   lastEventAt: number;
@@ -84,9 +78,7 @@ interface Turn {
 
 type Expectation = { node: string; resumed?: boolean };
 
-/** A turn not seen to finish by then is closed as stopped: its engine went away without saying so. */
 const STALE_MS = 30 * 60_000;
-/** An expected start that never came (a refused dispatch) must not adopt a later turn. */
 const EXPECT_TTL_MS = 60_000;
 
 /** Claude reports each model call; Codex a thread's running total; the OpenAI-style chat engines a turn's running total. */
@@ -281,7 +273,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     appendSpans(options.dataDir, spans.map(({ itemId: _itemId, ...span }: SpanRecord & { itemId?: string }) => span as SpanRecord), now);
   }
 
-  /** Ends a turn's open step and tools, writes its spans and keeps it from reopening. */
   function close(turn: Turn, end: number, status: TraceStatus): number {
     const endedAt = Math.max(turn.startedAt, end);
     closeStep(turn, endedAt);
@@ -345,7 +336,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     }
   }
 
-  /** Tako's own record of a tool it served: its timing replaces the engine's, or it stands alone when the engine reported none. */
   function receipt(threadId: string, served: ToolReceipt): void {
     const turn = live.get(threadId) ?? ended.get(threadId)?.turn;
     if (!turn || !Number.isFinite(served.startedAt) || !Number.isFinite(served.endedAt) || served.endedAt < served.startedAt) return;
@@ -410,7 +400,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     };
   }
 
-  /** Times one MCP request Tako serves itself (browser, computer, data, connected apps): a receipt once its answer is sent. */
   function timeServed(req: IncomingMessage, res: ServerResponse, threadId: string): void {
     const startedAt = now();
     onJsonBody(res, (body) => {
@@ -429,7 +418,6 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     });
   }
 
-  /** Turns not yet booked, with every span so far: what a live trace draws. */
   function liveTurns(): LiveTurnView[] {
     for (const turn of live.values()) if (now() - turn.lastEventAt > STALE_MS) close(turn, turn.lastEventAt, "interrupted");
     const view = (turn: Turn, running: boolean): LiveTurnView => ({
@@ -451,11 +439,9 @@ export function createTraceRecorder(options: { dataDir: string; now?: () => numb
     timeServed,
     settle,
     liveTurns,
-    /** The next turn to start on `threadId` belongs to coordinator node `node`. */
     expect(threadId: string, expectation: Expectation): void {
       expected.set(threadId, { expectation, at: now() });
     },
-    /** Coordinator node `node` was handed off by node `parentNode`, from the turn `parent`. */
     link(node: string, parentNode: string | undefined, parent: TraceParent): void {
       if (!parent.turnId) return;
       remember(nodeParents, node, parent);

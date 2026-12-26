@@ -1,6 +1,3 @@
-// A phone signed in with a plain code is not a paired phone, so it cannot register for push, and that must be said.
-// These cover the three ways out: a pairing at an address the server checks, a signed-in phone making itself a
-// paired phone, and a test push that says what the push service did.
 import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -54,7 +51,6 @@ async function call(mobile: ReturnType<typeof link>, auth: RequestAuth, method: 
   return (res as unknown as { _out: { status: number; body: any } })._out;
 }
 
-/** what the old `tako pair` invite gave a phone: a bearer session, not a paired phone */
 function signedIn(fields: Partial<SessionRecord> = {}, via: "bearer" | "cookie" = "bearer"): RequestAuth {
   const opened = sessions.openPairing({ scopes: ["admin", "client"], label: "iPhone" });
   const exchanged = sessions.exchange({ code: opened.credential, label: "iPhone", source: "203.0.113.9" });
@@ -96,7 +92,6 @@ describe("a signed-in phone that is not a paired phone", () => {
 
     const adopted = await call(mobile, phone, "POST", "/api/mobile/device", { name: "Ram's iPhone", platform: "ios", app: "1.2.12", install: "install-0123456789abcdef" });
     expect(adopted).toMatchObject({ status: 200, body: { device: { name: "Ram's iPhone", platform: "ios", push: null } } });
-    // asking again is the same phone
     expect((await call(mobile, phone, "POST", "/api/mobile/device", {})).body.device.id).toBe(adopted.body.device.id);
     expect(await call(mobile, phone, "PUT", "/api/mobile/push", { service: "apns", token: "a".repeat(64), environment: "production" })).toMatchObject({ status: 200, body: { ok: true, delivering: true } });
 
@@ -106,7 +101,6 @@ describe("a signed-in phone that is not a paired phone", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]!.target).toEqual({ service: "apns", token: "a".repeat(64), environment: "production" });
     expect(sent[0]!.message).toMatchObject({ kind: "test", botName: "Tako" });
-    // the owner sees it among the phones
     expect((await call(mobile, owner, "GET", "/api/mobile/devices")).body.devices).toHaveLength(1);
   });
 
@@ -129,7 +123,6 @@ describe("push test", () => {
     expect((await call(mobile, one, "GET", "/api/mobile/device")).body.device.push).toBeNull();
   });
 
-  // QA A5: the server said delivering:false and nothing read it
   it("tells a registered phone whether its pushes can leave this server at all", async () => {
     const mobile = link({ push: { configured: [], send: async () => "skipped" } });
     const phone = signedIn();

@@ -22,10 +22,8 @@ const turn = z.strictObject({ bot: id, chat: id, turn: id });
 const savedThere = z.strictObject({ path: z.string().min(1).max(8_192), turnMs: z.number().int().nonnegative() });
 const upload = z.strictObject({ turn, file: z.union([z.strictObject({ name: z.string().min(1).max(1_000) }), savedThere]) });
 
-/** A file from here, or the path of one the bot saved in this turn on the computer whose browser uploads it. */
 export type UploadInDevice = { file: string; name: string | null } | { savedThere: string };
 
-/** Where the files wait that a chat may upload in the person's browser. */
 export const uploadsOf = (dataDir: string, chat: string) => join(dataDir, "browser-uploads", createHash("sha256").update(chat).digest("hex").slice(0, 16));
 
 function newUploadsOf(dataDir: string, chat: string): string {
@@ -34,7 +32,6 @@ function newUploadsOf(dataDir: string, chat: string): string {
   return folder;
 }
 
-/** Brings files to the computer whose browser uploads them, where only that chat can use them. */
 export function deviceUploads({ link, refused, dataDir }: {
   link: Pick<DeviceLink, "id" | "rawRequest" | "handleRawRequest">;
   refused(turn: BotTurn): boolean;

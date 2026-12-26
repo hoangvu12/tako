@@ -48,7 +48,6 @@ it("sends every conversation's newest page in one reply, and only the ones asked
     expect(long.messages).toHaveLength(50);
     expect(long.hasMore).toBe(true);
 
-    // a bot on another of its threads: its main conversation, the one its chat opens to, comes too
     const moved = imported.bots[2]!;
     const away = (await request(`/api/bots/${moved.id}/tasks`, "POST", {})).body as { bot: WireBot };
     await request(`/api/bots/${moved.id}`, "PATCH", { mainThreadChoice: moved.threadId });

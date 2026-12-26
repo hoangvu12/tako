@@ -1,4 +1,3 @@
-// One issue per assignee bot: a bot whose queue keeps backing up is one problem.
 import { signatureOf } from "../normalize.ts";
 import type { Detector, Observation } from "../types.ts";
 

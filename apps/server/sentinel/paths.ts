@@ -12,13 +12,11 @@ export function defaultSentinelOut(dataDir: string, platform: NodeJS.Platform = 
   const base = platform === "darwin" ? path.join(home, "Library", "Application Support", FOLDER)
     : platform === "win32" ? path.join(env.LOCALAPPDATA || path.join(home, "AppData", "Local"), FOLDER)
     : path.join(state, FOLDER);
-  // two workspaces never count into one set of issues
   const resolved = path.resolve(dataDir);
   if (resolved === path.join(home, ".tako")) return base;
   return path.join(base, `data-${createHash("sha256").update(resolved).digest("hex").slice(0, 12)}`);
 }
 
-/** A link into a repository or the data dir is judged by where it leads. */
 export function resolveThroughLinks(path: string): string {
   const missing: string[] = [];
   let current = resolve(path);

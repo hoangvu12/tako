@@ -1,11 +1,8 @@
-// Stops the person asked for are not failures.
 import { capTitle, signatureOf } from "../normalize.ts";
 import type { Detector, Observation, Origin } from "../types.ts";
 
 const PERSON_STOPS = new Set(["interrupted", "cancelled"]);
-/** Settled ok, but out of budget rather than done. */
 const BUDGET_STOPS = new Set(["max_tokens", "max_turns"]);
-/** The provider or the account, not Tako. */
 const ACCOUNT_STOPS = new Set(["auth_required", "quota", "update_required", "setup_required", "provider_safety"]);
 
 export const turnStop: Detector = {

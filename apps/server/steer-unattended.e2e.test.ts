@@ -112,7 +112,6 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
 
   it("keeps asking after the turn POSTs into itself with no session", async () => {
     const bot = (await api("GET", "/api/bots?messages=0")).body.bots[0];
-    // auto mode ON: an attended turn would sail straight through
     expect((await api("PATCH", `/api/bots/${bot.id}`, {
       autoApprove: true,
       modelSelection: { instanceId: "claude", model: "claude-fake" },
@@ -132,7 +131,6 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
     expect(delivered.status).toBe(202);
     const { runId } = (await delivered.json()) as { runId: string };
 
-    // A webhook run works in a conversation of its own, out of the way: the turn names it when it POSTs into itself.
     let runThreadId = "";
     await expect.poll(async () => {
       const run = ((await api("GET", "/api/routines")).body.runs ?? []).find((r: { id: string }) => r.id === runId);
@@ -150,7 +148,6 @@ posixOnly("a steered message does not lift the unattended mark on its own", () =
       expect(steer.body.steered).toBeUndefined();
       expect(steer.body.queued).toBe(true);
 
-      // An ordinary command on purpose: the destructive guard would card `rm -rf` whatever the mark said.
       const second = ask(conn, "ask-after-steer", "ls -la ./dist");
       await expect.poll(
         async () => (await threadMessages(runThreadId)).some((m) => m.kind === "options" && m.card?.requestId === "ask-after-steer"),

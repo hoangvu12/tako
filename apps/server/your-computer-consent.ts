@@ -50,7 +50,6 @@ export function askToUseComputer({ store, notify }: YourComputerBus, bot: Asking
   return answer;
 }
 
-/** True when it settled one of these asks; call before handing an answer to the engine. */
 export function resolveYourComputerAsk(requestId: string, behavior: string | undefined, always = false): boolean {
   const entry = pending.get(requestId);
   if (!entry) return false;
@@ -61,7 +60,6 @@ export function resolveYourComputerAsk(requestId: string, behavior: string | und
   return true;
 }
 
-/** Closes what a request left open: every ask in the thread, or only its own generation's. */
 export function cancelYourComputerAsks(threadId: string, generation?: string): void {
   for (const [requestId, entry] of pending) {
     if (entry.threadId !== threadId || (generation !== undefined && entry.generation !== generation)) continue;
@@ -71,7 +69,6 @@ export function cancelYourComputerAsks(threadId: string, generation?: string): v
   }
 }
 
-/** Asks live in memory only: a card a previous run left open can never be answered, so it is closed at startup. */
 export function dismissStaleYourComputerCards(store: Store): number {
   let dismissed = 0;
   for (const { threadId, messageId } of optionCardsForTools([YOUR_COMPUTER_TOOL])) {

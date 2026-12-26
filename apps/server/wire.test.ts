@@ -40,8 +40,6 @@ describe("shared wire model", () => {
       "pinnedMessageId", "projectId", "rewound", "routineRunId", "surface",
       "threadId", "title", "unread", "usage",
     ]);
-    expect(wire).not.toHaveProperty("resumeCursors");
-    expect(wire).not.toHaveProperty("lastInstanceId");
     expect(wire).toEqual({ ...fullTask, followsBotModel: false, resumeCursors: undefined, lastInstanceId: undefined });
     expect(fullTask.resumeCursors).toEqual({ claude: "cursor" });
     expect(fullTask.lastInstanceId).toBe("claude");

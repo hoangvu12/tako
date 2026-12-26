@@ -28,8 +28,6 @@ interface Row {
   trigger: { kind: string; botId?: string; job?: string };
 }
 
-/** One isolated server in a throwaway home, with the fake engines and
- * whatever else the test puts in config.json. */
 async function boot(extraConfig: Record<string, unknown>) {
   for (const name of FAKES) chmodSync(fake(name), 0o755);
   const port = workerPort();
@@ -60,8 +58,6 @@ async function boot(extraConfig: Record<string, unknown>) {
     });
     return { status: response.status, body: await response.json().catch(() => null) };
   };
-  // Generous on purpose: every wait ends the moment its condition holds, and
-  // a busy machine starts each fake CLI slowly.
   const waitFor = async (predicate: () => Promise<boolean> | boolean, what: string, ms = 60_000) => {
     const deadline = Date.now() + ms;
     while (!(await predicate())) {
@@ -79,7 +75,6 @@ async function boot(extraConfig: Record<string, unknown>) {
       try { return (await fetch(`${base}/api/health`)).ok; } catch { return false; }
     }, "the server to come up");
   } catch (error) {
-    // a server that never answered is still this test's to stop
     await close();
     throw error;
   }
@@ -90,7 +85,6 @@ async function boot(extraConfig: Record<string, unknown>) {
     expect((await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId, model: "fake-model" } })).status).toBe(200);
     return created;
   };
-  /** One turn, sent and settled with its reply. */
   const turn = async (bot: { id: string }, text: string) => {
     const before = (await getBot(bot.id)).messages.filter((message) => message.role === "bot" && message.kind === "text").length;
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text })).status).toBe(202);
@@ -120,8 +114,6 @@ posixOnly("the helper model, through the real server", () => {
     const { waitFor, newBot, turn, ledger } = server;
     const bot = await newBot("pi");
     await turn(bot, "Just so you know, I'm vegetarian.");
-    // the turns themselves stay the Pi engine's, booked to whoever asked
-    // the ledger is appended after the turn settles, so it is read once the row lands
     await waitFor(() => ledger(bot.id).some((row) => row.threadId === bot.threadId), "the Pi turn to be booked");
     expect(ledger(bot.id)).toContainEqual(expect.objectContaining({ driverKind: "piAgent", threadId: bot.threadId, trigger: { kind: "owner" } }));
   }, 300_000);
@@ -143,22 +135,18 @@ posixOnly("the helper model, through the real server", () => {
     const onDisk = () => (JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as Array<{ id: string; helperModel?: boolean }>).find((record) => record.id === bot.id);
     expect(onDisk()).toMatchObject({ helperModel: false });
 
-    // switched back, the helper may write for it again
     expect((await api("PATCH", `/api/bots/${bot.id}`, { helperModel: true })).status).toBe(200);
     expect(onDisk()).toMatchObject({ helperModel: true });
   }, 300_000);
 
   it("creates a bot already kept off the helper when the creation request says so, which is how a duplicate keeps its source's switch", async () => {
     const { api, getBot, dataDir } = server;
-    // the body apps/web/src/lib/bot-duplicate.ts builds for a source with helperModel: false
     const created = await api("POST", "/api/bots", { settings: { helperModel: false } });
     expect(created.status).toBe(201);
     expect(created.body.bot).toMatchObject({ helperModel: false });
     const id = created.body.bot.id as string;
-    // before any later request: on the wire and in the saved record
     expect(await getBot(id)).toMatchObject({ helperModel: false });
     expect((JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as Array<{ id: string }>).find((record) => record.id === id)).toMatchObject({ helperModel: false });
-    // the copy then takes its source's engine and keeps the switch
     expect((await api("PATCH", `/api/bots/${id}`, { name: "Private copy", modelSelection: { instanceId: "pi", model: "fake-model" } })).status).toBe(200);
     expect(await getBot(id)).toMatchObject({ helperModel: false });
     expect((await api("POST", "/api/bots", { settings: { helperModel: "false" } })).status).toBe(400);
@@ -187,8 +175,6 @@ posixOnly("without a helper model, through the real server", () => {
       writeFileSync(file, JSON.stringify(config));
     };
     write((config) => { config.helper = { instanceId: "claude" }; });
-    // a settings request cannot name or clear a helper: alone it is nothing
-    // to save, and beside a real setting it is dropped while the file keeps its helper
     expect(await api("PATCH", "/api/config", { helper: { instanceId: "" } })).toMatchObject({ status: 400, body: { error: "nothing to save" } });
     expect((await api("PATCH", "/api/config", { helper: { instanceId: "" }, language: "en" })).status).toBe(200);
     expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ helper: { instanceId: "claude" }, language: "en" });

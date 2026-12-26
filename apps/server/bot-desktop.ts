@@ -41,7 +41,6 @@ export const FREE_CAPABILITIES = [
 
 export const BOT_DESKTOP_DNS = ["1.1.1.1", "9.9.9.9"] as const;
 
-/** The flags the harness starts a bot desktop with. */
 export function botDesktopRunArgs(input: {
   containerName: string;
   imageRef: string;
@@ -311,7 +310,6 @@ export function dockerHostBuilds(env: NodeJS.ProcessEnv = process.env): boolean 
   return !isGateSocket(env.DOCKER_HOST);
 }
 
-/** Pulls BOT_DESKTOP_IMAGE, else builds it on the docker host from the kit this server ships; refuses plainly when neither works. */
 async function obtainBotDesktopImage(run: DockerRun, onProgress?: (step: BotDesktopProgress) => void): Promise<void> {
   onProgress?.("pulling");
   const pullError = await run(["pull", BOT_DESKTOP_IMAGE], 15 * 60_000).then(() => null, (error: unknown) => error);
@@ -335,10 +333,6 @@ async function obtainBotDesktopImage(run: DockerRun, onProgress?: (step: BotDesk
 
 const pendingFetches = new Map<string, Promise<void>>();
 
-/**
- * Gets BOT_DESKTOP_IMAGE onto the host ahead of an update, while the old desktop keeps working: nothing switches to a
- * new version until its image is here. One fetch per host at a time.
- */
 export function fetchBotDesktopImage(run: DockerRun, hostKey: string): Promise<void> {
   let fetching = pendingFetches.get(hostKey);
   if (!fetching) {
@@ -399,9 +393,7 @@ export async function provisionBotDesktop(run: DockerRun, input: {
   viewerSecret: string;
   hostKey?: string;
   onProgress?: (step: BotDesktopProgress) => void;
-  /** holds the host's room for this desktop around its start (apps/server/vps-capacity.ts) */
   admit?: (start: (limits: VpsDesktopLimits) => Promise<unknown>) => Promise<unknown>;
-  /** runs once the image is ready, just before the new desktop is created (an update sets the old one aside here) */
   beforeCreate?: () => Promise<void>;
 }): Promise<BotDesktopMode> {
   const key = input.hostKey ? JSON.stringify([input.hostKey, input.imageId, process.env.TAKO_VPS_GVISOR, process.env.TAKO_VPS_BOX]) : null;

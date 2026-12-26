@@ -5,7 +5,6 @@ import type { IncomingHttpHeaders } from "node:http";
 
 import { fetchPublicPage, type PageFetchOptions } from "./wait-probes.ts";
 
-/** `unknown` whenever this can't be sure. */
 export type Framing = "allowed" | "blocked" | "unknown";
 
 const SCHEME_SOURCE = /^[a-z][a-z0-9+.-]*:$/;
@@ -54,7 +53,6 @@ function ancestorsAllow(sources: string[], page: URL, app: URL): boolean | null 
   return unsure ? null : false;
 }
 
-/** The source list of each enforced policy's first frame-ancestors directive. */
 function frameAncestorLists(value: string | string[] | undefined): string[][] {
   const lists: string[][] = [];
   for (const policy of headerItems(value)) {

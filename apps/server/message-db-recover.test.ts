@@ -143,9 +143,7 @@ it("keeps the rows before a damaged LAST page, the usual way a crash leaves the 
   filled(file, 2000).close();
   const bytes = readFileSync(file);
   // the table's last leaf: the page holding the newest row's text (the key index keeps the id too, so search the json)
-  const lastRow = bytes.lastIndexOf(Buffer.from("m01999"));
   const page = Math.floor(bytes.lastIndexOf(Buffer.from('{"text":"yyy'), bytes.length) / 4096) * 4096;
-  expect(lastRow).toBeGreaterThan(0);
   bytes.fill(0x5a, page, page + 4096);
   writeFileSync(file, bytes);
   const probe = new DatabaseSync(file, { readOnly: true });

@@ -9,7 +9,6 @@ import { CdpProtocolError, DriverError } from "./errors.ts";
 import { methodRefusal } from "./policy.ts";
 import { pipeTransport, tracingTransport, type CdpTransport, type SentCommand } from "./transport.ts";
 
-/** A transport whose browser side the test plays. */
 function fakeBrowser() {
   const sent: Array<{ id: number; method: string; params: Record<string, unknown>; sessionId?: string }> = [];
   const messageListeners: Array<(message: string) => void> = [];

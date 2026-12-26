@@ -95,7 +95,6 @@ export function createChecklistRoutes(deps: ChecklistDeps) {
       const parts = [`${progressLine(result.list)}.`];
       if (result.already.length) parts.push(`Already closed, so not repeated: ${result.already.join("; ")}.`);
       if (result.unknown.length) parts.push(`Not on the checklist: ${result.unknown.join("; ")}. Use the item exactly as listed.`);
-      // the pause sits between two sends, never after the last one
       if (action === "done" && result.ticked.length && counts(result.list).open > 0) await sleep(PACE_MIN_MS + Math.floor(random() * (PACE_MAX_MS - PACE_MIN_MS)));
       return void ctx.json(ctx.res, 200, { text: `${parts.join(" ")}${nextUp(result.list)}` });
     }

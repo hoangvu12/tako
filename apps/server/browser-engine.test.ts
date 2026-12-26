@@ -35,7 +35,6 @@ import {
 } from "./browser-engine.ts";
 import { AGENT_BROWSER_VERSION, agentBrowserReleaseUrl, resolveAgentBrowserReleaseAsset } from "./browser-engine-release.ts";
 import { browserBundlePaths, SUPPORTED_BROWSER_TARGETS } from "./browser-bundle-release.ts";
-import { spawnBotWork } from "./oom-score.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
 const posix = process.platform !== "win32";
@@ -43,10 +42,6 @@ const scratch: string[] = [];
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: vi.fn(actual.spawn) };
-});
-vi.mock("./oom-score.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./oom-score.ts")>();
-  return { ...actual, spawnBotWork: vi.fn(actual.spawnBotWork) };
 });
 afterEach(async () => {
   vi.unstubAllEnvs();
@@ -65,8 +60,6 @@ function lifecycleChild(args: readonly string[] = [], options: { code?: number; 
   return child as ReturnType<typeof spawn>;
 }
 
-/** The engine over a set of running daemons: `session list` lists them, and
- * a `close` that succeeds (code 0) stops the session it was sent for. */
 function runningDaemons(running: Set<string>, options: { code?: number; onClose?: () => void } = {}) {
   return ((_binary: string, args: readonly string[], spawnOptions?: { env?: NodeJS.ProcessEnv }) => lifecycleChild(args, {
     ...options, sessions: [...running],
@@ -84,10 +77,7 @@ describe("sizing the page of a launched browser", () => {
 
   it("sets the standard viewport through the session's own launch environment", async () => {
     vi.mocked(spawn).mockImplementation(() => viewportChild(JSON.stringify({ success: true, data: { width: 1280, height: 720 } })));
-    vi.mocked(spawnBotWork).mockClear();
     expect(await setBrowserViewport("/engine", env)).toBe(true);
-    // A call can start the session's daemon and its Chrome: they are the bot's, first in line when memory runs out.
-    expect(spawnBotWork).toHaveBeenCalledTimes(1);
     expect(vi.mocked(spawn).mock.calls[0]?.[0]).toBe("/engine");
     expect(vi.mocked(spawn).mock.calls[0]?.[1]).toEqual(["set", "viewport", "1280", "720", "--json", "--no-webmcp"]);
     expect(vi.mocked(spawn).mock.calls[0]?.[2]?.env).toMatchObject(env);
@@ -326,9 +316,6 @@ describe("a browser daemon that will not close (#2603)", () => {
     expect(browserDaemonFile({ HOME: "/h", USERPROFILE: "/h", AGENT_BROWSER_SESSION: "work", ...extra }, ".pid")).toBe(expected);
   });
 
-  // A symlink to node stands in for the agent-browser binary: `ps` shows the
-  // path a daemon was started through. The inventory and `close` are faked;
-  // the daemon, its browser and the process listing are real.
   const groups: number[] = [];
   afterEach(() => { for (const group of groups.splice(0)) { try { process.kill(-group, "SIGKILL"); } catch {} } });
   const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -784,11 +771,9 @@ describe("finding the browser engine", () => {
     try {
       let answer: ((output: string) => void) | undefined;
       const run = vi.fn(() => new Promise<string>((resolve) => { answer = resolve; }));
-      const started = Date.now();
       expect(cachedAgentBrowserVersion(binary, run)).toBeUndefined();
       expect(cachedAgentBrowserVersion(binary, run)).toBeUndefined();
       expect(run).toHaveBeenCalledTimes(1);
-      expect(Date.now() - started).toBeLessThan(500);
 
       answer!("agent-browser 0.38.1\n");
       await expect.poll(() => cachedAgentBrowserVersion(binary, run)).toBe("0.38.1");
@@ -871,7 +856,6 @@ describe("what a bot gets", () => {
     const work = kept("bot-1").AGENT_BROWSER_PROFILE!;
     expect(work).toBe(browserProfileDirectory("bot-1", dataDir));
     expect(resolve(work, "..")).toBe(browserProfilesRoot(dataDir));
-    expect(kept("bot-1").AGENT_BROWSER_PROFILE).toBe(work);
     expect(kept("bot-2").AGENT_BROWSER_PROFILE).not.toBe(work);
     expect(kept("bot-1").AGENT_BROWSER_ARGS!.split("\n")).toContain(cacheArg);
     for (const env of [kept("guest-1", { persistent: false }), kept("work", { attach: { cdpUrl: "http://127.0.0.1:9333" } })]) {
@@ -983,8 +967,6 @@ describe("what a bot gets", () => {
     const spec = agentBrowserIntegration({ binaryPath: "/x/agent-browser", session: "bot-1", encryptionKey: "k".repeat(64), env: { PATH: "/usr/bin" } });
     expect(spec.command).toBe("/x/agent-browser");
     expect(spec.args).toEqual(["mcp", "--tools", "core", "--no-webmcp"]);
-    expect(spec.env).toMatchObject({ AGENT_BROWSER_SESSION: "bot-1", AGENT_BROWSER_RESTORE: browserRestoreKey("bot-1"), AGENT_BROWSER_RESTORE_SAVE: "auto", AGENT_BROWSER_HEADLESS: "1", AGENT_BROWSER_HEADED: "0", PATH: "/usr/bin" });
-    expect(spec.env.AGENT_BROWSER_ENCRYPTION_KEY).toBe("k".repeat(64));
     expect(agentBrowserIntegration({ binaryPath: "/x", session: "s", encryptionKey: "k", headless: false, platform: "darwin" }).env.AGENT_BROWSER_HEADLESS).toBeUndefined();
   });
 

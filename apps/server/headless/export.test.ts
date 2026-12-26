@@ -49,7 +49,6 @@ function answer(req: IncomingMessage, res: ServerResponse, raw: string) {
   if (exported && url.searchParams.get("format") === "json") return send(200, { name: "Rehearsal", threadId: exported[1], messages: messages[exported[1]!] ?? [] });
   const image = /^\/api\/threads\/([\w-]+)\/messages\/(s\d)\/image$/.exec(url.pathname);
   if (image) {
-    // s2's pixels are gone: the server no longer keeps them
     if (image[2] === "s2") return send(404, { error: "no image on that message" });
     res.writeHead(200, { "content-type": "image/png", "content-length": "4" });
     return res.end("PNG!");
@@ -176,7 +175,6 @@ describe("export", () => {
     expect(readFileSync(join(out, "notes.txt"), "utf8")).toBe("mine");
     const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
     expect(manifest.files.map((file: { file: string }) => file.file)).not.toContain("files/conversation-lead-thr/old.md");
-    // a manifest naming something outside the folder never removes it
     writeFileSync(join(dir, "outside.txt"), "not the export's");
     writeFileSync(join(out, "manifest.json"), JSON.stringify({ ...manifest, files: [...manifest.files, { file: "../outside.txt" }, { file: join(dir, "outside.txt") }] }));
     expect((await run(["export", "--thread", LEAD, "--out", out, "--force", "--json"])).code).toBe(0);

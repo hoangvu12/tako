@@ -135,11 +135,9 @@ export function assertPhoneSecretRequestMatches(
   authenticatedDeviceId: string,
   expected: { target: string; requestKey: string },
 ): void {
-  // Phone entry hands a key to the desktop's settings; the 1Password token goes to Logins, which a phone cannot reach.
   if (expected.target === "onePasswordToken") {
     throw new PhoneSecretError("Paste the 1Password token in Tako on your computer: a phone cannot save it yet.", 409);
   }
-  // An AI provider key lives in the server's settings, which only the computer's own app writes.
   if (isCredentialTargetId(expected.target) && !desktopCredentialSlot(expected.target)) {
     throw new PhoneSecretError("Paste this key in Tako on your computer: a phone cannot save it yet.", 409);
   }
@@ -191,7 +189,6 @@ export class PhoneSecretSubmissionRegistry {
     return this.hasActiveResource(this.resources({ threadId }));
   }
 
-  /** Claim before the first await, so a submission and a destructive mutation never both pass preflight while the OS store is slow. */
   claimMutation(scope: {
     botId?: string;
     threadId?: string;
@@ -232,7 +229,6 @@ export class PhoneSecretSubmissionRegistry {
       throw new PhoneSecretError("This credential request is being changed. Try again.", 409);
     }
 
-    // One microtask of deferral lets the registry publish the entry before decrypt/save, so no callback slips a competing transition in.
     const promise = Promise.resolve().then(work);
     const entry = { operationId, promise, resources };
     this.active.set(scope.cardKey, entry);

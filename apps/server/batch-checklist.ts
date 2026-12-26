@@ -1,6 +1,3 @@
-// A bot's progress checklist for work over a list (message 94 people, update 40 listings): one Markdown file per
-// conversation in its task workspace, which the bot keeps through the checklist tool and the server reads to carry an
-// unfinished list on in a new turn. A ticked item is final: nothing in this file is ever unticked while items stay open.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -23,7 +20,6 @@ const oneLine = (text: string, max: number) => {
   return flat.length > max ? flat.slice(0, max) : flat;
 };
 
-/** Two spellings of one recipient are one item: "@Alice", "@alice " and "alice" all match. */
 export function itemKey(text: string): string {
   return oneLine(text, CHECKLIST_ITEM_MAX).toLowerCase().replace(/^@/, "");
 }
@@ -67,13 +63,10 @@ export function counts(list: Checklist): ChecklistCounts {
   return { done, skipped, open: list.items.length - done - skipped, total: list.items.length };
 }
 
-/** Done or skipped: what a turn moved forward. */
 export const closed = (list: Checklist | null): number => (list ? list.items.length - counts(list).open : 0);
 
 export const openItems = (list: Checklist): string[] => list.items.filter((item) => item.state === "open").map((item) => item.text);
 
-/** A new list, or the same list again: while the current one still has open items, every item it already ticked stays
- * ticked whatever the new call says, so a bot that starts over after a cut-off turn never repeats a send. */
 export function startChecklist(current: Checklist | null, input: { title: string; items: readonly string[]; verb?: string }): Checklist {
   const keep = new Map<string, ChecklistItem>();
   if (current && counts(current).open > 0) for (const item of current.items) if (item.state !== "open") keep.set(itemKey(item.text), item);
@@ -86,7 +79,6 @@ export function startChecklist(current: Checklist | null, input: { title: string
     seen.add(key);
     items.push(keep.get(key) ?? { text, state: "open" });
   }
-  // ticked items the new call left out stay on the list, so they are still known as done
   for (const [key, item] of keep) if (!seen.has(key) && items.length < CHECKLIST_MAX_ITEMS) items.push(item);
   return { title: oneLine(input.title, TITLE_MAX) || "Checklist", verb: oneLine(input.verb ?? "", VERB_MAX) || current?.verb || "done", items };
 }
@@ -108,13 +100,11 @@ export function tick(list: Checklist, names: readonly string[], state: Exclude<I
   return { list: { ...list, items }, ticked, already, unknown };
 }
 
-/** "12 of 94 sent", with what was skipped when anything was. */
 export function progressLine(list: Checklist): string {
   const { done, skipped, total } = counts(list);
   return `${done} of ${total} ${list.verb}${skipped ? `, ${skipped} skipped` : ""}`;
 }
 
-/** The conversation's task workspace, where its checklist lives; null for an id that is not a plain id. */
 export function checklistDir(root: string, botId: string, threadId: string): string | null {
   return [botId, threadId].every((id) => /^[A-Za-z0-9_-]{1,128}$/.test(id)) ? join(root, botId, threadId) : null;
 }

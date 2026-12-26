@@ -1,6 +1,3 @@
-// The packaged app's built-in browser when its installer leaves it out: fetched on the first open, waited for by a
-// turn that needs it, shown in that bot's chat as one progress line. The download never holds the workspace (no 409s):
-// it writes only to the app's shared parts folder, never to a workspace.
 import { existsSync, readFileSync } from "node:fs";
 import { browserBundlePaths } from "../browser-bundle-release.ts";
 import { browserPartPending } from "../browser-engine.ts";
@@ -11,7 +8,6 @@ export interface BrowserPartFrame {
   phase: "download" | "setup" | "failed" | "ready";
   received: number;
   total: number;
-  /** bots that needed the browser since it is not here yet; their chats show the line */
   botIds: string[];
 }
 
@@ -20,7 +16,6 @@ export interface BrowserPartHost {
   downloading(): boolean;
   start(): void;
   retry(): void;
-  /** A turn that needs the browser waits here; false when the download failed (it keeps retrying by itself). */
   waitFor(botId: string): Promise<boolean>;
   stop(): void;
 }
@@ -43,7 +38,6 @@ const NONE: BrowserPartHost = {
 export function createBrowserPartHost(deps: {
   env?: NodeJS.ProcessEnv;
   broadcast(frame: BrowserPartFrame): void;
-  /** the part arrived: the browser settings and the bots' tools see it */
   onReady(): void;
   log?(line: string): void;
   downloader?: (spec: Parameters<typeof createPartsDownloader>[0]) => PartsDownloader;

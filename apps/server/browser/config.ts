@@ -1,4 +1,3 @@
-// `browserEngine` in config.json.
 import { z } from "zod";
 
 import { browserEgressConfigSchema, type BrowserEgressConfig } from "./egress/policy.ts";

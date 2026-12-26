@@ -211,7 +211,6 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
 
     if (method === "GET" && path === "/api/computers/vps") {
       res.setHeader("cache-control", "private, no-store");
-      // Computers live on the default server and on each bot's own: list them all, tagged by alias.
       return json(res, 200, await vps.listManagedVpsComputers(
         cfg,
         managedVpsOwners(),
@@ -354,7 +353,6 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
       if ((action === "stop" || action === "remove") && (localVmActiveThreads.has(target.key) || localVmLifecycleBusy.has(target.key))) {
         return json(res, 409, { error: localVmActiveThreads.has(target.key) ? "this bot is using its Local VM: stop the turn first" : "this bot's Local VM setup action is still running" });
       }
-      // Fenced before the first await, so two requests cannot both pass the limit.
       localVmLifecycleBusy.add(target.key);
       if (action === "run") localVmProvisionBusy.set(true);
       try {

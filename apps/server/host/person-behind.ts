@@ -3,7 +3,6 @@ import type { BotRecord } from "../store.ts";
 
 export interface PersonBehindDeps {
   isUnattended(botId: string, threadId: string): boolean;
-  /** The work in this thread was started by an outside event. */
   startedOutside(threadId: string): boolean;
   guestDriven(threadId: string): boolean;
   confined(threadId: string): boolean;

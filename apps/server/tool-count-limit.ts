@@ -81,7 +81,6 @@ function errorText(error: unknown): string {
     .filter((part): part is string => typeof part === "string").join("\n");
 }
 
-/** The tool-count limit a provider's refusal names, or undefined when the error is something else. */
 export function toolCountLimitFromError(error: unknown): number | undefined {
   const text = errorText(error);
   const match = TOOL_COUNT_REFUSALS.map((pattern) => pattern.exec(text)).find(Boolean);
@@ -111,7 +110,6 @@ export function forgetToolCountLimits(): void {
   learned.clear();
 }
 
-/** What a limit leaves the MCP servers once the engine's own tools are counted. */
 export function mcpToolBudget(limit: number | undefined, engineTools: number): number | undefined {
   return limit === undefined ? undefined : Math.max(0, limit - engineTools);
 }

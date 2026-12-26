@@ -13,11 +13,9 @@ export const TELEGRAM_WATCH_SCRIPT = resolveProxy("jobs/telegram-watch");
 
 /** What a job's environment starts from, taken from the server's own: never a key, a token or a Tako setting. */
 const BASE_NAMES = ["PATH", "LANG", "LANGUAGE", "TZ", "TERM", "USER", "LOGNAME", "SHELL", "TMPDIR", "SSL_CERT_FILE", "SSL_CERT_DIR", "NODE_EXTRA_CA_CERTS", "TAKO_TELEGRAM_API_URL"];
-/** Names a job may not set itself: its placement, its network path and Tako's own. */
 const RESERVED = new Set(["PATH", "HOME", "PWD", "SHELL", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "NODE_OPTIONS", "LD_PRELOAD", "LD_LIBRARY_PATH"]);
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
-/** Why a job may not set this environment name, or null. */
 export function envNameRefusal(name: string): string | null {
   if (!ENV_NAME.test(name)) return `${name} is not a plain environment name (letters, digits and _).`;
   const upper = name.toUpperCase();
@@ -30,13 +28,11 @@ export function envNameRefusal(name: string): string | null {
 export interface LaunchDeps {
   dataDir: string;
   port: number;
-  /** The value of a secret the person keeps in their Vault for this bot, or null. */
   secret(label: string, botId: string): Promise<string | null>;
   env?: NodeJS.ProcessEnv;
   execPath?: string;
 }
 
-/** The job's PATH: tako-notify first, then the server's own, always with the system's folders. */
 export function jobPath(bin: string, serverPath: string | undefined): string {
   const parts = [bin, ...(serverPath ?? "").split(":").filter(Boolean)];
   for (const system of ["/usr/local/bin", "/usr/bin", "/bin"]) if (!parts.includes(system)) parts.push(system);
@@ -70,7 +66,6 @@ export function bringStateAlong(dataDir: string, jobs: readonly Pick<JobRecord, 
   }
 }
 
-/** The command line that runs a script of Tako's own with the node it runs on (Electron's binary, as node). */
 export function nodeScriptCommand(script: string, execPath = process.execPath): string {
   return `${shellQuote(execPath)} ${shellQuote(script)}`;
 }

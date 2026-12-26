@@ -8,23 +8,16 @@ const urlOf = (server: unknown): string | undefined =>
 const joined = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 export interface McpPromptInput {
-  /** The servers this turn mounts. */
   mounted: readonly string[];
-  /** The bot's servers as the person configured them: their own URLs, never a turn's proxy address. */
   configured: Readonly<Record<string, unknown>>;
   off?: ReadonlyArray<{ name: string; error: string }>;
   needsSignIn?: (name: string, url: string) => boolean;
-  /** The account a server signs in as, when the person named one ("work"). */
   accountOf?: (name: string) => string | undefined;
-  /** A server's tool names as last listed, so the bot knows what it does without hunting. */
   toolsOf?: (name: string) => readonly string[];
 }
 
 const accountWords = (account: string) => /\baccount$/iu.test(account) ? account : `${account} account`;
 
-/** What the bot is told about its MCP servers. An app connected from Connect apps is named as the app it is, with what
- * it holds, so a request about a page, an issue or a task goes there without a question; any other server keeps the
- * plain MCP server line. A configured app left out for a sign-in to redo is named, so the bot never calls it down. */
 export function mcpServersPrompt({ mounted, configured, off = [], needsSignIn = () => false, accountOf = () => undefined, toolsOf = () => [] }: McpPromptInput): string {
   const apps: Array<{ name: string; app: DirectoryApp }> = [];
   const others: string[] = [];

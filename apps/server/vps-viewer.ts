@@ -1,4 +1,3 @@
-// The SSH half of a VPS computer's live desktop: one loopback port forwarded to its noVNC.
 import { spawn } from "node:child_process";
 import { createConnection, createServer, type AddressInfo } from "node:net";
 
@@ -39,7 +38,6 @@ function loopbackAnswers(port: number): Promise<boolean> {
   });
 }
 
-/** An SSH -L forward to a remote VPS container's noVNC, ready once its loopback port answers. */
 export async function sshViewer(host: string, args: (localPort: number, configPath: string | null) => string[], exited: (link: ViewerLink) => void): Promise<ViewerLink> {
   const localPort = await unusedLoopbackPort();
   const ssh = await sshForConnection(DATA_DIR, host);

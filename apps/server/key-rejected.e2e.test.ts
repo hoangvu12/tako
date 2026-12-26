@@ -32,7 +32,6 @@ it("a key the provider rejects stops showing Ready until it changes or works aga
   await new Promise<void>((resolve) => provider.listen(0, "127.0.0.1", resolve));
   const address = provider.address();
   if (!address || typeof address === "string") throw new Error("fixture provider has no port");
-  // a failed turn here must stay on the provider under test, not carry on with another AI by itself
   const fixture = await launchVerificationServer({ ...process.env, TAKO_QUOTA_SWITCH: "0", FAKE_CHAT_RETRY_SCALE: "0.01" });
   const api = fixtureApi(fixture.info.url);
   const sse = await openSse(`${fixture.info.url}/api/events`);
@@ -57,7 +56,6 @@ it("a key the provider rejects stops showing Ready until it changes or works aga
     expect(await snapshot()).toMatchObject({ state: "available", authenticated: true });
     const afterLimit = await control(["messages", "--bot", bot.id, "--limit", "1"]);
     expect(afterLimit.bot.tasks.map((task: { title: string }) => task.title)).toHaveLength(1);
-    // the key waits out the second its 429 named before another turn may ask it
     await new Promise((resolve) => setTimeout(resolve, 1_500));
 
     chat = "auth";
@@ -65,7 +63,6 @@ it("a key the provider rejects stops showing Ready until it changes or works aga
     expect((await turn()).status).toBe("failed");
     const messages = await control(["messages", "--bot", bot.id, "--limit", "10"]);
     expect(JSON.stringify(messages)).toContain("HTTP 401");
-    // The renderer refetches /api/instances on a config event.
     await sse.until((frame) => frame.kind === "config" && frame.seq > seq);
     expect(await snapshot()).toEqual(expect.objectContaining({
       state: "available", authenticated: false, reason: "The provider rejected this key. Change it in Settings → Models.",

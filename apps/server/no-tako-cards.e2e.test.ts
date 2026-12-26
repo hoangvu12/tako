@@ -1,6 +1,3 @@
-// Real server, fake engine: a bot at Full access and one at Decide for me (auto) change a profile, a working folder,
-// a teammate's profile, a skill, the team and team memory with no card of Tako's own. Each change leaves one
-// applied notice in the conversation, and its Undo puts the change back.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -84,7 +81,6 @@ it("creates new bots at Full access by default, and keeps the narrower level a p
 });
 
 describe.each([["Full", "full"], ["Auto", "auto"]] as const)("a bot at %s", (prefix, level) => {
-  // one Chief of Staff per workspace since 5199eb9df: this level's Chief takes the role for its own tests
   beforeEach(async () => {
     expect((await api("PATCH", `/api/bots/${(await bot(`${prefix} Chief`)).id}`, { chiefOfStaff: true })).status).toBe(200);
   });

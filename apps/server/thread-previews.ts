@@ -17,7 +17,6 @@ const TAIL_MARKS = `SELECT t.value AS threadId,
   (SELECT active_leaf_id FROM thread_state WHERE thread_id = t.value) AS leafId
   FROM json_each(?) t`;
 
-/** What a one-row page of each conversation needs, in one query and without parsing a row. */
 function tailMarks(database: DatabaseSync, threadIds: readonly string[]): Map<string, TailMark> {
   if (!threadIds.length) return new Map();
   let statement = marks.get(database);
@@ -26,14 +25,11 @@ function tailMarks(database: DatabaseSync, threadIds: readonly string[]): Map<st
   return new Map(rows.map(({ threadId, ...mark }) => [threadId, mark]));
 }
 
-/** How the store answers for a conversation: whether it is loaded, and its tail page. */
 export interface PreviewSource {
   loaded(threadId: string): boolean;
   tail(threadId: string, limit: number): ThreadPage;
 }
 
-/** For each conversation, what the sidebar shows of it (`messages`) and its one-row page's `hasMore` and leaf. Stored
- * conversations that are not loaded share one query; the rest take the tail page's path, which also imports a legacy file. */
 export function threadPreviewPages(database: DatabaseSync, threadIds: readonly string[], limit: number, source: PreviewSource): Map<string, ThreadPage> {
   const pageLimit = Math.min(limit, 1);
   const known = pageLimit === 1 ? tailMarks(database, [...new Set(threadIds)].filter((threadId) => !source.loaded(threadId))) : new Map<string, TailMark>();

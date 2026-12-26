@@ -7,7 +7,6 @@ import type { PlanProviderRow, PlanUsageReport, PlanWindow } from "./plan-usage.
 export interface EngineLimitWindow {
   name: string;
   usedPercent: number;
-  /** ISO time, or null when the account did not say. */
   resetsAt: string | null;
 }
 
@@ -18,7 +17,6 @@ export interface EngineLimitAccount {
   engine: string;
   status: "ok" | "unknown" | "unsupported";
   plan?: string;
-  /** When the numbers were read from the provider; the same read may serve calls for up to a minute. Null when never asked. */
   checkedAt: string | null;
   windows: EngineLimitWindow[];
   why?: string;
@@ -65,7 +63,6 @@ const shownName = (instance: EngineLimitInstance) => {
 export function engineLimitsFor(input: {
   instances: readonly EngineLimitInstance[];
   status: (instanceId: string) => ProviderSnapshot | undefined;
-  /** Null when the read failed. */
   report: PlanUsageReport | null;
 }): EngineLimitAccount[] {
   const { report } = input;

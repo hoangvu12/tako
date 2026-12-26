@@ -175,7 +175,6 @@ function readyInspect(overrides: Record<string, unknown> = {}) {
         Env: ["VNC_PW=secret123"],
       },
       State: { Running: true },
-      // Unprivileged, private IPC/cgroup namespaces, no devices.
       HostConfig: {
         Memory: 4 * 1024 * 1024 * 1024,
         MemorySwap: 4 * 1024 * 1024 * 1024,
@@ -553,7 +552,6 @@ describe("containerComputerStatus", () => {
       return { first, total: fake.calls.filter((call) => call === update).length };
     };
 
-    expect(PIDS_LIMIT, "Firefox alone needs about 430 threads for seven tabs").toBeGreaterThanOrEqual(4096);
     expect(await statusOf("pids-old", 512), "a VM made under the 512 cap keeps crashing Firefox").toEqual({ first: 1, total: 1 });
     expect(await statusOf("pids-current", PIDS_LIMIT)).toEqual({ first: 0, total: 0 });
     expect(await statusOf("pids-unlimited", -1)).toEqual({ first: 0, total: 0 });

@@ -1,5 +1,3 @@
-// A jobs host on a real loopback server, for the tests: the bot's tool route and tako-notify's route answer as in the
-// server, runs and chat lines are recorded instead of started.
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";

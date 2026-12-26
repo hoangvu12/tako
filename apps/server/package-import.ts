@@ -372,7 +372,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     }
 
     for (const routine of pkg?.routines ?? []) {
-      // Routines always arrive paused.
       let timeoutMinutes = routine.timeoutMinutes;
       if (timeoutMinutes !== undefined && (timeoutMinutes < 5 || timeoutMinutes > 240)) {
         timeoutMinutes = Math.min(240, Math.max(5, timeoutMinutes));

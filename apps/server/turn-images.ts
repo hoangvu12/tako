@@ -8,7 +8,6 @@ import type { TurnImageInput } from "./contracts.ts";
 import { decodeAttachmentAttribute } from "./message-file.ts";
 
 export const TURN_IMAGE_MAX_COUNT = 10;
-/** Total image bytes one turn may carry: the 40 MB it was when a turn took four images, so engine requests don't grow. */
 export const TURN_IMAGE_MAX_BYTES = 4 * IMAGE_MAX_BYTES;
 
 type MarkdownNode = {
@@ -23,7 +22,6 @@ type MarkdownNode = {
 
 type TagCandidate = { start: number; end: number; path: string };
 
-/** Stands in for a stored picture whose bytes are no image, or after an engine refused one: the turn goes on without it. */
 export const UNREADABLE_IMAGE_NOTE = "[An attached image could not be read, so it was left out.]";
 const UNREADABLE = "unreadable" as const;
 
@@ -103,7 +101,6 @@ function ownedImage(path: string, attachmentsDir: string): TurnImageInput | type
     const finalEntry = statSync(canonicalFile);
     if (!finalEntry.isFile() || finalEntry.size !== entry.size) return null;
     if (!MIME_BY_EXTENSION[extname(name)]) return null;
-    // the bytes say what the picture is; a file stored before uploads were checked may be no picture at all
     const mime = imageMimeOf(headOf(canonicalFile)) as TurnImageInput["mime"] | null;
     return mime ? { path: expected, mime, bytes: entry.size } : UNREADABLE;
   } catch {
@@ -115,7 +112,6 @@ export interface ExtractTurnImagesOptions {
   attachmentsDir?: string;
   maxCount?: number;
   maxBytes?: number;
-  /** Leave every picture out, each with the unreadable note: after an engine refused one it cannot name. */
   withoutImages?: boolean;
 }
 

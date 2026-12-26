@@ -42,7 +42,6 @@ export function askToolName(bot: Pick<BotRecord, "modelSelection" | "toolScope">
   return tool.kind === "mcp" ? `mcp__${tool.server}__${tool.name}` : tool.name;
 }
 
-/** A question one line of words answers: one question, picked once. */
 export function answerableInWords(card: OptionCardData | undefined): card is OptionCardData & { requestId: string } {
   if (liveCardKind(card) !== "question" || card!.fixedOptions) return false;
   const questions = card!.questionRequest?.questions;
@@ -54,7 +53,6 @@ const carriesAttachments = (text: string): boolean => {
   return images.length > 0 || files.length > 0;
 };
 
-/** What the engine reads after a line typed in the chat while its question waited, which may be about something else. */
 export const TYPED_WHILE_ASKED_NOTE = "[Tako app: the person typed this in the chat while your question waited, so it may not answer it. If it does not, take it as a new message, and ask your question again if you still need to know.]";
 
 const typedAnswer = (card: OptionCardData, text: string): string => {
@@ -62,7 +60,6 @@ const typedAnswer = (card: OptionCardData, text: string): string => {
   return questions ? formatQuestionAnswers(questions, [[text]]) : text;
 };
 
-/** The reply up to its NEEDS INPUT line; empty when the line is the whole reply. */
 function beforeQuestion(text: string): string {
   const lines = text.split(/\r?\n/);
   return lines.slice(0, Math.max(0, lines.findLastIndex((line) => NEEDS_INPUT_LINE.test(line.trim())))).join("\n").trim();
@@ -76,8 +73,6 @@ const parkedNodeId = (requestId: string): string =>
 
 export function createAskCards(deps: AskCardsDeps) {
   const { store, notify } = deps;
-  /** The card a parked question asks with, in place of its NEEDS INPUT line; `card` presets its state. False when it was
-   * there already. */
   function questionCard(node: HandoffView, question: string, card: Partial<OptionCardData> = {}): boolean {
     const requestId = `${OPEN_QUESTION}${node.id}-${node.executions}`;
     if (store.messagesFor(node.threadId).some((message) => message.card?.requestId === requestId)) return false;
@@ -98,7 +93,6 @@ export function createAskCards(deps: AskCardsDeps) {
     return true;
   }
 
-  /** `restored`: a restart parks it again, and nothing already shown is shown twice. */
   function park(node: HandoffView, question: string, restored?: boolean) {
     const bot = store.bot(node.botId);
     if (!bot || node.cards?.length) return;
@@ -107,8 +101,6 @@ export function createAskCards(deps: AskCardsDeps) {
     notify(buildNotification("question", bot, node.threadId, withDefault(question).question, { avatarUrl: bot.avatarUrl }));
   }
 
-  /** A bot asked a new question: its earlier open questions in that conversation, which no turn waits on any more, are
-   * closed. A parked teammate's own question closes with its work. */
   function askedAgain(threadId: string, requestId: string): void {
     for (const message of store.messagesFor(threadId)) {
       const card = message.card;
@@ -119,9 +111,6 @@ export function createAskCards(deps: AskCardsDeps) {
     }
   }
 
-  /** The person wrote again after a question nothing waits on any more: they moved on, so it closes as a dismissed card
-   * and the conversation stops waiting on them. A question a running turn or parked work still waits on stays open, and
-   * one the person has not written past can still be answered. */
   function movedOn(threadId: string): void {
     const path = store.activePath(threadId);
     const cardRows = new Set(path.flatMap((row) => (row.card ? [row.id] : [])));
@@ -153,7 +142,6 @@ export function createAskCards(deps: AskCardsDeps) {
     }
   }
 
-  /** The person answered a parked question's card, or its copy: the work it waits on carries their answer. False when no work waits on that card. */
   function answerParked(threadId: string, requestId: string, text: string): boolean {
     const id = parkedNodeId(requestId);
     const node = id ? deps.node(id) : undefined;
@@ -163,9 +151,6 @@ export function createAskCards(deps: AskCardsDeps) {
     return true;
   }
 
-  /** A person's line answers an inbox copy it replies to, or the question card the bot's turn in that conversation waits
-   * on, as a tap would; a line carrying an attachment is not an answer. A line that replies to no card reaches the engine
-   * marked as possibly about something else. Null leaves the line to be sent (steered or queued) as usual. */
   async function typed(auth: RequestAuth, threadId: string, text: string, target: Message | undefined,
     line: { sendId?: string; sender?: Message["sender"]; via?: LineVia }): Promise<{ status: number; message?: Message; error?: string } | null> {
     if (isStopCommand(text) || carriesAttachments(text)) return null;
@@ -192,8 +177,6 @@ export function createAskCards(deps: AskCardsDeps) {
     return { status: 202, message: posted };
   }
 
-  /** A bot's own reply in its own chat ended on a NEEDS INPUT line: the line becomes a question card the person taps or
-   * answers in words, as their next message there. */
   function ownQuestion(botId: string, threadId: string, turnId: string): void {
     const reply = store.activePath(threadId).findLast((message) => message.role === "bot" && message.kind === "text" && message.text && message.turnId === turnId);
     const question = reply ? needsInputQuestion(reply.text ?? "") : undefined;

@@ -1,5 +1,3 @@
-// Security: the password goes only over TLS to a host whose certificate is valid for that name. These servers listen on
-// loopback and record every byte they get.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";

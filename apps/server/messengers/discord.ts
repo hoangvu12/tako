@@ -178,7 +178,6 @@ export function createDiscordTransport(api: DiscordApi, token: (botId: string) =
     },
     async settleChoices(botId, chatId, sentId, note, ack) {
       const key = need(botId);
-      // a refusal with nothing to edit goes to the person who pressed only
       if (!note && ack?.toast && ack.token && ack.appId) {
         await api.call(key, "POST", `/webhooks/${encodeURIComponent(ack.appId)}/${encodeURIComponent(ack.token)}`, { content: ack.toast.slice(0, 1_900), flags: 64, allowed_mentions: { parse: [] } }).catch(() => {});
       }

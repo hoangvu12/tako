@@ -1,11 +1,3 @@
-// A tool selection and the agents tool bridge never meet. A selection is
-// enforced by gates that match the name in the call, and a call made through
-// the bridge is named use_tool, so wherever a selection is mounted in front
-// of the agents server that server is started unbridged, whatever the turn
-// decided when it built the integration. These are the mounts, each given an
-// integration that WAS asked to bridge: the case of a selection saved between
-// a turn's bridge decision and its dispatch, which nothing but the mount can
-// catch.
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,8 +16,6 @@ import { childEnv } from "./testing/tako-env.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 type Server = { command: string; args: string[]; env: Record<string, string> };
-/** A turn's agents integration as the harness builds it, asked to bridge.
- * Its harness is nowhere: nothing below gets as far as one. */
 const BRIDGED: Server = {
   command: process.execPath,
   args: [join(HERE, "drivers", "agents-proxy.ts")],
@@ -172,16 +162,12 @@ describe("every mount that puts a selection in front of the agents server", () =
 
 describe("the gate and the proxy as processes", () => {
   it("a deny over a proxy that was asked to bridge: no bridge tools, the denied tool refused, use_tool unknown", async () => {
-    // The reproduction from the review: before the mount unbridged the
-    // proxy, use_tool({ name: "vm_exec" }) passed this gate and ran.
     await withServer(gateServer({ name: "agents", server: BRIDGED, threadId: "thread-gated", budget: 0, toolScope: DENY_VM })!, async (ask) => {
       const names = namesOf(await ask("tools/list"));
       for (const absent of ["find_tool", "use_tool", "vm_exec"]) expect(names, absent).not.toContain(absent);
       expect(names).toEqual(expect.arrayContaining(["coordinate_bots", "trigger", "trigger_info", "confirm_purchase"]));
       expect(names.length).toBeGreaterThan(20);
       expect((await call(ask, "vm_exec", { command: "true" })).error).toEqual(EXCLUDED);
-      // through use_tool the gate refuses it by the tool it names, and for any
-      // other tool there is no use_tool behind the gate to call
       expect((await use(ask, "vm_exec", { command: "true" })).error).toEqual(EXCLUDED);
       expect((await use(ask, "list_triggers")).error).toEqual({ code: -32602, message: "Unknown tool: use_tool" });
       expect((await call(ask, "find_tool", { query: "run a shell command" })).error).toEqual({ code: -32602, message: "Unknown tool: find_tool" });

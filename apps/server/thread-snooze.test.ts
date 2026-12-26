@@ -86,7 +86,6 @@ describe("thread snooze wake events in the store", () => {
     const { store, bot, task } = snoozedUntilActivity();
     store.patchTask(bot.id, task.threadId, { unread: true });
     expect(store.taskByThread(bot.id, task.threadId)?.snoozedUntil).toBeUndefined();
-    // an unread mark saves within a second (store.saveBotsLater), so the file is read after that save
     flushDeferredSaves();
     expect(new Store(selection).taskByThread(bot.id, task.threadId)?.snoozedUntil).toBeUndefined();
   });

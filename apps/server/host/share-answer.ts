@@ -6,13 +6,9 @@ import { sep } from "node:path";
 import type { HandoffView } from "../coordinator.ts";
 
 export interface ShareAnswerDeps {
-  /** The conversation a request came from (its requester's), if it is known. */
   askedFrom(node: HandoffView): string | undefined;
-  /** The folder pinned to a bot's conversation: a path, null for its own private folder, undefined while unpinned. */
   pinned(botId: string, threadId: string): string | null | undefined;
-  /** The bot's project folder, which an unpinned conversation takes. */
   botFolder(botId: string): string | undefined;
-  /** Where conversations' own private folders live. */
   privateFolders: string;
 }
 

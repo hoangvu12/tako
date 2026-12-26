@@ -105,7 +105,6 @@ const VERBS: Record<string, { options: ParseArgsOptionsConfig; positionals: numb
 
 export const HEADLESS_VERBS: ReadonlySet<string> = new Set(Object.keys(VERBS).map((verb) => verb.split(" ")[0]!));
 
-/** Verbs that change something; control-tako refuses them on a discovered server. */
 export const MUTATING_VERBS: ReadonlySet<string> = new Set([
   "send", "run", "interrupt", "new-bot", "set-model", "edit", "team apply", "engine set",
 ]);
@@ -118,7 +117,6 @@ export interface ParsedCommand {
   positionals: string[];
 }
 
-/** Strict: an unknown flag or a missing value is a usage error (exit 2). */
 export function parseCommand(argv: readonly string[]): ParsedCommand {
   const [head, ...rest] = argv;
   if (!head) throw usageError("name a verb", "run tako help");
@@ -163,7 +161,6 @@ export function requiredFlag(flags: Flags, name: string): string {
 const DURATION = /^(\d+(?:\.\d+)?)(ms|s|m|h)?$/;
 const UNIT: Record<string, number> = { ms: 1, s: 1_000, m: 60_000, h: 3_600_000 };
 
-/** `90`, `90s`, `5m`, `2h` (a bare number is seconds) to milliseconds. */
 export function parseDuration(raw: string, name: string, bounds: { min?: number; max?: number } = {}): number {
   const match = DURATION.exec(raw.trim());
   const min = bounds.min ?? 1_000;
@@ -181,7 +178,6 @@ export const describeMs = (ms: number): string =>
 const SIZE = /^(\d+(?:\.\d+)?)\s*(b|kb|mb|gb)?$/i;
 const SIZE_UNIT: Record<string, number> = { b: 1, kb: 1_000, mb: 1_000_000, gb: 1_000_000_000 };
 
-/** `500MB`, `2GB`, `1024` (bytes) to bytes. */
 export function parseSize(raw: string, name: string): number {
   const match = SIZE.exec(raw.trim());
   const bytes = match ? Math.round(Number(match[1]) * SIZE_UNIT[(match[2] ?? "b").toLowerCase()]!) : NaN;

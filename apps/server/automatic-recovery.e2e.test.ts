@@ -12,8 +12,6 @@ const backup = { instanceId: "claude", model: "claude-sonnet-5" };
 const transient = { code: -32603, message: "Internal error", data: { details: "Upstream connection timed out" } };
 const jsonLines = (path: string): any[] => existsSync(path)
   ? readFileSync(path, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
-// At boot OpenCode lists its models by opening one ACP session in this
-// folder. Those calls are catalog discovery, not the turns under test.
 const CATALOG_PROBE_FOLDER = ["", "providers", "opencode", "discovery"].join(sep);
 const turnCalls = (path: string) => jsonLines(path).filter((call) => !String(call.cwd ?? "").endsWith(CATALOG_PROBE_FOLDER));
 
@@ -96,28 +94,19 @@ async function withRecoveryFixture(
       }, { timeout: 20_000 }).toBe(true);
     };
     await start();
-    // The server listens before it has read its engines' model lists (startup-model-catalog.ts). That read starts the
-    // primary fixture too, so the failure is armed only once it is done: an initialize armed under it is held by the
-    // gate, and the new bot waits on that read past the client's timeout.
     const catalogRead = () => expect.poll(async () => {
       const { instances } = await api("GET", "/api/instances") as { instances: any[] };
       return ["opencodeGo", "secondary"].every((id) => instances.find((instance) => instance.instanceId === id)?.models.options
         .some((option: any) => option.id === primary.model));
     }, { timeout: 20_000 }).toBe(true);
     await catalogRead();
-    // A later start listens before Codex lists its models (startup-model-catalog.ts), and a recovery backup must be
-    // a model the engine offers.
     if (options.codexBackup) await expect.poll(async () => {
       const { instances } = await api("GET", "/api/instances") as { instances: any[] };
       return instances.find((instance) => instance.instanceId === "codex")?.models.options.some((option: any) => option.id === "gpt-fake-default");
     }, { timeout: 20_000 }).toBe(true);
-    // Chief first makes the starter its team's Chief, which answers a teammate's failed run with a Problems to look at turn
-    // of its own on Claude: the backup engine, whose prompts these tests count. Stepped down, only the runs under test run.
     const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; chiefOfStaff?: boolean }> };
     const starter = bots.find((bot) => bot.chiefOfStaff)!;
     await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
-    // Armed once the server is up: the failure is the turns' to meet, not the
-    // model discovery the server runs while it starts.
     writeFileSync(failureFile, JSON.stringify(options.error ?? transient));
     await check({
       api, control, calls: () => turnCalls(rpcFile), backupPrompts: () => jsonLines(backupFile),
@@ -251,7 +240,6 @@ it("keeps a Set me up request a setup turn on the backup, and an edit of it too"
     const line = (await messages()).find((message) => message.role === "user");
     expect(line).toMatchObject({ text: "sort my inbox every morning", setupRequest: true });
 
-    // The edit runs on the primary again, which fails again: the backup must still read it as setup.
     await api("PATCH", route, { modelSelection: primary });
     await api("POST", `/api/bots/${bot.id}/messages/${line.id}/edit`, { text: "sort my inbox and my calendar", threadId }, 202);
     expect((await wait()).status).toBe("settled");
@@ -368,8 +356,6 @@ it.each([
   });
 }, 90_000);
 
-// Automatic recovery never replays a prompt the engine accepted. A provider timeout that wrote, ran and asked nothing
-// is the provider failover's (quota-switch.ts) instead: the message carries on the bot's own backups with no line.
 it("leaves a prompt the engine accepted to the provider failover, which carries it on the bot's own backups", async () => {
   await withRecoveryFixture({ method: "session/prompt" }, async ({ api, control, calls, backupPrompts, evidence }) => {
     const { bot } = await control("new-bot", "--name", "Accepted prompt");
@@ -486,8 +472,6 @@ it.each(["Stop", "new message"])("does not recover a superseded turn after %s", 
     await expect.poll(() => calls().some((call) => call.method === "initialize"), { timeout: 20_000 }).toBe(true);
     if (action === "Stop") await control("interrupt", "--bot", bot.id, "--task", threadId);
     else await control("send", "--bot", bot.id, "--task", threadId, "--text", "NEW_INTENT_6V");
-    // The process already holds the first failure. A new process will work;
-    // this distinguishes draining the new message from replaying the old one.
     rmSync(failureFile);
     writeFileSync(gateFile, "release");
     await pendingSend;

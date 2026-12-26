@@ -68,8 +68,6 @@ async function installedVoices(run: Runner): Promise<Voice[]> {
   return voices;
 }
 
-/** The voice `say` is given: the picked one while it is installed (a voice id saved for another provider is not), else
- * the best one for the language, else none. */
 export async function systemVoiceFor(voiceId: string | undefined, language: string, run: Runner = defaultRun): Promise<string | undefined> {
   const voices = await installedVoices(run);
   const picked = voiceId?.trim();

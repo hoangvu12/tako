@@ -24,7 +24,6 @@ describe("containerExec", () => {
     expect(args.slice(0, 5)).toEqual(["exec", "-w", "/home/cua/workspace", "-u", "cua"]);
     expect(args.slice(5, box)).toEqual(expect.arrayContaining(["DISPLAY=:1", "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus"]));
     expect(args.slice(box + 1)).toEqual(["timeout", "-k", "5", "30", "sh", "-lc", "echo hello"]);
-    // The client waits a little longer than the in-container limit.
     expect(calls[0]!.timeout).toBe(50_000);
   });
 

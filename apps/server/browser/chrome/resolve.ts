@@ -130,7 +130,6 @@ function policyManaged(host: ChromeHost, { mac, windows, linux }: InstallableBro
   return false;
 }
 
-/** The Chrome for Testing `agent-browser install` unpacked for this user, newest first. */
 export function agentBrowserChrome(host: ChromeHost): string | null {
   const layout = AGENT_BROWSER_LAYOUTS[host.platform];
   if (!layout) return null;

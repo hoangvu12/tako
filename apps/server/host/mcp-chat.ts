@@ -1,5 +1,3 @@
-// MCP servers from the chat: the mcp_server route for one bot in one conversation, the card a change waits on below Full
-// access, the Sign in card, and the servers as Settings lists them.
 import { existsSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 
@@ -24,9 +22,7 @@ export interface McpChatDeps {
   cfg: AppConfig;
   mcpOAuth: McpOAuthManager;
   mcpServersHost: McpServersHost;
-  /** Built after this module, so read when used. */
   secretCards(): SecretCards;
-  /** Built after this module, so read when used. */
   mcpConfig(): McpConfig;
   threadLanguage(threadId: string): string | undefined;
   titleElsewhere(threadId: string): string | undefined;

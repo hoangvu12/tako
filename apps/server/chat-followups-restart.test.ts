@@ -28,8 +28,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     expect(response.status, JSON.stringify(result)).toBe(status);
     return result;
   };
-  // A second person on a paired device: what they queue stays theirs through the wait, the crash and the restart. A row
-  // written straight to the database below keeps the older name-only shape.
   const PAIRED = { name: "Safari on Mac", id: expect.stringMatching(/^p_[\w-]{22}$/) };
   const PAIRED_ROW = { name: "Safari on Mac" };
   let pairedToken = "";
@@ -110,7 +108,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     const bot = (await api("POST", "/api/bots", { name: "Durable follow-ups" }, 201)).bot;
     const uncertain = (await api("POST", "/api/bots", { name: "Uncertain follow-up" }, 201)).bot;
     const later = (await api("POST", `/api/bots/${uncertain.id}/tasks`, { title: "In-flight receipt" }, 201)).task;
-    // a new conversation takes the star and the main chat is never at capacity, so the first chat stays main
     await api("PATCH", `/api/bots/${uncertain.id}`, { mainThreadChoice: uncertain.threadId });
 
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "Working before restart", threadId: bot.threadId }, 202);
@@ -122,7 +119,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     writeFileSync(join(dataDir, `${bot.threadId}.gate`), "finish the first task");
     expect(await runControlTako(["wait", "--bot", bot.id, "--task", bot.threadId, "--url", url])).toMatchObject({ status: "settled" });
     const holder = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Hold the slot" }, 201)).task;
-    // the main chat is never at capacity, so the holder is starred as main for the first one to wait
     await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: holder.threadId });
     await api("POST", `/api/bots/${bot.id}/messages`, { text: "Hold the slot", threadId: holder.threadId }, 202);
     await expect.poll(() => prompts(holder.threadId).length, { timeout: 15_000 }).toBe(1);
@@ -145,8 +141,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     writeFileSync(join(dataDir, `${uncertain.threadId}.gate`), "finish first task only");
     await expect.poll(() => prompts(later.threadId).length, { timeout: 15_000 }).toBe(1);
 
-    // Stop revokes provider credentials before the provider reports completion;
-    // it must still retire the already-dispatched queue receipt exactly once.
     const stopped = (await api("POST", "/api/bots", { name: "Stopped follow-up" }, 201)).bot;
     const stoppedTask = (await api("POST", `/api/bots/${stopped.id}/tasks`, { title: "Stop this follow-up" }, 201)).task;
     await api("PATCH", `/api/bots/${stopped.id}`, { mainThreadChoice: stopped.threadId });
@@ -171,8 +165,6 @@ it("survives a real server crash: queued sends keep receipts, cancellation and u
     writeFileSync(join(dataDir, "restarted"), "allow restored fake turns to finish");
     const crashed = new DatabaseSync(join(dataDir, "messages.db"));
     try {
-      // The narrowest crash window: the dispatch claim reached disk, the transcript line did not. One row names its sender, one
-      // is from a build that kept none, one was spoken in a Live call, and one typed row carries a stray call id.
       const claim = crashed.prepare(
         "INSERT INTO chat_followups(id, kind, owner_id, thread_id, send_id, status, payload) VALUES (?, 'bot', ?, ?, NULL, 'dispatching', ?)",
       );

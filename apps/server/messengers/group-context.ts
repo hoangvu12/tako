@@ -1,6 +1,3 @@
-// What an opted-in group said between the bot's turns, so a later "@nova what do you think?" has a referent
-// (OpenClaw's "[Chat messages since your last reply - for context]"). Held in memory only: these are third parties'
-// words, so they never reach a file, memory capture, or a turn of their own.
 import { escapeNotes } from "../peer-provenance.ts";
 import { AUTHORITY, fromNoteWith, noteField } from "../provenance-label.ts";
 import { quotedText } from "../replies.ts";
@@ -47,8 +44,6 @@ export function withGroupContext(lines: readonly GroupLine[], body: string): str
   ].join("\n");
 }
 
-/** A message with the one it replies to in full above it, so "what about this?" has its referent (Hermes Agent passes
- * the whole quoted text even when it is in the history: it says which message). The quote is fenced as conversation. */
 export function withQuoted(quoted: { name: string; own: boolean; text: string } | undefined, body: string): string {
   const text = quoted?.text.trim();
   if (!quoted || !text || !body) return body;

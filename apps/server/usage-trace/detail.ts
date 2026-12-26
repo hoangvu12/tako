@@ -62,7 +62,6 @@ export function toolDetail(name: string, input: unknown, summary?: string): stri
   return undefined;
 }
 
-/** A page title a browser tool reported, when its output states one. */
 export function pageTitle(output: unknown): string | undefined {
   if (typeof output !== "string") return undefined;
   const match = /(?:^|\n|"|\b)(?:page )?title["']?\s*[:=]\s*["']?([^"'\n]{1,120})/i.exec(output);
@@ -81,7 +80,6 @@ const QUOTED_TEXT = /"(?:error|message|text|stderr|output)"\s*:\s*"((?:[^"\\]|\\
 const EXIT_LINE = /^(?:error:\s*)?exit code (-?\d+|unknown)\b/i;
 const MARKER_LINE = /^(?:-{2,}\s*(?:stdout|stderr)\s*-{2,}|\(no output\))$/i;
 
-/** the words inside a parsed preview: a content block list's text, an error's message, a command's exit code and output */
 function textOf(value: unknown, depth = 0): string {
   if (depth > 4 || value === null || value === undefined) return "";
   if (typeof value === "string") return value;
@@ -105,9 +103,6 @@ function previewText(output: string): string {
   }
 }
 
-/** A failed tool call's one error line, read from its output as an engine previews it: the text inside a JSON preview
- * (an MCP result's content, a command's output and exit code) rather than its opening brace, and an "Exit code N"
- * line joined to the first thing the command printed (its stderr when it printed one). */
 export function toolErrorLine(output: unknown): string | undefined {
   if (typeof output !== "string") return undefined;
   const lines = previewText(output).split("\n").map((line) => line.trim()).filter(Boolean);

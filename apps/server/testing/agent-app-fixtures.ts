@@ -229,7 +229,6 @@ export const NOISY_MEMORIES = [
   `Long passage: ${"She has explained how the studio works, every step and every tool, in great detail. ".repeat(6)}`,
 ];
 
-/** A 1x1 PNG. */
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 /** Claude Code's and Gemini CLI's own agents, and the saved commands, prompts and workflows of Claude Code, Codex,
