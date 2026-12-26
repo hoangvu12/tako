@@ -346,16 +346,15 @@ describe("the live desktop", () => {
     document.documentElement.dataset.reducedMotion = "true";
     const middles = () => [...document.querySelectorAll<HTMLCanvasElement>("[data-bot-pointer] canvas")].filter(({ style }) => style.visibility === "visible")
       .map(({ width, style }) => /translate\((\S+)px, (\S+)px\)/.exec(style.transform)!.slice(1).map((at) => Number(at) + width / 2));
-    const HOP_MS = 200;
     try {
       draw({ viewOnly: true, botId: "bot-1", bot: { color: "blue" } });
       flushSync(() => fixture.attempts[0]!.events.connected());
       await settle();
       expect(middles()).toEqual([]);
-      publishBotPointer({ kind: "computer-pointer", botId: "bot-1", x: 640, y: 400, phase: "move" });
       publishBotPointer({ kind: "computer-pointer", botId: "another-bot", x: 0, y: 0, phase: "move" });
-      await new Promise((resolve) => setTimeout(resolve, HOP_MS));
-      expect(middles()).toEqual([[330, 220]]);
+      expect(middles()).toEqual([]);
+      publishBotPointer({ kind: "computer-pointer", botId: "bot-1", x: 640, y: 400, phase: "move" });
+      await vi.waitFor(() => expect(middles()).toEqual([[330, 220]]));
       draw({ viewOnly: false });
       expect(middles()).toEqual([]);
     } finally {
