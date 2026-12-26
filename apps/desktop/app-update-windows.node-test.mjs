@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { createAppUpdater, DESKTOP_MANIFEST_URL, setupIn, setupSources, sumsUrl, zipUrl } from "./app-update.mjs";
+import { createAppUpdater, DESKTOP_MANIFEST_URL, setupIn, sumsUrl, zipUrl } from "./app-update.mjs";
 import { isPidAlive, nsisInstaller, packagedResourcesReady, setupArgs, startAfterWindowsInstall, TRIED, waitForWindowsInstall, windowsPlace } from "./app-update-windows.mjs";
 import { keys, manifest, sha } from "./fixtures/signed-manifest.mjs";
 
@@ -21,7 +21,7 @@ function world({ exe = Buffer.from("setup bytes"), routes: extra = {}, installer
   const w = { fetched: [], prepared: [], installed: 0, failures: [], told: 0, dir: mkdtempSync(join(tmpdir(), "tako-win-update-")) };
   w.updater = createAppUpdater({
     current: "1.0.0", arch: "x64", dir: w.dir, keys, platform: "win32", signed: async () => true, blocked: async () => blocked,
-    asset: setupIn, sources: setupSources, keep: [TRIED], download: { wait: async () => {} },
+    asset: setupIn, keep: [TRIED], download: { wait: async () => {} },
     fetchImpl: async (url, init) => {
       w.fetched.push(init?.method === "HEAD" ? `HEAD ${url}` : url);
       const body = routes.get(url);
