@@ -5,7 +5,7 @@ import { TriangleAlert } from "../../../icons";
 import { activeLocale, t } from "@/lib/i18n";
 import { SettingRow } from "../../SettingsPrimitives";
 import { SettingsSelect, type SettingsSelectOption } from "../../SettingsSelect";
-import { readModelsAgain, serviceName, showModelPicked, useModels, useVoiceSettings } from "./services";
+import { readModelsAgain, showModelPicked, useModels, useVoiceSettings } from "./services";
 
 const ONE_MODEL_HEARS_AND_SPEAKS = { deepgram: false, elevenlabs: false, gemini: true, openai: true, xai: true } as const satisfies Record<VoiceServiceId, boolean>;
 
@@ -69,7 +69,7 @@ export function ModelRow({ id, use }: { id: VoiceServiceId; use: ModelUse }) {
     setReading(false);
   };
   const warning = list.dropped
-    ? t(forDictation ? "voice.models.droppedDictation" : "voice.models.droppedCalls", { service: serviceName(id), model: list.picked ?? "" })
+    ? t(forDictation ? "voice.models.droppedDictation" : "voice.models.droppedCalls", { model: list.picked ?? "" })
     : list.trouble && t(forDictation ? "voice.models.unreadDictation" : "voice.models.unreadCalls");
   return (
     <SettingRow title={title} subtitle={warning ? <Warning>{warning}</Warning> : t(words.hint)}>

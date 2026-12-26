@@ -176,17 +176,17 @@ describe("a service's model rows", () => {
     expect(select("voice-model-answering").textContent).toBe("Claude Haiku 5.5");
   });
 
-  it("say that the service dropped the saved model until the person picks again, even the one shown", async () => {
+  it("say that the saved model is no longer offered until the person picks again, even the one shown", async () => {
     home.voice.models = { deepgram: { answering: "gpt-4o-mini", hearing: "nova-1" } };
     await show("deepgram");
-    expect(says(rowOf("voice-model-answering"))).toBe("Deepgram dropped gpt-4o-mini. Calls use the recommended model.");
-    expect(says(rowOf("voice-model-hearing"))).toBe("Deepgram dropped nova-1. Dictation uses the recommended model.");
+    expect(says(rowOf("voice-model-answering"))).toBe("gpt-4o-mini is no longer offered. Calls use the recommended model.");
+    expect(says(rowOf("voice-model-hearing"))).toBe("nova-1 is no longer offered. Dictation uses the recommended model.");
     expect(rowOf("voice-model-answering").querySelector('[role="alert"]')).not.toBeNull();
     expect(select("voice-model-answering").textContent).toBe("Claude Haiku 5.5");
     await choose("voice-model-answering", "Claude Haiku 5.5");
     expect(home.voice.models).toEqual({ deepgram: { hearing: "nova-1" } });
     expect(says(rowOf("voice-model-answering"))).toBe("Answers on the call and hands work to your bot.");
-    expect(says(rowOf("voice-model-hearing"))).toContain("Deepgram dropped nova-1.");
+    expect(says(rowOf("voice-model-hearing"))).toContain("nova-1 is no longer offered.");
   });
 
   it("keep the saved model and offer the recommended one when the list can't be read, and read it again on Try again", async () => {
