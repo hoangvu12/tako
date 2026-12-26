@@ -126,14 +126,14 @@ describe("a call in the browser the person has open", () => {
     expect(answer).toMatchObject({ content: [{ type: "text", text: expect.stringContaining("no picture of the screen is taken now") }] });
   });
 
-  it("stops when the person cancels the debugging in the browser, and is asked again in the next turn", async () => {
+  it("stops when the person cancels the debugging in the browser, and a yes for the chat is asked again in the next turn", async () => {
     let began = () => {};
     const running = new Promise<void>((resolve) => { began = resolve; });
     const { control, told, cancelDebugging } = device((_turn, _tool, _args, stop) => new Promise((_resolve, reject) => {
       stop.addEventListener("abort", () => reject(stop.reason));
       began();
     }));
-    await control.allow("pc", BOT.id, OPEN.chat, "always");
+    await control.allow("pc", BOT.id, OPEN.chat, "chat");
     const call = control.call("pc", OPEN, signal);
     await running;
     cancelDebugging(["letters"]);

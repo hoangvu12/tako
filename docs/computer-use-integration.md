@@ -25,8 +25,8 @@ A server without the app has no screen a bot could use: nobody could see or stop
   answer is kept on the computer it is about (`computer-use.json` in its data folder), and that computer checks it before
   every call, as the bot's own server does.
 - While a bot uses the PC, the app shows a bar with the bot's name on it. Its Stop button and Esc end the running call and
-  everything it started, and release held keys and buttons. A stopped chat gets no further call in that turn and is asked
-  about again in the next.
+  everything it started, and release held keys and buttons. A stopped chat gets no further call in that turn. The next
+  turn asks again after Allow for this chat, and goes on without a question after Always allow.
 - A bot can read Tako's own windows but not press or type in them, or it could answer the questions meant for the person.
   A call that names such a window or an element in it is refused before it runs, and `stop-guard.cs` drops the bot's real
   mouse and keys over them. The person's own input, also through Screens, carries a mark and passes.
