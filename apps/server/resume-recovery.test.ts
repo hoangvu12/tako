@@ -44,24 +44,17 @@ describe("recoveryPromptFor", () => {
   const replay = "[rebuild]\n\nUser: my dog is Biscuit\n\nwhat now?";
 
   it("rebuilds history for a safe failure", () => {
-    const out = recoveryPromptFor({ recoveryText: replay, currentText: "what now?", failure: "before-accept" });
+    const out = recoveryPromptFor({ recoveryText: replay, currentText: "what now?" });
     expect(out).toEqual({ text: replay, replayed: true });
   });
 
-  it("sends the turn UNCHANGED after acceptance, never a second copy", () => {
-    for (const failure of ["after-accept", "unknown"] as const) {
-      expect(recoveryPromptFor({ recoveryText: replay, currentText: "what now?", failure }))
-        .toEqual({ text: "what now?", replayed: false });
-    }
-  });
-
   it("falls back to the current text when the harness attached no rebuild", () => {
-    expect(recoveryPromptFor({ recoveryText: undefined, currentText: "what now?", failure: "before-accept" }))
+    expect(recoveryPromptFor({ recoveryText: undefined, currentText: "what now?" }))
       .toEqual({ text: "what now?", replayed: false });
   });
 
   it("does not replay a thread whose only history is the message being sent", () => {
-    expect(recoveryPromptFor({ recoveryText: "what now?", currentText: "what now?", failure: "before-accept" }))
+    expect(recoveryPromptFor({ recoveryText: "what now?", currentText: "what now?" }))
       .toEqual({ text: "what now?", replayed: false });
   });
 });

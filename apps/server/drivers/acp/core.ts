@@ -1322,7 +1322,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
                 const recovery = recoveryPromptFor({
                   recoveryText: turn.recoveryText,
                   currentText: turn.text,
-                  failure: "before-accept",
                 });
                 promptTurn = { ...turn, text: recovery.text };
                 rebuiltFromReplay = recovery.replayed;
