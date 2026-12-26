@@ -1,7 +1,3 @@
-// Ten months of one invented person's memory, January to November 2026, written in the file formats a workspace
-// already holds (About me with typed and learned lines, profile-learned.json, each bot's MEMORY.md, topic files and
-// archive). The offline suite writes it into a sandbox before the server starts, so a build that migrates old files
-// is tested on them too. Every name, address and number here is made up.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -78,31 +74,6 @@ export const ABOUT_ME = [
   ...learned.filter(([, , fact]) => !replacedInAboutMe.has(fact)).map(([date, bot, fact]) => line(date, bot, fact)),
   "- 2026-08-10 · learned by Scout · Dana's sister is Ana Okafor",
 ].join("\n");
-
-export const LEARNED_JSON = {
-  learned: learned.filter(([, , fact]) => !replacedInAboutMe.has(fact)).map(([date, bot, fact], i) => ({
-    id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
-    text: fact,
-    line: line(date, bot, fact),
-    botId: bot.toLowerCase(),
-    botName: bot,
-    at: Date.parse(`${date}T10:00:00Z`),
-  })),
-  removed: [],
-  forgotten: [],
-};
-
-/** The history consolidation keeps of lines that left About me. */
-export const GENERAL_HISTORY = {
-  entries: learned.filter(([, , fact]) => replacedInAboutMe.has(fact)).map(([date, bot, fact], i) => ({
-    id: `hist-${i + 1}`,
-    line: line(date, bot, fact),
-    fact,
-    reason: "replaced",
-    by: bot,
-    at: Date.parse(`${date}T10:00:00Z`) + 86_400_000 * 30,
-  })),
-};
 
 const memoryHeader = `# Memory
 
@@ -272,10 +243,6 @@ export function writeCorpus(data: string, bots: Record<BotKey, { id: string }>):
   const config = JSON.parse(readFileSync(join(data, "config.json"), "utf8"));
   config.profile = { ...config.profile, name: "Dana", aboutMe: ABOUT_ME };
   writeFileSync(join(data, "config.json"), JSON.stringify(config, null, 2), { mode: 0o600 });
-  const ids = Object.fromEntries((Object.keys(bots) as BotKey[]).map((name) => [name.toLowerCase(), bots[name].id]));
-  const learned = { ...LEARNED_JSON, learned: LEARNED_JSON.learned.map((fact) => ({ ...fact, botId: ids[fact.botId] ?? fact.botId })) };
-  writeFileSync(join(data, "profile-learned.json"), JSON.stringify(learned, null, 2), { mode: 0o600 });
-  writeFileSync(join(data, "general-memory-history.json"), JSON.stringify(GENERAL_HISTORY, null, 2), { mode: 0o600 });
   for (const name of Object.keys(bots) as BotKey[]) {
     for (const [path, text] of Object.entries(FILES[name])) {
       const file = join(data, "workspaces", bots[name].id, path);
