@@ -19,7 +19,7 @@ export function imageDimensions(bytes: Uint8Array): MediaSize | null {
 }
 
 function sized(w: number, h: number): MediaSize | null {
-  return w > 0 && h > 0 && w <= 65_535 * 4 && h <= 65_535 * 4 ? { w, h } : null;
+  return Number.isSafeInteger(w) && Number.isSafeInteger(h) && w > 0 && h > 0 && w <= 65_535 * 4 && h <= 65_535 * 4 ? { w, h } : null;
 }
 
 function webpSize(b: Buffer): MediaSize | null {
@@ -29,7 +29,7 @@ function webpSize(b: Buffer): MediaSize | null {
     const bits = b.readUInt32LE(21);
     return sized(1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff));
   }
-  if (chunk === "VP8 " && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) {
+  if (chunk === "VP8 " && b.length >= 30 && b[23] === 0x9d && b[24] === 0x01 && b[25] === 0x2a) {
     return sized(b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
   }
   return null;
@@ -138,7 +138,8 @@ export function messageImageNames(message: Pick<WireMessage, "text" | "attachmen
   return [...names];
 }
 
-const SCREEN_MEDIA_KEY = "screen";
+/** Key of a screen row's own picture (kind "screen", sent as `png`) in its `media`. */
+export const SCREEN_MEDIA_KEY = "screen";
 
 type Measurable = Pick<WireMessage, "kind" | "text" | "attachments" | "media" | "png">;
 

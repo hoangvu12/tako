@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { listChanged } from "./list-changes.ts";
+import { localDay } from "./local-time.ts";
 import { factIdentity, foldForMatch } from "./memory-entries.ts";
 import { memoryStoreDb } from "./message-db.ts";
 
@@ -41,6 +42,7 @@ export interface Writer {
   name: string;
 }
 
+export const FACT_MAX_CHARS = 1_000;
 export const RECALL_DEFAULT_LIMIT = 20;
 export const RECALL_MAX_LIMIT = 50;
 
@@ -113,6 +115,11 @@ function insertFile(scope: Scope, type: LibraryType, kind: string | null, name: 
 export function libraryGeneration(scope: Scope): "legacy" | "library" {
   const row = db().prepare("SELECT generation FROM library_scopes WHERE scope = ?").get(scope) as { generation: string } | undefined;
   return row?.generation === "library" ? "library" : "legacy";
+}
+
+export function libraryRevision(scope: Scope): number {
+  const row = db().prepare("SELECT revision FROM library_scopes WHERE scope = ?").get(scope) as { revision: number } | undefined;
+  return row?.revision ?? 0;
 }
 
 export function setGeneration(scope: Scope, generation: "legacy" | "library", report: unknown, now = Date.now()): void {
@@ -233,6 +240,30 @@ export function personForgets(scopes: readonly Scope[], id: string): LibraryFact
   return fact;
 }
 
+export function libraryFactRows(ids: readonly string[]): Array<Record<string, unknown>> {
+  if (!ids.length) return [];
+  return db().prepare(`SELECT f.*, l.scope, l.path FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE f.id IN (${ids.map(() => "?").join(", ")})`)
+    .all(...ids) as Array<Record<string, unknown>>;
+}
+
+export function reviseFactText(id: string, text: string): boolean {
+  return inLibraryTransaction(() => {
+    const row = db().prepare("SELECT f.text, f.learned_at, f.writer, f.state, l.id AS file_id, l.scope, l.type, l.kind, l.name, l.norm, l.path FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE f.id = ?")
+      .get(id) as { text: string; learned_at: number; writer: string | null; state: FactState; file_id: string; scope: Scope; type: LibraryType; kind: string | null; name: string | null; norm: string | null; path: string } | undefined;
+    if (!row) return false;
+    const next = text.replace(/\s+/g, " ").trim();
+    db().prepare("UPDATE library_facts SET text = ?, ident = ? WHERE id = ?").run(next, factIdentity(foldForMatch(next)), id);
+    bump(row.scope);
+    if (row.state === "live") {
+      const file: FileRow = { id: row.file_id, scope: row.scope, type: row.type, kind: row.kind, name: row.name, norm: row.norm, path: row.path };
+      const now = Date.now();
+      record(row.scope, "forget", storedFact(file, row.text, row.learned_at, row.writer), now);
+      record(row.scope, "write", storedFact(file, next, row.learned_at, row.writer), now);
+    }
+    return true;
+  });
+}
+
 export function restoreFact(fact: LibraryFact): WriteOutcome {
   return insertFact(fact.scope, {
     type: fact.type, meta: { ...(fact.kind ? { kind: fact.kind } : {}), ...(fact.name ? { name: fact.name } : {}) }, text: fact.text,
@@ -248,6 +279,19 @@ export function deleteScope(scope: Scope): void {
     handle.prepare("DELETE FROM library_files WHERE scope = ?").run(scope);
     handle.prepare("DELETE FROM library_ledger WHERE scope = ?").run(scope);
     handle.prepare("DELETE FROM library_scopes WHERE scope = ?").run(scope);
+  });
+}
+
+export function forgetLibrary(scope: Scope): void {
+  inLibraryTransaction(() => deleteScope(scope));
+}
+
+export function moveLibrary(from: Scope, to: Scope): number {
+  return inLibraryTransaction(() => {
+    const facts = factsIn([from], ["live", "history", "quarantine"]);
+    for (const fact of facts) restoreFact({ ...fact, scope: to });
+    forgetLibrary(from);
+    return facts.length;
   });
 }
 
@@ -317,6 +361,13 @@ export function recentNotesWithin(scope: Scope, budget: number): { facts: Librar
     used += size;
   }
   return { facts, omitted: notes.length - facts.length };
+}
+
+export function renderFile(facts: readonly LibraryFact[]): string {
+  if (!facts.length) return "";
+  const head = facts[0]!;
+  const title = head.name ?? head.path;
+  return `# ${title}\n\n${facts.map((fact) => `- ${localDay(fact.learnedAt)} · ${fact.text}${fact.writerName && head.type === "user_profile" ? ` (by ${fact.writerName})` : ""}`).join("\n")}\n`;
 }
 
 export function keepQuarantined(scopes: readonly Scope[], id: string): LibraryFact | null {

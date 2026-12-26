@@ -125,11 +125,18 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // Names and on/off only. The MCP settings list, which carries commands and
   // addresses, stays closed.
   { method: "GET", path: /^\/api\/bots\/[\w-]+\/mcp-servers$/ },
+  // Team memory edits are content, not execution policy. The section rides as
+  // a query string.
+  { method: "GET", path: /^\/api\/team-memory$/ },
+  { method: "POST", path: /^\/api\/team-memory$/ },
+  { method: "PATCH", path: /^\/api\/team-memory\/[\w-]+$/ },
+  { method: "DELETE", path: /^\/api\/team-memory\/[\w-]+$/ },
   // The harness rejects fields outside identity, soul (byte-capped), avatar,
   // notifications and voice preferences.
   { method: "PATCH", path: /^\/api\/bots\/[\w-]+\/profile$/ },
   // The harness validates the live catalog and refuses changes mid-turn.
   { method: "PATCH", path: /^\/api\/bots\/[\w-]+\/model$/ },
+  { method: "POST", path: /^\/api\/bots\/[\w-]+\/avatar\/generate$/ },
   CLOUD_DESKTOP_JOIN_ROUTE,
 
   CLOUD_DESKTOP_CONTROL_ROUTE,
@@ -172,6 +179,13 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/voice\/services$/ },
   { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/voices$/ },
   { method: "PATCH", path: /^\/api\/voice\/settings$/ },
+
+  // The phone's own apps as bot tools: it registers, long-polls for jobs, leases and answers them.
+  { method: "PUT", path: /^\/api\/phones\/self$/ },
+  { method: "GET", path: /^\/api\/phones\/self$/ },
+  { method: "DELETE", path: /^\/api\/phones\/self$/ },
+  { method: "GET", path: /^\/api\/phones\/self\/jobs$/ },
+  { method: "POST", path: /^\/api\/phones\/self\/jobs\/[\w-]+\/(?:lease|result)$/ },
 
   // The harness records only the owner's activation; a guest's is answered and
   // dropped.

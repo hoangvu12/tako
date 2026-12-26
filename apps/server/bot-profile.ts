@@ -17,6 +17,26 @@ import type { BotRecord } from "./store.ts";
 
 export { fitsOnOneLine } from "../../packages/shared/bot-profile.ts";
 
+export const BOT_PROFILE_PATCH_FIELDS = [
+  "name",
+  "title",
+  "description",
+  "soul",
+  "notifications",
+  "avatarUrl",
+  "avatarCrop",
+  "avatarZoom",
+  "avatarFocusX",
+  "avatarFocusY",
+  "mascotBody",
+  "look",
+  "takoBody",
+  "mascotFaceColor",
+  "voice",
+  "speakReplies",
+  "replyStyle",
+] as const;
+
 export const profilePatchSchema = z.object({
   name: z
     .string({ error: "name must be a string" })
@@ -63,7 +83,28 @@ export const profilePatchSchema = z.object({
 
 export type BotProfilePatchInput = z.input<typeof profilePatchSchema>;
 
-export type BotProfilePatch = Partial<Pick<BotRecord, keyof BotProfilePatchInput>>;
+export type BotProfilePatch = Partial<
+  Pick<
+    BotRecord,
+    | "name"
+    | "title"
+    | "description"
+    | "soul"
+    | "notifications"
+    | "avatarUrl"
+    | "avatarCrop"
+    | "avatarZoom"
+    | "avatarFocusX"
+    | "avatarFocusY"
+    | "mascotBody"
+    | "look"
+    | "takoBody"
+    | "mascotFaceColor"
+    | "voice"
+    | "speakReplies"
+    | "replyStyle"
+  >
+>;
 
 export type BotProfilePatchResult =
   | { ok: true; patch: BotProfilePatch }
@@ -76,18 +117,27 @@ export function parseBotProfilePatch(input: BotProfilePatchInput, strict = false
   if (!parsed.success) {
     const unsupported = parsed.error.issues.find((issue) => issue.code === "unrecognized_keys");
     if (unsupported?.code === "unrecognized_keys") {
-      return { ok: false, error: `unsupported profile field: ${unsupported.keys[0]}` };
+      return { ok: false, error: `unsupported profile field: ${unsupported.keys[0] ?? "unknown"}` };
     }
-    const issue = parsed.error.issues[0]!;
-    const field = String(issue.path[0]);
-    const choices = new Map<string, readonly string[]>([
-      ["avatarCrop", BOT_AVATAR_CROPS], ["mascotBody", BOT_BODY_IDS], ["look", TAKO_LOOK_IDS], ["takoBody", TAKO_BODY_IDS],
-    ]).get(field);
-    if (choices) return { ok: false, error: `${field} must be ${choices.slice(0, -1).join(", ")}, or ${choices.at(-1)}` };
-    if (field === "mascotFaceColor") {
+    const issue = parsed.error.issues[0];
+    if (issue?.path[0] === "avatarCrop") {
+      const options = `${BOT_AVATAR_CROPS.slice(0, -1).join(", ")}, or ${BOT_AVATAR_CROPS.at(-1)}`;
+      return { ok: false, error: `avatarCrop must be ${options}` };
+    }
+    if (issue?.path[0] === "mascotBody") {
+      const options = `${BOT_BODY_IDS.slice(0, -1).join(", ")}, or ${BOT_BODY_IDS.at(-1)}`;
+      return { ok: false, error: `mascotBody must be ${options}` };
+    }
+    if (issue?.path[0] === "look") {
+      return { ok: false, error: `look must be ${TAKO_LOOK_IDS.slice(0, -1).join(", ")}, or ${TAKO_LOOK_IDS.at(-1)}` };
+    }
+    if (issue?.path[0] === "takoBody") {
+      return { ok: false, error: `takoBody must be ${TAKO_BODY_IDS.slice(0, -1).join(", ")}, or ${TAKO_BODY_IDS.at(-1)}` };
+    }
+    if (issue?.path[0] === "mascotFaceColor") {
       return { ok: false, error: "mascotFaceColor must be white, black, or null" };
     }
-    return { ok: false, error: issue.message };
+    return { ok: false, error: issue?.message ?? "invalid profile patch" };
   }
 
   const { avatarUrl, ...fields } = parsed.data;

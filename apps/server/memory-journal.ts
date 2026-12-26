@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 import { markBotWritten } from "./memory-facts.ts";
-import { type MemoryDoc, writeMemoryDoc } from "./memory-store.ts";
+import { type MemoryDoc, hashMemoryText, writeMemoryDoc } from "./memory-store.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { memoryFilesOnDisk, readMemoryText, workspaceDir } from "./workspace.ts";
 
@@ -24,13 +24,20 @@ export interface MemoryJournalEntry {
   via: string;
   threadId?: string;
   kind: MemoryChangeKind;
+  beforeHash: string | null;
+  afterHash: string | null;
+  before: string | null;
+  beforeLength?: number;
   diff: string;
   added: number;
   removed: number;
+  canRevert: boolean;
+  revertUnavailableReason?: string;
 }
 
 export const JOURNAL_DIR = join(DATA_DIR, "memory-journal");
 export const DIFF_CAP = 8_000;
+export const BEFORE_CAP = 512 * 1024;
 export const APPEND_COPY_CAP = 16 * 1024;
 const MAX_JOURNAL_READ_BYTES = 8 * 1024 * 1024;
 const MAX_ROWS = 500;
@@ -199,7 +206,8 @@ export async function adoptMemoryJournal(botId: string, entries: readonly Memory
   await flushMemoryJournal(botId);
   const held = readMemoryJournal(botId, MAX_ROWS);
   const ids = new Set(held.map((entry) => entry.id));
-  const added = entries.filter((entry) => isEntry(entry) && !ids.has(entry.id)).map((entry): MemoryJournalEntry => ({ ...entry, botId }));
+  const added = entries.filter((entry) => isEntry(entry) && !ids.has(entry.id)).map((entry): MemoryJournalEntry => ({ ...entry, botId, before: null, canRevert: false,
+    revertUnavailableReason: "This change was made on another computer, so it cannot be reverted here." }));
   if (!added.length) return 0;
   let kept = "";
   try { kept = readFileSync(journalFile(botId), "utf8"); } catch {}
@@ -283,6 +291,21 @@ export function recordMemoryChange(botId: string, change: MemoryChangeInput): Me
   const kind: MemoryChangeKind = before === null ? "created" : after === null ? "deleted" : "edited";
   const appended = before !== null && before.length > APPEND_COPY_CAP && after !== null && after.startsWith(before);
   const diff = appended ? appendDiff(before, after, change.path) : unifiedDiff(before ?? "", after ?? "", change.path);
+  let keptBefore: string | null = null;
+  let canRevert = true;
+  let revertUnavailableReason: string | undefined;
+  if (!appended && before !== null) {
+    if (Buffer.byteLength(before, "utf8") > BEFORE_CAP) {
+      canRevert = false;
+      revertUnavailableReason = "The earlier version was too large to keep, so this change cannot be reverted.";
+    } else {
+      keptBefore = redactSecretsInText(before);
+      if (keptBefore !== before) {
+        canRevert = false;
+        revertUnavailableReason = "The earlier version contained sensitive text that was hidden, so it cannot be restored exactly.";
+      }
+    }
+  }
   const entry: MemoryJournalEntry = {
     id: randomUUID(),
     at: Date.now(),
@@ -291,11 +314,17 @@ export function recordMemoryChange(botId: string, change: MemoryChangeInput): Me
     actor: change.actor,
     via: change.via,
     kind,
+    beforeHash: before === null ? null : hashMemoryText(before),
+    afterHash: after === null ? null : hashMemoryText(after),
+    before: keptBefore,
     diff: redactSecretsInText(diff.text),
     added: diff.added,
     removed: diff.removed,
+    canRevert,
   };
+  if (appended) entry.beforeLength = before.length;
   if (change.threadId) entry.threadId = change.threadId;
+  if (revertUnavailableReason) entry.revertUnavailableReason = revertUnavailableReason;
   enqueue(botId, entry);
   return entry;
 }
@@ -417,6 +446,12 @@ export function endMemoryTurn(threadId: string): MemoryJournalEntry[] {
     console.error(`memory-journal: could not diff ${botId}:`, error instanceof Error ? error.message : error);
     return [];
   }
+}
+
+export function resetMemoryJournalState(): void {
+  baselines.clear();
+  baselineStats.clear();
+  turnBots.clear();
 }
 
 export function forgetBotMemoryJournal(botId: string): void {
