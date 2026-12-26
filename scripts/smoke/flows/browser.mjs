@@ -30,7 +30,7 @@ export async function launchBrowser({ width, height }) {
   process.once("exit", kill);
   const port = await until(() => /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(output)?.[1], { timeout: 30_000, what: "headless Chrome" });
   const page = await until(async () => (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page"), { what: "a Chrome page" });
-  const cdp = connectCdp(page.webSocketDebuggerUrl);
+  const cdp = connectCdp(page.webSocketDebuggerUrl, "browser devtools");
   await cdp.ready;
   await cdp.send("Page.enable");
   await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { browserBundlePaths, browserBundleSpec, SUPPORTED_BROWSER_TARGETS } from "../apps/server/browser-bundle-release.ts";
+import { resolveAgentBrowserReleaseAsset } from "../apps/server/browser-engine-release.ts";
 import { BROWSER_LICENSE_FILES, browserExtractionCommand, bundleInventory, executableTarget, parsePrepareBrowserArgs, releaseBytes, stageBrowserTarget, targetsForPreparation, verifyAssetBytes, verifyBrowserBundle, verifyBundleInventory } from "./prepare-browser.mjs";
 
 const fixtures = [];
@@ -11,6 +12,14 @@ function fixture() { const root = mkdtempSync(join(tmpdir(), "tako-browser-prepa
 afterEach(() => { vi.unstubAllGlobals(); for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe("pinned desktop browser preparation", () => {
+  it("ships each target with the engine release the server uses", () => {
+    expect(SUPPORTED_BROWSER_TARGETS).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"]);
+    for (const target of SUPPORTED_BROWSER_TARGETS) {
+      const { bytes, sha256, asset } = resolveAgentBrowserReleaseAsset(...target.split("-"));
+      expect(browserBundleSpec(target).engine).toMatchObject({ bytes, sha256, asset });
+    }
+  });
+
   it("chooses host targets and rejects unsupported/cross-directory inputs", () => {
     expect(targetsForPreparation({ platform: "darwin", arch: "arm64" })).toEqual(["darwin-arm64", "darwin-x64"]);
     expect(targetsForPreparation({ platform: "darwin", arch: "arm64", current: true })).toEqual(["darwin-arm64"]);

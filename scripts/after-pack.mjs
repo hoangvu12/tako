@@ -16,7 +16,6 @@ async function requireRealDirectory(directory) {
   if (!details.isDirectory() || details.isSymbolicLink()) {
     throw new Error(`Package resource must be a real directory: ${directory}`);
   }
-  await chmod(directory, 0o755);
 }
 
 async function validateBrowserPart(resources, target, required) {
@@ -40,6 +39,7 @@ async function validateNativeModules(resources, platform, arch, required) {
   if (!present && !required) return;
   if (!arch) throw new Error(`Unsupported native module architecture: ${arch}`);
   await requireRealDirectory(nativeModules);
+  if (platform !== "win32") await chmod(nativeModules, 0o755);
   await verifyNativeModules(nativeModules, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
@@ -71,5 +71,8 @@ export default async function afterPack(context) {
   if (context.electronPlatformName !== "linux") return;
 
   for (const file of LINUX_LEFT_OUT) await rm(path.join(context.appOutDir, file));
-  for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
+  for (const directory of [context.appOutDir, resources]) {
+    await requireRealDirectory(directory);
+    await chmod(directory, 0o755);
+  }
 }

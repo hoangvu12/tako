@@ -117,11 +117,11 @@ const cleanup = () => {
   }
 };
 
-async function servesHealth(server, serverPort) {
+async function servesHealth(server, serverPort, { requestMs } = {}) {
   const deadline = Date.now() + 45_000;
   while (Date.now() < deadline && server.exitCode === null) {
     try {
-      if ((await fetch(`http://127.0.0.1:${serverPort}/api/health`, { signal: AbortSignal.timeout(2_000) })).ok) return true;
+      if ((await fetch(`http://127.0.0.1:${serverPort}/api/health`, { signal: requestMs ? AbortSignal.timeout(requestMs) : undefined })).ok) return true;
     } catch {
     }
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -129,14 +129,10 @@ async function servesHealth(server, serverPort) {
   return false;
 }
 
-async function exitWithin(server, exited, ms) {
+async function exitWithin(exited, ms) {
   let timer;
   const exit = await Promise.race([exited, new Promise((resolve) => { timer = setTimeout(() => resolve({ timeout: true }), ms); })]);
   clearTimeout(timer);
-  if (exit.timeout) {
-    server.kill("SIGKILL");
-    await exited;
-  }
   return exit;
 }
 
@@ -269,7 +265,11 @@ if (listening) {
   // drain, id 3 will be missing.
   mcp.stdin.end(`${JSON.stringify({ jsonrpc: "2.0", id: 3, method: "ping" })}\n`);
   const closed = new Promise((resolve) => mcp.once("close", (code, signal) => resolve({ code, signal })));
-  const exit = await exitWithin(mcp, closed, 10_000);
+  const exit = await exitWithin(closed, 10_000);
+  if (exit.timeout) {
+    mcp.kill("SIGKILL");
+    await closed;
+  }
   try {
     const responses = stdout.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
     mcpReport = { exit, responses, stderr };
@@ -351,7 +351,7 @@ if (listening) {
       entry.stdout.on("data", (chunk) => (entryOutput += chunk));
       entry.stderr.on("data", (chunk) => (entryOutput += chunk));
       const exited = new Promise((resolve) => entry.once("exit", (code, signal) => resolve({ code, signal })));
-      const served = await servesHealth(entry, entryPort);
+      const served = await servesHealth(entry, entryPort, { requestMs: 2_000 });
       // The bootstrap writes the cache about 10 s after the server starts.
       const written = Date.now() + 30_000;
       while (served && round === 0 && Date.now() < written && entry.exitCode === null && cacheEntries().length === 0) {
@@ -359,7 +359,7 @@ if (listening) {
       }
       const cached = cacheEntries();
       entry.kill("SIGTERM");
-      await exitWithin(entry, exited, 20_000);
+      if ((await exitWithin(exited, 20_000)).timeout) entry.kill("SIGKILL");
       desktopEntryReport.starts.push({ served, cached, output: served ? undefined : entryOutput.slice(-2_000) });
     }
   } catch (error) {

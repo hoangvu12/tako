@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { becomesHealthy, buildApp, medianHigh, newDataDir, round, spawnServer, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
+import { answersHealth, becomesHealthy, buildApp, medianHigh, newDataDir, round, spawnServer, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { launchChrome, type Page } from "./testing/bench-desktop-page.ts";
 import { liveEngineEnvironment, livePasses, STREAM_HANDLE } from "./testing/bench-switching-live.ts";
@@ -110,9 +110,8 @@ async function startServer(dataDir: string, port: number, staticDir: string): Pr
   env.TAKO_STATIC_DIR = staticDir;
   if (values.live) Object.assign(env, liveEngineEnvironment(dataDir));
   const child = spawnServer(verificationServerArgs(env), env, join(work, `server-${port}.log`));
-  const stop = () => waitForExit(child, { signal: "SIGTERM" });
-  if (await becomesHealthy(child, `http://127.0.0.1:${port}`, { pollMs: 25 })) return stop;
-  await stop();
+  if (await becomesHealthy(child, answersHealth(`http://127.0.0.1:${port}`), { pollMs: 25 })) return () => waitForExit(child, { signal: "SIGTERM" });
+  child.kill("SIGKILL");
   throw new Error(`fixture server did not become ready; see ${work}`);
 }
 
@@ -122,7 +121,7 @@ async function run() {
     log("building the app");
     await buildApp(join(ROOT, "apps", "web", "vite.config.ts"), dist);
   }
-  const dataDir = newDataDir();
+  const dataDir = newDataDir("/tmp");
   const seedOut = execFileSync(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts", "testing", "bench-switching-seed.ts"), values.messages!], {
     cwd: ROOT, encoding: "utf8", env: { PATH: dirname(process.execPath), HOME: dataDir, TAKO_DATA_DIR: dataDir, TMPDIR: join(dataDir, "tmp") }, maxBuffer: 16 * 1024 * 1024,
   });

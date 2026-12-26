@@ -72,7 +72,7 @@ async function rendererReady() {
   while (!smokeResult && Date.now() < deadline) {
     if (!processRunning(child)) {
       throw new Error(
-        `Electron exited ${child.exitCode ?? child.signalCode} before the packaged renderer was ready.\n${output}`,
+        `Electron exited ${child.exitCode ?? child.signalCode} while waiting for the packaged renderer smoke result.\n${output}`,
       );
     }
     await delay(100);

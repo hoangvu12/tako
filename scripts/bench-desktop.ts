@@ -100,7 +100,9 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
   const started = performance.now();
   const child = spawnServer(args, env, logPath);
   const url = `http://127.0.0.1:${port}`;
-  const ready = await becomesHealthy(child, url, { pollMs: 25 });
+  const takoAnswers = () => fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) })
+    .then(async (response) => response.ok && (await response.json() as { app?: string }).app === "tako").catch(() => false);
+  const ready = await becomesHealthy(child, takoAnswers, { pollMs: 25 });
   const readyMs = performance.now() - started;
   let closed = false;
   const fixture: Fixture = {

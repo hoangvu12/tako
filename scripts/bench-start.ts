@@ -22,7 +22,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { becomesHealthy, buildApp, medianLow, newDataDir, spawnServer, PAST_ONBOARDING_STORAGE, waitIdle, type BotRow } from "./bench-common.ts";
+import { becomesHealthy, buildApp, goesIdle, medianLow, newDataDir, spawnServer, PAST_ONBOARDING_STORAGE, type BotRow } from "./bench-common.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { installedChrome } from "./testing/control-tako-ui.ts";
 import { launchChrome, type Chrome, type Page } from "./testing/bench-desktop-page.ts";
@@ -62,7 +62,7 @@ async function distFor(flag: string | undefined, config: string, name: string) {
   }
   const out = join(work, name);
   log(`building ${name}`);
-  await buildApp(join(ROOT, config), out);
+  await buildApp(join(ROOT, config), out, { logLevel: "error" });
   return out;
 }
 
@@ -83,7 +83,7 @@ function request(method: string, url: string, body?: unknown): Promise<{ status:
 }
 
 async function startFixture(staticDir: string): Promise<Fixture> {
-  const dataDir = newDataDir();
+  const dataDir = newDataDir(tmpdir());
   const port = await freePortBlock([0, 1]);
   const env = verificationServerEnvironment({}, dataDir, port);
   env.TAKO_STATIC_DIR = staticDir;
@@ -93,7 +93,8 @@ async function startFixture(staticDir: string): Promise<Fixture> {
   const url = `http://127.0.0.1:${port}`;
   const stop = async () => { await waitForExit(child, { signal: "SIGTERM" }); await removeTempDir(dataDir); };
   cleanups.push(stop);
-  if (!await becomesHealthy(child, url, { pollMs: 50 })) throw new Error(`the fixture server never answered /api/health; see ${logPath}`);
+  const answers = () => request("GET", `${url}/api/health`).then((res) => res.status === 200, () => false);
+  if (!await becomesHealthy(child, answers, { pollMs: 50 })) throw new Error(child.exitCode === null ? "the fixture server never answered /api/health" : `the fixture server exited; see ${logPath}`);
   const api = async (method: string, path: string, body?: unknown) => {
     const res = await request(method, `${url}${path}`, body);
     if (res.status >= 400) throw new Error(`${method} ${path}: ${res.status} ${res.text.slice(0, 200)}`);
@@ -116,7 +117,7 @@ async function seed(fixture: Fixture): Promise<Seeded> {
   const target = fleet[0]!;
   for (let turn = 0; turn < 6; turn += 1) {
     await fixture.api("POST", `/api/bots/${target.id}/messages`, { text: `start bench ${turn}`, threadId: target.threadId });
-    await waitIdle(() => fixture.bots(false), target.id);
+    if (!await goesIdle(() => fixture.bots(false), target.id)) throw new Error("the fixture's fake engine never went idle");
   }
   // a turn's tool and status rows fold into one row in the chat, so the row to wait for is the reply right after the last send
   const bot = (await fixture.bots()).find((candidate) => candidate.id === target.id)!;

@@ -25,8 +25,8 @@ export async function buildApp(configFile: string, outDir: string, extra: Inline
   }, extra));
 }
 
-export function newDataDir(): string {
-  const dir = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "tako-bench-"));
+export function newDataDir(parent = process.platform === "win32" ? tmpdir() : "/tmp"): string {
+  const dir = mkdtempSync(join(parent, "tako-bench-"));
   fillDataDir(dir, join(ROOT, "apps", "server", "testing", "fake-claude-cli.ts"));
   return dir;
 }
@@ -47,19 +47,22 @@ export function spawnServer(args: string[], env: NodeJS.ProcessEnv, logPath: str
   return child;
 }
 
-export async function becomesHealthy(child: ChildProcess, url: string, { pollMs, requestMs = 1_000, timeoutMs = 60_000 }: { pollMs: number; requestMs?: number; timeoutMs?: number }): Promise<boolean> {
+export const answersHealth = (url: string, requestMs = 1_000) => () =>
+  fetch(`${url}/api/health`, { signal: AbortSignal.timeout(requestMs) }).then((response) => response.ok, () => false);
+
+export async function becomesHealthy(child: ChildProcess, healthy: () => Promise<boolean>, { pollMs, timeoutMs = 60_000 }: { pollMs: number; timeoutMs?: number }): Promise<boolean> {
   for (const deadline = Date.now() + timeoutMs; Date.now() < deadline && child.exitCode === null; await sleep(pollMs)) {
-    if (await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(requestMs) }).then((response) => response.ok, () => false)) return true;
+    if (await healthy()) return true;
   }
   return false;
 }
 
 export interface BotRow { id: string; threadId: string; busy?: boolean; working?: boolean; status?: string }
-export async function waitIdle(bots: () => Promise<BotRow[]>, botId: string, pollMs = 50) {
-  for (let tries = 0; tries < 400; tries += 1) {
+export async function goesIdle(bots: () => Promise<BotRow[]>, botId: string, { pollMs = 50, reads = 400 } = {}): Promise<boolean> {
+  for (let tries = 0; tries < reads; tries += 1) {
     const bot = (await bots()).find((candidate) => candidate.id === botId);
-    if (bot && !bot.busy && !bot.working && bot.status !== "working") return;
+    if (bot && !bot.busy && !bot.working && bot.status !== "working") return true;
     await sleep(pollMs);
   }
-  throw new Error(`bot ${botId} never went idle`);
+  return false;
 }

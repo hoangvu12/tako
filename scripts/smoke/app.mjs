@@ -44,7 +44,7 @@ export async function until(check, { timeout = 30_000, every = 300, what = "cond
   throw new Error(`timed out waiting for ${what}${last instanceof Error ? ` (${last.message})` : ""}`);
 }
 
-export function connectCdp(url) {
+export function connectCdp(url, name = "devtools") {
   const socket = new WebSocket(url);
   let next = 0;
   const waiting = new Map();
@@ -54,7 +54,7 @@ export function connectCdp(url) {
     if (message.id) { waiting.get(message.id)?.(message); waiting.delete(message.id); }
     else for (const listen of listeners) listen(message);
   };
-  const ready = new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error("devtools socket failed")); });
+  const ready = new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error(`${name} socket failed`)); });
   const send = (method, params = {}) => new Promise((done, fail) => {
     const id = ++next;
     const timer = setTimeout(() => { waiting.delete(id); fail(new Error(`${method} timed out`)); }, 60_000);

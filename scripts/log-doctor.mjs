@@ -187,7 +187,9 @@ async function main() {
   if (args.help) { console.log(HELP); return; }
   const since = parseWhen(args.since);
   const dirs = args.dirs.length ? args.dirs : defaultLogDirs();
-  const lines = await readLocal(dirs, since);
+  let lines = [], read;
+  try { lines = await readLocal(dirs, since); read = `${lines.length} lines`; }
+  catch (error) { read = `could not be read (${String(error?.message ?? error).split("\n")[0].slice(0, 120)})`; }
   const stateFile = args.state ?? DEFAULT_STATE();
   const previous = readSeen(stateFile);
   const grep = args.grep ? new RegExp(args.grep, "i") : null;
@@ -195,7 +197,7 @@ async function main() {
   if (args.save) writeSeen(stateFile, groups, previous);
   groups = groups.filter((entry) => (args.all || entry.level !== "info") && entry.count >= args.min && (!grep || grep.test(entry.signature) || entry.samples.some((one) => grep.test(one))));
   if (args.json) { console.log(JSON.stringify(groups.slice(0, args.top), null, 2)); return; }
-  console.log(`log doctor, since ${new Date(since).toISOString()}: this computer: ${lines.length} lines`);
+  console.log(`log doctor, since ${new Date(since).toISOString()}: this computer: ${read}`);
   console.log(previous ? `new since the last run (${new Date(previous.lastRun).toISOString()}) are marked NEW` : "first run: nothing to compare with yet");
   console.log(`${groups.length} signatures${groups.length > args.top ? `, the top ${args.top}` : ""}:\n`);
   console.log(formatTable(groups.slice(0, args.top), { samples: args.samples }));
