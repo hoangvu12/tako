@@ -81,7 +81,8 @@ request, then read the Memory panel.
 pnpm exec vp test run apps/server/past-chats.e2e.test.ts apps/server/past-chats.test.ts
 ```
 
-`apps/server/past-chats.e2e.test.ts` (fake Claude playing each tool call) proves:
+`apps/server/past-chats.e2e.test.ts` (fake Claude playing each tool call; set
+`TAKO_PAST_CHATS_TRANSCRIPTS` to a folder for each step's tool results) proves:
 
 - `/new` writes nothing of the chat it left to memory.
 - The new chat's prompt carries the `session_search` guidance.

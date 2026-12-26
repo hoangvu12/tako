@@ -75,7 +75,8 @@ override the display, language and zone.
 
 `tako browser status`, the server's startup log and the
 `browserEngine.chrome` field of its configuration status name the choice, for
-example `Google Chrome 155 (installed)`.
+example `Google Chrome 155 (installed)`. **Rollback:** start the server with
+`TAKO_BROWSER_LEGACY_SHELL=1` to run exactly the previous engine.
 
 `node --experimental-strip-types scripts/verify-browser-identity.ts --public`
 checks what sites see, in a throwaway home: the identity on a loopback probe

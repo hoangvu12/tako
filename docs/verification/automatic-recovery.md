@@ -53,8 +53,8 @@ recovers through fake Codex with one user message and unchanged bot defaults
 and permissions. Driver checks refuse recovery after activity or failed cleanup.
 A coordinated specialist
 recovers through the real agents proxy and returns one result and one final
-Chief reply. Each fixture prints its
-retained server log path, then removes its own
+Chief reply. Each fixture prints a
+retained `.log.automatic-recovery.json` evidence path, then removes its own
 temporary data and processes. No live app, provider account or user data is
 used. Driver tests also cover failed cleanup and pre-prompt file/tool activity.
 

@@ -1,12 +1,14 @@
 // Claude Code runs this with the hook's JSON on stdin and waits for it, so it ALWAYS exits 0, stops within
-// 4000 ms (below Claude Code's own hook timeout) and forwards only to the loopback harness.
+// TAKO_HOOK_TIMEOUT_MS (default 4000, below Claude Code's own hook timeout) and forwards only to the loopback harness.
 // The token is read from TAKO_HOOK_TOKEN_FILE at run time: it rotates per turn while the CLI lives on.
 // stdout is the hook channel: never console.log anything else here.
 import { readFileSync } from "node:fs";
 
 import { PLAIN_PLACEHOLDER_REFUSAL, plainPlaceholder } from "../placeholder-guard.ts";
 
-const budgetMs = 4_000;
+const CONTEXT_EVENTS = new Set(["SessionStart", "UserPromptSubmit"]);
+const requestedBudget = Number(process.env.TAKO_HOOK_TIMEOUT_MS);
+const budgetMs = Number.isFinite(requestedBudget) && requestedBudget > 0 ? Math.min(requestedBudget, 4_000) : 4_000;
 const MAX_INPUT_BYTES = 1024 * 1024;
 const url = process.env.TAKO_HOOK_URL ?? "";
 const tokenFile = process.env.TAKO_HOOK_TOKEN_FILE ?? "";
@@ -70,11 +72,11 @@ async function main(): Promise<void> {
     if (!response.ok) return done();
     const body = (await response.json().catch(() => null)) as { hookSpecificOutput?: unknown; context?: unknown; continue?: unknown } | null;
     if (body?.continue === false) return done(JSON.stringify({ continue: false }));
-    if (body?.hookSpecificOutput && typeof body.hookSpecificOutput === "object") {
+    if (body && typeof body === "object" && body.hookSpecificOutput && typeof body.hookSpecificOutput === "object") {
       return done(JSON.stringify({ hookSpecificOutput: body.hookSpecificOutput }));
     }
     // Claude Code reads plain-text stdout as model context only on SessionStart and UserPromptSubmit.
-    if (typeof body?.context === "string" && body.context && event === "SessionStart") {
+    if (body && typeof body === "object" && typeof body.context === "string" && body.context && CONTEXT_EVENTS.has(event)) {
       return done(body.context);
     }
     return done();

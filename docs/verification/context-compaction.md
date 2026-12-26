@@ -140,7 +140,8 @@ with `control-tako edit` and reads the prompt the engine received: no such line
 while the setting is off, both lines in order once it is on (the command, and
 the file read), and the plain message for every turn that resumes its session.
 It then switches the bot to the fixture's Codex and reads what that engine was
-sent: the lines for each of Claude's turns.
+sent: the lines for each of Claude's turns. Its evidence is
+`<server-log>.replay-tools.json`.
 
 A line shows the tool, what it acted on and `ok`, `failed` or `no result
 recorded`. What it acted on is the command beside the chip in the chat, or, for

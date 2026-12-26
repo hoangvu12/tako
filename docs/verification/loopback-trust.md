@@ -35,8 +35,9 @@ description is in [self-hosting](../self-hosting.md#loopback-trust-owner-or-serv
   records `actor` (session id and device label).
 - **Decision log retention.** Rows go to `<data>/decisions/YYYY-MM.ndjson`. A
   month file is deleted once all of it is older than the window (180 days by
-  default; `decisions.retentionDays` or `TAKO_DECISION_RETENTION_DAYS`).
-  `GET /api/decisions?limit=` is unchanged.
+  default; `decisions.retentionDays` or `TAKO_DECISION_RETENTION_DAYS`). An
+  older server's `decisions.ndjson` and `.1` are still read and age out by
+  their last write. `GET /api/decisions?limit=` is unchanged.
 
 ## Driving it
 
