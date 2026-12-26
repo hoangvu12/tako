@@ -93,7 +93,7 @@ const INPUT: Readonly<Record<string, Input | ((world: World) => Input | Promise<
   "backup.make": ({ bot, thread }) => ({ botId: bot, threadId: thread }),
   "section.delete": { section: "Desk" }, "section.rename": { section: "Desk", name: "Front desk" }, "section.set-members": { section: "Desk" },
   "custom-domain.set": { domain: "https://tako.example.com" },
-  "events.set-instant": { on: false },
+  "events.set-instant": { on: false }, "check-in.set": { enabled: false },
   "computer-host.remove": { computerId: DEVICE },
   "config.set-browser-engine": { browserEngine: { idleTimeoutMinutes: 30 } },
   "config.set-browser-profiles": { browserProfiles: [], expectedBrowserProfiles: [] },

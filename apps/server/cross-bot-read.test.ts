@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { CROSS_READ_REFUSALS, crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts";
 
-const own: CrossReadTurn = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, ownScheduledRun: false };
+const own: CrossReadTurn = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, ownScheduledRun: false, checkIn: false };
 const scheduled: Partial<CrossReadTurn> = { routineRun: true, personStarted: false, ownScheduledRun: true };
 const ask = (over: Partial<Parameters<typeof crossReadRefusal>[0]> = {}, turn: Partial<CrossReadTurn> = {}) =>
   crossReadRefusal({ enabled: true, self: false, ...over, turn: { ...own, ...turn } });
@@ -25,6 +25,11 @@ describe("crossReadRefusal", () => {
   it("lets a scheduled run of the person's own routine read, and only with the switch on", () => {
     expect(ask({}, scheduled)).toBeNull();
     expect(ask({ enabled: false }, scheduled)).toBe(CROSS_READ_REFUSALS.off);
+  });
+
+  it("lets a look of the check-in read, and only with the switch on", () => {
+    expect(ask({}, { personStarted: false, checkIn: true })).toBeNull();
+    expect(ask({ enabled: false }, { personStarted: false, checkIn: true })).toBe(CROSS_READ_REFUSALS.off);
   });
 
   it("still refuses a scheduled run that an outside event or another bot is behind", () => {

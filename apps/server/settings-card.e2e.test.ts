@@ -268,6 +268,19 @@ it("asks before instant events opens a public address, and passes on why it coul
   expect(await api("GET", "/api/instant-events")).toMatchObject({ on: false, address: null });
 }, 60_000);
 
+it("asks before it switches the check-in on, and Undo switches it off again", async () => {
+  const switching = act({ action: "check-in.set", input: { enabled: true, looksPerDay: 1 } });
+  const card = await asked();
+  expect(rowsOf(card)).toEqual([["check-in.enabled", false, true], ["check-in.looksPerDay", 3, 1]]);
+  expect(card.subtitle).toContain("Three times a day → Once a day");
+  expect(await api("GET", "/api/check-in")).toMatchObject({ status: { enabled: false } });
+  await answer(card, "allow");
+  await switching;
+  expect(await api("GET", "/api/check-in")).toMatchObject({ status: { enabled: true, looksPerDay: 1 } });
+  await undo(card);
+  expect(await api("GET", "/api/check-in")).toMatchObject({ status: { enabled: false, looksPerDay: 3 } });
+}, 60_000);
+
 it("asks before it replaces the main bot, and Undo goes back to the automatic one", async () => {
   const replacing = act({ action: "main-bot.set", input: { botId: bot.id } });
   const card = await asked();
