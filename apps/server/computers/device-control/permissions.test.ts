@@ -28,12 +28,12 @@ describe("what the person decided about bots on this device", () => {
     expect(computerPermissions(dataDir).bots()).toEqual([{ botId: "ada", may: "always" }]);
   });
 
-  it.each(["chat", "always"] as const)("ends with Stop for that turn and is asked again from the next one, after %s", (answer) => {
+  it.each([["chat", "ask"], ["always", null]] as const)("ends with Stop for that turn, and after %s the next one gets %s", (answer, next) => {
     computerPermissions(dataDir).allow("ada", "letters", answer);
     computerPermissions(dataDir).stop({ bot: "ada", chat: "letters", turn: "turn-1" }, "used");
     expect(refusal("letters", "turn-1")).toEqual({ stopped: "used" });
-    expect(refusal("letters", "turn-2")).toBe("ask");
-    expect(refusal("invoices")).toBe(answer === "always" ? null : "ask");
+    expect(refusal("letters", "turn-2")).toBe(next);
+    expect(refusal("invoices")).toBe(next);
     computerPermissions(dataDir).allow("ada", "letters", "chat");
     expect(refusal("letters", "turn-2")).toBeNull();
   });
