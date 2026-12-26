@@ -184,12 +184,14 @@ describe("Pi MCP tool names and output bounds", () => {
     expect(names.at(-1)).toMatch(/_12$/);
   });
 
-  it("truncates by lines and UTF-8 bytes", () => {
+  it("truncates by lines and UTF-8 bytes without splitting a code point", () => {
     const manyLines = Array.from({ length: 2_100 }, (_, index) => `line ${index}`).join("\n");
     expect(truncateToolText(manyLines)).toContain("2000-line limit");
 
     const manyAccents = "á".repeat(30_000);
-    expect(truncateToolText(manyAccents)).toContain("50KB limit");
+    const truncated = truncateToolText(manyAccents);
+    expect(truncated).toContain("50KB limit");
+    expect(truncated).not.toContain("\uFFFD");
   });
 });
 

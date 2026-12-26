@@ -10,7 +10,7 @@ import type { ProviderInstance, RuntimeEvent } from "../contracts.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { overflowsInput } from "../context-overflow.ts";
-import { encodeInjectId } from "./local-inject.ts";
+import { encodeInjectId, localHost } from "./local-inject.ts";
 import { flushNativeLog } from "./native.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 import {
@@ -29,6 +29,22 @@ const dumpRows = <Row>(dump: string): Row[] =>
   readFileSync(dump, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Row);
 
 describe("piCatalogFromFrame", () => {
+it("keys models by provider, so duplicates stay apart, and takes the given default", () => {
+    const frame = { type: "response", command: "get_available_models", success: true,
+      data: { models: [{ provider: "zai", id: "glm-5.3", name: "GLM-5.3" }, { provider: "nous", id: "glm-5.3", name: "GLM-5.3" }] } };
+    expect(piCatalogFromFrame(frame, "")).toEqual({ default: "zai/glm-5.3", options: [
+      { id: "zai/glm-5.3", label: "GLM-5.3", custom: true, provider: "zai" },
+      { id: "nous/glm-5.3", label: "GLM-5.3", custom: true, provider: "nous" },
+    ] });
+    expect(piCatalogFromFrame(frame, "nous/glm-5.3")?.default).toBe("nous/glm-5.3");
+  });
+
+  it("reads nothing from a failed probe or another frame, and an empty list as no models", () => {
+    expect(piCatalogFromFrame({ type: "extension_ui_request", method: "setStatus" }, "")).toBeNull();
+    expect(piCatalogFromFrame({ type: "response", command: "get_available_models", success: false }, "")).toBeNull();
+    expect(piCatalogFromFrame({ type: "response", command: "get_available_models", success: true, data: { models: [] } }, "")).toEqual({ default: "", options: [] });
+  });
+
   it("marks the models that take system messages after the conversation started", () => {
     const row = (id: string, compat?: object) => ({ provider: "standin", id, ...(compat ? { compat } : {}) });
     const catalog = piCatalogFromFrame({ type: "response", command: "get_available_models", success: true,
@@ -1158,6 +1174,20 @@ describe("ensurePiInjectModel", () => {
     expect(written.providers.omlx.apiKey).toBe("omlx");
     expect(written.providers.omlx.models.map((m) => m.id)).toEqual(["keep-me", "MiniMax-M3-4bit"]);
     expect(written.providers.omlx.models[0]).toMatchObject({ id: "keep-me", contextWindow: 8192 });
+  });
+
+  it("writes Unsloth's studio token, not the placeholder", () => {
+    const home = mkdtempSync(join(tmpdir(), "tako-pi-unsloth-"));
+    const split = ensurePiInjectModel("unsloth::Qwen3.8-27B", {
+      HOME: home,
+      UNSLOTH_STUDIO_AUTH_TOKEN: "unsloth-secret",
+    });
+    expect(split).toEqual({ provider: "unsloth", modelId: "Qwen3.8-27B" });
+    const written = JSON.parse(readFileSync(join(home, ".pi", "agent", "models.json"), "utf8")) as {
+      providers: { unsloth: { apiKey: string; baseUrl: string } };
+    };
+    expect(written.providers.unsloth.apiKey).toBe("unsloth-secret");
+    expect(written.providers.unsloth.baseUrl).toBe(localHost("unsloth")!.baseUrl);
   });
 
   it("leaves official slugs and the models.json file untouched", () => {

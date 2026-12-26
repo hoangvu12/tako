@@ -325,6 +325,9 @@ describe("Muse Code's process", () => {
           const resume = calls.find((call) => call.method === "session/resume");
           expect(Object.keys(resume.params.config.mcpServers)).toEqual(["sentry_tako2"]);
         }
+        expect(readFileSync(settings, "utf8")).toBe(contents);
+        if (projectContents) expect(readFileSync(projectConfig, "utf8")).toBe(projectContents);
+        if (retainedContents) expect(readFileSync(join(retained, ".mcp.json"), "utf8")).toBe(retainedContents);
       } finally {
         await instance.dispose();
       }
@@ -332,7 +335,10 @@ describe("Muse Code's process", () => {
 
     it.each([
       { name: "a session read error", reply: { error: { code: -32603, message: "fixture read failed", data: { kind: "internalError" } } }, hint: "could not read" },
+      { name: "an unsupported metadata method", reply: { error: { code: -32601, message: "method not found", data: { kind: "methodNotFound" } } }, hint: "could not read" },
+      { name: "invalid session read parameters", reply: { error: { code: -32602, message: "invalid sessionId", data: { kind: "invalidParams" } } }, hint: "could not read" },
       { name: "a missing workspace", reply: { result: { session: {} } }, hint: "saved session workspace" },
+      { name: "a null workspace", reply: { result: { session: { workspaceRoot: null } } }, hint: "saved session workspace" },
       { name: "a relative workspace", reply: { result: { session: { workspaceRoot: "relative" } } }, hint: "saved session workspace" },
       { name: "an unavailable workspace", reply: undefined, hint: "saved session workspace" },
     ])("fails before mounting on $name", async ({ reply, hint }) => {

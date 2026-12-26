@@ -2912,6 +2912,19 @@ describe("ACP turns (fake CLI)", () => {
       expect(new Set(calls.map((c) => c.pid)).size).toBe(2);
     });
 
+    it("an interrupt that the agent honors keeps the process pooled", async () => {
+      countFile = join(scratch, "launches");
+      process.env.FAKE_ACP_LAUNCH_COUNT_FILE = countFile;
+      await create(GrokAgentDriver, "hang");
+      await instance.adapter.sendTurn({ threadId: "t-pool-interrupt", text: "go" });
+      await recorder.until((e) => e.type === "session.started");
+      await instance.adapter.interruptTurn("t-pool-interrupt");
+      const done = await recorder.until((e) => e.type === "turn.completed");
+      expect(done).toMatchObject({ stopReason: "cancelled" });
+      // hang never resolves prompts, so the pooled process shows in the launch count, not another prompt.
+      expect(launches()).toBe(1);
+    });
+
     it("stopAll closes the pooled process; the next turn resumes", async () => {
       countFile = join(scratch, "launches");
       rpcFile = join(scratch, "rpc.json");

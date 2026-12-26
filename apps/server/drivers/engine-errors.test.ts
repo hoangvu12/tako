@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { claudeLimitFacts } from "./claude-limits.ts";
+import { codexLimitResetsAt } from "./codex-errors.ts";
 import { failedReplyReason } from "../failed-reply-reason.ts";
 import { engineFailureKind, engineFailureMessage, errorReplyFailure, httpStatusOf, limitResetFromWords, plainFailureMessage, stopCause } from "./engine-errors.ts";
 import { providerReason } from "../../../packages/shared/provider-reason.ts";
@@ -284,6 +286,13 @@ describe("stopCause", () => {
     expect(stopCause("refusal", "Gemini")).toMatch(/^Gemini refused to go on with this request \(stop reason: refusal\)\./);
     expect(stopCause("max_tokens", "OpenCode")).toMatch(/^OpenCode's reply reached its maximum length/);
     expect(stopCause("refusal", "  ")).toMatch(/^The AI refused\b/);
+    for (const provider of ["Gemini", "Qwen", "OpenCode", "Cursor", "Grok", "DeepSeek", "Cline"]) {
+      for (const token of ["refusal", "max_tokens", "max_turn_requests"]) {
+        const cause = stopCause(token, provider)!;
+        expect(classifyError({ text: cause })).toEqual({ transient: false, reason: "unknown" });
+        expect(engineFailureKind(cause)).toBeNull();
+      }
+    }
   });
 });
 
@@ -316,5 +325,11 @@ describe("limitResetFromWords", () => {
     expect(limitResetFromWords("Usage limit reached.", NOW)).toBeUndefined();
     expect(limitResetFromWords(`retry-after: ${new Date(NOW - 3_600_000).toUTCString()}`, NOW)).toBeUndefined();
     expect(limitResetFromWords("Retry-After: 0", NOW)).toBeUndefined();
+  });
+
+  it("agrees with the engines' own readers: Claude's rate-limit event and Codex's words", () => {
+    expect(claudeLimitFacts({ window: "five_hour", resetsAt: (NOW + 3_600_000) / 1000 })).toEqual({ limit: "engine", limitResetsAt: NOW + 3_600_000 });
+    expect(codexLimitResetsAt("You've hit your usage limit. Try again at 3:40 PM.", NOW)).toBe(new Date(2026, 10, 17, 15, 40).getTime());
+    expect(limitResetFromWords("You've hit your usage limit. Try again at 3:40 PM.", NOW)).toBe(new Date(2026, 10, 17, 15, 40).getTime());
   });
 });

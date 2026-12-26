@@ -115,6 +115,13 @@ describe("picking the session model before the setter runs", () => {
     pickSessionModel(support, { configId: "model", session, requested: { threadId: "t", text: "hi", model }, turn: { threadId: "t", text: "hi", model },
       variant: undefined, reportedModel: model, catalog, launchedThisTurn: true });
 
+  it("maps the driver's saved pick onto the live catalog before the stale and fallback checks", () => {
+    const normalizeSessionSelection = vi.fn((turn, offered: readonly string[]) => offered.includes("two") ? { ...turn, model: "two", variant: "max" } : turn);
+    const picked = pick({ displayName: "Agent", normalizeSessionSelection, fallbackModel: () => "one" }, "two-max");
+    expect(normalizeSessionSelection).toHaveBeenCalledWith(expect.objectContaining({ model: "two-max" }), ["one", "two"]);
+    expect(picked).toMatchObject({ turn: { model: "two", variant: "max" }, variant: "max", reportedModel: "two-max", staleProcess: false, notice: null });
+  });
+
   it("falls back to the driver's pick with one notice per session for a model the session no longer offers", () => {
     const session = { sessionConfigResult: modern("one") };
     const support = { displayName: "Agent", fallbackModel: () => "one" };

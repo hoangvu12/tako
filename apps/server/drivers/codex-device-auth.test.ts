@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { deviceSignInPrompt } from "../../../packages/shared/device-sign-in.ts";
 import { failureReason } from "../../../packages/shared/usage-signals.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { CodexDeviceAuthController } from "./codex-device-auth.ts";
@@ -62,6 +63,18 @@ if (args.join(' ') === 'login status') {
   }
 } else process.exit(4);
 `;
+
+describe("Codex device prompt", () => {
+  it("shows only the official device page with a complete code", () => {
+    const page = "https://auth.openai.com/codex/device";
+    expect(deviceSignInPrompt("codex", `  ${page}\n  0CSG-0IXIM\n`)).toEqual({ authorizationUrl: page, userCode: "0CSG-0IXIM" });
+    expect(deviceSignInPrompt("codex", `${page}\n0CSG-0IXI`)).toBeNull();
+    for (const url of ["http://auth.openai.com/codex/device", `${page}?token=secret`, `${page}#token`, "https://user@auth.openai.com/codex/device"]) {
+      expect(deviceSignInPrompt("codex", `${url}\nABCD-EFGHI\n`)).toBeNull();
+    }
+    expect(deviceSignInPrompt("codex", `${page}\nsecret-token-value\n`)).toBeNull();
+  });
+});
 
 describe("Codex server-owned device authentication", () => {
   let home: string;

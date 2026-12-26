@@ -566,6 +566,11 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     expect(signedOut).not.toHaveProperty("account");
   });
 
+  it.each(["api-key", "none", "unsupported", "error"])("omits ChatGPT identity when Codex account/read reports %s", async (mode) => {
+    await create({ environment: { HOME: scratch, CODEX_HOME: join(scratch, ".codex"), FAKE_CODEX_ACCOUNT_MODE: mode } });
+    expect(await instance.snapshot()).not.toHaveProperty("account");
+  });
+
   it("runs a guest's turn with no environment and the shell off, proven before the turn starts", async () => {
     await create();
     expect(instance.adapter.capabilities.guestTurns).toBe("confined");
@@ -600,6 +605,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
   });
 
   it("runs the handshake and normalizes a full turn", async () => {
+    for (const name of ["BOX_TOKEN", "TAKO_CLOUD_READY_TOKEN", "TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"]) vi.stubEnv(name, "should-not-leak");
     await create();
     const dump = join(scratch, "dump.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
@@ -658,6 +664,8 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await expect.poll(() => processIsAlive(seen.pid), { timeout: 5_000 }).toBe(false);
     expect(seen.env.OPENAI_API_KEY).toBeUndefined();
     expect(seen.env.TAKO_TTS_KEY).toBeUndefined();
+    expect(seen.env.BOX_TOKEN).toBeUndefined();
+    for (const name of ["TAKO_CLOUD_READY_TOKEN", "TAKO_LICENSE_KEY", "TAKO_INSTALLATION_CREDENTIAL"]) expect(seen.env[name]).toBeUndefined();
     const methods = seen.calls.map((c: { method: string }) => c.method);
     expect(methods).toEqual(["initialize", "initialized", "config/read", "thread/start", "turn/start"]);
     const turnStart = seen.calls.at(-1);
@@ -2786,6 +2794,24 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     await recorder.until((e) => e.type === "turn.completed");
     expect(JSON.parse(readFileSync(dump, "utf8")).decision).toEqual({
       answers: { "q-ship": { answers: ["Yes"] }, "q-review": { answers: [pasted] } },
+    });
+  });
+
+  it("answers only the question ids a partial block reply covers", async () => {
+    await create({ mode: "multi-question" });
+    const dump = join(scratch, "question-partial.json");
+    vi.stubEnv("FAKE_CODEX_DUMP", dump);
+
+    await instance.adapter.sendTurn({ threadId: "t-question-partial", text: "ask me twice" });
+    const opened = await recorder.until((e) => e.type === "request.opened");
+
+    await instance.adapter.respondToRequest("t-question-partial", opened.requestId!, {
+      behavior: "answer",
+      message: "The user answered your questions.\n\nQ: Ship today?\nA: Yes",
+    });
+    await recorder.until((e) => e.type === "turn.completed");
+    expect(JSON.parse(readFileSync(dump, "utf8")).decision).toEqual({
+      answers: { "q-ship": { answers: ["Yes"] } },
     });
   });
 
