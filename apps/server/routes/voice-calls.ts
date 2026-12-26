@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { z } from "zod";
 
-import type { CallTurn } from "../../../packages/shared/voice-call.ts";
+import type { CallStartRefusal, CallTurn } from "../../../packages/shared/voice-call.ts";
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS, type KeyVerdict, type Voice, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings } from "../../../packages/shared/voice-services.ts";
 import type { CardSealer } from "../card-seal.ts";
@@ -85,7 +85,11 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
         return json(res, "next" in started ? 200 : 201, started);
       } catch (error) {
         if (error instanceof CallBusyError) return json(res, 409, { error: error.message, trouble: "busy", activeCall: error.call });
-        if (error instanceof CallTroubleError) return json(res, error.trouble === "nothing-set-up" ? 409 : 502, { error: error.message, trouble: error.trouble, ...(error.service ? { service: error.service } : {}) });
+        if (error instanceof CallTroubleError) {
+          const { message, trouble, service, language } = error;
+          const refusal: CallStartRefusal = { error: message, trouble, ...(service ? { service } : {}), ...(language ? { language } : {}) };
+          return json(res, trouble === "nothing-set-up" ? 409 : 502, refusal);
+        }
         if (error instanceof CallSignedOutError) return json(res, 401, { error: error.message });
         throw error;
       }

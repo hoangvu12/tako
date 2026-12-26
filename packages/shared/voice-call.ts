@@ -1,4 +1,5 @@
 import type { LiveCallState } from "./live-call-wire.ts";
+import type { VoiceServiceId } from "./voice-services.ts";
 
 /** Why a call cannot start or go on, as a person can act on it. */
 export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy";
@@ -29,6 +30,15 @@ export type CallStart =
   | { call: LiveCallState; sound: CallSound }
   /** "offer": ask again with the page's connection offer. "turns": the voice on the home computer holds this one, which needs no call here. */
   | { next: "offer" | "turns" };
+
+/** The same route's answer when the call could not start. */
+export interface CallStartRefusal {
+  error: string;
+  trouble: CallTrouble;
+  service?: VoiceServiceId;
+  /** The chosen language, when it is the reason: the service, or the agent picked for it, holds no call in it. Say so instead of `trouble`'s own text; trying again does not help. */
+  language?: string;
+}
 
 /** One thing said on a finished call. Kept on the home computer only and never shown to the bot. */
 export interface CallTurn {
