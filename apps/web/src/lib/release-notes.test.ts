@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { crossesMilestone, groupChanges, notesForUpdate, resetLaunchesForTests, updatedFrom, updatedThisLaunch, updateTold, updateToTell } from "./release-notes";
+import { notesForUpdate, updatedFrom } from "./release-notes";
 import { parseChangelog } from "../../../../packages/shared/release-notes";
 
 function memory(): Storage {
@@ -83,7 +83,8 @@ describe("the update a surface still owes its notes for", () => {
     expect(updateToTell("desktop", "0.2.43", "0.2.39", store)).toEqual({ from: "0.2.35", to: "0.2.43" });
   });
 
-  it("is owed on a jump that crosses a multiple, and from the version the last notes left off", () => {
+  it("is owed on a jump that crosses a multiple, and from the version the last notes left off", async () => {
+    const { updateToTell } = await import("./release-notes");
     const store = memory();
     expect(updateToTell("desktop", "0.2.37", "0.2.33", store)).toEqual({ from: "0.2.33", to: "0.2.37" });
   });

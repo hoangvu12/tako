@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 const live = vi.hoisted(() => ({ value: { ended: false, status: null } as Record<string, unknown> }));
 vi.mock("@/state/turn-status", () => ({ useTurnLive: () => live.value }));
 
-import { SIDEBAR_WORD_MAX, SidebarWorkingStep, SidebarWorkingWord, sidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
+import { SIDEBAR_WORD_MAX, SidebarWorkingStep, sidebarWorkingWord, useWorkingLabel } from "./SidebarWorkingStep";
 import { WORD_POOLS, funWords, poolWords, type PoolName } from "@/lib/friendly-activity";
 
 const bot = { threadId: "trip", tasks: [{ threadId: "trip", title: "Trip", createdAt: 1, busy: true }] };

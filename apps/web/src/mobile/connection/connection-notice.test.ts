@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import { connectionNotice, RECONNECTING_AFTER_MS, STUCK_AFTER_MS, WAKE_SLOW_AFTER_MS, type NoticeInput } from "./connection-notice";
+import { connectionNotice, RECONNECTING_AFTER_MS, STUCK_AFTER_MS, type NoticeInput } from "./connection-notice";
 
-const base: NoticeInput = { hydrated: true, connected: false, offline: false, waking: false, resuming: false, downSince: 0, wakingSince: null, now: 0 };
+const base: NoticeInput = { hydrated: true, connected: false, offline: false, resuming: false, downSince: 0, now: 0 };
 
 describe("what the phone says about its live connection", () => {
   it("says nothing before the chats load, while connected, or in the quiet moment after a resume", () => {

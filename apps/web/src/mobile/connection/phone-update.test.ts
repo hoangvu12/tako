@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { MIN_MOBILE_APP_LEVEL, MOBILE_APP_LEVEL, phoneTooOld } from "../../../../../packages/shared/server-api";
-import { storeUrl } from "./phone-update";
 
 describe("phone and server versions", () => {
   it("this build is never too old for this build's own server", () => {

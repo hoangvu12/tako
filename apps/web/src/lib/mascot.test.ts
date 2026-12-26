@@ -41,10 +41,21 @@ describe("stateForBot", () => {
   });
 });
 
+describe("the tako colours", () => {
+  it("are offered after the first ten, each in its own paint and under its own name", () => {
+    expect(PICKER_COLORS.slice(10)).toEqual(["plum", "lavender", "indigo", "lime", "grey"]);
+    expect(PICKER_COLORS).toHaveLength(15);
+    expect([MASCOT_INK.plum, MASCOT_INK.lavender, MASCOT_INK.indigo, MASCOT_INK.lime, MASCOT_INK.grey]).toEqual(["#604878", "#9078c0", "#4744e2", "#7ac70f", "#786c90"]);
+    expect(t(TAKO_COLOR_LABEL.grey)).toBe("Tako grey");
+    expect(t(TAKO_COLOR_LABEL.plum)).toBe("Plum");
+  });
+});
+
 describe("silver", () => {
   it("is a colour every picker offers, drawn at #a3aab3 and named Silver", () => {
     expect(TAKO_COLOR_NAMES).toContain("silver");
     expect(TAKO_COLORS.silver).toBe("#a3aab3");
+    expect(TAKO_COLORS).toEqual(MASCOT_INK);
     expect(t(TAKO_COLOR_LABEL.silver)).toBe("Silver");
   });
 });

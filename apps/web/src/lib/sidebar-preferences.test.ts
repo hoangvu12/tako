@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   PINNED_CIRCLE_ORDER_KEY,
   SIDEBAR_COLLAPSED_SECTIONS_KEY,
-  SIDEBAR_DENSITY_KEY,
   SIDEBAR_WIDTH_KEY,
   SIDEBAR_SECTION_ORDER_KEY,
   SIMPLE_SIDEBAR_WIDTH_KEY,
@@ -15,7 +14,6 @@ import {
   loadUniversalPins,
   loadCollapsedSections,
   loadSectionOrder,
-  loadSidebarDensity,
   loadSidebarWidth,
   parsePinnedCircles,
   parseUniversalPins,
@@ -23,7 +21,6 @@ import {
   saveCollapsedSections,
   setPinnedCircleOrder,
   saveSectionOrder,
-  saveSidebarDensity,
   saveSidebarWidth,
   toggleCollapsedSection,
   usePinnedCircleOrder,

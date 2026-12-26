@@ -121,6 +121,7 @@ describe("the phone keyboard", () => {
     expect(document.activeElement).toBe(field());
     expect(hideKeyboard).not.toHaveBeenCalled();
 
+    // a gesture that claimed touchmove (such as swipe-to-reply) also keeps the keyboard open
     touch(bubble, "touchstart", 300, 100);
     const claimed = new Event("touchmove", { bubbles: true, cancelable: true }) as Event & { touches: Array<{ clientX: number; clientY: number }> };
     Object.defineProperty(claimed, "touches", { value: [{ clientX: 112, clientY: 300 }] });
@@ -162,7 +163,6 @@ describe("riding the keyboard with the native composer", () => {
   });
 });
 
-describe("a field in a dialog on the page", () => {
 describe("a keyboard the native side lifts the page for", () => {
   it("never scrolls the transcript or moves its layout for a full lift, up or down", () => {
     flushSync(() => root.render(createElement(Shell, { platform: platform(true) })));
@@ -226,6 +226,7 @@ describe("the first keyboard after an install", () => {
   });
 });
 
+describe("a field in a dialog on the page", () => {
   const dialogField = (id: string) => {
     const input = document.createElement("input");
     input.id = id;
@@ -316,5 +317,25 @@ describe("the Android keyboard", () => {
     keyboard!({ height: 0, phase: "did" });
     expect(shell.style.getPropertyValue("--m-kb")).toBe("0px");
     expect(shell.dataset.keyboard).toBeUndefined();
+  });
+});
+
+describe("leaving a chat", () => {
+  it("puts away the keyboard of the native composer and of a field on the page", () => {
+    const blur = vi.fn();
+    const p = { ...platform(true), glass: { blur } } as unknown as MobilePlatform;
+    flushSync(() => root.render(createElement(Shell, { platform: p })));
+    const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
+    shell.dataset.glassFocused = "";
+    dismissKeyboard(p, shell);
+    expect(blur).toHaveBeenCalledTimes(1);
+    expect(hideKeyboard).not.toHaveBeenCalled();
+    delete shell.dataset.glassFocused;
+    field().focus();
+    dismissKeyboard(p, shell);
+    expect(document.activeElement).not.toBe(field());
+    expect(hideKeyboard).toHaveBeenCalledTimes(1);
+    dismissKeyboard(p, shell);
+    expect(hideKeyboard).toHaveBeenCalledTimes(1);
   });
 });

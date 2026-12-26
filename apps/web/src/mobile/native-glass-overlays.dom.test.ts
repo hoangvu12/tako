@@ -3,12 +3,8 @@ import { act, createElement, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { Toast } from "@/components/ui/Toast";
-import type { PhoneBridge } from "@/lib/phone-bridge";
-import { ConnectionPill } from "./connection/ConnectionProblem";
 import type { GlassBridge, GlassEvent } from "./native-glass";
 import { PlatformContext, webPlatform, type MobilePlatform } from "./platform";
-import { ImageViewer } from "./viewers/ImageViewer";
-import { ViewerNote } from "./viewers/ViewerNote";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

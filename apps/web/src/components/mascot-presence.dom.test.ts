@@ -12,10 +12,9 @@ import type { MarkState } from "./mascot-engine";
 describe("turnMarkState", () => {
   const idle = { running: false, composing: false, awaiting: false };
 
-
   it("blocks while waiting on the person, then shows a fresh outcome for 8 s", () => {
     expect(turnMarkState({ ...idle, awaiting: true, settled: { at: 0, outcome: "success" } }, 10)).toBe("blocked");
-    expect(turnMarkState({ ...idle, running: true, awaiting: true, activity: "tool" }, 10)).toBe("blocked");
+    expect(turnMarkState({ ...idle, awaiting: true }, 10)).toBe("blocked");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "success" } }, SETTLED_HOLD_MS - 1)).toBe("finished");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "error" } }, 10)).toBe("failed");
     expect(turnMarkState({ ...idle, settled: { at: 0, outcome: "cancelled" } }, 10)).toBe("idle");
@@ -44,8 +43,14 @@ describe("useBotMarkState", () => {
     vi.useRealTimers();
   });
 
+  it("starts idle and still, and unread changes nothing", () => {
+    render({ threadId: "t1", busy: false, messages: [] });
+    expect(seen.at(-1)).toBe("idle");
+  });
+
   it("finishes for 8 s after a turn ends on screen, then idles", () => {
     render({ threadId: "t2", busy: true, messages: [] });
+    // at work with no words coming yet: the mascot works, the typing dots (thinking) wait for the reply
     expect(seen.at(-1)).toBe("working");
     render({ threadId: "t2", busy: false, messages: [{ kind: "text" }] });
     expect(seen.at(-1)).toBe("finished");

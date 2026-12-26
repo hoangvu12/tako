@@ -100,6 +100,15 @@ describe("opening a page", () => {
 });
 
 describe("leaving a page", () => {
+  it("puts the keyboard away as a back tap starts, before the page slides", async () => {
+    render(true);
+    await act(async () => {});
+    expect(log).toEqual(["slide 0"]);
+    log = [];
+    render(false);
+    expect(log).toEqual(["leave", `slide ${innerWidth}`]);
+  });
+
   it("puts the keyboard away as a finger takes the page back, before it follows the finger", async () => {
     render(true);
     await act(async () => {});
@@ -212,22 +221,31 @@ describe("going back", () => {
   });
 
   it("marks the leaving page immediately on pop and clears it if reopened mid-pop", async () => {
+    const states: boolean[] = [];
+    function Probe() {
+      const leaving = useNavLeaving();
+      states.push(leaving);
+      return createElement("div", { id: "probe", "data-state": leaving ? "leaving" : "shown" });
+    }
     const renderProbe = (open: boolean) => act(() => root.render(createElement(PlatformContext.Provider, { value: gesturePlatform }, createElement(NavStack, {
       base: createElement("p", null, "home"),
-      page: open ? createElement("p", null, "chat") : null,
+      page: open ? createElement(Probe) : null,
       pageKey: open ? "chat" : null,
       onBack: () => {},
     }))));
     renderProbe(true);
     await act(async () => {});
     land();
+    expect(states.at(-1)).toBe(false);
     expect(host.querySelector(".mobile-page")?.hasAttribute("data-leaving")).toBe(false);
 
     frames = [];
     renderProbe(false);
+    expect(states.at(-1)).toBe(true);
     expect(host.querySelector(".mobile-page")?.hasAttribute("data-leaving")).toBe(true);
 
     renderProbe(true);
+    expect(states.at(-1)).toBe(false);
     expect(host.querySelector(".mobile-page")?.hasAttribute("data-leaving")).toBe(false);
     nextFrame();
     land();
@@ -251,6 +269,7 @@ describe("going back", () => {
     render(false);
     expect(list().style.isolation).toBe("");
     await act(async () => render(true));
+    await act(async () => { await new Promise((done) => setTimeout(done, 400)); });
     expect(list().style.isolation).toBe("isolate");
   });
 });

@@ -6,7 +6,6 @@ import { composeMessage, fileAttachment } from "./composer-attachments";
 import { WIDGET_SAMPLES } from "../../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetToText } from "../../../../packages/shared/widget";
 import {
-  copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
   transcriptFilename,

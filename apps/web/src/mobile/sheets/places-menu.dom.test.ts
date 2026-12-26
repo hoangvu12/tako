@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { MobileConnectionRecord } from "../../../../../packages/shared/mobile-link";
-import { installSystemDialogs, type SystemDialogs } from "@/lib/system-dialog";
+import { installSystemDialogs } from "@/lib/system-dialog";
 import { installSystemMenu } from "@/lib/system-menu";
 import { PlatformContext, webPlatform, type MobilePlatform } from "../platform";
 
@@ -82,11 +82,15 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  installSystemMenu(null);
+  installSystemDialogs(null);
   fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
 });
 
 afterEach(() => {
   fetchSpy.mockRestore();
+  installSystemMenu(null);
+  installSystemDialogs(null);
   act(() => root.unmount());
   host.remove();
 });
@@ -176,6 +180,6 @@ describe("Settings Computers row 3-dots menu", () => {
     expect(input.value).toBe("");
     expect(save.disabled).toBe(true);
   });
+
+
 });
-
-

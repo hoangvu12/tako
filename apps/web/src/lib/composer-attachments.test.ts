@@ -402,11 +402,11 @@ describe("attachmentBasename", () => {
 
 describe("isImageFile", () => {
   it("accepts the served image mimes and rejects others", () => {
-    expect(isImageFile({ type: "image/png", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/jpeg", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/webp", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/svg+xml", size: 10 })).toBe(false);
-    expect(isImageFile({ type: "text/plain", size: 10 })).toBe(false);
+    expect(isImageFile({ type: "image/png" })).toBe(true);
+    expect(isImageFile({ type: "image/jpeg" })).toBe(true);
+    expect(isImageFile({ type: "image/webp" })).toBe(true);
+    expect(isImageFile({ type: "image/svg+xml" })).toBe(false);
+    expect(isImageFile({ type: "text/plain" })).toBe(false);
   });
 });
 
@@ -755,6 +755,7 @@ describe("private image intake", () => {
 });
 
 describe("composerShouldRefocus", () => {
+  // No DOM here: plain objects stand in for the few Element members the rule reads.
   type Fake = { name: string; parent?: Fake; closest: (sel: string) => Fake | null; contains: (el: unknown) => boolean };
   const node = (name: string, parent?: Fake): Fake => {
     const self: Fake = {

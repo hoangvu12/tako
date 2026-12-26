@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { t } from "@/lib/i18n";
 import { cornerRadii, createNativeHold, type MenuBridge, type NativeMenuArm, type NativeMenuContent, type NativeMenuEvent } from "./native-menu";
-import { heldBubble, nativeMessageMenu } from "./MessageHold";
+import { heldBubble } from "./MessageHold";
 
 function fakeBridge() {
   let listener: ((event: NativeMenuEvent) => void) | null = null;

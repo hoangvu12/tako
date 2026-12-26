@@ -32,18 +32,20 @@ const type = (field: HTMLInputElement, text: string) => flushSync(() => {
 });
 
 describe("a department's name field in its heading", () => {
-  it("takes focus with the name selected, in place of the name, its menu and its drag", () => {
-    const { field } = mount();
-    expect(document.activeElement).toBe(field);
-    expect([field.selectionStart, field.selectionEnd]).toEqual([0, "New department".length]);
-    expect(field.getAttribute("aria-label")).toBe("New department name");
-    expect(field.maxLength).toBe(60);
-    expect(container.querySelector("[aria-expanded]")).toBeNull();
-    expect(container.querySelector("[draggable]")).toBeNull();
-  });
+  for (const line of [true, false]) {
+    it(`takes focus with the name selected, in place of the name, its menu and its drag (${line ? "Simple" : "Advanced"})`, () => {
+      const { field } = mount(line);
+      expect(document.activeElement).toBe(field);
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, "New department".length]);
+      expect(field.getAttribute("aria-label")).toBe("New department name");
+      expect(field.maxLength).toBe(60);
+      expect(container.querySelector("[aria-expanded]")).toBeNull();
+      expect(container.querySelector("[draggable]")).toBeNull();
+    });
+  }
 
   it("keeps what was typed on Enter, once, even when focus leaves after", () => {
-    const { naming, field } = mount();
+    const { naming, field } = mount(true);
     type(field, "Clients");
     key(field, "Enter");
     flushSync(() => field.blur());
@@ -52,13 +54,13 @@ describe("a department's name field in its heading", () => {
   });
 
   it("keeps it when focus leaves, and Escape cancels without keeping it", () => {
-    const left = mount();
+    const left = mount(true);
     type(left.field, "Home");
     flushSync(() => left.field.blur());
     expect(left.naming.onCommit.mock.calls).toEqual([["Home"]]);
     flushSync(() => root.unmount());
     root = createRoot(container);
-    const escaped = mount();
+    const escaped = mount(true);
     key(escaped.field, "Escape");
     flushSync(() => escaped.field.blur());
     expect(escaped.naming.onCancel).toHaveBeenCalledOnce();
@@ -70,7 +72,7 @@ describe("a department's name field in its heading", () => {
     expect(container.querySelector("[data-section-drop]")?.className).toContain("bg-ink/[0.06]");
     flushSync(() => root.unmount());
     root = createRoot(container);
-    mount({ naming: undefined, dropInto: false });
+    mount(false, { naming: undefined, dropInto: false });
     expect(container.querySelector("[data-section-drop]")).toBeNull();
   });
 });

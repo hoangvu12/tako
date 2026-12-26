@@ -1,10 +1,8 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { setLocale, t } from "@/lib/i18n";
 import type { VoiceDevice } from "@/lib/voice-input/engines";
 import type { InstanceInfo } from "@/state/store";
-import { cleanupConnections, engineNote, engineOptions, micStateFrom, VoiceKeyField } from "./VoiceInputSettings";
+import { cleanupConnections, engineNote, engineOptions, micStateFrom } from "./VoiceInputSettings";
 
 const mac: VoiceDevice = { kind: "desktop", os: "mac", system: "apple-speech", providers: true };
 const remoteMac: VoiceDevice = { ...mac, providers: false };
@@ -23,6 +21,7 @@ describe("Settings > Voice", () => {
     expect(phone[0]!.label).toBe(t("settings.voice.builtIn.iphone"));
     expect(phone.map((option) => option.value)).not.toContain("whisper-cpp");
     expect(engineOptions(browser, "system")).toEqual([{ value: "system", label: t("settings.voice.builtIn.browser") }]);
+    // a service picked elsewhere stays visible as the choice, with the note saying it is not used here
     expect(engineOptions(iphone, "whisper-cpp").map((option) => option.value)).toContain("whisper-cpp");
   });
 

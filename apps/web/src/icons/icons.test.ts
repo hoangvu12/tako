@@ -36,6 +36,18 @@ function importedNames(): string[] {
 describe("icon set", () => {
   const exported = glyphs as unknown as Record<string, glyphs.GlyphIcon>;
 
+  it("has a drawing for every icon the app imports", () => {
+    const names = importedNames();
+    expect(names.length).toBeGreaterThan(150);
+    for (const name of names) {
+      const Glyph = exported[name];
+      expect(Glyph, name).toBeTypeOf("function");
+      const html = renderToStaticMarkup(createElement(Glyph!, { size: 16 }));
+      expect(html, name).toMatch(/^<svg [^>]*viewBox="[^"]+"/);
+      expect(drawn(html), `${name} draws nothing`).toBe(true);
+    }
+  });
+
   it("draws every named and widget icon, outline and filled", () => {
     for (const [name, Glyph] of [...Object.entries(ICONS), ...Object.entries(WIDGET_ICONS)]) {
       for (const fill of [undefined, "currentColor"]) {

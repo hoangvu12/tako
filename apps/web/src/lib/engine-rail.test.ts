@@ -36,7 +36,6 @@ describe("configuredModelInstances", () => {
     const unavailable = instance({ instanceId: "unavailable", snapshot: { state: "unavailable", authenticated: true } });
     const unavailableLocal = instance({ instanceId: "unavailable-local", access: "custom", snapshot: { state: "unavailable" } });
     const empty = instance({ instanceId: "empty", models: { default: cloud.id, options: [] } });
-    const readyLocal = instance({ instanceId: "ready-local", access: "custom" });
     const emptyLocal = instance({ instanceId: "empty-local", access: "custom", models: { default: local.id, options: [] } });
 
     expect(configuredModelInstances([unavailable, empty, ready, unavailableLocal, emptyLocal])).toEqual([ready]);
@@ -47,6 +46,13 @@ describe("configuredModelInstances", () => {
     const blocked = instance({ instanceId: "dagon", access: "api", models: { default: "", options: [] }, modelsProblem: "region" });
     const off = instance({ instanceId: "off", access: "api", snapshot: { state: "unavailable" }, models: { default: "", options: [] }, modelsProblem: "auth" });
     expect(configuredModelInstances([blocked, off])).toEqual([blocked]);
+  });
+
+  it.each([true, false, undefined])("keeps cloud and custom models when authentication is %s", (authenticated) => {
+    const explicitSubscription = instance({ snapshot: { state: "available", authenticated } });
+    const legacy = instance({ instanceId: "legacy", access: undefined, snapshot: { state: "available", authenticated } });
+
+    expect(configuredModelInstances([explicitSubscription, legacy])).toEqual([explicitSubscription, legacy]);
   });
 
   it("keeps a signed-out engine with its whole catalog so the picker can show its sign-in card", () => {
@@ -60,6 +66,12 @@ describe("configuredModelInstances", () => {
     expect(configured.map((engine) => engine.models.options)).toEqual([[cloud], [cloud, local], [cloud, local]]);
   });
 
+  it.each([true, false, undefined])("keeps custom engines when authentication is %s", (authenticated) => {
+    const custom = instance({ access: "custom", snapshot: { state: "available", authenticated } });
+
+    expect(configuredModelInstances([custom])).toEqual([custom]);
+  });
+
   it("always keeps the engine the bot runs on, even when its CLI is missing or it lists nothing", () => {
     const missing = instance({ instanceId: "missing", snapshot: { state: "unavailable", reason: "`codex` CLI not found" } });
     const empty = instance({ instanceId: "empty", access: "custom", snapshot: { state: "unavailable" }, models: { default: local.id, options: [] } });
@@ -68,6 +80,23 @@ describe("configuredModelInstances", () => {
     expect(configuredModelInstances([missing, ready, empty], "missing")).toEqual([missing, ready]);
     expect(configuredModelInstances([missing, ready, empty], "empty")).toEqual([ready, empty]);
     expect(configuredModelInstances([missing, ready, empty], "")).toEqual([ready]);
+  });
+
+  it("judges each Claude account on its own and preserves account order", () => {
+    const claude = (id: string, snapshot: InstanceInfo["snapshot"]) => instance({
+      instanceId: id,
+      driverKind: "claudeAgent",
+      displayName: id,
+      snapshot,
+      models: { default: cloud.id, options: [cloud] },
+    });
+    const personal = claude("Personal", { state: "available", authenticated: false });
+    const work = claude("Work", { state: "available", authenticated: true });
+    const missing = claude("Missing", { state: "unavailable", reason: "`claude` CLI not found" });
+    const other = claude("Other", { state: "available", authenticated: true });
+
+    expect(configuredModelInstances([personal, work, missing, other])).toEqual([personal, work, other]);
+    expect(configuredModelInstances([personal, work, missing, other], "Missing")).toEqual([personal, work, missing, other]);
   });
 
   it("returns the catalog's own entries and leaves them intact so saved models keep their labels", () => {
