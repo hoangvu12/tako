@@ -1,7 +1,7 @@
 import type { WebSocket } from "ws";
 
 import { GEMINI_LANGUAGES } from "../languages.ts";
-import { answer, ON_IT, serveCalls, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, ON_IT, serveCalls, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const MODEL = "models/gemini-live-1";
 
@@ -10,8 +10,8 @@ export class GeminiStandInCall extends StandInCall {
   setup: Message | null = null;
   private readonly ws: WebSocket;
 
-  constructor(ws: WebSocket) {
-    super(wireOf(ws));
+  constructor(ws: WebSocket, script: readonly ScriptedTurn[]) {
+    super(wireOf(ws), script);
     this.ws = ws;
   }
 
@@ -86,11 +86,11 @@ export class GeminiStandInCall extends StandInCall {
   }
 }
 
-export const startGeminiStandIn = (): Promise<StandIn<GeminiStandInCall>> => serveCalls({
+export const startGeminiStandIn = (script: readonly ScriptedTurn[] = []): Promise<StandIn<GeminiStandInCall>> => serveCalls({
   keyIn: (request, url) => url.searchParams.get("key") ?? (request.headers["x-goog-api-key"] as string | undefined),
   http: (_request, response, url) => answer(response, url.pathname === `/v1beta/${MODEL}` ? 200 : 404),
   opens: (url) => url.pathname === "/live",
   refuseAfterOpening: (ws, status) => status === 401 ? ws.close(1008, "API key not valid. Please pass a valid API key.") : ws.close(1011, "You exceeded your current quota."),
-  call: (ws) => new GeminiStandInCall(ws),
+  call: (ws) => new GeminiStandInCall(ws, script),
   env: ({ http, ws }) => ({ TAKO_GEMINI_LIVE_URL: `${ws}/live`, TAKO_GEMINI_API: `${http}/v1beta` }),
 });

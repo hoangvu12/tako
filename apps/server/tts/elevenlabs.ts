@@ -10,6 +10,7 @@ export interface Voice {
   id: string;
   label: string;
   description?: string;
+  sampleUrl?: string;
   publicOwnerId?: string;
 }
 
@@ -75,6 +76,7 @@ async function accountVoices(key: string, api: string): Promise<Voice[]> {
       id: String(v.voice_id ?? ""),
       label: String(v.name ?? "Voice"),
       description: [v.labels?.accent, v.labels?.description].filter(Boolean).join(" · ") || undefined,
+      ...(v.preview_url ? { sampleUrl: v.preview_url } : {}),
     }))
     .filter((v: Voice) => v.id);
 }

@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 
-import { answer, bodyOf, SOUND_SENT_BEFORE_CUT, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bodyOf, SOUND_SENT_BEFORE_CUT, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 export interface StandInAccount {
   agents: Map<string, Message>;
   tools: Map<string, Message>;
+  agentsAvailable: boolean;
+  credits: { character_count: number; character_limit: number } | "key-may-not-read-them";
 }
 
 /** Speaks the messages of ElevenLabs' agent socket (https://elevenlabs.io/docs/eleven-agents/api-reference, read 2026-12-25). */
@@ -17,8 +19,8 @@ export class ElevenLabsStandInCall extends StandInCall {
   private events = 0;
   private spoken = "";
 
-  constructor(ws: WebSocket, agentId: string, agent: Message) {
-    super(wireOf(ws));
+  constructor(ws: WebSocket, agentId: string, agent: Message, script: readonly ScriptedTurn[]) {
+    super(wireOf(ws), script);
     this.ws = ws;
     this.agentId = agentId;
     this.agent = agent;
@@ -92,14 +94,18 @@ export class ElevenLabsStandInCall extends StandInCall {
       agent_output_audio_format: this.agent.conversation_config?.tts?.agent_output_audio_format ?? "pcm_16000",
       user_input_audio_format: this.agent.conversation_config?.asr?.user_input_audio_format ?? "pcm_16000",
     } });
+    if (MODELS_REFUSED.test(wants.tts?.model_id)) return this.ws.close(1008, "Invalid message received");
     this.tell({ type: "ping", ping_event: { event_id: ++this.events, ping_ms: 40 } });
   }
 }
 
+/** ElevenLabs closes a call that asks for one of these in its opening, although its published schema lists them (seen 2026-12-26). */
+const MODELS_REFUSED = /^eleven_(flash|turbo|multilingual)_/;
+const NOT_AVAILABLE = "The AI agent you are trying to reach is not available.";
 const QUOTA_SPENT = "This request exceeds your quota limit.";
 
-export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandInCall> & { account: StandInAccount }> {
-  const account: StandInAccount = { agents: new Map(), tools: new Map() };
+export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = []): Promise<StandIn<ElevenLabsStandInCall> & { account: StandInAccount }> {
+  const account: StandInAccount = { agents: new Map(), tools: new Map(), agentsAvailable: true, credits: { character_count: 1_200, character_limit: 64_469 } };
   const signed = new Map<string, { agentId: string; key: string }>();
   let origin = "";
   const signedIn = (url: URL) => signed.get(url.searchParams.get("token") ?? "");
@@ -111,7 +117,8 @@ export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandI
     },
     http: async (request, response, url) => {
       const [, kind, id] = /^\/v1\/convai\/(agents|tools|conversation)(?:\/([\w-]+))?$/.exec(url.pathname) ?? [];
-      if (url.pathname === "/v1/voices") return answer(response, 200, { voices: [{ voice_id: "rachel", name: "Rachel", description: "Calm" }, { voice_id: "adam", name: "Adam" }] });
+      if (url.pathname === "/v1/voices") return answer(response, 200, { voices: [{ voice_id: "rachel", name: "Rachel", description: "Calm", preview_url: "https://storage.googleapis.com/eleven-public-prod/rachel.mp3" }, { voice_id: "adam", name: "Adam", preview_url: null }] });
+      if (url.pathname === "/v1/user/subscription") return account.credits === "key-may-not-read-them" ? answer(response, 401, { detail: { status: "missing_permissions" } }) : answer(response, 200, { tier: "starter", status: "active", ...account.credits });
       if (kind === "conversation" && id === "get-signed-url") {
         const agentId = url.searchParams.get("agent_id") ?? "";
         if (!account.agents.has(agentId)) return answer(response, 404, { detail: { status: "agent_not_found" } });
@@ -143,8 +150,9 @@ export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandI
     opens: (url) => url.pathname === "/convai",
     refuseAfterOpening: (ws) => ws.close(1002, QUOTA_SPENT),
     call: (ws, url) => {
-      const { agentId } = signedIn(url)!;
-      return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!);
+      const { agentId } = signedIn(url)!, { agentsAvailable, credits } = account;
+      if (!agentsAvailable || (credits !== "key-may-not-read-them" && credits.character_count >= credits.character_limit)) ws.close(3000, NOT_AVAILABLE);
+      return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!, script);
     },
     env: ({ http, ws }) => {
       origin = ws;

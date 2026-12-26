@@ -11,7 +11,7 @@ export const END_CALL = {
   parameters: { type: "object", properties: {} },
 } as const;
 
-export const HOW_TO_DELEGATE = "To delegate, call the function delegate. To hang up when the user asks for it, call the function end_call.";
+export const HOW_TO_DELEGATE = "To delegate, call the function delegate before you say that you are on it: only the call starts the work. To hang up when the user asks for it, call the function end_call.";
 export const RECEIPT = "You are on it now. Tell the user so in a few words and go on with the conversation. The result is not known yet.";
 export const ENDING = "The call ends now.";
 
