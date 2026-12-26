@@ -1,7 +1,7 @@
 import type { Source } from "../../../packages/shared/cards/card.ts";
 import { withoutUndefined } from "../../../packages/shared/cards/read.ts";
 import { MAX_X_PHOTOS, type XLinkBox, type XPerson, type XPhoto, type XPost, type XProfile, type XQuotedPost, type XVerified } from "../../../packages/shared/cards/x.ts";
-import { at, firstText, isRow, postRow, toPost, type XPostRef } from "../x-research.ts";
+import { at, firstCount, firstText, isRow, postRow, toPost, type XPostRef } from "../x-research.ts";
 import { toProfile } from "./graphql.ts";
 import { htmlText } from "./http.ts";
 import { OEMBED_URL, readEmbed } from "./oembed.ts";
@@ -172,14 +172,102 @@ const postFromOembed: PostReader = async ({ id, handle }, get) => {
   });
 };
 
-const POST_READERS = [postFromTimeline, postFromEmbedService, postFromPage, postFromOembed];
+/** api.fxtwitter.com is FxEmbed's public mirror of X, run by volunteers: {user} for an account, {tweet} for a post,
+ * times in seconds, and on its bad days a 404 "User not found" for an account that exists, or a 5xx (seen December 2026). */
+export const MIRROR_URL = "https://api.fxtwitter.com";
+const MIRROR_PAGE = "https://fxtwitter.com";
+const VIEWS_WITHIN_MS = 2_500;
+const A_CARD_MAY_TAKE_MS = 8_000;
+
+const onMirror = (path: string, readAt: number): Source => ({ name: "FxTwitter", url: `${MIRROR_PAGE}/${path}`, readAt });
+
+function mirrorVerifiedOf(user: Row): XVerified | undefined {
+  const type = firstText(at(user, "verification", "type"))?.toLowerCase();
+  if (type === "government") return "government";
+  if (type === "organization" || type === "business") return "business";
+  return at(user, "verification", "verified") === true ? "blue" : undefined;
+}
+
+function mirrorPersonOf(user: unknown): XPerson | undefined {
+  if (!isRow(user) || user.protected === true) return undefined;
+  const handle = firstText(user.screen_name);
+  if (!handle || !/^\w{1,15}$/.test(handle)) return undefined;
+  return withoutUndefined({ handle, name: firstText(user.name) ?? handle, face: picture(user.avatar_url)?.replace(/_normal(\.\w+)$/, "_200x200$1"), verified: mirrorVerifiedOf(user) });
+}
+
+function mirrorPhotosOf(tweet: Row): XPhoto[] | undefined {
+  const listed = at(tweet, "media", "photos");
+  const photos = (Array.isArray(listed) ? listed : []).flatMap((photo) => {
+    const url = picture(at(photo, "url"));
+    return url ? [withoutUndefined({ url, alt: firstText(at(photo, "altText")) })] : [];
+  });
+  return photos.length ? photos.slice(0, MAX_X_PHOTOS) : undefined;
+}
+
+function mirrorShownOf(tweet: unknown): XQuotedPost | undefined {
+  if (!isRow(tweet)) return undefined;
+  const author = mirrorPersonOf(tweet.author);
+  const id = firstText(tweet.id);
+  if (!author || !id || !/^\d+$/.test(id) || typeof tweet.text !== "string") return undefined;
+  const seconds = firstCount(tweet.created_timestamp);
+  return withoutUndefined({ url: `https://x.com/${author.handle}/status/${id}`, author, text: tweet.text, postedAt: seconds === undefined ? undefined : seconds * 1000, photos: mirrorPhotosOf(tweet) });
+}
+
+async function mirrorPost({ id, handle }: XPostRef, get: XGet): Promise<Row | undefined> {
+  const tweet = at(json(await get(`${MIRROR_URL}/${handle ?? "i"}/status/${id}`, "json")), "tweet");
+  if (!isRow(tweet) || tweet.id !== id) return undefined;
+  return handle === undefined || sameHandle(at(tweet, "author", "screen_name"), handle) ? tweet : undefined;
+}
+
+const postFromMirror: PostReader = async (ref, get, readAt) => {
+  const tweet = await mirrorPost(ref, get);
+  const shown = mirrorShownOf(tweet);
+  if (!tweet || !shown) return null;
+  const counts = withoutUndefined({ replies: firstCount(tweet.replies), reposts: firstCount(tweet.retweets), likes: firstCount(tweet.likes), views: firstCount(tweet.views) });
+  return withoutUndefined({
+    ...shown,
+    quoted: mirrorShownOf(tweet.quote),
+    counts: Object.keys(counts).length ? { ...counts, source: onMirror(`${shown.author.handle}/status/${ref.id}`, readAt) } : undefined,
+  });
+};
+
+async function fillViewsFromMirror(post: XPost, id: string, get: XGet, readAt: number, spentMs: number): Promise<XPost> {
+  const withinMs = Math.min(VIEWS_WITHIN_MS, A_CARD_MAY_TAKE_MS - spentMs);
+  if (withinMs <= 0) return post;
+  let giveUp: NodeJS.Timeout | undefined;
+  const tooLate = new Promise<undefined>((resolve) => { giveUp = setTimeout(() => resolve(undefined), withinMs); });
+  const tweet = await Promise.race([mirrorPost({ id, handle: post.author.handle }, get).catch(() => undefined), tooLate]).finally(() => clearTimeout(giveUp));
+  const views = tweet && firstCount(tweet.views);
+  if (views === undefined) return post;
+  const mirror = onMirror(`${post.author.handle}/status/${id}`, readAt);
+  return { ...post, counts: post.counts ? { ...post.counts, views, viewsSource: mirror } : { views, source: mirror } };
+}
+
+async function profileFromMirror(handle: string, get: XGet, readAt: number): Promise<XProfile | null> {
+  const user = at(json(await get(`${MIRROR_URL}/${handle}`, "json")), "user");
+  const person = mirrorPersonOf(user);
+  if (!isRow(user) || !person || !sameHandle(person.handle, handle)) return null;
+  const counts = withoutUndefined({ following: firstCount(user.following), followers: firstCount(user.followers) });
+  return withoutUndefined({
+    url: `https://x.com/${person.handle}`,
+    person,
+    banner: picture(user.banner_url),
+    bio: firstText(user.description),
+    place: firstText(user.location),
+    joinedAt: timeOf(firstText(user.joined)),
+    counts: Object.keys(counts).length ? { ...counts, source: onMirror(person.handle, readAt) } : undefined,
+  });
+}
+
+const POST_READERS_WITH_COUNTS = [postFromTimeline, postFromEmbedService, postFromPage];
 
 export async function readShownPost(ref: XPostRef, get: XGet, readAt: number): Promise<XPost | null> {
-  for (const read of POST_READERS) {
+  const started = Date.now();
+  for (const read of POST_READERS_WITH_COUNTS) {
     const post = await read(ref, get, readAt);
-    if (post) return post;
+    if (post) return post.counts?.views === undefined ? fillViewsFromMirror(post, ref.id, get, readAt, Date.now() - started) : post;
   }
-  return null;
+  return await postFromMirror(ref, get, readAt) ?? postFromOembed(ref, get, readAt);
 }
 
 export async function readShownProfile(handle: string, get: XGet, readAt: number): Promise<XProfile | null> {
@@ -187,5 +275,6 @@ export async function readShownProfile(handle: string, get: XGet, readAt: number
   const fromTimeline = shownProfile(author, readAt);
   if (fromTimeline) return fromTimeline;
   const answers = embeddedAnswers(await get(`https://x.com/${handle}`, "html") ?? "");
-  return answers.map((answer) => shownProfile(at(answer, "data", "user_result_by_screen_name", "result"), readAt)).filter((profile) => profile !== null).at(-1) ?? null;
+  const fromPage = answers.map((answer) => shownProfile(at(answer, "data", "user_result_by_screen_name", "result"), readAt)).filter((profile) => profile !== null).at(-1);
+  return fromPage ?? profileFromMirror(handle, get, readAt);
 }
