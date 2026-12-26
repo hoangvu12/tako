@@ -64,6 +64,18 @@ jobs:
         run: |
           files=$(node -p 'require("./scripts/testing/rule-tests.ts").RULE_TESTS.join(" ")')
           vp test run $files
+      - name: the phone app's pages build
+        if: ${{ !cancelled() }}
+        working-directory: src
+        env:
+          BASE: ${{ inputs.base || 'origin/main' }}
+          EVERY_TEST: ${{ inputs.every-test || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ "$EVERY_TEST" != true ] && git diff --quiet "$BASE...HEAD" -- apps/mobile apps/web/src; then
+            echo "Nothing the phone app is built from has changed."
+            exit
+          fi
+          pnpm --filter @tako/mobile build
       - name: which tests, in how many parts
         id: selection
         if: ${{ success() || (!cancelled() && (inputs.every-test || github.event_name == 'workflow_dispatch')) }}
