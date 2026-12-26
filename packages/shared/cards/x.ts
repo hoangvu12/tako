@@ -1,5 +1,5 @@
 import { CardRefusal, type CardBase, type CardShape, type Source, type Sourced } from "./card.ts";
-import { isGiven, needed, readFields, readHttps, readList, readNumber, readSource, readText, readTime, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { isGiven, needed, readFields, readHttps, readList, readNumber, readSource, readText, readTime, SOURCE_FIELDS, withoutUndefined } from "./read.ts";
 
 export type XVerified = "blue" | "business" | "government";
 
@@ -119,7 +119,7 @@ export function postFromRead(url: string, handle: string, read: XReadByBot, now:
     text: needed(read.text, "read.text"),
     postedAt: read.postedAt,
     photos: read.photos,
-    counts: withSource(read.postCounts, read.source ?? pageOnX(url, now), "read"),
+    counts: read.postCounts && { ...read.postCounts, source: read.source ?? pageOnX(url, now) },
   });
 }
 
@@ -131,12 +131,12 @@ export function profileFromRead(url: string, handle: string, read: XReadByBot, n
     bio: read.bio,
     place: read.place,
     joinedAt: read.joinedAt,
-    counts: withSource(read.profileCounts, read.source ?? pageOnX(url, now), "read"),
+    counts: read.profileCounts && { ...read.profileCounts, source: read.source ?? pageOnX(url, now) },
   });
 }
 
-const COUNT_WORDS: [keyof XPostCounts, string][] = [["replies", "replies"], ["reposts", "reposts"], ["likes", "likes"], ["views", "views"]];
-const plain = (count: number): string => new Intl.NumberFormat("en").format(count);
+const COUNT_WORDS: [keyof XPostCounts, one: string, more: string][] = [["replies", "reply", "replies"], ["reposts", "repost", "reposts"], ["likes", "like", "likes"], ["views", "view", "views"]];
+const counted = (count: number, one: string, more: string): string => `${new Intl.NumberFormat("en").format(count)} ${count === 1 ? one : more}`;
 
 export const x: CardShape<XCard, XAsked> = {
   fieldsHelp: `x takes fields {post} or {profile}, and read? when X gave nothing. post: a post's address, like "https://x.com/NASA/status/1383141236567445505". profile: a handle, like "NASA". The app reads the post or the account from X without a sign-in. If it answers that X gave nothing, open the page in your browser and call again with the same post or profile and read: what you read there. For a post {name, text, posted_at?, replies?, reposts?, likes?, views?, photos?, face?}; for a profile {name, bio?, place?, joined_at?, following?, followers?, face?, banner?}. name: the account's display name. posted_at and joined_at: like "2026-12-25T19:40:00Z". photos: up to ${MAX_X_PHOTOS} of {url, alt?}. face, banner and photo url: https picture addresses from the page. source?: ${SOURCE_FIELDS}; left out, it is the page on x.com. Leave out what you did not read.`,
@@ -152,11 +152,11 @@ export const x: CardShape<XCard, XAsked> = {
   text(card) {
     if ("profile" in card) {
       const { person, bio, counts, url } = card.profile;
-      const followers = counts?.followers === undefined ? "" : `, ${plain(counts.followers)} followers`;
+      const followers = counts?.followers === undefined ? "" : `, ${counted(counts.followers, "follower", "followers")}`;
       return [`${person.name} (@${person.handle}) on X${followers}`, ...(bio ? [bio] : []), url].join("\n");
     }
     const { author, text, counts, url } = card.post;
-    const numbers = COUNT_WORDS.flatMap(([key, word]) => counts?.[key] === undefined ? [] : [`${plain(counts[key])} ${word}`]).join(", ");
+    const numbers = COUNT_WORDS.flatMap(([key, one, more]) => counts?.[key] === undefined ? [] : [counted(counts[key], one, more)]).join(", ");
     return [`${author.name} (@${author.handle}) on X:`, text, ...(numbers ? [numbers] : []), url].join("\n");
   },
 };
