@@ -1,25 +1,46 @@
-const { send, on } = window.screens;
-const mouse = document.getElementById("mouse");
-const ring = document.getElementById("ring");
-const name = document.getElementById("name");
-const FROM_ARROW = { x: 13, y: 19 };
-const FROM_EDGE = 4;
+import { openBotMouse } from "./bot-mouse.mjs";
+import { NEEDLE_AT_REST } from "./bot-mouse-motion.mjs";
 
-function placeName(x, y) {
-  const right = innerWidth - x - name.offsetWidth - FROM_EDGE;
-  const isAbove = y + FROM_ARROW.y + name.offsetHeight + FROM_EDGE > innerHeight;
-  name.style.left = `${Math.min(FROM_ARROW.x, right)}px`;
-  name.style.top = `${isAbove ? -name.offsetHeight - FROM_EDGE : FROM_ARROW.y}px`;
+const { send, on } = window.screens;
+const name = document.getElementById("name");
+const FROM_TIP = { x: 12.5, y: 16 };
+const SMEARS = 0.45, THINS = 0.5, SQUASHES = 0.35, DIPS = 0.1;
+let beside = FROM_TIP;
+
+const placed = (at, from, length, room) => Math.min(Math.max(at + from + length > room ? at - from - length : at + from, 0), room - length) - at;
+function placeName({ x, y }) {
+  beside = { x: placed(x, FROM_TIP.x, name.offsetWidth, innerWidth), y: placed(y, FROM_TIP.y, name.offsetHeight, innerHeight) };
+}
+/** The name moves as a part of the mouse: along the hop it is stretched, on landing smaller, pressed with the dot. */
+function drawName(frame) {
+  const isNamed = Boolean(frame && name.textContent);
+  name.style.visibility = isNamed ? "visible" : "hidden";
+  if (!isNamed) return;
+  const { tip, size, press, needle, opacity } = frame;
+  const { x: hx, y: hy } = needle?.heading ?? { x: 0, y: 0 };
+  const width = name.offsetWidth, height = name.offsetHeight;
+  const along = Math.abs(hx) * width + Math.abs(hy) * height;
+  const grow = 1 - SQUASHES * (1 - size) - DIPS * press;
+  const stretch = needle ? 1 + SMEARS * needle.share * Math.max(needle.length - NEEDLE_AT_REST, 0) / along : 1;
+  const thin = needle ? 1 - THINS * needle.share * (1 - needle.width / NEEDLE_AT_REST) : 1;
+  const back = (stretch - 1) * along / 2;
+  const middle = { x: beside.x + width / 2, y: beside.y + height / 2 };
+  const x = tip.x + (middle.x - hx * back) * grow - width / 2, y = tip.y + (middle.y - hy * back) * grow - height / 2;
+  const [a, b, d] = [[hx, hx], [hx, hy], [hy, hy]].map(([one, other]) => grow * (stretch - thin) * one * other);
+  name.style.transform = `matrix(${a + grow * thin}, ${b}, ${b}, ${d + grow * thin}, ${x}, ${y})`;
+  name.style.opacity = opacity;
 }
 
-on("point", ({ x, y, phase, name: who, color }) => {
-  document.documentElement.style.setProperty("--color", color);
-  name.lastElementChild.textContent = who;
-  placeName(x, y);
-  mouse.style.transform = ring.style.transform = `translate(${x}px, ${y}px)`;
-  mouse.getBoundingClientRect();
-  mouse.classList.add("here");
-  ring.replaceChildren(...(phase === "click" ? [document.createElement("i")] : []));
+const mouse = openBotMouse(document.body, drawName);
+on("point", ({ to, from, phase, color, name: said }) => {
+  name.textContent = said;
+  name.style.setProperty("--color", color);
+  placeName(to);
+  mouse.point(to, { from, phase, color, size: 1, isCalm: matchMedia("(prefers-reduced-motion: reduce)").matches });
 });
-on("leave", () => mouse.classList.remove("here"));
+on("carry", (to) => {
+  placeName(to);
+  mouse.carry(to);
+});
+on("leave", mouse.leave);
 send("listening");

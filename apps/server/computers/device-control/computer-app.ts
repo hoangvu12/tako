@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { COMPUTER_STOPS, type ComputerUnavailable } from "../../../../packages/shared/computer-use.ts";
 import type { DesktopApp } from "../../desktop-app.ts";
+import type { BotPointer } from "../virtual/bot-pointer.ts";
 
 type Missing = Extract<ComputerUnavailable, "no-app" | "unsupported">;
 
@@ -24,9 +25,8 @@ export interface AppCall {
 }
 
 export type WindowId = `w-${string}`;
-interface Pointed { x: number; y: number; phase: "move" | "click" }
 export interface Page { title: string; width: number; height: number }
-export type BotSpot = Pointed & ({ window?: WindowId } | { fromCornerOf: WindowId } | { page: Page });
+export type BotSpot = BotPointer & ({ window?: WindowId } | { fromCornerOf: WindowId } | { page: Page });
 
 export type ComputerApp = ReturnType<typeof computerApp>;
 

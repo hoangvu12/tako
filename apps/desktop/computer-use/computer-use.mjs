@@ -36,6 +36,8 @@ function createComputerUse({ prefs, server, log }) {
 
   const tellServer = (chats, why) => { try { server()?.postMessage({ type: COMPUTER_USE_STOPPED, chats, why }); } catch {} };
 
+  const botsHere = () => [...new Map([...working.values()].map(({ bot }) => [bot.id, bot])).values()];
+
   function startUse() {
     const closing = new AbortController();
     const mice = new Map();
@@ -43,6 +45,7 @@ function createComputerUse({ prefs, server, log }) {
       file: STOP_GUARD,
       appPid: process.pid,
       programs: [AGENT_DESKTOP],
+      onWindow(news) { for (const opening of mice.values()) opening.then((mouse) => mouse.windowMoved(news), () => {}); },
       onOver(news) {
         const why = NEWS_OF_GUARD[news] ?? news;
         const chats = [...working.keys()];
@@ -64,12 +67,12 @@ function createComputerUse({ prefs, server, log }) {
       return null;
     });
     function mouseOf(bot) {
-      const opening = mice.get(bot.id) ?? openMouse({ bot, signal: closing.signal });
+      const opening = mice.get(bot.id) ?? openMouse({ color: bot.color, signal: closing.signal });
       mice.set(bot.id, opening);
       return opening;
     }
     async function point(bot, spot, phase) {
-      try { (await mouseOf(bot)).point(spot, phase); } catch (error) {
+      try { (await mouseOf(bot)).point(spot, { phase, name: botsHere().length > 1 ? bot.name : "" }); } catch (error) {
         mice.delete(bot.id);
         if (!closing.signal.aborted) log(`computer use: no mouse (${error.message})`);
       }
@@ -85,8 +88,8 @@ function createComputerUse({ prefs, server, log }) {
 
   const sayWho = async ({ bar }) => {
     const shown = await bar;
-    const bots = new Map([...working.values()].map(({ bot }) => [bot.id, bot]));
-    if (bots.size > 0) shown?.say([...bots.values()]);
+    const bots = botsHere();
+    if (bots.length > 0) shown?.say(bots);
     return shown;
   };
   const stop = (why) => use?.guard.stop(why);

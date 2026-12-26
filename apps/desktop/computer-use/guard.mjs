@@ -14,6 +14,12 @@ async function cleanUp(program) {
   await closed(child);
 }
 
+/** `corner` is null while it is minimized. */
+function windowOf(about) {
+  const [window, x, y] = about.split(",");
+  return { window, corner: y ? { x: Number(x), y: Number(y) } : null };
+}
+const rectOf = ([x, y, width, height]) => ({ x, y, width, height });
 const numberOf = (window) => window?.slice("w-".length) ?? "0";
 
 function lineOf({ x, y, window, fromCornerOf, page }) {
@@ -21,7 +27,7 @@ function lineOf({ x, y, window, fromCornerOf, page }) {
   return fromCornerOf ? `window ${x} ${y} ${numberOf(fromCornerOf)}` : `screen ${x} ${y} ${numberOf(window)}`;
 }
 
-export function startGuard({ onOver, ...program }) {
+export function startGuard({ onOver, onWindow, ...program }) {
   const child = launch(program, "pipe");
   const answers = new Map();
   let lastId = 0;
@@ -42,6 +48,7 @@ export function startGuard({ onOver, ...program }) {
   readline.createInterface({ input: child.stdout }).on("line", (line) => {
     const [news, about] = line.split(" ");
     if (news === "over") return over(about);
+    if (news === "window") return onWindow(windowOf(about));
     answers.get(about)?.(news);
     answers.delete(about);
   });
@@ -59,8 +66,9 @@ export function startGuard({ onOver, ...program }) {
     end: (id, stays) => ask(id, `end ${id} ${stays ? "stays" : "back"}`),
     async find(place) {
       const id = String(++lastId);
-      const [window, x, y, sight] = (await ask(id, `spot ${id} ${lineOf(place)}`)).split(",");
-      return sight ? { window, x: Number(x), y: Number(y), isCovered: sight === "covered" } : null;
+      const [sight, window, ...numbers] = (await ask(id, `spot ${id} ${lineOf(place)}`)).split(",");
+      const [x, y, ...bounds] = numbers.map(Number);
+      return window ? { window, x, y, bounds: rectOf(bounds), isCovered: sight === "covered" } : null;
     },
     barAt: ({ x, y, width, height }) => say(`bar ${x} ${y} ${width} ${height}`),
     stop: (why) => say(`stop ${why}`),

@@ -56,7 +56,7 @@ static class StopGuard {
   const string ChromiumPage = "Chrome_RenderWidgetHostHWND";
   const double PageShapeMayDiffer = 0.02;
 
-  const int QuietForMs = 500, WaitsForQuietMs = 3000, ArrivesWithinMs = 500, ReleasesWithinMs = 2000, StaysWithinMs = 3000, EndsWithinMs = 1000;
+  const int QuietForMs = 500, WaitsForQuietMs = 3000, ArrivesWithinMs = 500, ReleasesWithinMs = 2000, StaysWithinMs = 3000, EndsWithinMs = 1000, FrameMs = 16;
 
   static readonly object Gate = new object();
   static readonly HashSet<string> OpenCalls = new HashSet<string>();
@@ -364,7 +364,20 @@ static class StopGuard {
     }
     IntPtr seen = GetAncestor(WindowFromPoint(spot.At), TopWindow);
     bool isSeen = spot.Window == IntPtr.Zero || IsOwnedBy(seen, spot.Window);
-    Say(string.Join(",", isSeen ? seen : spot.Window, spot.At.X, spot.At.Y, isSeen ? "seen" : "covered") + " " + call);
+    IntPtr window = isSeen ? seen : spot.Window;
+    Rectangle bounds = BoundsOf(window);
+    lock (Followed) Followed[window] = bounds.Location;
+    Say(string.Join(",", isSeen ? "seen" : "covered", window, spot.At.X, spot.At.Y, bounds.X, bounds.Y, bounds.Width, bounds.Height) + " " + call);
+  }
+
+  static readonly Dictionary<IntPtr, Point> Followed = new Dictionary<IntPtr, Point>();
+  static void FollowWindows() {
+    for (; ; Thread.Sleep(FrameMs)) lock (Followed) foreach (IntPtr window in Followed.Keys.ToArray()) {
+      Rectangle bounds = BoundsOf(window);
+      if (bounds.IsEmpty || bounds.Location == Followed[window]) continue;
+      Followed[window] = bounds.Location;
+      Say("window " + (IsIconic(window) ? window.ToString() : string.Join(",", window, bounds.X, bounds.Y)));
+    }
   }
 
   static void Begin(string call, bool isReal, IEnumerable<string> targets) {
@@ -477,6 +490,7 @@ static class StopGuard {
     HookAgain();
     Start(WaitForStop);
     Start(ReadLines);
+    Start(FollowWindows);
     Application.Run();
   }
 }

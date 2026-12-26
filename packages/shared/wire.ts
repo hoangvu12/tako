@@ -909,8 +909,9 @@ export type ServerFrame =
    * since, whose chats show one progress line until `phase` is "ready". */
   | { kind: "browser-part"; phase: "download" | "setup" | "failed" | "ready"; received: number; total: number; botIds: string[] }
   /** Where a bot just acted on its computer, in the desktop's own pixels; with `surface: "browser"`, in its page, in the page's
-   * CSS pixels; with `screen`, on that display of a person's own computer, in the display's pixels. */
-  | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click"; surface?: "browser"; screen?: { deviceId: string; display: string } }
+   * CSS pixels; with `screen`, on that display of a person's own computer, in the display's pixels. A double press is two
+   * clicks; a drag starts where the pointer was last. */
+  | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" | "drag"; surface?: "browser"; screen?: { deviceId: string; display: string } }
   | { kind: "bot.deleted"; botId: string } | import("./design/live.ts").DesignFrame
   /** The whole fleet in its new order (PUT /api/bots/order); a member is sent only the bots they see. */
   | { kind: "bots.order"; botIds: string[] }

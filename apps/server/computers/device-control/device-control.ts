@@ -14,7 +14,7 @@ import { sealedCall, sealedCalls } from "../../device-link/sealed-calls.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { scrubHeldSecrets } from "../../redact.ts";
 import { whyStopped, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
-import { spotOf } from "./bot-spot.ts";
+import { spotsOf } from "./bot-spot.ts";
 import type { BotSpot, ComputerApp, InputTarget, Page } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
@@ -62,7 +62,7 @@ const answer: z.ZodType<DesktopAnswer & Pick<DeviceAnswer, "cut">> = z.object({
 });
 type Answer = z.infer<typeof answer>;
 const devicePointer = z.strictObject({
-  x: z.number(), y: z.number(), phase: z.enum(["move", "click"]), surface: z.literal("browser").optional(), display: z.string().max(100).optional(),
+  x: z.number(), y: z.number(), phase: z.enum(["move", "click", "drag"]), surface: z.literal("browser").optional(), display: z.string().max(100).optional(),
 });
 export type DevicePointer = z.infer<typeof devicePointer>;
 const useView: z.ZodType<ComputerUseView> = z.object({
@@ -263,11 +263,11 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   }
 
   async function showWhileItRuns(call: CallHere, asked: ProgramCall, desktop: DesktopSession, answering: Promise<DesktopAnswer>, signal: AbortSignal): Promise<void> {
-    const spot = await spotOf(asked, answering, {
+    const spots = spotsOf(asked, answering, {
       boundsOf: (ref) => desktop.call({ name: programTool("get"), arguments: { ref_id: ref, property: "bounds", timeout_ms: PLACE_LIMIT_MS }, headed: false }, signal),
-      windowOf: async (ref) => kept.elementOf(await desktop.id, ref)?.source_window_id,
+      keptOf: async (ref) => kept.elementOf(await desktop.id, ref),
     });
-    if (spot) await show(call, spot);
+    for await (const spot of spots) await show(call, spot);
   }
 
   async function onDesktop(call: CallHere, forTheBot = true): Promise<Answer | DeviceRefusal> {
