@@ -21,13 +21,13 @@ describe("the storage routes", () => {
     const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
     roots.push(home);
     const dataDir = join(home, ".tako");
-    mkdirSync(join(home, ".npm", "_cacache"), { recursive: true });
-    writeFileSync(join(home, ".npm", "_cacache", "blob"), Buffer.alloc(256 * 1024, 1));
-    mkdirSync(dataDir, { recursive: true });
+    const blob = join(dataDir, "cache", "blob");
+    mkdirSync(join(dataDir, "cache"), { recursive: true });
+    writeFileSync(blob, Buffer.alloc(256 * 1024, 1));
     writeFileSync(join(dataDir, "messages.db"), "chats");
     const cleanComputers = vi.fn(async () => {});
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers });
+    const host = createStorageHost({ dataDir, cleanComputers });
 
     expect(await call(host.routes, "GET", "/api/bots")).toBe(PASS);
     const report = await call(host.routes, "GET", "/api/storage") as { status: number; body: StorageReport };
@@ -39,7 +39,7 @@ describe("the storage routes", () => {
     const cleaned = await call(host.routes, "POST", "/api/storage/clean") as { status: number; body: StorageCleanResult };
     expect(cleaned.status).toBe(200);
     expect(cleanComputers).toHaveBeenCalledTimes(1);
-    expect(existsSync(join(home, ".npm", "_cacache", "blob"))).toBe(false);
+    expect(existsSync(blob)).toBe(false);
     expect(existsSync(join(dataDir, "messages.db"))).toBe(true);
     expect(cleaned.body.storage.cleanableBytes).toBe(0);
     expect((await call(host.routes, "DELETE", "/api/storage") as { status: number }).status).toBe(405);
@@ -56,7 +56,7 @@ describe("two cleans the person asks for at once", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     let emptied = 0;
     const cleanComputers = async () => { await new Promise((resolve) => setImmediate(resolve)); emptied++; };
-    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers });
+    const host = createStorageHost({ dataDir, cleanComputers });
     const post = async () => ({ status: (await call(host.routes, "POST", "/api/storage/clean") as { status: number }).status, emptied });
     expect(await Promise.all([post(), post()])).toEqual([{ status: 200, emptied: 1 }, { status: 200, emptied: 1 }]);
     log.mockRestore();
@@ -68,15 +68,14 @@ describe("the automatic clean and the report", () => {
     const home = mkdtempSync(join(tmpdir(), "tako-storage-host-"));
     roots.push(home);
     const dataDir = join(home, ".tako");
-    const blob = join(home, ".npm", "_cacache", "blob");
-    mkdirSync(join(home, ".npm", "_cacache"), { recursive: true });
+    const blob = join(dataDir, "cache", "blob");
+    mkdirSync(join(dataDir, "cache"), { recursive: true });
     writeFileSync(blob, Buffer.alloc(64 * 1024, 1));
-    mkdirSync(dataDir, { recursive: true });
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     let clock = 1_000_000;
     const GIB = 1024 ** 3;
     let disk = { totalBytes: 320 * GIB, freeBytes: 16 * GIB, usedPercent: 95 };
-    const host = createStorageHost({ plan: { dataDir, home, systemTemp: join(home, "tmp") }, cleanComputers: async () => {}, disk: () => disk, now: () => clock });
+    const host = createStorageHost({ dataDir, cleanComputers: async () => {}, disk: () => disk, now: () => clock });
     await host.watch();
     expect(existsSync(blob)).toBe(true);
     disk = { totalBytes: 20 * GIB, freeBytes: GIB / 2, usedPercent: 98 };
@@ -89,7 +88,7 @@ describe("the automatic clean and the report", () => {
     expect(((await call(host.routes, "GET", "/api/storage")) as { body: StorageReport }).body).toBe(first.body);
     clock += 5 * 60_000;
     expect(((await call(host.routes, "GET", "/api/storage")) as { body: StorageReport }).body.cleanableBytes).toBe(0);
-    writeFileSync(join(home, ".npm", "_cacache", "again"), Buffer.alloc(64 * 1024, 1));
+    writeFileSync(join(dataDir, "cache", "again"), Buffer.alloc(64 * 1024, 1));
     clock += 6 * 60_000;
     const before = (await call(host.routes, "GET", "/api/storage")) as { body: StorageReport };
     expect(before.body.cleanableBytes).toBeGreaterThan(0);

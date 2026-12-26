@@ -47,7 +47,7 @@ describe("what a move asks of a server", () => {
     const route = createCloudSendRoutes({ appVersion: "0.1.120", bots: () => [{ id: "bot-00000001", threadId: "thread-0001", name: "Yuki", soul: "Be brief.", pinned: true } as never],
       messagesTail: () => ({ messages: [], hasMore: false }),
       move: { dataDir: "/data", profileScope: () => null, store: { bots: [], bot: () => undefined } as never, routines: () => ({ listRoutines: () => [routine], listRuns: () => [], adopt() {} }) as never,
-        webhooks: () => null, instanceExists: () => true, owner: () => null,
+        webhooks: () => null, instanceExists: () => true, owner: () => false,
         aboutMe: () => "", saveAboutMe() {} } });
     const sent = (await ask(route, "/api/cloud-send")).body.items;
     expect(sent.map((item: { key: string }) => item.key)).not.toContain("routine:r1");

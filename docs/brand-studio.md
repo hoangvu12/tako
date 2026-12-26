@@ -246,16 +246,6 @@ every framed file in a folder from its raw files alone, so a later pass can
 change the background or the frame for every pull request without capturing
 anything again.
 
-`--reframe` also reads the older naming some asset branches use, and writes
-the names those pull requests already link:
-
-| File | What it is |
-| --- | --- |
-| `pr-<n>-before.png`, `pr-<n>-after.png` | raw captures |
-| `pr-<n>-before-<case>.png`, `pr-<n>-after-<case>.png` | raw captures of a second case |
-| `pr-<n>-<state>[-<case>]-framed.png` | that capture, framed |
-| `pr-<n>-before-after[-<case>].png` | both on one picture, labelled |
-
 ### frame.json
 
 Crops and arrangements for `--reframe` live in a `frame.json` beside the raw

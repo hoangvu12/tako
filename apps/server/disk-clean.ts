@@ -1,10 +1,8 @@
-// Security invariant: only what its owner fetches or makes again is ever deleted here: package-manager caches, the app's
-// own temporary and cache folders, and the caches inside a browser profile that is not running (never its cookies or
-// storage). People's files, bots, chats and memory are only measured. Links are never followed and a root that is itself
-// a link is skipped.
+// Security invariant: only what its owner fetches or makes again is ever deleted here: the app's own temporary and
+// cache folders, and the caches inside a browser profile that is not running (never its cookies or storage). People's
+// files, bots, chats and memory are only measured. Links are never followed and a root that is itself a link is skipped.
 import { lstat, opendir, rm, statfs } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { basename, join, resolve, sep } from "node:path";
+import { join } from "node:path";
 import type { DiskNumbers, StorageItem, StorageReport } from "../../packages/shared/storage-api.ts";
 import { DISK_ROOM_FILE } from "./disk-room.ts";
 
@@ -16,14 +14,8 @@ export const FULL_FREE_BYTES = GIB;
 const TEMP_MIN_AGE_MS = 6 * 60 * 60_000;
 /** Folders under the app's tmp that live past a turn: a resumable file move's parts (24 h) and Antigravity's runtime. */
 const TEMP_KEPT = new Set(["move-files", "agy"]);
-/** One-shot work folders the app makes in the system's temporary folder and removes itself; what a crash left behind
- *  goes. Never the edge's home, the SSH sockets, script checks, sign-ins or a turn's MCP and prompt files. */
-export const THROWAWAY_SYSTEM_TEMP = ["tako-document-", "tako-heif-", "tako-vps-file-", "tako-browser-state-", "tako-npm-plan-", "tako-install-",
-  "tako-update-", "tako-selftest-", "tako-say-", "tako-background-text-", "tako-codex-background-", "tako-claude-background-",
-  "tako-acp-models-", "tako-muse-models-", "tako-antigravity-verify-", "tako-calibrate-", "tako-closing-", "tako-browser-"] as const;
 const NEWEST_MAX_ENTRIES = 20_000;
 const WALK_MAX_ENTRIES = 400_000;
-const TOP_FOLDERS = 5;
 
 /** Package-manager download caches under a home, as their tools lay them out. Never npx's or uv's tool folders: a
  *  running npx or uvx MCP server executes from them. */
@@ -32,16 +24,6 @@ export const AUTO_PACKAGE_CACHES = [".npm/_cacache", ".cache/pip", ".cache/node-
 export const BROWSER_ROOT_CACHES = ["GrShaderCache", "ShaderCache", "GraphiteDawnCache", "component_crx_cache", "optimization_guide_model_store"] as const;
 export const BROWSER_PROFILE_CACHES = ["Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "Service Worker/CacheStorage", "Service Worker/ScriptCache"] as const;
 const CHROMIUM_PROFILE = /^(?:Default|Profile \d+|Guest Profile)$/;
-
-type StorageKind = StorageItem["kind"];
-export interface CleanPlan {
-  dataDir: string;
-  /** the home whose package caches and top folders count: a Tako cloud's machine home; null on a person's own computer */
-  home: string | null;
-  /** the system's temporary folder, swept for the app's own old leftovers on a Tako cloud only */
-  systemTemp?: string;
-  now?: () => number;
-}
 
 export function diskNumbers(stats: { blocks: number; bsize: number; bavail: number; bfree: number }): DiskNumbers {
   const totalBytes = stats.blocks * stats.bsize, freeBytes = stats.bavail * stats.bsize;
@@ -90,12 +72,11 @@ async function newestMtime(path: string, budget = { entries: NEWEST_MAX_ENTRIES 
   return newest;
 }
 
-async function targets(plan: CleanPlan): Promise<Target[]> {
+async function targets(dataDir: string): Promise<Target[]> {
   const found: Target[] = [];
-  if (plan.home) for (const cache of AUTO_PACKAGE_CACHES) found.push({ kind: "cache", path: join(plan.home, cache) });
-  found.push({ kind: "cache", path: join(plan.dataDir, "cache") }, { kind: "cache", path: join(plan.dataDir, ".cache") });
-  found.push({ kind: "temp", path: join(plan.dataDir, "tmp"), minAgeMs: TEMP_MIN_AGE_MS, keep: TEMP_KEPT });
-  const profiles = join(plan.dataDir, "agent-browser-profiles");
+  found.push({ kind: "cache", path: join(dataDir, "cache") }, { kind: "cache", path: join(dataDir, ".cache") });
+  found.push({ kind: "temp", path: join(dataDir, "tmp"), minAgeMs: TEMP_MIN_AGE_MS, keep: TEMP_KEPT });
+  const profiles = join(dataDir, "agent-browser-profiles");
   if (await plainDir(profiles)) {
     const dir = await opendir(profiles).catch(() => null);
     if (dir) for await (const entry of dir) {
@@ -108,19 +89,6 @@ async function targets(plan: CleanPlan): Promise<Target[]> {
         for (const cache of BROWSER_PROFILE_CACHES) found.push({ kind: "browserCache", path: join(userData, profile.name, cache) });
       }
     }
-  }
-  return found;
-}
-
-/** What a crash left of the app's one-shot work folders in the system's temporary folder, untouched for hours. */
-async function systemTemp(root: string, now: number): Promise<string[]> {
-  const found: string[] = [];
-  const dir = await opendir(root).catch(() => null);
-  if (!dir) return found;
-  for await (const entry of dir) {
-    if (!THROWAWAY_SYSTEM_TEMP.some((prefix) => entry.name.startsWith(prefix))) continue;
-    const path = join(root, entry.name);
-    if (now - await newestMtime(path) >= TEMP_MIN_AGE_MS) found.push(path);
   }
   return found;
 }
@@ -140,55 +108,39 @@ async function entriesOf(target: Target, now: number): Promise<string[]> {
   return found;
 }
 
-async function cleanable(plan: CleanPlan): Promise<Array<{ kind: Target["kind"]; paths: string[] }>> {
-  const now = (plan.now ?? Date.now)();
-  const groups = await Promise.all((await targets(plan)).map(async (target) => ({ kind: target.kind, paths: await entriesOf(target, now) })));
-  const system = resolve(plan.systemTemp ?? tmpdir());
-  if (plan.home && system !== resolve(plan.dataDir, "tmp")) groups.push({ kind: "temp", paths: await systemTemp(system, now) });
+async function cleanable(dataDir: string): Promise<Array<{ kind: Target["kind"]; paths: string[] }>> {
+  const now = Date.now();
+  const groups = await Promise.all((await targets(dataDir)).map(async (target) => ({ kind: target.kind, paths: await entriesOf(target, now) })));
   return groups.filter((group) => group.paths.length > 0);
 }
 
-export async function storageReport(plan: CleanPlan): Promise<StorageReport> {
-  const disk = diskNumbers(await statfs(plan.dataDir));
-  const byKind = new Map<StorageKind, number>();
-  const data = resolve(plan.dataDir);
-  let insideData = 0;
-  for (const group of await cleanable(plan)) {
+export async function storageReport(dataDir: string): Promise<StorageReport> {
+  const disk = diskNumbers(await statfs(dataDir));
+  const byKind = new Map<StorageItem["kind"], number>();
+  for (const group of await cleanable(dataDir)) {
     for (const path of group.paths) {
       const bytes = await measure(path);
       byKind.set(group.kind, (byKind.get(group.kind) ?? 0) + bytes);
-      if (resolve(path).startsWith(data + sep)) insideData += bytes;
     }
   }
   const cleanableBytes = [...byKind.values()].reduce((sum, bytes) => sum + bytes, 0);
   const items: StorageItem[] = [...byKind].filter(([, bytes]) => bytes > 0).map(([kind, bytes]) => ({ kind, bytes, cleanable: true }));
-  const appBytes = Math.max(0, await measure(plan.dataDir) - insideData);
+  const appBytes = Math.max(0, await measure(dataDir) - cleanableBytes);
   items.push({ kind: "app", bytes: appBytes, cleanable: false });
-  if (plan.home) {
-    const dir = await opendir(plan.home).catch(() => null);
-    const skip = new Set([resolve(plan.dataDir), resolve(plan.systemTemp ?? tmpdir()), ...AUTO_PACKAGE_CACHES.map((cache) => resolve(plan.home!, cache.split("/")[0]!))]);
-    if (dir) for await (const entry of dir) {
-      const path = resolve(plan.home, entry.name);
-      if (!entry.isDirectory() || skip.has(path)) continue;
-      const bytes = await measure(path);
-      if (bytes > 0) items.push({ kind: "folder", name: basename(path), bytes, cleanable: false });
-    }
-  }
-  const folders = items.filter((item) => item.kind === "folder").sort((a, b) => b.bytes - a.bytes).slice(0, TOP_FOLDERS);
-  const shown = [...items.filter((item) => item.kind !== "folder"), ...folders].sort((a, b) => b.bytes - a.bytes);
-  return { disk, system: null, almostFull: isAlmostFull(disk), items: shown, cleanableBytes };
+  items.sort((a, b) => b.bytes - a.bytes);
+  return { disk, system: null, almostFull: isAlmostFull(disk), items, cleanableBytes };
 }
 
-export async function cleanRegenerable(plan: CleanPlan): Promise<{ freedBytes: number; kinds: Array<{ kind: StorageItem["kind"]; bytes: number }> }> {
-  const before = (await statfs(plan.dataDir).then(diskNumbers)).freeBytes;
+export async function cleanRegenerable(dataDir: string): Promise<{ freedBytes: number; kinds: Array<{ kind: StorageItem["kind"]; bytes: number }> }> {
+  const before = (await statfs(dataDir).then(diskNumbers)).freeBytes;
   const kinds = new Map<StorageItem["kind"], number>();
-  for (const group of await cleanable(plan)) {
+  for (const group of await cleanable(dataDir)) {
     for (const path of group.paths) {
       const bytes = await measure(path);
       try { await rm(path, { recursive: true, force: true }); kinds.set(group.kind, (kinds.get(group.kind) ?? 0) + bytes); }
       catch (error) { console.warn(`[disk-clean] could not remove a ${group.kind} entry: ${(error as Error).message}`); }
     }
   }
-  const after = (await statfs(plan.dataDir).then(diskNumbers)).freeBytes;
+  const after = (await statfs(dataDir).then(diskNumbers)).freeBytes;
   return { freedBytes: Math.max(0, after - before), kinds: [...kinds].map(([kind, bytes]) => ({ kind, bytes })) };
 }

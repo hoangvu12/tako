@@ -7,9 +7,13 @@ import { createPackageStore } from "../apps/server/app-actions/packages.ts";
 
 const CATALOG = join(dirname(fileURLToPath(import.meta.url)), "../apps/server/app-actions/catalog");
 const AT_ONCE = 16;
-const ABOUT_MAX = 160;
 
-const brief = (text) => { const line = (text ?? "").replace(/\s+/gu, " ").trim(); return line.length > ABOUT_MAX ? `${line.slice(0, ABOUT_MAX - 1).trimEnd()}…` : line; };
+export const brief = (text, most) => { const line = (text ?? "").replace(/\s+/gu, " ").trim(); return line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line; };
+
+export async function each(list, atOnce, work) {
+  const queue = [...list];
+  await Promise.all(Array.from({ length: atOnce }, async () => { for (let item = queue.shift(); item; item = queue.shift()) await work(item); }));
+}
 
 export async function writeEvents(work) {
   const apps = JSON.parse(readFileSync(join(CATALOG, "apps.json"), "utf8"));
@@ -17,15 +21,12 @@ export async function writeEvents(work) {
   mkdirSync(root, { recursive: true });
   const store = createPackageStore(root);
   const events = {}, silent = [];
-  const queue = [...apps];
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-    for (let app = queue.shift(); app; app = queue.shift()) {
-      const described = await askPackage(app.main, await store.folder(app), { do: "describe" });
-      if (described.do !== "describe") { silent.push(app.id); continue; }
-      const found = described.events.map(({ name, label, about, way }) => ({ name, label, about: brief(about), way }));
-      if (found.length) events[app.id] = found;
-    }
-  }));
+  await each(apps, AT_ONCE, async (app) => {
+    const described = await askPackage(app.main, await store.folder(app), { do: "describe" });
+    if (described.do !== "describe") { silent.push(app.id); return; }
+    const found = described.events.map(({ name, label, about, way }) => ({ name, label, about: brief(about, 160), way }));
+    if (found.length) events[app.id] = found;
+  });
   if (silent.length) throw new Error(`These apps didn't load: ${silent.sort().join(", ")}`);
   const ids = apps.map((app) => app.id).filter((id) => events[id]);
   writeFileSync(join(CATALOG, "events.json"), `{\n${ids.map((id) => `${JSON.stringify(id)}:${JSON.stringify(events[id])}`).join(",\n")}\n}\n`);

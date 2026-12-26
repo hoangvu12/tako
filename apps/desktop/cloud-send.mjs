@@ -1,12 +1,10 @@
 import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE_PART, itemKey, list, parseSendSummary, pendingRows, planSend, record, sentence } from "./cloud-send-parts.mjs";
 import { createMoveKinds, mergeRoutines } from "./cloud-send-kinds.mjs";
-import { checkChats, checkPassed, manifestGaps, missingAttachments, rowIdChunks } from "./cloud-send-check.mjs";
+import { checkChats, checkPassed, manifestGaps, missingAttachments } from "./cloud-send-check.mjs";
 
 const CHATS_BATCH_BYTES = 4 * 1024 * 1024;
 const CHATS_BATCH_PAGES = 40;
 const ATTACHMENT_NAMES = 2000;
-const ROW_IDS = 10_000;
-const ROW_ID_CONVERSATIONS = 200;
 const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
 
 function refusal(answer, fallback) {
@@ -136,9 +134,7 @@ export function createCloudSend({ local, cloud, store, bot }) {
       if (after) remember(origin, ctx, after);
       const latest = after ?? theirs;
       try {
-        const listed = await listedChats(latest);
-        await sendChatRows(origin, session, listed, result);
-        await stampHeld(origin, session, listed.heads);
+        await sendChatRows(origin, session, await listedChats(latest), result);
       } catch (error) { result.failed.push({ key: "chats", kind: "chats", label: "Chats", error: sentence(error?.message) ?? "The chats could not be added." }); }
       try { await kinds.moveSettings(ctx); }
       catch (error) { result.failed.push({ key: "conversation-settings", kind: "chats", label: "Chats", error: sentence(error?.message) ?? "The chats' settings could not be added." }); }
@@ -222,26 +218,6 @@ export function createCloudSend({ local, cloud, store, bot }) {
         } else if (page.lastId) kept.chats[head.threadId] = { after: page.last, id: page.lastId };
         if (!page.more || !page.lastId) break;
         cursor = { after: page.last, id: page.lastId };
-      }
-    }
-    await flush();
-  }
-
-  async function stampHeld(origin, session, heads) {
-    const kept = entry(origin);
-    const threads = heads.filter((head) => kept.chats[head.threadId] !== "removed").map((head) => head.threadId);
-    let batch = [], ids = 0;
-    const flush = async () => {
-      if (!batch.length) return;
-      const answer = await session.call("POST", "/api/cloud-send/chats/owner", { v: 1, conversations: batch });
-      if (!answer.ok) throw new Error(refusal(answer, "The other computer could not keep the chats' lines as yours."));
-      batch = []; ids = 0;
-    };
-    for (const threadId of threads) {
-      for await (const chunk of rowIdChunks(localJson, threadId)) {
-        if (ids + chunk.ids.length > ROW_IDS || batch.length >= ROW_ID_CONVERSATIONS) await flush();
-        batch.push({ threadId, ids: chunk.ids });
-        ids += chunk.ids.length;
       }
     }
     await flush();

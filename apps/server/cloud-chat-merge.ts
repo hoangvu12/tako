@@ -1,7 +1,6 @@
 import { resolve } from "node:path";
 import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import { movesThreadToTop } from "../../packages/shared/wire.ts";
-import { stampOwner, type CloudOwner } from "./cloud-owner-lines.ts";
 import type { BotRecord, Message, Store, TaskRecord } from "./store.ts";
 import { restorePaths } from "./workspace-backup-paths.ts";
 
@@ -213,12 +212,11 @@ function botSide(store: ChatStore, conversation: SentConversation): ChatsSide | 
 }
 
 export function addSentChats(store: ChatStore, dataDir: string, sourceDataDir: string, sent: readonly SentConversation[],
-  { busy, owner = null }: { busy(threadId: string): boolean; owner?: CloudOwner | null }): SentChatsResult {
+  { busy }: { busy(threadId: string): boolean }): SentChatsResult {
   const result: SentChatsResult = { conversations: 0, messages: 0, accepted: [], waiting: [], removed: [] };
   for (const conversation of sent) {
     if (busy(conversation.threadId)) { result.waiting.push(conversation.threadId); continue; }
-    const arriving = owner ? { ...conversation, rows: stampOwner(conversation.rows, owner) } : conversation;
-    const from = botSide(store, arriving);
+    const from = botSide(store, conversation);
     if (from === "waiting" || from === "removed") { result[from].push(conversation.threadId); continue; }
     const plan = planChatMerge(from, liveChats(store, (threadId) => store.storedLeaf(threadId)), { keepSummaries: true });
     applyFrom(store, dataDir, plan, sourceDataDir);

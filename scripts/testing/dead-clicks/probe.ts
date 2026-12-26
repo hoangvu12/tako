@@ -30,8 +30,6 @@ export function installDeadClickProbe(): void {
     "[role=menuitemradio]", "[role=tab]", "[role=switch]", "[role=checkbox]", "[role=radio]", "[role=option]",
     "input[type=checkbox]", "input[type=radio]", "input[type=button]", "input[type=submit]", "label[for]",
   ].join(",");
-  // presses that would leave the test (a real browser, a payment, quitting) or throw away the fixture's session
-  const RISKY = /\b(quit|sign ?out|log ?out|uninstall|restart|relaunch|buy|checkout|upgrade|subscribe|pay now|delete (account|everything)|erase|factory reset)\b/i;
 
   const counters = { requests: 0, ipc: 0, opened: 0, copied: 0, played: 0, scrolled: 0, navigations: 0 };
   const wrap = <T extends object>(owner: T, key: keyof T, count: keyof typeof counters) => {
@@ -93,7 +91,7 @@ export function installDeadClickProbe(): void {
       const href = element instanceof HTMLAnchorElement ? element.getAttribute("href") ?? "" : "";
       const external = Boolean(href) && !href.startsWith("#") && (() => { try { return new URL(href, location.href).origin !== location.origin; } catch { return false; } })();
       const chosen = /^(tab|radio|option|menuitemradio)$/.test(role) && (element.getAttribute("aria-selected") === "true" || element.getAttribute("aria-checked") === "true" || (element as HTMLInputElement).checked === true);
-      const skipped = external ? "a link out of the app" : RISKY.test(name) ? "leaves the test or ends the session" : chosen ? "already chosen" : null;
+      const skipped = external ? "a link out of the app" : chosen ? "already chosen" : null;
       found.push({ element, target: { key: `${base}#${index}`, role, name, html: element.outerHTML.slice(0, element.outerHTML.indexOf(">") + 1).slice(0, 240), skipped } });
     }
     return found;

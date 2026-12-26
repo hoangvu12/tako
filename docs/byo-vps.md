@@ -127,8 +127,7 @@ A bot can never take its own VPS down:
   when the task needs the screen. An awake desktop is mounted as usual. A computer the person chose
   (the only one the bot may use, their own pin, a routine) and turns that cannot pick start it as before.
 - **Idle sleep by default.** Browsers close and desktops sleep after 10 idle minutes, a shared computer
-  after 15. A legacy `vps.idleTimeoutMinutes: 0` no longer disables sleep; set
-  `vps.lifecycle.{browser,screen,computer}IdleMinutes` to `0` to keep a stage awake on purpose.
+  after 15. Set `vps.lifecycle.{browser,screen,computer}IdleMinutes` to `0` to keep a stage awake on purpose.
 - **A host cap.** At most `floor((host memory - 2.5 GB) / 1.5 GB)` desktops are awake at once (six on
   12 GB, from `docker info`); a shared computer's independent screens follow the same rule. At the cap a
   desktop no bot owns any more sleeps first, then the least recently used idle one; when all are busy the

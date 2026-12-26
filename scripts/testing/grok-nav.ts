@@ -72,14 +72,9 @@ export async function openAdvancedSettings(ui: Ui, page: string): Promise<void> 
   await clickByName(ui, new RegExp(`^${page.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?: |$)`), "button");
 }
 
-/** A row of Advanced's first card, which opens that place straight away. */
-export async function openFromBotsSettings(ui: Ui, row: "Inbox" | "Team map" | "Files"): Promise<void> {
-  await openSettings(ui, "Advanced");
-  await clickByName(ui, row, "button");
-}
-
 export async function openTeamMap(ui: Ui): Promise<void> {
-  await openFromBotsSettings(ui, "Team map");
+  await openSettings(ui, "Advanced");
+  await clickByName(ui, "Team map", "button");
   await expect.poll(async () => (await ui("eval", "--js", "Boolean(document.querySelector('[data-team-canvas]'))")).result, { timeout: 10_000 }).toBe(true);
 }
 

@@ -1,6 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -8,6 +7,8 @@ import { expect, it } from "vite-plus/test";
 import { createServer, type ViteDevServer } from "vite";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
+import { freePortBlock } from "../../apps/server/testing/ports.ts";
+import { connect, evaluateWith } from "./chat-gallery/cdp.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 import { auditLayout, type LayoutIssue } from "./chat-gallery/layout-audit.ts";
 import { WIDGET_SAMPLES } from "../../packages/shared/widget-samples.ts";
@@ -16,16 +17,6 @@ import { NOTICES } from "../../apps/web/src/lib/notices.ts";
 const enabled = process.env.TAKO_ELECTRON_E2E === "1";
 if (!enabled) console.log("skipping the hidden desktop run: set TAKO_ELECTRON_E2E=1");
 const OWNER_PORTS = new Set([5199, 8799, 8800, 5299, 8899, 8900, 9335]);
-
-async function freePort(): Promise<number> {
-  for (;;) {
-    const server = createNetServer();
-    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-    const port = (server.address() as { port: number }).port;
-    await new Promise((done) => server.close(done));
-    if (!OWNER_PORTS.has(port) && !OWNER_PORTS.has(port + 1)) return port;
-  }
-}
 
 const CARD_TOOLS = [
   { tool: "request_credential", arguments: { credential_id: "login", site: "dashboard.example.com", label: "Example dashboard", reason: "Log in so I can download the payout CSV." } },
@@ -40,15 +31,14 @@ const CARD_TOOLS = [
   mkdirSync(evidence, { recursive: true });
   let vite: ViteDevServer | undefined;
   let electron: ChildProcess | undefined;
-  let socket: WebSocket | undefined;
+  let devtools: Awaited<ReturnType<typeof connect>> | undefined;
   let fixture: VerificationServer | undefined;
   let log = "";
   try {
     fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MCP_TOOLS: JSON.stringify(CARD_TOOLS), FAKE_CLAUDE_REPLIES: JSON.stringify(["I asked for what I need above."]) });
     const port = Number(new URL(fixture.info.url).port);
     if (OWNER_PORTS.has(port)) throw new Error(`the fixture landed on the developer's port ${port}`);
-    const uiPort = await freePort();
-    // vite.config.ts reads TAKO_PORT for its /api proxy when it loads
+    const uiPort = await freePortBlock([0]);
     process.env.TAKO_PORT = String(port);
     vite = await createServer({ root: join(REPO_ROOT, "apps", "web"), logLevel: "warn", cacheDir: join(REPO_ROOT, ".tako-scratch", "vite-electron-cards"), server: { host: "127.0.0.1", port: uiPort, strictPort: true, hmr: false, fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] } } });
     await vite.listen();
@@ -76,19 +66,10 @@ const CARD_TOOLS = [
       page = targets.find((target) => target.type === "page" && target.url.startsWith(`http://127.0.0.1:${uiPort}`));
       return Boolean(page);
     }, { timeout: 120_000, message: () => log.slice(-3000) }).toBe(true);
-    socket = new WebSocket(page!.webSocketDebuggerUrl);
-    await new Promise((done, fail) => { socket!.onopen = done; socket!.onerror = fail; });
-    let next = 0;
-    const waiting = new Map<number, (value: any) => void>();
-    socket.onmessage = (event) => { const message = JSON.parse(String(event.data)); waiting.get(message.id)?.(message); waiting.delete(message.id); };
-    const send = (method: string, params: object = {}) => new Promise<any>((done) => { const id = ++next; waiting.set(id, done); socket!.send(JSON.stringify({ id, method, params })); });
-    const evaluate = async (expression: string) => {
-      const reply = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      if (reply.result?.exceptionDetails) throw new Error(reply.result.exceptionDetails.exception?.description ?? reply.result.exceptionDetails.text);
-      return reply.result?.result?.value;
-    };
-    // a returning person: no email gate or one-time notices between the run and its chat
-    await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]).catch(() => undefined);
+    devtools = await connect(page!.webSocketDebuggerUrl, { answerMs: null });
+    const send = devtools.request;
+    const evaluate = (expression: string) => evaluateWith(send, expression);
+    await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     await evaluate(`localStorage.setItem("tako-email-gate", "skipped"); for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); location.reload(); true`).catch(() => undefined);
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label^="Message"]'))`).catch(() => false), { timeout: 120_000 }).toBe(true);
     await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -109,17 +90,16 @@ const CARD_TOOLS = [
       const tall = await evaluate(`(() => { const s = document.querySelector('[data-simple-rows]')?.closest('.glass-scroller'); return s ? Math.ceil(s.scrollHeight + (innerHeight - s.clientHeight)) : innerHeight; })()`);
       await send("Emulation.setDeviceMetricsOverride", { width, height: Math.min(Math.max(900, tall), 8000), deviceScaleFactor: 1, mobile: width < 500 });
       await evaluate(`new Promise((done) => setTimeout(done, 600))`);
-      // a desktop window is used with a mouse at any width: touch targets are the phone gallery's to check
       report[name] = await evaluate(`((__name) => (${auditLayout.toString()}))((f) => f)({ touch: false, scopeSelector: "[data-simple-rows], [data-composer-dock]" })`);
       const shot = await send("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(evidence, `electron-cards-${name}.png`), Buffer.from(shot.result.data, "base64"));
+      writeFileSync(join(evidence, `electron-cards-${name}.png`), Buffer.from(shot.data, "base64"));
     }
     writeFileSync(join(evidence, "electron-report.json"), JSON.stringify(report, null, 2));
     const hard = Object.entries(report).flatMap(([name, issues]) => issues.filter((issue) => issue.hard).map((issue) => `${name}: ${issue.kind} ${issue.where}: ${issue.detail}`));
     expect(hard).toEqual([]);
   } finally {
     writeFileSync(join(evidence, "electron-log.txt"), log);
-    socket?.close();
+    devtools?.close();
     if (electron && electron.exitCode === null) { electron.kill("SIGTERM"); await waitForExit(electron).catch(() => undefined); }
     await vite?.close();
     await fixture?.close();

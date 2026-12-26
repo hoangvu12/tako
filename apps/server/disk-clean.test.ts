@@ -23,11 +23,10 @@ function oldFolder(folder: string, files: string[], ageMs: number): string[] {
   for (const file of made) for (let dir = dirname(file); dir.startsWith(folder); dir = dirname(dir)) age(dir, ageMs);
   return made;
 }
-/** A Tako cloud's /data: the machine home, the app's data folder in it, and everything a full disk held. */
-function cloud() {
+function homeWithFullDisk() {
   const home = mkdtempSync(join(tmpdir(), "tako-disk-clean-"));
   roots.push(home);
-  const dataDir = join(home, ".tako"), systemTemp = join(home, "system-tmp"), browsers = join(dataDir, "agent-browser-profiles");
+  const dataDir = join(home, ".tako"), browsers = join(dataDir, "agent-browser-profiles");
   const files = {
     npm: bytes(join(home, ".npm", "_cacache", "content-v2", "blob")),
     pip: bytes(join(home, ".cache", "pip", "http", "wheel")),
@@ -52,48 +51,31 @@ function cloud() {
     memory: bytes(join(dataDir, "memory", "facts.json")),
     projects: bytes(join(home, "projects", "site", "index.html"), 256 * 1024),
     snapshot: bytes(join(home, "home", ".tako-snapshot.tar")),
-    crashLeftover: oldFolder(join(systemTemp, "tako-document-abc"), ["page.txt"], 8 * HOUR)[0]!,
-    freshLeftover: bytes(join(systemTemp, "tako-heif-new", "a.heic")),
-    edgeHome: oldFolder(join(systemTemp, "tako-edge"), ["data/caddy/cert.pem"], 8 * HOUR)[0]!,
-    turnMcp: oldFolder(join(systemTemp, "tako-mcp-xyz"), ["mcp.json"], 8 * HOUR)[0]!,
-    scriptChecks: oldFolder(join(systemTemp, "tako-script-checks"), ["check.sh"], 8 * HOUR)[0]!,
-    others: oldFolder(join(systemTemp, "someone-else"), ["file"], 8 * HOUR)[0]!,
   };
   files.freshInside = bytes(join(dataDir, "tmp", "tako-long-turn", "fresh.bin"));
   symlinkSync("/nonexistent", join(browsers, "busy", "SingletonLock"));
   writeFileSync(join(browsers, "busy-on-windows", "lockfile"), "");
-  return { home, dataDir, systemTemp, files };
+  return { dataDir, files };
 }
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe("cleanRegenerable", () => {
-  it("deletes only what is fetched or made again, and never a running browser's cache, a live tool folder, the reserve or anyone's files", async () => {
-    const { home, dataDir, systemTemp, files } = cloud();
-    const result = await cleanRegenerable({ dataDir, home, systemTemp });
+  it("deletes only the app's own caches and old temporary files, and never a running browser's cache, the reserve or anything in the home around it", async () => {
+    const { dataDir, files } = homeWithFullDisk();
+    const result = await cleanRegenerable(dataDir);
     const gone = (path: string) => !existsSync(path);
-    expect([files.npm, files.pip, files.appCache, files.oldTemp, files.idleCache, files.idleProfile2, files.idleShader, files.crashLeftover].filter(existsSync)).toEqual([]);
-    expect([files.npx, files.uv, files.npmrc, files.reserve, files.oldFolderFreshFile, files.freshInside, files.movePart, files.agy, files.idleCookies, files.idleStorage,
-      files.busyCache, files.busyOnWindowsCache, files.chat, files.memory, files.projects, files.snapshot, files.freshLeftover, files.edgeHome, files.turnMcp, files.scriptChecks, files.others].filter(gone)).toEqual([]);
+    expect([files.appCache, files.oldTemp, files.idleCache, files.idleProfile2, files.idleShader].filter(existsSync)).toEqual([]);
+    expect([files.npm, files.pip, files.npx, files.uv, files.npmrc, files.reserve, files.oldFolderFreshFile, files.freshInside, files.movePart, files.agy, files.idleCookies, files.idleStorage,
+      files.busyCache, files.busyOnWindowsCache, files.chat, files.memory, files.projects, files.snapshot].filter(gone)).toEqual([]);
     expect(result.kinds.map((k) => k.kind).sort()).toEqual(["browserCache", "cache", "temp"]);
-  });
-
-  it("leaves a person's own computer's home and system temporary folder alone", async () => {
-    const { dataDir, systemTemp, files } = cloud();
-    await cleanRegenerable({ dataDir, home: null, systemTemp });
-    expect([files.npm, files.pip, files.crashLeftover].every(existsSync)).toBe(true);
-    expect(existsSync(files.appCache)).toBe(false);
   });
 });
 
 describe("storageReport", () => {
   it("names what is using the disk, biggest first, and how much a clean would free", async () => {
-    const { home, dataDir, systemTemp } = cloud();
-    const report = await storageReport({ dataDir, home, systemTemp });
-    const kinds = report.items.map((item) => item.kind === "folder" ? `folder:${item.name}` : item.kind);
-    expect(kinds).toContain("folder:projects");
-    expect(kinds).toContain("app");
-    for (const hidden of ["folder:.tako", "folder:.npm", "folder:system-tmp"]) expect(kinds).not.toContain(hidden);
-    expect(report.items.find((item) => item.kind === "folder")?.cleanable).toBe(false);
+    const { dataDir } = homeWithFullDisk();
+    const report = await storageReport(dataDir);
+    expect(report.items.filter((item) => !item.cleanable).map((item) => item.kind)).toEqual(["app"]);
     expect(report.items.filter((item) => item.cleanable).map((item) => item.kind).sort()).toEqual(["browserCache", "cache", "temp"]);
     expect(report.cleanableBytes).toBe(report.items.filter((item) => item.cleanable).reduce((sum, item) => sum + item.bytes, 0));
     expect([...report.items].sort((a, b) => b.bytes - a.bytes)).toEqual(report.items);

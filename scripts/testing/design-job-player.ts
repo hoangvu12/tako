@@ -9,7 +9,7 @@ import { DESIGN_ID } from "./chat-gallery/design-samples.ts";
 import type { DesignsApp } from "./designs-app.ts";
 import { stepsOf, type DesignJob, type JobWorker } from "./design-jobs.ts";
 
-export const HELPER_THREADS = { "helper 1": "helper-thread-1", "helper 2": "helper-thread-2" };
+const HELPER_THREADS = { "helper 1": "helper-thread-1", "helper 2": "helper-thread-2" };
 
 export interface PlayedJob {
   next(): Promise<boolean>;

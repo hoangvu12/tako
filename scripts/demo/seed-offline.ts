@@ -63,7 +63,6 @@ for (const bot of stored) {
   for (const task of bot.tasks ?? []) {
     const patch = taskPatches.get(task.threadId);
     if (!patch) continue;
-    if (!patch.unread) delete task.lastReadMessageId;
     Object.assign(task, patch);
   }
   if (bot.tasks?.some((task) => taskPatches.has(task.threadId))) bot.unread = bot.tasks.some((task) => task.unread === true);

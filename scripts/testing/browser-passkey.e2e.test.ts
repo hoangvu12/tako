@@ -1,26 +1,20 @@
-// A passkey step in a bot's browser on today's engine (agent-browser), started as the server starts it: through the
-// generated launcher and the identity connection, headless. The step's request must end at once, as a dismissed passkey
-// sheet does, so the page's own "Try another way" works. Runs where browser-identity.e2e.test.ts runs.
 import { mkdtempSync } from "node:fs";
-import { tmpdir, userInfo } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { FixtureServer } from "../../apps/server/browser/cdp/testing/fixtures.ts";
-import { ChromeLauncher } from "../../apps/server/browser/chrome/launcher.ts";
-import { chromeHost, installedGoogleChrome, isHeadlessShell } from "../../apps/server/browser/chrome/resolve.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { openOwnPageAsBot, withBotBrowser, type BotCall } from "../verify-browser-identity.ts";
-import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { realBrowser } from "./real-browser.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 if (!enabled) console.log("skipping browser passkey e2e: no agent-browser binary resolves; set TAKO_UI_E2E=1 to install the pinned release");
 const out = mkdtempSync(join(tmpdir(), "tako-passkey-e2e-"));
-const home = userInfo().homedir;
-const machineEnv = { ...process.env, HOME: home, USERPROFILE: home };
 
-/** The step's request, and what the page shows once it ends. WebAuthn needs a registrable RP ID: localhost, not 127.0.0.1. */
+/** WebAuthn needs a registrable RP ID: localhost, not 127.0.0.1. */
 const PASSKEY_STEP = `<!doctype html><meta charset="utf-8"><title>Sign in - Google Accounts</title><h1>Verifying it’s you</h1>
 <p>Complete sign-in using your passkey</p><a id="other" href="/v3/signin/challenge/selection">Try another way</a><p id="state">Waiting…</p>
 <script>
@@ -56,15 +50,8 @@ describe.skipIf(!enabled)("a passkey step in a bot's headless browser on agent-b
   afterAll(async () => { await fx?.close(); });
 
   it("ends the passkey request at once, so Try another way opens the other ways", async () => {
-    const picked = process.env.TAKO_CHROME_PATH?.trim() || (() => {
-      const plan = new ChromeLauncher({ dataDir: out, env: machineEnv, engine: () => ({ managed: true }), log: () => {} }).plan();
-      return plan.kind === "chrome" ? plan.chrome.path : null;
-    })();
-    const engine = picked ? resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }) : null;
-    const browser = engine ? { binary: engine, chrome: picked } : await ensureUiBrowser(process.env, () => {}, UI_TOOLS_DIR);
-    const chrome = picked || browser.chrome || installedGoogleChrome(chromeHost({ dataDir: out, env: machineEnv }));
-    if (!chrome || isHeadlessShell(chrome)) throw new Error(`a full Chrome is needed, not ${chrome ?? "nothing"}: set TAKO_CHROME_PATH`);
-    await withBotBrowser({ engine: browser.binary, chrome, out, sessionPrefix: "tako-pk-e2e" }, async (call) => {
+    const { engine, chrome } = await realBrowser(out);
+    await withBotBrowser({ engine, chrome, out, sessionPrefix: "tako-pk-e2e" }, async (call) => {
       expect(await openOwnPageAsBot(call, fx.crossSiteUrl("/v3/signin/challenge/pk/presend"), (line) => console.log(line))).toBeNull();
       expect(await pageSays(call, "document.getElementById('state').textContent", (state) => !state.includes("Waiting"))).toContain("Something went wrong: NotAllowedError");
       await call("agent_browser_click", { selector: "#other" });
