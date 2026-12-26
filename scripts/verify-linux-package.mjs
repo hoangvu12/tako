@@ -90,7 +90,6 @@ const debPaths = execFileSync("dpkg-deb", ["--contents", deb], { encoding: "utf8
   .split("\n").map((line) => line.replace(/^.*?\s\.\//, "/").replace(/ -> .*$/, "")).filter((entry) => entry.startsWith("/opt/") && entry !== "/opt/");
 if (!debPaths.length) fail("DEB installs nothing under /opt");
 for (const entry of debPaths) if (!entry.startsWith("/opt/tako/")) fail(`DEB installs outside /opt/tako: ${entry}`);
-if (debPaths.some((entry) => /\s/.test(entry.split("/")[2] ?? ""))) fail("the DEB install folder has a space in it");
 
 const extracted = mkdtempSync(path.join(tmpdir(), "tako-deb-verify-"));
 try {

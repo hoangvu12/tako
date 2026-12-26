@@ -1,7 +1,3 @@
-// the `tako` package is not on the npm registry (scripts/build-npm-package.mjs marks it private), so any doc, page or
-// message that says `npx tako`, `npm install -g tako` or `tako@latest` sends people to a 404. installs go
-// through the release tarball (tako.tgz on GitHub releases) and updates through `tako update`. if the package is
-// ever published to npm, drop `private: true` there and this check stops applying.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,11 +8,9 @@ export const BY_NAME = /\bnpx\s+(?:--yes\s+|-y\s+)?tako(?:@[\w.]+)?(?=[\s`'")\]]
 
 describe("install instructions", () => {
   it("never send people to npx or npm install tako while the package is not on npm", () => {
-    const builder = readFileSync(join(ROOT, "scripts", "build-npm-package.mjs"), "utf8");
-    if (!/^\s*private: true,/m.test(builder)) return;
     const files = execFileSync("git", ["ls-files", "-z", "--", "*.md", "*.html", "*.ts", "*.tsx", "*.mjs", "*.js", "*.sh", "*.yml", "*.json"], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 })
       .split("\0").filter(Boolean)
-      .filter(f => !/(^|\/)node_modules\/|\.test\.|\.node-test\.|^pnpm-lock|^apps\/site\/public\/landing\/releases\/|^third_party\//.test(f));
+      .filter(f => !/(^|\/)node_modules\/|\.test\.|\.node-test\.|^pnpm-lock|^third_party\//.test(f));
     const hits: string[] = [];
     for (const file of files) {
       let text: string;

@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, type TestSequencerConstructor, type TestSpecification, type Vitest } from "vite-plus/test/node";
 import viteConfig from "../../vitest.config.ts";
-import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadPlatformShardWeights, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
-import { buildWeights, mergePlatformWeights, parseVitestLog, RUNNER_PLATFORMS } from "./update-shard-weights.mjs";
+import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
+import { buildWeights, parseVitestLog } from "./update-shard-weights.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const WEIGHTS = loadShardWeights(ROOT);
@@ -18,13 +18,6 @@ const keyOf = (spec: TestSpecification) => weightKey(ROOT, spec.moduleId);
 function context(index: number, count: number, log: (line: string) => void = () => {}) {
   return { config: { root: ROOT, shard: { index, count } }, logger: { log } } as unknown as Vitest;
 }
-
-const VITEST_SHARDS = { "macos-latest": 4, "ubuntu-latest": 8, "windows-latest": 8 };
-
-const CI_PLATFORMS = Object.entries(VITEST_SHARDS).map(([os, count]) => {
-  const platform = RUNNER_PLATFORMS[os as keyof typeof RUNNER_PLATFORMS] as NodeJS.Platform;
-  return { os, platform, count, files: FILES };
-});
 
 async function split(Sequencer: TestSequencerConstructor, files: readonly string[], count: number) {
   const shards: string[][] = [];
@@ -52,10 +45,9 @@ describe("vitest shard balance", () => {
     expect(sequencerFor(Shuffled)).toBe(Shuffled);
   });
 
-  it.each(CI_PLATFORMS)("gives no $os shard much more recorded time than the others", ({ platform, count, files }) => {
-    const { loads } = planShards(files, loadShardWeights(ROOT, platform), count);
+  it("gives none of eight shards much more recorded time than the others", () => {
+    const { loads } = planShards(FILES, WEIGHTS, 8);
     const mean = loads.reduce((sum, load) => sum + load, 0) / loads.length;
-    // equal file counts put three of the four slowest e2e files in one shard: ~1.4x the mean
     expect(Math.max(...loads) / mean, `recorded seconds per shard: ${loads.join(", ")}`).toBeLessThan(1.05);
   });
 
@@ -96,17 +88,9 @@ describe("vitest shard balance", () => {
     expect(loads).toEqual([10 + 20 + 90 + 50 + 20 + 1]);
   });
 
-  it("weighs only test files that exist, for each CI platform", () => {
-    const weights = loadPlatformShardWeights(ROOT);
-    expect(Object.keys(weights).sort()).toEqual(["darwin", "linux", "win32"]);
-    for (const [platform, table] of Object.entries(weights)) {
-      const stale = Object.keys(table ?? {}).filter((file) => !FILES.includes(file));
-      expect(stale, `${platform}: remove these from ${SHARD_WEIGHTS_FILE} or rerun scripts/testing/update-shard-weights.mjs`).toEqual([]);
-    }
-  });
-
-  it("weighs a platform without seconds of its own by Linux's", () => {
-    expect(loadShardWeights(ROOT, "freebsd")).toEqual(loadShardWeights(ROOT, "linux"));
+  it("weighs only test files that exist", () => {
+    const stale = Object.keys(WEIGHTS).filter((file) => !FILES.includes(file));
+    expect(stale, `remove these from ${SHARD_WEIGHTS_FILE} or rerun scripts/testing/update-shard-weights.mjs`).toEqual([]);
   });
 
   it("logs its split, and annotates a CI run whose weights match no files", async () => {
@@ -142,16 +126,6 @@ describe("update-shard-weights", () => {
       "apps/server/a.e2e.test.ts": 316.8,
       "scripts/testing/cloud-preview.e2e.test.ts": 0,
       "apps/server/c.test.ts": 9,
-    });
-  });
-
-  it("rebuilds the platforms a run sampled and keeps the others", () => {
-    const sample = [new Map([["apps/server/slow.test.ts", 9]])];
-    const existing = { linux: { "apps/server/old.test.ts": 7 }, darwin: { "apps/server/mac.test.ts": 8 }, "apps/server/flat.test.ts": 5 };
-    expect(mergePlatformWeights(existing, { linux: sample, win32: sample, darwin: [] }, () => true)).toEqual({
-      darwin: { "apps/server/mac.test.ts": 8 },
-      linux: { "apps/server/slow.test.ts": 9 },
-      win32: { "apps/server/slow.test.ts": 9 },
     });
   });
 

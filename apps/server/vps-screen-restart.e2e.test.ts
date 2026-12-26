@@ -12,7 +12,7 @@ it.skipIf(process.platform === "win32").each([false, true])("reinitializes bot s
   try {
     fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" }, undefined, vps.localVm);
     const api = fixtureApi(fixture.info.url);
-    await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true, idleTimeoutMinutes: 0 } });
+    await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true } });
     const bot = (await api("POST", "/api/bots", { name: "Restarted screen" })).bot;
     await api("PATCH", `/api/bots/${bot.id}/tasks/${bot.threadId}`, { surface: "cloud" });
     const physical = await api("GET", `/api/bots/${bot.id}/computer`);

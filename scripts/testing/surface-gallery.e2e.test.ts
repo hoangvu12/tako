@@ -78,7 +78,6 @@ const COVER_CHECK = `(() => {
     if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) continue;
     const hit = document.elementFromPoint(x, y);
     if (!hit) continue;
-    // the scrim is the modal's own backdrop: an element holding the modal, or a backdrop beside it in the same layer
     const scrim = hit === modal || modal.contains(hit) || hit.contains(modal) || /scrim|backdrop/.test(String(hit.className)) || hit.matches("dialog[open]");
     if (!scrim) issues.push({ kind: "overlap", hard: true, where, detail: "above the open dialog's scrim: " + (hit.closest("[data-sidebar-footer], [data-glass-bar], [data-chathead-row], aside, nav, button")?.tagName ?? hit.tagName).toLowerCase() + " " + String(hit.className).slice(0, 60) });
   }

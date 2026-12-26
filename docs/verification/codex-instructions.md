@@ -53,7 +53,6 @@ pnpm exec vp test run apps/server/drivers/codex.test.ts apps/server/drivers/code
 pnpm typecheck
 pnpm test
 node --experimental-strip-types scripts/verify-codex-instructions.mjs
-PROBE_BEFORE=1 node --experimental-strip-types scripts/verify-codex-instructions.mjs
 ```
 
 The optional native verifier requires Codex on PATH. `PROBE_CODEX` can select a

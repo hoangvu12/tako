@@ -17,13 +17,10 @@ function fixture() {
   let busy = false;
   const config = createMcpConfig({
     cfg,
-    sessions: { isLive: () => true },
     mcpOAuth,
-    fallbackPublicUrl: null,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     mcpServerResponse: () => ({ servers: listMcpServers(cfg.mcpServers) }),
     persistMcpServers: (next) => { cfg.mcpServers = next; },
-    savedCustomDomain: () => null,
     changed,
   });
   return { cfg, config, changed, forget, setBusy: (value: boolean) => { busy = value; } };

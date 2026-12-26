@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
+import { fixtureApi, mountPreview, parkUntilSignal, untilFixture, type MountedPreview } from "./testing/preview-fixture.ts";
 import { connectMcp } from "../apps/server/testing/mounted-mcp.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -14,13 +14,7 @@ const api = fixtureApi(fixture.info.url, {
   headers: { origin: fixture.info.url },
   observe: (call) => { if (call.method !== "GET") evidence.push(call); },
 });
-async function until(check: () => boolean | Promise<boolean>) {
-  const deadline = Date.now() + 20_000;
-  while (!await check()) {
-    if (Date.now() > deadline) throw new Error(`Fixture timed out; see ${fixture.info.logPath}`);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
+const until = (check: () => boolean | Promise<boolean>) => untilFixture(fixture, check, 20_000, 100);
 try {
   const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]);
   await control(["doctor"]);

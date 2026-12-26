@@ -1,9 +1,6 @@
-// Seeds a fixture data folder for scripts/bench-desktop.ts before its server starts: many bots in departments, two
-// threads each, a few unread, and one long conversation of markdown, code, tables, images and tool rows. Runs only in
-// a child whose TAKO_DATA_DIR and HOME are the fixture's own folder; prints the ids the bench needs as JSON.
-//   TAKO_DATA_DIR=... node --experimental-strip-types scripts/testing/bench-desktop-seed.ts BOTS THREADS MESSAGES
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { messageLog } from "./bench-seed-log.ts";
 import { fileURLToPath } from "node:url";
 
 const dataDir = process.env.TAKO_DATA_DIR;
@@ -12,15 +9,10 @@ const [bots = 150, threads = 300, messages = 2000] = process.argv.slice(2).map(N
 
 const { Store } = await import("../../apps/server/store.ts");
 const { ATTACHMENTS_DIR } = await import("../../apps/server/attachments.ts");
-type Message = import("../../apps/server/store.ts").Message;
 
 const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
 const SECTIONS = ["Sales", "Support", "Engineering", "Research", "Operations", "Marketing", "Finance", "People"];
-const start = Date.now() - 30 * 24 * 3600_000;
-let clock = start;
-const tick = (ms = 45_000) => (clock += ms);
-let serial = 0;
-const id = (prefix: string) => `${prefix}-${(serial += 1).toString(36).padStart(6, "0")}`;
+const log = messageLog(30);
 
 mkdirSync(ATTACHMENTS_DIR, { recursive: true, mode: 0o700 });
 const image = join(ATTACHMENTS_DIR, "bench-image.png");
@@ -43,26 +35,20 @@ function botText(turn: number): string {
 }
 const TOOLS = ["Bash", "Read", "Grep", "WebFetch", "Edit"];
 
-function conversation(count: number): Message[] {
-  const rows: Message[] = [];
-  let parentId: string | null = null;
-  const push = (message: Omit<Message, "id" | "at" | "parentId">) => {
-    const row = { ...message, id: id("m"), at: tick(), parentId } as Message;
-    rows.push(row);
-    parentId = row.id;
-  };
+function conversation(count: number) {
+  const { rows, push } = log.conversation();
   for (let turn = 1; rows.length < count; turn += 1) {
-    const turnId = id("turn");
+    const turnId = log.id("turn");
     push({ role: "user", kind: "text", text: turn % 5 === 0 ? `Can you look at item ${turn}? Also check whether last week's numbers still hold, and draft a reply for the team.` : `Item ${turn} please` });
     for (let call = 0; call < 1 + (turn % 3) && rows.length < count - 1; call += 1) {
       const name = TOOLS[(turn + call) % TOOLS.length]!;
-      push({ role: "bot", kind: "activity", turnId, tool: { name, ok: true, summary: `${name} item-${turn}`, input: `{"query":"item-${turn}"}`, output: "ok" } } as Omit<Message, "id" | "at" | "parentId">);
+      push({ role: "bot", kind: "activity", turnId, tool: { name, ok: true, summary: `${name} item-${turn}`, input: `{"query":"item-${turn}"}`, output: "ok" } });
     }
     if (rows.length >= count) break;
     push({
-      role: "bot", kind: "text", turnId, text: botText(turn), turnTerminal: true, turnCompletedAt: clock,
+      role: "bot", kind: "text", turnId, text: botText(turn), turnTerminal: true, turnCompletedAt: log.now(),
       ...(turn % 11 === 0 ? { attachments: [{ kind: "image" as const, path: image, mime: "image/png", name: `chart-${turn}.png` }] } : {}),
-    } as Omit<Message, "id" | "at" | "parentId">);
+    });
   }
   return rows.slice(0, count);
 }

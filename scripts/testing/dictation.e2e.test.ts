@@ -1,35 +1,14 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
-
-const root = fileURLToPath(new URL("../..", import.meta.url));
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 
 describe("dictation in the isolated real browser", () => {
-  let child: ChildProcess | undefined;
-  afterAll(async () => { await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 }); });
+  let launched: LaunchedUi | undefined;
+  afterAll(async () => { await launched?.close(); });
 
-  (enabled ? it : it.skip)("writes the words into the message, faint until they settle, and sends them on Enter once the last ones are in", async () => {
-    let output = "";
-    let errors = "";
-    let info: { ui: string; url: string; botId: string };
-    child = spawn(process.execPath, ["--experimental-strip-types", join(root, "scripts/control-tako.ts"), "ui", "launch", "--entry", "dictation"], {
-      cwd: root, env: process.env, stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout!.on("data", chunk => { output += String(chunk); });
-    child.stderr!.on("data", chunk => { errors += String(chunk); });
-    child.on("error", error => { errors += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`Fixture exited: ${errors}`);
-      try { info = JSON.parse(output); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: 180_000 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+  (UI_E2E_ENABLED ? it : it.skip)("writes the words into the message, faint until they settle, and sends them on Enter once the last ones are in", async () => {
+    launched = await startUi(["--entry", "dictation"], { launchMs: 180_000 });
+    const { info, ui, evaluate } = launched;
     const input = () => evaluate('document.querySelector("textarea")?.value');
     const faint = () => evaluate('document.querySelector("[data-dictation-loose]")?.textContent ?? null');
     const button = (label: string) => evaluate(`Boolean(document.querySelector('button[aria-label="${label}"]'))`);

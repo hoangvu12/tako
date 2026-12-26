@@ -1,4 +1,4 @@
-export type MoveKind = "routine" | "call" | "webhook" | "app-event" | "tracked-tasks";
+export type MoveKind = "routine" | "webhook" | "app-event" | "tracked-tasks";
 export type SendKind = "bot" | MoveKind;
 
 export declare const BOT_PARTS: Readonly<Record<string, readonly string[]>>;

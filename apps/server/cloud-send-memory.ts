@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import type { CloudOwner } from "./cloud-owner-lines.ts";
 import { factIdentity, parseMemoryEntries } from "./memory-entries.ts";
 import { botScope, factsIn, restoreFact, type Scope } from "./memory-library.ts";
 import { carriedFactSchema, type CarriedFact } from "../../packages/shared/memory-library.ts";
@@ -21,7 +20,7 @@ export interface MoveMemoryDeps {
   bot(id: string): BotRecord | undefined;
   aboutMe(): string;
   saveAboutMe(text: string): void;
-  owner(auth: RequestAuth): CloudOwner | null;
+  owner(auth: RequestAuth): boolean;
   profileScope(): Scope | null;
 }
 

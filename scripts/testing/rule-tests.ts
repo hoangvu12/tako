@@ -30,6 +30,7 @@ export const RULE_TESTS = [
   "scripts/npm-install-docs.test.ts",
   "scripts/packaged-native-modules.test.mjs",
   "scripts/provider-names.test.ts",
+  "scripts/testing/browser-suites.test.ts",
   "scripts/testing/chrome-keychain-guard.test.ts",
   "scripts/testing/ci-retry-list.test.ts",
   "scripts/testing/comment-history.test.ts",

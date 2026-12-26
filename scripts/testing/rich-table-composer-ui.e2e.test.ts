@@ -1,16 +1,7 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_BROWSER_INSTALLED, type LaunchedUi } from "./launched-ui.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(binary);
-if (!enabled) console.info("skipping rich table composer UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
+if (!UI_E2E_ENABLED) console.info("skipping rich table composer UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
 
 const ENTRY = 'textarea[aria-label="Message Pepper"]';
 const filler = Array.from({ length: 60 }, (_, index) => `- Reference line ${index + 1}`).join("\n");
@@ -54,25 +45,11 @@ const PROBE = `(() => {
   };
 })()`;
 
-(enabled ? it : it.skip)("the sticky table header yields to the message entry field", async () => {
-  let child: ChildProcess | undefined;
-  let info: { ui: string } | undefined;
+(UI_E2E_ENABLED ? it : it.skip)("the sticky table header yields to the message entry field", async () => {
+  let launched: LaunchedUi | undefined;
   try {
-    let stdout = "", stderr = "";
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
-      cwd: ROOT,
-      env: { ...process.env, FAKE_CLAUDE_REPLIES: JSON.stringify([REPLY]), FAKE_CLAUDE_TOOL_CALLS: "[]" },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
-    child.on("error", (error) => { stderr += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
-      try { info = JSON.parse(stdout); return Boolean(info?.ui); } catch { return false; }
-    }, { timeout: binary ? 180_000 : 600_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info!.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+    launched = await startUi([], { env: { FAKE_CLAUDE_REPLIES: JSON.stringify([REPLY]), FAKE_CLAUDE_TOOL_CALLS: "[]" } });
+    const { ui, evaluate } = launched;
 
     await expect.poll(() => evaluate(`Boolean(document.querySelector('${ENTRY}'))`), { timeout: 15_000 }).toBe(true);
     await ui("type", "--name", "Message Pepper", "--text", "Show the reference table.");
@@ -87,6 +64,6 @@ const PROBE = `(() => {
     const state = await probeState();
     expect(state).toMatchObject({ overlap: true, hitIsComposer: true, hitInHeader: false });
   } finally {
-    await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 });
+    await launched?.close();
   }
-}, binary ? 360_000 : 720_000);
+}, UI_BROWSER_INSTALLED ? 360_000 : 720_000);
