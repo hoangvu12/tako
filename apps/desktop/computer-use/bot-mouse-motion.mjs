@@ -1,13 +1,13 @@
 // The motion of hoangvu12/winuse's Agent Cursor (MIT, third_party/winuse/LICENSE), modified; `calmly` comes from
-// vercel-labs/agent-desktop (Apache-2.0, third_party/agent-desktop/LICENSE). Lengths are in the arrow's own pixels, times in ms.
-const HOP = { takes: 90, takesCalmly: 120, shrinksTo: 0.8, shrinksWithin: 20, roundFrom: 0.3, roundTo: 0.75 };
-const NEEDLE = { rest: 17, stretch: 6, longest: 100, thin: 0.55, fullSpeed: 6, from: 0.12, to: 0.5, speedOver: 8 };
-const LANDING = { holds: 160, from: 0.45, regrows: 600, unrounds: 90 };
+// vercel-labs/agent-desktop (Apache-2.0, third_party/agent-desktop/LICENSE).
+const HOP = { ms: 90, calmMs: 120, shrinksTo: 0.8, shrinksWithinMs: 20, roundFrom: 0.3, roundTo: 0.75 };
+const NEEDLE = { rest: 17, stretch: 6, longest: 100, thin: 0.55, fullSpeed: 6, from: 0.12, to: 0.5, speedOverMs: 8 };
+const LANDING = { holdsMs: 160, from: 0.45, regrowsMs: 600, unroundsMs: 90 };
 const SPRING = { damping: 0.43, frequency: 6.96 };
-const PRESS = { down: 32, up: 96, apart: 140 };
-const RING = { from: 6, to: 26, opacity: 0.9, takes: 350, calm: { radius: 12, takes: 150 } };
-const STROKES = { from: 10, to: 21, length: 5, shrink: 0.6, takes: 200 };
-const APPEARING = { from: 0.6, takes: 200 };
+const PRESS = { downMs: 32, upMs: 96, apartMs: 140 };
+const RING = { from: 6, to: 26, opacity: 0.9, ms: 350, calm: { radius: 12, ms: 150 } };
+const STROKES = { from: 10, to: 21, length: 5, shrink: 0.6, ms: 200 };
+const APPEARING = { from: 0.6, ms: 200 };
 export const FADES_WITHIN_MS = 200;
 export const NEEDLE_AT_REST = NEEDLE.rest;
 export const LONGEST_NEEDLE = NEEDLE.longest;
@@ -32,12 +32,12 @@ const progress = (hop, now) => clamp((now - hop.startsAt) / (hop.endsAt - hop.st
 const tipOf = (hop, now) => (now >= hop.endsAt ? hop.to : between(hop.from, hop.to, (hop.isCalm ? calmly : quickly)(progress(hop, now))));
 
 function flying(hop, now, size) {
-  const speed = distance(tipOf(hop, now - NEEDLE.speedOver), tipOf(hop, now + NEEDLE.speedOver)) / (2 * NEEDLE.speedOver) / size;
+  const speed = distance(tipOf(hop, now - NEEDLE.speedOverMs), tipOf(hop, now + NEEDLE.speedOverMs)) / (2 * NEEDLE.speedOverMs) / size;
   const pace = clamp(speed / NEEDLE.fullSpeed);
   const all = distance(hop.from, hop.to);
   const come = distance(hop.from, tipOf(hop, now)) / size;
   return {
-    size: 1 - (1 - HOP.shrinksTo) * clamp((now - hop.startsAt) / HOP.shrinksWithin),
+    size: 1 - (1 - HOP.shrinksTo) * clamp((now - hop.startsAt) / HOP.shrinksWithinMs),
     round: hop.isDrag ? 1 : smooth((progress(hop, now) - HOP.roundFrom) / (HOP.roundTo - HOP.roundFrom)),
     needle: {
       share: smooth((pace - NEEDLE.from) / (NEEDLE.to - NEEDLE.from)),
@@ -48,15 +48,15 @@ function flying(hop, now, size) {
   };
 }
 function landed(since) {
-  if (since < LANDING.holds) return { size: LANDING.from, round: 1, needle: null };
-  const regrowing = since - LANDING.holds;
-  return { size: LANDING.from + (1 - LANDING.from) * spring(regrowing / LANDING.regrows), round: 1 - smooth(regrowing / LANDING.unrounds), needle: null };
+  if (since < LANDING.holdsMs) return { size: LANDING.from, round: 1, needle: null };
+  const regrowing = since - LANDING.holdsMs;
+  return { size: LANDING.from + (1 - LANDING.from) * spring(regrowing / LANDING.regrowsMs), round: 1 - smooth(regrowing / LANDING.unroundsMs), needle: null };
 }
-const pressed = (since) => (since < PRESS.down ? smooth(since / PRESS.down) : 1 - spring((since - PRESS.down) / PRESS.up));
+const pressed = (since) => (since < PRESS.downMs ? smooth(since / PRESS.downMs) : 1 - spring((since - PRESS.downMs) / PRESS.upMs));
 function ringOf(since, isCalm) {
-  if (isCalm) return since < RING.calm.takes ? { radius: RING.calm.radius, opacity: RING.opacity, strokes: null } : null;
-  if (since >= RING.takes) return null;
-  const t = since / RING.takes, flown = since / STROKES.takes;
+  if (isCalm) return since < RING.calm.ms ? { radius: RING.calm.radius, opacity: RING.opacity, strokes: null } : null;
+  if (since >= RING.ms) return null;
+  const t = since / RING.ms, flown = since / STROKES.ms;
   const inner = STROKES.from + (STROKES.to - STROKES.from) * settle(clamp(flown));
   return {
     radius: RING.from + (RING.to - RING.from) * settle(t), opacity: RING.opacity * (1 - t) ** 2,
@@ -82,10 +82,10 @@ export function botMouseMotion() {
       }
       const last = hops.at(-1);
       const startsAt = Math.max(now, last?.endsAt ?? now);
-      const hop = { from: from ? last?.to ?? from : to, to, startsAt, endsAt: startsAt + (isCalm ? HOP.takesCalmly : HOP.takes), isDrag: phase === "drag", isCalm };
+      const hop = { from: from ? last?.to ?? from : to, to, startsAt, endsAt: startsAt + (isCalm ? HOP.calmMs : HOP.ms), isDrag: phase === "drag", isCalm };
       if (distance(hop.from, to) < 2) hop.endsAt = startsAt;
       hops.push(hop);
-      if (phase === "click") presses.push(Math.max(hop.endsAt, (presses.at(-1) ?? lastPress?.at ?? -Infinity) + PRESS.apart));
+      if (phase === "click") presses.push(Math.max(hop.endsAt, (presses.at(-1) ?? lastPress?.at ?? -Infinity) + PRESS.apartMs));
     },
     carry(to) {
       const last = hops.at(-1);
@@ -108,9 +108,9 @@ export function botMouseMotion() {
       const { size: grown, ...shape } = isCalm ? { size: 1, round: 0, needle: null } : now < hop.endsAt ? flying(hop, now, size) : landed(now - landedAt);
       const sincePress = lastPress ? now - lastPress.at : Infinity;
       const ring = ringOf(sincePress, isCalm);
-      const appearing = isCalm ? 1 : clamp((now - appearedAt) / APPEARING.takes);
+      const appearing = isCalm ? 1 : clamp((now - appearedAt) / APPEARING.ms);
       const isStill = hops.length === 1 && now >= hop.endsAt && !presses.length && !ring && leftAt === null
-        && (isCalm || (appearing === 1 && now - landedAt >= LANDING.holds + LANDING.regrows));
+        && (isCalm || (appearing === 1 && now - landedAt >= LANDING.holdsMs + LANDING.regrowsMs));
       return {
         ...shape, tip: tipOf(hop, now), press: isCalm ? 0 : pressed(sincePress), isStill,
         size: grown * (APPEARING.from + (1 - APPEARING.from) * spring(appearing)),

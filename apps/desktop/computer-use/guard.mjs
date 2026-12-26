@@ -14,10 +14,9 @@ async function cleanUp(program) {
   await closed(child);
 }
 
-/** `corner` is null while it is minimized. */
 function windowOf(about) {
   const [window, x, y] = about.split(",");
-  return { window, corner: y ? { x: Number(x), y: Number(y) } : null };
+  return { window, isMinimized: !y, corner: { x: Number(x), y: Number(y) } };
 }
 const rectOf = ([x, y, width, height]) => ({ x, y, width, height });
 const numberOf = (window) => window?.slice("w-".length) ?? "0";

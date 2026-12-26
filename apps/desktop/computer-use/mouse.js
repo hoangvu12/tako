@@ -11,7 +11,6 @@ const placed = (at, from, length, room) => Math.min(Math.max(at + from + length 
 function placeName({ x, y }) {
   beside = { x: placed(x, FROM_TIP.x, name.offsetWidth, innerWidth), y: placed(y, FROM_TIP.y, name.offsetHeight, innerHeight) };
 }
-/** The name moves as a part of the mouse: along the hop it is stretched, on landing smaller, pressed with the dot. */
 function drawName(frame) {
   const isNamed = Boolean(frame && name.textContent);
   name.style.visibility = isNamed ? "visible" : "hidden";

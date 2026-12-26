@@ -5,7 +5,6 @@ import type { ProgramCall } from "../device-control/desktop-tools.ts";
 
 export interface BotPointer { x: number; y: number; phase: "move" | "click" | "drag" }
 interface Bounds { x: number; y: number; width: number; height: number }
-/** One thing the mouse does for a call, at a place on the screen or on an element. */
 export interface PointedStep { phase: BotPointer["phase"]; times: number; at?: { x: number; y: number }; ref?: string }
 
 const MOST_PRESSES = 3;

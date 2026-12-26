@@ -67,9 +67,9 @@ export async function openMouse({ color, signal }) {
       putRightAboveItsWindow();
       win.webContents.send("point", { to: onPage(spot), from: onPage(middleOf(spot.bounds)), phase, name, color });
     },
-    windowMoved({ window, corner }) {
+    windowMoved({ window, isMinimized, corner }) {
       if (actsIn?.window !== window) return;
-      if (!corner) {
+      if (isMinimized) {
         clearTimeout(leaving);
         return leave();
       }

@@ -21,6 +21,7 @@ import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, t
 import { DESKTOP_TOOLS, programCall, programTool, type ProgramCall } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
 import { computerPermissions } from "./permissions.ts";
+import { snapshotKeepingPlaces } from "./snapshot-places.ts";
 import { screenshotInWindowXy } from "./window-photo.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
@@ -288,7 +289,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       if (asked.name === programTool("screenshot") && await browser?.showsSecret()) return inWords(SHOWS_A_SECRET);
       const desktop = use.desktop ??= openDesktopSession(program);
       try {
-        const answering = desktop.call(asked, signal);
+        const answering = snapshotKeepingPlaces(asked, (one) => desktop.call(one, signal));
         const showing = showWhileItRuns(call, asked, desktop, answering, signal).catch(() => {});
         const answer = await answering;
         await showing;

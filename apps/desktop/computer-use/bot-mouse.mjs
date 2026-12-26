@@ -1,5 +1,5 @@
 // The look of hoangvu12/winuse's Agent Cursor (MIT, third_party/winuse/LICENSE), modified; the soft shadow comes from
-// vercel-labs/agent-desktop (Apache-2.0, third_party/agent-desktop/LICENSE). Lengths are in the arrow's own pixels.
+// vercel-labs/agent-desktop (Apache-2.0, third_party/agent-desktop/LICENSE).
 import { botMouseMotion, clamp, LONGEST_NEEDLE, smooth, WIDEST_RING } from "./bot-mouse-motion.mjs";
 
 const TIP = { x: 0, y: 0 };
@@ -19,21 +19,19 @@ const toward = (from, to, by) => {
   const part = by / Math.hypot(to.x - from.x, to.y - from.y);
   return { x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part };
 };
-function corner(at, before, after, by, steps = CORNER_STEPS) {
-  const start = toward(at, before, by), end = toward(at, after, by);
-  return Array.from({ length: steps + 1 }, (_, step) => {
-    const t = step / steps, u = 1 - t;
-    return { x: u * u * start.x + 2 * u * t * at.x + t * t * end.x, y: u * u * start.y + 2 * u * t * at.y + t * t * end.y };
-  });
-}
+const curve = (start, bend, end, steps) => Array.from({ length: steps + 1 }, (_, step) => {
+  const t = step / steps, u = 1 - t;
+  return { x: u * u * start.x + 2 * u * t * bend.x + t * t * end.x, y: u * u * start.y + 2 * u * t * bend.y + t * t * end.y };
+});
+const corner = (at, before, after, by) => curve(toward(at, before, by), at, toward(at, after, by), CORNER_STEPS);
 const [RIGHT, LEFT] = WINGS;
 const BACK = toward({ x: (RIGHT.x + LEFT.x) / 2, y: (RIGHT.y + LEFT.y) / 2 }, TIP, 2 * NOTCH);
 const ARROW = [
   ...corner(TIP, LEFT, RIGHT, ROUNDED.tip), ...corner(RIGHT, TIP, BACK, ROUNDED.wing),
-  ...corner(BACK, RIGHT, LEFT, ROUNDED.wing, 2 * CORNER_STEPS), ...corner(LEFT, BACK, TIP, ROUNDED.wing),
+  ...curve(toward(RIGHT, BACK, ROUNDED.wing), BACK, toward(LEFT, BACK, ROUNDED.wing), 2 * CORNER_STEPS), ...corner(LEFT, BACK, TIP, ROUNDED.wing),
 ];
 
-function toArrow(x, y, size) {
+function distanceToArrow(x, y, size) {
   let nearest = Infinity;
   let isInside = false;
   let from = ARROW.at(-1);
@@ -48,21 +46,20 @@ function toArrow(x, y, size) {
   }
   return isInside ? -Math.sqrt(nearest) : Math.sqrt(nearest);
 }
-function toNeedle(x, y, { heading, length, width }, scale) {
+function distanceToNeedle(x, y, { heading, length, width }, scale) {
   const head = width / 2 * scale, tail = NEEDLE_TAIL * scale;
   const span = Math.max(length * scale - head - tail, 0);
   const t = span > 0 ? clamp(-(x * heading.x + y * heading.y) / span) : 0;
   return Math.hypot(x + heading.x * span * t, y + heading.y * span * t) - (head + (tail - head) * t);
 }
-/** How far a place, counted from the tip, lies outside the mouse's shape. */
-function shapeOf({ size, round, press, needle }, scale) {
+function distanceOutsideMouse({ size, round, press, needle }, scale) {
   const radius = DOT.radius * scale * (1 - DOT.pressedBy * press);
   const body = (x, y) => {
     const dot = Math.hypot(x, y) - radius;
-    return round >= 1 ? dot : toArrow(x, y, size * scale) * (1 - round) + dot * round;
+    return round >= 1 ? dot : distanceToArrow(x, y, size * scale) * (1 - round) + dot * round;
   };
   if (!needle?.share) return body;
-  const streak = (x, y) => toNeedle(x, y, needle, scale);
+  const streak = (x, y) => distanceToNeedle(x, y, needle, scale);
   return needle.share < 1 ? (x, y) => body(x, y) * (1 - needle.share) + streak(x, y) * needle.share : streak;
 }
 function boxOf({ size, needle }, scale) {
@@ -76,12 +73,11 @@ function boxOf({ size, needle }, scale) {
   };
 }
 
-/** The mouse's pixels around its tip, which lies on a corner between pixels. */
 export function drawMouse(frame, scale, [red, green, blue]) {
   const { left, top, right, bottom } = boxOf(frame, scale);
   const width = right - left, height = bottom - top;
   const pixels = new Uint8ClampedArray(width * height * 4);
-  const outside = shapeOf(frame, scale);
+  const outside = distanceOutsideMouse(frame, scale);
   const rim = RIM * scale, blur = SHADOW.blur * scale;
   for (let row = 0, at = 0; row < height; row++) for (let column = 0; column < width; column++, at += 4) {
     const x = left + column + 0.5, y = top + row + 0.5;
@@ -97,7 +93,7 @@ export function drawMouse(frame, scale, [red, green, blue]) {
     pixels[at + 2] = (blue * fill + 255 * white) / all;
     pixels[at + 3] = 255 * all * frame.opacity;
   }
-  return { left, top, width, height, pixels };
+  return { fromTip: { x: left, y: top }, width, height, pixels };
 }
 
 function drawRing(ink, { radius, opacity, strokes }, scale, color) {
@@ -124,8 +120,7 @@ function drawRing(ink, { radius, opacity, strokes }, scale, color) {
 
 const partsOf = (color) => [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
 
-/** Draws a bot's mouse in `host`; places are CSS pixels from its corner. `onFrame` hears each frame as it is drawn. */
-export function openBotMouse(host, onFrame) {
+export function openBotMouse(host, afterEachFrame) {
   const motion = botMouseMotion();
   const layers = [WIDEST_RING + LINE.ring + LINE.rim, LONGEST_NEEDLE + INK_REACHES].map((reach) => {
     const canvas = document.createElement("canvas");
@@ -157,14 +152,14 @@ export function openBotMouse(host, onFrame) {
     arrow.canvas.style.visibility = ring.canvas.style.visibility = "hidden";
     if (frame) {
       const half = lay(arrow, frame.tip, scale);
-      const { left, top, width, height, pixels } = drawMouse(frame, scale, color);
-      arrow.ink.putImageData(new ImageData(pixels, width, height), half + left, half + top);
+      const { fromTip, width, height, pixels } = drawMouse(frame, scale, color);
+      arrow.ink.putImageData(new ImageData(pixels, width, height), half + fromTip.x, half + fromTip.y);
       if (frame.ring) {
         lay(ring, frame.ring.place, scale);
         drawRing(ring.ink, frame.ring, scale, color);
       }
     }
-    onFrame?.(frame);
+    afterEachFrame?.(frame);
   }
   const wake = () => { if (!asked) paint(); };
 
