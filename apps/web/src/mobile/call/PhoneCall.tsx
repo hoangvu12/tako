@@ -30,7 +30,7 @@ function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
 }) {
   return (
     <CallShape seat="dock" foldingAway={foldingAway} role="status" {...state}>
-      <CallFace bot={bot} size={32} />
+      <CallFace bot={bot} size={40} />
       <span data-phone-call-says="">{text}</span>
       {last}
       <button type="button" data-phone-call-fix="" onClick={fix.run}>{fix.icon}{fix.label}</button>

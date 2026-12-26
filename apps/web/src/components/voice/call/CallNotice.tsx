@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { PhoneOff, RotateCw, TriangleAlert, X } from "../../../icons";
 import { currentLink, type CallTrouble, type CallView } from "@/lib/call/link";
@@ -34,11 +34,12 @@ function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ..
   last: ReactNode;
   "data-call-trouble"?: string;
 }) {
+  const [cut, setCut] = useState(false);
   return (
     <CallShape seat="dock" foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName="h-[52px] w-full gap-1.5 p-1.5" {...marks}>
       <CallFace bot={bot} size={40} />
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
-      <span className={cn("min-w-0 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
+      <span ref={(el) => { if (el) setCut(el.scrollWidth > el.clientWidth); }} title={cut ? text : undefined} className={cn("min-w-0 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
       <span className="min-w-0 flex-1" />
       {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}{fix.label}</button>}
       {last}

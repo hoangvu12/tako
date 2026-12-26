@@ -960,7 +960,7 @@ export const Composer = memo(function Composer({
                 : "min-h-6 py-1 leading-6",
             )}
           />
-          <div ref={actionsRef} data-composer-actions className={cn("flex items-center", simpleDock ? "relative gap-2" : cn("gap-1", singleRow && "relative"), !singleRow && !simpleDock && "@max-[30rem]/composer:ml-auto", stacked && "ml-auto")}>{followUpHinted && <FollowUpKeyHint id={followUpHintId} enter={steersNow ? "steer" : "queue"} sendKey={sendKey} />}{!locked && compactableTask && <ComposerContextRing key={compactableTask.threadId} threadId={compactableTask.threadId} usage={compactableTask.usage} hiddenUnderDictation={take.phase === "listening"} />}
+          <div ref={actionsRef} data-composer-actions className={cn("flex items-center", simpleDock ? "relative gap-2" : cn("gap-1", singleRow && "relative"), !singleRow && !simpleDock && "@max-[30rem]/composer:ml-auto", stacked && "ml-auto")}>{followUpHinted && <FollowUpKeyHint id={followUpHintId} enter={steersNow ? "steer" : "queue"} sendKey={sendKey} />}{!locked && compactableTask && !(phone && effectiveText) && <ComposerContextRing key={compactableTask.threadId} threadId={compactableTask.threadId} usage={compactableTask.usage} hiddenUnderDictation={take.phase === "listening"} />}
         {!locked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null} narrowLayout={singleRow} buttonRef={micButtonRef} onPress={take.toggle} />}
         {callShown && (live && bot ? (stopShown
           ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} />

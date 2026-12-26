@@ -52,7 +52,7 @@ export interface GlassHeader {
   rightLabel: string;
 }
 
-export type GlassButtonKind = "stop" | "mic" | "micSend" | "send" | "waits" | "followUp" | "discard" | "keep" | "call" | "hangUp";
+export type GlassButtonKind = "stop" | "mic" | "micSend" | "send" | "waits" | "followUp" | "keep" | "call" | "hangUp";
 /** `fill` and `ink` are the page's own colours for the button (#rrggbb or #rrggbbaa), so Send wears the bot's button as on the desktop. */
 export interface GlassButton { kind: GlassButtonKind; disabled: boolean; label: string; fill?: string; ink?: string }
 
@@ -81,11 +81,8 @@ export interface GlassComposer {
   plusLabel: string;
   placeholder: string;
   disabled: boolean;
-  /** what dictation has heard so far, or its waiting words, while it listens: the capsule shows it by a live waveform in
-   * the field's place */
-  voice: string | null;
-  /** `voice` is words heard, not the waiting words (apps before 1.3 ignore it) */
-  voiceHeard?: boolean;
+  /** Always null: dictation shows in the page's own pill. Installed apps still read the field. */
+  voice: null;
   /** the message being replied to, shown as a compact strip inside the capsule (apps before reply support ignore it) */
   reply?: GlassReply | null;
   /** queued image thumbnails shown inside the capsule above the input row (apps before attachment support ignore it) */
@@ -296,7 +293,6 @@ export function buttonKind(el: HTMLElement): GlassButtonKind | null {
   if (el.matches('[data-voice-mic="done"]')) return "keep";
   if (el.matches("[data-composer-send]")) return el.dataset.composerSend === "waits" ? "waits" : "send";
   if (el.closest("[data-composer-follow-up]") && el.getAttribute("aria-haspopup")) return "followUp";
-  if (el.matches("[data-composer-discard]")) return "discard";
   if (el.matches('[data-call-button="composer"]')) return el.hasAttribute("data-call-active") ? "hangUp" : "call";
   return null;
 }
@@ -476,11 +472,6 @@ export function typeInto(field: HTMLTextAreaElement, text: string): void {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-function spoken(strip: Element | null): string {
-  if (!strip) return "";
-  return [...strip.childNodes].filter((node) => !(node instanceof Element && (node.matches(".sr-only") || node.querySelector("canvas, svg")))).map((node) => node.textContent ?? "").join(" ").trim();
-}
-
 function readHeader(nav: Element, dx: number): GlassHeader | null {
   const back = nav.querySelector("[data-glass=back]");
   const title = nav.querySelector("[data-glass=title]");
@@ -550,9 +541,7 @@ function readComposer(
   const field = shell.querySelector<HTMLTextAreaElement>("textarea");
   const actions = composerButtons(shell.querySelector("[data-composer-actions]"));
   if (!actions) return null;
-  const voiceStrip = shell.querySelector("[data-composer-voice]");
-  const recording = Boolean(voiceStrip) || Boolean(field?.closest(".hidden"));
-  if (!field && !recording) return null;
+  if (!field) return null;
   const frame = restingFrame(shell, dx);
   const plus = shell.querySelector("[data-composer-plus]");
   const reply = allowReply ? readReply(shell, thumbCache) : null;
@@ -564,14 +553,13 @@ function readComposer(
       gap: Math.round(baseline - (frame.y + frame.h - keyboardRide(shell))),
       plus: Boolean(plus),
       plusLabel: plus?.closest("button")?.getAttribute("aria-label") ?? plus?.getAttribute("aria-label") ?? "",
-      placeholder: field?.placeholder ?? "",
-      disabled: Boolean(field?.disabled),
-      voice: recording ? spoken(voiceStrip) : null,
-      voiceHeard: recording && Boolean(voiceStrip?.querySelector("[data-voice-heard]")),
+      placeholder: field.placeholder,
+      disabled: field.disabled,
+      voice: null,
       ...(reply ? { reply: reply.reply } : {}),
       ...(attachments ? { attachments: attachments.attachments } : {}),
       buttons: actions.buttons,
-      returnSends: field?.getAttribute("enterkeyhint") === "send",
+      returnSends: field.getAttribute("enterkeyhint") === "send",
       fontScale: appliedTextScale(),
       room,
     },

@@ -564,7 +564,7 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-sh
   background-color: transparent;
   color: var(--color-ink-tertiary);
 }
-.tako-mobile [data-mobile-chat] [data-composer-actions] [data-voice-mic]:disabled { opacity: .4; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic], [data-call-button="composer"]):disabled { opacity: .4; }
 .tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send]:disabled { background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); color: var(--color-ink-tertiary); }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"]) svg { width: 22px; height: 22px; }
 .tako-mobile [data-mobile-chat] [data-voice-mic="busy"] svg { width: 20px; height: 20px; }
