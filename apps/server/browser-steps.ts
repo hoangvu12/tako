@@ -63,11 +63,14 @@ interface StepState {
   late: HealthDelta | null;
   geometry: Geometry | null;
   box: Box | null;
+  pointsAfterScroll: boolean;
   target: { selector: string; role?: string; name?: string; inFrame: boolean } | null;
 }
 
 const ACTIONS = new Set(["open", "click", "fill", "type", "press", "check", "uncheck", "select", "scroll", "back", "forward", "reload", "tab_new", "tab_switch", "tab_close", "eval", "upload", "hover", "dialog", "close"]
   .map((name) => `agent_browser_${name}`));
+const PRESSES = new Set(["click", "check", "uncheck"].map((name) => `agent_browser_${name}`));
+const POINTS = new Set([...PRESSES, ...["fill", "type", "select", "hover", "upload"].map((name) => `agent_browser_${name}`)]);
 const REFS_RESET = new Set(["open", "tab_new", "tab_switch", "tab_close", "close"].map((name) => `agent_browser_${name}`));
 
 const PASS_MS = 1_000;
@@ -151,12 +154,21 @@ export const GEOMETRY_SCRIPT = `(() => {
 
 const PAGE_SCRIPT = "JSON.stringify({ url: location.href, loadedAt: performance.timeOrigin })";
 
+const VIEW_SCRIPT = "JSON.stringify({ vw: innerWidth, vh: innerHeight })";
+
 const FRAME_SCRIPT = "new Promise((r) => { const t = setTimeout(() => r(0), 250); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(1); })); })";
 
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 const finite = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
+const middleOf = ({ x, y, w, h }: Box) => ({ x: x + w / 2, y: y + h / 2 });
+
+async function boxOf(read: RelayRead, selector: string): Promise<Box | null> {
+  const box = (await read({ action: "boundingbox", selector }))?.data;
+  const x = finite(box?.x), y = finite(box?.y), w = finite(box?.width), h = finite(box?.height);
+  return x !== null && y !== null && w !== null && h !== null ? { x, y, w, h } : null;
+}
 
 function parseGeometry(value: unknown): Geometry | null {
   let parsed: unknown = value;
@@ -326,6 +338,7 @@ export class BrowserSteps {
   private sessions = new Map<string, SessionSteps>();
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
+  pointed?: (ctx: StepContext, pointer: { x: number; y: number; phase: "move" | "click" }) => void;
 
   constructor(options: { ports: RelayPorts; evidence: BrowserEvidence | null; health?: PageHealthReader; now?: () => number; sleep?: (ms: number) => Promise<void> }) {
     this.ports = options.ports;
@@ -369,6 +382,10 @@ export class BrowserSteps {
     };
   }
 
+  private point(call: StepCall, at: { x: number; y: number }): void {
+    this.pointed!(call.ctx!, { x: Math.round(at.x), y: Math.round(at.y), phase: PRESSES.has(call.tool) ? "click" : "move" });
+  }
+
   private target(call: { session: string; spec: SessionSpec }): RelayTarget { return relayTarget(call.spec, call.session); }
 
   async alive(call: { session: string; spec: SessionSpec }): Promise<boolean | null> {
@@ -383,7 +400,7 @@ export class BrowserSteps {
     steps.image = null;
     const state: StepState = {
       startedAt: this.now(), actionAt: 0, action: ACTIONS.has(call.tool), recorded: call.ctx?.record === true && ACTIONS.has(call.tool),
-      aliveBefore: null, noDaemon: false, wasRunning: steps.running, late: null, geometry: null, box: null, target: null,
+      aliveBefore: null, noDaemon: false, wasRunning: steps.running, late: null, geometry: null, box: null, pointsAfterScroll: false, target: null,
     };
     try {
       if (call.stopped()) return state;
@@ -396,15 +413,22 @@ export class BrowserSteps {
       const read = this.reader(target, probe.port);
       state.late = await this.health.read(call.session, read, call.ctx?.threadId ?? null);
       await this.health.clear(call.session, read);
-      if (!state.recorded) return state;
-      state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
       const selector = typeof call.args.selector === "string" ? call.args.selector : "";
+      const points = call.ctx && this.pointed && POINTS.has(call.tool);
+      if (!state.recorded && !points) return state;
+      if (state.recorded) state.geometry = parseGeometry((await read({ action: "evaluate", script: GEOMETRY_SCRIPT }))?.data?.result);
+      if (selector) state.box = await boxOf(read, selector);
+      if (points) {
+        const x = finite(call.args.x), y = finite(call.args.y);
+        const at = x !== null && y !== null ? { x, y } : state.box && middleOf(state.box);
+        const view = at && (state.geometry ?? parseGeometry((await read({ action: "evaluate", script: VIEW_SCRIPT }))?.data?.result));
+        if (at && view && at.x >= 0 && at.y >= 0 && at.x <= view.vw && at.y <= view.vh) this.point(call, at);
+        else state.pointsAfterScroll = Boolean(selector);
+      }
+      if (!state.recorded) return state;
       if (selector) {
         const ref = steps.refs.get(selector);
         state.target = { selector: sanitizePageText(selector, 200), ...(ref ? { role: ref.role, name: sanitizePageText(ref.name, 120) } : {}), inFrame: ref?.inFrame ?? false };
-        const box = (await read({ action: "boundingbox", selector }))?.data;
-        const x = finite(box?.x), y = finite(box?.y), w = finite(box?.width), h = finite(box?.height);
-        if (x !== null && y !== null && w !== null && h !== null) state.box = { x, y, w, h };
       } else if (call.tool === "agent_browser_press" && state.geometry?.focus && !state.geometry.focus.frame) {
         state.box = state.geometry.focus.rect;
       }
@@ -445,6 +469,10 @@ export class BrowserSteps {
       if (!probe?.connected) {
         if (state.recorded) await this.write(call, state, { ok, imageSkipped: aliveAfter === false ? "no-browser" : "page-not-responding", engineMs });
         return out;
+      }
+      if (state.pointsAfterScroll && ok) {
+        const box = await boxOf(this.reader(target, probe.port), String(call.args.selector));
+        if (box) this.point(call, middleOf(box));
       }
       const recording = state.recorded && ok;
       let pending: FailedRequest[] = [];
