@@ -41,7 +41,7 @@ const STEPS_FILE = "steps.jsonl";
 
 type Statfs = (path: string) => Promise<{ bavail: number | bigint; bsize: number | bigint }>;
 
-interface EvidenceDeps {
+export interface EvidenceDeps {
   onChange(listener: (change: { type: string; threadId?: string }) => void): () => void;
   threadExists(threadId: string): boolean;
 }
@@ -81,6 +81,7 @@ export class BrowserEvidence {
   private active = new Map<string, number>();
   private deps: EvidenceDeps | null = null;
   private timer?: NodeJS.Timeout;
+  private unsubscribe?: () => void;
   private sweeping: Promise<void> | null = null;
 
   /** `freeFloor`: the free space below which no screenshot is kept, EVIDENCE_LIMITS.freeFloor unless a test scales it down. */
@@ -93,12 +94,14 @@ export class BrowserEvidence {
 
   attach(deps: EvidenceDeps): this {
     this.deps = deps;
-    deps.onChange((change) => {
+    this.unsubscribe?.();
+    this.unsubscribe = deps.onChange((change) => {
       if (change.type === "thread.deleted" && change.threadId) this.removeThread(change.threadId);
     });
     void this.sweep();
+    clearInterval(this.timer);
     this.timer = setInterval(() => { void this.sweep(); }, EVIDENCE_LIMITS.sweepMs);
-    this.timer.unref();
+    this.timer.unref?.();
     return this;
   }
 
@@ -260,11 +263,13 @@ export class BrowserEvidence {
   }
 
   async exportTar(threadId: string, out: Writable): Promise<void> {
+    const all = this.readSteps(threadId).map((step) => this.withImageUrl(threadId, step));
     const files = new Map<string, string>();
-    const steps = this.readSteps(threadId).map((step) => {
+    const steps = all.map((step) => {
+      const { imageUrl: _url, ...rest } = step as StepRecord & { imageUrl?: unknown };
       const path = step.image ? this.imageFile(threadId, step.generation, step.image) : null;
       if (path) files.set(`${step.generation}/${step.image}`, path);
-      return { ...step, image: path ? `${step.generation}/${step.image}` : null };
+      return { ...rest, image: path ? `${step.generation}/${step.image}` : null };
     });
     const write = (chunk: Buffer) => new Promise<void>((resolve, reject) => {
       if (out.destroyed || out.writableEnded) { reject(new Error("The download was closed.")); return; }
