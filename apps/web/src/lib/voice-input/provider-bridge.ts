@@ -116,8 +116,8 @@ function phoneProvider(provider: VoiceProvider, prefs: VoicePrefs, secrets: NonN
   });
 }
 
-/** This computer's own speech model, asked by the page through its server; one piece at a time, as it runs on the CPU. */
-const localProvider = (): VoiceBridge => pageProvider(async () => transcribeHere, 1);
+const PIECES_AT_ONCE_ON_THIS_CPU = 1;
+const localProvider = (): VoiceBridge => pageProvider(async () => transcribeHere, PIECES_AT_ONCE_ON_THIS_CPU);
 
 /** The page hears the microphone and sends each pause-separated piece itself. */
 function pageProvider(transcriber: (locale: string | undefined, vocabulary: string[] | undefined) => Promise<Transcribe>, concurrency?: number): VoiceBridge {

@@ -178,13 +178,12 @@ export class LocalVoiceEngine {
     });
   }
 
-  /** Mono float samples at MOONSHINE_RATE in, words out. */
-  async transcribe(samples: Float32Array): Promise<string> {
-    if (samples.length < MOONSHINE_RATE * 0.15) return "";
+  async transcribe(samplesAtMoonshineRate: Float32Array): Promise<string> {
+    if (samplesAtMoonshineRate.length < MOONSHINE_RATE * 0.15) return "";
     const ort = this.ort();
     const { encoder, decoder, tokenizer } = await this.moonshineReady();
     return this.serial.run(async () => {
-      const encoded = await encoder.run({ input_values: new ort.Tensor("float32", normalizePeak(samples), [1, samples.length]) });
+      const encoded = await encoder.run({ input_values: new ort.Tensor("float32", normalizePeak(samplesAtMoonshineRate), [1, samplesAtMoonshineRate.length]) });
       const hidden = encoded.last_hidden_state!;
       const layers = decoder.inputNames.filter((name) => name.endsWith(".decoder.key")).length;
       const headDim = 52;
@@ -198,7 +197,7 @@ export class LocalVoiceEngine {
         }
       }
       // About 6.5 tokens a second of speech is Moonshine's own generation limit.
-      const maxTokens = Math.min(200, Math.ceil((samples.length / MOONSHINE_RATE) * 6.5) + 4);
+      const maxTokens = Math.min(200, Math.ceil((samplesAtMoonshineRate.length / MOONSHINE_RATE) * 6.5) + 4);
       const tokens: number[] = [];
       let next = 1;
       for (let step = 0; step < maxTokens; step += 1) {

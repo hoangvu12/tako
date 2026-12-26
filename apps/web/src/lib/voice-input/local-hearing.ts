@@ -1,6 +1,5 @@
 import { VoiceProviderError } from "../../../../desktop/voice-providers.mjs";
 
-/** One piece of dictation (16 kHz mono WAV) heard by this computer's own speech model. */
 export async function transcribeHere(wav: Uint8Array, signal: AbortSignal): Promise<string> {
   let res: Response;
   try {

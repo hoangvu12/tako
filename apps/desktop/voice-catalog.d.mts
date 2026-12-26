@@ -2,8 +2,7 @@ export type VoiceProvider = "local" | "elevenlabs" | "openai" | "groq" | "deepgr
 
 export interface VoiceProviderInfo {
   name: string;
-  /** The service's transcription models, the default first. Empty: there is none to name in a request. */
-  models: string[];
+  models: readonly [defaultModel: string, ...others: string[]] | readonly [];
   /** Streams words while the person talks; the others hear each pause-separated piece once it ends. */
   realtime: boolean;
   realtimeModel?: string;
