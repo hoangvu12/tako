@@ -39,7 +39,13 @@ function earlyHashes(readBase, read) {
   return early ? [`${HASHES}: hashes are recorded at a release only; take main's file back (git checkout <main> -- ${HASHES})`] : [];
 }
 
+function onlyFirstCommit(commit) {
+  const first = git("rev-list", "--max-parents=0", commit).trim().split("\n");
+  return first.length === 1 ? first[0] : undefined;
+}
+
 export function problemsOf(main, commit) {
+  if (onlyFirstCommit(commit) === undefined || onlyFirstCommit(commit) !== onlyFirstCommit(main)) return [`${commit}: this history does not begin at main's first commit; start the branch again from main`];
   const base = git("merge-base", main, commit).trim();
   const changed = git("diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, commit).split("\0").filter(Boolean);
   const reader = (rev) => (file) => git("show", `${rev}:${file}`);

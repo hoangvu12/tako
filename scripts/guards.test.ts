@@ -25,10 +25,16 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
     git("add", "-A");
     git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "change");
   };
+  const pushHead = () => spawnSync("git", ["push", "server", "HEAD:refs/heads/work", "--force"], { cwd: repo, encoding: "utf8" });
   const push = (files: Record<string, string>) => {
     git("checkout", "-q", "--detach", "server/main");
     commit(files);
-    return spawnSync("git", ["push", "server", "HEAD:refs/heads/work", "--force"], { cwd: repo, encoding: "utf8" });
+    return pushHead();
+  };
+  const beginElsewhere = (branch: string) => {
+    git("checkout", "-q", "--detach", "server/main");
+    git("checkout", "-q", "--orphan", branch);
+    commit({ "docs/elsewhere.md": "one\n" });
   };
 
   beforeAll(() => {
@@ -75,5 +81,21 @@ describe.skipIf(process.platform === "win32")("a push from a worktree without pa
   it("may record hashes together with a new version", () => {
     const pushed = push({ "package.json": '{"version":"1.0.1"}', [`${LOCALES}/source-hashes.json`]: `{"version":1,"locales":{"de":{"server.hi":"${HASH_OF_HELLO}"}}}` });
     expect(pushed.status, pushed.stderr).toBe(0);
+  });
+
+  it("is refused for a history that does not begin where main's does", () => {
+    beginElsewhere("elsewhere");
+    const pushed = pushHead();
+    expect(pushed.status).toBe(1);
+    expect(pushed.stderr).toContain("does not begin at main's first commit");
+  });
+
+  it("is refused when another beginning is merged into main's line", () => {
+    beginElsewhere("joined");
+    git("checkout", "-q", "--detach", "server/main");
+    git("-c", "user.name=t", "-c", "user.email=t@example.invalid", "merge", "-q", "--allow-unrelated-histories", "-m", "join", "joined");
+    const pushed = pushHead();
+    expect(pushed.status).toBe(1);
+    expect(pushed.stderr).toContain("does not begin at main's first commit");
   });
 });
