@@ -19,7 +19,6 @@ async function installation() {
   const workspace = await import("./workspace.ts");
   const presets = await import("./presets.ts");
   const importer = await import("./package-import.ts");
-  const parts = await import("./package-parts.ts");
   const { parsePackageDocument } = await import("../../packages/shared/package-format.ts");
   const store = new Store(() => ({ instanceId: "claude", model: "default-model" }));
   const routines = new RoutineManager({
@@ -44,17 +43,7 @@ async function installation() {
     presets: presetStore,
   };
   const applyDeps = { store, skills: deps.skills, memory: deps.memory };
-  const org = (packageId = "pkg-1") => ({
-    adminOrigin: "https://admin.example.com", organizationId: "org-1", packageId, ref: "acme/sales-skills", sha256: "a".repeat(64),
-    publisher: { organizationId: "org-acme", slug: "acme", name: "Acme Partners" },
-    installId: importer.orgInstallId("https://admin.example.com", "org-1", packageId),
-  });
-  const orgDocument = (name: string) => {
-    const document = parsePackageDocument(fixture(name), { trust: "org" });
-    document.package.publisher = { organization: "acme", name: "Acme Partners" };
-    return document;
-  };
-  return { store, list, skills, workspace, presets, importer, parts, parsePackageDocument, presetStore, presetFile, deps, applyDeps, org, orgDocument };
+  return { store, list, skills, workspace, presets, importer, parsePackageDocument, presetStore, presetFile, deps, applyDeps };
 }
 
 afterEach(async () => {
@@ -68,7 +57,7 @@ describe("preset store", () => {
   it("keeps a damaged file beside the new one when the next import saves", async () => {
     const app = await installation();
     writeFileSync(app.presetFile, "{damaged");
-    app.presetStore.register(app.parsePackageDocument(fixture("full-team.v2.json")), { source: "file", installId: "one" });
+    app.presetStore.register(app.parsePackageDocument(fixture("full-team.v2.json")), "one");
     expect(app.presetStore.list().length).toBeGreaterThan(0);
     const aside = readdirSync(home).filter((name) => name.startsWith("presets.json.unreadable-"));
     expect(aside.map((name) => readFileSync(join(home, name), "utf8"))).toEqual(["{damaged"]);
@@ -76,7 +65,7 @@ describe("preset store", () => {
 
   it("keeps a preset it cannot read in a copy when the next import saves the others", async () => {
     const app = await installation();
-    const add = (name: string, installId: string) => app.presetStore.register(app.parsePackageDocument(fixture(name)), { source: "file", installId });
+    const add = (name: string, installId: string) => app.presetStore.register(app.parsePackageDocument(fixture(name)), installId);
     add("full-team.v2.json", "one");
     const stored = JSON.parse(readFileSync(app.presetFile, "utf8"));
     stored.presets.push({ ...stored.presets[0], id: "from-a-newer-version", source: "somewhere-new" });
@@ -92,7 +81,7 @@ describe("preset store", () => {
   it("adds a team file's presets as file presets, once per identical file, and a failed import removes them again", async () => {
     const app = await installation();
     const document = app.parsePackageDocument(fixture("full-team.v2.json"));
-    const first = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);
+    const first = app.importer.importPackageDocument(document, { mode: "add" }, app.deps);
     if (first.alreadyAdded) throw new Error("unexpected");
     expect(first.presets).toEqual([{ id: expect.any(String), key: "support", name: "Support agent" }]);
     expect(first.skipped).toEqual([]);
@@ -103,14 +92,14 @@ describe("preset store", () => {
     expect(stored.content[first.installId!].skills.map((skill: { name: string }) => skill.name)).toEqual(["objection-handling"]);
     expect(stored.content[first.installId!].playbooks.map((playbook: { key: string }) => playbook.key)).toEqual(["qualify"]);
 
-    const second = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);
+    const second = app.importer.importPackageDocument(document, { mode: "add" }, app.deps);
     if (second.alreadyAdded) throw new Error("unexpected");
     expect(second.presets).toEqual(first.presets);
     expect(app.presetStore.list()).toHaveLength(1);
 
     const changed = fixture("full-team.v2.json");
     changed.package.presets[0].bot.soul = "Be brief.\n";
-    const third = app.importer.importPackageDocument(app.parsePackageDocument(changed), { trust: "file", mode: "add" }, app.deps);
+    const third = app.importer.importPackageDocument(app.parsePackageDocument(changed), { mode: "add" }, app.deps);
     if (third.alreadyAdded) throw new Error("unexpected");
     expect(app.presetStore.list()).toHaveLength(2);
 
@@ -118,14 +107,14 @@ describe("preset store", () => {
     another.package.presets[0].name = "Support agent (new)";
     const bots = app.store.bots.length;
     const lateFailure = { ...app.deps, broadcast: () => { throw new Error("window gone"); } };
-    expect(() => app.importer.importPackageDocument(app.parsePackageDocument(another), { trust: "file", mode: "add" }, lateFailure)).toThrow("window gone");
+    expect(() => app.importer.importPackageDocument(app.parsePackageDocument(another), { mode: "add" }, lateFailure)).toThrow("window gone");
     expect(app.presetStore.list()).toHaveLength(2);
     expect(app.store.bots).toHaveLength(bots);
   });
 
   it("stores a library file's presets and offers its skills, and refuses a file with nothing to add", async () => {
     const app = await installation();
-    const result = app.importer.importPackageDocument(app.parsePackageDocument(fixture("library-only.v2.json")), { trust: "file", mode: "add" }, app.deps);
+    const result = app.importer.importPackageDocument(app.parsePackageDocument(fixture("library-only.v2.json")), { mode: "add" }, app.deps);
     if (result.alreadyAdded) throw new Error("unexpected");
     expect(result).toMatchObject({ name: "Sales skills", section: "", bots: [], routines: [], offeredSkills: ["objection-handling", "follow-up"], connections: [], brief: false, notes: 0 });
     expect(result.presets).toEqual([{ id: expect.any(String), key: "support", name: "Support agent" }]);
@@ -134,61 +123,26 @@ describe("preset store", () => {
 
     const skillsOnly = fixture("library-only.v2.json");
     delete skillsOnly.package.presets;
-    expect(() => app.importer.importPackageDocument(app.parsePackageDocument(skillsOnly), { trust: "file", mode: "add" }, app.deps))
+    expect(() => app.importer.importPackageDocument(app.parsePackageDocument(skillsOnly), { mode: "add" }, app.deps))
       .toThrow(app.importer.NO_PRESETS_MESSAGE);
     expect(app.presetStore.list()).toHaveLength(1);
   });
 
-  it("stores organization presets with their provenance, and refreshes an install's rows in place when it is added again", async () => {
+  it("offers the newest preset first and never lists a tampered row", async () => {
     const app = await installation();
-    const org = app.org();
-    const document = app.orgDocument("library-only.v2.json");
-    const result = app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps);
-    if (result.alreadyAdded) throw new Error("unexpected");
-    expect(result.installId).toBe(org.installId);
-    expect(app.presetStore.list()).toEqual([expect.objectContaining({
-      source: "org", installId: org.installId, publisherName: "Acme Partners", publisher: org.publisher, ref: "acme/sales-skills", sha256: org.sha256,
-    })]);
-    const [first] = app.presetStore.list();
-    const again = app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps);
-    if (again.alreadyAdded) throw new Error("unexpected");
-    expect(again.presets).toEqual([{ id: first!.id, key: "support", name: "Support agent" }]);
-    expect(app.presetStore.list()).toEqual([first]);
-    const next = fixture("library-only.v2.json");
-    next.package.release = "2.1.0";
-    next.package.presets[0].name = "Support lead";
-    next.package.presets.push({ ...next.package.presets[0], key: "closer", name: "Closer" });
-    const nextDocument = app.parsePackageDocument(next, { trust: "org" });
-    nextDocument.package.publisher = { organization: "acme", name: "Acme Partners" };
-    app.importer.importPackageDocument(nextDocument, { trust: "org", mode: "add", org: { ...org, sha256: "b".repeat(64) } }, app.deps);
-    expect(app.presetStore.list().map((row) => [row.id === first!.id, row.key, row.name, row.release, row.sha256])).toEqual([
-      [true, "support", "Support lead", "2.1.0", "b".repeat(64)],
-      [false, "closer", "Closer", "2.1.0", "b".repeat(64)],
-    ]);
-    const without = fixture("library-only.v2.json");
-    without.package.presets = without.package.presets.filter((preset: { key: string }) => preset.key === "support");
-    const withoutDocument = app.parsePackageDocument(without, { trust: "org" });
-    withoutDocument.package.publisher = { organization: "acme", name: "Acme Partners" };
-    app.importer.importPackageDocument(withoutDocument, { trust: "org", mode: "add", org }, app.deps);
-    expect(app.presetStore.list().map((row) => [row.id === first!.id, row.key, row.release])).toEqual([[true, "support", "2.0.1"]]);
-    expect(app.presetStore.removeFilePreset(app.presetStore.list()[0]!.id)).toBe("organization");
-    expect(app.presetStore.removeFilePreset("missing")).toBe("not_found");
-  });
-
-  it("offers organization presets first and never lists a tampered row", async () => {
-    const app = await installation();
-    app.importer.importPackageDocument(app.parsePackageDocument(fixture("library-only.v2.json")), { trust: "file", mode: "add" }, app.deps);
-    const org = app.org();
-    app.importer.importPackageDocument(app.orgDocument("library-only.v2.json"), { trust: "org", mode: "add", org }, app.deps);
+    app.importer.importPackageDocument(app.parsePackageDocument(fixture("library-only.v2.json")), { mode: "add" }, app.deps);
+    app.importer.importPackageDocument(app.parsePackageDocument(fixture("full-team.v2.json")), { mode: "add" }, app.deps);
+    const stored = JSON.parse(readFileSync(app.presetFile, "utf8"));
+    stored.presets.forEach((row: { addedAt: number }, index: number) => { row.addedAt = index; });
+    writeFileSync(app.presetFile, JSON.stringify(stored));
     const listed = app.presets.listBotPresets(app.presetStore);
-    expect(listed.map((preset) => [preset.source, preset.name, preset.publisherName, preset.skillsEnabled])).toEqual([
-      ["org", "Support agent", "Acme Partners", true],
-      ["file", "Support agent", undefined, false],
+    expect(listed.map((preset) => [preset.source, preset.packageName, preset.skillsEnabled])).toEqual([
+      ["file", "Sales desk", false],
+      ["file", "Sales skills", false],
     ]);
     expect(listed[1]).toMatchObject({ packageName: "Sales skills", release: "2.0.1", bot: { name: "Sky", title: "Support", appearance: { color: "blue" } },
       skills: [{ name: "objection-handling", description: "Answer common objections." }], playbooks: [], notes: [] });
 
-    const stored = JSON.parse(readFileSync(app.presetFile, "utf8"));
     Object.assign(stored.presets[0].bot, { approvalMode: "full", modelSelection: { instanceId: "x", model: "y" }, cwd: "/", computer: "off" });
     stored.presets[1].seed = { memory: { "memory/log/2026-09-24.md": "chat" } };
     writeFileSync(app.presetFile, JSON.stringify(stored));
@@ -204,7 +158,7 @@ describe("creating a bot from a preset", () => {
     const app = await installation();
     const input = fixture("full-team.v2.json");
     input.package.presets[0].seed = { memory: { "MEMORY.md": "- Greets by name.\n", "memory/tone.md": "Warm.\n" } };
-    const imported = app.importer.importPackageDocument(app.parsePackageDocument(input), { trust: "file", mode: "add" }, app.deps);
+    const imported = app.importer.importPackageDocument(app.parsePackageDocument(input), { mode: "add" }, app.deps);
     if (imported.alreadyAdded) throw new Error("unexpected");
     const resolved = app.presetStore.resolve(imported.presets![0]!.id)!;
     const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
@@ -221,26 +175,5 @@ describe("creating a bot from a preset", () => {
     for (const field of ["approvalMode", "autoApprove", "computer", "cwd", "composio", "mcpServers", "browser"] as const) {
       expect(record).not.toHaveProperty(field);
     }
-  });
-
-  it("adds an organization preset's skills switched on, under the organization's own source, stamped for updates", async () => {
-    const app = await installation();
-    const org = app.org();
-    const document = app.orgDocument("library-only.v2.json");
-    const imported = app.importer.importPackageDocument(document, { trust: "org", mode: "add", org }, app.deps);
-    if (imported.alreadyAdded) throw new Error("unexpected");
-    const bot = app.store.createBot({ name: "Sky", modelSelection: { instanceId: "claude", model: "default-model" } });
-    app.presets.applyPresetToBot(bot, app.presetStore.resolve(imported.presets![0]!.id)!, app.applyDeps);
-    expect(app.skills.listBotSkills(bot)).toEqual([expect.objectContaining({ name: "objection-handling", enabled: true, source: "org:acme/sales-skills@2.0.1" })]);
-    const stored = JSON.parse(readFileSync(app.presetFile, "utf8")).content[org.installId].skills
-      .find((skill: { name: string }) => skill.name === "objection-handling").instructions as string;
-    expect(stored).toBe(document.package.skills!.entries.find((skill) => skill.name === "objection-handling")!.instructions);
-    const written = app.skills.readBotSkillFile(bot, "objection-handling")!;
-    expect(app.list.appSkill("objection-handling")?.package).toEqual({
-      installId: org.installId, key: "objection-handling", release: "2.0.1", r: app.parts.partHash(stored), w: app.parts.partHash(written), via: "preset",
-    });
-    expect(JSON.stringify(app.skills.listBotSkills(bot))).not.toMatch(/"via"|"package"/);
-    expect(app.store.bot(bot.id)!.installedPackage).toEqual({ id: "sales-skills", name: "Sales skills", release: "2.0.1", requiredApps: [],
-      source: "org", installId: org.installId, presetKey: "support", publisher: org.publisher, ref: "acme/sales-skills", sha256: org.sha256 });
   });
 });

@@ -1,10 +1,10 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { NO_PRESETS_MESSAGE } from "./package-import.ts";
-import { ORG_PRESET_REMOVE_MESSAGE, PRESET_UNAVAILABLE_MESSAGE } from "./presets.ts";
+import { PRESET_UNAVAILABLE_MESSAGE } from "./presets.ts";
 
 const FIXTURES = join(import.meta.dirname, "..", "..", "packages", "shared", "package-fixtures");
 const skill = (name: string) => `---\nname: ${name}\ndescription: ${name} steps.\n---\n\n# ${name}\n`;
@@ -35,7 +35,6 @@ it("imports a preset file and creates bots from file and organization presets", 
     if (result.status >= 300) throw new Error(`${method} ${path} → ${result.status} ${JSON.stringify(result.body)}`);
     return result.body;
   };
-  const presetsFile = join(fixture.info.dataDir, "org-library", "presets.json");
   try {
     expect(await ok("GET", "/api/bot-presets")).toEqual({ presets: [] });
     await ok("PATCH", "/api/config", { newBotDefaults: {
@@ -67,17 +66,6 @@ it("imports a preset file and creates bots from file and organization presets", 
     const withDefaults = await ok("POST", "/api/bots", { name: "Sky 3", preset: fileId });
     expect((await ok("GET", `/api/bots/${withDefaults.bot.id}/skills`)).skills).toEqual([expect.objectContaining({ name: "follow-up", enabled: false })]);
 
-    const stored = JSON.parse(readFileSync(presetsFile, "utf8"));
-    const orgRow = { ...stored.presets[0], id: "org-preset-1", source: "org", installId: "0123456789abcdef0123456789abcdef", publisherName: "Acme Partners",
-      publisher: { organizationId: "org-acme", slug: "acme", name: "Acme Partners" }, ref: "acme/support-agent", sha256: "a".repeat(64) };
-    stored.presets.push(orgRow);
-    stored.content[orgRow.installId] = stored.content[stored.presets[0].installId];
-    writeFileSync(presetsFile, JSON.stringify(stored));
-    expect((await ok("GET", "/api/bot-presets")).presets.map((entry: { source: string; publisherName?: string }) => [entry.source, entry.publisherName]))
-      .toEqual([["org", "Acme Partners"], ["file", undefined]]);
-    const fromOrg = await ok("POST", "/api/bots", { name: "Sky 2", useDefaults: false, preset: "org-preset-1" });
-    expect((await ok("GET", `/api/bots/${fromOrg.bot.id}/skills`)).skills).toEqual([expect.objectContaining({ name: "follow-up", enabled: true })]);
-
     const before = (await ok("GET", "/api/bots")).bots.length;
     expect(await call("POST", "/api/bots", { name: "Nobody", preset: "missing" })).toEqual({ status: 404, body: { error: PRESET_UNAVAILABLE_MESSAGE } });
     expect((await call("POST", "/api/bots", { name: "Nobody", preset: 5 })).status).toBe(400);
@@ -86,10 +74,9 @@ it("imports a preset file and creates bots from file and organization presets", 
     expect(await call("POST", "/api/teams/import", skillsOnly)).toEqual({ status: 400, body: { error: NO_PRESETS_MESSAGE, code: "no_bots" } });
     expect((await ok("GET", "/api/bots")).bots.length).toBe(before);
 
-    expect(await call("DELETE", "/api/bot-presets/org-preset-1")).toEqual({ status: 409, body: { error: ORG_PRESET_REMOVE_MESSAGE } });
     expect(await ok("DELETE", `/api/bot-presets/${fileId}`)).toEqual({ ok: true });
     expect((await call("DELETE", `/api/bot-presets/${fileId}`)).status).toBe(404);
-    expect((await ok("GET", "/api/bot-presets")).presets.map((entry: { id: string }) => entry.id)).toEqual(["org-preset-1"]);
+    expect((await ok("GET", "/api/bot-presets")).presets).toEqual([]);
   } finally {
     await fixture.close();
   }

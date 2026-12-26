@@ -10,7 +10,7 @@ import { findSkills, foundSkillText, thisMachine, type FoundSkill, type SetupMac
 import type { BotRecord } from "../store.ts";
 import { APP_SKILLS_DIR, readFileNoFollow, readSkillFolder, revisionOf, type SkillText } from "./files.ts";
 import { linkTarget, unlinkOldSkills } from "./links.ts";
-import { addAppSkill, appSkills, namedSkillText, noteOldSkillsMoved, oldSkillsMoved, originSuffix, packageStampSchema, patchAppSkill, replaceAppSkill, setEveryBot, type AppSkill, type NewSkill } from "./list.ts";
+import { addAppSkill, appSkills, namedSkillText, noteOldSkillsMoved, oldSkillsMoved, originSuffix, patchAppSkill, replaceAppSkill, setEveryBot, type AppSkill, type NewSkill } from "./list.ts";
 import { piAgentDir, piSettingsSkillFolders, type SkillEngine } from "./project-skills.ts";
 import { skillReferencesSha256 } from "./written.ts";
 
@@ -24,9 +24,9 @@ export interface OldSkillsDeps {
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const LIBRARY = "skills-library", IMPORTED = "imported-skills", IMPORTED_INDEX = join("skill-state", "imported-skills.json");
-const libraryIndex = z.record(z.string(), z.object({ source: z.string(), sha256: hash, reviewState: z.enum(["approved", "disabled"]), everyBot: z.boolean().optional(), package: packageStampSchema.optional() }));
+const libraryIndex = z.record(z.string(), z.object({ source: z.string(), sha256: hash, reviewState: z.enum(["approved", "disabled"]), everyBot: z.boolean().optional() }));
 const importedIndex = z.record(z.string(), z.object({ source: z.enum(["claudeCode", "codex", "gemini", "windsurf", "openhands"]), origin: z.string(), label: z.string(), filesSha256: hash, warnings: z.array(z.string()) }));
-const ownIndex = z.record(z.string(), z.object({ enabled: z.boolean(), source: z.string(), sha256: hash, referencesSha256: hash.optional(), appliedStageId: z.string().optional(), storageRevision: hash.optional(), package: packageStampSchema.optional() }));
+const ownIndex = z.record(z.string(), z.object({ enabled: z.boolean(), source: z.string(), sha256: hash, referencesSha256: hash.optional(), appliedStageId: z.string().optional(), storageRevision: hash.optional() }));
 const choicesFile = z.object({ off: z.array(z.string()), on: z.record(z.string(), hash).default({}), onlyOn: z.array(z.string()).optional() });
 
 function read<T>(path: string, schema: z.ZodType<T>, empty: T): T {
@@ -80,7 +80,7 @@ function fromLibrary(inUse: boolean): Place {
   const skills = named(read(join(LIBRARY, "index.json"), libraryIndex, {})).map(([name, entry]) => {
     const skillMd = readFileNoFollow(join(DATA_DIR, LIBRARY, "skills", name, "SKILL.md"))?.toString("utf8");
     const usable = inUse && entry.reviewState === "approved" && skillMd !== undefined && sha256(skillMd) === entry.sha256;
-    const skill = skillMd === undefined ? null : add({ text: { skillMd, files: [] }, source: entry.source, nameSuffix: "library", trusted: usable, ...(entry.package ? { package: entry.package } : {}) });
+    const skill = skillMd === undefined ? null : add({ text: { skillMd, files: [] }, source: entry.source, nameSuffix: "library", trusted: usable });
     return { name, usable, everyBot: entry.everyBot === true, skill: skill && usable && entry.everyBot ? everyBot(skill) : skill };
   });
   return (bot, choices) => {
@@ -163,7 +163,7 @@ const fromOwn: Place = (bot) => named(ownSkills(bot.id)).flatMap(([name, entry])
   const text = approvedText(join(DATA_DIR, ownFolder(bot.id), entry.storageRevision ? join(".revisions", entry.storageRevision) : name), entry.referencesSha256);
   if (!text) return [{ names: [name], skill: null, on: false }];
   const on = entry.enabled && sha256(text.skillMd) === entry.sha256 && skillReferencesSha256(text.files) === entry.referencesSha256;
-  const skill = add({ text, source: entry.source, nameSuffix: bot.name, trusted: on, ...(entry.appliedStageId ? { appliedStageId: entry.appliedStageId } : {}), ...(entry.package ? { package: entry.package } : {}) });
+  const skill = add({ text, source: entry.source, nameSuffix: bot.name, trusted: on, ...(entry.appliedStageId ? { appliedStageId: entry.appliedStageId } : {}) });
   return [{ names: [name], skill, on }];
 });
 

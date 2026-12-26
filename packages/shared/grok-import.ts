@@ -619,14 +619,14 @@ export function grokMovePlan(bot: GrokBot, options: { timeZone?: string; takenSe
   };
   let document: PackageDocument;
   try {
-    document = parsePackageDocument(draft, { trust: "file" });
+    document = parsePackageDocument(draft);
   } catch {
     // a picture the package refuses costs the bot nothing but its picture
     const agent = draft.package.agents[0]!;
     if (!agent.appearance.avatar) throw new GrokImportError("unusable");
     const { avatar: _avatar, ...look } = agent.appearance;
     try {
-      document = parsePackageDocument({ ...draft, package: { ...draft.package, agents: [{ ...agent, appearance: look }] } }, { trust: "file" });
+      document = parsePackageDocument({ ...draft, package: { ...draft.package, agents: [{ ...agent, appearance: look }] } });
     } catch {
       throw new GrokImportError("unusable");
     }
