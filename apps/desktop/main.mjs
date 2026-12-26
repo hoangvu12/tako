@@ -29,6 +29,7 @@ import {
   readSafeLogTail,
 } from "./diagnostics.mjs";
 import { API_KEYS_SEALED_MESSAGE, apiKeyPatch, sealMessageFor, withoutApiKeys } from "./workspace-credentials.mjs";
+import { evictStartupCacheOnce } from "./startup-cache-eviction.mjs";
 import { bringToFront, windowToReveal } from "./single-instance.mjs";
 import { createWindowPlacement, workAreasOf } from "./window-placement.mjs";
 import { bootFailureMessage, listeningSignal, pollServerIdentity, SERVER_BOOT_TIMEOUT_MS, SERVER_LISTENING_GRACE_MS, SERVER_STARTING_GRACE_MS } from "./server-boot-probe.mjs";
@@ -69,7 +70,7 @@ import { createCredentialFile } from "./secure-credentials.mjs";
 import capabilitiesModule from "./capabilities.cjs";
 import environmentsModule from "./environments.cjs";
 import localOriginModule from "./local-origin.cjs"; import { createLocalOriginAnswer } from "./local-origin-answer.mjs";
-import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, DOWNLOAD_PAGE, releaseLinkOrDownloadPage } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs";
+import { aboutPanelOptions, buildApplicationMenu } from "./menu.mjs"; import { installDesktopBots } from "./desktop-bots.mjs"; import { installReloadKeys } from "./reload-keys.mjs"; import { createUpdateNotice } from "./update-notice.mjs"; import { createAppUpdater, developerIdSigned, macBundleId, quietNow, squirrelBytes, squirrelInstaller, justUpdated, updatePlace, setupIn, DOWNLOAD_PAGE, releaseLinkOrDownloadPage, releaseFileName } from "./app-update.mjs"; import { nsisInstaller, startAfterWindowsInstall, TRIED, windowsPlace } from "./app-update-windows.mjs"; import { appImageUpdates, swappedVersion } from "./app-update-linux.mjs"; import { createAppImageMenuEntry, installAppImageMenuEntry } from "./appimage-menu-entry.mjs"; import { quietSignals } from "./update-when-quiet-main.mjs";
 import { acquireDataDirLease } from "./data-dir-lease.mjs";
 import { offerMoveToApplications } from "./move-to-applications.mjs";
 import { UTILITY_NAMES } from "./utility-names.mjs"; import { createStderrTail, exitCodeText } from "./process-exit.mjs";
@@ -1718,7 +1719,7 @@ app.whenReady().then(async () => {
   void startupScreen?.ready.then(() => startupTrace.mark("splash"));
   if (process.platform === "win32" && app.isPackaged && !await startAfterWindowsInstall({ dir: path.join(app.getPath("userData"), "app-update"), resourcesPath: process.resourcesPath,
     current: app.getVersion(), screen: startupScreen, Notification, isQuitting: () => desktopShutdownStarted, log: slog })) return void app.quit();
-  secureCredentials = await credentialFile.load();
+  secureCredentials = (await Promise.all([evictStartupCacheOnce({ userData: app.getPath("userData"), currentVersion: app.getVersion(), clearCache: () => session.defaultSession.clearCache(), log: slog }), credentialFile.load()]))[1];
   if (desktopShutdownStarted) return;
   session.defaultSession.on("will-download", (_event, item) => {
     item.setSavePath(collisionFreeDownloadPath(app.getPath("downloads"), item.getFilename()));
@@ -1830,7 +1831,8 @@ const appUpdateState = () => ({ ...(appUpdater?.state() ?? { ready: null, availa
 const appUpdatePage = event => Boolean(activePageOrigin(event)), localOrAppPage = (channel, handler) => (event, ...args) => (appUpdatePage(event) ? handler : localOnly(channel, handler))(event, ...args); const tellAppUpdate = () => { const page = mainWindow && !mainWindow.isDestroyed() ? { sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame } : null; if (page && (senderIsLocal(page) || appUpdatePage(page))) page.sender.send("app-update:changed", appUpdateState()); };
 function startAppUpdates(notice) {
   const updateDir = path.join(app.getPath("userData"), "app-update");
-  if (justUpdated(jsonFile(path.join(app.getPath("userData"), "app-version.json")), app.getVersion())) {
+  const installedHere = () => (process.env.APPIMAGE ? swappedVersion(updateDir) === app.getVersion() : fs.existsSync(path.join(updateDir, releaseFileName(process.platform === "win32" ? `${app.getVersion()}-setup.exe` : `${app.getVersion()}-${process.arch}.zip`))));
+  if (justUpdated(jsonFile(path.join(app.getPath("userData"), "app-version.json")), app.getVersion(), installedHere)) {
     appUpdatedTo = app.getVersion();
   }
   const signals = quietSignals({ focused: () => Boolean(BrowserWindow.getFocusedWindow()), powerMonitor, window: () => mainWindow, lastInput, local: localServerRequest, busy: () => (speechBusy() ? "dictation" : null) });

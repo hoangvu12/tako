@@ -423,7 +423,7 @@ test("the first check comes soon after launch, and a wake checks again soon", as
   done(w);
 });
 
-test("justUpdated says so once, for a newer version, and never on a first run", () => {
+test("justUpdated says so once, for a newer version, and never on a first run unless this updater installed it", () => {
   const memory = (version) => { const m = { saved: version === undefined ? undefined : { version }, read: () => { if (!m.saved) throw new Error("ENOENT"); return m.saved; }, write: (v) => { m.saved = v; } }; return m; };
   const older = memory("0.2.12");
   assert.equal(justUpdated(older, "0.2.13"), true);
@@ -432,6 +432,7 @@ test("justUpdated says so once, for a newer version, and never on a first run", 
   const fresh = memory();
   assert.equal(justUpdated(fresh, "0.2.13"), false);
   assert.deepEqual(fresh.saved, { version: "0.2.13" });
+  assert.equal(justUpdated(memory(), "0.2.13", () => true), true);
 });
 
 test("Squirrel.Mac gets the verified zip from a feed on 127.0.0.1 at an unguessable path, closed once it unpacked", async () => {

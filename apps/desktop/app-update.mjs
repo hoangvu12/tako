@@ -196,12 +196,12 @@ export async function quietNow(signals, now = Date.now(), { skewed = false } = {
   try { return (await signals.work()) === null; } catch { return false; }
 }
 
-export function justUpdated(memory, current) {
+export function justUpdated(memory, current, installedHere = () => false) {
   let before = null;
   try { before = memory.read()?.version ?? null; } catch { /* first run, or unreadable */ }
   if (before === current) return false;
   try { memory.write({ version: current }); } catch { /* says it again next time */ }
-  return typeof before === "string" && newer(current, before);
+  return typeof before === "string" ? newer(current, before) : installedHere();
 }
 
 export const DOWNLOAD_PAGE = RELEASES;
