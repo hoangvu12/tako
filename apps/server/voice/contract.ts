@@ -66,8 +66,9 @@ export type ServiceEvent =
   | { type: "sound"; turnId: string; pcm: Uint8Array }
   | { type: "person-started" }
   | { type: "person-stopped" }
-  /** `text` is the whole turn so far, here and in `voice-words`. */
-  | { type: "person-words"; turnId: string; text: string; final: boolean }
+  /** `text` is the whole turn so far, here and in `voice-words`. `overVoice`: what is new in it was said while the voice could
+   * be heard, so it may be the voice's own echo; only from a "direct" service, whose `sound` never comes. */
+  | { type: "person-words"; turnId: string; text: string; final: boolean; overVoice?: boolean }
   | { type: "voice-words"; turnId: string; text: string; final: boolean }
   | { type: "voice-stopped"; turnId: string }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
@@ -83,5 +84,14 @@ export class CallRefused extends Error {
     super(detail);
     this.name = "CallRefused";
     this.why = why;
+  }
+}
+
+/** The service, or the agent picked for it, holds no call in the chosen language. Nothing was opened. */
+export class LanguageRefused extends CallRefused {
+  readonly language: string;
+  constructor(language: string) {
+    super("service", `no call in ${language}`);
+    this.language = language;
   }
 }

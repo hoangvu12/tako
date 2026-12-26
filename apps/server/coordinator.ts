@@ -167,6 +167,7 @@ export interface Coordinator {
     options?: HandoffOptions): HandoffView;
   admit(target: ConversationAddress, job: JobFromAway): HandoffView;
   change(id: string, change: Pick<Change, "id" | "text" | "files" | "passedOn">, inTurn?: boolean): boolean;
+  changeNotRead(id: string, changeId: string): void;
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string;
   hasChange(id: string, changeId: string): boolean;
   worksIn(id: string, cwd: string): void;

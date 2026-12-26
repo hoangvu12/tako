@@ -1,17 +1,23 @@
 # Calls through a voice service
 
-A call through a voice service (Deepgram) with the bot as the brain. How it works is
-in [voice-mode.md](../voice-mode.md). These checks use a stand-in for the service
-(`apps/server/voice/stand-in/deepgram.ts`), which speaks Deepgram's messages from a
-script and a tone for a voice, and the fake engines, in a disposable workspace. They
-need no key, no microphone and no signed-in engine.
+A call through a voice service with the bot as the brain. How it works is in
+[voice-mode.md](../voice-mode.md). These checks use a stand-in for each service
+(`apps/server/voice/stand-in/`), which speaks the service's messages from a script and
+a tone for a voice, and the fake engines, in a disposable workspace. They need no key,
+no microphone and no signed-in engine.
 
 ## The server
 
 ```sh
-pnpm exec vp test run apps/server/voice/call.e2e.test.ts
+pnpm exec vp test run apps/server/voice/services.test.ts apps/server/voice/elevenlabs-agents.test.ts
+pnpm exec vp test run apps/server/voice/services.e2e.test.ts apps/server/voice/call.e2e.test.ts
 pnpm exec vp test run apps/server/voice/controller.test.ts apps/server/voice/opening.test.ts apps/server/live-call-record.test.ts
 ```
+
+`apps/server/voice/services.test.ts` runs one list of cases against all five services:
+talk, interrupt, a job, a result at a pause, a quiet note, a refused key, a used-up
+allowance and a dropped line. `apps/server/voice/services.e2e.test.ts` holds one call
+through each on the real server.
 
 `apps/server/voice/call.e2e.test.ts` starts the real server and a page's side of the sound socket that
 plays in real time. It holds calls that:
@@ -24,7 +30,7 @@ plays in real time. It holds calls that:
   and a second call, each with its own reason;
 - leave no key in the log, the trace or an answer.
 
-It is POSIX-only: its fakes are shebang scripts.
+Both whole-server tests are POSIX-only: their fakes are shebang scripts.
 
 ## The page
 
@@ -92,4 +98,6 @@ Without a key, pressing the call button says nothing is set up, with a way to th
 
 - A tone is not a voice and loud is not speech: how well a service hears, when it
   decides someone finished, and echo from loudspeakers need a real call.
+- Only Deepgram's stand-in was checked against the real service; the others follow the
+  services' docs as read on 2026-12-25.
 - The page is Chrome, not the packaged app.

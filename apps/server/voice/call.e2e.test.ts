@@ -12,7 +12,8 @@ import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { openSse } from "../testing/sse.ts";
-import { STAND_IN_KEYS, startDeepgramStandIn, type DeepgramStandIn, type StandInCall } from "./stand-in/deepgram.ts";
+import { STAND_IN_KEYS, type StandIn, type StandInCall } from "./stand-in/call.ts";
+import { startDeepgramStandIn, type DeepgramStandInCall } from "./stand-in/deepgram.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
@@ -33,7 +34,7 @@ posixOnly("a call through a voice service", () => {
   let home = "";
   let base = "";
   let output = "";
-  let service: DeepgramStandIn;
+  let service: StandIn<DeepgramStandInCall>;
   let release = "";
   let prompts = "";
   let refuseSteer = "";
@@ -148,7 +149,7 @@ posixOnly("a call through a voice service", () => {
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
         HOME: home, USERPROFILE: home,
         TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1),
-        TAKO_DEEPGRAM_AGENT_URL: service.agentUrl, TAKO_DEEPGRAM_API: service.apiUrl, TAKO_VOICE_TRACE: trace, TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
+        ...service.env, TAKO_VOICE_TRACE: trace, TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -330,13 +331,13 @@ posixOnly("a call through a voice service", () => {
 
   it.each([[401, "key"], [402, "allowance"]] as const)("with a saved key the service answers with %i, says the trouble is %s, and leaves the line free and no row", async (status, trouble) => {
     const bot = await createBot();
-    service.refuseKeys(status);
+    service.answerGoodKeyWith(status);
     try {
       expect(await post("/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 502, body: { trouble, service: "deepgram" } });
       expect(await current()).toBeNull();
       expect((await lines(bot.threadId)).filter(({ kind }) => kind === "call")).toEqual([]);
     } finally {
-      service.refuseKeys(null);
+      service.answerGoodKeyWith(null);
     }
   }, 30_000);
 
@@ -372,7 +373,7 @@ posixOnly("a call through a voice service", () => {
   }, 30_000);
 
   it.each([
-    ["the service breaks", (line: StandInCall) => line.fail("INTERNAL_SERVER_ERROR"), "service", "error"],
+    ["the service breaks", (line: StandInCall) => line.giveUp(), "service", "error"],
     ["the line drops", (line: StandInCall) => line.drop(), "network", "connection-lost"],
   ] as const)("when %s during a call, the page hearsToTheEnd why and the chat keeps the call's row", async (_what, breaks, trouble, endReason) => {
     const bot = await createBot();
