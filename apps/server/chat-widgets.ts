@@ -8,7 +8,6 @@ import type { TakoColor } from "../../packages/shared/wire.ts";
 import type { ChatApps } from "./chat-apps.ts";
 import type { BotFolders } from "./pages/bundle.ts";
 import { makeCard } from "./cards/index.ts";
-import { createOptionsCard } from "./options-card.ts";
 import { isSecretName, mask, redactSecretsInText } from "./redact.ts";
 import type { Message } from "./store.ts";
 import { showUiCard } from "./ui-cards.ts";
@@ -121,7 +120,7 @@ export function createAgentCard(args: AgentCardArgs & { folders: BotFolders }): 
 export function createAgentCard(args: AgentCardArgs): AgentCardResult;
 export function createAgentCard(args: AgentCardArgs): AgentCardResult | Promise<AgentCardResult> {
   const { store, bot, threadId, input } = args;
-  if (!isRecord(input) || input.tool === undefined) return createOptionsCard(args);
+  if (!isRecord(input)) return { ok: false, status: 400, error: "Send an object that names its tool." };
   if (input.tool === "mcp_app") {
     if (!args.apps?.recordMcpAppCall) return Promise.resolve({ ok: false, status: 400, error: "MCP apps are not available on this computer." });
     return args.apps.recordMcpAppCall({ bot, threadId, input, ...(args.authored ? { authored: args.authored } : {}) });

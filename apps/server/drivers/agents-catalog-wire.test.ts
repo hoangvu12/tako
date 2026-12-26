@@ -38,7 +38,6 @@ const BUDGET_BASELINE: Record<string, number> = {
   "skills+non-chief": 87143,
   "skills+voice+non-chief": 87899,
   "skills+voice+x": 98688,
-  "skills+voice+x+team": 98688,
   "default+legacy-switches": 89551,
   "default+tako": 90202,
   "skills+voice+tako": 93925,

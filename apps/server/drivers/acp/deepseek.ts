@@ -22,8 +22,7 @@ import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 import type { ModelCatalog } from "../../contracts.ts";
-import { harnessHome } from "../../env-path.ts";
-import { resolveCli } from "../../procs.ts";
+import { harnessHome, resolveCliSpawn } from "../../env-path.ts";
 import { acpModelOption } from "./config-options.ts";
 import { createAcpDriver, type AcpSupport } from "./core.ts";
 
@@ -137,7 +136,7 @@ export function fetchDeepSeekCatalog(
   return new Promise((resolve, reject) => {
     let child: ReturnType<typeof spawn>;
     try {
-      const resolved = resolveCli(cli, ["--profile", "acp"], env);
+      const resolved = resolveCliSpawn(cli, ["--profile", "acp"], env);
       child = spawn(resolved.command, resolved.args, { stdio: ["pipe", "pipe", "ignore"], env: env as NodeJS.ProcessEnv, windowsHide: true });
     } catch (error) {
       return reject(error instanceof Error ? error : new Error(String(error)));

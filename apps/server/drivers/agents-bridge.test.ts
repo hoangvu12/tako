@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import { isOutboundTool } from "../../../packages/shared/outbound.ts";
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../../packages/shared/options-card.ts";
 import { READ_ONLY_ANNOTATIONS } from "../agent-tool-policy.ts";
 import { toolDetailPreview } from "../tool-summary.ts";
 import { availableTools, catalogProfileFromEnv, type CatalogProfile } from "./agents-catalog.ts";
@@ -21,9 +20,9 @@ import {
 } from "./agents-bridge.ts";
 
 const flag = (on: boolean) => (on ? "1" : "0");
-const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; memory?: boolean; pageReader?: boolean; botId?: string } = {}): CatalogProfile =>
+const profile = (options: { chief?: boolean; skills?: boolean; voice?: boolean; memory?: boolean; pageReader?: boolean } = {}): CatalogProfile =>
   catalogProfileFromEnv({
-    TAKO_BOT_ID: options.botId ?? "bot-bridge",
+    TAKO_BOT_ID: "bot-bridge",
     TAKO_CHIEF_OF_STAFF: flag(options.chief ?? false),
     TAKO_SKILL_AUTHORING_ENABLED: flag(options.skills ?? false),
     TAKO_VOICE_NOTES: flag(options.voice ?? false),
@@ -40,7 +39,6 @@ function everyProfile(): Array<{ name: string; profile: CatalogProfile }> {
     all.push({ name: JSON.stringify({ chief, skills, voice }), profile: profile({ chief, skills, voice }) });
   }
   all.push({ name: "memory off", profile: profile({ memory: false }) });
-  all.push({ name: "watcher", profile: profile({ botId: WATCHER_OPTIONS_CARD_BOT_ID }) });
   all.push({ name: "page reader", profile: profile({ pageReader: true }) });
   return all;
 }
@@ -78,7 +76,7 @@ describe("what a bridged turn is listed", () => {
       USE_TOOL,
     ];
     expect(names(bridgeFor().listed)).toEqual(smallest);
-    expect(names(bridgeFor({ ...FULL_CHIEF, botId: WATCHER_OPTIONS_CARD_BOT_ID }).listed)).toEqual([...smallest.slice(0, 9), "send_voice_note", ...smallest.slice(9)]);
+    expect(names(bridgeFor(FULL_CHIEF).listed)).toEqual([...smallest.slice(0, 9), "send_voice_note", ...smallest.slice(9)]);
   });
 
   it("names every hot tool the catalog really has, so a renamed tool cannot fall out of the list unnoticed", () => {
@@ -97,9 +95,15 @@ describe("what a bridged turn is listed", () => {
     expect(names(bridgeFor({ voice: true }).listed)).toContain("send_voice_note");
     expect(names(bridgeFor().listed)).not.toContain("send_voice_note");
     // A role and the other features change only what sits behind use_tool.
-    for (const options of [{ chief: true }, { skills: true }, { memory: false }, { botId: WATCHER_OPTIONS_CARD_BOT_ID }]) {
+    for (const options of [{ chief: true }, { skills: true }, { memory: false }]) {
       expect(names(bridgeFor(options).listed), JSON.stringify(options)).toEqual(names(bridgeFor().listed));
     }
+  });
+
+  it("hides memory tools when native memory is off", () => {
+    const offered = names(availableTools(profile({ memory: false })));
+    expect(offered).not.toContain("memory_update");
+    expect(offered).toContain("session_search");
   });
 
   it("lists every hot tool as the unbridged turn does, a big one in short, and loses none of the profile", () => {
@@ -333,7 +337,7 @@ describe("use_tool", () => {
   it("names a tool outside this turn's profile for the front end to refuse as it refuses a direct call", () => {
     // No answer of its own: the proxy's one unknown-tool check rejects it,
     // in the same words as a direct call.
-    for (const name of ["made_up", "propose_team_setup", "skill_manage", "shared_computer", "send_voice_note", "create_options_card", FIND_TOOL, USE_TOOL]) {
+    for (const name of ["made_up", "propose_team_setup", "skill_manage", "shared_computer", "send_voice_note", FIND_TOOL, USE_TOOL]) {
       expect(bridgeFor().use({ name, arguments: { anything: true } }), name).toEqual({ name, arguments: { anything: true } });
     }
   });

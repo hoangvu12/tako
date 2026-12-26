@@ -21,7 +21,6 @@ const COPY = {
   "needs-input": { label: "routines.goal.needs-input", tone: "text-warning" },
   blocked: { label: "routines.goal.blocked", tone: "text-warning" },
   "limit-reached": { label: "routines.goal.limit-reached", tone: "text-warning" },
-  paused: { label: "routines.goal.paused", tone: "text-warning" },
   stopped: { label: "routines.goal.stopped", tone: "text-ink-secondary" },
   failed: { label: "routines.goal.failed", tone: "text-danger" },
 } satisfies Record<
@@ -45,7 +44,6 @@ function StatusIcon({ status }: { status: GroupGoalRunCardData["status"] }) {
       return <Hand aria-hidden="true" className={cn(className, "text-warning")} />;
     case "blocked":
     case "limit-reached":
-    case "paused":
       return <CircleAlert aria-hidden="true" className={cn(className, "text-warning")} />;
     case "stopped":
       return <Square aria-hidden="true" className={cn(className, "text-ink-secondary")} />;

@@ -51,10 +51,10 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     const { bot, threadId } = input;
     if (deps.quietThread?.(bot.id, threadId)) return;
     if (deps.worksForBot(threadId)) return;
-    const task = store.taskByThread(bot.id, threadId);
-    const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
     if (ledger.note(threadId).muted) return;
     if (input.notified || input.kind === "could-not-start" || input.kind === "routine-failed") return;
+    const task = store.taskByThread(bot.id, threadId);
+    const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
     deps.notify(buildNotification("incident", bot, threadId, incidentChip(incident, deps.threadLanguage?.(threadId)), {
       avatarUrl: bot.avatarUrl,
     }));
