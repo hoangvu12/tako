@@ -74,6 +74,13 @@ describe("asking the server", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again after the server could not be reached", async () => {
+    const down = respond({ "/api/auth/session": new Error("offline") });
+    expect(await loadPhonePairingAccess(down)).toMatchObject({ pairingCodes: false });
+    const up = respond({ "/api/auth/session": { kind: "loopback" } });
+    expect(await loadPhonePairingAccess(up)).toMatchObject({ pairingCodes: true });
+  });
+
   it("reads the session once per page", async () => {
     const fetchImpl = respond({ "/api/auth/session": { kind: "loopback" } });
     expect(await loadPhonePairingAccess(fetchImpl)).toEqual({ session: { kind: "loopback" }, pairingCodes: true });

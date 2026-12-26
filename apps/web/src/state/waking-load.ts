@@ -13,5 +13,5 @@ export function cloudWakingLoad(error: unknown, waking = false): boolean {
   if (waking && globalThis.navigator?.onLine !== false && error instanceof DOMException && error.name === "TimeoutError") return true;
   if (!(error instanceof ApiError)) return false;
   const code = (error.body as { error?: unknown } | undefined)?.error;
-  return code === "waking" || code === "asleep" || error.status === 502 || error.status === 504 || (waking && error.status === 503);
+  return code === "waking" || code === "asleep" || (waking && error.status === 503);
 }

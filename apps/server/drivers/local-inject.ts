@@ -1,5 +1,3 @@
-// Shared local-host inject: probe oMLX / Ollama / EXO / LM Studio / Unsloth, list what they serve
-// under Custom, and decode a pick into a host + API id.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -66,7 +64,6 @@ export function encodeInjectId(host: string, model: string): string {
 }
 
 const isOllamaHost = (host: string) => host === "ollama" || host === "local_ollama";
-const hostOrigin = (host: LocalHost) => host.baseUrl.replace(/\/v1\/?$/, "");
 
 export function decodeInjectId(id: string | null | undefined): { host: string; model: string } | null {
   if (!id) return null;
@@ -77,18 +74,16 @@ export function decodeInjectId(id: string | null | undefined): { host: string; m
   const known = HOST_BY_ID.get(host);
   if (!known || !MODEL_ID.test(model)) return null;
   // Every engine reads the model it sends from here, so all of them use the name that carries the window.
-  return { host, model: (isOllamaHost(host) ? servedModel(hostOrigin(known), model)?.model : undefined) ?? model };
+  return { host, model: (isOllamaHost(host) ? servedModel(anthropicBaseUrl(known), model)?.model : undefined) ?? model };
 }
 
-/** The window a local pick will run with, once its turn has decided it. */
 export function injectedContextWindow(id: string | null | undefined): number | undefined {
   const sep = id?.indexOf(INJECT_SEP) ?? -1;
   if (sep <= 0) return undefined;
   const known = HOST_BY_ID.get(id!.slice(0, sep));
-  return known && isOllamaHost(known.id) ? servedModel(hostOrigin(known), id!.slice(sep + INJECT_SEP.length))?.window : undefined;
+  return known && isOllamaHost(known.id) ? servedModel(anthropicBaseUrl(known), id!.slice(sep + INJECT_SEP.length))?.window : undefined;
 }
 
-/** Before a turn on an Ollama pick, settle the name that carries its window. */
 export function withLocalContext(instance: ProviderInstance): ProviderInstance {
   const adapter = instance.adapter;
   (instance as { adapter: ProviderInstance["adapter"] }).adapter = {
@@ -96,7 +91,7 @@ export function withLocalContext(instance: ProviderInstance): ProviderInstance {
     sendTurn: async (input) => {
       const sep = input.model?.indexOf(INJECT_SEP) ?? -1;
       const host = sep > 0 ? HOST_BY_ID.get(input.model!.slice(0, sep)) : undefined;
-      if (host && isOllamaHost(host.id)) await serveWithWindow(hostOrigin(host), input.model!.slice(sep + INJECT_SEP.length));
+      if (host && isOllamaHost(host.id)) await serveWithWindow(anthropicBaseUrl(host), input.model!.slice(sep + INJECT_SEP.length));
       return adapter.sendTurn(input);
     },
   };
@@ -144,8 +139,7 @@ export function codexLocalProviderArgs(
 ): string[] {
   const inject = decodeInjectId(modelId);
   if (!inject || CODEX_RESERVED_PROVIDERS.has(inject.host)) return [];
-  const host = localHost(inject.host);
-  if (!host) return [];
+  const host = localHost(inject.host)!;
   const envKey = `TAKO_LOCAL_${host.id.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_API_KEY`;
   env[envKey] = hostApiKey(host, env);
   return [
@@ -242,7 +236,7 @@ async function timedJson(
   }
 }
 
-export function loadedIdsFromPayloads(_host: LocalHost, catalog: unknown, extra: unknown): Set<string> {
+export function loadedIdsFromPayloads(catalog: unknown, extra: unknown): Set<string> {
   const loaded = new Set<string>();
   const catalogIds = new Set(idsFromModelsPayload(catalog));
   const add = (raw: string) => {
@@ -380,7 +374,7 @@ export async function probeLocalInjects(
       if (native) return { host, ids: native.ids, loaded: native.loaded, windows: native.windows };
       const catalogIds = catalog ? idsFromModelsPayload(catalog) : [];
       const extraIds = extra ? idsFromModelsPayload(extra) : [];
-      const loaded = loadedIdsFromPayloads(host, catalog ?? extra, extra);
+      const loaded = loadedIdsFromPayloads(catalog ?? extra, extra);
       const ids = [...new Set([...catalogIds, ...extraIds, ...loaded])];
       const windows = contextWindowsFromPs(extra);
       return { host, ids, loaded, windows };
@@ -418,7 +412,6 @@ export async function mergeLocalInject(
   const options = catalog.options
     .filter((option) => decodeInjectId(option.id) || !option.custom || !liveApiIds.has(option.id))
     .map((option) => ({ ...option }));
-  const seen = new Set(options.map((option) => option.id));
   for (const extra of extras) {
     const existing = options.find((option) => option.id === extra.id);
     if (existing) {
@@ -426,7 +419,6 @@ export async function mergeLocalInject(
       if (extra.contextWindow) existing.contextWindow = extra.contextWindow;
       continue;
     }
-    seen.add(extra.id);
     options.push({
       id: extra.id,
       label: extra.label,
@@ -444,8 +436,7 @@ export function applyClaudeInject(
 ): { model: string | null; injected: boolean } {
   const inject = decodeInjectId(modelId);
   if (!inject) return { model: modelId ?? null, injected: false };
-  const host = localHost(inject.host);
-  if (!host) return { model: modelId ?? null, injected: false };
+  const host = localHost(inject.host)!;
   const key = hostApiKey(host, env);
   env.ANTHROPIC_BASE_URL = anthropicBaseUrl(host);
   env.ANTHROPIC_AUTH_TOKEN = key;

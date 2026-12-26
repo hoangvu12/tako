@@ -1,4 +1,3 @@
-// How a chat-completions provider says no to a request, and what that means for the turn.
 import { ChatProtocolError, object } from "./openai-chat-protocol.ts";
 
 export interface ProviderBody {
@@ -21,7 +20,6 @@ function providerError(json: ProviderBody): string | null {
 
 const MACHINE_CODE = /^[a-z][a-z0-9_]*$/;
 
-/** A failed response's own error message, then its machine code, else the raw body. */
 export function httpErrorDetail(body: string, limit = 500): string {
   let json: ProviderBody | undefined;
   try {
