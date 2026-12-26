@@ -303,7 +303,13 @@ function useElevenLabsCalls(): (choice?: AgentChoice) => Promise<ElevenLabsAgent
   };
 }
 
-function ElevenLabsCalls({ state, own, dictationGroup, fallback }: { state: ElevenLabsAgentState; own: OwnAgents | null; dictationGroup: ReactNode; fallback: CallChoice | null }) {
+function ElevenLabsCalls({ state, own, modelRows, dictationGroup, fallback }: {
+  state: ElevenLabsAgentState;
+  own: OwnAgents | null;
+  modelRows: readonly ReactNode[];
+  dictationGroup: ReactNode;
+  fallback: CallChoice | null;
+}) {
   const { voice, save } = useVoiceSettings();
   const turnCallsOn = useElevenLabsCalls();
   const [chosen, setChosen] = useState<AgentChoice | null>(null);
@@ -383,8 +389,7 @@ function ElevenLabsCalls({ state, own, dictationGroup, fallback }: { state: Elev
       <UseGroup kind="calls" inUse={pickedInUse && takesCalls && !failing} action={action} busy={busy}
         actions={[t("voice.settings.useForCalls"), t("common.checkAgain"), t("voice.settings.agent.setUpAgain"), t("voice.settings.stopUsing")]}
         onAct={() => void change(picked, () => turnCallsOn(picked))} onStop={() => void change(picked, stopTakingCalls)}
-        rows={[<ModelRow key="answering" id="elevenlabs" use="answering" />, <ModelRow key="voice" id="elevenlabs" use="voice" />]}
-        footnote={failing ? <Warning>{failing}</Warning> : whereTheModelsAreSet} />
+        rows={modelRows} footnote={failing ? <Warning>{failing}</Warning> : modelRows.length > 0 && whereTheModelsAreSet} />
       {dictationGroup}
       <SettingsGroup label={t("voice.settings.agent.title")} block="voice-agent" actions={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
         footnote={own && ("trouble" in own
@@ -427,7 +432,7 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
       {id === "own-server" && <OwnServerAddress />}
       <KeyGroup service={keyed} agentStays={agent !== null && agent.takoAgent} />
       {service.configured && (elevenLabs
-        ? agent && <ElevenLabsCalls state={agent} own={own} dictationGroup={dictationGroup} fallback={fallback} />
+        ? agent && <ElevenLabsCalls state={agent} own={own} modelRows={modelRows(["answering", "voice"])} dictationGroup={dictationGroup} fallback={fallback} />
         : (
           <>
             {service.calls && (

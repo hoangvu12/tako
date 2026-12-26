@@ -243,6 +243,7 @@ describe("the settings for every service", () => {
   });
 
   it("add words with Enter or a comma, remove one, and save the whole list each time", async () => {
+    home.voice.dictationService = "elevenlabs";
     await show("home");
     const row = () => rowTitled("Words to know");
     const edit = () => row().querySelector<HTMLButtonElement>("[data-voice-words-edit]")!;
