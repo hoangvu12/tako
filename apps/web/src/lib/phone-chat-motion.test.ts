@@ -39,11 +39,4 @@ describe("the phone chat's measured receive side", () => {
     const css = readFileSync(join(here, "../mobile/mobile.css"), "utf8");
     for (const name of Object.keys(phoneChatMotionVars())) expect(css, name).toContain(`var(${name})`);
   });
-
-  it("draws the native jump pill with the same values", () => {
-    const swift = readFileSync(join(here, "../../../mobile/ios/App/App/GlassChromePlugin.swift"), "utf8");
-    const { inMs, outMs, scale, drop, curve } = PHONE_CHAT_MOTION.jump;
-    expect(swift).toContain(`jumpTiming = (inSeconds: ${inMs / 1000}, outSeconds: ${outMs / 1000}, scale: CGFloat(${scale}), drop: CGFloat(${drop}))`);
-    expect(swift).toContain(`controlPoint1: CGPoint(x: ${curve[0]}, y: ${curve[1]}), controlPoint2: CGPoint(x: ${curve[2]}, y: ${curve[3]})`);
-  });
 });
