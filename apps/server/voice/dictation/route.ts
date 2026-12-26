@@ -7,7 +7,7 @@ import { CallRefused } from "../contract.ts";
 import { bytesOf, createPageSockets, mayCarrySound } from "../page-socket.ts";
 import { jsonIn } from "../service-socket.ts";
 import type { DictationEvent, DictationLine, DictationService, OpenDictation } from "./contract.ts";
-import { joined, type Trouble, troubleOf } from "./live-line.ts";
+import { joined, troubleOf } from "./live-line.ts";
 
 const DICTATION = "/api/voice/dictation";
 const LONGEST_TAKE_MS = 5 * 60_000;
@@ -15,7 +15,7 @@ const LAST_WORDS_MS = 8_000;
 
 export interface DictationRouteDeps {
   upgrades: Upgrades;
-  now(): ({ service: DictationService } & OpenDictation) | { trouble: Trouble } | null;
+  now(): ({ service: DictationService } & OpenDictation) | { trouble: Extract<DictationEvent, { type: "failed" }>["why"] } | null;
 }
 
 function startTake(ws: WebSocket, { service, ...input }: { service: DictationService } & OpenDictation): void {

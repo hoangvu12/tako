@@ -1,8 +1,5 @@
-import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { WebSocket } from "ws";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -10,11 +7,9 @@ import type { DictationFrame } from "../../../../packages/shared/voice-dictation
 import { VOICE_LANGUAGE_CODES } from "../../../../packages/shared/voice-chat.ts";
 import type { DictationServiceId } from "../../../../packages/shared/voice-services.ts";
 import { json, readBody } from "../../harness/http.ts";
-import { ModelStore } from "../../local-voice/models.ts";
 import type { RequestAuth } from "../../request-auth.ts";
 import { dispatchRoutes } from "../../routes/table.ts";
 import { createUpgrades } from "../../routes/upgrades.ts";
-import { removeTempDir } from "../../testing/cleanup.ts";
 import { ASSEMBLYAI_LANGUAGES, baseLanguage, ISO_639_1, NOVA_3_LANGUAGES, SARVAM_LANGUAGES, SCRIBE_LANGUAGES, SONIOX_LANGUAGES } from "../languages.ts";
 import { STAND_IN_KEYS } from "../stand-in/call.ts";
 import { createDictationServices } from "./registry.ts";
@@ -76,11 +71,9 @@ async function take(url: string) {
 }
 
 function serviceNamed(id: DictationServiceId) {
-  const dir = mkdtempSync(join(tmpdir(), "tako-dictation-")), models = new ModelStore({ dir, files: [] });
-  stops.push(() => removeTempDir(dir));
   return createDictationServices({
     ownServer: () => ({ url: `${standIn.url}/own/`, model: "" }), env: { TAKO_DICTATION_API: standIn.url },
-    hearing: { models, engine: { transcribe: async () => standIn.script.shift() ?? "" } },
+    hearing: { engine: { transcribe: async () => standIn.script.shift() ?? "" } },
   }).find((one) => one.id === id)!;
 }
 
