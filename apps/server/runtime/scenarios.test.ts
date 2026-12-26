@@ -1505,8 +1505,7 @@ describe("§2/§5 every turn a root", () => {
 });
 
 describe("§5 outward / §2 continuing in place", () => {
-  const NO_PROGRESS = { okToolCalls: 0, toolCalls: 2 };
-  const SAME_ERROR = "ENOENT: no such file or directory, open 'config.json'";
+  const NO_PROGRESS = { toolCalls: 2 };
 
   it("R-S8 a cut turn whose outward list is empty reruns once in place, as before: the port is asked once per cut node", async () => {
     const w = world();
@@ -1649,15 +1648,15 @@ describe("§5 outward / §2 continuing in place", () => {
     invariants(u);
   });
 
-  it("R-S11 continuations with no successful tool call or the same error each time keep going until the turn ends", async () => {
+  it("R-S11 continuations that finish nothing keep going until the turn ends", async () => {
     const w = world();
     const root = beginChief(w);
     w.runner.script(root.id,
       continueTurn("still nothing", "Cap.", undefined, NO_PROGRESS),
-      continueTurn("retrying", "Cap.", undefined, { okToolCalls: 0, errors: [SAME_ERROR] }),
-      continueTurn("retrying again", "Cap.", undefined, { okToolCalls: 0, errors: [SAME_ERROR] }),
+      continueTurn("retrying", "Cap.", undefined, NO_PROGRESS),
+      continueTurn("retrying again", "Cap.", undefined, NO_PROGRESS),
       complete("finished"));
-    w.rt.end(root.id, { ok: true, text: "nothing yet", evidence: { okToolCalls: 0, errors: [SAME_ERROR] }, continue: { note: "Cap." } });
+    w.rt.end(root.id, { ok: true, text: "nothing yet", evidence: NO_PROGRESS, continue: { note: "Cap." } });
     await drain(w);
     expect(get(w, root.id)).toMatchObject({ status: "completed", result: "finished", executions: 5 });
     expect(kinds(w, root.id)).not.toContain("stalled");

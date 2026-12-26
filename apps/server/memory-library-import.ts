@@ -7,7 +7,6 @@ import { decryptBrowserState, encryptBrowserState } from "./browser-sites.ts";
 import { parseGeneral } from "./general-memory.ts";
 import { localDay } from "./local-time.ts";
 import { factIdentity, isExpired, parseMemoryEntries, RULE_PREFIX, standingRule } from "./memory-entries.ts";
-import { factsOf, syncWorkspaceFacts } from "./memory-facts.ts";
 import {
   botScope, clearLedger, deleteScope, inLibraryTransaction, insertFact, ledgerSince, libraryGeneration, scopeReport, setGeneration,
   type FactState, type LibraryType, type Scope, type StoredFact,
@@ -19,7 +18,7 @@ import { COMMITMENTS_TOPIC } from "./host/commitments.ts";
 import { PROACTIVE_TOPIC } from "./host/proactive-prefs.ts";
 import { contactDetail } from "./host/vault-contacts.ts";
 import { isArchiveTopic, parseTopicHeader, topicBody } from "../../packages/shared/memory-topics.ts";
-import { isMemorySeed, syncMemoryIndex, workspaceDir, WORKSPACES_DIR } from "./workspace.ts";
+import { syncMemoryIndex, workspaceDir, WORKSPACES_DIR } from "./workspace.ts";
 
 const UNVERIFIED_FILE = "memory/unverified.md";
 const STILL_KEPT_AS_FILES = [PROACTIVE_TOPIC, COMMITMENTS_TOPIC].map((topic) => `memory/${topic}`);
@@ -87,7 +86,6 @@ function legacyFiles(layer: string): Record<string, string> {
   };
   walk(join(root, "memory"));
   for (const path of STILL_KEPT_AS_FILES) delete out[path];
-  if (out["MEMORY.md"] !== undefined && isMemorySeed(out["MEMORY.md"])) delete out["MEMORY.md"];
   return out;
 }
 
@@ -107,7 +105,6 @@ export function planLibraryImport(layer: string, today: string, importedAt = Dat
 function itemsOf(layer: string, files: Record<string, string>, today: string, importedAt: number): { scope: Scope; items: ImportItem[]; skipped: number } {
   const scope = botScope(layer);
   const rules = verifiedRuleRows(layer);
-  const forgotten = new Set(factsOf([layer], ["suppressed"]).map((fact) => fact.ident));
   const items: ImportItem[] = [];
   let skipped = 0;
   const keyOf = (path: string, position: number, text: string) => `${scope}|${path}|${createHash("sha256").update(text).digest("hex").slice(0, 16)}|${position}`;
@@ -122,10 +119,6 @@ function itemsOf(layer: string, files: Record<string, string>, today: string, im
       const extra = lines.slice(entry.line + 1, entry.end).map((line) => line.trim()).filter(Boolean).join(" ");
       const body = `${entry.body}${extra ? ` ${extra}` : ""}`.trim();
       if (!body) {
-        skipped++;
-        continue;
-      }
-      if (forgotten.has(factIdentity(entry.body))) {
         skipped++;
         continue;
       }
@@ -145,7 +138,7 @@ function itemsOf(layer: string, files: Record<string, string>, today: string, im
       offset += line.length + 1;
       if (covered.has(index) || at < bodyStart || !line.trim() || /^\s*#/.test(line) || /^---\s*$/.test(line)) return;
       const text = line.replace(BULLET, "").trim();
-      if (!text || forgotten.has(factIdentity(text))) {
+      if (!text) {
         skipped++;
         return;
       }
@@ -282,7 +275,6 @@ export function applyLibraryImport(plan: ImportPlan, deps: { dataDir: string; se
   const root = workspaceDir(plan.layer);
   for (const path of Object.keys(plan.files)) rmSync(join(root, path), { force: true });
   syncMemoryIndex(plan.layer);
-  syncWorkspaceFacts(plan.layer);
   return { ok: true, report };
 }
 
@@ -345,7 +337,6 @@ export function restoreLegacy(scope: Scope, deps: { dataDir: string; sealer: Sea
     const insert = memoryStoreDb().prepare("INSERT OR IGNORE INTO standing_rules (owner, ident, message_id, created_at) VALUES (?, ?, ?, ?)");
     for (const rule of rules) insert.run(layer, rule.ident, rule.message_id, rule.created_at);
     syncMemoryIndex(layer);
-    syncWorkspaceFacts(layer);
   } else if (about !== undefined && deps.aboutMe) deps.aboutMe.write(about);
   deleteScope(scope);
   setGeneration(scope, "legacy", { rolledBack: true, at: Date.now() });

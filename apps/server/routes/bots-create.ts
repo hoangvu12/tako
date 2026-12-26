@@ -24,7 +24,6 @@ export interface BotCreateRouteDeps {
   store: Store;
   cfg: AppConfig;
   presetStore: Pick<PresetStore, "resolve">;
-  desktopManaged: boolean;
   maxWorkspaceBots: number;
   routines(): RoutineManager | null;
   storedAvatarExists(avatarUrl: string): boolean;

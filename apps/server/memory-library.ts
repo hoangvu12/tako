@@ -16,6 +16,7 @@ export type FactState = "live" | "history" | "quarantine";
 export type Scope = `bot:${string}` | `user:${string}`;
 export const botScope = (layer: string): Scope => `bot:${layer}`;
 export const userScope = (owner: string): Scope => `user:${owner}`;
+export const ABOUT_OWNER = "about";
 
 export interface FactMeta {
   kind?: WorldKind;

@@ -152,19 +152,6 @@ export function chainRefusal<T extends RosterMember>(chain: unknown, context: Ch
   return null;
 }
 
-interface ChainStore {
-  bot(id: string): { name: string; color: string } | null | undefined;
-}
-
-/** Where handed reports land. Off a Cloud another bot gets one in its main chat; on a Cloud, like every outside event, in
- * a chat of its own, so no person's chat gets words they did not choose. */
-export function routineChainHost(deps: { store: ChainStore; mainThread(botId: string): string | undefined }) {
-  return {
-    botName: (botId: string) => deps.store.bot(botId)?.name,
-    handThread: (botId: string) => deps.mainThread(botId),
-  };
-}
-
 export function requestedChain(proposal: { routine?: unknown; changes?: unknown }): unknown {
   const asked = (proposal.routine ?? proposal.changes) as { chain?: unknown } | undefined;
   return asked && typeof asked === "object" ? asked.chain : undefined;
