@@ -24,7 +24,12 @@ export interface XQuotedPost {
 
 export interface XLinkBox { url: string; site: string; title: string; picture?: string }
 
-export interface XPostCounts { replies?: number; reposts?: number; likes?: number; views?: number }
+export interface XPostCounts {
+  replies?: number;
+  reposts?: number;
+  likes?: number;
+  views?: number;
+}
 export interface XProfileCounts { following?: number; followers?: number }
 
 export interface XPost {
@@ -39,7 +44,8 @@ export interface XPost {
   photos?: XPhoto[];
   quoted?: XQuotedPost;
   linkBox?: XLinkBox;
-  counts?: Sourced<XPostCounts>;
+  /** viewsSource is where views was read, when that is not the source of the other counts. */
+  counts?: Sourced<XPostCounts> & { viewsSource?: Source };
 }
 
 export interface XProfile {
