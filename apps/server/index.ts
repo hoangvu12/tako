@@ -571,6 +571,8 @@ const linkPersonToken = randomBytes(32).toString("base64url");
 let companionMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
 const FALLBACK_PUBLIC_URL = process.env.TAKO_PUBLIC_URL?.trim().replace(/\/+$/, "") || null;
 const cfg = loadConfig();
+const chosenMainBotId = (): string | null => cfg.mainBotId || null;
+followMainBotChoice(chosenMainBotId);
 let home: ReturnType<typeof startHome> | undefined;
 const apiKeys = createApiKeys({ dataDir: DATA_DIR, sealingKey: savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), vault: homeVaults, cfg, self: () => thisDevice(),
   home: () => ({ home: home?.home() ?? savedHome(DATA_DIR), isHome: home ? home.state().isHome : savedHome(DATA_DIR) === ENVIRONMENT_ID, reachable: home?.reachable() ?? false, version: home?.versionOnHome("apiKeys") }),
@@ -8695,8 +8697,6 @@ const { fillLoginForTurn } = createFillLoginTurn({
   requireActive: requireActiveCapability,
 });
 
-const chosenMainBotId = (): string | null => cfg.mainBotId || null;
-followMainBotChoice(chosenMainBotId);
 function chooseMainBot(botId: string | null): void {
   saveConfig({ mainBotId: botId ?? "" });
   Object.assign(cfg, loadConfig());
