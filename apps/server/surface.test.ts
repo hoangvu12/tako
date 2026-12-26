@@ -68,7 +68,6 @@ describe("followedPin", () => {
     expect(followedPin({ surface: "browser", surfaceSource: "user" }, undefined, true)).toBe("browser");
     expect(followedPin(browserAuto, "local", true)).toBe("browser");
     expect(followedPin({ surface: "cloud", surfaceSource: "auto" }, undefined, true)).toBe("cloud");
-    expect(followedPin({ surface: "vm", surfaceSource: "auto" }, undefined, true)).toBe("vm");
     expect(followedPin(undefined, undefined, true)).toBeUndefined();
   });
 });
@@ -106,7 +105,7 @@ describe("resolveSurface", () => {
       expect(resolveSurface({ destination, browserOn: true, botOpened: true })).toEqual({ computer: destination, browser: true, pinned: null, note: "", botOpened: true });
       expect(resolveSurface({ destination, browserOn: false, botOpened: true })).toMatchObject({ computer: destination, browser: false });
     }
-    expect(resolveSurface({ destination: undefined, pinnedSurface: "vm", browserOn: true, botOpened: true })).toMatchObject({ computer: "vm", browser: true, pinned: "vm" });
+    expect(resolveSurface({ destination: undefined, pinnedSurface: "cloud", browserOn: true, botOpened: true })).toMatchObject({ computer: "cloud", browser: true, pinned: "cloud" });
     expect(resolveSurface({ destination: undefined, browserOn: true, botOpened: true })).toMatchObject({ computer: undefined, browser: true, botOpened: true });
     expect(resolveSurface({ ...OFF, botOpened: true })).toMatchObject({ computer: "off", browser: false });
   });
@@ -134,8 +133,8 @@ describe("resolveSurface", () => {
   });
 
   it("a Problems to look at turn that lost its computer is told why and that it has none", () => {
-    const note = computerSkippedNote("The team's cloud computer is missing; explicitly create or retry it from the Team map.");
-    expect(note).toMatch(/^ This turn answers a Team incidents report and your computer could not be prepared for it \(The team's cloud computer is missing; explicitly create or retry it from the Team map\), so no computer is mounted/);
+    const note = computerSkippedNote("The shared cloud computer is missing; wake it from the bot's Computer tab.");
+    expect(note).toMatch(/^ This turn answers a Team incidents report and your computer could not be prepared for it \(The shared cloud computer is missing; wake it from the bot's Computer tab\), so no computer is mounted/);
     expect(note).toMatch(/never claim to have checked that computer yourself\.$/);
     expect(surfacePrompt({ computer: null, browser: false }, { note })).toBe(note);
     const withBrowser = surfacePrompt({ computer: null, browser: true }, { note });
@@ -153,7 +152,7 @@ describe("resolveSurface", () => {
   it("a conversation pin wins over the bot's default, whatever that default is", () => {
     expect(resolveSurface({ destination: "cloud", pinnedSurface: "browser", browserOn: true }))
       .toEqual({ computer: "off", browser: true, pinned: "browser", note: "" });
-    for (const pin of ["cloud", "vm", "local"] as const) {
+    for (const pin of ["cloud", "local"] as const) {
       expect(resolveSurface({ destination: undefined, pinnedSurface: pin, browserOn: true }))
         .toEqual({ computer: pin, browser: false, pinned: pin, note: "" });
     }
@@ -195,8 +194,8 @@ describe("surfacePrompt", () => {
   });
 
   it("names only the computer when no separate browser is mounted", () => {
-    const text = surfacePrompt({ computer: "vm", browser: false });
-    expect(text).toContain("happens on the Local VM, web pages included, through its own browser.");
+    const text = surfacePrompt({ computer: "cloud", browser: false });
+    expect(text).toContain("happens on the cloud computer, web pages included, through its own browser.");
     expect(text).not.toContain("agent_browser_");
   });
 
@@ -217,7 +216,7 @@ describe("surfacePrompt", () => {
     expect(surfacePrompt({ computer: null, browser: false }, { note: " NOTE." })).toBe(" NOTE.");
   });
 
-  it.each(["local", "vm", "cloud", "browser"] as const)("keeps screen work on the actual %s tools", (place) => {
+  it.each(["local", "cloud", "browser"] as const)("keeps screen work on the actual %s tools", (place) => {
     const text = surfacePrompt({ computer: place === "browser" ? null : place, browser: place === "browser" });
     expect(text).toContain("For screen and web work use these tools, not your engine's own desktop or browser tools");
     expect(text).toContain("Never act on one computer in place of another or call it by another's name.");
@@ -238,14 +237,14 @@ describe("surfacePrompt", () => {
   });
 
   it("tells a bot in a thread a bot opened to report back, not to wait for a person", () => {
-    const mismatch = surfacePrompt({ computer: "vm", browser: false }, { botOpened: true });
+    const mismatch = surfacePrompt({ computer: "cloud", browser: false }, { botOpened: true });
     expect(mismatch).toContain("tell the bot that gave you this job which place you need and end your turn");
     expect(mismatch).not.toContain("ask the user to change where this conversation works");
     const none = surfacePrompt({ computer: null, browser: false }, { botOpened: true });
     expect(none).toContain("tell the bot that gave you this job which place you need and end your turn");
     expect(none).not.toContain("ask the user to choose where this conversation works");
-    expect(surfacePrompt({ computer: "vm", browser: false }, { botOpened: true, canSelect: true }))
-      .toBe(surfacePrompt({ computer: "vm", browser: false }, { canSelect: true }));
+    expect(surfacePrompt({ computer: "cloud", browser: false }, { botOpened: true, canSelect: true }))
+      .toBe(surfacePrompt({ computer: "cloud", browser: false }, { canSelect: true }));
   });
 });
 
@@ -278,7 +277,7 @@ describe("destinationOf", () => {
 });
 
 describe("surface parsing", () => {
-  it("accepts only the four surfaces off the wire", () => {
+  it("accepts only the three surfaces off the wire", () => {
     expect(parseSurface("browser")).toBe("browser");
     expect(parseSurface("cloud")).toBe("cloud");
     expect(parseSurface("box")).toBeUndefined();
@@ -286,10 +285,8 @@ describe("surface parsing", () => {
     expect(parseSurface(undefined)).toBeUndefined();
   });
 
-  it("folds both cloud backends into one surface", () => {
-    expect(surfaceOfComputerKind("box")).toBe("cloud");
+  it("calls a VPS desktop the cloud", () => {
     expect(surfaceOfComputerKind("vps")).toBe("cloud");
-    expect(surfaceOfComputerKind("vm")).toBe("vm");
     expect(surfaceOfComputerKind("local")).toBe("local");
     expect(surfaceOfComputerKind(null)).toBeNull();
   });
@@ -375,13 +372,13 @@ describe("placeUnavailable", () => {
     expect(cause("pin")).toBe("Scout's cloud desktop didn't start. Start a new conversation to continue.");
     expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. The next try can use another computer. Send your message again.");
     expect(cause("routine")).toBe("Scout's cloud desktop didn't start. Change where this routine runs.");
-    expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: "The private desktop isn't ready." }, source: "works-on" }))
-      .toMatchObject({ name: "PlaceUnavailableError", place: "vm", message: "The private desktop isn't ready. Check it in its Computer tab." });
+    expect(placeUnavailable("cloud", { state: "place-failed", params: { bot: "Scout", cause: "The desktop isn't ready." }, source: "works-on" }))
+      .toMatchObject({ name: "PlaceUnavailableError", place: "cloud", message: "The desktop isn't ready. Check it in its Computer tab." });
   });
 
   it("keeps the whole cause: no row cuts it", () => {
     const long = `${"x".repeat(400)}.`;
-    expect(placeUnavailable("vm", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
+    expect(placeUnavailable("cloud", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
       .toBe(`${long} Check it in its Computer tab.`);
   });
 });

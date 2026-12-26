@@ -50,7 +50,7 @@ function fixture() {
     requestedTaskBot: () => null,
     activeVpsThreads,
     wireBot: (record: BotRecord) => record as unknown as WireBot,
-    assertTeamComputerChangeIdle: () => {},
+    assertComputerChangeIdle: () => {},
     activeGroupTurnForBot: () => null,
     routines: () => null,
     mainThreadTasks: (botId: string) => store.tasks(botId).filter((task) => !privateThreads.has(task.threadId)),

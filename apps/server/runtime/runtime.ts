@@ -452,7 +452,7 @@ export class Runtime {
     this.held(n.id, typeof can === "string" ? can : otherwise);
   }
 
-  held(id: string, why: string): void {
+  private held(id: string, why: string): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n) || this.heldFor.get(id) === why) return;
     this.heldFor.set(id, why);

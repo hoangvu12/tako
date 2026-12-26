@@ -6,7 +6,8 @@
 
 import type { LimitResetRepeat } from "./limit-reset.ts";
 import type { RoutineCronSchedule } from "./routine-schedule.ts";
-import type { RoutineChain, RoutineProbe } from "./routines.ts";
+import type { RoutineAccess, RoutineChain, RoutineCheck, RoutineProbe } from "./routines.ts";
+import type { ModelSelection } from "./wire.ts";
 
 export type RoutineRequestRunOn = "here" | "cloud";
 
@@ -64,6 +65,7 @@ export interface RoutineRequestDefinition {
   overlap?: "skip" | "queue";
   /** Also run once each time Tako starts. Repeating routines only. */
   runOnStartup?: boolean;
+  watch?: "once" | "repeating";
   /** A plain check before each run: the bot runs only when it found something new. */
   probe?: RoutineProbe;
   /** Other routines it reads from or runs after, and the bot its reports also go to. */
@@ -110,13 +112,22 @@ export function routineSetsScript(operation: RoutineRequestOperation): boolean {
   return probe?.kind === "script";
 }
 
+type RoutineRequestAi = Pick<ModelSelection, "instanceId" | "model">;
+
 /** A routine as it stood before a change applied without a person, so Undo
  * can put it back. Attachments are not kept, so
  * a routine that has any is not offered an Undo for its update or delete. */
 export interface RoutineRequestSnapshot extends RoutineRequestDefinition {
   enabled: boolean;
   target?: "room-goal";
+  sourceThreadId?: string;
   resultsThreadId?: string;
+  checks?: RoutineCheck[];
+  access?: RoutineAccess;
+  modelSelection?: RoutineRequestAi;
+  fallback?: RoutineRequestAi[];
+  notes?: string;
+  changedFromOutside?: true;
 }
 
 /** Written on a card whose change applied without a person (the bot's own

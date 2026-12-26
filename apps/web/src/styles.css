@@ -3187,6 +3187,11 @@ html[data-cloud-intent-morph] [data-tour="composer"] { view-transition-name: clo
     border: 2px solid var(--color-ink);
     box-shadow: 3px 3px 0 var(--color-ink);
   }
+  [data-card] .bg-card {
+    border: 0;
+    outline: 2px solid var(--color-ink);
+    outline-offset: -2px;
+  }
   .shadow-sm { --tw-shadow: 2px 2px 0 var(--color-ink); }
   .shadow-md { --tw-shadow: 3px 3px 0 var(--color-ink); }
   .shadow-lg { --tw-shadow: 4px 4px 0 var(--color-ink); }

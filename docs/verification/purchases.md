@@ -47,7 +47,7 @@ TAKO_VITEST_WORKERS=2 pnpm exec vp test run packages/shared/purchase.test.ts app
   chat): the whole order with Cancel and Confirm purchase and no Always allow;
   the email with Edit and Send email carrying the edits; the record once
   answered.
-- `apps/server/computer-purchase.test.ts`: on a computer (This Mac, a Local VM, a
+- `apps/server/computer-purchase.test.ts`: on a computer (This Mac, a
   cloud computer) each driver bridge reads its screen from the driver's own
   answers (page addresses, window titles, element labels by index) and marks a
   click on Place order or Buy now, a click by point or on an unseen element on a

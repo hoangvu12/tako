@@ -30,6 +30,7 @@ function flush(): void {
   try { bridge()?.write(batch); } catch { /* the trail never breaks the page */ }
 }
 
+/** records one event; a no-op outside the desktop app */
 export function trail(ev: string, fields: TrailFields = {}): void {
   try {
     if (!bridge() || !/^[a-z][a-z0-9_.-]{0,63}$/.test(ev)) return;
@@ -40,6 +41,7 @@ export function trail(ev: string, fields: TrailFields = {}): void {
   } catch { /* never */ }
 }
 
+/** a short random id for one action, sent as x-tako-trail so the server's trail names the same action */
 export function newTrailId(): string {
   const bytes = new Uint8Array(8);
   crypto.getRandomValues(bytes);
@@ -50,11 +52,13 @@ export function trailHeaders(cid: string | undefined): Record<string, string> {
   return cid ? { [TRAIL_HEADER]: cid } : {};
 }
 
+/** a stable error code and its message (scrubbed again in main) */
 export function trailError(code: string, error: unknown, fields: TrailFields = {}): void {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   trail("error", { code, msg: message.slice(0, 300), ...fields });
 }
-// A control is named without reading what a person wrote.
+
+// ---- naming a control without reading what a person wrote ----
 
 let labels: { locale: string; byText: Map<string, LocaleKey> } | null = null;
 /** the locale key whose text this is, in the language the page shows: only words the app itself wrote match */
@@ -88,6 +92,7 @@ export function controlName(element: Element): string {
     const key = uiKeyFor(document.getElementById(labelled.split(/\s+/)[0] ?? "")?.textContent);
     if (key) return key;
   }
+  // unnamed: where it sits is still useful (the nearest marked region)
   const region = element.closest("[data-trail],[data-testid]");
   return region ? `in:${(region.getAttribute("data-trail") ?? region.getAttribute("data-testid") ?? "").slice(0, 50)}` : "unnamed";
 }
@@ -101,6 +106,7 @@ function dialogName(element: Element): string {
 }
 
 let installed = false;
+/** clicks on controls, dialogs opening and closing, page errors; installed once by the app's root */
 export function installTrailCapture(): void {
   if (installed || typeof document === "undefined" || !bridge()) return;
   installed = true;
@@ -109,17 +115,19 @@ export function installTrailCapture(): void {
       const target = event.target instanceof Element ? event.target.closest(CONTROL) : null;
       if (!target) return;
       const role = target.getAttribute("role") ?? target.tagName.toLowerCase();
+      // a switch or checkbox names the state it is turning to (the click lands before it flips)
       const checked = target.getAttribute("aria-checked") ?? (target instanceof HTMLInputElement ? String(!target.checked) : null);
       trail("ui.click", { control: controlName(target), role, ...(checked === "true" || checked === "false" ? { to: checked !== "true" } : {}) });
     } catch { /* never */ }
   }, { capture: true, passive: true });
 
+  const open = new WeakSet<Element>();
   const names = new WeakMap<Element, string>();
   const seen = () => {
     try {
       const now = new Set(document.querySelectorAll("[role=dialog],[role=alertdialog],dialog[open]"));
-      for (const dialog of now) if (!tracked.has(dialog)) { names.set(dialog, dialogName(dialog)); trail("ui.dialog.open", { dialog: names.get(dialog) }); }
-      for (const dialog of tracked) if (!now.has(dialog) || !dialog.isConnected) { tracked.delete(dialog); trail("ui.dialog.close", { dialog: names.get(dialog) ?? "unnamed" }); }
+      for (const dialog of now) if (!open.has(dialog)) { open.add(dialog); names.set(dialog, dialogName(dialog)); trail("ui.dialog.open", { dialog: names.get(dialog) }); }
+      for (const dialog of tracked) if (!now.has(dialog) || !dialog.isConnected) { tracked.delete(dialog); open.delete(dialog); trail("ui.dialog.close", { dialog: names.get(dialog) ?? "unnamed" }); }
       for (const dialog of now) tracked.add(dialog);
     } catch { /* never */ }
   };
@@ -138,6 +146,7 @@ export function installTrailCapture(): void {
 }
 
 let lastPage = "";
+/** the page or settings place the person is on now; repeated calls with the same place say nothing */
 export function trailNavigation(page: string, fields: TrailFields = {}): void {
   const key = `${page}|${JSON.stringify(fields)}`;
   if (key === lastPage) return;
@@ -154,15 +163,10 @@ export async function saveLogs(): Promise<string | null> {
   return await window.takoDesktop?.exportDiagnostics?.() ?? null;
 }
 
-const PERSONAL = /name|title|prompt|instruction|description|about|persona|avatar|email|note|path|folder|url|host|key|token|secret|password|text/i;
+// ---- requests and screens ----
 
-/** a plain value of a setting that holds no private text: a switch, a number, a short lowercase choice */
-export function safeSettingValue(value: unknown): string | number | boolean | null | undefined {
-  if (typeof value === "boolean" || value === null) return value;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && /^[a-z0-9][a-z0-9_.:-]{0,30}$/.test(value)) return value;
-  return undefined;
-}
+const SAFE_VALUE = /^[a-z0-9][a-z0-9_.:-]{0,30}$/;
+const PERSONAL = /name|title|prompt|instruction|description|about|persona|avatar|email|note|path|folder|url|host|key|token|secret|password|text/i;
 
 /** the keys a settings write changed, and the new value of each that is a switch, a number or a short choice */
 export function settingsChange(body: unknown): { key: string; values: Record<string, string | number | boolean | null> } | null {
@@ -172,17 +176,20 @@ export function settingsChange(body: unknown): { key: string; values: Record<str
   const values: Record<string, string | number | boolean | null> = {};
   const keys = Object.keys(parsed).slice(0, 10);
   for (const key of keys) {
-    const value = PERSONAL.test(key) ? undefined : safeSettingValue((parsed as Record<string, unknown>)[key]);
-    if (value !== undefined) values[key] = value;
+    const value = (parsed as Record<string, unknown>)[key];
+    if (PERSONAL.test(key)) continue;
+    if (typeof value === "boolean" || value === null || (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && SAFE_VALUE.test(value))) values[key] = value as string | number | boolean | null;
   }
   return { key: keys.join(","), values };
 }
 
+/** every request that changes something (never a read): method, path without its query, status and time; a failed one is an error */
 export function trailApiCall(path: string, method: string, status: number, startedAt: number, body: unknown, cid?: string | null, error?: unknown): void {
   try {
     if (!bridge() || method === "GET" || method === "HEAD") return;
     const bare = path.replace(/[?#].*$/, "");
     const ms = Math.round(performance.now() - startedAt);
+    // the caller let the request go (a send confirmed over the live stream drops its own POST): not a failure
     const cancelled = !status && (error as { name?: unknown } | null)?.name === "AbortError";
     const base = { method, path: bare, status, ms, ok: status >= 200 && status < 400, ...(cancelled ? { cancelled: true } : {}), ...(cid ? { cid } : {}) };
     const connected = /^\/api\/connectors\/apps\/([^/]+)\/(?:sign-in|key)$/.exec(bare);
@@ -194,10 +201,11 @@ export function trailApiCall(path: string, method: string, status: number, start
   } catch { /* never */ }
 }
 
-type Screen = { target: string; path: string; fallback?: string; at: string };
+type Screen = { path: string; fallback?: string; at: string };
 let screen: Screen | null = null;
-export function noteScreen(target: string, path: string, fallback?: string): void {
-  screen = { target: target.startsWith("vps/") ? "vps" : "vm", path, ...(fallback ? { fallback } : {}), at: new Date().toISOString() };
+/** how the live desktop last connected: webrtc (direct or cloudflare-turn) or the websocket over the link */
+export function noteScreen(path: string, fallback?: string): void {
+  screen = { path, ...(fallback ? { fallback } : {}), at: new Date().toISOString() };
 }
 export function lastScreen(): Screen | undefined {
   return screen ?? undefined;

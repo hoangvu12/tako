@@ -297,9 +297,6 @@ describe("harness HTTP API", () => {
   }, 30_000);
 
   it("parks the turn at the wait ceiling and resumes when the computer frees", async () => {
-    const requestId = randomUUID();
-    const section = `Park machine ${requestId.slice(0, 8)}`;
-
     const isolatedHome = mkdtempSync(join(tmpdir(), "tako-computer-wait-park-"));
     const isolatedData = join(isolatedHome, ".tako");
     const isolatedStatic = join(isolatedHome, "static");
@@ -325,10 +322,9 @@ describe("harness HTTP API", () => {
         TAKO_PORT: String(isolatedPort),
         TAKO_WEBHOOK_PORT: String(isolatedPort + 1),
         TAKO_STATIC_DIR: isolatedStatic,
-          FAKE_CLAUDE_MODE: "hang",
+        FAKE_CLAUDE_MODE: "hang",
         FAKE_CLAUDE_USES_CLOUD_COMPUTER: "1",
         FAKE_CLAUDE_PROMPTS: join(isolatedHome, "desktop-prompts.jsonl"),
-
         TAKO_EXTRA_PATH: vps.localVm.binDir,
         TAKO_COMPUTER_WAIT_MAX_MS: "2000",
         TAKO_COMPUTER_CALL_WAIT_MS: "500",
@@ -354,26 +350,26 @@ describe("harness HTTP API", () => {
     let peerId = "";
     try {
       await waitForIsolatedServer(isolatedChild, isolatedPort, () => isolatedStderr);
-      expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } })).status).toBe(200);
+      expect((await isolatedApi("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: false } })).status).toBe(200);
       const bot = (await isolatedApi("POST", "/api/bots", {
-        name: "Park holder", section,
+        name: "Park holder",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
       botId = bot.id;
       holderThreadId = bot.threadId;
-      expect((await isolatedApi("POST", "/api/team-computers", { requestId, name: "Park desktop", acknowledgeCost: true })).status).toBe(201);
-      expect((await isolatedApi("PATCH", `/api/team-computers/${requestId}`, { section, acknowledgeSharedAccess: true })).status).toBe(200);
       const peer = (await isolatedApi("POST", "/api/bots", {
-        name: "Park peer", section,
+        name: "Park peer",
         modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
       })).body.bot;
       peerId = peer.id;
       const peerState = async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === peerId)?.tasks.find((task: any) => task.threadId === peer.threadId);
+      for (const { id, threadId } of [bot, peer]) expect((await isolatedApi("PATCH", `/api/bots/${id}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "hold the desktop forever" })).status).toBe(202);
       await expect.poll(promptsOnParkBox, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
       const sibling = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Waiting sibling" })).body.task;
       siblingThreadId = sibling.threadId;
+      expect((await isolatedApi("PATCH", `/api/bots/${botId}/tasks/${siblingThreadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "wait past the ceiling", threadId: sibling.threadId })).status).toBe(202);
       await expect.poll(async () => JSON.stringify((await isolatedApi("GET", `/api/threads/${sibling.threadId}/messages`)).body),
         { timeout: 5_000 }).toMatch(/Waiting for its turn on this computer/);
@@ -445,6 +441,7 @@ describe("harness HTTP API", () => {
 
       const stoppedTask = (await isolatedApi("POST", `/api/bots/${botId}/tasks`, { title: "Stopped parked wait" })).body.task;
       stoppedThreadId = stoppedTask.threadId;
+      expect((await isolatedApi("PATCH", `/api/bots/${botId}/tasks/${stoppedThreadId}`, { surface: "cloud" })).status).toBe(200);
       expect((await isolatedApi("POST", `/api/bots/${botId}/messages`, { text: "park then stop this direct task", threadId: stoppedThreadId })).status).toBe(202);
       await expect.poll(async () => (await isolatedApi("GET", "/api/bots?messages=0")).body.bots
         .find((entry: any) => entry.id === botId)?.tasks.find((task: any) => task.threadId === stoppedThreadId)?.activity,

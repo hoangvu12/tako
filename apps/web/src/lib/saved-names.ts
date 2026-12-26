@@ -28,6 +28,7 @@ export const SAVED_NAMES = {
   "tako.pinnedCircleOrder.v1": "the person's choice",
   "tako.rightSide.v1": "the person's choice",
   "tako.voiceCall.v1": "the person's choice",
+  "tako.weatherUnit": "the person's choice",
   "tako.voice-input.v1": "the person's choice",
   "tako.frameMeter": "the person's choice",
   "tako.mobile.textSize": "the person's choice",

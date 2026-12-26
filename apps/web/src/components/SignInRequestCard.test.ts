@@ -87,11 +87,10 @@ describe("SignInRequestCard while it waits", () => {
   });
 
   it("shows the computer's screen edge to edge with grok's Take over pill on a computer, in a box reserved before the first frame", () => {
-    const html = view({ place: "vm", reason: undefined });
+    const html = view({ place: "cloud", reason: undefined });
     expect(html).toMatch(/<button[^>]*aria-label="Take over the computer"[^>]*data-sign-in-screen=""[^>]*class="[^"]*aspect-\[16\/10\] w-full/);
     expect(html.indexOf("data-sign-in-screen")).toBeGreaterThan(html.indexOf("Action needed"));
     expect(html.indexOf("data-sign-in-screen")).toBeLessThan(html.indexOf(">Skip<"));
-    expect(view({ place: "cloud" })).toContain("data-sign-in-screen");
   });
 
   it.each(["browser", "local"])("has no screen on %s, where no view-only frame exists", (place) => {
@@ -108,7 +107,6 @@ describe("SignInRequestCard while it waits", () => {
   });
 
   it.each([
-    ["vm", "the private desktop Pepper works on"],
     ["cloud", "the cloud desktop Pepper works on"],
     ["local", "on this computer, in the browser Pepper is using"],
   ])("names the place for %s on Take over", (place, words) => {
@@ -198,8 +196,8 @@ describe("SignInRequestCard while it waits", () => {
     expect(saveLoginFromCard).toHaveBeenLastCalledWith({ botId: "pepper", threadId: "thread-1", messageId: "card-1" }, fields, "login.microsoftonline.com", expect.any(Function));
   });
 
-  it.each(["vm", "cloud"])("does not offer to save a login on %s, where fill_login cannot reach yet", (place) => {
-    expect(view({ place })).not.toContain("Save a login");
+  it("does not offer to save a login on a cloud computer, where fill_login cannot reach yet", () => {
+    expect(view({ place: "cloud" })).not.toContain("Save a login");
   });
 
   it.each(["done", "cancel"] as const)("%s settles this card", async (choice) => {
@@ -210,14 +208,12 @@ describe("SignInRequestCard while it waits", () => {
 });
 
 describe("the sign-in card's screen", () => {
-  it("asks each computer for its own view-only frame, for this conversation", () => {
-    expect(signInScreenPath("vm", "pepper", "thread 1")).toBe("/api/bots/pepper/local-computer/screenshot?threadId=thread%201");
-    expect(signInScreenPath("cloud", "pepper", "thread-1")).toBe("/api/bots/pepper/computer/screenshot?threadId=thread-1");
+  it("asks a cloud computer for its view-only frame, for this conversation", () => {
+    expect(signInScreenPath("cloud", "pepper", "thread 1")).toBe("/api/bots/pepper/computer/screenshot?threadId=thread%201");
     expect(signInScreenPath("browser", "pepper", "thread-1")).toBeNull();
   });
 
-  it("reads both frame shapes as an image address", () => {
-    expect(frameAddress({ image: "data:image/png;base64,AAA" })).toBe("data:image/png;base64,AAA");
+  it("reads a frame as an image address", () => {
     expect(frameAddress({ png: "BBB", format: "jpeg" })).toBe("data:image/jpeg;base64,BBB");
     expect(frameAddress({ png: " " })).toBeNull();
   });
@@ -270,7 +266,7 @@ describe("SignInRequestCard once settled", () => {
 });
 
 describe("SignInBanner", () => {
-  const help = { botId: "pepper", threadId: "thread-1", messageId: "card-1", site: "example.com", place: "vm" as const };
+  const help = { botId: "pepper", threadId: "thread-1", messageId: "card-1", site: "example.com", place: "cloud" as const };
   const banner = (takeControl?: { onClick: () => void }) => {
     let root!: ReactNode;
     function Capture() { root = SignInBanner({ help, askerName: "Pepper", takeControl }); return root; }

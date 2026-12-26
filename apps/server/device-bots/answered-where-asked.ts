@@ -164,9 +164,9 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "a stream this device opened",
     routes: [
-      "GET /api/desktop-viewer/(?:local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)/websockify",
-      "GET /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
-      "POST /api/desktop-viewer/(local/(?:shared|bot-[a-f0-9]{64}|pool-\\d+)|vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
+      "GET /api/desktop-viewer/vps/[\\w-]+/websockify",
+      "GET /api/desktop-viewer/(vps/[\\w-]+)(/websockify|/direct)?", "GET /api/desktop-viewer/transport",
+      "POST /api/desktop-viewer/(vps/[\\w-]+)(/websockify|/direct)?", "POST /api/desktop-viewer/transport",
     ],
   },
   {
@@ -243,8 +243,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
   {
     because: "this device's computer",
     routes: [
-      "GET /api/local-computer", "POST /api/local-computer/(pull|run|start|stop|remove)", "GET /api/local-computer/instances", "POST /api/local-computer/interrupt",
-      "POST /api/local-computer/screenshot",
+      "POST /api/local-computer/interrupt",
     ],
   },
   {
@@ -366,13 +365,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "this device's shared folders",
     routes: [
       "GET /api/sync/changes", "POST /api/sync/changes",
-    ],
-  },
-  {
-    because: "computers this device runs",
-    routes: [
-      "GET /api/team-computers", "GET /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?",
-      "POST /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?", "PATCH /api/team-computers(?:/([\\w-]+)(?:/(provision|join|sleep|control))?)?",
     ],
   },
   {

@@ -58,7 +58,7 @@ export interface BotPatchRouteDeps {
   currentBrowserSession(botId: string, profile: string | undefined): string;
   stopOnDevices: StopOnDevices;
   nameOfComputer(id: string): string | undefined;
-  assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
+  assertComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   forgetTemporaryBrowser(botId: string): Promise<void>;
   mainThreadTasks(botId: string): readonly TaskRecord[];
 }
@@ -69,7 +69,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
     maxWorkspaceBots: MAX_WORKSPACE_BOTS,
     wireBot, storedAvatarExists, requestedTaskBot, threadBusy,
     checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, stopOnDevices, nameOfComputer,
-    assertTeamComputerChangeIdle, forgetTemporaryBrowser,
+    assertComputerChangeIdle, forgetTemporaryBrowser,
   } = deps;
   const pinnedClientThread = pinnedClientThreadGuard(store);
   return async ({ req, res, path, method, auth, json, readBody }) => {
@@ -572,13 +572,13 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         return json(res, 409, { error: "Stop the bot and release browser control before changing its profile.", code: "browser_held" });
       }
       if (profile.patch.soul !== undefined) {
-        if (freshBrowserBot) await assertTeamComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
+        if (freshBrowserBot) await assertComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
         const runtimePatch = { ...patch };
         for (const field of Object.keys(profile.patch)) delete runtimePatch[field];
         if (Object.keys(runtimePatch).length) store.patchBot(m[1], runtimePatch);
         bot = store.patchBotProfile(m[1], profile.patch);
       } else {
-        if (freshBrowserBot) await assertTeamComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
+        if (freshBrowserBot) await assertComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
         bot = store.patchBot(m[1], patch);
       }
       if (!bot) return json(res, 404, { error: "no such bot" });

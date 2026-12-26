@@ -25,7 +25,7 @@ export const automationChange = linkRoute("automation-change",
   z.object({ botId: z.string().min(1), from: asker, request: z.record(z.string(), z.unknown()) }),
   z.object({ status: z.number().int(), body: z.record(z.string(), z.unknown()) }));
 
-const period = z.object({ usd: z.number(), tokens: z.number(), runs: z.number() });
+const period = z.object({ usd: z.number(), tokens: z.number(), unpricedTokens: z.number(), runs: z.number() });
 export const automationsUsage = linkRoute("automations-usage", z.object({ botIds: z.array(z.string().min(1)).min(1).max(200) }), z.object({
   rows: z.array(z.object({ routineId: z.string(), botId: z.string(), name: z.string(), week: period, month: period })),
   automations: z.array(z.object({ id: z.string(), name: z.string(), kind: z.enum(["schedule", "webhook"]), everyMinutes: z.number().optional() })),

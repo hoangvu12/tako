@@ -4,7 +4,7 @@ import { availableTools, catalogProfileFromEnv } from "./agents-catalog.ts";
 import { AGENTS_MCP_ENV } from "./agents-mcp-env.ts";
 
 const conversation: AgentsConversation = {
-  threadId: "thread", bot: { id: "bot" }, teamComputer: false,
+  threadId: "thread", bot: { id: "bot" },
   host: { skillAuthoring: false, voiceNotes: false, x: false, research: false },
 };
 

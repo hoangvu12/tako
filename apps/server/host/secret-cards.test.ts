@@ -39,7 +39,7 @@ function fixture(language?: string) {
     store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
     phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
     connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
-    layerFolder: () => dataDir, turnVm: () => undefined, ...(language ? { threadLanguage: () => language } : {}),
+    layerFolder: () => dataDir, ...(language ? { threadLanguage: () => language } : {}),
   });
   return { cards, lines, bot };
 }
@@ -89,7 +89,7 @@ describe("the mailbox card", () => {
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: async () => PASSWORD } as never, phoneSecretSubmissions: { has: () => false, run: async (_card: unknown, _op: unknown, work: () => Promise<void>) => work() } as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: (...move) => { followed.push(move); }, dataDir,
-      layerFolder: () => dataDir, turnVm: () => undefined,
+      layerFolder: () => dataDir,
       email: {
         connect: async (request) => { connects.push(request as never); return (options.connect?.(request as never) ?? { ok: true, account: ACCOUNT, inbox: { messages: 3 }, sending: { ok: true } }) as never; },
         refusal: () => options.refusal, connected: () => options.connected === true, profileAddress: () => options.profile,
@@ -204,7 +204,7 @@ describe("the login card", () => {
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: async () => PASSWORD } as never, phoneSecretSubmissions: { has: () => false, run: async (_card: unknown, _op: unknown, work: () => Promise<void>) => work() } as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: (_thread, _id, text) => { resumed.push(text); return true; }, followCard: () => {}, dataDir,
-      layerFolder: () => dataDir, turnVm: () => undefined,
+      layerFolder: () => dataDir,
       logins: options.logins ?? { has: async () => options.saved === true, keepPasted: async () => { throw new Error("no paste here"); }, keep: async (login) => { kept.push(login); } },
     });
     return { cards, lines, kept, resumed, bot };
@@ -344,7 +344,7 @@ describe("a Vault secret the service refused", () => {
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
-      layerFolder: () => dataDir, turnVm: () => undefined, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
+      layerFolder: () => dataDir, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
       logins: { has: async () => false, keepPasted: async () => { throw new Error("no paste here"); }, keep: async () => {} },
     });
     savedSecrets.save({ label: "Stripe key", botId: bot.id, value: VALUE });
@@ -435,7 +435,7 @@ describe("a secret the person already gave", () => {
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
-      layerFolder: () => dataDir, turnVm: () => undefined, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
+      layerFolder: () => dataDir, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
     });
     if (vaulted) savedSecrets.save({ ...vaulted, botId: bot.id });
     const ask = (label: string, extra: Record<string, unknown> = {}) => cards.requestCredential(bot, "t1", { label, reason: "To verify access.", delivery: "ref", ...extra });
@@ -512,7 +512,7 @@ describe("connecting an MCP server from the chat", () => {
       store: store as never, cfg: {} as never, botLogins: { credentialConfig: async (config) => ({ ...config, onePassword: { connected: false } }) },
       phoneSecrets: { provide: async () => {}, open: () => {} } as never, phoneSecretSubmissions: {} as never,
       connectorThread: () => ({ bot, group: undefined }), answerCardNode: () => true, followCard: () => {}, dataDir,
-      layerFolder: () => dataDir, turnVm: () => undefined, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
+      layerFolder: () => dataDir, savedSecrets: localVault(vaultOps({ logins: {} as never, onePassword: {} as never, secrets: savedSecrets })),
     });
     const ask = (label: string, pastedAs?: string) => cards.requestCredential(bot, "t1", { label, reason: "To connect it.", delivery: "ref", ...(pastedAs ? { pastedAs } : {}) });
     /** The secretRef the answer hands over, redeemed as mcp_server's url would be. */
