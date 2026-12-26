@@ -5,6 +5,7 @@ import { Check, ChevronRight, CircleAlert, CircleCheck, ExternalLink, Mic, Plus,
 import { openExternalLink } from "@/lib/app-links";
 import { activeLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
+import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
 import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
 import { askConfirm } from "../../ConfirmDialog";
@@ -118,6 +119,12 @@ function inUseOptions(ids: readonly CallChoice[] | readonly DictationServiceId[]
 
 export function VoiceHome({ children }: { children: ReactNode }) {
   const { open } = useSubPage();
+  const asked = useVoiceServiceTarget();
+  useEffect(() => {
+    if (!asked || phoneApp()) return;
+    consumeVoiceServiceTarget();
+    open(pageOf(asked), t("settings.voice.title"));
+  }, [asked, open]);
   const { voice, save } = useVoiceSettings();
   const turnElevenLabsCallsOn = useElevenLabsCalls();
   const elevenLabsAgent = useAgentForCalls(voice?.callService === "elevenlabs");

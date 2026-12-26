@@ -138,6 +138,17 @@ describe("a call that cannot go on", () => {
     expect(named("Try again")).toBeUndefined();
   });
 
+  it("names the service and the model when the service would not start with the chosen model, and leads to where the model is chosen", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", service: "deepgram", refusedModel: { service: "deepgram", use: "answering", id: "gpt-4o-mini", name: "GPT-4o Mini" } }, 502);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Change the model")).toBeDefined());
+    expect(said().textContent).toContain("Deepgram wouldn't start with GPT-4o Mini.");
+    expect(named("Try again")).toBeUndefined();
+    press("Change the model");
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  });
+
   it("closes by its own button and frees the line", async () => {
     answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "nothing-set-up" }, 409);
     chat(ada);

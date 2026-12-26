@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { act, createElement, useEffect } from "react";
+import { act, createElement, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ElevenLabsAgentState, ModelUse, VoiceModel, VoiceModels, VoiceServiceId, VoiceServiceStatus, VoiceSettings } from "../../../../../../packages/shared/voice-services";
 import { setLocale } from "@/lib/i18n";
+import { openVoiceService } from "@/lib/open-settings";
 import type { ConfigStatus } from "@/state/config-status";
 import { StoreProvider, useStore } from "@/state/store";
 import { SubPageContext } from "../../ListRows";
@@ -107,19 +108,20 @@ function answer(path: string, init?: RequestInit): Response | Promise<Response> 
 
 const settle = () => act(async () => { for (let turn = 0; turn < 6; turn++) await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-function Shown({ at }: { at: string | undefined }) {
+function Shown({ first }: { first: string | undefined }) {
   const { state, dispatch } = useStore();
+  const [at, open] = useState(first);
   useEffect(() => {
     tellThePage = (config) => dispatch({ type: "configStatus", config });
     tellThePage({ voice: home.voice } as ConfigStatus);
   }, [dispatch]);
   if (!state.config) return null;
-  return createElement(SubPageContext.Provider, { value: { at, open: () => {}, back: () => {} } }, at ? voiceSubPage(at) : createElement(VoiceHome, null, null));
+  return createElement(SubPageContext.Provider, { value: { at, open, back: () => {} } }, at ? voiceSubPage(at) : createElement(VoiceHome, null, null));
 }
 
 async function show(page: "home" | VoiceServiceId): Promise<void> {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  await act(async () => root.render(createElement(StoreProvider, null, createElement(Shown, { at: page === "home" ? undefined : `voice-service:${page}` }))));
+  await act(async () => root.render(createElement(StoreProvider, null, createElement(Shown, { first: page === "home" ? undefined : `voice-service:${page}` }))));
   await settle();
 }
 
@@ -278,6 +280,14 @@ describe("a service's model rows", () => {
     await show("elevenlabs");
     expect(["answering", "voice"].map((use) => document.querySelector(`[data-settings-select="voice-model-${use}"]`)?.textContent)).toEqual(["GLM 5.2", "Eleven v4 Turbo"]);
     expect(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')!.textContent).toBe("Tako saves these two in its agent “Tako” in your ElevenLabs account.");
+  });
+});
+
+describe("the Voice page", () => {
+  it("opens on the page of the service a notice elsewhere led to", async () => {
+    openVoiceService("deepgram");
+    await show("home");
+    expect(document.querySelector('[data-settings-select="voice-model-answering"]')?.textContent).toBe("Claude Haiku 5.5");
   });
 });
 

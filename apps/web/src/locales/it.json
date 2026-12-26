@@ -4227,5 +4227,7 @@
   "voice.every.noEffect.dictation": "Nessun effetto sulla dettatura con {service}.",
   "voice.every.noEffect.localCalls": "Nessun effetto sulle chiamate con la voce su questo computer.",
   "voice.every.noEffect.localDictation": "Nessun effetto sulla dettatura su questo computer.",
-  "voice.every.noEffect.both": "Nessun effetto con i servizi in uso."
+  "voice.every.noEffect.both": "Nessun effetto con i servizi in uso.",
+  "voice.call.refusedModel": "{service} non è partito con {model}.",
+  "voice.call.changeModel": "Cambia modello"
 }

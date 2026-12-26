@@ -3825,5 +3825,7 @@
   "voice.every.noEffect.dictation": "Không ảnh hưởng đến đọc chính tả qua {service}.",
   "voice.every.noEffect.localCalls": "Không ảnh hưởng đến cuộc gọi dùng giọng nói trên máy tính này.",
   "voice.every.noEffect.localDictation": "Không ảnh hưởng đến đọc chính tả trên máy tính này.",
-  "voice.every.noEffect.both": "Không có tác dụng với các dịch vụ đang dùng."
+  "voice.every.noEffect.both": "Không có tác dụng với các dịch vụ đang dùng.",
+  "voice.call.refusedModel": "{service} không khởi động được với {model}.",
+  "voice.call.changeModel": "Đổi mô hình"
 }

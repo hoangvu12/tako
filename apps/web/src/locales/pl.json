@@ -4339,5 +4339,7 @@
   "voice.every.noEffect.dictation": "Nie wpływa na dyktowanie przez {service}.",
   "voice.every.noEffect.localCalls": "Nie wpływa na rozmowy z głosem na tym komputerze.",
   "voice.every.noEffect.localDictation": "Nie wpływa na dyktowanie na tym komputerze.",
-  "voice.every.noEffect.both": "Bez wpływu na usługi w użyciu."
+  "voice.every.noEffect.both": "Bez wpływu na usługi w użyciu.",
+  "voice.call.refusedModel": "{service} nie wystartował z modelem {model}.",
+  "voice.call.changeModel": "Zmień model"
 }

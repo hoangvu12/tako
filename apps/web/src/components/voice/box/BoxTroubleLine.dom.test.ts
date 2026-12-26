@@ -23,3 +23,21 @@ it("says the voice on this computer hears English only, and leads to where the v
   flushSync(() => root.unmount());
   host.remove();
 });
+
+it("names the service and the model dictation would not start with, and leads to where the model is chosen", () => {
+  const dispatch = vi.fn(), onLeave = vi.fn(), host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const value = { state: initialState, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  const problem = { why: "service", service: "elevenlabs", refusedModel: { service: "elevenlabs", use: "hearing", id: "scribe_v9", name: "Scribe v9" } } as const;
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(BoxTroubleLine, { problem, onLeave }) })));
+
+  expect(host.querySelector("[role=alert] span")!.textContent).toBe("ElevenLabs wouldn't start with Scribe v9.");
+  const button = host.querySelector("button")!;
+  expect(button.textContent).toBe("Change the model");
+  button.click();
+  expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  expect(onLeave).toHaveBeenCalledOnce();
+
+  flushSync(() => root.unmount());
+  host.remove();
+});

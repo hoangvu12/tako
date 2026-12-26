@@ -2738,5 +2738,7 @@
   "voice.every.noEffect.dictation": "{service} से बोलकर लिखने पर कोई असर नहीं.",
   "voice.every.noEffect.localCalls": "इस कंप्यूटर की आवाज़ वाली कॉल पर कोई असर नहीं.",
   "voice.every.noEffect.localDictation": "इस कंप्यूटर पर बोलकर लिखने पर कोई असर नहीं.",
-  "voice.every.noEffect.both": "उपयोग में ली जा रही सेवाओं पर कोई असर नहीं."
+  "voice.every.noEffect.both": "उपयोग में ली जा रही सेवाओं पर कोई असर नहीं.",
+  "voice.call.refusedModel": "{service} {model} के साथ शुरू नहीं हुआ.",
+  "voice.call.changeModel": "मॉडल बदलें"
 }

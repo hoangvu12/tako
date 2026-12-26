@@ -2739,5 +2739,7 @@
   "voice.every.noEffect.dictation": "Sans effet sur la dictée {service}.",
   "voice.every.noEffect.localCalls": "Sans effet sur les appels avec la voix de cet ordinateur.",
   "voice.every.noEffect.localDictation": "Sans effet sur la dictée sur cet ordinateur.",
-  "voice.every.noEffect.both": "Sans effet avec les services utilisés."
+  "voice.every.noEffect.both": "Sans effet avec les services utilisés.",
+  "voice.call.refusedModel": "{service} n'a pas démarré avec {model}.",
+  "voice.call.changeModel": "Changer de modèle"
 }

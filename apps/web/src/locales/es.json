@@ -6713,5 +6713,7 @@
   "voice.every.noEffect.dictation": "No afecta al dictado de {service}.",
   "voice.every.noEffect.localCalls": "No afecta a las llamadas con la voz de este ordenador.",
   "voice.every.noEffect.localDictation": "No afecta al dictado en este ordenador.",
-  "voice.every.noEffect.both": "Sin efecto con los servicios en uso."
+  "voice.every.noEffect.both": "Sin efecto con los servicios en uso.",
+  "voice.call.refusedModel": "{service} no arrancó con {model}.",
+  "voice.call.changeModel": "Cambiar el modelo"
 }

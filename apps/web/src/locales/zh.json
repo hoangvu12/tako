@@ -5195,5 +5195,7 @@
   "voice.every.noEffect.dictation": "对 {service} 听写无效。",
   "voice.every.noEffect.localCalls": "对使用本机语音的通话无效。",
   "voice.every.noEffect.localDictation": "对本机听写无效。",
-  "voice.every.noEffect.both": "对使用中的服务没有作用。"
+  "voice.every.noEffect.both": "对使用中的服务没有作用。",
+  "voice.call.refusedModel": "{service} 无法使用 {model} 启动。",
+  "voice.call.changeModel": "更换模型"
 }

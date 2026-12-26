@@ -3825,5 +3825,7 @@
   "voice.every.noEffect.dictation": "{service} diktesinde etkisi yok.",
   "voice.every.noEffect.localCalls": "Bu bilgisayardaki sesle yapılan aramalarda etkisi yok.",
   "voice.every.noEffect.localDictation": "Bu bilgisayardaki diktede etkisi yok.",
-  "voice.every.noEffect.both": "Kullanılan hizmetlerde etkisi yok."
+  "voice.every.noEffect.both": "Kullanılan hizmetlerde etkisi yok.",
+  "voice.call.refusedModel": "{service}, {model} ile başlamadı.",
+  "voice.call.changeModel": "Modeli değiştir"
 }

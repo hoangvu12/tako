@@ -2965,5 +2965,7 @@
   "voice.every.noEffect.dictation": "Не впливає на диктування через {service}.",
   "voice.every.noEffect.localCalls": "Не впливає на дзвінки з голосом на цьому комп'ютері.",
   "voice.every.noEffect.localDictation": "Не впливає на диктування на цьому комп'ютері.",
-  "voice.every.noEffect.both": "Не діє для сервісів, що використовуються."
+  "voice.every.noEffect.both": "Не діє для сервісів, що використовуються.",
+  "voice.call.refusedModel": "{service} не запустився з моделлю {model}.",
+  "voice.call.changeModel": "Змінити модель"
 }

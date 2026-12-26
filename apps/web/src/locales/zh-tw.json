@@ -4333,5 +4333,7 @@
   "voice.every.noEffect.dictation": "對 {service} 語音輸入沒有作用。",
   "voice.every.noEffect.localCalls": "對使用這台電腦語音的通話沒有作用。",
   "voice.every.noEffect.localDictation": "對這台電腦的語音輸入沒有作用。",
-  "voice.every.noEffect.both": "對使用中的服務沒有作用。"
+  "voice.every.noEffect.both": "對使用中的服務沒有作用。",
+  "voice.call.refusedModel": "{service} 無法以 {model} 啟動。",
+  "voice.call.changeModel": "變更模型"
 }

@@ -4349,5 +4349,7 @@
   "voice.every.noEffect.dictation": "{service} の音声入力には効果がありません。",
   "voice.every.noEffect.localCalls": "このコンピューターの音声を使う通話には効果がありません。",
   "voice.every.noEffect.localDictation": "このコンピューターでの音声入力には効果がありません。",
-  "voice.every.noEffect.both": "使用中のサービスには効果がありません。"
+  "voice.every.noEffect.both": "使用中のサービスには効果がありません。",
+  "voice.call.refusedModel": "{service} は {model} では開始できませんでした。",
+  "voice.call.changeModel": "モデルを変更"
 }
