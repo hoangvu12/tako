@@ -51,6 +51,7 @@ export interface UsagePeriod {
   runs: number;
   usd: number;
   tokens: number;
+  unpricedTokens: number;
 }
 
 export interface SpendCapInput {

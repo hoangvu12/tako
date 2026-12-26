@@ -23,7 +23,7 @@ it("a test fixture that would launch a real engine CLI stops at its first attemp
   // the read-only probes (version, help, sign-in status, listed models) may run; anything else leaves the mark
   writeFileSync(join(installed, "cli.js"), `#!/usr/bin/env node\nconst [first] = process.argv.slice(2);\nif (process.argv.slice(2).join(" ") === ${JSON.stringify(CLAUDE_MODEL_PROBE_ARGS.join(" "))}) process.exit(0);\nif (["--version", "--help", "auth"].includes(first)) { console.log("2.1.200 (Claude Code)"); process.exit(0); }\nrequire("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran");\n`, { mode: 0o755 });
   writeFileSync(join(dataDir, "config.json"), JSON.stringify({ instances: {
-    ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi"].map((id) => [id, { driver: "not-a-real-driver" }])),
+    ...Object.fromEntries(["codex", "cursor", "githubCopilot", "openaiCompat", "qwen", "hermes", "pi", "grok", "kimi", "droid", "antigravity", "opencodeGo"].map((id) => [id, { driver: "not-a-real-driver" }])),
     claude: { driver: "claudeAgent", displayName: "Claude", config: { cli: join(installed, "cli.js") } },
   } }));
   const port = await freePortBlock([0, 1]);

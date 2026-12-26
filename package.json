@@ -106,6 +106,7 @@
     "jose": "6.2.10",
     "katex": "^0.16.47",
     "mailparser": "3.14.1",
+    "maplibre-gl": "6.23.1",
     "mdast-util-from-markdown": "^2.0.3",
     "mermaid": "^12.1.0",
     "motion": "^14.9.1",
