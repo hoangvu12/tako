@@ -77,9 +77,9 @@ export function createProactive(deps: ProactiveDeps) {
     claimDraft: (...asked: Parameters<typeof drafts.claimDraft>): boolean => doors.every((door) => door.claimDraft(...asked)),
     refusesConnecting: (...asked: Parameters<typeof drafts.refusesConnecting>): boolean => doors.some((door) => door.refusesConnecting(...asked)),
     refusedEmail: look.refusedEmail,
-    lookAnswered: look.answered,
-    tools: (threadId: string): ReadonlySet<string> => (looks.has(threadId) ? LOOK_TOOLS : READ_AND_DRAFT_TOOLS),
-    parts: (threadId: string): ReadonlySet<string> => (looks.has(threadId) ? LOOK_PARTS : READ_AND_DRAFT_PARTS),
+    noteAnsweredLookRoute: look.noteAnsweredRoute,
+    tools: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_TOOLS : READ_AND_DRAFT_TOOLS),
+    parts: (threadId: string): ReadonlySet<string> => (looks.isLookThread(threadId) ? LOOK_PARTS : READ_AND_DRAFT_PARTS),
   };
   const promises = (botId: string): Commitment[] => parseCommitments(readMemoryTopic(botId, COMMITMENTS_TOPIC)).open;
   return { checks, fence, looks, prefs, commitments, promises, reads, ownerReads };

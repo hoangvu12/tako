@@ -470,7 +470,7 @@ import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; im
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { LIST_CHANGED_FRAME } from "../../packages/shared/list-changes.ts";
 import { createCheckIn } from "./check-in/check-in.ts";
-import { createNews, newestOwnMail, personsChats } from "./check-in/news.ts";
+import { createNews, newestOwnMail, lastWrittenOneOnOne } from "./check-in/news.ts";
 import { createCheckInRoutes } from "./routes/check-in.ts";
 import { createInternalCheckInRoutes } from "./routes/internal-check-in.ts";
 import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts";
@@ -3984,7 +3984,7 @@ function isUnattended(botId?: string | null, threadId?: string): boolean {
 const reviewAnswerThreads = new Set<string>();
 let routines: RoutineManager | null = null;
 const automationReports = createAutomationReports({
-  apartMayReport: (threadId) => !proactive.looks.has(threadId),
+  apartMayReport: (threadId) => !proactive.looks.isLookThread(threadId),
   store, routines: () => routines, busy: threadBusy, wrote: markTaskContextExternallyUpdated, mainThread: botMainThread, ask: (botId, threadId, turnId) => askCards.ownQuestion(botId, threadId, turnId), threadLanguage,
   notify: (kind, bot, threadId, detail) => notify(buildNotification(kind, bot, threadId, detail, { avatarUrl: bot.avatarUrl }), { routine: true }) });
 const proactive = createProactive({ store, registry,
@@ -3995,20 +3995,20 @@ const checkIn = createCheckIn({
   file: join(DATA_DIR, "check-in.json"), store, looks: proactive.looks, owner: () => proactiveOwner(store), mainThread: botMainThread,
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId),
   timeZone: personZone.zone, quiet: () => proactive.prefs.get().quiet, language: threadLanguage,
-  notes: () => [proactive.prefs.block(), proactive.commitments.block()].filter(Boolean),
+  promptBlocks: () => [proactive.prefs.block(), proactive.commitments.block()].filter(Boolean),
   hasPromises: (botId) => proactive.promises(botId).length > 0,
   news: createNews({
-    chats: () => personsChats(store.bots.filter((bot) => !bot.hidden), lockedThread),
+    chats: () => lastWrittenOneOnOne(store.bots.filter((bot) => !bot.hidden), lockedThread),
     promises: proactive.promises, today: (at) => localDate(at, personZone.zone()), reads: proactive.reads,
     accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), read: (asked) => appsHost.runRead(asked),
     events: (app) => appActions.events(app), eventInput: (app, event) => appActions.describeEvent(app, event),
     runEvent: (...asked) => appsHost.runEvent(...asked), appName: (app) => appsHost.appName(app),
-    mail: async (botId) => { const bot = store.bot(botId); return bot && emailHost.mounts(bot) ? newestOwnMail(bot, emailService) : []; },
+    newestOwnMail: async (botId) => { const bot = store.bot(botId); return bot && emailHost.mounts(bot) ? newestOwnMail(bot, emailService) : []; },
   }),
   startTurn: (botId, threadId, prompt, ended) => startTurn(botId, prompt, {
     threadId, automationSource: "schedule", unattended: true, onSettled: ended, onDispatchError: (text) => ended({ ok: false, text }),
   }),
-  wrote: markTaskContextExternallyUpdated,
+  carryIntoNextTurn: markTaskContextExternallyUpdated,
   notify: (bot, threadId, text) => notify(buildNotification("done", bot, threadId, text, { avatarUrl: bot.avatarUrl })),
   postJobOffers: () => {},
   changed: (what) => { listChanged("check-in"); if (what === "status") listChanged("settings"); },
@@ -6496,7 +6496,7 @@ async function beginTurn(
   const turnImages = usesNativeImageInput ? resolvedImages.images : [];
   const commsDepth = opts?.commsDepth ?? 0;
   const coordinated = opts?.coordination && coordinator.node(opts.coordination.id);
-  if (commsDepth > 0 || opts?.compact || proactive.looks.has(threadId)) markInternalTurn(threadId, commsDepth > 0 && Boolean(coordinated && !coordinated.job));
+  if (commsDepth > 0 || opts?.compact || proactive.looks.isLookThread(threadId)) markInternalTurn(threadId, commsDepth > 0 && Boolean(coordinated && !coordinated.job));
   else { clearInternalTurn(threadId); doneNotice.personTurnStarted(threadId); }
   if (answer.quiet) quietTurnThreads.add(threadId);
   else quietTurnThreads.delete(threadId);
@@ -7042,7 +7042,7 @@ async function beginTurn(
       } delegatedLevel.handOffTurn(bot, threadId, dispatchClaimId, coordinationNode?.job ? delegatedLevel.askingHop(coordinationNode) : undefined, coordinationNode?.id);
       // The tool bridge is decided here: the folder the turn is launched in is known, and the prompt is not built yet.
       applyAgentsBridge(threadId, integrations, cfg, bot, turnEngine(instance, instanceConfigs(cfg), registry.lastSnapshot(instance.instanceId), cwd));
-      if (integrations.agents && proactive.looks.has(threadId)) integrations.agents = { ...integrations.agents, env: checkInToolsEnv(integrations.agents.env) };
+      if (integrations.agents && proactive.looks.isLookThread(threadId)) integrations.agents = { ...integrations.agents, env: checkInToolsEnv(integrations.agents.env) };
       const confined = proactive.fence.confines(threadId), groupFenced = lockedThread(threadId); if (confined || groupFenced) for (const key of Object.keys(integrations) as Array<keyof typeof integrations>) if (!(groupFenced ? GROUP_ALLOWED_TOOLS : proactive.fence.tools(threadId)).has(key)) delete integrations[key];
       const heldTurnMemory = memoryParts(bot, threadId, { tools: Boolean(integrations.agents), compacting: Boolean(opts?.compact) });
       const vaultSays = await vaultRead;
@@ -7100,7 +7100,7 @@ async function beginTurn(
         { id: "webhook", label: "Webhook provenance", text: opts?.automationSource === "webhook" || activeMessages.some((line) => line.routineStart?.fromEvent) ? WEBHOOK_PROMPT : "" }, { id: "channel", label: "Chat app", text: groupPrompt(groupOf(threadId)?.app) }, { id: "execution", label: "Checking facts", text: supportsWorkspaceFiles(instance.driverKind) ? "" : EXECUTION_PROMPT },
         { id: "automation-reply", label: "Automation reply", text: !opts?.automationSource ? "" : automationReports.reportsElsewhere(threadId) ? AUTOMATION_REPLY_PROMPT : automationReports.answersHere(threadId) && !limitResetRoutineOf(routines, activeRoutineRunForThread(threadId)?.routineId) ? AUTOMATION_IN_CHAT_PROMPT : "" },
         { id: "mentions", label: "Mentions", text: (tagged.length ? `The user named these existing bots: ${tagged.map(b => `${peerName(b.name)} (${b.id})`).join(", ")}. Use coordinate_bots when their contribution is needed; do not substitute native helper agents for these bots.` : "") },
-      ].filter((part) => (groupFenced ? GROUP_ALLOWED_PARTS.has(part.id) : !confined || proactive.fence.parts(threadId).has(part.id))), integrations.agents, { opened: openedThread(threadId) || proactive.looks.has(threadId), replyStyle: liveBot?.replyStyle ?? bot.replyStyle, talkingStyle: cfg.talkingStyle, quickUpdates: quickUpdatesEnabled(cfg) && sideJobs.text("turn-beat", bot.id, { instance }) !== null });
+      ].filter((part) => (groupFenced ? GROUP_ALLOWED_PARTS.has(part.id) : !confined || proactive.fence.parts(threadId).has(part.id))), integrations.agents, { opened: openedThread(threadId) || proactive.looks.isLookThread(threadId), replyStyle: liveBot?.replyStyle ?? bot.replyStyle, talkingStyle: cfg.talkingStyle, quickUpdates: quickUpdatesEnabled(cfg) && sideJobs.text("turn-beat", bot.id, { instance }) !== null });
       if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
         throw new DirectTurnSetupCancelled("turn stopped before dispatch");
       }
@@ -8231,7 +8231,7 @@ function ownScheduledRun(bot: BotRecord, threadId: string): boolean {
   return isOwnScheduledRun({ run, routine, turnTrigger: directRequestOwners.get(threadId)?.automation, ownerDriven: ownerControl(bot.id, threadId) === null, madeBetweenBots: Boolean(chat && apartThread(chat)) || Boolean(madeIn && outsideDrivenThread(madeIn)) });
 }
 
-function crossReadTurn(bot: BotRecord, capability: InternalCapability): CrossReadTurn { return { ...jobTurn(capability, bot), ownScheduledRun: ownScheduledRun(bot, capability.threadId), checkIn: proactive.looks.has(capability.threadId) }; }
+function crossReadTurn(bot: BotRecord, capability: InternalCapability): CrossReadTurn { return { ...jobTurn(capability, bot), ownScheduledRun: ownScheduledRun(bot, capability.threadId), checkIn: proactive.looks.isLookThread(capability.threadId) }; }
 function mayReadOtherChats(bot: BotRecord, capability: InternalCapability): boolean { return crossReadRefusal({ enabled: true, self: false, turn: crossReadTurn(bot, capability) }) === null; }
 
 function proposalPersistence(botId: string, threadId: string, opensCard = true) {
@@ -9876,7 +9876,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
         return json(res, 403, { error: "an external runtime can only list its peers, hand them work with coordinate_bots and read assignment_status" });
       }
       if (proactive.fence.refusesRoute(internalSender, internalCapability.threadId, method, path)) return json(res, 403, { error: READ_AND_DRAFT_REFUSAL }); if (lockedThread(internalCapability.threadId) && groupRouteRefused(method, path)) return json(res, 403, { error: GROUP_REFUSAL });
-      if (proactive.looks.has(internalCapability.threadId)) res.once("finish", () => { if (res.statusCode === 200) proactive.fence.lookAnswered(internalSender, internalCapability.threadId, path, url.searchParams); });
+      if (proactive.looks.isLookThread(internalCapability.threadId)) res.once("finish", () => { if (res.statusCode === 200) proactive.fence.noteAnsweredLookRoute(internalSender, internalCapability.threadId, path, url.searchParams); });
       const requiredCapabilityKind = path === "/api/internal/hook"
         ? "hooks"
         : path === SECRET_RUN_PATH ? "secrets"

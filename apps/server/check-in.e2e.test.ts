@@ -10,8 +10,7 @@ import { launchRestartableServer, type RestartableServer } from "./testing/resta
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const offset = (10 - new Date().getUTCHours() + 24) % 24;
-/** Where it is between 10 and 11 in the morning now: the look of 8 can be missed, the one of 13 is hours away. */
-const MORNING = `Etc/GMT${offset > 14 ? `+${24 - offset}` : `-${offset}`}`;
+const ZONE_WHERE_IT_IS_10_AM = `Etc/GMT${offset > 14 ? `+${24 - offset}` : `-${offset}`}`;
 
 const scratch = mkdtempSync(join(tmpdir(), "check-in-"));
 const callsFile = join(scratch, "calls.json"), dump = join(scratch, "dump.json"), release = join(scratch, "release");
@@ -38,7 +37,7 @@ const saved = () => JSON.parse(readFileSync(stateFile(), "utf8"));
 async function restart(change: (state: any) => void = () => {}): Promise<void> {
   await server.stop();
   const state = saved();
-  state.clockedAt = Date.now() - 4 * HOUR;
+  state.slotsHandledUntil = Date.now() - 4 * HOUR;
   change(state);
   writeFileSync(stateFile(), JSON.stringify(state));
   await server.start();
@@ -64,7 +63,7 @@ beforeAll(async () => {
   apps.answer = (call) => (call.action === "custom_api_call" ? google.answer(call) : { ok: true });
   inALook([]);
   server = await launchRestartableServer({ env: {
-    TZ: MORNING, TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release,
+    TZ: ZONE_WHERE_IT_IS_10_AM, TAKO_APP_CATALOG_DIR: apps.catalogDir, FAKE_CLAUDE_TOOL_CALLS_FILE: callsFile, FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_RELEASE: release,
   } });
   const bots = (await api("GET", "/api/bots")).bots;
   const tako = bots.find((bot: any) => bot.defaultBot);
@@ -89,7 +88,7 @@ it("does nothing until it is switched on", async () => {
   expect(existsSync(dump)).toBe(false);
   expect(await api("PATCH", "/api/check-in", { enabled: true, looksPerDay: 3 })).toEqual({ enabled: true, looksPerDay: 3 });
   expect((await api("GET", "/api/config")).checkIn).toEqual({ enabled: true, looksPerDay: 3 });
-  await expect.poll(() => saved().started, { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => saved().startingPointsKnown, { timeout: 10_000 }).toBe(true);
 }, 60_000);
 
 it("skips a look without an AI turn when nothing is new", async () => {
@@ -107,7 +106,7 @@ it("pauses itself after two weeks without an answer, says so once, and starts ag
   expect((await said()).filter((text) => text === line)).toHaveLength(1);
 
   expect(await api("PATCH", "/api/check-in", { enabled: true })).toEqual({ enabled: true, looksPerDay: 3 });
-  await expect.poll(() => saved().started, { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => saved().startingPointsKnown, { timeout: 10_000 }).toBe(true);
   expect((await nextLook()).outcome).toEqual({ kind: "skipped", why: "nothing-new" });
 }, 90_000);
 

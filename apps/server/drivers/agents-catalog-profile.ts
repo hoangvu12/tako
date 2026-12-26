@@ -21,7 +21,6 @@ export interface CatalogProfile {
   builtInBrowser?: boolean;
   workerThread?: boolean;
   scripts?: boolean;
-  /** A look of the check-in: only its reads and check_in_message. */
   checkIn?: boolean;
 }
 

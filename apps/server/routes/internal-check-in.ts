@@ -24,7 +24,7 @@ export function createInternalCheckInRoutes(deps: { checkIn: CheckIn; threadId: 
     if (method !== "POST" || path !== CHECK_IN_MESSAGE_PATH) return PASS;
     const message = messageSchema.safeParse(await deps.readBody());
     if (!message.success) return json(res, 400, { error: `Not sent: ${z.prettifyError(message.error)}` });
-    const answer = deps.checkIn.message(deps.threadId, message.data);
+    const answer = deps.checkIn.holdMessage(deps.threadId, message.data);
     return json(res, "error" in answer ? 409 : 200, answer);
   };
 }

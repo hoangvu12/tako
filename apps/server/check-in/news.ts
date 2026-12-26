@@ -12,7 +12,7 @@ import { emailAccess, type EmailBot } from "../email/host.ts";
 import type { EmailService } from "../email/service.ts";
 import type { Commitment } from "../host/commitments.ts";
 import type { BotRecord } from "../store.ts";
-import type { AppMemory, SeenNews } from "./state.ts";
+import type { EventMemories, SeenNews } from "./state.ts";
 
 const DAY = 24 * 60 * 60_000;
 /** Google Calendar API v3 refuses an `updatedMin` too far back with 410; it names no limit, reports say about 28 days. */
@@ -34,14 +34,12 @@ export interface NewsDeps {
   eventInput(app: string, event: string): Promise<Record<string, unknown>>;
   runEvent(botId: string, ask: EventAsk, step: { step: "start" | "read"; memory: EventMemory }, signal: AbortSignal): Promise<EventRead>;
   appName(app: string): string;
-  /** The newest messages of every mailbox in Tako's own Email this bot may read. */
-  mail(botId: string): Promise<MessageSummary[]>;
+  newestOwnMail(botId: string): Promise<MessageSummary[]>;
 }
 
 export interface FoundNews { wokeBy: CheckInWake[]; seen: SeenNews }
 
-/** Where the person last wrote to each bot, chat-app groups left out: others write there too. */
-export function personsChats(bots: readonly BotRecord[], isGroup: (threadId: string) => boolean): Array<{ botId: string; name: string; at: number }> {
+export function lastWrittenOneOnOne(bots: readonly BotRecord[], isGroup: (threadId: string) => boolean): Array<{ botId: string; name: string; at: number }> {
   return bots.flatMap((bot) => {
     const at = Math.max(0, ...(bot.tasks ?? []).map((task) => (isGroup(task.threadId) ? 0 : task.askedAt ?? 0)));
     return at ? [{ botId: bot.id, name: bot.name, at }] : [];
@@ -89,13 +87,12 @@ export function createNews(deps: NewsDeps) {
   }
 
   async function email(botId: string, since: number): Promise<CheckInWake[]> {
-    const newest = (await deps.mail(botId)).map((message) => ({ from: message.from, at: Date.parse(message.date ?? "") }))
+    const newest = (await deps.newestOwnMail(botId)).map((message) => ({ from: message.from, at: Date.parse(message.date ?? "") }))
       .filter(({ at }) => at > since).sort((a, b) => b.at - a.at)[0];
     return newest ? [{ kind: "app", app: EMAIL_SLUG, name: "Email", ...(newest.from ? { from: newest.from } : {}), at: newest.at }] : [];
   }
 
-  /** The events of an app that a request can check and that need nothing chosen first. */
-  async function askable(app: string): Promise<string[]> {
+  async function checkableEventsWithoutInput(app: string): Promise<string[]> {
     const checks = deps.events(app).filter((event) => event.way === "check"), found: string[] = [];
     for (const { name } of checks) {
       if (found.length === EVENTS_PER_APP) break;
@@ -105,10 +102,10 @@ export function createNews(deps: NewsDeps) {
     return found;
   }
 
-  async function oneApp(botId: string, app: string, before: AppMemory, after: AppMemory, at: number): Promise<CheckInWake[]> {
+  async function oneApp(botId: string, app: string, before: EventMemories, after: EventMemories, at: number): Promise<CheckInWake[]> {
     let news = false;
-    for (const name of await askable(app)) {
-      const key = `${app}/${name}`, known = before[key];
+    for (const name of await checkableEventsWithoutInput(app)) {
+      const key = `${app}/${name}` as const, known = before[key];
       if (known) after[key] = known;
       try {
         const step = known ? { step: "read" as const, memory: known } : { step: "start" as const, memory: {} };
@@ -122,11 +119,10 @@ export function createNews(deps: NewsDeps) {
     return news ? [{ kind: "app", app, name: deps.appName(app), at }] : [];
   }
 
-  /** Every other connected app: its starting point the first time, then whether anything came since. */
-  async function otherApps(botId: string, before: AppMemory, at: number): Promise<{ wakes: CheckInWake[]; apps: AppMemory }> {
+  async function newsFromAppsWithoutOwnReader(botId: string, before: EventMemories, at: number): Promise<{ wakes: CheckInWake[]; apps: EventMemories }> {
     const accounts = await deps.accounts().catch(() => []);
     const waiting = [...new Set(accounts.filter((account) => !account.needsReconnect).map((account) => account.app))].filter((app) => !(READ_APPS as readonly string[]).includes(app));
-    const apps: AppMemory = {}, wakes: CheckInWake[] = [];
+    const apps: EventMemories = {}, wakes: CheckInWake[] = [];
     const next = async (): Promise<void> => {
       for (let app = waiting.shift(); app; app = waiting.shift()) {
         const asked = app;
@@ -138,22 +134,22 @@ export function createNews(deps: NewsDeps) {
   }
 
   return {
-    startingPoints: async (botId: string, at: number): Promise<AppMemory> => (await otherApps(botId, {}, at)).apps,
+    startingPoints: async (botId: string, at: number): Promise<EventMemories> => (await newsFromAppsWithoutOwnReader(botId, {}, at)).apps,
 
     async since(botId: string, seen: SeenNews, at: number): Promise<FoundNews> {
       const chats: CheckInWake[] = deps.chats().filter((chat) => chat.at > seen.since).map((chat) => ({ kind: "chat", ...chat }));
       const today = deps.today(at);
       const due = deps.promises(botId).filter((promise) => promise.due !== undefined && promise.due <= today);
-      const promises: CheckInWake[] = due.filter((promise) => !seen.promises.includes(promiseKey(promise))).map(({ text, due: day }) => ({ kind: "promise", text, due: day! }));
+      const promises: CheckInWake[] = due.filter((promise) => !seen.wokenPromiseKeys.includes(promiseKey(promise))).map(({ text, due: day }) => ({ kind: "promise", text, due: day! }));
       const [mails, meetings, ownMail, others] = await Promise.all([
         quietly("Gmail", () => gmail(botId, seen.since)),
         quietly("Google Calendar", () => calendar(botId, seen.since, at)),
         quietly("Email", () => email(botId, seen.since)),
-        otherApps(botId, seen.apps, at),
+        newsFromAppsWithoutOwnReader(botId, seen.apps, at),
       ]);
       return {
         wokeBy: [...chats, ...mails, ...meetings, ...ownMail, ...others.wakes, ...promises],
-        seen: { since: at, apps: others.apps, promises: due.map(promiseKey) },
+        seen: { since: at, apps: others.apps, wokenPromiseKeys: due.map(promiseKey) },
       };
     },
   };

@@ -14,18 +14,17 @@ export interface ClockSettings {
 
 const minuteOf = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
-/** The same moment, or the end of the quiet hours it falls in: the person's own, else the night. */
 export function afterQuiet(at: number, { quiet, timeZone }: Pick<ClockSettings, "quiet" | "timeZone">): number {
   const hours = quiet ?? NIGHT, minute = localMinute(at, timeZone);
   return isQuiet(hours, minute) ? at + ((minuteOf(hours.to) - minute + 1440) % 1440) * MINUTE : at;
 }
 
-/** When the next look runs. A time missed earlier today is still due; one from an earlier day is dropped. */
-export function nextLookAt(clockedAt: number, now: number, settings: ClockSettings): number {
+export function nextLookAt(slotsHandledUntil: number, now: number, settings: ClockSettings): number {
   const { looksPerDay, timeZone } = settings;
   const slotAfter = (at: number): number => nextOccurrence({ type: "cron", expression: `0 ${LOOK_HOURS[looksPerDay].join(",")} * * *`, timeZone }, at)!;
   const today = localDate(now, timeZone);
-  let slot = slotAfter(Math.max(clockedAt, now - 2 * DAY));
-  while (afterQuiet(slot, settings) <= now && localDate(afterQuiet(slot, settings), timeZone) !== today) slot = slotAfter(slot);
+  const missedOnEarlierDay = (slot: number): boolean => afterQuiet(slot, settings) <= now && localDate(afterQuiet(slot, settings), timeZone) !== today;
+  let slot = slotAfter(Math.max(slotsHandledUntil, now - 2 * DAY));
+  while (missedOnEarlierDay(slot)) slot = slotAfter(slot);
   return afterQuiet(slot, settings);
 }

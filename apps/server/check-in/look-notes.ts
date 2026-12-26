@@ -2,7 +2,6 @@ import type { CheckInLook, CheckInRead } from "../../../packages/shared/check-in
 
 export type LookNotes = Pick<CheckInLook, "read" | "refused">;
 
-/** What a look's own conversation did, written down by the doors it goes through. */
 export interface OpenLook extends LookNotes {
   costs: Array<number | null>;
 }
@@ -19,8 +18,7 @@ export function createLookNotes() {
       looks.set(threadId, notes);
       return notes;
     },
-    /** This conversation is a look's own, ended or not. */
-    has: (threadId: string): boolean => looks.has(threadId),
+    isLookThread: (threadId: string): boolean => looks.has(threadId),
     didRead(threadId: string, what: CheckInRead): void {
       const notes = looks.get(threadId);
       if (notes) addOnce(notes.read, what);

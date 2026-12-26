@@ -9,7 +9,6 @@ export interface CrossReadTurn {
   outsideDriven: boolean;
   personStarted: boolean;
   ownScheduledRun: boolean;
-  /** A look of the check-in, which the person switched on to read their chats. */
   checkIn: boolean;
 }
 

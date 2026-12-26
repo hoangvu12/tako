@@ -6,7 +6,6 @@ import type { Json } from "./agents-client.ts";
 export const CHECK_IN_MESSAGE_PATH = "/api/internal/check-in/message";
 export const CHECK_IN_TOOL_NAMES: ReadonlySet<string> = new Set(["session_search", "read_file", "recall_memory", CHECK_IN_MESSAGE_TOOL]);
 
-/** The agents server's settings for a look: its few tools, all listed. */
 export const checkInToolsEnv = (env: Record<string, string>): Record<string, string> => ({ ...env, TAKO_CHECK_IN: "1", [TOOL_BRIDGE_ENV]: "0" });
 
 export async function callCheckInMessage(args: Json, context: ToolCallContext): Promise<ToolCallResult> {

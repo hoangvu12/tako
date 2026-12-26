@@ -50,7 +50,7 @@ export interface LookFenceDeps {
 
 export function createLookFence(deps: LookFenceDeps) {
   const { looks } = deps;
-  const confines = looks.has;
+  const confines = looks.isLookThread;
   const refuse = (bot: Pick<Bot, "id" | "name">, threadId: string, tool: string, shown?: { app: string; action: string }): true => {
     deps.decide({ threadId, botId: bot.id, botName: bot.name, tool, decision: "auto-denied", source: "routine", rule: RULE });
     if (shown) looks.wasRefused(threadId, shown);
@@ -101,8 +101,7 @@ export function createLookFence(deps: LookFenceDeps) {
     return emailError(LOOK_REFUSAL);
   }
 
-  /** Call when one of the read routes answered a look. */
-  function answered(bot: Pick<Bot, "id" | "name">, threadId: string, path: string, asked: URLSearchParams): void {
+  function noteAnsweredRoute(bot: Pick<Bot, "id" | "name">, threadId: string, path: string, asked: URLSearchParams): void {
     if (path.endsWith("/session-search") || path.endsWith("/session-read")) {
       const wanted = asked.get("bot")?.trim().replace(/^@/, "").toLowerCase();
       const whose = wanted ? deps.bots().find((one) => one.id === wanted || one.name.toLowerCase() === wanted) : bot;
@@ -112,5 +111,5 @@ export function createLookFence(deps: LookFenceDeps) {
     if (path.endsWith("/read-file") && asked.get("path")?.endsWith(`memory/${COMMITMENTS_TOPIC}`)) looks.didRead(threadId, { kind: "promises" });
   }
 
-  return { confines, answers, refusesRoute, refusesAppCall, claimDraft, refusesConnecting, refusedEmail, answered };
+  return { confines, answers, refusesRoute, refusesAppCall, claimDraft, refusesConnecting, refusedEmail, noteAnsweredRoute };
 }

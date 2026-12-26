@@ -25,26 +25,23 @@ export interface CheckInDeps {
   busy(botId: string, threadId: string): boolean;
   timeZone(): string;
   quiet(): QuietHours | null;
-  /** The person's words about unasked messages, and their open promises: blocks for the look's instruction. */
-  notes(): string[];
+  promptBlocks(): string[];
   hasPromises(botId: string): boolean;
   news: News;
   looks: AllLookNotes;
   startTurn(botId: string, threadId: string, prompt: string, ended: (how: { ok: boolean; text: string }) => void): Promise<unknown>;
-  /** A line this chat's session did not write reaches its next turn. */
-  wrote(bot: BotRecord, threadId: string): void;
+  carryIntoNextTurn(bot: BotRecord, threadId: string): void;
   notify(bot: BotRecord, threadId: string, text: string): void;
   postJobOffers: PostJobOffers;
   changed(what: "looks" | "status"): void;
   language(threadId: string): string | undefined;
   now?(): number;
-  /** How often a busy chat is looked at again. */
-  waitMs?: number;
+  busyRetryMs?: number;
 }
 
 export function createCheckIn(deps: CheckInDeps) {
   const { store, looks } = deps;
-  const now = deps.now ?? Date.now, waitMs = deps.waitMs ?? 2_000;
+  const now = deps.now ?? Date.now, busyRetryMs = deps.busyRetryMs ?? 2_000;
   let state = readCheckIn(deps.file);
   let timer: DueTimer | undefined;
   let switchedOff: (() => void) | undefined;
@@ -56,7 +53,7 @@ export function createCheckIn(deps: CheckInDeps) {
   };
   const status = (): CheckInStatus => ({ enabled: state.enabled, looksPerDay: state.looksPerDay, ...(state.pausedAt === undefined ? {} : { pausedAt: state.pausedAt }) });
   const clock = () => ({ looksPerDay: state.looksPerDay, timeZone: deps.timeZone(), quiet: deps.quiet() });
-  const dueAt = (): number => nextLookAt(state.clockedAt, now(), clock());
+  const dueAt = (): number => nextLookAt(state.slotsHandledUntil, now(), clock());
   const day = (at: number): string => localDate(at, deps.timeZone());
 
   const answeredAt = (): number => Math.max(state.answeredAt, ...state.sent.map(({ threadId }) => {
@@ -73,7 +70,7 @@ export function createCheckIn(deps: CheckInDeps) {
 
   function say(bot: BotRecord, threadId: string, text: string): string {
     const { id } = store.appendMessage(threadId, { role: "bot", kind: "text", text, turnId: randomUUID(), turnTerminal: true, turnCompletedAt: now(), turnSucceeded: true });
-    deps.wrote(bot, threadId);
+    deps.carryIntoNextTurn(bot, threadId);
     store.patchTask(bot.id, threadId, { unread: true });
     deps.notify(bot, threadId, text);
     return id;
@@ -101,13 +98,12 @@ export function createCheckIn(deps: CheckInDeps) {
         save({ sent: [...state.sent.filter((message) => day(message.at) === day(at) || waiting.includes(message)), { at, threadId }] });
         return { kind: "told", about, threadId, messageId };
       }
-      await wait(waitMs);
+      await wait(busyRetryMs);
     }
   }
 
-  /** `error`: why the turn ended without finishing. A message handed over before that still goes out. */
-  async function finish({ look, threadId, seen, message }: RunningLook, error?: string): Promise<void> {
-    const outcome: CheckInOutcome = message ? await deliver(message, look.botId) : error === undefined ? { kind: "quiet" } : { kind: "failed", error };
+  async function finish({ look, threadId, seen, message }: RunningLook, turnError?: string): Promise<void> {
+    const outcome: CheckInOutcome = message ? await deliver(message, look.botId) : turnError === undefined ? { kind: "quiet" } : { kind: "failed", error: turnError };
     write({ ...look, outcome }, outcome.kind === "failed" || !state.enabled ? {} : { seen });
     if (store.taskByThread(look.botId, threadId)) store.deleteTask(look.botId, threadId);
   }
@@ -120,8 +116,8 @@ export function createCheckIn(deps: CheckInDeps) {
     const started: RunningLook = { look: { id: randomUUID(), at, botId: bot.id, wokeBy, read, costUsd: null, refused: [] }, threadId, seen };
     save({ running: started });
     const prompt = lookPrompt({
-      wokeBy, looks: state.looks, timeZone: deps.timeZone(), notes: deps.notes(),
-      bots: bot.readsOtherChats === false ? [] : store.bots.filter((one) => !one.hidden && one.id !== bot.id).map((one) => one.name),
+      wokeBy, looksNewestFirst: state.looks, timeZone: deps.timeZone(), promptBlocks: deps.promptBlocks(),
+      otherBotNames: bot.readsOtherChats === false ? [] : store.bots.filter((one) => !one.hidden && one.id !== bot.id).map((one) => one.name),
     });
     const error = await new Promise<string | undefined>((resolve) => {
       switchedOff = () => resolve(serverLine(language, "server.checkIn.switchedOff"));
@@ -129,7 +125,7 @@ export function createCheckIn(deps: CheckInDeps) {
         .catch((failed: unknown) => resolve(failed instanceof Error ? failed.message : String(failed)));
     });
     switchedOff = undefined;
-    while (state.enabled && deps.busy(bot.id, threadId)) await wait(waitMs);
+    while (state.enabled && deps.busy(bot.id, threadId)) await wait(busyRetryMs);
     const costUsd = notes.costs.length && notes.costs.every((cost) => cost !== null) ? notes.costs.reduce((sum, cost) => sum + cost, 0) : null;
     await finish({ ...state.running!, look: { ...started.look, read: notes.read, refused: notes.refused, costUsd } }, error);
   }
@@ -138,13 +134,13 @@ export function createCheckIn(deps: CheckInDeps) {
     if (state.running) return finish(state.running, serverLine(undefined, "server.checkIn.restarted"));
     const bot = deps.owner(), at = now();
     if (!state.enabled || !bot) return;
-    if (!state.started) {
+    if (!state.startingPointsKnown) {
       const apps = await deps.news.startingPoints(bot.id, at);
-      if (state.enabled) save({ started: true, seen: { ...state.seen, apps } });
+      if (state.enabled) save({ startingPointsKnown: true, seen: { ...state.seen, apps } });
       return;
     }
     if (dueAt() > at) return;
-    save({ clockedAt: at });
+    save({ slotsHandledUntil: at });
     const waiting = unanswered();
     if (waiting[0] && at - waiting[0].at >= CHECK_IN_PAUSE_AFTER_MS) return pause(bot, at);
     const today = state.sent.filter((message) => day(message.at) === day(at));
@@ -166,7 +162,7 @@ export function createCheckIn(deps: CheckInDeps) {
     change({ enabled, looksPerDay }: CheckInChange): CheckInStatus {
       const at = now();
       if (looksPerDay !== undefined) save({ looksPerDay });
-      if (enabled === true && !state.enabled) save({ enabled, pausedAt: undefined, clockedAt: at, started: false, answeredAt: at, seen: { ...state.seen, since: at, apps: {} } });
+      if (enabled === true && !state.enabled) save({ enabled, pausedAt: undefined, slotsHandledUntil: at, startingPointsKnown: false, answeredAt: at, seen: { ...state.seen, since: at, apps: {} } });
       if (enabled === false) {
         save({ enabled, pausedAt: undefined });
         switchedOff?.();
@@ -176,13 +172,11 @@ export function createCheckIn(deps: CheckInDeps) {
       return status();
     },
 
-    /** The person answered in a chat without writing there, with a job offer's Start or Skip. */
     answered(threadId: string): void {
       if (state.sent.some((message) => message.threadId === threadId)) save({ answeredAt: now() });
     },
 
-    /** What check_in_message hands over: kept until the look's turn has ended. */
-    message(threadId: string, message: CheckInMessageArgs): { text: string } | { error: string } {
+    holdMessage(threadId: string, message: CheckInMessageArgs): { text: string } | { error: string } {
       const running = state.running;
       if (running?.threadId !== threadId || !switchedOff) return { error: "Only a check-in that is running now can write this way." };
       if (running.message) return { error: "This check-in already wrote its one message." };
@@ -192,8 +186,8 @@ export function createCheckIn(deps: CheckInDeps) {
 
     start(): void {
       timer = startDueTimer({
-        run: once, now, retryMs: waitMs,
-        next: () => (state.running ? now() : !state.enabled || !deps.owner() ? null : state.started ? dueAt() : now()),
+        run: once, now, retryMs: busyRetryMs,
+        next: () => (state.running ? now() : !state.enabled || !deps.owner() ? null : state.startingPointsKnown ? dueAt() : now()),
         onError: (error) => console.error(`check-in: ${error instanceof Error ? error.message : String(error)}`),
       });
     },

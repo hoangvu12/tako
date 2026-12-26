@@ -6,7 +6,7 @@ import { account } from "../testing/fake-app-door.ts";
 import { createNews, type NewsDeps } from "./news.ts";
 
 const NOW = Date.parse("2026-12-26T08:00:00Z"), HOUR = 3_600_000, SINCE = NOW - 5 * HOUR;
-const seen = { since: SINCE, apps: {}, promises: [] };
+const seen = { since: SINCE, apps: {}, wokenPromiseKeys: [] };
 
 function world(change: Partial<NewsDeps> = {}) {
   const { reads, google } = googleReads();
@@ -14,7 +14,7 @@ function world(change: Partial<NewsDeps> = {}) {
     chats: () => [], promises: () => [], today: () => "2026-12-26", reads, choices: () => ({ defaults: {}, bots: {} }),
     accounts: async () => [GMAIL, CALENDAR],
     read: async ({ app, get }) => { const { status, body } = google.get(app, get!); if (status !== 200) throw new AppReadError("failed", "down"); return { body }; },
-    events: () => [], eventInput: async () => ({}), runEvent: async () => { throw new Error("no such event"); }, appName: (app) => app.toUpperCase(), mail: async () => [],
+    events: () => [], eventInput: async () => ({}), runEvent: async () => { throw new Error("no such event"); }, appName: (app) => app.toUpperCase(), newestOwnMail: async () => [],
     ...change,
   });
   return { news, google };
@@ -24,7 +24,7 @@ it("counts only what came after the last look: a line to a bot, a mail, a change
   const mail = (from: string, at: number) => ({ uid: 1, from, to: [], subject: "", date: new Date(at).toISOString(), unread: true, flagged: false });
   const { news, google } = world({
     chats: () => [{ botId: "planner", name: "Planner", at: NOW - HOUR }, { botId: "ledger", name: "Ledger", at: SINCE - HOUR }],
-    mail: async () => [mail("Kim <kim@example.test>", NOW - 2 * HOUR), mail("Old <old@example.test>", SINCE - HOUR)],
+    newestOwnMail: async () => [mail("Kim <kim@example.test>", NOW - 2 * HOUR), mail("Old <old@example.test>", SINCE - HOUR)],
   });
   google.mails = [{ id: "m1", threadId: "t1", at: NOW - HOUR, from: "Ada <ada@example.test>", subject: "Numbers", snippet: "" }];
   google.calendars = [{ id: "primary", primary: true }];
