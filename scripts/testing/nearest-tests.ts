@@ -10,7 +10,6 @@ type Change = {
   secondsOf: (test: string) => number;
 };
 
-/** The changed tests, then the nearest to the change, the quickest first, for as long as the time lasts. */
 export function nearestTests({ tests, steps, together, secondsOf }: Change): string[] {
   const changedNames = new Set([...steps].filter(([, away]) => away === 0).map(([file]) => beside(file)));
   const stepsTo = (test: string) => steps.get(test) === 0 ? 0 : together.includes(test) || changedNames.has(beside(test)) ? 1 : steps.get(test) ?? Infinity;

@@ -37,7 +37,6 @@ export function filesReachedFrom(start: string, { stopAt = [] }: { stopAt?: read
   return reached;
 }
 
-/** Every file that imports one of `changed`, directly or through others, with how many imports lie between; a deleted file counts for those that still import it. */
 export function stepsFrom(changed: readonly string[]): Map<string, number> {
   const importers = new Map<string, string[]>();
   for (const file of repoFiles) {
