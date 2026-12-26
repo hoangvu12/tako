@@ -3,43 +3,31 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { DATA_DIR, loadConfig, mergeVpsConfig, normalizeVpsConfig, parseConfigPatch, parseStoredConfig, saveConfig } from "./config.ts";
 import type { JsonValue } from "./schema.ts";
-import { initialVpsMode, sharedVpsDefaults, vpsIdleTimeoutMinutes } from "./shared-vps-defaults.ts";
+import { initialVpsMode, sharedVpsDefaults } from "./shared-vps-defaults.ts";
 
 const path = join(DATA_DIR, "config.json");
 afterEach(() => rmSync(path, { force: true }));
 
 describe("workspace computer defaults", () => {
   it("defaults to one shared desktop, automatic start, and staged idle cleanup", () => {
-    expect(sharedVpsDefaults({})).toEqual({ mode: "shared", workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
-    expect(vpsIdleTimeoutMinutes({})).toBe(10);
+    expect(sharedVpsDefaults({})).toEqual({ mode: "shared", workspaceShared: true, autoStart: true, independentScreens: true, maxScreens: 20, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 } });
   });
   it("keeps private mode and explicit manual power preferences", () => {
     expect(sharedVpsDefaults({ vps: { mode: "per-bot", autoStart: false, independentScreens: false, maxScreens: 20, lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 } } })).toEqual({
-      mode: "per-bot", workspaceShared: false, autoStart: false, independentScreens: false, maxScreens: 20, idleTimeoutMinutes: 10,
+      mode: "per-bot", workspaceShared: false, autoStart: false, independentScreens: false, maxScreens: 20,
       lifecycle: { browserIdleMinutes: 0, screenIdleMinutes: 0, computerIdleMinutes: 0 },
-    });
-  });
-  it("still sleeps a desktop whose config carries the legacy 0 an older setup wrote", () => {
-    expect(sharedVpsDefaults({ vps: { mode: "per-bot", idleTimeoutMinutes: 0 } })).toMatchObject({
-      idleTimeoutMinutes: 10, lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 15 },
     });
   });
 });
 
 describe("VPS preferences and existing host configuration", () => {
-  it.each([0, 5, 10, 30] as const)("accepts the supported idle duration %i", (idleTimeoutMinutes) => {
-    const vps = { sshAlias: "existing-vps", mode: "shared" as const, autoStart: false, idleTimeoutMinutes };
-    expect(parseConfigPatch({ vps })).toEqual({ vps });
-    expect(parseStoredConfig({ vps }).vps).toEqual(vps);
-  });
   it.each([
     { mode: "everyone" }, { mode: true }, { autoStart: "true" }, { autoStart: null }, { independentScreens: "true" },
-    { idleTimeoutMinutes: -1 }, { idleTimeoutMinutes: 1 }, { idleTimeoutMinutes: 60 }, { idleTimeoutMinutes: "10" },
   ])("rejects malformed power or sharing preferences: %o", (vps) => {
     expect(() => parseConfigPatch({ vps } as unknown as JsonValue)).toThrow();
   });
   it("does not erase a saved host when only computer preferences change", () => {
-    expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot", idleTimeoutMinutes: 30 }, { mode: "shared" })).toEqual({ sshAlias: "existing-vps", mode: "shared", idleTimeoutMinutes: 30 });
+    expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot", maxScreens: 7 }, { mode: "shared" })).toEqual({ sshAlias: "existing-vps", mode: "shared", maxScreens: 7 });
     expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot", autoStart: false }, { sshAlias: "next-vps" })).toEqual({ sshAlias: "next-vps", mode: "per-bot", autoStart: false });
     expect(mergeVpsConfig({ sshAlias: "existing-vps", mode: "per-bot" }, { sshAlias: "" })).toEqual({ mode: "per-bot" });
     expect(normalizeVpsConfig({ sshAlias: "existing-vps" })).toEqual({ sshAlias: "existing-vps" });
@@ -47,12 +35,12 @@ describe("VPS preferences and existing host configuration", () => {
   it("preserves alias and preferences through actual saves and reloads", () => {
     mkdirSync(DATA_DIR, { recursive: true });
     saveConfig({ vps: { sshAlias: "existing-vps" } });
-    saveConfig({ vps: { mode: "per-bot", autoStart: false, idleTimeoutMinutes: 5 } });
-    expect(loadConfig().vps).toEqual({ sshAlias: "existing-vps", mode: "per-bot", autoStart: false, idleTimeoutMinutes: 5 });
+    saveConfig({ vps: { mode: "per-bot", autoStart: false, maxScreens: 7 } });
+    expect(loadConfig().vps).toEqual({ sshAlias: "existing-vps", mode: "per-bot", autoStart: false, maxScreens: 7 });
     saveConfig({ vps: { sshAlias: "next-vps" } });
-    expect(JSON.parse(readFileSync(path, "utf8")).vps).toEqual({ sshAlias: "next-vps", mode: "per-bot", autoStart: false, idleTimeoutMinutes: 5 });
+    expect(JSON.parse(readFileSync(path, "utf8")).vps).toEqual({ sshAlias: "next-vps", mode: "per-bot", autoStart: false, maxScreens: 7 });
     saveConfig({ vps: { sshAlias: "" } });
-    expect(loadConfig().vps).toEqual({ mode: "per-bot", autoStart: false, idleTimeoutMinutes: 5 });
+    expect(loadConfig().vps).toEqual({ mode: "per-bot", autoStart: false, maxScreens: 7 });
   });
   it.each([1, 7, 15, 20])("accepts a configured active screen capacity of %i", maxScreens => {
     expect(parseConfigPatch({ vps: { maxScreens } })).toEqual({ vps: { maxScreens } });
@@ -64,9 +52,9 @@ describe("VPS preferences and existing host configuration", () => {
   it("retains an explicit shared-screen choice and capacity through independent preference saves", () => {
     mkdirSync(DATA_DIR, { recursive: true });
     saveConfig({ vps: { independentScreens: false, maxScreens: 15 } });
-    saveConfig({ vps: { idleTimeoutMinutes: 5 } });
+    saveConfig({ vps: { autoStart: false } });
     const loaded = loadConfig();
-    expect(sharedVpsDefaults(loaded)).toMatchObject({ independentScreens: false, maxScreens: 15, idleTimeoutMinutes: 5 });
+    expect(sharedVpsDefaults(loaded)).toMatchObject({ independentScreens: false, maxScreens: 15, autoStart: false });
   });
 });
 
