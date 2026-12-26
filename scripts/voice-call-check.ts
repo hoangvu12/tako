@@ -7,6 +7,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { KOKORO_RATE, LocalVoiceEngine } from "../apps/server/local-voice/engine.ts";
+import { ModelStore } from "../apps/server/local-voice/models.ts";
+import { encodeWav } from "../apps/server/local-voice/wav.ts";
 import { findChrome, launchPipeChrome } from "../apps/server/testing/chrome-pipe.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -20,7 +23,7 @@ import { verificationServerArgs, verificationServerEnvironment } from "./control
 import { callTap, type CallMark, type TurnSound, type VoiceSound } from "./testing/voice-call-tap.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const { values: opts } = parseArgs({ options: { service: { type: "string", default: "deepgram" }, real: { type: "boolean", default: false }, recording: { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
+const { values: opts } = parseArgs({ options: { service: { type: "string", default: "deepgram" }, real: { type: "boolean", default: false }, recording: { type: "string" }, "natural-voice": { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
 
 const SERVICES: Record<string, { keySetting: string; startStandIn(script: readonly ScriptedTurn[]): Promise<StandIn> }> = {
   deepgram: { keySetting: "TAKO_DEEPGRAM_API_KEY", startStandIn: startDeepgramStandIn },
@@ -63,8 +66,20 @@ function pcmOf(wav: Buffer): { rate: number; samples: Buffer } {
   return { rate: wav.readUInt32LE(24), samples: wav.subarray(data + 8) };
 }
 
-function spokenWav(lines: ReadonlyArray<{ at: number; words: string }>): Buffer {
-  const spoken = lines.map(({ at, words }) => ({ at, ...pcmOf(execFileSync("espeak-ng", ["-v", "en-us", "-s", "150", "--stdout", words], { maxBuffer: 1 << 26 })) }));
+type PersonVoice = (words: string) => Promise<Buffer>;
+
+const robotVoice: PersonVoice = async (words) => execFileSync("espeak-ng", ["-v", "en-us", "-s", "150", "--stdout", words], { maxBuffer: 1 << 26 });
+
+async function naturalVoice(modelsDir: string): Promise<PersonVoice> {
+  const models = new ModelStore({ dir: modelsDir });
+  await models.ensure();
+  const engine = new LocalVoiceEngine(models);
+  return async (words) => Buffer.from(encodeWav(await engine.speak(words, "am_michael", 1), KOKORO_RATE));
+}
+
+async function spokenWav(voice: PersonVoice, lines: ReadonlyArray<{ at: number; words: string }>): Promise<Buffer> {
+  const spoken: Array<{ at: number; rate: number; samples: Buffer }> = [];
+  for (const { at, words } of lines) spoken.push({ at, ...pcmOf(await voice(words)) });
   const { rate } = spoken[0]!, last = spoken.at(-1)!;
   const wav = Buffer.alloc(44 + last.at * rate * 2 + last.samples.length);
   wav.write("RIFF", 0);
@@ -167,7 +182,7 @@ const PRESET = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "t
 
 interface ChatMessage { kind: string; role: string; at: number; via?: string; call?: unknown }
 
-async function holdCall(url: string): Promise<{ marks: CallMark[]; sound: VoiceSound; talkOverAt: number | null; answerDueAt: number; chat: ChatMessage[] }> {
+async function holdCall(url: string, talkOver: Buffer): Promise<{ marks: CallMark[]; sound: VoiceSound; talkOverAt: number | null; answerDueAt: number; chat: ChatMessage[] }> {
   const chrome = await launchPipeChrome(chromePath!, [
     "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${recording}%noloop`,
     "--autoplay-policy=no-user-gesture-required", "--window-size=1280,800",
@@ -191,10 +206,9 @@ async function holdCall(url: string): Promise<{ marks: CallMark[]; sound: VoiceS
   let talkOverAt: number | null = null;
   if (await shows(`callMarks.some(({ what, at }) => what === "voice" && at > callMarks.findLast(({ what, loud }) => what === "person" && loud).at)`, ANSWER_WAIT_S)) {
     await sleep(TALK_OVER_AFTER_S * 1000);
-    const wav = spokenWav([{ at: 0, words: TALK_OVER.words }]);
     talkOverAt = Date.now();
-    await page.evaluate(`sayIntoMicrophone(${JSON.stringify(wav.toString("base64"))})`);
-    await sleep(secondsOf(wav) * 1000);
+    await page.evaluate(`sayIntoMicrophone(${JSON.stringify(talkOver.toString("base64"))})`);
+    await sleep(secondsOf(talkOver) * 1000);
   }
   await sleep(PAUSE_BEFORE_RESULT_S * 1000);
   const answerDueAt = Date.now();
@@ -215,7 +229,7 @@ function describe(mark: CallMark): string {
     case "person": return `microphone ${mark.loud ? "loud" : "quiet"}`;
     case "voice": return `voice audible for ${Math.round(mark.until - mark.at)} ms`;
     case "heard": return `told the server ${mark.ms} ms of ${mark.turn} were heard`;
-    case "frame": return `server: ${[mark.type, mark.turn, mark.who, mark.final && "final", mark.speaking !== undefined && (mark.speaking ? "started" : "stopped"), mark.trouble].filter(Boolean).join(" ")}`;
+    case "frame": return `server: ${[mark.type, mark.turn, mark.who, mark.final && "final", mark.who === "person" && JSON.stringify(mark.text), mark.speaking !== undefined && (mark.speaking ? "started" : "stopped"), mark.trouble].filter(Boolean).join(" ")}`;
   }
 }
 
@@ -265,13 +279,15 @@ function talkedOver(marks: CallMark[], talkOverAt: number | null): [string, Outc
 
 let failed = false;
 try {
-  if (!opts.recording) writeFileSync(recording, spokenWav(LINES));
+  const voice = opts["natural-voice"] ? await naturalVoice(opts["natural-voice"]) : robotVoice;
+  if (!opts.recording) writeFileSync(recording, await spokenWav(voice, LINES));
+  const talkOver = await spokenWav(voice, [{ at: 0, words: TALK_OVER.words }]);
   const page = opts.ui ?? await buildPage(join(work, "ui"));
   const standIn = opts.real ? null : await service.startStandIn([...LINES, TALK_OVER]);
   if (standIn) cleanups.unshift(() => standIn.stop());
   const url = await startServer(page, standIn?.env ?? {});
   if (opts.service === "elevenlabs") await turnElevenLabsCallsOn(url);
-  const { marks, sound, talkOverAt, answerDueAt, chat } = await holdCall(url);
+  const { marks, sound, talkOverAt, answerDueAt, chat } = await holdCall(url, talkOver);
   marks.sort((a, b) => a.at - b.at);
   const opened = marks.find(({ what }) => what === "microphone-open")!.at;
   console.log("\nThe page, from the microphone opening");
