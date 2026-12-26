@@ -1478,7 +1478,7 @@ ipcMain.handle("perm:status", (event) => ({
   pageMic: appPermissions?.pageMicrophone(event) ?? "refused",
 }));
 ipcMain.handle("perm:request-mic", localOnly("perm:request-mic", () => askForMicrophone({ available: process.platform === "darwin", systemPreferences })));
-ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: process.platform === "darwin", openExternal: url => shell.openExternal(url) })));
+ipcMain.handle("perm:open-settings", localOnly("perm:open-settings", (_event, pane) => openPrivacySettings(pane, { available: process.platform === "darwin", windows: process.platform === "win32", openExternal: url => shell.openExternal(url) })));
 
 ipcMain.handle("desktop:relaunch", localOnly("desktop:relaunch", (event) => {
   requireMainWindowSender(event);

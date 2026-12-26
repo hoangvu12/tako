@@ -66,7 +66,6 @@ import { composerPlaceholder, pendingQuestion, sendLabels, SIMPLE_COMPOSER, SIMP
 import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightStyle, useComposerFieldHeight } from "@/lib/composer-dock";
 import { ApprovalDock, useShownApproval } from "./ApprovalPager";
 import { approvalsByPlace } from "./PendingApproval";
-import { CallButton } from "./CallView";
 import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
 import { PhoneMicGhost, PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
@@ -91,7 +90,7 @@ import {
   composerCanSteerQueuedMessages,
 } from "./ComposerQueuedMessages";
 import { StartedWorkCard, useStartedWorkJoined } from "./StartedWork";
-import { liveCallEnabled, voiceCallsEnabled, skillAuthoringEnabled, composerStopEnabled } from "@/lib/feature-flags";
+import { voiceCallsEnabled, skillAuthoringEnabled, composerStopEnabled } from "@/lib/feature-flags";
 import { mentionChoicesForQuery, mentionQueryAt } from "@/lib/mentions"; import { mentionPicksFor, refsForSend, restoreMentionPicks, restoreRefPicks } from "@/lib/mention-picks"; import { useCardMention, useRefMentions } from "@/lib/mention-refs";
 import { serializeThreadRefs, threadTokenFromPaste, threadTokenSpacing } from "@/lib/thread-refs";
 import {
@@ -548,7 +547,7 @@ export const Composer = memo(function Composer({
   // a Stop pressed here takes the button away at once: the turn reads as over before the server says so
   const stopPressed = Boolean(useStopPress(threadId || undefined));
   const stoppable = (busy || Boolean(bot?.waitingForTeammates && !bot.waitingOnStarted)) && !stopPressed;
-  const live = liveCallEnabled() || voiceCallsEnabled();
+  const live = voiceCallsEnabled();
   // the composer never shows Stop (the owner's rule): only send and voice, even while the bot works
   const stopInSlot = false;
   const callShown = !filled && !dictating;
@@ -1005,7 +1004,7 @@ export const Composer = memo(function Composer({
         ) : !locked && <BoxMic phase={take.phase} startedAt={take.startedAt} levels={take.levels} onCall={onCall !== null} narrowLayout={singleRow} buttonRef={micButtonRef} onPress={take.toggle} />}
         {callShown && (live && bot ? (stopShown
           ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} />
-          : phone ? <CallButton bot={bot} ink={slot.ink} inverse live={liveCallEnabled()} /> : <BoxCallButton bot={bot} fill={slot.fill} ink={slot.ink} plain={singleRow} onCall={calling} />)
+          : <BoxCallButton bot={bot} fill={slot.fill} ink={slot.ink} plain={singleRow} onCall={calling} />)
           : !phone && (stopShown ? <ComposerStopButton onStop={interruptTurn} accent fill={slot.fill} ink={slot.ink} plain={singleRow} compact={!singleRow} /> : <span aria-hidden="true" data-round-spacer="" className={singleRow ? "size-8 shrink-0" : "size-7 shrink-0"} />))}
         {(filled || dictating) && !locked && !phoneVoice && (
           <ComposerSendButton compact={simpleDock} waits={!held && busy && !steersNow && !phoneApp()} label={sendNames.label} title={sendNames.title} look={slot.button}
