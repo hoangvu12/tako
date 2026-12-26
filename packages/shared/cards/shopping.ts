@@ -14,6 +14,8 @@ export interface Product {
   /** Higher than `price` and in its currency. */
   oldPrice?: Sourced<Money>;
   rating?: Sourced<Rating>;
+  /** It cannot be bought now; the card offers to say when it is back. */
+  soldOut?: true;
 }
 
 export interface ShoppingCard extends CardBase<"shopping"> {
@@ -26,7 +28,7 @@ const MAX_PRODUCTS = 20;
 
 function readProduct(value: unknown, index: number, cardSource: Source | undefined, now: number): Product {
   const at = `products[${index}]`;
-  const fields = readFields(value, ["title", "url", "photo", "store", "note", "badge", "price", "old_price", "rating", "source"], at);
+  const fields = readFields(value, ["title", "url", "photo", "store", "note", "badge", "price", "old_price", "rating", "sold_out", "source"], at);
   const source = readSource(fields.source, `${at}.source`, now) ?? cardSource;
   const price = readMoney(fields.price, `${at}.price`);
   const oldPrice = readMoney(fields.old_price, `${at}.old_price`);
@@ -44,11 +46,12 @@ function readProduct(value: unknown, index: number, cardSource: Source | undefin
     price: withSource(price, source, `${at}.price`),
     oldPrice: withSource(oldPrice, source, `${at}.old_price`),
     rating: withSource(readRating(fields.rating, `${at}.rating`), source, `${at}.rating`),
+    soldOut: fields.sold_out === true ? true as const : undefined,
   });
 }
 
 export const shopping: CardShape<ShoppingCard> = {
-  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS}, each the https address of a product's page alone (its name, price, photo and rating are then read from that page), or {title, url, photo?, store?, note?, badge?, price?, old_price?, rating?, source?} for a page you read yourself. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: the page the price and rating were read on, ${SOURCE_FIELDS}; on the card it counts for every product without its own. badge: a few words shown on the photo, like "20% off", 40 characters at most. url and photo: https, from the page itself.`,
+  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS}, each the https address of a product's page alone (its name, price, photo and rating are then read from that page), or {title, url, photo?, store?, note?, badge?, price?, old_price?, rating?, sold_out?, source?} for a page you read yourself. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: the page the price and rating were read on, ${SOURCE_FIELDS}; on the card it counts for every product without its own. sold_out: true when the page says it cannot be bought now. badge: a few words shown on the photo, like "20% off", 40 characters at most. url and photo: https, from the page itself.`,
   parse(value, now) {
     const fields = readFields(value, ["products", "verdict", "source"], "fields");
     const source = readSource(fields.source, "source", now);
@@ -59,7 +62,7 @@ export const shopping: CardShape<ShoppingCard> = {
     });
   },
   text({ verdict, products }) {
-    const lines = products.map(({ title, url, price, store }) => `${title}${price ? `, ${moneyText(price, "en")}` : ""}${store ? ` at ${store}` : ""}: ${url}`);
+    const lines = products.map(({ title, url, price, store, soldOut }) => `${title}${price ? `, ${moneyText(price, "en")}` : ""}${soldOut ? ", sold out" : ""}${store ? ` at ${store}` : ""}: ${url}`);
     return [...(verdict ? [verdict] : []), ...lines].join("\n");
   },
 };

@@ -19,7 +19,6 @@ const ANSWERS: Record<string, unknown> = { "photon.komoot.io": SEARCH, "overpass
 function services(answers: Record<string, unknown>) {
   const asked: { host: string; query: string; client: string | undefined }[] = [];
   const help: FillHelp = {
-    signal: new AbortController().signal,
     async get(url, { headers }) {
       asked.push({ host: url.hostname, query: [...url.searchParams].map(([name, value]) => `${name}=${value}`).join("&"), client: headers["user-agent"] });
       const answer = answers[url.hostname];

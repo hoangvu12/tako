@@ -23,10 +23,10 @@ const SOURCE = { name: "shop.example", url: "https://shop.example/pack", read_at
 const KINDS = ["links", "x", "shopping", "places", "hotels", "flights", "cars", "weather", "events"];
 
 describe("show_cards", () => {
-  it("answers a call with only a kind by saying what that kind takes, or that it is not available yet, and posts nothing", async () => {
+  it("answers a call with only a kind by saying what that kind takes, and posts nothing", async () => {
     const { lines, show } = chat();
     for (const kind of KINDS) {
-      expect(await show(kind), kind).toMatchObject({ ok: false, status: 400, error: expect.stringMatching(new RegExp(`${kind} (takes fields \\{|kind is not available yet)`)) });
+      expect(await show(kind), kind).toMatchObject({ ok: false, status: 400, error: expect.stringMatching(new RegExp(`${kind} takes fields \\{`)) });
     }
     expect(await show("shopping")).toMatchObject({ error: expect.stringMatching(/^shopping takes fields \{products/) });
     expect(lines).toEqual([]);
@@ -71,6 +71,13 @@ describe("show_cards", () => {
       { ...PACK, price: { amount: 59, currency: "USD", source }, rating: { value: 4.8, count: 6, source } },
       { title: "City Pack", url: "https://shop.example/city" },
     ] });
+  });
+
+  it("cuts a title that is too long between whole characters", async () => {
+    const { lines, show } = chat();
+    const family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}";
+    await show("shopping", { products: [{ ...PACK, title: `${"a".repeat(195)}${family}${family}` }] });
+    expect(lines[0]!.cards).toMatchObject({ products: [{ title: "a".repeat(195) }] });
   });
 
   it("refuses a price without the page it was read on", async () => {
