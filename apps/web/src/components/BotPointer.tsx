@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
-import { useBotPointer } from "@/lib/bot-pointer";
+import { useBotPointer, type PointerSurface } from "@/lib/bot-pointer";
 import { TAKO_COLORS, type TakoColor } from "@/lib/mascot";
 import { letterbox } from "./browser/StreamSurface";
 import "./bot-pointer.css";
@@ -8,32 +8,33 @@ const IDLE_MS = 15_000;
 
 interface Fit { left: number; top: number; scale: number }
 
-function fitOf(host: HTMLElement, pageWidth: number | undefined): Fit | null {
-  const canvas = host.querySelector("canvas");
-  if (!canvas?.width || !canvas.clientWidth) return null;
+function fitOf(host: HTMLElement, surfaceWidth: number | undefined): Fit | null {
+  const picture = host.querySelector<HTMLCanvasElement | HTMLVideoElement>("canvas, video");
+  const size = picture instanceof HTMLVideoElement ? { width: picture.videoWidth, height: picture.videoHeight } : picture;
+  if (!picture || !size?.width || !picture.clientWidth) return null;
   const outer = host.getBoundingClientRect();
-  const inner = canvas.getBoundingClientRect();
-  if (pageWidth === undefined) return { left: inner.left - outer.left, top: inner.top - outer.top, scale: inner.width / canvas.width };
-  const shown = letterbox(inner, canvas);
-  return { left: inner.left - outer.left + shown.left, top: inner.top - outer.top + shown.top, scale: shown.width / pageWidth };
+  const inner = picture.getBoundingClientRect();
+  if (surfaceWidth === undefined) return { left: inner.left - outer.left, top: inner.top - outer.top, scale: inner.width / size.width };
+  const shown = letterbox(inner, size);
+  return { left: inner.left - outer.left + shown.left, top: inner.top - outer.top + shown.top, scale: shown.width / surfaceWidth };
 }
 
-export function BotPointer({ host, botId, color, pageWidth }: { host: RefObject<HTMLElement | null>; botId: string; color: TakoColor; pageWidth?: number }) {
-  const pointer = useBotPointer(botId, pageWidth === undefined ? "desktop" : "browser");
+export function BotPointer({ host, botId, color, surface, surfaceWidth }: { host: RefObject<HTMLElement | null>; botId: string; color: TakoColor; surface: PointerSurface; surfaceWidth?: number }) {
+  const pointer = useBotPointer(botId, surface);
   const [fit, setFit] = useState<Fit | null>(null);
   const [idleSequence, setIdleSequence] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const element = host.current;
     if (!element) return;
-    const measure = () => setFit(fitOf(element, pageWidth));
+    const measure = () => setFit(fitOf(element, surfaceWidth));
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    const canvas = element.querySelector("canvas");
-    if (canvas) observer.observe(canvas);
+    const picture = element.querySelector("canvas, video");
+    if (picture) observer.observe(picture);
     return () => observer.disconnect();
-  }, [host, pageWidth]);
+  }, [host, surfaceWidth]);
 
   useEffect(() => {
     if (!pointer) return;

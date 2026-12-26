@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -13,6 +14,7 @@ using System.Windows.Forms;
 static class StopGuard {
   [StructLayout(LayoutKind.Sequential)] struct MouseEvent { public Point At; public int Data; public uint Flags, Time; public IntPtr Extra; }
   [StructLayout(LayoutKind.Sequential)] struct KeyEvent { public int Key, Scan; public uint Flags, Time; public IntPtr Extra; }
+  [StructLayout(LayoutKind.Sequential)] struct Edges { public int Left, Top, Right, Bottom; }
   delegate IntPtr Hook(int code, IntPtr message, IntPtr data);
   delegate bool EachWindow(IntPtr window, IntPtr data);
 
@@ -33,6 +35,11 @@ static class StopGuard {
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
   [DllImport("user32.dll")] static extern bool EnumWindows(EachWindow each, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EachWindow each, IntPtr data);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Edges edges);
+  [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint which);
+  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint which);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
   [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wide, IntPtr data, uint flags, uint within, out IntPtr answer);
@@ -44,6 +51,10 @@ static class StopGuard {
   static readonly int[] UpOrDown = { 0x201, 0x202, 0x204, 0x205, 0x207, 0x208, 0x20B, 0x20C };
   static readonly Dictionary<int, int> ButtonOfKey = new Dictionary<int, int> { { 1, 0 }, { 2, 2 }, { 4, 1 }, { 5, 3 }, { 6, 4 } };
   static readonly HashSet<string> ShellWindows = new HashSet<string> { "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow" };
+
+  const uint TopWindow = 2, Owner = 4;
+  const string ChromiumPage = "Chrome_RenderWidgetHostHWND";
+  const double PageShapeMayDiffer = 0.02;
 
   const int QuietForMs = 500, WaitsForQuietMs = 3000, ArrivesWithinMs = 500, ReleasesWithinMs = 2000, StaysWithinMs = 3000, EndsWithinMs = 1000;
 
@@ -226,6 +237,15 @@ static class StopGuard {
     GetClassName(window, name, name.Capacity);
     return name.ToString();
   }
+  static string TitleOf(IntPtr window) {
+    StringBuilder title = new StringBuilder(1024);
+    GetWindowText(window, title, title.Capacity);
+    return title.ToString();
+  }
+  static Rectangle BoundsOf(IntPtr window) {
+    Edges edges;
+    return GetWindowRect(window, out edges) ? Rectangle.FromLTRB(edges.Left, edges.Top, edges.Right, edges.Bottom) : Rectangle.Empty;
+  }
   static bool ClosesWithoutFront(IntPtr front) {
     uint process = ProcessOf(front);
     return ShellWindows.Contains(ClassOf(front)) || VisibleWindows().Any(window =>
@@ -299,6 +319,54 @@ static class StopGuard {
     return wasKeptOut;
   }
 
+  class Spot {
+    public IntPtr Window;
+    public Point At;
+  }
+
+  static List<IntPtr> PagesIn(IntPtr window) {
+    List<IntPtr> pages = new List<IntPtr>();
+    EnumChildWindows(window, delegate (IntPtr child, IntPtr _) {
+      if (IsWindowVisible(child) && ClassOf(child) == ChromiumPage) pages.Add(child);
+      return true;
+    }, IntPtr.Zero);
+    return pages;
+  }
+  static Spot OnPage(double x, double y, double width, double height, string title) {
+    foreach (IntPtr window in VisibleWindows()) {
+      if (IsIconic(window) || !TitleOf(window).StartsWith(title, StringComparison.Ordinal)) continue;
+      foreach (Rectangle page in PagesIn(window).ConvertAll(BoundsOf)) {
+        double across = page.Width / width, down = page.Height / height;
+        if (Math.Abs(across / down - 1) < PageShapeMayDiffer) return new Spot { Window = window, At = new Point(page.X + (int)(x * across), page.Y + (int)(y * down)) };
+      }
+    }
+    return null;
+  }
+  static Spot InWindow(double x, double y, IntPtr window) {
+    Rectangle bounds = BoundsOf(window);
+    return bounds.IsEmpty ? null : new Spot { Window = window, At = new Point(bounds.X + (int)x, bounds.Y + (int)y) };
+  }
+  static bool IsOwnedBy(IntPtr window, IntPtr owner) {
+    while (window != IntPtr.Zero && window != owner) window = GetWindow(window, Owner);
+    return window == owner;
+  }
+  static Spot Find(string place, string[] about) {
+    double[] numbers = Array.ConvertAll(about.Take(place == "page" ? 4 : 2).ToArray(), each => double.Parse(each, CultureInfo.InvariantCulture));
+    if (place == "page") return OnPage(numbers[0], numbers[1], numbers[2], numbers[3], Encoding.UTF8.GetString(Convert.FromBase64String(about[4])));
+    IntPtr window = new IntPtr(long.Parse(about[2]));
+    return place == "window" ? InWindow(numbers[0], numbers[1], window) : new Spot { Window = window, At = new Point((int)numbers[0], (int)numbers[1]) };
+  }
+  static void FindSpot(string call, string place, string[] about) {
+    Spot spot = Find(place, about);
+    if (spot == null) {
+      Say("nowhere " + call);
+      return;
+    }
+    IntPtr seen = GetAncestor(WindowFromPoint(spot.At), TopWindow);
+    bool isSeen = spot.Window == IntPtr.Zero || IsOwnedBy(seen, spot.Window);
+    Say(string.Join(",", isSeen ? seen : spot.Window, spot.At.X, spot.At.Y, isSeen ? "seen" : "covered") + " " + call);
+  }
+
   static void Begin(string call, bool isReal, IEnumerable<string> targets) {
     hooksThread.Send(delegate { HookAgain(); }, null);
     string answer = targets.Any(IsOfTheApp) ? "own-window" : isReal ? TakeDesk(call) : "go";
@@ -364,6 +432,9 @@ static class StopGuard {
         break;
       case "end":
         ThreadPool.QueueUserWorkItem(delegate { End(line[1], line[2] == "stays"); });
+        break;
+      case "spot":
+        ThreadPool.QueueUserWorkItem(delegate { FindSpot(line[1], line[2], line.Skip(3).ToArray()); });
         break;
       case "bar":
         lock (Gate) bar = new Rectangle(int.Parse(line[1]), int.Parse(line[2]), int.Parse(line[3]), int.Parse(line[4]));

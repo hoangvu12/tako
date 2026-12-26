@@ -14,6 +14,13 @@ async function cleanUp(program) {
   await closed(child);
 }
 
+const numberOf = (window) => window?.slice("w-".length) ?? "0";
+
+function lineOf({ x, y, window, fromCornerOf, page }) {
+  if (page) return ["page", x, y, page.width, page.height, Buffer.from(page.title).toString("base64")].join(" ");
+  return fromCornerOf ? `window ${x} ${y} ${numberOf(fromCornerOf)}` : `screen ${x} ${y} ${numberOf(window)}`;
+}
+
 export function startGuard({ onOver, ...program }) {
   const child = launch(program, "pipe");
   const answers = new Map();
@@ -50,6 +57,11 @@ export function startGuard({ onOver, ...program }) {
       return { id, answer: await ask(id, ["begin", id, real ? "real" : "background", ...targets].join(" ")) };
     },
     end: (id, stays) => ask(id, `end ${id} ${stays ? "stays" : "back"}`),
+    async find(place) {
+      const id = String(++lastId);
+      const [window, x, y, sight] = (await ask(id, `spot ${id} ${lineOf(place)}`)).split(",");
+      return sight ? { window, x: Number(x), y: Number(y), isCovered: sight === "covered" } : null;
+    },
     barAt: ({ x, y, width, height }) => say(`bar ${x} ${y} ${width} ${height}`),
     stop: (why) => say(`stop ${why}`),
     leave() {

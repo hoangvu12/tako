@@ -61,6 +61,7 @@ function device(call: DeviceBrowser["call"] | null, setupFor: DeviceBrowser["set
     agentDesktop: { command: process.execPath, args: [FAKE_DESKTOP], env: { ...process.env, HOME: dataDir, USERPROFILE: dataDir } },
     browser: call && { setupFor, call, showsSecret, picture: async (chat) => `page of ${chat}`, done: async (chat, how) => { told.push({ browserLeft: chat, ...how }); }, onStopped: (listener) => { cancelDebugging = listener; } },
     dataDir,
+    pointed() {},
   });
   return { control, told, stoppedOnBar, cancelDebugging: (chats: string[]) => cancelDebugging(chats) };
 }

@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, nativeImage, powerMonitor } from "electron";
+import { app, nativeImage, powerMonitor, screen } from "electron";
 
 import { COMPUTER_USE_STOPPED } from "../desktop-commands.mjs";
 import { showInUseBar } from "./bar.mjs";
 import { startGuard } from "./guard.mjs";
+import { openMouse } from "./mouse.mjs";
 
 const program = (name) => (app.isPackaged ? path.join(process.resourcesPath, `${name}.exe`) : fileURLToPath(new URL(`../../../dist-native/${name}/${name}.exe`, import.meta.url)));
 const STOP_GUARD = program("stop-guard");
@@ -17,6 +18,12 @@ export const agentDesktopEnv = canShowAndStopBots ? { TAKO_AGENT_DESKTOP_PATH: A
 const CARD_PICTURE = { width: 352, jpegQuality: 70 };
 
 const isLocked = () => powerMonitor.getSystemIdleState(1) === "locked";
+
+function onItsDisplay({ x, y }) {
+  const { id, bounds } = screen.getDisplayNearestPoint(screen.screenToDipPoint({ x, y }));
+  const area = screen.dipToScreenRect(null, bounds);
+  return { display: String(id), x: x - area.x, y: y - area.y };
+}
 
 const NEWS_OF_GUARD = { esc: "pressed", bar: "pressed", keyboard: "used", mouse: "used", alone: "failed" };
 
@@ -31,6 +38,7 @@ function createComputerUse({ prefs, server, log }) {
 
   function startUse() {
     const closing = new AbortController();
+    const mice = new Map();
     const guard = startGuard({
       file: STOP_GUARD,
       appPid: process.pid,
@@ -55,13 +63,21 @@ function createComputerUse({ prefs, server, log }) {
       guard.stop("failed");
       return null;
     });
+    async function point(bot, spot, phase) {
+      const opening = mice.get(bot.id) ?? openMouse({ bot, signal: closing.signal });
+      mice.set(bot.id, opening);
+      try { (await opening).point(spot, phase); } catch (error) {
+        mice.delete(bot.id);
+        if (!closing.signal.aborted) log(`computer use: no mouse (${error.message})`);
+      }
+    }
     function finish() {
       use = null;
       lastGuardGone = guard.gone;
       closing.abort(new Error("Nobody uses this computer any more."));
       void bar.then((shown) => shown?.close());
     }
-    return { guard, bar, finish };
+    return { guard, bar, point, finish };
   }
 
   const sayWho = async ({ bar }) => {
@@ -91,14 +107,21 @@ function createComputerUse({ prefs, server, log }) {
       stoppedTurns.delete(chat);
       working.set(chat, { turn, bot });
       use ??= startUse();
-      const { guard } = use;
+      const { guard, point } = use;
       const bar = await sayWho(use);
       const { id, answer } = await guard.begin(real, targets);
       if (answer === "stopped") return { stopped: stoppedTurns.get(chat).why };
       if (answer !== "go") return answer;
       if (real) bar.letClicksThrough(true);
-      calls.set(call, { guard, bar, id, real });
+      calls.set(call, { guard, bar, id, real, bot, point });
       return answer;
+    },
+    async point({ call, phase, ...place }) {
+      const at = calls.get(call);
+      const spot = await at?.guard.find(place);
+      if (!spot) return null;
+      void at.point(at.bot, spot, phase);
+      return spot.isCovered && !at.real ? null : onItsDisplay(spot);
     },
     async end({ call, stays }) {
       const { guard, bar, id, real } = calls.get(call);
@@ -119,6 +142,6 @@ function createComputerUse({ prefs, server, log }) {
 export function addComputerUse(commands, deps) {
   let computerUse = null;
   const ready = () => (computerUse ??= createComputerUse(deps));
-  if (canShowAndStopBots) for (const action of ["state", "small-picture", "default-browser", "begin", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
+  if (canShowAndStopBots) for (const action of ["state", "small-picture", "default-browser", "begin", "point", "end", "done"]) commands.add(`computer-use/${action}`, (input) => ready()[action](input));
   return { serverExited: () => computerUse?.serverExited(), appQuits: () => computerUse?.stopBeforeServerEnds() };
 }

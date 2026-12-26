@@ -33,11 +33,22 @@ A server without the app has no screen a bot could use: nobody could see or stop
 - The server never controls a screen without the app's yes to each call (`computer-use/begin`), so an app without these
   commands counts as `unsupported`.
 
+## The bot's mouse on the screen
+
+- The app draws the bot's own arrow, with its name, where the bot acts, and a ring at a press, for apps and for web pages.
+  It goes some seconds after the last action. The person's own mouse stays theirs, and clicks go through the drawing.
+- It stands right above the window the bot acts in, so a window covering that one covers it too.
+- No capture contains it: a bot's screenshots don't, and Screens and the live view draw it themselves from the place the
+  computer sends (`computer-pointer`), so it is there once.
+- On a web page it shows only while the bot's tab is the one in front. Tabs of a bot open behind the person's.
+- The server asks the app for the place on the screen (`computer-use/point`); `stop-guard.cs` works it out from the window
+  or from the page's area in the browser's window.
+
 ## Where the code is
 
 | Part | Folder |
 | --- | --- |
-| Bar, Stop, Esc, waiting for a quiet moment | `apps/desktop/computer-use/` |
+| Bar, Stop, Esc, waiting for a quiet moment, the bot's mouse | `apps/desktop/computer-use/` |
 | Permission file, agent-desktop's sessions, tool list | `apps/server/computers/device-control/` |
 | Choosing a computer, reaching it, what the bot reads | `apps/server/computers/` |
 | Types both sides share | `packages/shared/computer-use.ts` |

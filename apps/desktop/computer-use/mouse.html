@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>Tako</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; font: 12px/18px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+#mouse, #ring { position: absolute; left: 0; top: 0; }
+#mouse { opacity: 0; transition: opacity 200ms ease; }
+#mouse.here { opacity: 1; transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms ease; }
+svg { position: absolute; left: -1px; top: -1px; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35)); }
+#name { position: absolute; display: flex; box-sizing: border-box; max-width: 180px; height: 22px; align-items: center; gap: 6px; padding: 0 9px 0 7px; border: 1px solid #ffffff3d; border-radius: 11px; background: #141414; color: #fafafa; white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+#name i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--color); }
+#name span { overflow: hidden; text-overflow: ellipsis; }
+#ring i { display: block; box-sizing: border-box; width: 40px; height: 40px; margin: -20px; border: 3px solid var(--color); border-radius: 50%; background: color-mix(in srgb, var(--color) 25%, transparent); box-shadow: 0 0 0 1.5px rgb(250 250 250 / 0.9), 0 0 0 2.5px rgb(20 20 20 / 0.4); animation: press 580ms linear both; }
+@keyframes press {
+  0%, 48% { opacity: 0; transform: scale(0.5); animation-timing-function: ease-out; }
+  49% { opacity: 1; transform: scale(0.5); animation-timing-function: ease-out; }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes press-still { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #mouse.here { transition: opacity 200ms ease; }
+  #ring i { animation: press-still 300ms ease-out both; }
+}
+</style>
+<div id="ring" aria-hidden="true"></div>
+<div id="mouse" aria-hidden="true">
+  <svg width="14" height="21" viewBox="0 0 14 21"><path d="M1 1v15.5l3.7-3.5 2.6 6 2.3-1-2.6-5.8H12z" fill="#141414" stroke="#fafafa" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/></svg>
+  <div id="name"><i></i><span></span></div>
+</div>
+<script type="module" src="mouse.js"></script>

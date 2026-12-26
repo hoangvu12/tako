@@ -15,6 +15,7 @@ import { launchDumps } from "../../testing/launch-dumps.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../../testing/linked-servers.ts";
 import { agentsEnv, connectMcp, type McpMount } from "../../testing/mounted-mcp.ts";
 import { soon } from "../../testing/scripted-bots.ts";
+import { openSse } from "../../testing/sse.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../../testing/your-computer.ts";
 import { openBrowsers } from "./address.ts";
 
@@ -272,6 +273,27 @@ describe.skipIf(!enabled)("a bot in the person's open browser", { timeout: 180_0
     expect(await tabs()).toEqual(expect.arrayContaining([expect.objectContaining({ url: `${origin}/person`, attached: false }), expect.objectContaining({ url: `${origin}/sent`, attached: true })]));
     await end();
     await soon(async () => (await tabs()).some(({ attached }) => attached)).toEqual(false);
+  });
+
+  it("shows where it presses on its page, and on that computer's screen only while the person has its tab in front", async () => {
+    const bot = await botOnDesk("Mai");
+    const { use, end } = await startTurn(bot, "Look at the form");
+    await afterTheYes(bot, use("open", { url: `${origin}/form` }));
+    const live = await openSse(`${home.url}/api/events`);
+    const places = () => live.frames.filter((frame) => frame.kind === "computer-pointer" && frame.botId === bot.id);
+    try {
+      await use("hover", { selector: "[name=name]" });
+      await soon(() => places().length > 0).toEqual(true);
+      expect(places()[0]).toMatchObject({ phase: "move", surface: "browser" });
+
+      const own = (await tabs()).find(({ url, attached }) => attached && url === `${origin}/form`)!;
+      await chrome.send("Target.activateTarget", { targetId: own.targetId });
+      await soon(async () => { await use("hover", { selector: "[name=city]" }); return places().some(({ screen }) => screen); }).toEqual(true);
+      const { x, y } = places().findLast(({ surface }) => surface === "browser")!;
+      expect(places()[0]).not.toMatchObject({ x, y });
+      expect(places().find(({ screen }) => screen)).toMatchObject({ x, y, phase: "move", screen: { deviceId: desk.id, display: "1" } });
+    } finally { live.close(); }
+    await end();
   });
 
   it("is watched only while it has a tab there and may use that computer, and can still send what it saved there", async () => {

@@ -10,7 +10,7 @@ const ACTS = new Set([
   ...PRESSES, "desktop_type", "desktop_set_value", "desktop_clear", "desktop_select", "desktop_toggle", "desktop_check", "desktop_uncheck",
   "desktop_expand", "desktop_collapse", "desktop_scroll", "desktop_hover", "desktop_drag", "desktop_mouse_move", "desktop_mouse_wheel",
 ]);
-const place = z.object({ xy: z.string().optional(), to_xy: z.string().optional(), ref_id: z.string().optional(), to: z.string().optional() });
+const place = z.object({ xy: z.string().optional(), to_xy: z.string().optional(), x: z.number().optional(), y: z.number().optional(), ref_id: z.string().optional(), to: z.string().optional() });
 const pointAnswer = z.object({ data: z.object({ x: z.number(), y: z.number() }) });
 const boundsAnswer = z.object({ data: z.object({ value: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }) }) });
 
@@ -24,7 +24,7 @@ export async function pointerOf({ name, arguments: args }: ProgramCall, answer: 
   const phase = PRESSES.has(name) ? "click" : "move";
   const at = (x: number, y: number): BotPointer => ({ x: Math.round(x), y: Math.round(y), phase });
   const target = place.safeParse(args).data;
-  const [x, y] = (target?.to_xy ?? target?.xy ?? "").split(",").map(Number);
+  const [x, y] = (target?.to_xy ?? target?.xy)?.split(",").map(Number) ?? [target?.x, target?.y];
   if (x !== undefined && y !== undefined) return at(x, y);
   const ref = target?.to ?? target?.ref_id;
   if (ref) {
