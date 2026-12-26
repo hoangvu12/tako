@@ -155,6 +155,8 @@ export const ACTION_LABELS = {
   "card.respond-bot": { noControl: "the app answers through card.respond" },
   "card.respond": ["approval.action.allowOnce", "approval.action.deny"],
   "card.mark": ["onboarding.card.dismiss"],
+  "job-offer.start": ["jobOffer.start"],
+  "job-offer.skip": ["jobOffer.skip"],
   "connector-card.authorize": ["connectors.card.connect"],
   "connector-card.resume": ["connectors.card.continueTask"],
   "connector-card.dismiss": ["connectors.card.notNow"],

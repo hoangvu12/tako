@@ -62,7 +62,7 @@ const phoneRoutines = (botId?: string) => createElement(RoutinesSheet, { sheet: 
 const button = (name: string | RegExp) => [...document.querySelectorAll("button")].find((one) => (typeof name === "string" ? one.textContent?.trim() === name || one.getAttribute("aria-label") === name : name.test(one.textContent ?? "")))!;
 
 describe("the routines of a bot whose device can't be reached", () => {
-  const EMPTY = { panel: "Routines are recurring tasks", phone: "No routines yet" };
+  const EMPTY = { panel: "For example:", phone: "No routines yet" };
 
   it.each<[string, ReactElement, string]>([["the panel", createElement(BotRoutines, { bot: juniper }), EMPTY.panel], ["the phone", phoneRoutines(juniper.id), EMPTY.phone]])("in %s, names the device and never says there are none", async (_where, screen, empty) => {
     const text = await show(screen, { routinesMissing: [LAPTOP] });

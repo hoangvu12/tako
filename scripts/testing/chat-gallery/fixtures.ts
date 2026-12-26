@@ -12,6 +12,7 @@ import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
 import { CONNECT_CARD_SCENARIOS } from "./connect-card-samples";
 import { tripsCard } from "./design-samples";
 import { DRAFT_SCENARIOS } from "./draft-samples";
+import { JOB_OFFER_SCENARIOS } from "./job-offer-samples";
 import { BOOKED, BOOKING_AT_EIGHT, BOOKING_FORM, BOOKING_PICKED, BOOKING_SENT, FROM_THE_RESTAURANT, MENU_BY_EMAIL, PLACE, PLACE_DATA, PREFERENCES, RUNS_BY_ENGINE, RUNS_THIS_WEEK, uiCardRow } from "./ui-card-samples";
 
 export const GALLERY_IMAGE = "gallery-photo.png";
@@ -415,4 +416,4 @@ const CARD_SCENARIOS = CARD_SAMPLES.map(({ kind, cards }): GalleryScenario => ({
   ],
 }));
 
-export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...DRAFT_SCENARIOS, ...ADVANCED_SCENARIOS, ...CONNECT_CARD_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));
+export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...DRAFT_SCENARIOS, ...JOB_OFFER_SCENARIOS, ...ADVANCED_SCENARIOS, ...CONNECT_CARD_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));

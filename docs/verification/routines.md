@@ -71,9 +71,11 @@ The final startup JSON includes the server `url`, `previewUrl`, `pepperId`,
    of Pepper's routines, webhooks and app events by name with when it runs (or
    Paused) and its switch, then what Pepper set to happen later on its own (a
    wait, or one more run of a routine) by name with when it fires and
-   **Cancel**; Miso's never show under Pepper. With none of either it says
-   "Routines are recurring tasks this bot runs on a schedule. Ask it in chat to
-   set one up." Clicking a routine row opens it as a tab on the right side,
+   **Cancel**; Miso's never show under Pepper. The last row, **Add a routine**,
+   puts "Set up a routine to " in Pepper's message box and sends nothing. With
+   none of either the section holds that row and, under "For example:", three
+   sentences; pressing one puts it in the message box. A message box that
+   already holds words is left as it is. Clicking a routine row opens it as a tab on the right side,
    beside the chat; clicking it again brings the same tab to the front. On the
    phone it opens as a page.
 3. In the tab, change **Runs**, the time, **Only between**, **Checks first** and

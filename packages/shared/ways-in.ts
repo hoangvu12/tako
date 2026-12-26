@@ -5,6 +5,7 @@ export const PLACES_WITHOUT_LINK = {
   "secret-card": "Secret card in the chat",
   "sign-in-card": "Sign-in card in the chat",
   "connect-card": "Connect card in the chat",
+  "job-offer-card": "Skip / Start card in the chat",
   "weather-card": "Weather card in the chat: °F or °C",
   "phone-secret-card": "Phone app: secret card",
   "phone-bot-desktop": "Phone app: the bot's desktop",
