@@ -391,6 +391,8 @@ export interface WireBot extends DefaultBotFields, SkillSwitches {
   browser?: boolean;
   /** Record a screenshot and a short note of each browser action, kept with the conversation. Off unless true. */
   recordBrowserSteps?: boolean;
+  /** Something this bot wants to remember landed in Review learnings since the person last opened that tab, and something still waits there. */
+  learningsUnseen?: true;
   /** session_search may read other bots' one-on-one chats, read-only, on the person's own message. On unless false. */
   readsOtherChats?: boolean;
   /** Prompt-cache keep-warm for this bot's Claude threads. Off unless true. */

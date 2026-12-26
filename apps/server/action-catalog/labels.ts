@@ -130,6 +130,7 @@ export const ACTION_LABELS = {
   "device-move.start": ["sidebar.grok.moveToDevice", "moveDevice.confirm"],
   "memory.add": ["botPanel.memory.add"],
   "memory.keep": [["reviewLearnings.title", "reviewLearnings.approve"]],
+  "memory.seen": { noControl: "opening the Review learnings tab marks it; no button does" },
   "memory.forget": [["botPanel.memoryRow", "botPanel.memory.forget"], ["reviewLearnings.title", "reviewLearnings.reject"]],
   "memory.undo": [["botPanel.memory.forgotten", "common.undo"]],
   "memory.notes": ["composer.notes.offerBring"],

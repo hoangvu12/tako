@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 const routes = createMemoryLibraryRoutes({
-  dataDir: DATA_DIR, bot: (id) => ({ id, name: id }), owner: () => null, aboutMe: { read: () => "", write: () => undefined }, today: () => "2026-12-25", changed: () => undefined,
+  dataDir: DATA_DIR, bot: (id) => ({ id, name: id }), owner: () => null, aboutMe: { read: () => "", write: () => undefined }, today: () => "2026-12-25", changed: () => undefined, seenLearnings: () => undefined,
 });
 
 async function imported(bot: string): Promise<unknown> {

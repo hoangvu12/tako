@@ -22,7 +22,7 @@ const CAPABILITY_KEY = "bot-move-everything-capability";
 type BotMayDiffer =
   | "id" | "threadId" | "tasks" | "movedTo"
   | "cwd" | "browserProfile" | "computer" | "vpsAlias"
-  | "resumeCursors" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift"
+  | "resumeCursors" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "busy" | "activity" | "soulHash" | "soulDrift" | "learningsUnseen"
   | "waitingForTeammates" | "mainThreadId"
   | "defaultBot";
 type ChatMayDiffer =

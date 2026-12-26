@@ -105,6 +105,7 @@ export const BOT_SETTINGS = {
   hidden: SIDEBAR,
   sidebarHidden: SIDEBAR,
   unread: STATE,
+  learningsUnseen: STATE,
   pinnedMessageId: STATE,
   id: STATE,
   threadId: STATE,

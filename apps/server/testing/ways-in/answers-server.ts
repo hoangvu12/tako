@@ -197,6 +197,7 @@ export const API_ANSWERS = answers(
     DELETE /api/bots/([\w-]+)/library(?:/notes(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/rollback(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/search(?:/([\w-]+)(?:/(keep))?)?)?
+    DELETE /api/bots/([\w-]+)/library(?:/seen(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/bots/([\w-]+)/library(?:/undo(?:/([\w-]+)(?:/(keep))?)?)?
     DELETE /api/email/accounts
     DELETE /api/files

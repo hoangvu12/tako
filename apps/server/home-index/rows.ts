@@ -22,6 +22,7 @@ export const botRow = owned.extend({
   movedTo: z.object({ state: z.enum(["moving", "moved"]) }).passthrough().optional(),
   sidebarHidden: z.boolean().optional(), hidden: shown, pinned: shown, section: shown, createdAt: shown, modelSelection: shown, skillsOn: shown, skillsOff: shown,
   threadId: shown, mainThreadId: shown, unread: shown, busy: shown, activity: shown, turnStartedAt: shown,
+  learningsUnseen: shown,
   tasks: z.array(taskRow).optional(),
 });
 export const threadRow = owned.extend({ botId: z.string().min(1), title: z.string(), hostedTask: taskRow.optional() });

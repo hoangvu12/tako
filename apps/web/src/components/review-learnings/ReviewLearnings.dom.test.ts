@@ -13,8 +13,8 @@ import { ReviewLearningsRow } from "./ReviewLearningsRow";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const MINUTE = 60_000;
-const bot = (id: string, name: string): Bot => ({ id, threadId: `${id}-main`, name, title: "", description: "", color: "blue", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
-  notifications: true, unread: false, messages: [], tasks: [] }) as unknown as Bot;
+const bot = (id: string, name: string, extra: object = {}): Bot => ({ id, threadId: `${id}-main`, name, title: "", description: "", color: "blue", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+  notifications: true, unread: false, messages: [], tasks: [], ...extra }) as unknown as Bot;
 const held = (id: string, text: string, from: HeldFactView["from"], minutesAgo: number): HeldFactView =>
   ({ id, path: "/bot/organization/harrow-studio", type: "world", kind: "organization", name: "Harrow Studio", text, learnedAt: Date.now() - minutesAgo * MINUTE, writerName: "Scout", state: "quarantine", from });
 const HARROW = held("f1", "Harrow Studio moved to 14 Quay Street.", "web", 40);
@@ -42,6 +42,10 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     const [, botId, factId, keep] = /^\/api\/bots\/(\w+)\/library(?:\/facts\/(\w+)(\/keep)?)?$/.exec(String(path)) ?? [];
     const library = libraries[botId ?? ""];
+    if (String(path).endsWith("/library/seen")) {
+      sent.push(`${method} ${String(path)}`);
+      return new Response("{}");
+    }
     if (!library) return new Response("{}");
     if (method !== "GET") {
       sent.push(`${method} ${String(path)}`);
@@ -67,9 +71,9 @@ const press = async (name: string) => { await act(async () => named(name).click(
 const text = () => document.body.textContent ?? "";
 const sectionSaying = (heading: string) => [...document.querySelectorAll("section")].find((one) => one.textContent!.startsWith(heading))?.textContent ?? "";
 
-async function show(selectedId: string) {
+async function show(selectedId: string, scout: object = {}) {
   root = createRoot(document.body.appendChild(document.createElement("div")));
-  const start: AppState = { ...initialState, hydrated: true, connected: true, bots: [bot("scout", "Scout"), bot("ledger", "Ledger")], selectedId, rightSide: emptyRightSide };
+  const start: AppState = { ...initialState, hydrated: true, connected: true, bots: [bot("scout", "Scout", scout), bot("ledger", "Ledger")], selectedId, rightSide: emptyRightSide };
   await act(async () => root.render(createElement(App, { start })));
   await settle();
 }
@@ -96,6 +100,17 @@ describe("the Review learnings row on a bot's first tab", () => {
 });
 
 describe("the Review learnings tab", () => {
+  it("tells the server the person has looked when it opens on something new, and not when nothing is new", async () => {
+    await show("scout");
+    await press("Review learnings");
+    expect(sent).toEqual([]);
+    act(() => root.unmount());
+    await show("scout", { learningsUnseen: true });
+    await press("Review learnings");
+    expect(sent).toEqual(["POST /api/bots/scout/library/seen"]);
+    expect(sectionSaying("To review")).toContain("To review2");
+  });
+
   it("lists each thing with where it came from and its age", async () => {
     await show("scout");
     await press("Review learnings");

@@ -135,9 +135,17 @@ export function scopeReport(scope: Scope): unknown {
   return row?.report ? JSON.parse(row.report) : null;
 }
 
+type LibraryWatcher = (scope: Scope, heldBy?: string | null) => void;
+let tellWatcher: LibraryWatcher | null = null;
+
+export function onLibraryChange(watcher: LibraryWatcher): void {
+  tellWatcher = watcher;
+}
+
 function bump(scope: Scope): void {
   db().prepare("INSERT INTO library_scopes (scope, generation, revision) VALUES (?, 'library', 1) ON CONFLICT(scope) DO UPDATE SET revision = revision + 1").run(scope);
   listChanged("memory");
+  tellWatcher?.(scope);
 }
 
 function record(scope: Scope, op: "write" | "forget", fact: object, now: number): void {
@@ -198,6 +206,7 @@ export function insertFact(scope: Scope, fact: NewFact, opts: { ledger?: boolean
       .run(id, file.id, text, ident, now, fact.writer?.id || null, fact.writer?.name || null, fact.source ?? null, fact.messageId ?? null, state, fact.importKey ?? null);
     if (held) approveInPlaceOf(held, id);
     bump(scope);
+    if (state === "quarantine") tellWatcher?.(scope, fact.writer?.id || null);
     if (opts.ledger !== false && state === "live") record(scope, "write", storedFact(file, text, now, fact.writer?.id ?? null), now);
     return { status: "saved", path: file.path, id };
   });

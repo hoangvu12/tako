@@ -290,6 +290,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   voiceLanguage?: string;
   voiceNotes?: boolean; xResearch?: boolean;
   memoryEnabled?: boolean;
+  learningsUnseen?: true;
   pinned?: boolean;
   hidden?: boolean;
   section?: string;

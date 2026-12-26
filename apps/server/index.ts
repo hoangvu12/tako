@@ -100,6 +100,7 @@ import { takesTurnClock, withTurnClock } from "./turn-clock.ts";
 import { createCacheKeepWarm, KEEP_WARM_WINDOW_MS, type KeepWarmTarget } from "./cache-keepwarm.ts";
 import { createIdleCompaction } from "./idle-compaction.ts"; import { createCompactionRows } from "./compaction-rows.ts";
 import { createSideJobs, helperSelection } from "./side-jobs.ts";
+import { watchUnseenLearnings } from "./learnings-unseen.ts";
 import { createHeldMemory, type HeldMemory } from "./held-memory.ts"; import { factsMentioning, memoryProjection, notesText, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts"; import { importLegacyMemory, importMemoryText } from "./memory-library-import.ts"; import { createMemoryLibraryRoutes } from "./routes/memory-library.ts"; import { ABOUT_OWNER, botScope, factsIn, userScope } from "./memory-library.ts";
 import { createVaultContacts } from "./host/vault-contacts.ts"; import { createVaultContactRoutes } from "./routes/vault-contacts.ts"; import { CONTACT_FIELDS } from "../../packages/shared/vault-contacts.ts"; import { proactiveUpdate } from "./host/proactive-tools.ts";
 import { canReach, peerAllowed, reachRefusal, peerName, peerRosterSystemPrompt, reachablePeers } from "./peer-roster.ts"; import { createBotDirectory } from "./bot-directory/bot-directory.ts"; import { changeHere, createAutomationsAcross } from "./bot-directory/automations.ts";
@@ -9178,6 +9179,7 @@ ROUTES.push(createMemoryLibraryRoutes({
   dataDir: DATA_DIR, bot: (id) => store.bot(id), owner: () => ABOUT_OWNER, today: () => memoryDate(),
   aboutMe: { read: () => cfg.profile?.aboutMe ?? "", write: (aboutMe) => { saveConfig({ profile: { ...cfg.profile, aboutMe } }); Object.assign(cfg, loadConfig()); } },
   changed: () => broadcast({ kind: "config", ...configStatus() }),
+  seenLearnings: watchUnseenLearnings(store, ABOUT_OWNER).seen,
 }));
 const serverUpdates = serverUpdatesFor({ desktopManaged: DESKTOP_MANAGED, dataDir: DATA_DIR },
   () => updateHolds(), workspaceMaintenance, () => { restartRequested = true; gracefulShutdown(); });

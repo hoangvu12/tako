@@ -19,6 +19,7 @@ export interface MemoryLibraryRouteDeps {
   aboutMe: { read(): string; write(text: string): void };
   today(): string;
   changed(botId: string): void;
+  seenLearnings(botId: string): void;
 }
 
 const UNDO_FOR_MS = 10 * 60_000;
@@ -41,7 +42,7 @@ export function createMemoryLibraryRoutes(deps: MemoryLibraryRouteDeps): RouteHa
   const sealer = backupSealer(deps.dataDir);
   const removed = new Map<string, { botId: string; fact: LibraryFact; until: number }>();
   return async ({ res, url, path, method, json, readBody, req }) => {
-    const m = /^\/api\/bots\/([\w-]+)\/library(?:\/(facts|search|rollback|import|undo|notes|held)(?:\/([\w-]+)(?:\/(keep))?)?)?$/.exec(path);
+    const m = /^\/api\/bots\/([\w-]+)\/library(?:\/(facts|search|rollback|import|undo|notes|held|seen)(?:\/([\w-]+)(?:\/(keep))?)?)?$/.exec(path);
     if (!m) {
       if (path === "/api/profile/library/rollback" && method === "POST") {
         const owner = deps.owner();
@@ -113,6 +114,10 @@ export function createMemoryLibraryRoutes(deps: MemoryLibraryRouteDeps): RouteHa
       const added = importMemoryText(bot.id, parsed.data.path, parsed.data.text, deps.today());
       if (added) deps.changed(bot.id);
       return json(res, 200, { added });
+    }
+    if (section === "seen" && !id && method === "POST") {
+      deps.seenLearnings(bot.id);
+      return json(res, 200, { ok: true });
     }
     if (section === "held" && !id && method === "POST") {
       const parsed = importDistillBody.safeParse(await readBody(req, 64 * 1024));

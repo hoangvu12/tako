@@ -54,6 +54,7 @@ export const BOT_FIELD_ANSWERS = answers(
   [tool("manage_bot_skills"), fields("skillsOff skillsOn")],
   [person({ place: "bot-permissions" }, "what a bot may send without asking is the person's to choose"), fields("outbound emailReview")],
   [no("the server writes it down as it works"), fields("activity approvalGrant autoApprove busy createdAt defaultBot id lastProfileRequestId lastTeamSetupReceipt mainThreadId modelChosen movedTo resumeCursors rewound soulDrift soulHash threadId waitingForTeammates welcomed")],
+  [no("the server sets it when a bot holds something back for review; opening Review learnings clears it"), fields("learningsUnseen")],
   [no("the list the thread Actions change"), fields("tasks")],
   [no("the list the folder Actions change"), fields("projects")],
   [no("comes with an installed team or bot package"), fields("installedPackage playbooks")],

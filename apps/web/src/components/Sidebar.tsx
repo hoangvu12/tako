@@ -69,6 +69,7 @@ import { BotContextMenu, GROK_LABEL, GROK_MENU_ITEM, GROK_ROW_FILL, GrokMenuIcon
 import { GROK_DANGER } from "./menu-recipe";
 export { BotContextMenu };
 import { RowFaces, createFaceFill, useRowFaceDrawn } from "./sidebar-face-fill";
+import { UnseenLearningsDot } from "./review-learnings/UnseenLearningsDot";
 import { AvatarMark, FadedWhenOffline, RowEndMark, RowStatusText, rowSurface, type RowMark } from "./SidebarRowMarkers";
 import { ShortcutBadge, useShortcutSlot } from "./SidebarShortcutHold";
 
@@ -274,6 +275,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         </FadedWhenOffline>
         {/* Bottom-left, clear of the status dots on the right and of the row's hover actions. */}
         {simpleRow && rowMark && !main && <AvatarMark mark={rowMark} />}
+        <UnseenLearningsDot bot={bot} className="ring-[var(--row,var(--color-panel))]" />
         {!simpleRow && working && (
           <span
             data-testid="working-dot"

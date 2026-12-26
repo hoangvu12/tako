@@ -85,6 +85,7 @@ export const BOTS: readonly Action[] = [
   action("memory.search", "GET /api/bots/:id/library/search", "Search a bot's memory", { query: z.string().optional(), path: z.string().optional(), within: z.string().optional(), limit: z.number().optional() }, { risk: "everyday" }),
   action("memory.add", "POST /api/bots/:id/library/facts", "Save a fact in a bot's memory", { type: z.string(), fact: z.string(), meta: z.unknown().optional() }, { risk: "everyday" }),
   action("memory.keep", "POST /api/bots/:id/library/facts/:factId/keep", "Approve something a bot learned that waits for review", {}, { risk: "everyday", personOnly: { spot: "review-learnings" } }),
+  action("memory.seen", "POST /api/bots/:id/library/seen", "Mark what waits in Review learnings as looked at", {}, { risk: "everyday", personOnly: { spot: "review-learnings" } }),
   action("memory.forget", "DELETE /api/bots/:id/library/facts/:factId", "Remove a fact from a bot's memory", {}, { risk: "approval" }),
   action("memory.undo", "POST /api/bots/:id/library/undo/:undoId", "Put back a fact just removed", {}, { risk: "everyday" }),
   action("memory.notes", "POST /api/bots/:id/library/notes", "Bring notes into a bot's memory", { path: z.string(), text: z.string() }, { risk: "everyday" }),

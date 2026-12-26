@@ -11,6 +11,7 @@ import { awayFromMainThread } from "@/state/thread-navigation";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
 import { RIGHT_SIDE_ID } from "./bot-panel/side-panel";
+import { UnseenLearningsDot } from "./review-learnings/UnseenLearningsDot";
 import { botConversations, conversationLabel } from "@/lib/bot-conversations";
 import { ConversationSwitcher, menuKeyDown } from "./ConversationSwitcher";
 import { MENU_LABEL, MENU_ROW, MENU_SHEET } from "./menu-recipe";
@@ -28,7 +29,7 @@ interface ChatHeadPillProps {
 
 /** Simple mode's whole chat header: the bot's face and name in one pill, which opens and closes the bot panel. Away from
  * the bot's main conversation it also names the one on screen.
- * No dot: the sidebar says which of the bot's other conversations need a look. */
+ * No unread dot: the sidebar says which of the bot's other conversations need a look. */
 export function ChatHeadPill({ bot, avatar, onToggle }: ChatHeadPillProps) {
   const { state } = useStore();
   const panel = useBotPanel();
@@ -57,7 +58,7 @@ export function ChatHeadPill({ bot, avatar, onToggle }: ChatHeadPillProps) {
       aria-controls={open && bot ? RIGHT_SIDE_ID : undefined}
       className={CHAT_HEAD_PILL}
     >
-      {bot && <BotAvatar bot={bot} size={24} {...avatar} />}
+      {bot && <span className="relative flex shrink-0"><BotAvatar bot={bot} size={24} {...avatar} /><UnseenLearningsDot bot={bot} className="ring-composer" /></span>}
       <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{bot?.name}</span>
       {conversation && (
         <>
@@ -116,7 +117,7 @@ function ChatHeadPathPill({ bot, avatar, open, label, crumb, ancestors, onToggle
           aria-controls={open ? RIGHT_SIDE_ID : undefined}
           className={cn(HALF, "shrink-0 pl-[7.5px] pr-2")}
         >
-          <BotAvatar bot={bot} size={24} {...avatar} />
+          <span className="relative flex shrink-0"><BotAvatar bot={bot} size={24} {...avatar} /><UnseenLearningsDot bot={bot} className="ring-composer" /></span>
           <span dir="auto" className="min-w-0 max-w-[160px] truncate text-[14px] font-medium leading-5">{bot.name}</span>
         </button>
         {folded.length > 0 && (

@@ -32,6 +32,8 @@ export const undoForget = (botId: string, undo: string) =>
 export const keepFact = (botId: string, id: string) =>
   api<{ fact: LibraryFactView }>(`${library(botId)}/facts/${encodeURIComponent(id)}/keep`, post);
 
+export const markLearningsSeen = (botId: string) => api(`${library(botId)}/seen`, post);
+
 export const rollBackLibrary = (botId: string) => api(`${library(botId)}/rollback`, post);
 
 export const importLibrary = (botId: string) => api(`${library(botId)}/import`, post);

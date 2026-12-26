@@ -8,6 +8,7 @@ const CLEARED_BY: Record<OptionalField, ClearedBy> = {
   skillsOn: "any row", skillsOff: "any row", look: "any row", takoBody: "any row", mascotFaceColor: "any row",
   mascotExpression: "any row", mascotBody: "any row", avatarUrl: "any row", avatarCrop: "any row", avatarZoom: "any row",
   avatarFocusX: "any row", avatarFocusY: "any row",
+  learningsUnseen: "any row",
 
   soul: "full record", soulDrift: "full record", projects: "full record",
   toolScope: "full record", computer: "full record", cloudBackend: "full record", autoStartVps: "full record", vpsAlias: "full record", cwd: "full record",

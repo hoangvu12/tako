@@ -1397,6 +1397,7 @@
   "reviewLearnings.title": "Review learnings",
   "reviewLearnings.row": "Review learnings, {count} waiting",
   "reviewLearnings.about": "{name} picked these up from things it read, not from you. It doesn't use them until you approve them.",
+  "reviewLearnings.unseen": "Something new to review",
   "reviewLearnings.toReview": "To review",
   "reviewLearnings.none": "Nothing is waiting for your yes.",
   "reviewLearnings.recent": "Recently learned",
