@@ -40,8 +40,9 @@ A server without the app has no screen a bot could use: nobody could see or stop
   It goes some seconds after the last action. The person's own mouse stays theirs, and clicks go through the drawing.
 - It stands right above the window the bot acts in, so a window covering that one covers it too. It moves with that window
   and goes when the window is minimized.
-- For an element it sets off to where the bot last saw it, so it is there before the press; agent-desktop looks the place up
-  again beside the press, and the ring comes with that answer.
+- For an element from a snapshot it sets off to where the snapshot saw it, so it is there before the press. agent-desktop
+  looks the place up again beside the press, and the ring comes with that answer. An element from `find` has only that
+  second look, which comes just after the press.
 - No capture contains it: a bot's screenshots don't, and Screens and the live view draw it themselves from the place the
   computer sends (`computer-pointer`), so it is there once.
 - On a web page it shows only while the bot's tab is the one in front. Tabs of a bot open behind the person's.
