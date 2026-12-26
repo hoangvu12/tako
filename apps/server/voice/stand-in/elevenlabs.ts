@@ -117,7 +117,7 @@ export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = [
     },
     http: async (request, response, url) => {
       const [, kind, id] = /^\/v1\/convai\/(agents|tools|conversation)(?:\/([\w-]+))?$/.exec(url.pathname) ?? [];
-      if (url.pathname === "/v1/voices") return answer(response, 200, { voices: [{ voice_id: "rachel", name: "Rachel", description: "Calm" }, { voice_id: "adam", name: "Adam" }] });
+      if (url.pathname === "/v1/voices") return answer(response, 200, { voices: [{ voice_id: "rachel", name: "Rachel", description: "Calm", preview_url: "https://storage.googleapis.com/eleven-public-prod/rachel.mp3" }, { voice_id: "adam", name: "Adam", preview_url: null }] });
       if (url.pathname === "/v1/user/subscription") return account.credits === "key-may-not-read-them" ? answer(response, 401, { detail: { status: "missing_permissions" } }) : answer(response, 200, { tier: "starter", status: "active", ...account.credits });
       if (kind === "conversation" && id === "get-signed-url") {
         const agentId = url.searchParams.get("agent_id") ?? "";

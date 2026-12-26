@@ -341,6 +341,14 @@ describe("what one service does on its own", () => {
     await expect(service.open(asked(service), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ name: "CallRefused", why });
   });
 
+  it("ElevenLabs gives each voice the sample it publishes, and a voice without one none", async () => {
+    const { service } = await elevenLabsWithItsAgent();
+    expect(await service.voices(STAND_IN_KEYS.good, AbortSignal.timeout(5_000))).toEqual([
+      { id: "rachel", name: "Rachel", sampleUrl: "https://storage.googleapis.com/eleven-public-prod/rachel.mp3" },
+      { id: "adam", name: "Adam" },
+    ]);
+  });
+
   it("ElevenLabs starts no call through an own agent that lost the tool for jobs", async () => {
     const standIn = await using(startElevenLabsStandIn());
     const service = serviceAt("elevenlabs", standIn, { whose: "own", id: addOwnAgent(standIn.account, "Reception", "job-tool"), setsSpeed: true });

@@ -239,7 +239,7 @@ async function creditsAreSpent(apiUrl: string, key: string, signal: AbortSignal)
 
 async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promise<readonly Voice[]> {
   try {
-    return (await listVoices(key, apiUrl)).map(({ id, label, description }) => ({ id, name: label, ...(description ? { line: description } : {}) }));
+    return (await listVoices(key, apiUrl)).map(({ id, label, description, sampleUrl }) => ({ id, name: label, ...(description ? { line: description } : {}), ...(sampleUrl ? { sampleUrl } : {}) }));
   } catch {
     const verdict = await checkKey(apiUrl, key, signal);
     throw new CallRefused(!verdict.ok && verdict.reason === "refused" ? "refused" : "network", "voices");
