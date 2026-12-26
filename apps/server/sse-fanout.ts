@@ -14,10 +14,7 @@ export const SSE_MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 export type SseFanoutOutcome = "sent" | "dropped" | "disconnected";
 
 export function deliverSseFrame(client: SseFanoutClient, kind: string, frame: string): SseFanoutOutcome {
-  if (client.res.writableLength > SSE_MAX_BUFFERED_BYTES) {
-    client.close();
-    return "disconnected";
-  }
+  if (client.res.writableLength > SSE_MAX_BUFFERED_BYTES) return "disconnected";
   if (client.backpressured && kind === "screen") return "dropped";
   try {
     if (!client.res.write(frame) && !client.backpressured) {

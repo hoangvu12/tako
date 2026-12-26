@@ -20,8 +20,6 @@ const WHERE: Record<AboutYouFacts["home"], string> = {
 
 const COMPUTER: Record<ComputerPromptKind, string> = {
   local: "you work on one of the person's own computers",
-  "vm-private": "you have your own sandboxed desktop computer",
-  "vm-shared": "you have a sandboxed desktop computer on this machine",
   vps: "you have your own Linux desktop on the person's VPS",
 };
 
@@ -33,8 +31,8 @@ export function aboutYouPrompt(facts: AboutYouFacts): string {
   const memory = facts.memory;
   if (!memory.enabled) lines.push("Your own memory is turned off for you right now, so you do not carry notes between conversations.");
   else {
-    const where = memory.file && !facts.memory.managedWrites ? `, kept in ${JSON.stringify(memory.file)}${memory.topicDir ? ` with topic notes in ${JSON.stringify(memory.topicDir)}` : ""}` : "";
-    const how = facts.memory.managedWrites ? "read it where it is shown to you in these instructions and change it with memory_update" : "it is shown to you at the start of each conversation and you edit it with your file tools";
+    const where = memory.file && !memory.managedWrites ? `, kept in ${JSON.stringify(memory.file)}${memory.topicDir ? ` with topic notes in ${JSON.stringify(memory.topicDir)}` : ""}` : "";
+    const how = memory.managedWrites ? "read it where it is shown to you in these instructions and change it with memory_update" : "it is shown to you at the start of each conversation and you edit it with your file tools";
     lines.push(`You have your own persistent memory, separate from any engine memory feature${where}: ${how}.`);
   }
   if (facts.computer) lines.push(`Computer: ${COMPUTER[facts.computer]}.`);

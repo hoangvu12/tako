@@ -2,6 +2,7 @@
 // redacted again before it is cut. An environment assignment's value never leaves: the target skips assignments and the
 // detail masks their values.
 import { progressFile, type LiveStep } from "../../packages/shared/turn-progress.ts";
+import { hostOf } from "./harness/derived-status.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { COMMAND_SUMMARY_MAX } from "./tool-summary.ts";
 
@@ -98,7 +99,7 @@ const PREPARING = new Set(["cd", "pushd", "popd", "export", "set", "unset", "sou
 const PLUMBING = new Set(["echo", "printf", "cat", "tee", "head", "tail", "grep", "egrep", "rg", "sort", "uniq", "wc", "sed", "awk",
   "cut", "tr", "jq", "xargs", "less", "more", "column", "sleep", "date", "wait", "test", "[", "ls", "pwd", "which"]);
 const INTERPRETER = /^(?:python[0-9.]*|pypy[0-9.]*|node|nodejs|deno|bun|ruby|perl|php|Rscript|tsx|ts-node|osascript|pwsh|powershell|cmd|lua|julia|java|sh|bash|zsh|dash|ksh|fish)$/i;
-const RUNNERS = new Set(["npm", "pnpm", "yarn", "bun", "uv", "poetry", "pdm", "hatch", "deno", "pipenv", "rye"]);
+const RUNNERS = new Set(["npm", "pnpm", "yarn", "uv", "poetry", "pdm", "hatch", "pipenv", "rye"]);
 const RUNNER_VERBS = new Set(["run", "exec", "x", "dlx", "run-script", "task"]);
 const SCRIPT = /\.(?:py|js|mjs|cjs|ts|mts|tsx|sh|bash|zsh|rb|pl|php|lua|r|jl|ps1|jar)$/i;
 
@@ -134,18 +135,8 @@ function plainArgs(args: string[]): string[] {
   return out;
 }
 
-function siteOf(raw: string): string | undefined {
-  if (!/^https?:\/\//i.test(raw)) return undefined;
-  try {
-    const host = new URL(raw).hostname.replace(/^www\./i, "");
-    return host || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 function shortArg(word: string): string {
-  const site = siteOf(word);
+  const site = hostOf(word);
   if (site) return site;
   const name = /[\\/]/.test(word) ? baseName(word) : word;
   return name.length > ARG_MAX ? `${name.slice(0, ARG_MAX - 1)}…` : name;
@@ -183,7 +174,7 @@ function segmentTarget(segment: string): string | undefined {
   if (SCRIPT.test(name)) return name;
   if (INTERPRETER.test(name)) return interpreterTarget(name, args);
   const plain = plainArgs(name === "git" ? args.filter((_, i) => !/^-[Cc]$/.test(args[i - 1] ?? "")) : args);
-  const site = plain.map(siteOf).find(Boolean);
+  const site = plain.map(hostOf).find(Boolean);
   if (site) return `${name} ${site}`;
   const first = plain[0];
   if (!first) return name;
@@ -283,7 +274,7 @@ export function toolStep(call: { title?: string; summary?: string; input?: strin
   }
   const url = inputField(parsed, ["url", "uri", "href", "link"]);
   if (url && FETCH.test(title)) {
-    const site = siteOf(url.trim());
+    const site = hostOf(url.trim());
     if (!site) return undefined;
     const { hostname, pathname } = new URL(url.trim());
     return withDetail({ activity: "fetch", target: cut(site, STEP_TARGET_MAX) }, `${hostname.replace(/^www\./i, "")}${pathname === "/" ? "" : pathname}`);

@@ -31,11 +31,10 @@ export const NOTES_LOOK_PATH = "/api/setup-import/notes";
 export const CHANNELS_CARRY_PATH = "/api/setup-import/channels";
 const carrySchema = z.strictObject({ ref: z.string().min(3).max(4096), botId: z.string().regex(/^[\w-]{1,128}$/) });
 const LOCAL_ONLY = "Only the desktop app on the computer running Tako can bring in that computer's bots and notes.";
-const SOURCES = SETUP_SOURCES;
 const requestSchema = z.object({
   instructions: z.boolean().optional(), memory: z.boolean().optional(),
   memoryBot: z.string().min(1).max(200).optional(),
-  sources: z.array(z.enum(SOURCES)).max(SOURCES.length).optional(),
+  sources: z.array(z.enum(SETUP_SOURCES)).max(SETUP_SOURCES.length).optional(),
 }).strict();
 
 /** GET finds what is new here; POST brings in the chosen kinds. Only the owner's own loopback, never a paired device,

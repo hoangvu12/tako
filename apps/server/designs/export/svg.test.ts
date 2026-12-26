@@ -97,7 +97,7 @@ describe("a Design exported as SVG", () => {
   it("tells the bot what is a picture inside which file, also when the Design is on another device", async () => {
     const design = designOf({ name: "Ring", width: 80, height: 80, children: [RING] }, { name: "Card", width: 80, height: 80, background: "#f3a712", children: [RING, GLASS] }, { name: "Plain", width: 80, height: 80, background: "#f3a712" });
     const answerTo = async (made: BotExport) => {
-      const saved = await saveForBot({ botId: "pepper", folders: async () => ({ roots: [], vmWorkspace: join(root, "workspace") }), active: () => true }, made);
+      const saved = await saveForBot({ botId: "pepper", active: () => true }, made);
       return "text" in saved ? saved.text.split("\n").at(-1) : saved.problem;
     };
     const order = (node?: string) => exportForBot(exporter, design, { format: "svg", scale: 1, node });

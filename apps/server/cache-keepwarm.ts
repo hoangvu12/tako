@@ -99,7 +99,6 @@ export function createCacheKeepWarm(deps: KeepWarmDeps) {
     if (disposed || w.paused || windows.get(w.target.threadId) !== w) return;
     const now = deps.now();
     if (now >= w.deadline || now - w.lastRequestAt >= CACHE_TTL_MS) return end(w, null);
-    if (now - w.lastRequestAt < PING_AFTER_MS - 1000) return arm(w);
     if (deps.windowMs(w.target.botId) === null) return end(w, null);
     const ineligible = deps.ineligible(w.target);
     if (ineligible) return end(w, ineligible);

@@ -23,7 +23,7 @@ export function createBotNameClash(deps: BotNameClashDeps) {
     return person ? serverLine(undefined, "server.bots.nameClash", { person, name }) : null;
   }
 
-  const unsubscribe = store.onChange((change: StoreChange) => {
+  store.onChange((change: StoreChange) => {
     if (change.type === "bot.deleted" || change.type === "bot.left") { seen.delete(change.botId); return; }
     if (change.type !== "bot") return;
     const bot = store.bot(change.botId);
@@ -35,5 +35,5 @@ export function createBotNameClash(deps: BotNameClashDeps) {
     store.appendMessage(bot.threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${english}`, ok: true }, event });
   });
 
-  return { warning, stop: unsubscribe };
+  return { warning };
 }

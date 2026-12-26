@@ -8,12 +8,10 @@ import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
 import {
   ownFilesException,
   SANDBOX_ESCALATION_PROMPT,
-  longCommandsPrompt,
   buildSystemPrompt,
   CONVERSATIONAL_STYLE_PROMPT,
   userProfileSystemPrompt,
   computerPrompt,
-  resolveComputerPromptKind,
   APPS_PROMPT,
   BROWSER_FALLBACK_PROMPT,
   connectedAppsPrompt,
@@ -52,25 +50,10 @@ describe("the stable half", () => {
   });
 });
 
-describe("resolveComputerPromptKind", () => {
-  // Rows the mounts already refuse are pinned here because no dispatchable engine in the test fleet lacks the capability.
-  it.each([
-    [{ kind: "vm", vmPrivate: false }, "vm-shared"],
-    [{ kind: "vm", vmPrivate: true }, "vm-private"],
-    [{ kind: "vps", vmPrivate: false }, "vps"],
-    [{ kind: "local", vmPrivate: false }, "local"],
-    [{ kind: null, vmPrivate: true }, null],
-  ] as const)("resolves %j to %s", (input, expected) => {
-    expect(resolveComputerPromptKind(input)).toBe(expected);
-  });
-});
-
 describe("computerPrompt", () => {
   it("gives every kind its own paragraph plus the sign-in policy, and silence to none", () => {
     expect(computerPrompt(null)).toBe("");
     for (const [kind, distinct] of [
-      ["vm-private", "a container on this machine, for you alone"],
-      ["vm-shared", "a container on this machine, shared with the person's other bots"],
       ["vps", "a sandboxed computer on the person's own VPS"],
       ["local", "one of the person's own computers"],
     ] as const) {
@@ -202,11 +185,11 @@ describe("computerPrompt", () => {
     expect(computerPrompt("local", { name: "Studio PC", self: true })).toContain("your own shell tool runs on it");
   });
   it("tells a bot on any computer to check the result, not the answer of the call", () => {
-    for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) expect(computerPrompt(kind)).toContain("Look at the result itself (the file, the value, the sent message) before you say it is done.");
+    for (const kind of ["vps", "local"] as const) expect(computerPrompt(kind)).toContain("Look at the result itself (the file, the value, the sent message) before you say it is done.");
   });
 
   it("shares the authorized sign-in policy across every computer and browser surface", () => {
-    for (const kind of ["vm-private", "vm-shared", "vps", "local"] as const) expect(computerPrompt(kind).endsWith(SIGN_IN_PROMPT)).toBe(true);
+    for (const kind of ["vps", "local"] as const) expect(computerPrompt(kind).endsWith(SIGN_IN_PROMPT)).toBe(true);
     expect(BUILT_IN_BROWSER_SYSTEM_PROMPT.endsWith(SIGN_IN_PROMPT)).toBe(true);
   });
 
@@ -314,22 +297,6 @@ describe("connectedAppsPrompt", () => {
   it("sends the bot to its browser when an app cannot do a step, only when it has one", () => {
     expect(connectedAppsPrompt({}, true)).toContain(BROWSER_FALLBACK_PROMPT);
     expect(connectedAppsPrompt({})).not.toContain(BROWSER_FALLBACK_PROMPT);
-  });
-});
-
-describe("longCommandsPrompt", () => {
-  it("names Bash's limit everywhere and vm_exec's own limit only with a Local VM", () => {
-    for (const kind of [null, "local", "vps"] as const) {
-      const text = longCommandsPrompt(kind);
-      expect(text).toContain("`timeout` in ms, up to 600000");
-      expect(text).toContain("Never wait inside a command for CI or a deploy: check once");
-      expect(text).toContain("`find ~ -maxdepth 8 -iname`");
-      expect(text).toContain("`gh auth status`");
-      expect(text).not.toContain("vm_exec");
-    }
-    for (const kind of ["vm-private", "vm-shared"] as const) {
-      expect(longCommandsPrompt(kind)).toContain("vm_exec takes `timeout_seconds` instead (default 60, at most 300)");
-    }
   });
 });
 

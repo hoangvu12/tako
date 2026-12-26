@@ -2,6 +2,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
 import { APP_EXTENSION_KEY, APP_MIME } from "../../packages/shared/app.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 export const APP_ONLY_REFUSAL = "This tool belongs to an app view.";
 export const APP_REPORT_MAX_BYTES = 900 * 1024;
@@ -19,9 +20,6 @@ export interface AppMount {
 }
 
 type Json = Record<string, unknown>;
-function isRecord(value: unknown): value is Json {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 const SERVER_NAME = /^[a-z][a-z0-9_-]{0,31}$/;
 
@@ -64,6 +62,20 @@ export function toolVisibility(tool: unknown): AppVisibility[] {
 
 export function modelVisible(tool: unknown): boolean {
   return toolVisibility(tool).includes("model");
+}
+
+export function requestKey(id: unknown): string | undefined {
+  return typeof id === "string" || (typeof id === "number" && Number.isFinite(id)) ? `${typeof id}:${id}` : undefined;
+}
+
+export function keepModelVisible(tools: unknown[], appOnly: Set<string>): unknown[] {
+  for (const tool of tools) {
+    const name = (tool as { name?: unknown } | null)?.name;
+    if (typeof name !== "string") continue;
+    if (modelVisible(tool)) appOnly.delete(name);
+    else appOnly.add(name);
+  }
+  return tools.filter(modelVisible);
 }
 
 export function withUiExtension(params: unknown): Json {

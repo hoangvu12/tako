@@ -22,8 +22,8 @@ function setup() {
     routines: () => routines, webhooks, webhookBase: () => "https://home.example", timeZone: () => "UTC",
     bots: () => Object.values(bots),
     routineUsage: () => [
-      { routineId: "r1", botId: "scout", name: "Price watch", week: { runs: 96, usd: 2, tokens: 1 }, month: { runs: 300, usd: 6, tokens: 1 } },
-      { routineId: "x", botId: "other", name: "Not mine", week: { runs: 1, usd: 9, tokens: 1 }, month: { runs: 1, usd: 9, tokens: 1 } },
+      { routineId: "r1", botId: "scout", name: "Price watch", week: { runs: 96, usd: 2, tokens: 1, unpricedTokens: 0 }, month: { runs: 300, usd: 6, tokens: 1, unpricedTokens: 0 } },
+      { routineId: "x", botId: "other", name: "Not mine", week: { runs: 1, usd: 9, tokens: 1, unpricedTokens: 0 }, month: { runs: 1, usd: 9, tokens: 1, unpricedTokens: 0 } },
     ],
   });
   const call = async (path: string, context: { guestDriven?: boolean; outside?: boolean } = {}) => {

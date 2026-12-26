@@ -1,11 +1,11 @@
 import type { DirectoryApp } from "../../packages/shared/connector-directory.ts";
 import { mcpServerLabel, remoteMcpAppFor } from "./remote-mcp-label.ts";
+import { nameList } from "./mcp-health.ts";
 import { customMcpPrompt } from "./system-prompt.ts";
 
 const urlOf = (server: unknown): string | undefined =>
   server && typeof server === "object" && typeof (server as { url?: unknown }).url === "string" ? (server as { url: string }).url : undefined;
 
-const joined = (items: string[]) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 export interface McpPromptInput {
   mounted: readonly string[];
@@ -29,7 +29,7 @@ export function mcpServersPrompt({ mounted, configured, off = [], needsSignIn = 
   }
   let text = "";
   if (apps.length) {
-    const listed = joined(apps.map(({ name, app }) => {
+    const listed = nameList(apps.map(({ name, app }) => {
       const account = accountOf(name);
       return `${app.label} (${account ? `their ${accountWords(account)}, ` : ""}${app.description.toLowerCase()}; its tools are mcp__${name}__…)`;
     }));
@@ -44,7 +44,7 @@ export function mcpServersPrompt({ mounted, configured, off = [], needsSignIn = 
     return url && !mounted.includes(name) && needsSignIn(name, url) ? [mcpServerLabel(name, url)] : [];
   });
   if (expired.length) {
-    const names = joined(expired);
+    const names = nameList(expired);
     text += ` The person's sign-in to ${names} has to be redone, so ${expired.length === 1 ? "its" : "their"} tools aren't here.`
       + ` If the task needs ${expired.length === 1 ? "it" : "one of them"}, don't try it another way and don't say the app is down: do the rest, then say in one plain line that ${names} needs reconnecting in Connect apps and that you'll finish once it is.`;
   }

@@ -2,6 +2,7 @@
 import { chmodSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { LogOffset, RowRef } from "./sources.ts";
 import type { Issue, Observation } from "./types.ts";
@@ -28,10 +29,6 @@ export function emptyState(): SentinelState {
   return { version: STATE_VERSION, lastScanAt: null, fingerprint: null, queueDueAt: null, logs: {}, running: [], seen: {} };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function readState(out: string): SentinelState {
   try {
     const parsed = JSON.parse(readFileSync(join(out, STATE_FILE), "utf8")) as Partial<SentinelState>;
@@ -40,7 +37,7 @@ export function readState(out: string): SentinelState {
     if (!isRecord(parsed.logs) || !isRecord(parsed.seen) || !Array.isArray(parsed.running)) return emptyState();
     if (parsed.lastScanAt !== null && !(typeof parsed.lastScanAt === "number" && Number.isFinite(parsed.lastScanAt))) return emptyState();
     if (typeof parsed.fingerprint !== "string" && parsed.fingerprint !== null) return emptyState();
-    if (parsed.queueDueAt !== undefined && parsed.queueDueAt !== null && !Number.isFinite(parsed.queueDueAt)) return emptyState();
+    if (parsed.queueDueAt !== null && !Number.isFinite(parsed.queueDueAt)) return emptyState();
     return { ...emptyState(), ...parsed };
   } catch {
     return emptyState();

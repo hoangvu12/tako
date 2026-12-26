@@ -19,7 +19,6 @@ export interface ScanOptions {
   now?: number;
   queueWaitMs?: number;
   costUsd?: number;
-  retryLoopMin?: number;
 }
 
 export interface ScanSummary {
@@ -36,7 +35,7 @@ export function runScan(options: ScanOptions): ScanSummary {
   const config: DetectorConfig = {
     queueWaitMs: options.queueWaitMs ?? DEFAULT_QUEUE_WAIT_MS,
     costUsd: options.costUsd ?? DEFAULT_COST_USD,
-    retryLoopMin: options.retryLoopMin ?? 3,
+    retryLoopMin: 3,
     now,
   };
   const state = readState(options.out);

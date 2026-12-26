@@ -6,7 +6,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "../../scripts/testing/fake-ssh-box.ts";
-import { writeFileAtomic } from "./atomic.ts";
 import { VPS_OUTDATED_HINT } from "./desktop-updates.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
@@ -39,7 +38,6 @@ const OLD_VPS_CONTAINER = JSON.stringify([{
 describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an app update, never swapped for the person's own computer", () => {
   let home = "";
   let data = "";
-  let stateFile = "";
   let dumpFile = "";
   let finishFile = "";
   let fakeBin = "";
@@ -47,7 +45,6 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
   let child: ChildProcess | null = null;
   let base = "";
 
-  const vm = (state: Record<string, unknown>) => writeFileAtomic(stateFile, JSON.stringify(state));
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(base + path, {
       method, headers: { "content-type": "application/json" },
@@ -95,15 +92,14 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     base = `http://127.0.0.1:${port}`;
     output = "";
     // Started as the desktop app starts its own server, so this computer really is on offer and must still be withheld.
-    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/local-vm-hooks.mjs")).href,
-      "--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
+    const proc = spawn(process.execPath, ["--import", pathToFileURL(join(ROOT, "apps/server/testing/desktop-parent.mjs")).href, join(ROOT, "apps/server/index.ts")], {
       cwd: ROOT, env: {
         TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
         PATH: dirname(process.execPath), ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
         HOME: home, USERPROFILE: home, TAKO_DATA_DIR: data,
         APPDATA: join(home, "appdata"), LOCALAPPDATA: join(home, "localappdata"),
         TEMP: home, TMP: home, TMPDIR: home,
-        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: join(home, "static"), TAKO_TEST_VM_STATE: stateFile,
+        TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_STATIC_DIR: join(home, "static"),
         TAKO_TEST_DESKTOP_COMPUTER_USE: "1", TAKO_EXTRA_PATH: fakeBin,
         FAKE_DOCKER_DIR: fakeBin, FAKE_DOCKER_LOG: join(fakeBin, "docker.log"), TAKO_TEST_SEALED_PATH: "1",
       }, stdio: ["ignore", "pipe", "pipe"],
@@ -133,7 +129,6 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
   beforeAll(() => {
     home = mkdtempSync(join(tmpdir(), "tako-desktop-updates-"));
     data = join(home, "data");
-    stateFile = join(home, "vm.json");
     dumpFile = join(home, "dump.json");
     finishFile = join(home, "finish");
     fakeBin = join(home, "fakebin");
@@ -170,8 +165,6 @@ describe.skipIf(process.platform === "win32")("a bot's old VPS desktop after an 
     data = join(home, `data-${defaultAlias}-${botAlias ?? "default"}`);
     mkdirSync(data);
     writeFileSync(join(data, "config.json"), config);
-    // No Local VM can be made either, so without the rule the turn would fall through to this computer.
-    vm({ noContainers: true });
     rmSync(join(fakeBin, "docker.log"), { force: true });
     await start();
     // per-bot: a fresh install's shared workspace computer is not this bot's own desktop

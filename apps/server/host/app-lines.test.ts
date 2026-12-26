@@ -49,22 +49,6 @@ describe("the app's own lines", () => {
     expect(rows()[0]!.event).toEqual({ kind: "wait", for: "computer", state: "stopped", ms: 2_000 });
   });
 
-  it("keeps one line for a wait for room on the cloud, and hides it once the wait is over", () => {
-    const { lines, thread, append, store } = chat();
-    const waiting = (message: string) => lines.engineNotice(append, { threadId: thread, message, event: { kind: "wait", for: "cloud", state: "waiting", why: message } });
-    const shown = () => store.messagesFor(thread).filter((row) => !row.forModel).map(({ tool }) => tool?.name);
-    waiting("Running now: 3.");
-    append({ role: "bot", kind: "text", text: "Something else." });
-    waiting("Running now: 2.");
-    expect(shown()).toEqual(["notice: Running now: 2.", undefined]);
-    lines.engineNotice(append, { threadId: thread, message: "", waitOver: true });
-    expect(shown()).toEqual([undefined]);
-    waiting("Running now: 5.");
-    expect(shown()).toEqual([undefined, "notice: Running now: 5."]);
-    lines.closeLeftoverWaits(thread);
-    expect(shown(), "a wait cut off by a restart").toEqual([undefined]);
-  });
-
   it("changes the line of a retry in place, and starts a new one after something else", () => {
     const { lines, thread, append, rows } = chat();
     const retry = (attempt: number) => lines.retrying(append, { threadId: thread, attempt, delayMs: 1_000, reason: "overloaded" });

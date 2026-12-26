@@ -1,7 +1,6 @@
 # Bot desktop
 
-The bots' virtual computer: a small dark Linux desktop in a hardened container, on the person's server or as the Local VM
-on their own computer. Bots drive its windows with agent-desktop and its Chromium with agent-browser; people see it
+The bots' virtual computer: a small dark Linux desktop in a hardened container on the person's server. Bots drive its windows with agent-desktop and its Chromium with agent-browser; people see it
 through noVNC when they take control.
 
 Image: `ghcr.io/hoangvu12/tako-desktop:v8` (`BOT_DESKTOP_IMAGE` in `packages/shared/bot-desktop.ts`). linux/arm64 and
@@ -118,10 +117,6 @@ from these. Everything after creation is the same in both modes: `docker exec -i
 the bot's own screen (`apps/server/computers/virtual/virtual-screen.ts`), small JPEG previews, the SSH `-L 127.0.0.1:<port>:<box ip>:6901` tunnel for Take control. The volume
 `<name>-home` (saved files, browser profile, history) outlives the container; delete it with
 `docker volume rm <name>-home` when the bot's files should go too.
-
-The Local VM (`apps/server/container-computer.ts`) starts the same image with Docker, Podman or Apple `container` on the
-person's own computer: `TAKO_MODE=free` with only `SETUID` and `SETGID`, the viewer on a loopback port, and a folder of
-the person's computer at `/home/cua/workspace`, where `tako-session` keeps Chromium's profile and `~/.local`.
 
 ## Host setup the box expects
 

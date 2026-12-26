@@ -21,7 +21,8 @@ export interface BrowserPartHost {
 }
 
 /** A downloaded browser must be the bundle this app pins for this machine before anything in it runs. */
-export function checkBrowserPart(part: Pick<PartSpec, "target">, directory: string, target = `${process.platform}-${process.arch}`): void {
+function checkBrowserPart(part: Pick<PartSpec, "target">, directory: string): void {
+  const target = `${process.platform}-${process.arch}`;
   if (part.target !== target) throw new Error(`the browser part is for ${part.target}, not ${target}`);
   const paths = browserBundlePaths(directory, target);
   for (const file of [paths.manifest, paths.engine, paths.chrome, paths.licenses]) {

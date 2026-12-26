@@ -62,7 +62,7 @@ export interface Routine extends RoutineQuietFields, OwnModels {
   attachments?: RoutineContextAttachment[];
   continuity?: boolean; notes?: string;
   overlap?: "skip" | "queue";
-  runOnStartup?: boolean;
+  runOnStartup?: boolean; watch?: "once" | "repeating";
   checks?: RoutineCheck[];
   access?: RoutineAccess;
   chain?: RoutineChain;
@@ -157,7 +157,7 @@ export interface RoutineInput extends RoutineQuietInput, OwnModelsInput {
   attachments?: RoutineContextAttachment[];
   continuity?: boolean;
   overlap?: "skip" | "queue";
-  runOnStartup?: boolean;
+  runOnStartup?: boolean; watch?: "once" | "repeating" | null;
   checks?: RoutineCheck[] | null;
   access?: RoutineAccess | null;
   chain?: RoutineChain | null;
@@ -526,8 +526,7 @@ export class RoutineManager {
     const routine: Routine = {
       id: randomUUID(),
       ...clean,
-      // Only a confirmed chat card supplies `request`: the calendar API cannot pick an arbitrary transcript.
-      sourceThreadId: request?.threadId, ...(source?.fromOutside ? { changedFromOutside: true as const } : {}),
+      sourceThreadId: request?.threadId ?? source?.sourceThreadId, ...(source?.fromOutside ? { changedFromOutside: true as const } : {}),
       nextRunAt,
       createdAt: at,
       updatedAt: at,
@@ -575,6 +574,7 @@ export class RoutineManager {
       continuity: patch.continuity ?? routine.continuity,
       overlap: Object.hasOwn(patch, "overlap") ? patch.overlap : routine.overlap,
       runOnStartup: patch.runOnStartup ?? routine.runOnStartup,
+      watch: Object.hasOwn(patch, "watch") ? patch.watch : routine.watch,
       checks: Object.hasOwn(patch, "checks") ? patch.checks : checksAfterChainPatch(routine, patch),
       access: Object.hasOwn(patch, "access") ? patch.access : routine.access,
       ...quietPatch(patch, routine),
@@ -609,6 +609,7 @@ export class RoutineManager {
       if (!clean.continuity) delete routine.continuity;
       if (clean.overlap !== "queue") delete routine.overlap;
       if (!clean.runOnStartup) delete routine.runOnStartup;
+      if (clean.watch === undefined) delete routine.watch;
       if (!clean.access) delete routine.access;
       if (!clean.chain) delete routine.chain; dropQuietFields(routine, clean, removed);
       if (!clean.checks) for (const key of ["checks", "checkedAt", "checkTrouble", "wakeAt"] as const) delete routine[key];

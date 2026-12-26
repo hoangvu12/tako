@@ -1,3 +1,5 @@
+import { levenshtein } from "./close-names.ts";
+
 type Offering = { instanceId: string; models: { default?: string; options: ReadonlyArray<{ id: string }> } };
 
 const CLOSEST_SHOWN = 10;
@@ -10,19 +12,9 @@ export function instancesOffering(instances: ReadonlyArray<Offering>, model: str
   return ids.length ? `; "${model}" is offered by instance ${ids.join(", ")}` : `; no instance offers "${model}". See list_engines for the instance ids`;
 }
 
-function editDistance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i += 1) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[b.length]!;
-}
-
 const distance = (asked: string, id: string) => {
   const tail = id.split("/").slice(-asked.split("/").length).join("/");
-  return Math.min(editDistance(asked.toLowerCase(), id.toLowerCase()), editDistance(asked.toLowerCase(), tail.toLowerCase()));
+  return Math.min(levenshtein(asked.toLowerCase(), id.toLowerCase()), levenshtein(asked.toLowerCase(), tail.toLowerCase()));
 };
 
 export function offeredModel(instance: Offering, model: string): { ok: true; model: string } | { ok: false; error: string } {

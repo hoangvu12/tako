@@ -3,7 +3,6 @@ import { installNpmEngine, npmAvailable, serverInstallFor, standaloneLookupPath 
 import { installStandaloneEngine, isAppStandaloneCopy, type StandaloneInstalled } from "../engine-standalone.ts";
 import type { ProgressSink } from "../install-progress.ts";
 import { installScriptEngine, scriptInstallerOf, type ScriptInstaller } from "../engine-script-install.ts";
-import { withEngineMemory } from "../engine-memory.ts";
 import { withScratchFolders } from "../scratch-folders.ts";
 import { withLocalContext } from "../drivers/local-inject.ts";
 import { engineStatusFile, snapshotFrom } from "./engine-status-file.ts";
@@ -13,7 +12,6 @@ import type { ModelCatalogStore } from "../model-catalog/catalog.ts";
 import { nameEngineModels } from "../model-catalog/engine-models.ts";
 import { onBatteryPower } from "../power-source.ts";
 import { CLI_ENGINE_LIST_REFRESH_MS, ENGINE_LIST_REFRESH_MS, refreshStaleModelLists, type ReadsWithoutFreshList } from "../startup-model-catalog.ts";
-export { engineMemory } from "../engine-memory.ts";
 import { clientInstall } from "../contracts.ts";
 import { DEFAULT_FLEET } from "../instance-fleets.ts";
 import type {
@@ -256,13 +254,13 @@ export class ProviderRegistry {
       const config = entry.config === undefined ? driver.defaultConfig() : driver.decodeConfig(entry.config);
       const rawCli = cliOfRaw(entry.config);
       if (rawCli) this.cliByInstance.set(instanceId, rawCli);
-      const live = withLocalContext(withUnaskedStops(withScratchFolders(withEngineMemory(await driver.create({
+      const live = withLocalContext(withUnaskedStops(withScratchFolders(await driver.create({
         instanceId,
         displayName: entry.displayName ?? driver.metadata.displayName,
         environment: entry.environment ?? {},
         enabled: entry.enabled ?? true,
         config,
-      })))));
+      }))));
       this.shareSnapshot(live);
       this.nameModels(live);
       return { instanceId, live: decorate ? decorate(live) : live };

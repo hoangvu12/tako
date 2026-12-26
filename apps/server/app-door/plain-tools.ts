@@ -24,7 +24,7 @@ const given = (fields: Input): Input => Object.fromEntries(Object.entries(fields
 
 const TEXT = (description: string) => ({ type: "string", description });
 const COUNT = (max: number, fallback: number) => ({ type: "integer", minimum: 1, maximum: max, description: `Default ${fallback}.` });
-const ACCOUNT = TEXT("Which account, by its name or address. Leave out for the usual one.");
+export const ACCOUNT = TEXT("Which account, by its name or address. Leave out for the usual one.");
 const LETTER = { to: TEXT("Addresses, separated by commas."), cc: TEXT("Addresses to copy."), bcc: TEXT("Addresses to copy unseen."), subject: { type: "string" }, body: TEXT("The text of the email."), is_html: { type: "boolean" } };
 const letter = (from: Input): Input => given({
   receiver: addresses(from.to), cc: addresses(from.cc), bcc: addresses(from.bcc), subject: String(from.subject ?? ""), body: String(from.body ?? ""), body_type: from.is_html === true ? "html" : "plain_text",

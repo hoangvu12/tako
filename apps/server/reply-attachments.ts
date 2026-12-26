@@ -1,10 +1,9 @@
-import { existsSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 
-import { escapeAttribute } from "../web/src/lib/composer-attachments.ts";
+import { decodeAttachmentAttribute, escapeAttribute } from "../web/src/lib/composer-attachments.ts";
 import { ATTACHMENTS_DIR } from "./attachments.ts";
 import type { TurnImageInput } from "./contracts.ts";
-import { decodeAttachmentAttribute } from "./message-file.ts";
 import type { Message } from "./store.ts";
 import { extractTurnImages, TURN_IMAGE_MAX_BYTES, TURN_IMAGE_MAX_COUNT } from "./turn-images.ts";
 
@@ -39,7 +38,7 @@ export function quotedAttachments(target: Pick<Message, "role" | "text" | "attac
 }
 
 function stored(path: string): boolean {
-  try { return existsSync(path) && statSync(path).isFile(); } catch { return false; }
+  try { return statSync(path).isFile(); } catch { return false; }
 }
 
 export function quotedAttachmentLines(target: Pick<Message, "role" | "text" | "attachments">, dir = ATTACHMENTS_DIR): string[] {

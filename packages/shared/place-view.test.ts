@@ -67,20 +67,18 @@ describe("VPS place facts", () => {
     expect(placeState(facts({ refusal: { state: "cc-no-start", params: {} } })).state).toBe("cc-no-start");
   });
 
-  it("retains Auto, Off, browser, host computer and local VM choices", () => {
+  it("retains Auto, Off, browser and host computer choices", () => {
     expect(placeState(facts({ place: "auto" })).state).toBe("auto");
-    expect(placeState(facts({ place: "auto", teamComputer: "Team desk" }))).toEqual({ state: "auto-team", params: { bot: "Scout", computer: "Team desk" } });
     expect(placeState(facts({ place: "off" })).state).toBe("off");
     expect(placeState(facts({ place: "browser" })).state).toBe("browser");
     expect(placeState(facts({ place: "browser", browserOn: false })).state).toBe("browser-off");
     expect(placeState(facts({ place: "browser", engine: { name: "X", computer: true, browser: false, signedIn: true } })).state).toBe("browser-cannot");
     expect(placeState(facts({ place: "local", local: { ready: false, reason: "Not yet." } }))).toEqual({ state: "local-unavailable", params: { bot: "Scout", reason: "Not yet." } });
-    expect(placeState(facts({ place: "vm", engine: { name: "X", computer: false, browser: true, signedIn: true } })).state).toBe("vm-cannot");
   });
 
   it("describes the available computers on the server where Auto runs", () => {
-    expect(placeView(facts({ place: "auto", server: "pc" })).line).toContain("private desktop on this computer");
-    expect(placeView(facts({ place: "auto", server: "linux" })).line).toContain("running private desktop");
+    expect(placeView(facts({ place: "auto", server: "pc" })).line).toContain("this computer's screen");
+    expect(placeView(facts({ place: "auto", server: "linux" })).line).toContain("its cloud desktop");
   });
 });
 

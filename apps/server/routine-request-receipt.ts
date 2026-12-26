@@ -1,13 +1,6 @@
 import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
 
-export interface RoutineRequestReceipt {
-  requestId: string;
-  messageId: string;
-  botId: string;
-  threadId: string;
-  action: RoutineRequestOperation["action"];
-  fingerprintVersion: 1;
-  fingerprint: string;
+export interface RoutineRequestReceipt extends RoutineRequestCommit {
   resultId: string;
   appliedAt: number;
 }
@@ -41,7 +34,7 @@ export function matchingReceipt(receipts: readonly RoutineRequestReceipt[], requ
 export type RoutineRequestCommitFor<Action extends RoutineRequestOperation["action"]> =
   Omit<RoutineRequestCommit, "action"> & { action: Action };
 
-export type RoutineChangeSource = { fromOutside: boolean };
+export type RoutineChangeSource = { fromOutside: boolean; sourceThreadId?: string };
 
 export type ResolveRoutineRequestResult =
   | { claimed: false; state: "not_found" }

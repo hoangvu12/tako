@@ -70,25 +70,6 @@ function withAgentBrowser() {
   afterEach(() => { vi.mocked(browserEngineStatus).mockImplementation(previousStatus!); });
 }
 
-describe("the bots' browser host and the engine memory guard", () => {
-  it("hands the guard the browsers each thread's turn starts or holds", () => {
-    const told: unknown[] = [];
-    const host = createBrowserHost({
-      cfg: { features: { browser: true } } as unknown as AppConfig,
-      store: () => ({ bots: [], bot: () => undefined, botByThread: () => undefined }) as unknown as Pick<Store, "bots" | "bot" | "botByThread">,
-      turnResources: { free: () => true, holder: () => undefined, onClaim: () => () => {}, onRelease: () => () => {} },
-      activeInternalGenerationByThread: new Map(),
-      mintInternalCapability: () => "capability-token",
-      rememberSecret: () => {}, DESKTOP_MANAGED: false,
-      PORT: 4100,
-      webAddresses: () => ({ ports: [], hosts: [] }),
-      engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } },
-    });
-    hosts.push(host);
-    expect(told).toEqual([host.engineBrowsers]);
-  });
-});
-
 describe("the bots' browser host", () => {
   withAgentBrowser();
 
@@ -252,32 +233,6 @@ describe("the browser on an assigned VPS computer", () => {
     endpoint = null;
     const fallback = await host.currentBrowserSpec("scout", "work");
     expect(fallback?.spec.env.AGENT_BROWSER_CDP).toBeUndefined();
-  });
-});
-
-describe("what the memory guard sees of a bot's browser", () => {
-  it("counts a browser a bot's turn may start, but not one it can't use", () => {
-    const { host, bots } = setup({ server: true });
-    const bot = bots[0] as { browser: boolean; browserProfile?: string };
-    expect(host.engineBrowsers.starts("thread-1")).toBe(true);
-    bot.browser = false;
-    expect(host.engineBrowsers.starts("thread-1")).toBe(false);
-  });
-
-  it("counts a temporary browser before its first call without making its session", () => {
-    const { host, bots } = setup({ server: true });
-    (bots[0] as { browserProfile?: string }).browserProfile = "guest";
-    expect(host.engineBrowsers.starts("thread-1")).toBe(true);
-    expect(host.temporaryBrowserSessions.size).toBe(0);
-  });
-
-  it("closes nothing for a stopped turn whose bot's browser is not running", async () => {
-    const { host } = setup({ server: true });
-    await host.browserIntegration("scout", undefined, turn);
-    vi.mocked(closeBrowserSession).mockClear();
-    host.engineBrowsers.stopped("thread-1");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(closeBrowserSession).not.toHaveBeenCalled();
   });
 });
 

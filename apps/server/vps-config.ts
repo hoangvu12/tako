@@ -26,7 +26,6 @@ export function vpsLifecyclePolicy(vps: Pick<VpsConfig, "idleTimeoutMinutes" | "
   const stage = (explicit: number | undefined, fallback: number) => { const value = explicit ?? Math.max(legacy ?? fallback, floor); if (value > 0) floor = value; return value; };
   const policy = { browserIdleMinutes: stage(vps.lifecycle?.browserIdleMinutes, DEFAULT_BROWSER_IDLE), screenIdleMinutes: stage(vps.lifecycle?.screenIdleMinutes, DEFAULT_SCREEN_IDLE),
     computerIdleMinutes: stage(vps.lifecycle?.computerIdleMinutes, DEFAULT_COMPUTER_IDLE) };
-  if (Object.values(policy).some(value => !Number.isInteger(value) || value < 0 || value > 43_200)) throw invalidPreferences("VPS lifecycle minutes must be integers from zero to 43200");
   const enabled = Object.values(policy).filter(value => value > 0);
   if (enabled.some((value, index) => index > 0 && value < enabled[index - 1]!)) throw invalidPreferences("VPS lifecycle stages must be ordered from browser to screen to computer");
   return policy;

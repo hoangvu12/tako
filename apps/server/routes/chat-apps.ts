@@ -5,6 +5,7 @@ import { appRow, createChatApps, rowRate, type ChatApps } from "../chat-apps.ts"
 import type { RequestAuth } from "../request-auth.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 
 export { createChatApps };
 export { createChatAppsMcp } from "../chat-apps-mcp.ts";
@@ -32,10 +33,6 @@ export interface ChatAppRouteDeps {
 
 const DOCUMENT = /^\/api\/threads\/([\w-]+)\/messages\/([\w-]+)\/app$/;
 const APP_ACTION = /^\/api\/bots\/([\w-]+)\/apps\/([\w-]+)\/(rpc|context)$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
 
 export function createChatAppRoutes(deps: ChatAppRouteDeps): RouteHandler {
   const { store, apps } = deps;

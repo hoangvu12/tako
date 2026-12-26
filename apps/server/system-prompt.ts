@@ -118,18 +118,6 @@ function withHeadings(parts: PromptPart[]): PromptPart[] {
   });
 }
 
-export type ComputerPromptKindInput = {
-  kind: "vm" | "vps" | "local" | null;
-  vmPrivate: boolean;
-};
-
-export function resolveComputerPromptKind(input: ComputerPromptKindInput): ComputerPromptKind | null {
-  if (input.kind === "vm") return input.vmPrivate ? "vm-private" : "vm-shared";
-  if (input.kind === "vps") return "vps";
-  if (input.kind === "local") return "local";
-  return null;
-}
-
 /** Act first, ask last: what a bot handles itself on a website, and the few steps that are the person's. */
 export const HANDLE_IT_PROMPT =
   " Handle the task yourself, end to end, and ask the person last. Close cookie banners and popups, click through \"continue\" pages and redirects, wait out slow pages, retry a failed step another way, sign in with a saved login through fill_login, and pick sensible defaults. When one site or route is blocked, use another that does the same job (another paste site, the site's own API) unless the person asked for that exact one. A login wall in front of something you only need to read (search results, posts, a public page) is a block too: get it another way first (a web search, the site's public pages or API, a connected app), and ask for a sign-in only when the task acts as the person on that site or nothing else has it. Ask the person only for what is truly theirs: a human check, a password or code that is not saved, a payment or purchase, or a step that cannot be undone and their access level does not already allow.";
@@ -221,20 +209,15 @@ export const BASH_MAX_TIMEOUT_MS = 600_000;
 /** A tool the person already set up on their computer does the job surely and quietly; a website for it is a detour. */
 export const CLI_FIRST =
   " A CLI set up here (gh, git, ssh, docker) beats a website for its job: check it (`gh auth status`) and use it before a site or connecting an app.";
-const LONG_COMMANDS_TEXT =
+export const LONG_COMMANDS_PROMPT =
   `\n\nLong commands: a shell call stops after its limit (2 minutes for Bash) and loses its output; for longer work (renders, builds) pass a longer timeout (Bash \`timeout\` in ms, up to ${BASH_MAX_TIMEOUT_MS}) or run it detached, output to a file, and never rerun a timed-out command the same way. A file they mean, find yourself: \`mdfind -name\` on macOS, Windows Search on Windows, then \`find ~ -maxdepth 8 -iname\` or \`grep -rl\`; never scan the whole disk.${CLI_FIRST} Never wait inside a command for CI or a deploy: check once, set wait_until and end your turn.`;
 const SAVED_OUTPUT_TEXT = " A long output comes back as a saved file's path and its opening part: read the lines you need with read_file instead of running the command again.";
-const VM_LONG_COMMANDS_TEXT =
-  " In your Local VM, vm_exec takes `timeout_seconds` instead (default 60, at most 300); start anything longer detached the same way, inside the VM, and check its log with later vm_exec calls." + SAVED_OUTPUT_TEXT;
 /** Codex at Ask or Auto runs commands in a sandbox whose reviewer can approve one step outside it. */
 export const SANDBOX_ESCALATION_PROMPT =
   " When your sandbox blocks a step the person asked for (starting a local server, a network call, writing outside your folder), rerun that command asking for permission to run it outside the sandbox instead of working around it; only if that is refused, say so in one line.";
 /** For an engine with no shell of its own, given this computer's through the shell tools. */
 export const HOST_SHELL_PROMPT =
   " Your shell on this computer: shell_run_command runs a command on the person's own computer, starting in your working folder (files you make there can be attached to the chat), and shell_find_files finds their files anywhere in their home folder (the system's search index first, then a walk of the folder, iCloud Drive included). Your working folder is not their home folder: their files are under ~ (Desktop, Documents, Downloads, iCloud Drive). Use these for every file and command-line task on this computer: finding, listing, reading, moving or converting files, running scripts, installing or removing an app (removing one takes its support files in ~/Library too, to the Trash). Never say you cannot search their files or run commands, and never open a terminal on their screen to type a command these can run. To find a file, call shell_find_files with one or two distinctive words of its name, or with in_content for words inside it, before any other way; never scan the whole disk with a command. A command is stopped after 60 seconds unless you pass a longer timeout_seconds (at most 300); start anything longer in the background with its output in a file and read that file later." + SAVED_OUTPUT_TEXT + CLI_FIRST;
-export function longCommandsPrompt(computer: ComputerPromptKind | null): string {
-  return LONG_COMMANDS_TEXT + (computer === "vm-private" || computer === "vm-shared" ? VM_LONG_COMMANDS_TEXT : "");
-}
 export const WIDGET_PROMPT =
   "\n\nShowing things: a pick that is theirs to make goes as tap-to-answer buttons (show_widget); a change to something that exists, as a form prefilled with how it is now. Data and comparisons go in a markdown table; a plan, report or table over about 15 rows in a document (create_document). Any purchase, booking, subscription or payment waits for their tap on confirm_purchase.";
 const AUTOMATION_COMPLETION_PROMPT =

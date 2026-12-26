@@ -9,6 +9,7 @@ import { WORKSPACE_CREDENTIAL_ENV } from "./credential-env.ts";
 import { execStopText } from "./exec-outcome.ts";
 import { FILE_MAX_BYTES, saveOutputIn } from "./tool-output-file.ts";
 import { AGENTS_NODE_FLAG, SPAWNED_PROXIES } from "./proxy-paths.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 export const HOST_SHELL_SERVER = "shell";
 export const HOST_SHELL_CWD_ENV = "TAKO_SHELL_CWD";
@@ -25,7 +26,6 @@ const FIND_DEFAULT = 50;
 const FIND_MAX = 200;
 
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 const POSIX_SHELL = {
   how: "On macOS and Linux it runs in a sh-compatible shell.",
@@ -76,7 +76,7 @@ export function hostShellTools(platform: NodeJS.Platform = process.platform) {
 
 export interface ExecResult { code: number | null; stdout: string; stderr: string; output: string; timedOut: boolean; signal?: NodeJS.Signals | null }
 
-function clip(text: string, limit = OUTPUT_LIMIT): string {
+function clip(text: string, limit: number): string {
   return text.length > limit ? `${text.slice(0, limit)}\n…(cut at ${limit} characters)` : text;
 }
 
@@ -262,13 +262,10 @@ export async function findFiles(
   return { text: `The file search could not run on this computer (${clip(failure, 300)}). Use run_command to look in a likely folder instead, with a depth limit.`, isError: true };
 }
 
-/** The desktop app's own server lends its computer's shell, and a server the person runs on a computer of theirs with `tako serve`
- * its own (where Claude Code and Codex run their shell too), only to an engine that has none, in a turn that works on this computer: never Off, a VPS or team computer, a policy that bars this
- * computer, a guest's or a confined turn, or an automation's test run. */
 export function mountsHostShell(input: {
   engineHasShell: boolean; desktopApp: boolean; worksOn: "off" | string | undefined;
   selfHosted?: boolean;
-  remoteComputer: boolean; thisComputerRefused: boolean; guest: boolean; testRun: boolean;
+  remoteComputer: boolean; guest: boolean; testRun: boolean;
   model: "hosted" | "loopback" | "network";
   platform: NodeJS.Platform;
   /** A person's own request or its continuation: not a routine, webhook or a teammate's hand-off. */
@@ -277,7 +274,7 @@ export function mountsHostShell(input: {
   // security: a self-hosted server's shell is unsandboxed and runs as the server's user, so only the person's own turns get it
   const selfHosted = input.selfHosted === true && input.watched;
   const lent = !input.engineHasShell && (input.desktopApp || selfHosted) && input.worksOn !== "off"
-    && !input.remoteComputer && !input.thisComputerRefused && !input.guest && !input.testRun;
+    && !input.remoteComputer && !input.guest && !input.testRun;
   if (input.model === "hosted") return lent;
   // a local model gets it only from this machine, off Windows (the safety floor is inert there) and with a person behind the turn
   return lent && input.model === "loopback" && input.platform !== "win32" && input.watched;
@@ -326,9 +323,7 @@ function main(): void {
     process.stderr.write("host-shell-mcp: invalid working or output folder\n");
     process.exit(2);
   }
-  let hidden: string[] = [];
-  try { hidden = JSON.parse(process.env[HOST_SHELL_HIDDEN_ENV] ?? "[]"); } catch { hidden = []; }
-  const options: HostShellOptions = { cwd, outputDir, hidden: Array.isArray(hidden) ? hidden.filter((path): path is string => typeof path === "string" && isAbsolute(path)) : [] };
+  const options: HostShellOptions = { cwd, outputDir, hidden: JSON.parse(process.env[HOST_SHELL_HIDDEN_ENV]!) as string[] };
   let pending = 0, ended = false;
   createInterface({ input: process.stdin }).on("line", (line) => {
     if (!line.trim()) return;

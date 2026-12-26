@@ -2,6 +2,7 @@ import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { isAbsolute } from "node:path";
 
+import { isRecord } from "../../../packages/shared/json.ts";
 import { WAIT_HOURS, WAIT_KINDS, type WaitKind, type WaitsFor } from "../../../packages/shared/waits.ts";
 import type { Surface } from "../../../packages/shared/wire.ts";
 import type { json as sendJson } from "../harness/http.ts";
@@ -18,7 +19,7 @@ export const WAIT_MESSAGES = {
   notPerson: "Only the person can set up or stop a wait, in their own chat with you; work handed to you by a bot, a routine or an outside event cannot.",
   guest: "File and program waits are only for the owner of this computer. Use url_contains, url_missing or bot_idle.",
   guestFollowUp: "Guests can be told when something happens, but can't set a follow-up. Make the wait without follow_up.",
-  otherComputer: "You work on another computer this turn (a private desktop or a cloud desktop), and file and program waits look at the one Tako runs on. Use url_contains, url_missing or bot_idle.",
+  otherComputer: "You work on another computer this turn (a cloud desktop), and file and program waits look at the one Tako runs on. Use url_contains, url_missing or bot_idle.",
   noPeer: "No bot you can reach goes by that name. Use a name or id from list_bots.",
   self: "You cannot wait for yourself to finish. Tell the person yourself when you are done.",
   noWait: "None of your waits in this chat has that id. Use list_waits.",
@@ -59,7 +60,6 @@ export function isNetworkPath(path: string): boolean {
   return /^[\\/]{2}/.test(plain);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const absent = (value: unknown) => value === undefined || value === null;
 const joinWords = (words: readonly string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -158,7 +158,7 @@ export function waitSourceRefusal(turn: {
 
 export function hostWaitRefusal(turn: { guest: boolean; place: Surface | null }): string | null {
   if (turn.guest) return WAIT_MESSAGES.guest;
-  if (turn.place === "vm" || turn.place === "cloud") return WAIT_MESSAGES.otherComputer;
+  if (turn.place === "cloud") return WAIT_MESSAGES.otherComputer;
   return null;
 }
 

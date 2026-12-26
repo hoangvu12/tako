@@ -6,10 +6,10 @@ export const KEEP_WORDS: ReadonlySet<string> = new Set([
   "Claude", "Clef", "Cloudflare", "Codex", "Copilot", "Cursor", "Debian", "Discord", "Docker", "Dropbox", "Electron", "Entra", "Firefox",
   "Foundry", "Gemini", "Gmail", "Google", "Greenference", "Grok", "Groq", "Kimi", "Linux", "Mac", "Markdown",
   "Mermaid", "Meta", "Microsoft", "Mistral", "Moonshot", "Muse", "Node", "Notion", "Ollama", "OpenClaw", "Outlook", "Pi", "Podman",
-  "PowerShell", "Qwen", "Reddit", "Safari", "Slack", "Stripe", "Tailscale", "Telegram", "Terminal", "Twitter", "Ubuntu",
+  "PowerShell", "Qwen", "Reddit", "Safari", "Slack", "Soniox", "Stripe", "Tailscale", "Telegram", "Terminal", "Twitter", "Ubuntu",
   "Unsloth", "Venice", "Vercel", "Wayland", "Whop", "Windows", "Windsurf", "Xorg", "Zoom", "Access", "Accessibility", "Downloads", "Applications",
   // people and places
-  "Karan", "Bansal", "Europe", "Lisbon",
+  "Karan", "Bansal", "Europe", "Lisbon", "Norway",
   // days, months, languages
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
@@ -90,7 +90,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "automations\\.(time|source|skip)\\.\\w+", "automations\\.app\\.(from|about|labeled|mentioning|in)", "cloudSetup\\.ready\\.(today|tomorrow)",
   "connectApps\\.account\\.fallback", "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "settings\\.updates\\.thisServer", "automations\\.does\\.default", "cloudBuy\\.big\\.perMonth(Trial)?",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
-  "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or",
+  "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or", "voice\\.settings\\.agent\\.need\\.\\w+",
   "server\\.(connect\\.thisApp|rooms\\.sameName\\.chief|teammates\\.(room|handedWork)|mcp\\.card\\.(newKey|newClientSecret))",
 ].join("|")})$`);
 

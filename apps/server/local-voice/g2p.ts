@@ -46,20 +46,7 @@ const OWN_WORDS: Record<string, string> = {
   vercel: "vˈɜɹsəl",
 };
 
-function applyStress(ps: string, stress: number | null): string {
-  if (stress === null) return ps;
-  const hasVowel = [...ps].some((c) => VOWELS.has(c));
-  if (stress < -1) return ps.replaceAll(PRIMARY, "").replaceAll(SECONDARY, "");
-  if (stress === -1 || ((stress === 0 || stress === -0.5) && ps.includes(PRIMARY))) {
-    return ps.replaceAll(SECONDARY, "").replaceAll(PRIMARY, SECONDARY);
-  }
-  if ((stress === 0 || stress === 0.5 || stress === 1) && !ps.includes(PRIMARY) && !ps.includes(SECONDARY)) {
-    return hasVowel ? restress(SECONDARY + ps) : ps;
-  }
-  if (stress >= 1 && !ps.includes(PRIMARY) && ps.includes(SECONDARY)) return ps.replaceAll(SECONDARY, PRIMARY);
-  if (stress > 1 && !ps.includes(PRIMARY) && !ps.includes(SECONDARY)) return hasVowel ? restress(PRIMARY + ps) : ps;
-  return ps;
-}
+const demoteStress = (ps: string): string => ps.replaceAll(SECONDARY, "").replaceAll(PRIMARY, SECONDARY);
 
 function restress(ps: string): string {
   const chars = [...ps];
@@ -85,7 +72,7 @@ const LETTERS: Record<string, string> = {
 };
 
 export function spelled(word: string): string {
-  const parts = [...word.toLowerCase()].filter((c) => LETTERS[c]).map((c) => applyStress(LETTERS[c]!, -1));
+  const parts = [...word.toLowerCase()].filter((c) => LETTERS[c]).map((c) => demoteStress(LETTERS[c]!));
   if (!parts.length) return "";
   parts[parts.length - 1] = parts[parts.length - 1]!.replace(SECONDARY, PRIMARY);
   return parts.join("");
@@ -108,14 +95,9 @@ const SOUNDS: Array<[RegExp, string]> = [
 export function soundedOut(word: string): string {
   let rest = word.toLowerCase().replace(/[^a-z]/g, "");
   let out = "";
-  if (rest.startsWith("kn")) rest = rest.slice(1);
-  else if (rest.startsWith("wr")) rest = rest.slice(1);
+  if (/^(?:kn|wr)/.test(rest)) rest = rest.slice(1);
   while (rest) {
-    const rule = SOUNDS.find(([pattern]) => pattern.test(rest));
-    if (!rule) {
-      rest = rest.slice(1);
-      continue;
-    }
+    const rule = SOUNDS.find(([pattern]) => pattern.test(rest))!;
     const match = rule[0].exec(rest)!;
     out += rule[1].replace("$1", match[1] ?? "");
     rest = rest.slice(match[0].length);
@@ -193,13 +175,13 @@ export function createG2p(lexicons: Lexicons): (text: string) => string {
       const tail = lower.slice(cut);
       if (!known(head)) continue;
       const rest = entryFor(tail) ?? withEnding(tail) ?? compound(tail, depth + 1);
-      if (rest) return entryFor(head)! + applyStress(rest, -1);
+      if (rest) return entryFor(head)! + demoteStress(rest);
     }
     return null;
   };
 
   const phonemes = (word: string, nextVowel: boolean | null): string => {
-    const lower = word.toLowerCase().replace(/’/g, "'");
+    const lower = word.toLowerCase();
     if (lower === "the") return nextVowel ? "ði" : "ðə";
     if (lower === "a") return nextVowel === null ? "ˈA" : "ɐ";
     if (lower === "an") return "ɐn";
@@ -213,7 +195,7 @@ export function createG2p(lexicons: Lexicons): (text: string) => string {
       const gold = lexicons.gold[word];
       return typeof gold === "string" && gold.includes(PRIMARY) && word.length > 3 ? gold : spelled(word);
     }
-    const found = entryFor(word.replace(/’/g, "'")) ?? entryFor(lower);
+    const found = entryFor(word) ?? entryFor(lower);
     if (found) return found;
     if (lower.includes("-")) return lower.split("-").filter(Boolean).map((part) => phonemes(part, null)).join(" ");
     return withEnding(word) ?? compound(word) ?? soundedOut(word);

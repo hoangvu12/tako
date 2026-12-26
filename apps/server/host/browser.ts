@@ -1,7 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
 import type { AppConfig } from "../config.ts";
@@ -40,7 +39,6 @@ import type { XSessionTarget } from "../x-providers/session.ts";
 import { LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
 import { REFUSED_SIGN_IN } from "../browser/agent-browser-args.ts";
 import { passkeyAnnotation } from "../browser/passkey-notice.ts";
-import type { EngineBrowsers } from "../engine-memory.ts";
 import { linkPort } from "../device-link/link-port.ts";
 import type { WebAddresses } from "../device-link/route.ts";
 import { augmentedPath } from "../env-path.ts";
@@ -65,7 +63,6 @@ export interface BrowserHostDeps {
   DESKTOP_MANAGED: boolean;
   /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
   PORT: number;
-  engineMemory?: { useBrowsers(browsers: EngineBrowsers): void };
   boxChrome?(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
   onVirtualComputer?(turn: BrowserTurn): boolean;
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
@@ -328,37 +325,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   function browserRunning(session: string, spec: Spec | undefined): boolean {
     return existsSync(browserDaemonFile(browserRuntimeEnv({ ...spec?.env, AGENT_BROWSER_SESSION: session }), ".pid"));
   }
-  function threadBrowser(threadId: string): { session: string | undefined; spec: Spec | undefined } | null {
-    const bot = store.botByThread(threadId);
-    if (!bot || !hasOwnBrowser(bot) || !builtInBrowserEnabled(cfg)) return null;
-    const session = bot.browserProfile === "guest" ? temporaryBrowserSessions.get(bot.id) : currentBrowserSession(bot.id, bot.browserProfile);
-    return { session, spec: session === undefined ? undefined : usedBrowserSessions.get(session) };
-  }
-  async function closeForMemory(session: string, spec: Spec): Promise<void> {
-    for (let attempt = 0; attempt < 15 && browserRunning(session, spec); attempt++) {
-      if (turnResources.free(`browser:${session}`) && await browserRuntime.closeIfIdle(session, 1, spec)) {
-        console.info(`browser ${session}: closed to free memory after its bot was stopped`);
-        return;
-      }
-      await sleep(2_000);
-    }
-  }
-  const engineBrowsers: EngineBrowsers = {
-    starts: (threadId) => {
-      const browser = threadBrowser(threadId);
-      return browser !== null && (browser.session === undefined || !browserRunning(browser.session, browser.spec));
-    },
-    which: (threadId) => threadBrowser(threadId)?.session,
-    running: (threadId) => {
-      const browser = threadBrowser(threadId);
-      return browser?.session !== undefined && browserRunning(browser.session, browser.spec);
-    },
-    stopped: (threadId) => {
-      const browser = threadBrowser(threadId);
-      if (browser?.session !== undefined && browser.spec) void closeForMemory(browser.session, browser.spec);
-    },
-  };
-  deps.engineMemory?.useBrowsers(engineBrowsers);
   /**
    * The agent-browser whose saved sessions a deletion erases: the one Tako installed, or on a Cloud home the
    * image's own. Another one on PATH may be a wrapper whose failing close would hold the cleanup journal forever, so
@@ -414,7 +380,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
     browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser,
-    eraseDeletedBrowser, engineSummary, engineBrowsers, browserSessionsOf, signedInSitesTarget, uploadPaths,
+    eraseDeletedBrowser, engineSummary, browserSessionsOf, signedInSitesTarget, uploadPaths,
     flushBrowsers,
   };
 }

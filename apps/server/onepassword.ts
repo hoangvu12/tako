@@ -122,7 +122,6 @@ export class OnePasswordLogins {
   private client: { token: string; client: OnePasswordClient } | null = null;
   private entries: Entry[] = [];
   private vaults: Array<Omit<OnePasswordVault, "bots">> = [];
-  private items = 0;
   private refreshedAt: number | null = null;
   private error: string | undefined;
   private refreshing: Promise<OnePasswordStatus> | null = null;
@@ -144,7 +143,7 @@ export class OnePasswordLogins {
 
   private connected(): OnePasswordStatus {
     const vaults: OnePasswordVault[] = this.vaults.map((vault) => ({ ...vault, bots: this.botsFor(vault.id) }));
-    return { connected: true, vaults, items: this.items, ...(this.error ? { error: this.error } : {}) };
+    return { connected: true, vaults, items: vaults.reduce((sum, vault) => sum + vault.items, 0), ...(this.error ? { error: this.error } : {}) };
   }
 
   status(): OnePasswordStatus {
@@ -207,7 +206,6 @@ export class OnePasswordLogins {
       this.latestRead++;
       this.entries = entries.sort((a, b) => a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
       this.vaults = counted.sort((a, b) => a.title.localeCompare(b.title));
-      this.items = counted.reduce((sum, vault) => sum + vault.items, 0);
       this.refreshedAt = this.now();
       this.error = undefined;
       return this.connected();
@@ -226,7 +224,6 @@ export class OnePasswordLogins {
     this.client = null;
     this.entries = [];
     this.vaults = [];
-    this.items = 0;
     this.refreshedAt = null;
     this.error = undefined;
     this.lastUsed.clear();

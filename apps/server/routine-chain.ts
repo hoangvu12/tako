@@ -187,7 +187,7 @@ export function carryOn(run: RoutineRun, routines: readonly Routine[], host: Cha
   if (!reportedRun(run)) return false;
   const woken = wokenBy(run, routines);
   for (const routine of woken) if (routine.wakeAt === undefined || routine.wakeAt > now) routine.wakeAt = now;
-  const routine = run.triggerSource === "webhook" || run.dryRun ? undefined : routines.find((candidate) => candidate.id === run.routineId);
+  const routine = run.triggerSource === "webhook" ? undefined : routines.find((candidate) => candidate.id === run.routineId);
   const hand = routine?.chain?.handTo;
   if (!routine || !hand || !host || (run.chainHops ?? 0) >= MAX_CHAIN_HOPS) return woken.length > 0;
   try {
