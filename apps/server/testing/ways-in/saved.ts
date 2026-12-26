@@ -19,7 +19,7 @@ const VOICE = "voice settings are the person's to choose";
 const LAYOUT = "the person's own layout";
 
 const PERSONS: Readonly<Record<string, Answer>> = {
-  ...fromPerson({ place: "voice-engine" }, VOICE, ["compatBaseUrl", "engine", "models", "realtime", "whisperCpp"].map((field) => `tako.voice-input.v1: ${field}`)),
+  ...fromPerson({ place: "voice-engine" }, VOICE, ["compatBaseUrl", "dictateThrough", "engine", "models", "realtime", "whisperCpp"].map((field) => `tako.voice-input.v1: ${field}`)),
   ...fromPerson({ place: "voice-language" }, VOICE, ["tako.voice-input.v1: language"]),
   ...fromPerson({ place: "voice-cleanup" }, VOICE, ["tako.voice-input.v1: cleanup"]),
   ...fromPerson({ spot: "call-bar" }, VOICE, ["tako.voiceCall.v1: speed", "tako.voiceCall.v1: transcript", "tako.voiceCall.v1: voices"]),

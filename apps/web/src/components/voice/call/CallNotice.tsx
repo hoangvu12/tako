@@ -1,16 +1,18 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { PhoneOff, RotateCw, TriangleAlert, X } from "../../../icons";
 import { currentLink, type CallTrouble, type CallView } from "@/lib/call/link";
 import { answerSwitch } from "@/lib/call/press";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { openSettings } from "@/lib/open-settings";
+import { openSettings, openVoiceService } from "@/lib/open-settings";
+import { phoneApp } from "@/lib/store-app";
 import type { LocaleKey } from "@/locales";
 import { api, liveCallFromFrame, nextLiveCallLookup, useStore, type Action, type Bot } from "@/state/store";
 import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
 import { VOICE_COMPANIES } from "../../../../../../packages/shared/voice-services";
 import type { LiveCallState, LiveClient } from "../../../../../../packages/shared/wire";
+import { openBotSettings } from "../../bot-panel/panel-link";
 import { useDesktopCapabilities } from "../../DesktopCapabilities";
 import { openKeySettings } from "../../keys/key-focus";
 import { CallFace, RoundButton } from "./CallBar";
@@ -24,7 +26,7 @@ interface Placed {
   style?: CSSProperties;
 }
 
-const FIX = "flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium leading-[18px] text-app transition-[filter] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
+const FIX = "flex h-10 min-w-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium leading-[18px] text-app transition-[filter] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
 function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ...marks }: Placed & {
   warns: boolean;
@@ -33,13 +35,14 @@ function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ..
   last: ReactNode;
   "data-call-trouble"?: string;
 }) {
+  const [cut, setCut] = useState(false);
   return (
     <CallShape seat="dock" foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName="h-[52px] w-full gap-1.5 p-1.5" {...marks}>
       <CallFace bot={bot} size={40} />
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
-      <span className={cn("min-w-0 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
+      <span ref={(el) => { if (el) setCut(el.scrollWidth > el.clientWidth); }} title={cut ? text : undefined} className={cn("min-w-0 shrink-[999] truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
       <span className="min-w-0 flex-1" />
-      {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}{fix.label}</button>}
+      {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></button>}
       {last}
     </CallShape>
   );
@@ -47,7 +50,7 @@ function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ..
 
 const closeButton = (run: () => void) => <RoundButton label={t("call.trouble.close")} onClick={run}><X size={18} /></RoundButton>;
 
-type Remedy = "again" | "voice-settings" | "key" | "microphone";
+type Remedy = "again" | "voice-settings" | "bot-language" | "key" | "microphone";
 const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: LocaleKey }> = {
   "nothing-set-up": { text: "call.trouble.nothingSetUp", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" },
   key: { text: "call.trouble.key", remedy: "key", label: "call.trouble.checkKey" },
@@ -58,7 +61,11 @@ const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: Lo
   service: { text: "call.trouble.service", remedy: "again", label: "call.trouble.tryAgain" },
   busy: { text: "call.trouble.busy", remedy: "again", label: "call.trouble.tryAgain" },
 };
+const SERVICE_LINE_LOST: (typeof TROUBLES)[CallTrouble] = { ...TROUBLES.network, text: "call.trouble.serviceLine" };
+const NEVER_BEGAN: (typeof TROUBLES)[CallTrouble] = { ...TROUBLES.network, text: "call.trouble.networkAtStart" };
 const NO_LANGUAGE: (typeof TROUBLES)[CallTrouble] = { text: "voice.call.noLanguage", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" };
+const NO_LANGUAGE_OF_THE_BOT: (typeof TROUBLES)[CallTrouble] = { text: "voice.call.noLanguage", remedy: "bot-language", label: "voice.call.changeLanguage" };
+const ENGLISH_ONLY: typeof NO_LANGUAGE = { ...NO_LANGUAGE, text: "voice.local.englishOnly" };
 const KEY_OF = { deepgram: "deepgram", gemini: "geminiTts", elevenlabs: "elevenlabs", openai: "openai", xai: "xai" } as const;
 const SYSTEM_SETTINGS: Partial<Record<string, LocaleKey>> = { win32: "call.trouble.openWindowsSettings", darwin: "permissions.openSystemSettings" };
 
@@ -66,7 +73,7 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const { dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const refused = call.refusedLanguage;
-  const { text, remedy, label } = refused ? NO_LANGUAGE : TROUBLES[trouble];
+  const { text, remedy, label } = refused ? (!call.service ? ENGLISH_ONLY : (placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
   const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const service = call.service ? VOICE_COMPANIES[call.service].name : t("call.trouble.theService");
   const openSystem = window.takoDesktop?.permOpenSettings;
@@ -78,8 +85,9 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const fix = systemLabel
     ? { label: t(systemLabel), run: () => void openSystem!("mic").catch(() => {}) }
     : remedy === "voice-settings" ? { label: t(label), run: () => leaveFor(openSettings("voice")) }
-    : remedy === "key" ? { label: t(label), run: () => leaveFor(call.service ? openKeySettings(KEY_OF[call.service]) : openSettings("voice")) }
-    : { label: t(label), icon: <RotateCw size={13} aria-hidden="true" />, run: () => currentLink()?.retry() };
+    : remedy === "bot-language" ? { label: t(label), run: () => { currentLink()?.hangUp(); openBotSettings(dispatch, "voice", { botId: placed.bot.id }); } }
+    : remedy === "key" ? { label: t(label), run: () => leaveFor(!call.service ? openSettings("voice") : phoneApp() ? openVoiceService(call.service) : openKeySettings(KEY_OF[call.service])) }
+    : { label: t(label), icon: <RotateCw size={13} aria-hidden="true" className="shrink-0" />, run: () => currentLink()?.retry() };
   return <Notice {...placed} warns data-call-trouble={trouble} text={t(text, { service, name: placed.bot.name, language })} fix={fix} last={closeButton(() => currentLink()?.hangUp())} />;
 }
 

@@ -29,7 +29,7 @@ afterEach(() => { if (root) flushSync(() => root!.unmount()); root = null; docum
 describe("the bot's name pill", () => {
   it("opens the sheet as the finger lands, once, with no second open from the click that follows", () => {
     const onProfile = vi.fn();
-    mount(createElement(ChatScreen, { bot, onBack() {}, onProfile, onComputer() {} }));
+    mount(createElement(ChatScreen, { bot, onBack() {}, onOpenChat() {}, onProfile, onComputer() {} }));
     const pill = document.querySelector<HTMLButtonElement>("[data-glass=title]")!;
     pill.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
     expect(onProfile).toHaveBeenCalledTimes(1);
@@ -39,7 +39,7 @@ describe("the bot's name pill", () => {
 
   it("still opens from a click with no press before it: a key, or the native pill over the glass bridge", () => {
     const onProfile = vi.fn();
-    mount(createElement(ChatScreen, { bot, onBack() {}, onProfile, onComputer() {} }));
+    mount(createElement(ChatScreen, { bot, onBack() {}, onOpenChat() {}, onProfile, onComputer() {} }));
     document.querySelector<HTMLButtonElement>("[data-glass=title]")!.click();
     expect(onProfile).toHaveBeenCalledTimes(1);
   });

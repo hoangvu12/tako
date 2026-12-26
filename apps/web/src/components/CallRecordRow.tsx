@@ -54,6 +54,7 @@ export function CallRecordRow({ message, botName, threadId, bubbleStyle, isArriv
       <button
         type="button"
         data-testid="call-record"
+        data-call-line=""
         data-arrival={isArriving && !wasOpened ? "start" : undefined}
         aria-expanded={false}
         aria-label={t("chat.callRecord.open", { title })}
