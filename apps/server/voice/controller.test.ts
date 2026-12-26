@@ -5,7 +5,7 @@ import type { CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
-import { CallRefused, LanguageRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import {
   CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
   type CallActivity, type CallDeps, type VoiceChoice,
@@ -48,12 +48,12 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   const queue = new Set<string>();
   const settings = { readTypedReplies: true, idleMinutes: 5 };
   const kept: Array<{ who: string; text: string }> = [];
-  const choice: VoiceChoice = { voice: "sol", speed: 1, language: "en" };
+  const choice: VoiceChoice = { voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [] };
   let activity: CallActivity = "idle";
   let messages = 0;
   const service: CallService = {
     id: "deepgram", sound: "relay", saysResults: "own-words", outputRate: 24_000,
-    languages: () => ["en"], speeds: () => ({ kind: "range", min: 0.5, max: 1.5, step: 0.05 }),
+    models: {}, acts: () => ({ pause: true, words: true }), languages: () => ["en"], speeds: () => ({ kind: "range", min: 0.5, max: 1.5, step: 0.05 }),
     voices: async () => [], checkKey: async () => ({ ok: true }),
     open: async (given, tell) => { const line = new ScriptedLine(given, tell); lines.push(line); return line; },
     ...kind,
@@ -125,7 +125,7 @@ describe("a call's start and end", () => {
   it("opens the service with its key, the bot's voice and the chat so far, and keeps the key to itself", async () => {
     const t = setup();
     const answer = await t.start({ client: "ios" });
-    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
+    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [], instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
     expect(answer).toMatchObject({ call: { botId: "bot1", threadId: "t1", client: "ios", service: "deepgram", status: "live" }, sound: { kind: "relay", outputRate: 24_000 } });
     expect(t.states.map((state) => state?.status)).toEqual(["connecting", "live"]);
     t.controller.shutdown();
@@ -197,6 +197,17 @@ describe("a call's start and end", () => {
   it("names the chosen language when that is why the service took no call", async () => {
     const t = setup({}, { open: async () => { throw new LanguageRefused("ca"); } });
     await expect(t.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", language: "ca" });
+  });
+
+  it("names the picked model when the service refuses it, at the start and just after", async () => {
+    const refusedModel = { service: "deepgram", use: "answering", id: "gpt-5.5", name: "GPT-5.5" } as const;
+    const atStart = setup({}, { open: async () => { throw new ModelRefused("deepgram", "answering", { id: "gpt-5.5", name: "GPT-5.5" }); } });
+    await expect(atStart.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", refusedModel });
+    expect(atStart.states.at(-1)).toMatchObject({ status: "ended", trouble: "service", refusedModel });
+    const after = await onCall();
+    after.line().tell({ type: "closed", why: "service", refusedModel });
+    expect(after.page.frames.at(-1)).toEqual({ type: "ended", trouble: "service", refusedModel });
+    expect(after.states.at(-1)).toMatchObject({ status: "ended", trouble: "service", refusedModel });
   });
 
   it.each([["refused", "key", "error"], ["allowance", "allowance", "error"], ["network", "network", "connection-lost"], ["service", "service", "error"], ["expired", undefined, "expired"], ["done", undefined, "hung-up"]] as const)(

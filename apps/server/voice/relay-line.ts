@@ -1,6 +1,6 @@
 import { WebSocket, type RawData } from "ws";
 
-import type { CallLine, CloseReason, SayUpdate, ServiceEvent, Speed } from "./contract.ts";
+import { ModelRefused, type CallLine, type CloseReason, type SayUpdate, type ServiceEvent, type Speed } from "./contract.ts";
 import { closeSocket } from "./service-socket.ts";
 
 const REPLY_START_GRACE_MS = 3_000;
@@ -46,7 +46,7 @@ export abstract class RelayLine implements CallLine {
   abstract change(patch: { voice?: string; speed?: Speed; language?: string }): "now" | "next-call";
   protected abstract speak(update: SayUpdate): void;
   protected abstract receive(data: RawData, binary: boolean): void;
-  protected abstract closedBy(code: number, reason: string): CloseReason;
+  protected abstract closedBy(code: number, reason: string): CloseReason | ModelRefused;
 
   heard(_turnId: string, _ms: number): void {}
 
@@ -184,7 +184,8 @@ export abstract class RelayLine implements CallLine {
     if (this.pause) clearTimeout(this.pause);
     this.settlePerson();
     this.over = true;
-    const why = this.closing ? "done" : this.failure?.why ?? this.closedBy(code, reason);
-    this.on({ type: "closed", why, ...(why === "done" ? {} : { detail: this.failure?.detail ?? `closed ${code}` }) });
+    const cause = this.closing ? "done" : this.failure?.why ?? this.closedBy(code, reason);
+    if (cause instanceof ModelRefused) return this.on({ type: "closed", why: cause.why, detail: cause.message, refusedModel: cause.model });
+    this.on({ type: "closed", why: cause, ...(cause === "done" ? {} : { detail: this.failure?.detail ?? `closed ${code}` }) });
   }
 }

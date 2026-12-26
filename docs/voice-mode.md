@@ -43,7 +43,7 @@ apps/web/src/lib/call/                 apps/server/voice/
   the microphone is unplugged or its permission taken away during a call.
 - **One contract.** `apps/server/voice/contract.ts` says what a service can do.
   Nothing outside an adapter knows its messages. To add a service, write its
-  adapter, list it in `registry.ts`, and add its name and key to
+  adapter with its models, list it in `registry.ts`, and add its name and key to
   `packages/shared/voice-services.ts` and `settings.ts`. Then write its stand-in and
   add both to the list in `services.test.ts`: every service passes the same cases.
 - **ElevenLabs holds calls only through an agent** in the person's account, and a
@@ -59,6 +59,21 @@ apps/web/src/lib/call/                 apps/server/voice/
   ElevenLabs agent is not set up for, is refused before anything is opened, and the
   start route names that `language` (`CallStartRefusal`). Grok and OpenAI name
   no language their voices cannot speak, and refuse none.
+- **The models** a person can pick come from `GET /api/voice/services/:id/models/:use`,
+  where the use is "answering" (it talks on a call), "voice" (it speaks for a call,
+  ElevenLabs only) or "hearing" (dictation). Gemini's call models, Deepgram's answering
+  and hearing models and ElevenLabs' answering models are read from the service with the
+  saved key, and only those Tako's kind of call or dictation works with are offered. For
+  the rest Tako keeps a dated list in the service's `*-models.ts` file (Grok's is in
+  `xai.ts`), where a new model is one more line, and so are Deepgram's two price groups. Nothing picked means the recommended
+  model. A picked model that left the list gives way to the recommended one and the
+  answer says `dropped`; one that is listed and still refused ends the call or the
+  dictation with `refusedModel`. The pick stays saved in both cases.
+- **The pause before an answer and the words to know** are set once for all services.
+  Each adapter turns them into its service's own settings, and
+  `GET /api/voice/services` says under `acts` where they do something. The agent Tako
+  made at ElevenLabs is changed to match, at the start of the next call. An agent of
+  the person's own keeps its models, its pause and its words.
 - **Handing over a job.** When the person asks for something the bot must do, the
   service calls `delegate`. The words go into the chat as the person's own, marked
   `via: "call"`, and the voice goes on talking. The bot's answer is told at a pause,
@@ -92,7 +107,8 @@ models on the home computer give them after each pause.
 
 ## Settings and limits
 
-Settings are `voice: { callService, dictationService, language }` in `config.json`.
+Settings are `voice: { callService, dictationService, language, models, pause, words }` in
+`config.json`. `models` keeps one pick for each use of each service.
 A bot keeps one voice per service (`voices`), so going to another service and back
 keeps each choice. Before anyone picks a service, the first one with a key (and, for
 ElevenLabs, an agent) is used.

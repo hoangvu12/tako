@@ -14,6 +14,8 @@ export interface DictationStandIn {
   url: string;
   script: string[];
   asked: Message[];
+  listedButRefused: Set<string>;
+  deepgramListsModels: boolean;
   kept: Set<string>;
   readonly open: number;
   drop(): void;
@@ -21,6 +23,18 @@ export interface DictationStandIn {
   elevenLabsEndsWith: string;
   stop(): Promise<void>;
 }
+
+/** As Deepgram's list writes them, a model on more than one line included. */
+const DEEPGRAM_MODELS = [
+  { name: "general", canonical_name: "nova-3-general", architecture: "nova-3", languages: ["en", "multi"], batch: true, streaming: true },
+  { name: "medical", canonical_name: "nova-3-medical", architecture: "nova-3", languages: ["en"], batch: true, streaming: true },
+  { name: "medical", canonical_name: "nova-3-medical", architecture: "nova-3", languages: ["en-GB"], batch: true, streaming: true },
+  { name: "general", canonical_name: "nova-2-general", architecture: "nova-2", languages: ["en", "pt-BR", "multi"], batch: true, streaming: true },
+  { name: "recordings", canonical_name: "nova-2-recordings", architecture: "nova-2", languages: ["en"], batch: true, streaming: false },
+  { name: "whisper-large", canonical_name: "whisper-large", architecture: "whisper", languages: ["en"], batch: true, streaming: true },
+  { name: "flux-general-en", canonical_name: "flux-general-en", architecture: "flux", languages: ["en"], batch: false, streaming: true },
+];
+const LISTENS_TO = new Map([["nova-3", [...NOVA_3_LANGUAGES, "multi"]], ...DEEPGRAM_MODELS.map(({ canonical_name: id }) => [id, DEEPGRAM_MODELS.filter((one) => one.canonical_name === id).flatMap(({ languages }) => languages)] as const)]);
 
 const takes = (published: readonly string[], sent: readonly string[] | string | null | undefined): boolean => [sent ?? []].flat().every((code) => published.includes(code));
 const RECORDING_LANGUAGES: Partial<Record<string, readonly string[]>> = { groq: ISO_639_1, own: ISO_639_1, sarvam: [...SARVAM_LANGUAGES, "unknown"] };
@@ -56,7 +70,7 @@ class Ear {
 }
 
 export async function startDictationStandIn(): Promise<DictationStandIn> {
-  const script: string[] = [], asked: Message[] = [], kept = new Set<string>();
+  const script: string[] = [], asked: Message[] = [], kept = new Set<string>(), listedButRefused = new Set<string>();
   const next = () => script.shift() ?? "";
 
   const live: Partial<Record<DictationServiceId, (ws: WebSocket, tell: (message: Message) => void) => (data: Buffer, binary: boolean) => void>> = {
@@ -71,8 +85,9 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
       };
     },
     elevenlabs: (ws, tell) => {
-      if (!takes(SCRIBE_LANGUAGES, asked.at(-1)!.query.get("language_code"))) {
-        tell({ message_type: "invalid_request", error: "unknown language_code" });
+      const model = asked.at(-1)!.query.get("model_id");
+      if (!takes(SCRIBE_LANGUAGES, asked.at(-1)!.query.get("language_code")) || !["scribe_v2_realtime", "scribe_v3_live"].includes(model) || listedButRefused.has(model)) {
+        tell({ message_type: "invalid_request", error: "unknown language_code or model_id" });
         ws.close(1008);
         return () => {};
       }
@@ -115,7 +130,11 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
       return (data) => {
         const message = JSON.parse(String(data));
         if (message.type === "session.update") {
-          const open = message.session.type === "transcription" && message.session.audio.input.format.rate === 24_000 && message.session.audio.input.turn_detection === null && takes(ISO_639_1, message.session.audio.input.transcription.languages);
+          const { model, languages, language, keywords, delay } = message.session.audio.input.transcription;
+          const whisper = model === "gpt-realtime-whisper";
+          if (listedButRefused.has(model) || !["gpt-live-transcribe", "gpt-transcribe", "gpt-realtime-whisper"].includes(model)) return tell({ type: "error", error: { type: "invalid_request_error", code: "invalid_model" } });
+          if (whisper ? languages || keywords : language || (delay && model === "gpt-transcribe")) return tell({ type: "error", error: { code: "invalid_value" } });
+          const open = message.session.type === "transcription" && message.session.audio.input.format.rate === 24_000 && message.session.audio.input.turn_detection === null && takes(ISO_639_1, languages ?? language);
           asked.at(-1)!.session = message.session;
           return tell(open ? { type: "session.updated" } : { type: "error", error: { code: "invalid_value" } });
         }
@@ -147,6 +166,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
     const url = new URL(request.url ?? "/", "http://stand-in"), [, service, ...rest] = url.pathname.split("/"), path = `/${rest.join("/")}`;
     const status = statusFor(keyIn(request));
     if (status !== 200) return answer(response, status);
+    if (path === "/models" && service === "deepgram") return standIn.deepgramListsModels ? answer(response, 200, { stt: DEEPGRAM_MODELS, tts: [] }) : answer(response, 503);
     void (async () => {
       if (path === "/audio/transcriptions" || (service === "sarvam" && path === "/speech-to-text")) {
         const words = await wordsOfWav16kMono(request, RECORDING_LANGUAGES[service!]);
@@ -178,7 +198,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
 
   const sockets = new WebSocketServer({ noServer: true });
   const standIn: DictationStandIn = {
-    url: "", script, asked, kept, mute: false, elevenLabsEndsWith: "committed_transcript",
+    url: "", script, asked, kept, listedButRefused, deepgramListsModels: true, mute: false, elevenLabsEndsWith: "committed_transcript",
     get open() { return sockets.clients.size; },
     drop: () => { for (const ws of sockets.clients) ws.terminate(); },
     stop: async () => {
@@ -189,10 +209,13 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
   };
   server.on("upgrade", (request, socket, head) => {
     const url = new URL(request.url ?? "/", "http://stand-in"), service = url.pathname.slice(1) as DictationServiceId, speak = live[service];
-    const known = service !== "deepgram" || takes([...NOVA_3_LANGUAGES, "multi"], url.searchParams.get("language"));
-    const status = !speak ? 404 : known ? statusFor(keyIn(request)) : 400;
+    const model = url.searchParams.get("model") ?? "", allowed = statusFor(keyIn(request));
+    const known = service !== "deepgram" || (!listedButRefused.has(model) && takes(LISTENS_TO.get(model) ?? [], url.searchParams.get("language")) && (model.startsWith("nova-3") || !url.searchParams.has("keyterm")));
+    const status = !speak ? 404 : allowed === 200 && !known ? 400 : allowed;
     if (status !== 200 && service !== "assemblyai") {
-      socket.end(`HTTP/1.1 ${status} Refused\r\nconnection: close\r\ncontent-length: 0\r\n\r\n`);
+      // developers.deepgram.com/docs/errors, read 2026-12-26.
+      const said = status === 400 ? "dg-error: Bad Request: No such model/language/tier combination found.\r\n" : "";
+      socket.end(`HTTP/1.1 ${status} Refused\r\n${said}connection: close\r\ncontent-length: 0\r\n\r\n`);
       return;
     }
     sockets.handleUpgrade(request, socket, head, (ws) => {

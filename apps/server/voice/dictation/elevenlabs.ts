@@ -1,10 +1,15 @@
-import { CallRefused } from "../contract.ts";
+import { CallRefused, ModelRefused } from "../contract.ts";
+import { ELEVENLABS_HEARING } from "../elevenlabs-models.ts";
 import { publishedCode, SCRIBE_LANGUAGES } from "../languages.ts";
+import { modelToUse } from "../models.ts";
 import { jsonIn, openSocket } from "../service-socket.ts";
+import { wordsWithin } from "../words.ts";
 import type { DictationService } from "./contract.ts";
 import { LiveLine, type Trouble } from "./live-line.ts";
 
 const RATE = 16_000;
+/** For a live dictation (elevenlabs.io/docs/overview/capabilities/speech-to-text, read 2026-12-26). */
+const KEYTERM_LIMIT = { most: 100, longest: 50, chars: 1_000 };
 
 type Message = { message_type?: string; text?: string };
 
@@ -53,11 +58,14 @@ class ElevenLabsLine extends LiveLine<Message> {
 export const createElevenLabsDictation = (url: string): DictationService => ({
   id: "elevenlabs",
   words: "live",
-  open: ({ key, language, vocabulary }, on, signal) => {
-    const query = new URLSearchParams({ model_id: "scribe_v2_realtime", audio_format: "pcm_16000", commit_strategy: "vad" });
+  models: ELEVENLABS_HEARING,
+  takesVocabulary: () => true,
+  open: async ({ key, language, vocabulary, picked }, on, signal) => {
+    const model = await modelToUse(ELEVENLABS_HEARING, picked, key, signal);
+    const query = new URLSearchParams({ model_id: model.id, audio_format: "pcm_16000", commit_strategy: "vad" });
     const spoken = publishedCode(SCRIBE_LANGUAGES, language);
     if (spoken) query.set("language_code", spoken);
-    for (const name of vocabulary) query.append("keyterms", name);
+    for (const name of wordsWithin(vocabulary, KEYTERM_LIMIT)) query.append("keyterms", name);
     return openSocket({
       url: `${url}?${query}`,
       headers: { "xi-api-key": key },
@@ -66,6 +74,7 @@ export const createElevenLabsDictation = (url: string): DictationService => ({
       line: {
         onMessage: (data, _binary, ws) => {
           const type = jsonIn<Message>(data)?.message_type ?? "";
+          if (type === "invalid_request" && model.id !== ELEVENLABS_HEARING.recommended.id) throw new ModelRefused("elevenlabs", "hearing", model);
           if (ERRORS[type]) throw new CallRefused(ERRORS[type], type);
           return type === "session_started" ? () => new ElevenLabsLine(ws, on) : undefined;
         },

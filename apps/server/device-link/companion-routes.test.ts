@@ -96,6 +96,7 @@ describe("what the app may do", () => {
     ["PATCH", "/api/voice/settings"],
     ["GET", "/api/voice/services"],
     ["GET", "/api/voice/services/deepgram/voices"],
+    ["GET", "/api/voice/services/deepgram/models/hearing"],
     ["GET", "/api/routines"],
     ["POST", "/api/routines"],
     ["PATCH", "/api/routines/routine_1"],

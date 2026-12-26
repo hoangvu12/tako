@@ -1,6 +1,17 @@
-import type { KeyVerdict, Speed, SpeedChoice, Voice, VoiceServiceId } from "../../../packages/shared/voice-services.ts";
+import type { KeyVerdict, ModelUse, PauseStep, RefusedModel, Speed, SpeedChoice, Voice, VoiceModel, VoiceServiceId } from "../../../packages/shared/voice-services.ts";
 
-export type { KeyVerdict, Speed, SpeedChoice, Voice, VoiceServiceId };
+export type { KeyVerdict, PauseStep, Speed, SpeedChoice, Voice, VoiceServiceId };
+
+export type Picks = Readonly<Partial<Record<ModelUse, string>>>;
+
+export interface ListedModel extends VoiceModel {
+  languages?: readonly string[];
+}
+
+export interface ModelShelf {
+  readonly recommended: ListedModel;
+  list(key: string, signal: AbortSignal): Promise<readonly ListedModel[]>;
+}
 
 /** A service that holds a spoken conversation. One adapter per service; nothing outside it knows the service's messages. */
 export interface CallService {
@@ -10,9 +21,11 @@ export interface CallService {
   /** "exact": reads the given line word for word. "own-words": is told what to report and phrases it. */
   readonly saysResults: "exact" | "own-words";
   readonly outputRate: 16000 | 24000;
+  readonly models: Readonly<Partial<Record<Exclude<ModelUse, "hearing">, ModelShelf>>>;
+  acts(picks: Picks): { pause: boolean; words: boolean };
   languages(): readonly string[] | "auto";
   speeds(choice: { language: string; voice: string }): SpeedChoice;
-  voices(key: string, signal: AbortSignal): Promise<readonly Voice[]>;
+  voices(key: string, signal: AbortSignal, picks: Picks): Promise<readonly Voice[]>;
   checkKey(key: string, signal: AbortSignal): Promise<KeyVerdict>;
   /** Resolves once the service takes sound. A refusal rejects with a `CallRefused`. */
   open(input: OpenCall, on: (event: ServiceEvent) => void, signal: AbortSignal): Promise<CallLine>;
@@ -27,6 +40,9 @@ export interface OpenCall {
   language: string;
   instructions: string;
   history: ReadonlyArray<{ who: "person" | "bot"; text: string }>;
+  picks: Picks;
+  pause: PauseStep;
+  words: readonly string[];
   /** The page's connection offer; "direct" only. */
   offer?: string;
 }
@@ -76,7 +92,7 @@ export type ServiceEvent =
   | { type: "job-dropped"; jobId: string }
   | { type: "hang-up-asked" }
   /** `detail` is for logs only and holds no key, address or spoken words. */
-  | { type: "closed"; why: CloseReason; seconds?: number; detail?: string };
+  | { type: "closed"; why: CloseReason; seconds?: number; detail?: string; refusedModel?: RefusedModel };
 
 export class CallRefused extends Error {
   readonly why: Exclude<CloseReason, "done">;
@@ -84,6 +100,14 @@ export class CallRefused extends Error {
     super(detail);
     this.name = "CallRefused";
     this.why = why;
+  }
+}
+
+export class ModelRefused extends CallRefused {
+  readonly model: RefusedModel;
+  constructor(service: VoiceServiceId, use: ModelUse, { id, name }: VoiceModel) {
+    super("service", `refused the ${use} model ${id}`);
+    this.model = { service, use, id, name };
   }
 }
 

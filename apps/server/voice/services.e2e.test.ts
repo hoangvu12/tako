@@ -8,7 +8,7 @@ import { WebSocket } from "ws";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts";
-import { VOICE_SERVICE_IDS, type Voice, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
+import { VOICE_SERVICE_IDS, type ModelChoices, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { CONSENT_SETTLE_MS } from "./controller.ts";
@@ -139,6 +139,76 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     page.close();
     await remote.until(() => remote.closed, 5_000).catch(() => expect(remote.closed).toBe(true));
   }, 60_000);
+
+  const modelsAt = async (path: string) => (await request("GET", `/api/voice/services/${path}`)).body as VoiceModels;
+  const settle = async (patch: { models?: { [Service in keyof ModelChoices]: object }; words?: string[]; pause?: string; callService?: VoiceServiceId }) => (await request("PATCH", "/api/voice/settings", patch)).body.voice;
+
+  it("lists each service's models with the recommended one first, live or its own, and says what it will use", async () => {
+    await request("PUT", "/api/config", { tts: { key, deepgramKey: key, geminiKey: key }, openai: { key }, xai: { key } });
+    await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" });
+    const recommended = Object.fromEntries(await Promise.all(["deepgram/models/answering", "deepgram/models/hearing", "gemini/models/answering", "elevenlabs/models/answering", "elevenlabs/models/voice", "elevenlabs/models/hearing", "openai/models/answering", "openai/models/hearing", "xai/models/answering"].map(async (path) => {
+      const list = await modelsAt(path);
+      if (!("models" in list)) throw new Error(`no list at ${path}`);
+      expect(list).toMatchObject({ picked: null, inUse: list.recommended });
+      expect(list.models[0]!.id).toBe(list.recommended);
+      return [path, list.recommended];
+    })));
+    expect(recommended).toEqual({
+      "deepgram/models/answering": "claude-haiku-5-5", "deepgram/models/hearing": "nova-3", "gemini/models/answering": "gemini-live-1",
+      "elevenlabs/models/answering": "glm-52", "elevenlabs/models/voice": "eleven_v4_turbo", "elevenlabs/models/hearing": "scribe_v2_realtime",
+      "openai/models/answering": "gpt-live-1.2", "openai/models/hearing": "gpt-live-transcribe", "xai/models/answering": "grok-voice-latest",
+    });
+    expect(await modelsAt("gemini/models/answering")).toMatchObject({ models: [{ id: "gemini-live-1", name: "Gemini Live 1" }, { id: "gemini-4-live", name: "Gemini 4 Live" }, { id: "gemini-3.8-live", name: "Gemini 3.8 Live" }] });
+    expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-3-medical", name: "Nova-3 Medical" }, { id: "nova-2-general", name: "Nova-2 General" }] });
+    expect(await modelsAt("deepgram/models/answering")).toMatchObject({ models: [
+      { id: "claude-haiku-5-5", price: { group: "Standard", usdPerMinute: 0.075 } }, { id: "gpt-6-luna", name: "GPT-6 Luna", price: { group: "Standard", usdPerMinute: 0.075 } },
+      { id: "gpt-5.5", name: "GPT-5.5", price: { group: "Advanced", usdPerMinute: 0.163 } }, { id: "gpt-9-new", name: "GPT-9 New" }, { id: "nvidia/nemotron-3.5-lightning-30b-a3b" },
+    ] });
+    expect(await modelsAt("elevenlabs/models/answering")).toMatchObject({ models: [{ id: "glm-52", name: "GLM 5.2" }, { id: "gpt-5.5", name: "GPT-5.5" }, { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" }] });
+    for (const path of ["gemini/models/hearing", "deepgram/models/voice", "groq/models/hearing", "nobody/models/answering"]) expect((await request("GET", `/api/voice/services/${path}`)).status, path).toBe(404);
+  });
+
+  it("keeps a pick beside the others, says when its service dropped it, and goes back to the recommended one when asked", async () => {
+    expect((await settle({ models: { deepgram: { hearing: "nova-2-general" }, elevenlabs: { voice: "eleven_v3_conversational" } } })).models).toEqual({ deepgram: { hearing: "nova-2-general" }, elevenlabs: { voice: "eleven_v3_conversational" } });
+    expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ picked: "nova-2-general", inUse: "nova-2-general" });
+    expect(await modelsAt("deepgram/models/hearing")).not.toHaveProperty("dropped");
+    dictation.deepgramListsModels = false;
+    expect(await modelsAt("deepgram/models/hearing")).toEqual({ trouble: "service", recommended: "nova-3", picked: "nova-2-general", inUse: "nova-2-general", models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-2-general", name: "nova-2-general" }] });
+    dictation.deepgramListsModels = true;
+    await settle({ models: { deepgram: { hearing: "nova-1-last-year" } } });
+    expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ dropped: true, picked: "nova-1-last-year", inUse: "nova-3" });
+    expect((await settle({ models: { deepgram: { hearing: null } } })).models).toEqual({ elevenlabs: { voice: "eleven_v3_conversational" } });
+    expect((await settle({ models: { elevenlabs: { voice: null } } })).models).toEqual({});
+    expect((await request("PATCH", "/api/voice/settings", { models: { nobody: { voice: "a" } } })).status).toBe(400);
+    await request("PUT", "/api/config", { tts: { geminiKey: "a-wrong-key" } });
+    expect(await modelsAt("gemini/models/answering")).toMatchObject({ trouble: "key", recommended: "gemini-live-1" });
+    await request("PUT", "/api/config", { tts: { geminiKey: key } });
+  });
+
+  it("says that the models belong to an ElevenLabs agent of the person's own, and where the shared settings act", async () => {
+    const statusOf = async (id: string) => ((await request("GET", "/api/voice/services")).body.services as VoiceServiceStatus[]).find((one) => one.id === id)!;
+    expect(await statusOf("elevenlabs")).toMatchObject({ models: ["answering", "voice", "hearing"], acts: { pause: true, wordsInCalls: true, wordsInDictation: true } });
+    expect(await statusOf("xai")).toMatchObject({ models: ["answering"], acts: { pause: false, wordsInCalls: true, wordsInDictation: false } });
+    expect(await statusOf("groq")).toMatchObject({ models: [], acts: { pause: false, wordsInCalls: false, wordsInDictation: true } });
+    const own = addOwnAgent(elevenLabs.account, "Front desk");
+    await request("PUT", "/api/voice/elevenlabs/agent", { whose: "own", id: own });
+    for (const use of ["answering", "voice"]) expect(await modelsAt(`elevenlabs/models/${use}`)).toEqual({ setInAgent: { id: own, name: "Front desk" } });
+    expect(await modelsAt("elevenlabs/models/hearing")).toMatchObject({ recommended: "scribe_v2_realtime" });
+    expect(await statusOf("elevenlabs")).toMatchObject({ acts: { pause: false, wordsInCalls: false, wordsInDictation: true } });
+    await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" });
+  });
+
+  it("holds the next call with the picked model, the pause and the words, and names a model the service refuses", async () => {
+    const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string } }, start = () => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" });
+    expect(await settle({ callService: "gemini", pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } })).toMatchObject({ pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } });
+    const opening = standIns.gemini.nextCall(), { body: { call: { callId } } } = await start();
+    const [{ setup }] = (await opening).received as [{ setup: Record<string, any> }];
+    expect([setup.model, setup.inputAudioTranscription.customVocabulary, setup.realtimeInputConfig.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-4-live", ["Nguyễn"], 500]);
+    await request("POST", "/api/voice/call/end", { callId });
+    standIns.gemini.listedButRefused.add("gemini-4-live");
+    expect(await start()).toMatchObject({ status: 502, body: { trouble: "service", service: "gemini", refusedModel: { service: "gemini", use: "answering", id: "gemini-4-live", name: "Gemini 4 Live" } } });
+    expect(await settle({ pause: "normal", words: [], models: { gemini: { answering: null } } })).toMatchObject({ pause: "normal", words: [], models: {} });
+  }, 30_000);
 
   it("OpenAI's own spoken yes approves nothing, and the person's no is what counts", async () => {
     expect((await request("PUT", "/api/config", { openai: { key } })).status).toBe(200);

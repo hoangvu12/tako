@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
+import { modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
 import { action, type Action } from "./action.ts";
 export const PEOPLE: readonly Action[] = [
   action("notification.list", "GET /api/notifications", "See notifications", {}, { risk: "everyday" }),
@@ -31,12 +32,13 @@ export const PEOPLE: readonly Action[] = [
   action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", {}, { risk: "approval" }),
   action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { risk: "everyday" }),
   action("live.call", "GET /api/voice/call", "See the live call", {}, { risk: "everyday" }),
-  action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, the language spoken, and how calls behave", {
+  action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, its models, the language spoken, the names and words to hear right, and how calls behave", {
     callService: z.enum([...VOICE_SERVICE_IDS, "local"]).optional(), dictationService: z.enum(DICTATION_SERVICE_IDS).optional(), language: z.enum(VOICE_LANGUAGE_CODES).optional(),
-    readTypedReplies: z.boolean().optional(), idleMinutes: z.number().optional(),
+    readTypedReplies: z.boolean().optional(), idleMinutes: z.number().optional(), models: modelPickChangesSchema.optional(), pause: pauseSchema.optional(), words: wordsSchema.optional(),
   }, { risk: "everyday" }),
   action("live.services", "GET /api/voice/services", "See the services calls and dictation can use", {}, { risk: "everyday" }),
   action("live.voices", "GET /api/voice/services/:id/voices", "See the voices a call service has", {}, { risk: "everyday" }),
+  action("live.models", "GET /api/voice/services/:id/models/:use", "See the models a service has for one use: answering, voice or hearing", {}, { risk: "everyday" }),
   action("workspace.set-banner", "PUT /api/workspace/banner", "Set the workspace banner picture", { base64: z.string() }, { risk: "approval", body: "base64-field" }),
   action("workspace.remove-banner", "DELETE /api/workspace/banner", "Remove the workspace banner", {}, { risk: "approval" }),
 ];

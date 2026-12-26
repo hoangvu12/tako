@@ -1,10 +1,13 @@
 import { WebSocket, type RawData } from "ws";
 
-import { CallRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
+import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
+import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
 import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn } from "./job-tools.ts";
 import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode } from "./languages.ts";
+import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince } from "./service-socket.ts";
+import { wordsWithin } from "./words.ts";
 
 const AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse";
 const API_URL = "https://api.deepgram.com/v1";
@@ -16,7 +19,14 @@ const REFUSAL_WINDOW_MS = 1_500;
 const GENUINE_KEY_WITHOUT_RIGHTS = 403;
 /** Deepgram cuts a prompt, notes included, at 25,000 characters. */
 const PROMPT_CHARS = 24_000;
-const THINK = { provider: { type: "anthropic", model: "claude-haiku-5-5" } } as const;
+/** developers.deepgram.com/docs/flux/configuration, read 2026-12-26: a threshold of 0.5 to 1.0, and at most 0.5 to 60 seconds of silence. A call without either uses 0.8 and 5 seconds. */
+const PAUSES: Readonly<Record<PauseStep, object>> = {
+  patient: { eot_threshold: 0.9, eot_timeout_ms: 8_000 },
+  normal: {},
+  eager: { eot_threshold: 0.65, eot_timeout_ms: 3_000 },
+};
+/** 100 terms and 500 tokens (developers.deepgram.com/docs/keyterm, read 2026-12-26); a token is at least two characters of a name in most languages. */
+export const KEYTERM_LIMIT = { most: 100, chars: 1_000 };
 
 export interface DeepgramOptions {
   agentUrl?: string;
@@ -57,8 +67,8 @@ function speakWith(voice: Voice, speed: Speed) {
   return { provider: { type: "deepgram", version: "v2", model: voice.id, speed: Math.round(rate * 20) / 20 } };
 }
 
-function settingsFor(input: OpenCall, voice: Voice) {
-  const language = publishedCode(FLUX_LANGUAGES, input.language);
+function settingsFor(input: OpenCall, voice: Voice, model: ListedModel) {
+  const language = publishedCode(FLUX_LANGUAGES, input.language), words = wordsWithin(input.words, KEYTERM_LIMIT);
   return {
     type: "Settings",
     mip_opt_out: true,
@@ -68,10 +78,13 @@ function settingsFor(input: OpenCall, voice: Voice) {
     },
     agent: {
       ...(input.history.length ? { context: { messages: input.history.map(({ who, text }) => ({ type: "History", role: who === "person" ? "user" : "assistant", content: text })) } } : {}),
-      listen: { provider: language === "en"
-        ? { type: "deepgram", version: "v2", model: "flux-general-en" }
-        : { type: "deepgram", version: "v2", model: "flux-general-multi-v1.5", ...(language ? { language_hints: [language] } : {}) } },
-      think: { ...THINK, prompt: `${input.instructions}\n${HOW_TO_DELEGATE}`, functions: [DELEGATE, END_CALL].map((one) => ({ ...one, defer_until_eot: true })) },
+      listen: { provider: {
+        type: "deepgram", version: "v2",
+        ...(language === "en" ? { model: "flux-general-en" } : { model: "flux-general-multi-v1.5", ...(language ? { language_hints: [language] } : {}) }),
+        ...PAUSES[input.pause],
+        ...(words.length ? { keyterms: words } : {}),
+      } },
+      think: { provider: { type: companyOf(model.id), model: model.id }, prompt: `${input.instructions}\n${HOW_TO_DELEGATE}`, functions: [DELEGATE, END_CALL].map((one) => ({ ...one, defer_until_eot: true })) },
       speak: speakWith(voice, input.speed),
     },
   };
@@ -80,12 +93,18 @@ function settingsFor(input: OpenCall, voice: Voice) {
 const refusedBy = (status: number | undefined): Exclude<CloseReason, "done"> =>
   status === 401 || status === 403 ? "refused" : status === 402 ? "allowance" : "service";
 
-const closedBy = (code: string | undefined): Exclude<CloseReason, "done"> =>
-  code === "MAXIMUM_SESSION_LENGTH_REACHED" ? "expired" : code === "CLIENT_MESSAGE_TIMEOUT" ? "network" : "service";
+/** developers.deepgram.com/docs/voice-agent-errors, read 2026-12-26: no code of its own for a model. */
+const mayBeAboutTheModel = (code: string | undefined, model: ListedModel): boolean =>
+  code === "FAILED_TO_THINK" || (code === "INVALID_SETTINGS" && model.id !== DEEPGRAM_ANSWERS_WITH.id);
+
+const refusalIn = (code: string | undefined, model: ListedModel): CallRefused => mayBeAboutTheModel(code, model)
+  ? new ModelRefused("deepgram", "answering", model)
+  : new CallRefused(code === "MAXIMUM_SESSION_LENGTH_REACHED" ? "expired" : code === "CLIENT_MESSAGE_TIMEOUT" ? "network" : "service", String(code ?? "error").replace(/\W/g, "").slice(0, 60));
 
 class DeepgramLine implements CallLine {
   private readonly ws: WebSocket;
   private readonly input: OpenCall;
+  private readonly model: ListedModel;
   private readonly on: (event: ServiceEvent) => void;
   private readonly trace: (line: string) => void;
   private voice: Voice;
@@ -99,13 +118,14 @@ class DeepgramLine implements CallLine {
   private saying: { text: string; when: "at-a-pause" | "now" } | null = null;
   private sayTimer: ReturnType<typeof setTimeout> | null = null;
   private promptChars: number;
-  private failure: { why: CloseReason; code: string } | null = null;
+  private failure: CallRefused | null = null;
   private closing = false;
   private over = false;
 
-  constructor(ws: WebSocket, input: OpenCall, voice: Voice, on: (event: ServiceEvent) => void, trace: (line: string) => void) {
+  constructor(ws: WebSocket, input: OpenCall, { voice, model }: { voice: Voice; model: ListedModel }, on: (event: ServiceEvent) => void, trace: (line: string) => void) {
     this.ws = ws;
     this.input = input;
+    this.model = model;
     this.voice = voice;
     this.speed = input.speed;
     this.on = on;
@@ -157,7 +177,11 @@ class DeepgramLine implements CallLine {
     this.over = true;
     clearInterval(this.keepAlive);
     if (this.sayTimer) clearTimeout(this.sayTimer);
-    this.on({ type: "closed", why: this.closing ? "done" : this.failure?.why ?? "network", ...(this.failure ? { detail: this.failure.code } : {}) });
+    this.on({
+      type: "closed", why: this.closing ? "done" : this.failure?.why ?? "network",
+      ...(this.failure ? { detail: this.failure.message } : {}),
+      ...(!this.closing && this.failure instanceof ModelRefused ? { refusedModel: this.failure.model } : {}),
+    });
   }
 
   receive(data: RawData, binary: boolean): void {
@@ -184,7 +208,7 @@ class DeepgramLine implements CallLine {
         if (message.code?.startsWith("INJECT_AGENT_MESSAGE_DURING_")) this.sayAgain();
         return;
       case "Error":
-        this.failure = { why: closedBy(message.code), code: String(message.code ?? "error").replace(/\W/g, "").slice(0, 60) };
+        this.failure = refusalIn(message.code, this.model);
         this.ws.close();
         return;
     }
@@ -292,11 +316,14 @@ class DeepgramLine implements CallLine {
 }
 
 export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }: DeepgramOptions = {}): CallService {
+  const answering = deepgramAnswering(agentUrl);
   return {
     id: "deepgram",
     sound: "relay",
     saysResults: "exact",
     outputRate: OUTPUT_RATE,
+    models: { answering },
+    acts: () => ({ pause: true, words: true }),
     languages: () => SPOKEN,
     speeds: ({ language, voice }) => ({ kind: "range", ...speedsOf(voiceFor(voice, language).languages![0]!) }),
     voices: async () => VOICES,
@@ -308,6 +335,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
     async open(input, on, signal) {
       const log = traceSince(trace);
       const voice = voiceFor(input.voice, codeForCall(SPOKEN, input.language) ?? "auto");
+      const model = await modelToUse(answering, input.picks.answering, input.key, signal);
       return openSocket<CallLine>({
         url: agentUrl,
         headers: { authorization: `Token ${input.key}` },
@@ -321,11 +349,11 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
             log(`in ${message.type}${message.code ? ` ${message.code}` : ""}`);
             if (message.type === "Welcome") {
               log("out Settings");
-              ws.send(JSON.stringify(settingsFor(input, voice)));
+              ws.send(JSON.stringify(settingsFor(input, voice, model)));
             }
-            if (message.type === "Error") throw new CallRefused(closedBy(message.code), String(message.code));
+            if (message.type === "Error") throw refusalIn(message.code, model);
             return message.type === "SettingsApplied" ? () => {
-              const line = new DeepgramLine(ws, input, voice, on, log);
+              const line = new DeepgramLine(ws, input, { voice, model }, on, log);
               ws.on("message", (next, isBinary) => line.receive(next, isBinary));
               ws.on("error", () => ws.terminate());
               ws.on("close", () => line.ended());

@@ -1,6 +1,7 @@
 import { CallRefused } from "../contract.ts";
 import { ASSEMBLYAI_LANGUAGES, publishedCode } from "../languages.ts";
 import { jsonIn, openSocket } from "../service-socket.ts";
+import { wordsWithin } from "../words.ts";
 import type { DictationService } from "./contract.ts";
 import { LiveLine, type Trouble } from "./live-line.ts";
 
@@ -8,6 +9,8 @@ const BYTES_PER_MS = 32;
 /** AssemblyAI takes 20 to 1,000 ms at a time. */
 const SHORTEST = 50 * BYTES_PER_MS;
 const LONGEST = 1_000 * BYTES_PER_MS;
+/** assemblyai.com/docs/streaming/keyterms-prompting, read 2026-12-26. */
+const KEYTERM_LIMIT = { most: 100, longest: 50 };
 
 type Message = { type?: string; turn_order?: number; transcript?: string; end_of_turn?: boolean; error_code?: number; error?: string };
 
@@ -45,12 +48,13 @@ class AssemblyAiLine extends LiveLine<Message> {
 export const createAssemblyAiDictation = (url: string): DictationService => ({
   id: "assemblyai",
   words: "live",
+  takesVocabulary: () => true,
   open: ({ key, language, vocabulary }, on, signal) => {
-    const spoken = publishedCode(ASSEMBLYAI_LANGUAGES, language);
+    const spoken = publishedCode(ASSEMBLYAI_LANGUAGES, language), words = wordsWithin(vocabulary, KEYTERM_LIMIT);
     const query = new URLSearchParams({
       sample_rate: "16000", encoding: "pcm_s16le", speech_model: "assemblyai-stt-3-7-realtime",
       ...(spoken ? { language_codes: JSON.stringify([spoken]) } : {}),
-      ...(vocabulary.length ? { keyterms_prompt: JSON.stringify(vocabulary) } : {}),
+      ...(words.length ? { keyterms_prompt: JSON.stringify(words) } : {}),
     });
     return openSocket({
       url: `${url}?${query}`,

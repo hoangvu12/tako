@@ -1,5 +1,5 @@
 import type { CallTrouble } from "./voice-call.ts";
-import type { VoiceServiceId } from "./voice-services.ts";
+import type { RefusedModel, VoiceServiceId } from "./voice-services.ts";
 
 /** Which app holds the microphone of a call: the desktop app (its own
  * page or a server's page in it), a web browser, or a phone. Self-declared;
@@ -25,6 +25,8 @@ export interface LiveCallState {
   endReason?: LiveEndReason;
   /** present when the call ended on a problem */
   trouble?: CallTrouble;
+  /** present when that problem is a model the service would not start with */
+  refusedModel?: RefusedModel;
   /** A voice, speed or language picked during the call that its service can only use from the next one on. */
   changesNextCall?: true;
 }

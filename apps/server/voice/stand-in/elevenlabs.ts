@@ -16,14 +16,16 @@ export class ElevenLabsStandInCall extends StandInCall {
   readonly agentId: string;
   private readonly ws: WebSocket;
   private readonly agent: Message;
+  private readonly listedButRefused: ReadonlySet<string>;
   private events = 0;
   private spoken = "";
 
-  constructor(ws: WebSocket, agentId: string, agent: Message, script: readonly ScriptedTurn[]) {
+  constructor(ws: WebSocket, agentId: string, agent: Message, script: readonly ScriptedTurn[], listedButRefused: ReadonlySet<string>) {
     super(wireOf(ws), script);
     this.ws = ws;
     this.agentId = agentId;
     this.agent = agent;
+    this.listedButRefused = listedButRefused;
   }
 
   giveUp(): void {
@@ -94,23 +96,34 @@ export class ElevenLabsStandInCall extends StandInCall {
       agent_output_audio_format: this.agent.conversation_config?.tts?.agent_output_audio_format ?? "pcm_16000",
       user_input_audio_format: this.agent.conversation_config?.asr?.user_input_audio_format ?? "pcm_16000",
     } });
-    if (MODELS_REFUSED.test(wants.tts?.model_id)) return this.ws.close(1008, "Invalid message received");
+    if (MODELS_REFUSED.test(wants.tts?.model_id) || this.listedButRefused.has(this.agent.conversation_config?.tts?.model_id)) return this.ws.close(1008, "Invalid message received");
     this.tell({ type: "ping", ping_event: { event_id: ++this.events, ping_ms: 40 } });
   }
 }
 
 /** ElevenLabs closes a call that asks for one of these in its opening, although its published schema lists them (seen 2026-12-26). */
 const MODELS_REFUSED = /^eleven_(flash|turbo|multilingual)_/;
+/** The shape of elevenlabs.io/docs/api-reference/llm/list, read 2026-12-26. */
+const ANSWERING_MODELS = [
+  { llm: "gpt-4o-mini", is_checkpoint: false, deprecation_info: { llm: "gpt-4o-mini", is_deprecated: true } },
+  { llm: "gpt-5.5", is_checkpoint: false, deprecation_info: { llm: "gpt-5.5", is_deprecated: false } },
+  { llm: "gpt-5.5-2026-04-23", is_checkpoint: true },
+  { llm: "claude-sonnet-5-5", is_checkpoint: false, deprecation_info: null },
+  { llm: "glm-52", is_checkpoint: false },
+  { llm: "custom-llm", is_checkpoint: false },
+];
 const NOT_AVAILABLE = "The AI agent you are trying to reach is not available.";
 const QUOTA_SPENT = "This request exceeds your quota limit.";
 
 export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = []): Promise<StandIn<ElevenLabsStandInCall> & { account: StandInAccount }> {
   const account: StandInAccount = { agents: new Map(), tools: new Map(), agentsAvailable: true, credits: { character_count: 1_200, character_limit: 64_469 } };
+  const listedButRefused = new Set<string>();
   const signed = new Map<string, { agentId: string; key: string }>();
   let origin = "";
   const signedIn = (url: URL) => signed.get(url.searchParams.get("token") ?? "");
 
   const service = await serveCalls({
+    listedButRefused,
     keyIn: (request, url) => {
       const key = url.pathname === "/convai" ? signedIn(url)?.key : request.headers["xi-api-key"] as string | undefined;
       return key === STAND_IN_KEYS.empty && url.pathname !== "/convai" ? STAND_IN_KEYS.good : key;
@@ -118,6 +131,7 @@ export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = [
     http: async (request, response, url) => {
       const [, kind, id] = /^\/v1\/convai\/(agents|tools|conversation)(?:\/([\w-]+))?$/.exec(url.pathname) ?? [];
       if (url.pathname === "/v1/voices") return answer(response, 200, { voices: [{ voice_id: "rachel", name: "Rachel", description: "Calm", preview_url: "https://storage.googleapis.com/eleven-public-prod/rachel.mp3" }, { voice_id: "adam", name: "Adam", preview_url: null }] });
+      if (url.pathname === "/v1/convai/llm/list") return answer(response, 200, { llms: ANSWERING_MODELS, default_deprecation_config: {} });
       if (url.pathname === "/v1/user/subscription") return account.credits === "key-may-not-read-them" ? answer(response, 401, { detail: { status: "missing_permissions" } }) : answer(response, 200, { tier: "starter", status: "active", ...account.credits });
       if (kind === "conversation" && id === "get-signed-url") {
         const agentId = url.searchParams.get("agent_id") ?? "";
@@ -143,6 +157,13 @@ export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = [
       }
       const shelf = kind === "agents" ? account.agents : kind === "tools" ? account.tools : undefined, found = id ? shelf?.get(id) : undefined;
       if (!shelf || !id || !found) return answer(response, 404, { detail: { status: "not_found" } });
+      if (request.method === "PATCH") {
+        const change = await bodyOf(request);
+        // The shape of its published 422 answer (elevenlabs.io/docs/eleven-agents/api-reference/agents/update, read 2026-12-26).
+        if (listedButRefused.has(change.conversation_config?.agent?.prompt?.llm)) return answer(response, 422, { detail: [{ type: "enum", loc: ["body", "conversation_config", "agent", "prompt", "llm"], msg: "Input should be a listed model" }] });
+        shelf.set(id, { ...found, ...change });
+        return answer(response, 200, change);
+      }
       if (request.method !== "DELETE") return answer(response, 200, found);
       shelf.delete(id);
       answer(response, 200);
@@ -152,7 +173,7 @@ export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = [
     call: (ws, url) => {
       const { agentId } = signedIn(url)!, { agentsAvailable, credits } = account;
       if (!agentsAvailable || (credits !== "key-may-not-read-them" && credits.character_count >= credits.character_limit)) ws.close(3000, NOT_AVAILABLE);
-      return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!, script);
+      return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!, script, listedButRefused);
     },
     env: ({ http, ws }) => {
       origin = ws;

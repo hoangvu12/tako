@@ -1,14 +1,19 @@
 import type { RawData, WebSocket } from "ws";
 
-import { CallRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Speed, type Voice } from "./contract.ts";
+import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Speed, type Voice } from "./contract.ts";
 import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
 import { publishedCode, XAI_LANGUAGES } from "./languages.ts";
+import { datedShelf, modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type PersonTurn } from "./relay-line.ts";
 import { askWithKey, jsonIn, openSocket, refusedBy, traceSince } from "./service-socket.ts";
+import { wordsWithin } from "./words.ts";
 
 const REALTIME_URL = "wss://api.grok.com/v1/realtime";
 const API_URL = "https://api.grok.com/v1";
-const MODEL = "grok-voice-latest";
+/** docs.x.ai/docs/guides/voice, read 2026-12-26. Left out: `grok-voice-2.0`, which it calls deprecated. */
+const ANSWERING = datedShelf({ id: "grok-voice-latest", name: "Grok Voice (latest)" }, { id: "grok-voice-3.0", name: "Grok Voice 3.0" });
+/** The same page: 100 terms of 50 characters. */
+const KEYTERM_LIMIT = { most: 100, longest: 50 };
 const INPUT_RATE = 16_000;
 const OUTPUT_RATE = 24_000;
 const FIRST_VOICE = "eve";
@@ -37,7 +42,7 @@ type ServerMessage = {
 const functionOf = (tool: typeof DELEGATE | typeof END_CALL) => ({ type: "function", ...tool });
 const paceOf = (speed: Speed): number => typeof speed === "number" ? speed : 1;
 
-const sessionFor = (input: OpenCall, spoken = publishedCode(XAI_LANGUAGES, input.language)) => ({
+const sessionFor = (input: OpenCall, spoken = publishedCode(XAI_LANGUAGES, input.language), words = wordsWithin(input.words, KEYTERM_LIMIT)) => ({
   voice: input.voice || FIRST_VOICE,
   instructions: briefOf(input),
   turn_detection: { type: "server_vad" },
@@ -46,7 +51,7 @@ const sessionFor = (input: OpenCall, spoken = publishedCode(XAI_LANGUAGES, input
     input: {
       format: { type: "audio/pcm", rate: INPUT_RATE },
       transport: "binary",
-      transcription: { model: "grok-transcribe", ...(spoken ? { language_hint: spoken } : {}) },
+      transcription: { model: "grok-transcribe", ...(spoken ? { language_hint: spoken } : {}), ...(words.length ? { keyterms: words } : {}) },
     },
     // Raw sound would not say which reply it belongs to, and a cut reply's last sound must be told from the next one's.
     output: { format: { type: "audio/pcm", rate: OUTPUT_RATE }, transport: "json", speed: paceOf(input.speed) },
@@ -217,22 +222,29 @@ export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace 
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
+    models: { answering: ANSWERING },
+    acts: () => ({ pause: false, words: true }),
     languages: () => "auto",
     speeds: () => SPEEDS,
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
     checkKey: (key, signal) => askWithKey(`${apiUrl}/tts/voices`, { authorization: `Bearer ${key}` }, signal, verdictOf),
-    open: (input, on, signal) => {
-      const log = traceSince(trace);
+    open: async (input, on, signal) => {
+      const log = traceSince(trace), model = await modelToUse(ANSWERING, input.picks.answering, input.key, signal);
+      const notTaken = new ModelRefused("xai", "answering", model);
       return openSocket({
-        url: `${realtimeUrl}?model=${MODEL}`,
+        url: `${realtimeUrl}?model=${encodeURIComponent(model.id)}`,
         headers: { authorization: `Bearer ${input.key}` },
         signal,
         log,
+        refusedBy: (status) => status === 404 ? notTaken : refusedBy(status),
         line: {
           greet: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(input) })),
           onMessage: (data, _binary, ws) => {
             const message = jsonIn<ServerMessage>(data);
-            if (message?.type === "error") throw new CallRefused((troubleIn(message.error ?? {}) ?? "service") as CallRefused["why"], "error");
+            if (message?.type === "error") {
+              const why = troubleIn(message.error ?? {}) as CallRefused["why"] | null;
+              throw why || !/model/i.test(`${message.error?.code} ${message.error?.message}`) ? new CallRefused(why ?? "service", "error") : notTaken;
+            }
             return message?.type === "session.updated" ? () => {
               const line = new XaiLine(ws, { on, log });
               on({ type: "open" });

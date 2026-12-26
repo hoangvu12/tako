@@ -188,6 +188,7 @@ export const CONFIG_SETTINGS = {
     language: { label: "voice.use.language", settingsPage: VOICE, shows: "text", whenUnset: "auto", emptyLabel: "voice.use.automatic" },
     readTypedReplies: NO_ROW,
     idleMinutes: NO_ROW,
+    models: NO_ROW, pause: NO_ROW, words: NO_ROW,
     ownServerUrl: NO_ROW,
     ownServerModel: NO_ROW,
     sarvamKey: KEY, sonioxKey: KEY, ownServerKey: KEY,

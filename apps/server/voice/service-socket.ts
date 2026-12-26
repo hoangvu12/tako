@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from "node:http";
 import { WebSocket, type RawData } from "ws";
 
 import { CallRefused, type CloseReason, type KeyVerdict } from "./contract.ts";
@@ -31,8 +32,8 @@ export interface Opening<Line> {
   signal: AbortSignal;
   log(line: string): void;
   line: { onOpen(ws: WebSocket): Line } | { greet?(ws: WebSocket): void; onMessage(data: RawData, binary: boolean, ws: WebSocket): (() => Line) | undefined };
-  refusedBy?(status: number | undefined): Refusal;
-  closedBy?(code: number, reason: string): Refusal;
+  refusedBy?(status: number | undefined, headers: IncomingHttpHeaders): Refusal | CallRefused;
+  closedBy?(code: number, reason: string): Refusal | CallRefused;
 }
 
 /** Security: the service writes this text and could repeat the key or a signed address in it. */
@@ -46,17 +47,19 @@ export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: s
       signal.removeEventListener("abort", cancel);
       ws.removeAllListeners();
     };
-    const refuse = (why: Refusal, detail: string, reason = "") => {
-      log(`refused ${why} ${detail} ${withoutSecrets(reason)}`.trimEnd());
+    const refuse = (cause: Refusal | CallRefused, detail: string, reason = "") => {
+      const refusal = cause instanceof CallRefused ? cause : new CallRefused(cause, detail);
+      log(`refused ${refusal.why} ${refusal.message} ${withoutSecrets(reason)}`.trimEnd());
       settle();
       ws.on("error", () => {});
       ws.terminate();
-      reject(new CallRefused(why, detail));
+      reject(refusal);
     };
     const cancel = () => refuse("network", "cancelled");
     const timer = setTimeout(() => refuse("network", "no answer in time"), OPEN_TIMEOUT_MS);
+    if (signal.aborted) return cancel();
     signal.addEventListener("abort", cancel, { once: true });
-    ws.once("unexpected-response", (_request, response) => refuse(statusMeans(response.statusCode), `HTTP ${response.statusCode}`));
+    ws.once("unexpected-response", (_request, response) => refuse(statusMeans(response.statusCode, response.headers), `HTTP ${response.statusCode}`));
     ws.once("error", () => refuse("network", "connection failed"));
     ws.once("close", (code, reason) => refuse(closedBy(code, String(reason)), `closed ${code}`, String(reason)));
     const begin = (start: () => Line) => {
@@ -73,7 +76,7 @@ export function openSocket<Line>({ url, headers, signal, log, line, refusedBy: s
         const start = line.onMessage(data, binary, ws);
         if (start) begin(start);
       } catch (error) {
-        refuse(error instanceof CallRefused ? error.why : "service", error instanceof CallRefused ? error.message : "unreadable answer");
+        refuse(error instanceof CallRefused ? error : "service", "unreadable answer");
       }
     });
   });

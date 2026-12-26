@@ -1,10 +1,13 @@
+import { isDeepStrictEqual } from "node:util";
 import type { RawData, WebSocket } from "ws";
 
 import { listVoices } from "../tts/elevenlabs.ts";
-import { CallRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
-import { AgentTrouble, factsOf, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
+import { AgentTrouble, factsOf, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { ELEVENLABS_VOICE, elevenLabsAnswering } from "./elevenlabs-models.ts";
 import { briefOf, END_CALL, ENDING, isReport, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES } from "./languages.ts";
+import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
@@ -20,6 +23,8 @@ const TURN_OVER_MS = 1_200;
 const TALKING = 0.7;
 /** ElevenLabs' code for an agent it does not connect; an account without credits gets it too (seen 2026-12-26, in no docs). */
 const AGENT_NOT_AVAILABLE = 3000;
+/** With this, 1008 and nothing else said, ElevenLabs closes a call whose voice model it does not hold calls with, just after it began (seen 2026-12-26, in no docs). */
+const VOICE_MODEL_NOT_TAKEN = /^Invalid message received/;
 const CREDITS_ANSWER_MS = 5_000;
 const QUIET_MS = 1_500;
 
@@ -67,6 +72,8 @@ const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages 
   };
 };
 
+interface AgentModels { answering: ListedModel; voice: ListedModel }
+
 class ElevenLabsLine extends RelayLine {
   private readonly hearAt: ReturnType<typeof createResampler>;
   private readonly speakAt: ReturnType<typeof createResampler>;
@@ -76,9 +83,12 @@ class ElevenLabsLine extends RelayLine {
   private cutBefore = -1;
   private turnEnd: ReturnType<typeof setTimeout> | null = null;
   private loudAt = 0;
+  private readonly models: AgentModels | null;
+  private begun = false;
 
-  constructor(ws: WebSocket, ears: LineEars, rates: { input: number; output: number }) {
+  constructor(ws: WebSocket, ears: LineEars, rates: { input: number; output: number }, models: AgentModels | null) {
     super(ws, ears, OUTPUT_RATE);
+    this.models = models;
     this.hearAt = createResampler(INPUT_RATE, rates.input);
     this.speakAt = createResampler(rates.output, OUTPUT_RATE);
     this.stillHere = setInterval(() => this.sendSound(JSON.stringify({ type: "user_activity" })), STILL_HERE_MS);
@@ -112,6 +122,7 @@ class ElevenLabsLine extends RelayLine {
   protected receive(data: RawData): void {
     const message = jsonIn<ServerMessage>(data);
     if (!message) return;
+    this.begun ||= message.type !== "ping";
     switch (message.type) {
       case "ping":
         this.sendSound(JSON.stringify({ type: "pong", event_id: message.ping_event?.event_id }));
@@ -159,8 +170,8 @@ class ElevenLabsLine extends RelayLine {
     }
   }
 
-  protected closedBy(code: number, reason: string): CloseReason {
-    return closedBy(code, reason);
+  protected closedBy(code: number, reason: string): CloseReason | ModelRefused {
+    return this.models && !this.begun && VOICE_MODEL_NOT_TAKEN.test(reason) ? new ModelRefused("elevenlabs", "voice", this.models.voice) : closedBy(code, reason);
   }
 
   private wasCut(id: number | undefined): boolean {
@@ -219,6 +230,13 @@ class ElevenLabsLine extends RelayLine {
 
 const REFUSALS: Readonly<Record<AgentTrouble["why"], CallRefused["why"]>> = { key: "refused", "no-access": "refused", allowance: "allowance", network: "network", gone: "service", service: "service" };
 
+/** The field ElevenLabs names when it turns down a change (its 422 answer, elevenlabs.io/docs/eleven-agents/api-reference/agents/update, read 2026-12-26). */
+function refusalOf({ why, answer }: AgentTrouble, models: AgentModels | null): CallRefused {
+  if (models && why === "service" && /\bllm\b/.test(answer)) return new ModelRefused("elevenlabs", "answering", models.answering);
+  if (models && why === "service" && /\bmodel_id\b/.test(answer)) return new ModelRefused("elevenlabs", "voice", models.voice);
+  return new CallRefused(REFUSALS[why], `agent ${why}`);
+}
+
 async function checkKey(apiUrl: string, key: string, signal: AbortSignal): Promise<KeyVerdict> {
   return askWithKey(`${apiUrl}/convai/agents?page_size=1`, { "xi-api-key": key }, signal, (status, body) => ({
     ok: false,
@@ -247,11 +265,14 @@ async function voicesOf(apiUrl: string, key: string, signal: AbortSignal): Promi
 }
 
 export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): CallService {
+  const answering = elevenLabsAnswering(apiUrl);
   return {
     id: "elevenlabs",
     sound: "relay",
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
+    models: { answering, voice: ELEVENLABS_VOICE },
+    acts: () => ({ pause: agent()?.whose === "tako", words: agent()?.whose === "tako" }),
     languages: () => ELEVENLABS_LANGUAGES,
     speeds: () => agent()?.setsSpeed ? SPEEDS : WORDS,
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
@@ -260,11 +281,18 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
       const log = traceSince(trace);
       const used = agent();
       if (!used) throw new CallRefused("service", "no agent");
-      const [address, facts] = await Promise.all([signedAddress(apiUrl, input.key, used.id, signal), factsOf(apiUrl, input.key, used.id, signal)]).catch((error) => {
-        throw error instanceof AgentTrouble ? new CallRefused(REFUSALS[error.why], `agent ${error.why}`) : error;
-      });
+      const models: AgentModels | null = used.whose === "own" ? null : {
+        answering: await modelToUse(answering, input.picks.answering, input.key, signal),
+        voice: await modelToUse(ELEVENLABS_VOICE, input.picks.voice, input.key, signal),
+      };
+      const fromAgent = <Answer>(asked: Promise<Answer>): Promise<Answer> => asked.catch((error) => { throw error instanceof AgentTrouble ? refusalOf(error, models) : error; });
+      const [address, facts] = await fromAgent(Promise.all([signedAddress(apiUrl, input.key, used.id, signal), factsOf(apiUrl, input.key, used.id, signal)]));
       if (facts.needs.length) throw new CallRefused("service", `agent lacks ${facts.needs.join(", ")}`);
       const first = JSON.stringify(firstMessage(input, facts));
+      if (models) {
+        const setup = { answering: models.answering.id, voice: models.voice.id, pause: input.pause, words: input.words };
+        if (!isDeepStrictEqual(setup, facts.setup)) await fromAgent(setUpTakoAgent(apiUrl, input.key, used.id, facts, setup, signal));
+      }
       let notAvailable = false;
       return openSocket({
         // Security: the address is signed and lets anyone who has it into this call, so it never reaches a log.
@@ -283,7 +311,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
             if (message?.type !== "conversation_initiation_metadata") return undefined;
             const { agent_output_audio_format: output, user_input_audio_format: heard } = message.conversation_initiation_metadata_event ?? {};
             return () => {
-              const line = new ElevenLabsLine(ws, { on, log }, { input: rateIn(heard) || INPUT_RATE, output: rateIn(output) || INPUT_RATE });
+              const line = new ElevenLabsLine(ws, { on, log }, { input: rateIn(heard) || INPUT_RATE, output: rateIn(output) || INPUT_RATE }, models);
               on({ type: "open" });
               return line;
             };
