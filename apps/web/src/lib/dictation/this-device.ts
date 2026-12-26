@@ -14,7 +14,7 @@ import type { DictationTrouble, OpenTake } from "./link";
 
 function recogniserHere(): VoiceBridge | null {
   const device = currentVoiceDevice();
-  return phoneApp() && device.system ? voiceBridgeFor({ kind: "system", engine: device.system }, voicePrefs()) : null;
+  return phoneApp() && device.system ? voiceBridgeFor({ kind: "system", engine: device.system }) : null;
 }
 
 function troubleOf(reason: string | undefined): DictationTrouble {

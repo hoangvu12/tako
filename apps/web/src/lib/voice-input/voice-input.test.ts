@@ -1,71 +1,43 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { cleanTranscript, cleanupWanted } from "./cleanup";
-import { providerReady, providerRunsOn, resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
+import { resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
 import { DEFAULT_VOICE_PREFS, parseVoicePrefs, type VoicePrefs } from "./prefs";
 import { voiceShortcut } from "./shortcut";
 
 const prefs = (change: Partial<VoicePrefs> = {}): VoicePrefs => ({ ...DEFAULT_VOICE_PREFS, ...change });
-const mac: VoiceDevice = { kind: "desktop", os: "mac", system: "apple-speech", providers: true };
-const windows: VoiceDevice = { kind: "desktop", os: "windows", system: "windows-speech", providers: true };
-const iphone: VoiceDevice = { kind: "phone", os: "ios", system: "phone-native", providers: true };
-const browser: VoiceDevice = { kind: "browser", system: "web-speech", providers: false };
+const mac: VoiceDevice = { kind: "desktop", os: "mac", system: "apple-speech" };
+const windows: VoiceDevice = { kind: "desktop", os: "windows", system: "windows-speech" };
+const iphone: VoiceDevice = { kind: "phone", os: "ios", system: "phone-native" };
+const browser: VoiceDevice = { kind: "browser", system: "web-speech" };
 
 describe("which engine listens", () => {
   it("uses the device's own recognizer by default, with no setup", () => {
-    expect(resolveEngine(prefs(), mac, {})).toEqual({ kind: "system", engine: "apple-speech" });
-    expect(resolveEngine(prefs(), windows, {})).toEqual({ kind: "system", engine: "windows-speech" });
-    expect(resolveEngine(prefs(), iphone, {})).toEqual({ kind: "system", engine: "phone-native" });
-    expect(resolveEngine(prefs(), browser, {})).toEqual({ kind: "system", engine: "web-speech" });
+    expect(resolveEngine(mac)).toEqual({ kind: "system", engine: "apple-speech" });
+    expect(resolveEngine(windows)).toEqual({ kind: "system", engine: "windows-speech" });
+    expect(resolveEngine(iphone)).toEqual({ kind: "system", engine: "phone-native" });
+    expect(resolveEngine(browser)).toEqual({ kind: "system", engine: "web-speech" });
   });
 
-  it("uses a chosen service once its key is saved on this device", () => {
-    expect(resolveEngine(prefs({ engine: "elevenlabs" }), mac, { elevenlabs: true })).toEqual({ kind: "provider", provider: "elevenlabs" });
-    expect(resolveEngine(prefs({ engine: "groq" }), iphone, { groq: true })).toEqual({ kind: "provider", provider: "groq" });
-    expect(resolveEngine(prefs({ engine: "sarvam" }), windows, { sarvam: true })).toEqual({ kind: "provider", provider: "sarvam" });
-  });
-
-  it("falls back to the built-in one, saying why, while a chosen service is not set up or cannot run here", () => {
-    expect(resolveEngine(prefs({ engine: "openai" }), mac, {})).toEqual({ kind: "system", engine: "apple-speech", fellBack: "not-set-up" });
-    expect(resolveEngine(prefs({ engine: "openai" }), browser, { openai: true })).toEqual({ kind: "system", engine: "web-speech", fellBack: "not-here" });
-    expect(resolveEngine(prefs({ engine: "whisper-cpp", whisperCpp: { binary: "/b", model: "/m" } }), iphone, {}))
-      .toEqual({ kind: "system", engine: "phone-native", fellBack: "not-here" });
-  });
-
-  it("has nothing to offer where there is no recognizer and no service", () => {
-    expect(resolveEngine(prefs(), { kind: "browser", system: null, providers: false }, {})).toEqual({ kind: "none", reason: "no-recognizer" });
-    expect(resolveEngine(prefs({ engine: "deepgram" }), { kind: "desktop", os: "linux", system: null, providers: true }, {}))
-      .toEqual({ kind: "none", reason: "no-recognizer" });
+  it("has nothing to offer where there is no recognizer", () => {
+    expect(resolveEngine({ kind: "browser", system: null })).toEqual({ kind: "none", reason: "no-recognizer" });
   });
 
   it("listens through the server's key wherever the device has no recognizer of its own", () => {
-    const linux: VoiceDevice = { kind: "desktop", os: "linux", system: "fish-audio", providers: true };
-    const remote: VoiceDevice = { kind: "desktop", os: "mac", system: null, providers: false };
+    const linux: VoiceDevice = { kind: "desktop", os: "linux", system: "fish-audio" };
+    const remote: VoiceDevice = { kind: "desktop", os: "mac", system: null };
     // Linux: available once any listening key is connected to the bot's server, nothing before
-    expect(resolveEngine(prefs(), linux, {}, true)).toEqual({ kind: "system", engine: "fish-audio" });
-    expect(resolveEngine(prefs(), linux, {}, false)).toEqual({ kind: "none", reason: "no-recognizer" });
+    expect(resolveEngine(linux, true)).toEqual({ kind: "system", engine: "fish-audio" });
+    expect(resolveEngine(linux, false)).toEqual({ kind: "none", reason: "no-recognizer" });
     // a page from another computer cannot reach this Mac's recognizer, but the server can still hear it
-    expect(resolveEngine(prefs(), remote, {}, true)).toEqual({ kind: "system", engine: "fish-audio" });
+    expect(resolveEngine(remote, true)).toEqual({ kind: "system", engine: "fish-audio" });
     // the Mac's own recognizer always wins over the server
-    expect(resolveEngine(prefs(), mac, {}, true)).toEqual({ kind: "system", engine: "apple-speech" });
+    expect(resolveEngine(mac, true)).toEqual({ kind: "system", engine: "apple-speech" });
     // a phone records only through its own plugin
-    expect(resolveEngine(prefs(), { kind: "phone", os: "android", system: null, providers: true }, {}, true)).toEqual({ kind: "none", reason: "no-recognizer" });
-  });
-
-  it("knows what setting a service up means for each kind", () => {
-    expect(providerReady("whisper-cpp", prefs({ whisperCpp: { binary: "/usr/local/bin/whisper-cli", model: "" } }), {})).toBe(false);
-    expect(providerReady("whisper-cpp", prefs({ whisperCpp: { binary: "/usr/local/bin/whisper-cli", model: "/m.bin" } }), {})).toBe(true);
-    // a gateway on this computer may take no key at all
-    expect(providerReady("openai-compatible", prefs({ compatBaseUrl: "http://127.0.0.1:8317/v1" }), {})).toBe(true);
-    expect(providerReady("deepgram", prefs(), { deepgram: false })).toBe(false);
-    expect(providerReady("sarvam", prefs(), { sarvam: false })).toBe(false);
-    expect(providerReady("sarvam", prefs(), { sarvam: true })).toBe(true);
-    expect(providerRunsOn("whisper-cpp", windows)).toBe(true);
-    expect(providerRunsOn("sarvam", iphone)).toBe(true);
-    expect(providerRunsOn("assemblyai", browser)).toBe(false);
+    expect(resolveEngine({ kind: "phone", os: "android", system: null }, true)).toEqual({ kind: "none", reason: "no-recognizer" });
   });
 
   it("names the device for the first-run sheet", () => {
-    expect([mac, windows, iphone, browser, { kind: "phone", os: "android", system: null, providers: true } as VoiceDevice].map(systemEngineWhere))
+    expect([mac, windows, iphone, browser, { kind: "phone", os: "android", system: null } as VoiceDevice].map(systemEngineWhere))
       .toEqual(["mac", "windows", "iphone", "browser", "android"]);
   });
 });
