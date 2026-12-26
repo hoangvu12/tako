@@ -16,7 +16,6 @@ const DEFAULT_PORTS = Object.values({
   companionControlPage: [8811],
   companionPrivateOrigin: [8812],
   viteDevServer: [5199],
-  localVmNoVnc: [6080],
   eventReceiver: [8796],
 }).flat();
 const SELF_HOSTED_WEB_SERVER_PORTS = [8080, 2019];

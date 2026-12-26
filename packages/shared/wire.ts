@@ -65,7 +65,7 @@ export interface ModelSelection {
 export type CloudBackend = "box" | "vps";
 
 /** A place a bot can act. `cloud` uses the user's own VPS. */
-export type Surface = "cloud" | "vm" | "local" | "browser";
+export type Surface = "cloud" | "local" | "browser";
 
 export const TAKO_COLOR_NAMES = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral",
   "brown", "silver", "chrome", "plum", "lavender", "indigo", "lime", "grey"] as const;
@@ -795,8 +795,6 @@ export interface SecretRequestCardData {
   /** An email card: the mailbox it is for, when known; off a phone the person can change it on the card. */ address?: string;
   /** A custom secret: the bot's own words on why; `description` adds what the bot may do with it, and helpUrl is empty. */
   reason?: string;
-  /** A file secret's Local VM target key, when the asking turn ran in one. */
-  vm?: string;
   /** When a custom secret was saved; its file goes a day later. */
   savedAt?: number;
   /** A custom secret: "vault", also saved to the Vault for this bot to use again; "once", used once, not kept. */ kept?: "vault" | "once";
@@ -850,7 +848,7 @@ export interface SignInRequestCardData {
 /** The open sign-in request a bot's computer plea stands for, so whichever
  * panel shows the plea can settle that card. */
 export interface ComputerHelpRef {
-  /** The asking bot: a team computer's plea reaches every member's panel. */
+  /** The asking bot: the shared computer's plea reaches every bot's panel. */
   botId: string;
   threadId: string;
   messageId: string;
@@ -909,10 +907,6 @@ export type ServerFrame =
   | { kind: "mcp.changed" }
   /** `surface` names what the frame shows: the bot's desktop (`computer`) or its built-in browser. */
   | { kind: "screen"; botId: string; threadId: string; png: string; mime?: string; surface?: "browser" | "computer" }
-  /** A bot's computer is being set up or woken for a turn; the chat shows
-   * one progress line until its first screen frame. `place` names a cloud
-   * computer (absent: a Local VM). */
-  | { kind: "computer"; botId: string; state: "provisioning" | "waking"; place?: "cloud" }
   | { kind: "computer-use"; botId: string; threadId: string; using: ComputerInUse | null }
   | { kind: "computer-state"; botId: string; resourceKey: string; state: "starting" | "ready" | "stopped" | "failed"; problem?: string }
   | { kind: "computer-control"; botId: string; held: boolean; helpReason: string | null; help?: ComputerHelpRef | null }

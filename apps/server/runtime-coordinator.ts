@@ -560,11 +560,6 @@ export class RuntimeCoordinator implements Coordinator {
     this.runtime.close();
   }
 
-  held(threadId: string, why: string): void {
-    this.ready();
-    for (const n of this.live()) if (n.status === "running" && n.assignee.destination.threadId === threadId) this.runtime.held(n.id, why);
-  }
-
   awaitingAnswer(threadId: string): boolean {
     this.ready();
     return this.parkedIn(threadId) !== undefined;

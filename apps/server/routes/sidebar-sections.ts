@@ -4,20 +4,18 @@ import type { WireBot } from "../../../packages/shared/wire.ts";
 import { HOME_AWAY, type SidebarOnHome } from "../home/sidebar-on-home.ts";
 import { HomeOffline } from "../home/vault.ts";
 import { sectionKey, type BotRecord, type Store } from "../store.ts";
-import type { TeamComputers } from "../team-computers.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface SidebarSectionRouteDeps {
   store: Store;
-  teamComputers: TeamComputers;
   onHome: Pick<SidebarOnHome, "sections" | "addSection" | "changeSection" | "dropEmptySection">;
   maxBots: number;
-  assertTeamComputerChangeIdle(before: BotRecord, after: BotRecord): void | Promise<void>;
   wireBot(bot: BotRecord): WireBot;
 }
 
 export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): RouteHandler {
-  const { store, teamComputers, onHome, assertTeamComputerChangeIdle, wireBot } = deps;
+  const { store, onHome, wireBot } = deps;
+  const MAX_WORKSPACE_BOTS = deps.maxBots;
   const createSidebarSectionSchema = z.object({
     name: z.string(),
     botIds: z.array(z.string().regex(/^[\w-]+$/)).max(deps.maxBots).default([]),
@@ -32,7 +30,6 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
     if (path === "/api/sidebar-sections" && (method === "PATCH" || method === "DELETE")) {
       const section = url.searchParams.get("section")?.trim();
       if (!section) return json(res, 400, { error: "Choose a named section" });
-      if (method === "DELETE" && teamComputers.forSection(section)) return json(res, 409, { error: "Unassign this section's computer before deleting the section" });
       let nextName: string | null = null;
       if (method === "PATCH") {
         const parsed = z.object({ name: z.string().trim().min(1).max(60) }).strict().safeParse(await readBody(req));
@@ -53,12 +50,6 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
       if (!checked.ok) return json(res, checked.reason === "unavailable" ? 404 : 409, { error:
         checked.reason === "membership-changed" ? "Section membership changed. Reopen the dialog and try again."
             : "One or more bots are unavailable" });
-      for (const [botIds, destination] of [[parsed.data.addBotIds, section], [parsed.data.removeBotIds, undefined]] as const) {
-        for (const id of botIds) {
-          const bot = store.bot(id);
-          if (bot) await assertTeamComputerChangeIdle(bot, { ...bot, section: destination });
-        }
-      }
       if (parsed.data.checkOnly) return json(res, 200, { checked: true });
       const result = store.updateTeamMembers(section, parsed.data.addBotIds, parsed.data.removeBotIds);
       if (!result.ok) return json(res, result.reason === "unavailable" ? 404 : 409, { error:
@@ -83,10 +74,6 @@ export function createSidebarSectionRoutes(deps: SidebarSectionRouteDeps): Route
       if (!name && !asked.length) return json(res, 400, { error: "Section name is required" });
       const checked = store.setBotsSection(botIds, name, true);
       if (!checked.ok) return json(res, 404, { error: "one or more bots are unavailable" });
-      for (const botId of botIds) {
-        const bot = store.bot(botId);
-        if (bot) await assertTeamComputerChangeIdle(bot, { ...bot, section: name || undefined });
-      }
       if (checkOnly) return json(res, 200, { checked: true });
       if (name && onlyFrom === undefined) await onHome.addSection(name);
       const left = kept();

@@ -211,7 +211,6 @@ export interface Coordinator {
   tick(): void;
   pace(): "busy" | "parked" | "idle";
   close(): void;
-  held(threadId: string, why: string): void;
   awaitingAnswer(threadId: string): boolean;
 }
 

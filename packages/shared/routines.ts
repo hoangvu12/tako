@@ -254,6 +254,7 @@ export interface Routine extends RoutineQuietFields {
   continuity?: boolean;
   /** Also run once each time Tako starts. */
   runOnStartup?: boolean;
+  watch?: "once" | "repeating";
   checks?: RoutineCheck[];
   access?: RoutineAccess;
   chain?: RoutineChain;

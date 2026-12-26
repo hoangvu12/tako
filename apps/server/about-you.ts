@@ -20,8 +20,6 @@ const WHERE: Record<AboutYouFacts["home"], string> = {
 
 const COMPUTER: Record<ComputerPromptKind, string> = {
   local: "you work on one of the person's own computers",
-  "vm-private": "you have your own sandboxed desktop computer",
-  "vm-shared": "you have a sandboxed desktop computer on this machine",
   vps: "you have your own Linux desktop on the person's VPS",
 };
 

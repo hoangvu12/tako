@@ -26,8 +26,7 @@ conversations readable and persists their task migrations, logs a diagnostic,
 and leaves the malformed file byte-for-byte unchanged. Later team and shared
 instruction writes still fail closed until that file is repaired.
 
-The retired Team map, canvas and team-computer browser fixtures are not
-available. The server lifecycle fixture does not prove current sidebar gestures
+The server lifecycle fixture does not prove current sidebar gestures
 or a working remote desktop. Use [the sidebar fixture](sidebar.md) for its
 supported interactions and [the desktop viewer fixture](desktop-viewer.md) for
 remote desktop behavior.
@@ -42,11 +41,10 @@ The owner API keeps the existing `/api/sidebar-sections` name for older clients:
   membership in an existing team. Removed bots move to General. Invalid or
   stale membership changes are rejected without partially applying the move.
 - `PATCH ?section=NAME { name }` renames a team, including its bots, archived
-  bots, shared instructions, management grants and assigned team
-  computer. It cannot merge into an existing team or rename during active work.
+  bots, shared instructions and management grants. It cannot merge into an existing team or rename during active work.
 - `DELETE ?section=NAME` removes the team and its shared instructions while
   retaining bots, archived bots and their conversations in General.
-  Finish active work and unassign any team computer first. Chief conflicts
+  Finish active work first. Chief conflicts
   reject the deletion rather than changing leadership.
 
 The registry shares the atomic section-context file so rename/delete cannot
@@ -61,7 +59,7 @@ app or copy live data into a fixture.
 ## Shared VPS computer and retired provider settings
 
 ```sh
-pnpm exec vp test run apps/server/team-computer-vps.test.ts scripts/testing/team-computers-fixture.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts apps/server/legacy-cloud-migration.e2e.test.ts
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
 ```
 

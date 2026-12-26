@@ -5,7 +5,7 @@ import { agentsMcp } from "./drivers/agents-mcp.ts";
 import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnKind, type AgentsConversation, type AgentsTurn } from "./agents-turn.ts";
 
 const HOST: AgentsConversation["host"] = { skillAuthoring: true, voiceNotes: true, x: true, research: true };
-const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, teamComputer: false, host: HOST };
+const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, host: HOST };
 
 const CHAT_TURNS: Record<string, AgentsTurn> = {
   "the person's own message, which may pick its computer": { generation: "person", depth: 0, skillAuthoring: true },
@@ -60,7 +60,6 @@ describe("one conversation's agents tools", () => {
   it("leaves select_computer out only where the conversation can never pick a computer", async () => {
     const selects = async (conversation: AgentsConversation) => (await everyTurn(conversation))[0]!.wire.includes('"name":"select_computer"');
     expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "off" } })).toBe(false);
-    expect(await selects({ ...CHAT, teamComputer: true })).toBe(false);
     expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "7d8f2c4e-1b3a-4c5d-9e6f-0a1b2c3d4e5f" } })).toBe(true);
   });
 });

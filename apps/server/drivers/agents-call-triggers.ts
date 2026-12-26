@@ -16,7 +16,7 @@ const JOB_LIST_ROUTE = "/api/internal/jobs";
 const EVERY_WAIT_ROUTE = "/api/internal/waits/all";
 const USAGE_ROUTE = "/api/internal/trigger-usage";
 const REQUEST_ROUTE = "/api/internal/trigger-requests";
-const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain", "event"] as const;
+const SCHEDULE_ONLY = ["schedule", "timeout_minutes", "timeoutMinutes", "clear_timeout", "catch_up_minutes", "catchUpMinutes", "clear_catch_up", "continuity", "overlap", "run_on_startup", "runOnStartup", "watch", "check", "clear_check", "read_from", "after", "hand_to", "clear_chain", "event"] as const;
 
 function jsonRecord(value: unknown): value is Json {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -260,6 +260,9 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   if (runOnStartup != null && typeof runOnStartup !== "boolean") {
     return { fields, error: "run_on_startup must be true or false." };
   }
+  if (args.watch != null && args.watch !== "once" && args.watch !== "repeating") {
+    return { fields, error: "watch must be once or repeating." };
+  }
   if (args.overlap != null && args.overlap !== "skip" && args.overlap !== "queue") {
     return { fields, error: "overlap must be skip or queue." };
   }
@@ -284,6 +287,7 @@ function routineFields(args: Json): { fields: Json; error?: string } {
   if (typeof args.continuity === "boolean") fields.continuity = args.continuity;
   if (args.overlap != null) fields.overlap = args.overlap;
   if (typeof runOnStartup === "boolean") fields.runOnStartup = runOnStartup;
+  if (args.watch != null) fields.watch = args.watch;
   const check = routineCheck(args.check, args.clear_check);
   if (check.error) return { fields, error: check.error };
   if (check.probe !== undefined) fields.probe = check.probe;
@@ -586,7 +590,7 @@ async function createTrigger(args: Json, forBotId: string | undefined, context: 
   if (args.suggest === true && (when === "webhook" || forBotId || (jsonRecord(fields.probe) && ["script", "apps", "event"].includes(String(fields.probe.kind))))) return { text: "suggest is for your own schedules without a script check or app event. Tell the person in words what you would set up.", isError: true };
   const suggest = args.suggest === true ? { suggest: true } : {};
   if (when === "limit_reset") {
-    const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup"].find((key) => args[key] !== undefined && args[key] !== null);
+    const misplaced = ["schedule", "webhook_event_types", "run_on_startup", "runOnStartup", "watch"].find((key) => args[key] !== undefined && args[key] !== null);
     if (misplaced) return { text: `A limit-reset trigger runs when the engine's limit resets, so it takes no ${misplaced}.`, isError: true };
     const timing = limitResetSchedule(args.engine, args.repeat);
     if (timing.error) return { text: timing.error, isError: true };

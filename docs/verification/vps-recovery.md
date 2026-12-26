@@ -41,27 +41,25 @@ desktop is healthy. They require no real VPS, Docker daemon, provider key, or li
 ## Shared desktops and VPS-only routines
 
 ```sh
-pnpm exec vp test run apps/server/team-computers.test.ts apps/server/team-computer-vps.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/team-computers-fixture.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts apps/server/routes/computers.test.ts apps/server/routes/computer-frames.test.ts apps/server/routes/computer-usage.test.ts apps/server/computer-frames.test.ts scripts/testing/shared-computer-fixture.test.ts
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS|explicitly cloud-targeted|cleans up shared VPS'
 ```
 
-These checks preserve named desktop identities and sharing acknowledgements while
-routing their resources through the workspace's default VPS alias. Auto members
-share one container and one desktop lock, including members with legacy provider
-selections. Explicit computer destinations remain separate, and a bot outside the
-assigned section does not inherit the desktop. Human control uses the shared
+These checks run the workspace's shared computer on its default VPS alias. Bots on Auto
+or the cloud computer share one container and one desktop lock; any other choice, or a
+bot's own server, stays separate. Human control uses the shared
 owner key; snapshots contain no lease secret and a different lease cannot release
 its holder. Ready-only remote joins return the authenticated viewer URL and
 recheck session and hold state after opening the tunnel.
 
 The real-server fake-Docker fixture starts two teammate turns with distinct
-capabilities, proves contention on their shared desktop, and refuses assignment
+capabilities, proves contention on their shared desktop, and refuses mode
 and host changes during those turns. It also runs an explicitly cloud-targeted
 routine on the VPS without a separate computer-provider account. Failure and
 cancellation checks cover a missing shared container and Stop during a held
 readiness inspection, ensuring no late wake or permanent busy record.
 
-`scripts/testing/team-computers-fixture.test.ts` uses the standard verification launcher with
+`scripts/testing/shared-computer-fixture.test.ts` uses the standard verification launcher with
 owned Docker/SSH executables and a loopback RFB server. The preview helper uses
 that same fixture through the launcher's existing loopback machine contract.
 Neither helper can invoke the host Docker daemon or contact a real VPS.

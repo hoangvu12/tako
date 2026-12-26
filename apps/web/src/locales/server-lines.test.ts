@@ -417,6 +417,7 @@ const PENDING: Readonly<Record<string, ReadonlyArray<readonly [file: string, sni
     ["apps/server/quota-switch.ts", "could not continue on  … :  …"],
     ["apps/server/quota-switch.ts", "continuing with another AI is switched off: nothing switched."],
     ["apps/server/quota-switch.ts", "…  is no longer configured, and the card offered no other AI: nothing"],
+    ["apps/server/quota-switch.ts", "…  is no longer configured: nothing switched."],
     ["apps/server/quota-switch.ts", "this conversation's own AI is no longer configured here, so no other A"],
     ["apps/server/quota-switch.ts", "…  did not answer in time: nothing switched. Try again in a moment."],
     ["apps/server/quota-switch.ts", "…  is no longer available: nothing switched."],

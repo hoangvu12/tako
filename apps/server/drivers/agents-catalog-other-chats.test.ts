@@ -22,7 +22,7 @@ describe("session_search and other bots' chats", () => {
 
   it("is on unless the person turned it off", () => {
     const env = (readsOtherChats: boolean | undefined) => agentsServerEnv({
-      threadId: "th", bot: { id: "b", readsOtherChats } as never, teamComputer: false,
+      threadId: "th", bot: { id: "b", readsOtherChats } as never,
       host: { skillAuthoring: false, voiceNotes: false, x: false, research: false },
     }, { generation: "g", depth: 0, skillAuthoring: false }, () => "token", "http://127.0.0.1:9").TAKO_READS_OTHER_CHATS;
     expect(env(true)).toBe("1");
