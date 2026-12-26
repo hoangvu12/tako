@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
 import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { driveUi } from "./drive-ui.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const installed = Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
@@ -16,14 +16,11 @@ export const UI_LAUNCH_MS = installed ? 180_000 : 600_000;
 
 export interface UiInfo { ui: string; url: string; previewUrl: string; botId: string; dataDir: string; logPath: string }
 
-export interface LaunchedUi {
+export type LaunchedUi = Pick<ReturnType<typeof driveUi>, "ui" | "evaluate" | "snapshot"> & {
   info: UiInfo;
-  ui(verb: string, ...args: string[]): Promise<Record<string, any>>;
-  evaluate(js: string): Promise<any>;
-  snapshot(): Promise<string>;
   /** Stops the app and resolves to its exit code. */
   close(): Promise<number | null>;
-}
+};
 
 /** `control-tako ui launch` in a process of its own, ready to drive. */
 export async function startUi(args: string[] = [], env: NodeJS.ProcessEnv = {}): Promise<LaunchedUi> {
@@ -55,7 +52,6 @@ export async function startUi(args: string[] = [], env: NodeJS.ProcessEnv = {}):
     await delay(250);
     info = handle();
   }
-  const { ui: handlePath } = info;
-  const ui = (verb: string, ...rest: string[]) => runControlTako(["ui", verb, "--ui", handlePath, ...rest]) as Promise<Record<string, any>>;
-  return { info, ui, evaluate: async (js) => (await ui("eval", "--js", js)).result, snapshot: async () => (await ui("snapshot")).snapshot, close };
+  const { ui, evaluate, snapshot } = driveUi(info.ui);
+  return { info, ui, evaluate, snapshot, close };
 }
