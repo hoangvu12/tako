@@ -306,6 +306,16 @@ describe("the settings of a call", () => {
     await expect(service.open(asked(service, { picks: { answering: model } }), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ why: "service", model: { service: id, use: "answering", id: model, name } });
   });
 
+  it("let every model Deepgram offers hand work to the bot, also one that reasons unless told not to", async () => {
+    const { standIn, service } = await kits.deepgram(), offered = await service.models.answering!.list(STAND_IN_KEYS.good, AbortSignal.timeout(5_000));
+    expect(offered.map(({ id }) => id)).toContain("gpt-6-luna");
+    for (const { id } of offered) {
+      const { remote, of, sees } = await call({ standIn, service }, { picks: { answering: id } });
+      remote.person("compare the three laptops", { delegate: "Compare three laptops" });
+      await sees(() => [id, ...of("job"), ...of("closed")]).toEqual([id, { type: "job", jobId: "fc_1", request: "Compare three laptops" }]);
+    }
+  });
+
   it("name the voice model when ElevenLabs closes the call for it, just after it began", async () => {
     const { standIn, service } = await elevenLabsWithItsAgent();
     standIn.listedButRefused.add("eleven_v3_conversational");

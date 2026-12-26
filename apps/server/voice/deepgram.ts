@@ -1,7 +1,7 @@
 import { WebSocket, type RawData } from "ws";
 
 import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
-import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering } from "./deepgram-models.ts";
+import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering, reasoningFor } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
 import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn } from "./job-tools.ts";
 import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode } from "./languages.ts";
@@ -85,7 +85,7 @@ function settingsFor(input: OpenCall, voice: Voice, model: ListedModel) {
         ...PAUSES[input.pause],
         ...(words.length ? { keyterms: words } : {}),
       } },
-      think: { provider: { type: companyOf(model.id), model: model.id }, prompt: `${input.instructions}\n${HOW_TO_DELEGATE}`, functions: [DELEGATE, END_CALL].map((one) => ({ ...one, defer_until_eot: true })) },
+      think: { provider: { type: companyOf(model.id), model: model.id, ...reasoningFor(model.id) }, prompt: `${input.instructions}\n${HOW_TO_DELEGATE}`, functions: [DELEGATE, END_CALL].map((one) => ({ ...one, defer_until_eot: true })) },
       speak: speakWith(voice, input.speed),
     },
   };
