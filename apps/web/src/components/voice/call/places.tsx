@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { FOLLOW } from "@/hooks/use-arrival-flow";
 import { useCall, type CallView } from "@/lib/call/link";
 import { useCallAwaitingSwitch } from "@/lib/call/press";
+import { cn } from "@/lib/cn";
 import { registerDockRider, setDockRiderTiming } from "@/lib/composer-dock";
 import { t } from "@/lib/i18n";
 import { openThread, useStore, type Bot, type Message } from "@/state/store";
@@ -12,15 +13,52 @@ import { Icon } from "../../Icon";
 import { useMotionReduced } from "../../ui/SheetMotion";
 import { botColorOf, CallBar, CallFace } from "./CallBar";
 import { OtherDeviceNotice, SwitchNotice, TroubleNotice } from "./CallNotice";
-import { CallShape, ONTO_MESSAGE_BOX } from "./morph";
-import { useAwaitedLine, useCallClock, useCallPlace, useShownCall } from "./shown-call";
+import { CallShape, ONTO_MESSAGE_BOX, shapeOf, type CallSeat, type Shape } from "./morph";
+import { useAwaitedLine, useBarsPlace, useCallClock, useCallPlace, useShownCall, type CallPlace, type ShownCall } from "./shown-call";
 import "./call.css";
 
-function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallView; bubbleStyle?: CSSProperties; foldingAway: boolean; className?: string; style?: CSSProperties }) {
+function CallHere({ bot, call, bubbleStyle, ...placed }: { bot: Bot; call: CallView; bubbleStyle?: CSSProperties; seat: Exclude<CallSeat, "pill">; foldingAway: boolean; nameShape?: () => Shape | null; className?: string; style?: CSSProperties }) {
   return call.trouble ? <TroubleNotice bot={bot} call={call} trouble={call.trouble} {...placed} /> : <CallBar bot={bot} call={call} bubbleStyle={bubbleStyle} {...placed} />;
 }
 
+const IN_NAME = "absolute left-1/2 top-1/2 z-10 w-max max-w-[calc(100cqw-2*max(var(--caption-room,0px)-0.75rem,0px))] -translate-x-1/2 -translate-y-1/2";
 const ON_MESSAGE_BOX = "absolute bottom-2 z-10 h-[52px]";
+
+function useNoticeInBarsPlace(bot: Bot, shown: ShownCall | null, place: CallPlace | null): { switchFrom?: string; onOtherDevice: LiveCallState | null } {
+  const { state } = useStore();
+  const wanted = useCallAwaitingSwitch();
+  const heldHere = useRef<string>(undefined);
+  if (shown?.call.callId) heldHere.current = shown.call.callId;
+  const onServer = state.liveCall;
+  const remote = onServer && onServer.status !== "ended" && onServer.botId === bot.id && onServer.threadId === bot.threadId && onServer.callId !== heldHere.current ? onServer : null;
+  const switchFrom = shown && place === "elsewhere" && wanted?.botId === bot.id && wanted.threadId === bot.threadId
+    ? state.bots.find((other) => other.id === shown.call.botId)?.name
+    : undefined;
+  return { switchFrom, onOtherDevice: shown ? null : remote };
+}
+
+export function CallInName({ bot, bubbleStyle, children }: { bot: Bot; bubbleStyle?: CSSProperties; children: ReactNode }) {
+  const name = useRef<HTMLDivElement>(null);
+  const shown = useShownCall();
+  const place = useCallPlace(bot, shown?.call);
+  const noticesHere = useBarsPlace() === "name";
+  const { switchFrom, onOtherDevice } = useNoticeInBarsPlace(bot, shown, place);
+  const nameShape = () => {
+    const pill = name.current?.querySelector("[data-chathead-group], [data-chathead-pill]");
+    return pill ? shapeOf(pill, pill.querySelector("[data-chathead-pill] > :first-child") ?? pill.firstElementChild) : null;
+  };
+  const inName = shown && place === "name" ? <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="top" foldingAway={shown.foldingAway} nameShape={nameShape} className={IN_NAME} />
+    : !noticesHere ? null
+    : switchFrom !== undefined ? <SwitchNotice bot={bot} from={switchFrom} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+    : onOtherDevice ? <OtherDeviceNotice bot={bot} remote={onOtherDevice} seat="top" foldingAway={false} nameShape={nameShape} className={IN_NAME} />
+    : null;
+  return (
+    <div ref={name} className="relative flex min-w-0 max-w-full">
+      <div inert={inName !== null} className={cn("flex min-w-0 max-w-full", inName && "invisible")}>{children}</div>
+      {inName}
+    </div>
+  );
+}
 
 function useMessageBoxSpan(slot: RefObject<HTMLDivElement | null>, watching: boolean): { left: number; width: number } | null {
   const [span, setSpan] = useState<{ left: number; width: number } | null>(null);
@@ -42,22 +80,15 @@ function useMessageBoxSpan(slot: RefObject<HTMLDivElement | null>, watching: boo
 }
 
 export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bubbleStyle?: CSSProperties; messages: readonly Message[] }) {
-  const { state } = useStore();
   const slot = useRef<HTMLDivElement>(null);
   const shown = useShownCall();
   const place = useCallPlace(bot, shown?.call);
-  const wanted = useCallAwaitingSwitch();
-  const heldHere = useRef<string>(undefined);
-  if (shown?.call.callId) heldHere.current = shown.call.callId;
-  const onServer = state.liveCall;
-  const onOtherDevice = !shown && onServer && onServer.status !== "ended" && onServer.botId === bot.id && onServer.threadId === bot.threadId && onServer.callId !== heldHere.current ? onServer : null;
-  const switchFrom = shown && place === "elsewhere" && wanted?.botId === bot.id && wanted.threadId === bot.threadId
-    ? state.bots.find((other) => other.id === shown.call.botId)?.name
-    : undefined;
+  const noticesHere = useBarsPlace() === "message-box";
+  const { switchFrom, onOtherDevice } = useNoticeInBarsPlace(bot, shown, place);
   const docked = shown && place === "message-box" ? shown : null;
   const onCall = docked !== null && !docked.foldingAway;
   const awaitsLine = useAwaitedLine(docked, messages);
-  const noticeShown = !docked && (switchFrom !== undefined || onOtherDevice !== null);
+  const noticeShown = !docked && noticesHere && (switchFrom !== undefined || onOtherDevice !== null);
   const span = useMessageBoxSpan(slot, docked !== null || noticeShown);
   const reduced = useMotionReduced();
   useLayoutEffect(() => {
@@ -68,7 +99,7 @@ export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bub
   useLayoutEffect(() => {
     if (slot.current) setDockRiderTiming(slot.current, onCall ? ONTO_MESSAGE_BOX : FOLLOW);
   }, [onCall]);
-  const placed = { bot, className: ON_MESSAGE_BOX, style: span ?? { left: 20, right: 20 } };
+  const placed = { bot, seat: "dock" as const, className: ON_MESSAGE_BOX, style: span ?? { left: 20, right: 20 } };
   return (
     <>
       <div ref={slot} data-call-dock-slot="" data-open={onCall || awaitsLine || noticeShown ? "" : undefined} className="call-dock-slot pointer-events-auto relative">
@@ -78,10 +109,34 @@ export function CallOnMessageBox({ bot, bubbleStyle, messages }: { bot: Bot; bub
           : onOtherDevice && <OtherDeviceNotice {...placed} remote={onOtherDevice} foldingAway={false} />}
       </div>
       {shown && place === "over-picture" && createPortal(
-        <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
+        <CallHere bot={bot} call={shown.call} bubbleStyle={bubbleStyle} seat="dock" foldingAway={shown.foldingAway} className="fixed bottom-4 left-1/2 z-[71] h-[52px] w-[min(892px,calc(100vw-40px))] -translate-x-1/2" />,
         document.body,
       )}
     </>
+  );
+}
+
+export function useWorkSaidAboveMessageBox(bot: Pick<Bot, "id" | "threadId" | "busy">): boolean {
+  const call = useCall();
+  const sinceCallIn = useRef<string>(undefined);
+  if (call?.botId === bot.id && call.threadId === bot.threadId && !call.trouble) sinceCallIn.current = bot.threadId;
+  else if (!bot.busy || sinceCallIn.current !== bot.threadId) sinceCallIn.current = undefined;
+  return sinceCallIn.current !== undefined;
+}
+
+export function WorkAboveMessageBox({ onStop, children }: { onStop?: () => void; children: ReactNode }) {
+  return (
+    <div className="pointer-events-none relative h-0">
+      <div data-call-work="" className="pointer-events-auto absolute bottom-2 left-1/2 flex h-8 max-w-[calc(100%-40px)] -translate-x-1/2 items-center rounded-full bg-composer pr-1.5">
+        {children}
+        {onStop && (
+          <button type="button" onClick={onStop} className="ml-2 flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[13px] leading-[18px] text-ink-secondary transition-colors hover:bg-ink/[0.08] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+            <span aria-hidden="true" className="size-2 rounded-[2px] bg-current" />
+            {t("chat.stop")}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

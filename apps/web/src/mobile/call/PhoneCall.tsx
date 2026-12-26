@@ -56,8 +56,8 @@ function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown
   if (call.trouble === "network") {
     return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={call.serviceLineLost && call.service ? t("call.trouble.serviceLine", { service: VOICE_COMPANIES[call.service].name }) : t(call.callId === undefined ? "call.trouble.homeComputerAtStart" : "call.trouble.homeComputer")} fix={tryAgain} last={close} />;
   }
-  if (call.trouble) return <TroubleNotice bot={bot} call={call} trouble={call.trouble} foldingAway={foldingAway} />;
-  return <CallBar bot={bot} call={call} foldingAway={foldingAway} />;
+  if (call.trouble) return <TroubleNotice bot={bot} call={call} trouble={call.trouble} seat="dock" foldingAway={foldingAway} />;
+  return <CallBar bot={bot} call={call} seat="dock" foldingAway={foldingAway} />;
 }
 
 function CallBackPill({ shown: { call, foldingAway }, onOpenChat }: { shown: ShownCall; onOpenChat(botId: string): void }) {
@@ -91,9 +91,9 @@ export function PhoneCallInChat({ bot, onOpenChat }: { bot: Bot; onOpenChat(botI
   const here = shown !== null && isThisChat(shown.call);
   const from = shown && !here && wanted && isThisChat(wanted) ? state.bots.find((other) => other.id === shown.call.botId)?.name : undefined;
   const call = shown && here ? <CallInThisChat bot={bot} shown={shown} />
-    : shown && from !== undefined ? <SwitchNotice bot={bot} from={from} foldingAway={false} />
+    : shown && from !== undefined ? <SwitchNotice bot={bot} from={from} seat="dock" foldingAway={false} />
     : shown ? <CallBackPill shown={shown} onOpenChat={onOpenChat} />
-    : remote ? <OtherDeviceNotice bot={bot} remote={remote} foldingAway={false} />
+    : remote ? <OtherDeviceNotice bot={bot} remote={remote} seat="dock" foldingAway={false} />
     : null;
   if (!call) return null;
   return <div data-phone-call="" className="pointer-events-auto absolute inset-x-4 top-[calc(var(--m-safe-top)+52px)] z-30">{call}</div>;

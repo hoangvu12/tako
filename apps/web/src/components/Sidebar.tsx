@@ -325,10 +325,9 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
                 <title>{t("sidebar.bot.chiefOfStaff")}</title>
               </Crown>
             )}
-            {onLiveCall && !iconOnly && !renaming && <OnCallMark size="row" bot={bot} since={liveCall?.startedAt} />}
             {!simpleRow && title && !renaming && <SidebarBotRole role={title} />}
           </span>
-          {ago && !renaming ? (
+          {onLiveCall && !iconOnly && !renaming ? <OnCallMark size="row" bot={bot} since={liveCall?.startedAt} /> : ago && !renaming ? (
             <span data-row-ago="" className="shrink-0 text-[12px] tabular-nums text-ink-secondary">{ago}</span>
           ) : last && !renaming && (
             <span className={cn(

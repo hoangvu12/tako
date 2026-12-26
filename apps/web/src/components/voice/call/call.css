@@ -74,12 +74,14 @@
 :is(.call-card, .call-words)[data-open] {
   grid-template-rows: 1fr;
 }
-.call-card-turns {
+.call-turns {
   scrollbar-width: none;
-  mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
 }
-.call-card-turns::-webkit-scrollbar {
+.call-turns::-webkit-scrollbar {
   display: none;
+}
+.call-card .call-turns {
+  mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
 }
 
 :root[data-reduced-motion="true"] :is(.call-card, .call-words) {
