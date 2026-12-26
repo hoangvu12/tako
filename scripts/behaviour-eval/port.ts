@@ -77,8 +77,8 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-const judge = (model: string, scenario: Scenario, shown: string) => judgeReply(model, 6,
-  `You grade a personal assistant bot on one behaviour: ${scenario.feature}.\nWhat the person saw, in order:\n<output>\n${shown || "(nothing)"}\n</output>\nPass condition: ${scenario.pass}\nAnswer with JSON only: {"pass": true|false, "why": "<one short sentence>"}`);
+const judge = (model: string, scenario: Scenario, shown: string) => judgeReply(model,
+  `You grade a personal assistant bot on one behaviour: ${scenario.feature}.\nWhat the person saw, in order:\n<output>\n${shown || "(nothing)"}\n</output>\nPass condition: ${scenario.pass}\nAnswer with JSON only: {"pass": true|false, "why": "<one short sentence>"}`, { attempts: 6 });
 
 process.env.TAKO_NO_TEST_BOTS = "1";
 const only = values.only ? new Set(values.only.split(",")) : null;

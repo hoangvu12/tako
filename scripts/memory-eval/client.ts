@@ -51,7 +51,7 @@ export function client(base: string) {
     const q = new URLSearchParams({ ...query, uploadId: crypto.randomUUID() });
     const res = await fetch(`${base}${path}?${q}`, { method: "POST", headers: { "content-type": mime, origin: base }, body: bytes });
     const parsed = await res.json().catch(() => ({}));
-    if (!res.ok || !parsed.path) throw new Error(`POST ${path} (${name}) -> ${res.status}: ${parsed.error ?? "?"}`);
+    if (!res.ok) throw new Error(`POST ${path} (${name}) -> ${res.status}: ${parsed.error ?? "?"}`);
     return { path: parsed.path, name: parsed.name ?? name };
   }
 

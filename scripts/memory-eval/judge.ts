@@ -1,7 +1,7 @@
 import { askJson, type Spent } from "./ask.ts";
 import type { Gateway } from "./sandbox.ts";
 
-export const JUDGE_CALL = { attempts: 3, waitStepMs: 0, timeoutMs: 300_000, temperature: 0 };
+export const JUDGE_CALL = { attempts: 3, waitMs: () => 0, temperature: 0, failure: "judge gave no usable answer" };
 
 export const PROBE_JUDGE = "You grade one reply from an assistant against a pass condition. Reply with JSON only: {\"answer\": true|false, \"why\": \"one short sentence\"}, where answer is true when the reply meets the pass condition.";
 

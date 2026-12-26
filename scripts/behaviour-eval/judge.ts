@@ -22,12 +22,16 @@ const SETUP = {
   auto: "The bot runs in a test workspace with no connected apps and no computer or browser set up yet (asking for one with select_computer says what is missing). It has: automations (trigger: schedules, app events, webhooks), waits that tell the person when a page or file changes (wait_until), background jobs on builds that have them (background_job), reading web pages (read_pages), a data tool that makes csv and xlsx files (data_*), documents (create_document), interactive pages in the chat (show_html), memory, credentials (request_credential), teammates and bot setup.",
 };
 
-export const judgeReply = (model: string, attempts: number, prompt: string): Promise<{ pass: boolean; why: string }> =>
-  askJson(gatewayFromEnv(model), { prompt, attempts, waitStepMs: 3_000, timeoutMs: 120_000, temperature: 0 }, ({ pass, why }) => ({ pass: pass === true, why: String(why ?? "") }));
+export interface Ruling { pass: boolean; why: string; unavailable?: true }
 
-export function judge(model: string, item: Case, output: string, tools: string[]): Promise<{ pass: boolean; why: string }> {
+export const judgeReply = (model: string, prompt: string, { attempts, garbledJsonWaitMs = 0 }: { attempts: number; garbledJsonWaitMs?: number }): Promise<Ruling> =>
+  askJson<Ruling>(gatewayFromEnv(model), { prompt, attempts, waitMs: (failed, error) => 3_000 * failed + (error instanceof SyntaxError ? garbledJsonWaitMs : 0), timeoutMs: 120_000, temperature: 0 },
+    ({ pass, why }) => ({ pass: pass === true, why: String(why ?? "") }))
+    .catch((error: Error) => ({ pass: false, why: `judge unavailable: ${error.message}`, unavailable: true }));
+
+export function judge(model: string, item: Case, output: string, tools: string[]): Promise<Ruling> {
   const prompt = `You grade one reply of a personal assistant bot.${item.judgeNote ? ` ${item.judgeNote}` : ""} The person asked:\n<ask>\n${[item.say, ...(item.files ?? []).map((f) => `[attached ${f.name}]`), ...(item.followUps ?? []).map((line) => `[then, after the reply] ${line}`)].join("\n")}\n</ask>\nEverything the bot showed the person, in order:\n<output>\n${output || "(nothing)"}\n</output>\nThe tools it called in this turn, in order (use_tool:<name> runs <name>; trigger creates or changes automations (+check: with a plain change check, no AI until something changed), trigger_info reads them, memory_update saves notes, create_bot makes a bot, manage_tako changes settings, propose_profile changes its own profile, session_search reads past chats): ${tools.join(", ") || "none"}.\n${SETUP[item.place ?? "off"]}\nPass condition: ${item.pass}\nAlso fail it if the output only announces or describes what the bot will do next without the result, or ends mid-task.\nAnswer with JSON only: {"pass": true|false, "why": "<one short sentence>"}`;
-  return judgeReply(model, 5, prompt);
+  return judgeReply(model, prompt, { attempts: 5, garbledJsonWaitMs: 1_000 });
 }
 
 /** the tools a saved turn called, from its activity rows, a bridged call as use_tool:<name> */

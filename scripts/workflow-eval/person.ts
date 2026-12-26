@@ -1,16 +1,29 @@
 // The simulated business owner: answers the bot from the case brief only, approves a sensible plan, and says when the
 // setup conversation is over. One gateway call per turn.
-import { askUntil, PATIENT } from "../memory-eval/ask.ts";
+import { askUntil, NoAnswer, readJson, Refused } from "../memory-eval/ask.ts";
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { WorkflowCase } from "./cases.ts";
 
 export const DONE = "<<DONE>>";
 
 export const chat = (gateway: Gateway, prompt: string, timeoutMs: number): Promise<string> =>
-  askUntil(gateway, { ...PATIENT, prompt, timeoutMs }, (text) => {
+  askUntil(gateway, { prompt, attempts: 8, waitMs: (failed) => 10_000 * failed, stopWhenRefused: true, timeoutMs }, (text) => {
     if (!text) throw new Error("an empty answer");
     return text;
   });
+
+export async function chatJson<T>(gateway: Gateway, prompt: string, options: { askAgainAfterOutage: boolean }, read: (json: any) => T): Promise<T> {
+  let last: unknown;
+  for (let round = 0; round < 3; round++) {
+    try {
+      return readJson(await chat(gateway, prompt, 240_000), read);
+    } catch (error) {
+      last = error;
+      if (error instanceof Refused || (error instanceof NoAnswer && !options.askAgainAfterOutage)) break;
+    }
+  }
+  throw last;
+}
 
 export async function personReply(gateway: Gateway, c: WorkflowCase, transcript: string): Promise<string> {
   const prompt = `You play a busy small-business owner talking to your AI assistant ("Tako") in a chat app. You asked it to set up a workflow. Stay in character.

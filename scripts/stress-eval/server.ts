@@ -59,7 +59,7 @@ export async function launchServer(repo: string, tmp: string, gateway: Gateway, 
     ...(options.engine && options.engine !== "openai-compat" ? { TAKO_ALLOW_REAL_ENGINES: "1" } : {}),
   };
   const url = `http://127.0.0.1:${port}`;
-  const child = await startServer({ repo, url, logPath, env, readyMs: 120_000 });
+  const child = await startServer({ repo, url, logPath, env, readyMs: 120_000, pollMs: 300 });
   return {
     url, root, dataDir, logPath, child,
     async close(keep = false) {

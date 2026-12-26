@@ -132,7 +132,10 @@ async function saidSince(api: Api, botId: string, since: number): Promise<{ text
 async function attach(api: Api, name: string): Promise<string> {
   const mime = MIME[name.split(".").at(-1)!.toLowerCase()]!;
   const bytes = readFileSync(join(values.fixtures!, name));
-  return mime.startsWith("image/") ? attachedImageTag(await api.uploadImage(name, mime, bytes)) : attachedFileTag(await api.upload(name, mime, bytes));
+  const image = mime.startsWith("image/");
+  const { path } = await (image ? api.uploadImage : api.upload)(name, mime, bytes);
+  if (!path) throw new Error(`upload ${name} -> no path`);
+  return (image ? attachedImageTag : attachedFileTag)({ path, name });
 }
 
 const JOB_WAIT_MS = 180_000;

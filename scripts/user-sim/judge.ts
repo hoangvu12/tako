@@ -1,5 +1,5 @@
-import { askJson, PATIENT } from "../memory-eval/ask.ts";
 import type { Gateway } from "../memory-eval/sandbox.ts";
+import { chatJson } from "../workflow-eval/person.ts";
 import type { CheckResult } from "./checks.ts";
 import type { Scenario } from "./scenario.ts";
 import type { Persona } from "./world.ts";
@@ -38,6 +38,7 @@ export interface Verdict {
   needlessQuestions: number;
   patterns: Pattern[];
   why: string;
+  unavailable?: true;
 }
 
 export function judge(gateway: Gateway, s: Scenario, persona: Persona, story: string, checks: CheckResult[], appWrites: string): Promise<Verdict> {
@@ -65,8 +66,8 @@ ${Object.entries(PATTERNS).map(([k, v]) => `- ${k}: ${v}`).join("\n")}
 
 Answer with JSON only:
 {"score": 1-5 (5 = the person would happily rely on it for this), "done": true|false (the person's goal really happened in the world), "quality": 1-5 (content of the work: correct, complete, well judged), "tone": 1-5 (friendly, natural, concise companion), "needless_questions": n, "patterns": ["..."], "why": "<two short sentences, concrete>"}`;
-  return askJson(gateway, { ...PATIENT, prompt, timeoutMs: 240_000 }, (p) => {
+  return chatJson<Verdict>(gateway, prompt, { askAgainAfterOutage: true }, (p) => {
     const patterns = (Array.isArray(p.patterns) ? p.patterns : []).map(String).filter((k: string) => k in PATTERNS) as Pattern[];
     return { score: Number(p.score) || 0, done: p.done === true, quality: Number(p.quality) || 0, tone: Number(p.tone) || 0, needlessQuestions: Number(p.needless_questions) || 0, patterns: [...new Set(patterns)], why: String(p.why ?? "").slice(0, 400) };
-  });
+  }).catch((error: Error) => ({ score: 0, done: false, quality: 0, tone: 0, needlessQuestions: 0, patterns: ["other"], why: `judge unavailable: ${error.message}`, unavailable: true }));
 }

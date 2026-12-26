@@ -7,8 +7,8 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { askJson, PATIENT } from "../memory-eval/ask.ts";
 import { gatewayFromEnv, type Gateway } from "../memory-eval/sandbox.ts";
+import { chatJson } from "../workflow-eval/person.ts";
 import { mean } from "./summary.ts";
 import { loadWorld } from "./world.ts";
 import { loadScenarios } from "./scenario.ts";
@@ -95,7 +95,7 @@ export function counts(s: Story) {
 }
 
 const verdict = (gateway: Gateway, prompt: string): Promise<Record<string, any> | null> =>
-  askJson(gateway, { ...PATIENT, prompt, timeoutMs: 240_000 }).catch((error: Error) => { console.error(error.message); return null; });
+  chatJson(gateway, prompt, { askAgainAfterOutage: true }, (json) => json).catch((error: Error) => { console.error(error.message); return null; });
 
 const lines = (dimensions: Record<string, string>) => Object.entries(dimensions).map(([name, what]) => `- ${name}: ${what}`).join("\n");
 const VIBE = `The bar is Poke at its best: a personal assistant that texts like a funny, cheeky best friend who also gets everything done. Gold example (a real Poke chat):

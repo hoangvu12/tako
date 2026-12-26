@@ -380,6 +380,7 @@ const picked = loadScenarios().filter((s) => (!only || only.has(s.id)) && (!tags
 const problems = [...new Set(picked.map((s) => s.world))].flatMap(validateWorld).concat(picked.flatMap(validate));
 if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
 const done = new Set(existsSync(resultsPath) ? readFileSync(resultsPath, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).key as string) : []);
+appendFileSync(resultsPath, "");
 const queue: Array<{ s: Scenario; run: number }> = [];
 for (let run = 1; run <= Number(values.repeat); run++) for (const s of picked) if (!done.has(`${s.id}#${run}`)) queue.push({ s, run });
 log(`${queue.length} scenarios to run (${picked.length} picked, ${done.size} already in ${resultsPath})`);
@@ -390,8 +391,12 @@ await Promise.all(Array.from({ length: Math.max(1, Number(values.parallel)) }, a
     const started = Date.now();
     try {
       const result = await runScenario(job.s, job.run);
+      const v = result.verdict;
+      if (v.unavailable) {
+        log(result.key, "NOT JUDGED, a rerun asks again:", v.why);
+        continue;
+      }
       appendFileSync(resultsPath, `${JSON.stringify(result)}\n`);
-      const v = result.verdict as { score: number; patterns: string[]; why: string };
       const failed = (result.checks as Array<{ ok: boolean; label: string }>).filter((c) => !c.ok).map((c) => c.label);
       log(result.key, result.pass ? "PASS" : "fail", `score ${v.score}`, failed.length ? `failed: ${failed.join("; ")}` : "checks ok", v.patterns.join(","), `${Math.round((Date.now() - started) / 1000)}s`);
     } catch (error) {

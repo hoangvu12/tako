@@ -90,8 +90,8 @@ export const serverEnv = (root: string, port: number): NodeJS.ProcessEnv => {
   };
 };
 
-export async function startServer(options: { repo: string; url: string; logPath: string; env: NodeJS.ProcessEnv; nodeArgs?: string[]; readyMs: number }): Promise<ChildProcess> {
-  const { repo, url, logPath, env, nodeArgs = [], readyMs } = options;
+export async function startServer(options: { repo: string; url: string; logPath: string; env: NodeJS.ProcessEnv; nodeArgs?: string[]; readyMs: number; pollMs: number }): Promise<ChildProcess> {
+  const { repo, url, logPath, env, nodeArgs = [], readyMs, pollMs } = options;
   const log = openSync(logPath, "a", 0o600);
   const child = spawn(process.execPath, ["--experimental-strip-types", ...nodeArgs, join(repo, "apps", "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
   closeSync(log);
@@ -101,7 +101,7 @@ export async function startServer(options: { repo: string; url: string; logPath:
     const ok = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) }).then((r) => r.ok ? r.json() : null).catch(() => null) as { app?: string } | null;
     if (ok?.app === "tako") return child;
     if (Date.now() > deadline) throw new Error(`the server did not start; see ${logPath}`);
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise((r) => setTimeout(r, pollMs));
   }
 }
 
@@ -117,7 +117,7 @@ export async function launchSandbox(repo: string, gateway: Gateway, options: San
   }, null, 2), { mode: 0o600 });
   const logPath = join(root, "server.log");
   const url = `http://127.0.0.1:${port}`;
-  const start = () => startServer({ repo, url, logPath, env: { ...serverEnv(root, port), ...options.env }, nodeArgs: options.nodeArgs, readyMs: 90_000 });
+  const start = () => startServer({ repo, url, logPath, env: { ...serverEnv(root, port), ...options.env }, nodeArgs: options.nodeArgs, readyMs: 90_000, pollMs: 250 });
   const box: Sandbox = {
     url, dataDir, logPath, child: await start(),
     async restart(between) {

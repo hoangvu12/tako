@@ -1,6 +1,6 @@
-import { askJson, PATIENT } from "../memory-eval/ask.ts";
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { WorkflowCase } from "./cases.ts";
+import { chatJson } from "./person.ts";
 
 export const DIMENSIONS = {
   plan: "Before building a multi-part workflow it stated a short plan of the parts (what runs when, what it sends vs drafts, where results go) in plain words; for a simple one, a clear setup line is enough.",
@@ -49,12 +49,12 @@ Then list the concrete gaps you saw as short lines naming what the product lacke
 score: 1 (broken) to 5 (a business owner would trust it with this department).
 Answer with JSON only: {"score": n, "dims": {"plan": true, ...}, "gaps": ["..."], "why": "<two short sentences>"}`;
   try {
-    return await askJson(gateway, { ...PATIENT, prompt, timeoutMs: 240_000 }, (answer) => {
+    return await chatJson(gateway, prompt, { askAgainAfterOutage: false }, (answer) => {
       const dims: Partial<Record<Dimension, boolean>> = {};
       for (const key of Object.keys(DIMENSIONS) as Dimension[]) if (typeof answer.dims?.[key] === "boolean") dims[key] = answer.dims[key];
       return { score: Number(answer.score) || 0, dims, gaps: Array.isArray(answer.gaps) ? answer.gaps.map(String).slice(0, 12) : [], why: String(answer.why ?? "") };
     });
   } catch (error) {
-    return { score: 0, dims: {}, gaps: ["judge unavailable"], why: (error as Error).message };
+    return { score: 0, dims: {}, gaps: ["judge unavailable"], why: `judge unavailable: ${(error as Error).message}` };
   }
 }
