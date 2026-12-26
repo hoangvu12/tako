@@ -10,7 +10,7 @@ import { CONTROL_REFUSALS, ownerControlRefusal } from "./owner-control.ts";
 async function run(action: string, input: Record<string, unknown>, readOutside: boolean, computerRefusal: string | null = null) {
   const actions = createTakoActions({
     refusal: (_bot, _thread, writesInstructions) => ownerControlRefusal({
-      owned: true, guest: false, locked: false, outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside, writesInstructions,
+      owned: true, locked: false, outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside, writesInstructions,
     }),
     actingAs: () => ({ auth: { kind: "loopback", scopes: ["admin", "client"] }, person: false }),
     device: (id) => ({ id, name: "Desk" }), nameOf: () => undefined, decided: () => {}, showChangedSettings: () => {}, card: () => undefined, computerSetting: () => undefined, computerRefusal: () => computerRefusal, continueWithComputers: () => false,

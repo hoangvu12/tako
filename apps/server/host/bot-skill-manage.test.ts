@@ -25,7 +25,7 @@ const uses = (bot: BotRecord) => switchedOn(skills, store.bot(bot.id)!).map((ski
 const named = () => appSkills().map((skill) => skill.name);
 
 const OWNER_TURN: ControlTurn = {
-  owned: true, guest: false, locked: false,
+  owned: true, locked: false,
   outsideDriven: false, fenced: false, handedOn: false, personStarted: true, routineRun: null, readOutside: false,
   writesInstructions: false,
 };
@@ -101,7 +101,7 @@ describe("manage_bot_skills: which turns and bots", () => {
     const chief = newBot({ name: "Chief" }), { ask } = conversation([chief]);
     claudeCodeSkill("pdf");
     const travel = skillInApp("travel");
-    for (const turn of [{ outsideDriven: true }, { guest: true }, { handedOn: true }, { personStarted: false }]) {
+    for (const turn of [{ outsideDriven: true }, { handedOn: true }, { personStarted: false }]) {
       for (const body of [{ action: "import" }, { action: "add", skillMd: skillMd("x") }, { action: "enable", skills: ["travel"] }, { action: "remove", skills: ["travel"] }, { action: "list" }]) {
         expect((await ask(chief, body, turn)).status, JSON.stringify(body)).toBe(403);
       }

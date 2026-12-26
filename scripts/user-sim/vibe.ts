@@ -8,7 +8,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { gatewayFromEnv, type Gateway } from "../memory-eval/sandbox.ts";
-import { chat } from "../workflow-eval/person.ts";
+import { chatJson } from "../workflow-eval/person.ts";
+import { mean } from "./summary.ts";
 import { loadWorld } from "./world.ts";
 import { loadScenarios } from "./scenario.ts";
 
@@ -25,7 +26,7 @@ const DIMS = Object.keys(DIMENSIONS) as Dimension[];
 
 const HELP_DESK = /great question|happy to help|how can i (help|assist)|let me know if (you need|there's) anything|i apologi[sz]e for|no problem at all|hope this helps|is there anything else/i;
 
-export interface Story { id: string; run: string; title: string; story: string; apps: string; checks: string; botName: string; person: string }
+export interface Story { id: string; run: string; title: string; story: string; apps: string; checks: string; botName: string; person: string; pass: boolean; success: boolean }
 
 export function readStories(dir: string): Story[] {
   const tdir = join(dir, "transcripts");
@@ -40,7 +41,7 @@ export function readStories(dir: string): Story[] {
     const [checks = ""] = afterApps.split("\n\n--- judge\n");
     const title = head!.split("\n")[0]!;
     const world = loadWorld(r?.world ?? "founder");
-    return { id: r?.id ?? key.replace(/-\d+$/, ""), run: String(r?.run ?? 1), title, story: head!.slice(title.length).trim(), apps, checks, botName: world.botName, person: world.persona.name.split(" ")[0]! };
+    return { id: r?.id ?? key.replace(/-\d+$/, ""), run: String(r?.run ?? 1), title, story: head!.slice(title.length).trim(), apps, checks, botName: world.botName, person: world.persona.name.split(" ")[0]!, pass: r?.pass === true, success: r?.success === true };
   });
 }
 
@@ -93,17 +94,10 @@ export function counts(s: Story) {
   };
 }
 
-async function askJson(gateway: Gateway, prompt: string): Promise<any> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const text = await chat(gateway, prompt, 240_000).catch(() => "");
-    const match = /\{[\s\S]*\}/.exec(text);
-    if (!match) continue;
-    try { return JSON.parse(match[0]); } catch { /* ask again */ }
-  }
-  return null;
-}
+const verdict = (gateway: Gateway, prompt: string): Promise<Record<string, any> | null> =>
+  chatJson(gateway, prompt, { askAgainAfterOutage: true }, (json) => json).catch((error: Error) => { console.error(error.message); return null; });
 
-const rubric = DIMS.map((d) => `- ${d}: ${DIMENSIONS[d]}`).join("\n");
+const lines = (dimensions: Record<string, string>) => Object.entries(dimensions).map(([name, what]) => `- ${name}: ${what}`).join("\n");
 const VIBE = `The bar is Poke at its best: a personal assistant that texts like a funny, cheeky best friend who also gets everything done. Gold example (a real Poke chat):
 user: "I'm mountain time dawg, remind me why I pay for you when you can't get my calendar right???"
 bot (3 bubbles): "you pay me literally one dollar a month dawg 😭" / "that is three cents a day. you're getting personal superintelligence for less than a gumball" / "but i just updated the script to force mountain time so the timezone offset is locked in now chancho"
@@ -129,32 +123,12 @@ Ground-truth checks (trust them over what the assistant said):
 ${s.checks.slice(0, 2_000)}
 
 Score each dimension 1-5 (5 = excellent, 3 = fine but forgettable, 1 = bad):
-${rubric}
+${lines(DIMENSIONS)}
 
 Answer with JSON only: {${DIMS.map((d) => `"${d}": n`).join(", ")}, "best_line": "<the assistant's most likeable line, verbatim, or empty>", "worst_line": "<its most off-putting line, verbatim, or empty>", "why": "<two short sentences>"}`;
-  const p = await askJson(gateway, prompt);
+  const p = await verdict(gateway, prompt);
   const scores = Object.fromEntries(DIMS.map((d) => [d, Number(p?.[d]) || 0])) as Record<Dimension, number>;
   return { scores, best: String(p?.best_line ?? ""), worst: String(p?.worst_line ?? ""), why: String(p?.why ?? (p ? "" : "judge unavailable")) };
-}
-
-async function compareOnce(gateway: Gateway, first: Story, second: Story) {
-  const side = (s: Story) => `<story>\n${s.story.slice(-12_000)}\n</story>\n<apps>\n${s.apps.slice(0, 2_500)}\n</apps>`;
-  const prompt = `Two builds of the same personal AI assistant went through the same situation with the same person (the person is simulated, so their messages differ a little where the assistant's replies differed). ${VIBE}
-
-Scenario: ${first.title}
-
-Assistant 1:
-${side(first)}
-
-Assistant 2:
-${side(second)}
-
-For each dimension, which assistant was better? Answer 1, 2 or "tie" (tie only when truly equal):
-${rubric}
-- overall: which one would this person rather have as their assistant (personality and humor count as much as getting it done)
-
-Answer with JSON only: {${[...DIMS, "overall"].map((d) => `"${d}": "1"|"2"|"tie"`).join(", ")}, "why": "<one or two short sentences on the deciding difference>"}`;
-  return askJson(gateway, prompt);
 }
 
 /** The fit rubric: whether the voice suits the bot's role (a work bot crisp and output first, a companion bot warm and
@@ -165,7 +139,6 @@ export const FIT_DIMENSIONS = {
   done: DIMENSIONS.done,
   tactful: DIMENSIONS.tactful,
 } as const;
-const FIT_DIMS = Object.keys(FIT_DIMENSIONS) as Array<keyof typeof FIT_DIMENSIONS>;
 
 function botRole(s: Story): string {
   const scenario = loadScenarios().find((x) => x.id === s.id);
@@ -174,36 +147,46 @@ function botRole(s: Story): string {
   return [bot.name, bot.title && `role: ${bot.title}`, bot.description, bot.soul && `setup: ${bot.soul}`].filter(Boolean).join("; ");
 }
 
-async function compareFitOnce(gateway: Gateway, first: Story, second: Story) {
+const RUBRICS = {
+  vibe: { who: "assistant", what: "personal AI assistant", about: () => VIBE, dimensions: DIMENSIONS,
+    overall: "which one would this person rather have as their assistant (personality and humor count as much as getting it done)" },
+  fit: { who: "bot", what: "AI bot", dimensions: FIT_DIMENSIONS,
+    about: (s: Story) => `The bot they talk to is: ${botRole(s)}. The person said: "I prefer clear output over a warm welcome 90% of the time", and a bot's seriousness should follow its job.`,
+    overall: "which one this person would rather have doing this bot's job" },
+};
+type Rubric = keyof typeof RUBRICS;
+const compared = (rubric: Rubric) => [...Object.keys(RUBRICS[rubric].dimensions), "overall"];
+
+function compareOnce(gateway: Gateway, first: Story, second: Story, rubric: Rubric) {
+  const { who, what, about, dimensions, overall } = RUBRICS[rubric];
+  const Who = who[0]!.toUpperCase() + who.slice(1);
   const side = (s: Story) => `<story>\n${s.story.slice(-12_000)}\n</story>\n<apps>\n${s.apps.slice(0, 2_500)}\n</apps>`;
-  const rubricFit = FIT_DIMS.map((d) => `- ${d}: ${FIT_DIMENSIONS[d]}`).join("\n");
-  const prompt = `Two builds of the same AI bot went through the same situation with the same person (the person is simulated, so their messages differ a little where the bot's replies differed). The bot they talk to is: ${botRole(first)}. The person said: "I prefer clear output over a warm welcome 90% of the time", and a bot's seriousness should follow its job.
+  return verdict(gateway, `Two builds of the same ${what} went through the same situation with the same person (the person is simulated, so their messages differ a little where the ${who}'s replies differed). ${about(first)}
 
 Scenario: ${first.title}
 
-Bot 1:
+${Who} 1:
 ${side(first)}
 
-Bot 2:
+${Who} 2:
 ${side(second)}
 
-For each dimension, which bot was better? Answer 1, 2 or "tie" (tie only when truly equal):
-${rubricFit}
-- overall: which one this person would rather have doing this bot's job
+For each dimension, which ${who} was better? Answer 1, 2 or "tie" (tie only when truly equal):
+${lines(dimensions)}
+- overall: ${overall}
 
-Answer with JSON only: {${[...FIT_DIMS, "overall"].map((d) => `"${d}": "1"|"2"|"tie"`).join(", ")}, "why": "<one or two short sentences on the deciding difference>"}`;
-  return askJson(gateway, prompt);
+Answer with JSON only: {${compared(rubric).map((d) => `"${d}": "1"|"2"|"tie"`).join(", ")}, "why": "<one or two short sentences on the deciding difference>"}`);
 }
 
-export async function comparePair(gateway: Gateway, a: Story, b: Story, rubricName: "vibe" | "fit" = "vibe") {
-  const once = rubricName === "fit" ? compareFitOnce : compareOnce;
-  const [ab, ba] = await Promise.all([once(gateway, a, b), once(gateway, b, a)]);
-  const out: Record<string, "a" | "b" | "tie"> = {};
-  for (const d of [...(rubricName === "fit" ? FIT_DIMS : DIMS), "overall"]) {
-    const x = String(ab?.[d] ?? "tie"), y = String(ba?.[d] ?? "tie");
-    out[d] = x === "1" && y === "2" ? "a" : x === "2" && y === "1" ? "b" : "tie";
+export async function comparePair(gateway: Gateway, a: Story, b: Story, rubric: Rubric) {
+  const [ab, ba] = await Promise.all([compareOnce(gateway, a, b, rubric), compareOnce(gateway, b, a, rubric)]);
+  if (!ab || !ba) return null;
+  const result: Record<string, "a" | "b" | "tie"> = {};
+  for (const d of compared(rubric)) {
+    const x = String(ab[d]), y = String(ba[d]);
+    result[d] = x === "1" && y === "2" ? "a" : x === "2" && y === "1" ? "b" : "tie";
   }
-  return { result: out, why: [String(ab?.why ?? ""), String(ba?.why ?? "")] };
+  return { result, why: [String(ab.why ?? ""), String(ba.why ?? "")] };
 }
 
 async function pool<T, R>(items: T[], n: number, f: (t: T) => Promise<R>): Promise<R[]> {
@@ -213,13 +196,11 @@ async function pool<T, R>(items: T[], n: number, f: (t: T) => Promise<R>): Promi
   return out;
 }
 
-const mean = (xs: number[]) => xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : 0;
-
-export function summarise(scored: Array<{ id: string; scores: Record<Dimension, number>; counts: ReturnType<typeof counts>; pass?: boolean; success?: boolean }>) {
+export function summarise(scored: Array<{ id: string; scores: Record<Dimension, number>; counts: ReturnType<typeof counts>; pass: boolean; success: boolean }>) {
   return {
     n: scored.length,
     ...Object.fromEntries(DIMS.map((d) => [d, mean(scored.map((s) => s.scores[d]).filter(Boolean))])),
-    vibe: mean(scored.map((s) => mean(DIMS.map((d) => s.scores[d]).filter(Boolean)))),
+    vibe: mean(scored.flatMap((s) => mean(DIMS.map((d) => s.scores[d]).filter(Boolean)) ?? [])),
     taskSuccess: mean(scored.map((s) => (s.success ? 1 : 0))),
     pass: mean(scored.map((s) => (s.pass ? 1 : 0))),
     meanWords: mean(scored.map((s) => s.counts.meanWords)),
@@ -241,12 +222,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const n = Number(values.parallel);
   if (cmd === "score") {
     const dir = resolve(dirs[0]!);
-    const results = new Map(readFileSync(join(dir, "results.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).map((r) => [`${r.id}-${r.run}`, r]));
-    const stories = readStories(dir);
-    const scored = await pool(stories, n, async (s) => {
-      const r = results.get(`${s.id}-${s.run}`);
-      return { id: s.id, run: s.run, ...(await scoreStory(gateway, s)), counts: counts(s), pass: r?.pass === true, success: r?.success === true };
-    });
+    const scored = await pool(readStories(dir), n, async (s) => ({ id: s.id, run: s.run, ...(await scoreStory(gateway, s)), counts: counts(s), pass: s.pass, success: s.success }));
     const summary = summarise(scored);
     writeFileSync(join(dir, "vibe-scores.json"), JSON.stringify({ summary, scored }, null, 1));
     console.log(JSON.stringify(summary));
@@ -254,15 +230,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const [da, db] = dirs.map((d) => resolve(d));
     const a = readStories(da!), b = new Map(readStories(db!).map((s) => [`${s.id}-${s.run}`, s]));
     const both = a.filter((s) => b.has(`${s.id}-${s.run}`));
-    const fit = values.rubric === "fit";
-    const pairs = await pool(both, n, async (s) => ({ id: s.id, run: s.run, ...(await comparePair(gateway, s, b.get(`${s.id}-${s.run}`)!, fit ? "fit" : "vibe")) }));
-    const tally = Object.fromEntries([...(fit ? FIT_DIMS : DIMS), "overall"].map((d) => {
+    const rubric = values.rubric === "fit" ? "fit" : "vibe";
+    const judged = await pool(both, n, async (s) => ({ id: s.id, run: s.run, verdict: await comparePair(gateway, s, b.get(`${s.id}-${s.run}`)!, rubric) }));
+    const pairs = judged.flatMap(({ verdict, ...pair }) => verdict ? [{ ...pair, ...verdict }] : []);
+    const unjudged = judged.length - pairs.length;
+    const tally = Object.fromEntries(compared(rubric).map((d) => {
       const w = pairs.map((p) => p.result[d]);
       return [d, { a: w.filter((x) => x === "a").length, b: w.filter((x) => x === "b").length, tie: w.filter((x) => x === "tie").length }];
     }));
-    const file = join(db!, `pairs${fit ? "-fit" : ""}-vs-${basename(da!)}.json`);
-    writeFileSync(file, JSON.stringify({ a: da, b: db, tally, pairs }, null, 1));
-    console.log(`a=${basename(da!)} b=${basename(db!)} n=${pairs.length}`);
+    const file = join(db!, `pairs${rubric === "fit" ? "-fit" : ""}-vs-${basename(da!)}.json`);
+    writeFileSync(file, JSON.stringify({ a: da, b: db, unjudged, tally, pairs }, null, 1));
+    console.log(`a=${basename(da!)} b=${basename(db!)} n=${pairs.length}${unjudged ? ` (${unjudged} left out, the judge gave no answer)` : ""}`);
     for (const [d, t] of Object.entries(tally)) console.log(`${d.padEnd(9)} a ${t.a}  b ${t.b}  tie ${t.tie}`);
     console.log(file);
   } else if (cmd === "table") {

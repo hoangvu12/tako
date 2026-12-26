@@ -1,7 +1,7 @@
 // request_sign_in's card: the person signs in themselves where the bot works, for what no saved login can fill.
 // A human check or bot block goes through Tako's own recovery first (site-block-ladder.ts): wait, reload, the
 // person's own connection, another route; the card is the last step, and a task asks for a site at most once.
-import type { Surface } from "../../../packages/shared/wire.ts";
+import type { SignInRequestCardData, Surface } from "../../../packages/shared/wire.ts";
 import { toolSurfaceKind } from "../../../packages/shared/tool-surface.ts";
 import { isPendingSignInRequest, normalizeSignInSite } from "../../../packages/shared/sign-in-request.ts";
 import type { ComputerControl } from "../computer-control.ts";
@@ -16,6 +16,7 @@ export interface SignInRequestDeps {
   store: Pick<Store, "appendMessage" | "activePath" | "patchMessage">;
   connectorThread(botId: string, threadId: string): { bot: BotRecord } | null;
   signInPlace(bot: BotRecord, threadId: string): Surface | null;
+  computerInUse(botId: string, threadId: string): NonNullable<SignInRequestCardData["computer"]>;
   threadLanguage(threadId: string): string | undefined;
   followCard(threadId: string, from: string, to: string): void;
   computerControl: Pick<ComputerControl, "settleHelp" | "requestHelp">;
@@ -72,7 +73,7 @@ export function createSignInRequests(deps: SignInRequestDeps) {
       role: "bot" as const,
       kind: "signin" as const,
       text: serverLine(language, check ? "server.connect.humanCheckCard" : "server.connect.signInCard", { bot: from.name, site: target.site }),
-      signIn: { url: target.url, site: target.site, place, ...(reason ? { reason } : {}), ...(check ? { check: true as const } : {}) },
+      signIn: { url: target.url, site: target.site, place, ...(place === "local" ? { computer: deps.computerInUse(from.id, threadId) } : {}), ...(reason ? { reason } : {}), ...(check ? { check: true as const } : {}) },
     };
     // a check's ask is the card's alone: the bot's own lines this turn that only said it go, and one that said nothing
     // else becomes the card, so the person sees one ask

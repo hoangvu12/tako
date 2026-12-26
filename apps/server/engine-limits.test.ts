@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { InstanceConfigMap, ProviderSnapshot } from "./contracts.ts";
 import { engineLimitsFor, type EngineLimitInstance } from "./engine-limits.ts";
 import type { PlanProviderRow, PlanUsageReport } from "./plan-usage.ts";
-import { createEngineLimitsRoutes, ENGINE_LIMITS_GUEST } from "./routes/engine-limits.ts";
+import { createEngineLimitsRoutes } from "./routes/engine-limits.ts";
 import { PASS } from "./routes/table.ts";
 
 const AT = "2026-11-02T10:00:00.000Z";
@@ -104,7 +104,7 @@ describe("usage limits a bot reads", () => {
 describe("the internal route", () => {
   const route = (over: Partial<Parameters<typeof createEngineLimitsRoutes>[0]> = {}) => {
     const load = vi.fn(async () => report(row("claude")));
-    const deps = { instances: () => [instance("claude")], configs: () => ({ claude: { driver: "claudeAgent" } }) as InstanceConfigMap, status: () => ready, load, guestDriven: () => false, ...over };
+    const deps = { instances: () => [instance("claude")], configs: () => ({ claude: { driver: "claudeAgent" } }) as InstanceConfigMap, status: () => ready, load, ...over };
     return { load, run: createEngineLimitsRoutes(deps) };
   };
   const call = async (run: ReturnType<typeof route>["run"], method = "GET", path = "/api/internal/engine-limits") => {
@@ -119,14 +119,6 @@ describe("the internal route", () => {
     expect(status).toBe(200);
     expect(JSON.parse(body!.text!).accounts[0]).toMatchObject({ account: "Claude", status: "ok" });
     expect(load).toHaveBeenCalledWith([expect.objectContaining({ id: "claude", driver: "claude" })]);
-  });
-
-  it("refuses a turn someone else started, without reading anything", async () => {
-    const { run, load } = route({ guestDriven: () => true });
-    const { status, body } = await call(run);
-    expect(status).toBe(403);
-    expect(body?.error).toBe(ENGINE_LIMITS_GUEST);
-    expect(load).not.toHaveBeenCalled();
   });
 
   it("a failed read still answers, as unknown", async () => {
