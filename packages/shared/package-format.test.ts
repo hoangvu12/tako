@@ -53,8 +53,7 @@ describe("package fixtures", () => {
       keys: packageKeys(document),
       secretFindings: packageSecretFindings(document),
     };
-    // A deliberate format change regenerates manifest.json from these values.
-    expect(actual, JSON.stringify(actual)).toEqual(expected);
+    expect(actual, `After a deliberate format change, put this in manifest.json: ${JSON.stringify(actual)}`).toEqual(expected);
   });
 
   it("reads v1 JSON and BotMRR Markdown as the same v2 document", () => {

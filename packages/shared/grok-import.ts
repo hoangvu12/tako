@@ -621,7 +621,6 @@ export function grokMovePlan(bot: GrokBot, options: { timeZone?: string; takenSe
   try {
     document = parsePackageDocument(draft);
   } catch {
-    // a picture the package refuses costs the bot nothing but its picture
     const agent = draft.package.agents[0]!;
     if (!agent.appearance.avatar) throw new GrokImportError("unusable");
     const { avatar: _avatar, ...look } = agent.appearance;

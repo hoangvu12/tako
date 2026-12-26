@@ -20,7 +20,7 @@ const PRESET_FILE = {
   },
 };
 
-it("imports a preset file and creates bots from file and organization presets", async () => {
+it("imports a preset file and creates bots from its presets", async () => {
   const fixture = await launchVerificationServer(process.env);
   console.log(JSON.stringify({ fixture: fixture.info }));
   const url = fixture.info.url;

@@ -171,7 +171,6 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
           return json(res, 400, { error: error instanceof Error ? error.message : "Backup could not be imported" });
         }
       }
-      // Read as a FILE: it cannot claim a publisher, its skills and routines arrive off.
       let packageDocument: PackageDocument | null = null;
       let manifest: ReturnType<typeof parseTeamManifest> | null = null;
       try {
