@@ -37,7 +37,6 @@ function harness(opts: { realPlayer?: boolean; vocabulary?: VocabTerm[]; heard?:
   let online = true;
   const heard = [...(opts.heard ?? ["what's on my calendar"])];
   const requests: string[] = [];
-  const chimes: string[] = [];
   const mic = { stream: {} as MediaStream, setMuted: vi.fn(), close: vi.fn() };
   const player = {
     speaking: false,
@@ -79,7 +78,6 @@ function harness(opts: { realPlayer?: boolean; vocabulary?: VocabTerm[]; heard?:
       return player as unknown as CallPlayer;
     },
     now: () => clock,
-    chime: async (kind) => { chimes.push(kind); },
   };
   const actions: CallActions & { sent: Array<[string, string]>; decided: Array<[string, boolean]>; answered: Array<[string, string]> } = {
     sent: [], decided: [], answered: [],
@@ -98,7 +96,7 @@ function harness(opts: { realPlayer?: boolean; vocabulary?: VocabTerm[]; heard?:
   const settle = async () => {
     for (let i = 0; i < 10; i += 1) await vi.advanceTimersByTimeAsync(0);
   };
-  return { session, actions, player, mic, frames, settle, requests, chimes, render: (text: string) => render!(text, new AbortController().signal), loseMic: (reason: MicError["reason"]) => loseMic(reason), goOffline: () => { online = false; }, advance: async (ms: number) => { clock += ms; await vi.advanceTimersByTimeAsync(ms); } };
+  return { session, actions, player, mic, frames, settle, requests, render: (text: string) => render!(text, new AbortController().signal), loseMic: (reason: MicError["reason"]) => loseMic(reason), goOffline: () => { online = false; }, advance: async (ms: number) => { clock += ms; await vi.advanceTimersByTimeAsync(ms); } };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -418,7 +416,7 @@ describe("VoiceCallSession", () => {
     requests.length = 0;
     const blocked = new VoiceCallSession({ id: "b", threadId: "t" }, { send() {}, decide() {}, answer() {} }, {
       voice: "af_heart", speed: 1,
-      io: { fetch: (async () => Response.json({ available: false, model: { phase: "missing" } })) as unknown as typeof fetch, openMic: async () => ({ stream: {} as MediaStream, setMuted() {}, close() {} }), now: () => 0, chime: async () => {} },
+      io: { fetch: (async () => Response.json({ available: false, model: { phase: "missing" } })) as unknown as typeof fetch, openMic: async () => ({ stream: {} as MediaStream, setMuted() {}, close() {} }), now: () => 0 },
     });
     await blocked.start();
     await vi.advanceTimersByTimeAsync(0);
@@ -450,18 +448,6 @@ describe("VoiceCallSession", () => {
     expect(session.state.heard).toBe("");
   });
 
-  it("chimes once when the call connects and once when it ends, and never for a call that did not connect", async () => {
-    const { session, chimes } = harness();
-    await session.start();
-    expect(chimes).toEqual(["start"]);
-    session.endChime();
-    session.close();
-    expect(chimes).toEqual(["start", "end"]);
-    const failed = harness({ micError: new MicError("microphone-blocked") });
-    await failed.session.start();
-    failed.session.close();
-    expect(failed.chimes).toEqual([]);
-  });
   describe("in a language the built-in voice does not know", () => {
     it("hears Russian with the key that can listen, in Russian, never with the English-only built-in hearer", async () => {
       const { session, actions, frames, settle, requests } = harness({ language: "ru", serverHears: true, accountVoice: true, heard: ["какая погода завтра"] });

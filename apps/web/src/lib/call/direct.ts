@@ -4,7 +4,7 @@ import { FRAME_MS } from "../voice-call/capture";
 import { openCallSocket, keepCallSocketOpen } from "./call-socket";
 import { callChat, watchCallChat } from "./chat";
 import { CallFailed, type CallHost, type OpenSound } from "./link";
-import { openMicrophone } from "./microphone";
+import { openMutedMicrophone } from "./microphone";
 import { loudness } from "./player";
 
 const GATHER_MS = 10_000;
@@ -119,7 +119,7 @@ function openEar(peer: RTCPeerConnection) {
 
 const endOnServer = (callId: string) => api("/api/voice/call/end", { method: "POST", body: JSON.stringify({ callId }) }).catch(() => undefined);
 
-export const openDirectSound: OpenSound = async (host, started, muted) => {
+export const openDirectSound: OpenSound = async (host, started) => {
   // A new connection cannot join the service's earlier session.
   if ("call" in started) await endOnServer(started.call.callId);
   const talk = new DirectTalk(host);
@@ -130,7 +130,7 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
   let onCall: ReturnType<typeof keepCallSocketOpen> | undefined;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
   let connectedOnce = false;
-  const mic = await openMicrophone(host, muted, (frame) => {
+  const mic = await openMutedMicrophone(host, (frame) => {
     person = loudness(frame);
     talk.frame(frame, ear.level(), performance.now());
   }).catch((error: unknown) => {

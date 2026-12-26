@@ -6,7 +6,6 @@ import type { SpeechStream } from "../tts";
 import { MicError } from "../voice-input/mic-capture";
 import { deviceKnownWord, mendTranscript, type VocabTerm } from "../voice-input/vocabulary";
 import { CAPTURE_RATE, FRAME_MS, FrameRing, joinFrames, openCallMic, wavBytes, type CallMic } from "./capture";
-import { playChime, type ChimeKind } from "./chime";
 import { builtInVoiceKnows } from "./language";
 import { CallPlayer, type PlayerEvents, type Prepare, type Render } from "./player";
 import { turnQuietMs } from "./turn-end";
@@ -60,7 +59,6 @@ export interface CallIo {
   openMic: typeof openCallMic;
   player: (render: Render, prepare: Prepare, events: PlayerEvents) => CallPlayer;
   now: () => number;
-  chime: (kind: ChimeKind) => Promise<void>;
 }
 
 const PRE_ROLL_FRAMES = 10;
@@ -74,7 +72,6 @@ const defaultIo = (): CallIo => ({
   openMic: openCallMic,
   player: (render, prepare, events) => new CallPlayer(render, prepare, events),
   now: () => performance.now(),
-  chime: (kind) => playChime(kind),
 });
 
 export class VoiceCallSession {
@@ -114,9 +111,6 @@ export class VoiceCallSession {
   private replyUnheard = false;
   private soundStarted = false;
   private floorWaiters: Array<() => void> = [];
-  /** The connect chime: the bot's first words wait for it. */
-  private chimed: Promise<void> = Promise.resolve();
-  private endChimed = false;
   micLevel = 0;
   voice: string;
   speed: number;
@@ -253,7 +247,6 @@ export class VoiceCallSession {
     if (this.closed || this.snapshot.error) return;
     this.release = claimCallReplies({ botId: this.bot.id, threadId: this.bot.threadId, sink: { begin: () => this.replyStream() } });
     this.ready = true;
-    this.chimed = this.io.chime("start").catch(() => undefined);
     this.set({ phase: "listening", startedAt: Date.now() });
     this.refresh();
   }
@@ -317,17 +310,19 @@ export class VoiceCallSession {
     return this.closed || (!this.utterance && !this.heardPrefix);
   }
 
-  /** A reply's first words wait for the connect chime and for the person to finish what they are saying. */
-  private async replyGate(index: number): Promise<void> {
-    await this.chimed;
-    if (index === 0 && !this.floorFree()) await new Promise<void>((resolve) => this.floorWaiters.push(resolve));
+  private async waitForPersonToFinish(): Promise<void> {
+    if (!this.floorFree()) await new Promise<void>((resolve) => this.floorWaiters.push(resolve));
+  }
+
+  private async beforeReplyBlock(index: number): Promise<void> {
+    if (index === 0) await this.waitForPersonToFinish();
     this.replyUnheard = false;
   }
 
   private replyStream(): SpeechStream {
     this.replyUnheard = true;
     this.soundStarted = false;
-    const stream = this.player.begin((_text, index) => this.replyGate(index));
+    const stream = this.player.begin((_text, index) => this.beforeReplyBlock(index));
     this.refresh();
     return stream;
   }
@@ -552,16 +547,8 @@ export class VoiceCallSession {
     void this.say(text);
   }
 
-  /** The hang-up sound, once, and only for a call that connected. */
-  endChime(): void {
-    if (this.endChimed || !this.ready) return;
-    this.endChimed = true;
-    void this.io.chime("end").catch(() => undefined);
-  }
-
   close(): void {
     if (this.closed) return;
-    this.endChime();
     this.closed = true;
     for (const fn of this.floorWaiters.splice(0)) fn();
     this.snapshot = { ...this.snapshot, heard: "", caption: "" };
