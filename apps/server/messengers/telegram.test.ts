@@ -420,7 +420,7 @@ describe("cards in the owner's Telegram chat", () => {
     expect(answer.message).not.toContain("Tuesday");
   });
 
-  it("lets the owner's 👍 answer yes to a yes-or-no question, and never an approval", async () => {
+  it("lets the owner's 👍 answer yes to a yes-or-no question, and never allow a command", async () => {
     const f = await asked("book it");
     f.card({ requestId: "req-1", title: "Run a command", tool: "Bash" });
     const approval = await until(() => f.fake.sent().find((call) => call.params.reply_markup));
