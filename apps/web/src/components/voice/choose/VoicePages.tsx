@@ -333,6 +333,9 @@ function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onA
   onStop?: () => void;
   kind: "calls" | "dictation";
 }) {
+  const button = inUse
+    ? onStop && <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={onStop}><SteadyLabel words={actions}>{t("voice.settings.stopUsing")}</SteadyLabel></button>
+    : <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} aria-busy={busy || undefined} onClick={onAct}><SteadyLabel words={actions}>{action}</SteadyLabel></button>;
   return (
     <div role="group" aria-label={title} data-voice-use={kind} data-in-use={inUse ? "" : undefined} className={cn(rowCls, "min-h-[52px]")}>
       <div className={cn("min-w-0 flex-1", twoLines && "min-h-[54px]")}>
@@ -342,9 +345,7 @@ function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onA
           : hint && <div className={QUIET_NOTE}>{hint}</div>}
       </div>
       {inUse && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}><Done>{t("voice.use.title")}</Done></span>}
-      {inUse
-        ? onStop && <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={onStop}><SteadyLabel words={actions}>{t("voice.settings.stopUsing")}</SteadyLabel></button>
-        : <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} aria-busy={busy || undefined} onClick={onAct}><SteadyLabel words={actions}>{action}</SteadyLabel></button>}
+      {twoLines && button ? <span className="flex h-[54px] shrink-0 items-center self-start">{button}</span> : button}
     </div>
   );
 }
