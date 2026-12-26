@@ -388,8 +388,6 @@ export function notesThreadsText(notes: Pick<AssistantNotes, "from" | "openThrea
 
 export const ABOUT_ME_LIMIT = 24_000;
 
-/** About me with the person's facts and their standing instructions added under a heading for the app, lines it already
- * has left out; null when nothing is new. What doesn't fit the limit is left out from the end. */
 const LEARNED_PREFIX = /^\s*-\s*\d{4}-\d{2}-\d{2} · learned by ([^·\n]*) · /;
 
 function localDay(now = new Date()): string {
@@ -400,20 +398,29 @@ function localDay(now = new Date()): string {
 /** Imported facts join the general memory as learned lines (`- date · learned by ChatGPT · fact`), so the nightly
  * consolidation merges them with what bots learn, lets a newer fact replace one, and keeps them within its budget;
  * the custom instructions stay the person's own words. Facts from the app whose list the text ends with carry on that
- * list, so several bots moved from one app read as one list about the person. */
-export function aboutMeWithNotes(current: string, notes: Pick<AssistantNotes, "from" | "aboutMe" | "instructions">, today = localDay()): { text: string; added: number } | null {
+ * list, so several bots moved from one app read as one list about the person. null when nothing is new; what doesn't fit
+ * the limit is in `leftOut`, whole. */
+export function aboutMeWithNotes(current: string, notes: Pick<AssistantNotes, "from" | "aboutMe" | "instructions">, today = localDay()): { text: string; added: number; leftOut: string[] } | null {
   const fold = (line: string) => line.replace(LEARNED_PREFIX, "").replace(BULLET, "").replace(/\s+/g, " ").trim().toLowerCase();
   const have = new Set(current.split("\n").map(fold).filter(Boolean));
   const facts = notes.aboutMe.map((line) => line.replace(/\s*\n\s*/g, " ").trim()).filter((line) => line && !have.has(fold(line)));
   const instructions = notes.instructions && !current.includes(notes.instructions.trim()) ? notes.instructions.trim() : "";
   if (!facts.length && !instructions) return null;
   const source = notes.from.name.replace(/·/g, "-").replace(/\s+/g, " ").trim().slice(0, 60) || "import";
-  const parts = [
-    ...(facts.length ? [facts.map((line) => `- ${today} · learned by ${source} · ${line}`).join("\n")] : []),
-    ...(instructions ? [`How I like answers (from ${notes.from.name}):\n${instructions}`] : []),
-  ];
-  const lead = current.trimEnd();
-  const sameList = facts.length > 0 && LEARNED_PREFIX.exec(lead.slice(lead.lastIndexOf("\n") + 1))?.[1] === source;
-  const text = `${lead}${lead ? (sameList ? "\n" : "\n\n") : ""}${parts.join("\n\n")}`.slice(0, ABOUT_ME_LIMIT);
-  return { text, added: facts.length + (instructions ? 1 : 0) };
+  let text = current.trimEnd();
+  const sameList = LEARNED_PREFIX.exec(text.slice(text.lastIndexOf("\n") + 1))?.[1] === source;
+  let added = 0;
+  const leftOut: string[] = [];
+  const add = (gap: string, block: string, original: string) => {
+    const next = `${text}${text ? gap : ""}${block}`;
+    if (next.length > ABOUT_ME_LIMIT) {
+      leftOut.push(original);
+      return;
+    }
+    text = next;
+    added += 1;
+  };
+  for (const line of facts) add(added || sameList ? "\n" : "\n\n", `- ${today} · learned by ${source} · ${line}`, line);
+  if (instructions) add("\n\n", `How I like answers (from ${notes.from.name}):\n${instructions}`, instructions);
+  return { text, added, leftOut };
 }

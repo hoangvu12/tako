@@ -6,7 +6,7 @@
 
 import type { LimitResetRepeat } from "./limit-reset.ts";
 import type { RoutineCronSchedule } from "./routine-schedule.ts";
-import type { RoutineAccess, RoutineChain, RoutineCheck, RoutineProbe, RoutineTiming } from "./routines.ts";
+import type { RoutineAccess, RoutineChain, RoutineCheck, RoutineProbe } from "./routines.ts";
 import type { ModelSelection } from "./wire.ts";
 
 export type RoutineRequestRunOn = "here" | "cloud";
@@ -124,7 +124,6 @@ export interface RoutineRequestSnapshot extends RoutineRequestDefinition {
   resultsThreadId?: string;
   checks?: RoutineCheck[];
   access?: RoutineAccess;
-  timing?: RoutineTiming;
   modelSelection?: RoutineRequestAi;
   fallback?: RoutineRequestAi[];
   notes?: string;

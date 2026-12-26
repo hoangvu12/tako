@@ -17,6 +17,7 @@ import { ASSIGNMENT_CONTROL_DEFINITION } from "./agents-assignments.ts"; import 
 import { USAGE_LIMITS_TOOL_DEFINITION } from "./agents-usage-tool.ts";
 import { CHECKLIST_TOOL_DEFINITION } from "./agents-checklist-tool.ts";
 import { REACT_TOOL_DEFINITION } from "./agents-react-tool.ts";
+import { CARDS_TOOL_DEFINITION } from "./agents-cards-tool.ts";
 import { PURCHASE_TOOL_DEFINITIONS } from "./agents-purchase-tools.ts";
 import { DESIGN_TOOL_DEFINITIONS } from "./agents-design-tools.ts";
 import { DOCUMENT_TOOL_DEFINITIONS } from "./agents-document-tools.ts";
@@ -350,6 +351,7 @@ const TOOL_DEFINITIONS = [
   },
   ...CHAT_CARD_TOOL_DEFINITIONS,
   ...PURCHASE_TOOL_DEFINITIONS,
+  CARDS_TOOL_DEFINITION,
   {
     name: "create_bot",
     description:

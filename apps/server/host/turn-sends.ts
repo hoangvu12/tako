@@ -100,6 +100,12 @@ export function createTurnSends(deps: TurnSendsDeps) {
       }
       const turn = turns.get(threadId);
       if (!turn || (turn.turnId && event.turnId && turn.turnId !== event.turnId)) return event;
+      if (event.type === "session.started" && turn.endArmed && !turn.interrupted) {
+        disarm(turn);
+        turn.privateText = "";
+        turn.endSent = false;
+        return event;
+      }
       if (event.type === "turn.completed") return turn.interrupted && !event.ok ? { ...event, ok: true, stopReason: "end_turn" } : event;
       if (event.type === "subagent.completed" || (event.type === "item.completed" && event.itemType === "tool" && event.backgroundEnded)) {
         turn.woken = true;
