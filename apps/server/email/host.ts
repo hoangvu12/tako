@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { EMAIL_MCP_SERVER, EMAIL_SLUG, type EmailToolName } from "../../../packages/shared/email.ts";
 import { connectorAccessDecision, describeConnectorScopes, type ConnectorScopes } from "../../../packages/shared/connector-scopes.ts";
 import type { ConnectorToolGrant } from "../../../packages/shared/wire.ts";
-import { connectorRefusalText, connectorScopeRefusalText } from "../connector-verdict.ts";
+import { connectorRefusalText, connectorScopeRefusalText, evaluateConnectorTools } from "../connector-verdict.ts";
 import { appendDecision } from "../decision-log.ts";
 import { savedFilesDir } from "../conversation-folders.ts";
 import { harnessMcpTokenEnv } from "../harness-mcp-token.ts";
@@ -38,6 +38,8 @@ export interface EmailHostDeps {
   /** Mail is outside text: the conversation that read some is outside work from then on (apps/server/host/outside-lineage.ts). */
   markOutside(threadId: string): void;
   reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mail: EmailCardDetails; active: () => boolean }): Promise<OwnEmailAnswer>;
+  /** An organisation's policy can keep this app off. */
+  appAllowed?(): boolean;
   onChange?(listener: (change: { type: string; threadId?: string; botId?: string }) => void): unknown;
   /** Test seams. */
   run?: Partial<{ listMailboxes: typeof listMailboxes; listMessages: typeof listMessages; searchMessages: typeof searchMessages; readMessage: typeof readMessage; moveMessages: typeof moveMessages; archiveMessages: typeof archiveMessages; markMessages: typeof markMessages; sendMessage: typeof sendMessage }>;
@@ -56,11 +58,11 @@ type Verdict = { ok: true; rule: string } | { ok: false; text: string; rule: str
 
 export function emailAccess(bot: EmailBot, name: string): Verdict {
   if (!emailAllowedFor(bot)) return { ok: false, rule: `scope:${EMAIL_SLUG}:app`, text: connectorScopeRefusalText("app", bot.name, "Email", action(name)) };
-  const grant = bot.connectorTools?.[EMAIL_SLUG];
-  if (bot.connectorTools && grant?.tools !== "*" && !grant?.tools.includes(name)) return { ok: false, rule: `connectorTools.${EMAIL_SLUG}`, text: connectorRefusalText(name) };
+  const verdict = evaluateConnectorTools([name], bot.connectorTools, [EMAIL_SLUG]);
+  if (!verdict.allowed) return { ok: false, rule: `connectorTools.${EMAIL_SLUG}`, text: connectorRefusalText(verdict.denials) };
   const access = connectorAccessDecision(bot.connectorScopes, [{ slug: name }], [EMAIL_SLUG]);
   if (!access.ok) return { ok: false, rule: `scope:${EMAIL_SLUG}:${access.reason}`, text: connectorScopeRefusalText(access.reason, bot.name, "Email", action(name)) };
-  return { ok: true, rule: bot.connectorTools ? `connectorTools.${EMAIL_SLUG}` : `scope:${EMAIL_SLUG}` };
+  return { ok: true, rule: verdict.legacy ? `scope:${EMAIL_SLUG}` : verdict.rule };
 }
 
 export const mailboxesFor = (_bot: EmailBot, all: readonly EmailAccount[]): readonly EmailAccount[] => all;
@@ -82,9 +84,10 @@ export function createEmailHost(deps: EmailHostDeps) {
     }
   });
   const run = { listMailboxes, listMessages, readMessage, searchMessages, moveMessages, archiveMessages, markMessages, sendMessage, ...deps.run };
-  const mailboxesOf = (bot: EmailBot | null | undefined) => (bot ? service.store.list() : []);
+  const allowedHere = () => deps.appAllowed?.() ?? true;
+  const mailboxesOf = (bot: EmailBot | null | undefined) => (bot ? mailboxesFor(bot, service.store.list()) : []);
   const mailboxOf = (bot: EmailBot | null | undefined, address: string) => mailboxesOf(bot).find((one) => one.address.toLowerCase() === address.toLowerCase());
-  const mounts = (bot: EmailBot) => mailboxesOf(bot).length > 0 && emailAllowedFor(bot);
+  const mounts = (bot: EmailBot) => allowedHere() && mailboxesOf(bot).length > 0 && emailAllowedFor(bot);
 
   function account(bot: EmailBot | null | undefined, address: unknown): EmailAccount | EmailToolResult {
     const accounts = mailboxesOf(bot);
@@ -130,12 +133,14 @@ export function createEmailHost(deps: EmailHostDeps) {
   }
 
   return {
+    mounts,
+
     async sendApproved(email: CardEmail, files: MailFile[]): Promise<MailOutcome> {
       const bot = deps.bot(email.botId, email.threadId);
       const access = bot && emailAccess(bot, email.call.slug);
       if (!access?.ok) return { outcome: "failed", reason: access?.text ?? "This bot no longer exists." };
       const mailbox = mailboxOf(bot, email.ownMailbox ?? "");
-      if (!mailbox) return { outcome: "failed", reason: `The mailbox ${email.ownMailbox} is not connected any more.` };
+      if (!mailbox || !allowedHere()) return { outcome: "failed", reason: `The mailbox ${email.ownMailbox} is not connected any more.` };
       try {
         const sent = await send(email.call.arguments as Record<string, unknown>, mailbox, files, email.inReplyToId);
         return { outcome: "sent", messageId: sent.messageId, refused: sent.rejected };
@@ -149,13 +154,13 @@ export function createEmailHost(deps: EmailHostDeps) {
       return { command: process.execPath, args: [SPAWNED_PROXIES.harnessMcp, EMAIL_MCP_SERVER], env: { ...AGENTS_NODE_FLAG, [harnessMcpTokenEnv("email")]: mint(), TAKO_HARNESS_URL: harnessUrl } };
     },
     prompt(bot: EmailBot): string {
-      if (!emailAllowedFor(bot) || !mailboxesOf(bot).length) return "";
+      if (!allowedHere() || service.status().state === "unavailable" || !emailAllowedFor(bot) || !mailboxesOf(bot).length) return "";
       const scopes = bot.connectorScopes ? { apps: { [EMAIL_SLUG]: bot.connectorScopes.apps[EMAIL_SLUG]! } } : undefined;
       const grant = bot.connectorTools?.[EMAIL_SLUG];
       const granted = grant && grant.tools !== "*" ? ` Of the email tools, this bot was granted only: ${grant.tools.join(", ")}.` : "";
       return EMAIL_PROMPT(mailboxesOf(bot).map((one) => one.address)) + granted + describeConnectorScopes(scopes);
     },
-    toolListing: () => ({ email: EMAIL_TOOLS.map(({ name, description }) => ({ name, description })) }),
+    toolListing: () => (service.status().state === "unavailable" ? null : { email: EMAIL_TOOLS.map(({ name, description }) => ({ name, description })) }),
 
     async handle(body: unknown, capability: { botId: string; threadId: string }, assertActive: () => void): Promise<{ tools: EmailTool[]; instructions: string } | EmailToolResult> {
       const request = (body ?? {}) as { method?: unknown; params?: unknown };
@@ -214,6 +219,13 @@ export function createEmailHost(deps: EmailHostDeps) {
         });
       }
       return result;
+    },
+
+    /** Merges {email:{connected}} into the Cloud health connectors report, only while a mailbox is saved. */
+    health(base: Promise<Record<string, { connected: boolean; pending?: boolean }>> | null) {
+      if (!service.mounted()) return base;
+      const email = { connected: service.store.list().some((one) => !one.problem) };
+      return (base ?? Promise.resolve({})).then((connectors) => ({ ...connectors, email }), () => ({ email }));
     },
   };
 }

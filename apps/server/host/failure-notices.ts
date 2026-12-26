@@ -17,7 +17,9 @@ export interface FailureNoticeDeps {
   startTurn(botId: string, text: string, opts: { threadId: string; unattended?: boolean; peerAsk: PeerAsk }): Promise<unknown>;
   threadSettling?(threadId: string): boolean;
   threadQueued?(botId: string, threadId: string): boolean;
-  continueRequest(botId: string, threadId: string, text: string): Promise<unknown>;
+  continueRequest?(botId: string, threadId: string, text: string): Promise<unknown>;
+  /** Runs a retry after a run stopped for memory, MEMORY_RETRY_MS later by default, so the machine settles first. */
+  later?(run: () => void, ms: number): void;
   /** Security invariant: a read-and-draft run's prompt and reply carry mail and invite text, so its failures stay quiet. */
   quietThread?(botId: string, threadId: string): boolean;
   threadLanguage?(threadId: string): string | undefined;
@@ -30,10 +32,12 @@ export const MEMORY_RETRY_TEXT = "[Tako app started this again by itself, once: 
 export function createFailureNotices(deps: FailureNoticeDeps) {
   const { store } = deps;
   const ledger = new IncidentLedger();
-  const later = (run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); };
+  const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
   const memoryRetries = new Map<string, string>();
 
   function retryForMemory(bot: BotRecord, threadId: string, tell: () => void): boolean {
+    const continueRequest = deps.continueRequest;
+    if (!continueRequest) return false;
     const asked = store.activePath(threadId).findLast((line) => line.role === "user")?.id ?? "";
     if (memoryRetries.get(threadId) === asked) { tell(); return true; }
     memoryRetries.set(threadId, asked);
@@ -43,7 +47,7 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
       if (!store.bot(bot.id) || !store.taskByThread(bot.id, threadId)) return;
       if (store.activePath(threadId).some((line) => line.role === "user" && line.at > failedAt)) return;
       if (deps.threadBusy(bot.id, threadId) || deps.threadQueued?.(bot.id, threadId)) return;
-      deps.continueRequest(bot.id, threadId, MEMORY_RETRY_TEXT).catch(tell);
+      continueRequest(bot.id, threadId, MEMORY_RETRY_TEXT).catch(tell);
     }, MEMORY_RETRY_MS);
     return true;
   }
@@ -75,7 +79,7 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     if (deps.quietThread?.(bot.id, threadId)) return;
     if (deps.worksForBot(threadId)) return;
     const task = store.taskByThread(bot.id, threadId);
-    const incident: Incident = { kind: input.kind, bot, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
+    const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
     if (ledger.note(threadId).muted) return;
     const tell = (): void => {
       if (input.notified || input.kind === "could-not-start" || input.kind === "routine-failed") return;
@@ -87,5 +91,5 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     tell();
   }
 
-  return { reportIncident, retryThread };
+  return { reportIncident, retryRefusal, retryThread };
 }
