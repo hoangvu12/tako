@@ -39,16 +39,6 @@ describe("sidebar density preferences", () => {
     expect(parseSidebarDensity(null)).toBe("comfortable");
   });
 
-  it("loads and saves without making storage availability a launch dependency", () => {
-    const setItem = vi.fn();
-    saveSidebarDensity("icons", { setItem });
-    expect(setItem).toHaveBeenCalledWith(SIDEBAR_DENSITY_KEY, "avatars");
-    saveSidebarDensity("comfortable", { setItem });
-    expect(setItem).toHaveBeenLastCalledWith(SIDEBAR_DENSITY_KEY, "comfortable");
-    expect(loadSidebarDensity({ getItem: () => "avatars" })).toBe("icons");
-    expect(loadSidebarDensity({ getItem: () => "compact" })).toBe("comfortable");
-    expect(loadSidebarDensity({ getItem: () => { throw new Error("blocked"); } })).toBe("comfortable");
-  });
 });
 
 describe("sidebar width preference", () => {

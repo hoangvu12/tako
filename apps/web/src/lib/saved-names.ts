@@ -72,7 +72,6 @@ export const SAVED_NAMES = {
 
   "tako-egress-fallback-seen": { own: "a note already shown" },
   "tako-mac-empty-seen": { own: "a note already shown" },
-  "tako-elsewhere-dismissed": { own: "notes about bots elsewhere already closed" },
   "tako-resend-notice-dismissed": { own: "notes about a long chat already closed" },
   "tako-server-behind:<id>": { own: "a note about an older server already closed" },
   "tako-apk-line:<id>": { own: "a note about a new phone app already closed" },
@@ -84,7 +83,6 @@ export const SAVED_NAMES = {
   "tako.launch.notice": { own: "the one notice this launch showed" },
   "tako.lastOpenedAt": { own: "when the app was last opened" },
 
-  "tako-places-chosen": { own: "the first-start question about bots elsewhere was answered" },
   "tako-email-gate": { own: "an older first start was finished" },
   "tako.welcomeSettled.v1": { own: "no welcome is due here" },
   "tako.onboarding.welcomeDraft": { own: "the welcome's step, to go on after a reload" },
@@ -122,9 +120,6 @@ export const SAVED_NAMES = {
   "tako-show-threads": { own: "an older app's switch, read to tell a new install" },
   "tako.sidebarToolsLayout": { own: "an older app's switch, only carried in backups" },
   "tako-analytics-opt-out": { own: "an older app's switch, only carried in backups" },
-  "tako-connected-apps": { own: "left by the old app sign-ins, removed at start" },
-  "tako.composioConnect.apps": { own: "left by the old app sign-ins, removed at start" },
-  "tako.composioConnect.pending": { own: "left by the old app sign-ins, removed at start" },
 } as const satisfies Record<string, "the person's choice" | { own: string }>;
 
 type WithIds<Name> = Name extends `${infer Start}<id>${infer End}` ? `${Start}${string}${End}` : Name;

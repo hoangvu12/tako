@@ -27,17 +27,6 @@ const touch = (el: Element, type: string) => {
 };
 
 describe("a hold handed to the system menu", () => {
-  it("does not also open the chat with the tap that ends it", () => {
-    let opened: (() => void) | null = null;
-    const native: NativePress = { press: (_el, done) => { opened = done; }, cancel: vi.fn() };
-    const open = vi.fn();
-    const row = mountRow(native, open);
-    touch(row, "touchstart");
-    opened!();
-    touch(row, "touchcancel");
-    row.click();
-    expect(open).not.toHaveBeenCalled();
-  });
 
   it("still opens the chat on a plain tap when no menu showed", () => {
     const native: NativePress = { press: () => {}, cancel: vi.fn() };

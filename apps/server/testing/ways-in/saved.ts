@@ -32,6 +32,7 @@ const PERSONS: Readonly<Record<string, Answer>> = {
   ...fromPerson({ place: "developer" }, "a meter for the person's own screen", ["tako.frameMeter"]),
   ...fromPerson({ place: "workspaces" }, "which server the phone in the person's hand shows", ["tako.mobile.active.v1"]),
   ...fromPerson({ spot: "phone-settings" }, "how the phone in the person's hand looks and feels", ["tako.mobile.haptics", "tako.mobile.textSize"]),
+  ...fromPerson({ spot: "phone-notifications" }, "what the phone's lock screen shows", ["tako.mobile.liveActivity"]),
   ...fromPerson({ spot: "phone-home" }, LAYOUT, ["tako.mobile.home.collapsedFolders"]),
 };
 

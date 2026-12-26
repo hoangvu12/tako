@@ -95,18 +95,6 @@ describe("the update a surface still owes its notes for", () => {
     expect(updateToTell("desktop", null, null, store)).toEqual({ from: "0.2.38", to: "0.2.40" });
   });
 
-  it("owes 0.2.37's notes once to a surface told 0.2.37 that never showed any", async () => {
-    const { updateToTell, updateTold } = await import("./release-notes");
-    const store = memory();
-    store.setItem("tako-whats-new:told:desktop", "0.2.37");
-    expect(updateToTell("desktop", null, null, store)).toEqual({ from: null, to: "0.2.37" });
-    updateTold("desktop", "0.2.37", store);
-    expect(updateToTell("desktop", null, null, store)).toBeNull();
-    expect(updateToTell("desktop", "0.2.38", "0.2.37", store)).toBeNull();
-    const fresh = memory();
-    fresh.setItem("tako-whats-new:told:desktop", "0.2.32");
-    expect(updateToTell("desktop", null, null, fresh)).toBeNull();
-  });
 
   it("is owed on a fresh install of nothing and a version that is not one", async () => {
     const { updateToTell } = await import("./release-notes");

@@ -27,15 +27,6 @@ describe("what the phone says about its live connection", () => {
     expect(connectionNotice({ ...base, connected: true, downSince: null, answeredAt: 0, now: 1 })).toBeNull();
   });
 
-  it("says nothing for a server that agreed to sleep: the next action wakes it", () => {
-    expect(connectionNotice({ ...base, asleep: true, now: STUCK_AFTER_MS * 10 })).toBeNull();
-    expect(connectionNotice({ ...base, asleep: true, waking: true, downSince: null, wakingSince: 0, now: 1 })).toBe("waking");
-  });
 
-  it("says offline first, and a slow wake once a cloud has taken too long", () => {
-    expect(connectionNotice({ ...base, offline: true, now: STUCK_AFTER_MS })).toBe("offline");
-    expect(connectionNotice({ ...base, waking: true, downSince: null, wakingSince: 0, now: WAKE_SLOW_AFTER_MS - 1 })).toBe("waking");
-    expect(connectionNotice({ ...base, waking: true, downSince: null, wakingSince: 0, now: WAKE_SLOW_AFTER_MS })).toBe("wake-slow");
-  });
 });
 

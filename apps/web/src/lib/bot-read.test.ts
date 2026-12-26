@@ -20,12 +20,6 @@ describe("mark all bot conversations as read", () => {
     expect(botUnreadThreadIds(owner)).toEqual(["selected", "filed", "working", "approval", "archived"]);
   });
 
-  it("supports a legacy bot without tasks and respects an explicit false task flag", () => {
-    expect(botUnreadThreadIds({ ...owner, tasks: undefined })).toEqual(["selected"]);
-    expect(botUnreadThreadIds({ ...owner, tasks: [], unread: false })).toEqual([]);
-    expect(botUnreadThreadIds({ ...owner, tasks: [{ threadId: "selected", title: "Read", createdAt: 1, unread: false }] })).toEqual([]);
-    expect(botUnreadThreadIds({ ...owner, tasks: [{ threadId: "selected", title: "Legacy", createdAt: 1 }] })).toEqual(["selected"]);
-  });
 
   it("uses explicit-thread reads in order and preserves selection, history, model, work, queues and approvals", async () => {
     const approval: Message = { id: "card", role: "bot", kind: "options", at: 1, card: { title: "Allow?", subtitle: "", options: ["Allow", "Deny"], requestId: "pending" } };

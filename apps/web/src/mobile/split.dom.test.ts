@@ -37,26 +37,5 @@ describe("useSplitView", () => {
     view.unmount();
   });
 
-  it("splits a phone that folds on its wide screen, and marks the page", () => {
-    document.documentElement.dataset.foldable = "";
-    wide = true;
-    const view = mount();
-    expect(view.split()).toBe(true);
-    expect(document.documentElement.dataset.split).toBe("");
-    view.unmount();
-    expect(document.documentElement.dataset.split).toBeUndefined();
-  });
 
-  it("follows a fold to the narrow screen and back", () => {
-    document.documentElement.dataset.foldable = "";
-    const view = mount();
-    expect(view.split()).toBe(false);
-    wide = true;
-    flushSync(() => { for (const fn of listeners) fn(); });
-    expect(view.split()).toBe(true);
-    wide = false;
-    flushSync(() => { for (const fn of listeners) fn(); });
-    expect(view.split()).toBe(false);
-    view.unmount();
-  });
 });

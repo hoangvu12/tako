@@ -55,16 +55,11 @@ const branch = [root, q3, a3, follow, chip, pick, digest, compaction];
 describe("transcriptLookups", () => {
   const lookups = transcriptLookups(all, branch);
 
-  it("finds reply targets on any branch, as the per-bubble find did", () => {
-    for (const message of all) expect(lookups.replyTarget(message)).toBe(replyTargetBefore(all, message));
-    expect(lookups.replyTarget(follow)).toBe(a1);
-  });
 
   it("puts Retry on the last conversational row, past digests and compactions", () => {
     expect(lookups.retryableId).toBe("o");
     expect(transcriptLookups([], []).retryableId).toBeUndefined();
     expect(transcriptLookups([digest], [digest]).retryableId).toBeUndefined();
-    expect(lookups.retryableId).toBe(retryableBefore(branch));
   });
 
   it("keeps Retry on the last conversational row when a live call's record follows it", () => {

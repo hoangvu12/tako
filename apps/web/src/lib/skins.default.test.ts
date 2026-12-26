@@ -39,6 +39,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe("default skin", () => {
   it("opens a fresh install following the computer's light or dark setting, in Simple mode, and keeps following it", async () => {
     expect(await boot()).toEqual({ skin: "grok", stored: "system" });
+    values.set("tako-installed", "2026-10-17T00:00:00.000Z");
     os.dark = true;
     expect(await boot()).toEqual({ skin: "grok-dark", stored: "system" });
   });
@@ -74,7 +75,6 @@ describe("default skin", () => {
     expect(values.get("tako-skin")).toBe("meadow");
   });
 
-  it("always honours a skin someone chose", async () => {
   it("moves an install that ran before onto the Grok look once, then keeps what it picks", async () => {
     values.set("tako-skin", "lagoon");
     expect(await boot()).toMatchObject({ skin: "grok", stored: "system" });
@@ -97,8 +97,15 @@ describe("default skin", () => {
     expect(await boot()).toMatchObject({ skin: "midnight", stored: "midnight" });
   });
 
+  it("always honours a skin someone chose", async () => {
+    values.set("tako-skin-grok", "1");
     values.set("tako-skin", "lagoon");
     expect(await boot()).toMatchObject({ skin: "lagoon" });
+    values.clear();
+    values.set("tako-skin-grok", "1");
+    values.set("tako-skin", "midnight");
+    values.set("tako-advanced-mode", "0");
+    expect(await boot()).toMatchObject({ skin: "midnight" });
   });
 
   it("shows System as the theme in Appearance on a fresh install", async () => {

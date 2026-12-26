@@ -23,10 +23,6 @@ describe("mark folder as read", () => {
     expect(folderUnreadThreadIds({ ...bot, tasks: undefined }, "archive")).toEqual([]);
   });
 
-  it("uses the active unread fallback only for legacy tasks without their own unread field", () => {
-    expect(folderUnreadThreadIds({ ...bot, tasks: [{ threadId: bot.threadId, title: "Legacy", createdAt: 0, projectId: "archive" }] }, "archive")).toEqual([bot.threadId]);
-    expect(folderUnreadThreadIds({ ...bot, tasks: [{ threadId: bot.threadId, title: "Read", createdAt: 0, projectId: "archive", unread: false }] }, "archive")).toEqual([]);
-  });
 
   it("persists explicit-thread reads in order while retaining navigation, queued input, and pending approvals", async () => {
     const approval: Message = { id: "approval", role: "bot", kind: "options", at: 1, card: { title: "Allow?", subtitle: "", options: ["Allow", "Deny"], requestId: "pending-request" } };

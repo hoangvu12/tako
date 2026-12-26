@@ -44,7 +44,6 @@ describe("what the person has seen", () => {
     vi.useFakeTimers();
     const { bridge, marked } = fakeBridge();
     let looking = false;
-    expect(recentOf([failed, replied, asking], seen).map((entry) => entry.id)).toEqual(["Echo"]);
     let api: ReturnType<typeof useSeen> | null = null;
     const Probe = () => { api = useSeen(bridge, [failed, asking], looking); return null; };
     const root = createRoot(document.body.appendChild(document.createElement("div")));

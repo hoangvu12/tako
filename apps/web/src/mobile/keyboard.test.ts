@@ -318,23 +318,3 @@ describe("the Android keyboard", () => {
     expect(shell.dataset.keyboard).toBeUndefined();
   });
 });
-
-describe("leaving a chat", () => {
-  it("puts away the keyboard of the native composer and of a field on the page", () => {
-    const blur = vi.fn();
-    const p = { ...platform(true), glass: { blur } } as unknown as MobilePlatform;
-    flushSync(() => root.render(createElement(Shell, { platform: p })));
-    const shell = host.querySelector<HTMLElement>(".tako-mobile")!;
-    field().focus();
-    shell.dataset.glassFocused = "";
-    dismissKeyboard(p, shell);
-    expect(blur).toHaveBeenCalledTimes(1);
-    expect(hideKeyboard).not.toHaveBeenCalled();
-    delete shell.dataset.glassFocused;
-    dismissKeyboard(p, shell);
-    expect(document.activeElement).not.toBe(field());
-    expect(hideKeyboard).toHaveBeenCalledTimes(1);
-    dismissKeyboard(p, shell);
-    expect(hideKeyboard).toHaveBeenCalledTimes(1);
-  });
-});

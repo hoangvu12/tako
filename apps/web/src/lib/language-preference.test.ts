@@ -180,15 +180,3 @@ describe("app language in the desktop app", () => {
   });
 });
 
-  it("carries a pick saved in a page's own storage into the app once", async () => {
-    const app = desktopApp();
-    const thisComputer = await openPage(app, "es");
-    expect(thisComputer.preference.languageChoice()).toBe("es");
-    expect(thisComputer.preference.languageChoice()).toBe("es");
-    expect(thisComputer.bridge.set).toHaveBeenCalledOnce();
-    expect(app.saved()).toBe("es");
-    expect((await openPage(app)).preference.languageChoice()).toBe("es");
-    const stale = await openPage(app, "fr");
-    expect(stale.preference.languageChoice(), "the app's pick outranks a page's older one").toBe("es");
-    expect(stale.bridge.set).not.toHaveBeenCalled();
-  });

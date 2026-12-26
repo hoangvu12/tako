@@ -233,7 +233,10 @@ describe("a message sent while a one-to-one bot works", () => {
     expect(host.querySelector("[data-composer-follow-up-hint]")).toBeNull();
   });
 
-  it("on a phone a held Send steers and a tap queues, and the empty field keeps its usual Message line", () => {
+  it.each([
+    ["steers by default and a held Send queues", "steer", "queue"],
+    ["queues once the person picks queue and a held Send steers", "queue", "steer"],
+  ] as const)("on a phone a tap %s, and the empty field keeps its usual Message line", (_name, tapped, held) => {
     fixture.instances = [steers];
     setFollowUpDefault(tapped);
     document.documentElement.dataset.mobileApp = "ios";

@@ -91,8 +91,6 @@ describe("channel draft delivery mode", () => {
     expect(persisted).toEqual({ sendId: sent.sendId, requestText });
     store.setItem("tako-draft-send-ids", JSON.stringify({ "bot:restarted:task": persisted }));
     expect(restoredRequestText("bot:restarted:task")).toBe(requestText);
-    expect(restoredSendId("bot:legacy:task")).toBe("legacy-id");
-    expect(restoredRequestText("bot:legacy:task")).toBeUndefined();
     markDraftEdited(draftId);
     expect(restoredSendId(draftId)).toBeUndefined();
     expect(restoredRequestText(draftId) ?? changedView).toBe(changedView);

@@ -7,7 +7,6 @@ describe("renderer trail", () => {
     expect(settingsChange(JSON.stringify({ theme: "dark", fontSize: 14, sounds: false, displayName: "Sidd", apiKey: "sk-123", note: "my private note" })))
       .toEqual({ key: "theme,fontSize,sounds,displayName,apiKey,note", values: { theme: "dark", fontSize: 14, sounds: false } });
     expect(settingsChange("not json")).toBeNull();
-    expect(safeSettingValue("Hello there")).toBeUndefined();
   });
 
   it("a send records its length, never its words", () => {

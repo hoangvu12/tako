@@ -80,7 +80,7 @@ describe("where a dragged row goes", () => {
     for (const y of [10, 60, 140]) expect(reorderTarget(snapshot, lists, "atlas", y, ranks)).toEqual({ list: "Work", index: 1, folded: false });
     expect(reorderTarget(snapshot, lists, "cleo", 10, ranks)).toEqual({ list: "Work", index: 2, folded: false });
     expect(reorderTarget(snapshot, lists, "echo", 300, ranks)).toEqual({ list: "", index: 1, folded: false });
-    expect(releaseMove(lists, "atlas", reorderTarget(snapshot, lists, "atlas", 10, ranks), false)).toEqual({ kind: "move", section: "Work", order: ["dodo", "atlas", "echo"] });
+    expect(releaseMove(lists, "atlas", reorderTarget(snapshot, lists, "atlas", 10, ranks), false)).toEqual({ section: "Work", order: ["dodo", "atlas", "echo"] });
   });
 
   it("is the same target while the row moves within one gap", () => {
@@ -125,7 +125,7 @@ describe("the rows making room", () => {
     // gus is past the gap: its section rises and it comes back down, so it stays where it was
     expect(shifts.rows).toEqual(new Map([["gus", 58]]));
     expect(landingTop(moved, "echo", target, shifts)).toBe(474);
-    expect(releaseMove(withLate, "echo", target, false)).toEqual({ kind: "move", section: "Late", order: ["fig", "echo", "gus"] });
+    expect(releaseMove(withLate, "echo", target, false)).toEqual({ section: "Late", order: ["fig", "echo", "gus"] });
   });
 
   it("settle back with nothing moved when the drag is called off", () => {

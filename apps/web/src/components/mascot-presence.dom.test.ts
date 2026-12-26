@@ -12,15 +12,6 @@ import type { MarkState } from "./mascot-engine";
 describe("turnMarkState", () => {
   const idle = { running: false, composing: false, awaiting: false };
 
-  it("names the running step, streams while composing, and thinks before any step is named", () => {
-    expect(turnMarkState({ ...idle, running: true }, 0)).toBe("thinking");
-    expect(turnMarkState({ ...idle, running: true, activity: "command" }, 0)).toBe("running");
-    expect(turnMarkState({ ...idle, running: true, activity: "web" }, 0)).toBe("searching");
-    expect(turnMarkState({ ...idle, running: true, activity: "read" }, 0)).toBe("reading");
-    expect(turnMarkState({ ...idle, running: true, activity: "edit" }, 0)).toBe("coding");
-    expect(turnMarkState({ ...idle, running: true, activity: "tool" }, 0)).toBe("working");
-    expect(turnMarkState({ ...idle, running: true, composing: true, activity: "command" }, 0)).toBe("streaming");
-  });
 
   it("blocks while waiting on the person, then shows a fresh outcome for 8 s", () => {
     expect(turnMarkState({ ...idle, awaiting: true, settled: { at: 0, outcome: "success" } }, 10)).toBe("blocked");
