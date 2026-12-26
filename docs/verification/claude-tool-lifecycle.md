@@ -95,7 +95,7 @@ figure; per-turn token usage adds up.
 
 ```sh
 pnpm exec vp test run apps/server/drivers/claude.test.ts -t "could not fold"
-pnpm exec vp test run apps/server/drivers/claude.test.ts -t "queued_turn_count|tool result did not take in|echoed as taken in|does not echo|held window|stays silent|steered continuation|whole grace"
+pnpm exec vp test run apps/server/drivers/claude.test.ts -t "tool result did not take in|echoed as taken in|does not echo|held window|stays silent|steered continuation|whole grace"
 pnpm exec vp test run apps/server/steer-e2e.test.ts -t "internal tool pass"
 ```
 

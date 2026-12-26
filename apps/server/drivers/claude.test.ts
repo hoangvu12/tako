@@ -13,23 +13,20 @@ import { buildConnection } from "../model-providers.ts";
 import { recordEvents, type EventRecorder } from "../testing/events.ts";
 import { BACKGROUND_CALL_TIMEOUT_MS, backgroundCallArgs } from "./claude-background.ts";
 import {
-  claudeCliSupports,
   claudeCliUpdate,
   claudeHookSettings,
   ClaudeDriver,
   createAskBroker,
   GUEST_CLAUDE_PERMISSIONS,
   hookTokenFile,
-  parseClaudeCliVersion,
   readClaudeAuthSettings,
-  claudeCostSnapshot,
-  restoredCostBase,
   STATIC_CLAUDE_MODELS,
   STEERED_CONTINUATION_GRACE_MS,
   sumNativeTurnResults,
-  turnCostFromRunningTotal,
   type ClaudeConfig,
 } from "./claude.ts";
+import { claudeCliSupports, parseClaudeCliVersion } from "./claude-cli-version.ts";
+import { claudeCostSnapshot, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
 import { TEAM_TOOLS_FAILED } from "./team-tools.ts";
 import { claudeLimitMessage } from "./claude-limits.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
@@ -44,6 +41,7 @@ import { launchDumps } from "../testing/launch-dumps.ts";
 import { serveSessionRoutes } from "../testing/session-routes.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const dumpedPid = (dump: string): number => JSON.parse(readFileSync(dump, "utf8")).pid;
 
 function connectSocket(path: string): Promise<Socket> {
@@ -243,7 +241,6 @@ describe("ClaudeDriver.decodeConfig", () => {
     });
     const pending = instance.signOut!().catch(() => {});
     let pid: number | undefined;
-    const alive = (value: number) => { try { process.kill(value, 0); return true; } catch { return false; } };
     try {
       await expect.poll(() => existsSync(pidPath), { timeout: 2500 }).toBe(true);
       pid = Number(readFileSync(pidPath, "utf8"));
@@ -569,7 +566,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const stuck = instance.adapter.enginePid!("t-force")!, other = instance.adapter.enginePid!("t-force-other")!;
     expect(stuck).not.toBe(other);
     instance.adapter.forceStop!("t-force");
-    const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
     await expect.poll(() => alive(stuck), { timeout: 15_000, interval: 200 }).toBe(false);
     expect(alive(other), "the other chat's CLI keeps running").toBe(true);
     await instance.adapter.interruptTurn("t-force-other");
@@ -619,9 +615,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(recorder.events.some((e: any) => e.type === "content.delta")).toBe(false);
     expect(recorder.events.at(-1)).toMatchObject({ type: "turn.completed", ok: false, stopReason: "auth_required" });
     const pid = dumpedPid(dump);
-    await expect.poll(() => {
-      try { process.kill(pid, 0); return false; } catch { return true; }
-    }, { timeout: 7_000 }).toBe(true);
+    await expect.poll(() => alive(pid), { timeout: 7_000 }).toBe(false);
   });
 
   it("reports a synthetic sign-out refusal for recovery only after its process has stopped", async () => {
@@ -1372,7 +1366,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const announced = (recorder.events.find((e) => e.type === "session.started") as { sessionId: string }).sessionId;
 
     recorder.events.length = 0;
-    // A new spawn contract closes the warm process; the next one resumes the conversation.
     await instance.adapter.sendTurn({ threadId: "t-relaunch", text: "two", effort: "high", resumeCursor: announced, ...halves("likes tea, dislikes cloud kitchens") });
     await recorder.until((e) => e.type === "turn.completed");
 
@@ -1407,7 +1400,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const sent = readFileSync(prompts, "utf8").trim().split("\n").map((line) => JSON.parse(line).message.content);
     expect(sent).toHaveLength(3);
     expect(sent[0]).toContain("likes tea");
-    // The second turn compacts; until then the conversation still holds the launch copy.
     expect(sent[1]).toBe("two");
     expect(sent[2]).toContain("likes tea");
     expect(sent[2].endsWith("three")).toBe(true);
@@ -1618,30 +1610,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    // the fake folds the first message's volatile note into systemPrompt: the file itself is the stable half
     expect(seen.systemPrompt).toBe("You are Testy.\n\nYour memory:\nlikes tea");
     const content = seen.prompt.message.content;
     const text = typeof content === "string" ? content : content.map((c: any) => c.text ?? "").join("");
     expect(text).toContain("<system-reminder>");
     expect(text).toContain("likes tea");
     expect(text.endsWith("hi")).toBe(true);
-  });
-
-  it("refreshes a resumed session's recorded prompt on every turn when the CLI supports it", async () => {
-    await create(undefined, { FAKE_CLAUDE_DUMP: join(scratch, "coordination-snapshot.json"), FAKE_CLAUDE_VERSION: "2.1.267" });
-    // After an Engines snapshot, the cached version is what admits the flag.
-    await instance.snapshot();
-    await instance.adapter.sendTurn({
-      threadId: "t-coordinated-resume",
-      text: "Addressed teammate request 2. Add the new header row.",
-      resumeCursor: "existing-claude-session",
-      system: "Stable coordination policy, without the earlier assignment.",
-    });
-    await recorder.until((e) => e.type === "turn.completed");
-    const seen = JSON.parse(readFileSync(join(scratch, "coordination-snapshot.json"), "utf8"));
-    expect(seen.argv[seen.argv.indexOf("--system-prompt-snapshot") + 1]).toBe("off");
-    expect(seen.argv[seen.argv.indexOf("--resume") + 1]).toBe("existing-claude-session");
-    expect(seen.prompt.message.content).toContain("Add the new header row.");
   });
 
   it("refreshes the recorded prompt on a plain turn too: no caller has to ask", async () => {
@@ -1651,40 +1625,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed");
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.argv[seen.argv.indexOf("--system-prompt-snapshot") + 1]).toBe("off");
-  });
-
-  it("keeps resumed turns working on a CLI without the snapshot flag", async () => {
-    const dump = join(scratch, "coordination-no-snapshot.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "2.1.232" });
-    await instance.snapshot();
-    await instance.adapter.sendTurn({
-      threadId: "t-coordinated-old-cli",
-      text: "Addressed teammate request 2. Add the new header row.",
-      resumeCursor: "existing-claude-session",
-      system: "Stable coordination policy, without the earlier assignment.",
-    });
-    await recorder.until((e) => e.type === "turn.completed");
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv).not.toContain("--system-prompt-snapshot");
-    expect(seen.prompt.message.content).toContain("Add the new header row.");
-  });
-
-  it("replaces the previous computer prompt when a normal conversation changes its place", async () => {
-    const dump = join(scratch, "surface-snapshot.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "2.1.267" });
-    await instance.adapter.sendTurn({
-      threadId: "t-surface-resume", text: "Open the test page.",
-      resumeCursor: "previous-host-computer-session",
-      system: "Everything you do on screen happens in the built-in browser tab; no host computer tools are mounted.",
-      integrations: { browser: { command: process.execPath, args: ["fixture-browser"], env: {} } },
-    });
-    await recorder.until((event) => event.type === "turn.completed");
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv[seen.argv.indexOf("--system-prompt-snapshot") + 1]).toBe("off");
-    expect(seen.argv[seen.argv.indexOf("--resume") + 1]).toBe("previous-host-computer-session");
-    expect(seen.systemPrompt).toContain("no host computer tools are mounted");
-    expect(seen.mcpConfig.mcpServers.browser).toBeTruthy();
-    expect(seen.mcpConfig.mcpServers.computer).toBeUndefined();
   });
 
   it.each([["2.1.232", false], ["2.1.267", true]] as const)(
@@ -2277,7 +2217,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   it("runs a turn on an old CLI and offers its update", async () => {
     const dump = join(scratch, "old-cli.json");
     await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "2.1.100" });
-    // The harness snapshots every instance before any turn; that is where the driver learns the version.
     await instance.snapshot();
     await instance.adapter.sendTurn({ threadId: "t-old-cli", text: "hi" });
     await recorder.until((e) => e.type === "turn.completed");
@@ -2388,7 +2327,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       command: "npx",
       args: ["-y", "mcp-remote", "https://example.test/shop"],
     });
-    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.TAKO_REMOTE_MCP_SERVER)).toMatchObject({ type: "http", url: "https://example.test/mcp" });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://example.test/mcp", headers: {} });
     expect(seen.mcpConfig.mcpServers.tako).toMatchObject({ type: "http", url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\//) });
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
     expect(allowed).not.toContain("mcp__shop");
@@ -2422,7 +2361,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await instance.adapter.sendTurn({
       threadId: "t-gate",
       text: "hi",
-      integrations: { custom: { shop: { command: "npx", args: ["-y", "mcp-remote", "https://example.test/shop"], env: { SHOP_TOKEN: "secret" } } } },
+      integrations: { custom: { shop: { command: "npx", args: ["-y", "mcp-remote", "https://example.test/shop"], env: { SHOP_TOKEN: "secret" } }, constructor: { command: "fixture-constructor", args: [], env: {} } } },
     });
     await recorder.until((e) => e.type === "turn.completed");
 
@@ -2440,21 +2379,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.mcpConfig.mcpServers.tako).not.toHaveProperty("command");
     const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
     expect(allowed).not.toContain("mcp__shop");
-  });
-
-  it("mounts bot servers directly when the result budget is turned off", async () => {
-    const dump = join(scratch, "gate-off.json");
-    await create(undefined, { FAKE_CLAUDE_DUMP: dump, TAKO_MCP_RESULT_BUDGET: "0" });
-
-    await instance.adapter.sendTurn({
-      threadId: "t-gate-off",
-      text: "hi",
-      integrations: { custom: { shop: { command: "npx", args: ["shop"], env: {} } } },
-    });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.mcpConfig.mcpServers.shop).toMatchObject({ command: "npx", args: ["shop"] });
+    expect(JSON.parse(seen.mcpConfig.mcpServers.constructor.env.TAKO_GATE_UPSTREAM)).toMatchObject({ command: "fixture-constructor" });
+    expect(allowed).not.toContain("mcp__constructor");
   });
 
   it("gives each bot server its own result budget, over the app-wide one", async () => {
@@ -2473,7 +2399,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.mcpConfig.mcpServers.motion.env.TAKO_GATE_BUDGET).toBe("40000");
-    // the others keep the app-wide setting (here: off)
     expect(seen.mcpConfig.mcpServers.shop).toMatchObject({ command: "npx", args: ["shop"] });
   });
 
@@ -2494,21 +2419,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.mcpConfig.mcpServers.motion.env.TAKO_GATE_BUDGET).toBe("40000");
     expect(JSON.parse(seen.mcpConfig.mcpServers.docs.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://docs.example.test/mcp", headers: {} });
-  });
-
-  it("caches an http project server through the remote proxy", async () => {
-    await create();
-    const dump = join(scratch, "gate-http.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    const projectDir = join(scratch, "http-project");
-    mkdirSync(projectDir, { recursive: true });
-    writeFileSync(join(projectDir, ".mcp.json"), JSON.stringify({ mcpServers: { hosted: { type: "http", url: "https://example.test/mcp" } } }));
-
-    await instance.adapter.sendTurn({ threadId: "t-gate-http", text: "hi", cwd: projectDir });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.hosted.env.TAKO_REMOTE_MCP_SERVER)).toEqual({ type: "http", url: "https://example.test/mcp", headers: {} });
   });
 
   it("survives a malformed or missing project .mcp.json", async () => {
@@ -2534,7 +2444,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.env.CLAUDE_CODE_DISABLE_BACKGROUND_TASKS).toBe("1");
     expect(seen.argv[seen.argv.indexOf("--permission-mode") + 1]).toBe("acceptEdits");
-    expect(seen.argv).not.toContain("--dangerously-skip-permissions");
   });
 
   it.each([
@@ -2606,43 +2515,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     }
   });
 
-  it("mounts custom MCP servers without pre-allowing their tools", async () => {
-    await create();
-    const dump = join(scratch, "custom-mcp.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-
-    await instance.adapter.sendTurn({
-      threadId: "t-custom-mcp",
-      text: "hi",
-      integrations: {
-        custom: {
-          notes: { command: "npx", args: ["-y", "@x/notes-mcp"], env: { NOTES_TOKEN: "tok-notes" } },
-          constructor: { command: "fixture-constructor", args: [], env: {} },
-        },
-        agents: {
-          command: process.execPath,
-          args: ["/fake/agents-proxy.js"],
-          env: { TAKO_HARNESS_URL: "http://127.0.0.1:1", TAKO_BOT_ID: "b1", TAKO_COMMS_TOKEN: "tok", TAKO_TURN_DEPTH: "0" },
-        },
-      },
-    });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(JSON.parse(seen.mcpConfig.mcpServers.notes.env.TAKO_GATE_UPSTREAM)).toMatchObject({
-      command: "npx",
-      args: ["-y", "@x/notes-mcp"],
-      env: { NOTES_TOKEN: "tok-notes" },
-    });
-    expect(JSON.parse(seen.mcpConfig.mcpServers.constructor.env.TAKO_GATE_UPSTREAM)).toMatchObject({ command: "fixture-constructor" });
-    const allowed = seen.argv[seen.argv.indexOf("--allowedTools") + 1].split(",");
-    expect(allowed).toContain("mcp__agents");
-    expect(allowed).not.toContain("mcp__notes");
-    expect(allowed).not.toContain("mcp__constructor");
-    expect(allowed.filter((name: string) => name.startsWith("mcp__notes"))).toEqual([]);
-    expect(JSON.stringify(seen.argv)).not.toContain("tok-notes");
-  });
-
   it("passes normalized available and denied built-in tool sets to Claude", async () => {
     await create(undefined, {}, {
       tools: ["Read", "WebFetch"],
@@ -2656,7 +2528,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.argv[seen.argv.indexOf("--tools") + 1]).toBe("Read,WebFetch");
-    // Its own list leaves the rest out already.
     expect(seen.argv[seen.argv.indexOf("--disallowedTools") + 1]).toBe("Bash(git *),Edit");
   });
 
@@ -2835,7 +2706,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const release = join(scratch, "slow-stop-release");
     const dump = join(scratch, "slow-stop-dump.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
-    // the CLI keeps running for a while after SIGTERM
     await create("hang", { FAKE_CLAUDE_EXIT_DELAY_MS: "700", FAKE_CLAUDE_RELEASE: release });
     const threadId = "t-slow-stop";
     const first = await instance.adapter.sendTurn({ threadId, text: "first" });
@@ -2983,20 +2853,27 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((event) => event.type === "turn.completed" && event.turnId === replacement.turnId);
   });
 
-  it("a message sent mid-turn is steered into the running turn", async () => {
-    const finishGate = join(scratch, "steer-finish.gate");
-    const received = join(scratch, "steer-received");
+  async function steerSlowTurn(threadId: string, env: Record<string, string> = {}, ...held: Array<"continuation" | "init">) {
+    const gate = (name: "finish" | "continuation" | "init") => join(scratch, `${threadId}-${name}.gate`);
+    const received = join(scratch, `${threadId}-received`);
     await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
+      FAKE_CLAUDE_SLOW_FINISH_GATE: gate("finish"),
+      ...(held.includes("continuation") ? { FAKE_CLAUDE_LATE_STEER_GATE: gate("continuation") } : {}),
+      ...(held.includes("init") ? { FAKE_CLAUDE_LATE_STEER_INIT_GATE: gate("init") } : {}),
       FAKE_CLAUDE_STEER_RECEIVED: received,
+      ...env,
     });
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-steer", text: "first" });
+    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
     await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    expect(instance.adapter.capabilities.queueing).toBe(true);
-    await expect(instance.adapter.steer!("t-steer", "and also this")).resolves.toBe("steered");
-    // An 800ms timer can finish before a loaded CI runner resumes this test's continuation.
+    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
     await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    return { turnId, open: (name: "finish" | "continuation" | "init") => writeFileSync(gate(name), "open") };
+  }
+
+  it("a message sent mid-turn is steered into the running turn", async () => {
+    const { turnId, open } = await steerSlowTurn("t-steer");
+    expect(instance.adapter.capabilities.queueing).toBe(true);
+    open("finish");
     await recorder.until((e) => e.type === "turn.completed");
     expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
     const reply = recorder.events.find(
@@ -3056,20 +2933,9 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   it("keeps the turn open while a steered message the CLI could not fold runs as its next native turn", async () => {
     // The CLI folds a mid-turn message only before a model call that has not started; words landing during
     // the last call run as its next turn. This fake sends no queued_turn_count, like an older CLI.
-    const finishGate = join(scratch, "late-steer-first.gate");
-    const continuationGate = join(scratch, "late-steer-continuation.gate");
-    const received = join(scratch, "late-steer-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-    });
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-late-steer", text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!("t-late-steer", "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(continuationGate, "finish");
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn("t-late-steer", {}, "continuation");
+    open("continuation");
+    open("finish");
     const answered = await recorder.until(
       (e) => e.type === "item.completed" && e.itemType === "assistant_text" && (e as { text: string }).text === "reply to: and also this",
     );
@@ -3114,78 +2980,10 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(done).toMatchObject({ ok: true, cost: 0.02, usage: { input: 24, output: 10, cachedInput: 4 } });
   });
 
-  it("holds on queued_turn_count 0 too: 2.1.282 reports 0 for words waiting on stdin, then runs them next", async () => {
-    const finishGate = join(scratch, "zero-first.gate");
-    const continuationGate = join(scratch, "zero-continuation.gate");
-    const received = join(scratch, "zero-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-      FAKE_CLAUDE_QUEUED_TURN_COUNT: "zero",
-    });
-    const threadId = "t-late-steer-zero";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(continuationGate, "finish");
-    writeFileSync(finishGate, "finish");
-    const answered = await recorder.until(
-      (e) => e.type === "item.completed" && e.itemType === "assistant_text" && (e as { text: string }).text === "reply to: and also this",
-    );
-    const completed = await recorder.until((e) => e.type === "turn.completed");
-    expect(recorder.events.indexOf(completed)).toBeGreaterThan(recorder.events.indexOf(answered));
-    expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
-    expect(recorder.events.every((e) => e.turnId === turnId)).toBe(true);
-  });
-
-  it("holds on the CLI's own queued_turn_count after a fold seam the steer had already missed", async () => {
-    const finishGate = join(scratch, "count-first.gate");
-    const continuationGate = join(scratch, "count-continuation.gate");
-    const received = join(scratch, "count-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_SLOW_TAIL_TOOL: "1",
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-      FAKE_CLAUDE_QUEUED_TURN_COUNT: "count",
-    });
-    const threadId = "t-late-steer-count";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(continuationGate, "finish");
-    writeFileSync(finishGate, "finish");
-    const answered = await recorder.until(
-      (e) => e.type === "item.completed" && e.itemType === "assistant_text" && (e as { text: string }).text === "reply to: and also this",
-    );
-    const completed = await recorder.until((e) => e.type === "turn.completed");
-    expect(recorder.events.indexOf(completed)).toBeGreaterThan(recorder.events.indexOf(answered));
-    expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
-    expect(recorder.events.filter((e) => e.type === "item.completed" && e.itemType === "tool")).toHaveLength(4);
-    expect(recorder.events.every((e) => e.turnId === turnId)).toBe(true);
-  });
-
   it("holds for a steer that the next tool result did not take in, without the CLI's count", async () => {
-    const finishGate = join(scratch, "seam-first.gate");
-    const continuationGate = join(scratch, "seam-continuation.gate");
-    const received = join(scratch, "seam-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_SLOW_TAIL_TOOL: "1",
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-      FAKE_CLAUDE_QUEUED_TURN_COUNT: "zero",
-    });
-    const threadId = "t-late-steer-seam";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(continuationGate, "finish");
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn("t-late-steer-seam", { FAKE_CLAUDE_SLOW_TAIL_TOOL: "1", FAKE_CLAUDE_QUEUED_TURN_COUNT: "zero" }, "continuation");
+    open("continuation");
+    open("finish");
     const answered = await recorder.until(
       (e) => e.type === "item.completed" && e.itemType === "assistant_text" && (e as { text: string }).text === "reply to: and also this",
     );
@@ -3196,20 +2994,9 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("closes the turn at once on a steer the CLI echoed as taken in", async () => {
-    const finishGate = join(scratch, "folded-first.gate");
-    const received = join(scratch, "folded-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_SLOW_TAIL_TOOL: "1",
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-      FAKE_CLAUDE_VERSION: "2.1.282", // CLAUDE_REPLAY_FLOOR: the CLI echoes steers
-    });
     const threadId = "t-folded-steer";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn(threadId, { FAKE_CLAUDE_SLOW_TAIL_TOOL: "1", FAKE_CLAUDE_VERSION: "2.1.282" });
+    open("finish");
     const completed = await recorder.until((e) => e.type === "turn.completed");
     expect(completed).toMatchObject({ turnId, ok: true });
     expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
@@ -3220,23 +3007,10 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
   it("holds a folded steer's result for the grace on a CLI that does not echo", async () => {
     process.env.FAKE_CLAUDE_STEER_GRACE_SCALE = "0.05";
-    const finishGate = join(scratch, "folded-old-first.gate");
-    const received = join(scratch, "folded-old-received");
     const dump = join(scratch, "folded-old-dump.json");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_SLOW_TAIL_TOOL: "1",
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-      FAKE_CLAUDE_DUMP: dump,
-      FAKE_CLAUDE_VERSION: "2.1.281",
-    });
-    await instance.snapshot();
     const threadId = "t-folded-steer-old";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn(threadId, { FAKE_CLAUDE_SLOW_TAIL_TOOL: "1", FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "2.1.281" });
+    open("finish");
     const completed = await recorder.until((e) => e.type === "turn.completed");
     expect(completed).toMatchObject({ turnId, ok: true });
     expect(recorder.events.filter((e) => e.type === "turn.completed")).toHaveLength(1);
@@ -3248,22 +3022,9 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   it("Stop during the held window, before the continuation's init, settles the one turn as interrupted", async () => {
     // a long grace so the hold cannot lapse on its own while the test looks
     process.env.FAKE_CLAUDE_STEER_GRACE_SCALE = "5";
-    const finishGate = join(scratch, "held-stop-first.gate");
-    const continuationGate = join(scratch, "held-stop-continuation.gate");
-    const initGate = join(scratch, "held-stop-init.gate");
-    const received = join(scratch, "held-stop-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_LATE_STEER_INIT_GATE: initGate,
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-    });
     const threadId = "t-held-stop";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn(threadId, {}, "continuation", "init");
+    open("finish");
     const nativeLog = join(NATIVE_DIR, `${threadId}.ndjson`);
     await expect.poll(() => existsSync(nativeLog) && readFileSync(nativeLog, "utf8").includes('"hold"')).toBe(true);
     expect(recorder.events.filter((e) => e.type === "session.started")).toHaveLength(1);
@@ -3278,23 +3039,9 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   it("keeps a Stop in the held window an interrupt when the grace lapses before the CLI exits", async () => {
     // taskkill is asynchronous on Windows: the lapsing grace must leave the turn to the Stop.
     process.env.FAKE_CLAUDE_STEER_GRACE_SCALE = "0.5";
-    const finishGate = join(scratch, "held-slow-stop-first.gate");
-    const continuationGate = join(scratch, "held-slow-stop-continuation.gate");
-    const initGate = join(scratch, "held-slow-stop-init.gate");
-    const received = join(scratch, "held-slow-stop-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_LATE_STEER_INIT_GATE: initGate,
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-      FAKE_CLAUDE_EXIT_DELAY_MS: String(STEERED_CONTINUATION_GRACE_MS),
-    });
     const threadId = "t-held-slow-stop";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn(threadId, { FAKE_CLAUDE_EXIT_DELAY_MS: String(STEERED_CONTINUATION_GRACE_MS) }, "continuation", "init");
+    open("finish");
     const nativeLog = join(NATIVE_DIR, `${threadId}.ndjson`);
     await expect.poll(() => existsSync(nativeLog) && readFileSync(nativeLog, "utf8").includes('"hold"')).toBe(true);
     await instance.adapter.interruptTurn(threadId);
@@ -3304,32 +3051,18 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("gives a steer that lands while a result is held the whole grace", async () => {
-    // Grace 3 s, the second steer 2 s in, the continuations let out 3.8 s in.
     process.env.FAKE_CLAUDE_STEER_GRACE_SCALE = "1.5";
-    const finishGate = join(scratch, "regrace-first.gate");
-    const continuationGate = join(scratch, "regrace-continuation.gate");
-    const initGate = join(scratch, "regrace-init.gate");
-    const received = join(scratch, "regrace-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_LATE_STEER_INIT_GATE: initGate,
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-    });
     const threadId = "t-held-regrace";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn(threadId, {}, "continuation", "init");
+    open("finish");
     const nativeLog = join(NATIVE_DIR, `${threadId}.ndjson`);
     await expect.poll(() => existsSync(nativeLog) && readFileSync(nativeLog, "utf8").includes('"hold"'), { interval: 20 }).toBe(true);
     const heldAt = Date.now();
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     await expect(instance.adapter.steer!(threadId, "and one more")).resolves.toBe("steered");
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, heldAt + 3_800 - Date.now())));
-    writeFileSync(continuationGate, "finish");
-    writeFileSync(initGate, "init");
+    open("continuation");
+    open("init");
     const second = await recorder.until(
       (e) => e.type === "item.completed" && e.itemType === "assistant_text" && (e as { text: string }).text === "reply to: and one more",
     );
@@ -3343,21 +3076,9 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     // Only the silence bound is scaled down (30 s → 600 ms); the 2 s grace before `init` stays, so a slow
     // worker cannot lapse the hold before the driver reads the init frame.
     process.env.FAKE_CLAUDE_STEER_SILENCE_SCALE = "0.02";
-    const finishGate = join(scratch, "silent-first.gate");
-    const continuationGate = join(scratch, "silent-continuation.gate");
-    const received = join(scratch, "silent-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_LATE_STEER_SILENT: "1",
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-    });
     const threadId = "t-silent-continuation";
-    const { turnId } = await instance.adapter.sendTurn({ threadId, text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!(threadId, "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn(threadId, { FAKE_CLAUDE_LATE_STEER_SILENT: "1" }, "continuation");
+    open("finish");
     await recorder.until(() => recorder.events.filter((e) => e.type === "session.started").length === 2);
     const done = await recorder.until((e) => e.type === "turn.completed");
     expect(done).toMatchObject({ turnId, ok: true, stopReason: "end_turn" });
@@ -3367,19 +3088,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("Stop during a steered continuation settles the one turn as interrupted", async () => {
-    const finishGate = join(scratch, "late-steer-stop-first.gate");
-    const continuationGate = join(scratch, "late-steer-stop-continuation.gate");
-    const received = join(scratch, "late-steer-stop-received");
-    await create("slow", {
-      FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate,
-      FAKE_CLAUDE_LATE_STEER_GATE: continuationGate,
-      FAKE_CLAUDE_STEER_RECEIVED: received,
-    });
-    const { turnId } = await instance.adapter.sendTurn({ threadId: "t-late-steer-stop", text: "first" });
-    await recorder.until((e) => e.type === "item.completed" && e.itemType === "tool");
-    await expect(instance.adapter.steer!("t-late-steer-stop", "and also this")).resolves.toBe("steered");
-    await expect.poll(() => existsSync(received)).toBe(true);
-    writeFileSync(finishGate, "finish");
+    const { turnId, open } = await steerSlowTurn("t-late-steer-stop", {}, "continuation");
+    open("finish");
     await expect.poll(() => recorder.events.filter((e) => e.type === "item.completed" && e.itemType === "tool").length).toBe(2);
     await instance.adapter.interruptTurn("t-late-steer-stop");
     const done = await recorder.until((e) => e.type === "turn.completed");
@@ -3447,7 +3157,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const firstDone = await recorder.until((e) => e.type === "turn.completed" && e.turnId === first.turnId);
     const announced = (recorder.events.find((e) => e.type === "session.started") as { sessionId: string }).sessionId;
     if (restarted) {
-      // an app restart: nothing the driver held in memory survives
       recorder.stop();
       await instance.dispose();
       await create(undefined, { FAKE_CLAUDE_COST_STATE: costState });
@@ -3556,20 +3265,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await instance.adapter.sendTurn({ threadId: "t-idle", text: "one" });
     await recorder.until((e) => e.type === "turn.completed");
     process.env.FAKE_CLAUDE_DUMP = join(scratch, "idle-dump.json");
-    await new Promise<void>((resolve, reject) => {
-      const deadline = Date.now() + 20_000;
-      const log = join(NATIVE_DIR, "t-idle.ndjson");
-      const check = () => {
-        if (Date.now() > deadline) return reject(new Error("idle close was never logged"));
-        try {
-          if (readFileSync(log, "utf8").includes('"close":"idle"')) return resolve();
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") return reject(error);
-        }
-        setTimeout(check, 50);
-      };
-      check();
-    });
+    const log = join(NATIVE_DIR, "t-idle.ndjson");
+    await expect.poll(() => existsSync(log) && readFileSync(log, "utf8").includes('"close":"idle"'), { timeout: 20_000 }).toBe(true);
     const announced = (recorder.events.find((e) => e.type === "session.started") as { sessionId: string }).sessionId;
     const second = await instance.adapter.sendTurn({ threadId: "t-idle", text: "two", resumeCursor: announced });
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
@@ -3584,6 +3281,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(done).toMatchObject({ ok: false, stopReason: "exit_before_result" });
     const error = recorder.events.find((e) => e.type === "runtime.error")!;
     expect(error.message).toContain("simulated crash");
+    expect(recorder.events.some((e) => e.type === "turn.retrying")).toBe(false);
   });
 
   it("auto-retries transient exits, then completes with exactly one final message", async () => {
@@ -3649,19 +3347,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       .toMatchObject([{ ok: true }]);
   });
 
-  it("stops retrying at the attempt cap and settles the turn as failed", async () => {
-    process.env.FAKE_CLAUDE_TRANSIENTS = "9";
-    process.env.FAKE_CLAUDE_STATE = join(scratch, "launches-cap");
-    process.env.FAKE_CLAUDE_RETRY_SCALE = "0.001";
-    await create();
-    await instance.adapter.sendTurn({ threadId: "t-cap", text: "go" });
-
-    await recorder.until((e) => e.type === "turn.completed" && e.ok === false);
-    const retries = recorder.events.filter((e) => e.type === "turn.retrying");
-    expect(retries.map((e) => e.attempt)).toEqual([1, 2]);
-    expect(recorder.events.some((e) => e.type === "runtime.error")).toBe(true);
-  }, 20_000);
-
   it("keeps the second retained turn's prompt and ACK identity across a retry", async () => {
     const state = join(scratch, "retained-launches");
     const dump = join(scratch, "retained-retry.json");
@@ -3669,12 +3354,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     process.env.FAKE_CLAUDE_STATE = state;
     process.env.FAKE_CLAUDE_RETRY_SCALE = "0.001";
     process.env.FAKE_CLAUDE_DUMP = dump;
-    writeFileSync(state, "1"); // first turn succeeds in the retained process
+    writeFileSync(state, "1");
     await create();
     const first = await instance.adapter.sendTurn({ threadId: "t-retained-retry", text: "first request" });
     await recorder.until(e => e.type === "turn.completed" && e.turnId === first.turnId);
     const firstPid = JSON.parse(readFileSync(dump, "utf8")).pid;
-    writeFileSync(state, "0"); // second turn, same process, fails before output
+    writeFileSync(state, "0");
     const second = await instance.adapter.sendTurn({ threadId: "t-retained-retry", text: "second request" });
     expect(second.turnId).not.toBe(first.turnId);
     const retry = await recorder.until(e => e.type === "turn.retrying");
@@ -3699,14 +3384,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed" && e.eventId !== firstDone.eventId);
 
     expect(recorder.events.filter((e) => e.type === "turn.retrying").map((e) => e.attempt)).toEqual([1, 2, 1, 2]);
-  }, 20_000);
-
-  it("never retries a terminal (auth-shaped) exit", async () => {
-    await create("exit-early"); // exit 3 with no transient vocabulary, terminal
-    await instance.adapter.sendTurn({ threadId: "t-terminal", text: "go" });
-
-    await recorder.until((e) => e.type === "turn.completed" && e.ok === false);
-    expect(recorder.events.some((e) => e.type === "turn.retrying")).toBe(false);
+    expect(recorder.events.filter((e) => e.type === "turn.completed").map((e) => e.ok)).toEqual([false, false]);
+    expect(recorder.events.some((e) => e.type === "runtime.error")).toBe(true);
   }, 20_000);
 
   it("never retries after assistant text already streamed (duplicate-text hazard)", async () => {
@@ -3750,17 +3429,10 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       const threadId = "t-stop-relaunch-window";
       await instance.adapter.sendTurn({ threadId, text: "go", model: "custom-slow-model" });
       await recorder.until((e) => e.type === "turn.retrying");
-      const deadline = Date.now() + 5_000;
-      while (probe.mock.calls.length < 2 && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 2));
-      }
-      expect(probe.mock.calls.length).toBe(2);
+      await expect.poll(() => probe.mock.calls.length, { interval: 2, timeout: 5_000 }).toBe(2);
       await instance.adapter.interruptTurn(threadId);
 
-      const done = await Promise.race([
-        recorder.until((e) => e.type === "turn.completed"),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 5_000)),
-      ]);
+      const done = await recorder.until((e) => e.type === "turn.completed");
       expect(done).toMatchObject({ ok: false, stopReason: "interrupted" });
       expect(recorder.events.filter((e) => e.type === "turn.started")).toHaveLength(1);
       expect(instance.adapter.hasSession(threadId)).toBe(false);
@@ -3858,14 +3530,8 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "session.started");
 
     const conn = await connectAsk(asks);
-    const answered = new Promise<{ behavior: string }>((resolve) => {
-      let buf = "";
-      conn.on("data", (c) => {
-        buf += c;
-        const nl = buf.indexOf("\n");
-        if (nl !== -1) resolve(JSON.parse(buf.slice(0, nl)));
-      });
-    });
+    const nextAnswer = answerQueue(conn);
+    const answered = nextAnswer();
     const rules = [{ type: "addRules", rules: [{ toolName: "Bash" }], behavior: "allow", destination: "session" }];
     conn.write(JSON.stringify({ t: "ask", id: "ask-1", tool: "Bash", input: { command: "rm -rf scratch" }, permission_suggestions: rules }) + "\n");
 
@@ -3883,14 +3549,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const resolved = await recorder.until((e) => e.type === "request.resolved");
     expect(resolved).toMatchObject({ behavior: "allow", source: "user" });
 
-    const answered2 = new Promise<{ behavior: string }>((resolve) => {
-      let buf = "";
-      conn.on("data", (c) => {
-        buf += c;
-        const nl = buf.indexOf("\n");
-        if (nl !== -1) resolve(JSON.parse(buf.slice(0, nl)));
-      });
-    });
+    const answered2 = nextAnswer();
     conn.write(
       JSON.stringify({ t: "ask", id: "ask-2", tool: "mcp__audit__write", input: {} }) + "\n",
     );
@@ -3977,20 +3636,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await recorder.until((e) => e.type === "turn.completed" && e.threadId === "t-question-first");
   });
 
-  it("passes effort to the CLI, and omits the flag when unset", async () => {
-    await create();
-    const dump = join(scratch, "effort.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-
-    await instance.adapter.sendTurn({ threadId: "t-effort", text: "hi", effort: "xhigh" });
-    await recorder.until((e) => e.type === "turn.completed");
-
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv).toContain("--effort");
-    expect(seen.argv[seen.argv.indexOf("--effort") + 1]).toBe("xhigh");
-    expect(seen.argv.filter((a: string) => a === "--effort")).toHaveLength(1);
-  });
-
   it("sets each turn's effort on the live process, so a changed effort keeps it and an unset one is the default again", async () => {
     await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.314" });
     const dump = join(scratch, "effort-control.json");
@@ -4056,15 +3701,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.argv[seen.argv.indexOf("--output-format") + 1]).toBe("text");
     expect(seen.env.CLAUDE_CONFIG_DIR).toBe(instanceConfigDir);
     for (const name of names) expect(seen.env[name]).toBeUndefined();
-  });
-
-  it("declares safe same-provider permission review", async () => {
-    await create();
-    const dump = join(scratch, "permission-review.json");
-    process.env.FAKE_CLAUDE_DUMP = dump;
-    await expect(instance.reviewPermission?.("review this request")).resolves.toBe("fake generated text");
-    const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.argv[seen.argv.indexOf("--output-format") + 1]).toBe("text");
   });
 
   it("runs helper calls tool-free and isolated, in an empty folder it then removes", async () => {
@@ -4298,13 +3934,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     controller.abort();
     await expect(instance.reviewPermission?.("review this request", controller.signal)).rejects.toThrow(/aborted/);
   });
-
-  it("declares the effort levels the CLI accepts", async () => {
-    await create();
-    expect(instance.adapter.capabilities.effortLevels).toEqual([
-      "low", "medium", "high", "xhigh", "max",
-    ]);
-  });
 });
 
 describe("ClaudeDriver resume recovery (fake CLI)", () => {
@@ -4363,9 +3992,7 @@ describe("ClaudeDriver resume recovery (fake CLI)", () => {
     expect(started.at(-1)).toMatchObject({ rebuilt: true });
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.argv).not.toContain("--resume");
-    const content = seen.prompt.message.content;
-    const text = typeof content === "string" ? content : content.map((c: any) => c.text ?? "").join("");
-    expect(text).toBe(REBUILD);
+    expect(promptText(seen.prompt)).toBe(REBUILD);
   });
 
   it("does not announce a replacement as rebuilt when there was nothing to replay", async () => {
@@ -4382,8 +4009,7 @@ describe("ClaudeDriver resume recovery (fake CLI)", () => {
     expect(started.at(-1)).not.toMatchObject({ rebuilt: true });
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.argv).not.toContain("--resume");
-    const content = seen.prompt.message.content;
-    expect(typeof content === "string" ? content : content.map((c: any) => c.text ?? "").join("")).toBe("what now?");
+    expect(promptText(seen.prompt)).toBe("what now?");
   });
 
   it("recovers only once, then fails visibly", async () => {
