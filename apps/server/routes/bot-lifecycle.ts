@@ -16,7 +16,7 @@ export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHand
       await stopOnThisDevice();
       return json(res, 200, { ok: true });
     }
-    const m = path.match(/^\/api\/bots\/([\w-]+)$/);
+    m = path.match(/^\/api\/bots\/([\w-]+)$/);
     if (m && method === "DELETE") {
       const result = await deleteBotWithLifecycle(m[1]);
       return json(res, result.status, result.body);

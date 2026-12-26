@@ -5,6 +5,9 @@ const MIN_BUDGET = 512;
 export interface TrimOutcome {
   text: string;
   trimmed: boolean;
+  originalChars: number;
+  /** The payload as kept by a structural cut, so a matching `structuredContent` keeps the same records. */
+  value?: unknown;
 }
 
 export interface TrimInput {
@@ -80,47 +83,41 @@ function wrap(body: string, banner: string): string {
   return `${banner}\n\n${body}\n\n${banner}`;
 }
 
-function cutArrays(
-  parsed: unknown,
-  fields: ReturnType<typeof arrayFields>,
-  room: number,
-): { value: unknown; dropped: Array<{ key: string; kept: number; total: number }> } | null {
-  const skeleton = Array.isArray(parsed)
-    ? 2
-    : (serialize({ ...(parsed as Record<string, unknown>), ...Object.fromEntries(fields.map((f) => [f.key, []])) })?.length ?? Infinity);
-  const share = Math.floor((room - skeleton) / fields.length);
-  if (!Number.isFinite(skeleton) || share <= 0) return null;
-  const dropped: Array<{ key: string; kept: number; total: number }> = [];
-  if (Array.isArray(parsed)) {
-    const value = fitArray(parsed, share);
-    dropped.push({ key: "", kept: value.length, total: parsed.length });
-    return { value, dropped };
-  }
-  const value: Record<string, unknown> = { ...(parsed as Record<string, unknown>) };
-  for (const field of fields) {
-    const kept = fitArray(field.items, share);
-    dropped.push({ key: field.key, kept: kept.length, total: field.items.length });
-    value[field.key] = kept;
-  }
-  return { value, dropped };
-}
-
 export function trimStructured(parsed: unknown, budget: number): { value: unknown; dropped: Array<{ key: string; kept: number; total: number }> } | null {
   const room = Math.max(MIN_BUDGET, budget);
   const current = serialize(parsed);
   if (current !== null && current.length <= room) return null;
   const fields = arrayFields(parsed);
   if (!fields.length) return null;
-  const kept = cutArrays(parsed, fields, room);
-  if (!kept?.dropped.some((d) => d.kept < d.total)) return null;
-  const json = serialize(kept.value);
-  return json !== null && json.length <= room ? kept : null;
+  const skeleton = Array.isArray(parsed)
+    ? 2
+    : (serialize({ ...(parsed as Record<string, unknown>), ...Object.fromEntries(fields.map((f) => [f.key, []])) })?.length ?? Infinity);
+  const share = Math.floor((room - skeleton) / fields.length);
+  if (!Number.isFinite(skeleton) || share <= 0) return null;
+  const dropped: Array<{ key: string; kept: number; total: number }> = [];
+  let value: unknown;
+  if (Array.isArray(parsed)) {
+    const kept = fitArray(parsed, share);
+    dropped.push({ key: "", kept: kept.length, total: parsed.length });
+    value = kept;
+  } else {
+    const next: Record<string, unknown> = { ...(parsed as Record<string, unknown>) };
+    for (const field of fields) {
+      const kept = fitArray(field.items, share);
+      dropped.push({ key: field.key, kept: kept.length, total: field.items.length });
+      next[field.key] = kept;
+    }
+    value = next;
+  }
+  if (!dropped.some((d) => d.kept < d.total)) return null;
+  const json = serialize(value);
+  return json !== null && json.length <= room ? { value, dropped } : null;
 }
 
 export function trimResultText(input: TrimInput): TrimOutcome {
   const { text } = input;
   const budget = Math.max(MIN_BUDGET, input.budget ?? DEFAULT_RESULT_BUDGET);
-  if (text.length <= budget) return { text, trimmed: false };
+  if (text.length <= budget) return { text, trimmed: false, originalChars: text.length };
 
   let parsed: unknown;
   try {
@@ -145,11 +142,36 @@ export function trimResultText(input: TrimInput): TrimOutcome {
   const fullRoom = budget - (widestOf(false) + 4);
   const short = fullRoom < budget / 2;
   const room = Math.max(0, short ? budget - (widestOf(true) + 4) : fullRoom);
-  const kept = fields.length ? cutArrays(parsed, fields, room) : null;
-  if (kept) {
-    const json = serialize(kept.value);
-    if (json !== null && json.length <= room) {
-      return { text: wrap(json, banner({ keptChars: json.length, dropped: kept.dropped, structural: true, short })), trimmed: true };
+  if (fields.length) {
+    const skeleton = Array.isArray(parsed)
+      ? 2
+      : (serialize({ ...(parsed as Record<string, unknown>), ...Object.fromEntries(fields.map((f) => [f.key, []])) })?.length ?? Infinity);
+    const share = Math.floor((room - skeleton) / fields.length);
+    if (Number.isFinite(skeleton) && share > 0) {
+      const dropped: Array<{ key: string; kept: number; total: number }> = [];
+      let value: unknown;
+      if (Array.isArray(parsed)) {
+        const kept = fitArray(parsed, share);
+        dropped.push({ key: "", kept: kept.length, total: parsed.length });
+        value = kept;
+      } else {
+        const next: Record<string, unknown> = { ...(parsed as Record<string, unknown>) };
+        for (const field of fields) {
+          const kept = fitArray(field.items, share);
+          dropped.push({ key: field.key, kept: kept.length, total: field.items.length });
+          next[field.key] = kept;
+        }
+        value = next;
+      }
+      const json = serialize(value);
+      if (json !== null && json.length <= room) {
+        return {
+          text: wrap(json, banner({ keptChars: json.length, dropped, structural: true, short })),
+          trimmed: true,
+          originalChars: text.length,
+          value,
+        };
+      }
     }
   }
 
@@ -157,5 +179,6 @@ export function trimResultText(input: TrimInput): TrimOutcome {
   return {
     text: wrap(cut, banner({ keptChars: cut.length, dropped: [], structural: false, short })),
     trimmed: true,
+    originalChars: text.length,
   };
 }

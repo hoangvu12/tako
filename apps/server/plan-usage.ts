@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import type { InstanceConfigMap } from "./contracts.ts";
 import {
   defaultCredentialReader,
+  fileCredentialReader,
 } from "./plan-usage-credentials.ts";
 import { createAntigravityUsageReader, type AntigravityUsageReader } from "./drivers/antigravity-usage.ts";
 import {
@@ -27,20 +28,49 @@ import {
 import {
   asRecord,
   closedWindow,
-  parseJson,
   type CredentialReader,
+  type CredentialSource,
   type PlanAccount,
   type PlanCredential,
   type PlanDriver,
+  type PlanExtra,
   type PlanFetch,
+  type PlanModelUsage,
   type PlanProviderRow,
+  type PlanResponse,
+  type PlanSpend,
   type PlanUsageDeps,
   type PlanUsageReport,
   type PlanWindow,
   type PlanWindows,
 } from "./plan-usage-types.ts";
 
-export type { PlanAccount, PlanFetch, PlanProviderRow, PlanUsageReport, PlanWindow, PlanWindows };
+export {
+  defaultCredentialReader,
+  fileCredentialReader,
+  parseAntigravityCliUsage,
+  parseClaudeUsage,
+  parseCodexUsage,
+  parseCursorDashboardUsage,
+  parseCursorUsage,
+  parseGrokUsage,
+  parseOpenCodeUsage,
+  type CredentialReader,
+  type CredentialSource,
+  type PlanAccount,
+  type PlanCredential,
+  type PlanDriver,
+  type PlanExtra,
+  type PlanFetch,
+  type PlanModelUsage,
+  type PlanProviderRow,
+  type PlanResponse,
+  type PlanSpend,
+  type PlanUsageDeps,
+  type PlanUsageReport,
+  type PlanWindow,
+  type PlanWindows,
+};
 
 const PROVIDER_TIMEOUT_MS = 8_000;
 const CURSOR_TIMEOUT_MS = 15_000;
@@ -63,7 +93,7 @@ const RATE_LIMIT_MIN_MS = 60_000;
 const RATE_LIMIT_DEFAULT_MS = 300_000;
 const RATE_LIMIT_MAX_MS = 3_600_000;
 
-export const DRIVER_OF: Record<string, PlanDriver> = {
+const DRIVER_OF: Record<string, PlanDriver> = {
   claudeAgent: "claude",
   codex: "codex",
   grokAgent: "grok",
@@ -135,6 +165,9 @@ export async function loadPlanUsage(input: {
   now?: number;
   fetch?: PlanFetch;
   credentials?: CredentialReader;
+  env?: NodeJS.ProcessEnv;
+  dataDir?: string;
+  timeoutMs?: number;
   antigravityUsage?: AntigravityUsageReader;
 }): Promise<PlanUsageReport> {
   const now = input.now ?? Date.now();
@@ -147,10 +180,12 @@ export async function loadPlanUsage(input: {
   if (running) return running;
   const request = fetchPlanUsage(input.accounts, {
     fetch: input.fetch ?? ((url, init) => globalThis.fetch(url, init)),
-    credentials: input.credentials ?? defaultCredentialReader(),
+    credentials: input.credentials ?? defaultCredentialReader(input.env, input.dataDir),
     now: () => now,
+    timeoutMs: input.timeoutMs,
     refresh: input.refresh,
-    antigravityUsage: input.antigravityUsage,
+    antigravityUsage: input.antigravityUsage
+      ?? (input.env || input.dataDir ? createAntigravityUsageReader({ env: input.env, dataDir: input.dataDir }) : undefined),
   }).then((report) => {
     cachedReport = { at: now, key, report };
     return report;
@@ -239,26 +274,31 @@ function withFreshWindows(known: PlanProviderRow, fresh: PlanProviderRow): PlanP
 }
 
 function pruneExpiredWindow(window: PlanWindow, now: number): PlanWindow {
-  return window.available && resetPassed(window.resetsAt, now) ? closedWindow() : window;
+  if (!window.available || !window.resetsAt) return window;
+  const resetMs = Date.parse(window.resetsAt);
+  return Number.isFinite(resetMs) && resetMs <= now ? closedWindow() : window;
 }
 
 function pruneLastGoodRow(row: PlanProviderRow, account: PlanAccount, now: number): PlanProviderRow | null {
   const fiveHour = pruneExpiredWindow(row.fiveHour, now);
   const weekly = pruneExpiredWindow(row.weekly, now);
-  const extra = row.extra.filter((entry) => !resetPassed(entry.resetsAt, now));
+  const extra = row.extra.filter((entry) => {
+    if (!entry.resetsAt) return true;
+    const resetMs = Date.parse(entry.resetsAt);
+    return !Number.isFinite(resetMs) || resetMs > now;
+  });
   const models = row.models
     .map((model) => ({
       name: model.name,
-      windows: model.windows.filter((entry) => !resetPassed(entry.resetsAt, now)),
+      windows: model.windows.filter((entry) => {
+        if (!entry.resetsAt) return true;
+        const resetMs = Date.parse(entry.resetsAt);
+        return !Number.isFinite(resetMs) || resetMs > now;
+      }),
     }))
     .filter((model) => model.windows.length > 0);
   const next: PlanProviderRow = { ...row, id: account.id, name: account.name, fiveHour, weekly, extra, models };
   return rowHasAnyWindow(next) ? next : null;
-}
-
-function cachedRowOr(loginKey: string, account: PlanAccount, now: number, fallback: PlanProviderRow): PlanProviderRow {
-  const cached = lastGoodRows.get(loginKey);
-  return (cached ? pruneLastGoodRow(cached, account, now) : null) ?? fallback;
 }
 
 function parseRetryAfterMs(headers: PlanHttpResponse["headers"], now: number): number | null {
@@ -351,8 +391,12 @@ async function fetchProviderForLogin(
   now: number,
   deps: PlanUsageDeps,
 ): Promise<PlanProviderRow> {
+  const cachedRowOr = (fallback: PlanProviderRow): PlanProviderRow => {
+    const cached = lastGoodRows.get(loginKey);
+    return (cached ? pruneLastGoodRow(cached, account, now) : null) ?? fallback;
+  };
   const cooldown = rateLimitCooldowns.get(loginKey);
-  if (cooldown && cooldown.until > now) return cachedRowOr(loginKey, account, now, errorRow(account, rateLimitedError(account.driver)));
+  if (cooldown && cooldown.until > now) return cachedRowOr(errorRow(account, rateLimitedError(account.driver)));
 
   const renewedAs = (refreshToken: string | undefined) => {
     if (!refreshToken) return;
@@ -364,9 +408,7 @@ async function fetchProviderForLogin(
 
   let token = credential.token;
   if ((credential.expired || !token) && credential.refreshToken && credential.store) {
-    const renewed = token
-      ? await renewClaudeToken({ target: credential.store, token, fetch: deps.fetch, now: deps.now })
-      : { status: "unchanged" as const };
+    const renewed = await tryRenewCredential(credential, false, deps);
     if (renewed.status === "renewed") {
       token = renewed.token;
       renewedAs(renewed.refreshToken);
@@ -375,11 +417,11 @@ async function fetchProviderForLogin(
       rateLimitCooldowns.delete(loginKey);
       return errorRow(account, signInAgain(account.driver));
     } else if (credential.expired || !token) {
-      return cachedRowOr(loginKey, account, now, errorRow(account, signInAgain(account.driver)));
+      return cachedRowOr(errorRow(account, signInAgain(account.driver)));
     }
   } else if (credential.expired && credential.refreshToken) {
     // the CLI renews its own login the next time it runs; until then the last reading stands
-    return cachedRowOr(loginKey, account, now, errorRow(account, signInAgain(account.driver)));
+    return cachedRowOr(errorRow(account, signInAgain(account.driver)));
   } else if (credential.expired || !token) {
     lastGoodRows.delete(loginKey);
     rateLimitCooldowns.delete(loginKey);
@@ -388,7 +430,7 @@ async function fetchProviderForLogin(
 
   let outcome = await fetchSignedIn(account, { ...credential, token }, now, deps);
   if (outcome.kind === "auth" && credential.refreshToken && credential.store) {
-    const renewed = await renewClaudeToken({ target: credential.store, token, turnedAway: true, fetch: deps.fetch, now: deps.now });
+    const renewed = await tryRenewCredential({ ...credential, token }, true, deps);
     if (renewed.status === "renewed" && renewed.token !== token) {
       renewedAs(renewed.refreshToken);
       outcome = await fetchSignedIn(account, { ...credential, token: renewed.token }, now, deps);
@@ -436,6 +478,7 @@ interface HttpResult {
   status: number;
   ok: boolean;
   body: unknown;
+  text: string;
   retryAfterMs: number | null;
 }
 
@@ -454,15 +497,29 @@ async function fetchJson(
       ...(options.body !== undefined ? { body: options.body } : {}),
     };
     const response = await fetchImpl(url, init);
-    const body = parseJson(await response.text().catch(() => null));
+    let text = "";
+    try {
+      text = await response.text();
+    } catch {
+      text = "";
+    }
+    let body: unknown = null;
+    if (text.trim()) {
+      try {
+        body = JSON.parse(text) as unknown;
+      } catch {
+        body = null;
+      }
+    }
     return {
       status: response.status,
       ok: response.ok,
       body,
+      text,
       retryAfterMs: parseRetryAfterMs(response.headers, options.now ?? Date.now()),
     };
   } catch {
-    return { status: 0, ok: false, body: null, retryAfterMs: null };
+    return { status: 0, ok: false, body: null, text: "", retryAfterMs: null };
   }
 }
 
@@ -495,7 +552,7 @@ async function fetchClaude(
     Accept: "application/json",
     "anthropic-beta": "oauth-2025-04-20",
     "User-Agent": CLAUDE_USER_AGENT,
-  }, PROVIDER_TIMEOUT_MS, { now });
+  }, deps.timeoutMs ?? PROVIDER_TIMEOUT_MS, { now });
   return failedJsonOutcome(account, result) ?? { kind: "ok", row: okRow(account, parseClaudeUsage(result.body, planHint)) };
 }
 
@@ -511,7 +568,7 @@ async function fetchCodex(
     Accept: "application/json",
   };
   if (accountId) headers["ChatGPT-Account-Id"] = accountId;
-  const result = await fetchJson(deps.fetch, CODEX_USAGE_URL, headers, PROVIDER_TIMEOUT_MS, { now });
+  const result = await fetchJson(deps.fetch, CODEX_USAGE_URL, headers, deps.timeoutMs ?? PROVIDER_TIMEOUT_MS, { now });
   return failedJsonOutcome(account, result) ?? { kind: "ok", row: okRow(account, parseCodexUsage(result.body, now)) };
 }
 
@@ -526,7 +583,7 @@ async function fetchGrok(
     Accept: "application/json",
     "X-XAI-Token-Auth": "xai-grok-cli",
   };
-  const timeout = PROVIDER_TIMEOUT_MS;
+  const timeout = deps.timeoutMs ?? PROVIDER_TIMEOUT_MS;
   const [credits, billing, settings] = await Promise.all([
     fetchJson(deps.fetch, GROK_CREDITS_URL, headers, timeout, { now }),
     fetchJson(deps.fetch, GROK_BILLING_URL, headers, timeout, { now }),
@@ -542,7 +599,7 @@ async function fetchGrok(
     return { kind: limited ? "rate_limit" : "transient", retryAfterMs: credits.retryAfterMs, row };
   }
   const creditsBody = credits.ok ? credits.body : null;
-  const billingBody = billing.ok ? billing.body : null;
+  const billingBody = billing.ok && !authRejected(billing.status) ? billing.body : null;
   if (creditsBody === null && billingBody === null) {
     const transient = billing.status === 0 || billing.status >= 500;
     return { kind: transient ? "transient" : "other", row: errorRow(account, transient ? couldNotReach("grok") : unexpectedUsage("grok")) };
@@ -558,8 +615,12 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
   if (!deps.refresh && recent && now < recent.until) {
     return recent.row ? { ...recent.row, id: account.id, name: account.name } : null;
   }
+  const cachedRowOr = (fallback: PlanProviderRow): PlanProviderRow => {
+    const cached = lastGoodRows.get(loginKey);
+    return (cached ? pruneLastGoodRow(cached, account, now) : null) ?? fallback;
+  };
   const cooldown = rateLimitCooldowns.get(loginKey);
-  if (cooldown && cooldown.until > now) return cachedRowOr(loginKey, account, now, errorRow(account, rateLimitedError("antigravity")));
+  if (cooldown && cooldown.until > now) return cachedRowOr(errorRow(account, rateLimitedError("antigravity")));
 
   const reader = deps.antigravityUsage ?? (defaultAntigravityUsage ??= createAntigravityUsageReader());
   const read = await reader(account);
@@ -572,7 +633,7 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
       rateLimitCooldowns.delete(loginKey);
       lastGoodRows.set(loginKey, row);
     } else {
-      row = cachedRowOr(loginKey, account, now, errorRow(account, unexpectedUsage("antigravity")));
+      row = cachedRowOr(errorRow(account, unexpectedUsage("antigravity")));
     }
   } else if (read.kind === "signed-out" || read.kind === "unsupported") {
     holdMs = ANTIGRAVITY_USAGE_CACHE_MS;
@@ -581,9 +642,9 @@ async function fetchAntigravity(account: PlanAccount, now: number, deps: PlanUsa
     row = read.kind === "signed-out" ? errorRow(account, signInAgain("antigravity")) : null;
   } else if (read.kind === "rate-limited") {
     recordRateLimit(loginKey, null, now);
-    row = cachedRowOr(loginKey, account, now, errorRow(account, rateLimitedError("antigravity")));
+    row = cachedRowOr(errorRow(account, rateLimitedError("antigravity")));
   } else {
-    row = cachedRowOr(loginKey, account, now, errorRow(account, couldNotReach("antigravity")));
+    row = cachedRowOr(errorRow(account, couldNotReach("antigravity")));
   }
   antigravityReadings.set(loginKey, { until: now + holdMs, row });
   return row;
@@ -608,7 +669,7 @@ async function fetchCursor(
     "Content-Type": "application/json",
     "Connect-Protocol-Version": "1",
   };
-  const timeout = CURSOR_TIMEOUT_MS;
+  const timeout = deps.timeoutMs ?? CURSOR_TIMEOUT_MS;
   const [planResponse, usageResponse] = await Promise.all([
     fetchJson(deps.fetch, `${CURSOR_API_BASE}GetPlanInfo`, headers, timeout, { method: "POST", body: "{}", now }),
     fetchJson(deps.fetch, `${CURSOR_API_BASE}GetCurrentPeriodUsage`, headers, timeout, { method: "POST", body: "{}", now }),
@@ -636,7 +697,7 @@ async function fetchCursor(
       fetchJson(deps.fetch, CURSOR_DASHBOARD_SUMMARY_URL, cookieHeaders, timeout, { now }),
       user
         ? fetchJson(deps.fetch, `${CURSOR_DASHBOARD_USAGE_URL}?user=${encodeURIComponent(user)}`, cookieHeaders, timeout, { now })
-        : Promise.resolve<HttpResult>({ status: 0, ok: false, body: null, retryAfterMs: null }),
+        : Promise.resolve<HttpResult>({ status: 0, ok: false, body: null, text: "", retryAfterMs: null }),
     ]);
     const dashboard = parseCursorDashboardUsage(summary.ok ? summary.body : null, requests.ok ? requests.body : null);
     if (dashboard.extra.length || dashboard.models.length) {
@@ -669,7 +730,7 @@ async function fetchOpenCode(
   const result = await fetchJson(deps.fetch, OPENCODE_GO_USAGE_URL, {
     Authorization: `Bearer ${token}`,
     Accept: "application/json",
-  }, PROVIDER_TIMEOUT_MS, { now });
+  }, deps.timeoutMs ?? PROVIDER_TIMEOUT_MS, { now });
   const failed = failedJsonOutcome(account, result, "This OpenCode Go key has no active subscription");
   if (failed) return failed;
   const windows = parseOpenCodeUsage(result.body, now);

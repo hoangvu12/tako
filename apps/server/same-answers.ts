@@ -22,6 +22,7 @@ export class SameAnswers {
     const name = (tool ?? "").trim();
     if (!itemId || !name || !input?.trim() || !LOOKUP.test(name) || HANDS_ON.test(name) || POLLING.test(name)) return;
     const turn = this.turn(threadId);
+    if (turn.pending.size >= MAX_KEYS) turn.pending.delete(turn.pending.keys().next().value!);
     turn.pending.set(itemId, digest(JSON.stringify([name, input.replace(/\s+/g, " ").trim()])));
   }
 
@@ -33,6 +34,7 @@ export class SameAnswers {
     const answer = digest(output);
     const last = turn.seen.get(key);
     const count = last?.answer === answer ? last.count + 1 : 1;
+    if (!last && turn.seen.size >= MAX_KEYS) turn.seen.delete(turn.seen.keys().next().value!);
     turn.seen.set(key, { answer, count });
     if (count < SAME_ANSWER_AT || turn.noted.has(key)) return false;
     turn.noted.add(key);

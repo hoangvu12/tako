@@ -18,6 +18,11 @@ export interface ServiceSpec {
 export const SYSTEMD_UNIT_NAME = "tako.service";
 export const LAUNCHD_LABEL = "io.github.hoangvu12.tako.serve";
 
+function quoteSystemd(value: string): string {
+  // systemd's ExecStart splits on whitespace and understands double quotes.
+  return /[\s"\\]/.test(value) ? `"${value.replace(/[\\"]/g, "\\$&")}"` : value;
+}
+
 function needsStripTypes(script: string): boolean {
   return script.endsWith(".ts");
 }
@@ -59,61 +64,54 @@ function xml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function plist(label: string, args: string[], env: string[], schedule: string[], log: string): string {
+export function launchdPlist(spec: ServiceSpec): string {
+  const args = serviceCommand(spec).map((arg) => `\t\t<string>${xml(arg)}</string>`).join("\n");
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
     '<plist version="1.0">',
     "<dict>",
     "\t<key>Label</key>",
-    `\t<string>${label}</string>`,
+    `\t<string>${LAUNCHD_LABEL}</string>`,
     "\t<key>ProgramArguments</key>",
     "\t<array>",
-    args.map((arg) => `\t\t<string>${xml(arg)}</string>`).join("\n"),
+    args,
     "\t</array>",
     "\t<key>EnvironmentVariables</key>",
     "\t<dict>",
-    ...env,
-    "\t</dict>",
-    ...schedule,
-    "\t<key>StandardOutPath</key>",
-    `\t<string>${xml(log)}</string>`,
-    "\t<key>StandardErrorPath</key>",
-    `\t<string>${xml(log)}</string>`,
-    "</dict>",
-    "</plist>",
-    "",
-  ].join("\n");
-}
-
-export function launchdPlist(spec: ServiceSpec): string {
-  return plist(LAUNCHD_LABEL, serviceCommand(spec), [
     "\t\t<key>HOME</key>",
     `\t\t<string>${xml(spec.home)}</string>`,
     "\t\t<key>TAKO_DATA_DIR</key>",
     `\t\t<string>${xml(spec.dataDir)}</string>`,
     "\t\t<key>PATH</key>",
     "\t\t<string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>",
-  ], [
+    "\t</dict>",
     "\t<key>WorkingDirectory</key>",
     `\t<string>${xml(spec.home)}</string>`,
     "\t<key>RunAtLoad</key>",
     "\t<true/>",
     "\t<key>KeepAlive</key>",
     "\t<true/>",
-  ], join(spec.dataDir, "logs", "service.log"));
+    "\t<key>StandardOutPath</key>",
+    `\t<string>${xml(join(spec.dataDir, "logs", "service.log"))}</string>`,
+    "\t<key>StandardErrorPath</key>",
+    `\t<string>${xml(join(spec.dataDir, "logs", "service.log"))}</string>`,
+    "</dict>",
+    "</plist>",
+    "",
+  ].join("\n");
 }
 
 /** An `npx` cache path is pruned without notice; a service must not point at it. */
 export function unstableInstallWarning(script: string): string | null {
   const normalized = script.replace(/\\/g, "/");
-  if (/\/_npx\//.test(normalized)) {
+  if (/\/_npx\//.test(normalized) || /\/\.npm\/_npx\//.test(normalized)) {
     return `this command runs from an npx cache (${dirname(script)}), which npm may delete at any time. Install the private package permanently first (npm install --global --prefix "$HOME/.local" ./tako-private.tgz) and run \`tako service install\` from that install.`;
   }
   return null;
 }
 
-export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = homedir()): { file: string; activate: string[]; deactivate: string[] } | null {
+export function servicePlan(platform: NodeJS.Platform, dataDir: string, home = homedir()): { file: string; installed: string; activate: string[]; deactivate: string[] } | null {
   if (platform === "linux") {
     const installed = `/etc/systemd/system/${SYSTEMD_UNIT_NAME}`;
     return {
@@ -166,11 +164,25 @@ function shellArg(value: string): string {
 
 export function sentinelLaunchdPlist(spec: SentinelServiceSpec): string {
   for (const [label, value] of [["home", spec.home], ["node", spec.node], ["script", spec.script], ["data dir", spec.dataDir], ["output", spec.out]] as const) assertUnitValue(label, value);
-  return plist(SENTINEL_LAUNCHD_LABEL, sentinelCommand(spec), [
+  const args = sentinelCommand(spec).map((arg) => `\t\t<string>${xml(arg)}</string>`).join("\n");
+  const log = xml(join(spec.out, "sentinel.log"));
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+    '<plist version="1.0">',
+    "<dict>",
+    "\t<key>Label</key>",
+    `\t<string>${SENTINEL_LAUNCHD_LABEL}</string>`,
+    "\t<key>ProgramArguments</key>",
+    "\t<array>",
+    args,
+    "\t</array>",
+    "\t<key>EnvironmentVariables</key>",
+    "\t<dict>",
     "\t\t<key>HOME</key>",
     `\t\t<string>${xml(spec.home)}</string>`,
     ...(spec.electronRunAsNode ? ["\t\t<key>ELECTRON_RUN_AS_NODE</key>", "\t\t<string>1</string>"] : []),
-  ], [
+    "\t</dict>",
     "\t<key>StartInterval</key>",
     `\t<integer>${SENTINEL_INTERVAL_SECONDS}</integer>`,
     "\t<key>RunAtLoad</key>",
@@ -179,7 +191,14 @@ export function sentinelLaunchdPlist(spec: SentinelServiceSpec): string {
     "\t<string>Background</string>",
     "\t<key>LowPriorityIO</key>",
     "\t<true/>",
-  ], join(spec.out, "sentinel.log"));
+    "\t<key>StandardOutPath</key>",
+    `\t<string>${log}</string>`,
+    "\t<key>StandardErrorPath</key>",
+    `\t<string>${log}</string>`,
+    "</dict>",
+    "</plist>",
+    "",
+  ].join("\n");
 }
 
 /** A line break or NUL in a unit file value would start a line of its own. */

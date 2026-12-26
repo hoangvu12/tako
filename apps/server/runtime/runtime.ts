@@ -8,12 +8,15 @@ import { requesterMayAnswer } from "./questions.ts";
 import type { RuntimeStore } from "./store.ts";
 import { asking, asRead, awaited, childrenSince, endedBefore, hasNews, helping, isJob, newsRead, runsAway, settledSince, clip, continuations, CUT_TWICE, isTerminal, outwardDetail, owed, ownsConversation, path, restartNote,
   takeBackNews, unreadChanges, unreadHelperResults, wakeOwner } from "./tree.ts";
-import { type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
-  type EventKind, type Helper, type HelperResult, type InboxItem, type InboxKind, type Level, type LiveEdge, type Origin, type Outcome, type Owner,
+import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Change, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
+  type EventKind, type Helper, type HelperResult, type InboxItem, type InboxKind, type Level, type Limits, type LiveEdge, type Origin, type Outcome, type Owner,
   type Reply, type Requester, type RunInput, type RunResult, type StatusView, terminal, type TerminalStatus, type TurnRunner } from "./types.ts";
 
 export interface RuntimeOptions {
   clock?: Clock;
+  /** Merged over DEFAULT_LIMITS. */
+  limits?: Partial<Limits>;
+  level?: typeof assignmentLevel;
   log?: (line: string) => void;
 }
 
@@ -35,17 +38,20 @@ const STOPPED_WITH_REQUEST = "Stopped with the request it was for";
 const DETAIL_MAX = 400;
 export const PARENT_NOT_ACTIVE = "parent_not_active: a helper can only be started from your own active turn, and this turn has ended.";
 
-const defaultClock: Clock = { now: () => Date.now() };
+const defaultClock: Clock = { now: () => Date.now(), monotonic: () => performance.now() };
 
 type TurnPurpose = "answers_question" | "work";
 interface LiveTurn { controller: AbortController; purpose: TurnPurpose; resumed: boolean; delivered: string[] }
 
 
 export class Runtime {
+  readonly limits: Limits;
   private readonly store: RuntimeStore;
   private readonly runner: TurnRunner;
   private readonly clock: Clock;
+  private readonly level: typeof assignmentLevel;
   private readonly log: (line: string) => void;
+  private readonly bootAt: number;
   private opened = false;
   private closing = false;
   private ticking = false;
@@ -60,7 +66,10 @@ export class Runtime {
     this.store = store;
     this.runner = runner;
     this.clock = options.clock ?? defaultClock;
+    this.limits = { ...DEFAULT_LIMITS, ...options.limits };
+    this.level = options.level ?? assignmentLevel;
     this.log = options.log ?? (line => console.error("runtime:", line));
+    this.bootAt = this.clock.now();
   }
 
   open(): void {
@@ -81,7 +90,7 @@ export class Runtime {
         if (n.status !== "running") continue;
         takeBackNews(n);
         const handedOut = childrenSince(this.store, n).length > 0 || (n.helpers ?? []).some(h => h.openedIn === n.executions);
-        const outward = handedOut ? [] : this.cutLines("outward", n);
+        const outward = handedOut ? [] : this.outwardOf(n);
         if (handedOut) {
           n.status = "waiting"; n.restart = "cut"; n.lastActivityAt = now;
           this.store.update(n, { kind: "restart_reconciled", at: now, detail: "waiting: cut after handing out work" });
@@ -136,10 +145,11 @@ export class Runtime {
     if (!result.ok && !result.needsInput && !result.continue && this.closing) return;
     const live = this.turns.get(rootId);
     this.turns.delete(rootId);
+    const evidence = result.evidence ? { evidence: result.evidence } : {};
     const outcome: RunResult = result.needsInput
-      ? { kind: "needs_input", question: result.needsInput.question, ...(result.needsInput.cards ? { cards: result.needsInput.cards } : {}) }
+      ? { kind: "needs_input", question: result.needsInput.question, ...(result.needsInput.cards ? { cards: result.needsInput.cards } : {}), ...evidence }
       : result.continue
-        ? { kind: "continue", text: result.text, note: result.continue.note, ...(result.continue.handoffPath ? { handoffPath: result.continue.handoffPath } : {}) }
+        ? { kind: "continue", text: result.text, note: result.continue.note, ...(result.continue.handoffPath ? { handoffPath: result.continue.handoffPath } : {}), ...evidence }
         : result.ok
           ? { kind: "completed", text: result.text, ...evidence }
           : { kind: "failed", outcome: result.stalled ? "stalled" : result.hostError ? "host_error" : "provider_error", text: result.text, ...evidence };
@@ -148,6 +158,11 @@ export class Runtime {
     } catch (error) {
       this.log(`end(${rootId}) failed: ${String(error)}`);
     }
+  }
+
+  /** Remove terminal trees that finished before `before`. Returns rows removed. */
+  prune(before: number): number {
+    return this.store.prune(before);
   }
 
   enqueue(req: EnqueueRequest): EnqueueResult {
@@ -171,7 +186,7 @@ export class Runtime {
     const root = lineage[0];
     const target = req.assignee;
     const chiefLineage = Boolean(req.requester.chief) || lineage.some(a => a.requester.chief === true);
-    const granted = assignmentLevel({ own: req.levels.own, chief: req.levels.chief, origin: (root ?? req).origin.kind, chiefLineage,
+    const granted = this.level({ own: req.levels.own, chief: req.levels.chief, origin: (root ?? req).origin.kind, chiefLineage,
       driverKind: req.driverKind });
     const level = askerCap(granted.level, parent?.level ?? req.requester.level, req.driverKind);
     const source = level === granted.level ? granted.source : "asker";
@@ -215,6 +230,14 @@ export class Runtime {
   private tickBody(): void {
     const now = this.clock.now();
     const live = this.store.all({ nonTerminal: true });
+    // Deepest first, so each node fails with its own reason.
+    for (const snapshot of [...live].sort((a, b) => b.depth - a.depth)) {
+      const n = this.store.get(snapshot.id);
+      if (!n || isTerminal(n)) continue;
+      if (n.status === "needs_input" && !runsAway(n) && this.inputExpires(n) && now - this.since(n.lastActivityAt) > this.limits.inputWaitMs) {
+        this.cancelTree(n, "the person did not answer", "failed", "expired");
+      }
+    }
     // Access is rechecked every tick, not only at dispatch, so no result crosses a boundary that closed under it.
     for (const snapshot of [...live].sort((a, b) => b.depth - a.depth)) {
       const n = this.store.get(snapshot.id);
@@ -302,7 +325,7 @@ export class Runtime {
       input = {
         turn,
         resumed: turn !== "first",
-        restartNote: purpose === "answers_question" ? "" : restartNote(n, children, child => this.names(child, n).assignee, n.restart === "rerun" ? this.cutLines("progress", n) : []),
+        restartNote: purpose === "answers_question" ? "" : restartNote(n, children, child => this.names(child, n).assignee, n.restart === "rerun" ? this.progressOf(n) : []),
         envelope: composeEnvelope(n, names),
         ...(n.answer !== undefined ? { answer: n.answer } : {}),
         ...(n.continuation ? { continuation: { note: n.continuation.note, ...(n.continuation.handoffPath ? { handoffPath: n.continuation.handoffPath } : {}) } } : {}),
@@ -801,6 +824,10 @@ export class Runtime {
     this.touch(n);
   }
 
+  private since(at: number): number {
+    return Math.max(at, this.bootAt);
+  }
+
   private nothingToAnswer(n: Assignment): boolean {
     if (n.requester.kind !== "person" && n.requester.kind !== "bot_turn") return false;
     const news = settledSince(this.store, n);
@@ -829,17 +856,28 @@ export class Runtime {
     return due === "settled" || due === "asked";
   }
 
+  private inputExpires(n: Assignment): boolean {
+    return Number.isFinite(this.limits.inputWaitMs) && !(n.cards && n.cards.length > 0);
+  }
+
   private decidable(n: Assignment): boolean {
     if (!n.parentId) return n.reply === "resume";
     const parent = this.store.get(n.parentId);
     return n.reply !== "none" && parent !== undefined && !isTerminal(parent) && !(!parent.parentId && parent.reply === "poll");
   }
 
-  private cutLines(what: "outward" | "progress", n: Assignment): string[] {
-    const port = this.runner[what];
+  private outwardOf(n: Assignment): string[] {
+    const port = this.runner.outward;
     if (!port) return [];
-    const lines = this.safe(what, () => port.call(this.runner, n)) ?? [];
-    return lines.filter(line => line.trim() !== "");
+    const labels = this.safe("outward", () => port.call(this.runner, n));
+    return Array.isArray(labels) ? labels.filter(label => typeof label === "string" && label.trim() !== "") : [];
+  }
+
+  private progressOf(n: Assignment): string[] {
+    const port = this.runner.progress;
+    if (!port) return [];
+    const lines = this.safe("progress", () => port.call(this.runner, n));
+    return Array.isArray(lines) ? lines.filter(line => typeof line === "string" && line.trim() !== "") : [];
   }
 
   private names(n: Assignment, parent: Assignment | undefined): EnvelopeNames {

@@ -39,6 +39,7 @@
 //   FAKE_CLAUDE_CACHE_READ_TOKENS  cache_read_input_tokens per model call (default 2)
 //   FAKE_CLAUDE_PING_DUMP  path for a keep-warm ping's {argv, env, prompt, mcpConfig, settings, systemPrompt}
 //   FAKE_CLAUDE_PING_USAGE  JSON usage for a keep-warm ping's result (default: warm read 150000, write 40)
+//   FAKE_CLAUDE_PING_RESULT  raw json result for a keep-warm ping
 //   FAKE_CLAUDE_TEXT_DUMP  FAKE_CLAUDE_DUMP for one-shot text runs
 //   FAKE_CLAUDE_TEXT_LOG  JSON-lines file every one-shot prompt is appended to
 //   FAKE_CLAUDE_STEERS  JSON-lines file every message steered into a running turn is appended to, as its text
@@ -86,7 +87,7 @@
 //   FAKE_CLAUDE_TURN_STATE  counter file keeping FAKE_CLAUDE_COMPACT's turn count across respawns
 //   FAKE_CLAUDE_CONTEXT_GROWTH  "<start>:<per turn>": a session starts at <start> tokens and each turn's work adds <per turn>,
 //     which that turn's model calls report as their prompt; kept per session in FAKE_CLAUDE_CONTEXT_STATE (a folder) across
-//     processes; a compaction leaves 30000 tokens
+//     processes; a compaction leaves FAKE_CLAUDE_COMPACTED_TOKENS (default 30000)
 //   FAKE_CLAUDE_AUTOCOMPACT_AT  tokens: a turn that starts at or above it compacts first, as Claude Code does at its threshold
 //     (PreCompact, FAKE_CLAUDE_COMPACT_MS of nothing, compact_boundary, then SessionStart "compact"); with
 //     DISABLE_AUTO_COMPACT=1 or `autoCompactEnabled: false` in the --settings file the API refuses it instead as "Prompt is too
@@ -96,6 +97,7 @@
 //     with pre_tokens and post_tokens, SessionStart "compact", then the synthetic user message carrying the summary
 //     ("This session is being continued…", quoting the instructions) and a result with no reply
 //   FAKE_CLAUDE_CACHE_TTL  1h | 5m: each model call reports writing that prompt cache (usage.cache_creation)
+//   FAKE_CLAUDE_CONTEXT_TOKENS  latest-prompt size reported in a scripted room-plan reply
 //   FAKE_CLAUDE_AUTH  in (default) | out | unsupported | malformed | inherited-api-key: what `auth status` says
 //     | api-key: signed in on the CLI's own API key (authMethod "api_key")
 //     | file: signed in while <CLAUDE_CONFIG_DIR or ~/.claude>/fake-auth.json exists; `auth login` prints a
@@ -121,7 +123,11 @@
 //   FAKE_CLAUDE_MODE=slow-write: says it will build the page, then streams a Write of index.html as partial
 //     input_json_delta frames (2.1.306 with --include-partial-messages) before its tool_use, runs it and replies.
 //     FAKE_CLAUDE_WRITE_BYTES (default 16384) is the file's size, sent 512 bytes every FAKE_CLAUDE_WRITE_STEP_MS
-//     (default 100)
+//     (default 100); FAKE_CLAUDE_WRITE_HOLD  path: the call's input stays open once written until it exists
+//   FAKE_CLAUDE_HOME_FILES  1: keep the CLI's own files in <CLAUDE_CONFIG_DIR or ~/.claude> as 2.1.294 does: a turn is
+//     signed out without .credentials.json's claudeAiOauth.accessToken, refreshes an expired one (a temp file renamed over
+//     it, written in place where the rename is refused), appends each prompt to projects/<cwd slug>/<session>.jsonl,
+//     and --resume answers "No conversation found" without that file; the dump's signedInAs is the token used
 //   FAKE_CLAUDE_RUN_BASH  1: a scripted Bash call without `output` runs its command (sh -c, in the CLI's folder and
 //     environment); FAKE_CLAUDE_SHELL_LOG  path: each such call appends {command, output}
 // total_cost_usd and modelUsage are running totals (0.01 per result), as the real CLI reports them.
@@ -391,7 +397,7 @@ const writeContext = (session: string, tokens: number) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({ tokens }));
 };
-const COMPACTED_TOKENS = 30_000;
+const compactedTokens = () => Number(process.env.FAKE_CLAUDE_COMPACTED_TOKENS) || 30_000;
 /** A compaction keeps the CLI busy: nothing reads stdin or writes a frame meanwhile. */
 const compactionPause = () => {
   const ms = Number(process.env.FAKE_CLAUDE_COMPACT_MS);
@@ -420,6 +426,10 @@ if (argv.at(-1) === "doctor") {
 }
 
 if (argv[0] === "update") {
+  if (process.env.FAKE_CLAUDE_UPDATE === "fail") {
+    process.stderr.write("fake-claude: simulated update failure\n");
+    process.exit(1);
+  }
   process.stdout.write("Claude Code is up to date.\n");
   process.exit(0);
 }
@@ -502,7 +512,7 @@ if (["text", "json"].includes(argAfter("--output-format") ?? "")) {
     }
     const pingModel = argAfter("--model") ?? "claude-fake";
     const usage = JSON.parse(process.env.FAKE_CLAUDE_PING_USAGE ?? '{"input_tokens":4,"cache_read_input_tokens":150000,"cache_creation_input_tokens":40,"output_tokens":3}');
-    process.stdout.write(JSON.stringify({
+    process.stdout.write(process.env.FAKE_CLAUDE_PING_RESULT ?? JSON.stringify({
       type: "result", is_error: false, result: "warm", session_id: "fake-fork", usage, total_cost_usd: 0.05,
       modelUsage: { [pingModel]: { costUSD: 0.05 } },
     }));
@@ -735,6 +745,26 @@ const readLaunchFiles = (): Record<string, unknown> => {
   return { systemPrompt, mcpConfig, settings, settingsMode };
 };
 
+const useCloudComputer = () => {
+  launchFiles ??= readLaunchFiles();
+  const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string }> } | null)
+    ?.mcpServers?.computer;
+  if (server?.url) return streamMcpToolCall("computer", "desktop_observe", { command: "list-windows" });
+  if (!server?.command) return;
+  const id = `tu-${process.pid}-${++toolUseCount}`, input = { command: "list-windows" };
+  out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: "mcp__computer__desktop_observe", input }] } });
+  const ran = spawnSync(server.command, server.args ?? [], {
+    input: `${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "desktop_observe", arguments: input } })}\n`,
+    env: { ...process.env, ...server.env }, encoding: "utf8", timeout: 150_000,
+  });
+  let reply: { result?: { isError?: boolean; content?: unknown }; error?: { message?: string } } = {};
+  try { reply = JSON.parse(ran.stdout.trim().split("\n")[0] ?? ""); } catch { reply = { error: { message: ran.stderr || "no answer" } }; }
+  const isError = Boolean(reply.error || reply.result?.isError), content = reply.result?.content ?? reply.error?.message ?? "";
+  out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: isError, content }] } });
+  const text = Array.isArray(content) ? content.map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : "")).join("\n") : String(content);
+  return { isError, text };
+};
+
 // The connected-apps bridge exits when its stdin closes, before a reply that needs a harness
 // round trip, so stdin stays open until the reply arrives.
 const MCP_CALL_PROGRAM = `
@@ -782,20 +812,17 @@ const send = async (body) => {
 })().catch((error) => ({ error: { message: String(error.message ?? error) } })).then((reply) => process.stdout.write(JSON.stringify(reply) + "\\n"));
 `;
 
-const mcpServer = (serverName: string) => {
+const mcpToolCall = (serverName: string, name: string, input: Record<string, unknown>): { ok: boolean; content: unknown } => {
   launchFiles ??= readLaunchFiles();
   const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> }> } | null)
     ?.mcpServers?.[serverName];
-  return server?.command || server?.url ? server : null;
-};
-
-const mcpToolCall = (serverName: string, name: string, input: Record<string, unknown>, timeout = 120_000): { ok: boolean; content: unknown } => {
-  const server = mcpServer(serverName);
-  if (!server) return { ok: false, content: `no ${serverName} MCP server was launched for this turn` };
+  if (!server?.command && !server?.url) return { ok: false, content: `no ${serverName} MCP server was launched for this turn` };
   const request = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: input } };
   const ran = server.url
-    ? spawnSync(process.execPath, ["-e", MCP_HTTP_CALL_PROGRAM, JSON.stringify({ url: server.url, headers: server.headers ?? {}, name, input })], { encoding: "utf8", timeout })
-    : spawnSync(process.execPath, ["-e", MCP_CALL_PROGRAM, JSON.stringify({ command: server.command, args: server.args ?? [], env: server.env ?? {}, request })], { encoding: "utf8", timeout });
+    ? spawnSync(process.execPath, ["-e", MCP_HTTP_CALL_PROGRAM, JSON.stringify({ url: server.url, headers: server.headers ?? {}, name, input })], { encoding: "utf8", timeout: 120_000 })
+    : spawnSync(process.execPath, ["-e", MCP_CALL_PROGRAM, JSON.stringify({ command: server.command, args: server.args ?? [], env: server.env ?? {}, request })], {
+      encoding: "utf8", timeout: 120_000,
+    });
   let reply: { result?: { isError?: boolean; content?: unknown }; error?: { message?: string } } = {};
   try { reply = JSON.parse(ran.stdout.trim().split("\n")[0] ?? ""); } catch { reply = { error: { message: ran.stderr || "no answer" } }; }
   const result = { ok: !reply.error && !reply.result?.isError, content: reply.result?.content ?? reply.error?.message ?? "" };
@@ -803,14 +830,25 @@ const mcpToolCall = (serverName: string, name: string, input: Record<string, unk
   return result;
 };
 
-const streamMcpToolCall = (serverName: string, tool: string, input: Record<string, unknown>): { isError: boolean; text: string } | null => {
-  if (!mcpServer(serverName)) return null;
-  const id = `tu-${process.pid}-${++toolUseCount}`;
-  out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__${serverName}__${tool}`, input }] } });
-  const { ok, content } = mcpToolCall(serverName, tool, input, 150_000);
-  out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: !ok, content }] } });
+const streamMcpToolCall = (serverName: string, tool: string, input: Record<string, unknown>, streamedId?: string): { isError: boolean; text: string } | null => {
+  launchFiles ??= readLaunchFiles();
+  const server = (launchFiles.mcpConfig as { mcpServers?: Record<string, { command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string> }> } | null)
+    ?.mcpServers?.[serverName];
+  if (!server?.command && !server?.url) return null;
+  const id = streamedId ?? `tu-${process.pid}-${++toolUseCount}`;
+  if (!streamedId) out({ type: "assistant", message: { content: [{ type: "tool_use", id, name: `mcp__${serverName}__${tool}`, input }] } });
+  const request = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: input } };
+  const ran = server.url
+    ? spawnSync(process.execPath, ["-e", MCP_HTTP_CALL_PROGRAM, JSON.stringify({ url: server.url, headers: server.headers ?? {}, name: tool, input })], { encoding: "utf8", timeout: 150_000 })
+    : spawnSync(process.execPath, ["-e", MCP_CALL_PROGRAM, JSON.stringify({ command: server.command, args: server.args ?? [], env: server.env ?? {}, request })], {
+      encoding: "utf8", timeout: 60_000,
+    });
+  let reply: { result?: { isError?: boolean; content?: unknown }; error?: { message?: string } } = {};
+  try { reply = JSON.parse(ran.stdout.trim().split("\n")[0] ?? ""); } catch { reply = { error: { message: ran.stderr || "no answer" } }; }
+  const isError = Boolean(reply.error || reply.result?.isError), content = reply.result?.content ?? reply.error?.message ?? "";
+  out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: isError, content }] } });
   const text = Array.isArray(content) ? content.map((part: { text?: unknown }) => (typeof part?.text === "string" ? part.text : "")).join("\n") : String(content);
-  return { isError: !ok, text };
+  return { isError, text };
 };
 
 const callHttpTool = async (serverName: string, name: string, input: unknown): Promise<{ isError: boolean; text: string }> => {
@@ -886,6 +924,28 @@ const volatileNoteIn = (prompt: JsonValue): string | null => {
   return parsed ? (JSON.parse(`"${parsed[1]}"`) as string) : null;
 };
 
+const claudeFolder = () => process.env.CLAUDE_CONFIG_DIR || join(process.env.HOME || homedir(), ".claude");
+const transcriptFile = () => join(claudeFolder(), "projects", process.cwd().replace(/[^a-zA-Z0-9]/g, "-"), `${sessionId}.jsonl`);
+/** The access token this turn signs in with, refreshed first when expired; null when signed out. */
+const homeSignIn = (): string | null => {
+  const file = join(claudeFolder(), ".credentials.json");
+  let oauth: { accessToken?: unknown; expiresAt?: unknown; [key: string]: unknown } | undefined;
+  try { oauth = JSON.parse(readFileSync(file, "utf8")).claudeAiOauth; } catch { return null; }
+  if (!oauth || typeof oauth.accessToken !== "string" || !oauth.accessToken) return null;
+  if (typeof oauth.expiresAt !== "number" || oauth.expiresAt > Date.now()) return oauth.accessToken;
+  const refreshed = { ...oauth, accessToken: `${oauth.accessToken}+`, expiresAt: Date.now() + 3_600_000 };
+  const text = JSON.stringify({ claudeAiOauth: refreshed });
+  const temporary = join(dirname(file), `.credentials.json.${process.pid}.tmp`);
+  writeFileSync(temporary, text, { mode: 0o600 });
+  try {
+    renameSync(temporary, file);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    if (!["EXDEV", "EPERM", "EEXIST", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    writeFileSync(file, text);
+  }
+  return refreshed.accessToken;
+};
 const runBash = (command: string): { ok: boolean; content: string } => {
   const ran = spawnSync("/bin/sh", ["-c", command], { encoding: "utf8", timeout: 30_000 });
   const output = `${ran.stdout ?? ""}${ran.stderr ?? ""}`;
@@ -1081,12 +1141,14 @@ const playTurn = (prompt: JsonValue, late = false) => {
   // FAKE_CLAUDE_PROMPTS: every prompt this process receives, one JSON line each.
   if (process.env.FAKE_CLAUDE_PROMPTS) appendFileSync(process.env.FAKE_CLAUDE_PROMPTS, `${JSON.stringify(prompt)}\n`);
   volatileNote = volatileNoteIn(prompt) ?? volatileNote;
+  const homeFiles = process.env.FAKE_CLAUDE_HOME_FILES === "1";
+  const signedInAs = homeFiles ? homeSignIn() : undefined;
   if (!late && (process.env.FAKE_CLAUDE_DUMP || process.env.FAKE_CLAUDE_DUMP_DIR)) {
     launchFiles ??= readLaunchFiles();
     // systemPrompt: what the model is instructed with, the system prompt file plus the
     // volatile half a user message carries (claude.ts keeps the file stable for the cache)
     const systemPrompt = volatileNote && typeof launchFiles.systemPrompt === "string" ? `${launchFiles.systemPrompt}\n\n${volatileNote}` : launchFiles.systemPrompt;
-    const dump = JSON.stringify({ pid: process.pid, argv, env: process.env, cwd: process.cwd(), prompt, ...launchFiles, systemPrompt, systemPromptFile: launchFiles.systemPrompt, askSocket }, null, 2);
+    const dump = JSON.stringify({ pid: process.pid, argv, env: process.env, cwd: process.cwd(), prompt, ...launchFiles, systemPrompt, systemPromptFile: launchFiles.systemPrompt, askSocket, ...(homeFiles ? { signedInAs } : {}) }, null, 2);
     if (process.env.FAKE_CLAUDE_DUMP) writeDumpAtomic(process.env.FAKE_CLAUDE_DUMP, dump);
     if (process.env.FAKE_CLAUDE_DUMP_DIR) writeDumpAtomic(join(process.env.FAKE_CLAUDE_DUMP_DIR, `dump-${process.pid}.json`), dump);
   }
@@ -1112,7 +1174,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     out({ type: "system", subtype: "status", status: "compacting", session_id: sessionId });
     runHooks("PreCompact", { trigger: "manual" });
     compactionPause();
-    const before = contextGrowth ? readContext(sessionId) : 250_000, after = COMPACTED_TOKENS;
+    const before = contextGrowth ? readContext(sessionId) : 250_000, after = compactedTokens();
     if (contextGrowth) writeContext(sessionId, after);
     out({ type: "system", subtype: "compact_boundary", session_id: sessionId, compact_metadata: { trigger: "manual", pre_tokens: before, post_tokens: after } });
     runHooks("SessionStart", { source: "compact" });
@@ -1122,6 +1184,19 @@ const playTurn = (prompt: JsonValue, late = false) => {
     turnRunning = false;
     finishIfDone();
     return;
+  }
+  if (homeFiles && !late) {
+    if (argv.includes("--resume") && turnsPlayed === 0 && !existsSync(transcriptFile())) {
+      out({
+        type: "result", subtype: "error_during_execution", duration_ms: 0, is_error: true, num_turns: 0, stop_reason: null,
+        session_id: sessionId, total_cost_usd: 0, errors: [`No conversation found with session ID: ${sessionId}`],
+      });
+      turnRunning = false;
+      finishIfDone();
+      return;
+    }
+    mkdirSync(dirname(transcriptFile()), { recursive: true });
+    appendFileSync(transcriptFile(), `${JSON.stringify({ type: "user", sessionId, message: promptText(prompt) })}\n`);
   }
   if ((mode === "stale-session" && argv.includes("--resume")) || mode === "error-result") {
     out({
@@ -1213,7 +1288,8 @@ const playTurn = (prompt: JsonValue, late = false) => {
       lateSteers.push(...steeredMessages.splice(0));
       const contextTokens = Number(process.env.FAKE_CLAUDE_CONTEXT_TOKENS);
       const cacheRead = configuredCacheRead();
-      const usage = cacheRead ? { input_tokens: 10, cache_read_input_tokens: cacheRead, output_tokens: 5, ...cacheCreation() } : undefined;
+      const usage = Number.isSafeInteger(contextTokens) && contextTokens > 0 ? { input_tokens: contextTokens, output_tokens: 5 }
+        : cacheRead ? { input_tokens: 10, cache_read_input_tokens: cacheRead, output_tokens: 5, ...cacheCreation() } : undefined;
       out({ type: "assistant", message: { content: [{ type: "text", text }], ...(usage ? { usage } : {}) } });
       out({ type: "result", is_error: false, stop_reason: "end_turn", usage: { input_tokens: 10, output_tokens: 5 }, queued_turn_count: lateSteers.length });
     }).catch(error => {
@@ -1222,7 +1298,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     return;
   }
 
-  if (process.env.FAKE_CLAUDE_USES_CLOUD_COMPUTER === "1") streamMcpToolCall("computer", "desktop_observe", { command: "list-windows" });
+  if (process.env.FAKE_CLAUDE_USES_CLOUD_COMPUTER === "1") useCloudComputer();
   if (mode === "hang") {
     if (process.env.FAKE_CLAUDE_ELICIT) {
       out({ type: "control_request", request_id: "elicit-1", request: { subtype: "elicitation", ...JSON.parse(process.env.FAKE_CLAUDE_ELICIT) } });
@@ -1251,7 +1327,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
   }
 
   // A signed-out CLI's frames, as Claude Code 2.1.296 sends them: only the frame's own error fields mark the failure.
-  if (mode === "not-logged-in" || process.env.FAKE_CLAUDE_AUTH_AFTER_TURN === "1" && turnsPlayed > 0) {
+  if (mode === "not-logged-in" || process.env.FAKE_CLAUDE_AUTH_AFTER_TURN === "1" && turnsPlayed > 0 || signedInAs === null) {
     if (process.env.FAKE_CLAUDE_AUTH_AFTER_WORK === "1") out({
       type: "assistant", message: { model: "claude-fixture", content: [{ type: "tool_use", id: "before-sign-out", name: "Bash", input: { command: "pwd" } }] },
     });
@@ -1334,7 +1410,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
     out({ type: "system", subtype: "compact_boundary", compact_metadata: { trigger: "auto", pre_tokens: sessionTokens } });
     const context = runHooks("SessionStart", { source: "compact" });
     if (context.trim()) replyParts = [`${context.trim()}\n\n${replyParts[0] ?? ""}`, ...replyParts.slice(1)];
-    sessionTokens = COMPACTED_TOKENS;
+    sessionTokens = compactedTokens();
   }
   if (contextGrowth) writeContext(sessionId, sessionTokens += contextGrowth.perTurn);
   const usage = { input_tokens: 10, cache_read_input_tokens: contextGrowth ? Math.max(2, sessionTokens - 10) : configuredCacheRead() ?? 2, output_tokens: 5, ...cacheCreation() };
@@ -1393,7 +1469,13 @@ const playTurn = (prompt: JsonValue, late = false) => {
         setTimeout(step, stepMs);
         return;
       }
-      closeCall();
+      const hold = process.env.FAKE_CLAUDE_WRITE_HOLD;
+      if (!hold) return closeCall();
+      const poll = setInterval(() => {
+        if (!existsSync(hold)) return;
+        clearInterval(poll);
+        closeCall();
+      }, 50);
     };
     setTimeout(step, stepMs);
     return;

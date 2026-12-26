@@ -23,7 +23,10 @@ const ARRIVALS_AT_ONCE = 4;
 const RENEW_MS = 12 * 60 * 60_000;
 const TIME_LIMIT_MS = 60_000;
 const QUEUE_MAX = 500;
+const PENDING_MS = 3 * 60 * 60_000;
+const STUCK_AFTER = 3;
 const RETRY_FIRST_MS = 5 * 60_000;
+const RETRY_MAX_MS = 4 * 60 * 60_000;
 
 interface Kept {
   from: string;
