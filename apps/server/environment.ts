@@ -30,6 +30,7 @@ export interface EnvironmentDescriptor {
     /** The oldest phone app level this server serves (packages/shared/server-api.ts MIN_MOBILE_APP_LEVEL). */
     minMobile: number;
     /** Pairing and sessions are available (this build). */
+    remoteSessions: true;
     /** A Cloud home, or a server one person owns, that takes the one-time move from that person's computer: by-row chats,
      * the manifest, the chats and credentials checks, and lines its owner wrote there stamped as the owner's. Whether a
      * session is that person, /api/auth/session says (`own`). */
@@ -107,7 +108,7 @@ export function loadEnvironmentId(dataDir: string): string {
 let stamp: string | undefined;
 /** This server's release and, on a Cloud, its image: what it runs changes with either, the engines' CLIs included. */
 export function buildStamp(): string {
-  stamp ??= serverVersion();
+  stamp ??= [serverVersion(), process.env.TAKO_CLOUD_IMAGE?.trim()].filter(Boolean).join(" ");
   return stamp;
 }
 
@@ -136,6 +137,7 @@ export function environmentDescriptor(input: { environmentId: string; desktopMan
     capabilities: {
       api: SERVER_API_LEVEL,
       minMobile: MIN_MOBILE_APP_LEVEL,
+      remoteSessions: true,
       move: 1,
       selfUpdate: input.desktopManaged ? "desktop-managed" : "operator",
       jobs: true,

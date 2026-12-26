@@ -6,21 +6,21 @@ import { MANAGED_VPS_CONTAINER_NAME, VPS_CONTAINER_LABEL, VPS_MANAGED_LABEL } fr
 
 const GIB = 1024 ** 3;
 /** the os, sshd, docker, this server and its engines keep this much whatever the bots do */
-const HOST_RESERVE_BYTES = 2.5 * GIB;
-const DESKTOP_BYTES = 1.5 * GIB;
-const MAX_DESKTOPS = 20;
+export const HOST_RESERVE_BYTES = 2.5 * GIB;
+export const DESKTOP_BYTES = 1.5 * GIB;
+export const MAX_DESKTOPS = 20;
 /** of its memory limit, how much more a desktop may keep in swap */
-const DESKTOP_SWAP_SHARE = 0.5;
+export const DESKTOP_SWAP_SHARE = 0.5;
 /** below the server and sshd: when memory runs out the kernel takes a desktop first */
-const DESKTOP_OOM_SCORE = 500;
+export const DESKTOP_OOM_SCORE = 500;
 /** host services win the cpu from desktops under contention (docker's default weight is 1024) */
-const DESKTOP_CPU_SHARES = 256;
+export const DESKTOP_CPU_SHARES = 256;
 const WAIT_MS = 30_000;
 const POLL_MS = 3_000;
 const MEMORY_TTL_MS = 10 * 60_000;
 const ENVIRONMENT_LABEL = DOCKER_NAMES.label("environment");
 
-/** zramSwap: the host swaps to compressed memory, so a desktop may spill into it; disk swap never */
+/** zramSwap: the host swaps to compressed memory (a Cloud home), so a desktop may spill into it; disk swap never */
 export interface VpsDesktopLimits { memoryMb: number; zramSwap?: boolean }
 export type VpsDocker = (args: string[], timeoutMs?: number) => Promise<{ stdout: string }>;
 export interface VpsCapacityHost {
@@ -86,7 +86,7 @@ export function desktopUpdateArgs(containerRef: string, limits: VpsDesktopLimits
 }
 
 const memoryByHost = new Map<string, { bytes: number; at: number }>();
-async function vpsHostMemory(alias: string, docker: VpsDocker, local: boolean): Promise<number> {
+export async function vpsHostMemory(alias: string, docker: VpsDocker, local: boolean): Promise<number> {
   const known = memoryByHost.get(alias);
   if (known && Date.now() - known.at < MEMORY_TTL_MS) return known.bytes;
   let bytes = local ? totalmem() : 0;
@@ -104,6 +104,8 @@ export function knownScreenCapacity(alias: string | null): number {
   return desktopCapacity(bytes ?? (isThisServerVps(alias) ? totalmem() : 8 * GIB));
 }
 
+export function resetVpsCapacityForTests(): void { memoryByHost.clear(); locks.clear(); host = null; }
+
 interface AwakeDesktop { name: string; ours: boolean }
 async function awakeDesktops(docker: VpsDocker, environmentId: string): Promise<AwakeDesktop[] | null> {
   try {
@@ -116,7 +118,7 @@ async function awakeDesktops(docker: VpsDocker, environmentId: string): Promise<
   } catch { return null; }
 }
 
-function capacityFullError(cap: number, memoryBytes: number): Error {
+export function capacityFullError(cap: number, memoryBytes: number): Error {
   const gb = Math.round(memoryBytes / GIB);
   return Object.assign(new Error(`This VPS has room for ${cap} awake bot computer${cap === 1 ? "" : "s"} (${gb} GB of memory) and all of them are busy with other bots right now. Wait for one of those bots to finish, or put one to sleep from its Computer panel, then try again.`),
     { status: 503, code: "vps_capacity_full" });

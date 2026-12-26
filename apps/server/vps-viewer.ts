@@ -15,7 +15,8 @@ function unusedLoopbackPort(): Promise<number> {
       const port = (probe.address() as AddressInfo).port;
       probe.close((error) => {
         if (error) reject(error);
-        else resolve(port);
+        else if (port >= 1024) resolve(port);
+        else reject(new Error("could not reserve a VPS viewer port"));
       });
     });
   });
