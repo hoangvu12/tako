@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { CLOUD_SWATCHES } from "../../packages/shared/billing-api.ts";
-import type { DesktopPort } from "./desktop-port.ts";
 import { COMPUTER_STOPS, type ComputerStop } from "../../packages/shared/computer-use.ts";
 import { COMPUTER_USE_STOPPED, DESKTOP_COMMAND, DESKTOP_COMMAND_RESULT, DESKTOP_COMMANDS_OFFER, DESKTOP_COMMANDS_WANTED } from "../desktop/desktop-commands.mjs";
 import { PASS, type RouteHandler } from "./routes/table.ts";
@@ -46,10 +45,15 @@ export const DESKTOP_APP_COMMANDS = {
   workspaceColor: { method: "PUT", path: "/api/desktop-app/workspaces/color", fields: { swatch: z.enum(CLOUD_SWATCHES).nullable() } },
 } as const satisfies Record<string, DesktopAppCommand>;
 
+export interface ParentPort {
+  on(event: "message", listener: (event: { data?: unknown }) => void): void;
+  postMessage(message: object): void;
+}
+
 export type DesktopApp = ReturnType<typeof createDesktopApp>;
 type Reply = { ok: true; state: unknown } | { ok: false; error: string };
 
-export function createDesktopApp(deps: { port: DesktopPort | undefined; deviceName: () => string }) {
+export function createDesktopApp(deps: { port: ParentPort | undefined; deviceName: () => string }) {
   let offered: ReadonlySet<string> | null = null;
   const waiting = new Map<string, (reply: Reply) => void>();
   let computerUseStopped: (chats: string[], why: ComputerStop) => void = () => {};

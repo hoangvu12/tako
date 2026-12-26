@@ -1,7 +1,11 @@
 import { READ_APPS, SourceError, type ReadApp, type ReadSession } from "../connected-reads.ts";
 import { createUpdateState, type FinishedRun } from "../update-state.ts";
 import { browserPageCheck } from "../update-selftest.ts";
+import { COMPUTER_UNREACHABLE, isRawComputerTransportError } from "../../../packages/shared/computer-unreachable.ts";
+import { taskFailure } from "../../../packages/shared/update-guard.ts";
 import type { RunFailure } from "../../../packages/shared/usage-signals.ts";
+
+const computerUnreachable = (error: string | undefined) => !!error && (error.includes(COMPUTER_UNREACHABLE) || isRawComputerTransportError(error));
 
 export interface UpdateHostDeps {
   dataDir: string;
@@ -39,7 +43,7 @@ export function createUpdateHost(deps: UpdateHostDeps) {
     },
     runs: (since): FinishedRun[] => deps.runs()
       .filter(r => (r.status === "completed" || r.status === "failed") && (r.finishedAt ?? 0) >= since)
-      .map(r => ({ id: r.id, ok: r.status === "completed", at: r.finishedAt! }))
+      .map(r => ({ id: r.id, ok: r.status === "completed", at: r.finishedAt!, ...(r.status === "failed" && computerUnreachable(r.error) ? { infra: true as const } : r.status === "failed" && taskFailure(r) ? { task: true as const } : {}) }))
       .sort((a, b) => a.at - b.at),
   });
 }
