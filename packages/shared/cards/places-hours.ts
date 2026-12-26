@@ -14,6 +14,7 @@ export interface OpenState {
 }
 
 const DAY = 1_440;
+const LOOKS_AHEAD_DAYS = 7;
 const DAYS = ["mo", "tu", "we", "th", "fr", "sa", "su"];
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const HOLIDAY_RULES_WITHOUT_KNOWN_DATES = /^(ph|sh)$/u;
@@ -90,19 +91,26 @@ function clockIn(timeZone: string, atMs: number): { day: number; minute: number;
   return {
     day: DAYS.indexOf(now.weekday!.slice(0, 2).toLowerCase()),
     minute: Number(now.hour) * 60 + Number(now.minute),
-    dates: [-1, 0, 1, 2, 3, 4, 5, 6, 7].map((days) => { const then = parts(atMs + days * 86_400_000); return `${then.month}-${then.day}`; }),
+    dates: Array.from({ length: LOOKS_AHEAD_DAYS + 2 }, (_, index) => index - 1).map((days) => { const then = parts(atMs + days * 86_400_000); return `${then.month}-${then.day}`; }),
   };
 }
 
 export function openStateAt({ week, shutOn }: OpeningHours, timeZone: string, atMs: number): OpenState {
   const { day, minute, dates } = clockIn(timeZone, atMs);
   const spansIn = (inDays: number): OpenSpan[] => shutOn.includes(dates[inDays + 1]!) ? [] : week[(day + inDays + 7) % 7]!;
-  if (week.every(([span]) => span?.[0] === 0 && span[1] >= DAY) && !shutOn.length) return { open: true };
   for (const inDays of [-1, 0]) {
     const span = spansIn(inDays).find(([open, close]) => minute - inDays * DAY >= open && minute - inDays * DAY < close);
-    if (span) return { open: true, nextChange: { inDays: Math.floor((span[1] + inDays * DAY) / DAY), minuteOfDay: (span[1] + inDays * DAY) % DAY } };
+    if (!span) continue;
+    let [lastDay, closes] = [inDays, span[1]];
+    while (closes === DAY && lastDay < LOOKS_AHEAD_DAYS) {
+      const runsOn = spansIn(lastDay + 1).find(([open]) => open === 0);
+      if (!runsOn) break;
+      [lastDay, closes] = [lastDay + 1, runsOn[1]];
+    }
+    if (closes === DAY && lastDay === LOOKS_AHEAD_DAYS) return { open: true };
+    return { open: true, nextChange: { inDays: lastDay + Math.floor(closes / DAY), minuteOfDay: closes % DAY } };
   }
-  for (let inDays = 0; inDays <= 7; inDays++) {
+  for (let inDays = 0; inDays <= LOOKS_AHEAD_DAYS; inDays++) {
     const opens = spansIn(inDays).map(([open]) => open).filter((open) => inDays > 0 || open > minute).sort((a, b) => a - b)[0];
     if (opens !== undefined) return { open: false, nextChange: { inDays, minuteOfDay: opens } };
   }

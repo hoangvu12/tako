@@ -2,7 +2,7 @@ import { CardRefusal, type CardBase, type CardShape, type Rating, type Source, t
 import { readOpeningHours, type OpeningHours } from "./places-hours.ts";
 import { needed, readFields, readHttps, readList, readNumber, readOneOf, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
 
-export const PLACE_CATEGORIES = ["food", "cafe", "bar", "museum", "arts", "landmark", "park", "shopping", "lodging", "entertainment", "transit", "other"] as const;
+const PLACE_CATEGORIES = ["food", "cafe", "bar", "museum", "arts", "landmark", "park", "shopping", "lodging", "entertainment", "transit", "other"] as const;
 export type PlaceCategory = (typeof PLACE_CATEGORIES)[number];
 
 export interface Position { lat: number; lon: number }
@@ -43,7 +43,7 @@ export interface PlacesCard extends CardBase<"places"> {
 
 const MAX_PLACES = 20;
 
-function readPosition(value: unknown, at: string): Position | undefined {
+export function readPosition(value: unknown, at: string): Position | undefined {
   if (value === undefined || value === null) return undefined;
   const { lat, lon } = readFields(value, ["lat", "lon"], at);
   return {
