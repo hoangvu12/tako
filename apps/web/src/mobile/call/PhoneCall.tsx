@@ -12,6 +12,7 @@ import { t } from "@/lib/i18n";
 import { phoneVoice } from "@/lib/voice-input/device";
 import { useStore, type Bot } from "@/state/store";
 import { PhoneOff, RotateCw, X } from "../../icons";
+import { usePlatform } from "../platform";
 import { VOICE_COMPANIES } from "../../../../../packages/shared/voice-services";
 
 const hangUp = () => currentLink()?.hangUp();
@@ -38,6 +39,7 @@ function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
 }
 
 function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown: ShownCall }) {
+  const platform = usePlatform();
   if (call.phase === "paused") {
     return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-phase="paused" text={t("call.paused")} fix={{ label: t("call.resume"), run: () => currentLink()?.resume() }} last={hangUpButton()} />;
   }
@@ -45,11 +47,14 @@ function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown
   const close = <RoundButton label={t("call.trouble.close")} onClick={hangUp}><X size={18} /></RoundButton>;
   if (call.trouble === "mic-refused") {
     const openPhoneSettings = phoneVoice()?.openSettings;
-    const fix = openPhoneSettings ? { label: t("call.trouble.allowMicrophone"), run: () => void openPhoneSettings().catch(() => {}) } : tryAgain;
+    const fix = openPhoneSettings ? { label: t("call.trouble.allowMicrophone"), run: () => {
+      const back = platform.onResume?.(() => { back?.(); currentLink()?.retry(); });
+      void openPhoneSettings().catch(() => {});
+    } } : tryAgain;
     return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="mic-refused" text={t("call.trouble.micRefused")} fix={fix} last={close} />;
   }
   if (call.trouble === "network") {
-    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={call.serviceLineLost && call.service ? t("call.trouble.serviceLine", { service: VOICE_COMPANIES[call.service].name }) : t("call.trouble.homeComputer")} fix={tryAgain} last={close} />;
+    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={call.serviceLineLost && call.service ? t("call.trouble.serviceLine", { service: VOICE_COMPANIES[call.service].name }) : t(call.callId === undefined ? "call.trouble.homeComputerAtStart" : "call.trouble.homeComputer")} fix={tryAgain} last={close} />;
   }
   if (call.trouble) return <TroubleNotice bot={bot} call={call} trouble={call.trouble} foldingAway={foldingAway} />;
   return <CallBar bot={bot} call={call} foldingAway={foldingAway} />;

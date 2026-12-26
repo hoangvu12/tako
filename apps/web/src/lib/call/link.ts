@@ -143,7 +143,7 @@ export function openCall(target: CallTarget): CallLink {
     set({ phase: "trouble", trouble: why, serviceLineLost, refusedLanguage, ...(service ? { service } : {}) });
     if (!held) endCall(target.botId);
   };
-  const backOnline = () => { if (view.trouble === "network") void reconnect(); };
+  const backOnline = () => { if (view.trouble === "network" && view.callId !== undefined) void reconnect(); };
   const leave = () => {
     window.removeEventListener("online", backOnline);
     closeSound();

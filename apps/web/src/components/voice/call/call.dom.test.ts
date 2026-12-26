@@ -123,6 +123,19 @@ describe("a call that cannot go on", () => {
     await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
   });
 
+  it("says a call that never began did not start, and leaves it alone when the network comes back until the person tries again", async () => {
+    answers["/api/voice/call/start"] = () => Promise.reject(new TypeError("Failed to fetch"));
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Try again")).toBeDefined());
+    expect(text()).toContain("No internet connection. The call didn't start.");
+    window.dispatchEvent(new Event("online"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent("/api/voice/call/start")).toHaveLength(1);
+    press("Try again");
+    await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
+  });
+
   it("frees the line when this page has no microphone to give the call", async () => {
     answers["/api/voice/call/start"] = () => json({ call: { ...CALL, status: "connecting" }, sound: { kind: "relay", outputRate: 24_000 } }, 201);
     chat(ada);

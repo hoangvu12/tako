@@ -59,6 +59,7 @@ const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: Lo
   busy: { text: "call.trouble.busy", remedy: "again", label: "call.trouble.tryAgain" },
 };
 const SERVICE_LINE_LOST: (typeof TROUBLES)[CallTrouble] = { ...TROUBLES.network, text: "call.trouble.serviceLine" };
+const NEVER_BEGAN: (typeof TROUBLES)[CallTrouble] = { ...TROUBLES.network, text: "call.trouble.networkAtStart" };
 const NO_LANGUAGE: (typeof TROUBLES)[CallTrouble] = { text: "voice.call.noLanguage", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" };
 const KEY_OF = { deepgram: "deepgram", gemini: "geminiTts", elevenlabs: "elevenlabs", openai: "openai", xai: "xai" } as const;
 const SYSTEM_SETTINGS: Partial<Record<string, LocaleKey>> = { win32: "call.trouble.openWindowsSettings", darwin: "permissions.openSystemSettings" };
@@ -67,7 +68,7 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const { dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const refused = call.refusedLanguage;
-  const { text, remedy, label } = refused ? NO_LANGUAGE : call.serviceLineLost ? SERVICE_LINE_LOST : TROUBLES[trouble];
+  const { text, remedy, label } = refused ? NO_LANGUAGE : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
   const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const service = call.service ? VOICE_COMPANIES[call.service].name : t("call.trouble.theService");
   const openSystem = window.takoDesktop?.permOpenSettings;
