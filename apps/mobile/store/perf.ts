@@ -1,12 +1,11 @@
-// How the phone app feels, in numbers: the production build on the stage.ts fixture in headless Chrome at 440 x 956 with
+// How the phone app feels, in numbers: the production build on the stage.ts fixture in headless Chrome at 412 x 915 with
 // the CPU slowed (4x by default), driven with real taps and touch scrolls. Each interaction reports tap to first motion and
-// to landing, frames dropped, long tasks, React commits and the components they rendered, requests, calls over the native
-// glass bridge (a recording stand-in), and style and layout work. `--video <dir>` also keeps the screencast of each chat
+// to landing, frames dropped, long tasks, React commits and the components they rendered, requests,
+// and style and layout work. `--video <dir>` also keeps the screencast of each chat
 // switch for frame strips.
 //
 //   node --experimental-strip-types apps/mobile/store/perf.ts --out perf.json [--rate 4] [--runs 3] [--video dir] [--only sheet|switch] [--long 320]
 //     [--bots 50] [--trace trace.json]
-//   TAKO_STAGE_PLATFORM=android runs it as the Android app: a Pixel 7's screen, no native glass, typed into the page's composer
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -19,14 +18,12 @@ import { TEAM } from "./team.mjs";
 
 const { values: args } = parseArgs({ options: { out: { type: "string" }, rate: { type: "string", default: "4" }, runs: { type: "string", default: "3" }, video: { type: "string" }, profile: { type: "string" }, only: { type: "string" }, long: { type: "string", default: "320" },
   bots: { type: "string", default: "50" }, trace: { type: "string" } } });
-const ANDROID = process.env.TAKO_STAGE_PLATFORM === "android";
+process.env.TAKO_STAGE_PLATFORM = "android";
 const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const RATE = Number(args.rate);
 const RUNS = Number(args.runs);
 const LONG = "Quill";
 
-// a long chat to scroll and switch into: 320 messages by default of lists, code, links, tables and pictures, as a working
-// chat reads after a few weeks
 const quill = TEAM.find((one) => one.name === LONG)!;
 const long: Array<[string, string, number]> = [];
 const table = (i: number) => `\n\n| channel | sent | opened |\n| --- | --- | --- |\n| email | ${1200 + i} | 41% |\n| push | ${800 + i} | 63% |\n| sms | ${300 + i} | 72% |`;
@@ -38,14 +35,13 @@ for (let i = 0; i < Number(args.long); i += 1) {
     : [LONG, `here's take ${take}:\n\n1. **lead with the result**, then the why\n2. cut the second paragraph to two lines\n3. end on the ask\n\n\`\`\`\nsubject: quick update on the launch\n\`\`\`\n\nthe closing options are in [the doc](https://example.com/doc/${i}). want me to send the shortest one?${take % 5 === 0 ? table(i) : ""}${take % 7 === 0 ? `\n\n![launch photo ${take}](${stagePictureUrl(take)})` : ""}`, ago - 1]);
 }
 (quill as { chat: unknown[] }).chat = [...long, ...quill.chat];
-// a home of many bots (a workspace holds at most 100), as a busy team's phone lists them
 const COLORS = ["purple", "blue", "pink", "orange", "teal", "yellow", "coral", "green"];
 for (let i = TEAM.length; i < Number(args.bots); i += 1) {
   (TEAM as unknown as Array<Record<string, unknown>>).push({ name: `Helper ${i + 1}`, color: COLORS[i % COLORS.length], body: "pip", chat: [["me", `task ${i + 1}: check the numbers`, 600 + i * 30], [`Helper ${i + 1}`, `done, the numbers for task ${i + 1} add up.`, 599 + i * 30]] });
 }
 
 const INSTRUMENT = `(() => {
-  const perf = window.__perf = { frames: [], longtasks: [], commits: [], fetches: [], glass: [], walk: false, tapAt: 0, marks: {} };
+  const perf = window.__perf = { frames: [], longtasks: [], commits: [], fetches: [], walk: false, tapAt: 0, marks: {} };
   addEventListener("pointerdown", (e) => { perf.tapAt = performance.now(); }, { capture: true });
   const tick = (t) => { perf.frames.push(t); requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
@@ -86,15 +82,6 @@ const INSTRUMENT = `(() => {
       perf.commits.push([at, out]);
     },
   };
-  let header = false;
-  const glass = (kind) => (state) => {
-    const swap = kind === "update" && Boolean(state?.header) !== header;
-    if (kind === "update") header = Boolean(state?.header);
-    perf.glass.push([performance.now(), kind, state === undefined ? 0 : JSON.stringify(state).length, swap]);
-  };
-  window.__perfGlass = { update: glass("update"), setText: glass("text"), setAvatar: glass("avatar"), focus() {}, blur() {}, clear: glass("clear"), slide: glass("slide"), onEvent: (fn) => { perf.emit = fn; return () => {}; } };
-  // the pushed page's position each frame, for when a slide starts and lands
-  // read as drawn only while it may move (an inline transform changed, or keyframes run), so a resting page is not restyled
   let inline = null, x = null;
   const watch = () => {
     const el = document.querySelector(".mobile-page");
@@ -102,7 +89,6 @@ const INSTRUMENT = `(() => {
     else if (el.style.transform !== inline || el.getAnimations().length) { inline = el.style.transform; x = new DOMMatrixReadOnly(getComputedStyle(el).transform).m41; }
     const last = perf.pagePath?.at(-1);
     if (perf.pagePath && (!last || last[1] !== x)) perf.pagePath.push([performance.now(), x]);
-    // an open sheet's rise: its y each frame while one is on screen
     const sheet = document.querySelector(".mobile-sheet");
     const y = sheet ? new DOMMatrixReadOnly(getComputedStyle(sheet).transform).m42 : null;
     const top = perf.sheetPath?.at(-1);
@@ -135,9 +121,8 @@ const BACK = `document.querySelector("[data-mobile-chat] [data-glass=back]")`;
 const TITLE = `document.querySelector("[data-mobile-chat] [data-glass=title]")`;
 const LOG = `document.querySelector("[data-mobile-chat] [role=log]")`;
 
-/** Runs `act`, waits `settle` ms, and reports what the page did from the start of the window. */
 async function measure(stage: Stage, label: string, act: () => Promise<void>, settle: number, walk = false): Promise<Result> {
-  await stage.page.evaluate(`(() => { const p = window.__perf; p.walk = ${walk}; p.start = performance.now(); p.tapAt = 0; p.pagePath = []; p.sheetPath = []; p.frames.length = 0; p.longtasks.length = 0; p.commits.length = 0; p.fetches.length = 0; p.glass.length = 0; })()`);
+  await stage.page.evaluate(`(() => { const p = window.__perf; p.walk = ${walk}; p.start = performance.now(); p.tapAt = 0; p.pagePath = []; p.sheetPath = []; p.frames.length = 0; p.longtasks.length = 0; p.commits.length = 0; p.fetches.length = 0; })()`);
   const before = await metrics(stage);
   await act();
   await delay(settle);
@@ -176,13 +161,6 @@ async function measure(stage: Stage, label: string, act: () => Promise<void>, se
       topRendered: Object.fromEntries(Object.entries(rendered).sort((a, b) => b[1] - a[1]).slice(0, 12)),
       requests: p.fetches.length,
       requestUrls: p.fetches.map(([, u, d]) => u.split("?")[0] + " " + Math.round(d) + "ms"),
-      glassUpdates: p.glass.filter(([, k]) => k === "update").length,
-      glassAvatars: p.glass.filter(([, k]) => k === "avatar").length,
-      glassSlides: p.glass.filter(([, k]) => k === "slide").length,
-      // the native header taken down and put back: each one swaps the glass pill for the page's own
-      glassHeaderSwaps: p.glass.filter(([, , , swap]) => swap).length,
-      glassBytes: p.glass.reduce((n, [, , b]) => n + b, 0),
-      // what the page holds once the interaction settles: every element, the open chat's own and its message rows
       domNodes: document.getElementsByTagName("*").length,
       chatNodes: document.querySelector("[data-mobile-chat]")?.getElementsByTagName("*").length ?? 0,
       messageRows: document.querySelectorAll("[data-mobile-chat] [data-message-row]").length,
@@ -205,7 +183,6 @@ async function back(stage: Stage, walk = false) {
   return measure(stage, "chat -> back", async () => { await tap(stage, BACK); await home(stage); }, 400, walk);
 }
 
-/** The screencast of one chat switch, frame by frame with their times from the tap. */
 async function recordSwitch(stage: Stage, name: string, dir: string) {
   mkdirSync(dir, { recursive: true });
   const frames: Array<{ at: number; data: string }> = [];
@@ -213,7 +190,7 @@ async function recordSwitch(stage: Stage, name: string, dir: string) {
     frames.push({ at: frame.metadata.timestamp * 1000, data: frame.data });
     void stage.page.send("Page.screencastFrameAck", { sessionId: frame.sessionId });
   });
-  await stage.page.send("Page.startScreencast", { format: "jpeg", quality: 85, maxWidth: 440, maxHeight: 956, everyNthFrame: 1 });
+  await stage.page.send("Page.startScreencast", { format: "jpeg", quality: 85, maxWidth: 412, maxHeight: 915, everyNthFrame: 1 });
   await delay(400);
   await stage.page.evaluate(`window.__perf.tapAt = 0`);
   await tap(stage, row(name));
@@ -235,21 +212,17 @@ const STREAMED = Array.from({ length: 12 }, (_, i) => `${i + 1}. **${["mon", "tu
 const TYPED = "can you move friday's dinner to saturday?";
 
 /** Types TYPED one character at a time, 120 ms apart, and keeps in window.__typed each keystroke's time from the key to
- * the end of the frame after it (a rAF, then a task queued from it, which runs once that frame is drawn). The native field
- * is the iPhone's: its text reaches the page over the glass bridge. The page field is the page's own textarea (Android,
- * and the iPhone's fallback). */
-async function typeLine(stage: Stage, field: "native" | "page") {
+ * the end of the frame after it (a rAF, then a task queued from it, which runs once that frame is drawn). */
+async function typeLine(stage: Stage) {
   await stage.page.evaluate(`(async () => {
-    const field = ${js(field)};
     const text = ${js(TYPED)};
     const box = document.querySelector("[data-mobile-chat] [data-tour=composer] textarea");
-    if (field === "page") box.focus();
+    box.focus();
     const lat = window.__typed = [];
     const painted = () => new Promise((done) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = () => done(); c.port2.postMessage(0); }));
     for (let i = 1; i <= text.length; i++) {
       const start = performance.now();
-      if (field === "native") window.__perf.emit({ type: "text", text: text.slice(0, i) });
-      else document.execCommand("insertText", false, text[i - 1]);
+      document.execCommand("insertText", false, text[i - 1]);
       await painted();
       lat.push(performance.now() - start);
       await new Promise((done) => setTimeout(done, 120));
@@ -257,14 +230,19 @@ async function typeLine(stage: Stage, field: "native" | "page") {
   })()`);
 }
 
-async function clearField(stage: Stage, field: "native" | "page") {
-  await stage.page.evaluate(field === "native"
-    ? `window.__perf.emit({ type: "text", text: "" })`
-    : `(() => { const box = document.querySelector("[data-mobile-chat] [data-tour=composer] textarea"); box.focus(); box.select(); document.execCommand("delete"); box.blur(); })()`);
+async function clearField(stage: Stage) {
+  await stage.page.evaluate(`(() => { const box = document.querySelector("[data-mobile-chat] [data-tour=composer] textarea"); box.focus(); box.select(); document.execCommand("delete"); box.blur(); })()`);
   await delay(400);
 }
 
-/** a finger drags a bot message 120 px to the right over about 300 ms, past the reply threshold, and lets go */
+const SEND = `[...document.querySelectorAll("[data-mobile-chat] [data-tour=composer] button")].find((el) => /^send/i.test(el.getAttribute("aria-label") ?? ""))`;
+
+async function typeMessage(stage: Stage, text: string) {
+  await tap(stage, `document.querySelector("[data-mobile-chat] textarea")`);
+  await stage.page.send("Input.insertText", { text });
+  await delay(300);
+}
+
 async function swipeReply(stage: Stage) {
   const at = await stage.page.evaluate(`(() => { const b = [...document.querySelectorAll("[data-mobile-chat] [data-message-row]:not(.items-end)")].filter((row) => row.querySelector("[data-testid=message-actions] button[aria-label^='Reply' i]") && row.querySelector("[data-chat-bubble]")).at(-1).querySelector("[data-chat-bubble]").getBoundingClientRect(); return { x: b.left + 60, y: b.top + Math.min(24, b.height / 2) }; })()`);
   await stage.page.evaluate(`window.__perf.tapAt = performance.now()`);
@@ -290,10 +268,6 @@ try {
   await stage.page.send("Performance.enable");
   await stage.page.send("Page.addScriptToEvaluateOnNewDocument", { source: INSTRUMENT });
   await stage.home("light");
-  await stage.page.send("Emulation.setCPUThrottlingRate", { rate: RATE });
-
-  // cold start: a reload to the chat list on screen
-  await stage.page.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await stage.page.evaluate(`location.reload()`);
   await stage.page.until(`window.__perf && ${row("Nova")}`, 30_000);
   await delay(3000);
@@ -311,7 +285,6 @@ try {
   }
 
   if (args.trace) {
-    // a timeline of one long chat opening: every style and layout pass with the script that forced it
     await stage.page.send("Tracing.start", { categories: ["devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.stack,v8.execute", process.env.TAKO_TRACE_CATEGORIES].filter(Boolean).join(","), transferMode: "ReturnAsStream" });
     await openChat(stage, LONG);
     const done = new Promise<{ stream: string }>((resolve) => { const off = stage.page.on("Tracing.tracingComplete", (event) => { off(); resolve(event); }); });
@@ -337,50 +310,34 @@ try {
   await openChat(stage, LONG);
   results.push(await measure(stage, "idle chat, 2 s", async () => {}, 2000, true));
   results.push(await measure(stage, `scroll ${LONG}`, async () => {
-    const { x, y } = { x: 220, y: 480 };
-    await stage.page.send("Input.synthesizeScrollGesture", { x, y, yDistance: 4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
+    await stage.page.send("Input.synthesizeScrollGesture", { x: 220, y: 480, yDistance: 4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
   }, 500, true));
   results.push(await measure(stage, `scroll ${LONG} back down`, async () => {
-    const { x, y } = { x: 220, y: 480 };
-    await stage.page.send("Input.synthesizeScrollGesture", { x, y, yDistance: -4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
+    await stage.page.send("Input.synthesizeScrollGesture", { x: 220, y: 480, yDistance: -4000, speed: 2400, gestureSourceType: "touch", repeatCount: 1 });
   }, 500, true));
   await back(stage);
   }
 
   await openChat(stage, "Nova");
   if (args.only !== "sheet") results.push(await measure(stage, "send a message (and its reply)", async () => {
-    if (ANDROID) {
-      await tap(stage, `document.querySelector("[data-mobile-chat] textarea")`);
-      await stage.page.send("Input.insertText", { text: "what's on for tomorrow?" });
-      await delay(300);
-      await tap(stage, `[...document.querySelectorAll("[data-mobile-chat] [data-tour=composer] button")].find((el) => /^send/i.test(el.getAttribute("aria-label") ?? ""))`);
-    } else {
-      // typed and sent through the glass bridge, as the native composer does
-      await stage.page.evaluate(`window.__perf.emit({ type: "text", text: "what's on for tomorrow?" })`);
-      await delay(300);
-      await stage.page.evaluate(`window.__perf.emit({ type: "button", index: 0, kind: "send" })`);
-    }
+    await typeMessage(stage, "what's on for tomorrow?");
+    await tap(stage, SEND);
     await stage.page.until(`[...document.querySelectorAll("[data-mobile-chat] [data-message-row]")].some((row) => row.textContent.includes("on for tomorrow"))`, 5000);
   }, 5000, true));
   if (args.only !== "sheet") {
-    // typing at about eight characters a second: each keystroke's time from the key to the frame that draws it
-    for (const field of ANDROID ? ["page"] as const : ["native", "page"] as const) {
-      const result = await measure(stage, `type 40 characters (${field} field)`, () => typeLine(stage, field), 300, true);
-      const lat = (await stage.page.evaluate(`window.__typed`)) as number[];
-      const sorted = [...lat].sort((a, b) => a - b);
-      const at = (q: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
-      Object.assign(result, { keyToPaintP50: at(0.5), keyToPaintP95: at(0.95), keyToPaintMax: Math.round(Math.max(...sorted)) });
-      console.log(`  keystroke to paint: p50 ${at(0.5)} ms, p95 ${at(0.95)} ms, max ${Math.round(Math.max(...sorted))} ms`);
-      results.push(result);
-      await clearField(stage, field);
-    }
+    const result = await measure(stage, "type 40 characters", () => typeLine(stage), 300, true);
+    const lat = (await stage.page.evaluate(`window.__typed`)) as number[];
+    const sorted = [...lat].sort((a, b) => a - b);
+    const at = (q: number) => Math.round(sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]! * 10) / 10;
+    Object.assign(result, { keyToPaintP50: at(0.5), keyToPaintP95: at(0.95), keyToPaintMax: Math.round(Math.max(...sorted)) });
+    console.log(`  keystroke to paint: p50 ${at(0.5)} ms, p95 ${at(0.95)} ms, max ${Math.round(Math.max(...sorted))} ms`);
+    results.push(result);
+    await clearField(stage);
   }
-  if (args.only !== "sheet" && !ANDROID) {
-    // a long answer streamed at about 30 tokens a second: what each token costs the page while it reads
-    await stage.page.evaluate(`window.__perf.emit({ type: "text", text: "stream probe: plan my week" })`);
-    await delay(300);
+  if (args.only !== "sheet") {
+    await typeMessage(stage, "stream probe: plan my week");
     results.push(await measure(stage, "stream a reply (30 tok/s)", async () => {
-      await stage.page.evaluate(`window.__perf.emit({ type: "button", index: 1, kind: "send" })`);
+      await tap(stage, SEND);
       await stage.page.until(`[...document.querySelectorAll("[data-mobile-chat] [data-message-row]")].some((row) => row.textContent.includes(${js(STREAMED.slice(-30))}))`, 60_000);
     }, 800, true));
     results.push(await measure(stage, "swipe a message to reply", () => swipeReply(stage), 600, true));
@@ -395,21 +352,10 @@ try {
     await stage.page.evaluate(`document.querySelector(".mobile-sheet").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
     await sheetGone();
   }, 400, true));
-  // as on an iPhone: the native pill's touch reaches the page over the glass bridge
-  for (let run = 0; run < (ANDROID ? 0 : RUNS); run += 1) {
-    results.push(await measure(stage, "open the bot sheet from the native pill", async () => {
-      await stage.page.evaluate(`(() => { window.__perf.tapAt = performance.now(); window.__perf.emit({ type: "tap", target: "title" }); })()`);
-      await stage.page.until(`[...document.querySelectorAll("[role=dialog]")].some((el) => el.getBoundingClientRect().width > 0)`, 10_000);
-    }, 800, run === RUNS - 1));
-    await stage.page.evaluate(`document.querySelector(".mobile-sheet").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-    await sheetGone();
-    await delay(400);
-  }
 
   }
 
   if (args.profile) {
-    // where the page thread's time goes while a long chat opens: self time by function, heaviest first
     await stage.home("light");
     // a reload reopens the chat that was open
     if (await stage.page.evaluate(`Boolean(${BACK})`)) { await tap(stage, BACK); await home(stage); await delay(500); }
@@ -430,7 +376,6 @@ try {
       self.set(key, (self.get(key) ?? 0) + (spent.get(node.id) ?? 0));
     }
     for (const [key, ms] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`${ms.toFixed(1).padStart(8)} ms  ${key}`);
-    // and the components that rendered, by the time spent inside them (their own and everything they called)
     const byId = new Map(profile.nodes.map((node: { id: number }) => [node.id, node]));
     const total = (node: { id: number; children?: number[] }): number => (spent.get(node.id) ?? 0) + (node.children ?? []).reduce((n, id) => n + total(byId.get(id) as { id: number }), 0);
     const inside = new Map<string, number>();

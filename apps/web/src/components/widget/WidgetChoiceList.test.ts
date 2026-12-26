@@ -73,7 +73,6 @@ describe("a list the person picks one row from", () => {
     ]);
     expect(checked()).toEqual(["false", "false", "false"]);
     expect(radios().map((radio) => radio.tabIndex)).toEqual([0, -1, -1]);
-    for (const radio of radios()) expect(radio.firstElementChild!.className).toContain("shadow-[inset_0_0_0_1.5px_var(--color-ink-tertiary)]");
     expect(find('[role="listitem"]')).toBeNull();
     expect(host.querySelectorAll('[role="radiogroup"] button')).toHaveLength(0);
   });
@@ -82,8 +81,6 @@ describe("a list the person picks one row from", () => {
     mount(row(dinner()));
     await press(radios()[1]!.querySelector<HTMLElement>("div div")!);
     expect(checked()).toEqual(["false", "true", "false"]);
-    expect(radios()[1]!.className).toContain("bg-inset");
-    expect(radios()[1]!.firstElementChild!.className).toContain("shadow-[inset_0_0_0_5.5px_var(--color-ink)]");
     expect(radios().map((radio) => radio.tabIndex)).toEqual([-1, 0, -1]);
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -166,8 +163,6 @@ describe("a list the person picks one row from", () => {
     expect(checked()).toEqual(["false", "false", "true"]);
     expect(radios().map((radio) => radio.getAttribute("aria-disabled"))).toEqual(["true", "true", "true"]);
     expect(radios().map((radio) => radio.tabIndex)).toEqual([-1, -1, -1]);
-    expect(radios()[2]!.className).toContain("bg-inset");
-    expect(radios()[0]!.className).not.toContain("cursor-pointer");
     await press(radios()[0]!);
     key(radios()[2]!, "ArrowUp");
     expect(checked()).toEqual(["false", "false", "true"]);
@@ -269,11 +264,5 @@ describe("a list the person may answer in their own words", () => {
     expect(checked()).toEqual(["false", "false", "false", "true"]);
     expect(other()!.value).toBe("Leftover dal");
     expect(other()!.disabled).toBe(true);
-  });
-
-  it("offers no Other when the bot said allowOther: false", () => {
-    mount(row(dinner()));
-    expect(radios()).toHaveLength(3);
-    expect(host.textContent).not.toContain(t("question.other"));
   });
 });

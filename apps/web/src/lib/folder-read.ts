@@ -3,15 +3,14 @@ import type { Bot, BotAnnouncement } from "@/state/store";
 type FolderBot = Pick<Bot, "id" | "threadId" | "unread" | "tasks">;
 
 export function botUnreadThreadIds(bot: FolderBot): string[] {
-  if (!bot.tasks?.length) return bot.unread ? [bot.threadId] : [];
-  return bot.tasks
-    .filter((task) => !task.chatGroup && (task.unread ?? (task.threadId === bot.threadId && bot.unread)))
+  return (bot.tasks ?? [])
+    .filter((task) => !task.chatGroup && task.unread)
     .map((task) => task.threadId);
 }
 
 export function folderUnreadThreadIds(bot: FolderBot, projectId: string): string[] {
   return (bot.tasks ?? [])
-    .filter((task) => task.projectId === projectId && (task.unread ?? (task.threadId === bot.threadId && bot.unread)))
+    .filter((task) => task.projectId === projectId && task.unread)
     .map((task) => task.threadId);
 }
 

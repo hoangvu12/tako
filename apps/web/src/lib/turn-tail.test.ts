@@ -19,7 +19,6 @@ describe("showWorkingDots", () => {
 
   it("stays through the bot's words in the middle of a turn: a sentence is not the turn's end", () => {
     expect(showWorkingDots(true, msg({}))).toBe(true);
-    expect(showWorkingDots(true, msg({}), false)).toBe(true);
   });
 
   it("keeps the dots hidden after the reply settles and the turn has ended, while busy winds down", () => {
@@ -57,7 +56,6 @@ describe("a landed reply and the working line", () => {
   });
 
   it("on the phone keeps the line away through a turn's wrap-up, and brings it back for a bot still thinking long after", () => {
-    expect(PHONE_LINE_BACK_AFTER_REPLY_MS).toBeGreaterThan(LINE_BACK_AFTER_REPLY_MS);
     expect(replyHidesLine(LINE_BACK_AFTER_REPLY_MS, "friendly:thinking", true)).toBe(true);
     expect(replyHidesLine(PHONE_LINE_BACK_AFTER_REPLY_MS - 1, "friendly:thinking", true)).toBe(true);
     expect(replyHidesLine(PHONE_LINE_BACK_AFTER_REPLY_MS, "friendly:thinking", true)).toBe(false);

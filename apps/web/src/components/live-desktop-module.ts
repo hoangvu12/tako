@@ -10,8 +10,8 @@ let loaded: LiveDesktopType | undefined;
 let failed = false;
 let loading: Promise<LiveDesktopType> | undefined;
 
-export function loadLiveDesktop(load: () => Promise<{ LiveDesktop: LiveDesktopType }> = () => import("./LiveDesktop")): Promise<LiveDesktopType> {
-  return (loading ??= load().then(
+function loadLiveDesktop(): Promise<LiveDesktopType> {
+  return (loading ??= import("./LiveDesktop").then(
     (module) => (loaded = module.LiveDesktop),
     (error: unknown) => {
       failed = true;
@@ -19,11 +19,6 @@ export function loadLiveDesktop(load: () => Promise<{ LiveDesktop: LiveDesktopTy
       throw error;
     },
   ));
-}
-
-/** Fetches the viewer's code ahead of the screen that needs it; a failure is the hook's to show, never unhandled. */
-export function preloadLiveDesktop(): void {
-  void loadLiveDesktop().catch(() => {});
 }
 
 function current(): LiveDesktopModule {
@@ -39,10 +34,4 @@ export function useLiveDesktop(wanted: boolean): LiveDesktopModule {
     return () => { live = false; };
   }, [wanted, module.kind]);
   return module;
-}
-
-export function resetLiveDesktopForTests(): void {
-  loaded = undefined;
-  failed = false;
-  loading = undefined;
 }

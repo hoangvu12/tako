@@ -13,14 +13,10 @@ import {
 const DEFAULT_WIDTH = 288;
 const MAX_WIDTH = 400;
 
-/** Narrower than this, the sidebar's dragged edge leaves its column of avatars; wider again, the sidebar opens. */
 export const AVATARS_BELOW = 160;
 
-/** Where a drag of the sidebar's edge has it: its column of avatars, or open; open, at the width it had until the
- * pointer reaches that edge (`following` false), then wherever the pointer is. */
 export interface EdgeDrag { avatars: boolean; following: boolean }
 
-/** The drag after the pointer moved to `wanted` pixels from the sidebar's left; `from` is the width it opens at. */
 export function nextEdgeDrag(drag: EdgeDrag, wanted: number, from: number): EdgeDrag {
   if (wanted < AVATARS_BELOW) return { avatars: true, following: false };
   if (drag.avatars) return { avatars: false, following: false };
@@ -33,46 +29,34 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
   sidePanelOpen: boolean;
   sidebarRef: RefObject<HTMLElement | null>;
 }) {
-  const key = SIMPLE_SIDEBAR_WIDTH_KEY;
-  const defaultWidth = DEFAULT_WIDTH;
-  const cap = MAX_WIDTH;
-  const maxWidth = sidePanelOpen ? defaultWidth : Math.min(cap, window.innerWidth - 320);
-  const [savedWidth, setSavedWidth] = useState<number | null>(() => loadSidebarWidth(undefined, key));
+  const maxWidth = sidePanelOpen ? DEFAULT_WIDTH : Math.min(MAX_WIDTH, window.innerWidth - 320);
+  const [savedWidth, setSavedWidth] = useState<number | null>(() => loadSidebarWidth(undefined, SIMPLE_SIDEBAR_WIDTH_KEY));
   const widthRef = useRef(savedWidth);
   const [resizing, setResizing] = useState(false);
   const [snapping, setSnapping] = useState(false);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    const width = loadSidebarWidth(undefined, key);
-    widthRef.current = width;
-    setSavedWidth(width);
-  }, [key]);
   useEffect(() => () => { if (snapTimer.current) clearTimeout(snapTimer.current); }, []);
-  const current = () => Math.min(widthRef.current ?? defaultWidth, maxWidth);
+  const current = () => Math.min(widthRef.current ?? DEFAULT_WIDTH, maxWidth);
   const resizeTo = (width: number) => {
-    const next = clampSidebarWidth(width, sidePanelOpen ? defaultWidth + 320 : window.innerWidth, cap);
-    if (next === Math.round(sidebarRef.current?.getBoundingClientRect().width ?? defaultWidth)) return null;
+    const next = clampSidebarWidth(width, sidePanelOpen ? DEFAULT_WIDTH + 320 : window.innerWidth, MAX_WIDTH);
+    if (next === Math.round(sidebarRef.current?.getBoundingClientRect().width ?? DEFAULT_WIDTH)) return null;
     widthRef.current = next;
     sidebarRef.current?.style.setProperty("--sidebar-width", `${next}px`);
     return next;
   };
   const save = (width: number) => {
     setSavedWidth(width);
-    saveSidebarWidth(width, undefined, key);
+    saveSidebarWidth(width, undefined, SIMPLE_SIDEBAR_WIDTH_KEY);
   };
   return {
-    width: Math.min(widthRef.current ?? defaultWidth, cap),
-    defaultWidth,
+    width: Math.min(widthRef.current ?? DEFAULT_WIDTH, MAX_WIDTH),
     maxWidth,
     resizing,
-    /** A drag just took the sidebar to its avatars or back: its width animates, mid-drag too. */
     snapping,
-    valueNow: Math.min(savedWidth ?? defaultWidth, maxWidth),
+    valueNow: Math.min(savedWidth ?? DEFAULT_WIDTH, maxWidth),
     atMinimum: () => current() <= SIDEBAR_MIN_WIDTH,
-    /** A drag begins: the width the sidebar has now. */
     startResize: () => { setResizing(true); return current(); },
     resizeTo,
-    /** Back to `width`, unsaved: the drag ends where the sidebar was. */
     restore: (width: number) => {
       widthRef.current = width;
       sidebarRef.current?.style.setProperty("--sidebar-width", `${width}px`);
@@ -82,7 +66,6 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
       setSnapping(true);
       snapTimer.current = setTimeout(() => setSnapping(false), 220);
     },
-    /** The drag ends, and the width it left is kept. */
     finishResize: () => {
       setResizing(false);
       if (widthRef.current !== null) save(widthRef.current);
@@ -94,8 +77,6 @@ export function useSidebarWidth({ sidePanelOpen, sidebarRef }: {
   };
 }
 
-/** The sidebar's edge: a 12px strip centred on the sidebar's hairline that draws nothing of its own. Dragged, it resizes the sidebar, and past AVATARS_BELOW it leaves the column of avatars or opens
- * the sidebar again at its last width. The arrow keys do the same, a step at a time. */
 export function SidebarResizeHandle({ sizing, sidebarRef, avatars, avatarsWidth, onAvatars, style }: {
   sizing: SidebarSizing;
   sidebarRef: RefObject<HTMLElement | null>;

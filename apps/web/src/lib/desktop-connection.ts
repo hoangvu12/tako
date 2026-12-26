@@ -208,8 +208,3 @@ export function pointerOnDesktop(client: RFB, x: number, y: number, mask: number
   const ry = maxY !== null ? Math.min(maxY, Math.max(0, Math.round(y))) : Math.round(y);
   send(internals._sock, rx, ry, mask);
 }
-
-/** One key press on the desktop by X keysym, as a key down and up. */
-export function keyOnDesktop(client: RFB, keysym: number, code: string): void {
-  client.sendKey(keysym, code);
-}

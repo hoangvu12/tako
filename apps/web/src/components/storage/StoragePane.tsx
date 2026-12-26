@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { ChevronDown, ChevronRight } from "../../icons";
 import { botBytes, cleanChatFolder, filesKey, formatSize, isSized, useBotFiles, type BotFiles, type BotFilesChat, type BotFilesRefusal } from "@/lib/bot-files";
@@ -306,7 +306,7 @@ function BotFilesPage() {
           title={t("storage.confirm.title", { size: askedSize })}
           body={<WhatGoes target={asked.target} />}
           confirmLabel={t("storage.confirm.delete", { size: askedSize })}
-          returnFocusRef={openedRow as RefObject<HTMLElement | null>}
+          returnFocusRef={openedRow}
           onCancel={() => setAsked({ target: asked.target, open: false })}
           onConfirm={() => { setAsked({ target: asked.target, open: false }); void clean(asked.target); }}
         />

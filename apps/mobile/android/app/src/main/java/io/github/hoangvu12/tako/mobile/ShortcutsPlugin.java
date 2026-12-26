@@ -30,7 +30,6 @@ public class ShortcutsPlugin extends Plugin {
         if (Build.VERSION.SDK_INT < 25 || place.isEmpty()) { call.resolve(); return; }
         Context context = getContext();
         ShortcutManager manager = context.getSystemService(ShortcutManager.class);
-        if (manager == null) { call.resolve(); return; }
         int room = Math.min(4, manager.getMaxShortcutCountPerActivity());
         List<ShortcutInfo> shortcuts = new ArrayList<>();
         for (int at = 0; at < bots.length() && shortcuts.size() < room; at++) {
@@ -55,8 +54,7 @@ public class ShortcutsPlugin extends Plugin {
     @PluginMethod
     public void forget(PluginCall call) {
         if (Build.VERSION.SDK_INT >= 25) {
-            ShortcutManager manager = getContext().getSystemService(ShortcutManager.class);
-            if (manager != null) manager.removeAllDynamicShortcuts();
+            getContext().getSystemService(ShortcutManager.class).removeAllDynamicShortcuts();
         }
         call.resolve();
     }

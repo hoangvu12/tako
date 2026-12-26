@@ -6,9 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { Bot } from "@/state/store";
 
-vi.mock("@/lib/export-transcript", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/export-transcript")>(),
-  copyTranscriptToClipboard: vi.fn(async () => true),
+vi.mock("@/lib/copy-text", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/copy-text")>(),
+  copyText: vi.fn(async () => "copied"),
 }));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();

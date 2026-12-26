@@ -1,5 +1,5 @@
 import { DESKTOP_HERE_IDLE_MS, DESKTOP_PRESENCE_BEAT_MS, type DesktopPresenceReport, type NotifyPhoneState } from "../../../../packages/shared/notification";
-import { BACKGROUND_HEADERS, cloudAsleep } from "./cloud-power";
+import { BACKGROUND_HEADERS } from "./cloud-power";
 
 export const PRESENCE_POLL_MS = 5_000;
 const INPUT = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
@@ -22,7 +22,6 @@ export interface DesktopPresenceDeps {
   pageIdleMs?: () => number;
   send(report: DesktopPresenceReport, keepalive: boolean): Promise<{ status: number; person?: string }>;
   client?: string;
-  now?: () => number;
 }
 
 export interface DesktopPresence {
@@ -39,14 +38,14 @@ export function newPresenceClient(): string {
 }
 
 export function createDesktopPresence(deps: DesktopPresenceDeps): DesktopPresence {
-  const client = deps.client ?? newPresenceClient(), now = deps.now ?? Date.now;
+  const client = deps.client ?? newPresenceClient();
   const shownIds = new Set<string>();
   let here = false, reported: boolean | null = null, sentAt = 0, stopped = false, person: string | null = null;
 
   const send = (report: DesktopPresenceReport, keepalive = false) => {
     if (stopped) return;
     reported = report.here;
-    sentAt = now();
+    sentAt = Date.now();
     void deps.send(report, keepalive).then((answer) => {
       if (answer.status === 404 || answer.status === 403) stopped = true;
       if (answer.person) person = answer.person;
@@ -58,7 +57,7 @@ export function createDesktopPresence(deps: DesktopPresenceDeps): DesktopPresenc
       if (stopped) return;
       const idle = deps.idle ? await deps.idle().catch(() => null) : null;
       here = personHere(deps.focused(), idle, deps.permission(), deps.pageIdleMs?.() ?? 0);
-      if (here !== reported || (here && now() - sentAt >= DESKTOP_PRESENCE_BEAT_MS)) send({ client, here });
+      if (here !== reported || (here && Date.now() - sentAt >= DESKTOP_PRESENCE_BEAT_MS)) send({ client, here });
     },
     shown(id) {
       if (stopped || shownIds.has(id)) return;
@@ -90,7 +89,6 @@ export function ownPhone(phones: Readonly<Record<string, NotifyPhoneState>> | un
 }
 
 function sendReport(report: DesktopPresenceReport, keepalive: boolean): Promise<{ status: number; person?: string }> {
-  if (cloudAsleep()) return Promise.resolve({ status: 0 });
   return fetch("/api/mobile/desktop", {
     method: "PUT",
     headers: { "content-type": "application/json", ...BACKGROUND_HEADERS },

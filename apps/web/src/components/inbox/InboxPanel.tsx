@@ -54,34 +54,27 @@ export function InboxPanel() {
     const row = rows[at + by];
     if (row) open(row);
   };
-  const body = (
-    <>
-        {reading && view ? (
-          <InboxReading row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
-        ) : (
-          <>
-            <div className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">
-              <label className="m-2.5 flex h-8 items-center gap-2 rounded-lg border border-transparent bg-transparent px-2.5 ">
-                <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-                <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("inbox.search")} aria-label={t("inbox.search")}
-                  className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden" />
-              </label>
-              <div role="list" data-inbox-list aria-label={t("inbox.panel.title")} className="space-y-0.5 px-1.5 pb-1.5">
-                {view === null && !unsupported
-                  ? <InboxNotRead failed={readFailed} />
-                  : rows.length === 0
-                  ? <p className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t(query.trim() && listedRows(view).length ? "inbox.noMatch" : "inbox.empty")}</p>
-                  : rows.map((row) => <InboxRowItem key={row.id} row={row} now={now} onOpen={open} onAction={run} />)}
-              </div>
-              {!query.trim() && <InboxActive view={view} />}
-            </div>
-          </>
-        )}
-    </>
-  );
   return (
     <section aria-label={t("inbox.panel.title")} data-inbox-panel onKeyDown={onKeyDown} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {body}
+      {reading && view ? (
+        <InboxReading row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
+      ) : (
+        <div className="scroll-fade-list min-h-0 flex-1 overflow-y-auto">
+          <label className="m-2.5 flex h-8 items-center gap-2 rounded-lg border border-transparent bg-transparent px-2.5 ">
+            <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
+            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("inbox.search")} aria-label={t("inbox.search")}
+              className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden" />
+          </label>
+          <div role="list" data-inbox-list aria-label={t("inbox.panel.title")} className="space-y-0.5 px-1.5 pb-1.5">
+            {view === null && !unsupported
+              ? <InboxNotRead failed={readFailed} />
+              : rows.length === 0
+              ? <p className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t(query.trim() && listedRows(view).length ? "inbox.noMatch" : "inbox.empty")}</p>
+              : rows.map((row) => <InboxRowItem key={row.id} row={row} now={now} onOpen={open} onAction={run} />)}
+          </div>
+          {!query.trim() && <InboxActive view={view} />}
+        </div>
+      )}
     </section>
   );
 }

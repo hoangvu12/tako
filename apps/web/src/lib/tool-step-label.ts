@@ -94,13 +94,11 @@ function contactAction(input: string | undefined): unknown {
   }
 }
 
-/** Everything in the chat window is sentence case, a name made from a tool's own id too. */
 function sentence(words: string): string {
   const flat = words.replace(/\s+/g, " ").trim();
   return flat.charAt(0).toUpperCase() + flat.slice(1);
 }
 
-/** Whose own app or MCP server a step used, after its label: "Fetch emails · using Ada's Gmail". */
 export function withWhose(label: string, tool: Pick<StepTool, "whose">): string {
   return tool.whose ? `${label} · ${t("toolStep.usingWhose", { person: tool.whose.person, app: tool.whose.app })}` : label;
 }

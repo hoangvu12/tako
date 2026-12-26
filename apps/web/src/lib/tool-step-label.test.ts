@@ -23,8 +23,6 @@ describe("toolStepLabel", () => {
     [{ name: "mcp__claude_ai_Gmail__list_bots" }, "Check the team"],
     [{ name: "mcp__agents__trigger" }, "Manage automations"],
     [{ name: "mcp__agents__trigger_info" }, "Check automations"],
-    // A chip from an earlier conversation keeps the name its call had.
-    [{ name: "mcp__agents__create_trigger" }, "Create trigger"],
     [{ name: "agent_browser_click" }, "Use the browser"],
     [{ name: "GITHUB_GET_A_COMMIT" }, "Get a commit"],
     [{ name: "mcp__apps__run_app_action", input: '{"app":"linear","action":"linear_create_comment"}' }, "Linear: Create comment"],

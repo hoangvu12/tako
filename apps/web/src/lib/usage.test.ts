@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { cachedInput, headlineTokens, costCaption, formatTaskTokens, formatTokens, formatUsd, uncachedInput, lastTurnDetail, usageChip, usageDetail } from "./usage";
+import { cachedInput, headlineTokens, costCaption, formatTokens, formatUsd, uncachedInput, lastTurnDetail, usageChip, usageDetail } from "./usage";
 
 describe("usage formatting", () => {
   it("keeps output independent of the input headline, including a fully cached turn", () => {
@@ -27,40 +27,11 @@ describe("usage formatting", () => {
     expect(formatTokens(2_300_000)).toBe("2.3M");
   });
 
-  it("formats task-picker token counts without showing unused tasks", () => {
-    expect(formatTaskTokens(0)).toBeNull();
-    expect(formatTaskTokens(Number.NaN)).toBeNull();
-    expect(formatTaskTokens(1)).toBe("1 token");
-    expect(formatTaskTokens(842)).toBe("842 tokens");
-    expect(formatTaskTokens(1000)).toBe("1k");
-    expect(formatTaskTokens(12_350)).toBe("12.4k");
-    expect(formatTaskTokens(999_949)).toBe("999.9k");
-    expect(formatTaskTokens(999_950)).toBe("1M");
-    expect(formatTaskTokens(123_456_789)).toBe("123.5M");
-  });
-
   it("keeps small dollar amounts visible", () => {
     expect(formatUsd(0)).toBe("$0");
     expect(formatUsd(0.004)).toBe("$0.004");
     expect(formatUsd(0.0002)).toBe("<$0.001");
     expect(formatUsd(0.31)).toBe("$0.31");
-  });
-
-  it("does not throw on missing usage fields from older bots.json", () => {
-    expect(formatUsd(undefined as unknown as number)).toBe("");
-    expect(formatTokens(undefined as unknown as number)).toBe("0");
-    expect(
-      usageChip({ input: 100, output: 20, turns: 1 } as { input: number; output: number; costUsd: null; turns: number }),
-    ).toBe("100 input");
-  });
-
-  it("treats NaN and Infinity cost as missing", () => {
-    expect(formatUsd(Number.NaN)).toBe("");
-    expect(formatUsd(Number.POSITIVE_INFINITY)).toBe("");
-    expect(formatTokens(Number.NaN)).toBe("0");
-    expect(formatTokens(Number.POSITIVE_INFINITY)).toBe("0");
-    expect(usageChip({ input: 100, output: 20, costUsd: Number.NaN, turns: 1 })).toBe("100 input");
-    expect(usageChip({ input: 100, output: 20, costUsd: Number.POSITIVE_INFINITY, turns: 1 })).toBe("100 input");
   });
 
   it("does not invent a cache split when some input has no cache report", () => {

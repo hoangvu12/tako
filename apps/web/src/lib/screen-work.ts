@@ -8,7 +8,6 @@ const readsTheGuide = ({ name, input = "" }: NonNullable<Message["tool"]>) => na
 
 export interface ScreenWork {
   steps: Message[];
-  /** The person's yes to this work on one of their computers. */
   allowed?: Message;
   askedForDevice: boolean;
   leftDevice: boolean;
@@ -17,7 +16,6 @@ export interface ScreenWork {
 const isScreenStep = ({ kind, tool }: Message) =>
   kind === "activity" && tool?.itemId !== undefined && toolSurfaceKind(tool.name) !== null && !readsTheGuide(tool);
 
-/** A turn ends at a login form and the next one goes on with the same work, so the work then began at the person's message. */
 export function workStartedAt(messages: readonly Message[], turnStartedAt: number | undefined): number | undefined {
   const asked = messages.findLastIndex((row) => movesPastCards(row, new Set()));
   return messages.slice(asked + 1).some(({ kind }) => kind === "secret" || kind === "signin") ? messages[Math.max(asked, 0)]!.at : turnStartedAt;
@@ -35,7 +33,6 @@ export function screenWork(messages: readonly Message[], startedAt: number): Scr
 
 export const stillRuns = (step: Message | undefined): boolean => step !== undefined && step.tool!.ok === undefined;
 
-/** Epoch ms at which this work stops being a short job; null when it was over before that. */
 export function outgrowsShortJob(steps: readonly Message[]): number | null {
   const first = steps[0], last = steps.at(-1);
   if (!first || !last) return null;

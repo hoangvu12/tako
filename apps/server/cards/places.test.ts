@@ -22,7 +22,7 @@ function services(answers: Record<string, unknown>) {
     async get(url, { headers }) {
       asked.push({ host: url.hostname, query: [...url.searchParams].map(([name, value]) => `${name}=${value}`).join("&"), client: headers["user-agent"] });
       const answer = answers[url.hostname];
-      return answer === undefined ? { ok: false, reason: "network" } : { ok: true, url, type: "application/json", body: Buffer.from(JSON.stringify(answer)), truncated: false };
+      return answer === undefined ? { ok: false, reason: "network" } : { ok: true, url, type: "application/json", body: Buffer.from(JSON.stringify(answer)) };
     },
   };
   return { asked, help };
@@ -62,6 +62,23 @@ describe("what the app adds to a places card", () => {
     expect(asked[0]).toMatchObject({ host: "overpass-api.de" });
     expect(asked[0]!.query).toContain('nwr(around:300,38.711,-9.1277)["name"~"Museu.*Fado",i]');
     expect(card.places[0]).toMatchObject({ position: { lat: 38.711, lon: -9.1277 }, address: "Largo do Chafariz de Dentro 1", category: "museum" });
+  });
+
+  it("gives each of two branches with one name the phone and times of the branch at its own position", async () => {
+    const branch = (id: number, lat: number, phone: string, hours: string) => ({ type: "node", id, lat, lon: -9.14, tags: { name: "Pingo Doce", shop: "supermarket", phone, opening_hours: hours } });
+    const { help } = services({ ...ANSWERS, "overpass-api.de": { elements: [branch(1, 38.71, "+351 21 111 1111", "Mo-Su 08:00-21:00"), branch(2, 38.714, "+351 21 222 2222", "Mo-Su 09:00-22:00")] } });
+    const card = await fillPlaces(places.parse({ places: [{ name: "Pingo Doce", position: { lat: 38.7141, lon: -9.14 } }, { name: "Pingo Doce", position: { lat: 38.7101, lon: -9.14 } }] }, NOW), help);
+    expect(card.places).toMatchObject([
+      { id: "0", phone: "+351 21 222 2222", hours: { week: expect.arrayContaining([[[540, 1_320]]]), source: { url: "https://www.openstreetmap.org/node/2" } } },
+      { id: "1", phone: "+351 21 111 1111", hours: { source: { url: "https://www.openstreetmap.org/node/1" } } },
+    ]);
+  });
+
+  it("leaves a positioned place as the bot gave it when the map only knows a namesake across town", async () => {
+    const { help } = services({ ...ANSWERS, "overpass-api.de": { elements: [{ type: "node", id: 1, lat: 38.71, lon: -9.14, tags: { name: "Pingo Doce", shop: "supermarket", phone: "+351 21 111 1111" } }] } });
+    const card = await fillPlaces(places.parse({ places: [{ name: "Pingo Doce", position: { lat: 38.71, lon: -9.14 } }, { name: "Pingo Doce", position: { lat: 38.76, lon: -9.14 } }] }, NOW), help);
+    expect(card.places[0]!.phone).toBe("+351 21 111 1111");
+    expect(card.places[1]!.phone).toBeUndefined();
   });
 
   it("keeps what the bot read over what the map says", async () => {

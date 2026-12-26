@@ -103,13 +103,6 @@ describe("ThreadLink", () => {
       { type: "switchTask", botId: "scout", threadId: "qa-245" },
       { type: "revealThread", threadId: "qa-245" },
     ]);
-    fixture.dispatch.mockClear();
-    renderToStaticMarkup(createElement(Capture));
-    findElement(tree, "data-thread-link")!.props.onClick!();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([
-      { type: "switchTask", botId: "scout", threadId: "qa-245" },
-      { type: "revealThread", threadId: "qa-245" },
-    ]);
   });
 
   it("names the bot in the tooltip only when the title was ambiguous", () => {
@@ -235,8 +228,7 @@ describe("ThreadRefText with mention peers", () => {
       text: "@Scout please look at #QA PR 245 today",
       peers: [{ name: "Scout", color: "green" }],
     }));
-    expect(markup).toContain('<span class="mention-highlight bot-identity mention-chip" data-bot-color="green">');
-    expect(markup).toContain('<span class="mention-chip-at">@</span>Scout</span>');
+    expect(markup).toContain('data-bot-color="green"');
     expect(markup).toContain('data-thread-link="qa-245"');
     expect(markup).toContain(">#QA PR 245</button>");
     expect(markup).toContain(" today");

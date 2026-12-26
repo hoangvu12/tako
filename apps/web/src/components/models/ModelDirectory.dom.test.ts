@@ -27,6 +27,13 @@ const answer = (place: "computer" | "cloud") => ({
 let host: HTMLDivElement;
 let root: Root;
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
+const search = async (text: string) => {
+  const input = host.querySelector<HTMLInputElement>("[data-model-directory-search]")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+  flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await settle();
+};
 const serve = (place: "computer" | "cloud") => vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(String(url).includes("/search")
   ? { hits: [{ group: { providerId: "groq", label: "Groq", connected: false }, models: [{ id: "llama-3.3-70b", name: "Llama 3.3 70B", tools: true, vision: false }], total: 3 }] }
   : answer(place))));
@@ -58,11 +65,7 @@ describe("Settings > Models", () => {
     serve("computer");
     flushSync(() => root.render(createElement(ModelDirectory)));
     await settle();
-    const input = host.querySelector<HTMLInputElement>("[data-model-directory-search]")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "llama");
-    flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    await settle();
+    await search("llama");
     const results = host.querySelector("[data-model-directory-results]")!;
     expect(results.textContent).toContain("Llama 3.3 70B");
     expect(results.querySelector('[data-badge="tools"]')).not.toBeNull();
@@ -76,19 +79,11 @@ describe("Settings > Models", () => {
     serve("computer");
     flushSync(() => root.render(createElement(ModelDirectory)));
     await settle();
-    const input = host.querySelector<HTMLInputElement>("[data-model-directory-search]")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "groq");
-    flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    await settle();
+    await search("groq");
     const providers = host.querySelector("[data-model-directory-providers]")!;
     expect(providers.querySelectorAll("[data-provider-row]")).toHaveLength(1);
     expect(providers.querySelector('[data-provider-row="groq"]')?.textContent).toContain("Connect");
-    // one from the long list is found too
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "venice");
-    flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    await settle();
+    await search("venice");
     expect(host.querySelector('[data-model-directory-providers] [data-provider-row="catalog:venice"]')).not.toBeNull();
     flushSync(() => host.querySelector<HTMLElement>('[data-provider-row="catalog:venice"]')!.click());
     await settle();
@@ -99,11 +94,7 @@ describe("Settings > Models", () => {
     serve("computer");
     flushSync(() => root.render(createElement(ModelDirectory)));
     await settle();
-    const input = host.querySelector<HTMLInputElement>("[data-model-directory-search]")!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "llama");
-    flushSync(() => input.dispatchEvent(new Event("input", { bubbles: true })));
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    await settle();
+    await search("llama");
     expect(host.querySelector("[data-model-directory-providers]")).toBeNull();
   });
 

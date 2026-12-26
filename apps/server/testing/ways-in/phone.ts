@@ -1,9 +1,8 @@
 import type { Answer } from "../../../../packages/shared/ways-in.ts";
 import { pageAndPhoneSources } from "./page-sources.ts";
 import { phoneFunctions } from "./phone-functions.ts";
-import { iPhoneWays } from "./read-phone-native.ts";
 
-export const phoneWays = (): string[] => [...phoneFunctions(pageAndPhoneSources()), ...iPhoneWays()];
+export const phoneWays = (): string[] => phoneFunctions(pageAndPhoneSources());
 
 const each = (at: string, answer: Answer, ...names: string[]): Record<string, Answer> => Object.fromEntries(names.map((name) => [`${at}.${name}`, answer]));
 
@@ -56,11 +55,6 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("PhoneVoice", { person: { place: "voice" }, why: "the phone lets only the person turn its microphone on for an app" }, "openSettings"),
   ...each("NativeAttach", PICKING, "photos", "files", "camera"),
 
-  "iPhone SendMessageIntent": PERSONS_MESSAGE,
-  "iPhone StartCallIntent": TALKING,
-  "iPhone OpenBotIntent": { action: "thread.open" },
-  "iPhone ApproveAskIntent": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
-  "iPhone CloseTurnActivityIntent": { notAPersons: "takes the card off the lock screen; the turn goes on" },
 
   "PhoneAction decide": { person: { spot: "approval-card" }, why: "only the person may allow what a bot asks for" },
   "PhoneAction reply": PERSONS_MESSAGE,

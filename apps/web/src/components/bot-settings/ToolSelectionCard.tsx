@@ -50,7 +50,6 @@ export function useToolSelection(bot: Bot, engineKind?: string) {
     if (!draft || !parsed.ok) return;
     await send(parsed.scope ?? null);
   };
-  /** Every current tool again, saved at once. */
   const clear = async () => {
     if (bot.toolScope === undefined) { setDraft(null); setError(null); return; }
     await send(null);

@@ -1,5 +1,3 @@
-// Take turns and dictation where the Mac's speech helper does not exist: the page records the mic, trims silence, and
-// the harness sends each clip to Fish Audio. It speaks the same five-method contract as window.takoDesktop's speech bridge.
 import { api, ApiError } from "@/state/api";
 import { t } from "./i18n";
 
@@ -28,32 +26,30 @@ export function rms(frame: Float32Array): number {
 
 export type Heard = "waiting" | "speaking" | "done";
 
-/** `endpointMs` set: quiet that long after speech ends the turn. Unset: only the cap ends it. */
-export function createEndpointer(endpointMs: number | undefined, frameMs = FRAME_MS) {
+export function createEndpointer(endpointMs: number | undefined) {
   const cap = endpointMs === undefined ? MANUAL_MAX_MS : CALL_TURN_MAX_MS;
   let loud = 0;
   let quiet = 0;
   let elapsed = 0;
   let spoke = false;
   return (level: number): Heard => {
-    elapsed += frameMs;
+    elapsed += FRAME_MS;
     if (level > SPEECH_RMS) {
       loud += 1;
       quiet = 0;
       if (loud >= SPEECH_FRAMES) spoke = true;
     } else {
       loud = 0;
-      if (spoke) quiet += frameMs;
+      if (spoke) quiet += FRAME_MS;
     }
     if (elapsed >= cap || (endpointMs !== undefined && spoke && quiet >= endpointMs)) return "done";
     return spoke ? "speaking" : "waiting";
   };
 }
 
-/** Keeps the last LEAD_MS before speech starts and, once it does, everything up to a short tail after the last loud frame. */
-export function createClip(frameMs = FRAME_MS) {
-  const lead = Math.ceil(LEAD_MS / frameMs) + SPEECH_FRAMES;
-  const tail = Math.ceil(TAIL_MS / frameMs);
+export function createClip() {
+  const lead = Math.ceil(LEAD_MS / FRAME_MS) + SPEECH_FRAMES;
+  const tail = Math.ceil(TAIL_MS / FRAME_MS);
   let frames: Float32Array[] = [];
   let spoke = false;
   let lastLoud = -1;
@@ -71,7 +67,7 @@ export function createClip(frameMs = FRAME_MS) {
   };
 }
 
-export function encodeWav(frames: Float32Array[], rate = SAMPLE_RATE): Uint8Array<ArrayBuffer> {
+export function encodeWav(frames: Float32Array[]): Uint8Array<ArrayBuffer> {
   const samples = frames.reduce((n, frame) => n + frame.length, 0);
   const out = new DataView(new ArrayBuffer(44 + samples * 2));
   const text = (at: number, value: string) => [...value].forEach((c, i) => out.setUint8(at + i, c.charCodeAt(0)));
@@ -81,8 +77,8 @@ export function encodeWav(frames: Float32Array[], rate = SAMPLE_RATE): Uint8Arra
   out.setUint32(16, 16, true);
   out.setUint16(20, 1, true);
   out.setUint16(22, 1, true);
-  out.setUint32(24, rate, true);
-  out.setUint32(28, rate * 2, true);
+  out.setUint32(24, SAMPLE_RATE, true);
+  out.setUint32(28, SAMPLE_RATE * 2, true);
   out.setUint16(32, 2, true);
   out.setUint16(34, 16, true);
   text(36, "data");
@@ -107,7 +103,6 @@ type Session =
 
 const transcriptListeners = new Set<(line: Line) => void>();
 const endListeners = new Set<(info: End) => void>();
-// Every start, stop and finish bumps this, so a late mic grant or upload can never speak for the next session.
 let generation = 0;
 let session: Session = { phase: "idle" };
 

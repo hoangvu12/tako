@@ -1,9 +1,7 @@
-// After something came in from other apps, the first bot says so in its chat, briefly (packages/shared/import-note.ts).
 import { api } from "@/state/store";
 import type { ImportNoteFacts } from "../../../../packages/shared/import-note";
 import type { NotesOutcome } from "./assistant-notes";
 
-/** Never throws: the note is a courtesy, what came in is already in. */
 export async function postImportNote(botId: string, facts: ImportNoteFacts): Promise<void> {
   try {
     await api(`/api/bots/${encodeURIComponent(botId)}/import-note`, { method: "POST", body: JSON.stringify(facts), timeoutMs: 10_000 });

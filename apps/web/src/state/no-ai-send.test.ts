@@ -3,14 +3,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { StoreProvider, useStore } from "./store";
-
-class FixtureEventSource {
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string }) => void) | null = null;
-  close() {}
-}
 
 let store!: ReturnType<typeof useStore>;
 function StoreReader() { store = useStore(); return null; }

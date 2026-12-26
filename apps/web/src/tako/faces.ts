@@ -17,7 +17,6 @@ const FACES: Partial<Record<MarkState, TakoFace>> = {
   curious: "peek",
 };
 
-/** The face a state shows; a calm tako under the pointer peeks at it. */
 export function stateFace(state: MarkState, hovered = false): TakoFace {
   const face = FACES[state] ?? (busyState(state) ? "working" : "content");
   return hovered && face === "content" ? "peek" : face;

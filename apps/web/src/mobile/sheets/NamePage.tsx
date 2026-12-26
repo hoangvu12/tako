@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { X } from "../../icons";
 import { WorkingDots } from "@/components/WorkingIndicator";
@@ -33,7 +33,6 @@ export function NamePage({ open = true, ...page }: NamePageProps) {
 function NameForm({ label, placeholder, value = "", maxLength, action, errorMessage, onSave, onCancel, working, setWorking }: Omit<NamePageProps, "open" | "title"> & { working: boolean; setWorking: (working: boolean) => void }) {
   const [name, setName] = useState(value);
   const [failed, setFailed] = useState(false);
-  const nameId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const settled = useSheetPushSettled();
   const trimmed = name.trim();
@@ -63,7 +62,6 @@ function NameForm({ label, placeholder, value = "", maxLength, action, errorMess
         <div className="flex min-h-[52px] items-center gap-2 px-4 py-2">
           <input
             ref={inputRef}
-            id={nameId}
             type="text"
             data-name-input=""
             aria-label={label}

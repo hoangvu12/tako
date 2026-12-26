@@ -1,5 +1,4 @@
-// The renderer's side of /api/model-providers: what the server the window is connected to can connect, a search over
-// every model, and connecting a provider there. A key is always sealed for that server before it leaves the app.
+// A key is always sealed for that server before it leaves the app.
 import { useEffect, useState } from "react";
 
 import type { ModelProviderDef, Place, ProviderFieldId } from "../../../../packages/shared/model-providers";
@@ -42,7 +41,6 @@ const lastAnswerByDevice = new Map([[THIS_DEVICE, savedAnswerOfThisDevice()]]);
 const loadedNow = new Set<string>();
 const loadingProviders = new Map<string, Promise<ProvidersAnswer>>();
 
-/** One request at a time, kept for the next open. */
 export function loadProviders(device = THIS_DEVICE): Promise<ProvidersAnswer> {
   const loading = loadingProviders.get(device) ?? apiOf(device)<ProvidersAnswer>("/api/model-providers").then((answer) => {
     lastAnswerByDevice.set(device, answer);
@@ -54,7 +52,6 @@ export function loadProviders(device = THIS_DEVICE): Promise<ProvidersAnswer> {
   return loading;
 }
 
-/** Starts loading the directory before it is opened (Settings opening, "More providers"), so it shows with no wait. */
 export function prefetchProviders(): void {
   if (!loadedNow.has(THIS_DEVICE)) loadProviders().catch(() => undefined);
 }
@@ -79,7 +76,6 @@ const sealedPost = <T>(request: typeof api, path: string, provider: string, key:
   sendSealed("model-provider", [provider], { key: key.trim() }, (sealed) =>
     request<T>(path, { method: "POST", body: JSON.stringify({ provider, ...body, ...(sealed ? { sealed } : {}) }) }), request);
 
-/** `result`: what one 1-token reply said about the key, with the model it used and one to use instead. */
 export type ListAnswer = ({ ok: true; models: string[]; source: "provider" | "catalog" } | { ok: false; reason: "rejected" | "unreachable" | "unexpected"; status?: number })
   & { result?: string; model?: string; suggestedModel?: string };
 
@@ -99,7 +95,6 @@ export function placeLine(place: Place): string {
   return t(place === "server" ? "models.place.server" : "models.place.computer");
 }
 
-/** The search's hits for `query`, after a short pause in typing; null while a search is on its way. */
 export function useModelSearch(query: string, enabled = true): SearchHit[] | null {
   const [hits, setHits] = useState<SearchHit[] | null>([]);
   const request = useDeviceApi();

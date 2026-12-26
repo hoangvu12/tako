@@ -56,7 +56,6 @@ sections remain visible; the stored digest is not deleted.
 Regression checks:
 
 ```sh
-(cd ios && swift test --filter RoutineRunDigestTests)
 (cd android && ./gradlew :core:test --tests '*TurnDigestTest' --tests '*ChatPreferencesTest' :app:testDebugUnitTest --tests '*TranscriptPresentationTest')
 ```
 

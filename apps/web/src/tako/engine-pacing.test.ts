@@ -7,13 +7,11 @@ import type { Room } from "./room";
 let frames: FrameRequestCallback[] = [];
 let displayTime = 0;
 vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
-vi.stubGlobal("cancelAnimationFrame", () => {});
 let report: IntersectionObserverCallback = () => {};
 vi.stubGlobal("IntersectionObserver", class {
   constructor(callback: IntersectionObserverCallback) { report = callback; }
   observe() {}
   unobserve() {}
-  disconnect() {}
 });
 const scrolled = (target: Element, isIntersecting: boolean) => report([{ target, isIntersecting } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
 

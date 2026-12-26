@@ -1,10 +1,10 @@
-import { use, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ExternalLink, Phone } from "@/icons";
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { Place, PlacesCard } from "../../../../../../packages/shared/cards/places";
-import { ChatRowsContext } from "../../ChatRows";
+import type { TakoColor } from "../../../../../../packages/shared/wire";
 import { Fact, Facts } from "../frame/Facts";
 import { Photo } from "../frame/Photo";
 import { reviewsText } from "../frame/rating";
@@ -13,16 +13,15 @@ import { CardRoot, TILE_SURFACE } from "../frame/Shell";
 import { SourceLine } from "../frame/SourceLine";
 import { Strip } from "../frame/Strip";
 import { Tile, TileOpener } from "../frame/Tile";
-import { CardMap, type MapPin } from "../map/CardMap";
+import type { MapPin } from "../map/CardMap";
+import { TileMap, type MapTile } from "../map/TileMap";
 import type { CardItem, CardProps, DetailProps } from "../view";
 import { clockText, nextChangeText, OpenWord, openStateOf, PriceMarks, RatingPill, useNow } from "./facts";
 import { kindIcon, kindWord } from "./kinds";
+import { PhotoRow, PhotoRows } from "./PhotoRows";
 import { addressShown, MAP, STRIP, type PlacesLayout } from "./size";
 
-const PICKED_MS = 900;
-const MAP_CLEAR = { top: 83, right: 45, bottom: MAP.height - 270, left: 45 };
-const NEUTRAL_PIN = "var(--color-accent)";
-const HOVER_FILL = "hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))] focus-visible:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]";
+const MAP_CLEAR = { top: 83, right: 57, bottom: MAP.height - 270, left: 45 };
 
 const onOpenMap = ({ lat, lon }: NonNullable<Place["position"]>): string => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
 const pageOf = ({ url, position }: Place): string | undefined => url ?? (position && onOpenMap(position));
@@ -48,42 +47,12 @@ function PriceLine({ place: { priceLevel }, address, className }: Pick<Shown, "p
   return <span dir="auto" title={address} className={cn("truncate text-[13px] leading-[18px]", className)}><Dotted>{[priceLevel && <PriceMarks level={priceLevel.level} />, address]}</Dotted></span>;
 }
 
-function MapTile({ place, timeZone, now, address, onOpen, width, picked, onActive }: Shown & { width: number; picked: boolean; onActive(active: boolean): void }) {
-  return (
-    <li style={{ width }} className="shrink-0">
-      <button type="button" data-place={place.id} onClick={onOpen}
-        onPointerEnter={() => onActive(true)} onPointerLeave={() => onActive(false)} onFocus={() => onActive(true)} onBlur={() => onActive(false)}
-        className={cn("flex h-24 w-full cursor-pointer items-center gap-3 overflow-hidden rounded-[20px] bg-card pe-3 text-start shadow-[0_6px_6px_rgb(0_0_0/0.04),0_1px_2px_rgb(0_0_0/0.07)] outline-none transition-colors duration-[120ms]", HOVER_FILL,
-          "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent", picked && "shadow-[inset_0_0_0_2px_var(--color-accent)]")}>
-        <span className="relative size-24 shrink-0">
-          <Photo src={place.photo?.url} fit="cover" missing={kindIcon(place)} className="size-full" />
-          <RatingPill place={place} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" title={place.name} className="truncate text-[14px] font-medium leading-5">{place.name}</span>
-          <StatusLine place={place} timeZone={timeZone} now={now} className="text-ink-tertiary" />
-          <PriceLine place={place} address={address} className="mt-1 text-ink-tertiary" />
-        </span>
-      </button>
-    </li>
-  );
-}
-
 function Row({ place, timeZone, now, address, onOpen }: Shown) {
   return (
-    <li>
-      <button type="button" onClick={onOpen} className={cn("flex h-24 w-full cursor-pointer items-center gap-3.5 rounded-[16px] px-2.5 text-start outline-none transition-colors duration-[120ms]", HOVER_FILL)}>
-        <span className="relative size-[76px] shrink-0">
-          <Photo src={place.photo?.url} fit="cover" missing={kindIcon(place)} className="size-full rounded-[12px]" />
-          <RatingPill place={place} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span dir="auto" title={place.name} className="truncate text-[14px] font-medium leading-5">{place.name}</span>
-          <StatusLine place={place} timeZone={timeZone} now={now} withNext className="text-ink-secondary" />
-          <PriceLine place={place} address={address} className="text-ink-secondary" />
-        </span>
-      </button>
-    </li>
+    <PhotoRow onOpen={onOpen} photo={place.photo?.url} missing={kindIcon(place)} rating={place.rating} name={place.name}>
+      <StatusLine place={place} timeZone={timeZone} now={now} withNext className="text-ink-secondary" />
+      <PriceLine place={place} address={address} className="text-ink-secondary" />
+    </PhotoRow>
   );
 }
 
@@ -108,43 +77,28 @@ function StripTile({ place, timeZone, now, address, onOpen, width, height }: Sho
   );
 }
 
-function OnMap({ card, layout, shown }: { card: PlacesCard; layout: PlacesLayout; shown(place: Place): Shown }) {
-  const tiles = useRef<HTMLUListElement>(null);
-  const [active, setActive] = useState<string>();
-  const [picked, setPicked] = useState<string>();
-  const tint = use(ChatRowsContext)?.botColor;
+function OnMap({ card, layout, botColor, shown }: { card: PlacesCard; layout: PlacesLayout; botColor?: TakoColor; shown(place: Place): Shown }) {
   const pins = useMemo(() => card.places.flatMap((place): MapPin[] => place.position ? [{ id: place.id, position: place.position, name: place.name, photo: place.photo?.url, icon: kindIcon(place) }] : []), [card]);
-  useEffect(() => {
-    if (picked === undefined) return;
-    const done = setTimeout(() => setPicked(undefined), PICKED_MS);
-    return () => clearTimeout(done);
-  }, [picked]);
-  const pick = (id: string) => {
-    const tile = tiles.current!.querySelector<HTMLElement>(`[data-place="${id}"]`)!;
-    tile.scrollIntoView({ block: "nearest", inline: "center" });
-    tile.focus({ preventScroll: true });
-    setPicked(id);
-  };
-  return (
-    <CardMap inChatSize={layout} pins={pins} countLabel={countText(card.places.length)} tint={tint ? `var(--identity-${tint})` : NEUTRAL_PIN} clear={MAP_CLEAR} activeId={active} onPick={pick}>
-      <ul ref={tiles} role="list" aria-label={t("cards.places.label")} className="absolute inset-x-0 bottom-0 flex gap-3 overflow-x-auto scroll-smooth p-3 [scrollbar-width:none] motion-reduce:scroll-auto">
-        {card.places.map((place) => <MapTile key={place.id} {...shown(place)} width={layout.tileWidth} picked={picked === place.id} onActive={(on) => setActive(on ? place.id : undefined)} />)}
-      </ul>
-    </CardMap>
-  );
+  const tiles = card.places.map((place): MapTile => {
+    const { timeZone, now, address, onOpen } = shown(place);
+    return {
+      id: place.id, name: place.name, onOpen,
+      photo: <><Photo src={place.photo?.url} fit="cover" missing={kindIcon(place)} className="size-full" /><RatingPill rating={place.rating} /></>,
+      lines: <><StatusLine place={place} timeZone={timeZone} now={now} className="text-ink-tertiary" /><PriceLine place={place} address={address} className="mt-1 text-ink-tertiary" /></>,
+    };
+  });
+  return <TileMap inChatSize={layout} pins={pins} tiles={tiles} tile={{ width: layout.tileWidth, height: MAP.tile.height }} countLabel={countText(card.places.length)} label={t("cards.places.label")} botColor={botColor} clear={MAP_CLEAR} />;
 }
 
-export function Card({ card, openItem, layout }: CardProps<"places", PlacesLayout>) {
+export function Card({ card, openItem, botColor, layout }: CardProps<"places", PlacesLayout>) {
   const now = useNow();
   const address = addressShown(card);
   const shown = (place: Place): Shown => ({ place, timeZone: card.timeZone, now, address: address(place), onOpen: () => openItem(itemOf(place)) });
   return (
     <CardRoot kind="places">
-      {layout.form === "map" && <OnMap card={card} layout={layout} shown={shown} />}
+      {layout.form === "map" && <OnMap card={card} layout={layout} botColor={botColor} shown={shown} />}
       {layout.form === "rows" && (
-        <ul role="list" aria-label={t("cards.places.label")} className={cn("rounded-[22px] p-1.5", TILE_SURFACE)}>
-          {card.places.map((place) => <Row key={place.id} {...shown(place)} />)}
-        </ul>
+        <PhotoRows label={t("cards.places.label")}>{card.places.map((place) => <Row key={place.id} {...shown(place)} />)}</PhotoRows>
       )}
       {layout.form === "strip" && (
         <Strip label={t("cards.places.label")} scrollStep={Math.round(layout.width * 0.8)} arrows="compact" arrowCentreY={layout.height / 2} fade={{ clear: 0, solid: 40 }}>

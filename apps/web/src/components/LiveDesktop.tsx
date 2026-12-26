@@ -3,7 +3,7 @@ import { RefreshCw } from "../icons";
 import type RFB from "@novnc/novnc";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
-import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, keyOnDesktop, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
+import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { PlatformContext } from "@/mobile/platform";
@@ -80,7 +80,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const remoteInput = useMemo<RemoteInput>(() => ({
     size: () => rfb.current && desktopSize(rfb.current),
     pointer: (x, y, mask) => { if (rfb.current) pointerOnDesktop(rfb.current, x, y, mask); },
-    key: (keysym, code) => { if (rfb.current) keyOnDesktop(rfb.current, keysym, code); },
+    key: (keysym, code) => { rfb.current?.sendKey(keysym, code); },
     text: (typed) => { if (rfb.current && !rfb.current.viewOnly) typeOnDesktop(rfb.current, typed); },
   }), []);
 
@@ -219,10 +219,10 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
     }
   }, [platform]);
 
-  const handlePasteFromPhone = useCallback(async (provided?: string) => {
+  const handlePasteFromPhone = useCallback(async () => {
     const client = rfb.current;
     if (!client || viewOnly) return;
-    const clip = provided !== undefined ? provided : await platform?.readClipboard?.().catch(() => null);
+    const clip = await platform?.readClipboard?.().catch(() => null);
     if (!clip) {
       showToast(t("desktopViewer.clipboardEmpty"));
       return;
@@ -301,7 +301,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
         trackpadMode={trackpadMode}
         onToggleTrackpad={phoneTrackpad ? () => setTrackpadMode((on) => !on) : undefined}
         onRecenterPointer={phoneTrackpad ? () => setRecenterNonce((n) => n + 1) : undefined}
-        onPasteFromPhone={phoneTrackpad ? (text) => void handlePasteFromPhone(text) : undefined}
+        onPasteFromPhone={phoneTrackpad ? () => void handlePasteFromPhone() : undefined}
         onCopyToPhone={phoneTrackpad ? handleCopyToPhone : undefined}
         frame={desktopFrame}
         control={viewOnly

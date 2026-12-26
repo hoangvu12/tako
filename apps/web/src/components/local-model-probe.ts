@@ -1,4 +1,3 @@
-// The model picker looks for an engine's local models with a refresh that never holds it past the timeout.
 import type { InstanceInfo } from "@/state/store";
 import { needsCli } from "@/lib/engine-needs";
 
@@ -7,10 +6,9 @@ export const LOCAL_PROBE_TIMEOUT_MS = 5_000;
 export function probeLocalModels(
   instanceId: string,
   refreshModels: (instanceId: string) => Promise<void>,
-  timeoutMs = LOCAL_PROBE_TIMEOUT_MS,
 ): Promise<void> {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, timeoutMs);
+    const timer = setTimeout(resolve, LOCAL_PROBE_TIMEOUT_MS);
     void refreshModels(instanceId)
       .catch(() => {})
       .finally(() => {

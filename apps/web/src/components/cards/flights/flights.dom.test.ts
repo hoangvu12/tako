@@ -88,6 +88,29 @@ it("opens a flight's details in the card: each leg, the wait between them and wh
   expect(seen()).not.toContain("layover");
 });
 
+it("keeps a flight's details open while another flight's are opened", () => {
+  show(cardOf([nonstop(0), WITH_STOP]));
+  press("Details of the Harbor Air flight at 7:35 AM");
+  press("Details of the Airline 0 flight at 10:05 AM");
+  for (const words of ["1h 35m layover in LHR", "HA 0"]) expect(seen()).toContain(words);
+});
+
+it("says that prices are totals only when more than one person travels", () => {
+  show(cardOf(several(2)));
+  expect(seen()).not.toContain("Prices are totals");
+  show(cardOf(several(2), { adults: 2, children: 1 }));
+  expect(seen()).toContain("3 travelers · Economy · Prices are totals");
+});
+
+it("gives \"Prices are totals\" a line of its own on a phone, and the card the room for it", () => {
+  const [alone, together] = [cardOf(several(2)), cardOf(several(2), { adults: 2, children: 1 })];
+  expect(size(together, 288).height - size(alone, 288).height).toBe(20);
+  expect(size(together, 712).height).toBe(size(alone, 712).height);
+  show(together, true, 288);
+  expect(seen()).toContain("Prices are totals");
+  expect(seen()).not.toContain("· Prices are totals");
+});
+
 it("takes a round trip in two steps: the way out, then the way back, and back again", () => {
   const back = { ...nonstop(1), airline: "Return Air", segments: [{ from: "JFK", to: "LIS", depart: "2027-01-17T22:30", arrive: "2027-01-18T10:10" }] };
   show(cardOf(several(2), { return_date: "2027-01-17", returns: [back] }));
@@ -97,6 +120,29 @@ it("takes a round trip in two steps: the way out, then the way back, and back ag
   expect(seen()).not.toContain("Airline 0");
   press("Back");
   expect(seen()).toContain("Airline 0");
+});
+
+it("prices each way back as what it adds to the chosen way out, with the round trip's total beside it", () => {
+  const back = (airline: string, amount: number) => ({ ...nonstop(1), airline, total: { amount, currency: "USD" }, segments: [{ from: "JFK", to: "LIS", depart: "2027-01-17T22:30", arrive: "2027-01-18T10:10" }] });
+  show(cardOf(several(2), { return_date: "2027-01-17", returns: [back("Same Air", 390), back("Dearer Air", 414.5)] }));
+  press("Airline 1");
+  press("Choose returning flight");
+  expect(button("Same Air").textContent).toContain("+$0");
+  expect(button("Same Air").textContent).toContain("$390.00");
+  expect(button("Dearer Air").textContent).toContain("+$24.50");
+  expect(button("Dearer Air").textContent).toContain("$414.50");
+});
+
+it("keeps the tabs in sight while the way back is chosen, where they cannot be pressed", () => {
+  const back = { ...nonstop(1), airline: "Return Air", segments: [{ from: "JFK", to: "LIS", depart: "2027-01-17T22:30", arrive: "2027-01-18T10:10" }] };
+  show(cardOf(several(3), { return_date: "2027-01-17", returns: [back], tabs: [{ label: "Best", offers: [1, 2, 3] }, { label: "Cheapest", offers: [3, 2] }] }));
+  press("Choose returning flight");
+  press("Cheapest");
+  expect(button("Cheapest").disabled).toBe(true);
+  expect(seen()).toContain("Return Air");
+  press("Back");
+  press("Cheapest");
+  expect(seen()).not.toContain("Airline 0");
 });
 
 it("shows the one flight with its total, what it cost before and its fare, and opens its full details", () => {

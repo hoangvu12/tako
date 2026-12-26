@@ -11,8 +11,6 @@ import { modelName } from "@/lib/model-label";
 import type { TraceDetail, TraceNode, TraceRootSummary, TraceTotals } from "../../../../../packages/shared/usage-trace";
 import { appName, StepIcon, ToolIcon, TurnAvatar, useAppCards } from "./TraceIcon";
 
-export { modelName } from "@/lib/model-label";
-
 export function LiveBadge() {
   return (
     <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-accent/12 px-2.5 py-1 text-[13px] font-medium text-accent" data-testid="trace-live">
@@ -126,7 +124,6 @@ function Badge({ kind }: { kind: "slowest" | "costliest" }) {
   );
 }
 
-/** Where a bar's label fits: after the bar, before it, or over its end. */
 export function labelPlace(startPct: number, endPct: number, labelPx: number, trackPx: number): "after" | "before" | "inside" {
   const room = (pct: number) => (pct / 100) * trackPx;
   if (trackPx - room(endPct) >= labelPx + 12) return "after";
@@ -167,7 +164,6 @@ function RowBar({ row, origin, axisMax, badges, now, trackPx }: {
   );
 }
 
-/** The trace waterfall: a stat strip, then a collapsible span tree beside a time axis. */
 export function TraceWaterfall({ detail, now, actions }: { detail: TraceDetail; now: number; actions?: ReactNode }) {
   const { state } = useStore();
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());

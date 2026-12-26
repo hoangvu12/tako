@@ -4,7 +4,6 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
-/** an AnimatePresence holding the conditional sits this close before it */
 const PRESENCE_REACH = 300;
 
 function sources(dir: string): Array<{ path: string; text: string }> {
@@ -15,7 +14,6 @@ function sources(dir: string): Array<{ path: string; text: string }> {
   });
 }
 
-/** GrokDialog, FormDialog and every component whose root is one of them (through DialogPane.Provider), transitively. */
 function dialogComponents(files: Array<{ text: string }>): Set<string> {
   const dialogs = new Set(["GrokDialog", "FormDialog"]);
   for (let grew = true; grew;) {
@@ -34,7 +32,6 @@ function dialogComponents(files: Array<{ text: string }>): Set<string> {
   return dialogs;
 }
 
-// a dialog mounted as `{open && <Dialog />}` unmounts the frame it closes, so its way out (dialogMotion) never plays
 it("mounts every desktop dialog inside an AnimatePresence, so it plays its way out", () => {
   const files = sources(SRC);
   const dialogs = dialogComponents(files);

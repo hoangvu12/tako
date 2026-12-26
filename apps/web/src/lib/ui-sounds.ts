@@ -18,7 +18,6 @@ export type UiSoundName = keyof typeof UI_SOUNDS;
 
 export const UI_SOUND_NAMES = Object.keys(UI_SOUNDS) as UiSoundName[];
 export const DEFAULT_UI_SOUND: UiSoundName = "chime-b";
-/** pings play at half volume: a soft nudge, not an alarm */
 export const DEFAULT_UI_VOLUME = 0.5;
 export const UI_SOUND_KEY = "tako-notification-sound";
 
@@ -44,12 +43,12 @@ export function chooseSound(name: UiSoundName): void {
   }
 }
 
-export function play(name: UiSoundName = chosenSound(), { volume = DEFAULT_UI_VOLUME }: { volume?: number } = {}): void {
+export function play(name: UiSoundName = chosenSound()): void {
   if (!notificationSoundsEnabled()) return;
   if (typeof Audio === "undefined") return;
   audio ??= new Audio();
   audio.pause();
   audio.src = UI_SOUNDS[name];
-  audio.volume = volume;
+  audio.volume = DEFAULT_UI_VOLUME;
   audio.play().catch(() => {});
 }

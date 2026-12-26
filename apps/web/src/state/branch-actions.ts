@@ -9,7 +9,6 @@ function updateBot<S extends BranchState>(state: S, botId: string, update: (bot:
   return { ...state, bots: state.bots.map((bot) => (bot.id === botId ? update(bot) : bot)) };
 }
 
-/** Switch to another edit version, descending to that branch's newest leaf. */
 export function reduceSwitchBranch<S extends BranchState>(
   state: S,
   action: { botId: string; messageId: string },
@@ -26,7 +25,6 @@ export function reduceSwitchBranch<S extends BranchState>(
   return updateBot(bump(state, bot.threadId), action.botId, (next) => ({ ...next, activeLeafId: cur }));
 }
 
-/** Hide this message and everything after it on the visible branch. */
 export function reduceTruncateFrom<S extends BranchState>(
   state: S,
   action: { botId: string; messageId: string },

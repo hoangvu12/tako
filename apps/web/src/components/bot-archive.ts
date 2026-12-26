@@ -2,24 +2,17 @@ import { t } from "@/lib/i18n";
 import { api, openBot, type Action, type Bot } from "@/state/store";
 import { friendlyError } from "@/lib/plain-error";
 
-/** The sidebar's corner notice: "Archived {name}" with Undo, or why an archive failed. */
 export interface ArchiveNotice {
   error: boolean;
   text: string;
   restoreBot?: { id: string; name: string };
 }
 
-/** A Chief of Staff its delete dialog offers to archive instead, keeping its chats: never the place's own Tako, and
- * never the last active bot. */
 export function archivableChief(bots: readonly Bot[], id: string): Bot | undefined {
   const active = bots.filter((candidate) => !candidate.hidden);
   return active.length > 1 ? active.find((candidate) => candidate.id === id && candidate.chiefOfStaff && !candidate.defaultBot) : undefined;
 }
 
-/**
- * Archives a bot already checked with currentArchivableBot (or archivableChief), moves to another bot when it was the open one, and reports
- * through `notify`: nothing first, then the Undo notice or the error.
- */
 export async function archiveBotWithNotice(bot: Bot, context: {
   bots: readonly Bot[];
   selectedId: string | null;
@@ -30,7 +23,6 @@ export async function archiveBotWithNotice(bot: Bot, context: {
   const activeBots = context.bots.filter((candidate) => !candidate.hidden);
   notify(null);
   try {
-    // A Chief stops being one as it is archived; it comes back as an ordinary bot.
     const response = await api(`/api/bots/${bot.id}`, {
       method: "PATCH",
       body: JSON.stringify({ hidden: true, ...(bot.chiefOfStaff ? { chiefOfStaff: false } : {}) }),

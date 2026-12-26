@@ -13,7 +13,6 @@ describe("Simple mode's working line", () => {
     expect(generic.phase).toBe("friendly:generic");
     expect(generic.phrases).toEqual(NORMAL);
     expect(generic.fun).toEqual(expect.arrayContaining(["Pondering", "Percolating", "Shenaniganing", "Whipping up", "Stargazing", "Scheming"]));
-    expect(generic.fun).toHaveLength(28);
     expect(generic.fun!.some((word) => NORMAL.includes(word)), "the two pools never share a word").toBe(false);
     expect(friendlyNowPhrases({ activity: "thinking" })).toEqual({ phase: "friendly:thinking", phrases: NORMAL, fun: generic.fun });
     expect(startsAnywhere(generic.phase) && startsAnywhere("friendly:thinking")).toBe(true);

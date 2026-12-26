@@ -9,8 +9,7 @@
     "preview:phone": "node scripts/phone-preview.mjs",
     "build": "vp build --config vite.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "sync": "vp build --config vite.config.ts && cap sync",
-    "ios": "vp build --config vite.config.ts && cap sync ios && cap run ios",
+    "sync": "vp build --config vite.config.ts && cap sync android",
     "android": "vp build --config vite.config.ts && cap sync android && cap run android"
   },
   "dependencies": {
@@ -21,7 +20,6 @@
     "@capacitor/core": "8.6.0",
     "@capacitor/filesystem": "8.1.5",
     "@capacitor/haptics": "8.0.2",
-    "@capacitor/ios": "8.6.0",
     "@capacitor/keyboard": "8.0.6",
     "@capacitor/network": "8.0.1",
     "@capacitor/preferences": "8.0.1",
