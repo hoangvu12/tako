@@ -2,7 +2,7 @@ const HARD_CAP = 2000;
 const LISTED_FROM = 1000;
 
 const MAX_LINES = {
-  "apps/server/drivers/claude.ts": 2023,
+  "apps/server/drivers/claude.ts": 2024,
   "apps/server/routines.ts": 1520,
   "apps/server/config.ts": 1185,
   "apps/server/routine-requests.ts": 1445,

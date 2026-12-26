@@ -71,6 +71,7 @@ import { versionAtLeast } from "./acp/version-probe.ts";
 import { applyClaudeEffort, claudeEffortByControl } from "./claude-effort.ts";
 import { claudeCostSnapshot, claudeReportedWindow, readCostHistory, recordCostState, restoredCostBase, turnCostFromRunningTotal } from "./claude-cost-history.ts";
 import { CLAUDE_FLAG_FLOORS, claudeCliSupports, claudeMcpWait, parseClaudeCliVersion, type ClaudeCliVersion } from "./claude-cli-version.ts";
+export { claudeCliSupports, parseClaudeCliVersion } from "./claude-cli-version.ts";
 import {
   applyClaudeInject,
   decodeInjectId,
