@@ -360,7 +360,7 @@ it.skipIf(process.platform === "win32")("keeps independent bot screens parallel,
       chromiumProfile: told.TAKO_CHROMIUM_PROFILE, botHash: told.TAKO_SCREEN_BOT_HASH!, generation: told.TAKO_SCREEN_GENERATION };
   };
   try {
-    expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true, maxScreens: 4, idleTimeoutMinutes: 0 } })).status).toBe(200);
+    expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", independentScreens: true, maxScreens: 4 } })).status).toBe(200);
     const bots: any[] = [];
     const mounted: any[] = [];
     const screens: Array<ReturnType<typeof lastScreen>> = [];
@@ -449,7 +449,7 @@ it.skipIf(process.platform === "win32")("defaults to twenty independent screens 
   const h = await harness({ screens: true });
   let stream: Awaited<ReturnType<typeof openSse>> | undefined;
   try {
-    const saved = await h.api("PATCH", "/api/config", { vps: { sshAlias: "fixture-vps", idleTimeoutMinutes: 0 } });
+    const saved = await h.api("PATCH", "/api/config", { vps: { sshAlias: "fixture-vps" } });
     expect(saved.body.vps).toMatchObject({ independentScreens: true, maxScreens: 20 });
     const untouched = (await h.api("POST", "/api/bots", { name: "Unopened screen" })).body.bot;
     stream = await openSse(h.fixture.info.url + "/api/events");

@@ -7,6 +7,7 @@ import { PASS, type RouteHandler } from "./table.ts";
 import type { json } from "../harness/http.ts";
 import type { OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
 import { isJson } from "./logins.ts";
+import type { SessionRegistry } from "../sessions.ts";
 
 type ListedMcpServer = { name: string; enabled: boolean; bot?: string; offFor?: readonly string[] };
 
@@ -21,7 +22,10 @@ function botMcpServers(listed: readonly ListedMcpServer[], bot: { id: string; mc
   }));
 }
 
-export interface McpServerRouteDeps extends Pick<McpConfigDeps, "cfg" | "sessions" | "mcpOAuth" | "fallbackPublicUrl" | "savedCustomDomain" | "appCatalog"> {
+export interface McpServerRouteDeps extends Pick<McpConfigDeps, "cfg" | "mcpOAuth" | "appCatalog"> {
+  sessions: Pick<SessionRegistry, "isLive">;
+  fallbackPublicUrl: string | null;
+  savedCustomDomain(): string | null;
   config: McpConfig;
   bot(id: string): { id: string; mcpServers?: readonly string[] | null } | null;
   ownForBot(id: string): { own: Array<OwnMcpServerRow & { on: boolean; startedByItsEngine?: true }>; startsOwnFile: boolean };

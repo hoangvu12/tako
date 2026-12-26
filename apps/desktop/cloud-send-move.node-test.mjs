@@ -14,7 +14,7 @@ const stored = (value = null) => ({ read: () => value, write(next) { value = str
 
 const unscoped = (route) => (route.startsWith("/api/cloud-send/memory") ? route : route.replace(/[?&]bot=ember$/u, ""));
 
-function sides({ here = [], bots = {}, there = [], conversations = [], rowIds = {}, onCall = () => {} } = {}) {
+function sides({ here = [], bots = {}, there = [], conversations = [], onCall = () => {} } = {}) {
   const calls = [];
   const cloud = new Map(there.map((item) => [item.key, structuredClone(item)]));
   const session = {
@@ -60,7 +60,7 @@ function sides({ here = [], bots = {}, there = [], conversations = [], rowIds = 
       if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.tako", conversations });
       const listed = /^\/api\/cloud-send\/chats\/ids\?thread=([\w-]+)&from=(\d+)$/u.exec(route);
       if (listed) {
-        const all = Array.from({ length: rowIds[listed[1]] ?? 1 }, (_, i) => `${listed[1]}-${i + 1}`), from = Number(listed[2]);
+        const all = [`${listed[1]}-1`], from = Number(listed[2]);
         return json({ v: 1, ids: all.slice(from, from + 5_000), path: all.slice(from, from + 5_000), leaf: all.at(-1), more: from + 5_000 < all.length });
       }
       const rows = /^\/api\/cloud-send\/chats\/rows\?thread=([\w-]+)&after=(\d+)/u.exec(route);
@@ -154,49 +154,6 @@ test("a move keeps the other computer's version of a part both sides hold otherw
   assert.equal(noGaps(manifestGaps({ items: here }, { items: there }, { sent })), true, "the check agrees with the plan");
 });
 
-test("a move has the other computer keep as its owner's the lines it already held of this computer's bots, by row id only", async () => {
-  const conversations = [
-    { bot: "ember", threadId: "t-ember", last: 1, lastId: "t-ember-1", busy: false },
-    { bot: "juno", threadId: "t-juno", last: 1, lastId: "t-juno-1", busy: false },
-  ];
-  const asked = [];
-  const make = () => sides({ here: [bot("ember", { soul: "s" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations, rowIds: { "t-ember": 12_001 },
-    onCall: (method, route, body) => {
-      if (route !== "/api/cloud-send/chats/owner") return null;
-      asked.push(body.conversations.map((entry) => [entry.threadId, entry.ids.length, entry.ids[0]]));
-      return reply(200, { v: 1, stamped: 1 });
-    } });
-  const outcome = await createCloudSend(make().deps).send();
-  assert.deepEqual(outcome.result.failed, []);
-  assert.deepEqual(asked, [[["t-ember", 5_000, "t-ember-1"], ["t-ember", 5_000, "t-ember-5001"]], [["t-ember", 2_001, "t-ember-10001"]]],
-    "Ember's row ids, at most 10,000 a request; Juno is not on the other computer");
-});
-
-test("a move names at most 200 of the conversations the other computer held a request, never one removed there, and says it when the other computer refuses", async () => {
-  const conversations = [
-    ...Array.from({ length: 201 }, (_, i) => ({ bot: "ember", threadId: `t-ember-${i}`, last: 1, lastId: `t-ember-${i}-1`, busy: false })),
-    { bot: "ember", threadId: "t-gone", last: 1, lastId: "t-gone-1", busy: false },
-  ];
-  let refuse = false;
-  const asked = [];
-  const make = () => {
-    const both = sides({ here: [bot("ember", { soul: "s" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations,
-      onCall: (method, route, body) => {
-        if (route !== "/api/cloud-send/chats/owner") return null;
-        asked.push(body.conversations.map((entry) => entry.threadId));
-        return refuse ? reply(500, { error: "the store is busy" }) : reply(200, { v: 1, stamped: 0 });
-      } });
-    both.deps.store = stored({ v: 1, clouds: { [CLOUD]: { chats: { "t-gone": "removed" } } } });
-    return both;
-  };
-  assert.deepEqual((await createCloudSend(make().deps).send()).result.failed, []);
-  assert.deepEqual(asked.map((threads) => threads.length), [200, 1]);
-  assert.ok(!asked.flat().includes("t-gone"), "removed on the other computer, its lines are never named");
-  refuse = true;
-  const refused = await createCloudSend(make().deps).send();
-  assert.deepEqual(refused.result.failed.map((failure) => [failure.key, failure.error]), [["chats", "The other computer said: the store is busy"]]);
-});
-
 test("a move sends what only it carries last, after the chats and their settings, switched off there", async () => {
   const kind = (key, kindName, parts) => ({ key, kind: kindName, label: key, id: key.split(":")[1], bot: "ember", parts });
   const conversations = [{ bot: "ember", threadId: "a", last: 1, lastId: "a-1", busy: false, settings: { snoozedUntil: 5 } }];
@@ -273,7 +230,7 @@ for (const { name, missingRow, missingAttachment, ok } of [
     attachments: side === "here" ? ["0b6c9f2e-1d4a.mp3"] : [], files: [], runs: [] });
   const s = sides({ here: [bot("b1", { soul: "s" })], there: [bot("b1", { soul: "s" })], onCall: (method, route, body) => {
     if (route === "/api/cloud-send/manifest") return reply(200, manifest("there"));
-    if (route === "/api/cloud-send/chats/verify") return reply(200, { v: 1, conversations: [{ threadId: "t-b1", missing: missingRow ? body.conversations[0].ids : [], unstamped: 0,
+    if (route === "/api/cloud-send/chats/verify") return reply(200, { v: 1, conversations: [{ threadId: "t-b1", missing: missingRow ? body.conversations[0].ids : [],
       path: { holds: true, at: null, leaf: "t-b1-1", length: 1 } }] });
     if (route === "/api/cloud-send/chats/attachments") return reply(200, { missing: missingAttachment ? body.names : [] });
     return null;
