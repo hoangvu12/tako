@@ -83,6 +83,7 @@ export function readTweet(json: unknown, base: URL): PageMeta {
     image: imageUrl ? { url: imageUrl, width: int(original.width) ?? int(photo.width), height: int(original.height) ?? int(photo.height) } : null,
     video: media.some((item) => item.type === "video" || item.type === "animated_gif") || Boolean(poster),
     oembed: null,
+    product: null,
   };
 }
 
@@ -109,6 +110,7 @@ export function readRedditListing(json: unknown, base: URL): PageMeta {
     image: imageUrl ? { url: imageUrl, width: int(source.width), height: int(source.height) } : null,
     video: post.is_video === true,
     oembed: null,
+    product: null,
   };
 }
 
