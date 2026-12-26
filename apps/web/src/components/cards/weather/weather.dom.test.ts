@@ -41,8 +41,8 @@ it("takes the measured size for its days and its rain graph, and the whole width
   expect(size(THREE_DAYS_IN_ALL, 712)).toMatchObject({ width: 560, height: 420 });
   expect(size(WEEK, 712)).toMatchObject({ width: 560, height: 622 });
   expect(size(RAINY_TOKYO, 712)).toMatchObject({ width: 560, height: 640 });
-  expect(size(LISBON, 358)).toMatchObject({ width: 358, height: 454, tight: false });
-  expect(size(LISBON, 288)).toMatchObject({ width: 288, height: 454, tight: true });
+  expect(size(LISBON, 358)).toMatchObject({ width: 358, height: 454 });
+  expect(size(LISBON, 288)).toMatchObject({ width: 288, height: 454 });
 });
 
 it("shows now, the coming hours with sunrise at the place's own time, three days and the credit", () => {

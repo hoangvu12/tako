@@ -68,7 +68,7 @@ function More({ url, className, iconSize }: { url: string; className: string; ic
 
 function FailedPhoto({ alt }: { alt?: string }) {
   return (
-    <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden p-3 text-[13px] leading-[18px] text-ink-secondary">
+    <span className="flex min-h-0 min-w-0 items-start gap-1.5 overflow-hidden text-[13px] leading-[18px] text-ink-secondary">
       <ImageOff size={16} role="img" aria-label={t("cards.x.photoFailed")} className="mt-px shrink-0 text-ink-tertiary" />
       {alt && <span dir="auto" className="line-clamp-4 min-w-0">{alt}</span>}
     </span>
@@ -238,15 +238,22 @@ function ProfileCard({ profile, layout }: { profile: XProfile; layout: XLayout }
         )}
         {counts && <ProfileLine><span className="flex gap-4"><Following count={counts.following} words={t("cards.x.following", { count: COUNT_PLACE })} /><Following count={counts.followers} words={t("cards.x.followers", { count: COUNT_PLACE })} /></span></ProfileLine>}
       </div>
-      <div className="px-4 pb-4 pt-2.5">
-        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg w-full whitespace-nowrap font-medium">{t("cards.x.goToProfile")}</button>
+      <div className="flex gap-2 px-4 pb-4 pt-2.5">
+        <button type="button" onClick={() => open(url)} className="ui-button ui-button-pill ui-button-lg min-w-0 flex-1 whitespace-nowrap font-medium"><span className="truncate">{t("cards.x.goToProfile")}</span></button>
+        <button type="button" onClick={() => open(`https://x.com/intent/follow?screen_name=${person.handle}`)} className="ui-button ui-button-primary ui-button-pill ui-button-lg min-w-0 flex-1 whitespace-nowrap font-medium"><span className="truncate">{t("cards.x.follow")}</span></button>
       </div>
     </Box>
   );
 }
 
 export function Card({ card, layout }: CardProps<"x", XLayout>) {
-  return <CardRoot kind="x" className="h-full">{"post" in card ? <PostCard post={card.post} layout={layout} /> : <ProfileCard profile={card.profile} layout={layout} />}</CardRoot>;
+  return (
+    <CardRoot kind="x" className="h-full">
+      <div style={{ fontFamily: layout.fontFamily }} className="h-full">
+        {"post" in card ? <PostCard post={card.post} layout={layout} /> : <ProfileCard profile={card.profile} layout={layout} />}
+      </div>
+    </CardRoot>
+  );
 }
 
 export const Detail = () => null;
