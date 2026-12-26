@@ -196,13 +196,6 @@ it("runs a routine in the starred chat, never a conversation of its own, and fol
   }
 }, 90_000);
 
-/** Saved conversations from before /new marked side ones. */
-function withoutSideConversations(dataDir: string) {
-  const bots = JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as any[];
-  for (const saved of bots) for (const each of saved.tasks ?? []) delete each.side;
-  writeFileSync(join(dataDir, "bots.json"), JSON.stringify(bots));
-}
-
 async function resultsFixture() {
   const fixture = await launchVerificationServer();
   const { dataDir, url, logPath } = fixture.info;
@@ -277,66 +270,6 @@ it("runs in the chat /new starred while the person writes in another, and in the
     const saved = await f.savedBot(bot.id);
     expect(saved.mainThreadId).toBe(oldest);
     expect(saved.tasks.some((candidate: any) => candidate.routineRunId)).toBe(false);
-    expect(await f.destination(routine)).toBeUndefined();
-  } finally {
-    await f.close();
-  }
-}, 90_000);
-
-it("after the upgrade, reports into and opens the conversation the person last wrote in before it, not the one left selected", async () => {
-  const f = await resultsFixture();
-  try {
-    const { bot } = await f.control("new-bot", "--name", "Upgraded");
-    const oldest = bot.activeTaskId as string;
-    const { task } = await f.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Their chat" }, 201);
-    const theirs = task.threadId as string;
-    await f.api("POST", `/api/bots/${bot.id}/messages`, { threadId: theirs, text: "Good morning.", sendId: randomUUID() }, 202);
-    expect((await f.control("wait", "--bot", bot.id, "--task", theirs, "--timeout", "20")).status).toBe("settled");
-    await f.api("POST", `/api/bots/${bot.id}/tasks/${oldest}?messages=0`);
-    const routine = await f.routine(bot.id);
-    await f.restart((file) => {
-      delete file.frozenResultsCleared;
-      file.routines.find((candidate: any) => candidate.id === routine).resultsThreadId = oldest;
-    }, (dataDir) => {
-      const bots = JSON.parse(readFileSync(join(dataDir, "bots.json"), "utf8")) as any[];
-      for (const saved of bots) for (const each of saved.tasks ?? []) { delete each.askedAt; delete each.side; }
-      writeFileSync(join(dataDir, "bots.json"), JSON.stringify(bots));
-      rmSync(join(dataDir, "asked-at-filled"), { force: true });
-    });
-    const saved = await f.savedBot(bot.id);
-    expect(saved.threadId).toBe(oldest);
-    expect(saved.mainThreadId).toBe(theirs);
-    expect(await f.report(routine)).toBe(theirs);
-  } finally {
-    await f.close();
-  }
-}, 90_000);
-
-it("clears the oldest thread v0.1.98 to v0.1.107 saved as a routine's destination, once, also one archived since", async () => {
-  const f = await resultsFixture();
-  try {
-    const { bot } = await f.control("new-bot", "--name", "Frozen destination");
-    const oldest = bot.activeTaskId as string;
-    const { task } = await f.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Later chat" }, 201);
-    const routine = await f.routine(bot.id);
-    const { bot: tidied } = await f.control("new-bot", "--name", "Archived destination");
-    const archived = tidied.activeTaskId as string;
-    const { task: kept } = await f.api("POST", `/api/bots/${tidied.id}/tasks`, { title: "Kept chat" }, 201);
-    const tidiedRoutine = await f.routine(tidied.id);
-    await f.api("PATCH", `/api/bots/${tidied.id}/tasks/${archived}`, { archivedAt: Date.now() });
-    await f.restart((file) => {
-      delete file.frozenResultsCleared;
-      file.routines.find((candidate: any) => candidate.id === routine).resultsThreadId = oldest;
-      file.routines.find((candidate: any) => candidate.id === tidiedRoutine).resultsThreadId = archived;
-    }, withoutSideConversations);
-    expect(await f.destination(routine)).toBeUndefined();
-    expect(await f.report(routine)).toBe(task.threadId);
-    expect(await f.destination(tidiedRoutine)).toBeUndefined();
-    expect(await f.report(tidiedRoutine)).toBe(kept.threadId);
-    expect((await f.api("PATCH", `/api/routines/${routine}`, { resultsThreadId: oldest })).routine.resultsThreadId).toBe(oldest);
-    await f.restart();
-    expect(await f.destination(routine)).toBe(oldest);
-    expect(await f.report(routine)).toBe(task.threadId);
     expect(await f.destination(routine)).toBeUndefined();
   } finally {
     await f.close();

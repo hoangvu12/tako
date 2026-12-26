@@ -195,7 +195,6 @@ export interface RoutineManagerOptions {
   isResultsThread?: (botId: string, threadId: string) => boolean;
   resolveResultsThread?: (routine: Routine, forceNew: boolean) => { threadId: string; main?: true } | undefined;
   eventResultsThread?: (event: { webhookId: string; webhookName: string; botId: string }) => string | undefined;
-  frozenResultsThread?: (botId: string, threadId: string) => boolean;
   discardResultsThread?: (botId: string, threadId: string) => void;
   startTurn: (
     botId: string,
@@ -262,7 +261,6 @@ export class RoutineManager {
   private readonly failureFacts = new Map<string, RoutineFailureFacts>(); private readonly toolSucceeded = new Map<string, boolean>();
   /** Saves are refused while unreadable, so an empty state never overwrites the file; malformedAttachments: a saved list failed to load, so no clear may trust attachmentPaths(). */
   private unreadable = false; private malformedAttachments = false; private lastSaveFailed = false;
-  private frozenPending = false;
   private readonly bootedAt: number;
   private readonly checking = new Set<string>();
 
@@ -290,7 +288,6 @@ export class RoutineManager {
       this.runs = Array.isArray(disk.runs) ? disk.runs.map(loadRun) : []; this.malformedAttachments = attachmentsMalformed([...(disk.routines ?? []), ...(disk.runs ?? [])]);
       this.routineRequestReceipts = loadRequestReceipts(disk.routineRequestReceipts);
       this.webhookRunReceipts = loadEventReceipts(disk.webhookRunReceipts, this.runs, this.now());
-      this.frozenPending = disk.frozenResultsCleared !== true;
       this.ownerNotices = loadOwnerNotices(disk.ownerNotices);
       if (typeof disk.startupLaunchId === "string") this.startupLaunchId = disk.startupLaunchId;
     } catch (error) {
@@ -346,15 +343,6 @@ export class RoutineManager {
     return routine && cloneRoutine(routine);
   }
 
-  clearFrozenResultsThreads(): void {
-    if (!this.frozenPending) return;
-    for (const routine of this.routines) {
-      if (routine.target === "bot" && routine.resultsThreadId !== undefined &&
-        this.options.frozenResultsThread?.(routine.botId, routine.resultsThreadId)) delete routine.resultsThreadId;
-    }
-    this.frozenPending = false;
-    this.saveLater();
-  }
   /** A deleted conversation is no routine's destination any more: their next runs report where an unset one does. */
   forgetResultsThread(threadId: string): void { const moved = this.unreadable ? [] : this.routines.filter((routine) => routine.target === "bot" && routine.resultsThreadId === threadId); if (!moved.length) return; this.commitMutation(() => { for (const routine of moved) { delete routine.resultsThreadId; routine.updatedAt = Math.max(this.now(), routine.updatedAt + 1); } }); for (const routine of moved) this.emitRoutine(routine); }
 
@@ -1505,7 +1493,6 @@ export class RoutineManager {
     mkdirSync(dirname(this.file), { recursive: true });
     this.disk.write(JSON.stringify({
       version: 1,
-      ...(this.frozenPending ? {} : { frozenResultsCleared: true }),
       routines: [...this.routines, ...this.unloadedRoutines],
       runs: this.runs,
       routineRequestReceipts: this.routineRequestReceipts,

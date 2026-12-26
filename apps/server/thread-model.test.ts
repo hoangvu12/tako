@@ -229,14 +229,3 @@ describe("threadModelFallback", () => {
     expect(threadModelFallback(sonnet, sonnet, engines({ claude: undefined }))).toBeNull();
   });
 });
-
-describe("the cleanup marker", () => {
-  beforeEach(() => {
-    rmSync(DATA_DIR, { recursive: true, force: true });
-  });
-
-  it("is written once the bots are saved", () => {
-    open().createBot();
-    expect(existsSync(join(DATA_DIR, "thread-model-copies-cleared"))).toBe(true);
-  });
-});

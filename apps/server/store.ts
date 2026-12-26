@@ -155,8 +155,6 @@ export interface HostedThreads {
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
-const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
-const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
 /** Owner-only (0600): the registries hold souls, project paths and per-bot settings. Best effort; Windows has no POSIX mode bits. */
 function tightenRegistryFile(file: string): void {
@@ -206,7 +204,6 @@ export class Store {
     const botsRead = readRegistryFile<BotRecord>(BOTS_FILE);
     this.bots = botsRead.records;
     if (botsRead.state === "loaded") this.botsFile.loaded(botsRead.text);
-    const botsLoaded = botsRead.state === "loaded" || botsRead.state === "recovered";
     this.rememberSections(this.bots.map((bot) => bot.section));
     const isBot = (id: string) => this.bots.some((bot) => bot.id === id);
     let botsMigrated = rebaseStoredFolders(this.bots, DATA_DIR, isBot);
@@ -344,8 +341,6 @@ export class Store {
       b.alwaysAllow = migrated;
       botsMigrated = true;
     }
-    const clearModelCopies = !existsSync(THREAD_MODEL_COPIES_CLEARED) && (botsLoaded || !existsSync(BOTS_FILE));
-    const fillAskedAts = !existsSync(ASKED_AT_FILLED) && (botsLoaded || !existsSync(BOTS_FILE));
     for (const b of this.bots) {
       if (b.projects?.some((project) => "modelSelection" in project)) {
         b.projects = b.projects.map(({ id, name, emoji }) => ({ id, name, ...(isProjectEmoji(emoji) ? { emoji } : {}) }));
@@ -374,10 +369,6 @@ export class Store {
         botsMigrated = true;
       }
       for (const task of b.tasks) {
-        if (clearModelCopies && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
-          delete task.modelSelection;
-          botsMigrated = true;
-        }
         if (!task.resumeCursors) {
           task.resumeCursors = task === active ? (b.resumeCursors ?? {}) : {};
           botsMigrated = true;
@@ -413,14 +404,12 @@ export class Store {
       b.unread = b.tasks.some(taskCountsAsBotUnread);
     }
     if (botsMigrated) this.saveBots();
-    if (clearModelCopies) writeFileAtomic(THREAD_MODEL_COPIES_CLEARED, "Threads follow their bot's model; the copies older builds made are cleared.\n", { mode: 0o600 });
     const knownThreads = new Set(this.bots.flatMap((b) => [b.threadId, ...(b.tasks ?? []).map((task) => task.threadId)]));
     for (const threadId of knownThreads) {
       const legacyFile = messagesFile(threadId);
       if (existsSync(legacyFile)) mdb.readThread(threadId, legacyFile);
     }
     this.repairThreadUpdatedAts();
-    if (fillAskedAts) this.fillTaskAskedAts();
     this.markThreadsBetweenBots();
     this.registeringInitialSections = false;
   }
@@ -453,17 +442,6 @@ export class Store {
     };
     for (const task of botTasks) if (repair(task)) botsDirty = true;
     if (botsDirty) this.saveBots();
-  }
-
-  private fillTaskAskedAts(): void {
-    const tasks = this.bots.flatMap((bot) => bot.tasks ?? []).filter((task) => task.askedAt === undefined && !task.routineRunId);
-    const asked = mdb.latestPersonLineAts(tasks.map((task) => task.threadId));
-    for (const task of tasks) {
-      const at = asked.get(task.threadId);
-      if (at !== undefined) task.askedAt = at;
-    }
-    if (asked.size) this.saveBots();
-    writeFileAtomic(ASKED_AT_FILLED, "Threads from before askedAt have it from the lines people wrote there.\n", { mode: 0o600 });
   }
 
   private markThreadsBetweenBots(): void {
