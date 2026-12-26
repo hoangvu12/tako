@@ -342,7 +342,7 @@ describe("the live desktop", () => {
     });
     const sized = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
     try {
-      draw({ viewOnly: true, botId: "bot-1" });
+      draw({ viewOnly: true, botId: "bot-1", bot: { color: "blue" } });
       flushSync(() => fixture.attempts[0]!.events.connected());
       expect(document.querySelector("[data-bot-pointer]")).toBeNull();
       flushSync(() => publishBotPointer({ kind: "computer-pointer", botId: "bot-1", x: 640, y: 400, phase: "click" }));
