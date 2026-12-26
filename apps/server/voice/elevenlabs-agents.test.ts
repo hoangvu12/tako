@@ -57,10 +57,13 @@ describe("Tako's own ElevenLabs agent", () => {
     expect(standIn.account.tools.size).toBe(2);
   });
 
-  it("says it is outdated when it lacks a language, and is made again when asked for", async () => {
+  it.each<[string, (config: { agent: { prompt: { llm?: string } }; language_presets: Record<string, object> }) => void]>([
+    ["lacks a language", (config) => { delete config.language_presets.ca; }],
+    ["thinks with another model", (config) => { config.agent.prompt.llm = "deepseek-v41-flash"; }],
+  ])("says it is outdated when it %s, and is made again when asked for", async (_what, makeOutdated) => {
     const { agent, ...first } = await agents.use({ whose: "tako" });
     expect(first).not.toHaveProperty("outdated");
-    delete standIn.account.agents.get(agent!.id)!.conversation_config.language_presets.ca;
+    makeOutdated(standIn.account.agents.get(agent!.id)!.conversation_config);
     expect(await agents.state()).toMatchObject({ agent: { id: agent!.id }, check: { ok: true }, outdated: true });
     const again = await agents.use({ whose: "tako" });
     expect(again).not.toHaveProperty("outdated");

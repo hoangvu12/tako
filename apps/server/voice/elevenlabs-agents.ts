@@ -6,6 +6,7 @@ import { ELEVENLABS_LANGUAGES } from "./languages.ts";
 export const AGENT_NAME = "Tako";
 /** elevenlabs.io/docs/eleven-agents/customization/voice/speed-control, read 2026-12-26: v3, v4 and v4 Turbo take no speed. */
 const TAKES_SPEED = /^eleven_flash_/;
+const LLM_STRONG_AT_TOOLS = "glm-52";
 const ANSWER_MS = 10_000;
 const LONGEST_CALL_S = 7_200;
 const PAGE_SIZE = 100;
@@ -32,7 +33,7 @@ const troubleOf = (status: number, body: string): Trouble =>
 interface AgentAnswer {
   name?: string;
   conversation_config?: {
-    agent?: { language?: string; prompt?: { tool_ids?: string[] } };
+    agent?: { language?: string; prompt?: { llm?: string; tool_ids?: string[] } };
     language_presets?: Record<string, object>;
     tts?: { model_id?: string; agent_output_audio_format?: string };
     asr?: { user_input_audio_format?: string };
@@ -49,6 +50,7 @@ export interface AgentFacts {
   setsSpeed: boolean;
   setsLanguage: boolean;
   callLanguages: readonly string[];
+  thinksWith: string | undefined;
 }
 
 type Saved = Pick<VoiceConfig, "elevenLabsUses" | "elevenLabsTako" | "elevenLabsOwn">;
@@ -109,6 +111,7 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     setsSpeed: allows?.tts?.speed === true && TAKES_SPEED.test(config?.tts?.model_id ?? ""),
     setsLanguage,
     callLanguages: [config?.agent?.language ?? "en", ...(setsLanguage ? Object.keys(config?.language_presets ?? {}) : [])],
+    thinksWith: config?.agent?.prompt?.llm,
   };
 }
 
@@ -129,6 +132,7 @@ const takoAgent = (toolIds: readonly string[]) => ({
       language: "en",
       prompt: {
         prompt: "You take calls for the Tako app, which brings the instructions of each call with it.",
+        llm: LLM_STRONG_AT_TOOLS,
         tool_ids: toolIds,
         built_in_tools: { language_detection: { type: "system", name: "language_detection", description: "", params: { system_tool_type: "language_detection" } } },
       },
@@ -194,7 +198,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
-  const isUpToDate = ({ callLanguages }: AgentFacts): boolean => ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
+  const isUpToDate = ({ callLanguages, thinksWith }: AgentFacts): boolean => thinksWith === LLM_STRONG_AT_TOOLS && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
   const takoIsFine = async (agentId: string): Promise<boolean> => {
     try {
       const found = await facts(agentId);
