@@ -162,7 +162,7 @@ export function createCheckIn(deps: CheckInDeps) {
     change({ enabled, looksPerDay }: CheckInChange): CheckInStatus {
       const at = now();
       if (looksPerDay !== undefined) save({ looksPerDay });
-      if (enabled === true && !state.enabled) save({ enabled, pausedAt: undefined, slotsHandledUntil: at, startingPointsKnown: false, answeredAt: at, seen: { ...state.seen, since: at, apps: {} } });
+      if (enabled === true && !state.enabled) save({ enabled, pausedAt: undefined, slotsHandledUntil: at, startingPointsKnown: false, answeredAt: at, seen: { ...state.seen, since: at, unansweredSince: {}, apps: {} } });
       if (enabled === false) {
         save({ enabled, pausedAt: undefined });
         switchedOff?.();

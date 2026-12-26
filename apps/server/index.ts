@@ -470,7 +470,7 @@ import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; im
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
 import { LIST_CHANGED_FRAME } from "../../packages/shared/list-changes.ts";
 import { createCheckIn } from "./check-in/check-in.ts";
-import { createNews, newestOwnMail, lastWrittenOneOnOne } from "./check-in/news.ts";
+import { createNews, lastWrittenOneOnOne, mailboxesOf } from "./check-in/news.ts";
 import { createCheckInRoutes } from "./routes/check-in.ts";
 import { createInternalCheckInRoutes } from "./routes/internal-check-in.ts";
 import { checkInToolsEnv } from "./drivers/agents-check-in-tool.ts";
@@ -4003,7 +4003,7 @@ const checkIn = createCheckIn({
     accounts: () => appAccounts.list(), choices: () => readAccountChoices(DATA_DIR), read: (asked) => appsHost.runRead(asked),
     events: (app) => appActions.events(app), eventInput: (app, event) => appActions.describeEvent(app, event),
     runEvent: (...asked) => appsHost.runEvent(...asked), appName: (app) => appsHost.appName(app),
-    newestOwnMail: async (botId) => { const bot = store.bot(botId); return bot && emailHost.mounts(bot) ? newestOwnMail(bot, emailService) : []; },
+    mailboxes: (botId) => { const bot = store.bot(botId); return bot && emailHost.mounts(bot) ? mailboxesOf(bot, emailService) : []; },
   }),
   startTurn: (botId, threadId, prompt, ended) => startTurn(botId, prompt, {
     threadId, automationSource: "schedule", unattended: true, onSettled: ended, onDispatchError: (text) => ended({ ok: false, text }),

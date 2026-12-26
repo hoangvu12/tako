@@ -128,7 +128,7 @@ it("with no app connected, a due promise and a line to another bot wake a look, 
   expect(look.read).toEqual([{ kind: "promises" }, { kind: "chat", botId: planner.id, name: "Planner" }, { kind: "memory" }]);
   expect(await threadsOfMain()).toEqual(before);
   expect(await api("GET", "/api/routines")).toMatchObject({ routines: [], runs: [] });
-  expect(Object.keys(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers).sort()).toEqual(["agents", "tako"]);
+  expect(Object.keys(JSON.parse(readFileSync(dump, "utf8")).mcpConfig.mcpServers).sort()).toEqual(["agents", "apps", "tako"]);
 }, 90_000);
 
 it("app news wakes a look that may only read: every change is refused and listed, and its one message lands in the main bot's chat", async () => {

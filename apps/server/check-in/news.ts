@@ -5,7 +5,7 @@ import { isRecord } from "../../../packages/shared/json.ts";
 import { pickAccount } from "../app-door/account.ts";
 import type { AppRead, EventAsk, EventRead } from "../app-door/door.ts";
 import type { EventMemory } from "../app-actions/runner-protocol.ts";
-import { READ_APP_NAMES, READ_APPS, type ConnectedReads } from "../connected-reads.ts";
+import { READ_APP_NAMES, READ_APPS, type ConnectedReads, type ReadApp, type ReadSession } from "../connected-reads.ts";
 import type { AccountChoices } from "../connector-account-choice.ts";
 import { listMessages, type MessageSummary } from "../email/client.ts";
 import { emailAccess, type EmailBot } from "../email/host.ts";
@@ -34,8 +34,10 @@ export interface NewsDeps {
   eventInput(app: string, event: string): Promise<Record<string, unknown>>;
   runEvent(botId: string, ask: EventAsk, step: { step: "start" | "read"; memory: EventMemory }, signal: AbortSignal): Promise<EventRead>;
   appName(app: string): string;
-  newestOwnMail(botId: string): Promise<MessageSummary[]>;
+  mailboxes(botId: string): Mailbox[];
 }
+
+export interface Mailbox { address: string; newest(): Promise<MessageSummary[]> }
 
 export interface FoundNews { wokeBy: CheckInWake[]; seen: SeenNews }
 
@@ -46,33 +48,32 @@ export function lastWrittenOneOnOne(bots: readonly BotRecord[], isGroup: (thread
   });
 }
 
-export async function newestOwnMail(bot: EmailBot, { store, guard }: Pick<EmailService, "store" | "guard">): Promise<MessageSummary[]> {
+export function mailboxesOf(bot: EmailBot, { store, guard }: Pick<EmailService, "store" | "guard">): Mailbox[] {
   if (!emailAccess(bot, "EMAIL_LIST_MESSAGES").ok) return [];
-  return (await Promise.all(store.list().map((account) => listMessages(account, guard, { mailbox: "INBOX", limit: MAILS_PER_BOX })))).flatMap(({ messages }) => messages);
+  return store.list().map((account) => ({ address: account.address, newest: async () => (await listMessages(account, guard, { mailbox: "INBOX", limit: MAILS_PER_BOX })).messages }));
 }
 
 const promiseKey = ({ text, due }: Commitment): string => `${due} ${text}`;
 
 export function createNews(deps: NewsDeps) {
-  const quietly = async (what: string, ask: () => Promise<CheckInWake[]>): Promise<CheckInWake[]> => {
-    try {
-      return await ask();
-    } catch (error) {
-      console.warn(`check-in: ${what} could not be asked: ${error instanceof Error ? error.message : String(error)}`);
-      return [];
-    }
-  };
+  const couldNotAsk = (what: string, error: unknown): void => console.warn(`check-in: ${what} could not be asked: ${error instanceof Error ? error.message : String(error)}`);
+
+  async function readyToRead(botId: string, app: ReadApp): Promise<ReadSession | undefined> {
+    const session = await deps.reads.open(botId), state = session.apps[app];
+    if (state === "signed-out" || state === "home-offline" || state === "failed") throw new Error(state);
+    return state === "ready" ? session : undefined;
+  }
 
   async function gmail(botId: string, since: number): Promise<CheckInWake[]> {
-    const session = await deps.reads.open(botId);
-    if (session.apps.gmail !== "ready") return [];
+    const session = await readyToRead(botId, "gmail");
+    if (!session) return [];
     const [newest] = (await session.newMail({ since, seen: new Set(), limit: 5 })).emails.filter((email) => email.at > since);
     return newest ? [{ kind: "app", app: "gmail", name: READ_APP_NAMES.gmail, from: newest.from, at: newest.at }] : [];
   }
 
   async function calendar(botId: string, since: number, at: number): Promise<CheckInWake[]> {
     const app = "googlecalendar", name = READ_APP_NAMES[app];
-    if ((await deps.reads.open(botId)).apps[app] !== "ready") return [];
+    if (!await readyToRead(botId, app)) return [];
     const picked = pickAccount({ app: { id: app, label: name }, botId, accounts: await deps.accounts(), choices: deps.choices() });
     if (!picked.ok) return [];
     const asked = new URLSearchParams({ updatedMin: new Date(Math.max(since, at - CALENDAR_BACK_MS)).toISOString(), singleEvents: "true", maxResults: "50", fields: "items(updated,organizer(displayName,email,self))" });
@@ -86,8 +87,8 @@ export function createNews(deps: NewsDeps) {
     return [{ kind: "app", app, name, ...(typeof from === "string" ? { from } : {}), at: newest.changedAt }];
   }
 
-  async function email(botId: string, since: number): Promise<CheckInWake[]> {
-    const newest = (await deps.newestOwnMail(botId)).map((message) => ({ from: message.from, at: Date.parse(message.date ?? "") }))
+  async function email(mailbox: Mailbox, since: number): Promise<CheckInWake[]> {
+    const newest = (await mailbox.newest()).map((message) => ({ from: message.from, at: Date.parse(message.date ?? "") }))
       .filter(({ at }) => at > since).sort((a, b) => b.at - a.at)[0];
     return newest ? [{ kind: "app", app: EMAIL_SLUG, name: "Email", ...(newest.from ? { from: newest.from } : {}), at: newest.at }] : [];
   }
@@ -102,31 +103,30 @@ export function createNews(deps: NewsDeps) {
     return found;
   }
 
-  async function oneApp(botId: string, app: string, before: EventMemories, after: EventMemories, at: number): Promise<CheckInWake[]> {
+  async function oneApp(botId: string, app: string, memories: EventMemories, at: number): Promise<CheckInWake[]> {
     let news = false;
     for (const name of await checkableEventsWithoutInput(app)) {
-      const key = `${app}/${name}` as const, known = before[key];
-      if (known) after[key] = known;
+      const key = `${app}/${name}` as const, known = memories[key];
       try {
         const step = known ? { step: "read" as const, memory: known } : { step: "start" as const, memory: {} };
         const answer = await deps.runEvent(botId, { app, name }, step, AbortSignal.timeout(ASK_LIMIT_MS));
-        after[key] = answer.memory;
+        memories[key] = answer.memory;
         news ||= answer.items.length > 0;
       } catch (error) {
-        console.warn(`check-in: ${key} could not be asked: ${error instanceof Error ? error.message : String(error)}`);
+        couldNotAsk(key, error);
       }
     }
     return news ? [{ kind: "app", app, name: deps.appName(app), at }] : [];
   }
 
   async function newsFromAppsWithoutOwnReader(botId: string, before: EventMemories, at: number): Promise<{ wakes: CheckInWake[]; apps: EventMemories }> {
-    const accounts = await deps.accounts().catch(() => []);
+    const accounts = await deps.accounts().catch((error: unknown) => { couldNotAsk("the connected apps", error); return []; });
     const waiting = [...new Set(accounts.filter((account) => !account.needsReconnect).map((account) => account.app))].filter((app) => !(READ_APPS as readonly string[]).includes(app));
-    const apps: EventMemories = {}, wakes: CheckInWake[] = [];
+    const apps: EventMemories = { ...before }, wakes: CheckInWake[] = [];
     const next = async (): Promise<void> => {
       for (let app = waiting.shift(); app; app = waiting.shift()) {
         const asked = app;
-        wakes.push(...await quietly(asked, () => oneApp(botId, asked, before, apps, at)));
+        wakes.push(...await oneApp(botId, asked, apps, at).catch((error: unknown) => { couldNotAsk(asked, error); return []; }));
       }
     };
     await Promise.all(Array.from({ length: APPS_AT_ONCE }, next));
@@ -141,15 +141,24 @@ export function createNews(deps: NewsDeps) {
       const today = deps.today(at);
       const due = deps.promises(botId).filter((promise) => promise.due !== undefined && promise.due <= today);
       const promises: CheckInWake[] = due.filter((promise) => !seen.wokenPromiseKeys.includes(promiseKey(promise))).map(({ text, due: day }) => ({ kind: "promise", text, due: day! }));
-      const [mails, meetings, ownMail, others] = await Promise.all([
-        quietly("Gmail", () => gmail(botId, seen.since)),
-        quietly("Google Calendar", () => calendar(botId, seen.since, at)),
-        quietly("Email", () => email(botId, seen.since)),
+      const unansweredSince: Record<string, number> = {};
+      const ask = async (source: string, newsSince: (since: number) => Promise<CheckInWake[]>): Promise<CheckInWake[]> => {
+        const since = seen.unansweredSince[source] ?? seen.since;
+        return newsSince(since).catch((error: unknown) => {
+          couldNotAsk(source, error);
+          unansweredSince[source] = since;
+          return [];
+        });
+      };
+      const [mails, meetings, others, ...ownMail] = await Promise.all([
+        ask("gmail", (since) => gmail(botId, since)),
+        ask("googlecalendar", (since) => calendar(botId, since, at)),
         newsFromAppsWithoutOwnReader(botId, seen.apps, at),
+        ...deps.mailboxes(botId).map((mailbox) => ask(`mailbox/${mailbox.address}`, (since) => email(mailbox, since))),
       ]);
       return {
-        wokeBy: [...chats, ...mails, ...meetings, ...ownMail, ...others.wakes, ...promises],
-        seen: { since: at, apps: others.apps, wokenPromiseKeys: due.map(promiseKey) },
+        wokeBy: [...chats, ...mails, ...meetings, ...ownMail.flat(), ...others.wakes, ...promises],
+        seen: { since: at, unansweredSince, apps: others.apps, wokenPromiseKeys: due.map(promiseKey) },
       };
     },
   };

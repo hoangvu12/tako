@@ -6,7 +6,7 @@ import { account } from "../testing/fake-app-door.ts";
 import { createNews, type NewsDeps } from "./news.ts";
 
 const NOW = Date.parse("2026-12-26T08:00:00Z"), HOUR = 3_600_000, SINCE = NOW - 5 * HOUR;
-const seen = { since: SINCE, apps: {}, wokenPromiseKeys: [] };
+const seen = { since: SINCE, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] };
 
 function world(change: Partial<NewsDeps> = {}) {
   const { reads, google } = googleReads();
@@ -14,7 +14,7 @@ function world(change: Partial<NewsDeps> = {}) {
     chats: () => [], promises: () => [], today: () => "2026-12-26", reads, choices: () => ({ defaults: {}, bots: {} }),
     accounts: async () => [GMAIL, CALENDAR],
     read: async ({ app, get }) => { const { status, body } = google.get(app, get!); if (status !== 200) throw new AppReadError("failed", "down"); return { body }; },
-    events: () => [], eventInput: async () => ({}), runEvent: async () => { throw new Error("no such event"); }, appName: (app) => app.toUpperCase(), newestOwnMail: async () => [],
+    events: () => [], eventInput: async () => ({}), runEvent: async () => { throw new Error("no such event"); }, appName: (app) => app.toUpperCase(), mailboxes: () => [],
     ...change,
   });
   return { news, google };
@@ -24,7 +24,7 @@ it("counts only what came after the last look: a line to a bot, a mail, a change
   const mail = (from: string, at: number) => ({ uid: 1, from, to: [], subject: "", date: new Date(at).toISOString(), unread: true, flagged: false });
   const { news, google } = world({
     chats: () => [{ botId: "planner", name: "Planner", at: NOW - HOUR }, { botId: "ledger", name: "Ledger", at: SINCE - HOUR }],
-    newestOwnMail: async () => [mail("Kim <kim@example.test>", NOW - 2 * HOUR), mail("Old <old@example.test>", SINCE - HOUR)],
+    mailboxes: () => [{ address: "box@example.test", newest: async () => [mail("Kim <kim@example.test>", NOW - 2 * HOUR), mail("Old <old@example.test>", SINCE - HOUR)] }],
   });
   google.mails = [{ id: "m1", threadId: "t1", at: NOW - HOUR, from: "Ada <ada@example.test>", subject: "Numbers", snippet: "" }];
   google.calendars = [{ id: "primary", primary: true }];
@@ -40,6 +40,31 @@ it("counts only what came after the last look: a line to a bot, a mail, a change
     { kind: "app", app: "email", name: "Email", from: "Kim <kim@example.test>", at: NOW - 2 * HOUR },
   ]);
   expect((await news.since("tako", { ...found.seen, since: NOW }, NOW + HOUR)).wokeBy).toEqual([]);
+});
+
+it("keeps what came in while an app or a mailbox did not answer for the next look, and still hears the others", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  let away = true;
+  const { news, google } = world({
+    mailboxes: () => [
+      { address: "broken@example.test", newest: async () => { throw new Error("no connection"); } },
+      { address: "works@example.test", newest: async () => [{ uid: 1, from: "Kim <kim@example.test>", to: [], subject: "", date: new Date(NOW - HOUR).toISOString(), unread: true, flagged: false }] },
+    ],
+    accounts: async () => { if (away) throw new Error("not read yet"); return [GMAIL, CALENDAR, account("todo-1", "todo")]; },
+    events: () => [{ name: "new_task", label: "", about: "", way: "check" }],
+    runEvent: async (_bot, _ask, { step }) => ({ ok: true, items: step === "read" ? ["task"] : [], memory: { read: 1 }, account: "todo-1" }),
+  });
+  google.mails = [{ id: "m1", threadId: "t1", at: NOW - HOUR, from: "Ada <ada@example.test>", subject: "Numbers", snippet: "" }];
+  google.down.gmail = 503;
+  const first = await news.since("tako", { ...seen, apps: { "todo/new_task": { read: 0 } } }, NOW);
+  expect(first.wokeBy).toEqual([{ kind: "app", app: "email", name: "Email", from: "Kim <kim@example.test>", at: NOW - HOUR }]);
+  google.down = {};
+  away = false;
+  const second = await news.since("tako", first.seen, NOW + HOUR);
+  expect(second.wokeBy).toEqual([
+    { kind: "app", app: "gmail", name: "Gmail", from: "Ada <ada@example.test>", at: NOW - HOUR },
+    { kind: "app", app: "todo", name: "TODO", at: NOW + HOUR },
+  ]);
 });
 
 it("wakes once for a promise whose day has come", async () => {

@@ -10,6 +10,7 @@ export type EventMemories = Record<`${string}/${string}`, Record<string, unknown
 
 export interface SeenNews {
   since: number;
+  unansweredSince: Record<string, number>;
   apps: EventMemories;
   wokenPromiseKeys: string[];
 }
@@ -34,7 +35,7 @@ export interface CheckInState {
   looks: CheckInLook[];
 }
 
-const seen = z.object({ since: at, apps: z.record(z.string(), z.record(z.string(), z.unknown())), wokenPromiseKeys: z.array(z.string()) });
+const seen = z.object({ since: at, unansweredSince: z.record(z.string(), at), apps: z.record(z.string(), z.record(z.string(), z.unknown())), wokenPromiseKeys: z.array(z.string()) });
 
 const schema: z.ZodType<CheckInState> = z.object({
   enabled: z.boolean(),
@@ -54,7 +55,7 @@ const schema: z.ZodType<CheckInState> = z.object({
   looks: z.array(z.custom<CheckInLook>((value) => Boolean(value))),
 });
 
-const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, startingPointsKnown: false, seen: { since: 0, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, looks: [] };
+const EMPTY: CheckInState = { ...CHECK_IN_OFF, slotsHandledUntil: 0, startingPointsKnown: false, seen: { since: 0, unansweredSince: {}, apps: {}, wokenPromiseKeys: [] }, sent: [], answeredAt: 0, looks: [] };
 
 export const readCheckIn = (file: string): CheckInState => readSavedStateOrEmpty(file, schema, EMPTY);
 export const writeCheckIn = (file: string, state: CheckInState): void => writeFileAtomic(file, JSON.stringify(state), { mode: 0o600 });
