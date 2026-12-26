@@ -1,7 +1,7 @@
 export type CallMark = { at: number } & (
   | { what: "microphone-open" }
   | { what: "person"; loud: boolean }
-  | { what: "frame"; type: string; turn?: string; who?: string; final?: boolean; speaking?: boolean; trouble?: string }
+  | { what: "frame"; type: string; turn?: string; who?: string; text?: string; final?: boolean; speaking?: boolean; trouble?: string }
   | { what: "heard"; turn: string; ms: number }
   | { what: "voice"; until: number }
 );
@@ -52,9 +52,9 @@ function tap(): void {
       };
       this.addEventListener("message", ({ data }) => {
         if (typeof data !== "string") return receiveVoice(new Int16Array(data));
-        const { type, turn, who, final, speaking, trouble } = JSON.parse(data);
+        const { type, turn, who, text, final, speaking, trouble } = JSON.parse(data);
         if (type === "voice") voice = voiceSound[turn] = { samples: 0, audibleSamples: [] };
-        marks.push({ at: now(), what: "frame", type, turn, who, final, speaking, trouble });
+        marks.push({ at: now(), what: "frame", type, turn, who, text, final, speaking, trouble });
       });
     }
     send(data: string | ArrayBuffer) {
