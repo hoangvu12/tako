@@ -73,7 +73,7 @@ async function startTurn(name: string, instanceId: string, model: string): Promi
   await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, text: "Count the bots." });
 }
 
-const SCRIPT = 'return typeof (await tako("list_bots")).bots[0].id;';
+const SCRIPT_CALL = { title: "Count the bots", script: 'return typeof (await tako("list_bots")).bots[0].id;' };
 
 beforeAll(async () => {
   writeFileSync(hold, "");
@@ -81,7 +81,7 @@ beforeAll(async () => {
   provider = await startFakeOpenAIProvider(({ body }) => {
     const name = body.tools?.map((tool: any) => tool.function.name).find((tool: string) => tool.endsWith("run_tako_script"));
     if (!name || body.messages.some((message: any) => message.role === "tool")) return { stream: sseText("Counted.") };
-    const call = { index: 0, id: "count", type: "function", function: { name, arguments: JSON.stringify({ script: SCRIPT }) } };
+    const call = { index: 0, id: "count", type: "function", function: { name, arguments: JSON.stringify(SCRIPT_CALL) } };
     return { stream: [`data: ${JSON.stringify({ choices: [{ index: 0, delta: { tool_calls: [call] }, finish_reason: "tool_calls" }] })}\n\n`, "data: [DONE]\n\n"] };
   }, [{ id: "fixture-model" }]);
   server = await launchRestartableServer({ instances: Object.fromEntries(ENGINES.map(({ id, instance }) => [id, instance])) });
@@ -104,7 +104,7 @@ it.skipIf(process.platform === "win32").each(ENGINES)("a bot on $name is offered
     await connection!.request("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "engine", version: "1" } });
     const { result: list } = await connection!.request("tools/list");
     expect((list!.tools as Array<{ name: string }>).map((tool) => tool.name)).toContain("run_tako_script");
-    const { result } = await connection!.request("tools/call", { name: "run_tako_script", arguments: { script: SCRIPT } });
+    const { result } = await connection!.request("tools/call", { name: "run_tako_script", arguments: SCRIPT_CALL });
     expect(result!.content![0]!.text).toContain("Returned: string\n");
   } finally {
     await connection!.close();
