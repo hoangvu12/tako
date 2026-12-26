@@ -47,7 +47,7 @@ const FEATURES = {
   "features.advancedTurnTiming": ["settings.advancedTab.timing"],
 } as const satisfies Record<`features.${Feature}`, Control<AppText>>;
 
-const ONE_MODEL = [["voice.use.calls", "voice.models.whole"]] as const;
+const ONE_MODEL = [["voice.services.calls", "voice.models.whole"]] as const;
 
 const VOICE_SETTINGS = {
   "callService": [["voice.use.title", "voice.use.calls"]],
