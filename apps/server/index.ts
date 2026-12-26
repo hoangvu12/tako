@@ -1373,7 +1373,6 @@ function settleDirectFollowup(generation: string | undefined, outcome: DirectTur
 }
 // A running conversation keeps its exact bot settings: another thread or a changed default must not retarget its tools.
 const directTurnBots = new Map<string, BotRecord>();
-const turnPromptBytes = new Map<string, { stable: number; volatile: number }>();
 let providerFleetReloading = false;
 const turnResources = new TurnResources();
 const turnResourceOwners = new Map<string, TurnOwner>();
@@ -5505,8 +5504,6 @@ bus.subscribe((event: RuntimeEvent) => {
         });
         const settledTask = store.taskByThread(bot.id, event.threadId), startedAt = turnStartedAt.get(event.threadId);
         const selection = settledTask?.modelSelection ?? bot.modelSelection;
-        const promptBytes = turnPromptBytes.get(event.threadId);
-        turnPromptBytes.delete(event.threadId);
         bookTurnUsage({
           botId: bot.id,
           botName: bot.name,
@@ -5517,7 +5514,6 @@ bus.subscribe((event: RuntimeEvent) => {
           input: tokens?.input ?? 0,
           output: tokens?.output ?? 0,
           ...(typeof tokens?.cachedInput === "number" ? { cachedInput: tokens.cachedInput } : {}),
-          ...(promptBytes ? { promptBytes } : {}),
           costUsd: event.cost ?? null,
           trigger: routineRun
             ? { kind: "routine", routineId: routineRun.routineId, label: routineRun.routineName, runId: routineRun.id }
@@ -7175,7 +7171,6 @@ async function beginTurn(
         { id: "automation-reply", label: "Automation reply", text: !opts?.automationSource ? "" : automationReports.reportsElsewhere(threadId) ? AUTOMATION_REPLY_PROMPT : automationReports.answersHere(threadId) && !limitResetRoutineOf(routines, activeRoutineRunForThread(threadId)?.routineId) ? AUTOMATION_IN_CHAT_PROMPT : "" },
         { id: "mentions", label: "Mentions", text: (tagged.length ? `The user named these existing bots: ${tagged.map(b => `${peerName(b.name)} (${b.id})`).join(", ")}. Use coordinate_bots when their contribution is needed; do not substitute native helper agents for these bots.` : "") },
       ].filter((part) => (groupFenced ? GROUP_ALLOWED_PARTS.has(part.id) : !confined || READ_AND_DRAFT_PARTS.has(part.id))), integrations.agents, { opened: openedThread(threadId), replyStyle: liveBot?.replyStyle ?? bot.replyStyle, talkingStyle: cfg.talkingStyle, quickUpdates: quickUpdatesEnabled(cfg) && sideJobs.text("turn-beat", bot.id, { instance }) !== null });
-      turnPromptBytes.set(threadId, { stable: Buffer.byteLength(prompt.stable), volatile: Buffer.byteLength(prompt.volatile) });
       if (!directTurnClaimIsCurrent(bot.id, dispatchClaimId, threadId)) {
         throw new DirectTurnSetupCancelled("turn stopped before dispatch");
       }
