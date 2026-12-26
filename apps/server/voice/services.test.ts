@@ -335,11 +335,11 @@ describe("the settings of a call", () => {
     expect(theirs.acts({})).toEqual({ pause: false, words: false });
   });
 
-  it("ask a smaller Gemini model for no words", async () => {
-    const { standIn, service } = await kits.gemini(), picks = { answering: "gemini-3.8-live" };
+  it("ask a Gemini model that is not known to take words for none", async () => {
+    const { standIn, service } = await kits.gemini(), picks = { answering: "gemini-9-live-new" };
     const { remote } = await call({ standIn, service }, { picks, words: WORDS });
     const [{ setup }] = remote.received as [Message];
-    expect([setup.model, setup.inputAudioTranscription]).toEqual(["models/gemini-3.8-live", {}]);
+    expect([setup.model, setup.inputAudioTranscription]).toEqual(["models/gemini-9-live-new", {}]);
     expect(service.acts(picks)).toEqual({ pause: true, words: false });
   });
 

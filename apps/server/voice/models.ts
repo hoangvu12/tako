@@ -2,8 +2,8 @@ import type { VoiceModel, VoiceModels } from "../../../packages/shared/voice-ser
 import { CallRefused, type ListedModel, type ModelShelf } from "./contract.ts";
 import { refusedBy } from "./service-socket.ts";
 
-/** Models that a service lists and that refused Tako's own calls: when that was seen, and the service's code. */
-export type SeenRefusing = Readonly<Record<string, { seen: string; code: string }>>;
+/** Models that a service lists and that failed a call Tako held with them: when that was seen, and what the service said or did. */
+export type SeenFailing = Readonly<Record<string, { seen: string; what: string }>>;
 
 const LIST_BEFORE_START_MS = 3_000;
 

@@ -1,5 +1,5 @@
 import type { ListedModel, ModelShelf } from "./contract.ts";
-import { everyPage, type SeenRefusing } from "./models.ts";
+import { everyPage, type SeenFailing } from "./models.ts";
 
 const MOST_ON_A_PAGE = 1_000;
 const HOLDS_CALLS = "bidiGenerateContent";
@@ -8,8 +8,10 @@ const HOLDS_CALLS = "bidiGenerateContent";
  * (ai.google.dev/gemini-api/docs/live-api/capabilities, read 2026-12-26); each of these lacks one of the three. */
 const LACKS_WHAT_A_CALL_NEEDS = /translate|transcribe|extended-thinking|native-audio|^gemini-(2|3\.1)/;
 
-const REFUSE_CALLS: SeenRefusing = {
-  "gemini-live-duplex-1": { seen: "2026-12-26", code: "1007 This model only supports Interactions API." },
+const FAIL_CALLS: SeenFailing = {
+  "gemini-live-duplex-1": { seen: "2026-12-26", what: "1007 This model only supports Interactions API." },
+  "gemini-robotics-er-2-streaming-preview": { seen: "2026-12-26", what: "The requested combination of response modalities (AUDIO) is not supported by the model." },
+  "gemini-3.8-live": { seen: "2026-12-26", what: "asked for no function within 20 s, and gave no error" },
 };
 
 /** The only models that take `customVocabulary` (the same page, read 2026-12-26). */
@@ -24,7 +26,7 @@ export const geminiAnswering = (apiUrl: string): ModelShelf => ({
     const pages = await everyPage<Page>(first, { "x-goog-api-key": key }, signal, ({ nextPageToken }) => nextPageToken && `${first}&pageToken=${encodeURIComponent(nextPageToken)}`);
     return pages.flatMap(({ models = [] }) => models).flatMap(({ name = "", displayName, supportedGenerationMethods = [] }): ListedModel[] => {
       const id = name.replace(/^models\//, "");
-      return supportedGenerationMethods.includes(HOLDS_CALLS) && !LACKS_WHAT_A_CALL_NEEDS.test(id) && !Object.hasOwn(REFUSE_CALLS, id) ? [{ id, name: displayName || id }] : [];
+      return supportedGenerationMethods.includes(HOLDS_CALLS) && !LACKS_WHAT_A_CALL_NEEDS.test(id) && !Object.hasOwn(FAIL_CALLS, id) ? [{ id, name: displayName || id }] : [];
     });
   },
 });

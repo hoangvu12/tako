@@ -86,8 +86,9 @@ after another and without a page: the person says one line that asks for work, a
 ends three seconds after it reached the bot, or when the service refused. It prints one line
 for each model: `worked`, `refused` with the service's code and words, or `no hand-over` when
 the bot was asked for nothing within 20 seconds. The stand-in refuses the last model of its
-list, so both can be seen. A model that a real service refuses goes, with the date and the
-code, into `REFUSE_CALLS` in `apps/server/voice/<service>-models.ts` and is offered no more.
+list, so both can be seen. A model that a real service refuses, or that hands nothing over there,
+goes with the date and what was seen into `FAIL_CALLS` in
+`apps/server/voice/<service>-models.ts` and is offered no more.
 
 ```sh
 node --experimental-strip-types scripts/voice-sound-check.ts
