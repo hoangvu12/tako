@@ -175,6 +175,11 @@ const TRIGGER_FIELDS_SCHEMA = {
     type: "boolean",
     description: "Repeating schedules only: also run once whenever Tako starts, for a computer often off when it is due.",
   },
+  watch: {
+    type: "string",
+    enum: ["once", "repeating"],
+    description: "Set it on every automation that watches for something to tell the person about, from what they mean in any language. once: it happens one time (\"tell me when the new iPad ships\"), so the first report ends it. repeating: it can happen again (\"alert me if a client replies\"), so it keeps telling them. Either way it ends after 30 days; tell them. Omit when it isn't a watch.",
+  },
   check: {
     type: "object",
     additionalProperties: false,
@@ -319,7 +324,7 @@ const TOOL_DEFINITIONS = [
   {
     name: "vm_exec",
     description:
-      "Run a shell command on your Local VM or VPS desktop (as its desktop user, starting in /home/cua/workspace), and get its exit code, stdout and stderr back as text. Use this for all command-line work there: downloading with curl, calling an API, parsing a page or writing a CSV with python3, installing software, checking a file's size with ls -l. Never type commands into a terminal window and read screenshots. GUI programs you start appear on that desktop. Don't cut its output short just for size: a long one comes back as a saved file's path and opening part, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300). Only available while this turn has a Local VM or VPS desktop; your own machine uses your shell tool; a named Device uses run_command.",
+      "Run a shell command on your VPS desktop (as its desktop user, starting in /home/cua/workspace), and get its exit code, stdout and stderr back as text. Use this for all command-line work there: downloading with curl, calling an API, parsing a page or writing a CSV with python3, installing software, checking a file's size with ls -l. Never type commands into a terminal window and read screenshots. GUI programs you start appear on that desktop. Don't cut its output short just for size: a long one comes back as a saved file's path and opening part, and read_file reads any lines of it. For a long job raise timeout_seconds (default 60, at most 300). Only available while this turn has a VPS desktop; your own machine uses your shell tool; a named Device uses run_command.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -415,7 +420,7 @@ const TOOL_DEFINITIONS = [
   },
   {
     name: "propose_bot_deletion",
-    description: "Chief of Staff only: when the user explicitly asks to delete a named teammate, submit a separate deletion request for that exact bot. It cannot be undone: unless the person clearly said to delete that exact bot, ask yes or no first. Deletion removes its conversations, memory, instructions, skills, and any computer owned only by it; generated project files and shared team computers remain. Running work or an unavailable computer provider can block deletion safely. Never delete yourself, substitute an archive, or put deletion into a setup batch. If review is pending, the decision and result resume you once." + APPLIES_OUTCOME,
+    description: "Chief of Staff only: when the user explicitly asks to delete a named teammate, submit a separate deletion request for that exact bot. It cannot be undone: unless the person clearly said to delete that exact bot, ask yes or no first. Deletion removes its conversations, memory, instructions, skills, and any computer owned only by it; generated project files and the shared computer remain. Running work or an unavailable computer provider can block deletion safely. Never delete yourself, substitute an archive, or put deletion into a setup batch. If review is pending, the decision and result resume you once." + APPLIES_OUTCOME,
     inputSchema: { type: "object", additionalProperties: false, properties: {
       bot_id: { type: "string", minLength: 1 }, reason: { type: "string", minLength: 1, maxLength: 500 },
     }, required: ["bot_id", "reason"] },

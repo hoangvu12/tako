@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createSpend, runsPerWeek, validCap, type CapHit } from "./spend.ts";
+import { routineUsageReport } from "./routine-usage-report.ts";
 import { dailyStart, dailyUsage } from "./usage-daily.ts";
 import { appendUsage, flushUsageLedger, readUsage, type UsageRow } from "./usage-ledger.ts";
 
@@ -79,6 +80,18 @@ describe("spend", () => {
     spend.booked(row({ botId: "inbox", costUsd: 0.3, trigger: { kind: "routine", routineId: "r1", label: "News" } }));
     expect(spend.over("inbox", "r1")).toMatchObject({ kind: "routine", id: "r1", name: "News" });
     expect(spend.over("inbox", "r2")).toBeNull();
+  });
+
+  it("counts the runs its web address started toward a routine's cap", () => {
+    const hits: CapHit[] = [];
+    const spend = createSpend({ dataDir: dir(), now: () => NOW, routineOfAddress: (id) => (id === "hook" ? "r1" : undefined), onHit: (hit) => hits.push(hit) });
+    spend.setCap({ kind: "routine", id: "r1", usd: 0.5 });
+    spend.booked(row({ botId: "inbox", costUsd: 0.3, trigger: { kind: "routine", routineId: "r1", label: "News" } }));
+    expect(spend.over("inbox", "hook")).toBeNull();
+    spend.booked(row({ botId: "inbox", costUsd: 0.3, trigger: { kind: "routine", routineId: "hook", label: "News" } }));
+    expect(hits).toEqual([expect.objectContaining({ kind: "routine", id: "r1", capUsd: 0.5 })]);
+    expect(spend.over("inbox", "r1")).toMatchObject({ kind: "routine", id: "r1" });
+    expect(spend.over("inbox", "hook")).toMatchObject({ kind: "routine", id: "r1" });
   });
 
   it("counts what a bot and its routine spent on another device until each turn is a week old, says so once, and reports only its own", async () => {
@@ -165,12 +178,26 @@ describe("routine usage", () => {
     await appendUsage(data, routineRow("hook", "h", 3 * HOUR));
     await appendUsage(data, routineRow("other", "o", 3 * HOUR, 5));
     await flushUsageLedger(data);
-    const spend = createSpend({ dataDir: data, now: () => NOW });
-    const forecast = spend.forecast({ id: "r", botId: "b", schedule: { type: "daily", time: "09:00", weekdays: [1] } }, ["hook"]);
-    expect(forecast.usage?.week).toEqual({ runs: 2, usd: 0.4, tokens: 2_200 });
+    const spend = createSpend({ dataDir: data, now: () => NOW, routineOfAddress: (id) => (id === "hook" ? "r" : undefined) });
+    const forecast = spend.forecast({ id: "r", botId: "b", schedule: { type: "daily", time: "09:00", weekdays: [1] } });
+    expect(forecast.usage?.week).toEqual({ runs: 2, usd: 0.4, tokens: 2_200, unpricedTokens: 0 });
     expect(forecast.usage?.month.runs).toBe(3);
     expect(forecast.usage?.month.usd).toBeCloseTo(1.4);
     expect(spend.routineUsage().map((one) => [one.routineId, one.month.runs])).toEqual([["other", 1], ["r", 2], ["hook", 1]]);
+  });
+
+  it("reports an automation as partly priced when one run used a model with a price and one without", () => {
+    const spend = createSpend({ dataDir: dir(), now: () => NOW });
+    const turn = { ...routineRow("r", "a", HOUR, 1), input: 100, output: 0 };
+    spend.booked(turn);
+    spend.booked({ ...turn, model: "unlisted", costUsd: null, input: 900 });
+    spend.booked({ ...routineRow("priced", "b", HOUR, 2), input: 50, output: 0 });
+    const report = routineUsageReport({ rows: spend.routineUsage(), bots: new Map([["b", "Scout"]]), automations: [], runsRoutine: new Map() });
+    expect(report.basis).toBe("tokens");
+    expect(report.automations.map((one) => one.last30Days)).toEqual([
+      { runs: 1, usd: 1, tokens: 1_000, partlyPriced: true },
+      { runs: 1, usd: 2, tokens: 50 },
+    ]);
   });
 
   it("reads the ledger once, then keeps its last 30 days from booked turns", async () => {

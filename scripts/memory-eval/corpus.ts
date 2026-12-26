@@ -5,7 +5,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-export const PERSON = "Dana Okafor";
 
 export type BotKey = "Scout" | "Forge" | "Ledger";
 

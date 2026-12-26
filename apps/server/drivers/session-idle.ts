@@ -1,11 +1,4 @@
 import { availableMemory, boxMemory, type BoxMemory } from "../box-memory.ts";
-import { engineMemory, type EngineMemory } from "../engine-memory.ts";
-import { seenWithin } from "../thread-presence.ts";
-
-export interface SessionIdlePolicy {
-  idleMs: number;
-  minimumMs: number;
-}
 
 const DEFAULT_IDLE_MS = 10 * 60_000;
 /** One warm engine and its MCP servers take 250 to 450 MB: on a box this small an idle one is soon given back, and the
@@ -21,11 +14,11 @@ function usableMilliseconds(raw: string | undefined): number | null {
   return Number.isFinite(value) && value > 0 && value <= MAX_TIMER_MS ? value : null;
 }
 
-export function sessionIdlePolicy(
+export function sessionIdleMs(
   driverPrefix: string,
   env: Record<string, string | undefined> = process.env,
   boxBytes: number = boxMemory().bytes,
-): SessionIdlePolicy {
+): number {
   const minimumMs = Math.max(
     MINIMUM_IDLE_MS,
     usableMilliseconds(
@@ -36,7 +29,7 @@ export function sessionIdlePolicy(
     usableMilliseconds(
       env[`TAKO_${driverPrefix}_SESSION_IDLE_MS`] ?? env.TAKO_SESSION_IDLE_MS,
     ) ?? (boxBytes <= SMALL_BOX_BYTES ? SMALL_BOX_IDLE_MS : DEFAULT_IDLE_MS);
-  return { idleMs: Math.max(minimumMs, configured), minimumMs };
+  return Math.max(minimumMs, configured);
 }
 
 const GB = 1024 ** 3;
@@ -91,21 +84,4 @@ export function stopIdleClose(key: string, timer: ReturnType<typeof setTimeout> 
 
 export function warmEngineKeys(): string[] {
   return [...warmEngines.keys()];
-}
-
-/** A person wrote in, opened or read the thread this recently: it is the conversation in front of them. */
-const WATCHED_MS = 30 * 60_000;
-/** A thread nobody has in front of them (a teammate's delegated work, a routine) keeps its engine this long. */
-export const UNWATCHED_IDLE_MS = 30_000;
-
-/**
- * How long one thread's idle engine stays up after a turn. On a Cloud home: briefly for a thread no person has had in
- * front of them lately, and for the one they have, the configured time scaled by the memory left (down to a tenth).
- * Elsewhere the configured time.
- */
-export function engineIdleMs(threadId: string, policy: SessionIdlePolicy, memory: Pick<EngineMemory, "enabled" | "headroom"> = engineMemory,
-  now: number = Date.now()): number {
-  if (!memory.enabled) return policy.idleMs;
-  if (!seenWithin(threadId, WATCHED_MS, now)) return Math.max(policy.minimumMs, Math.min(policy.idleMs, UNWATCHED_IDLE_MS));
-  return Math.max(policy.minimumMs, Math.round(policy.idleMs * memory.headroom()));
 }

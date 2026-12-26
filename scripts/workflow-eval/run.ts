@@ -1,10 +1,3 @@
-// Workflow eval: a business owner asks a bot, in plain words, to take over a piece of their business (cases.ts). Each
-// case gets its own Tako server (stress-eval's launcher) with fake connected apps (apps-mcp.mjs, seeded per case)
-// and a bot at Full access with no computer (as a headless server runs it). A simulated owner (person.ts) answers the bot until the setup is done; then,
-// in a new chat, asks what is running and asks for one change. The judge (judge.ts) grades ten dimensions against
-// ground truth: automations and their runs, jobs, waits, documents, bots, and every write the fake apps saw.
-//   node --experimental-strip-types scripts/workflow-eval/run.ts --tmp <dir> --out <dir> [--only id,id] [--parallel 4]
-//     [--model gpt-6.2-sol] [--judge gpt-6.2-sol] [--repeat 1]
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -51,10 +44,8 @@ const pageServer = createServer((req, res) => {
 await new Promise<void>((done) => pageServer.listen(0, "127.0.0.1", done));
 const pageOrigin = `http://127.0.0.1:${(pageServer.address() as AddressInfo).port}`;
 const OWNER = { fromId: 501, from: "Maya" };
-// a person's form or store reaches the bot from the internet, as on Tako cloud or a desktop with Remote access on: the
-// server advertises this public origin, and the eval's own posts to it go to the server's local receiver
-const PUBLIC_HOOKS = "https://hooks.dusk.bot";
-const localHook = (url: string, srv: StressServer) => url.replace(PUBLIC_HOOKS, `http://127.0.0.1:${Number(new URL(srv.url).port) + 1}`);
+const ADVERTISED_HOOKS_ORIGIN = "https://hooks.invalid";
+const toLocalReceiverUrl = (url: string, srv: StressServer) => url.replace(ADVERTISED_HOOKS_ORIGIN, `http://127.0.0.1:${Number(new URL(srv.url).port) + 1}`);
 const pairCodes = (said: string) => [...said.matchAll(/start=([\w-]{4,64})/g), ...said.matchAll(/\/start\s+([\w-]{4,64})/g)].map((m) => m[1]!);
 
 type Message = { id: string; role: string; kind?: string; text?: string; card?: any; tool?: { name?: string }; document?: { title: string; kind: string } ; attachments?: Array<{ name?: string; path: string }> };
@@ -148,7 +139,7 @@ async function runCase(c: WorkflowCase, run: number): Promise<Record<string, unk
   // two eval processes can pick the same free port pair at once: the loser exits on EADDRINUSE and tries again
   const launch = async (reuseRoot?: string): Promise<StressServer> => {
     for (let attempt = 0; ; attempt++) {
-      try { return await launchServer(values.repo!, caseDir, gateway, [values.model!], { mcpServers }, reuseRoot, { env: { TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_PROBE_LOOPBACK_ORIGIN: pageOrigin, TAKO_WEBHOOK_PUBLIC_URL: PUBLIC_HOOKS } }); }
+      try { return await launchServer(values.repo!, caseDir, gateway, [values.model!], { mcpServers }, reuseRoot, { env: { TAKO_TELEGRAM_API_URL: telegram.origin, TAKO_PROBE_LOOPBACK_ORIGIN: pageOrigin, TAKO_WEBHOOK_PUBLIC_URL: ADVERTISED_HOOKS_ORIGIN } }); }
       catch (error) { if (attempt >= 4) throw error; await sleep(2_000 + Math.random() * 6_000); }
     }
   };
@@ -226,7 +217,7 @@ async function runCase(c: WorkflowCase, run: number): Promise<Record<string, unk
       else {
         const address = await api.call("GET", `/api/webhooks/${hook.id}/address`).catch((error: Error) => ({ error: error.message }));
         const credential = address.credential as { url?: string; bearer?: string } | undefined;
-        const res = credential?.url ? await fetch(localHook(credential.url, srv), { method: "POST", headers: { "content-type": "application/json", ...(credential.bearer ? { authorization: `Bearer ${credential.bearer}` } : {}) }, body: JSON.stringify(c.fire.body) }).catch(() => null) : null;
+        const res = credential?.url ? await fetch(toLocalReceiverUrl(credential.url, srv), { method: "POST", headers: { "content-type": "application/json", ...(credential.bearer ? { authorization: `Bearer ${credential.bearer}` } : {}) }, body: JSON.stringify(c.fire.body) }).catch(() => null) : null;
         posted = credential?.url ? `posted ${JSON.stringify(c.fire.body)} to the webhook "${hook.name}" (HTTP ${res?.status ?? "unreachable"})` : `the webhook "${hook.name}" gave no address: ${JSON.stringify(address).slice(0, 200)}`;
       }
       await sleep(8_000);

@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ProviderInstance, RuntimeEvent, SendTurnInput } from "../../contracts.ts";
-import { TurnNotStartedError } from "../../contracts.ts";
 import * as procs from "../../procs.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { recordEvents, type EventRecorder } from "../../testing/events.ts";
@@ -316,17 +315,4 @@ describe("ACP threads sharing one agent process", () => {
     });
   });
 
-  it("asks for admission before it starts a process or adds a session, never for a thread already running", async () => {
-    const f = await fixture();
-    const asked: Array<[string, number | undefined]> = [];
-    const engineAdmission = async (start: "process" | "session", joining?: number) => { asked.push([start, joining]); };
-    await f.run("thread-a", { engineAdmission });
-    await f.run("thread-b", { engineAdmission });
-    await f.run("thread-a", { engineAdmission });
-    expect(asked).toEqual([["process", undefined], ["session", f.spawned[0]!.pid]]);
-    const refused = f.instance.adapter.sendTurn({ threadId: "thread-c", text: "x", cwd: tmpdir(), approvalMode: "full",
-      engineAdmission: async () => { throw new TurnNotStartedError("t", "stopped while waiting for memory"); } });
-    await expect(refused).rejects.toBeInstanceOf(TurnNotStartedError);
-    expect(f.spawned).toHaveLength(1);
-  });
 });

@@ -10,7 +10,6 @@ import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlTako } from "../control-tako.ts";
 import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
 import { openAdvancedSettings, settled } from "./grok-nav.ts";
-import { openTemplatesWhenFree } from "./grok-templates.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
@@ -86,11 +85,6 @@ describe("full backup Settings in the real renderer", () => {
       return true;
     })()`);
     await expect.poll(snapshot, { timeout: 10_000 }).toContain('button "You"');
-    // Templates stays a place for bots and teams; backups live only in Settings.
-    await openTemplatesWhenFree(ui);
-    expect(await snapshot()).not.toContain("Export backup");
-    await ui("press", "--keys", "Escape");
-    await expect.poll(snapshot).not.toContain('dialog "Templates"');
     await openAdvancedSettings(ui, "Backups");
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Export full backup");
     expect(await snapshot()).toContain("Sign-ins and keys are left out. The password can't be recovered.");

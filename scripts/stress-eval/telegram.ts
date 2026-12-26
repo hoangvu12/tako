@@ -1,5 +1,3 @@
-// A loopback Telegram Bot API for many bots at once (any well-formed token is its own bot), so each conversation gets a
-// token of its own: the chat app host and the telegram_watch job reach it through TAKO_TELEGRAM_API_URL.
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -60,11 +58,9 @@ export async function startTelegram() {
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
     origin, calls,
-    username: (token: string) => bot(token).username,
-    /** a message from a person in a private chat (chatTitle unset) or a group */
-    message(token: string, input: { fromId: number; from: string; text: string; chatTitle?: string; chatId?: number }) {
+    message(token: string, input: { fromId: number; from: string; text: string; chatTitle?: string }) {
       const state = bot(token);
-      const chat = input.chatTitle ? { id: input.chatId ?? -1000 - input.chatTitle.length, type: "supergroup", title: input.chatTitle } : { id: input.fromId, type: "private", first_name: input.from };
+      const chat = input.chatTitle ? { id: -1000 - input.chatTitle.length, type: "supergroup", title: input.chatTitle } : { id: input.fromId, type: "private", first_name: input.from };
       state.queue.push({ update_id: state.nextUpdate++, message: { message_id: state.nextMessage++, date: Math.floor(Date.now() / 1000), from: { id: input.fromId, is_bot: false, first_name: input.from }, chat, text: input.text } });
       for (const wake of Array.from(state.waiters)) wake();
     },
@@ -72,4 +68,3 @@ export async function startTelegram() {
     close: () => new Promise<void>((resolve) => { for (const state of bots.values()) for (const wake of Array.from(state.waiters)) wake(); server.closeAllConnections(); server.close(() => resolve()); }),
   };
 }
-export type FakeTelegram = Awaited<ReturnType<typeof startTelegram>>;

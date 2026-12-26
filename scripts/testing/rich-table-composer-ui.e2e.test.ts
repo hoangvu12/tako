@@ -1,9 +1,3 @@
-// The transcript's sticky table header must yield to the message entry field
-// where they overlap: elementFromPoint inside the entry returns the composer,
-// never the header. Real renderer against the fake-engine fixture. Needs the
-// pinned agent-browser binary: runs when one resolves (tools directory,
-// TAKO_AGENT_BROWSER_PATH, or PATH) or TAKO_UI_E2E=1 asks for the verified
-// download; otherwise skipped.
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,16 +13,10 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(binary);
 if (!enabled) console.info("skipping rich table composer UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
 
 const ENTRY = 'textarea[aria-label="Message Pepper"]';
-// The list lines above the table leave the transcript headroom to scroll
-// upward: the chat settles at the bottom with the header in view above the
-// entry field, and the probe lowers the band onto the field from there.
 const filler = Array.from({ length: 60 }, (_, index) => `- Reference line ${index + 1}`).join("\n");
 const rows = Array.from({ length: 40 }, (_, index) => `| Row ${index + 1} | value ${index + 1} | note ${index + 1} |`).join("\n");
 const REPLY = `Reference extract follows.\n\n${filler}\n\n| Label | Value | Note |\n| --- | --- | --- |\n${rows}`;
 
-// Scrolls the transcript until the header band straddles the entry field's
-// center - down when the band sits below it, up when the band sits above -
-// then reports who owns that point.
 const PROBE = `(() => {
   const log = document.querySelector('[role="log"]');
   const scroller = log && log.closest('.glass-scroller');
@@ -92,7 +80,6 @@ const PROBE = `(() => {
     const settled = await ui("wait-settle", "--timeout", "60");
     expect(settled).toMatchObject({ ok: true, status: "settled" });
 
-    // The reply renders the table before the scroll below can find its header.
     await expect.poll(() => evaluate(`Boolean(document.querySelector('[role="log"] thead'))`), { timeout: 15_000 }).toBe(true);
 
     const probeState = async () => (await evaluate(PROBE)) as { overlap: boolean; gap: number | null; hitIsComposer: boolean; hitInHeader: boolean };

@@ -42,7 +42,6 @@ const { values } = parseArgs({
     bots: { type: "string", default: "150" },
     threads: { type: "string", default: "300" },
     messages: { type: "string", default: "2000" },
-    advanced: { type: "boolean", default: false },
     out: { type: "string" },
     keep: { type: "boolean", default: false },
     screenshots: { type: "string" },
@@ -51,7 +50,7 @@ const { values } = parseArgs({
 const only = new Set((values.only ?? PHASES.join(",")).split(",").map((phase) => phase.trim()).filter(Boolean));
 for (const phase of only) if (!(PHASES as readonly string[]).includes(phase)) throw new Error(`unknown phase ${phase}; phases: ${PHASES.join(", ")}`);
 const IDLE_MS = Number(values["idle-seconds"]) * 1000;
-const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": values.advanced ? "1" : "0" };
+const STORAGE = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "grok-move-2026-11": "1", "tako-advanced-mode": values.advanced ? "1" : "0" };
 const log = (line: string) => process.stderr.write(`bench-desktop: ${line}\n`);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const round = (value: number, digits = 1) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -61,7 +60,6 @@ const kb = (bytes: number) => round(bytes / 1024);
 const work = mkdtempSync(join(tmpdir(), "tako-bench-work-"));
 const cleanups: Array<() => Promise<void>> = [];
 
-// A long markdown answer the fake engine streams in small chunks, after a run of tool calls.
 const LONG_REPLY = Array.from({ length: 14 }, (_, i) => [
   `## Part ${i + 1}`,
   `This section walks through **step ${i + 1}** of the plan with enough words to wrap a few lines in the chat, a [link](https://example.com/${i}) and \`inline code\`.`,
@@ -78,7 +76,7 @@ const STREAM_ENV = {
 
 interface Tally { cpu: { user: number; system: number }; memory: { rss: number; heapUsed: number }; fired: Record<string, number>; intervals: Record<string, number>; writes: Record<string, { bytes: number; calls: number }>; fsyncs: number; renames: number; spawns: number; spawned?: Record<string, number> }
 interface Fixture {
-  url: string; dataDir: string; pid: number; readyMs: number; logPath: string;
+  url: string; dataDir: string; readyMs: number;
   api(method: string, path: string, body?: unknown): Promise<{ status: number; ms: number; bytes: number; body: any }>;
   tally(): Promise<Tally>;
   close(keepData?: boolean): Promise<void>;
@@ -129,7 +127,7 @@ async function startFixture(options: { dataDir?: string; staticDir?: string; fak
   }
   let closed = false;
   const fixture: Fixture = {
-    url, dataDir, pid: child.pid!, readyMs, logPath,
+    url, dataDir, readyMs,
     async api(method, path, body) {
       const at = performance.now();
       const response = await fetch(`${url}${path}`, { method, headers: { origin: url, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
@@ -216,14 +214,11 @@ interface ChunkInfo { fileName: string; isEntry: boolean; isDynamicEntry: boolea
 const HEAVY: Record<string, RegExp> = {
   vega: /node_modules\/(vega|vega-[\w-]+)\//,
   codemirror: /node_modules\/(@codemirror\/|codemirror\/|@lezer\/)/,
-  three: /node_modules\/three\//,
   mermaid: /node_modules\/(mermaid|@mermaid-js|cytoscape|dagre|d3-|d3\/|khroma|elkjs)/,
   katex: /node_modules\/(katex|rehype-katex|remark-math)\//,
   shiki: /node_modules\/(shiki|@shikijs)\//,
-  "highlight.js/prism": /node_modules\/(highlight\.js|lowlight|prismjs|refractor)\//,
   markdown: /node_modules\/(react-markdown|remark-|rehype-|micromark|mdast-|hast-|unified|unist-)/,
   novnc: /node_modules\/@novnc\//,
-  analytics: /node_modules\/(posthog-js|@posthog)\//,
   locales: /\/src\/locales\//,
   mascot: /\/src\/(lib\/mascot|components\/(Avatar|mascot)|pixel\/)/i,
 };
@@ -273,7 +268,6 @@ async function buildUi(outDir: string, profiling: boolean) {
   const initial = new Set<string>();
   const visit = (name: string) => { if (initial.has(name)) return; initial.add(name); for (const next of byName.get(name)?.imports ?? []) visit(next); };
   visit(entry.fileName);
-  // main.tsx starts the App chunk's fetch at once, so an app launch loads it too; only /pair and /home stop at the entry.
   const entryOnly = [...initial].map((name) => byName.get(name)!);
   const appChunk = chunks.find((chunk) => Object.keys(chunk.modules).some((id) => id.endsWith("/src/App.tsx")));
   if (appChunk) visit(appChunk.fileName);
@@ -373,7 +367,7 @@ const cpuDelta = (before: Record<string, number>, after: Record<string, number>)
   Object.fromEntries(Object.keys(after).map((type) => [type, Math.round((after[type]! - (before[type] ?? 0)) * 1000)]));
 
 const COMPONENT_GROUPS: Record<string, RegExp> = {
-  sidebar: /^(Sidebar|BotThreadList|BotListItem|GroupListItem|PinnedCircle|ThreadRow|PlacesRail)/,
+  sidebar: /^(Sidebar|BotListItem|PinnedCircle|ThreadRow)/,
   composer: /Composer|MentionTextarea/,
   transcript: /^(ChatView|ChatRows?|MessagesList|Bubble|MessageActions|ReactionChips|AttachmentGallery|ActivityChip|TurnPresence|CallRecordRow)/,
   markdown: /Markdown/,
@@ -398,7 +392,6 @@ const RUNNING_ANIMATIONS = `(() => {
   return named;
 })()`;
 
-/** Nothing happens for IDLE_MS: what the page, Chrome and the server still do. */
 async function idleWindow(chrome: Chrome, pages: Record<string, Page>, fixture: Fixture) {
   for (const page of Object.values(pages)) await page.evaluate("window.__bench.reset()");
   const metrics0 = Object.fromEntries(await Promise.all(Object.entries(pages).map(async ([name, page]) => [name, await page.metrics()])));
@@ -446,7 +439,6 @@ async function waitTurn(fixture: Fixture, botId: string) {
   return await runControlTako(["wait", "--bot", botId, "--timeout", "180", "--for", "turn", "--url", fixture.url]) as { status?: string; messages?: Array<{ id?: string; kind?: string; role?: string }> };
 }
 
-/** One streamed reply with tool calls into `botId`'s open chat, measured in the page, Chrome and the server. */
 async function streamTurn(chrome: Chrome, page: Page, fixture: Fixture, botId: string) {
   await page.evaluate("window.__bench.reset()");
   const metrics0 = await page.metrics();
@@ -605,7 +597,7 @@ async function main() {
       const firstOpen: Record<string, Record<string, number>> = {};
       for (const [condition, { cpu, latencyMs }] of Object.entries(conditions)) {
         firstOpen[condition] = {};
-        for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog", "TeamMapPage"]) {
+        for (const name of ["SettingsModal", "ConnectAppsWindow", "ComputerPanel", "BotSettingsDialog"]) {
           const file = assets.find((asset) => asset.startsWith(`${name}-`) && asset.endsWith(".js"));
           if (!file) continue;
           const open = await chrome.newPage({ storage: STORAGE });

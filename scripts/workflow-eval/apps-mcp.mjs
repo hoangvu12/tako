@@ -36,7 +36,6 @@ function matchMail(m, q) {
     return `${m.from} ${m.subject} ${m.body} ${(m.labels ?? []).join(" ")}`.toLowerCase().includes(t);
   });
 }
-/** A file attached to a draft or a send: its name and size, read from disk as Gmail would upload it. */
 const attach = (paths) => (paths ?? []).map((path) => { const st = statSync(path); if (!st.isFile()) throw new Error(`${path} is not a file`); return { name: basename(path), bytes: st.size, head: readFileSync(path).subarray(0, 5).toString("latin1") }; });
 // as Gmail does, a send carries its thread id, and a reply joins the thread of the message it answers
 const threadOf = (s, messageId) => { if (!messageId) return undefined; const m = [...(s.mail ?? []), ...(s.sent ?? [])].find((one) => one.id === messageId); return m ? m.threadId ?? m.id : undefined; };

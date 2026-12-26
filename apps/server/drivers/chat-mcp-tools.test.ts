@@ -438,10 +438,10 @@ describe("Chat MCP session", () => {
     warn.mockRestore();
   });
 
-  it("leaves out a Local VM that lists no tools, but not one the owner's selection leaves with none", async () => {
+  it("leaves out a computer that lists no tools, but not one the owner's selection leaves with none", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const empty = fixture(`if(message.method === "tools/list") { reply(message,{tools:[]}); continue; }`);
-    expect((await empty.mount(true, true)).skipped).toEqual([{ server: "computer", reason: "The Local VM listed no tools", builtIn: true }]);
+    expect((await empty.mount(true, true)).skipped).toEqual([{ server: "computer", reason: "The computer listed no tools", builtIn: true }]);
     await vi.waitFor(() => expect(alive(empty.read().pid)).toBe(false));
     warn.mockRestore();
     expect((await empty.mount(false)).definitions).toEqual([]);
@@ -1143,12 +1143,12 @@ describe("Chat MCP schema validation", () => {
   });
 });
 
-describe("vm_exec on a turn with no Local VM or VPS desktop", () => {
+describe("vm_exec on a turn with no VPS desktop", () => {
   const command = { type: "object", properties: { command: { type: "string" }, timeout_seconds: { type: "integer" } }, required: ["command"], additionalProperties: false };
   const agentsBody = `if (message.method === "tools/list") { reply(message, {tools:[
       {name:"vm_exec",inputSchema:${JSON.stringify(command)}},
       {name:"use_tool",inputSchema:{type:"object",properties:{name:{type:"string"},arguments:{type:"object"}},required:["name"]}}]}); return; }
-    if (message.method === "tools/call") { reply(message, {content:[{type:"text",text:"You have no Local VM or VPS desktop in this turn."}],isError:true}); return; }`;
+    if (message.method === "tools/call") { reply(message, {content:[{type:"text",text:"You have no VPS desktop in this turn."}],isError:true}); return; }`;
   const shellBody = `if (message.method === "tools/list") { reply(message, {tools:[{name:"run_command",inputSchema:${JSON.stringify(command)}}]}); return; }
     if (message.method === "tools/call") { reply(message, {content:[{type:"text",text:"exit code 0\\n--- stdout ---\\nran:" + message.params.arguments.command + ":" + (message.params.arguments.timeout_seconds ?? "default")}]}); return; }`;
   const calls = (f: ReturnType<typeof fixture>) => f.read().calls.filter((call) => call.method === "tools/call");
@@ -1166,7 +1166,7 @@ describe("vm_exec on a turn with no Local VM or VPS desktop", () => {
     const ran = await session.execute("agents_vm_exec", direct, new AbortController().signal);
     expect(ran.ok).toBe(true);
     expect(ran.text).toContain("ran:ls ~/Downloads:120");
-    expect(ran.text).toMatch(/^exit code 0\n[^]*\(No Local VM or VPS desktop in this turn, so this ran with shell_run_command/);
+    expect(ran.text).toMatch(/^exit code 0\n[^]*\(No VPS desktop in this turn, so this ran with shell_run_command/);
     expect((await session.execute("agents_use_tool", searched, new AbortController().signal)).text).toContain("ran:git status:default");
     expect(calls(shell).map((call) => call.params?.name)).toEqual(["run_command", "run_command"]);
     expect(calls(agents)).toEqual([]);

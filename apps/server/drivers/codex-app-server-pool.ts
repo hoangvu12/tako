@@ -2,7 +2,7 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 
 import { killCliTree } from "../procs.ts";
-import { armIdleClose, sessionIdlePolicy, stopIdleClose } from "./session-idle.ts";
+import { armIdleClose, sessionIdleMs, stopIdleClose } from "./session-idle.ts";
 
 /** How long a native thread stays loaded in a warm app-server after its last turn, and an idle app-server stays up. */
 export const CODEX_IDLE_MS = 5 * 60_000;
@@ -12,8 +12,8 @@ const REPLACED_GRACE_MS = 250;
 
 /** TAKO_CODEX_SESSION_IDLE_MS (or TAKO_SESSION_IDLE_MS) when set, else five minutes or the box's shorter default. */
 export function codexIdleMs(env: Record<string, string | undefined> = process.env): number {
-  const policy = sessionIdlePolicy("CODEX", env);
-  return env.TAKO_CODEX_SESSION_IDLE_MS || env.TAKO_SESSION_IDLE_MS ? policy.idleMs : Math.min(CODEX_IDLE_MS, policy.idleMs);
+  const idleMs = sessionIdleMs("CODEX", env);
+  return env.TAKO_CODEX_SESSION_IDLE_MS || env.TAKO_SESSION_IDLE_MS ? idleMs : Math.min(CODEX_IDLE_MS, idleMs);
 }
 
 export function codexWarmEnabled(env: Record<string, string | undefined> = process.env): boolean {

@@ -34,7 +34,7 @@ function harness(over: { cap?: CapHit | null; allowance?: RunHold } = {}) {
     pause: (id) => manager.update(id, { enabled: false }),
     tell: (botId, threadId, line, quiet) => told.push({ botId, threadId, line, quiet }),
     language: () => undefined,
-    spendOver: () => cap,
+    spendOver: (_botId, routineId) => cap && { ...cap, id: routineId },
     allowanceHeld: () => over.allowance ?? null,
   });
   const options: RoutineManagerOptions = {

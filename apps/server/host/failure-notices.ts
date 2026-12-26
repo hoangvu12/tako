@@ -1,5 +1,4 @@
 import { betweenBots } from "../../../packages/shared/wire.ts";
-import { memoryStopped } from "../engine-memory.ts";
 import { IncidentLedger, incidentChip, RETRY_BLOCKED, RETRY_LEAD, type Incident, type IncidentKind } from "../incidents.ts";
 import { buildNotification, type Notification } from "../notify.ts";
 import { quoteInNote } from "../peer-provenance.ts";
@@ -17,40 +16,14 @@ export interface FailureNoticeDeps {
   startTurn(botId: string, text: string, opts: { threadId: string; unattended?: boolean; peerAsk: PeerAsk }): Promise<unknown>;
   threadSettling?(threadId: string): boolean;
   threadQueued?(botId: string, threadId: string): boolean;
-  continueRequest?(botId: string, threadId: string, text: string): Promise<unknown>;
-  /** Runs a retry after a run stopped for memory, MEMORY_RETRY_MS later by default, so the machine settles first. */
-  later?(run: () => void, ms: number): void;
   /** Security invariant: a read-and-draft run's prompt and reply carry mail and invite text, so its failures stay quiet. */
   quietThread?(botId: string, threadId: string): boolean;
   threadLanguage?(threadId: string): string | undefined;
 }
 
-export const MEMORY_RETRY_MS = 30_000;
-export const MEMORY_RETRY_TEXT = "[Tako app started this again by itself, once: the last run was stopped to free memory on this server. "
-  + "Continue the request above from where it stopped and finish it. If the same problem comes back, say exactly what is blocking and stop.]";
-
 export function createFailureNotices(deps: FailureNoticeDeps) {
   const { store } = deps;
   const ledger = new IncidentLedger();
-  const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
-  const memoryRetries = new Map<string, string>();
-
-  function retryForMemory(bot: BotRecord, threadId: string, tell: () => void): boolean {
-    const continueRequest = deps.continueRequest;
-    if (!continueRequest) return false;
-    const asked = store.activePath(threadId).findLast((line) => line.role === "user")?.id ?? "";
-    if (memoryRetries.get(threadId) === asked) { tell(); return true; }
-    memoryRetries.set(threadId, asked);
-    if (memoryRetries.size > 500) memoryRetries.delete(memoryRetries.keys().next().value!);
-    const failedAt = Date.now();
-    later(() => {
-      if (!store.bot(bot.id) || !store.taskByThread(bot.id, threadId)) return;
-      if (store.activePath(threadId).some((line) => line.role === "user" && line.at > failedAt)) return;
-      if (deps.threadBusy(bot.id, threadId) || deps.threadQueued?.(bot.id, threadId)) return;
-      continueRequest(bot.id, threadId, MEMORY_RETRY_TEXT).catch(tell);
-    }, MEMORY_RETRY_MS);
-    return true;
-  }
 
   function retryRefusal(botId: string, threadId: string): string | null {
     const task = store.taskByThread(botId, threadId);
@@ -81,14 +54,10 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     const task = store.taskByThread(bot.id, threadId);
     const incident: Incident = { kind: input.kind, bot, threadId, title: task?.title ?? null, detail: redactSecretsInText(input.detail) };
     if (ledger.note(threadId).muted) return;
-    const tell = (): void => {
-      if (input.notified || input.kind === "could-not-start" || input.kind === "routine-failed") return;
-      deps.notify(buildNotification("incident", bot, threadId, incidentChip(incident, deps.threadLanguage?.(threadId)), {
-        avatarUrl: bot.avatarUrl,
-      }));
-    };
-    if (input.kind === "failed" && memoryStopped(input.detail) && retryForMemory(bot, threadId, tell)) return;
-    tell();
+    if (input.notified || input.kind === "could-not-start" || input.kind === "routine-failed") return;
+    deps.notify(buildNotification("incident", bot, threadId, incidentChip(incident, deps.threadLanguage?.(threadId)), {
+      avatarUrl: bot.avatarUrl,
+    }));
   }
 
   return { reportIncident, retryRefusal, retryThread };

@@ -46,10 +46,7 @@ export const DESKTOP_ANSWERS = answers(
   [person({ spot: "server-not-answering" }, "no bot answers while the server is away"), ["reconnect.open", "reconnect.remove", "reconnect.retry"]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(`
     desktopViewer.close
-    desktopViewer.open
-    desktopWorkspace.close
-    desktopWorkspace.open
-    desktopWorkspace.setInteractive`)],
+    desktopViewer.open`)],
   [no("reads or listens; it changes nothing"), each(`
     ambient.prefs
     ambient.wanted
@@ -96,7 +93,6 @@ export const DESKTOP_ANSWERS = answers(
     desktopNotifications.presence
     desktopNotifications.show
     desktopNotifications.withdraw
-    desktopWorkspace.layout
     holdKeys
     ownerResync
     setUnreadCount

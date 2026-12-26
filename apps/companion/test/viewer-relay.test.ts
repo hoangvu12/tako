@@ -89,36 +89,10 @@ describe("VPS companion viewer relay", () => {
     )).toEqual({ joinUrl: "http://203.0.113.8:6901/vnc.html#password=stolen" });
 
     expect(relay.rewriteJoinResponse(
-      "/api/bots/bot-1/local-computer/run",
+      "/api/bots/bot-1/computer/provision",
       { joinUrl: "http://127.0.0.1:45679/vnc.html#password=vm-secret" },
       "device-1",
     )).toEqual({ joinUrl: "http://127.0.0.1:45679/vnc.html#password=vm-secret" });
-  });
-
-  it("binds a Local VM viewer to its control lease and closes it once that lease lets go", async () => {
-    const vmJoin = { joinUrl: `http://127.0.0.1:${await listen(createServer((_req, res) => res.end("vnc")))}/vnc.html#password=vm-secret` };
-    let owned = true;
-    const asked: string[] = [];
-    const relay = new CompanionViewerRelay(async (deviceId, botId, lease) => {
-      asked.push(`${deviceId}/${botId}/${lease}`);
-      return owned;
-    }, 10);
-    expect(() => relay.rewriteJoinResponse("/api/bots/bot-1/local-computer/join", vmJoin, "device-1", null)).toThrow(/control lease/);
-    expect(() => relay.rewriteJoinResponse("/api/bots/bot-1/local-computer/join", vmJoin, "device-1", "short")).toThrow(/control lease/);
-
-    const vm = relay.rewriteJoinResponse(
-      "/api/bots/bot-1/local-computer/join", vmJoin, "device-1", "phone-lease-0123456789",
-    ) as { joinUrl: string };
-    expect(vm.joinUrl).toMatch(/^\/vps-viewer\/[A-Za-z0-9_-]{32}\/vnc\.html#/);
-    expect(vm.joinUrl).not.toContain("127.0.0.1");
-    const sidecarPort = await listen(createServer((req, res) =>
-      relay.handleHttp(req, res, { id: "device-1", cloudDesktopAccess: true })));
-    const viewer = `http://127.0.0.1:${sidecarPort}${vm.joinUrl.split("#")[0]}`;
-    await expect.poll(() => asked[0]).toBe("device-1/bot-1/phone-lease-0123456789");
-    expect((await fetch(viewer)).status).toBe(200);
-
-    owned = false;
-    await expect.poll(async () => (await fetch(viewer)).status).toBe(404);
   });
 
   it("pins HTTP and WebSocket traffic to the session, device, and loopback viewer", async () => {

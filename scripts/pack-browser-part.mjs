@@ -25,8 +25,8 @@ export function browserPartId(target) {
 
 export const partFileName = (target) => `${browserPartId(target)}.zip`;
 
-export function partUrl(target, base = process.env.TAKO_PARTS_BASE_URL || DOWNLOADS_BASE) {
-  return `${base.replace(/\/$/, "")}/${partFileName(target)}`;
+export function partUrl(target) {
+  return `${DOWNLOADS_BASE}/${partFileName(target)}`;
 }
 
 export function signingIdentity(env = process.env) {
@@ -74,7 +74,8 @@ function pinBrowserPart(zip, target, teamId) {
   return part;
 }
 
-export function reuseBrowserPart({ target, out = join(root, "release"), env = process.env }) {
+export function reuseBrowserPart({ target }) {
+  const out = join(root, "release"), env = process.env;
   if (signingIdentity(env).identity !== "-") throw new Error("only an ad hoc build reuses a published browser part; a Developer ID build packs its own");
   const zip = join(out, partFileName(target));
   if (!existsSync(zip)) throw new Error(`no browser part to reuse at ${zip}`);
@@ -83,7 +84,8 @@ export function reuseBrowserPart({ target, out = join(root, "release"), env = pr
   return { zip, part };
 }
 
-export function packBrowserPart({ target, out = join(root, "release"), stagedRoot = join(root, "dist-native", "browser"), env = process.env }) {
+export function packBrowserPart({ target }) {
+  const out = join(root, "release"), stagedRoot = join(root, "dist-native", "browser"), env = process.env;
   if (!target.startsWith("darwin-")) throw new Error(`the browser is a downloaded part only on the Mac, not ${target}`);
   const staged = join(stagedRoot, target);
   verifyBrowserBundle(staged, target);

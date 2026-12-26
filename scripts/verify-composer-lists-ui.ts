@@ -1,4 +1,3 @@
-// Real renderer and server against an explicit control-tako UI fixture handle (a plain `ui launch` is enough).
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";

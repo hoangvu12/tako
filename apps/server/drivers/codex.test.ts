@@ -1982,7 +1982,7 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     }
   });
 
-  it("mounts the Local VM computer MCP server without placing credentials in argv", async () => {
+  it("mounts the computer MCP server without placing credentials in argv", async () => {
     await create();
     const dump = join(scratch, "local-computer.json");
     vi.stubEnv("FAKE_CODEX_DUMP", dump);
@@ -1994,8 +1994,8 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
       integrations: {
         localComputer: {
           command: process.execPath,
-          args: ["/tmp/container-mcp.js", "podman", "tako-computer", "/run/computer.sock"],
-          env: { ELECTRON_RUN_AS_NODE: "1", TAKO_VM_TOKEN: "vm-secret" },
+          args: ["/tmp/computer-mcp.js", "/run/computer.sock"],
+          env: { ELECTRON_RUN_AS_NODE: "1", TAKO_COMPUTER_TOKEN: "computer-secret" },
         },
       },
     });
@@ -2004,10 +2004,10 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n');});`)
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     expect(seen.argv.join(" ")).toContain("mcp_servers.tako_computer.command");
     expect(seen.argv.join(" "), "OpenAI reserves the computer namespace").not.toContain("mcp_servers.computer.");
-    expect(seen.argv.join(" ")).toContain("/tmp/container-mcp.js");
-    expect(seen.argv.join(" ")).toContain("TAKO_VM_TOKEN");
-    expect(seen.argv.join(" ")).not.toContain("vm-secret");
-    expect(seen.env.TAKO_VM_TOKEN).toBe("vm-secret");
+    expect(seen.argv.join(" ")).toContain("/tmp/computer-mcp.js");
+    expect(seen.argv.join(" ")).toContain("TAKO_COMPUTER_TOKEN");
+    expect(seen.argv.join(" ")).not.toContain("computer-secret");
+    expect(seen.env.TAKO_COMPUTER_TOKEN).toBe("computer-secret");
   });
 
   it("sends the local provider when the picker id is custom-encoded", async () => {

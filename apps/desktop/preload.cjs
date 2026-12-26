@@ -339,13 +339,6 @@ const bridge = {
     currentState: () => ipcRenderer.invoke("desktop-viewer:state-now"),
     onState: subscribe("desktop-viewer:state"),
   },
-  desktopWorkspace: {
-    open: (input) => ipcRenderer.invoke("desktop-workspace:open", input),
-    layout: (items) => ipcRenderer.invoke("desktop-workspace:layout", items),
-    setInteractive: (contextId) => ipcRenderer.invoke("desktop-workspace:set-interactive", contextId),
-    close: (contextId) => ipcRenderer.invoke("desktop-workspace:close", contextId),
-    onState: subscribe("desktop-workspace:state"),
-  },
   pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),
   exportDiagnostics: () => ipcRenderer.invoke("desktop:export-diagnostics"),
   trail: {

@@ -40,7 +40,8 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     };
     const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<any>;
     const snapshot = async () => (await ui("snapshot")).snapshot as string;
-    const click = async (name: string, role = "button") => {
+    const click = async (name: string) => {
+      const role = "button";
       const refs = (await ui("snapshot")).refs as Record<string, { role: string; name: string }>;
       const match = Object.entries(refs).find(([, entry]) => entry.role === role && entry.name.endsWith(name));
       expect(match).toBeDefined();

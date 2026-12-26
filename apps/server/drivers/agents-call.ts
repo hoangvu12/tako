@@ -91,7 +91,6 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv, stop?: AbortSigna
 const SIGN_IN_PLACES: Record<string, string> = {
   browser: "your built-in browser",
   local: "this computer",
-  vm: "the Local VM",
   cloud: "your VPS computer",
 };
 
@@ -371,8 +370,8 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
       const chosen = typeof args.computer === "string" && args.computer.trim() ? await api("/api/internal/computer/choice", { method: "POST", body: JSON.stringify({ name: args.computer }) }) : { error: "Name a listed computer; omit computer to list them." };
       return chosen.error ? { text: String(chosen.error), isError: true } : { text: pickAnswer(chosen) };
     }
-    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "vm", "browser"].includes(args.surface))) {
-      return { text: "Choose auto, cloud, vm or browser; omit surface to inspect connected choices.", isError: true };
+    if (args.surface !== undefined && (typeof args.surface !== "string" || !["auto", "cloud", "browser"].includes(args.surface))) {
+      return { text: "Choose auto, cloud or browser; omit surface to inspect connected choices.", isError: true };
     }
     const { ok, status, body: result } = args.surface === undefined
       ? { ok: true, status: 200, body: await api("/api/internal/computer/select") }

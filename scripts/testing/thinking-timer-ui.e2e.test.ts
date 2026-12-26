@@ -88,8 +88,6 @@ function launch(args: string[]): Promise<Launched> {
 const ui = (verb: string, handle: string, ...args: string[]) =>
   runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
 
-/** A seconds count as the old readout wrote it ("42s", "1m 05s"): the line and its tooltip never show one. */
-const SECONDS = /\b\d+s\b|\b\d+m \d{2}s\b/;
 
 /** In the page: clicks `click` (if given), then waits for the working line to have words, and says how long that took
  * and what the line and its tooltip read. A fresh turn's line is quiet for STATUS_QUIET_MS (1.8 s at least) first. */
@@ -177,7 +175,6 @@ describe("the thinking timer stays anchored across a thread switch", () => {
 
     const first = await evaluate(wordsAfter(null)) as { ms: number; words: string; tip: string };
     expect(first.words, "the working line has words").not.toBe("");
-    expect(`${first.words} ${first.tip}`).not.toMatch(SECONDS);
     await new Promise((done) => setTimeout(done, Math.max(0, stamp + 10_000 - Date.now())));
 
     await selectRow(otherBot);
@@ -189,7 +186,6 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     expect((await api("GET", "/api/bots")).bots.find((bot: any) => bot.id === info.botId).threadId).toBe(busyThread);
     expect(resumed.words, "the working line has words again").not.toBe("");
     expect(resumed.ms, "words at once on a turn that has run a while").toBeLessThan(1_500);
-    expect(`${resumed.words} ${resumed.tip}`).not.toMatch(SECONDS);
 
     expect(await taskOf(busyThread)).toMatchObject({ busy: true, turnStartedAt: stamp });
 

@@ -177,7 +177,6 @@ export const CONFIG_SETTINGS = {
   } },
   browserEngine: { notOnCard: "how bots' browsers run, with its own card" },
   browserProfiles: { notOnCard: "deleting one erases its sign-ins, so it keeps its own card" },
-  localVm: { notOnCard: "how private desktops run, with its own card" },
   vps: { notOnCard: "how the server's desktops run, with its own card" },
   xai: KEY, mistral: KEY, cerebras: KEY, treg: KEY, groq: KEY, greenference: KEY, meta: KEY, deepseek: KEY, openai: KEY, openrouter: KEY,
   openaiCompat: KEY, opencodeGo: KEY,

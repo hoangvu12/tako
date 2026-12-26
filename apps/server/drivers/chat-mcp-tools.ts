@@ -558,7 +558,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       const include = (tool: unknown) => scope === undefined || (isRecord(tool) && typeof tool.name === "string"
         && ((searchable.has(name) && isDirectoryTool(tool.name)) || allowsTool(scope, { kind: "mcp", server: name, name: tool.name })));
       const tools = await client.tools(signal, include, searchable.has(name) ? REMOTE_MCP_STARTUP_MS : STARTUP_MS, observers.get(name));
-      if (!tools.length && scope === undefined && descriptor === integrations?.localComputer) throw new Error("The Local VM listed no tools");
+      if (!tools.length && scope === undefined && descriptor === integrations?.localComputer) throw new Error("The computer listed no tools");
       // Harness mounts are known by descriptor, never by a name a configured server could claim. A grant
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
@@ -656,8 +656,6 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const call = directory && isRecord(args) ? directory.call(args) : undefined;
     return call && !("answer" in call) ? { tool: catalog.get(call.name)!, args: call.arguments } : undefined;
   };
-  // a model that asks for vm_exec on a turn with no Local VM or VPS desktop wants a shell: this computer's lent one answers,
-  // through its own approval and safety floor, instead of a refusal
   const shellCommand = integrations?.shell?.insteadOfVm
     ? [...registered].find(([, tool]) => tool.hostShell && tool.name === "run_command")?.[0] : undefined;
   const vmExecCommand = (name: string, args: unknown): Record<string, unknown> | undefined => {
@@ -760,7 +758,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       const { name, args } = onShell(calledName, calledArgs);
       if (name !== calledName) {
         const result = await run(registered.get(name)!, args, callSignal);
-        return { ...result, text: `${result.text}\n(No Local VM or VPS desktop in this turn, so this ran with ${name} on this computer, in your working folder. Use ${name} for commands here.)` };
+        return { ...result, text: `${result.text}\n(No VPS desktop in this turn, so this ran with ${name} on this computer, in your working folder. Use ${name} for commands here.)` };
       }
       const listedAs = directoryNames.get(name);
       if (!listedAs) return run(registered.get(name)!, args, callSignal);

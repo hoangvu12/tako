@@ -1,6 +1,3 @@
-// Full server + built viewer + synthetic Docker/RFB, in disposable homes.
-// Build first, then run with explicit TAKO_AGENT_BROWSER_PATH and
-// AGENT_BROWSER_EXECUTABLE_PATH if reusing installed browser binaries.
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +10,6 @@ import { connectCdp } from "../apps/server/browser-sites.ts";
 import { fakeVnc } from "./testing/fake-vnc.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "./testing/fake-ssh-box.ts";
 import { FAKE_DESKTOP_IMAGE, fakeBotDesktop } from "./testing/fake-bot-desktop.ts";
-import { MANAGED_LABEL, WORKSPACE_LABEL } from "../apps/server/container-computer.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = mkdtempSync(join(process.platform === "win32" ? tmpdir() : "/tmp", "tako-viewer-fixture-"));
@@ -33,7 +29,7 @@ const fs = require("node:fs");
 const stopped = ${JSON.stringify(join(scratch, "stopped"))};
 let args = process.argv.slice(2);
 if (args[0] === "-H") args = args.slice(2);
-const labels = ${JSON.stringify({ ...FAKE_DESKTOP_IMAGE.Config.Labels, [MANAGED_LABEL]: "1", [WORKSPACE_LABEL]: "1" })};
+const labels = ${JSON.stringify(FAKE_DESKTOP_IMAGE.Config.Labels)};
 const vpsDesktop = ${JSON.stringify(JSON.stringify(fakeBotDesktop("VPS_NAME", "b".repeat(64))))};
 let result;
 const imageId = ${JSON.stringify(FAKE_DESKTOP_IMAGE.Id)};
@@ -44,12 +40,6 @@ else if (args[0] === 'run' && args.includes('tako.role=sandbox-reaper')) { fs.wr
 else if (args[0] === 'exec') result = '';
 else if (args[0] === 'info') result = 'fixture';
 else if (args[0] === 'image' && args[1] === 'inspect') result = [{Id:imageId,Config:{Labels:labels}}];
-else if (args[0] === 'inspect' && args[1] === 'tako-computer') result = [{
-  Config:{Labels:labels,Env:['VNC_PW=fixture-password']},
-  State:{Running:true},Image:imageId,
-  HostConfig:{PortBindings:{'6901/tcp':[{HostIp:'127.0.0.1',HostPort:'${desktop.port}'}]}},
-  NetworkSettings:{Ports:{'6901/tcp':[{HostIp:'127.0.0.1',HostPort:'${desktop.port}'}]}}
-}];
 else if (args[0] === 'ps') result = '';
 else { process.stderr.write("fixture docker refused " + JSON.stringify(args)); process.exit(1); }
 process.stdout.write(typeof result === 'string' ? result : JSON.stringify(result));
@@ -82,9 +72,17 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   browser = { binary, env };
   const command = (...args: string[]) => agentBrowser(binary, env, args);
   const evaluate = async <T = unknown>(js: string) => (await command("eval", js)).result as T;
-  await command("open", `${fixture.info.url}/desktop-viewer#target=local%2Fshared`);
-  // Pair through the actual HTTP endpoint in this disposable browser. The
-  // resulting cookie forces both status and upgrades through session auth.
+  const viewerUrl = fixture.info.url;
+  const vpsBotNamed = async (name: string) => {
+    await runControlTako(["new-bot", "--name", name, "--url", viewerUrl]);
+    const { bots } = await api("GET", "/api/bots?messages=0");
+    const bot = bots.find((candidate: { name: string }) => candidate.name === name);
+    await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });
+    await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" });
+    return bot;
+  };
+  const firstBot = await vpsBotNamed("Viewer fixture");
+  await command("open", `${viewerUrl}/desktop-viewer#target=vps%2F${firstBot.id}`);
   assert.equal(await evaluate(`(async () => (await fetch('/api/auth/pair', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:${JSON.stringify(pairing.code)},cookie:true,label:'Viewer fixture'})})).status)()`), 200);
   const verifyLiveComputer = async (botId: string, wake = false) => {
     preview ??= await mountPreview(fixture, {
@@ -107,7 +105,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     await command("wait", "--fn", "document.querySelector('[data-panel-tab=computer]').getAttribute('aria-selected') === 'true'");
     console.log(JSON.stringify({ step: "inline-open", botId, wake }));
     if (wake) {
-      // opening the tab wakes the computer: the waking card shows with no click
       await command("wait", "--fn", "document.querySelector('[data-computer-waking]') !== null");
       await snapshot("waking-on-open");
       console.log(JSON.stringify({ step: "inline-wake", botId }));
@@ -173,11 +170,9 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     await snapshot("controlling");
     await command("press", "z");
     await desktop.untilKey(122);
-    assert.ok(desktop.keys.includes(122));
     const pointer = desktop.nextPointer();
     await command("mouse", "move", String(point.x + 2), String(point.y + 2));
     await pointer;
-    assert.ok(desktop.pointers.length > 0);
     console.log(JSON.stringify({step:"right-middle-wheel",botId}));
     desktop.pointers.length = 0;
     await command("mouse", "down", "right");
@@ -229,7 +224,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     assert.equal(await evaluate("window.liveComputerFixture.requests.filter(request => request.method === 'GET' && request.url.includes('/desktop-viewer/')).length"), 0);
   };
   if (process.argv.includes("--linger-only")) {
-    // Computer, Advanced and back: the live screen stays connected and shows again with no waking card between
     await runControlTako(["new-bot", "--name", "Linger fixture", "--url", fixture.info.url]);
     const { bots } = await api("GET", "/api/bots?messages=0");
     const bot = bots.find((candidate: { name: string }) => candidate.name === "Linger fixture");
@@ -254,7 +248,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     await command("click", "[data-panel-tab=advanced]");
     await command("wait", "--fn", "document.querySelector('[data-panel-tab=advanced]').getAttribute('aria-selected') === 'true'");
     const away = await shot("3-advanced");
-    // anything but the live screen showing on the way back is a flash
     await evaluate(`(() => { window.lingerFlash = []; const note = () => { const stage = document.querySelector('[data-inline-computer]')?.dataset.stage; if (document.querySelector('[data-computer-waking]') || (stage && stage !== 'screen')) window.lingerFlash.push(stage ?? 'none'); }; new MutationObserver(note).observe(document.body, { subtree: true, childList: true, attributes: true }); })()`);
     await command("click", "[data-panel-tab=computer]");
     const back = await shot("4-back");
@@ -269,17 +262,16 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
     await runControlTako(["new-bot", "--name", "Live watch fixture", "--url", fixture.info.url]);
     const { bots } = await api("GET", "/api/bots?messages=0");
     const bot = bots.find((candidate: { name: string }) => candidate.name === "Live watch fixture");
-    await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });
+    await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", mode: "per-bot", independentScreens: false } });
     await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" });
     const loopbackProxy = await api("POST", `/api/bots/${bot.id}/computer/join?viewer=proxy`, {});
     assert.equal(new URL(loopbackProxy.joinUrl, fixture.info.url).pathname, "/desktop-viewer");
     await verifyLiveComputer(bot.id, true);
     await command("open", "about:blank");
-    const shared = await api("POST", "/api/team-computers", { name: "Shared live fixture", requestId: crypto.randomUUID(), acknowledgeCost: true });
-    await api("PATCH", `/api/team-computers/${shared.id}`, { section: "", acknowledgeSharedAccess: true });
+    await api("PATCH", "/api/config", { vps: { mode: "shared" } });
     await api("PATCH", `/api/bots/${bot.id}`, { computer: null });
     const sharedStatus = await api("GET", `/api/bots/${bot.id}/computer?threadId=${bot.threadId}`);
-    assert.equal(sharedStatus.teamComputer.id, shared.id);
+    assert.ok(sharedStatus.sharedComputer);
     assert.equal(sharedStatus.ready, true);
     assert.equal((await api("GET", `/api/bots/${bot.id}/computer/control`)).held, false);
     await verifyLiveComputer(bot.id);
@@ -292,10 +284,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
   assert.equal(await evaluate("document.querySelector('canvas').width"), 16);
   await command("wait", "--fn", "document.querySelector('canvas').getContext('2d').getImageData(0,0,1,1).data[0] === 255");
-  assert.equal(await evaluate("document.querySelector('canvas').getContext('2d').getImageData(0,0,1,1).data[0]"), 255);
-  const status = await evaluate<{ viewer_url: string }>("fetch('/api/local-computer').then(r=>r.json())");
-  assert.equal(status.viewer_url, "/desktop-viewer#target=local%2Fshared");
-  assert.equal(status.viewer_url.includes("password"), false);
   const matchingBackgrounds = "getComputedStyle(document.querySelector('#screen > div')).backgroundColor === getComputedStyle(document.querySelector('main')).backgroundColor";
   assert.equal(await evaluate(matchingBackgrounds), true);
   const evidenceDir = process.env.TAKO_UI_EVIDENCE_DIR ? resolve(root, process.env.TAKO_UI_EVIDENCE_DIR) : dirname(fixture.info.logPath);
@@ -312,7 +300,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   assert.ok(desktop.keys.includes(0x01004e16));
   await command("click", "#ctrl-alt-del");
   await desktop.untilKey(0xffff);
-  assert.ok(desktop.keys.includes(0xffff));
   await command("click", "#clipboard");
   desktop.sendClipboard("From the desktop");
   await command("wait", "--fn", "document.getElementById('clipboard-text').value === 'From the desktop'");
@@ -328,7 +315,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await evaluate("document.getElementById('clipboard-text').select()");
   await command("press", "Backspace");
   assert.deepEqual(await nextClipboard, [""]);
-  // Editing this field syncs automatically; device clipboard permissions are never requested.
   await command("click", "#clipboard");
   assert.equal(await evaluate("document.getElementById('fit') === null"), true);
   const normalFit = "(() => { const r = document.getElementById('screen').getBoundingClientRect(), m = document.querySelector('main').getBoundingClientRect(); return r.width / m.width > .94 && r.width / m.width < .96 && r.height / m.height > .94 && r.height / m.height < .96; })()";
@@ -336,7 +322,6 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   assert.equal(await evaluate("document.getElementById('keyboard').title"), "Keyboard");
   assert.equal(await evaluate("document.getElementById('viewer-notice').title"), "noVNC licenses and source");
   assert.equal(await evaluate("document.getElementById('viewer-notice').target"), "_blank");
-  assert.ok((await api("GET", "/api/local-computer")).viewer_url);
   const notice = await fetch(await evaluate<string>("document.getElementById('viewer-notice').href"));
   assert.equal(notice.status, 200);
   assert.equal(notice.headers.get("content-type"), "text/plain; charset=utf-8");
@@ -392,20 +377,16 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   assert.equal(await evaluate(matchingBackgrounds), true);
   const lightScreenshot = join(evidenceDir, `viewer-${process.pid}-light.png`);
   await command("screenshot", lightScreenshot);
-  // Match the shared skin rules for both enabled and disabled accent buttons.
   await evaluate("Object.assign(document.documentElement.dataset, { skin: 'foundry', scheme: 'dark' })");
   await command("wait", "--fn", "getComputedStyle(document.getElementById('send')).color === 'rgb(176, 166, 150)'");
   await command("fill", "#text", "Foundry preview");
   await command("wait", "--fn", "getComputedStyle(document.getElementById('send')).color === 'rgb(28, 21, 12)'");
   const foundryScreenshot = join(evidenceDir, `viewer-${process.pid}-foundry.png`);
   await command("screenshot", foundryScreenshot);
-  // A short landscape viewport must keep both the dock and panel scrollable.
   await command("set", "viewport", "844", "390");
   assert.equal(await evaluate("document.documentElement.scrollHeight <= innerHeight && document.querySelector('section').getBoundingClientRect().height <= innerHeight"), true);
   assert.equal(await evaluate("(async () => { document.getElementById('keyboard').click(); await new Promise(requestAnimationFrame); const p = document.querySelector('section'); return !p || p.inert; })()"), true);
   await command("wait", "--fn", "!document.querySelector('section')");
-  // Reuse the app's reduced-motion path and verify that a closed panel leaves
-  // no focusable controls behind, including during its normal animated exit.
   await evaluate("document.documentElement.dataset.reducedMotion = 'true'");
   await command("click", "#keyboard");
   await command("click", "#keyboard");
@@ -414,12 +395,10 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await command("click", "#retry");
   await nextConnection;
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
-  // Leaving while the credentials request is in flight must abort it. A
-  // persisted-page restore must then establish a fresh connection.
   await evaluate(`(() => {
     const fetch = window.fetch;
     window.fetch = async (input, init) => {
-      if (input !== '/api/desktop-viewer/local/shared') return fetch(input, init);
+      if (!input.startsWith('/api/bots/${firstBot.id}/computer/join')) return fetch(input, init);
       window.fetch = fetch;
       window.viewerSignal = init.signal;
       const response = await fetch(input, init);
@@ -435,15 +414,11 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))");
   await nextConnection;
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
-  // Exercise the real VPS join route, SSH process lifecycle and the same UI.
-  await runControlTako(["new-bot", "--name", "VPS fixture", "--url", fixture.info.url]);
-  const { bots } = await api("GET", "/api/bots?messages=0");
-  const vpsBot = bots.find((bot: { name: string }) => bot.name === "VPS fixture");
-  await api("PATCH", "/api/config", { vps: { sshAlias: "viewer-fixture", independentScreens: false } });
-  await api("PATCH", `/api/bots/${vpsBot.id}`, { cloudBackend: "vps" });
+  const tunnelsOpened = () => readFileSync(join(scratch, "tunnels.log"), "utf8").split("open").length - 1;
+  const tunnelsBefore = tunnelsOpened();
+  const vpsBot = await vpsBotNamed("VPS fixture");
   const loopbackProxy = await api("POST", `/api/bots/${vpsBot.id}/computer/join?viewer=proxy`, {});
   assert.equal(new URL(loopbackProxy.joinUrl, fixture.info.url).pathname, "/desktop-viewer");
-  // Two tabs opening at once share one join instead of the second being refused.
   const [joined] = await evaluate<{joinUrl:string}[]>(`Promise.all([0, 1].map(() => fetch('/api/bots/${vpsBot.id}/computer/join',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(async r=>{if(!r.ok)throw new Error(await r.text());return r.json()})))`);
   const viewer = new URL(joined.joinUrl, fixture.info.url);
   assert.equal(viewer.pathname, "/desktop-viewer");
@@ -467,7 +442,7 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   await command("click", "#retry");
   await nextConnection;
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
-  assert.equal(readFileSync(join(scratch, "tunnels.log"), "utf8").split("open").length - 1, 1);
+  assert.equal(tunnelsOpened() - tunnelsBefore, 1);
   await verifyLiveComputer(vpsBot.id);
   await command("open", `${fixture.info.url}${joined.joinUrl}`);
   await command("wait", "--fn", "document.getElementById('status').textContent === 'Desktop connected'");
@@ -476,7 +451,7 @@ process.on('SIGTERM',()=>{fs.appendFileSync(log,'close ');process.exit(0)});
   assert.equal(await evaluate("fetch('/api/auth/logout',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(r=>r.status)"), 200);
   await command("wait", "--fn", "document.getElementById('status').textContent.includes('disconnected')");
   assert.ok(beforeLogout >= 2);
-  console.log(JSON.stringify({ ok: true, checks: ["built noVNC renders RFB pixels", "paired status uses app URL", "keyboard, Unicode and Ctrl-Alt-Del", "clipboard sync without Send, including clearing", "matching desktop backgrounds in both themes", "Foundry accent text", "95% fit, full-height fullscreen and fit restoration", "balanced collapsed margins and compact panel header", "native tooltips and reduced-motion panels", "phone and landscape viewports", "reconnect", "page exit aborts pending connection and restore reconnects", "VPS join, synthetic SSH forward and reconnect", "live ComputerPanel watch sends no input; take and handback reuse its RFB connection", "logout closes socket"], logPath: fixture.info.logPath, screenshots: [desktopScreenshot, clipboardScreenshot, phoneScreenshot, lightScreenshot, foundryScreenshot] }));
+  console.log(JSON.stringify({ ok: true, checks: ["built noVNC renders RFB pixels", "paired join uses app URL", "keyboard, Unicode and Ctrl-Alt-Del", "clipboard sync without Send, including clearing", "matching desktop backgrounds in both themes", "Foundry accent text", "95% fit, full-height fullscreen and fit restoration", "balanced collapsed margins and compact panel header", "native tooltips and reduced-motion panels", "phone and landscape viewports", "reconnect", "page exit aborts pending connection and restore reconnects", "VPS join, synthetic SSH forward and reconnect", "live ComputerPanel watch sends no input; take and handback reuse its RFB connection", "logout closes socket"], logPath: fixture.info.logPath, screenshots: [desktopScreenshot, clipboardScreenshot, phoneScreenshot, lightScreenshot, foundryScreenshot] }));
   }
 } catch (error) {
   if (browser) {

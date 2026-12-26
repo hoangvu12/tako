@@ -1,5 +1,3 @@
-// For scripts/testing/connect-send-feel.e2e.test.ts. ?view=send: the real ChatView against the fixture server, each
-// message POST held until window.__letSendGo(). ?view=connect: Connect an AI, opened by window.__open.
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
@@ -8,14 +6,12 @@ import { ConnectAiDialog } from "../../apps/web/src/components/onboarding/Connec
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
-import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
 import { StoreProvider, useStore } from "../../apps/web/src/state/store";
 import "../../apps/web/src/styles.css";
 import "../../apps/web/src/styles/overlays.css";
 import "../../apps/web/src/styles/motion.css";
 
 setLocale("en");
-setEmailGateDone("skipped");
 const params = new URLSearchParams(location.search);
 applySkin(SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok");
 const send = window.fetch.bind(window);

@@ -51,10 +51,6 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
     return open ? store.patchMessage(threadId, open.id, { tool: { name, ok: true }, event }) : null;
   };
   const explained = (event: Wait, words: string, saysMore: boolean): WireEvent => saysMore ? appLine(event, words).event : event;
-  const hideOpenCloudWait = (threadId: string) => {
-    const open = openWait(threadId, "cloud");
-    if (open) store.patchMessage(threadId, open.id, { forModel: true });
-  };
   const appendOrReplaceRepeat = (append: (row: Row) => Message, threadId: string, next: Row & { event: WireEvent }): Message => {
     const newest = store.messagesTail(threadId, 1).messages.at(-1);
     return newest?.event && sameThing(newest.event, next.event) && store.patchMessage(threadId, newest.id, { tool: next.tool, event: next.event }) || append(next);
@@ -74,7 +70,6 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
       rewriteOpenWait(threadId, "computer", name, explained({ kind: "wait", for: "computer", state: outcome === "acquired" ? "done" : "stopped", ms: waited.ms }, name, Boolean(holder)));
     },
     closeLeftoverWaits(threadId: string) {
-      hideOpenCloudWait(threadId);
       const free = { computer: (ms: number) => computerFreeAfterText(undefined, ms), browser: () => serverLine(undefined, "server.browser.free") };
       for (const what of ["computer", "browser"] as const) {
         const open = openWait(threadId, what);
@@ -92,8 +87,7 @@ export function createAppLines({ store, language, notify }: AppLinesDeps) {
       const line = appLine({ kind: "ai", state: "retrying" }, retryLine(undefined, event), retryLine(language(event.threadId), event));
       return appendOrReplaceRepeat(append, event.threadId, { ...row({ name: line.english, ok: true }), event: line.event });
     },
-    engineNotice(append: (row: Row) => Message, { threadId, message, event, waitOver }: { threadId: string; message: string; event?: WireEvent; waitOver?: true }) {
-      if (waitOver) return hideOpenCloudWait(threadId);
+    engineNotice(append: (row: Row) => Message, { threadId, message, event }: { threadId: string; message: string; event?: WireEvent }) {
       const name = `notice: ${message.slice(0, 400)}`, notice = row({ name, ok: true });
       if (!event) append(notice);
       else if (event.kind !== "wait") appendOrReplaceRepeat(append, threadId, { ...notice, event });

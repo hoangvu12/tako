@@ -10,7 +10,6 @@ export interface AgentsConversation {
   bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; readsOtherChats?: boolean };
   opened?: boolean;
   /** The bot works on its team's cloud computer, so it has no computer of its own to pick. */
-  teamComputer: boolean;
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too. */
   host: { skillAuthoring: boolean; voiceNotes: boolean; x: boolean; research: boolean; devices?: boolean; browser?: boolean };
   /** The engine's driver kind: it decides whether the engine searches and reads the web on its own. */
@@ -53,7 +52,7 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     TAKO_NATIVE_WEB: flag(engineHasNativeWeb(conversation.engine)),
     TAKO_PAGE_READER: flag(conversation.engine !== undefined && !engineHasNativeWeb(conversation.engine)),
     ...roleToolEnv(bot),
-    TAKO_COMPUTER_SELECTION: flag(bot.computer !== "off" && !conversation.teamComputer),
+    TAKO_COMPUTER_SELECTION: flag(bot.computer !== "off"),
     ...(conversation.scripts ? { TAKO_SCRIPTS: "1" } : {}),
   };
 }

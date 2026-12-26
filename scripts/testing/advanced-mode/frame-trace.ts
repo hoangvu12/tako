@@ -39,7 +39,6 @@ export const RECORDER = `(() => {
   return true;
 })()`;
 
-/** What in a trace a person would see as flicker; `settle` frames at the end may still be easing and are not checked for pins. */
 export function analyzeTrace(frames: readonly TraceFrame[]): TraceIssue[] {
   const issues: TraceIssue[] = [];
   const nodes = new Map<string, number>();
@@ -96,16 +95,16 @@ function foldJumps(frames: readonly TraceFrame[]): TraceIssue[] {
   return issues;
 }
 
-/** While the chat follows the bottom, it never sits more than `slack` px above it for `run` frames in a row without getting closer. */
-export function unpinned(frames: readonly TraceFrame[], slack = 6, run = 8): TraceIssue[] {
+export function unpinned(frames: readonly TraceFrame[]): TraceIssue[] {
+  const maxGapPx = 6, maxStuckFrames = 8;
   const issues: TraceIssue[] = [];
   let streak = 0;
   let before = Infinity;
   for (const frame of frames) {
     const isApproaching = frame.fromBottom < before;
     before = frame.fromBottom;
-    streak = frame.following && frame.fromBottom > slack && !isApproaching ? streak + 1 : 0;
-    if (streak === run) issues.push({ kind: "unpinned", key: "scroller", at: frame.t, detail: `${frame.fromBottom}px above the bottom for ${run} frames` });
+    streak = frame.following && frame.fromBottom > maxGapPx && !isApproaching ? streak + 1 : 0;
+    if (streak === maxStuckFrames) issues.push({ kind: "unpinned", key: "scroller", at: frame.t, detail: `${frame.fromBottom}px above the bottom for ${maxStuckFrames} frames` });
   }
   return issues;
 }

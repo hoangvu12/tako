@@ -1,9 +1,7 @@
 import { mkdir, rm } from "node:fs/promises";
-import { join, posix } from "node:path";
+import { join } from "node:path";
 import { z } from "zod";
 import type { Design } from "../../../../packages/shared/design/design.ts";
-import { VM_WORKSPACE_GUEST } from "../../container-computer.ts";
-import type { BotFolders } from "../../pages/bundle.ts";
 import { workspaceDir } from "../../workspace.ts";
 import type { Exporter, ExportOrder } from "./exporter.ts";
 import { webName } from "./names.ts";
@@ -67,12 +65,11 @@ const listed = (folder: string, screens: readonly SavedScreen[], note = pictures
   ...(note ? [note] : []),
 ].join("\n");
 
-export async function saveForBot({ botId, folders, active }: { botId: string; folders: BotFolders; active(): boolean }, { folder, files, about }: BotExport): Promise<{ text: string } | { problem: string }> {
-  const { vmWorkspace } = await folders();
-  const parent = join(vmWorkspace ?? workspaceDir(botId), ...PLACE);
+export async function saveForBot({ botId, active }: { botId: string; active(): boolean }, { folder, files, about }: BotExport): Promise<{ text: string } | { problem: string }> {
+  const parent = join(workspaceDir(botId), ...PLACE);
   const name = await newFolder(parent, folder), into = join(parent, name);
   const saved = await saveIn(into, files, active).catch((error: Error) => ({ problem: error.message }));
-  if (saved && !("problem" in saved)) return { text: `${listed(vmWorkspace ? posix.join(VM_WORKSPACE_GUEST, ...PLACE, name) : into, saved)}${about}` };
+  if (saved && !("problem" in saved)) return { text: `${listed(into, saved)}${about}` };
   await rm(into, { recursive: true, force: true });
   return saved ?? { problem: "This turn ended before the export was done, so nothing was kept." };
 }

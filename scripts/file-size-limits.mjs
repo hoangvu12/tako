@@ -12,7 +12,6 @@ const MAX_LINES = {
   "apps/server/drivers/codex.ts": 1796,
   "apps/server/vps-computer.ts": 1416,
   "scripts/mcp-server.ts": 1161,
-  "apps/server/container-computer.ts": 1224,
   "apps/server/browser-runtime.ts": 1132,
   "apps/server/drivers/acp/core.ts": 1914,
   "apps/web/src/components/Composer.tsx": 1151,
@@ -21,7 +20,7 @@ const MAX_LINES = {
   "apps/web/src/components/Sidebar.tsx": 1089,
 };
 
-export const SOURCE_FOLDERS = ["apps/server", "packages/shared", "apps/web/src", "scripts", "evals", "apps/desktop", "apps/companion"];
+export const SOURCE_FOLDERS = ["apps/server", "packages/shared", "apps/web/src", "scripts", "apps/desktop", "apps/companion"];
 
 export function isCounted(file) {
   return SOURCE_FOLDERS.some((folder) => file.startsWith(`${folder}/`)) && /\.(ts|tsx|mjs|cjs)$/.test(file)
