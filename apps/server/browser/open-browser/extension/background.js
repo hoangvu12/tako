@@ -203,7 +203,7 @@ async function run(connection, { method, params = {}, sessionId, bot }) {
   switch (method) {
     case "Target.getTargets":
       await loadUnloadedTabs(bot);
-      return { targetInfos: await Promise.all((await tabsOf(bot)).map(async (tab) => ({ ...tab, addresses: await addressesOf(tab.targetId).catch(() => null) }))) };
+      return { targetInfos: await Promise.all((await tabsOf(bot)).map(async (tab) => ({ ...tab, inFront: await isInFront(tab.targetId), addresses: await addressesOf(tab.targetId).catch(() => null) }))) };
     case "Target.createTarget":
       return { targetId: await createTab(params, bot) };
     case "Target.attachToTarget":
@@ -231,6 +231,8 @@ async function tabsOf(bot) {
     .filter(({ id, type, tabId }) => type === "page" && tabId !== undefined && owners.get(id)?.bot === bot && !owners.get(id).unchecked)
     .map(({ id, type, title, url, attached: isAttached }) => ({ targetId: id, type, title, url, attached: isAttached, canAccessOpener: false }));
 }
+
+const isInFront = (targetId) => chrome.tabs.get(owners.get(targetId).tabId).then(({ active }) => active, () => false);
 
 async function addressesOf(targetId) {
   const { tabId } = owners.get(targetId);

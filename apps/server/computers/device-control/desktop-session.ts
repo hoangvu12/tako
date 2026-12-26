@@ -13,8 +13,6 @@ export interface DesktopProgram {
   forget(sessionId: string): void;
 }
 
-export interface BotCursor { label: string; accent: string }
-
 export type AnswerPart = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 export interface DesktopAnswer { content: AnswerPart[]; isError: boolean; structuredContent?: unknown }
 
@@ -125,7 +123,7 @@ export type DesktopSession = ReturnType<typeof openDesktopSession>;
 
 /** One agent-desktop session. `--headed` counts for a whole tool server in 1.4.1, so where the real mouse and keyboard are
  * asked for per call they get a second server in the same session, where the first one's refs are valid. */
-export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) {
+export function openDesktopSession(program: DesktopProgram) {
   const always = program.realMouse === "always";
   const first = openServer(program, always ? ["--headed"] : []);
   let headed = always ? first : undefined;
@@ -133,7 +131,6 @@ export function openDesktopSession(program: DesktopProgram, cursor?: BotCursor) 
   const started = (async () => {
     const { data: opened, error } = outcome<{ session_id: string }>(await first.call("desktop_session_start", { name: program.sessionName, no_trace: true }));
     if (!opened) throw new Error(error?.message ?? STOPPED_BY_ITSELF);
-    if (cursor) await first.call("desktop_cursor_overlay_enable", { ...cursor });
     return opened.session_id;
   })();
   started.catch(() => {});

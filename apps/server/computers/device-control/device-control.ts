@@ -14,17 +14,20 @@ import { sealedCall, sealedCalls } from "../../device-link/sealed-calls.ts";
 import { HARNESS_CALL_BUDGET_MS } from "../../harness-budget.ts";
 import { scrubHeldSecrets } from "../../redact.ts";
 import { whyStopped, type DeviceAnswer, type DeviceCall, type DeviceControl } from "../device-computers.ts";
-import type { ComputerApp, InputTarget } from "./computer-app.ts";
+import { spotsOf } from "./bot-spot.ts";
+import type { BotSpot, ComputerApp, InputTarget, Page } from "./computer-app.ts";
 import { deviceFiles } from "./device-files.ts";
 import { inWords, openDesktopSession, type DesktopAnswer, type DesktopProgram, type DesktopSession } from "./desktop-session.ts";
 import { DESKTOP_TOOLS, programCall, programTool, type ProgramCall } from "./desktop-tools.ts";
 import { keptSessions } from "./kept-sessions.ts";
 import { computerPermissions } from "./permissions.ts";
+import { snapshotKeepingPlaces } from "./snapshot-places.ts";
 import { screenshotInWindowXy } from "./window-photo.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const CANCEL_LIMIT_MS = 5_000;
 const PICTURE_LIMIT_MS = 15_000;
+const PLACE_LIMIT_MS = 500;
 const IDLE_MS = 5 * 60_000;
 const LOOK_FIRST = "Part of it may have happened: check before you repeat it.";
 const TYPING = "The person is typing on this computer, so nothing ran. Try again in a moment.";
@@ -59,6 +62,10 @@ const answer: z.ZodType<DesktopAnswer & Pick<DeviceAnswer, "cut">> = z.object({
   cut: stopped.optional(),
 });
 type Answer = z.infer<typeof answer>;
+const devicePointer = z.strictObject({
+  x: z.number(), y: z.number(), phase: z.enum(["move", "click", "drag"]), surface: z.literal("browser").optional(), display: z.string().max(100).optional(),
+});
+export type DevicePointer = z.infer<typeof devicePointer>;
 const useView: z.ZodType<ComputerUseView> = z.object({
   unavailable: z.enum(["no-app", "locked", "unsupported"]).nullable(),
   bots: z.array(z.object({ botId: z.string(), may: z.enum(COMPUTER_MAY) })),
@@ -67,6 +74,7 @@ const useView: z.ZodType<ComputerUseView> = z.object({
 /** Security: sealed, since what a bot types can be a value from the Vault. */
 const callRoute = linkRoute("device-control-call", sealedCall, z.union([refusal, answer]));
 const pictureRoute = linkRoute("device-control-picture", pictureOfTurn, z.object({ jpeg: z.string().nullable() }));
+const pointedRoute = linkRoute("device-control-pointed", devicePointer.extend({ chat: wireId }), z.object({}));
 const cancelRoute = linkRoute("device-control-cancel", z.strictObject({ id: wireId }), z.object({ running: z.boolean() }));
 const endTurnRoute = linkRoute("device-control-end-turn", endedTurn, z.object({}));
 const viewRoute = linkRoute("device-control-view", z.strictObject({}), useView);
@@ -77,9 +85,11 @@ const changeRoute = linkRoute("device-control-change", z.strictObject({ bot: wir
 
 type DeviceTurn = z.infer<typeof deviceTurn>;
 
+export interface PageSpot extends Pick<BotSpot, "x" | "y" | "phase"> { pageInFront: Page | null }
+
 export interface DeviceBrowser {
   setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<void>) | null>;
-  call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
+  call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal, pointed: (spot: PageSpot) => Promise<void>): Promise<DesktopAnswer>;
   picture(chat: string): Promise<string>;
   done(chat: string, how: { stopped: boolean }): Promise<void>;
   showsSecret(): Promise<boolean>;
@@ -103,7 +113,7 @@ interface Use {
 
 type Shown = { in: "browser" } | { in: "window"; window: { window_id: string } | { app: string }; unchangedPicture?: string };
 
-type CallHere = DeviceCall & { id: string; key: string; stop: AbortSignal; limit: AbortSignal };
+type CallHere = DeviceCall & { id: string; from: string; key: string; stop: AbortSignal; limit: AbortSignal };
 
 interface Running extends DeviceTurn {
   from: string;
@@ -140,6 +150,7 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   agentDesktop: Pick<DesktopProgram, "command" | "args" | "env"> | null;
   browser: DeviceBrowser | null;
   dataDir: string;
+  pointed(deviceId: string, chat: string, pointer: DevicePointer): void;
 }): DeviceControl & { saveFile: ReturnType<typeof deviceFiles>; uploadToBrowser: ReturnType<typeof deviceUploads> } {
   const permissions = computerPermissions(dataDir);
   const kept = keptSessions(`tako-${link.id}`);
@@ -235,11 +246,29 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   /** Security: a bot that presses in the app's own windows could answer the questions that are for the person. */
   async function inputTargets({ name, arguments: { window_id, ref_id, from, to } }: ProgramCall, { desktop }: Use): Promise<InputTarget[]> {
     const session = await desktop?.id;
-    const processes = [ref_id, from, to].map((ref) => (session && typeof ref === "string" ? kept.pidOfElement(session, ref) : null));
+    const processes = [ref_id, from, to].map((ref) => (session && typeof ref === "string" ? kept.elementOf(session, ref)?.pid ?? null : null));
     return [
       ...(window_id !== undefined && SENT_TO_A_WINDOW.includes(name) ? [window_id as InputTarget] : []),
       ...processes.flatMap((process) => (process === null ? [] : [`p-${process}` as const])),
     ];
+  }
+
+  function tellHome({ from, chat }: CallHere, pointer: DevicePointer): void {
+    if (from === link.id) return deps.pointed(from, chat, pointer);
+    link.call(from, pointedRoute, { chat, ...pointer }).catch(inTheLog);
+  }
+
+  async function show(call: CallHere, spot: BotSpot): Promise<void> {
+    const seen = await app.point(call.id, spot);
+    if (seen) tellHome(call, { ...seen, phase: spot.phase });
+  }
+
+  async function showWhileItRuns(call: CallHere, asked: ProgramCall, desktop: DesktopSession, answering: Promise<DesktopAnswer>, signal: AbortSignal): Promise<void> {
+    const spots = spotsOf(asked, answering, {
+      boundsOf: (ref) => desktop.call({ name: programTool("get"), arguments: { ref_id: ref, property: "bounds", timeout_ms: PLACE_LIMIT_MS }, headed: false }, signal),
+      keptOf: async (ref) => kept.elementOf(await desktop.id, ref),
+    });
+    for await (const spot of spots) await show(call, spot);
   }
 
   async function onDesktop(call: CallHere, forTheBot = true): Promise<Answer | DeviceRefusal> {
@@ -258,9 +287,12 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
       targets: async (use) => (tool === "desktop_act" ? inputTargets(asked, use) : []),
     }, async (use, signal) => {
       if (asked.name === programTool("screenshot") && await browser?.showsSecret()) return inWords(SHOWS_A_SECRET);
-      const desktop = use.desktop ??= openDesktopSession(program, { label: call.bot.name, accent: call.bot.color });
+      const desktop = use.desktop ??= openDesktopSession(program);
       try {
-        const answer = await desktop.call(asked, signal);
+        const answering = snapshotKeepingPlaces(asked, (one) => desktop.call(one, signal));
+        const showing = showWhileItRuns(call, asked, desktop, answering, signal).catch(() => {});
+        const answer = await answering;
+        await showing;
         if (!answer.isError) use.shows = shownAfter(use.shows, asked, answer);
         if (forTheBot && !answer.isError && showsOneWindow(asked)) {
           const listed = await desktop.call({ name: programTool("list-windows"), arguments: window_id === undefined ? { app: asked.arguments.app } : {}, headed: false }, signal);
@@ -281,14 +313,17 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     if (refused) return refused;
     return guarded(call, { real: false, stays: false }, (use, signal) => {
       if (call.tool !== TAB_ADDRESSES_TOOL) use.shows = { in: "browser" };
-      return browser.call(call, call.tool, call.arguments, signal);
+      return browser.call(call, call.tool, call.arguments, signal, async ({ pageInFront: page, ...spot }) => {
+        tellHome(call, { ...spot, surface: "browser" });
+        if (page) await show(call, { ...spot, page });
+      });
     });
   }
 
   function runHere(call: z.infer<typeof deviceCall>, from: string, run = isBrowserTool(call.tool) ? inBrowser : onDesktop): Promise<Answer | DeviceRefusal> {
     const id = `${from}:${call.id}`;
     const stop = new AbortController();
-    const answering = run({ ...call, id, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
+    const answering = run({ ...call, id, from, key: `${from}:${call.chat}`, stop: stop.signal, limit: AbortSignal.timeout(CALL_LIMIT_MS) });
     const answered = answering.then((said) => scrubBrowserResult(said, scrubHeldSecrets) as Answer | DeviceRefusal);
     running.set(id, { from, chat: call.chat, turn: call.turn, stop, answered });
     return answered.finally(() => running.delete(id));
@@ -327,6 +362,10 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
   const { sealedFor, open } = sealedCalls(link, "device-control-key");
   link.handle(callRoute, async (sealed, caller) => runHere(deviceCall.parse(open(sealed)), caller.id));
   link.handle(pictureRoute, async (turn, caller) => ({ jpeg: await pictureHere(turn, caller.id) }));
+  link.handle(pointedRoute, async ({ chat, ...pointer }, caller) => {
+    deps.pointed(caller.id, chat, pointer);
+    return {};
+  });
   link.handle(cancelRoute, async ({ id }, caller) => cancelHere(id, caller.id));
   link.handle(endTurnRoute, async (turn, caller) => {
     await endTurnHere(turn, caller.id);
