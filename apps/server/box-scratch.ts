@@ -47,16 +47,16 @@ export const BOX_SCRATCH_SCRIPT = [
 
 export type BoxScratchMode = "turn" | "sweep" | "idleSweep" | "clean";
 
-export function boxScratchArgs(alias: string, container: string, mode: BoxScratchMode): string[] {
+export function boxScratchArgs(alias: string, container: string, mode: BoxScratchMode, limit = DISK_GUARD_PERCENT): string[] {
   if (!CONTAINER_REF.test(container)) throw new Error("invalid bot desktop identity");
-  return vpsDockerArgs(alias, ["exec", "-u", "cua", container, "bash", "-c", BOX_SCRATCH_SCRIPT, "tako-scratch", mode, String(DISK_GUARD_PERCENT)]);
+  return vpsDockerArgs(alias, ["exec", "-u", "cua", container, "bash", "-c", BOX_SCRATCH_SCRIPT, "tako-scratch", mode, String(limit)]);
 }
 
-export interface BoxScratchResult { full: boolean }
+export interface BoxScratchResult { usedPercent: number; full: boolean }
 
 export function parseBoxScratch(stdout: string): BoxScratchResult | null {
-  const match = /^disk \d{1,3} (full|ok)$/m.exec(stdout);
-  return match ? { full: match[1] === "full" } : null;
+  const match = /^disk (\d{1,3}) (full|ok)$/m.exec(stdout);
+  return match ? { usedPercent: Number(match[1]), full: match[2] === "full" } : null;
 }
 
 export type BoxRunner = (args: string[], options: { timeoutMs: number }) => Promise<{ stdout: string }>;
@@ -82,10 +82,12 @@ export class BoxDiskNotes {
 }
 
 export async function clearDesktops<T extends { ownerId: string }>(targets: readonly T[], kind: "sweep" | "clean", inUse: (target: T) => boolean,
-  clear: (target: T, mode: BoxScratchMode) => Promise<void>): Promise<void> {
+  clear: (target: T, mode: BoxScratchMode) => Promise<void>): Promise<string[]> {
+  const skipped: string[] = [];
   for (const target of targets) {
     const busy = inUse(target);
-    if (busy && kind === "clean") continue;
+    if (busy && kind === "clean") { skipped.push(target.ownerId); continue; }
     await clear(target, kind === "clean" ? "clean" : busy ? "sweep" : "idleSweep");
   }
+  return skipped;
 }

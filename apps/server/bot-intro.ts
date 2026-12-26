@@ -36,13 +36,14 @@ export interface IntroFacts {
   /** What the person did last: the bot they wrote to and how long ago. */
   lastSeen?: { bot: string; minutesAgo: number };
   /** The person's own latest lines to their other bots, newest first, for their tone only. */
-  samples: ReadonlyArray<{ text: string }>;
+  samples: ReadonlyArray<{ to: string; text: string }>;
 }
 
 export interface IntroMoment {
   clock: string;
   weekday: string;
   partOfDay: string;
+  hour: number;
 }
 
 export function introMoment(at: number, timeZone: string): IntroMoment {
@@ -53,12 +54,12 @@ export function introMoment(at: number, timeZone: string): IntroMoment {
     read = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", hour: "2-digit", hourCycle: "h23" }).formatToParts(at);
   }
   const hour = Number(read.find((part) => part.type === "hour")?.value ?? 0) % 24;
-  return { clock: turnClockLine(at, timeZone).replace(/^[^:]+: /, ""), weekday: read.find((part) => part.type === "weekday")?.value ?? "", partOfDay: partOfDay(hour) };
+  return { clock: turnClockLine(at, timeZone).replace(/^[^:]+: /, ""), weekday: read.find((part) => part.type === "weekday")?.value ?? "", partOfDay: partOfDay(hour), hour };
 }
 
-export function toneSamples(lines: ReadonlyArray<{ text: string }>): Array<{ text: string }> {
-  return lines.map((line) => ({ text: line.text.replace(/\s+/g, " ").trim() })).filter((line) => line.text && !line.text.startsWith("/"))
-    .slice(0, 3).map((line) => (line.text.length > 160 ? { text: `${line.text.slice(0, 160)}…` } : line));
+export function toneSamples(lines: ReadonlyArray<{ to: string; text: string }>): Array<{ to: string; text: string }> {
+  return lines.map((line) => ({ to: line.to, text: line.text.replace(/\s+/g, " ").trim() })).filter((line) => line.text && !line.text.startsWith("/"))
+    .slice(0, 3).map((line) => (line.text.length > 160 ? { to: line.to, text: `${line.text.slice(0, 160)}…` } : line));
 }
 
 export function writingHabits(samples: ReadonlyArray<{ text: string }>): string | null {

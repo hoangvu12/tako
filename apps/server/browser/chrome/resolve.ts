@@ -24,8 +24,8 @@ export interface ChromeHost {
   home: string;
   exists(path: string): boolean;
   list(directory: string): string[];
-  /** A registry key's default value, null when the key or value is missing. */
-  registryValue(key: string): string | null;
+  /** A registry value's data, null when the key or value is missing; `name` omitted reads the key's default value. */
+  registryValue(key: string, name?: string): string | null;
   registryKeyExists(key: string): boolean;
   /** LaunchServices' answer for a bundle id on macOS. */
   appForBundleId(bundleId: string): string | null;
@@ -162,6 +162,7 @@ export function legacyBrowserFound(host: ChromeHost): boolean {
 
 export function resolveChromePlan(host: ChromeHost, engine: ChromeEngine | null): ChromePlan {
   const { env, platform } = host;
+  if (env.TAKO_BROWSER_LEGACY_SHELL?.trim() === "1") return { kind: "legacy", reason: "TAKO_BROWSER_LEGACY_SHELL=1" };
   const named = env.TAKO_CHROME_PATH?.trim() || env.AGENT_BROWSER_EXECUTABLE_PATH?.trim();
   if (named) {
     if (isHeadlessShell(named)) return { kind: "legacy", reason: "the named browser is a headless shell" };
@@ -190,10 +191,10 @@ function registryQuery(args: string[]): string | null {
 }
 
 /** `reg query` prints `    (Default)    REG_SZ    C:\…\chrome.exe`. */
-export function registryData(output: string): string | null {
+export function registryData(output: string, name: string | undefined): string | null {
   for (const line of output.split(/\r?\n/u)) {
     const match = /^\s+(.+?)\s+REG_(?:EXPAND_)?SZ\s+(.*)$/u.exec(line);
-    if (match && /^\(.*\)$/u.test(match[1]!)) return match[2]!.trim() || null;
+    if (match && (name === undefined ? /^\(.*\)$/u.test(match[1]!) : match[1] === name)) return match[2]!.trim() || null;
   }
   return null;
 }
@@ -222,9 +223,9 @@ export function chromeHost(options: { dataDir: string; env?: NodeJS.ProcessEnv; 
     home: (platform === "win32" ? env.USERPROFILE : env.HOME) || homedir(),
     exists: existsSync,
     list: (directory) => { try { return readdirSync(directory); } catch { return []; } },
-    registryValue: (key) => platform !== "win32" ? null : once(`value\0${key}`, () => {
-      const output = registryQuery([key, "/ve"]);
-      return output === null ? null : registryData(output);
+    registryValue: (key, name) => platform !== "win32" ? null : once(`value\0${key}\0${name ?? ""}`, () => {
+      const output = registryQuery([key, ...(name ? ["/v", name] : ["/ve"])]);
+      return output === null ? null : registryData(output, name);
     }),
     registryKeyExists: (key) => platform === "win32" && once(`key\0${key}`, () => registryQuery([key]) === null ? null : "") !== null,
     appForBundleId: (bundleId) => platform === "darwin" ? once(`app\0${bundleId}`, () => launchServicesApp(bundleId)) : null,
