@@ -222,8 +222,7 @@ describe("a service's model rows", () => {
 
   it("offer both call models with the agent Tako made", async () => {
     await show("elevenlabs");
-    expect(select("voice-model-answering").textContent).toBe("GLM 5.2");
-    expect(select("voice-model-voice").textContent).toBe("Eleven v4 Turbo");
+    expect(["answering", "voice"].map((use) => document.querySelector(`[data-settings-select="voice-model-${use}"]`)?.textContent)).toEqual(["GLM 5.2", "Eleven v4 Turbo"]);
     expect(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')!.textContent).toBe("Tako saves these two in its agent “Tako” in your ElevenLabs account.");
   });
 });
