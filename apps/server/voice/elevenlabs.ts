@@ -2,9 +2,9 @@ import type { RawData, WebSocket } from "ws";
 
 import { listVoices } from "../tts/elevenlabs.ts";
 import { CallRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Voice } from "./contract.ts";
-import { AgentTrouble, factsOf, MODEL_WITH_SPEED, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
+import { AgentTrouble, factsOf, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { briefOf, END_CALL, ENDING, isReport, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
-import { codeForCall, publishedCode, ELEVENLABS_FLASH_LANGUAGES, ELEVENLABS_LANGUAGES } from "./languages.ts";
+import { codeForCall, ELEVENLABS_LANGUAGES } from "./languages.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
 import { createResampler } from "./resample.ts";
 import { askWithKey, jsonIn, openSocket, traceSince } from "./service-socket.ts";
@@ -51,16 +51,12 @@ const troubleIn = (text: string): Exclude<CloseReason, "done"> | null =>
 
 const closedBy = (code: number, reason: string): Exclude<CloseReason, "done"> => troubleIn(reason) ?? (code === 1006 ? "network" : "service");
 
-const flashSpeaks = (language: string): boolean => language === "auto" || publishedCode(ELEVENLABS_FLASH_LANGUAGES, language) !== undefined;
-
 /** An agent refuses a call that sets what its owner did not open to calls. */
-const firstMessage = (input: OpenCall, whose: AgentInUse["whose"], { setsSpeed, setsModel, setsLanguage, callLanguages }: AgentFacts) => {
+const firstMessage = (input: OpenCall, { setsSpeed, setsLanguage, callLanguages }: AgentFacts) => {
   const spoken = codeForCall(callLanguages, input.language);
-  const usesFlash = whose === "tako" && setsModel && flashSpeaks(input.language);
   const tts = {
     ...(input.voice ? { voice_id: input.voice } : {}),
-    ...(usesFlash ? { model_id: MODEL_WITH_SPEED } : {}),
-    ...((usesFlash || setsSpeed) && typeof input.speed === "number" ? { speed: input.speed } : {}),
+    ...(setsSpeed && typeof input.speed === "number" ? { speed: input.speed } : {}),
   };
   return {
     type: "conversation_initiation_client_data",
@@ -257,10 +253,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
     saysResults: "own-words",
     outputRate: OUTPUT_RATE,
     languages: () => ELEVENLABS_LANGUAGES,
-    speeds: ({ language }) => {
-      const used = agent();
-      return used?.setsSpeed === false || (used?.whose === "tako" && !flashSpeaks(language)) ? WORDS : SPEEDS;
-    },
+    speeds: () => agent()?.setsSpeed ? SPEEDS : WORDS,
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
     checkKey: (key, signal) => checkKey(apiUrl, key, signal),
     open: async (input, on, signal) => {
@@ -271,7 +264,7 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
         throw error instanceof AgentTrouble ? new CallRefused(REFUSALS[error.why], `agent ${error.why}`) : error;
       });
       if (facts.needs.length) throw new CallRefused("service", `agent lacks ${facts.needs.join(", ")}`);
-      const first = JSON.stringify(firstMessage(input, used.whose, facts));
+      const first = JSON.stringify(firstMessage(input, facts));
       let notAvailable = false;
       return openSocket({
         // Security: the address is signed and lets anyone who has it into this call, so it never reaches a log.

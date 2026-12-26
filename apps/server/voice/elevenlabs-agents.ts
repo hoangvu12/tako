@@ -4,8 +4,8 @@ import { DELEGATE, END_CALL } from "./job-tools.ts";
 import { ELEVENLABS_LANGUAGES } from "./languages.ts";
 
 export const AGENT_NAME = "Tako";
+/** elevenlabs.io/docs/eleven-agents/customization/voice/speed-control, read 2026-12-26: v3, v4 and v4 Turbo take no speed. */
 const TAKES_SPEED = /^eleven_flash_/;
-export const MODEL_WITH_SPEED = "eleven_flash_v2_5";
 const ANSWER_MS = 10_000;
 const LONGEST_CALL_S = 7_200;
 const PAGE_SIZE = 100;
@@ -39,7 +39,7 @@ interface AgentAnswer {
   };
   platform_settings?: {
     auth?: { enable_auth?: boolean };
-    overrides?: { conversation_config_override?: { agent?: { language?: boolean; prompt?: { prompt?: boolean } }; tts?: { voice_id?: boolean; speed?: boolean; model_id?: boolean } } };
+    overrides?: { conversation_config_override?: { agent?: { language?: boolean; prompt?: { prompt?: boolean } }; tts?: { voice_id?: boolean; speed?: boolean } } };
   };
 }
 
@@ -47,7 +47,6 @@ export interface AgentFacts {
   name: string;
   needs: ElevenLabsAgentNeed[];
   setsSpeed: boolean;
-  setsModel: boolean;
   setsLanguage: boolean;
   callLanguages: readonly string[];
 }
@@ -64,7 +63,7 @@ export interface ElevenLabsAgentsDeps {
 export interface AgentInUse { whose: "tako" | "own"; id: string; setsSpeed: boolean }
 
 export function agentInUse({ elevenLabsUses, elevenLabsTako, elevenLabsOwn }: Saved): AgentInUse | null {
-  if (elevenLabsUses === "tako" && elevenLabsTako) return { whose: "tako", id: elevenLabsTako.agentId, setsSpeed: true };
+  if (elevenLabsUses === "tako" && elevenLabsTako) return { whose: "tako", id: elevenLabsTako.agentId, setsSpeed: false };
   if (elevenLabsUses === "own" && elevenLabsOwn) return { whose: "own", id: elevenLabsOwn.agentId, setsSpeed: elevenLabsOwn.setsSpeed };
   return null;
 }
@@ -108,7 +107,6 @@ export async function factsOf(apiUrl: string, key: string, agentId: string, sign
     name,
     needs: needs.filter((need) => need !== false),
     setsSpeed: allows?.tts?.speed === true && TAKES_SPEED.test(config?.tts?.model_id ?? ""),
-    setsModel: allows?.tts?.model_id === true,
     setsLanguage,
     callLanguages: [config?.agent?.language ?? "en", ...(setsLanguage ? Object.keys(config?.language_presets ?? {}) : [])],
   };
@@ -145,7 +143,7 @@ const takoAgent = (toolIds: readonly string[]) => ({
   },
   platform_settings: {
     auth: { enable_auth: true },
-    overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } }, tts: { voice_id: true, speed: true, model_id: true } } },
+    overrides: { conversation_config_override: { agent: { first_message: true, language: true, prompt: { prompt: true } }, tts: { voice_id: true } } },
     privacy: { record_voice: false, retention_days: 1 },
   },
 });
@@ -196,7 +194,7 @@ export function createElevenLabsAgents({ apiUrl, key, saved, save }: ElevenLabsA
     }
   };
 
-  const isUpToDate = ({ callLanguages, setsModel }: AgentFacts): boolean => setsModel && ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
+  const isUpToDate = ({ callLanguages }: AgentFacts): boolean => ELEVENLABS_LANGUAGES.every((code) => callLanguages.includes(code));
   const takoIsFine = async (agentId: string): Promise<boolean> => {
     try {
       const found = await facts(agentId);

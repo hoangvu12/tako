@@ -47,10 +47,13 @@ node --experimental-strip-types scripts/voice-call-check.ts
 Builds the page with calls on, opens it in headless Chrome with a recording as its
 microphone (spoken by `espeak-ng`, or `--recording FILE.wav`), and holds one call of
 about a minute: a greeting, a job for the bot, a question while it works whose answer
-ends just before the person speaks again, a long story that is talked over, and the
-job's result. It prints when each message came and fails when the voice is audible more
-than 200 ms after the server said stop, a voice is stopped after its end, or the
-milliseconds the page says were heard are more than 100 off what left its speaker.
+ends just before the person speaks again, a long story, and the job's result. Two seconds
+after the answer to the recording's last line can be heard, the person speaks over it. A
+voice that ends within a second of that by itself counts as "not tried". It prints when
+each message came and fails when the voice is audible more than 200 ms after the server
+said stop, a voice is stopped after its end, or what left the speaker does not fit the
+milliseconds the page says were heard, give or take 100. Those count all the sound that
+played, the near silence around speech too.
 `--ui DIR` takes a page already built with `VITE_TAKO_LIVE_CALL=1`, and
 `--service deepgram|gemini|elevenlabs` picks the service (Deepgram without it).
 

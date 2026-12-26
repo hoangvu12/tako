@@ -94,10 +94,13 @@ export class ElevenLabsStandInCall extends StandInCall {
       agent_output_audio_format: this.agent.conversation_config?.tts?.agent_output_audio_format ?? "pcm_16000",
       user_input_audio_format: this.agent.conversation_config?.asr?.user_input_audio_format ?? "pcm_16000",
     } });
+    if (MODELS_REFUSED.test(wants.tts?.model_id)) return this.ws.close(1008, "Invalid message received");
     this.tell({ type: "ping", ping_event: { event_id: ++this.events, ping_ms: 40 } });
   }
 }
 
+/** ElevenLabs closes a call that asks for one of these in its opening, although its published schema lists them (seen 2026-12-26). */
+const MODELS_REFUSED = /^eleven_(flash|turbo|multilingual)_/;
 const NOT_AVAILABLE = "The AI agent you are trying to reach is not available.";
 const QUOTA_SPENT = "This request exceeds your quota limit.";
 

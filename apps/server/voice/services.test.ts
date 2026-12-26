@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { VOICE_SERVICE_IDS, type VoiceServiceId } from "../../../packages/shared/voice-services.ts";
+import type { VoiceConfig } from "./config.ts";
 import type { CallService, OpenCall, ServiceEvent } from "./contract.ts";
-import { createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
+import { agentInUse, createElevenLabsAgents, type AgentInUse } from "./elevenlabs-agents.ts";
 import { baseLanguage, ELEVENLABS_LANGUAGES, FLUX_LANGUAGES, GEMINI_LANGUAGES, XAI_LANGUAGES } from "./languages.ts";
 import { createCallServices } from "./registry.ts";
 import { STAND_IN_KEYS, type Message, type StandIn } from "./stand-in/call.ts";
@@ -29,12 +30,12 @@ const serviceAt = (id: VoiceServiceId, standIn: StandIn, agent: AgentInUse | nul
 
 async function elevenLabsWithItsAgent() {
   const standIn = await using(startElevenLabsStandIn());
-  let made: { agentId: string } | null | undefined;
+  let made: VoiceConfig = {};
   await createElevenLabsAgents({
     apiUrl: standIn.env.TAKO_ELEVENLABS_CALLS_API!, key: () => STAND_IN_KEYS.good, saved: () => ({}),
-    save: async ({ elevenLabsTako }) => { made = elevenLabsTako; },
+    save: async (patch) => { made = patch; },
   }).use({ whose: "tako" });
-  return { standIn, service: serviceAt("elevenlabs", standIn, { whose: "tako", id: made!.agentId, setsSpeed: true }) };
+  return { standIn, service: serviceAt("elevenlabs", standIn, agentInUse(made)) };
 }
 
 const kits: Record<VoiceServiceId, () => Promise<{ standIn: StandIn; service: CallService }>> = {
@@ -246,12 +247,14 @@ describe("the language of a call", () => {
     expect(remote.settings!.agent.speak.provider.model).toMatch(/^flux-\w+-zh$/);
   });
 
-  it.each([["ca", "eleven_v4_turbo", undefined], ["de", "eleven_flash_v2_5", 1.1]] as const)("has Tako's ElevenLabs agent speak %s with the model that knows it, %s", async (language, model, speed) => {
+  it.each(["ca", "de"])("has Tako's ElevenLabs agent hold a call in %s, asked in words to speak faster", async (language) => {
     const { standIn, service } = await elevenLabsWithItsAgent();
-    expect(service.speeds({ language, voice: "" }).kind).toBe(speed ? "range" : "words");
-    const { remote } = await call({ standIn, service }, { language, speed: speed ?? "faster" });
-    const made = standIn.account.agents.get(remote.agentId)!, asksFor = remote.opening!.conversation_config_override;
-    expect([asksFor.tts?.model_id ?? made.conversation_config.tts.model_id, asksFor.tts?.speed]).toEqual([model, speed]);
+    expect(service.speeds({ language, voice: "" })).toEqual({ kind: "words" });
+    const { remote, of, sees, talk } = await call({ standIn, service }, { language, speed: "faster" });
+    remote.person("hello", { say: "Hello there." });
+    await sees(talk).toEqual(["person: hello", "voice: Hello there."]);
+    expect(of("closed")).toEqual([]);
+    expect(remote.openingInstructions).toContain("Speak fast.");
   });
 
   it.each([["pt-PT", "pt-br"], ["de", "de"], ["en", "en"]])("goes to an own ElevenLabs agent as its owner set it up: %s as %s", async (language, form) => {

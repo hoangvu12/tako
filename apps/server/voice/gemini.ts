@@ -127,6 +127,7 @@ class GeminiLine extends RelayLine {
 
   private receiveContent({ modelTurn, inputTranscription, outputTranscription, interrupted, turnComplete }: NonNullable<ServerMessage["serverContent"]>): void {
     if (interrupted) {
+      this.log("in interrupted");
       this.cutEnds = true;
       this.personInterrupts();
     }
