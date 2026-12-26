@@ -4,17 +4,12 @@ import { cn } from "@/lib/cn";
 import { useOptimisticSwitch } from "./optimistic-switch";
 import { SYSTEM_SWITCH_ROOM, useSystemControl } from "@/lib/system-control";
 
-/** Grok's switch: a 32 by 20 track, the switch blue when on, its colours on a 200ms ease; the 16px knob travels 240ms on
- * the web's ease-out (the dashboard's switch) and stretches along its travel while pressed. Reduced motion keeps the
- * colour fade and drops the travel. */
 export function Toggle({ checked: owned, className, tone, style, disabled: ownedDisabled, onClick: ownedClick, ...props }: Omit<ComponentProps<"button">, "children" | "role" | "aria-checked"> & {
   checked: boolean;
-  /** A bot's own switch colours, as Grok paints a bot's switches in its `bg/<hue>-primary` and `-primary-hover`. */
   tone?: { on: string; hover: string };
 }) {
   const { checked, disabled, busy, onClick } = useOptimisticSwitch(owned, ownedDisabled, ownedClick);
   const room = useRef<HTMLButtonElement>(null);
-  // where the device draws its own switch, this button is its room: unseen, and pressed for it so every owner's click runs
   const system = useSystemControl(room, { kind: "switch", on: checked, tint: tone?.on, disabled, label: props["aria-label"] }, (on) => { if (on !== checked) room.current?.click(); });
   return (
     <button
@@ -32,7 +27,6 @@ export function Toggle({ checked: owned, className, tone, style, disabled: owned
         "group/switch relative inline-flex h-5 w-8 shrink-0 cursor-pointer items-center rounded-full shadow-none transition-[background-color] duration-200 ease-[ease]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-1 focus-visible:ring-offset-app",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        // a thumb's target on touch: 44px tall around the 20px track, without moving anything
         "pointer-coarse:before:absolute pointer-coarse:before:-inset-x-1.5 pointer-coarse:before:-inset-y-3 pointer-coarse:before:content-['']",
         checked
           ? tone

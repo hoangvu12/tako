@@ -62,9 +62,7 @@ const render = (avatars: Array<Partial<TakoAvatarProps> & { ref?: React.Ref<Tako
   act(() => root.render(avatars.map((props, key) => createElement(TakoAvatar, { key, color: "green", ...props }))));
 const run = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const markOf = () => host.querySelector("[data-tako-mark]")!;
-/** The box the engine draws in: the mark's body, fitted inside the mark. */
 const drawnOf = () => markOf().firstElementChild!;
-/** Frames the shared loop asks for over `ms`, after the marks have had `settle` ms. */
 const framesOver = (ms: number) => {
   frameRequests = 0;
   run(ms);

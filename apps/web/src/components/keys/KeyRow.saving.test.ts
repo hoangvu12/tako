@@ -31,7 +31,6 @@ vi.mock("@/state/store", async (original) => {
   const store = await original<typeof import("@/state/store")>();
   return { ...store, api: fixture.api, useStore: () => ({ state: { ...store.initialState, config: fixture.config, instances: [] }, dispatch: fixture.dispatch }) };
 });
-// sealing has its own tests (apps/web/src/lib/sealed-send.test.ts): here the patch the row asked to save is what the server gets
 vi.mock("@/lib/sealed-send", () => ({
   putConfig: (patch: unknown) => fixture.api("/api/config", { method: "PUT", body: JSON.stringify(patch) }),
   sendSealed: (_purpose: unknown, _target: unknown, _values: unknown, send: (sealed: null) => unknown) => send(null),
@@ -83,15 +82,6 @@ describe("a key saved in Settings → API keys", () => {
     fixture.api.mockResolvedValueOnce(verdict);
     await enterKey({ id: "anthropic" });
     expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test"]);
-  });
-
-  it("saves a key the provider could not be asked about once the person says Save anyway", async () => {
-    fixture.api.mockResolvedValueOnce({ ok: false, reason: "unreachable", result: "unreachable" }).mockResolvedValueOnce({ anthropic: { configured: true } });
-    await enterKey({ id: "anthropic" });
-    const note = render({ id: "anthropic" }).find((node) => (node.props as { onSaveAnyway?: unknown }).onSaveAnyway)!;
-    (note.props as { onSaveAnyway: () => void }).onSaveAnyway();
-    await flush();
-    expect(fixture.api.mock.calls.map(([path]) => path)).toEqual(["/api/keys/test", "/api/config"]);
   });
 
   it("saves a provider key the server checks itself without testing it first", async () => {

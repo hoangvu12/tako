@@ -6,9 +6,9 @@ export const BULK_DELETE_CHUNK = 200;
 export const isIdle = (row: { busy?: boolean; activity?: string }): boolean =>
   row.activity !== "working" && !row.busy;
 
-export function chunkIds(ids: readonly string[], size = BULK_DELETE_CHUNK): string[][] {
+export function chunkIds(ids: readonly string[]): string[][] {
   const chunks: string[][] = [];
-  for (let i = 0; i < ids.length; i += size) chunks.push(ids.slice(i, i + size));
+  for (let i = 0; i < ids.length; i += BULK_DELETE_CHUNK) chunks.push(ids.slice(i, i + BULK_DELETE_CHUNK));
   return chunks;
 }
 

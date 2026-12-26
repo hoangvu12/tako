@@ -1,13 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { engineReady } from "@/components/EngineLibrary";
 import { useOtherDevice } from "@/lib/other-device";
 import type { InstanceInfo } from "@/state/store";
-import { savedHere } from "@/lib/saved";
+import { savedList } from "./starred-models";
 
-// The AIs this device has seen connected, by instance id: one that signs out or stops answering later keeps its place
-// in the lists and says it is disconnected, instead of reading like an AI that was never set up.
 export const AI_CONNECTED_BEFORE_KEY = "tako.aiConnectedBefore.v1";
-const CHANGED = "tako-ai-connected-before";
 const NONE: ReadonlySet<string> = new Set();
 
 export function parseConnectedBefore(raw: string | null | undefined): ReadonlySet<string> {
@@ -18,45 +15,24 @@ export function parseConnectedBefore(raw: string | null | undefined): ReadonlySe
   } catch { return NONE; }
 }
 
-let cache: { raw: string | null; set: ReadonlySet<string> } = { raw: null, set: NONE };
+const connectedBefore = savedList(AI_CONNECTED_BEFORE_KEY, "tako-ai-connected-before", parseConnectedBefore);
 
-function snapshot(): ReadonlySet<string> {
-  let raw: string | null = null;
-  try { raw = savedHere().getItem(AI_CONNECTED_BEFORE_KEY); } catch {}
-  if (raw !== cache.raw) cache = { raw, set: parseConnectedBefore(raw) };
-  return cache.set;
-}
-
-function subscribe(onChange: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === AI_CONNECTED_BEFORE_KEY || event.key === null) onChange(); };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(CHANGED, onChange);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(CHANGED, onChange);
-  };
-}
-
-/** Adds the AIs ready now to the ones seen connected; nothing is written when none is new. */
 export function noteConnectedAis(instances: readonly InstanceInfo[]): void {
-  const known = snapshot();
+  const known = connectedBefore.snapshot();
   const fresh = instances.filter((instance) => engineReady(instance) && !instance.snapshot.freeFallback && !known.has(instance.instanceId));
   if (fresh.length === 0) return;
-  try { savedHere().setItem(AI_CONNECTED_BEFORE_KEY, JSON.stringify([...known, ...fresh.map((instance) => instance.instanceId)].sort())); } catch { return; }
-  window.dispatchEvent(new Event(CHANGED));
+  connectedBefore.save([...known, ...fresh.map((instance) => instance.instanceId)].sort());
 }
 
-/** An AI seen connected here that isn't now: signed out, or its app stopped answering. */
 export function disconnectedAi(instance: InstanceInfo, before: ReadonlySet<string>): boolean {
   return before.has(instance.instanceId) && !engineReady(instance) && !instance.unknownDriver;
 }
 
 export function useConnectedBefore(): ReadonlySet<string> {
-  const here = useSyncExternalStore(subscribe, snapshot, () => NONE);
+  const here = connectedBefore.useList();
   return useOtherDevice() ? NONE : here;
 }
 
-/** Keeps the record of AIs seen connected current with the store's list. */
 export function useNoteConnectedAis(instances: readonly InstanceInfo[]): void {
   useEffect(() => { noteConnectedAis(instances); }, [instances]);
 }

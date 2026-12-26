@@ -1,5 +1,2 @@
-/** Ids of pages a pane's own rows open, shared by the pane that routes them and the section that draws them. */
-
-/** The phone connection's own settings: on, awake, Tailscale, Wi-Fi, account and routes (Phone). */
 export const PHONE_ADVANCED_PAGE = "phone-advanced";
 export const PLACE_SERVER_PAGE = "add-place:server";

@@ -8,8 +8,6 @@ import { usePlatform } from "./platform";
 
 const PHONE_LABEL: Record<string, Parameters<typeof t>[0]> = { find: "mobile.chat.find", copy: "mobile.chat.copyChat" };
 
-/** The chat menu on a phone: the chat's own actions in phone words, with no keyboard shortcuts, files to download or the
- * profile and computer the header already holds. */
 export function phoneChatItems(items: SidebarMenuItem[], share: (() => void) | null): SidebarMenuItem[] {
   const kept = items
     .filter((item) => item.key === "find" || item.key === "model" || item.key === "copy")

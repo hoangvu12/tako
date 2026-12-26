@@ -11,7 +11,6 @@ function bridge() {
   return workspaces?.places ? workspaces : undefined;
 }
 
-/** Main's list again (it changed, or the window came back): every rail and switcher on the page sees the same one. */
 export function refreshPlaces(): Promise<void> {
   const workspaces = bridge();
   if (!workspaces?.places) return Promise.resolve();
@@ -29,8 +28,6 @@ function start() {
   void refreshPlaces();
 }
 
-/** The rail's places as main lists them for this page: none in a browser, on an older app, on a server's own page, or with
- * fewer than two places. */
 export function usePlaces(): RailState {
   const [state, setState] = useState<RailState>(current);
   useEffect(() => {
@@ -43,15 +40,12 @@ export function usePlaces(): RailState {
   return state;
 }
 
-export type PlaceRemoveOutcome = "removed" | "unsupported" | "failed";
+export type PlaceRemoveOutcome = "removed" | "failed";
 
 export async function removePlace(id: string): Promise<PlaceRemoveOutcome> {
-  const remove = bridge()?.remove;
-  if (!remove) return "unsupported";
-  const answer = await remove(id).catch(() => null);
-  if (!answer) return "failed";
-  if (answer.outcome === "removed") void refreshPlaces();
-  return answer.outcome;
+  const answer = await bridge()?.remove?.(id).catch(() => null);
+  if (answer?.outcome === "removed") void refreshPlaces();
+  return answer?.outcome ?? "failed";
 }
 
 export type { RailPlace, RailState };

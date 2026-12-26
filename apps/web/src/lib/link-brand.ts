@@ -1,5 +1,3 @@
-// grok sets a service's own mark before links to the apps it knows (github, notion, slack, figma) and the site's
-// favicon before the rest; these are the hosts we keep a mark for.
 const HOSTS: ReadonlyArray<readonly [host: string, logo: string, path?: RegExp]> = [
   ["github.com", "github"],
   ["notion.so", "notion"], ["notion.site", "notion"], ["notion.com", "notion"],
@@ -21,7 +19,6 @@ const HOSTS: ReadonlyArray<readonly [host: string, logo: string, path?: RegExp]>
   ["asana.com", "asana"],
 ];
 
-/** Bare marks drawn dark on transparent: grok plates them in white on a dark theme. */
 export const PLATED_LOGOS: ReadonlySet<string> = new Set(["github"]);
 
 export function linkBrand(href: string): string | null {

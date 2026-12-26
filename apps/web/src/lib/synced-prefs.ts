@@ -12,7 +12,6 @@ const AGREED = "tako-prefs-synced";
 const LOOK_MS = 60_000;
 
 type Agreed = Record<string, { value: string | null; at: number }>;
-type Prefs = Record<string, { value: string | null; at: number }>;
 
 function agreed(): Agreed {
   try { return JSON.parse(savedHereIfAllowed()?.getItem(AGREED) ?? "{}") as Agreed; } catch { return {}; }
@@ -72,7 +71,7 @@ export async function pullSyncedPrefs(only: readonly string[] = SYNCED_UI_PREFS)
   if (busy) return pullOnceFree(only);
   busy = true;
   try {
-    const { prefs } = await api<{ prefs: Prefs }>(ROUTE, { background: true });
+    const { prefs } = await api<{ prefs: Agreed }>(ROUTE, { background: true });
     const mine = agreed();
     for (const name of SYNCED_UI_PREFS.filter((one) => only.includes(one))) {
       const there = prefs[name];

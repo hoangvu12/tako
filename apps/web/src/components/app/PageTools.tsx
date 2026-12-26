@@ -9,19 +9,16 @@ import { pointMessage, readPointEvent } from "../../../../../packages/shared/app
 import { AppFrame, type AppFrameHandle } from "./AppFrame";
 import { ASK_CHIP, ASK_CHIP_IDLE, ASK_CHIP_PICKED } from "../AskCard";
 
-/** A page starts at this height in the chat and grows to its content up to the cap, then scrolls inside. */
 export const PAGE_HEIGHT = { start: 520, cap: 560 } as const;
 const FLASH_MS = 2_500;
 const TOOL =
   "flex size-7 shrink-0 items-center justify-center rounded-full text-ink-tertiary transition-colors hover:bg-ink/[0.07] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-40";
 
-/** The oldest version a row's page still keeps, and its current one. */
 export function pageVersions(app: AppPayload): { first: number; last: number } {
   const last = app.rev ?? 0;
   return { first: Math.max(0, last - (app.history?.length ?? 0)), last };
 }
 
-/** Which version the card shows (null: the newest), and the "Updated" flash when show_html replaces it. */
 export function usePageVersion(app: AppPayload): { rev: number; first: number; last: number; latest: boolean; flash: boolean; show(rev: number | null): void } {
   const { first, last } = pageVersions(app);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -69,9 +66,7 @@ export function usePagePoint(args: { frame(): HTMLIFrameElement | null | undefin
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !on.current) return;
       event.preventDefault();
-      on.current = false;
-      setPointing(false);
-      latest.current.frame()?.contentWindow?.postMessage(pointMessage(false), "*");
+      set(false);
     };
     window.addEventListener("message", onMessage);
     window.addEventListener("keydown", onKey);
@@ -122,7 +117,6 @@ export function PageNotes({ point, className }: Pick<PageToolsProps, "point"> & 
   return point.pointing ? <div className={cn("flex flex-col gap-2", className)}><div role="status" className="px-1 text-[13px] text-ink-secondary">{t("chat.preview.pointHint")}</div></div> : null;
 }
 
-/** The page over the whole chat. Esc stops Point first, then closes. */
 export function PageFullScreen(props: PageToolsProps & {
   title: string;
   doc: AppDocument;

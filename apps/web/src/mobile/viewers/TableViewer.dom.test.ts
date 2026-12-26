@@ -21,7 +21,7 @@ const columns = [{ text: "Plan" }, { text: "Seats" }];
 const rows = (count: number) => PLANS.slice(0, count).map((plan, index) => [{ text: plan }, { text: String((index * 7) % 11) }]);
 
 async function open(count: number) {
-  const phone = { kind: "ios", native: true } as unknown as MobilePlatform;
+  const phone = { kind: "android", native: true } as unknown as MobilePlatform;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

@@ -6,7 +6,6 @@ const AWAY_FOR_MS = 3 * DAY;
 const SETTLED_BOTS = 5;
 const LAST_OPEN = "tako.lastOpenedAt";
 
-/** when the app was last opened before this run, read once per run and then moved to now */
 let previousOpen: number | null | undefined;
 export function previousOpenAt(storage: Pick<SavedStorage, "getItem" | "setItem"> | null | undefined = savedHereIfAllowed(), now = Date.now()): number | null {
   if (previousOpen !== undefined) return previousOpen;
@@ -16,7 +15,6 @@ export function previousOpenAt(storage: Pick<SavedStorage, "getItem" | "setItem"
   return previousOpen;
 }
 
-/** Whether "bring in from other apps" leads Settings: new here (first 5 days) or back after three days away, unless they already have plenty of bots. */
 export function importFirst({ completedAt, lastOpenAt, bots, now = Date.now() }: { completedAt: string | null | undefined; lastOpenAt: number | null; bots: number; now?: number }): boolean {
   if (bots >= SETTLED_BOTS) return false;
   const started = completedAt ? Date.parse(completedAt) : NaN;

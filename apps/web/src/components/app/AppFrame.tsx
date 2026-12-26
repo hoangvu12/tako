@@ -3,13 +3,13 @@ import { appVersion, openExternalLink } from "@/lib/app-links";
 import { useStore } from "@/state/store";
 import type { AppBlockedReason, AppDocument } from "../../../../../packages/shared/app";
 import { RPC_HOST_REFUSED, type JsonRpcError } from "../../../../../packages/shared/app-frame/bridge";
-import { callAppRpc, newAppSendId, postAppContext, sendAppMessage } from "./app-api";
+import { randomUuid } from "@/lib/random-uuid";
+import { callAppRpc, postAppContext, sendAppMessage } from "./app-api";
 import { mountAppFrame } from "./app-frame-host";
 import { appHostContext, appMaxHeight, appThemeContext } from "./app-host-context";
 
 export interface AppFrameHandle {
   teardown(): Promise<void>;
-  /** The frame's element, for a host that speaks to the page beside the bridge (the preview's point mode). */
   iframe?: HTMLIFrameElement;
 }
 
@@ -29,9 +29,7 @@ export interface AppFrameProps {
   onProblem(problem: AppFrameProblem | null): void;
   /** ui/notifications/request-teardown */
   onTeardownRequested(): void;
-  /** Fill the container instead of sizing to the page (a page in full screen). */
   fill?: boolean;
-  /** The tallest the frame grows to its content, under the window's own limit. */
   maxHeight?: number;
 }
 
@@ -40,7 +38,6 @@ const refusal = (message: string): JsonRpcError => ({ code: RPC_HOST_REFUSED, me
 export function AppFrame(props: AppFrameProps) {
   const box = useRef<HTMLDivElement | null>(null);
   const { flushBotPatches } = useStore();
-  // Callbacks change every render; the frame lives across renders.
   const latest = useRef({ ...props, flushBotPatches });
   latest.current = { ...props, flushBotPatches };
   const { doc, botId, threadId, fill } = props;
@@ -73,9 +70,8 @@ export function AppFrame(props: AppFrameProps) {
           throw outcome.error;
         },
         async sendMessage(text) {
-          // A bot setting just changed is saved before the message starts a turn.
           await latest.current.flushBotPatches(botId);
-          await sendAppMessage({ botId, threadId, messageId, text, sendId: newAppSendId() });
+          await sendAppMessage({ botId, threadId, messageId, text, sendId: randomUuid() });
         },
         openLink: (url) => openExternalLink(url),
         setContext: (update) => postAppContext({ botId, threadId, messageId, update }),
@@ -85,8 +81,8 @@ export function AppFrame(props: AppFrameProps) {
     });
     latest.current.handle.current = { teardown: () => host.teardown(), iframe: host.iframe };
 
-    const skin = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => host.contextChanged(appThemeContext()));
-    skin?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
+    const skin = new MutationObserver(() => host.contextChanged(appThemeContext()));
+    skin.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
     let width = Math.round(container.clientWidth);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const measure = () => {
@@ -99,20 +95,18 @@ export function AppFrame(props: AppFrameProps) {
       host.contextChanged({ containerDimensions: { width, maxHeight } });
     };
     const later = () => { if (timer === undefined) timer = setTimeout(measure, 150); };
-    const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
-    sized?.observe(container);
+    const sized = new ResizeObserver(later);
+    sized.observe(container);
     window.addEventListener("resize", later);
 
     return () => {
-      skin?.disconnect();
-      sized?.disconnect();
+      skin.disconnect();
+      sized.disconnect();
       window.removeEventListener("resize", later);
       if (timer !== undefined) clearTimeout(timer);
-      if (latest.current.handle.current) latest.current.handle.current = null;
-      // The row is going: the frame waits out the View's teardown somewhere hidden.
+      latest.current.handle.current = null;
       host.retire();
     };
-    // A new document is a new frame; nothing else remounts it.
   }, [doc, botId, threadId, fill]);
 
   return <div ref={box} data-app-frame-box className={fill ? "h-full w-full" : "w-full"} />;

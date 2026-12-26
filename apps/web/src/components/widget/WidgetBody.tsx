@@ -23,7 +23,6 @@ export function WidgetBody({ root, headed }: { root: WidgetNode; headed: boolean
   const pieces = widgetPieces(children, form);
   const first = pieces[0]!.node;
   const last = pieces[pieces.length - 1]!.node;
-  // grok's option rows sit 8px in from the card's edge, as its question card's do
   const edge = (node: WidgetNode) => isChoiceList(node, form) ? 8 : isRows(node) ? 6 : 16;
   const [top, right, bottom, left] = fourSides(root.padding) ?? [headed ? 0 : edge(first), 16, edge(last), 16];
   return (

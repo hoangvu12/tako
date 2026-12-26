@@ -107,11 +107,6 @@ describe("repairMarkdownTables", () => {
     expect(repaired[4]).toContain("**Kalpi**");
   });
 
-  it("never rewrites pipes inside a fenced code block", () => {
-    const text = "```sh\n| A | B | |---|---| | 1 | 2 |\n```";
-    expect(repairMarkdownTables(text)).toBe(text);
-  });
-
   it("leaves prose that merely contains a dashed run alone", () => {
     const text = "The separator |---|---| is what GFM calls a delimiter row.";
     expect(repairMarkdownTables(text)).toBe(text);

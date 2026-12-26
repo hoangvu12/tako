@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { CARD_FIELD } from "../AskCard";
 import { t } from "@/lib/i18n";
 import {
-  WIDGET_LIMITS, threadActionTarget, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
+  WIDGET_LIMITS, threadActionTarget, widgetFieldOptions, widgetNumber, widgetString, widgetTakesOther, type WidgetActionEntry, type WidgetField, type WidgetNode, type WidgetOther, type WidgetValues,
 } from "../../../../../packages/shared/widget";
 import { isWidgetDot, widgetIcon, widgetIconFilled } from "./widget-icons";
 
@@ -12,7 +12,6 @@ export interface WidgetForm {
   uid: string;
   values: WidgetValues;
   setValue: (name: string, value: string | boolean) => void;
-  /** A name is here while Other is the choice for that field, with the words typed so far. */
   other: WidgetOther;
   chooseOther: (name: string) => void;
   setOther: (name: string, text: string) => void;
@@ -29,7 +28,6 @@ export interface WidgetForm {
   labelled: ReadonlySet<string>;
   compact: boolean;
   name: string;
-  /** Each pick-one Button's whole run (widgetChoiceRuns), drawn as grok's lettered rows. */
   choices: ReadonlyMap<string, readonly string[]>;
 }
 
@@ -122,12 +120,8 @@ export function WidgetButton({ actionRef, label, look, iconStart, iconEnd, block
 }
 
 
-/** A widget is a card in the chat, so its fields are the cards' one field (AskCard CARD_FIELD); a refused value keeps its
- * danger line, drawn inside the field so nothing reflows. */
 export const WIDGET_FIELD =
   `block w-full min-w-0 ${CARD_FIELD} disabled:cursor-not-allowed user-invalid:shadow-[inset_0_0_0_1px_var(--color-danger)] aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)]`;
-/** A value set beside its label: no fill until the pointer or the keyboard is on it. No `border` class, which styles.css
- * would paint as a page field's grey fill. */
 export const WIDGET_BARE =
   "h-9 min-w-0 max-w-full cursor-pointer rounded-lg bg-transparent text-[14px] font-medium leading-5 text-ink enabled:hover:bg-ink/[0.07] focus-visible:bg-ink/[0.07] disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:shadow-[inset_0_0_0_1px_var(--color-danger)]";
 export const WIDGET_FIELD_ACTION =
@@ -163,15 +157,6 @@ function spokenName(node: WidgetNode, recorded: string | undefined, name: string
   return recorded && recorded !== name ? recorded : widgetString(node, "ariaLabel") ?? widgetString(node, "placeholder") ?? name;
 }
 
-function optionsOf(node: WidgetNode): Array<{ label: string; value: string }> {
-  const list: unknown[] = Array.isArray(node.options) ? node.options : [];
-  return list.flatMap((option) => {
-    const record = option && typeof option === "object" ? option as { label?: unknown; value?: unknown } : {};
-    return typeof record.value === "string" ? [{ value: record.value, label: typeof record.label === "string" ? record.label : record.value }] : [];
-  });
-}
-
-/** Canonical option values are trimmed, so no bot's option can be this one. */
 const OTHER_OPTION = " other";
 
 export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }) {
@@ -187,7 +172,7 @@ export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }
         className={cn(bare ? WIDGET_BARE : WIDGET_FIELD, "appearance-none", bare ? "ps-2 pe-7 text-end [field-sizing:content]" : "pe-9", !field.text && !choosingOther && "text-ink-tertiary")}
       >
         <option value="" disabled={!open} hidden={!open}>{widgetString(node, "placeholder") ?? t("widget.choose")}</option>
-        {optionsOf(node).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {widgetFieldOptions(node).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         {field.takesOther && <option value={OTHER_OPTION}>{t("question.other")}</option>}
       </select>
       <ChevronsUpDown aria-hidden="true" size={14} className={cn("pointer-events-none absolute text-ink-tertiary", bare ? "end-2" : "end-3")} />
@@ -202,7 +187,6 @@ export function WidgetSelect({ node, bare }: { node: WidgetNode; bare: boolean }
   );
 }
 
-/** Where the person types their own answer once Other is their choice. */
 export function WidgetOtherInput({ name, disabled, focus, ref }: { name: string; disabled: boolean; focus: boolean; ref?: Ref<HTMLInputElement> }) {
   const form = useWidgetForm();
   const invalid = form.invalid === name;
@@ -326,7 +310,7 @@ export function WidgetRadioGroup({ node, labelledBy }: { node: WidgetNode; label
       aria-describedby={describedBy}
       className={cn("flex min-w-0", node.direction === "col" ? "flex-col gap-2.5" : "flex-wrap gap-x-[18px] gap-y-2", field.disabled && "opacity-60")}
     >
-      {optionsOf(node).map((option, index) => choice(option.value, field.text === option.value, () => field.set(option.value), option.label, index === 0))}
+      {widgetFieldOptions(node).map((option, index) => choice(option.value, field.text === option.value, () => field.set(option.value), option.label, index === 0))}
       {field.takesOther && choice(OTHER_OPTION, choosingOther, field.chooseOther, t("question.other"), false)}
     </div>
   );

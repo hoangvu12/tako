@@ -3,7 +3,6 @@ import { setUsageDisplay, useUsageDisplay } from "@/lib/usage-display";
 import { ItemRow } from "../ListRows";
 import { SettingsSelect } from "../SettingsSelect";
 
-/** Whether every usage figure in the app reads as the share used or the share remaining. */
 export function UsageDisplayRow() {
   const display = useUsageDisplay();
   return (

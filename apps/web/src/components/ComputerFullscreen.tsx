@@ -5,7 +5,7 @@ import { Loader2 } from "../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { PlatformContext } from "@/mobile/platform";
 import { PhoneTakeoverShell } from "@/mobile/PhoneTakeoverViewer";
 import type { BotAvatarProps } from "./Avatar";
@@ -63,7 +63,7 @@ export function ComputerFullscreen({
   trackpadMode?: boolean;
   onToggleTrackpad?: () => void;
   onRecenterPointer?: () => void;
-  onPasteFromPhone?: (text?: string) => void;
+  onPasteFromPhone?: () => void;
   onCopyToPhone?: () => void;
   expanded?: boolean;
 }) {
@@ -179,12 +179,12 @@ export function ComputerFullscreen({
 }
 
 const landscapeQuery = () => typeof matchMedia === "function" ? matchMedia("(orientation: landscape)") : null;
-const subscribeLandscape = (listener: () => void) => {
+export const subscribeLandscape = (listener: () => void) => {
   const query = landscapeQuery();
   query?.addEventListener("change", listener);
   return () => query?.removeEventListener("change", listener);
 };
-const isLandscape = () => landscapeQuery()?.matches ?? false;
+export const isLandscape = () => landscapeQuery()?.matches ?? false;
 
 export const SCREEN_GROW_MS = 240;
 
@@ -192,7 +192,7 @@ function growFromPlace(node: HTMLElement, place: HTMLElement | null, closing: bo
   const timing: KeyframeAnimationOptions = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" };
   const rect = place?.getBoundingClientRect();
   const fade = [{ opacity: 0 }, { opacity: 1 }];
-  if (reducedMotion() || !rect || rect.width === 0 || rect.height === 0) return node.animate(closing ? fade.reverse() : fade, timing);
+  if (motionReduced() || !rect || rect.width === 0 || rect.height === 0) return node.animate(closing ? fade.reverse() : fade, timing);
   const from = `inset(${rect.top}px ${Math.max(0, innerWidth - rect.right)}px ${Math.max(0, innerHeight - rect.bottom)}px ${rect.left}px round 12px)`;
   const frames = [{ clipPath: from, opacity: 0.6 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }];
   return node.animate(closing ? frames.reverse() : frames, timing);

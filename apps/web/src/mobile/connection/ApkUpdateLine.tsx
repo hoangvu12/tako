@@ -1,5 +1,3 @@
-// Android, until there is a Play listing: one line when a newer APK is out (latest.json "android"), once per version.
-// It goes for good when closed or when the download opens; Settings > Check for updates keeps saying it.
 import { useEffect, useState } from "react";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
@@ -10,7 +8,6 @@ import { haptic } from "../haptics";
 import { usePlatform } from "../platform";
 import { savedHere } from "@/lib/saved";
 
-/** the update cards sit at the top of the home list, toned like its connection card: they push the list down, never cover it */
 export const UPDATE_CARD = "mx-3 mb-3 flex min-h-12 items-center gap-2 rounded-[20px] bg-ink/[0.05] py-1.5 pe-1.5 ps-4";
 
 const closedKey = (version: string) => `tako-apk-line:${version}` as const;
@@ -31,7 +28,7 @@ export function useNewerApk(enabled: boolean): { version: string; url: string } 
   return newer;
 }
 
-export function ApkUpdateLine({ hidden = false }: { hidden?: boolean }) {
+export function ApkUpdateLine({ hidden }: { hidden: boolean }) {
   const platform = usePlatform();
   const newer = useNewerApk(!hidden);
   const [closed, setClosed] = useState(false);

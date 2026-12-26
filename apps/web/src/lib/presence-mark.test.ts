@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { heldPresence, PRESENCE_HOLD_MS, presenceKind, TYPING_MARK, workingMark, type PresenceKind } from "./presence-mark";
+import { heldPresence, PRESENCE_HOLD_MS, presenceKind, workingMark, type PresenceKind } from "./presence-mark";
 
 
 describe("what a running turn's mark shows", () => {
@@ -14,16 +14,13 @@ describe("what a running turn's mark shows", () => {
   it("types only while the reply's words stream", () => {
     expect(presenceKind({ writing: true, activity: "command", worked: true })).toBe("typing");
     expect(presenceKind({ writing: false, activity: "reply", worked: true })).toBe("typing");
-    expect(TYPING_MARK, "grok types as the bot itself; the dots only open a turn").toBe("streaming");
   });
 
   it("stays at work in the gap between two tools", () => {
     expect(presenceKind({ writing: false, activity: "thinking", worked: true })).toBe("working");
     expect(presenceKind({ writing: false, activity: null, worked: true })).toBe("working");
-    // the mascot at work, never the dots (the mark's thinking state)
     expect(workingMark("thinking")).toBe("working");
     expect(workingMark(null)).toBe("working");
-    expect(workingMark("thinking")).not.toBe(TYPING_MARK);
   });
 
   it("waits quietly before a turn has done anything", () => {

@@ -314,7 +314,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   botId: string; threadId?: string; messageId: string; card: UiCardPayload; name?: string; notice?: string; onStale(refusal: { version: number; text: string }): void; answerFailed: AnswerFailed;
 }) {
   const { state, dispatch } = useStore();
-  const bot = state.bots?.find((candidate) => candidate.id === botId);
+  const bot = state.bots.find((candidate) => candidate.id === botId);
   const botBusy = Boolean(bot && currentTaskBot(bot, threadId).busy);
   const components = useMemo(() => new Map(stored.components.map((component) => [component.id, component])), [stored.components]);
   const [dataModel, setDataModel] = useState(stored.dataModel);
@@ -334,8 +334,7 @@ function UiCard({ botId, threadId, messageId, card: stored, name, notice, onStal
   const owner = threadId ?? bot?.threadId;
   const failed = (error: unknown) => {
     const latest = latestCard(error);
-    const refused = typeof (error as { status?: unknown } | null)?.status === "number";
-    const failure = refused && error instanceof Error && error.message ? friendlyError(error) : t("widget.sendFailed");
+    const failure = error instanceof ApiError && error.message ? friendlyError(error) : t("widget.sendFailed");
     if (latest?.ui && owner) {
       onStale({ version: latest.ui.version, text: failure });
       dispatch({ type: "messagePatched", threadId: owner, message: latest });

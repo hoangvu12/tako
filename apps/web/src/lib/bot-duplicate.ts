@@ -20,7 +20,6 @@ export function restrictedCopyRequest(source: RestrictedSource): RestrictedCopyR
   return Object.keys(settings).length ? { settings } : {};
 }
 
-/** The request that creates a copy: its restrictions, and its name and look, so its greeting says who it is. */
 export function duplicateCreateRequest(source: Bot) {
   return {
     ...restrictedCopyRequest(source),
@@ -32,7 +31,6 @@ export function duplicateCreateRequest(source: Bot) {
   };
 }
 
-/** What a copy takes from its source, PATCHed onto the new bot in one request. A copy of a VPS bot keeps its server. */
 export function duplicateBotProfile(source: Bot) {
   return {
     name: `${source.name} copy`,

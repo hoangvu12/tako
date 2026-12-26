@@ -3694,8 +3694,3 @@ button:disabled.bg-danger {
   .voice-call-press:active:not(:disabled) { transform: none; }
 }
 
-[data-sidebar] ~ [data-canvas-stage] main { anchor-name: --app-main; }
-.topbar-notice-frame { position-anchor: --app-main; top: anchor(top, 0px); left: anchor(left, 0px); right: anchor(right, 0px); }
-@supports not (anchor-name: --app-main) {
-  .topbar-notice-frame { top: 0; left: 0; right: 0; }
-}

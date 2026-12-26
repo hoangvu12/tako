@@ -8,7 +8,6 @@ import type { Message } from "@/state/store";
 
 export type KeyInSend = { key: string; cardId: string | null };
 
-/** The newest Secrets card in the chat that still takes a value. */
 export function openSecretCard(messages: readonly Message[] | undefined): Message | null {
   if (!messages) return null;
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -28,13 +27,11 @@ export function keyIn(text: string, sendsAsIs: ReadonlySet<string> = new Set()):
   return null;
 }
 
-/** The credential in words about to be sent, with the open Secrets card it belongs in; null when there is none. */
 export function keyInSend(text: string, messages: readonly Message[] | undefined, sendsAsIs?: ReadonlySet<string>): KeyInSend | null {
   const key = keyIn(text, sendsAsIs);
   return key ? { key, cardId: openSecretCard(messages)?.id ?? null } : null;
 }
 
-/** The words with one credential taken out; any other stays, to be caught by the next send. */
 export function withoutKey(text: string, key: string): string {
   return text.replace(key, "").replace(/[ \t]{2,}/g, " ").replace(/[ \t]+$/gm, "").trim();
 }
@@ -62,13 +59,11 @@ export function storeInVault(name: string, value: string, bots: readonly string[
 const offered = new Map<string, string>();
 const watchers = new Set<() => void>();
 
-/** Hands a value to the Secrets card `cardId`, which takes it into its private field. */
 export function offerToSecretCard(cardId: string, value: string): void {
   offered.set(cardId, value);
   for (const watch of Array.from(watchers)) watch();
 }
 
-/** The value offered to `cardId`, once. */
 export function takeOfferedSecret(cardId: string): string | undefined {
   const value = offered.get(cardId);
   offered.delete(cardId);

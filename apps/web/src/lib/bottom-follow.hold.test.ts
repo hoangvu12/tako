@@ -41,7 +41,7 @@ describe("a reply growing while the transcript follows its end", () => {
   it("on the phone never stops: the view stays pinned to the newest line, keyboard up or not", () => {
     document.documentElement.dataset.mobileApp = "ios";
     try {
-      const vars: Record<string, string> = { "--glass-top": "61px", "--m-lift": "302px" };
+      const vars: Record<string, string> = { "--glass-top": "61px" };
       vi.spyOn(window, "getComputedStyle").mockReturnValue({ getPropertyValue: (name: string) => vars[name] ?? "" } as CSSStyleDeclaration);
       row(1200, "start");
       height = 2400;

@@ -32,6 +32,14 @@ it("refuses flights without prices with a plain message, and posts no card", asy
   expect(lines).toEqual([]);
 });
 
+it("refuses flights priced in more than one currency, on the way out or back", async () => {
+  const { lines, refusal } = chat();
+  const inEuros = { ...PRICED, total: { amount: 380, currency: "EUR" } };
+  expect(await refusal({ ...TRIP, offers: [PRICED, inEuros] })).toMatch(/^total: give every total in one currency/);
+  expect(await refusal({ ...TRIP, offers: [PRICED], returns: [inEuros] })).toMatch(/^total: give every total in one currency/);
+  expect(lines).toEqual([]);
+});
+
 it("posts priced flights as one card", async () => {
   const { lines, show } = chat();
   expect(await show({ ...TRIP, offers: [PRICED, { ...PRICED, total: { amount: 389, currency: "USD" } }], tabs: [{ label: "Best", offers: [1, 2] }, { label: "Cheapest", offers: [2, 1] }] })).toMatchObject({ ok: true });

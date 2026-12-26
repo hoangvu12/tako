@@ -23,28 +23,24 @@ export function withTaskSettings<T extends { threadId: string }>(settings: T[] |
 
 export function bumpThreadUpdatedAt(state: AppState, threadId: string, at: number, forOrder = false, orderAt = at): AppState {
   if (!Number.isFinite(at)) return state;
-  const advance = <T extends { threadId: string; updatedAt?: number; lastThreadOrderAt?: number }>(tasks: T[] | undefined) =>
-    tasks?.some((task) => task.threadId === threadId)
-      ? tasks.map((task) => task.threadId === threadId ? { ...task, updatedAt: Math.max(task.updatedAt ?? 0, at),
-        ...(forOrder ? { lastThreadOrderAt: Math.max(task.lastThreadOrderAt ?? 0, orderAt) } : {}) } : task)
-      : tasks;
   return {
     ...state,
     bots: state.bots.map((bot) => {
-      const tasks = advance(bot.tasks);
+      const tasks = bot.tasks?.some((task) => task.threadId === threadId)
+        ? bot.tasks.map((task) => task.threadId === threadId ? { ...task, updatedAt: Math.max(task.updatedAt ?? 0, at),
+          ...(forOrder ? { lastThreadOrderAt: Math.max(task.lastThreadOrderAt ?? 0, orderAt) } : {}) } : task)
+        : bot.tasks;
       return tasks === bot.tasks ? bot : { ...bot, tasks };
     }),
   };
 }
 
 export function rewindThreadUpdatedAt(state: AppState, threadId: string, messages: Pick<Message, "at" | "role" | "kind" | "peerAsk" | "turnId" | "turnTerminal" | "turnCompletedAt">[], createdAt: number, orderFloor = createdAt): AppState {
-  const at = messages.reduce((max, message) => Math.max(max, message.at || 0), createdAt);
-  const orderAt = messages.reduce((max, message) => movesThreadToTop(message) ? Math.max(max, message.turnCompletedAt ?? message.at ?? 0) : max, orderFloor);
-  const apply = <T extends { threadId: string; updatedAt?: number; lastThreadOrderAt?: number }>(tasks: T[] | undefined) =>
-    tasks?.map((task) => task.threadId === threadId ? { ...task, updatedAt: at, lastThreadOrderAt: orderAt } : task);
+  const at = messages.reduce((max, message) => Math.max(max, message.at), createdAt);
+  const orderAt = messages.reduce((max, message) => movesThreadToTop(message) ? Math.max(max, message.turnCompletedAt ?? message.at) : max, orderFloor);
   return {
     ...state,
-    bots: state.bots.map((bot) => bot.tasks?.some((task) => task.threadId === threadId) ? { ...bot, tasks: apply(bot.tasks) } : bot),
+    bots: state.bots.map((bot) => bot.tasks?.some((task) => task.threadId === threadId) ? { ...bot, tasks: bot.tasks.map((task) => task.threadId === threadId ? { ...task, updatedAt: at, lastThreadOrderAt: orderAt } : task) } : bot),
   };
 }
 
@@ -60,7 +56,6 @@ function inChatWithAnotherBot(bots: AppState["bots"], threadId: string): boolean
   return false;
 }
 
-/** A row's preview list with a message from another of its threads: added when new, swapped in place when patched. */
 export function previewOtherThread(state: AppState, botId: string, action: { type: string; threadId: string; message?: Message }): AppState {
   const message = action.message;
   if (!message || (action.type !== "messageAdded" && action.type !== "messagePatched")) return state;

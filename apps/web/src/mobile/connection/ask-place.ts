@@ -3,17 +3,16 @@ import type { MobilePlatform } from "../platform";
 
 const ANSWER_MS = 5_000;
 
-function httpOrigins(record: MobileConnectionRecord): string[] {
-  const origins = [record.origin, ...(record.via ?? []).map((route) => (route.kind === "https" || route.kind === "companion" ? route.url : undefined))];
-  return [...new Set(origins.filter((origin): origin is string => Boolean(origin)))];
+function httpsOrigins(record: MobileConnectionRecord): string[] {
+  const origins = [record.origin, ...(record.via ?? []).map((route) => route.url)];
+  return [...new Set(origins.filter((origin): origin is string => origin?.startsWith("https:") === true))];
 }
 
 /** Security: this phone's session token for a place is sent over https only. */
 export async function askPlace(platform: MobilePlatform, record: MobileConnectionRecord, path: string, init: { method: string; body?: string }, request: typeof fetch = globalThis.fetch): Promise<Response | null> {
   const token = await platform.secrets.get(record.sessionRef).catch(() => null);
   if (!token) return null;
-  for (const origin of httpOrigins(record)) {
-    if (!origin.startsWith("https:")) continue;
+  for (const origin of httpsOrigins(record)) {
     try {
       const response = await request(`${origin}${path}`, {
         ...init, headers: { Authorization: `Bearer ${token}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },

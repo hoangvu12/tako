@@ -1,14 +1,11 @@
 import type { AppEntry } from "./catalog";
 
-/** Known pairs that share no slug, name or domain: our id, then the other sources' names for the same app. */
 export const ALIASES: Readonly<Record<string, readonly string[]>> = {
   x: ["twitter"],
 };
 
-/** Look-alikes that are different apps. */
 export const DISTINCT: ReadonlyArray<readonly [string, string]> = [["gender_api", "genderapi_io"]];
 
-/** Domains several apps share, so a match on them proves nothing. */
 const SHARED_DOMAINS = new Set(["atlassian.com", "google.com", "microsoft.com", "zoho.com", "amazon.com", "github.io", "vercel.app"]);
 
 const VARIANT = /[_-](mcp|io|ai|us|tool)$/;
@@ -20,7 +17,6 @@ const slugKey = (id: string) => appKeyFromName(id.toLowerCase().replace(/^_+/, "
 const nameKey = (label: string) => appKeyFromName(label.replace(/\s+mcp$/i, ""));
 const host = (website: string | undefined) => website?.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^(www|mcp)\./, "");
 
-/** What a row is matched on: its slug and name without the flavour suffixes, its known aliases, and its own domain. */
 export function matchKeys(entry: AppEntry): string[] {
   const keys = [slugKey(entry.id), nameKey(entry.label), ...(ALIASES[entry.id] ?? []).map(nameKey)];
   const domain = host(entry.website);
@@ -28,7 +24,7 @@ export function matchKeys(entry: AppEntry): string[] {
   return [...new Set(keys.filter(Boolean))];
 }
 
-const OWN: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
+export const OWN_KINDS: ReadonlySet<AppEntry["kind"]> = new Set(["native", "hosted", "logins", "token"]);
 const variant = (entry: AppEntry) => VARIANT.test(entry.id);
 
 export function mergeEntries(entries: readonly AppEntry[]): AppEntry[] {
@@ -57,7 +53,7 @@ export function mergeEntries(entries: readonly AppEntry[]): AppEntry[] {
   });
   return [...groups.values()].map((members) => {
     if (members.length === 1) return members[0]!;
-    const own = members.find((entry) => OWN.has(entry.kind));
+    const own = members.find((entry) => OWN_KINDS.has(entry.kind));
     const listed = members.filter((entry) => entry.kind === "app").sort((a, b) => Number(variant(a)) - Number(variant(b)));
     const remote = members.find((entry) => entry.kind === "remote");
     const row = own ?? listed[0] ?? remote!;

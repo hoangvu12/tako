@@ -57,7 +57,6 @@ describe("owner/repo#N in text", () => {
 });
 
 describe("rendered references", () => {
-  // the address shows in the link's hover card; a native title would open a second tooltip over it (05e37c059)
   it("draws a bare pull request URL as a left-to-right pill with no native tooltip", () => {
     const html = render("- سحب النافذة https://github.com/goatedgrokbotalternative/tako/pull/2547");
     expect(html).toContain('href="https://github.com/goatedgrokbotalternative/tako/pull/2547" target="_blank" rel="noreferrer" dir="ltr" data-github-ref="pull"');

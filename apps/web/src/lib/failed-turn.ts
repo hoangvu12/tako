@@ -15,7 +15,7 @@ export { failedTurnCause };
 type ActivityTool = NonNullable<Message["tool"]>;
 
 export function engineSignedOut(engine: InstanceInfo | undefined): boolean {
-  return Boolean(engine?.snapshot) && offersSignIn(engine);
+  return offersSignIn(engine);
 }
 
 export function claudeUpdateTarget(engine: InstanceInfo | undefined): InstanceInfo | undefined {
@@ -24,7 +24,6 @@ export function claudeUpdateTarget(engine: InstanceInfo | undefined): InstanceIn
 
 type Backup = { instanceId: string; model: string };
 
-/** The bot's AI when it is signed out and no backup that is signed in would take the turn instead. */
 export function signedOutWithoutBackup(bot: Bot, instances: InstanceInfo[], recovery?: { enabled: boolean; backup?: Backup }): InstanceInfo | undefined {
   const engine = botEngine(bot, instances);
   if (!engineSignedOut(engine)) return undefined;
@@ -36,8 +35,6 @@ export function signedOutWithoutBackup(bot: Bot, instances: InstanceInfo[], reco
   return backups.some(answers) ? undefined : engine;
 }
 
-/** The other ChatGPT account when the bot's is signed out and that one is signed in (Codex's own login and the ChatGPT
- * plan), with the bot's model there: the same one when it is offered, else the nearest by name, else its default. */
 export function signedInChatGpt(engine: InstanceInfo | undefined, instances: readonly InstanceInfo[], model: string): { instance: InstanceInfo; model: string } | undefined {
   if (!engine || !engineSignedOut(engine) || aiTileOf(engine) !== "chatgpt") return undefined;
   const instance = instances.find((other) => other !== engine && other.access !== "api" && aiTileOf(other) === "chatgpt" && engineReady(other));

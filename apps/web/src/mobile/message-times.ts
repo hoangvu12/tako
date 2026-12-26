@@ -1,36 +1,28 @@
 import { canScroll } from "./gesture";
 import { prefersReducedMotion, rubberband } from "./motion";
 
-/** how far the transcript slides to show the times beside it */
 export const TIMES_GUTTER = 76;
-/** a drag this far in either direction decides what it is */
 const DECIDE = 10;
-/** from the screen's left edge a drag is the page's swipe back, never this */
 const EDGE = 24;
 const BACK = { ms: 260, ease: "cubic-bezier(.2,.9,.3,1)" };
 
-/** The transcript's slide for a finger `dx` px along: left only, up to the gutter, then resisting. */
 export function revealOffset(dx: number): number {
   if (dx >= 0) return 0;
   const pulled = -dx;
   return -(pulled <= TIMES_GUTTER ? pulled : TIMES_GUTTER + rubberband(pulled - TIMES_GUTTER, 24));
 }
 
-/** A drag that shows the times: clearly sideways and to the left, past the decision distance. null: not decided yet. */
 export function decideDrag(dx: number, dy: number): "reveal" | "other" | null {
   if (Math.abs(dx) < DECIDE && Math.abs(dy) < DECIDE) return null;
   return dx < 0 && Math.abs(dx) > Math.abs(dy) * 1.5 ? "reveal" : "other";
 }
 
-/** A message's time as the phone tells time: 12 or 24 hour by its own setting. */
 export function clockTime(at: number, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(at);
 }
 
 const IGNORED = "textarea, input, [contenteditable='true'], [data-tour='composer'], nav, [role='dialog']";
 
-/** Drag the chat to the left and every message shows when it was sent beside it, as Messages does; let go and it slides
- * back. Rows carry their time in `data-sent-at`; the text is written when a drag begins. Returns the stop. */
 export function installMessageTimes(chat: HTMLElement): () => void {
   let start: { x: number; y: number; log: HTMLElement } | null = null;
   let mode: "reveal" | "other" | null = null;

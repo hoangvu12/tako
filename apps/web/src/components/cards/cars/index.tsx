@@ -1,18 +1,19 @@
 import { useState, type ReactNode } from "react";
-import { MapPin, Star } from "@/icons";
+import { MapPin } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import type { Car, CarCounters, CarOffers, CarsCard, Counter } from "../../../../../../packages/shared/cards/cars";
 import { Fact, Facts } from "../frame/Facts";
 import { List, ListRow, MoreRow } from "../frame/List";
 import { Photo } from "../frame/Photo";
-import { reviewsText, scoreText } from "../frame/rating";
+import { reviewsText } from "../frame/rating";
 import { Score } from "../frame/Score";
-import { Box, CardRoot, TILE_SURFACE } from "../frame/Shell";
+import { Box, CardRoot } from "../frame/Shell";
 import { SiteLine } from "../frame/SiteLine";
 import { SourceLine } from "../frame/SourceLine";
 import { Strip } from "../frame/Strip";
 import { Tile, TileOpener } from "../frame/Tile";
+import { PhotoRow, PhotoRows } from "../places/PhotoRows";
 import { BookButton } from "../travel/BookButton";
 import { ItemRow } from "../travel/ItemRow";
 import { shortMoney } from "../travel/money";
@@ -23,7 +24,7 @@ import { RefreshPrices } from "../travel/RefreshPrices";
 import { clockSpan } from "../travel/when";
 import type { CardItem, CardProps, DetailProps } from "../view";
 import { CarIcon } from "./CarIcon";
-import { companyOf, COUNTERS, GAP, priceText, ROWS, type CarsLayout } from "./size";
+import { companyOf, GAP, priceText, ROWS, type CarsLayout } from "./size";
 
 const ALL = "all";
 
@@ -58,29 +59,14 @@ function CarTile({ car, photoHeight, bodyHeight, companyShown, onOpen, children 
 
 function CounterRows({ card, openItem, unfolded, unfold }: Pick<CardProps<"cars">, "openItem" | "unfolded" | "unfold"> & { card: CarCounters }) {
   return (
-    <ul role="list" aria-label={t("cards.cars.counters")} style={{ padding: COUNTERS.edge }} className={cn("w-full rounded-[22px]", TILE_SURFACE)}>
+    <PhotoRows label={t("cards.cars.counters")}>
       {card.counters.map((counter) => (
-        <li key={counter.id}>
-          <button type="button" onClick={() => { if (!openItem(itemOf(counter))) unfold(); }} style={{ minHeight: COUNTERS.row }}
-            className="flex w-full min-w-0 cursor-pointer items-center gap-3.5 rounded-[16px] px-2.5 text-start outline-none transition-colors duration-[120ms] hover:bg-ink/[0.08] focus-visible:bg-ink/[0.08]">
-            <span className="relative shrink-0">
-              <Photo src={counter.photo} fit="cover" missing={MapPin} className="size-[76px] rounded-[12px]" />
-              {counter.rating && (
-                <span role="img" aria-label={t("cards.rating", { score: scoreText(counter.rating.value) })}
-                  className="absolute bottom-2 start-2 flex h-[22px] items-center gap-[3px] rounded-full bg-[#000000a3] px-1.5 text-[13px] leading-[18px] text-white backdrop-blur-[10px]">
-                  <Star size={12} fill="currentColor" aria-hidden="true" />{scoreText(counter.rating.value)}
-                </span>
-              )}
-            </span>
-            <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", unfolded && "py-3")}>
-              <span dir="auto" title={counter.name} className="truncate text-[14px] font-medium leading-5">{counter.name}</span>
-              {counter.address && <span dir="auto" title={counter.address} className={cn("text-[13px] leading-[18px] text-ink-secondary", unfolded ? "break-words" : "truncate")}>{counter.address}</span>}
-              {unfolded && [counter.phone, ...(counter.hours ?? [])].map((line) => line && <span key={line} dir="auto" className="break-words text-[13px] leading-[18px] text-ink-tertiary">{line}</span>)}
-            </span>
-          </button>
-        </li>
+        <PhotoRow key={counter.id} onOpen={() => { if (!openItem(itemOf(counter))) unfold(); }} photo={counter.photo} missing={MapPin} rating={counter.rating} name={counter.name}>
+          {counter.address && <span dir="auto" title={counter.address} className={cn("text-[13px] leading-[18px] text-ink-secondary", unfolded ? "break-words" : "truncate")}>{counter.address}</span>}
+          {unfolded && [counter.phone, ...(counter.hours ?? [])].map((line) => line && <span key={line} dir="auto" className="break-words text-[13px] leading-[18px] text-ink-tertiary">{line}</span>)}
+        </PhotoRow>
       ))}
-    </ul>
+    </PhotoRows>
   );
 }
 
