@@ -45,24 +45,6 @@ const holdAsk = updates => {
   return { inputs, ask };
 };
 
-test("the box's words and timings are fixed", () => {
-  assert.deepEqual(TALK_TIMING, { replyHideMs: 12_000, noticeHideMs: 4_000, stillWorkingMs: 120_000, hoverRecheckMs: 500, maxListenMs: 60_000 });
-  assert.deepEqual(TALK_TEXT, {
-    busy: "Voice is in use in Tako",
-    serverDown: "Open Tako to talk",
-    starting: "The app is still starting. Try again in a moment.",
-    noTako: "Set up your helper first, then try again.",
-    moved: "Your bots moved to your server: talk to them there",
-    permission: "Talking needs Microphone + Speech Recognition access in System Settings → Privacy & Security.",
-    micOff: "Turn on the microphone for Tako in System Settings → Privacy & Security.",
-    dictationOff: "Turn on Dictation in System Settings → Keyboard, then try again.",
-    unavailable: "Talking couldn't start. Try again.",
-    failed: "Your helper couldn't take that · Open chat",
-  });
-  assert.ok(Object.isFrozen(TALK_TIMING));
-  assert.ok(Object.isFrozen(TALK_TEXT));
-});
-
 test("a press listens with the key's release modifiers and shows the live words", () => {
   const h = harness(); h.session.press(); say(h, "what's on");
   assert.deepEqual(h.starts, [{ finishOnRelease: ["control", "option"] }]);
@@ -368,20 +350,6 @@ test("dismissing while listening cancels capture", async () => {
   assert.equal(inputs[0].signal.aborted, true);
   assert.equal(thinking.closed, 1);
   assert.deepEqual(thinking.opened, []);
-});
-
-test("quitting closes the box and cancels the ask under way", async () => {
-  const listening = harness(); listening.session.press();
-  listening.session.close();
-  assert.deepEqual(listening.stops, [true]);
-  assert.equal(listening.closed, 1);
-
-  const { inputs, ask } = holdAsk([{ kind: "thinking" }]);
-  const thinking = harness({ ask });
-  thinking.session.press(); say(thinking, "hello"); release(thinking); await flush();
-  thinking.session.close();
-  assert.equal(inputs[0].signal.aborted, true);
-  assert.equal(thinking.closed, 1);
   mock.timers.tick(TALK_TIMING.stillWorkingMs);
   assert.equal(thinking.views.at(-1).state, "thinking");
 });

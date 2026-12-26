@@ -31,7 +31,7 @@ const LOOK = `(() => {
   const middle = document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[role=dialog],[role=alertdialog],[data-panel-modal],[data-continue-in-browser]");
   const scope = (middle && dialogs.includes(middle) ? middle : dialogs.at(-1)) ?? document;
   const heads = [...scope.querySelectorAll("h1,h2,h3,[role=heading]")].filter(shown).map((h) => h.innerText.replace(/\\s+/g, " ").trim()).filter(Boolean).slice(0, 4);
-  const states = [...document.querySelectorAll("[data-welcome],[data-vps-screen],[data-cloud-move-stage],[data-install-phase],[data-add-cloud-flow],[data-cloud-move],[data-all-set],[data-settings-page][aria-current]")]
+  const states = [...document.querySelectorAll("[data-welcome],[data-settings-page][aria-current]")]
     .filter(shown).map((e) => e.tagName + ":" + [...e.attributes].filter((a) => a.name.startsWith("data-") || a.name === "aria-current").map((a) => a.name + "=" + a.value).join(",")).join(";");
   const first = text.split("\\n").map((l) => l.trim()).filter((l) => l.length > 2)[0] ?? "";
   const rail = getComputedStyle(document.documentElement).getPropertyValue("--rail-beside").trim();
@@ -181,7 +181,6 @@ function makeRecorder(dir) {
 
   const rec = {
     enabled: true, dir,
-    set(key, value) { meta[key] = value; save(); },
     /** the flow's step: shots after this belong to it */
     step(id, title) { step = { id, title, status: "running", startedMs: Date.now() - t0 }; steps.push(step); save(); },
     stepDone(id, status, note) { const found = [...steps].reverse().find((entry) => entry.id === id); if (found) { found.status = status; found.note = note; found.endedMs = Date.now() - t0; } if (status === "fail") rec.warn("broken", found?.title ?? id, note); save(); },
@@ -193,7 +192,7 @@ function makeRecorder(dir) {
     /** a ⚠ for the whole section (a flow's friction, a failed step) */
     warn(kind, where, note) { warnings.push({ kind, where, note, step: step.id, atMs: Date.now() - t0, near: captures.at(-1)?.n ?? null }); save(); },
     /** shoots the surface now, whether or not the screen changed (a moment worth its own picture) */
-    async capture(surfaceName = "app", why = null) {
+    async capture(surfaceName = "app") {
       const s = surfaces.get(surfaceName) ?? [...surfaces.values()].find((entry) => entry.kind === surfaceName && !entry.closed);
       if (!s) return;
       while (s.polling) await sleep(50);
@@ -201,7 +200,7 @@ function makeRecorder(dir) {
       try {
         const cdp = s.cdp ?? await connect(s).catch(() => null);
         const look = cdp ? await cdp.evaluate(LOOK).catch(() => null) : null;
-        if (look) { if (why) s.action = { text: why, at: Date.now() }; await shoot(s, look, keyOf(look)); }
+        if (look) await shoot(s, look, keyOf(look));
       } finally { s.polling = false; }
     },
     /** the smoke app's main window (its page target changes when it opens another place: found again each time) */

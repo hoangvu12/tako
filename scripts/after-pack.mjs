@@ -19,7 +19,7 @@ async function requireRealDirectory(directory, mode = 0o755) {
   if (mode !== undefined) await chmod(directory, mode);
 }
 
-export async function validateBrowserPart(resources, target, required) {
+async function validateBrowserPart(resources, target, required) {
   const text = await readFile(path.join(resources, "parts.json"), "utf8").catch((error) => {
     if (error?.code === "ENOENT" && !required) return null;
     throw new Error(`The Mac app ships no parts.json: ${error?.message ?? error}`);

@@ -1,12 +1,9 @@
-/** The phone app's own pickers for the composer's + menu, where it has them: each opens straight on its system picker and
- * resolves the chosen files (none when the person cancels). */
 export interface NativeAttach {
   photos(): Promise<File[]>;
   files(): Promise<File[]>;
   camera?(): Promise<File[]>;
 }
 
-/** A pick that left something out: what it did get, how many it could not load, and the names over the upload limit. */
 export class PickProblem extends Error {
   readonly files: File[];
   readonly failed: number;
@@ -32,7 +29,6 @@ export function nativeAttach(): NativeAttach | null {
 
 const ATTACH_FILES_EVENT = "tako:attach-files";
 
-/** Files for the open chat's composer from outside the page's own field (an image pasted into the phone's native one). */
 export function attachToComposer(files: File[]): void {
   if (files.length) window.dispatchEvent(new CustomEvent<File[]>(ATTACH_FILES_EVENT, { detail: files }));
 }

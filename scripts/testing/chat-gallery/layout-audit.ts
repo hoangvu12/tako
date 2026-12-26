@@ -263,8 +263,6 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
       target.focus({ preventScroll: true });
       if (document.activeElement !== target) continue;
       const after = look(target);
-      // a field wrapped by a styled box shows focus on the wrapper (focus-within)
-      // focus-within on a wrapper, or a peer-focus look on what draws a screen-reader-only input
       const wrappers: Element[] = [];
       for (let node = target.parentElement, depth = 0; node && depth < 3; node = node.parentElement, depth++) wrappers.push(node);
       for (let node = target.nextElementSibling, depth = 0; node && depth < 2; node = node.nextElementSibling, depth++) wrappers.push(node, ...Array.from(node.children));
@@ -330,7 +328,7 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
   };
   for (const element of inScope) {
     if (!Array.from(element.childNodes).some((node) => node.nodeType === 3 && (node.textContent ?? "").trim())) continue;
-    if (!visible(element) || hiddenByAncestor(element) || element.closest("pre, code, .shiki, [aria-disabled=true], :disabled, [data-gallery-allow-contrast]")) continue;
+    if (!visible(element) || hiddenByAncestor(element) || element.closest("pre, code, .shiki, [aria-disabled=true], :disabled")) continue;
     const style = getComputedStyle(element);
     const ink = parse(style.color), paper = behind(element);
     if (!ink || !paper) continue;

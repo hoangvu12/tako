@@ -1,4 +1,3 @@
-// What `claude auth status --json` says about the account a Claude instance runs on.
 import type { ProviderSnapshot } from "../contracts.ts";
 import { execCli } from "../procs.ts";
 import { claudeCredentialsFile, claudeRenewalDue, readClaudeStoredLogin } from "./claude-stored-login.ts";

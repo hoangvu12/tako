@@ -19,20 +19,16 @@ describe("a send's optimistic row", () => {
   it("joins the conversation on screen when the held leaf is unknown, so the chat never shows the send alone", () => {
     expect(sent(undefined)).toEqual(["a", "b", "optimistic-s1"]);
     expect(sent(null)).toEqual(["a", "b", "optimistic-s1"]);
-    // a leaf the transcript does not hold (a pointer that came before its message)
     expect(sent("not-loaded")).toEqual(["a", "b", "optimistic-s1"]);
   });
 
   it("follows the held leaf when it is a loaded message", () => {
     expect(sent("b")).toEqual(["a", "b", "optimistic-s1"]);
-    // an older branch the person switched to
     expect(sent("a")).toEqual(["a", "optimistic-s1"]);
   });
 });
 
 describe("a snapshot that left before a send and lands after it", () => {
-  // seen on a slow link: the chat's snapshot was asked for just before the send and answered 2.5 s later, with the
-  // thread as it was before the send; the send, its server copy and the reply then never showed
   const hydrateBehind = (state: ReturnType<typeof reducer>) => reducer(state, {
     type: "hydrate", bots: [bot("b")], computerControl: {}, loadedThreads: ["thread"],
   });

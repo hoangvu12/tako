@@ -23,7 +23,6 @@ export const documentApi = {
   remove: (botId: string, id: string) => api(`${base(botId)}/${id}`, { method: "DELETE" }),
 };
 
-/** The file glyph's name for a kind: Markdown and pages read as a written page, a sheet as a spreadsheet. */
 export const glyphName = (kind: DocumentKind) => (kind === "sheet" ? "sheet.csv" : "page.md");
 
 export function kindLabel(kind: DocumentKind): string {
@@ -36,7 +35,6 @@ export function formatBytes(bytes: number): string {
   return t("documents.size.kb", { n: kb < 10 ? kb.toFixed(1) : Math.round(kb) });
 }
 
-/** "Sheet · 24 rows · 5 columns", "Document · 3.2 KB". */
 export function documentShapeLine(doc: Pick<DocumentMeta, "kind" | "bytes" | "rows" | "columns">): string {
   if (doc.kind === "sheet" && doc.rows !== undefined) {
     return [kindLabel(doc.kind), t(doc.rows === 1 ? "documents.rows.one" : "documents.rows", { n: doc.rows.toLocaleString() }),
@@ -64,7 +62,6 @@ export async function downloadDocument(doc: Pick<DocumentWithContent, "title" | 
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** The newest document card in the open conversation, as `id:version`: the Files list reads again when it changes. */
 export function latestCardKey(bot: Bot): string {
   const messages = visibleMessages(bot);
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -90,7 +87,6 @@ export function useBotDocuments(bot: Bot) {
   return { documents, failed, reload, setDocuments };
 }
 
-/** Which document the panel's file page shows. */
 let opened: { botId: string; id: string } | null = null;
 const watchers = new Set<() => void>();
 

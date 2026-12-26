@@ -1,10 +1,10 @@
 // A headless Chrome for the flow smokes: its own throwaway profile, mock keychain, never a window. Driven over the
 // DevTools protocol like the smoke app. Used where the app hands the person to the browser (the account website).
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "../app.mjs";
-import { BROWSER_SIZE, typedWords, walkthrough } from "./recorder.mjs";
+import { BROWSER_SIZE, walkthrough } from "./recorder.mjs";
 
 const CANDIDATES = [
   process.env.TAKO_SMOKE_CHROME,
@@ -37,10 +37,8 @@ function connect(url) {
   return { ready, send, close: () => socket.close() };
 }
 
-/** dir: where the profile lives (kept between runs only when given). Returns { goto, evaluate, text, click, screenshot, url, close }. */
-export async function launchBrowser({ dir = null, width = BROWSER_SIZE.width, height = BROWSER_SIZE.height } = {}) {
-  const profile = dir ?? mkdtempSync(join(process.env.TMPDIR || "/tmp", "tako-flow-chrome-"));
-  mkdirSync(profile, { recursive: true });
+export async function launchBrowser({ width = BROWSER_SIZE.width, height = BROWSER_SIZE.height } = {}) {
+  const profile = mkdtempSync(join(process.env.TMPDIR || "/tmp", "tako-flow-chrome-"));
   const child = spawn(chromeBinary(), [
     "--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--use-mock-keychain", "--password-store=basic",
     "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", `--window-size=${width},${height}`, "about:blank",
@@ -60,52 +58,14 @@ export async function launchBrowser({ dir = null, width = BROWSER_SIZE.width, he
     if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description?.split("\n")[0] ?? reply.exceptionDetails.text);
     return reply.result?.value;
   };
-  // what the person does in the page: the walkthrough's caption for the next shot of it
-  const send = (method, params = {}) => {
-    if (method === "Input.insertText") walkthrough.did(typedWords(params.text ?? ""), "browser");
-    return cdp.send(method, params);
-  };
   const browser = {
     profile,
     wsUrl: page.webSocketDebuggerUrl,
-    send,
+    send: cdp.send,
     evaluate,
-    url: () => evaluate("location.href"),
-    text: () => evaluate("document.body?.innerText ?? ''"),
     async goto(url) { await cdp.send("Page.navigate", { url }); await until(() => evaluate("document.readyState === 'complete'"), { what: `${new URL(url).origin} to load` }); },
-    /** clicks the first visible button or link whose text starts with `label` (case-insensitive) */
-    click: (label, timeout = 20_000) => until(() => evaluate(`(() => {
-      const want = ${JSON.stringify(label.toLowerCase())};
-      const el = [...document.querySelectorAll("button,a,[role=button]")].filter((e) => e.getClientRects().length && !e.disabled)
-        .find((e) => (e.innerText || e.getAttribute("aria-label") || "").trim().toLowerCase().replace(/\\s+/g, " ").startsWith(want));
-      if (!el) return false; el.click(); return (el.innerText || el.getAttribute("aria-label") || "").trim().replace(/\\s+/g, " ").slice(0, 60) || true;
-    })()`), { timeout, what: `"${label}" in the browser` }).then((said) => { walkthrough.did(`clicks "${typeof said === "string" ? said : label}"`, "browser"); return true; }),
-    /** a child frame whose host contains `part` (same-site frames share the page's process), driven in an isolated
-     *  world: { evaluate, send }; keyboard input goes to whatever the frame focused */
-    async frame(part, timeout = 30_000) {
-      const find = (node) => { if (node.frame.parentId && new URL(node.frame.url).host.includes(part)) return node.frame; for (const child of node.childFrames ?? []) { const hit = find(child); if (hit) return hit; } return null; };
-      const frame = await until(async () => find((await cdp.send("Page.getFrameTree")).frameTree), { timeout, what: `a frame from ${part}` });
-      const { executionContextId } = await cdp.send("Page.createIsolatedWorld", { frameId: frame.id, worldName: "tako-smoke" });
-      return {
-        send: cdp.send, close: () => {},
-        async evaluate(expression) {
-          const reply = await cdp.send("Runtime.evaluate", { expression, contextId: executionContextId, awaitPromise: true, returnByValue: true });
-          if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description?.split("\n")[0] ?? reply.exceptionDetails.text);
-          return reply.result?.value;
-        },
-      };
-    },
-    async screenshot(file) { const shot = await cdp.send("Page.captureScreenshot", { format: "png" }); writeFileSync(file, Buffer.from(shot.data, "base64")); return file; },
-    async close() { await walkthrough.detachBrowser().catch(() => {}); cdp.close(); kill(); if (!dir) rmSync(profile, { recursive: true, force: true }); },
+    async close() { await walkthrough.detachBrowser().catch(() => {}); cdp.close(); kill(); rmSync(profile, { recursive: true, force: true }); },
   };
   walkthrough.attachBrowser(browser);
   return browser;
-}
-
-/** the system-browser links the smoke app asked to open (the shim records them, never opens them) */
-export function openedLinks(app, since = 0) {
-  try {
-    return readFileSync(app.eventsFile, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line))
-      .filter((event) => event.kind === "open-external" && event.at >= since).map((event) => event.url);
-  } catch { return []; }
 }

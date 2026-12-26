@@ -12,7 +12,6 @@ import { killCliTree, spawnCli } from "../procs.ts";
 import { browserRecorder, checkLoopbackCallback, forwardLoopbackCallback, loopbackOf, type Loopback } from "./loopback-callback.ts";
 
 const MAX_OUTPUT = 16_384;
-// Only the auth operation on a shared credential home is exclusive, never normal turns.
 const authenticatingHomes = new Set<string>();
 
 export function canonicalPath(path: string): string {
@@ -147,7 +146,6 @@ export class DeviceAuthController {
         this.confirm(flow, env, home, (signedIn) => this.finish(flow, signedIn ? "succeeded" : "failed",
           `${product} finished sign-in but did not confirm a ${account} account. Refresh Settings and try again.`));
       }, true);
-      // Never overwrite a working login; one the provider refused is not working, whatever status says.
       if (!status) { login(); return; }
       this.run(flow, [...status.args], env, home, (code, output) => {
         const state = status.read(code, output);
@@ -206,7 +204,6 @@ export class DeviceAuthController {
     this.flow = null;
   }
 
-  /** A sign-in in progress is never pulled away underneath the browser completing it. */
   async signOut(): Promise<void> {
     const run = this.signOutNow();
     this.signingOut = run;

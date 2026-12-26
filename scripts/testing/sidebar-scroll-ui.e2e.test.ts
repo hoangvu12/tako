@@ -35,7 +35,6 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
     const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const api = fixtureApi(info!.url);
 
-    // the user's shape: two dozen bots in sections, every other one away from its main conversation, the rest unread
     const sections = ["Test bots", "W10 Vault", "W10 Parallel"];
     for (let i = 0; i < 24; i++) {
       const { bot } = await api("POST", "/api/bots", { name: `Scroll ${String(i + 1).padStart(2, "0")}`, section: sections[i % 3] }) as { bot: WireBot };
@@ -49,11 +48,8 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
     const wire = async () => (await api("GET", "/api/bots?messages=0") as { bots: WireBot[] }).bots;
     expect((await wire()).filter((bot) => bot.name.startsWith("Scroll ") && bot.mainThreadId && bot.mainThreadId !== bot.threadId)).toHaveLength(12);
 
-    // the panel is open from a reload, so it mounts with nothing focused; the first row clicked after that is the one it
-    // used to hand focus back to on every later switch
     await clickByName(ui, /^Open Pepper's profile/, "button");
     await expect.poll(() => evaluate("Boolean(document.getElementById('bot-panel'))"), { timeout: 15_000 }).toBe(true);
-    // the person's own order keeps these rows far down; by recent activity the unread ones would rise to the top
     await evaluate(`localStorage.setItem("tako.sidebarBotOrder", "custom"); true`);
     await evaluate("location.reload(); true");
     await expect.poll(() => evaluate("document.querySelectorAll('[data-sidebar-bot-row]').length"), { timeout: 30_000 }).toBeGreaterThanOrEqual(25);
@@ -75,7 +71,6 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
     const opened = new Set<string>();
     for (const kind of ["switch", "unread"] as const) {
       let at = await scrollToEnd();
-      // the lowest row of this kind not opened yet
       const rows = await evaluate("[...document.querySelectorAll('[data-sidebar-bot-row]')].map((row) => ({ id: row.dataset.sidebarBotRow, name: row.getAttribute('aria-label') }))") as Array<{ id: string; name: string }>;
       const target = rows.reverse().find((row) => {
         const bot = bots.find((candidate) => candidate.id === row.id);
@@ -92,7 +87,6 @@ type WireBot = { id: string; name: string; threadId: string; mainThreadId?: stri
       await clickByName(ui, target!.name, "button");
       await expect.poll(() => evaluate(`document.querySelector('[data-sidebar-bot-row="${target!.id}"]').getAttribute('aria-current')`), { timeout: 10_000 }).toBe("page");
       if (kind === "switch") {
-        // the click posts the switch back to the main conversation, and its snapshot redraws the row
         await expect.poll(async () => { const bot = (await wire()).find((candidate) => candidate.id === target!.id)!; return bot.threadId === bot.mainThreadId; }, { timeout: 10_000 }).toBe(true);
       } else {
         await expect.poll(() => evaluate(`document.querySelector('[data-sidebar-bot-row="${target!.id}"]').hasAttribute('data-row-unread')`), { timeout: 10_000 }).toBe(false);

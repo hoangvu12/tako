@@ -14,23 +14,19 @@ import type { LiveCallState, LiveClient } from "../../../../../../packages/share
 import { useDesktopCapabilities } from "../../DesktopCapabilities";
 import { openKeySettings } from "../../keys/key-focus";
 import { CallFace, RoundButton } from "./CallBar";
-import { CallShape, type CallSeat, type Shape } from "./morph";
+import { CallShape } from "./morph";
 import "./call.css";
-
-type Seat = Exclude<CallSeat, "pill">;
 
 interface Placed {
   bot: Bot;
-  seat: Seat;
   foldingAway: boolean;
-  nameShape?: () => Shape | null;
   className?: string;
   style?: CSSProperties;
 }
 
 const FIX = "flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-medium leading-[18px] text-app transition-[filter] hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus";
 
-function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, text, fix, last, ...marks }: Placed & {
+function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ...marks }: Placed & {
   warns: boolean;
   text: string;
   fix?: { label: string; icon?: ReactNode; run(): void };
@@ -38,12 +34,11 @@ function Notice({ bot, seat, foldingAway, nameShape, className, style, warns, te
   "data-call-trouble"?: string;
 }) {
   return (
-    <CallShape seat={seat} nameShape={nameShape} foldingAway={foldingAway} className={className} style={style} role="status" {...marks}
-      shapeClassName={seat === "dock" ? "h-[52px] w-full gap-1.5 p-1.5" : "h-14 gap-1.5 p-2"}>
+    <CallShape seat="dock" foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName="h-[52px] w-full gap-1.5 p-1.5" {...marks}>
       <CallFace bot={bot} size={40} />
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
       <span className={cn("min-w-0 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
-      {seat === "dock" && <span className="min-w-0 flex-1" />}
+      <span className="min-w-0 flex-1" />
       {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}{fix.label}</button>}
       {last}
     </CallShape>

@@ -4,6 +4,7 @@ import { createServer, type Server } from "node:http";
 import { dirname, isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from "jose";
+import { isRecord } from "../../../packages/shared/json.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import type { ModelCatalog, ProviderAuthenticationStart, ProviderAuthenticationStatus, ProviderSnapshot } from "../contracts.ts";
 
@@ -27,16 +28,14 @@ type Flow = {
 };
 
 interface Options {
-  /** A private per-instance directory. Its parent is shared by this host's ChatGPT accounts. */
   directory: string;
-  onAuthenticated?: () => Promise<void>;
   /** Synthetic loopback endpoints only; never read from provider configuration. */
   testServerUrl?: string;
 }
 
 function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid ChatGPT response.");
-  return value as Record<string, unknown>;
+  if (!isRecord(value)) throw new Error("Invalid ChatGPT response.");
+  return value;
 }
 function string(value: unknown, max = 65_536): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= max;
@@ -86,7 +85,6 @@ export class ChatGptPlanAuthController {
   private disposed = false;
   private starting: Promise<ProviderAuthenticationStart> | null = null;
   private retryClientId: string | null = null;
-  /** Refusals this run already knows about, cleared with the saved list on sign-in and sign-out. */
   private readonly refusedNow = new Set<string>();
 
   constructor(options: Options) {
@@ -152,12 +150,10 @@ export class ChatGptPlanAuthController {
   }
   async refuseModel(slug: string): Promise<void> {
     if (this.disposed || !string(slug, 256)) return;
-    // Seen at once by the next turn, before the saved list below is written under the lock.
     this.refusedNow.add(slug);
     this.prepare();
     await locked(this.options.directory, async () => {
       const subject = this.read()?.subject;
-      // A saved list that can't be read throws here, so it is never overwritten with this one model.
       const models = subject ? this.savedRefused(subject) : [];
       if (subject && !models.includes(slug)) writeFileAtomic(this.refusedPath(), JSON.stringify({ subject, models: [...models, slug] }), { mode: 0o600 });
     });
@@ -329,7 +325,6 @@ export class ChatGptPlanAuthController {
         this.retryClientId = null;
         this.finish(flow, tokens.scopes.includes(DIRECT_SCOPE) ? "succeeded" : "failed", tokens.scopes.includes(DIRECT_SCOPE) ? undefined : CONSENT);
       });
-      if (flow.status.phase === "succeeded") await this.options.onAuthenticated?.().catch(() => {});
     } catch (error) {
       this.finish(flow, "failed", error instanceof Error ? error.message : "ChatGPT sign-in could not finish. Try again.");
     }
@@ -418,7 +413,7 @@ export class ChatGptPlanAuthController {
     await locked(this.options.directory, async () => {
       const record = this.read();
       if (!record?.tokens) return;
-      let revoked = !record.tokens.refresh;
+      let revoked = false;
       try {
         if (!record.tokens.refresh) { delete record.tokens; this.save(record); return; }
         const discovery = await this.request(`${this.issuer}/.well-known/openid-configuration`);

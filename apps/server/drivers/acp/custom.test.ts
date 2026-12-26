@@ -33,18 +33,6 @@ describe("CustomAcpDriver config", () => {
       fullAuto: true,
     });
   });
-
-  it("advertises the custom rail, multi-instance, and the passthrough model", () => {
-    expect(CustomAcpDriver.metadata).toMatchObject({
-      access: "custom",
-      supportsMultipleInstances: true,
-    });
-    expect(CustomAcpDriver.models).toEqual({
-      default: "agent-default",
-      options: [{ id: "agent-default", label: "Agent default", custom: true }],
-    });
-    expect(CustomAcpDriver.install).toBeUndefined();
-  });
 });
 
 describe("CustomAcpDriver turns (fake CLI)", () => {

@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { createThreadFrames } from "../../../server/host/thread-frames";
 import { refreshSnapshot } from "../mobile/refresh";
 import { StoreProvider, useStore } from "./store";
@@ -11,13 +12,6 @@ import { StoreProvider, useStore } from "./store";
 type Thread = { threadId: string; title: string; createdAt: number; busy: boolean; unread: boolean };
 const thread = (threadId: string, extra: Partial<Thread> = {}): Thread => ({ threadId, title: threadId, createdAt: 1, busy: false, unread: false, ...extra });
 const row = (id: string, tasks: Thread[]) => ({ id, threadId: tasks[0]!.threadId, name: id, title: "", description: "Keeps the weekly numbers together", notifications: true, unread: false, color: "green", avatarUrl: null, modelSelection: { instanceId: "fake", model: "m" }, tasks });
-
-class FixtureEventSource {
-  static opened: FixtureEventSource[] = [];
-  onmessage: ((event: { data: string; lastEventId: string }) => void) | null = null;
-  constructor() { FixtureEventSource.opened.push(this); }
-  close() {}
-}
 
 let store: ReturnType<typeof useStore>;
 let root: Root;

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 
 const require = createRequire(import.meta.url);
-const { SKIN_CHROME, DEFAULT_SKIN, skinChrome, isKnownSkin, skinIsLight } = require("./skin-overlay.cjs");
+const { SKIN_CHROME, isKnownSkin, skinIsLight } = require("./skin-overlay.cjs");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const css = readFileSync(join(here, "../web/src/styles.css"), "utf8");
@@ -38,34 +38,10 @@ describe("skin overlay chrome", () => {
     }
   });
 
-  it("uses opaque symbol colours the overlay can accept", () => {
-    // The Windows overlay rejects alpha, so every symbolColor is plain 6-digit hex.
-    for (const chrome of Object.values(SKIN_CHROME)) {
-      expect(chrome.symbolColor).toMatch(/^#[0-9a-fA-F]{6}$/);
-    }
-  });
-
-  it("falls back to the default skin for anything unknown, never throwing", () => {
+  it("knows only the skins it lists", () => {
     expect(isKnownSkin("midnight")).toBe(true);
     expect(isKnownSkin("does-not-exist")).toBe(false);
     expect(isKnownSkin(undefined)).toBe(false);
     expect(isKnownSkin(42)).toBe(false);
-    expect(skinChrome("does-not-exist")).toEqual(SKIN_CHROME[DEFAULT_SKIN]);
-    expect(skinChrome(null)).toEqual(SKIN_CHROME[DEFAULT_SKIN]);
-  });
-
-  it("paints Meadow's white page behind the caption buttons", () => {
-    expect(skinChrome("meadow")).toEqual({ color: "#ffffff", symbolColor: "#4d5a52" });
-    expect(isKnownSkin("meadow")).toBe(true);
-  });
-
-  it("paints Pop's cream page behind the caption buttons", () => {
-    expect(skinChrome("pop")).toEqual({ color: "#fdf5ea", symbolColor: "#3a322d" });
-    expect(isKnownSkin("pop")).toBe(true);
-  });
-
-  it("paints Halloween's plum ground behind the caption buttons", () => {
-    expect(skinChrome("halloween")).toEqual({ color: "#110d16", symbolColor: "#c2b3cc" });
-    expect(isKnownSkin("halloween")).toBe(true);
   });
 });

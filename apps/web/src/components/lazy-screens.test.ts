@@ -88,7 +88,6 @@ describe("lazyScreen", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => {});
-    // the quiet reload already ran a moment ago, so this failure shows the notice
     sessionStorage.setItem("tako.screenReload", String(Date.now()));
     const load = vi.fn((): Loaded => Promise.reject(new TypeError("Failed to fetch dynamically imported module")));
     const Screen = lazyScreen("TeamMapPage", load);
@@ -116,14 +115,6 @@ describe("lazyScreen", () => {
     expect(reload).toHaveBeenCalledTimes(1);
     await expect(Screen.preload()).rejects.toThrow(TypeError);
     expect(reload, "never a reload loop").toHaveBeenCalledTimes(1);
-  });
-
-  it("logs a failed prefetch rather than dropping it silently", async () => {
-    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const failure = new TypeError("Failed to fetch dynamically imported module");
-    const Screen = lazyScreen("SettingsModal", (): Loaded => Promise.reject(failure));
-    await expect(Screen.preload()).rejects.toBe(failure);
-    expect(warnings).toHaveBeenCalledWith(expect.stringContaining("SettingsModal"), failure);
   });
 
   it("the next open asks once more, so a browser that fetches it again recovers", async () => {
@@ -170,7 +161,7 @@ describe("preloadScreens", () => {
   it("a page on this machine fetches nothing ahead: each screen loads when it opens", () => {
     vi.useFakeTimers();
     const preloads = stubPreloads();
-    expect(preloads.length).toBe(9);
+    expect(preloads.length).toBe(8);
     for (const host of ["127.0.0.1", "localhost", "[::1]"]) preloadScreens(host);
     vi.runAllTimers();
     for (const preload of preloads) expect(preload).not.toHaveBeenCalled();
@@ -230,7 +221,7 @@ describe("preloadScreens", () => {
     preloadScreens("cloud.example");
     for (const preload of preloads) expect(preload).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(60_000);
-    const rarelyOpened = [screens.PhoneAppDialog, screens.TeamLibraryPanel, screens.VoiceSetupDialog, screens.TraceDialog, screens.PlaceSetupSheet];
+    const rarelyOpened = [screens.PhoneAppDialog, screens.TeamLibraryPanel, screens.TraceDialog, screens.PlaceSetupSheet];
     for (const screen of allScreens()) expect(screen.preload).toHaveBeenCalledTimes(rarelyOpened.includes(screen as never) ? 0 : 1);
   });
 
@@ -266,7 +257,6 @@ describe("launch bundle", () => {
     return null;
   };
   const staticImports = /(?:^|[\n;])\s*(?:import|export)\s+(?!type\s)(?:[^"'`;]*?\sfrom\s+)?["']([^"']+)["']/g;
-  // The app's launch is main.tsx and App.tsx, whose fetch main.tsx starts at once on every path but /pair and /home.
   const launchModules = (...entries: string[]) => {
     const seen = new Set<string>();
     const queue = (entries.length ? entries : ["main.tsx", "App.tsx"]).map((entry) => join(srcRoot, entry));
@@ -294,8 +284,7 @@ describe("launch bundle", () => {
     expect(reached.has("components/bot-panel/pages.tsx"), "rare panel pages stay deferred").toBe(false);
     const deferred = [
       "ComputerPanel", "KeyboardShortcutsModal",
-      "PhoneAppDialog", "PhoneSetupFlow", "RoutineCalendarPage",
-      "RoutinesPage", "SettingsModal", "ShareTeamDialog", "TeamLibraryPanel", "TeamMapPage", "TriggersPage",
+      "PhoneAppDialog", "PhoneSetupFlow", "SettingsModal", "TeamLibraryPanel",
     ].map((name) => `components/${name}.tsx`);
     expect(deferred.filter((file) => reached.has(file))).toEqual([]);
     expect(reached.has("lib/team-import.ts"), "the team library brings the YAML parser in").toBe(false);

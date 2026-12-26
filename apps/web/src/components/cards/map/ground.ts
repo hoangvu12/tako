@@ -40,7 +40,6 @@ async function styleFor(scheme: keyof typeof STYLES): Promise<StyleSpecification
 
 export interface Ground {
   glideTo(camera: Camera): void;
-  resize(): void;
   remove(): void;
 }
 
@@ -85,7 +84,6 @@ export async function mountGround(host: HTMLElement, { scheme, camera, hints, on
       const levels = Math.abs(zoom - map.getZoom());
       map.easeTo({ center: [centre.lon, centre.lat], zoom, duration: still.matches ? 0 : Math.min(GLIDE_MS.most, GLIDE_MS.first + GLIDE_MS.perLevel * Math.max(0, levels - 1)) });
     },
-    resize: () => map.resize(),
     remove,
   };
 }

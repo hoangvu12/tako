@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { afterSendMotion, holdUpdatesFor, releaseSendHold, resetSendHold } from "./send-hold";
+import { afterSendMotion, holdUpdatesFor, releaseSendHold } from "./send-hold";
 
 describe("updates while a send moves", () => {
-  beforeEach(() => { vi.useFakeTimers(); resetSendHold(); });
-  afterEach(() => { resetSendHold(); vi.useRealTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); releaseSendHold(); });
+  afterEach(() => { releaseSendHold(); vi.useRealTimers(); });
 
   it("run at once when no send is moving", () => {
     const run = vi.fn();

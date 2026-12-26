@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { WAKE, WAKE_EMOJI, WAKE_MOMENT, wakeCount, wakeOf, wakesOf } from "./wake";
+import { WAKE, wakeCount, wakeOf, wakesOf } from "./wake";
 import type { AmbientBot } from "./types";
+import { ambientBot as bot } from "./test-bot";
 
-const bot = (id: string, fields: Partial<AmbientBot> = {}): AmbientBot => ({
-  id, threadId: `t-${id}`, name: id, color: "blue", look: null, face: null, avatar: null, status: "idle", detail: "", line: "", at: 1, unread: false, asks: 0,
-  approval: null, waits: null, question: null, ...fields,
-});
 const none = new Set<string>();
 
 describe("when the island wakes", () => {
@@ -30,9 +27,6 @@ describe("when the island wakes", () => {
       [{ status: "done", unread: true, scheduled: true }, "scheduled"],
     ];
     for (const [fields, kind] of cases) expect(wakeOf(bot("a", fields), none)).toBe(kind);
-    expect(new Set(Object.values(WAKE_EMOJI)).size).toBe(Object.keys(WAKE_EMOJI).length);
-    expect(WAKE_EMOJI["long-done"]).not.toBe("✅");
-    expect([WAKE_MOMENT.question, WAKE_MOMENT["long-done"], WAKE_MOMENT.failed]).toEqual(["nudge", "celebrate", "worried"]);
   });
 
   it("goes back to sleep once a reply or failure is seen", () => {

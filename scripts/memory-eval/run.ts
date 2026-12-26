@@ -69,7 +69,6 @@ async function score(result: any, t0: number): Promise<void> {
     result.checks.push({ ...check, got: verdict.answer, pass, why: verdict.why });
     log(`${pass ? "PASS" : "FAIL"} store ${check.id}: ${verdict.why}`);
   }
-  // entry precision: every line that loads or is recalled, judged on its own
   const lines = [...aboutMeEntries(memory.aboutMe), ...factEntries(memory.shared, "shared"), ...factEntries(memory.Scout, "Scout"), ...factEntries(memory.Forge, "Forge")];
   result.entries = [];
   for (const entry of lines) {

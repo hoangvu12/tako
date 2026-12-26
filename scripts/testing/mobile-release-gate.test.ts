@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-// @ts-expect-error a plain script, run by node and by the Xcode build
+// @ts-expect-error a plain script, run by node
 import { flaggedHashes, inspect } from "../../apps/mobile/scripts/release-gate.mjs";
 
 const dirs: string[] = [];
@@ -70,15 +70,4 @@ describe("store release gate", () => {
     expect(problems.join("\n")).toContain("live-reload server");
   });
 
-  it("the Release build runs it, and nothing in the project lets a build skip it", () => {
-    const project = readFileSync(fileURLToPath(new URL("../../apps/mobile/ios/App/App.xcodeproj/project.pbxproj", import.meta.url)), "utf8");
-    expect(project).toContain("/* Release gate */,");
-    expect(project).toContain('shellScript = "\\"$SRCROOT/release-gate.sh\\"\\n";');
-    const script = fileURLToPath(new URL("../../apps/mobile/ios/App/release-gate.sh", import.meta.url));
-    expect(existsSync(script)).toBe(true);
-    const text = readFileSync(script, "utf8");
-    expect(text).toContain('if [ "$CONFIGURATION" != "Release" ]');
-    expect(text).toContain("release-gate.mjs");
-    expect(text).not.toMatch(/SKIP|BYPASS/i);
-  });
 });

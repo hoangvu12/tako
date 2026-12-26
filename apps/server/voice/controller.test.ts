@@ -156,12 +156,13 @@ describe("a call's start and end", () => {
     await expect(t.start({ offer: "offer-sdp" })).resolves.toMatchObject({ call: { callId, status: "live" } });
   });
 
-  it("ends a call whose sound goes straight to the service when its page never came", async () => {
+  it("ends a call whose sound goes straight to the service when its page never came, and leaves no record of it", async () => {
     const t = setup({}, { sound: "direct" });
     await t.start({ offer: "offer-sdp" });
     await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
     expect(t.line().closed).toBe(true);
     expect(t.controller.current()).toBeNull();
+    expect(t.recordCall).not.toHaveBeenCalled();
   });
 
   it("sends the page to the voice on the computer when calls use that", async () => {

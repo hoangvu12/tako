@@ -34,7 +34,7 @@ const answers: Record<string, unknown> = {
   "/api/app-skills/import": { skills: [] },
   "/api/bot-defaults": { defaults: { profile: {} }, modelSelection: { instanceId: "claude", model: "m1" }, suggestedName: "" },
   "/api/mobile/devices": { devices: [], current: null },
-  "/api/limit-resets": { checkedAt: 1, engines: [{ engine: "claude", name: "Claude", driver: "claudeAgent", window: "week", usedPercent: 20, resetsAt: null, blocked: false }] },
+  "/api/limit-resets": { checkedAt: 1, engines: [{ engine: "claude", name: "Claude", driver: "claude", window: "week", usedPercent: 20, resetsAt: null, blocked: false }] },
   "/api/usage/battery": { from: "2026-12-17", to: "2026-12-24", basis: "tokens", totalUsd: 0, totalTokens: 0, rows: [] },
   "/api/storage/bot-files": { folder: "/work", bots: [], measuring: false },
   "/api/workspace-backup": { busy: false },
@@ -59,6 +59,7 @@ beforeEach(() => {
   vi.stubGlobal("Notification", Object.assign(class {}, { permission: "granted" }));
   vi.stubGlobal("takoDesktop", {
     platform: "win32",
+    permStatus: async () => ({ mic: "granted" }),
     talkShortcut: { state: async () => shortcut },
     point: { shortcut: async () => shortcut },
     routines: { wakeState: async () => ({ keepAwake: false, hold: false, reason: "off", at: null, onBattery: false }) },

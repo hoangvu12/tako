@@ -1,5 +1,3 @@
-// The notch island: a window across the top middle of its display, big enough for the panel it opens into, with the
-// island itself drawn by its page around the notch (or as a floating pill on a display without one).
 import { islandLayout } from "./ambient-geometry.mjs";
 import { createAmbientWindow } from "./ambient-window.mjs";
 import { measureNotches } from "./notch-probe.mjs";
@@ -18,7 +16,6 @@ export function createIslandWindow({ BrowserWindow, url, platform = process.plat
     return layout;
   }
 
-  // the housing is measured again whenever the display or its scale changes; until then the menu bar's estimate holds
   function remeasure(display) {
     const key = displayKey(display);
     if (platform !== "darwin" || display.internal !== true || key === measuredFor) return;
@@ -31,7 +28,6 @@ export function createIslandWindow({ BrowserWindow, url, platform = process.plat
 
   return {
     ...overlay,
-    /** Lays the island out on `display` and tells its page the shape. */
     layout(display, { size }) {
       last = { display, size };
       remeasure(display);

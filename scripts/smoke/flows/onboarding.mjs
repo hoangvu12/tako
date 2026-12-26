@@ -1,9 +1,3 @@
-// With --root pointing at an older checkout the same script shoots that checkout's run ("before" shots); a screen the
-// older run doesn't have stops with a note.
-//
-// --tour (the walkthrough) also opens an AI's card and the full list of AIs, as a curious person would.
-//
-//   node scripts/smoke/flows/onboarding.mjs [--path mac|server] [--out DIR] [--profile DIR] [--tour]
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createFlow, flowArgs, runFlow, sleep } from "./lib.mjs";
@@ -94,7 +88,6 @@ await runFlow(flow, async () => {
     const tiles = await flow.evaluate(`[...document.querySelectorAll("[data-funnel-ai]")].map((e) => e.dataset.funnelAi + (e.hasAttribute("data-connected") ? "*" : ""))`);
     flow.facts.aiTiles = tiles;
     if (tiles.length !== 8) throw new Error(`the grid shows ${tiles.length} AIs, not all eight`);
-    if (await flow.evaluate(`Boolean(document.querySelector("[data-funnel-own], [data-funnel-plan]"))`)) throw new Error("the old choice cards are back");
     return `${await funnelText()} | ${tiles.join(", ")} (* connected)`;
   }, { critical: true });
 

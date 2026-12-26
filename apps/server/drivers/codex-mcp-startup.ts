@@ -19,12 +19,7 @@ export function enabledMcpMounts(names: readonly string[], config: unknown, scop
 }
 
 export type McpStartupTracker = {
-  /** Records one `mcpServer/startupStatus/updated` params object. */
   record(update: unknown): void;
-  /**
-   * Waits until every named server reported a settled state or `timeoutMs` passed: true. False when
-   * the wait was aborted or the app-server exited first, so the turn must not start.
-   */
   settled(names: readonly string[], signal: AbortSignal, timeoutMs?: number): Promise<boolean>;
 };
 

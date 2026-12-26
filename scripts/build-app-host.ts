@@ -1,10 +1,5 @@
-// Bundles the phones' app host page into the committed packages/shared/app-frame/app-host.html. Its first line holds
-// the sha256 of everything after it, which the phone tests compare with their fixture's.
-//
-//   node --experimental-strip-types scripts/build-app-host.ts           write it
-//   node --experimental-strip-types scripts/build-app-host.ts --check   exit 1 if stale
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -55,16 +50,6 @@ export async function buildAppHostHtml(): Promise<string> {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const html = await buildAppHostHtml();
-  if (process.argv.includes("--check")) {
-    let current = "";
-    try { current = readFileSync(APP_HOST_HTML, "utf8"); } catch { /* missing is stale */ }
-    if (current !== html) {
-      console.error("packages/shared/app-frame/app-host.html is stale: run node --experimental-strip-types scripts/build-app-host.ts");
-      process.exit(1);
-    }
-    console.log(`app-host.html is current (sha256 ${appHostHashOf(html)})`);
-  } else {
-    writeFileSync(APP_HOST_HTML, html);
-    console.log(`wrote packages/shared/app-frame/app-host.html (${html.length} bytes, sha256 ${appHostHashOf(html)})`);
-  }
+  writeFileSync(APP_HOST_HTML, html);
+  console.log(`wrote packages/shared/app-frame/app-host.html (${html.length} bytes, sha256 ${appHostHashOf(html)})`);
 }

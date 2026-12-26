@@ -1,8 +1,8 @@
-// Cline owns its saved provider/model configuration; no static Tako catalog switches providers.
-import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import { writeFileAtomicIfChanged } from "../../atomic.ts";
 import { resolveCli } from "../../procs.ts";
 import { createAcpDriver, type AcpConfig, type AcpSupport } from "./core.ts";
 import type { ModelCatalog } from "../../contracts.ts";
@@ -121,13 +121,7 @@ export const ClineAgentDriver = {
           const mcp = Object.fromEntries(mcpServers.flatMap((server) => "command" in server ? [server] : []).map(({ name, command, args, env: serverEnv }) => [name, {
             transport: { type: "stdio", command, args, env: Object.fromEntries(serverEnv.map(({ name, value }) => [name, value])) },
           }]));
-          const text = JSON.stringify({ mcpServers: mcp });
-          let previous: string | undefined;
-          try { previous = readFileSync(path, "utf8"); } catch {}
-          if (previous !== text) {
-            writeFileSync(`${path}.next`, text, { mode: 0o600 });
-            renameSync(`${path}.next`, path);
-          }
+          writeFileAtomicIfChanged(path, JSON.stringify({ mcpServers: mcp }), { mode: 0o600, durable: false });
           // An empty selection also replaces ambient native MCP settings.
           env.CLINE_MCP_SETTINGS_PATH = path;
         },

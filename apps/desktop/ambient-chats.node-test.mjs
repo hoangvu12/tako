@@ -32,13 +32,11 @@ test("main reads the chats the page left out, once per bot's newest moment, and 
   const snapshot = { bots: [bot("bolt", 5), bot("ada", 3, [{ id: "y", from: "you", text: "hi", at: 3 }])] };
   filler.want(snapshot, "https://home.example");
   await tick(); await tick();
-  // only the bot that came without a chat is read, from the page's own server, the newest few messages
   assert.deepEqual(reads, ["https://home.example/api/transcripts?limit=12&threads=t-bolt"]);
   assert.equal(told, 1);
   const filled = filler.fill(snapshot);
   assert.deepEqual(filled.bots[0].chat.map((entry) => entry.text), ["Deployed the fix."]);
   assert.deepEqual(filled.bots[1].chat.map((entry) => entry.text), ["hi"]);
-  // the same moment again is not read again; something newer is
   filler.want(snapshot, "https://home.example");
   await tick(); await tick();
   assert.equal(reads.length, 1);

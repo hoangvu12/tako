@@ -169,10 +169,10 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
     const answer = await host.start(peer.localDescription!.sdp);
     if (!("sound" in answer) || answer.sound.kind !== "direct") throw new CallFailed("service");
     const joinedCall = callId = answer.call.callId;
-    onCall = keepCallSocketOpen(() => openCallSocket(joinedCall));
     await peer.setRemoteDescription({ type: "answer", sdp: answer.sound.answer });
     await connected(peer);
     connectedOnce = true;
+    onCall = keepCallSocketOpen(() => openCallSocket(joinedCall));
   } catch (error) {
     close(error instanceof CallFailed && error.trouble === "network");
     throw error;

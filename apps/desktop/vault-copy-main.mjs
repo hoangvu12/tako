@@ -1,10 +1,10 @@
 // Main's side of Settings > Vault's Copy to (vault-copy.mjs). Security: it answers only this computer's page and the
 // page of one of the person's own places open as this window's server, and copies only between those places, each
 // reached over this window's own sign-in there. Values never enter a page.
+import { record } from "./cloud-send-parts.mjs";
 import { ownRemotePlaces } from "./connector-sync-main.mjs";
 import { copyVaultItems, listBots } from "./vault-copy.mjs";
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const ID = /^[\w-]{1,128}$/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const MAX_ITEMS = 200;
@@ -45,7 +45,6 @@ export function installVaultCopyMain({ ipcMain, isLocal, pageOrigin, localReques
   };
   const sharesHomeVault = (here, place) => Boolean(here.home) && place.home === here.home;
   const copiesTo = (here, place) => place.key !== here.key && !sharesHomeVault(here, place);
-  /** The place whose page asks, or null for any page that is not one of the person's own. */
   const asking = (event, all) => {
     if (isLocal(event)) return all.find((place) => place.key === "local");
     const origin = pageOrigin(event);

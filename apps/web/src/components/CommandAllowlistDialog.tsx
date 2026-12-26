@@ -7,7 +7,6 @@ import { api, useStore } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { phoneApp } from "@/lib/store-app";
-import { wakeSystemControls } from "@/lib/system-control";
 import { fieldLabelCls, footnoteCls, formBodyCls, formCloseCls, formHeaderCls, formSheetCls, formTitleCls, listCardCls, mdPrimaryCls, rowHintCls, textAreaCls, textFieldCls } from "./ui/GrokDialog";
 import { friendlyError } from "@/lib/plain-error";
 import { RevealedText } from "./RevealedText";
@@ -43,12 +42,6 @@ export function CommandAllowlistDialog({ botId, botName, threadId, onClose }: {
   const query = threadId ? `?threadId=${encodeURIComponent(threadId)}` : "";
   const providerName = (id: string) => state.instances.find((instance) => instance.instanceId === id)?.displayName ?? id;
   const phone = phoneApp();
-
-  useEffect(() => {
-    if (!phone) return;
-    wakeSystemControls();
-    return () => wakeSystemControls();
-  }, [phone]);
 
   useEffect(() => {
     mounted.current = true;

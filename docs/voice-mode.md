@@ -1,17 +1,15 @@
 # Voice in Tako
 
-Tako has three kinds of voice calls. In all of them the bot stays the brain: the
-voice talks, the bot works.
+Tako has two kinds of voice calls. In both the bot stays the brain: the voice talks,
+the bot works.
 
 | Kind | Needs | Hears and speaks through |
 | --- | --- | --- |
 | Voice service call | A key for the service | The service (Deepgram, Google Gemini, ElevenLabs, OpenAI or Grok), both at once |
 | Built-in voice call | Nothing | Models on the home computer ([verification/voice-calls.md](verification/voice-calls.md)) |
-| Take turns | A speaking voice | The computer's dictation, then the read-aloud voice |
 
-Voice service calls show only in a build made with `VITE_TAKO_LIVE_CALL=1`. Other
-builds use the built-in voice once it was downloaded, and Take turns until then or
-where it cannot run (an Intel Mac).
+The call button in the message box opens the one the person chose in Settings, under
+Voice. A build made with `VITE_TAKO_VOICE_CALL=0` has no call button.
 
 ## Calls through a voice service
 
@@ -100,9 +98,8 @@ keeps each choice. Before anyone picks a service, the first one with a key (and,
 ElevenLabs, an agent) is used.
 
 Limits: the microphone needs a secure page, so a linked desktop at a plain `http://`
-address has none. The phone app's page can open the voice sockets (a call's sound and
-`GET /api/voice/dictation`), but has no screen for these calls yet and keeps the
-built-in voice.
+address has none. The phone app's page holds the same calls and shows them on its
+message box, as the desktop does.
 
 ## Reading aloud
 
@@ -114,23 +111,6 @@ a service failure.
 Bots write for a screen: code, paths, tables, links. `apps/server/tts/speech-text.ts`
 says the prose, names the rest and drops the syntax. It splits a reply into
 utterances: one request, one clip, and the page fetches the next while one plays.
-
-## Take turns
-
-The dictation helper has no echo cancellation, so the microphone is closed while the
-bot speaks, and interrupting is a tap, the Space bar or Escape.
-
-- The helper ends a turn itself: once the words stop changing for 850 ms it stops
-  listening and sends the final text. Dictation in the message box has no such limit.
-- Steps are read aloud as they happen. The phrase is made once, on the server
-  (`tool.spoken`), so the chip and the voice say the same.
-- An approval is answered with "yes" or "no"; anything unclear is asked again.
-- On Windows `apps/desktop/resources/windows-speech.ps1` uses the built-in
-  recognizer, which knows only the installed languages and has not been run on a real
-  Windows machine. On Linux the page records and `POST /api/tts/transcribe` sends each
-  turn to Fish Audio; without that key there is no Take turns there.
-- Leaving the bot's page ends its call, so no microphone stays open. A stop on purpose
-  sends no `speech:end`, or listening would start again during the bot's voice.
 
 ## Known gaps
 

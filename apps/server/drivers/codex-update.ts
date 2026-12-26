@@ -1,4 +1,3 @@
-// What the engine card offers when a newer stable Codex CLI is out: the update command for the configured executable.
 import { existsSync } from "node:fs";
 import type { ProviderSnapshot } from "../contracts.ts";
 import { splitCliString } from "../env-path.ts";

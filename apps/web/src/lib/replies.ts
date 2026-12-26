@@ -18,7 +18,6 @@ export function replySnippet(text: string, limit = 160): string {
   if (clean.length <= limit) return clean;
   return `${clean.slice(0, Math.max(0, limit - 1)).trimEnd()}…`;
 }
-/** The first picture a quoted message shows, as a same-origin URL: its own image attachment or a person's attached image. */
 export function replyThumbnail(message: Pick<Message, "role" | "text" | "attachments">): string | null {
   const path = message.attachments?.find((attachment) => attachment.kind === "image")?.path
     ?? (message.role === "user" && message.text?.includes("<attached-image") ? splitTranscriptAttachments(message.text).images[0]?.path : undefined);

@@ -48,7 +48,6 @@ const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
 const lerpPoint = (a: Point, b: Point, u: number): Point => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)];
 const f = (v: number) => v.toFixed(2);
 
-/** (t, body) => the gold ticks around the hopping tako at time t, with a thin dark edge so they read at 36 px; empty between hops. */
 export function sparklePainter(stops: readonly MoveStop[], keys: Readonly<Record<string, TakoKey>>, read: SparkleSets): (t: number, body: TakoBodyId) => string {
   const marks = sparkleStops(stops, read), tops = new Map<string, TakoKey>();
   const topOn = (top: string, body: TakoBodyId) => {

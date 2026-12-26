@@ -62,12 +62,16 @@
   height: 60px;
 }
 
-.call-card {
+.call-card,
+.call-words {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 380ms cubic-bezier(0.645, 0.045, 0.355, 1);
 }
-.call-card[data-open] {
+.call-words {
+  transition-duration: 300ms;
+}
+:is(.call-card, .call-words)[data-open] {
   grid-template-rows: 1fr;
 }
 .call-card-turns {
@@ -77,14 +81,8 @@
 .call-card-turns::-webkit-scrollbar {
   display: none;
 }
-.call-tray-lines {
-  scrollbar-width: none;
-}
-.call-tray-lines::-webkit-scrollbar {
-  display: none;
-}
 
-:root[data-reduced-motion="true"] .call-card {
+:root[data-reduced-motion="true"] :is(.call-card, .call-words) {
   transition: none;
 }
 :root[data-reduced-motion="true"] .call-slide::after {
@@ -95,7 +93,7 @@
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .call-card {
+  :is(.call-card, .call-words) {
     transition: none;
   }
   .call-slide::after {

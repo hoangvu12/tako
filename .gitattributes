@@ -27,8 +27,6 @@ third_party/opencode/LICENSE text eol=lf
 # checkout on Windows fails both for a reason that has nothing to do with the page.
 packages/shared/app-frame/app-host.html text eol=lf
 
-# Imported by a vitest test: a CRLF checkout of its first lines broke the import on Windows.
-scripts/tighten-ratchets.mjs text eol=lf
 apps/server/testing/fixtures/*.pdf binary
 deploy/bot-desktop/Dockerfile text eol=lf
 deploy/bot-desktop/*.sh text eol=lf

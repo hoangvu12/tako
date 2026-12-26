@@ -2,7 +2,7 @@ import type { ModelCatalog, ModelVariantOption } from "../../contracts.ts";
 
 type SelectValue = { id: string; label: string; provider?: string };
 
-function record(value: unknown): Record<string, unknown> | undefined {
+export function record(value: unknown): Record<string, unknown> | undefined {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown> : undefined;
 }

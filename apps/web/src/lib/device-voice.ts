@@ -1,6 +1,5 @@
 // The device's own voice, for when the window's server has none that can speak: the phone app's native speech
 // (AVSpeechSynthesizer, Android TextToSpeech), else the page's Web Speech voices in the desktop app or a browser.
-import { useSyncExternalStore } from "react";
 import { phoneVoice } from "./voice-input/device";
 
 export type DeviceSpeakResult = "done" | "stopped" | "failed";
@@ -182,19 +181,6 @@ export const webSpeaker: DeviceSpeaker = {
   },
 };
 
-/** Safari speaks only once a tap has spoken: a silent utterance inside the tap that starts a call opens the way. */
-export function primeDeviceVoice(): void {
-  if (phoneVoice()?.voice) return;
-  const speech = synth();
-  if (!speech || speech.speaking || speech.pending) return;
-  try {
-    const utterance = new window.SpeechSynthesisUtterance(" ");
-    utterance.volume = 0;
-    speech.speak(utterance);
-  } catch {
-  }
-}
-
 /** The voice this device speaks with when the server can't: the phone app's own, else the page's. */
 export function deviceSpeaker(): DeviceSpeaker | null {
   const phone = phoneVoice();
@@ -206,10 +192,4 @@ export function deviceSpeaker(): DeviceSpeaker | null {
 
 export function deviceVoiceAvailable(): boolean {
   return deviceSpeaker() !== null;
-}
-
-/** Renders again once the page's voice list has come, so a call offers the device voice only where there is one. */
-export function useDeviceVoiceAvailable(): boolean {
-  useSyncExternalStore(onDeviceVoiceChange, () => voiceList, () => voiceList);
-  return deviceVoiceAvailable();
 }

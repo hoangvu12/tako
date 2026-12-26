@@ -20,20 +20,17 @@ const [WIDTH, HEIGHT, CLIP] = [1280, 800, 640];
 const BOTS: Record<string, string> = { Research: "pink", Inbox: "teal", Writer: "yellow", Travel: "blue", Recipes: "coral" };
 const NAMES = Object.keys(BOTS);
 
-type Setup = "plain" | "departments" | "full";
-/** Each view: the server's state, the mode, a script run in the page once a bot row shows, and what must show after. */
-const VIEWS: Array<{ name: string; setup: Setup; mode: "simple" | "advanced"; act?: string; ready?: string; skins?: string[]; wide?: true }> = [
-  { name: "rest-simple", setup: "plain", mode: "simple", skins: ["daylight", "midnight"] },
-  { name: "departments-simple", setup: "departments", mode: "simple", skins: ["daylight", "midnight"] },
-  { name: "departments-advanced", setup: "departments", mode: "advanced" },
-  { name: "menu-simple", setup: "departments", mode: "simple", act: "menu('Inbox')", ready: "[data-bot-menu]" },
-  { name: "menu-move-simple", setup: "departments", mode: "simple", act: "menu('Inbox'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']", skins: ["daylight", "midnight"] },
-  { name: "menu-move-member-simple", setup: "departments", mode: "simple", act: "menu('Writer'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']" },
-  { name: "rename-simple", setup: "departments", mode: "simple", act: "teamMenu('Work'); await pause(300); item('Rename department').click()", ready: "[data-section-name-field]" },
-  { name: "delete-simple", setup: "departments", mode: "simple", act: "teamMenu('Work'); await pause(300); item('Delete department').click()", ready: "[role='dialog'], [role='alertdialog']", wide: true },
+type Setup = "plain" | "departments";
+const VIEWS: Array<{ name: string; setup: Setup; act?: string; ready?: string; skins?: string[]; wide?: true }> = [
+  { name: "rest-simple", setup: "plain", skins: ["daylight", "midnight"] },
+  { name: "departments-simple", setup: "departments", skins: ["daylight", "midnight"] },
+  { name: "menu-simple", setup: "departments", act: "menu('Inbox')", ready: "[data-bot-menu]" },
+  { name: "menu-move-simple", setup: "departments", act: "menu('Inbox'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']", skins: ["daylight", "midnight"] },
+  { name: "menu-move-member-simple", setup: "departments", act: "menu('Writer'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']" },
+  { name: "rename-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Rename department').click()", ready: "[data-section-name-field]" },
+  { name: "delete-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Delete department').click()", ready: "[role='dialog'], [role='alertdialog']", wide: true },
 ];
 
-/** Page helpers the acts above call; bot ids come from the fixture. */
 const helpers = (ids: Record<string, string>) => `
   const ids = ${JSON.stringify(ids)};
   const pause = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -115,7 +112,7 @@ try {
     }
     await api("PUT", "/api/bots/order", { botIds: fleet });
     if (setup === "plain") return;
-    await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [ids.Research, ids.Writer, ...(setup === "full" ? [ids.Inbox] : [])] });
+    await api("POST", "/api/sidebar-sections", { name: "Work", botIds: [ids.Research, ids.Writer] });
     await api("POST", "/api/sidebar-sections", { name: "Home", botIds: [ids.Travel, ids.Recipes] });
   };
   ui = await mountPreview(fixture, { entry: "/scripts/testing/sidebar-groups-preview.tsx", route: "/__sidebar-groups.html", title: "Isolated sidebar departments", logLevel: "warn" });
@@ -133,7 +130,7 @@ try {
         for (let attempt = 1; ; attempt++) {
           try {
             await setUp(view.setup);
-            await chrome.shoot(`${ui.previewUrl}?mode=${view.mode}&skin=${skin}`, file, view.act, view.ready, ids, view.wide ? WIDTH : CLIP);
+            await chrome.shoot(`${ui.previewUrl}?skin=${skin}`, file, view.act, view.ready, ids, view.wide ? WIDTH : CLIP);
             break;
           } catch (error) {
             if (attempt === 2) throw error;

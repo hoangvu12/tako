@@ -19,7 +19,7 @@ import { DATA_DIR } from "../apps/server/config.ts";
 import { removeTempDir } from "../apps/server/testing/cleanup.ts";
 import { expectedUserAgent, startIdentityProbe, type ProbeReports, type ReportedIdentity } from "./testing/browser-identity-probe.ts";
 
-export const PUBLIC_PAGES = [
+const PUBLIC_PAGES = [
   {
     name: "sannysoft", url: "https://bot.sannysoft.com", waitMs: 8_000,
     extract: `(() => { const rows = [...document.querySelectorAll('table tr')].map((tr) => { const c = tr.cells; if (!c || c.length < 2) return null; return { test: c[0].innerText.trim().replace(/\\s+/g, ' '), cls: c[c.length - 1].className }; }).filter(Boolean); return { failed: rows.filter((r) => /failed/.test(r.cls)).map((r) => r.test), warn: rows.filter((r) => /warn/.test(r.cls)).map((r) => r.test), passed: rows.filter((r) => /passed/.test(r.cls)).length, total: rows.length }; })()`,
@@ -64,14 +64,14 @@ export const PUBLIC_PAGES = [
   },
 ] as const;
 
-export interface IdentityReadout {
+interface IdentityReadout {
   chrome: string;
   expectedUserAgent: string;
   reports: ProbeReports;
   checks: Array<{ check: string; pass: boolean; detail: string }>;
 }
 
-export interface PublicVerdict { name: string; pass: boolean; detail: string; screenshot?: string }
+interface PublicVerdict { name: string; pass: boolean; detail: string; screenshot?: string }
 
 /** A desktop Chrome reports every high-entropy hint. `model` is empty on desktops, and Chrome on Linux reports no platform
  * version (an empty Sec-CH-UA-Platform-Version), headed or not. */
@@ -93,7 +93,6 @@ function evalValue(result: unknown): unknown {
   return value && typeof value === "object" && "result" in value ? (value as { result: unknown }).result : value;
 }
 
-/** What a failed tool call told the bot, in the engine's words; null when it succeeded. */
 function refused(result: unknown): string | null {
   const answer = result as { content?: Array<{ type?: string; text?: string }>; isError?: boolean } | null;
   if (answer && !answer.isError) return null;
@@ -127,7 +126,7 @@ export function headerLanguages(header: string | undefined): string {
   return (header ?? "").split(",").map((part) => part.split(";")[0]!.trim()).filter(Boolean).join(",");
 }
 
-export function identityChecks(reports: ProbeReports, expected: string): IdentityReadout["checks"] {
+function identityChecks(reports: ProbeReports, expected: string): IdentityReadout["checks"] {
   const places: Array<[string, ReportedIdentity | undefined]> = [["page", reports.page], ["dedicated worker", reports.worker], ["service worker", reports.serviceworker], ["cross-site frame", reports.frame]];
   const page = reports.page;
   const sameHints = (report: ReportedIdentity | undefined) => JSON.stringify(report?.high) === JSON.stringify(page?.high);
@@ -156,12 +155,8 @@ export interface BotBrowserOptions {
   sidecars?: IdentitySidecars;
 }
 
-/** A browser tool call, as the bot makes it. */
 export type BotCall = (name: string, args: Record<string, unknown>) => Promise<unknown>;
 
-/** A bot's browser as the server starts it, on a throwaway profile, for as long as `work` runs: agent-browser drives the
- * Chrome named here through the same launcher, identity connection and egress gate. `work` gets the bot's tool calls and
- * the ports the gate let through. */
 export async function withBotBrowser<T>(options: BotBrowserOptions, work: (call: BotCall, gated: ReadonlySet<number>, launcher: ChromeLauncher) => Promise<T>): Promise<T> {
   const log = options.log ?? (() => {});
   mkdirSync(options.out, { recursive: true });

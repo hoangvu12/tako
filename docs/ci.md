@@ -42,19 +42,8 @@ that files side by side never share a port, each worker picks from its own
 meet another file's. Files side by side share the CPU, so test and hook
 timeouts double then, as on Windows (`apps/server/testing/host-timeout.ts`).
 
-**Which files run where.** Linux runs every file. Most e2e files drive
-Tako's own logic through a real server and fake engines, which is the same on
-every OS, and they were 70% of a Windows shard's time, so only Linux runs
-them: the Windows and macOS shards set `TAKO_VITEST_E2E=host`, and
-`vite.config.ts` then leaves out every e2e file not listed in
-`scripts/testing/host-e2e.ts`. The list keeps an e2e file on every host when
-it has a test that never runs on Linux (Auto on the person's own desktop, the
-built-in Mac voices) or depends on the OS (PowerShell and Windows process
-trees, junctions, a running process's folder, Windows paths, Chrome behind the
-egress gate). Every unit and API test file runs on every host. A new e2e file
-with a test Linux skips fails `scripts/testing/host-e2e.test.ts` until it is
-listed. The packaged-server, browser identity and browser driver jobs are
-separate and unchanged.
+**Which files run where.** Linux runs every file. The packaged-server, browser
+identity and browser driver jobs are separate.
 
 **Balance.** Vitest's own `--shard` deals out equal numbers of files, and in
 October 2026 that put three of the four slowest e2e files in one shard.
@@ -82,15 +71,13 @@ To reproduce a failing Vitest job locally:
 2. Use the same OS. Shard weights are platform-specific, so Windows shard 3
    and Linux shard 3 do not contain the same files.
 3. Copy the expanded command from **Run tests**, including any file filters
-   and the complete `--shard=n/count` fraction. Copy its `TAKO_VITEST_E2E`,
-   `TAKO_VITEST_SUBSET` and `TAKO_VITEST_WORKERS` environment values too. On a CI VM, the static job
+   and the complete `--shard=n/count` fraction. Copy its `TAKO_VITEST_SUBSET` and `TAKO_VITEST_WORKERS` environment values too. On a CI VM, the static job
    contains each shard's output in a `vitest (ubuntu-latest, ...)` lane's
    log group; the lane uses the same matrix values.
 
 For example, a full Windows shard 3/8 uses PowerShell syntax:
 
 ```powershell
-$env:TAKO_VITEST_E2E = "host"
 $env:TAKO_VITEST_SUBSET = ""
 pnpm exec vp test run --shard=3/8
 ```
@@ -98,7 +85,7 @@ pnpm exec vp test run --shard=3/8
 The full Linux shard 3/8 uses a POSIX shell:
 
 ```sh
-TAKO_VITEST_E2E=all TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
+TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8
 ```
 
 A run of a chosen few files sets `TAKO_VITEST_SUBSET`, which suppresses the

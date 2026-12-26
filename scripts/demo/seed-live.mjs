@@ -5,7 +5,6 @@
 import { BOTS, D, MEMORY, ROUTINES, SECTION, SKILLS, WEBHOOKS, threads } from "./content.mjs";
 import { backupProjection, buildThread } from "./transcripts.mjs";
 
-// the dev app's server takes changes only from the desktop window; its seeding child is handed the same capability
 const OWNER_HEADER = "X-Tako-Desktop-Owner";
 let ownerToken = null;
 /** Sends the desktop owner capability with every request from here on; refuses anything but a well-formed one. */
@@ -64,11 +63,6 @@ export function teamBackup(now, bots = BOTS) {
   return { format: "tako.backup", version: 1, name: "Tako test bots", exportedAt: now, warnings: [], bots: backupBots, routines: [] };
 }
 
-/**
- * @returns {{ created: { bots: Array<{ id, name }>, routines: Array<{ id, name }>, webhooks: Array<{ id, name }>, sections: string[] },
- *   state: { now, bots: Record<string, { id, threads: Record<string, string> }>, routines: Record<string, { id, botId }> },
- *   credentials: Record<string, unknown>, skipped: string[] }}
- */
 export async function seedBots(base, now, log = console.log) {
   const created = { bots: [], routines: [], webhooks: [], sections: [] };
   const skipped = [];

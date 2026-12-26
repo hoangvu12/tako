@@ -1,9 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-/** A region that eases its height to its content's: opening, closing, and whenever what is inside grows or shrinks
- * (a result replacing a running call, "Show all"), so nothing below it ever jumps. Its content mounts on first open
- * and stays, so closing animates out rather than vanishing. It draws at its size from the first frame: only changes
- * after that animate. */
 export function Collapse({ open, id, className, children }: { open: boolean; id: string; className?: string; children: ReactNode }) {
   const [mounted, setMounted] = useState(open);
   const [height, setHeight] = useState<number | null>(null);

@@ -4,8 +4,6 @@ export function createServerSupervisor({
   stop,
   onReady,
   onUnavailable,
-  /** a ready server exited on its own with a failure code, while recovery was not paused */
-  onCrash = () => {},
   /** a ready server exited on its own with code 0 (its own graceful shutdown, or on Windows a kill, which ends it with
    * 0): not a crash, though it is still started again */
   onStopped = () => {},
@@ -68,7 +66,7 @@ export function createServerSupervisor({
       current = null;
       readySince = null;
       onUnavailable();
-      if (wasReady) { try { if (code === 0) onStopped(code); else onCrash(code); } catch {} }
+      if (wasReady && code === 0) onStopped(code);
       if (wasReady) schedule();
     });
   }

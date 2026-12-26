@@ -16,11 +16,9 @@ import { spawn } from "node:child_process";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
-// Pinned to the viewport with its content centred, as bots often write it: the frame must still grow to the content.
 const PINNED = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center}</style></head>
 <body><div style="height:300px;width:120px;background:#888"></div></body></html>`;
 
-// SINK and WSSINK are filled in with the sink's address.
 const PROBE = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Probe</title>
 <link rel="prefetch" href="SINK/prefetch">
@@ -93,7 +91,6 @@ const PROBE = `<!DOCTYPE html>
 </script></body></html>`;
 
 const CLICKABLE = (name) => `<!DOCTYPE html><html><body style="margin:0"><button id="b" style="width:100%;height:120px">${name}</button></body></html>`;
-/** A page that takes focus by itself, with no click and no pointer over it. */
 const GRABBER = `<!DOCTYPE html><html><body style="margin:0"><button id="b" style="width:100%;height:120px">grab</button>
 <script>setTimeout(() => { window.focus(); document.getElementById("b").focus(); }, 300);</script></body></html>`;
 
@@ -160,7 +157,6 @@ if (!process.versions.electron) {
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
     const child = spawn(electron, [fileURLToPath(import.meta.url), data, input], { stdio: "inherit", env });
-    // Generous: a loaded machine starts Electron slowly.
     const timer = setTimeout(() => child.kill("SIGKILL"), 240_000);
     code = await new Promise((resolve) => child.on("exit", (status, signal) => {
       if (signal) console.error(`Electron ended on ${signal}`);
@@ -238,14 +234,13 @@ async function run() {
   // A hidden window's app is otherwise napped by macOS, and its timers with it.
   electron.powerSaveBlocker.start("prevent-app-suspension");
   const preload = join(data, "preload.cjs");
-  // A stand-in for the app's preload bridge.
   writeFileSync(preload, `require("electron").contextBridge.exposeInMainWorld("takoDesktop", { openExternal: () => Promise.resolve(true), marker: "preload" });`);
   const win = new BrowserWindow({
     show: false, width: 760, height: 900,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload },
   });
   const permissionAsks = [];
-  const permissions = appPermissionHandlers({ rendererOrigin: () => origin, mainContents: () => win.webContents, cloudHomeOrigin: () => null, cloudHomeRestoring: () => null });
+  const permissions = appPermissionHandlers({ rendererOrigin: () => origin, mainContents: () => win.webContents });
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     permissions.request(contents, permission, (granted) => {
       permissionAsks.push({ permission, origin: details?.requestingUrl ?? "", isMainFrame: details?.isMainFrame, granted });
@@ -273,7 +268,6 @@ async function run() {
   await win.loadURL(origin);
   const js = (code) => win.webContents.executeJavaScript(code, true);
 
-  // The control: the host page has the preload bridge.
   assert.equal(await js("typeof window.takoDesktop"), "object");
   await js(`window.__mount("probe", ${JSON.stringify(input.probeDoc)})`);
   const attrs = await js(`(() => { const f = document.querySelector("#box-probe iframe"); return { sandbox: f.getAttribute("sandbox"), allow: f.hasAttribute("allow"), srcdoc: f.getAttribute("srcdoc") === ${JSON.stringify(input.probeDoc.srcdoc)} }; })()`);
@@ -286,15 +280,11 @@ async function run() {
     if (!probe) await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.ok(probe, "the frame reported");
-  trace("step: reported");
-  // The frame's two self-navigations (a link, then location) come after its report.
   const navigated = Date.now() + 60_000;
   while (navigations.filter((entry) => entry.url.startsWith(input.sinkOrigin)).length < 2 && Date.now() < navigated) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  trace("step: waited");
   const calls = await js("window.__calls");
-  trace("step: calls");
   const frameUrl = await js(`(() => { try { return document.querySelector("#box-probe iframe").contentWindow.location.href; } catch (e) { return "cross-origin"; } })()`);
   report("report.json", JSON.stringify({ probe, navigations, opens, permissionAsks, calls, frameUrl }, null, 2));
 

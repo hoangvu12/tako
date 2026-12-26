@@ -752,7 +752,6 @@ export default async function (pi: PiExtensionApi): Promise<void> {
     serverEntries.map(async ([serverName, def]) => {
       if (!def) return { serverName };
       const { url, command } = def;
-      if (typeof url !== "string" && (typeof command !== "string" || !command.trim())) return { serverName };
       let client: McpClient | undefined;
       try {
         client = typeof url === "string" ? new HttpMcp({ url, headers: def.headers }) : new StdioMcp({ ...def, command: command! });

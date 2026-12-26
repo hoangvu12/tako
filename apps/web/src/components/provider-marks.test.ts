@@ -1,4 +1,3 @@
-// Monochrome marks belong to --color-ink, which inverts with the skin; only real brand colours stay literal.
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";

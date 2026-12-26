@@ -7,9 +7,7 @@ import { prefersReducedMotion } from "./motion";
 const LIFT_SCALE = "1.02";
 
 type Session = {
-  name: string;
   from: number;
-  pointerId: number;
   section: HTMLElement;
   scroller: HTMLElement;
   others: { el: HTMLElement; top: number; height: number; index: number }[];
@@ -23,8 +21,6 @@ type Session = {
   restore: () => void;
 };
 
-/** Holding a folder's heading lifts the whole folder; the others slide to make room, and letting go saves the order.
- * Alt+Up/Down on the heading moves it one place. */
 export function useFolderDrag({ enabled, names, onOrder }: { enabled: boolean; names: readonly string[]; onOrder: (names: string[]) => void }) {
   const [lifted, setLifted] = useState<string | null>(null);
   const latest = useRef({ enabled, names, onOrder });
@@ -102,7 +98,6 @@ export function useFolderDrag({ enabled, names, onOrder }: { enabled: boolean; n
       settle(event.type === "pointercancel");
     };
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); settle(true); } };
-    // a finger that held still for the lift must not scroll the list once it moves
     const onTouchMove = (event: TouchEvent) => { if (event.cancelable) event.preventDefault(); };
     const onMenu = (event: Event) => event.preventDefault();
     window.addEventListener("pointermove", onMove);
@@ -122,7 +117,7 @@ export function useFolderDrag({ enabled, names, onOrder }: { enabled: boolean; n
     };
     const top = toContent(rect.top);
     const s: Session = {
-      name, from, pointerId, section, scroller, others, top, height: rect.height, grab: toContent(clientY) - top,
+      from, section, scroller, others, top, height: rect.height, grab: toContent(clientY) - top,
       view: { top: box.top, bottom: box.bottom }, clientY, slot: from, frame: 0, restore,
     };
     session.current = s;

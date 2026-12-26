@@ -40,6 +40,5 @@ jobs:
       - working-directory: src
         env:
           TAKO_CDP_E2E: "1"
-          TAKO_VITEST_E2E: all
           FILE: ${{ matrix.file }}
         run: node scripts/testing/repeat-listed.mjs "$FILE"

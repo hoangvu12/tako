@@ -52,7 +52,6 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
-  installSystemControls(null, phoneControlCover);
   host.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

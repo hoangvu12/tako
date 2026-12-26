@@ -1,21 +1,15 @@
 import assert from "node:assert/strict";
-import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { blocksSources, createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
+import { createAppUpdater, DESKTOP_MANIFEST_URL, DOWNLOAD_PAGE, installerIn, installerUrl, justUpdated, LOOKUP_BACKOFF_MS, newer, OFFLINE_CHECKS_BEFORE_FAILED, SLOW_UNPACKS_BEFORE_FAILED, quietNow, RELEASE_KEYS, SKEWED_IDLE_MS, setupIn, storedBucket, sumsUrl, updatePlace, verifiedRelease, zipIn, zipUrl } from "./app-update.mjs";
 import { blockMap } from "./app-update-blocks.mjs";
 import { failReason, resumableDownload, UpdateError } from "./app-update-download.mjs";
+import { keys, manifest, privateKey, sha } from "./fixtures/signed-manifest.mjs";
 
-const { privateKey } = generateKeyPairSync("ed25519");
-const keys = [{ kid: "test-desk", x: createPublicKey(privateKey).export({ format: "jwk" }).x }];
-const sha = (value) => createHash("sha256").update(value).digest("hex");
-function manifest(version, sums, kid = "test-desk", key = privateKey) {
-  const head = `r1.${kid}.${Buffer.from(JSON.stringify({ v: 1, kind: "desktop", name: "Tako", version, sha256: sha(sums), signedAt: 1 })).toString("base64url")}`;
-  return { v: 1, version, sha256sums: sha(sums), signature: `${head}.${sign(null, Buffer.from(head), key).toString("base64url")}` };
-}
 const IDLE = { ready: null, available: null, progress: null, checking: false, failed: false, retrying: false, blocked: null, manual: null };
 const noWait = { wait: async () => {} };
 const POLICY = "https://policy.test/update-policy.json";
@@ -41,7 +35,7 @@ function breaks(bytes, how, total = bytes.length * 4) {
 function world({ version = "1.1.0", current = "1.0.0", signed = true, zip = Buffer.from("zip bytes"), sumsZip = zip, manifestKey = privateKey, prepare = async () => {}, drop = [], blocked = null, installs = true, platform = "darwin", extra = {}, download = noWait, options = {}, moreSums = "" } = {}) {
   const sums = `${sha(sumsZip)}  Tako-${version}-arm64.zip\n${sha("x")}  Tako-${version}-x64.zip\n${sha("exe")}  Tako-${version}-setup.exe\n${sha("deb")}  Tako-${version}-amd64.deb\n${moreSums}`;
   const routes = new Map([
-    [DESKTOP_MANIFEST_URL, JSON.stringify(manifest(version, sums, "test-desk", manifestKey))],
+    [DESKTOP_MANIFEST_URL, JSON.stringify(manifest(version, sums, manifestKey))],
     [sumsUrl(version), sums],
     [zipUrl(version, `Tako-${version}-arm64.zip`), zip],
     ...Object.entries(extra),
@@ -421,6 +415,14 @@ test("verifiedRelease and zipIn read only what they vouch for", () => {
   assert.equal(zipIn(`${"a".repeat(64)}  Tako-1.2.3-x64.zip\n`, "1.2.3", "arm64"), null);
 });
 
+test("a release is newer than the one before it, and a version with a suffix is no release", () => {
+  assert.equal(newer("1.0.1", "1.0.0"), true);
+  assert.equal(newer("1.0.0", "1.0.1"), false);
+  assert.equal(newer("1.0.1-beta.1", "1.0.0"), false);
+  assert.equal(newer("1.1.0", "1.0.9"), true);
+  assert.equal(newer("1.0.0", "1.0.0"), false);
+});
+
 test("quiet: away (locked, or idle and not typing) and nothing running", async () => {
   const signals = (o = {}) => ({ locked: () => false, idleMs: () => 0, typedAt: () => 0, work: async () => null, busy: () => null, ...o });
   const now = 100 * 60_000;
@@ -617,18 +619,6 @@ test("the app is held out of App Nap while it downloads and installs, and let go
   }
 });
 
-test("the chosen server's page hears this app's own update and may restart into it, as this computer's page does", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  const preload = readFileSync(new URL("./preload.cjs", import.meta.url), "utf8");
-  assert.match(/const PLACE_PAGE = \[([^\]]*)\]/.exec(preload)?.[1] ?? "", /"appUpdate"/, "that page's bridge has appUpdate");
-  for (const channel of ["state", "restart", "download", "open", "move", "seen"]) {
-    assert.match(main, new RegExp(`ipcMain\\.handle\\("app-update:${channel}", localOrAppPage\\("app-update:${channel}",`), channel);
-  }
-  const tell = /const tellAppUpdate = (.*)$/m.exec(main)?.[1] ?? "";
-  assert.match(tell, /senderIsLocal\(page\) \|\| appUpdatePage\(page\)/, "a ready update is pushed to that page too");
-  assert.match(main, /const appUpdatePage = event => Boolean\(activePageOrigin\(event\)\)/, "besides this computer's page, only the chosen server's may");
-});
-
 test("a release with a block map is fetched as a delta from the update this app installed, which is then removed", async () => {
   const old = randomBytes(3 * 1024 * 1024);
   const zip = Buffer.concat([old.subarray(0, 1_000_000), Buffer.from("what changed"), old.subarray(1_000_000)]);
@@ -639,7 +629,7 @@ test("a release with a block map is fetched as a delta from the update this app 
   const name = "Tako-1.1.0-arm64.zip.blocks", ranges = [], logs = [];
   const zipAt = zipUrl("1.1.0", "Tako-1.1.0-arm64.zip");
   const w = world({ zip, moreSums: `${sha(map)}  ${name}\n`, extra: {
-    [blocksSources("1.1.0", name)[0]]: map,
+    [zipUrl("1.1.0", name)]: map,
     [zipAt]: (init) => { ranges.push(init?.headers?.range ?? "whole"); return served(zip, init); },
   }, options: { log: (line) => logs.push(line) } });
   writeFileSync(join(w.dir, "Tako-1.0.0-arm64.zip"), old);

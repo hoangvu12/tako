@@ -7,7 +7,7 @@ import { fakeDesktopFrame } from "./fake-desktop-frame.ts";
 import { fakeVnc } from "./fake-vnc.ts";
 import { FAKE_SSH_RUNS_DOCKER_ON_BOX } from "./fake-ssh-box.ts";
 
-export async function createTeamVpsFixture(options: { frames?: boolean; missingInitially?: boolean; hold?: string; screens?: boolean; holdScreenshots?: boolean } = {}) {
+export async function createTeamVpsFixture(options: { frames?: boolean; missingInitially?: boolean; screens?: boolean; holdScreenshots?: boolean } = {}) {
   const directory = mkdtempSync(join(tmpdir(), "tako-team-vps-fixture-"));
   const binDir = join(directory, "bin");
   const records = join(directory, "computers");
@@ -18,7 +18,7 @@ export async function createTeamVpsFixture(options: { frames?: boolean; missingI
   const desktop = await fakeVnc();
   const calls = join(directory, "docker-calls.jsonl");
   const sshCalls = join(directory, "ssh-calls.jsonl");
-  const hold = options.hold ?? join(directory, "docker.hold");
+  const hold = join(directory, "docker.hold");
   const screenshotHold = join(directory, "screenshot.hold");
   const frame = join(directory, "frame.b64");
   writeFileSync(calls, "");

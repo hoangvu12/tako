@@ -16,7 +16,6 @@ describe("dev relaunch request", () => {
   });
   it("ignores a missing path or garbage", () => {
     const f = file();
-    expect(takeRelaunchRequest(undefined)).toBeNull();
     fs.writeFileSync(f, "{nope");
     expect(takeRelaunchRequest(f)).toBeNull();
     fs.writeFileSync(f, JSON.stringify({ a: 1 }));

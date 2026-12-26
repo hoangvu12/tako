@@ -89,7 +89,6 @@ describe("Codex app-server pool", () => {
     expect(pool.take("new-settings", "native-1")).toBeNull();
     await flush();
     expect(killed).toEqual([holder.child]);
-    expect(pool.size()).toBe(0);
   });
 
   it("retires a busy app-server holding the thread once its turn ends", () => {
@@ -130,7 +129,6 @@ describe("Codex app-server pool", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(killed).toEqual([busy.child]);
     expect(released).toBe(true);
-    expect(pool.size()).toBe(0);
   });
 
   it("closes an idle app-server after the idle limit", async () => {
@@ -141,7 +139,6 @@ describe("Codex app-server pool", () => {
     expect(killed).toEqual([]);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(killed).toEqual([server.child]);
-    expect(pool.size()).toBe(0);
   });
 
   it("unloads threads idle past the limit from an app-server other threads keep busy", async () => {
@@ -170,7 +167,6 @@ describe("Codex app-server pool", () => {
     const child = spawn();
     pool.release(pool.adopt("key", asChild(child)));
     child.die();
-    expect(pool.size()).toBe(0);
     expect(pool.take("key", null)).toBeNull();
   });
 

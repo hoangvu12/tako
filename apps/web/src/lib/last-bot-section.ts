@@ -22,7 +22,7 @@ export const BOT_SETTINGS_SECTION_IDS: readonly BotSettingsSection[] = [
 
 export function readLastBotSection(): BotSettingsSection | null {
   try {
-    const stored = savedHere()?.getItem(LAST_BOT_SECTION_KEY);
+    const stored = savedHere().getItem(LAST_BOT_SECTION_KEY);
     return stored && (BOT_SETTINGS_SECTION_IDS as readonly string[]).includes(stored)
       ? stored as BotSettingsSection
       : null;
@@ -33,7 +33,7 @@ export function readLastBotSection(): BotSettingsSection | null {
 
 export function rememberBotSection(section: BotSettingsSection): void {
   try {
-    savedHere()?.setItem(LAST_BOT_SECTION_KEY, section);
+    savedHere().setItem(LAST_BOT_SECTION_KEY, section);
   } catch {
   }
 }

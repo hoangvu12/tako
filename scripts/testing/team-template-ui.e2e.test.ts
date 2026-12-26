@@ -45,15 +45,12 @@ describe("additive template imports in the real renderer", () => {
     await control("send", "--bot", info!.botId, "--text", "Keep this original conversation after importing templates.");
     expect(await control("wait", "--bot", info!.botId, "--timeout", "30")).toMatchObject({ status: "settled" });
     const original = await api("/api/bots");
-    // Viewing a chat marks it read at any moment; an import must leave everything else as it was.
     const withoutReadState = (value: unknown) => JSON.parse(JSON.stringify(value, (key, field) => key === "unread" || key === "lastReadMessageId" ? undefined : field));
     const transcript = await control("messages", "--bot", info!.botId, "--limit", "10");
     const manifest = { format: "tako.team", version: 2, team: { name: "Sales crew", members: [
       { key: "researcher", name: "Lead finder", appearance: { color: "cyan" } },
       { key: "writer", name: "Outreach writer", appearance: { color: "purple" } },
     ] } };
-    // Only the GitHub download is simulated. Import, persistence,
-    // SSE and the entire React sidebar remain real and fixture-local.
     await evaluate(`(() => {
       window.templateFixture = ${JSON.stringify(manifest)};
       const originalFetch = window.fetch.bind(window);
@@ -73,7 +70,6 @@ describe("additive template imports in the real renderer", () => {
         await expect.poll(snapshot, { timeout: 10_000 }).toContain('button "Load"');
         await click("Load");
       } else {
-        // Exercise the file input's actual change handler, not the OS picker.
         await evaluate(`(() => { const input = document.querySelector('[role=dialog] input[type=file]'); const transfer = new DataTransfer(); transfer.items.add(new File([JSON.stringify(window.templateFixture)], 'sales.takoteam.json', { type: 'application/json' })); input.files = transfer.files; input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
       }
       await expect.poll(snapshot, { timeout: 10_000 }).toContain("Adds a new section for Sales crew");
@@ -89,6 +85,5 @@ describe("additive template imports in the real renderer", () => {
     }
     const evidence = join(ROOT, ".tako-scratch", "verify-evidence", "template-import-sections.png");
     await ui("screenshot", "--out", evidence);
-    process.stdout.write(`${JSON.stringify({ fixture: info!, screenshot: evidence, libraryAndFileImports: true, originalConversationUnchanged: true })}\n`);
   }, launchTimeout + 120_000);
 });

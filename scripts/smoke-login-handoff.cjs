@@ -60,7 +60,6 @@ app.whenReady().then(async () => {
   const saved = await api("/api/logins", "POST", { site: "https://accounts.example.test/login", username: "alice", password, totp: "JBSWY3DPEHPK3PXP" });
   assert.equal(saved.status, 201);
 
-  // Main's own client, answered only by the process it asked, over Electron's utility port.
   const handoff = createLoginHandoffClient();
   harness.on("message", (message) => handoff.receive(harness, message));
   const answered = await handoff.request(harness, { kind: "login", id: saved.body.login.id });

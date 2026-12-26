@@ -1,4 +1,3 @@
-// The speech helper's stdout, which `open -o` sends to a file: new text reaches `onText` as soon as it is written.
 import { closeSync, openSync, readSync, unwatchFile, watch, watchFile } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 

@@ -113,7 +113,6 @@ export function writeSummary(dir: string, info: RunInfo = {}): Summary {
   return summary;
 }
 
-/** A run folder, or a summary.json / baseline.json file. */
 export function readSummary(path: string): Summary {
   return JSON.parse(readFileSync(statSync(path).isDirectory() ? join(path, "summary.json") : path, "utf8")) as Summary;
 }

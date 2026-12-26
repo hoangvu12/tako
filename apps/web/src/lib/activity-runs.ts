@@ -5,12 +5,9 @@ import { failedTurnCause } from "../../../../packages/shared/failed-turn";
 import { isStoppedTurnName } from "../../../../packages/shared/client-cancel";
 import { localDay } from "@/lib/transcript-derivations";
 
-export type ActivityTranscriptItem =
-  | { kind: "message"; message: Message }
-  | { kind: "run"; id: string; messages: Message[] };
-
 export type TranscriptItem =
-  | ActivityTranscriptItem
+  | { kind: "message"; message: Message }
+  | { kind: "run"; id: string; messages: Message[] }
   | { kind: "turn"; id: string; turnId: string; label: string; messages: Message[]; startedAt: number;
       /** No reply has ended this turn yet: it may still be running. */
       unended?: true };
@@ -21,10 +18,6 @@ export function statusActivity(message: Message): { kind: "recovery" | "notice" 
   if (name?.startsWith("notice:")) return { kind: "notice", text: name.slice("notice:".length).trim() };
   if (name && isStoppedTurnName(name)) return { kind: "stopped", text: name.slice("stopped:".length).trim() };
   return null;
-}
-
-export function isRecoveryActivity(message: Message): boolean {
-  return statusActivity(message)?.kind === "recovery";
 }
 
 export function isStatusActivity(message: Message): boolean {
@@ -46,18 +39,15 @@ function foldable(message: Message): boolean {
 
 type TurnFold = Extract<TranscriptItem, { kind: "turn" }>;
 
-/** A turn starts with the person's last message before its first row, or with that row when nobody wrote first. */
-function turnStartedAt(messages: readonly Message[], firstIndex: number, fallback: number): number {
+function turnStartedAt(messages: readonly Message[], firstIndex: number): number {
   for (let i = firstIndex - 1; i >= 0; i -= 1) if (messages[i]!.role === "user") return messages[i]!.at;
-  return messages[firstIndex]?.at ?? fallback;
+  return messages[firstIndex]!.at;
 }
 
-/** "Worked for 29s", or plain "Worked" for a turn under a second. */
 export function workedLabel(elapsed: number): string {
   return elapsed >= 1_000 ? t("chat.run.workedFor", { elapsed: formatElapsed(elapsed) }) : t("chat.run.worked");
 }
 
-/** Once a turn has its answer, the rows `folded` picks go behind one "Worked for 29s" chip at the first of them. */
 function settledTurnFolds(messages: Message[], folded: (message: Message, turnId: string) => boolean): {
   byAnchorId: Map<string, TurnFold>;
   hiddenIds: Set<string>;
@@ -78,7 +68,7 @@ function settledTurnFolds(messages: Message[], folded: (message: Message, turnId
     if (!rows.length) return;
 
     const firstIndex = before.findIndex((message) => message.turnId === turnId);
-    const startedAt = turnStartedAt(messages, firstIndex, rows[0].at);
+    const startedAt = turnStartedAt(messages, firstIndex);
     const label = workedLabel(Math.max(0, terminal.at - startedAt));
     byAnchorId.set(rows[0].id, { kind: "turn", id: `turn:${turnId}`, turnId, label, messages: rows, startedAt });
     for (const message of rows) hiddenIds.add(message.id);
@@ -87,8 +77,6 @@ function settledTurnFolds(messages: Message[], folded: (message: Message, turnId
   return { byAnchorId, hiddenIds };
 }
 
-/** Advanced mode folds every tool step of a turn, failed and running ones too, the bot's lines from its first step on
- * (so a line that lands mid-turn never moves when the next step comes), and a turn no reply has ended yet. */
 function advancedTurnFolds(messages: Message[]) {
   const span = new Map<string, { first: number }>();
   messages.forEach((message, index) => {
@@ -111,7 +99,7 @@ function advancedTurnFolds(messages: Message[]) {
   }
   for (const [turnId, rows] of open) {
     const firstIndex = messages.findIndex((message) => message.turnId === turnId);
-    const startedAt = turnStartedAt(messages, firstIndex, rows[0]!.at);
+    const startedAt = turnStartedAt(messages, firstIndex);
     const label = workedLabel(Math.max(0, rows.at(-1)!.at - startedAt));
     folds.byAnchorId.set(rows[0]!.id, { kind: "turn", id: `turn:${turnId}`, turnId, label, messages: rows, startedAt, unended: true });
     for (const message of rows) folds.hiddenIds.add(message.id);
@@ -119,14 +107,9 @@ function advancedTurnFolds(messages: Message[]) {
   return folds;
 }
 
-/** A conversation keeps the bot's own progress lines and folds only its finished tool steps. */
-function toolStepFolds(messages: Message[]) {
-  return settledTurnFolds(messages, (message, turnId) => message.turnId === turnId && foldable(message));
-}
-
 export function groupTranscript(messages: Message[], { advanced = false }: { advanced?: boolean } = {}): TranscriptItem[] {
   const items: TranscriptItem[] = [];
-  const folds = advanced ? advancedTurnFolds(messages) : toolStepFolds(messages);
+  const folds = advanced ? advancedTurnFolds(messages) : settledTurnFolds(messages, (message, turnId) => message.turnId === turnId && foldable(message));
   let run: Message[] = [];
   const flush = () => {
     if (run.length > 1) items.push({ kind: "run", id: `run:${run[0].id}`, messages: run });

@@ -31,8 +31,6 @@ const copy = (credentials) => {
   return structuredClone(document);
 };
 
-/** Every caller derives its next document from the latest committed one in the same queue; a failed `afterPersist`
- * restores the encrypted file before another mutation begins. */
 export function createSecureCredentialState(initialCredentials, persist, { writable = true } = {}) {
   let current = copy(initialCredentials);
   let transition = Promise.resolve();

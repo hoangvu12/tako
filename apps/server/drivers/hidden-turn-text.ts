@@ -7,7 +7,7 @@ import { newId } from "../contracts.ts";
 
 /** The thread id prefix of a hidden turn: never a conversation, never on the app's bus. */
 export const HIDDEN_TURN_PREFIX = "background-text-";
-export const HIDDEN_TURN_TIMEOUT_MS = 180_000;
+const HIDDEN_TURN_TIMEOUT_MS = 180_000;
 
 /** Every tool, native or MCP, is outside this selection. */
 const NO_TOOLS = { allow: [] as string[] };

@@ -11,8 +11,6 @@ try {
   for (const name of ["Sidebar Atlas", "Sidebar Juniper"]) {
     await runControlTako(["new-bot", "--name", name, "--url", fixture.info.url]);
   }
-  // Opt-in bulk-read case. Only the fixture's synthetic provider and data
-  // are used; never seed or run work in a person's installed workspace.
   if (process.argv.includes("--unread")) {
     const api = fixtureApi(fixture.info.url);
     const { bots } = await api("GET", "/api/bots?messages=0");

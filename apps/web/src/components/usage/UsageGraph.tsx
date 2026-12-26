@@ -74,11 +74,9 @@ const HeldNames = ({ names }: { names: readonly string[] }) => names.map((name) 
   <li key={`held ${name}`} aria-hidden="true" className={cn(legendItemCls, "invisible")}><span className="size-3.5 shrink-0" /><span className={legendNameCls}>{name}</span></li>
 ));
 
-/** Each bot's use per day over the last two weeks: one line in its mascot's colour, the busiest washed underneath.
- * The pointer or the arrow keys pick a day and name what each bot used on it. */
-export function UsageGraph({ version = 0 }: { version?: number }) {
+export function UsageGraph() {
   const { state } = useStore();
-  const { value: report, failed, retry } = useDeviceParts<DailyUsageReport>(`/api/usage/daily?days=${DAYS}&tz=${new Date().getTimezoneOffset()}`, version);
+  const { value: report, failed, retry } = useDeviceParts<DailyUsageReport>(`/api/usage/daily?days=${DAYS}&tz=${new Date().getTimezoneOffset()}`, 0);
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(560);

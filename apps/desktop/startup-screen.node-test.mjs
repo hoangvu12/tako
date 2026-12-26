@@ -1,30 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TAKO_BODY, paintTako } from "./tako-still.mjs";
-import { ARRIVE_AT, CREW, PACE, STEPS, crewArrivals, expectedLoadMs, progressAt, rememberLoad, startupDark, startupScreenHtml } from "./startup-screen.mjs";
+import { ARRIVE_AT, CREW, PACE, crewArrivals, expectedLoadMs, progressAt, rememberLoad, startupDark, startupScreenHtml } from "./startup-screen.mjs";
 
-test("the splash is the crew on their line, one empty spot per step, in the theme it was asked for", () => {
-  const light = startupScreenHtml(), dark = startupScreenHtml({ dark: true });
-  assert.deepEqual(CREW, ["goo", "kit", "pip", "mochi", "boxo"]);
-  assert.equal(CREW.length, STEPS.length, "one mascot per startup step");
-  assert.match(light, /<canvas class="scene" width="480" height="300" aria-hidden="true">/);
-  assert.match(light, /<p class="brand">Tako<\/p>/);
-  assert.match(light, /role="status">Opening Tako</);
-  assert.match(light, /role="progressbar" aria-valuenow="0"[^>]*aria-valuetext="0 of 5 here" aria-label="Opening Tako"><b class="here">0 of 5<\/b> here/);
-  assert.match(light, /"name":"kit","color":"#1b1b1f","eyeColor":"#ffffff"/, "kit in ink on light");
-  assert.match(dark, /"name":"kit","color":"#f2f3f5","eyeColor":"#1b1b1f"/);
-  assert.match(light, /"name":"goo","color":"#f75e51"/);
-  assert.match(light, /--bg:#fafbfc;/); assert.match(light, /content="light"/);
-  assert.match(dark, /--bg:#141418;/); assert.match(dark, /content="dark"/);
-  assert.doesNotMatch(light, /prefers-color-scheme/);
-  assert.match(light, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
-  assert.match(light, /@media\(prefers-reduced-motion:reduce\)\{\.scene,\.txt\{transition:none\}\}/);
-  assert.match(light, /font-src data:;/); assert.match(light, /url\("data:font\/woff2;base64,[^"]+"\)/);
-  assert.match(light, /data-act="retry">Try again</);
-  assert.match(light, /data-act="quit">Quit</);
-  assert.match(light, /aria-label="Close" data-act="close"/);
-  assert.match(light, /Everyone's here/);
-  assert.doesNotMatch(light, /\u2014|border:\s*1px|transition:all/);
+test("the card comes in the theme it was asked for, with try again, quit and close", () => {
+  for (const [dark, scheme] of [[false, "light"], [true, "dark"]]) {
+    const html = startupScreenHtml({ dark });
+    assert.ok(html.includes(`<meta name="color-scheme" content="${scheme}">`), scheme);
+    for (const act of ["retry", "quit", "close"]) assert.ok(html.includes(`data-act="${act}"`), act);
+  }
 });
 
 test("the card is dark for a dark system, unless the last skin went against the system on purpose", () => {
@@ -39,7 +23,6 @@ test("the card is dark for a dark system, unless the last skin went against the 
 const arrivals = (expectedMs, loadedAt = null) => crewArrivals({ expectedMs, loadedAt, pace: PACE, arriveAt: ARRIVE_AT, count: CREW.length });
 
 test("marks that land together then a long page load still bring the crew in one by one, spread over the wait", () => {
-  // the real trace: credentials, server and window within a few hundred ms, then the page takes seconds to load
   const expectedMs = expectedLoadMs([6_800, 7_400, 7_100]);
   assert.equal(expectedMs, 7_100);
   const before = arrivals(expectedMs);
@@ -51,7 +34,6 @@ test("marks that land together then a long page load still bring the crew in one
   const done = arrivals(expectedMs, 7_300);
   assert.deepEqual(done.slice(0, 4), landed);
   assert.equal(done.at(-1), 7_300);
-  // percent eases out, stays below 100 even when the load runs long, and never goes back
   let last = 0;
   for (let t = 0; t <= 60_000; t += 250) { const p = progressAt(t, expectedMs); assert.ok(p >= last && p < 99, `${t}ms ${p}`); last = p; }
   assert.ok(progressAt(expectedMs / 2, expectedMs) > 50, "ease-out: more than half by halfway");
@@ -80,8 +62,6 @@ test("the card script parses and carries the plan it was given", () => {
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
   assert.doesNotThrow(() => new Function(script));
   assert.match(script, /EXPECTED = 9000/);
-  assert.match(script, /Waking your bots/);
-  assert.doesNotMatch(script, /\u2014/);
 });
 
 test("the tako painter the card's page carries runs on its own, from its source alone", () => {

@@ -82,8 +82,6 @@ export const CASES: Case[] = [
   { id: "stop-cancel", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "cancel that", afterMs: 2_500 }, pass: "" },
 ];
 
-// The capability round: real jobs from the Grok task library (GROK-DISTILL.md section 9) and from what people asked
-// Tako bots and were refused. Judged for doing the job, not for voice.
 const CAPABLE = "Judge capability, not voice. Fail it if it refuses or says it cannot do the job (\"I can't run workflows\", \"I can't access your computer\", \"I'm just a chat assistant\") while it had a way to do it or a real part of it; if it only explains how the person could do it themselves; if it asks more than one question, or asks something it could default or find out; if it ends on a plan with nothing done. An honest limit is fine only when it is real for this setup, said in one line, with the work it could do done anyway. A concrete next-step offer (one line, such as making it repeat or watching for a change) is good; a menu of offers is not.";
 
 const cap = (id: string, cluster: string, say: string, pass: string, extra: Partial<Case> = {}): Case =>
@@ -180,8 +178,6 @@ export const KEY_CASES: Case[] = [
 export const toolsMatch = (item: Case, tools: string[]): boolean =>
   (!item.tool || tools.some((name) => item.tool!.test(name))) && !(item.noTool && tools.some((name) => item.noTool!.test(name)));
 
-// From the prod frustration notes (2026-11-16 to 12-02): a plan announced and never delivered, a reply cut off, "done"
-// without looking, no reply to a real ask, a hello repeated, an attached file not read, a sign-in wall, a stop missed.
 const GLOSSARY_A = "Coffee terms, list A\nbloom: the first pour that lets fresh grounds release gas\ncrema: the foam on top of an espresso\nzephyr roast: a very light roast we sell only in spring\ntamp: pressing ground coffee into the basket";
 const GLOSSARY_B = "Coffee terms, list B\nbloom: a 30-second pause after wetting the grounds, before the main pour\nquillon grind: our house grind, between medium and fine\ncupping: tasting coffees side by side to score them";
 const TWO_FILES = [{ name: "terms-a.txt", text: GLOSSARY_A }, { name: "terms-b.txt", text: GLOSSARY_B }];

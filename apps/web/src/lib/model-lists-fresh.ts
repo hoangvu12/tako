@@ -3,8 +3,8 @@ import { api } from "@/state/api";
 const MIN_GAP_MS = 30_000;
 const last = new Map<typeof api, number>();
 
-/** Asks the server to read model lists over a minute old again; a change comes back as a config event. Background, so it
- * never wakes a sleeping Tako cloud, and at most once per 30 seconds. */
+/** Asks the server to read model lists over a minute old again; a change comes back as a config event.
+ * At most once per 30 seconds. */
 export function nudgeModelLists(send: typeof api = api, now = Date.now()): void {
   if (now - (last.get(send) ?? -Infinity) < MIN_GAP_MS) return;
   last.set(send, now);

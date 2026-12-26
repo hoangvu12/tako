@@ -1,7 +1,6 @@
 import { noteRefusedRequest } from "@/lib/session-ended";
 import { asleepAnswer, BACKGROUND_HEADERS, markCloudAsleep } from "@/lib/cloud-power";
 import { forgetOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { forgetLocalVoiceCall } from "@/lib/voice-call/availability";
 import { limitSendAttempts } from "@/state/optimistic-send";
 import { forgetWorkspaceAnswers, noteWorkspaceAnswer, placeAnswered } from "../connection/reachability";
 import { noteRouteChanged } from "@/lib/route-change";
@@ -370,7 +369,6 @@ export function installTransport(transport: PhoneTransport): () => void {
   window.fetch = patchedFetch;
   window.EventSource = PatchedEventSource;
   window.WebSocket = PatchedWebSocket;
-  forgetLocalVoiceCall();
   forgetOwnerOrAdmin();
   const stopMedia = installMedia();
   const stopSendLimit = limitSendAttempts(PHONE_SEND_ATTEMPT_MS);

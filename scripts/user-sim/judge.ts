@@ -1,6 +1,3 @@
-// The quality judge: reads the whole story (every conversation, what the bot did on its own, what the apps saw, the
-// ground-truth checks) and grades it the way the person would, naming failure patterns from one fixed list so runs
-// can be compared.
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import { chat } from "../workflow-eval/person.ts";
 import type { CheckResult } from "./checks.ts";

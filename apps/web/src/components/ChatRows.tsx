@@ -35,7 +35,6 @@ import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
 import { MessageBoundary } from "./MessageBoundary";
 import { chatAppDelivery, RichMessageRow, UserLineNote, richRowKind } from "./RichMessageRow"; import { SetupOffer } from "./SetupOffer";
 import { FoldedNoticesContext } from "./FailedReplyCard";
-import { isAutoSummaryRow } from "@/lib/auto-summary";
 import { QuotedText, ReplyQuote } from "./ReplyQuote"; import { useQuotedMessage } from "@/lib/quoted-messages";
 import { ConnectorCard } from "./ConnectorCard";
 import { ComputerCardSlot, ComputerQuestionSlot } from "./ComputerCard"; import type { ComputerCard } from "@/hooks/use-computer-card";
@@ -414,7 +413,7 @@ const ActivityChip = memo(function ActivityChip({ message, place }: { message: M
 const stableRowKey = (message: Message): string => message.sendId ? `send:${message.sendId}` : message.id;
 
 export function hiddenChatRow(message: Message, botId: string, showToolCalls: boolean): boolean {
-  if (message.forModel || message.reaction || isAutoSummaryRow(message) || message.tool?.newSession) return true;
+  if (message.forModel || message.reaction || message.tool?.newSession) return true;
   if (isCancelledTranscriptRow(message) && message.tool?.name !== PERSON_STOPPED_TURN_NAME) return true;
   switch (richRowKind(message)) {
     case "activity":
@@ -598,7 +597,7 @@ export const MessagesList = memo(function MessagesList({
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
             case "call":
-              return m.call ? <CallRecordRow message={m} botName={botName} threadId={threadId} bubbleStyle={bubbleStyle} /> : null;
+              return m.call ? <CallRecordRow message={m} botName={botName} threadId={threadId} bubbleStyle={bubbleStyle} isArriving={m.at > openedAt} /> : null;
             case "activity": {
               return <ActivityChip message={m} place={place} />;
             }

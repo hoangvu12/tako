@@ -126,10 +126,4 @@ finally {
     server.close();
     writeFileSync(join(root, 'captures.json'), JSON.stringify(captures, null, 2));
     console.log(root);
-    for (const [index, c] of captures.entries()) {
-        const input = c.body.input ?? [];
-        const text = role => JSON.stringify(input.filter(x => x.role === role));
-        const count = (s, marker) => s.split(marker).length - 1;
-        console.log(JSON.stringify({ request: index + 1, userA: count(text('user'), 'BOT_RULE_A'), developerA: count(text('developer'), 'BOT_RULE_A'), userB: count(text('user'), 'BOT_RULE_B'), developerB: count(text('developer'), 'BOT_RULE_B') }));
-    }
 }

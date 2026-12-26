@@ -355,66 +355,41 @@ html[data-mobile-app="android"] .tako-mobile [data-ripple] {
   transition: margin-inline var(--m-kb-dur, .35s) var(--m-kb-ease, ease) var(--m-kb-delay, 0s), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .tako-mobile[data-keyboard="open"] [data-mobile-chat] [data-tour="composer"] { margin-inline: -10px; }
-/* in a call its bar takes the composer's place, one bar at a time: the same glass pill on the same frame (30 in from
-   each side, 12 above the dock's foot, 48 high, 32 controls 8 in), the composer fading out under it as it comes and back
-   as it goes */
-.tako-mobile [data-mobile-chat]:has([data-call-surface]:not([data-call-leaving])) [data-tour="composer"] {
-  opacity: 0;
-  visibility: hidden;
-  transition: margin-inline var(--m-kb-dur, .35s) var(--m-kb-ease, ease) var(--m-kb-delay, 0s), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s 200ms;
-}
-.tako-mobile [data-mobile-chat] .voice-call-dock {
-  gap: 8px;
-  padding: 0 30px 12px;
-  background: none;
-  animation-duration: 200ms;
-}
-.tako-mobile [data-mobile-chat] .voice-call-pill {
-  width: 100%;
-  height: 48px;
-  gap: 8px;
-  padding: 8px;
-  border-radius: 24px;
-  color: var(--color-ink);
-  background-color: var(--g-tint);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  box-shadow: inset 0 0 0 .5px var(--g-rim), 0 2px 10px -6px rgb(20 20 28 / .14);
-  animation: voice-call-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.tako-mobile [data-mobile-chat] .voice-call-pill-out { animation: voice-call-unfade 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.tako-mobile [data-mobile-chat] .voice-call-pill > [data-call-wave] { flex: 1; min-width: 0; padding-inline: 0; }
-/* plain glyphs like the composer's own controls; only hanging up (and a muted mic) is a filled disc */
-.tako-mobile [data-mobile-chat] .voice-call-pill .voice-call-press { width: 32px; height: 32px; }
-.tako-mobile [data-mobile-chat] .voice-call-pill .voice-call-press:not([data-call-filled]) { background-color: transparent; }
-html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill { background-color: var(--g-container); box-shadow: inset 0 0 0 .5px var(--g-rim); }
-@media (prefers-reduced-transparency: reduce) {
-  .tako-mobile [data-mobile-chat] .voice-call-pill { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
 .tako-mobile [data-phone-call] [data-call-seat] {
   position: relative;
   animation: voice-call-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.tako-mobile [data-phone-call] [data-call-shape] {
-  width: 100%;
-  height: 48px;
-  gap: 8px;
-  padding: 8px;
+.tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) {
   border-radius: 24px;
   background-color: var(--g-tint);
   -webkit-backdrop-filter: blur(16px) saturate(180%);
   backdrop-filter: blur(16px) saturate(180%);
   box-shadow: inset 0 0 0 .5px var(--g-rim), 0 12px 28px -14px rgb(0 0 0 / .8);
 }
-html[data-mobile-app="android"] .tako-mobile [data-phone-call] [data-call-shape] {
+html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) {
   background-color: var(--g-container);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 @media (prefers-reduced-transparency: reduce) {
-  .tako-mobile [data-phone-call] [data-call-shape] { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.tako-mobile [data-phone-call] [data-call-seat="top"] [data-call-face] { zoom: .8; }
+.tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child) {
+  width: 100%;
+  height: 48px;
+  gap: 8px;
+  padding: 8px;
+}
+.tako-mobile [data-phone-call] [data-call-seat]:has(> [role="region"]) { height: 48px; }
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] {
+  top: 0;
+  bottom: auto;
+  flex-direction: column-reverse;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tako-mobile [data-phone-call] [data-call-seat="dock"] [data-call-face] { zoom: .8; }
 .tako-mobile [data-phone-call] [data-call-line] {
   flex: 1 1 auto;
   min-width: 0;
@@ -422,23 +397,30 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] [data-call-shape]
   padding: 0;
   overflow: hidden;
 }
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > span:empty { display: none; }
 .tako-mobile [data-phone-call] .call-slide { width: 120px; }
-.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label] {
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label],
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button {
   width: 32px;
   height: 32px;
 }
-.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label] > svg { width: 20px; height: 20px; }
-.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label]:not(.bg-danger, [aria-expanded="true"], [aria-pressed="true"]) { background-color: transparent; }
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label] > svg,
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button > svg { width: 20px; height: 20px; }
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label]:not(.bg-danger, [aria-expanded="true"], [aria-pressed="true"]),
+.tako-mobile [data-phone-call] [data-call-shape][role="region"] > :last-child > button:not(.bg-danger, [aria-expanded="true"], [aria-pressed="true"]) { background-color: transparent; }
 .tako-mobile [data-phone-call] [data-call-tray] {
+  top: 100%;
+  bottom: auto;
   left: 0;
   right: 0;
   width: auto;
   max-width: none;
-  margin-top: 8px;
-  translate: none;
+  margin: 8px 0 0;
   border-radius: 24px;
 }
-.tako-mobile [data-phone-call] .call-tray-lines {
+.tako-mobile [data-phone-call] [data-call-words] { transition-property: grid-template-rows, margin-top; }
+.tako-mobile [data-phone-call] [data-call-words][data-open] { margin-top: 8px; }
+.tako-mobile [data-mobile-chat] [data-phone-call] [data-call-turns] {
   max-height: 136px;
   font-size: 15px;
 }

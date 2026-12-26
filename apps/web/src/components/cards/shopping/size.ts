@@ -2,7 +2,8 @@ import { activeLocale } from "@/lib/i18n";
 import type { Product } from "../../../../../../packages/shared/cards/shopping";
 import { moneyText } from "../../../../../../packages/shared/cards/read";
 import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "../frame/layout";
-import { scoreText, STAR_GAP, STAR_SIZE } from "../frame/Score";
+import { textWidth } from "../frame/measure";
+import { scoreText, STAR_GAP, STAR_SIZE } from "../frame/rating";
 import type { CardLayout, CardSize } from "../view";
 
 export interface ShoppingLayout extends CardLayout {
@@ -30,20 +31,11 @@ export function oldPriceText({ price, oldPrice }: Product): string | undefined {
   return moneyText(oldPrice, activeLocale());
 }
 
-let pen: CanvasRenderingContext2D | null | undefined;
-
-function widthOf(text: string): number {
-  pen ??= document.createElement("canvas").getContext("2d");
-  if (!pen) return 0;
-  pen.font = `14px ${getComputedStyle(document.body).fontFamily}`;
-  return pen.measureText(text).width;
-}
-
 function priceLineWidth(product: Product): number {
   const money = [priceText(product), oldPriceText(product)].filter(Boolean).join(" ");
   const aside = product.note ?? (product.rating && scoreText(product.rating.value));
   const words = [money, aside].filter(Boolean).join(" · ");
-  return widthOf(words) + (aside !== undefined && product.note === undefined ? STAR_SIZE + STAR_GAP : 0);
+  return (textWidth(words) ?? 0) + (aside !== undefined && product.note === undefined ? STAR_SIZE + STAR_GAP : 0);
 }
 
 export const size: CardSize<"shopping", ShoppingLayout> = ({ verdict, products }, room) => {

@@ -1,4 +1,3 @@
-// The native tee goes into bug reports, so this checks that the writer actually redacts.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";

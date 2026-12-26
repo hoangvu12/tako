@@ -1,8 +1,3 @@
-// Page health and recorded browser steps against the pinned agent-browser and
-// its Chrome, through the real BrowserRuntime, relay, observer and store. Runs
-// when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH)
-// or TAKO_UI_E2E=1 asks for the download; otherwise skipped. Chrome for Testing
-// starts the page at 1280x577, so the size checks are real.
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -138,7 +133,6 @@ describe("page health and browser steps on the real engine", () => {
     expect(jpegSize(picture(last()))).toEqual({ width: 1280, height: 720 });
     expect(last().page).toMatchObject({ url: `${base}/`, viewport: { w: 1280, h: 720, dpr: 1 } });
 
-    // The click's POST answers 500 after 300 ms, then the page throws: one call reports both.
     const clicked = (await call("click", { selector: "#signup" })).join("\n");
     expect(clicked).toContain('1 failed request: POST "/api/signup" → 500');
     expect(clicked).toContain('1 uncaught error: "TypeError: Cannot read properties of null (reading \'f\')"');
@@ -226,20 +220,8 @@ describe("page health and browser steps on the real engine", () => {
     expect(size[0]).toContain("1280x720");
   }, 120_000);
 
-  run("costs little per call: logged for the record", async () => {
-    const recorded = timings.filter((timing) => timing.tool !== "preview_frame" && timing.stepsMs !== undefined);
-    expect(recorded.length).toBeGreaterThan(5);
-    const by = (tool: string) => recorded.filter((timing) => timing.tool === tool).map((timing) => Math.round(timing.stepsMs!));
-    console.log(`browser evidence e2e steps ms: ${JSON.stringify({ open: by("agent_browser_open"), click: by("agent_browser_click"), fill: by("agent_browser_fill"), snapshot: by("agent_browser_snapshot"), eval: by("agent_browser_eval") })}`);
-    const images = steps().filter((step) => step.bytes).map((step) => step.bytes as number);
-    console.log(`browser evidence e2e image bytes: ${JSON.stringify(images)}`);
-  });
 });
 
-// The same through the real server: a scripted turn calls the bot's browser
-// tools as a model does (the harness browser proxy and its internal route),
-// the bot's own Record browser steps setting decides, the routes serve the
-// steps, and deleting the conversation deletes them.
 describe("recorded browser steps through the real server", () => {
   let server: Server;
   let base = "";

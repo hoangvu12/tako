@@ -17,7 +17,6 @@ export function backgroundCallArgs(input: {
   model: string;
   outputFormat: "json" | "text";
   supports: (flag: BackgroundFlag) => boolean;
-  /** False while TAKO_CLAUDE_INHERIT_USER_CONFIG asks for the person's own setup. */
   isolated: boolean;
   toolFree?: true;
 }): string[] | null {

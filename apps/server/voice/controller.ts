@@ -233,7 +233,6 @@ export class CallController {
     call.line = line;
     this.touch(call);
     if (!resumed) {
-      call.wentLive = service.sound === "direct";
       call.state.status = "live";
       call.state.startedAt = this.now();
       call.lastActivity = this.deps.activity(input.botId, input.threadId);

@@ -243,7 +243,7 @@ name exactly as typed, so lowercase is fine.
 | Keywords (100) | `ai,agents,assistant,automation,remote,tasks,routines,approvals,chat,team,productivity,companion` (95) |
 | Support URL | https://github.com/hoangvu12/tako/issues |
 | Marketing URL | https://github.com/hoangvu12/tako |
-| Privacy Policy URL | https://dusk.bot/privacy (live; covers the phone app, push, AI providers) |
+| Privacy Policy URL | TODO: publish a privacy policy that covers the phone app, push and AI providers, and put its address here |
 | Copyright | 2026 [your legal name, as on the developer account] |
 | Promotional text (170) | Your AI bots keep working on your computer while you are out. Text them, approve what matters, and get a ping when the work is done. (132) |
 
@@ -421,7 +421,7 @@ generative AI: yes. Target audience: 18 and over (keeps the Families policy out 
 | Full description | the iOS description, with "iPhone Keychain" changed to "Android Keystore" |
 | Category | Productivity |
 | Contact email | a real support address (required, shown publicly) |
-| Privacy policy | https://dusk.bot/privacy |
+| Privacy policy | TODO: the privacy policy address (Play requires one; none is published) |
 | App icon | `docs/store/play/icon-512.png` (512 x 512) |
 | Feature graphic | `docs/store/play/feature-graphic.png` (1024 x 500) |
 | Phone screenshots | `docs/store/play/phone/*.png` (1080 x 1920, eight) |
@@ -470,7 +470,9 @@ account exactly as written, walk every Review Notes step, and screen-record it i
 
 ## Site URLs
 
-Live on 2026-11-14: https://dusk.bot/support, https://dusk.bot/privacy, https://dusk.bot/terms,
+TODO: no privacy policy or terms page is published; both stores need a privacy policy address.
+
+Live on 2026-11-14: https://dusk.bot/support,
 https://dusk.bot/delete-account (Play's account deletion URL), and
 https://dusk.bot/.well-known/apple-app-site-association (applinks for `S85QBF7KWC.io.github.hoangvu12.tako.mobile`, `/m/open`,
 `/m/pair`). Marketing URL: https://dusk.bot.

@@ -1,4 +1,3 @@
-// The sidecar's own state directory, never the harness's ~/.tako.
 import { defaultCompanionDir } from "../../desktop/app-names.mjs";
 import { randomUUID } from "node:crypto";
 import {

@@ -54,7 +54,6 @@ import { piCatalogFromFrame, piModelId, splitPiModel } from "./pi-catalog.ts";
 import { PiRunUsage, piPromptTokens, type PiUsage, type TurnUsage } from "./pi-usage.ts";
 import { compactPiSession, piCompactionConfirmed, piCompactionUpdates, type PiCompactionFrame } from "./pi-compaction.ts";
 import { reopenOrRebuildPiSession, PiRpcRefusalError } from "./pi-session.ts";
-export { decodePiFrame, PiRpcChunks, piLineReader } from "./pi-rpc.ts";
 
 const DRIVER_KIND = "piAgent";
 const PI_ARGS = ["--mode", "rpc"];
@@ -144,13 +143,7 @@ export function ensurePiInjectModel(
   const existing: Record<string, unknown> =
     previous && typeof previous === "object" && !Array.isArray(previous)
       ? { ...(previous as Record<string, unknown>) }
-      : {
-          baseUrl: host.baseUrl,
-          api: "openai-completions",
-          apiKey: hostApiKey(host, env),
-          compat: { supportsDeveloperRole: false, supportsReasoningEffort: true },
-          models: [] as Array<Record<string, unknown>>,
-        };
+      : {};
   existing.baseUrl = host.baseUrl;
   existing.api = typeof existing.api === "string" && existing.api ? existing.api : "openai-completions";
   existing.apiKey = hostApiKey(host, env);
@@ -183,9 +176,8 @@ export function ensurePiInjectModel(
 }
 
 function readPiDefaultModel(env: Record<string, string | undefined>): string {
-  const home = env.HOME || env.USERPROFILE || homedir();
   try {
-    const s = JSON.parse(readFileSync(`${home}/.pi/agent/settings.json`, "utf8")) as {
+    const s = JSON.parse(readFileSync(join(piAgentDir(env), "settings.json"), "utf8")) as {
       defaultProvider?: string;
       defaultModel?: string;
     };
@@ -344,7 +336,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       stop: () => Promise<void>;
       turnId: string;
       pending: Map<string, (decision: { behavior: "allow" | "deny" | "answer"; message?: string }) => void>;
-      child?: { stdin: { write: (s: string) => void } };
       steer?: (text: string) => Promise<SteerOutcome>;
     }>();
 
@@ -393,27 +384,17 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       }
 
       // The MCP config carries credentials: a 0600 temp file removed at settle, never argv.
-      // Written on every turn: the extension also carries ask_user.
       const mcpServers = buildMcpServers(turn);
       const askUser = toolScope === undefined || allowsTool(toolScope, { kind: "native", name: ASK_USER_TOOL });
       const mcpTempDir = mkdtempSync(join(tmpdir(), "tako-pi-mcp-"));
       const scopeReadyPath = toolScope !== undefined ? join(mcpTempDir, "scope-ready.json") : undefined;
-      try {
-        writeFileSync(join(mcpTempDir, "mcp.json"), JSON.stringify({ mcpServers: mcpServers ?? {}, toolScope, scopeReadyPath, approvalMode: turn.approvalMode, askUser }), { mode: 0o600 });
-      } catch (err) {
-        // A partial file could still hold credentials.
-        try {
-          rmSync(mcpTempDir, { recursive: true, force: true });
-        } catch {}
-        throw err;
-      }
       const skillFolders = [...(turn.projectSkills ?? []).filter((skill) => skill.on).map((skill) => dirname(skill.file)), ...(turn.ownSkills?.folders ?? [])];
       const onlyBotSkills = ["--no-skills", ...skillFolders.flatMap((folder) => ["--skill", folder])];
       const childArgs = [...(threadId.startsWith(HIDDEN_TURN_PREFIX) ? PI_UNSAVED_ARGS : PI_ARGS), ...(turn.ownEngineSetup ? [] : onlyBotSkills), "-e", SPAWNED_PROXIES.piMcpExtension];
 
-      // spawnCli can throw synchronously, before settle() could remove the credential file.
       const child = (() => {
         try {
+          writeFileSync(join(mcpTempDir, "mcp.json"), JSON.stringify({ mcpServers: mcpServers ?? {}, toolScope, scopeReadyPath, approvalMode: turn.approvalMode, askUser }), { mode: 0o600 });
           return spawnCli(config.cli, childArgs, {
             stdio: ["pipe", "pipe", "pipe"],
             cwd: turn.cwd,
@@ -424,6 +405,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             }),
           }, "bot");
         } catch (err) {
+          // A partial file could still hold credentials.
           try {
             rmSync(mcpTempDir, { recursive: true, force: true });
           } catch {}
@@ -436,7 +418,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       let nativeCompacted = false;
       let compactionEnded = false;
       const responseWaiters = new Map<string, { resolve: (data: unknown) => void; reject: (err: Error) => void; timer?: NodeJS.Timeout }>();
-      // Steers correlate by a unique id, so concurrent steers never share or overwrite a waiter.
       let steerSeq = 0;
       const rejectWaiters = (err: Error) => {
         for (const waiter of responseWaiters.values()) {
@@ -469,18 +450,20 @@ export const PiDriver: ProviderDriver<PiConfig> = {
         emit({ ...base(threadId, turnId), type: "item.completed", itemType: "assistant_text", text });
       };
 
-      const settle = (ok: boolean, stopReason?: string | null, usage = runUsage.usage): Promise<void> => {
+      const cancelGrace = () => {
+        if (agentEndTimer) clearTimeout(agentEndTimer);
+        agentEndTimer = null;
+      };
+
+      const settle = (ok: boolean, stopReason?: string | null): Promise<void> => {
         if (completion) return completion;
         const outcome = completionOutcome ??= {
           ok, stopReason: stopReason ?? (ok ? "end_turn" : "failed"),
-          ...(usage ? { usage } : {}),
+          ...(runUsage.usage ? { usage: runUsage.usage } : {}),
           ...(runUsage.cost === undefined ? {} : { cost: runUsage.cost }),
         };
         settled = true;
-        if (agentEndTimer) {
-          clearTimeout(agentEndTimer);
-          agentEndTimer = null;
-        }
+        cancelGrace();
         for (const timer of askTimers) clearTimeout(timer);
         askTimers.clear();
         pending.clear();
@@ -518,10 +501,10 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             message: String(endErrorMessage ?? "pi turn failed").slice(0, 2_000),
             ...(nativeCompacted ? { nativeCompacted: true as const } : {}),
           });
-          settle(false, "failed", runUsage.usage);
+          settle(false, "failed");
           return;
         }
-        settle(true, sr === "cancelled" || sr === "aborted" ? "cancelled" : "end_turn", runUsage.usage);
+        settle(true, sr === "cancelled" || sr === "aborted" ? "cancelled" : "end_turn");
       };
 
       const stop = () => {
@@ -550,7 +533,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           return error instanceof PiRpcRefusalError ? "refused" : "indeterminate";
         }
       };
-      active.set(threadId, { stop, turnId, pending, child, steer: steerActiveTurn });
+      active.set(threadId, { stop, turnId, pending, steer: steerActiveTurn });
 
       const onEvent = (evt: PiEvent) => {
         appendNative(threadId, { dir: "in", source: "pi.rpc", msg: evt });
@@ -620,7 +603,6 @@ export const PiDriver: ProviderDriver<PiConfig> = {
                 : undefined;
               const choices = question?.options.length ? question.options.map((option) => option.label) : undefined;
               let timer: ReturnType<typeof setTimeout> | undefined;
-              // Register BEFORE emitting: the harness may auto-approve inside its synchronous request.opened listener.
               pending.set(reqId, (decision) => {
                 if (timer) {
                   clearTimeout(timer);
@@ -666,8 +648,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           case "compaction_end":
           case "auto_compaction_start":
           case "auto_compaction_end": {
-            if (agentEndTimer) clearTimeout(agentEndTimer);
-            agentEndTimer = null;
+            cancelGrace();
             // pi compaction (manual or automatic) can absorb the turn that carried the standing prompt.
             if (sessionFile) {
               compactionObserved = true;
@@ -686,10 +667,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           }
           case "turn_end":
           {
-            // A killed child can still flush one buffered frame after the turn settled.
-            if (settled) return;
-            if (agentEndTimer) clearTimeout(agentEndTimer);
-            agentEndTimer = null;
+            cancelGrace();
             const sr = evt.message?.stopReason;
             runUsage.endTurn(evt.usage ?? evt.message?.usage);
             // toolUse: pi ran a tool and auto-continues; the next turn_end carries the outcome.
@@ -704,25 +682,20 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           }
           case "turn_start":
           case "agent_start": {
-            if (agentEndTimer) clearTimeout(agentEndTimer);
-            agentEndTimer = null;
+            cancelGrace();
             return;
           }
           case "agent_end": {
             // Non-terminal agent_end: upstream pi sets willRetry: true before an automatic retry; the omp
             // fork sets isTerminal: false while maintenance or async delivery is scheduled.
-            if (agentEndTimer) clearTimeout(agentEndTimer);
-            agentEndTimer = null;
+            cancelGrace();
             if (evt.isTerminal === false || evt.willRetry === true) return;
             finishRun();
             return;
           }
           case "agent_settled": {
             // upstream pi's explicit fully-settled guarantee: no retry or queued continuation remains.
-            if (agentEndTimer) {
-              clearTimeout(agentEndTimer);
-              agentEndTimer = null;
-            }
+            cancelGrace();
             finishRun();
             return;
           }
@@ -741,7 +714,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           onEvent((frame.method === "confirm" ? { ...confirm, confirmDetail: toolDetailPreview(message) } : frame) as unknown as PiEvent);
         } catch {}
       }));
-      const failTurn = (message: string, setup?: boolean) => { rejectWaiters(new Error(message)); emit({ ...base(threadId, turnId), type: "runtime.error", message, setup }); settle(false); };
+      const failTurn = (message: string, setup?: boolean) => { rejectWaiters(new Error(message)); emit({ ...base(threadId, turnId), type: "runtime.error", message, setup }); return settle(false); };
       child.on("error", (err) => { const fail = describeSpawnFailure(err as NodeJS.ErrnoException, config.cli, turn.cwd); failTurn(fail.message, fail.setup); });
       const exitMessage = earlyExitReport("pi", child.stderr);
       child.on("close", (code, signal) => { if (!settled) failTurn(exitMessage(code, signal)); else if (!completion) void settle(false); });
@@ -771,10 +744,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           if (!confirmedModel) throw new Error("Pi did not confirm the selected model");
           if (mustRunOnNamed && confirmedModel !== `${chosen.provider}/${chosen.modelId}`) throw new Error(`Pi selected ${confirmedModel}, not ${turn.model}`);
         } catch (error) {
-          if (!settled) {
-            emit({ ...base(threadId, turnId), type: "runtime.error", message: String((error as Error).message) });
-            await settle(false);
-          }
+          if (!settled) await failTurn(String((error as Error).message));
           return { turnId };
         }
       }
@@ -821,10 +791,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
           if (!compactionEnded) for (const update of piCompactionUpdates({ type: "compaction_end", result })) emit({ ...base(threadId, turnId), ...update });
           await settle(true);
         } catch (err) {
-          if (!settled) {
-            emit({ ...base(threadId, turnId), type: "runtime.error", message: String((err as Error)?.message ?? err).slice(0, 2_000) });
-            await settle(false);
-          }
+          if (!settled) await failTurn(String((err as Error)?.message ?? err).slice(0, 2_000));
         }
         return { turnId };
       }
@@ -860,22 +827,11 @@ export const PiDriver: ProviderDriver<PiConfig> = {
             } catch {}
           },
           (err: Error) => {
-            if (settled) return;
-            emit({
-              ...base(threadId, turnId),
-              type: "runtime.error",
-              message: String(err?.message ?? err).slice(0, 2_000),
-            });
-            settle(false);
+            if (!settled) failTurn(String(err?.message ?? err).slice(0, 2_000));
           },
         );
       } catch (err) {
-        emit({
-          ...base(threadId, turnId),
-          type: "runtime.error",
-          message: String((err as Error)?.message ?? err).slice(0, 2_000),
-        });
-        settle(false);
+        failTurn(String((err as Error)?.message ?? err).slice(0, 2_000));
       }
 
       return { turnId };
