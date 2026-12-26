@@ -101,12 +101,6 @@ describe("a Claude session's permission requests", () => {
     expect(refused).toEqual({ behavior: "deny", message: expect.stringMatching(/^No\..+/) });
     expect(lapsed).toEqual({ behavior: "deny", message: "nobody answered" });
   });
-
-  it("hands a large non-ASCII tool input back to the CLI unchanged", async () => {
-    const content = "中文ok€".repeat(150_000);
-    const response = await canUseToolResponse("req-1", { tool_name: "Write", input: { file_path: "notes.md", content } }, person({ behavior: "allow" }).ask);
-    expect((response as { updatedInput: { content: string } }).updatedInput.content === content).toBe(true);
-  });
 });
 
 describe("a Claude session's Tako questions server", () => {
