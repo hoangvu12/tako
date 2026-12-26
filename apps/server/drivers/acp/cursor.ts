@@ -468,7 +468,9 @@ const support: AcpSupport = {
       }
     } catch (e) {
       const err = e as Error & { code?: unknown };
-      // -32602: not in this namespace; the CLI ignores argv `--model` in ACP, so the session keeps its starting model.
+      // -32601: no set_model, so the argv pin holds. -32602: not in this namespace; current CLIs
+      // ignore argv `--model` in ACP, so the session keeps its starting model.
+      if (err.code === -32601) return;
       if (err.code === -32602) {
         const current = sessionModels.find((m) => m.modelId === currentModelId);
         const running = current?.name ?? currentModelId;

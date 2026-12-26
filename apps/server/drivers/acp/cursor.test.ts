@@ -479,6 +479,29 @@ describe("matchCursorAcpModel", () => {
     { modelId: "gpt-5.3-codex[reasoning=medium,fast=false]", name: "gpt-5.3-codex" },
   ];
 
+  it("keeps going when session/set_model is missing and argv already pinned the model", async () => {
+    ensureDirs();
+    chmodSync(FAKE_CLI, 0o755);
+    process.env.FAKE_ACP_MODE = "no-session-config";
+    const instance = await CursorAgentDriver.create({
+      instanceId: "cursor-old",
+      displayName: "Cursor",
+      environment: {},
+      enabled: true,
+      config: { cli: FAKE_CLI, fullAuto: false },
+    });
+    const recorder = recordEvents(instance.adapter);
+    try {
+      await instance.adapter.sendTurn({ threadId: "t-cursor-old", text: "hi", model: "gpt-5.3-codex" });
+      const done = await recorder.until((e) => e.type === "turn.completed");
+      expect(done).toMatchObject({ type: "turn.completed", ok: true });
+    } finally {
+      recorder.stop();
+      await instance.dispose();
+      delete process.env.FAKE_ACP_MODE;
+    }
+  });
+
   it("maps the argv slug `auto` onto Cursor's `default[]` entry", () => {
     expect(matchCursorAcpModel(ADVERTISED, "auto")?.modelId).toBe("default[]");
   });
