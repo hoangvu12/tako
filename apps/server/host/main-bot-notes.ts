@@ -34,8 +34,7 @@ function change(botId: string, topic: string, before: string | null, after: stri
   recordMemoryChange(botId, { path: `memory/${topic}`, actor: "person", via: "proactive", before, after });
 }
 
-/** Copies the person's promises and wishes to the next main bot. The answer takes them away from the one before. */
-export function copyMainBotNotes(fromId: string, toId: string): () => void {
+export function copyMainBotNotes(fromId: string, toId: string): { removeFromOldBot(): void } {
   const notes = NOTES.flatMap(({ topic, merged }) => {
     const text = readMemoryTopic(fromId, topic);
     return text === null ? [] : [{ topic, text, merged }];
@@ -45,11 +44,13 @@ export function copyMainBotNotes(fromId: string, toId: string): () => void {
     writeMemoryTopic(toId, topic, after);
     change(toId, topic, there, after);
   }
-  return () => {
-    for (const { topic, text } of notes) {
-      rmSync(join(workspaceDir(fromId), "memory", topic), { force: true });
-      removeMemoryFile(fromId, `memory/${topic}`);
-      change(fromId, topic, text, null);
-    }
+  return {
+    removeFromOldBot() {
+      for (const { topic, text } of notes) {
+        rmSync(join(workspaceDir(fromId), "memory", topic), { force: true });
+        removeMemoryFile(fromId, `memory/${topic}`);
+        change(fromId, topic, text, null);
+      }
+    },
   };
 }

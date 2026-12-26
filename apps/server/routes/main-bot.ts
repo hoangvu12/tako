@@ -38,9 +38,9 @@ export function createMainBotRoutes({ store, chosen, choose, homeIsElsewhere }: 
       const { botId } = asked.data, refused = botId === null ? null : refusal(botId);
       if (refused) return json(res, refused.status, { error: refused.error });
       const before = proactiveOwner(store), next = mainBotOf(store.bots, botId);
-      const takeAway = before && next && before.id !== next.id ? copyMainBotNotes(before.id, next.id) : null;
+      const copied = before && next && before.id !== next.id ? copyMainBotNotes(before.id, next.id) : null;
       choose(botId);
-      takeAway?.();
+      copied?.removeFromOldBot();
     }
     const choice: MainBotChoice = { botId: chosen() };
     return json(res, 200, choice);
