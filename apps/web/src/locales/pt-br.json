@@ -3134,7 +3134,6 @@
   "storage.scratch.hint": "Arquivos descartáveis dos chats neste computador, esvaziados quando um chat termina",
   "settings.voice.engine": "O que escuta",
   "settings.voice.realtimeHint": "Desativado, elas aparecem quando você faz uma pausa.",
-  "settings.voice.local.unavailable": "Este computador não consegue executar um modelo de voz. Escolha outra opção.",
   "composer.failed.edit": "Editar",
   "composer.attach.photos": "Fototeca",
   "composer.attach.camera": "Tirar foto",

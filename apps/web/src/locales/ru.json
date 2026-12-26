@@ -3205,7 +3205,6 @@
   "storage.scratch.hint": "Временные файлы чатов на этом компьютере, удаляются, когда чат завершён",
   "settings.voice.engine": "Что слушает",
   "settings.voice.realtimeHint": "Если выключено, слова появятся после паузы.",
-  "settings.voice.local.unavailable": "Этот компьютер не может запустить речевую модель. Выбери что-нибудь другое.",
   "composer.failed.edit": "Изменить",
   "composer.attach.photos": "Медиатека",
   "composer.attach.camera": "Сделать фото",

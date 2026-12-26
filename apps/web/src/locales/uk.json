@@ -1767,7 +1767,6 @@
   "storage.scratch.hint": "Тимчасові файли чатів на цьому комп'ютері, видаляються, коли чат завершено",
   "settings.voice.engine": "Що слухає",
   "settings.voice.realtimeHint": "Якщо вимкнено, слова з'являться після паузи.",
-  "settings.voice.local.unavailable": "Цей комп'ютер не може запустити мовленнєву модель. Обери щось інше.",
   "composer.failed.edit": "Змінити",
   "composer.attach.photos": "Медіатека",
   "composer.attach.camera": "Зробити фото",

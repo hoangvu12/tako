@@ -5,7 +5,7 @@ import { voiceProviderModel, type VoiceProvider } from "../../../../desktop/voic
 import { createVoiceEvents, levelOf, type VoiceBridge, type VoiceEnd } from "./bridge";
 import { phoneVoice } from "./device";
 import { phoneKeyName } from "./keys";
-import { isHearModel, localTranscriber } from "./local-hearing";
+import { transcribeHere } from "./local-hearing";
 import { MicError, openMic, toPcm16, type MicCapture } from "./mic-capture";
 import type { VoicePrefs } from "./prefs";
 
@@ -117,11 +117,7 @@ function phoneProvider(provider: VoiceProvider, prefs: VoicePrefs, secrets: NonN
 }
 
 /** This computer's own speech model, asked by the page through its server; one piece at a time, as it runs on the CPU. */
-function localProvider(prefs: VoicePrefs): VoiceBridge {
-  const chosen = voiceProviderModel("local", prefs.models.local);
-  const model = isHearModel(chosen) ? chosen : "parakeet-v3";
-  return pageProvider(async (locale) => localTranscriber(model, locale || prefs.language || undefined), 1);
-}
+const localProvider = (): VoiceBridge => pageProvider(async () => transcribeHere, 1);
 
 /** The page hears the microphone and sends each pause-separated piece itself. */
 function pageProvider(transcriber: (locale: string | undefined, vocabulary: string[] | undefined) => Promise<Transcribe>, concurrency?: number): VoiceBridge {
@@ -199,7 +195,7 @@ export function providerBridge(provider: VoiceProvider, prefs: VoicePrefs): Voic
   const cacheKey = JSON.stringify([phone ? "phone" : "desktop", provider, prefs.language, prefs.models[provider] ?? "", prefs.realtime, prefs.compatBaseUrl, prefs.whisperCpp]);
   let bridge = bridges.get(cacheKey);
   if (!bridge) {
-    bridge = provider === "local" ? localProvider(prefs) : phone ? phoneProvider(provider, prefs, phone.secrets) : desktopProvider(desktop!, provider, prefs);
+    bridge = provider === "local" ? localProvider() : phone ? phoneProvider(provider, prefs, phone.secrets) : desktopProvider(desktop!, provider, prefs);
     bridges.set(cacheKey, bridge);
   }
   return bridge;
