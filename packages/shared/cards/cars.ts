@@ -2,7 +2,7 @@ import { CardRefusal, type CardBase, type CardShape, type Money, type Rating, ty
 import { moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
 import { inOrder, isGiven, readOneOf, readPlaceTime } from "./travel.ts";
 
-export const GEARBOXES = ["automatic", "manual"] as const;
+const GEARBOXES = ["automatic", "manual"] as const;
 
 export interface Car {
   /** Names the car within its card, for the detail tab. */

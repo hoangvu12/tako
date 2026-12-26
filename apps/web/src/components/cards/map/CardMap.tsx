@@ -31,7 +31,10 @@ const EDGE = 12;
 const CONTROL = 32;
 const ZOOM_TOP = 52;
 const PILL = cn("pointer-events-auto flex h-8 items-center rounded-full text-[14px] font-medium leading-5 text-ink", BOX_SURFACE);
-const PRESSABLE = "cursor-pointer outline-none transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const FOCUS_RING = "outline-offset-2 outline-accent focus-visible:outline-2 focus-visible:outline-solid";
+const PRESSABLE = cn("cursor-pointer transition-colors duration-[120ms] hover:bg-[color-mix(in_srgb,var(--color-ink)_8%,var(--color-card))]", FOCUS_RING);
+const TOUCH_SIZED = "touch:after:absolute touch:after:-inset-1.5";
+const TOUCH_SIZED_PIN = "touch:after:absolute touch:after:-inset-[9px]";
 
 let pen: CanvasRenderingContext2D | null | undefined;
 
@@ -69,11 +72,12 @@ interface Spot { pins: MapPin[]; at: Point; label?: { left: number; top: number;
 function labelled(spots: Spot[], openId: string | undefined, taken: Rect[], mapWidth: number): Spot[] {
   const blocked = [...taken, ...spots.map(({ at }) => ({ left: at.x - PIN / 2, top: at.y - PIN / 2, width: PIN, height: PIN }))];
   return spots.map((spot, index) => {
-    const [pin] = spot.pins;
-    if (spot.pins.length > 1 || !pin || spot.at.x < 0 || spot.at.x > mapWidth) return spot;
+    const pin = spot.pins[0]!;
+    const open = pin.id === openId;
+    if (spot.pins.length > 1 || (pin.badge !== undefined && !open) || spot.at.x < 0 || spot.at.x > mapWidth) return spot;
     const width = Math.min(LABEL.width, widthOf(pin.name));
     const lines = widthOf(pin.name) > LABEL.width ? 2 : 1;
-    const tops = pin.id === openId ? [spot.at.y + LABEL.belowTip] : [spot.at.y + LABEL.belowCentre, spot.at.y - LABEL.belowCentre - lines * LABEL.line];
+    const tops = open && pin.badge === undefined ? [spot.at.y + LABEL.belowTip] : [spot.at.y + LABEL.belowCentre, spot.at.y - LABEL.belowCentre - lines * LABEL.line];
     const ownPin = blocked[taken.length + index];
     const left = Math.max(LABEL.fromEdge, Math.min(spot.at.x - width / 2, mapWidth - LABEL.fromEdge - width));
     const top = tops.find((one) => !blocked.some((rect) => rect !== ownPin && overlaps(rect, { left, top: one, width, height: lines * LABEL.line })));
@@ -196,16 +200,16 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
               {here.length > 1 ? (
                 <button type="button" aria-label={t("cards.map.group", { count: here.length })} onClick={() => atMost ? onPick(pin!.id) : goTo({ centre: pin!.position, zoom: camera.zoom + 1 })}
                   style={{ backgroundColor: tint, boxShadow: `0 0 0 4px color-mix(in srgb, ${tint} 30%, transparent)` }}
-                  className="pointer-events-auto absolute -left-[15px] -top-[15px] flex h-[30px] min-w-[30px] cursor-pointer overflow-hidden rounded-full border-2 border-[#fcfcfc] text-[11px] font-semibold leading-4 text-[#fcfcfc] outline-none hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent">
+                  className="pointer-events-auto absolute -left-[15px] -top-[15px] flex h-[30px] min-w-[30px] cursor-pointer overflow-hidden rounded-full border-2 border-[#fcfcfc] text-[11px] font-semibold leading-4 text-[#fcfcfc] outline-offset-4 outline-accent hover:opacity-85 focus-visible:outline-2 focus-visible:outline-solid">
                   <span className="flex flex-1 items-center justify-center bg-[#00000052] px-1">{here.length}</span>
                 </button>
               ) : (
                 <button type="button" aria-label={pin!.name} onClick={() => onPick(pin!.id)} onPointerEnter={() => hover(pin!.id)} onPointerLeave={() => hover(undefined)}
                   style={pin!.badge === undefined ? { backgroundColor: tint } : open ? { backgroundColor: tint, color: "#fcfcfc" } : undefined}
-                  className={cn("pointer-events-auto absolute flex cursor-pointer items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+                  className={cn("pointer-events-auto absolute flex cursor-pointer items-center justify-center rounded-full", FOCUS_RING, TOUCH_SIZED_PIN,
                     pin!.badge === undefined
                       ? "-left-[13px] -top-[13px] size-[26px] border-2 border-[#fcfcfc] shadow-[0_1px_6px_2px_rgb(0_0_0/0.16)]"
-                      : cn("-top-[13px] h-[26px] -translate-x-1/2 whitespace-nowrap px-[9px] text-[11px] font-semibold leading-4 text-ink", BOX_SURFACE),
+                      : cn("-top-[13px] h-[26px] -translate-x-1/2 whitespace-nowrap px-[9px] text-[11px] font-semibold leading-4 text-ink hover:opacity-85", BOX_SURFACE),
                     open && pin!.badge === undefined && "opacity-0")}>
                   {pin!.badge ?? <span className="size-2 rounded-full bg-[#fcfcfc]" />}
                 </button>
@@ -229,17 +233,17 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
           <div className="relative flex min-w-0 flex-col items-end gap-1">
             <span className={cn(PILL, "min-w-0 gap-1 pe-1 ps-2.5 text-[12px] font-normal leading-4 text-ink-secondary")}>
               <span className="truncate">© OpenStreetMap</span>
-              <button type="button" aria-expanded={creditsOpen} aria-label={t("cards.map.credits")} onClick={() => setCreditsOpen(!creditsOpen)} className={cn("flex size-6 shrink-0 items-center justify-center rounded-full", PRESSABLE)}>
+              <button type="button" aria-expanded={creditsOpen} aria-label={t("cards.map.credits")} onClick={() => setCreditsOpen(!creditsOpen)} className={cn("relative flex size-6 shrink-0 items-center justify-center rounded-full", PRESSABLE, "touch:after:absolute touch:after:-inset-2.5")}>
                 {creditsOpen ? <X size={14} aria-hidden="true" /> : <Info size={14} aria-hidden="true" />}
               </button>
             </span>
             {creditsOpen && (
               <span className={cn("pointer-events-auto flex flex-col items-start gap-1 rounded-[12px] px-3 py-2 text-[12px] leading-4 text-ink-secondary", BOX_SURFACE)}>
-                {CREDITS.map(({ words, url }) => <button key={url} type="button" onClick={() => void openExternalLink(url)} className="cursor-pointer whitespace-nowrap rounded-[4px] underline-offset-2 outline-none hover:underline focus-visible:underline">{words}</button>)}
+                {CREDITS.map(({ words, url }) => <button key={url} type="button" onClick={() => void openExternalLink(url)} className="cursor-pointer whitespace-nowrap rounded-[4px] underline-offset-2 outline-none hover:underline focus-visible:underline touch:py-1.5">{words}</button>)}
               </span>
             )}
           </div>
-          <button type="button" aria-label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { setMoved(undefined); setFull(!full); }} className={cn(PILL, PRESSABLE, "w-8 shrink-0 justify-center")}>
+          <button type="button" aria-label={t(full ? "cards.map.leaveFullScreen" : "cards.map.fullScreen")} onClick={() => { setMoved(undefined); setFull(!full); }} className={cn(PILL, PRESSABLE, TOUCH_SIZED, "relative w-8 shrink-0 justify-center")}>
             {full ? <Shrink size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
           </button>
         </div>

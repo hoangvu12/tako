@@ -74,6 +74,40 @@ it("shows four of seven, and the rest in the card where nothing can open beside 
   expect(seen()).toContain("Hotel 6");
 });
 
+const AT = { lat: 38.71, lon: -9.14 };
+const pin = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+
+it("offers the map only when a hotel has a position", () => {
+  show(cardOf(3));
+  expect(document.querySelector('button[aria-label="Show map"]')).toBeNull();
+  show(cardOf(3, 0, { hotels: [{ ...hotel(0), position: AT }, hotel(1)] }));
+  expect(document.querySelector('button[aria-label="Show map"]')).not.toBeNull();
+});
+
+it("puts every hotel on the map's row and a price where each one with a position is, then goes back to four", () => {
+  const listed = Array.from({ length: 7 }, (_, index) => ({ ...hotel(index), ...(index === 6 ? {} : { position: { lat: AT.lat + index / 100, lon: AT.lon + index / 100 } }), ...(index === 5 ? { sold_out: true } : {}) }));
+  show(cardOf(0, 0, { hotels: listed }));
+  act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show map"]')!.click());
+  expect(seen()).toContain("7 hotels");
+  expect(button("See all 7")).toBeUndefined();
+  expect(pin("Hotel 4")!.textContent).toBe("$104");
+  expect(pin("Hotel 5")!.textContent).toBe("Not available");
+  expect(pin("Hotel 6")).toBeNull();
+  act(() => button("Hotel 6").click());
+  expect(opened).toEqual([{ id: "6", name: "Hotel 6", url: "https://stay.example/hotel-6" }]);
+  act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show grid"]')!.click());
+  expect(seen()).not.toContain("Hotel 4");
+  expect(button("See all 7")).toBeDefined();
+});
+
+it("moves to a hotel's tile from its price on the map without opening the hotel", () => {
+  show(cardOf(0, 0, { hotels: [0, 1, 2].map((index) => ({ ...hotel(index), position: { lat: AT.lat + index / 100, lon: AT.lon + index / 100 } })) }));
+  act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show map"]')!.click());
+  act(() => pin("Hotel 1")!.click());
+  expect(document.activeElement).toBe(button("$101/night"));
+  expect(opened).toEqual([]);
+});
+
 it("writes a whole price without cents, and Not available for a hotel with no room left", () => {
   show(cardOf(2));
   expect(seen()).toContain("$100/night");

@@ -14,6 +14,7 @@ export interface HotelsLayout extends CardLayout {
   body: number;
   headed: boolean;
   placeHeads: boolean;
+  mappable: boolean;
   bookable: boolean;
   pricesOld: boolean;
 }
@@ -27,6 +28,7 @@ export const PHOTO = 126;
 export const HEADER = { height: 24, gap: 4 };
 const BODY = { withPlace: 118, bare: 88 };
 export const SHOWN = 4;
+export const MAP = { height: 440, tile: { width: 276, height: 84, share: 0.82 } };
 
 export const priceText = ({ perNight, soldOut }: Hotel): string | undefined =>
   soldOut ? t("cards.hotels.notAvailable") : perNight && t("cards.hotels.perNight", { price: shortMoney(perNight) });
@@ -37,7 +39,7 @@ export const hasStay = ({ checkIn, adults, children, rooms }: HotelsCard): boole
 
 export const size: CardSize<"hotels", HotelsLayout> = (card, room) => {
   const pricesOld = arePricesOld(card.hotels.flatMap(({ perNight, total }) => [perNight, total]));
-  const none = { columns: 1, tile: 0, body: 0, headed: false, placeHeads: false, bookable: false };
+  const none = { columns: 1, tile: 0, body: 0, headed: false, placeHeads: false, mappable: false, bookable: false };
   if (card.compact) {
     const width = Math.min(ROW, ordinaryWidth(room));
     return { ...none, form: "row", tile: itemRowPhoto(width), pricesOld, width, height: ITEM_ROW.height };
@@ -50,9 +52,10 @@ export const size: CardSize<"hotels", HotelsLayout> = (card, room) => {
   const bookable = card.hotels.length === 1 && !card.hotels[0]!.soldOut;
   const body = shown.some((hotel) => placeUnder(hotel, card)) ? BODY.withPlace : BODY.bare;
   const placeHeads = fourAcross && card.place !== undefined;
-  const headed = placeHeads || hasStay(card) || card.hotels.length > SHOWN;
+  const mappable = card.hotels.some(({ position }) => position);
+  const headed = placeHeads || hasStay(card) || card.hotels.length > SHOWN || mappable;
   return {
-    form: "grid", columns, tile, body, headed, placeHeads, bookable, pricesOld,
+    form: "grid", columns, tile, body, headed, placeHeads, mappable, bookable, pricesOld,
     width: columns * tile + (columns - 1) * GAP,
     height: (headed ? HEADER.height + HEADER.gap : 0) + rows * (PHOTO + body + (bookable ? BOOK_ROW : 0)) + (rows - 1) * GAP + (pricesOld ? REFRESH_ROOM : 0),
   };

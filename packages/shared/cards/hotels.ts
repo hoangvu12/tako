@@ -1,5 +1,6 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Rating, type Source, type Sourced } from "./card.ts";
 import { moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { readPosition, type Position } from "./places.ts";
 import { inOrder, isGiven, readDay } from "./travel.ts";
 
 export interface Hotel {
@@ -12,6 +13,8 @@ export interface Hotel {
   /** The part of town, or the town. */
   place?: string;
   address?: string;
+  /** Where its price shows on the card's map. */
+  position?: Position;
   perNight?: Sourced<Money>;
   /** For the whole stay. */
   total?: Sourced<Money>;
@@ -37,7 +40,7 @@ const MOST = 20;
 
 function readHotel(value: unknown, index: number, cardSource: Source | undefined, now: number): Hotel {
   const at = `hotels[${index}]`;
-  const fields = readFields(value, ["name", "url", "photo", "place", "address", "per_night", "total", "rating", "sold_out", "source"], at);
+  const fields = readFields(value, ["name", "url", "photo", "place", "address", "position", "per_night", "total", "rating", "sold_out", "source"], at);
   const source = readSource(fields.source, `${at}.source`, now) ?? cardSource;
   if (isGiven(fields.sold_out) && typeof fields.sold_out !== "boolean") throw new CardRefusal(`${at}.sold_out: must be true or false.`);
   return withoutUndefined({
@@ -47,6 +50,7 @@ function readHotel(value: unknown, index: number, cardSource: Source | undefined
     photo: readHttps(fields.photo, `${at}.photo`),
     place: readText(fields.place, `${at}.place`, 80),
     address: readText(fields.address, `${at}.address`, 200),
+    position: readPosition(fields.position, `${at}.position`),
     perNight: withSource(readMoney(fields.per_night, `${at}.per_night`), source, `${at}.per_night`),
     total: withSource(readMoney(fields.total, `${at}.total`), source, `${at}.total`),
     rating: withSource(readRating(fields.rating, `${at}.rating`), source, `${at}.rating`),
@@ -55,7 +59,7 @@ function readHotel(value: unknown, index: number, cardSource: Source | undefined
 }
 
 export const hotels: CardShape<HotelsCard> = {
-  fieldsHelp: `hotels takes fields {hotels, place?, check_in?, check_out?, adults?, children?, rooms?, compact?, source?}. hotels: 1 to ${MOST} of {name, url, photo?, place?, address?, per_night?, total?, rating?, sold_out?, source?}; the first four show, the rest open from "See all". url: the https page the offer was read on; it opens when the person books. per_night and total: {amount, currency}, like {"amount": 109, "currency": "USD"}, as the page prints them. rating: {value, count?}, the guest score out of 5 (halve a score out of 10). place on a hotel: its part of town. sold_out: true when the page says no room is left. check_in and check_out: days like "2027-01-10". compact: true shows one hotel as a short row, for a hotel you showed before. source: the page the prices and ratings were read on, ${SOURCE_FIELDS}; on the card it counts for every hotel without its own.`,
+  fieldsHelp: `hotels takes fields {hotels, place?, check_in?, check_out?, adults?, children?, rooms?, compact?, source?}. hotels: 1 to ${MOST} of {name, url, photo?, place?, address?, position?, per_night?, total?, rating?, sold_out?, source?}; the first four show, the rest open from "See all". position: {lat, lon} when the page gives it; hotels with one can be seen on a map. url: the https page the offer was read on; it opens when the person books. per_night and total: {amount, currency}, like {"amount": 109, "currency": "USD"}, as the page prints them. rating: {value, count?}, the guest score out of 5 (halve a score out of 10). place on a hotel: its part of town. sold_out: true when the page says no room is left. check_in and check_out: days like "2027-01-10". compact: true shows one hotel as a short row, for a hotel you showed before. source: the page the prices and ratings were read on, ${SOURCE_FIELDS}; on the card it counts for every hotel without its own.`,
   parse(value, now) {
     const fields = readFields(value, ["hotels", "place", "check_in", "check_out", "adults", "children", "rooms", "compact", "source"], "fields");
     const source = readSource(fields.source, "source", now);

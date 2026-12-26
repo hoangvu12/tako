@@ -2,6 +2,7 @@ import { t } from "@/lib/i18n";
 import type { Car } from "../../../../../../packages/shared/cards/cars";
 import { layoutByCount, ordinaryWidth, PAIR_GAP, pairColumn, type CountLayout } from "../frame/layout";
 import { siteOf } from "../frame/SiteLine";
+import { PHOTO_ROWS } from "../places/photo-rows";
 import { ITEM_ROW, itemRowPhoto } from "../travel/ItemRow";
 import { BOOK_ROW } from "../travel/BookButton";
 import { shortMoney } from "../travel/money";
@@ -24,7 +25,6 @@ const PHOTO_PER_WIDTH = { single: 210 / 280, pair: 120 / 156, strip: 150 / 200 }
 const BODY = { withCompany: 115, bare: 85 };
 export const GAP = PAIR_GAP;
 export const ROWS = { width: 440, top: 4, row: 64, more: 52, folded: 5 };
-export const COUNTERS = { edge: 6, row: 96 };
 
 export const companyOf = ({ company, url }: Car): string => company ?? siteOf(url);
 
@@ -36,7 +36,7 @@ export function priceText({ perDay, total }: Car): string | undefined {
 export const size: CardSize<"cars", CarsLayout> = (card, room) => {
   const most = ordinaryWidth(room);
   const none = { tile: 0, photo: 0, body: 0, companyShown: false, pricesOld: false };
-  if ("counters" in card) return { ...none, form: "counters", width: Math.min(BOX, most), height: 2 * COUNTERS.edge + card.counters.length * COUNTERS.row };
+  if ("counters" in card) return { ...none, form: "counters", width: Math.min(BOX, most), height: 2 * PHOTO_ROWS.edge + card.counters.length * PHOTO_ROWS.row };
   const pricesOld = arePricesOld(card.cars.flatMap(({ perDay, total, dueAtCounter }) => [perDay, total, dueAtCounter]));
   if (card.compact) {
     const width = Math.min(BOX, most);

@@ -22,8 +22,11 @@ export const NO_TABS = 8;
 export const ROW = { height: 70, narrowHeight: 90, gap: 4 };
 export const MORE = 44;
 const UNDER_ROWS = 16;
-export const FOOTER = { height: 74, narrowHeight: 82 };
+const SOURCE_LINE = 16;
+export const FOOTER = { height: 74, narrowHeight: 82 + SOURCE_LINE };
 export const SINGLE = { leg: 75, total: 67, changed: 18, fare: 67, footer: 60 };
+
+export const singleTotalHeight = ({ previousTotal }: FlightsCard, narrow: boolean): number => SINGLE.total + (previousTotal ? SINGLE.changed : 0) + (narrow ? SOURCE_LINE : 0);
 
 export const totalText = ({ total }: FlightOffer): string => moneyText(total, activeLocale());
 
@@ -39,7 +42,7 @@ export const size: CardSize<"flights", FlightsLayout> = (card, room) => {
   const below = pricesOld ? REFRESH_ROOM : 0;
   if (card.single) {
     const [offer] = card.offers;
-    return { form: "single", narrow, marked: width >= MARKED_FROM, pricesOld, width, height: HEADER + SINGLE.leg + SINGLE.total + (card.previousTotal ? SINGLE.changed : 0) + (hasFareRow(offer!) ? SINGLE.fare : 0) + SINGLE.footer + below };
+    return { form: "single", narrow, marked: width >= MARKED_FROM, pricesOld, width, height: HEADER + SINGLE.leg + singleTotalHeight(card, narrow) + (hasFareRow(offer!) ? SINGLE.fare : 0) + SINGLE.footer + below };
   }
   const listed = offersOf(card, 0).length;
   const rows = Math.min(FIRST_SHOWN, listed);

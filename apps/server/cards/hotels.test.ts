@@ -16,6 +16,12 @@ it("makes a card of hotels whose prices and ratings carry the page they were rea
   ] });
 });
 
+it("keeps the position a bot gives a hotel, and refuses one that is not on the map", async () => {
+  const made = await hotelsMaker({ source: SOURCE, hotels: [{ ...QUAY, position: { lat: 38.7139, lon: -9.1335 } }, QUAY] });
+  expect(made.ok && made.card.hotels.map(({ position }) => position)).toEqual([{ lat: 38.7139, lon: -9.1335 }, undefined]);
+  expect(await refusal({ source: SOURCE, hotels: [{ ...QUAY, position: { lat: 138, lon: 0 } }] })).toMatch(/^hotels\[0\]\.position\.lat: must be a number/);
+});
+
 it("refuses a price nobody can trace, a stay that ends before it starts, a score above five and a short row of two hotels", async () => {
   expect(await refusal({ hotels: [QUAY] })).toMatch(/^hotels\[0\]\.per_night: needs the source it was read on\./);
   expect(await refusal({ source: SOURCE, hotels: [QUAY], check_in: "2027-01-11", check_out: "2027-01-10" })).toMatch(/^check_out: must be after/);
