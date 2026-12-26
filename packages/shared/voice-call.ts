@@ -1,5 +1,5 @@
 import type { LiveCallState } from "./live-call-wire.ts";
-import type { VoiceServiceId } from "./voice-services.ts";
+import type { RefusedModel, VoiceServiceId } from "./voice-services.ts";
 
 /** Why a call cannot start or go on, as a person can act on it. */
 export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy";
@@ -19,7 +19,8 @@ export type CallFrame =
   | { type: "voice-end"; turn: string }
   /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
-  | { type: "ended"; trouble?: CallTrouble }
+  /** `refusedModel` is the reason when it is there: say so instead of `trouble`'s own text. */
+  | { type: "ended"; trouble?: CallTrouble; refusedModel?: RefusedModel }
   | { type: "alive" };
 
 /** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
@@ -44,6 +45,8 @@ export interface CallStartRefusal {
   service?: VoiceServiceId;
   /** The chosen language, when it is the reason: the service, or the agent picked for it, holds no call in it. Say so instead of `trouble`'s own text; trying again does not help. */
   language?: string;
+  /** The picked model, when it is the reason. Say so instead of `trouble`'s own text; trying again does not help. */
+  refusedModel?: RefusedModel;
 }
 
 /** One thing said on a finished call. Kept on the home computer only and never shown to the bot. */

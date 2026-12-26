@@ -1,9 +1,27 @@
 import type { WebSocket } from "ws";
 
 import { FLUX_LANGUAGES } from "../languages.ts";
-import { MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
+import { answer, MIC_RATE, ON_IT, serveCalls, StandInCall, VOICE_RATE, wireOf, type Message, type Reaction, type ScriptedTurn, type StandIn } from "./call.ts";
 
 const LATENCY_REPORT_MS = 240;
+/** Which kind of model Deepgram takes from which company (developers.deepgram.com/docs/voice-agent-llm-models, read 2026-12-26). */
+const COMPANY_OF: ReadonlyArray<[RegExp, string]> = [[/^claude-/, "anthropic"], [/^gpt-/, "open_ai"], [/^gemini-/, "google"], [/^openai\/gpt-oss/, "groq"], [/^nvidia\//, "nvidia"]];
+/** The shape of developers.deepgram.com/reference/voice-agent/think-models, read 2026-12-26. */
+const ANSWERING_MODELS = [
+  { provider: "deepgram", id: "think-fast", name: "Think Fast" },
+  { provider: "anthropic", id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+  { provider: "open_ai", id: "gpt-6-luna", name: "GPT-6 Luna" },
+  { provider: "open_ai", id: "gpt-5.5", name: "GPT-5.5" },
+  { provider: "open_ai", id: "gpt-5.4", name: "GPT-5.4" },
+  { provider: "open_ai", id: "gpt-9-new", name: "GPT-9 New" },
+  { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b", name: "Nemotron 3.5 Lightning" },
+];
+/** Each one's page at developers.openai.com/api/docs/models, read 2026-12-26. */
+const REASONS_UNLESS_TOLD = /^gpt-(5\.[56]|6)/, CANNOT_REASON = /^(?!gpt-([5-9]))/;
+const NO_FUNCTIONS = `Error making request to think provider. Code: 400 Bad Request. Body: {
+  "error": { "message": "On this model, function tools conflict with the default reasoning_effort in Chat Completions. To disable reasoning in Chat, set reasoning_effort to 'none'." }
+}`;
+const within = (value: number | undefined, least: number, most: number) => value === undefined || (value >= least && value <= most);
 
 /** Speaks the messages of Deepgram's Voice Agent API (https://developers.deepgram.com/docs/voice-agent-message-flow). Which
  * messages come, and in what order, is as the service sent them on 2026-12-25; its docs leave out `EndOfTurn` and the echoed
@@ -12,10 +30,23 @@ export class DeepgramStandInCall extends StandInCall {
   settings: Message | null = null;
   private readonly jobs = new Map<string, object>();
   private latencyReports: ReturnType<typeof setInterval> | undefined;
+  private readonly listedButRefused: ReadonlySet<string>;
 
-  constructor(ws: WebSocket, script: readonly ScriptedTurn[]) {
+  constructor(ws: WebSocket, script: readonly ScriptedTurn[], listedButRefused: ReadonlySet<string>) {
     super(wireOf(ws), script);
+    this.listedButRefused = listedButRefused;
     this.tell({ type: "Welcome", request_id: "00000000-0000-4000-8000-000000000000" });
+  }
+
+  /** What it sent on 2026-12-26 for gpt-6-luna without `reasoning_mode`: nothing until the first turn, then three tries. */
+  override finishTalking(words: string, then?: Reaction): void {
+    const { model, reasoning_mode: reasoning } = this.settings!.agent.think.provider;
+    if (reasoning === "none" || !REASONS_UNLESS_TOLD.test(model)) return super.finishTalking(words, then);
+    this.personTalking = false;
+    this.personSaid(words);
+    this.turnEnded();
+    for (let tries = 0; tries < 3; tries += 1) this.tell({ type: "Warning", code: "THINK_REQUEST_FAILED", description: NO_FUNCTIONS });
+    this.fail("FAILED_TO_THINK");
   }
 
   fail(code: string): void {
@@ -72,6 +103,9 @@ export class DeepgramStandInCall extends StandInCall {
       case "Settings":
         if (this.settings || message.audio?.input?.sample_rate !== MIC_RATE || message.audio?.output?.sample_rate !== VOICE_RATE || !message.agent?.listen || !message.agent?.think || !message.agent?.speak) return this.fail("UNPARSABLE_CLIENT_MESSAGE");
         if (!(message.agent.listen.provider.language_hints ?? []).every((code: string) => FLUX_LANGUAGES.includes(code))) return this.fail("INVALID_SETTINGS");
+        if (this.listedButRefused.has(message.agent.think.provider.model) || !COMPANY_OF.some(([models, company]) => models.test(message.agent.think.provider.model) && company === message.agent.think.provider.type)) return this.fail("INVALID_SETTINGS");
+        if (message.agent.think.provider.reasoning_mode && CANNOT_REASON.test(message.agent.think.provider.model)) return this.fail("INVALID_SETTINGS");
+        if (!within(message.agent.listen.provider.eot_threshold, 0.5, 1) || !within(message.agent.listen.provider.eot_timeout_ms, 500, 60_000)) return this.fail("INVALID_SETTINGS");
         this.settings = message;
         this.openingInstructions = `${message.agent.think.prompt}\n${JSON.stringify(message.agent.context ?? {})}`;
         this.tell({ type: "SettingsApplied" });
@@ -97,13 +131,17 @@ export class DeepgramStandInCall extends StandInCall {
   }
 }
 
-export const startDeepgramStandIn = (script: readonly ScriptedTurn[] = []): Promise<StandIn<DeepgramStandInCall>> => serveCalls({
-  keyIn: (request) => /^Token (.+)$/.exec(request.headers.authorization ?? "")?.[1],
-  http: (_request, response, url) => {
-    response.writeHead(url.pathname === "/v1/auth/token" ? 200 : 404, { "content-type": "application/json" });
-    response.end("{}");
-  },
-  opens: (url) => url.pathname === "/v1/agent/converse",
-  call: (ws) => new DeepgramStandInCall(ws, script),
-  env: ({ http, ws }) => ({ TAKO_DEEPGRAM_AGENT_URL: `${ws}/v1/agent/converse`, TAKO_DEEPGRAM_API: `${http}/v1` }),
-});
+export function startDeepgramStandIn(script: readonly ScriptedTurn[] = []): Promise<StandIn<DeepgramStandInCall>> {
+  const listedButRefused = new Set<string>();
+  return serveCalls({
+    listedButRefused,
+    keyIn: (request) => /^Token (.+)$/.exec(request.headers.authorization ?? "")?.[1],
+    http: (_request, response, url) => {
+      if (url.pathname === "/v1/agent/settings/think/models") return answer(response, 200, { models: ANSWERING_MODELS });
+      answer(response, url.pathname === "/v1/auth/token" ? 200 : 404);
+    },
+    opens: (url) => url.pathname === "/v1/agent/converse",
+    call: (ws) => new DeepgramStandInCall(ws, script, listedButRefused),
+    env: ({ http, ws }) => ({ TAKO_DEEPGRAM_AGENT_URL: `${ws}/v1/agent/converse`, TAKO_DEEPGRAM_API: `${http}/v1` }),
+  });
+}

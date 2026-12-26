@@ -1,5 +1,7 @@
-import { CallRefused } from "../contract.ts";
+import { CallRefused, ModelRefused } from "../contract.ts";
 import { publishedCode, ISO_639_1 } from "../languages.ts";
+import { modelToUse } from "../models.ts";
+import { isAboutTheModel, OPENAI_HEARING } from "../openai-models.ts";
 import { createResampler } from "../resample.ts";
 import { jsonIn, openSocket } from "../service-socket.ts";
 import type { DictationService, OpenDictation } from "./contract.ts";
@@ -14,18 +16,24 @@ type Message = { type?: string; item_id?: string; delta?: string; transcript?: s
 const troubleIn = ({ code = "", type = "", message = "" }: NonNullable<Message["error"]>): Trouble =>
   /quota|billing/i.test(`${code} ${type}`) ? "allowance" : /api_key|authentication|permission/i.test(`${code} ${type}`) || /api key/i.test(message) ? "refused" : "service";
 
-const sessionFor = ({ language, vocabulary }: OpenDictation) => {
+const WHISPER = "gpt-realtime-whisper";
+
+/** Which model takes which field: developers.openai.com/api/reference/resources/realtime (AudioTranscription), read 2026-12-26. */
+const transcriptionFor = (model: string, { language, vocabulary }: OpenDictation) => {
   const spoken = publishedCode(ISO_639_1, language), names = vocabulary.filter((name) => !/[<>\r\n]/.test(name));
-  return {
-    type: "transcription",
-    audio: { input: {
-      format: { type: "audio/pcm", rate: RATE },
-      transcription: { model: "gpt-live-transcribe", delay: "low", ...(spoken ? { languages: [spoken] } : {}), ...(names.length ? { keywords: names } : {}) },
-      // gpt-live-transcribe takes no turn detection: the words settle where we commit.
-      turn_detection: null,
-    } },
-  };
+  if (model === WHISPER) return { model, delay: "low", ...(spoken ? { language: spoken } : {}) };
+  return { model, ...(model === OPENAI_HEARING.recommended.id ? { delay: "low" } : {}), ...(spoken ? { languages: [spoken] } : {}), ...(names.length ? { keywords: names } : {}) };
 };
+
+const sessionFor = (model: string, input: OpenDictation) => ({
+  type: "transcription",
+  audio: { input: {
+    format: { type: "audio/pcm", rate: RATE },
+    transcription: transcriptionFor(model, input),
+    // gpt-live-transcribe takes no turn detection: the words settle where we commit.
+    turn_detection: null,
+  } },
+});
 
 class OpenAiLine extends LiveLine<Message> {
   private readonly toRate = createResampler(INPUT_RATE, RATE);
@@ -71,18 +79,23 @@ class OpenAiLine extends LiveLine<Message> {
 export const createOpenAiDictation = (url: string): DictationService => ({
   id: "openai",
   words: "live",
-  open: (input, on, signal) => openSocket({
-    url,
-    headers: { authorization: `Bearer ${input.key}` },
-    signal,
-    log: () => {},
-    line: {
-      greet: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(input) })),
-      onMessage: (data, _binary, ws) => {
-        const message = jsonIn<Message>(data);
-        if (message?.type === "error") throw new CallRefused(troubleIn(message.error ?? {}), "error");
-        return message?.type === "session.updated" ? () => new OpenAiLine(ws, on) : undefined;
+  models: OPENAI_HEARING,
+  takesVocabulary: (picked) => picked !== WHISPER,
+  open: async (input, on, signal) => {
+    const model = modelToUse(OPENAI_HEARING, input.picked, input.key);
+    return openSocket({
+      url,
+      headers: { authorization: `Bearer ${input.key}` },
+      signal,
+      log: () => {},
+      line: {
+        greet: (ws) => ws.send(JSON.stringify({ type: "session.update", session: sessionFor(model.id, input) })),
+        onMessage: (data, _binary, ws) => {
+          const message = jsonIn<Message>(data);
+          if (message?.type === "error") throw isAboutTheModel(message.error?.code) ? new ModelRefused("openai", "hearing", model) : new CallRefused(troubleIn(message.error ?? {}), "error");
+          return message?.type === "session.updated" ? () => new OpenAiLine(ws, on) : undefined;
+        },
       },
-    },
-  }),
+    });
+  },
 });

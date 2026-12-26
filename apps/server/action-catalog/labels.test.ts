@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
+import { MODEL_USES } from "../../../packages/shared/voice-services.ts";
 import en from "../../web/src/locales/en.json" with { type: "json" };
 import "../server-line-packs.ts";
 import { serverLine, type ServerLineKey } from "../server-lines.ts";
+import { createDictationServices } from "../voice/dictation/registry.ts";
+import type { LocalHearing } from "../voice/dictation/transcribers.ts";
+import { createCallServices } from "../voice/registry.ts";
 import { action, type Action } from "./action.ts";
 import { describeAction, searchActions } from "./call.ts";
 import { ACTION_CATALOG, findAction } from "./index.ts";
@@ -51,6 +55,14 @@ describe("an Action's labels", () => {
     expect(Object.keys(ACTION_LABELS["config.set-features"].choices).sort()).toEqual(Object.keys(features.shape).map((name) => `features.${name}`).sort());
   });
 
+  it("name the row of every setting the voice settings Action takes, and of every model it can pick", () => {
+    const services = createCallServices({ elevenLabsAgent: () => null, env: {} });
+    const dictation = createDictationServices({ ownServer: () => ({ url: "", model: "" }), hearing: {} as LocalHearing, env: {} });
+    const settings = Object.keys(findAction("live.settings")!.input.shape).filter((name) => name !== "models");
+    const models = services.flatMap(({ id, models: shelves }) => MODEL_USES.filter((use) => use === "hearing" ? dictation.find((one) => one.id === id)?.models : shelves[use]).map((use) => `models.${id}.${use}`));
+    expect(Object.keys(ACTION_LABELS["live.settings"].choices).sort()).toEqual([...settings, ...models].sort());
+  });
+
   it.each(["en", "de", "ja", "vi"])("find the Action in the first five by the words on its control (%s)", (language) => {
     expect(notFoundByLabel(ACTION_LABELS, language)).toEqual([]);
   }, 60_000);
@@ -66,6 +78,8 @@ describe("an Action's labels", () => {
     };
     expect(found("notification sound")).toMatch(/^ui\.set: .*"Notification sound": name = tako-notification-sound$/);
     expect(found("Mitteilungston", "de")).toMatch(/^ui\.set: .*"Mitteilungston": name = tako-notification-sound$/);
+    expect(found("Pause before it answers")).toMatch(/^live\.settings: .*"Pause before it answers": pause$/);
+    expect(found("Wichtige Wörter", "de")).toMatch(/^live\.settings: .*"Wichtige Wörter": words$/);
     expect(found("Quick updates while working")).toMatch(/^config\.set-features: .*"Quick updates while working": features\.quickUpdates$/);
   });
 });

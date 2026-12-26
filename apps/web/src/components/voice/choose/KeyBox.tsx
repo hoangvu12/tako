@@ -119,8 +119,9 @@ export function SavedKey({ last4, className }: { last4?: string; className?: str
   return (
     <span data-voice-key-saved="" className={cn("flex min-w-0 items-center gap-2.5 text-ink-secondary", className)}>
       <KeyRound size={14} aria-hidden="true" className="shrink-0" />
-      <span aria-label={last4 ? t("voice.settings.key.ending", { last4 }) : t("voice.key.added")} className={cn("truncate", HIDDEN_KEY)}>
-        {hidden(last4)}
+      <span aria-label={last4 ? t("voice.settings.key.ending", { last4 }) : t("voice.key.added")} className={cn("flex min-w-0", HIDDEN_KEY)}>
+        <span className="min-w-0 overflow-hidden whitespace-nowrap">{hidden()}</span>
+        {last4 && <span data-voice-key-last4="" className="shrink-0">{last4}</span>}
       </span>
     </span>
   );
