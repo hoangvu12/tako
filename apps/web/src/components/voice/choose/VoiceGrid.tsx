@@ -4,6 +4,7 @@ import type { Voice } from "../../../../../../packages/shared/voice-services";
 import { Check, Pause, Play } from "../../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { moveBetweenRadios } from "./radio-keys";
 
 let sounding: HTMLAudioElement | null = null;
 let playingVoice: string | null = null;
@@ -62,6 +63,7 @@ export function VoiceGrid({ voices, value, columns, height, onPick }: {
       role="radiogroup"
       aria-label={t("voice.bot.voice")}
       data-voice-grid=""
+      onKeyDown={moveBetweenRadios}
       className={cn("grid auto-rows-[48px] content-start gap-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         columns === 3 ? "grid-cols-3" : "grid-cols-2",
         cut && "[mask-image:linear-gradient(to_bottom,black_calc(100%-10px),transparent)]")}

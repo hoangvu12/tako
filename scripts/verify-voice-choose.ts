@@ -1,10 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import type { KeyVerdict, SpeedChoice, Voice, VoiceServiceStatus, VoiceSettings } from "../packages/shared/voice-services.ts";
+import { STAND_IN_KEYS } from "../apps/server/voice/stand-in/call.ts";
+import { addOwnAgent, startElevenLabsStandIn } from "../apps/server/voice/stand-in/elevenlabs.ts";
+import type { ElevenLabsAgent, ElevenLabsAgentNeed, ElevenLabsAgentState, KeyVerdict, SpeedChoice, Voice, VoiceServiceStatus, VoiceSettings } from "../packages/shared/voice-services.ts";
 import { launchVerificationServer } from "./control-tako.ts";
 import { openHeadlessChrome } from "./testing/headless-chrome.ts";
 import { fixtureApi, mountPreview, NO_HOT_RELOAD_IN_A_PREVIEW, type PreviewRoute } from "./testing/preview-fixture.ts";
@@ -18,7 +22,7 @@ const { values: flags } = parseArgs({ options: {
 const shots = resolve(flags.out);
 const only = flags.only ? new RegExp(flags.only) : null;
 
-const MB = 1024 * 1024;
+const MB = 1_000_000;
 const RANGE: SpeedChoice = { kind: "range", min: 0.5, max: 1.5, step: 0.05 };
 const WORDS: SpeedChoice = { kind: "words" };
 const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
@@ -27,15 +31,16 @@ const NAMES = ["Alder", "Briar", "Cedar", "Dune", "Ember", "Fern", "Glen", "Heat
 const LINES = ["Warm and clear", "Calm, low", "Bright", "Even and slow", "Friendly"];
 const VOICES = NAMES.map((name, index) => ({ id: name.toLowerCase(), name, line: LINES[index % LINES.length], sampleUrl: SILENCE }));
 
-type Agent = { kind: "tako" } | { kind: "own"; id: string };
+type AgentChoice = { whose: "tako" } | { whose: "own"; id: string };
 interface Scene {
   services: VoiceServiceStatus[];
   voice: VoiceSettings;
   local: { available: boolean; size: number; model: { phase: "missing" | "ready" } | { phase: "downloading" | "unfinished" | "failed"; received: number; total: number }; speeds: SpeedChoice; voices: Voice[]; defaultVoice: string };
-  agents: { agents: Array<{ id: string; name: string }>; tako: "none" | "added" | "deleted"; inUse: Agent | null };
+  ownAgents: ElevenLabsAgent[];
+  agent: ElevenLabsAgentState;
   verdict: KeyVerdict;
   checkMs: number;
-  lacks: string[];
+  needs: ElevenLabsAgentNeed[];
 }
 
 const service = (id: VoiceServiceStatus["id"], calls: boolean, dictation: boolean, configured = false, speeds: SpeedChoice = RANGE): VoiceServiceStatus =>
@@ -52,10 +57,11 @@ function scene(change: Partial<Scene> & { configured?: readonly string[] } = {})
     ],
     voice: { callService: has("deepgram") ? "deepgram" : null, dictationService: has("deepgram") ? "deepgram" : null, language: "auto", readTypedReplies: true, idleMinutes: 5, ownServerUrl: "", ownServerModel: "" } as VoiceSettings,
     local: { available: true, size: 185 * MB, model: { phase: "missing" }, speeds: { kind: "range", min: 0.7, max: 1.4, step: 0.05 }, voices: [{ id: "bm_george", name: "George", languages: ["en"] }], defaultVoice: "bm_george" },
-    agents: { agents: ["Front desk", "Booking helper", "Order status", "Night line", "Survey caller"].map((name) => ({ id: name.toLowerCase().replace(" ", "-"), name })), tako: "none", inUse: null },
+    ownAgents: ["Front desk", "Booking helper", "Order status", "Night line", "Survey caller"].map((name) => ({ id: name.toLowerCase().replace(" ", "-"), name })),
+    agent: { agent: null, takoAgent: false },
     verdict: { ok: true },
     checkMs: 0,
-    lacks: [],
+    needs: [],
     ...change,
   };
 }
@@ -64,8 +70,22 @@ let now = scene();
 const DOWNLOADING = { phase: "downloading", received: 74 * MB, total: 185 * MB } as const;
 const CUT_SHORT = { phase: "unfinished", received: 74 * MB, total: 185 * MB } as const;
 
-const fixture = await launchVerificationServer();
 const closers: Array<() => Promise<void>> = [];
+const elevenLabs = await startElevenLabsStandIn();
+closers.push(elevenLabs.stop);
+const elevenLabsApi = elevenLabs.env.TAKO_ELEVENLABS_CALLS_API!;
+const savedKeyCheck = createServer((req, res) => {
+  void fetch(`${elevenLabsApi}${req.url}`, { headers: { "xi-api-key": String(req.headers["xi-api-key"]) } })
+    .then(async (found) => { res.writeHead(found.status, { "content-type": "application/json" }); res.end(await found.text()); });
+});
+await new Promise<void>((listening) => savedKeyCheck.listen(0, "127.0.0.1", listening));
+closers.push(() => new Promise((closed) => { savedKeyCheck.closeAllConnections(); savedKeyCheck.close(() => closed()); }));
+process.env.TAKO_TEST_SERVER_ENTRY = fileURLToPath(new URL("./testing/server-on-this-computer-only.ts", import.meta.url));
+const fixture = await launchVerificationServer({ ...process.env, ...elevenLabs.env, TAKO_ELEVENLABS_API: `http://127.0.0.1:${(savedKeyCheck.address() as AddressInfo).port}` });
+const outsideAddressesTried = () => {
+  const tried = join(fixture.info.dataDir, "outside-addresses-tried.log");
+  return existsSync(tried) ? [...new Set(readFileSync(tried, "utf8").trim().split("\n"))] : [];
+};
 const answer = (res: ServerResponse, status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
 const bodyOf = async (req: IncomingMessage): Promise<any> => {
   const chunks: Buffer[] = [];
@@ -93,17 +113,20 @@ const standIn: PreviewRoute[] = [
     now.local.model = { phase: "missing" };
     answer(res, 200, { model: now.local.model });
   } },
-  { path: "/api/voice/services/elevenlabs/agents", method: "GET", handler: (_req, res) => answer(res, 200, now.agents) },
-  { path: "/api/voice/services/elevenlabs/agent", method: "POST", handler: async (req, res) => {
-    const { agent } = await bodyOf(req) as { agent: Agent | null };
-    if (agent?.kind === "own" && now.lacks.length) return answer(res, 409, { error: "agent cannot take calls", lacks: now.lacks });
-    now.agents = { ...now.agents, inUse: agent, ...(agent?.kind === "tako" ? { tako: "added" as const } : {}) };
-    now.voice = { ...now.voice, callService: agent ? "elevenlabs" : "deepgram" };
-    answer(res, 200, now.agents);
+  { path: "/api/voice/elevenlabs/agents", method: "GET", handler: (_req, res) => answer(res, 200, { agents: now.ownAgents }) },
+  { path: "/api/voice/elevenlabs/agent", method: "GET", handler: (_req, res) => answer(res, 200, now.agent) },
+  { path: "/api/voice/elevenlabs/agent", method: "PUT", handler: async (req, res) => {
+    const choice = await bodyOf(req) as AgentChoice;
+    if (choice.whose === "own" && now.needs.length) return answer(res, 200, { ...now.agent, refused: { ok: false, reason: "not-ready", needs: now.needs } });
+    now.agent = choice.whose === "tako"
+      ? { agent: { whose: "tako", id: "tako-agent", name: "Tako" }, check: { ok: true }, takoAgent: true }
+      : { agent: { whose: "own", ...now.ownAgents.find((one) => one.id === choice.id)! }, check: { ok: true }, takoAgent: now.agent.takoAgent };
+    answer(res, 200, now.agent);
   } },
-  { path: "/api/voice/services/elevenlabs/agent", method: "DELETE", handler: (_req, res) => {
-    now.agents = { ...now.agents, tako: "none", inUse: now.agents.inUse?.kind === "tako" ? null : now.agents.inUse };
-    answer(res, 200, now.agents);
+  { path: "/api/voice/elevenlabs/agent", method: "DELETE", handler: (_req, res) => { now.agent = { agent: null, takoAgent: now.agent.takoAgent }; answer(res, 200, now.agent); } },
+  { path: "/api/voice/elevenlabs/tako-agent", method: "DELETE", handler: (_req, res) => {
+    now.agent = { agent: now.agent.agent?.whose === "tako" ? null : now.agent.agent, ...(now.agent.agent?.whose === "own" ? { check: { ok: true } as const } : {}), takoAgent: false };
+    answer(res, 200, now.agent);
   } },
 ];
 
@@ -115,12 +138,18 @@ try {
   await api("PATCH", "/api/config", { language: "en" });
   const { bot } = await api("POST", "/api/bots", { name: "Nova", greeting: false });
   await api("PATCH", `/api/bots/${bot.id}`, { color: "purple", voices: { deepgram: "ember" }, voiceSpeed: "1" });
-  const preview = await mountPreview(fixture, { entry: "/scripts/testing/voice-choose-preview.tsx", route: "/__voice-choose.html", title: "Voice", logLevel: "warn", hmr: false, extraRoutes: standIn });
-  closers.push(preview.close);
+  const mount = async (route: string, extraRoutes: PreviewRoute[]) => {
+    const preview = await mountPreview(fixture, { entry: "/scripts/testing/voice-choose-preview.tsx", route, title: "Voice", logLevel: "warn", hmr: false, extraRoutes });
+    closers.push(preview.close);
+    return preview.previewUrl;
+  };
+  const wanted = (name: string) => !only || only.test(name);
+  const withMyAnswers = ["setup", "settings", "bot", "gear"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
+  const withTheServersAnswers = ["elevenlabs", "microphone"].some(wanted) ? await mount("/__voice-real.html", []) : "";
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-voice-choose-chrome-"));
   // Chrome 131 on Linux refuses to start as root with its sandbox on
-  const page = await openHeadlessChrome(profile, process.getuid?.() === 0 ? ["--no-sandbox"] : []);
+  const page = await openHeadlessChrome(profile, ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", ...(process.getuid?.() === 0 ? ["--no-sandbox"] : [])]);
   try {
     await page.send("Emulation.setDeviceMetricsOverride", WINDOW);
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
@@ -133,9 +162,9 @@ try {
     });
     await page.send("Runtime.enable");
 
-    const open = async (view: string, ready: string) => {
+    const open = async (view: string, ready: string, answers: "mine" | "server" = "mine") => {
       await page.send("Page.navigate", { url: "about:blank" });
-      await page.send("Page.navigate", { url: `${preview.previewUrl}?view=${view}&bot=Nova&skin=grok-dark` });
+      await page.send("Page.navigate", { url: `${answers === "mine" ? withMyAnswers : withTheServersAnswers}?view=${view}&bot=Nova&skin=grok-dark&answers=${answers}` });
       await page.until(`Boolean(document.querySelector("[data-preview-ready]") && document.querySelector(${JSON.stringify(ready)}))`, 90_000);
       await delay(900);
     };
@@ -175,12 +204,26 @@ try {
       writeFileSync(file, await page.capture());
       console.log(file);
     };
-    const wanted = (name: string) => !only || only.test(name);
+    const tab = async (shift = false) => {
+      for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, ...(shift ? { modifiers: 8 } : {}) });
+    };
+    const arrow = async (key: "ArrowDown" | "ArrowUp") => {
+      for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: key === "ArrowDown" ? 40 : 38 });
+    };
+    const FOCUSED = `(() => { const el = document.activeElement; const ring = getComputedStyle(el); const after = getComputedStyle(el, "::after");
+      const holder = el.closest("[data-voice-agent], [data-voice-service]");
+      return { what: holder?.getAttribute("data-voice-agent") ?? holder?.getAttribute("data-voice-service") ?? el.textContent.trim().slice(0, 40), role: el.getAttribute("role"),
+        seenAsKeyboardFocus: el.matches(":focus-visible"), tint: ring.backgroundImage, ring: ring.outlineStyle + " " + ring.outlineWidth + " " + ring.outlineColor, ringOnItsRow: after.outlineStyle + " " + after.outlineWidth + " " + after.outlineColor }; })()`;
 
     if (wanted("setup")) {
       now = scene();
       await open("setup", "[data-voice-setup-list]");
       await save("choose-01-setup-offer", SETUP);
+      for (let presses = 0; presses < 40 && !(await page.evaluate(`document.activeElement?.matches('[data-voice-setup-list] [role="radio"]') ?? false`)); presses++) await tab();
+      await arrow("ArrowDown");
+      await delay(400);
+      report.setupRadioFocus = await measure(FOCUSED);
+      await save("choose-01f-setup-radio-focused");
       await press('[data-voice-service="gemini"] [role="radio"]');
       await save("choose-02-setup-gemini", SETUP);
       now.checkMs = 4000;
@@ -232,8 +275,27 @@ try {
       now = scene({ configured: ["deepgram"] });
       await open("settings", "[data-voice-add]");
       await save("choose-66-voice-one-service", PAGE);
+      for (let presses = 0; presses < 40 && !(await page.evaluate(`document.activeElement?.matches('.settings-pane [data-voice-service="deepgram"]') ?? false`)); presses++) await tab();
+      await delay(400);
+      report.serviceRowFocus = await measure(FOCUSED);
+      await tab(true);
+      await delay(400);
+      report.neighbourOfServiceRowFocus = await measure(FOCUSED);
+      await tab();
+      await save("choose-66f-service-row-focused");
+      const SCROLL_THUMB = `(() => { const thumb = document.querySelector(".settings-scrollbar > div"); return thumb ? { opacity: getComputedStyle(thumb).opacity, width: thumb.getBoundingClientRect().width } : null; })()`;
+      const restingThumb: Record<string, unknown> = {};
+      for (const [name, nav] of [["voice", "voice"], ["general", "general"]] as const) {
+        await press(`[data-settings-page="${nav}"]`);
+        await page.evaluate(`document.querySelector("[data-settings-scroll]").scrollTop = 99999`);
+        const whileScrolling = await measure(SCROLL_THUMB);
+        await delay(2500);
+        restingThumb[name] = { whileScrolling, atRest: await measure(SCROLL_THUMB), nativeBar: await page.evaluate(`getComputedStyle(document.querySelector("[data-settings-scroll]")).scrollbarWidth`) };
+      }
+      report.settingsScrollThumb = restingThumb;
+      await press('[data-settings-page="voice"]');
       await page.evaluate(`document.querySelector("[data-settings-scroll]").scrollTop = 99999`);
-      await delay(500);
+      await delay(2500);
       await save("choose-71-voice-more-rows", PAGE);
       await press("[data-voice-add]");
       await save("choose-67-add-a-service", PAGE);
@@ -243,6 +305,7 @@ try {
       await type('[data-voice-key="gemini"] input', "stand-in-key-not-real");
       await press('[data-voice-key="gemini"] [data-voice-key-save]');
       await save("choose-68b-key-refused", PAGE);
+      report.refusedKeyShows = await page.evaluate(`document.querySelector("[data-voice-key-refused]")?.textContent ?? null`);
       now.verdict = { ok: true };
       await press('[data-voice-key="gemini"] [data-voice-key-save]');
       await delay(900);
@@ -254,6 +317,12 @@ try {
       await page.until(`Boolean(document.querySelector("[data-voice-agent]"))`, 20_000);
       await delay(500);
       await save("choose-69-elevenlabs", PAGE);
+      await page.evaluate(`document.querySelector('[data-voice-agent="tako"] [role="radio"]').focus()`);
+      await arrow("ArrowDown");
+      await arrow("ArrowDown");
+      await arrow("ArrowUp");
+      await delay(400);
+      report.arrowKeysAmongAgents = await measure(FOCUSED);
       await press('[data-voice-use="calls"] .ui-button');
       await delay(600);
       await save("choose-82-elevenlabs-calls-on", PAGE);
@@ -261,11 +330,12 @@ try {
       await save("choose-83-remove-agent-asks");
       await press('[role="dialog"] button, [role="alertdialog"] button', "Cancel");
       await press('[data-voice-use="calls"] .ui-button', "Stop using");
-      now.lacks = ["public", "job-tool"];
+      now.needs = ["private", "job-tool"];
       await press('[data-voice-agent="front-desk"] [role="radio"]');
       await press('[data-voice-use="calls"] .ui-button');
       await delay(600);
       await save("choose-84-agent-cannot-take-calls", PAGE);
+      report.sentence84 = await page.evaluate(`document.querySelector('[data-voice-use="calls"] [role="alert"]')?.textContent ?? null`);
 
       now = scene({ configured: ["deepgram"] });
       await open("settings", "[data-voice-add]");
@@ -302,6 +372,14 @@ try {
       await press("[data-voice-open]");
       await save("choose-49-bot-voice-open", SETUP);
       report.voiceListLiesOver = { closed, open: await page.evaluate(rowsBelow), panel: await measure(`box(document.querySelector("[data-voice-panel]"))`) };
+      for (const voice of VOICES) voice.sampleUrl = "";
+      await open("bot", '[data-panel-tab="advanced"]');
+      await press('[data-panel-tab="advanced"]');
+      await page.until(`Boolean(document.querySelector("[data-speed-slider]"))`, 30_000);
+      await delay(600);
+      await save("choose-44b-bot-voice-no-sample");
+      report.voiceWithNoSample = await measure(`({ row: document.querySelector('[data-panel-row="voice"]').textContent, playButtons: document.querySelectorAll('[data-panel-row="voice"] [data-voice-hear]').length, languagePill: getComputedStyle(document.querySelector('[data-panel-select="language"]')).backgroundColor, voicePill: getComputedStyle(document.querySelector("[data-voice-open]")).backgroundColor })`);
+      for (const voice of VOICES) voice.sampleUrl = SILENCE;
     }
 
     if (wanted("gear")) {
@@ -313,12 +391,130 @@ try {
       await open("gear", "[data-call-gear]");
       await save("choose-50-call-gear-three", `({ slider: ${SLIDER} })`);
     }
+    if (wanted("elevenlabs")) {
+      const { account } = elevenLabs;
+      const frontDesk = addOwnAgent(account, "Front desk", "private");
+      account.tools.set(account.agents.get(frontDesk)!.conversation_config.agent.prompt.tool_ids[0], { tool_config: { type: "client", name: "look_up", expects_response: true } });
+      addOwnAgent(account, "Booking helper");
+      addOwnAgent(account, "Order status");
+      const inTheAccount = () => ({ agents: [...account.agents.values()].map((agent) => agent.name as string).sort(), tools: account.tools.size });
+      const saved = async () => ({ agent: (await api("GET", "/api/voice/elevenlabs/agent") as ElevenLabsAgentState).agent, calls: (await api("GET", "/api/config")).voice?.callService ?? null });
+      const callsRow = `(() => { const row = document.querySelector('[data-voice-use="calls"]'); return { inUse: row.hasAttribute("data-in-use"), says: row.textContent, warns: row.querySelector('[role="alert"]')?.textContent ?? null, room: (() => { const alert = row.querySelector('[role="alert"]'); if (!alert) return null; const onOneLine = alert.cloneNode(true); onOneLine.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;width:max-content"; alert.parentElement.append(onOneLine); const needs = onOneLine.getBoundingClientRect().width; onOneLine.remove(); return { has: alert.getBoundingClientRect().width, needs, height: alert.getBoundingClientRect().height, button: box(row.querySelector(".ui-button")), row: box(row) }; })() }; })()`;
+      const seen: Record<string, unknown> = {};
+      report.elevenLabsOnTheRealRoutes = seen;
+
+      await open("settings", "[data-voice-add]", "server");
+      await press("[data-voice-add]");
+      await press('[data-voice-service="elevenlabs"]');
+      const before = inTheAccount();
+      await type('[data-voice-key="elevenlabs"] input', STAND_IN_KEYS.good);
+      await press('[data-voice-key="elevenlabs"] [data-voice-key-save]');
+      await page.until(`Boolean(document.querySelector("[data-voice-agent]"))`, 30_000);
+      await delay(800);
+      await save("real-69-elevenlabs-key-saved", PAGE);
+      seen.keySaved = { accountBefore: before, accountAfter: inTheAccount(), saved: await saved(), agentsListed: await measure(`[...document.querySelectorAll("[data-voice-agent] [role=radio] > span:first-child")].map((el) => el.textContent)`), calls: await measure(callsRow) };
+
+      await press('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
+      await delay(500);
+      await save("real-82-tako-made-for-you-in-use", PAGE);
+      seen.takoMadeForYou = { account: inTheAccount(), saved: await saved(), calls: await measure(callsRow) };
+
+      await press('[data-voice-agent="' + frontDesk + '"] [role="radio"]');
+      await page.until(`Boolean(document.querySelector('[data-voice-use="calls"] [role="alert"]'))`, 30_000);
+      await delay(500);
+      await save("real-84-agent-cannot-take-calls", PAGE);
+      seen.cannotTakeCalls = { account: inTheAccount(), saved: await saved(), calls: await measure(callsRow) };
+
+      await press("[data-voice-agent] [role=radio]", "Booking helper");
+      await page.until(`document.querySelector('[data-voice-use="calls"]').textContent.includes("Booking helper")`, 30_000);
+      await delay(500);
+      await save("real-82b-own-agent-in-use", PAGE);
+      seen.ownAgent = { saved: await saved(), calls: await measure(callsRow) };
+
+      await press("[data-voice-agent-remove]");
+      await save("real-83-remove-asks-first");
+      seen.removeAsks = { dialog: await page.evaluate(`document.querySelector('[role="dialog"], [role="alertdialog"]')?.textContent ?? null`), accountWhileAsking: inTheAccount() };
+      await press('[role="dialog"] button, [role="alertdialog"] button', "Cancel");
+      seen.removeCancelled = { account: inTheAccount() };
+
+      await press('[data-voice-use="calls"] .ui-button', "Stop using");
+      await page.until(`!document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
+      await delay(500);
+      await save("real-stop-using", PAGE);
+      seen.stopUsing = { account: inTheAccount(), saved: await saved(), calls: await measure(callsRow) };
+
+      await press("[data-voice-agent-remove]");
+      await press('[role="dialog"] button, [role="alertdialog"] button', "Remove agent");
+      await page.until(`!document.querySelector("[data-voice-agent-remove]")`, 30_000);
+      await delay(500);
+      await save("real-83b-agent-removed", PAGE);
+      seen.removed = { account: inTheAccount(), saved: await saved() };
+
+      await api("PATCH", "/api/voice/settings", { callService: "local" });
+      elevenLabs.answerGoodKeyWith(402);
+      await open("settings", '[data-settings-select="voice-calls"]', "server");
+      const chooseElevenLabsForCalls = async () => {
+        await press('[data-settings-select="voice-calls"]');
+        await press('[role="option"]', "ElevenLabs");
+      };
+      await chooseElevenLabsForCalls();
+      await page.until(`Boolean(document.querySelector("[data-voice-calls-trouble]"))`, 30_000);
+      await delay(500);
+      await save("real-calls-picker-refused", PAGE);
+      seen.pickerRefused = { reason: await page.evaluate(`document.querySelector("[data-voice-calls-trouble]").textContent`), account: inTheAccount(), saved: await saved(), picker: await page.evaluate(`document.querySelector('[data-settings-select="voice-calls"]').textContent`) };
+      elevenLabs.answerGoodKeyWith(null);
+      await chooseElevenLabsForCalls();
+      await page.until(`document.querySelector('[data-settings-select="voice-calls"]').textContent.includes("ElevenLabs")`, 30_000);
+      await delay(500);
+      await save("real-calls-picker-turns-calls-on", PAGE);
+      seen.pickerTurnsCallsOn = { account: inTheAccount(), saved: await saved(), trouble: await page.evaluate(`document.querySelector("[data-voice-calls-trouble]")?.textContent ?? null`) };
+    }
+
+    if (wanted("microphone")) {
+      await page.send("Browser.grantPermissions", { permissions: ["audioCapture"] });
+      await open("settings", "[data-voice-add]", "server");
+      await delay(1500);
+      report.microphone = await measure(`({ permission: document.querySelector(".settings-pane [data-voice-mic]")?.getAttribute("data-voice-mic") ?? "no row", pickers: [...document.querySelectorAll('[role="combobox"]')].map((el) => el.getAttribute("aria-label")) })`);
+      await save("real-microphone-allowed");
+    }
+    report.outsideAddressesTried = outsideAddressesTried();
     report.errors = errors;
   } finally {
     await page.close();
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   const wrong: string[] = [...(report.errors as string[] ?? [])];
+  const real = report.elevenLabsOnTheRealRoutes as Record<string, any> | undefined;
+  if (real) {
+    const OWN = ["Booking helper", "Front desk", "Order status"];
+    const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+    const expect = (what: string, held: boolean) => { if (!held) wrong.push(`ElevenLabs on the real routes: ${what}`); };
+    expect("saving the key made something in the account", same(real.keySaved.accountBefore, real.keySaved.accountAfter) && real.keySaved.saved.agent === null);
+    expect(`own agents are not listed by name: ${real.keySaved.agentsListed}`, same(real.keySaved.agentsListed, ["Tako (made for you)", "Front desk", "Booking helper", "Order status"]));
+    expect("“Tako (made for you)” did not make exactly one agent and its two tools", same(real.takoMadeForYou.account, { agents: [...OWN, "Tako"].sort(), tools: 5 }) && real.takoMadeForYou.saved.agent?.whose === "tako" && real.takoMadeForYou.saved.calls === "elevenlabs" && real.takoMadeForYou.calls.inUse);
+    expect(`sentence 84 reads: ${real.cannotTakeCalls.calls.warns}`, real.cannotTakeCalls.calls.warns === "“Front desk” can't take calls yet: it is public and has no tool that hands a job to your bot.");
+    expect("an agent that cannot take calls was saved all the same", real.cannotTakeCalls.saved.agent?.whose === "tako");
+    expect("an own agent that can take calls was not put in use", real.ownAgent.saved.agent?.name === "Booking helper" && real.ownAgent.calls.inUse);
+    expect("Remove did not ask first", Boolean(real.removeAsks.dialog) && same(real.removeAsks.accountWhileAsking, real.takoMadeForYou.account) && same(real.removeCancelled.account, real.takoMadeForYou.account));
+    expect("Stop using left an agent in use or touched the account", real.stopUsing.saved.agent === null && !real.stopUsing.calls.inUse && same(real.stopUsing.account, real.takoMadeForYou.account));
+    expect("Remove left Tako's agent or its tools in the account", same(real.removed.account, { agents: OWN, tools: 3 }));
+    expect(`a refused choice in the Calls picker saved something or showed no reason: ${JSON.stringify(real.pickerRefused)}`, real.pickerRefused.saved.calls === "local" && real.pickerRefused.saved.agent === null && same(real.pickerRefused.account, { agents: OWN, tools: 3 }) && /credit/.test(real.pickerRefused.reason));
+    expect("the Calls picker did not turn calls on with Tako's own agent", real.pickerTurnsCallsOn.saved.calls === "elevenlabs" && real.pickerTurnsCallsOn.saved.agent?.whose === "tako" && same(real.pickerTurnsCallsOn.account, { agents: [...OWN, "Tako"].sort(), tools: 5 }));
+  }
+  const outside = report.outsideAddressesTried as string[];
+  if (outside.length) wrong.push(`the server tried to reach ${outside.join(", ")}`);
+  if (report.refusedKeyShows !== undefined && report.refusedKeyShows !== `${"•".repeat(19)}real`) wrong.push(`a refused key shows "${report.refusedKeyShows}"`);
+  for (const [where, focus] of [["a service row", report.serviceRowFocus], ["a service in first setup", report.setupRadioFocus]] as Array<[string, { what: string; seenAsKeyboardFocus: boolean; tint: string } | undefined]>) {
+    if (focus && (!focus.seenAsKeyboardFocus || focus.tint === "none")) wrong.push(`${where} (${focus.what}) under keyboard focus shows no tint`);
+  }
+  const setupFocus = report.setupRadioFocus as { what: string } | undefined;
+  if (setupFocus && setupFocus.what !== "gemini") wrong.push(`Down from the first service in first setup landed on "${setupFocus.what}"`);
+  const arrows = report.arrowKeysAmongAgents as { what: string } | undefined;
+  if (arrows && arrows.what !== "front-desk") wrong.push(`Down, Down, Up from the first agent landed on "${arrows.what}"`);
+  const noSample = report.voiceWithNoSample as { row: string; playButtons: number; languagePill: string; voicePill: string } | undefined;
+  if (noSample && (noSample.playButtons || /play/i.test(noSample.row) || !noSample.row.includes("no sample"))) wrong.push(`a voice with no sample says "${noSample.row}"`);
+  if (noSample && noSample.languagePill !== noSample.voicePill) wrong.push(`the bot's Language pill is ${noSample.languagePill}, the voice pill ${noSample.voicePill}`);
   for (const [name, seen] of Object.entries(report) as Array<[string, any]>) {
     if (seen?.list && (seen.list.height !== 362 || seen.button?.top !== 790)) wrong.push(`${name}: the list is ${seen.list.height} px high and the bottom button is at ${seen.button?.top}`);
     if (seen?.list && new Set(seen.rowButtons.map((button: { right: number }) => button.right)).size > 1) wrong.push(`${name}: the row buttons end at different places`);

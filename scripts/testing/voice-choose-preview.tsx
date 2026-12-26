@@ -8,6 +8,7 @@ import { CallGear } from "../../apps/web/src/components/voice/choose/CallGear";
 import type { CallLink } from "../../apps/web/src/lib/call/link";
 import { initialDesktopCapabilities } from "../../apps/web/src/lib/desktop";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { watchFocusNav } from "../../apps/web/src/lib/focus-nav";
 import { setLocale } from "../../apps/web/src/lib/i18n";
 import { openSettings } from "../../apps/web/src/lib/open-settings";
 import { applySkin, type SkinId } from "../../apps/web/src/lib/skins";
@@ -23,7 +24,9 @@ const params = new URLSearchParams(location.search);
 const VIEWS = ["setup", "settings", "bot", "chip", "gear"] as const;
 const view = VIEWS.find((one) => one === params.get("view")) ?? "settings";
 const inTheWholeApp = view === "setup" || view === "settings" || view === "bot";
+const answersComeFromTheServer = params.get("answers") === "server";
 setLocale("en");
+watchFocusNav();
 if (view === "setup") saveWelcomeDraft({ beat: "voice" });
 else setEmailGateDone("skipped");
 applySkin((params.get("skin") ?? "grok-dark") as SkinId);
@@ -34,7 +37,7 @@ function useVoiceOfTheScene(): boolean {
   const [inPlace, setInPlace] = useState(false);
   const config = state.config;
   useEffect(() => {
-    if (!config) return;
+    if (!config || answersComeFromTheServer) return;
     let live = true;
     void fetch("/__voice/settings").then((answer) => answer.json()).then((voice) => {
       if (!live) return;
@@ -43,7 +46,7 @@ function useVoiceOfTheScene(): boolean {
     });
     return () => { live = false; };
   }, [config, dispatch]);
-  return inPlace;
+  return answersComeFromTheServer ? Boolean(config) : inPlace;
 }
 
 function OpenThePlace() {

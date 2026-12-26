@@ -39,7 +39,7 @@ export function VoiceStep({ onNext }: { onNext: () => void }) {
         : service?.dictation ? t("voice.setup.willUse", { service: serviceName(picked) }) : t("voice.settings.setup.callsWillUse", { service: serviceName(picked) });
 
   return (
-    <StepFrame art={<TourTako look="laptop" />} title={t("voice.setup.title")} sub={t("voice.setup.lead")} wide
+    <StepFrame art={<TourTako look="mic" />} title={t("voice.setup.title")} sub={t("voice.setup.lead")} wide
       footer={<>
         {ready
           ? <button type="button" data-primary="" data-voice-continue="" onClick={carryOn} className={PRIMARY}>{t("voice.setup.continue")}</button>

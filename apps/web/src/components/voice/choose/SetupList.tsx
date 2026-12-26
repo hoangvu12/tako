@@ -3,18 +3,17 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Voice, VoiceServiceId, VoiceServiceStatus } from "../../../../../../packages/shared/voice-services";
 import { ChevronDown, CircleAlert, CircleCheck } from "../../../icons";
 import { cn } from "@/lib/cn";
-import { formatBytes } from "@/lib/format-bytes";
 import { t } from "@/lib/i18n";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "./KeyBox";
 import { ServiceLogo } from "./ServiceLogo";
-import { cancelLocalVoice, downloadLocalVoice, removeLocalVoice, serviceName, type CallChoice, type LocalVoice } from "./services";
+import { cancelLocalVoice, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, serviceName, type CallChoice, type LocalVoice } from "./services";
+import { moveBetweenRadios } from "./radio-keys";
 import { VoiceGrid } from "./VoiceGrid";
 
 const LINE = "flex h-9 basis-full items-center gap-2 text-[13px] leading-[18px]";
 const ROW_BUTTON = "ui-button ui-button-pill h-9 w-[108px] shrink-0";
 const PANEL = "rounded-[22px] bg-[color-mix(in_srgb,var(--color-ink)_6%,var(--color-app))] p-3 shadow-[0_0_0_1px_var(--color-edge),0_18px_44px_-16px_#000e]";
 const OPEN_ROWS_FIT = 6;
-const MEGABYTE = 1024 * 1024;
 
 function KeyLines({ service, voice, pickerOpen, onPicker }: {
   service: VoiceServiceStatus & { id: VoiceServiceId };
@@ -66,7 +65,7 @@ export function LocalLines({ local }: { local: LocalVoice }) {
   const [failed, setFailed] = useState(false);
   const act = (run: () => Promise<void>) => () => { setFailed(false); void run().catch(() => setFailed(true)); };
   const { model } = local;
-  const size = formatBytes(local.size);
+  const size = downloadSize(local.size);
   let top: ReactNode;
   if ("received" in model) {
     top = (
@@ -74,7 +73,7 @@ export function LocalLines({ local }: { local: LocalVoice }) {
         <div role="progressbar" aria-valuemin={0} aria-valuemax={model.total} aria-valuenow={model.received} aria-label={t("voice.local.name")} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10">
           <span className="block h-full rounded-full bg-ink" style={{ width: `${model.total ? (model.received / model.total) * 100 : 0}%` }} />
         </div>
-        <span className="shrink-0 ps-1 pe-1 tabular-nums text-ink-secondary">{t("voice.local.progress", { done: String(Math.round(model.received / MEGABYTE)), size })}</span>
+        <span className="shrink-0 ps-1 pe-1 tabular-nums text-ink-secondary">{downloadedSoFar(model.received, local.size)}</span>
         {model.phase === "downloading"
           ? <button type="button" className={ROW_BUTTON} onClick={act(cancelLocalVoice)}>{t("voice.key.cancel")}</button>
           : (
@@ -137,7 +136,7 @@ export function SetupList({ services, local, picked, onPick, pickedServiceVoices
   const inUse = pickedServiceVoices.find(({ id }) => id === voice) ?? pickedServiceVoices[0];
   return (
     <div ref={wrap} className="relative w-full text-start">
-      <div role="radiogroup" aria-label={t("voice.setup.title")} data-voice-setup-list=""
+      <div role="radiogroup" aria-label={t("voice.setup.title")} data-voice-setup-list="" onKeyDown={moveBetweenRadios}
         className={cn("flex h-[362px] flex-col overflow-y-auto rounded-2xl bg-ink/[0.045] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           rows.length > OPEN_ROWS_FIT && "[mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)]")}>
         {rows.map((id) => {

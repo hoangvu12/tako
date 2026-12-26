@@ -62,6 +62,9 @@ export function useKeyEntry(id: KeyedServiceId, onSaved?: () => void): KeyEntry 
   };
 }
 
+const hidden = (lastFour = ""): string => `${"•".repeat(19)}${lastFour}`;
+const HIDDEN_KEY = "font-mono text-[13px] leading-[18px] tracking-[0.12em] text-ink";
+
 const FIELD = "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-[10px] bg-app px-3 text-ink-secondary has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-focus";
 
 export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassName, children }: {
@@ -79,22 +82,29 @@ export function KeyForm({ id, entry, action, busyAction, autoFocus, buttonClassN
     <form data-voice-key={id} className="flex h-9 w-full min-w-0 items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (entry.draft.trim()) entry.submit(); else document.getElementById(field)?.focus(); }}>
       <label htmlFor={field} className={cn(FIELD, entry.refusedByService && "outline-2 -outline-offset-1 outline-danger")}>
         <KeyRound size={14} aria-hidden="true" className="shrink-0" />
-        <input
-          id={field}
-          type="password"
-          dir="ltr"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          autoFocus={autoFocus}
-          value={entry.draft}
-          disabled={entry.checking}
-          placeholder={label}
-          aria-label={label}
-          aria-invalid={entry.refusedByService || undefined}
-          onChange={(event) => entry.type(event.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent text-[14px] leading-5 text-ink outline-none placeholder:text-ink-secondary"
-        />
+        <span className="relative flex h-full min-w-0 flex-1">
+          <input
+            id={field}
+            type="password"
+            dir="ltr"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            autoFocus={autoFocus}
+            value={entry.draft}
+            disabled={entry.checking}
+            placeholder={label}
+            aria-label={label}
+            aria-invalid={entry.refusedByService || undefined}
+            onChange={(event) => entry.type(event.target.value)}
+            className={cn("h-full min-w-0 flex-1 bg-transparent text-[14px] leading-5 outline-none placeholder:text-ink-secondary", entry.refusedByService ? "text-transparent caret-ink" : "text-ink")}
+          />
+          {entry.refusedByService && (
+            <span aria-hidden="true" data-voice-key-refused="" dir="ltr" className={cn("pointer-events-none absolute top-1/2 left-0 max-w-full -translate-y-1/2 truncate", HIDDEN_KEY)}>
+              {hidden(entry.draft.trim().slice(-4))}
+            </span>
+          )}
+        </span>
       </label>
       <button type="submit" data-voice-key-save="" disabled={entry.checking} aria-busy={entry.checking || undefined}
         className={cn("ui-button ui-button-pill ui-button-primary h-9 shrink-0", buttonClassName)}>
@@ -109,8 +119,8 @@ export function SavedKey({ last4, className }: { last4?: string; className?: str
   return (
     <span data-voice-key-saved="" className={cn("flex min-w-0 items-center gap-2.5 text-ink-secondary", className)}>
       <KeyRound size={14} aria-hidden="true" className="shrink-0" />
-      <span aria-label={last4 ? t("voice.settings.key.ending", { last4 }) : t("voice.key.added")} className="truncate font-mono text-[13px] leading-[18px] tracking-[0.12em] text-ink">
-        {"•".repeat(19)}{last4 ?? ""}
+      <span aria-label={last4 ? t("voice.settings.key.ending", { last4 }) : t("voice.key.added")} className={cn("truncate", HIDDEN_KEY)}>
+        {hidden(last4)}
       </span>
     </span>
   );
@@ -122,7 +132,7 @@ export function GetKeyLink({ id, className }: { id: KeyedServiceId; className?: 
   return (
     <button type="button" onClick={() => void openExternalLink(url)}
       className={cn("inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded text-[13px] leading-[18px] text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus", className)}>
-      {t("voice.key.get", { service: serviceName(id) })}
+      {t("voice.settings.key.getFrom", { service: serviceName(id) })}
       <ExternalLink size={12} aria-hidden="true" />
     </button>
   );

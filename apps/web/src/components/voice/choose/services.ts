@@ -1,10 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import {
-  VOICE_COMPANIES, type DictationServiceId, type KeyVerdict, type SpeedChoice, type Voice, type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
+  VOICE_COMPANIES, type DictationServiceId, type ElevenLabsAgent, type ElevenLabsAgentRefusal, type ElevenLabsAgentState, type KeyVerdict, type SpeedChoice, type Voice,
+  type VoiceServiceId, type VoiceServiceStatus, type VoiceSettings,
 } from "../../../../../../packages/shared/voice-services";
 import { t } from "@/lib/i18n";
-import { friendlyError } from "@/lib/plain-error";
 import { putConfig, sendSealed } from "@/lib/sealed-send";
 import { api, ApiError } from "@/state/api";
 import type { ConfigStatus } from "@/state/config-status";
@@ -52,10 +52,10 @@ function remote<T>(read: () => Promise<T>): Remote<T> {
   };
 }
 
-function useRemote<T>(store: Remote<T>): T | null {
+function useRemote<T>(store: Remote<T>, wanted = true): T | null {
   const value = useSyncExternalStore(store.subscribe, store.get, () => null);
-  useEffect(() => { void store.refresh().catch(() => undefined); }, [store]);
-  return value;
+  useEffect(() => { if (wanted) void store.refresh().catch(() => undefined); }, [store, wanted]);
+  return wanted ? value : null;
 }
 
 const services = remote(() => api<{ services: VoiceServiceStatus[] }>("/api/voice/services").then((answer) => answer.services));
@@ -79,6 +79,7 @@ const KEY_PATCH: Readonly<Record<KeyedServiceId, (key: string) => Record<string,
 async function putServiceKey(id: KeyedServiceId, key: string): Promise<ConfigStatus> {
   const config = await putConfig(KEY_PATCH[id](key));
   await refreshVoiceServices();
+  if (id === "elevenlabs") await Promise.all([agentForCalls.refresh(), ownAgents.refresh()].map((asked) => asked.catch(() => undefined)));
   return config;
 }
 
@@ -120,6 +121,10 @@ export interface LocalVoice {
   defaultVoice: string;
 }
 
+const megabytes = (bytes: number): string => String(Math.round(bytes / 1_000_000));
+export const downloadSize = (bytes: number): string => `${megabytes(bytes)} MB`;
+export const downloadedSoFar = (received: number, whole: number): string => t("voice.local.progress", { done: megabytes(received), size: downloadSize(whole) });
+
 const local = remote(() => api<LocalVoice>("/api/voice/local"));
 const LOCAL_POLL_MS = 700;
 
@@ -143,38 +148,32 @@ export const downloadLocalVoice = localAct("/api/voice/local/prepare", "POST");
 export const cancelLocalVoice = localAct("/api/voice/local/cancel", "POST");
 export const removeLocalVoice = localAct("/api/voice/local", "DELETE");
 
-export type AgentLack = "public" | "per-call-settings" | "job-tool";
-export type AgentChoice = { kind: "tako" } | { kind: "own"; id: string };
+export type AgentChoice = { whose: "tako" } | { whose: "own"; id: string };
+export type OwnAgents = { agents: readonly ElevenLabsAgent[] } | { trouble: Exclude<ElevenLabsAgentRefusal["reason"], "not-ready"> };
 
-export interface ElevenLabsAgents {
-  agents: ReadonlyArray<{ id: string; name: string }>;
-  tako: "none" | "added" | "deleted";
-  inUse: AgentChoice | null;
+const AGENT = "/api/voice/elevenlabs/agent";
+const agentForCalls = remote(() => api<ElevenLabsAgentState>(AGENT));
+const ownAgents = remote(() => api<OwnAgents>(`${AGENT}s`));
+
+export const useAgentForCalls = (wanted: boolean): ElevenLabsAgentState | null => useRemote(agentForCalls, wanted);
+export const useOwnAgents = (wanted: boolean): OwnAgents | null => useRemote(ownAgents, wanted);
+
+async function changeAgent(method: "PUT" | "DELETE", path: string, choice?: AgentChoice): Promise<ElevenLabsAgentState> {
+  const state = await api<ElevenLabsAgentState>(path, { method, ...(choice ? { body: JSON.stringify(choice) } : {}) });
+  agentForCalls.set(state);
+  return state;
 }
 
-const AGENTS = "/api/voice/services/elevenlabs";
-const agents = remote(() => api<ElevenLabsAgents>(`${AGENTS}/agents`));
+export const takeCallsWith = (choice: AgentChoice): Promise<ElevenLabsAgentState> => changeAgent("PUT", AGENT, choice);
+export const stopTakingCalls = (): Promise<ElevenLabsAgentState> => changeAgent("DELETE", AGENT);
+export const removeTakoAgent = (): Promise<ElevenLabsAgentState> => changeAgent("DELETE", "/api/voice/elevenlabs/tako-agent");
 
-export const useElevenLabsAgents = (): ElevenLabsAgents | null => useRemote(agents);
+export const choiceOf = (agent: NonNullable<ElevenLabsAgentState["agent"]>): AgentChoice =>
+  agent.whose === "own" ? { whose: "own", id: agent.id } : { whose: "tako" };
 
-export type AgentAnswer = { ok: true } | { ok: false; lacks: readonly AgentLack[] } | { ok: false; error: string };
-
-async function sendCallAgent(agent: AgentChoice | null): Promise<AgentAnswer> {
-  try {
-    agents.set(await api<ElevenLabsAgents>(`${AGENTS}/agent`, { method: "POST", body: JSON.stringify({ agent }) }));
-    return { ok: true };
-  } catch (error) {
-    const lacks = error instanceof ApiError && error.status === 409 ? error.body?.lacks : undefined;
-    if (Array.isArray(lacks)) return { ok: false, lacks: lacks as AgentLack[] };
-    return { ok: false, error: friendlyError(error) };
-  }
-}
-
-export const pickCallAgent = (agent: AgentChoice): Promise<AgentAnswer> => sendCallAgent(agent);
-export const stopUsingAgent = (): Promise<AgentAnswer> => sendCallAgent(null);
-
-export async function removeTakoAgent(): Promise<void> {
-  agents.set(await api<ElevenLabsAgents>(`${AGENTS}/agent`, { method: "DELETE" }));
+export async function takeCallsWithChosenAgent(): Promise<ElevenLabsAgentState> {
+  const { agent } = await api<ElevenLabsAgentState>(AGENT);
+  return takeCallsWith(agent ? choiceOf(agent) : { whose: "tako" });
 }
 
 export const speedLabel = (speed: number | "slower" | "normal" | "faster"): string =>

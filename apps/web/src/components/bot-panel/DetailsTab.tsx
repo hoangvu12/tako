@@ -69,7 +69,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
     <Card label={t("botPanel.section.voiceChat")} anchor="call">
       {own && (
         <div data-panel-row="voice" className={cn(rowCls, "gap-1.5")}>
-          <RowText title={t("voice.bot.voice")} hint={t("voice.bot.voiceHint", { service: serviceName(voice.service) })} />
+          <RowText title={t("voice.bot.voice")} hint={t(own.inUse.sampleUrl ? "voice.bot.voiceHint" : "voice.settings.bot.noSample", { service: serviceName(voice.service) })} />
           <BotVoicePicker own={own} onPick={(next) => patch(own.patchFor(next))} />
         </div>
       )}
@@ -84,6 +84,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
           data-panel-select="language"
           aria-label={t("botPanel.voice.language")}
           value={bot.voiceLanguage ?? "auto"}
+          className="mr-0 h-7 gap-1.5 rounded-full border-0 bg-ink/8 pl-3 pr-2.5 hover:bg-ink/12 aria-expanded:bg-ink/16"
           options={languageOptions()}
           onChange={(language: string) => patch({ voiceLanguage: language })}
         />

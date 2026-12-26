@@ -1,11 +1,10 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
-import type { DictationServiceId, VoiceServiceStatus, VoiceSettings } from "../../../../../../packages/shared/voice-services";
+import type { DictationServiceId, ElevenLabsAgentNeed, ElevenLabsAgentRefusal, ElevenLabsAgentState, VoiceServiceStatus, VoiceSettings } from "../../../../../../packages/shared/voice-services";
 import { ChevronRight, CircleAlert, CircleCheck, Mic, Plus, TriangleAlert } from "../../../icons";
 import { activeLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { formatBytes } from "@/lib/format-bytes";
 import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
 import { askConfirm } from "../../ConfirmDialog";
@@ -17,17 +16,17 @@ import { SteadyLabel } from "../../ui/SteadyLabel";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "./KeyBox";
 import { ServiceLogo, ServiceTile } from "./ServiceLogo";
 import {
-  cancelLocalVoice, downloadLocalVoice, removeLocalVoice, pickCallAgent, removeServiceKey, removeTakoAgent, saveOwnServer, saveVoiceSettings, serves, serviceName, stopUsingAgent,
-  useElevenLabsAgents, useLocalVoice, useVoiceServices, type AgentChoice, type AgentLack, type CallChoice, type ElevenLabsAgents, type KeyedServiceId, type LocalVoice,
-  type ServiceId, type VoiceSettingsPatch,
+  cancelLocalVoice, choiceOf, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, removeServiceKey, removeTakoAgent, saveOwnServer, saveVoiceSettings, serves, serviceName, stopTakingCalls,
+  takeCallsWith, takeCallsWithChosenAgent, useAgentForCalls, useLocalVoice, useOwnAgents, useVoiceServices, type AgentChoice, type CallChoice, type KeyedServiceId,
+  type LocalVoice, type OwnAgents, type ServiceId, type VoiceSettingsPatch,
 } from "./services";
+import { moveBetweenRadios } from "./radio-keys";
 
 const ADD = "voice-add";
 const MORE = "voice-more";
 const SERVICE_PAGE = "voice-service:";
 const pageOf = (id: ServiceId) => `${SERVICE_PAGE}${id}`;
 const MORE_FOR_DICTATION: readonly ServiceId[] = ["sarvam", "soniox", "own-server"];
-const MEGABYTE = 1024 * 1024;
 const IDLE_MINUTES = [1, 2, 5, 10, 15, 30, 60] as const;
 const QUIET_NOTE = "text-[13px] leading-[18px] text-ink-secondary";
 
@@ -67,6 +66,22 @@ function inUseOptions(ids: readonly CallChoice[] | readonly DictationServiceId[]
 export function VoiceHome({ children }: { children: ReactNode }) {
   const { open } = useSubPage();
   const { voice, save } = useVoiceSettings();
+  const turnElevenLabsCallsOn = useElevenLabsCalls();
+  const [turningOn, setTurningOn] = useState(false);
+  const [callsTrouble, setCallsTrouble] = useState<string | null>(null);
+  const takeCallsOn = async (choice: CallChoice) => {
+    setCallsTrouble(null);
+    if (choice !== "elevenlabs") return save({ callService: choice });
+    setTurningOn(true);
+    try {
+      const { refused, agent } = await turnElevenLabsCallsOn();
+      if (refused) setCallsTrouble(whyNot(refused, agent?.name ?? TAKO_AGENT_NAME));
+    } catch (error) {
+      setCallsTrouble(friendlyError(error));
+    } finally {
+      setTurningOn(false);
+    }
+  };
   const services = useVoiceServices() ?? [];
   const local = useLocalVoice();
   const keyed = services.filter((service) => service.id !== "local");
@@ -77,11 +92,12 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   const languages = [{ value: "auto", label: t("voice.use.automatic") }, ...VOICE_LANGUAGES.filter(([code]) => code !== "auto").map(([code, name]) => ({ value: code as string, label: name as string }))];
   return (
     <>
-      <SettingsGroup label={t("voice.use.title")} block="voice">
+      <SettingsGroup label={t("voice.use.title")} block="voice"
+        footnote={callsTrouble && <span role="alert" data-voice-calls-trouble="" className="flex items-start gap-1.5 text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{callsTrouble}</span>}>
         <SettingsRows>
           <SettingRow title={t("voice.services.calls")} subtitle={t("voice.settings.use.callsHint")}>
-            <SettingsSelect data-settings-select="voice-calls" aria-label={t("voice.use.calls")} value={voice?.callService ?? ""}
-              options={inUseOptions(forCalls, voice?.callService ?? null)} onChange={(event) => void save({ callService: event.target.value as CallChoice })} />
+            <SettingsSelect data-settings-select="voice-calls" aria-label={t("voice.use.calls")} value={voice?.callService ?? ""} disabled={turningOn}
+              options={inUseOptions(forCalls, voice?.callService ?? null)} onChange={(event) => void takeCallsOn(event.target.value as CallChoice)} />
           </SettingRow>
           <SettingRow title={t("voice.services.dictation")} subtitle={t("voice.settings.use.dictationHint")}>
             <SettingsSelect data-settings-select="voice-dictation" aria-label={t("voice.use.dictation")} value={voice?.dictationService ?? ""}
@@ -131,7 +147,7 @@ function AddPage({ more }: { more: boolean }) {
       {!more && local?.available && !localSetUp(local) && (
         <SettingsGroup label={t("voice.settings.noKey")} block="voice-add-local">
           <SettingsRows>
-            <ServiceRow id="local" hint={t("voice.settings.localHint", { size: formatBytes(local.size) })} onOpen={() => toService("local")} />
+            <ServiceRow id="local" hint={t("voice.settings.localHint", { size: downloadSize(local.size) })} onOpen={() => toService("local")} />
           </SettingsRows>
         </SettingsGroup>
       )}
@@ -262,66 +278,100 @@ function UseRow({ title, hint, warn, inUse, action, busyActions, busy, onAct, on
   );
 }
 
-const LACKS = {
-  public: "voice.settings.agent.lack.public",
-  "per-call-settings": "voice.settings.agent.lack.perCall",
-  "job-tool": "voice.settings.agent.lack.jobTool",
-} as const satisfies Record<AgentLack, string>;
+const TAKO: AgentChoice = { whose: "tako" };
+const TAKO_AGENT_NAME = "Tako";
 
-const sameAgent = (one: AgentChoice | null, other: AgentChoice | null): boolean =>
-  one?.kind === other?.kind && (one?.kind !== "own" || other?.kind !== "own" || one.id === other.id);
+const NEEDS = {
+  private: "voice.settings.agent.need.private",
+  voice: "voice.settings.agent.need.voice",
+  instructions: "voice.settings.agent.need.instructions",
+  "job-tool": "voice.settings.agent.need.jobTool",
+  sound: "voice.settings.agent.need.sound",
+} as const satisfies Record<ElevenLabsAgentNeed, string>;
 
-function agentNamed(agents: ElevenLabsAgents, choice: AgentChoice): string {
-  return choice.kind === "tako" ? "Tako" : agents.agents.find((agent) => agent.id === choice.id)?.name ?? choice.id;
+const AGENT_TROUBLES = {
+  key: "voice.key.refused",
+  "no-access": "voice.settings.key.noAccess",
+  allowance: "voice.settings.key.allowance",
+  network: "voice.key.unreachable",
+  service: "voice.settings.key.unexpected",
+} as const satisfies Record<Exclude<ElevenLabsAgentRefusal["reason"], "not-ready" | "gone">, string>;
+
+function whyNot(refusal: ElevenLabsAgentRefusal, agent: string): string {
+  if (refusal.reason === "not-ready") {
+    const needs = new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(refusal.needs.map((need) => t(NEEDS[need])));
+    return t("voice.settings.agent.notReady", { agent, needs });
+  }
+  return refusal.reason === "gone" ? t("voice.settings.agent.goneNamed", { agent }) : t(AGENT_TROUBLES[refusal.reason], { service: serviceName("elevenlabs") });
 }
 
-function ElevenLabsCalls({ agents, dictationRow, fallback }: { agents: ElevenLabsAgents; dictationRow: ReactNode; fallback: string | null }) {
+const agentKey = (choice: AgentChoice): string => (choice.whose === "own" ? choice.id : "tako");
+
+function useElevenLabsCalls(): (choice?: AgentChoice) => Promise<ElevenLabsAgentState> {
+  const { save } = useVoiceSettings();
+  return async (choice) => {
+    const state = await (choice ? takeCallsWith(choice) : takeCallsWithChosenAgent());
+    if (!state.refused) await save({ callService: "elevenlabs" });
+    return state;
+  };
+}
+
+function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: ElevenLabsAgentState; own: OwnAgents | null; dictationRow: ReactNode; fallback: CallChoice | null }) {
+  const { voice, save } = useVoiceSettings();
+  const turnCallsOn = useElevenLabsCalls();
   const [chosen, setChosen] = useState<AgentChoice | null>(null);
   const [busy, setBusy] = useState(false);
-  const [trouble, setTrouble] = useState<{ agent: AgentChoice; text: string } | null>(null);
-  const picked = chosen ?? agents.inUse ?? { kind: "tako" };
-  const deleted = agents.tako === "deleted" && picked.kind === "tako";
+  const [trouble, setTrouble] = useState<{ agent: string; text: string } | null>(null);
+  const inUse = state.agent ? choiceOf(state.agent) : null;
+  const picked = chosen ?? inUse ?? TAKO;
+  const listed = own && "agents" in own ? own.agents : [];
+  const yours = state.agent?.whose === "own" && !listed.some(({ id }) => id === state.agent!.id) ? [state.agent, ...listed] : listed;
+  const nameOf = (choice: AgentChoice) => (choice.whose === "tako" ? TAKO_AGENT_NAME : yours.find(({ id }) => id === choice.id)?.name ?? choice.id);
+  const takesCalls = voice?.callService === "elevenlabs";
+  const callsLeave = takesCalls && inUse !== null;
 
-  const take = async (agent: AgentChoice | null) => {
+  const change = async (about: AgentChoice, ask: () => Promise<ElevenLabsAgentState>) => {
     setBusy(true);
     setTrouble(null);
-    const answer = await (agent ? pickCallAgent(agent) : stopUsingAgent());
-    setBusy(false);
-    if (answer.ok) return setChosen(null);
-    if (!agent) return;
-    const name = agentNamed(agents, agent);
-    setTrouble({
-      agent,
-      text: "lacks" in answer
-        ? t("voice.settings.agent.cannot", { agent: name, reasons: new Intl.ListFormat(activeLocale(), { style: "long", type: "conjunction" }).format(answer.lacks.map((lack) => t(LACKS[lack]))) })
-        : answer.error,
-    });
+    try {
+      const answer = await ask();
+      if (answer.refused) return setTrouble({ agent: agentKey(about), text: whyNot(answer.refused, nameOf(about)) });
+      setChosen(null);
+      if (!answer.agent && takesCalls && fallback) await save({ callService: fallback });
+    } catch (error) {
+      setTrouble({ agent: agentKey(about), text: friendlyError(error) });
+    } finally {
+      setBusy(false);
+    }
   };
   const pick = (agent: AgentChoice) => {
     setChosen(agent);
     setTrouble(null);
-    if (agents.inUse && !sameAgent(agent, agents.inUse)) void take(agent);
+    if (callsLeave && agentKey(agent) !== agentKey(inUse)) void change(agent, () => turnCallsOn(agent));
   };
   const removeTako = async () => {
+    const leaves = callsLeave && inUse.whose === "tako";
+    const after = !leaves ? "" : fallback ? ` ${t("voice.settings.agent.backTo", { service: serviceName(fallback) })}` : ` ${t("voice.settings.agent.callsStop")}`;
     const ok = await askConfirm({
       title: t("voice.settings.agent.removeTitle"),
-      body: `${t("voice.settings.agent.removeBody")} ${fallback ? t("voice.settings.agent.backTo", { service: fallback }) : t("voice.settings.agent.callsStop")} ${t("voice.settings.agent.restStays")}`,
+      body: `${t("voice.settings.agent.removeBody")}${after} ${t("voice.settings.agent.restStays")}`,
       confirmLabel: t("voice.settings.agent.removeConfirm"),
       tone: "danger",
     });
-    if (ok) await removeTakoAgent();
+    if (ok) await change(TAKO, removeTakoAgent);
   };
 
-  const failing = trouble && sameAgent(trouble.agent, picked) ? trouble.text : deleted ? t("voice.settings.agent.gone") : undefined;
-  const using = agents.inUse !== null && sameAgent(agents.inUse, picked) && !failing;
-  const action = failing ? (deleted ? t("voice.settings.agent.setUpAgain") : t("common.checkAgain")) : t("voice.settings.useForCalls");
-  const hint = agents.inUse
-    ? agents.inUse.kind === "tako" ? t("voice.settings.agent.usesTako") : t("voice.settings.agent.usesOwn", { agent: agentNamed(agents, agents.inUse) })
-    : t("voice.settings.agent.callsHint");
+  const pickedInUse = inUse !== null && agentKey(inUse) === agentKey(picked);
+  const check = pickedInUse && state.check && !state.check.ok ? state.check : null;
+  const failing = trouble?.agent === agentKey(picked) ? trouble.text : check ? whyNot(check, state.agent!.name) : undefined;
+  const takoGone = check?.reason === "gone" && picked.whose === "tako";
+  const action = failing ? (takoGone ? t("voice.settings.agent.setUpAgain") : t("common.checkAgain")) : t("voice.settings.useForCalls");
+  const hint = !state.agent ? t("voice.settings.agent.callsHint")
+    : state.agent.whose === "tako" ? t("voice.settings.agent.usesTako") : t("voice.settings.agent.usesOwn", { agent: state.agent.name });
   const radio = (agent: AgentChoice, title: string, sub?: string, end?: ReactNode) => {
-    const on = sameAgent(agent, picked);
+    const on = agentKey(agent) === agentKey(picked);
     return (
-      <div key={agent.kind === "own" ? agent.id : "tako"} data-voice-agent={agent.kind === "own" ? agent.id : "tako"} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035]")}>
+      <div key={agentKey(agent)} data-voice-agent={agentKey(agent)} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035]")}>
         <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full", on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")} />
         <button type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => pick(agent)}
           className="min-w-0 flex-1 cursor-pointer text-start outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus">
@@ -336,19 +386,21 @@ function ElevenLabsCalls({ agents, dictationRow, fallback }: { agents: ElevenLab
     <>
       <SettingsGroup label={t("voice.settings.useItFor")} block="voice-use">
         <SettingsRows>
-          <UseRow kind="calls" title={t("voice.services.calls")} hint={hint} warn={failing} inUse={using} action={action} busy={busy}
+          <UseRow kind="calls" title={t("voice.services.calls")} hint={hint} warn={failing} inUse={pickedInUse && takesCalls && !failing} action={action} busy={busy}
             busyActions={[t("voice.settings.useForCalls"), t("common.checkAgain"), t("voice.settings.agent.setUpAgain")]}
-            onAct={() => void take(picked)} onStop={() => void take(null)} />
+            onAct={() => void change(picked, () => turnCallsOn(picked))} onStop={() => void change(picked, stopTakingCalls)} />
           {dictationRow}
         </SettingsRows>
       </SettingsGroup>
       <SettingsGroup label={t("voice.settings.agent.title")} block="voice-agent" actions={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
-        footnote={agents.agents.length === 0 && t("voice.settings.agent.noneOfYours")}>
-        <div role="radiogroup" aria-label={t("voice.settings.agent.title")} className="contents">
+        footnote={own && ("trouble" in own
+          ? <span role="alert">{whyNot({ ok: false, reason: own.trouble }, TAKO_AGENT_NAME)}</span>
+          : yours.length === 0 && t("voice.settings.agent.noneOfYours"))}>
+        <div role="radiogroup" aria-label={t("voice.settings.agent.title")} className="contents" onKeyDown={moveBetweenRadios}>
           <SettingsRows>
-            {radio({ kind: "tako" }, t("voice.settings.agent.tako"), t(agents.tako === "added" ? "voice.settings.agent.takoAdded" : "voice.settings.agent.takoHint"),
-              agents.tako === "added" && <button type="button" data-voice-agent-remove="" className="ui-button ui-button-pill" onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</button>)}
-            {agents.agents.map((agent) => radio({ kind: "own", id: agent.id }, agent.name))}
+            {radio(TAKO, t("voice.settings.agent.tako"), t(state.takoAgent ? "voice.settings.agent.takoAdded" : "voice.settings.agent.takoHint"),
+              state.takoAgent && <button type="button" data-voice-agent-remove="" className="ui-button ui-button-pill" disabled={busy} onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</button>)}
+            {yours.map((agent) => radio({ whose: "own", id: agent.id }, agent.name))}
           </SettingsRows>
         </div>
       </SettingsGroup>
@@ -361,12 +413,14 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
   const local = useLocalVoice();
   const { voice, save } = useVoiceSettings();
   const elevenLabs = id === "elevenlabs";
-  const agents = useElevenLabsAgentsWhen(elevenLabs && services.some((one) => one.id === id && one.configured));
+  const agentsWanted = elevenLabs && services.some((one) => one.id === id && one.configured);
+  const agent = useAgentForCalls(agentsWanted);
+  const own = useOwnAgents(agentsWanted);
   const service = services.find((one) => one.id === id);
   if (!service) return null;
   const keyed = service as VoiceServiceStatus & { id: KeyedServiceId };
   const other = services.find((one) => one.id !== id && one.id !== "local" && one.calls && one.configured);
-  const fallback = other ? serviceName(other.id) : localSetUp(local) ? serviceName("local") : null;
+  const fallback: CallChoice | null = other ? (other.id as CallChoice) : localSetUp(local) ? "local" : null;
   const dictationRow = service.dictation && (
     <UseRow kind="dictation" title={t("voice.services.dictation")} inUse={voice?.dictationService === id} action={t("voice.settings.useForDictation")}
       busyActions={[t("voice.settings.useForDictation")]} onAct={() => void save({ dictationService: id as DictationServiceId })} />
@@ -375,9 +429,9 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
     <>
       <PageHead id={id} line={serves(service)} />
       {id === "own-server" && <OwnServerAddress />}
-      <KeyGroup service={keyed} agentStays={elevenLabs && agents?.tako === "added"} />
+      <KeyGroup service={keyed} agentStays={agent?.takoAgent === true} />
       {service.configured && (elevenLabs
-        ? agents && <ElevenLabsCalls agents={agents} dictationRow={dictationRow} fallback={fallback} />
+        ? agent && <ElevenLabsCalls state={agent} own={own} dictationRow={dictationRow} fallback={fallback} />
         : (
           <SettingsGroup label={t("voice.settings.useItFor")} block="voice-use">
             <SettingsRows>
@@ -393,11 +447,6 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
   );
 }
 
-function useElevenLabsAgentsWhen(wanted: boolean): ElevenLabsAgents | null {
-  const found = useElevenLabsAgents();
-  return wanted ? found : null;
-}
-
 function LocalPage() {
   const local = useLocalVoice();
   const { voice, save } = useVoiceSettings();
@@ -409,16 +458,15 @@ function LocalPage() {
   if (!local) return null;
   const act = (run: () => Promise<void>) => () => { setFailed(false); void run().catch(() => setFailed(true)); };
   const { model } = local;
-  const size = formatBytes(local.size);
+  const size = downloadSize(local.size);
   const cutShort = model.phase === "unfinished" || model.phase === "failed";
   const stopped = failed || cutShort;
-  const soFar = (received: number) => t("voice.local.progress", { done: String(Math.round(received / MEGABYTE)), size });
   const row = model.phase === "downloading"
-    ? { title: t("voice.settings.local.downloading"), hint: soFar(model.received), button: t("voice.key.cancel"), run: act(cancelLocalVoice) }
+    ? { title: t("voice.settings.local.downloading"), hint: downloadedSoFar(model.received, local.size), button: t("voice.key.cancel"), run: act(cancelLocalVoice) }
     : model.phase === "ready"
       ? { title: t("voice.local.downloaded"), hint: t("voice.local.space", { size }), button: t("voice.local.remove"), run: act(removeLocalVoice) }
       : stopped
-        ? { title: t("voice.settings.local.failed"), hint: cutShort ? soFar(model.received) : t("voice.settings.local.size", { size }), button: cutShort ? t("voice.local.download") : t("common.tryAgain"), run: act(downloadLocalVoice) }
+        ? { title: t("voice.settings.local.failed"), hint: cutShort ? downloadedSoFar(model.received, local.size) : t("voice.settings.local.size", { size }), button: cutShort ? t("voice.local.download") : t("common.tryAgain"), run: act(downloadLocalVoice) }
         : { title: t("voice.local.notDownloaded"), hint: t("voice.settings.local.size", { size }), button: t("voice.local.download"), run: act(downloadLocalVoice) };
   return (
     <>
