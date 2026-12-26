@@ -30,22 +30,6 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
   } = deps;
   const usage = createComputerUsageRoutes(deps);
   const frames = createComputerFramesRoutes(deps);
-  async function actAndReport(action: Parameters<typeof containerComputerAction>[0], target: LocalVmTarget, auth: RequestAuth) {
-    const status = await containerComputerAction(action, undefined, undefined, target);
-    if (action === "run" || action === "start") {
-      localVmSeen.add(target.key);
-      localVmIdleFor(target).touch();
-    }
-    if (action === "stop" || action === "remove") localVmIdleFor(target).cancel();
-    return {
-      ...localVmViewerStatus(status, auth),
-      commands: setupCommands(status.runtime, process.platform, target),
-      idle_timeout_ms: localVmIdleMs(),
-      mode: localVmMode(cfg),
-      max_instances: localVmMaxInstances(cfg),
-    };
-  }
-
   return async (context) => {
     if (await usage(context) !== PASS) return;
     if (await frames(context) !== PASS) return;

@@ -36,7 +36,7 @@ export function createSpendRoutes(deps: SpendRouteDeps): RouteHandler {
       deps.spend.setCap(cap);
       return json(res, 200, deps.spend.caps());
     }
-    if (path.startsWith("/api/usage/allowance")) return allowanceRoute(deps.allowance, deps.mayChangeCaps(auth), { req, res, path, method, json, readBody });
+    if (deps.allowance && path.startsWith("/api/usage/allowance")) return allowanceRoute(deps.allowance, deps.mayChangeCaps(auth), { req, res, path, method, json, readBody });
     const forecast = method === "GET" ? FORECAST.exec(path) : null;
     if (forecast) {
       const routine = deps.routine(forecast[1]!);
