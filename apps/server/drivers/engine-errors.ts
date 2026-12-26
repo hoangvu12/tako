@@ -38,7 +38,6 @@ export function httpStatusOf(text: string): number | null {
   return Number.isInteger(status) && status >= 400 && status <= 599 ? status : null;
 }
 
-/** What a raw engine failure is, from its HTTP status or its words; null when it is none of these. */
 export function engineFailureKind(text: string, status = httpStatusOf(text)): EngineFailureKind | null {
   if (MISSING_SESSION_ID.test(text)) return "session_id";
   if (status === 402 || OUT_OF_CREDITS.test(text)) return "credits";
@@ -52,7 +51,6 @@ export function engineFailureKind(text: string, status = httpStatusOf(text)): En
   return null;
 }
 
-/** `text` in plain words naming `provider`, or null when it is no failure this knows (the caller keeps the text). */
 export function engineFailureMessage(
   provider: string,
   text: string,
@@ -149,7 +147,6 @@ export function limitResetFromWords(text: string, now = Date.now()): number | un
   return undefined;
 }
 
-/** When a usage limit resets, in `timeZone` with its name, or in UTC when the zone is unknown. */
 export function limitResetTime(epochMs: number, timeZone = hostTimeZone()): string {
   try {
     return `${new Date(epochMs).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone })} (${timeZone})`;
@@ -225,7 +222,6 @@ export function errorReplyFailure(provider: string, text: string, now = Date.now
   return { message, stopReason: "quota", limit: "engine", ...(resetsAt ? { limitResetsAt: resetsAt } : {}) };
 }
 
-/** Only an out-of-credits failure or a refused tool schema or tool count in plain words; any other text stays as it is. */
 export function plainFailureMessage(provider: string, text: string): string {
   const kind = engineFailureKind(text);
   return kind === "credits" || kind === "tool_schema" || kind === "tool_count" ? engineFailureMessage(provider, text, { kind })! : text;

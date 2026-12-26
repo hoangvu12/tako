@@ -27,7 +27,6 @@ const OpenCodeDriver = createOpenCodeDriver(async () => ({
 }));
 
 describe("remaining ACP approval mappings", () => {
-  // A mode without an argv entry here proves the stored fullAuto: true never adds a bypass flag on its own.
   const cases: {
     driver: ProviderDriver<AcpConfig>;
     argv: string[];
@@ -81,7 +80,6 @@ describe("remaining ACP approval mappings", () => {
         expect(opened).toMatchObject({ requestType: "permission", tool: "shell" });
         expect(recorder.events.some((event) => event.type === "turn.completed" && event.turnId === turnId)).toBe(false);
         const respawned = pidOf() !== pidBefore;
-        // A pooled child never rewrites its spawn dump: argv and env are evidence only for a real spawn.
         if (respawned) {
           expect(JSON.parse(readFileSync(dump, "utf8")).argv).toEqual([...argv, ...(native?.[approvalMode] ?? [])]);
           if (driver === OpenCodeDriver) {
@@ -93,7 +91,6 @@ describe("remaining ACP approval mappings", () => {
             } });
           }
         }
-        // A respawn rewrites the rpc dump and a reuse appends to it, so only methods past the baseline are this turn's.
         const methods = JSON.parse(readFileSync(rpcDump, "utf8")) as string[];
         const turnMethods = respawned ? methods : methods.slice(methodsBefore);
         if (respawned) {

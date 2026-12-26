@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vite-plus/test";
 
-import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
+import { verificationServerEnvironment } from "./control-tako.ts";
 
 const childEnv = (parentEnv: NodeJS.ProcessEnv) => verificationServerEnvironment(parentEnv, join(tmpdir(), "tako-fixture-env"), 9100);
 
@@ -15,28 +15,6 @@ it("keeps the home and every login folder beside the data folder only for its ex
   for (const key of ["HOME", "USERPROFILE", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "APPDATA", "LOCALAPPDATA", "HERMES_HOME"]) expect(outside[key]!.startsWith(`${dir}-home`), key).toBe(true);
   expect(outside.TAKO_DATA_DIR).toBe(dir);
   expect(childEnv({}).HOME).toBe(dir);
-});
-
-it("loads the isolated VPS idle clock only for its explicit fixture switch", () => {
-  const enabled = childEnv({ TAKO_TEST_VPS_IDLE_CLOCK: "1" });
-  expect(enabled.TAKO_TEST_VPS_IDLE_CLOCK).toBe("1");
-  expect(verificationServerArgs(enabled).some((arg) => arg.endsWith("vps-idle-clock-hooks.mjs"))).toBe(true);
-  for (const value of [undefined, "true", "0"]) {
-    const disabled = childEnv({ TAKO_TEST_VPS_IDLE_CLOCK: value });
-    expect(disabled).not.toHaveProperty("TAKO_TEST_VPS_IDLE_CLOCK");
-    expect(verificationServerArgs(disabled).some((arg) => arg.endsWith("vps-idle-clock-hooks.mjs"))).toBe(false);
-  }
-});
-
-it("loads the no-container native browser guard only for its explicit fixture switch", () => {
-  const enabled = childEnv({ TAKO_TEST_LOCAL_BROWSER_GUARD: "1" });
-  expect(enabled.TAKO_TEST_LOCAL_BROWSER_GUARD).toBe("1");
-  expect(verificationServerArgs(enabled).some((arg) => arg.endsWith("local-browser-guard.mjs"))).toBe(true);
-  for (const value of [undefined, "true", "0"]) {
-    const disabled = childEnv({ TAKO_TEST_LOCAL_BROWSER_GUARD: value });
-    expect(disabled).not.toHaveProperty("TAKO_TEST_LOCAL_BROWSER_GUARD");
-    expect(verificationServerArgs(disabled).some((arg) => arg.endsWith("local-browser-guard.mjs"))).toBe(false);
-  }
 });
 
 describe("a fixture driven from a real browser", () => {

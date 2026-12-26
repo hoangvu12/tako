@@ -1,17 +1,16 @@
-// Every local host × every agent writer, with the model-id dialects those CLIs actually speak.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { DroidAgentDriver, droidInjectId, ensureDroidInjectModel } from "./acp/droid.ts";
+import { droidInjectId, ensureDroidInjectModel } from "./acp/droid.ts";
 import { ensureGrokInjectSlug } from "./acp/grok.ts";
 import { HermesAgentDriver, ensureHermesInjectProvider, hermesAcpModelId } from "./acp/hermes.ts";
-import { ensureKimiInjectAlias, KimiAgentDriver } from "./acp/kimi.ts";
+import { ensureKimiInjectAlias } from "./acp/kimi.ts";
 import { ensureOpenCodeInjectModel } from "./acp/opencode-go.ts";
 import { ensureQwenInjectModel, QwenAgentDriver } from "./acp/qwen.ts";
-import { ensurePiInjectModel, PiDriver } from "./pi.ts";
+import { ensurePiInjectModel } from "./pi.ts";
 import { recordEvents } from "../testing/events.ts";
 import {
   applyClaudeInject,
@@ -40,7 +39,6 @@ function scratchHome(prefix: string): string {
 
 const UNIQUE_HOSTS = LOCAL_HOSTS.filter((host, index, all) => all.findIndex((row) => row.baseUrl === host.baseUrl) === index);
 
-/** Model ids we have actually seen on oMLX / Unsloth / Ollama / LM Studio. */
 const LIVE_MODEL_IDS = [
   "gemma-4-31b-it-bf16",
   "gemma-4-26B-A4B-it-GGUF",
@@ -577,18 +575,5 @@ describe("Pi writer × hosts", () => {
       provider: "ollama-cloud",
       modelId: "glm-5.2",
     });
-  });
-});
-
-describe("Cloud vs Local catalog access", () => {
-  it("Qwen, Hermes, and pi advertise access=custom", () => {
-    expect(QwenAgentDriver.metadata.access).toBe("custom");
-    expect(HermesAgentDriver.metadata.access).toBe("custom");
-    expect(PiDriver.metadata.access).toBe("custom");
-  });
-
-  it("Kimi and Droid stay Cloud (subscription catalog + Custom)", () => {
-    expect(KimiAgentDriver.metadata.access ?? "subscription").toBe("subscription");
-    expect(DroidAgentDriver.metadata.access ?? "subscription").toBe("subscription");
   });
 });

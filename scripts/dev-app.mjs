@@ -17,7 +17,6 @@ const env = { ...process.env, TAKO_DEV_OWN_SERVER: "1", ELECTRON_START_URL: proc
 env.TAKO_DATA_DIR = devDataDir(env, os.homedir());
 env.TAKO_PORT = String(await devPort(env, portTaken));
 delete env.ELECTRON_RUN_AS_NODE;
-// a relaunch inside the app (Start fresh, desktop remote change) asks this runner to restart Electron; Vite stays up
 const relaunchFile = path.join(os.tmpdir(), `tako-dev-relaunch-${process.pid}.json`);
 env.TAKO_DEV_RELAUNCH_FILE = relaunchFile;
 
@@ -38,7 +37,6 @@ const run = (command, args, { relaunches = false } = {}) => {
     if (again) run(command, again, { relaunches });
     else end(code);
   });
-  return child;
 };
 process.once("SIGINT", () => end(0));
 process.once("SIGTERM", () => end(0));

@@ -2,13 +2,11 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
 import { DEFAULT_PRESENCE_REASON, createUserPresence, installUserPresence, linuxPkexecCheck, presenceReason } from "./user-presence.mjs";
-import { helloOutcome } from "./windows-hello.mjs";
 
 function setup(platform, overrides = {}) {
   const calls = { confirm: [], touch: [], hello: [], linux: 0, log: [] };
   const presence = createUserPresence({
     platform,
-    helloOutcome,
     confirm: async (reason) => { calls.confirm.push(reason); return overrides.confirmAnswer ?? true; },
     systemPreferences: overrides.systemPreferences ?? {
       canPromptTouchID: () => overrides.touch !== false,

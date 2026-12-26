@@ -1,6 +1,3 @@
-// The app window's bots as main needs them for its keys: which are working (so ⌘Q can wait for a hold, quit-guard.mjs)
-// and the menu's Stop commands, which the page carries out. Only this computer's own page reports busy bots: quitting
-// never stops a turn on a server or Cloud the window shows.
 import { createQuitGuard } from "./quit-guard.mjs";
 import { holdsKeys } from "./reload-keys.mjs";
 
@@ -34,11 +31,8 @@ export function installDesktopBots({ ipcMain, app, window, isLocal, platform = p
   app.on("browser-window-blur", () => guard.release());
 
   return {
-    /** The menu's Quit item. */
     quit: (fromKeys) => guard.menu(fromKeys),
-    /** The menu's Stop Bot and Stop All Bots: whichever place the window shows stops them. */
     stop: (all) => page()?.send("desktop-bots:stop", { all: all === true }),
-    /** The names a quit would stop now. */
     busy: busyNow,
   };
 }

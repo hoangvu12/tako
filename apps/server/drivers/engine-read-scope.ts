@@ -9,7 +9,7 @@ import { AGENT_TOOLS_DIR } from "../tool-output-file.ts";
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Hidden even before they exist, so a warm engine process does not miss one made after it started. */
-const ALWAYS_HIDDEN_DATA = ["config.json", "config.json.last-good", "messages.db", "runtime.db", "bots.json", "engine-homes", "providers", "ssh", "people", "browser", "e2b",
+const ALWAYS_HIDDEN_DATA = ["config.json", "config.json.last-good", "messages.db", "runtime.db", "bots.json", "engine-homes", "providers", "ssh", "browser", "e2b",
   "email.json.enc", "email-key", "logins.json.enc", "logins-key", "contacts.json.enc", "contacts-key", "app-tokens.json.enc", "app-tokens-key",
   "app-accounts.json.enc", "api-keys.json.enc", "api-keys-of-this-device.json.enc", "browser-engine-key", "webhook-key", "seal-identity.key"];
 const INSTALL_FAMILIES = [["/var/lib", "tako"], ["/etc", "tako"], ["/run", "tako"]] as const;
@@ -82,22 +82,22 @@ export function engineReadScope(input: ReadScopeInput): EngineReadScope {
 
 /** A path in Claude Code's permission rule form: `//` is the filesystem root, Windows drives as `//c/...`, glob
  * characters escaped (Claude Code matches rules gitignore-style). */
-export function claudeRulePath(path: string, platform: NodeJS.Platform = process.platform): string {
-  const posix = platform === "win32"
+export function claudeRulePath(path: string): string {
+  const posix = process.platform === "win32"
     ? path.replace(/^([A-Za-z]):[\\/]?/, (_, drive: string) => `/${drive.toLowerCase()}/`).replace(/\\/g, "/")
     : path;
   return `/${posix.replace(/[*?[\]\\]/g, (char) => `\\${char}`)}`;
 }
 
 /** Deny rules for Claude Code: deny wins over any allow, including one from the bot's own settings. */
-export function claudeDenyRules(scope: EngineReadScope, platform: NodeJS.Platform = process.platform): string[] {
+export function claudeDenyRules(scope: EngineReadScope): string[] {
   const rules: string[] = [];
   for (const path of scope.hidden) {
-    const rule = claudeRulePath(path, platform);
+    const rule = claudeRulePath(path);
     rules.push(`Read(${rule})`, `Read(${rule}/**)`, `Edit(${rule})`, `Edit(${rule}/**)`);
   }
   for (const path of scope.readOnly) {
-    const rule = claudeRulePath(path, platform);
+    const rule = claudeRulePath(path);
     rules.push(`Edit(${rule})`, `Edit(${rule}/**)`);
   }
   return rules;

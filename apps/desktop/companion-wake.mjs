@@ -4,15 +4,10 @@
 export const APP_SUSPENSION_BLOCKER = "prevent-app-suspension";
 export const DISPLAY_SLEEP_BLOCKER = "prevent-display-sleep";
 
-/** The powerSaveBlocker type that keeps this computer awake for background work, or null for none. */
 export function keepAwakeBlockerType({ platform = process.platform, onBattery = false } = {}) {
   return platform === "win32" && !onBattery ? DISPLAY_SLEEP_BLOCKER : APP_SUSPENSION_BLOCKER;
 }
 
-/**
- * `blocker` is Electron's powerSaveBlocker. `sync(enabled, keepAwake)` follows the remote access setting;
- * `watchPower(powerMonitor)` (once the app is ready) re-picks the type on a plug or unplug; `stop()` releases for good.
- */
 export function createCompanionWakeHold({ blocker, platform = process.platform, isOnBattery = () => false, log = () => {} }) {
   let id = null, type = null, wanted = false, stopped = false, watched = null;
   const battery = () => { try { return isOnBattery() === true; } catch { return false; } };
@@ -34,7 +29,7 @@ export function createCompanionWakeHold({ blocker, platform = process.platform, 
       return evaluate();
     },
     watchPower(powerMonitor) {
-      if (watched || stopped || platform !== "win32" || !powerMonitor?.on) return;
+      if (stopped || platform !== "win32") return;
       watched = powerMonitor;
       powerMonitor.on("on-ac", evaluate);
       powerMonitor.on("on-battery", evaluate);
@@ -42,11 +37,10 @@ export function createCompanionWakeHold({ blocker, platform = process.platform, 
     },
     stop() {
       stopped = true;
-      watched?.removeListener?.("on-ac", evaluate);
-      watched?.removeListener?.("on-battery", evaluate);
+      watched?.removeListener("on-ac", evaluate);
+      watched?.removeListener("on-battery", evaluate);
       watched = null;
       evaluate();
     },
-    type: () => type,
   };
 }

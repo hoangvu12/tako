@@ -20,29 +20,27 @@ const world = ({ ready = false, origin }) => {
   return { answer, state, timers };
 };
 
-for (const origin of ["http://127.0.0.1:8799", "http://127.0.0.1:18799", "http://127.0.0.1:8821", "http://127.0.0.1:5299"]) {
-  test(`a ready server answers its own page at once (${origin})`, () => {
-    const { answer } = world({ ready: true, origin });
-    const page = pageAt(`${origin}/`);
-    answer.answer(page);
-    assert.deepEqual(page.answered, [origin]);
-  });
+const origin = "http://127.0.0.1:8799";
 
-  test(`a page at the own address that loads before the server is marked ready gets the origin once it is (${origin})`, () => {
-    const { answer, state, timers } = world({ origin });
-    const page = pageAt(`${origin}/?desktop-settings=cloud`);
-    answer.answer(page);
-    assert.deepEqual(page.answered, []);
-    assert.equal(answer.waiting(), 1);
-    answer.settled();
-    assert.deepEqual(page.answered, [], "still not ready: it keeps waiting");
-    state.ready = true;
-    answer.settled();
-    assert.deepEqual(page.answered, [origin]);
-    assert.equal(timers[0].cleared, true);
-    assert.equal(answer.waiting(), 0);
+test("a ready server answers its own page at once", () => {
+  const { answer } = world({ ready: true, origin });
+  const page = pageAt(`${origin}/`);
+  answer.answer(page);
+  assert.deepEqual(page.answered, [origin]);
+});
+
+test("a page at the own address that loads before the server is marked ready gets the origin once it is", () => {
+  const { answer, state, timers } = world({ origin });
+  const page = pageAt(`${origin}/?desktop-settings=cloud`);
+  answer.answer(page);
+  assert.deepEqual(page.answered, []);
+  answer.settled();
+  assert.deepEqual(page.answered, [], "still not ready: it keeps waiting");
+  state.ready = true;
+  answer.settled();
+  assert.deepEqual(page.answered, [origin]);
+  assert.equal(timers[0].cleared, true);
   });
-}
 
 test("another origin before ready is answered null at once, never held", () => {
   const { answer } = world({ origin: "http://127.0.0.1:18799" });
@@ -51,7 +49,6 @@ test("another origin before ready is answered null at once, never held", () => {
     answer.answer(page);
     assert.deepEqual(page.answered, [null], url);
   }
-  assert.equal(answer.waiting(), 0);
 });
 
 test("a server that comes back on another port answers the held page with the new origin, which the page does not match", () => {

@@ -60,7 +60,7 @@ test("a non-JSON body on an HTTP response counts as a foreign owner too", async 
     port: 28799,
     pid: () => 4242,
     bootTimeoutMs: 60_000,
-    fetchImpl: async () => ({ ok: true, status: 200, json: async () => "not json-shaped" }),
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError("not JSON"); } }),
   });
   assert.equal(outcome.outcome, "foreign-owner");
 });

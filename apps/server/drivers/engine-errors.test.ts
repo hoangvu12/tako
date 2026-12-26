@@ -259,7 +259,6 @@ describe("stopCause", () => {
   });
 
   it("says in plain words what an ACP stop reason that names its cause means, with the advice that fits it", () => {
-    // no cause carries another reason's actions whole: the advice is per reason, not one shared line
     const advice: Record<string, RegExp[]> = {
       refusal: [/again|retry/, /reword/, /switch/],
       max_tokens: [/continue/, /shorter/],
@@ -282,7 +281,7 @@ describe("stopCause", () => {
     expect(stopCause("constructor")).toBe("The engine stopped without saying why (stop reason: constructor).");
   });
 
-  it("names the AI when the caller knows it, and still classifies like the bare token", () => {
+  it("names the AI when the caller knows it", () => {
     expect(stopCause("refusal")).toMatch(/^The AI refused\b/);
     expect(stopCause("refusal", "Gemini")).toMatch(/^Gemini refused to go on with this request \(stop reason: refusal\)\./);
     expect(stopCause("max_tokens", "OpenCode")).toMatch(/^OpenCode's reply reached its maximum length/);

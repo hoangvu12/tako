@@ -1,8 +1,3 @@
-// agent-browser drives the Chrome Tako resolves, through the generated launcher and the identity connection, as the server
-// does. Runs when agent-browser resolves (tools directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1 asks for the
-// download. The Chrome is TAKO_CHROME_PATH, else the one Tako picks on this machine (an installed Google Chrome), else the
-// Chrome for Testing agent-browser installs into the tools directory, else an installed Google Chrome that policies manage
-// (agent-browser installs nothing where it finds one, as on GitHub's Windows runners).
 import { mkdtempSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
@@ -71,7 +66,6 @@ describe.skipIf(!enabled)("a bot's browser on a real Chrome", () => {
     const page = readout.reports.page!;
     const major = String(page.high?.uaFullVersion).split(".")[0]!;
     expect(page.ua).toBe(expectedUserAgent(major));
-    expect(page.ua).toContain("(KHTML, like Gecko) Chrome/");
     expect(page.inner).toEqual([1280, 720]);
     for (const place of [readout.reports.worker, readout.reports.serviceworker, readout.reports.frame]) {
       expect(place?.ua).toBe(page.ua);

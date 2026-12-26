@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bundleOf, inApplications, offerMoveToApplications } from "./move-to-applications.mjs";
+import { bundleOf, offerMoveToApplications } from "./move-to-applications.mjs";
 
 const DMG = "/Volumes/Tako/Tako.app/Contents/MacOS/Tako";
 const fakeApp = ({ packaged = true, inFolder = false, moves = true } = {}) => {
@@ -13,17 +13,13 @@ const offer = (over = {}) => {
   const app = over.app ?? fakeApp();
   const memory = over.memory ?? memoryOf();
   const answer = over.answer ?? { response: 0, checkboxChecked: false };
-  const result = offerMoveToApplications({ app, memory, home: "/Users/a", execPath: DMG, platform: "darwin", ask: async (options) => { asked.push(options); return answer; }, ...over, ...(over.app ? {} : { app }) });
+  const result = offerMoveToApplications({ app, memory, execPath: DMG, platform: "darwin", ask: async (options) => { asked.push(options); return answer; }, ...over, ...(over.app ? {} : { app }) });
   return { result, asked, app, memory };
 };
 
-test("the .app folder and whether it sits in either Applications folder", () => {
+test("the .app folder a path runs from", () => {
   assert.equal(bundleOf(DMG), "/Volumes/Tako/Tako.app");
   assert.equal(bundleOf("/usr/local/bin/node"), null);
-  assert.ok(inApplications("/Applications/Tako.app", "/Users/a"));
-  assert.ok(inApplications("/Users/a/Applications/Tako.app", "/Users/a"));
-  assert.ok(!inApplications("/Volumes/Tako/Tako.app", "/Users/a"));
-  assert.ok(!inApplications("/Applications Old/Tako.app", "/Users/a"));
 });
 
 test("opened from the disk image: asks, without a don't-ask box, and moves on yes", async () => {
@@ -57,8 +53,6 @@ test("elsewhere outside Applications: don't ask again is kept", async () => {
 
 test("never asks in Applications, in dev, off macOS, at login or in an automated run", async () => {
   for (const over of [
-    { execPath: "/Applications/Tako.app/Contents/MacOS/Tako" },
-    { execPath: "/Users/a/Applications/Tako.app/Contents/MacOS/Tako" },
     { app: fakeApp({ inFolder: true }) },
     { app: fakeApp({ packaged: false }) },
     { platform: "win32" },

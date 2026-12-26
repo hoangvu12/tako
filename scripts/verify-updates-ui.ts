@@ -51,7 +51,7 @@ async function shoot(page: HeadlessPage, url: string, shot: Shot, file: string, 
   await page.send("Page.navigate", { url: "about:blank" });
   await page.send("Page.navigate", { url });
   await delay(1000);
-  await page.evaluate(`(() => { const keep = ${JSON.stringify(shot.phone ? { "tako.mobile.introSeen": "1" } : {})}; localStorage.clear(); for (const [k, v] of Object.entries(keep)) localStorage.setItem(k, v); })()`);
+  await page.evaluate(`localStorage.clear()`);
   await page.send("Page.navigate", { url });
   if (shot.phone) {
     await page.until(`Boolean(document.querySelector('[aria-label^="you and settings" i]'))`, 60_000);

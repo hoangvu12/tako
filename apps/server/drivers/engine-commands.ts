@@ -80,7 +80,7 @@ export function createEngineCommands() {
       entry.listed = true;
       changed(threadId);
     }, Math.max(0, startedAt + LISTED_AFTER_MS - Date.now()));
-    listing.unref?.();
+    listing.unref();
     const withdraw = () => {
       clearTimeout(listing);
       thread.delete(id);

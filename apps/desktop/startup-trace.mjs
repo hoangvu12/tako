@@ -1,4 +1,3 @@
-/** Milestones of one launch, in ms since the process started, written to the log once the window shows. */
 export function createStartupTrace({ now = () => performance.now(), log, onMark }) {
   const marks = [];
   let done = false;
@@ -13,5 +12,5 @@ export function createStartupTrace({ now = () => performance.now(), log, onMark 
     done = true;
     log(`startup: ${marks.map(([seen, at]) => `${seen} ${at}ms`).join(", ")}`);
   };
-  return { mark, finish, marks: () => marks.map(([name, at]) => ({ name, at })) };
+  return { mark, finish };
 }

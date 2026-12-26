@@ -1,4 +1,3 @@
-// What a failed model list read means for the person, in one word; the provider's own words stay in the log.
 import type { ModelsProblem } from "../../../packages/shared/models-problem.ts";
 import { REGION_BLOCKED } from "./retry.ts";
 

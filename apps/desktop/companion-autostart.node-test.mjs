@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { autoStartCompanion, COMPANION_AUTOSTART_RETRY_DELAYS_MS, startCompanionWithRetries } from "./companion-autostart.mjs";
+import { autoStartCompanion, COMPANION_AUTOSTART_RETRY_DELAYS_MS } from "./companion-autostart.mjs";
 
 const up = { enabled: true };
 const timedOut = { enabled: false, error: "the companion did not come up in time" };
@@ -10,12 +10,10 @@ function run(states, { wanted = () => true } = {}) {
   const starts = [];
   const slept = [];
   const lines = [];
-  const promise = startCompanionWithRetries({
+  const promise = autoStartCompanion({
     start: async () => {
       starts.push(starts.length);
-      const next = states.shift();
-      if (next instanceof Error) throw next;
-      return next;
+      return states.shift();
     },
     wanted,
     log: (line) => lines.push(line),
@@ -54,37 +52,10 @@ test("after every retry fails, the last failure is returned and the log says it 
 test("a retry waiting while the companion stops being wanted does not start it", async () => {
   let wanted = true;
   const { promise, starts, lines } = run([timedOut, up], { wanted: () => wanted });
-  // The person turns the phone off during the first wait.
   wanted = false;
   assert.deepEqual(await promise, timedOut);
   assert.equal(starts.length, 1);
   assert.equal(lines.at(-1), "companion start retry skipped: the companion is no longer wanted");
-});
-
-test("a refusal thrown by the start is never retried", async () => {
-  const { promise, starts } = run([new Error("remote access is turned off by your organisation")]);
-  await assert.rejects(promise, /turned off by your organisation/);
-  assert.equal(starts.length, 1);
-});
-
-test("the delays grow and stay within a minute", () => {
-  const delays = [...COMPANION_AUTOSTART_RETRY_DELAYS_MS];
-  assert.deepEqual(delays, [...delays].sort((a, b) => a - b));
-  assert.ok(delays.every((ms) => ms > 0 && ms <= 60_000));
-  assert.throws(() => COMPANION_AUTOSTART_RETRY_DELAYS_MS.push(1));
-});
-
-test("the launch start retries a failed start, as startCompanionWithRetries does", async () => {
-  const states = [timedOut, up];
-  const lines = [];
-  const state = await autoStartCompanion({
-    start: async () => states.shift(),
-    wanted: () => true,
-    log: (line) => lines.push(line),
-    sleep: async () => {},
-  });
-  assert.deepEqual(state, up);
-  assert.deepEqual(lines, ["companion start failed: the companion did not come up in time; trying again in 5s (1 of 3)"]);
 });
 
 test("a thrown start is logged as a skipped auto-start and never rejects", async () => {

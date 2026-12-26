@@ -1,6 +1,3 @@
-// The Usage page and its traces on a disposable fake-engine home: real delegated runs through the scripted engine, one of
-// them left running for the Live view, then their recorded timings stretched and filled with tool spans so the page shows
-// a realistic job, plus two rows from before traces existed.
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
@@ -57,7 +54,6 @@ try {
   await until(() => ledger().length >= before + 5);
   await new Promise((resolve) => setTimeout(resolve, 1_500));
 
-  // Stretch the launch run to a realistic length and give its turns the tools a real job would use.
   const launch = ledger().slice(before);
   const usageFile = join(fixture.info.dataDir, "usage", readdirSync(join(fixture.info.dataDir, "usage")).find((name) => name.endsWith(".jsonl"))!);
   const T = Date.now() - 8 * 60_000;

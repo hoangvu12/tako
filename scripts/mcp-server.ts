@@ -396,12 +396,7 @@ function valueHasType(value: unknown, type: string): boolean {
 }
 
 function schemaError(schema: Record<string, any>, value: unknown, path: string): string | null {
-  if (schema.const !== undefined && value !== schema.const) return `${path} must equal ${JSON.stringify(schema.const)}`;
   if (Array.isArray(schema.enum) && !schema.enum.includes(value)) return `${path} must be one of ${schema.enum.join(", ")}`;
-  if (Array.isArray(schema.oneOf)) {
-    const matches = schema.oneOf.filter((candidate: Record<string, any>) => !schemaError(candidate, value, path));
-    return matches.length === 1 ? null : `${path} does not match exactly one supported shape`;
-  }
   if (schema.type !== undefined) {
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];
     if (!types.some((type: string) => valueHasType(value, type))) return `${path} must be ${types.join(" or ")}`;
@@ -409,18 +404,6 @@ function schemaError(schema: Record<string, any>, value: unknown, path: string):
   if (typeof value === "number") {
     if (typeof schema.minimum === "number" && value < schema.minimum) return `${path} must be at least ${schema.minimum}`;
     if (typeof schema.maximum === "number" && value > schema.maximum) return `${path} must be at most ${schema.maximum}`;
-  }
-  if (Array.isArray(value)) {
-    if (typeof schema.minItems === "number" && value.length < schema.minItems) return `${path} needs at least ${schema.minItems} item(s)`;
-    if (schema.uniqueItems && new Set(value.map((item) => JSON.stringify(item))).size !== value.length) {
-      return `${path} must not contain duplicates`;
-    }
-    if (schema.items) {
-      for (let index = 0; index < value.length; index += 1) {
-        const error = schemaError(schema.items, value[index], `${path}[${index}]`);
-        if (error) return error;
-      }
-    }
   }
   if (isRecord(value)) {
     const properties = isRecord(schema.properties) ? schema.properties : {};
@@ -549,8 +532,6 @@ function messageNeedsInput(message: Record<string, any>): boolean {
 function dispatchFailedAfterLatestUser(messages: Array<Record<string, any>>): boolean {
   const lastUser = messages.findLastIndex((message) => message.role === "user");
   const turnMessages = messages.slice(lastUser + 1);
-  // Only an explicit terminal receipt overrides prose. Existing providers
-  // also emit diagnostics on intentional cancellation, which remain settled.
   if (turnMessages.some((message) => message.tool?.terminal === true && message.tool.ok === false)) return true;
   if (turnMessages.some((message) => message.role === "bot" && message.kind === "text" && message.text?.trim())) {
     return false;
@@ -567,9 +548,8 @@ function dispatchFailedAfterLatestUser(messages: Array<Record<string, any>>): bo
 async function conversationTail(
   fetcher: (path: string, options?: RequestInit) => Promise<any>,
   taskId: string,
-  limit = 10,
 ) {
-  const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=${limit}`);
+  const page = await fetcher(`/api/threads/${encodeURIComponent(taskId)}/messages?limit=10`);
   const raw = records(page.messages);
   return {
     raw,
@@ -603,7 +583,6 @@ async function checkedModelSelection(
 
 const taskRoute = (botId: string): string => `/api/bots/${encodeURIComponent(botId)}/tasks`;
 
-/** The optional client send id, checked as the server checks it. */
 function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
   if (args.send_id === undefined) return {};
   const value = stringArg(args, "send_id");
@@ -611,8 +590,6 @@ function sendIdArg(args: Record<string, unknown>): { sendId?: string } {
   return { sendId: value };
 }
 
-/** What the server's 202 receipt says about a send: the message it stored,
- * or that it waits behind the running turn. */
 function sendReceipt(receipt: unknown) {
   const body = isRecord(receipt) ? receipt : {};
   const message = isRecord(body.message) ? body.message : undefined;
@@ -834,10 +811,6 @@ export async function handleToolCall(
       });
       const tail = await conversationTail(fetcher, taskId);
       const latest = find(await fleet(fetcher)) ?? bot;
-      // `status` keeps the words callers branch on: an ended conversation is
-      // settled unless an open card waits on the person, its engine died or
-      // went silent, or its dispatch failed after the last message. `state`
-      // is the job's own reading (a lead whose work failed is failed there).
       const activity = job.conversation?.activity;
       const status = job.state === "needs-input" || tail.raw.some(messageNeedsInput) ? "needs-user" : timedOut ? "timed-out"
         : activity === "dead" ? "failed" : activity === "no-signal" ? "stalled" : dispatchFailedAfterLatestUser(tail.raw) ? "failed" : "settled";
@@ -889,8 +862,6 @@ export async function handleToolCall(
         if (!taskBelongsTo(bot, threadId)) throw new Error(`Task '${threadId}' does not belong to bot '${botId}'`);
         if (botTaskState(bot, threadId).busy) throw new Error("Interrupt the task or let it finish before editing a message");
       } else if (bot.busy) {
-        // the server refuses a rewind under a live turn — branching beneath
-        // a dying turn is how a thread ends up with two tails
         throw new Error("Interrupt the bot or let it finish before editing a message");
       }
       const res = await fetcher(
@@ -938,12 +909,12 @@ export async function handleToolCall(
   }
 }
 
-export function formatResponse(id: string | number | null, result?: unknown, error?: { code?: number; message?: string }) {
+export function formatResponse(id: string | number | null, result?: unknown, error?: { code: number; message: string }) {
   const payload: Record<string, unknown> = { jsonrpc: "2.0", id: id ?? null };
   if (error) {
     payload.error = {
-      code: error.code ?? -32603,
-      message: error.message ?? "Internal error",
+      code: error.code,
+      message: error.message,
     };
   } else {
     payload.result = result;
@@ -1034,7 +1005,6 @@ export async function processMcpMessage(
     }
 
     if (method === "notifications/initialized") {
-      log("MCP client initialized session");
       return null;
     }
 

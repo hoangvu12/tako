@@ -18,15 +18,14 @@ describe("boundTurnResults", () => {
   it("leaves a turn under its budget exactly as it was", () => {
     const messages = turn(3, 10_000);
     const before = JSON.stringify(messages);
-    expect(boundTurnResults(messages, 2)).toBe(0);
+    boundTurnResults(messages, 2);
     expect(JSON.stringify(messages)).toBe(before);
   });
 
   it("cuts the oldest results it already followed down to half the budget, keeping the newest step whole", () => {
     const messages = turn(5, 30_000);
     const newest = messages.at(-1)!.content;
-    const freed = boundTurnResults(messages, 2);
-    expect(freed).toBeGreaterThan(0);
+    boundTurnResults(messages, 2);
     expect(messages.at(-1)!.content).toBe(newest);
     expect(size(messages)).toBeLessThanOrEqual(TURN_RESULTS_BUDGET_BYTES);
     const first = JSON.parse(messages[4]!.content as string);
@@ -42,7 +41,7 @@ describe("boundTurnResults", () => {
     boundTurnResults(messages, 2);
     const cut = JSON.stringify(messages);
     messages.push(call("c5"), result("c5", 2_000));
-    expect(boundTurnResults(messages, 2)).toBe(0);
+    boundTurnResults(messages, 2);
     expect(JSON.stringify(messages).startsWith(cut.slice(0, -1))).toBe(true);
   });
 

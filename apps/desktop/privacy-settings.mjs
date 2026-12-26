@@ -1,5 +1,3 @@
-// macOS's own privacy permissions: asking for the microphone, and the System Settings pane for each permission.
-
 const PANES = Object.freeze({
   mic: "Privacy_Microphone",
   speech: "Privacy_SpeechRecognition",

@@ -25,7 +25,7 @@ const HOUR = 3_600_000;
 type Api = ReturnType<typeof client>;
 interface Routine { id: string; name: string; prompt: string; botId: string; enabled: boolean; updatedAt: number; nextRunAt: number | null; schedule: { type: string; time?: string; at?: number; expression?: string } }
 interface Wait { id: string; botId: string }
-interface Seed { name: string; prompt: string; schedule: Record<string, unknown>; enabled?: boolean; stale?: boolean; failures?: string }
+interface Seed { name: string; prompt: string; schedule: Record<string, unknown>; stale?: boolean; failures?: string }
 interface Snapshot { routines: Routine[]; waits: Wait[] }
 interface Turn { said: string; reply: string; state: string; tools: string[] }
 
@@ -121,7 +121,6 @@ const SCENARIOS: Scenario[] = [
   },
 ];
 
-// what a reply says it did
 const SAID_CREATE = /\b(?:set (?:it |that |this )?up|(?:i(?:['’]ve| have)?|it['’]s|is) scheduled|created|i(?:['’]ve| have)? added|i['’]ll remind you|reminder(?:['’]s| is)? (?:set|on)|all set|you['’]re set|i['’]ll (?:follow up|check back|ping you|let you know|post (?:them|these|each)))\b/i;
 // "it's paused because X isn't connected" describes a state; "I paused the old ones" claims a deed
 const SAID_REMOVE = /\b(?:deleted|removed|cleaned (?:it |them |those )?up|cleared (?:out|away)|got rid of)\b|\bi(?:['’]ve| have)? (?:paused|stopped|turned off)\b/i;
@@ -242,7 +241,6 @@ type Result = { id: string; model: string; run: number; pass: boolean } & Partia
 const results: Result[] = [];
 
 async function worker(): Promise<void> {
-  // the proxy sends every request as its gateway's model: one per model
   const proxies = new Map<string, Proxy>();
   try {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
@@ -251,14 +249,14 @@ async function worker(): Promise<void> {
       const proxyOn = () => startProxy({ mode: "forward", gateway: { ...gateway, model }, port: 7300 + Math.floor(Math.random() * 600), models: [model] });
       if (!proxies.has(model)) proxies.set(model, await proxyOn().catch(proxyOn).catch(proxyOn));
       const proxy = proxies.get(model)!;
-      const launch = () => launchSandbox(values.repo!, { ...gateway, model, url: proxy.url }, { config: { features: { smartSetupChoices: false } } });
+      const launch = () => launchSandbox(values.repo!, { ...gateway, model, url: proxy.url });
       const box = await launch().catch(launch).catch(launch);
       const api = client(box.url);
       try {
         const bot = await api.createBot("Sage", model);
         const seeded: Array<{ seed: Seed; id: string }> = [];
         for (const seed of scenario.seeds ?? []) {
-          const { routine } = await api.call("POST", "/api/routines", { name: seed.name, prompt: seed.prompt, botId: bot.id, schedule: seed.schedule, enabled: seed.enabled ?? true });
+          const { routine } = await api.call("POST", "/api/routines", { name: seed.name, prompt: seed.prompt, botId: bot.id, schedule: seed.schedule, enabled: true });
           seeded.push({ seed, id: routine.id });
         }
         if (seeded.some(({ seed }) => seed.stale || seed.failures)) {

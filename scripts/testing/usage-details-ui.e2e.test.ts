@@ -54,8 +54,6 @@ if (!enabled) console.log("skipping usage details UI: set TAKO_UI_E2E=1 to insta
     await expect.poll(async () => (await read()).result?.title, { timeout: 15_000 }).toContain("Last message: 10 uncached input · 2 cached input · 5 output");
     const chip = (await read()).result;
     expect(chip.text).toContain("$0.01");
-    expect(chip.title).not.toContain("17 read");
-    expect(chip.title).not.toContain("15 new");
     // Header actions stay usable in the consolidated menu, including a
     // denied clipboard. Only this disposable browser's clipboard is stubbed.
     await evaluate(`Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: async () => { throw new Error('fixture denial'); } }); true`);

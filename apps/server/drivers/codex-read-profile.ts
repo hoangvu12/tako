@@ -41,9 +41,7 @@ export interface CodexApprovalParams {
 }
 
 /** Codex persists these on its native thread, so they are explicit on start, resume and every turn.
- * Codex has no narrower "edits only" sandbox, so a stray Edits value asks. With a read scope, Ask and Auto run in
- * Tako's own permission profile, which also hides the scope's paths from reads; Codex's legacy
- * workspace-write sandbox reads the whole disk. */
+ * Codex has no narrower "edits only" sandbox, so a stray Edits value asks. */
 export function namedApprovalParams(mode: Exclude<ApprovalMode, "custom">, scope?: EngineReadScope, codexConfig?: unknown): CodexApprovalParams {
   if (mode === "full") {
     return {

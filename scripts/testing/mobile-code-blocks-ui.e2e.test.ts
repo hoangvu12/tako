@@ -27,7 +27,6 @@ const reply = [
   snippets[4].split("\n").map(line => `    ${line}`).join("\n"),
   "This neighboring prose must never be copied with a block.",
 ].join("\n\n");
-// each block's copy key sits on its plate (CodeBlock.tsx); the wrap and download header was removed with the advanced chat
 const blocks = `Array.from(document.querySelectorAll('.chat-md .chat-code-block'))`;
 const COPY = `[data-code-plate] button[aria-label="Copy code"],[data-code-plate] button[aria-label="Copied to clipboard"],[data-code-plate] button[aria-label="Could not copy"]`;
 

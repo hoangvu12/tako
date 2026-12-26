@@ -3,19 +3,16 @@ import { createECDH, createHash, createHmac, randomBytes, webcrypto } from "node
 export const PHONE_SECRET_PROTOCOL_VERSION = 1;
 export const PHONE_SECRET_CREDENTIAL_KEY = "phoneSecretHpke";
 
+const MAX_COMPLETED = 512;
+
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
 const encodeBase64URL = (bytes) => Buffer.from(bytes).toString("base64url");
 
 const decodeBase64URL = (value, bytes) => {
   if (typeof value !== "string" || !BASE64URL.test(value)) return null;
-  try {
-    const decoded = Buffer.from(value, "base64url");
-    if (decoded.length !== bytes || encodeBase64URL(decoded) !== value) return null;
-    return decoded;
-  } catch {
-    return null;
-  }
+  const decoded = Buffer.from(value, "base64url");
+  return decoded.length === bytes && encodeBase64URL(decoded) === value ? decoded : null;
 };
 
 export function phoneSecretKeyId(publicKey) {
@@ -79,16 +76,6 @@ export async function createPhoneSecretIdentity() {
   ]);
   const publicKey = encodeBase64URL(publicBytes);
   const keyId = phoneSecretKeyId(publicKey);
-  if (
-    !keyId ||
-    exportedPrivate.kty !== "EC" ||
-    exportedPrivate.crv !== "P-256" ||
-    !exportedPrivate.x ||
-    !exportedPrivate.y ||
-    !exportedPrivate.d
-  ) {
-    throw new Error("The operating system could not create a phone credential key");
-  }
   const identity = {
     version: PHONE_SECRET_PROTOCOL_VERSION,
     keyId,
@@ -108,9 +95,7 @@ export async function createPhoneSecretIdentity() {
 }
 
 export function withPhoneSecretIdentity(credentials, identity) {
-  const verified = readPhoneSecretIdentity({ [PHONE_SECRET_CREDENTIAL_KEY]: identity });
-  if (!verified) throw new Error("The phone credential key is invalid");
-  return { ...credentials, [PHONE_SECRET_CREDENTIAL_KEY]: verified };
+  return { ...credentials, [PHONE_SECRET_CREDENTIAL_KEY]: identity };
 }
 
 /** The private half travels only over Electron's in-memory utility-process port: never argv, env, logs, renderer IPC, companion state or a QR. */
@@ -125,8 +110,7 @@ export function phoneSecretPrivateKeyMessage(identity) {
   };
 }
 
-export function decodePhoneSecretSaveRequest(rawMessage) {
-  const message = rawMessage?.data ?? rawMessage;
+export function decodePhoneSecretSaveRequest(message) {
   if (!message || typeof message !== "object" || Array.isArray(message)) return null;
   if (message.type !== "tako:phone-secret-save") return null;
   if (typeof message.requestId !== "string" || !/^[A-Za-z0-9_-]{1,80}$/.test(message.requestId)) return null;
@@ -150,10 +134,9 @@ export function phoneSecretSaveResult(requestId, ok, error) {
 }
 
 /** A retried operation id gets the cached result and never a second provider write; only the non-secret target and status are kept. */
-export function createPhoneSecretSaveCoordinator(save, maximumCompleted = 512) {
+export function createPhoneSecretSaveCoordinator(save) {
   const active = new Map();
   const completed = new Map();
-  const limit = Math.max(1, Number.isSafeInteger(maximumCompleted) ? maximumCompleted : 512);
   // A process-random-keyed fingerprint only while a save is active; completed entries never keep a stable derivative of the secret.
   const activeSignatureKey = randomBytes(32);
   const signature = (request) => createHmac("sha256", activeSignatureKey)
@@ -200,7 +183,7 @@ export function createPhoneSecretSaveCoordinator(save, maximumCompleted = 512) {
           // Only a committed save is cached; a failure is retryable and must not strand this envelope.
           if (result.ok) {
             completed.set(request.requestId, { target: request.target, result });
-            while (completed.size > limit) completed.delete(completed.keys().next().value);
+            while (completed.size > MAX_COMPLETED) completed.delete(completed.keys().next().value);
           }
           return result;
         }),

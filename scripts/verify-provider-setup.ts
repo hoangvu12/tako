@@ -19,14 +19,12 @@ let reads = 0;
 let preview: Awaited<ReturnType<typeof mountPreview>> | undefined;
 let closeBrowser: (() => Promise<unknown>) | undefined;
 try {
-  // Inspect the actual isolated server, not only the presentation fixture.
   const live = await fetch(`${fixture.info.url}/api/instances`).then((response) => response.json()) as { instances: InstanceInfo[] };
   assert.ok(live.instances.some((instance) => instance.install?.platform === process.platform));
   preview = await mountPreview(fixture, {
     entry: "/scripts/testing/provider-setup-preview.tsx", route: "/__provider-setup.html", title: "Provider setup fixture",
     extraRoutes: [{ path: /^\/api\/instances(?:\/.*)?$/, handler(req, res) {
       res.setHeader("content-type", "application/json");
-      // Never let an installer or auth mutation escape this offline fixture.
       if (req.method !== "GET") { res.statusCode = 403; res.end(JSON.stringify({ error: "Fixture forbids provider mutations" })); return; }
       reads++;
       res.statusCode = offline ? 503 : 200;

@@ -1,7 +1,3 @@
-// CI runs the suite in shards per platform, one file at a time, so the
-// slowest shard sets how long every PR waits. These pin that the configured
-// sequencer splits by recorded seconds, still runs every file exactly once,
-// and that its weights stay keyed to files that exist.
 import { globSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { BaseSequencer, type TestSequencerConstructor, type TestSpecification, type Vitest } from "vite-plus/test/node";
 import viteConfig from "../../vitest.config.ts";
 import { DurationSequencer, durationShards, SHARD_WEIGHTS_FILE, loadPlatformShardWeights, loadShardWeights, planShards, weightKey } from "./duration-sequencer.ts";
-import { isPortableE2e } from "./host-e2e.ts";
 import { buildWeights, mergePlatformWeights, parseVitestLog, RUNNER_PLATFORMS } from "./update-shard-weights.mjs";
 
 const ROOT = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -28,7 +23,7 @@ const VITEST_SHARDS = { "macos-latest": 4, "ubuntu-latest": 8, "windows-latest":
 
 const CI_PLATFORMS = Object.entries(VITEST_SHARDS).map(([os, count]) => {
   const platform = RUNNER_PLATFORMS[os as keyof typeof RUNNER_PLATFORMS] as NodeJS.Platform;
-  return { os, platform, count, files: os === "ubuntu-latest" ? FILES : FILES.filter((file) => !isPortableE2e(file)) };
+  return { os, platform, count, files: FILES };
 });
 
 async function split(Sequencer: TestSequencerConstructor, files: readonly string[], count: number) {
@@ -116,20 +111,10 @@ describe("vitest shard balance", () => {
 
   it("logs its split, and annotates a CI run whose weights match no files", async () => {
     vi.stubEnv("GITHUB_ACTIONS", "true");
-    // The Windows and macOS CI shards run this file with TAKO_VITEST_E2E=host.
-    vi.stubEnv("TAKO_VITEST_E2E", "");
     vi.stubEnv("TAKO_VITEST_SUBSET", "");
     const lines: string[] = [];
     await new DurationSequencer(context(2, 4, (line) => lines.push(line))).shard(specs(FILES));
     expect(lines).toEqual([expect.stringMatching(new RegExp(`^duration-sequencer: shard 2/4 runs \\d+ of ${FILES.length} files, ~\\d+s recorded; ${Object.keys(WEIGHTS).length} of ${Object.keys(WEIGHTS).length} weighted files found$`))]);
-
-    lines.length = 0;
-    vi.stubEnv("TAKO_VITEST_E2E", "host");
-    const hostFiles = FILES.filter((file) => !isPortableE2e(file));
-    const hostWeighted = Object.keys(WEIGHTS).filter((file) => !isPortableE2e(file)).length;
-    await new DurationSequencer(context(1, 4, (line) => lines.push(line))).shard(specs(hostFiles));
-    expect(lines).toEqual([expect.stringMatching(new RegExp(`; ${hostWeighted} of ${hostWeighted} weighted files found$`))]);
-    vi.stubEnv("TAKO_VITEST_E2E", "");
 
     lines.length = 0;
     const elsewhere = FILES.map((file) => ({ moduleId: path.join(ROOT, "..", "elsewhere", file) }) as TestSpecification);

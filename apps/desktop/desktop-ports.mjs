@@ -11,13 +11,13 @@ export const COMPANION_PORT = 8810;
 
 export function companionPorts(harnessPort, { packaged = true } = {}) {
   const taken = new Set([harnessPort, harnessPort + 1, ...(packaged ? [] : [COMPANION_PORT, COMPANION_PORT + 1])]);
-  const free = (from, also = -1) => {
+  const free = (from) => {
     let port = from;
-    while (taken.has(port) || port === also) port += 1;
+    while (taken.has(port)) port += 1;
     return port;
   };
   const companion = packaged ? COMPANION_PORT : free(harnessPort + 11);
-  return { companion, control: free(companion + 1, companion) };
+  return { companion, control: free(companion + 1) };
 }
 
 /**
@@ -26,7 +26,7 @@ export function companionPorts(harnessPort, { packaged = true } = {}) {
  */
 export async function companionLaunchPorts(harnessPort, { packaged = true, taken = portTaken } = {}) {
   const ports = companionPorts(harnessPort, { packaged });
-  const skip = new Set([ports.companion, harnessPort, harnessPort + 1]);
+  const skip = new Set([harnessPort, harnessPort + 1]);
   for (let port = ports.control, tries = 0; tries < 20; port += 1) {
     if (skip.has(port)) continue;
     tries += 1;

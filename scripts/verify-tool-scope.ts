@@ -1,5 +1,3 @@
-// Real official Grok CLI with a synthetic provider, disposable HOME and MCP.
-// A contract probe, not a local-model benchmark or a sandbox claim.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";

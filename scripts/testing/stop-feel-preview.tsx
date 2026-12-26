@@ -1,6 +1,3 @@
-// The chat as the app draws it, live against the fixture server, for scripts/testing/stop-feel.e2e.test.ts: the real
-// ChatView of the first bot, its transcript and turns coming from the server's own frames, so a reply streams and a Stop
-// travels the real path, held on its way out until window.__letStopGo().
 import { useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";

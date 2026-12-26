@@ -16,7 +16,7 @@ const work: RuntimeEvent = { ...base, type: "item.started", itemType: "tool", ti
 function fixture(retire: () => Promise<boolean> = async () => true) {
   const events: RuntimeEvent[] = [];
   const stopped = vi.fn(retire);
-  const recovery = claudeAuthRecovery(event => events.push(event), stopped, () => false);
+  const recovery = claudeAuthRecovery(event => events.push(event), stopped, () => false, () => true);
   const refuse = (before?: () => void) => {
     recovery.frame("thread", { type: "system", subtype: "status" });
     recovery.frame("thread", auth);

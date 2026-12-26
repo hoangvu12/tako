@@ -20,8 +20,6 @@ function floorCommandLine(command: unknown): string | undefined {
   return command.map((word: string) => BARE_WORD.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`).join(" ");
 }
 
-/** A shell request's event fields: the exact-command descriptor, which needs a known cwd, and the raw command line
- * the safety floor reads, which does not. */
 export function shellRequest(command: unknown, cwd: unknown): { command: ReturnType<typeof permissionCommand>; commandLine: string | undefined } {
   return { command: permissionCommand(command, cwd), commandLine: floorCommandLine(command) };
 }
@@ -65,9 +63,8 @@ export function acpShellRequest(isShellCommand: boolean, rawInput: unknown, laun
 /** An ACP permission request's exact operation, for the driver's own session allow; null for a generic title with no input. */
 export function acpSessionOperationKey(toolCall: any): string | null {
   const rawInput = toolCall?.rawInput;
-  const command = typeof rawInput?.command === "string" ? rawInput.command : undefined;
   const hasInput = rawInput && typeof rawInput === "object" && Object.keys(rawInput).length > 0;
-  if (!command && !hasInput) return null;
+  if (!hasInput) return null;
   const stable = (value: unknown): unknown =>
     Array.isArray(value)
       ? value.map(stable)
@@ -77,7 +74,6 @@ export function acpSessionOperationKey(toolCall: any): string | null {
   return JSON.stringify(stable({
     kind: toolCall?.kind,
     title: toolCall?.title,
-    command,
     input: rawInput,
     locations: toolCall?.locations,
   }));

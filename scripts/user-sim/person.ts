@@ -1,4 +1,3 @@
-// The simulated person: one gateway call per message, playing the persona toward this session's goal.
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import { chat } from "../workflow-eval/person.ts";
 import type { Persona } from "./world.ts";

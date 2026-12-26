@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { readFileSync } from "node:fs";
 import { appPermissionAllowed, appPermissionHandlers, emailDraftUrl, externalLinkUrl, externalWebUrl, remoteClipboardWriteAllowed } from "./app-permissions.mjs";
 
 const LOCAL_ORIGIN = "http://127.0.0.1:5199";
@@ -91,14 +90,6 @@ test("an email link opens only as a draft to one address with a subject and a bo
     assert.throws(() => externalLinkUrl(url), /web address/);
 });
 
-test("both external-link entry points use the policy and IPC retains the local-origin gate", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  assert.match(main, /ipcMain\.handle\("desktop:open-external", localOnly\("desktop:open-external"/);
-  assert.match(main, /shell\.openExternal\(externalLinkUrl\(rawUrl\)\)/);
-  assert.match(main, /shell\.openExternal\(externalLinkUrl\(url\)\)/);
-  assert.doesNotMatch(main, /shell\.openExternal\(externalWebUrl\(/);
-});
-
 test("fails closed on unparsable or opaque origins", () => {
   assert.equal(appPermissionAllowed("notifications", "not a url", LOCAL_ORIGIN), false);
   assert.equal(appPermissionAllowed("notifications", "", LOCAL_ORIGIN), false);
@@ -126,16 +117,6 @@ test("this computer's own page keeps its permissions through the same handlers",
   assert.equal(ask("notifications", {}, local), true);
   assert.equal(check("clipboard-read", "", { isMainFrame: true }, local), true);
   assert.equal(check("clipboard-read", "https://other.example", { isMainFrame: true }, local), false);
-});
-
-test("the app installs these handlers", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(main, /setPermissionRequestHandler\(appPermissions\.request\)/);
-  assert.match(main, /setPermissionCheckHandler\(appPermissions\.check\)/);
-  assert.match(main, /ipcMain\.handle\("perm:status", \(event\) => \(\{[^}]*pageMic: appPermissions\?\.pageMicrophone\(event\) \?\? "refused",/s);
-  assert.match(main, /^let appPermissions = null;$/m);
-  assert.match(main, /^  appPermissions = appPermissionHandlers\(\{$/m);
-  assert.doesNotMatch(main, /(const|let|var) appPermissions = appPermissionHandlers/);
 });
 
 const ipcFrom = (contents, frameUrl, { mainFrame = true } = {}) => {

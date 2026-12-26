@@ -33,7 +33,7 @@ const ANSWER: Said = { role: "bot", text: "Here is a first version with three Sc
 
 export interface Mark { x: number; y: number; w: number; inView: boolean }
 export interface Frame { at: number; marks: Record<string, Mark> }
-export interface Look { width?: number; height?: number; skin?: string; sidebar?: "comfortable" | "avatars"; reducedMotion?: boolean; phone?: boolean; graphics?: boolean; talk?: "asked" | "answered" }
+export interface Look { width?: number; height?: number; sidebar?: "comfortable" | "avatars"; reducedMotion?: boolean; phone?: boolean; graphics?: boolean; talk?: "asked" | "answered" }
 
 export interface DesignsApp {
   design: Design | null;
@@ -180,14 +180,14 @@ export async function openDesignsApp(): Promise<DesignsApp> {
       files: new Map(),
       request, evaluate, until, box, reload, frame, errors, close,
       asked: (address) => requests.some((one) => address.test(one)),
-      async load({ width = 1440, height = 900, skin = "grok", sidebar = "comfortable", reducedMotion = false, phone = false, graphics = false, talk: said = "answered" } = {}) {
+      async load({ width = 1440, height = 900, sidebar = "comfortable", reducedMotion = false, phone = false, graphics = false, talk: said = "answered" } = {}) {
         reduced = reducedMotion;
         talked = said;
         app.design = tripsDesign(pepper.id);
         await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: reduced ? "reduce" : "no-preference" }] });
         await app.resize(WIDTH_WITH_BOT_LIST, height);
         page += 1;
-        await request("Page.navigate", { url: `${preview!.previewUrl}?skin=${skin}${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });
+        await request("Page.navigate", { url: `${preview!.previewUrl}?skin=grok${phone ? "&phone=1" : ""}${graphics ? "&graphics=1" : ""}` });
         await until("window.__frame", "the page");
         const { identifier } = await request("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.clear(); localStorage.setItem(${JSON.stringify(SIDEBAR_DENSITY_KEY)}, "${sidebar}")` });
         await reload();

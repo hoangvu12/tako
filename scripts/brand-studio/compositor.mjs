@@ -90,12 +90,6 @@ async function toBase64(bytes) {
   return url.slice(url.indexOf(",") + 1);
 }
 
-/**
- * Renders one job and answers the encoded file as base64.
- *
- * A "still" puts every shot on one PNG, side by side or stacked; an
- * "animation" gives each shot a frame of a looping GIF.
- */
 async function render(job) {
   const font = new FontFace(LABEL_FONT, `url(${job.fontUrl})`);
   document.fonts.add(await font.load());

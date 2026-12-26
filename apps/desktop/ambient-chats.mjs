@@ -1,16 +1,8 @@
-// The mini chat's messages when the app's page sends none: a page served by an older build (a remote workspace not yet
-// updated) or a bot whose transcript that page has not loaded. Main reads the newest few messages of those bots'
-// conversations itself, from the same server the page came from, with that window's own session, as a background read
-// (it never wakes a sleeping Cloud home). One read at a time, and a conversation is read again only once its bot has
-// something newer.
 export const CHAT_PAGE = 6;
-/** Read a few more than shown: a page also holds steps and cards that say nothing. */
 const READ_PAGE = 12;
 const CHAT_TEXT = 500;
-/** At most this often, so a burst of summaries is one read. */
 export const CHATS_EVERY_MS = 1_500;
 
-/** Plain text of a message as the mini chat shows it: markdown marks and links reduced to their words, one line. */
 export function chatText(text) {
   if (typeof text !== "string") return "";
   return text
@@ -19,7 +11,6 @@ export function chatText(text) {
     .replace(/`([^`]*)`/g, "$1")
     .replace(/(\*\*|__|\*|_|~~)(?=\S)([\s\S]*?\S)\1/g, "$2")
     .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d{1,9}[.)])\s+/gm, "")
-    // a table's rule line goes, and its cells read as words
     .replace(/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/gm, "")
     .replace(/\s*\|\s*/g, " ")
     .replace(/\s+/g, " ")
@@ -27,7 +18,6 @@ export function chatText(text) {
     .slice(0, CHAT_TEXT);
 }
 
-/** The newest things said in a page of messages, as the summary's `chat` (apps/web/src/ambient/summary.ts chatOf). */
 export function chatOfPage(messages) {
   if (!Array.isArray(messages)) return [];
   const said = [];
@@ -41,16 +31,10 @@ export function chatOfPage(messages) {
   return said;
 }
 
-/**
- * @param {{ read: (url: string) => Promise<unknown>, onChange: () => void, now?: () => number,
- *   setTimer?: typeof setTimeout, clearTimer?: typeof clearTimeout }} deps `read`: GETs a URL through the app window's
- * own session and gives the JSON (or throws). `onChange`: newer chats arrived; the surfaces should be told.
- */
 export function createChatFiller({ read, onChange, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout }) {
   const known = new Map(); // threadId -> { at, chat }
   let reading = false, timer = null, lastRead = 0, wanted = null;
 
-  /** The bots that came without a chat get the one main read for them, if it is as new as they are. */
   function fill(snapshot) {
     if (!snapshot) return snapshot;
     return { ...snapshot, bots: snapshot.bots.map((bot) => {
@@ -60,7 +44,6 @@ export function createChatFiller({ read, onChange, now = Date.now, setTimer = se
     }) };
   }
 
-  /** Notes which conversations need a read (no chat from the page, and newer than what main holds), then reads them. */
   function want(snapshot, origin) {
     if (!snapshot || !origin) return;
     const threads = snapshot.bots.filter((bot) => !bot.chat?.length && (known.get(bot.threadId)?.at ?? -1) < bot.at).map((bot) => [bot.threadId, bot.at]);
@@ -79,7 +62,6 @@ export function createChatFiller({ read, onChange, now = Date.now, setTimer = se
     timer = null;
     const job = wanted;
     wanted = null;
-    if (!job) return;
     reading = true;
     lastRead = now();
     let changed = false;
@@ -94,7 +76,6 @@ export function createChatFiller({ read, onChange, now = Date.now, setTimer = se
         changed = true;
       }
     } catch {
-      // a read that fails is tried again with the next summary
     } finally {
       reading = false;
     }

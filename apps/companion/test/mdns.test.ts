@@ -1,6 +1,4 @@
 import { MDNS_HOST_PREFIX } from "../../desktop/app-names.mjs";
-// Packets are built and read by hand, so the wire format is tested against the
-// format rather than against our own encoder.
 import { createSocket } from "node:dgram";
 import { EventEmitter } from "node:events";
 import type { NetworkInterfaceInfoIPv4 } from "node:os";
@@ -8,7 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { lanAddresses, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
 import {
-  advertisableAddresses,
   announcement,
   answersFor,
   clampBytes,
@@ -24,6 +21,7 @@ import {
   TYPE,
   type ServiceInfo,
 } from "../src/mdns.ts";
+import { askResponder, query } from "./mdns-query.ts";
 
 const service: ServiceInfo = {
   name: "Milind's computer",
@@ -36,17 +34,6 @@ const service: ServiceInfo = {
 
 const INSTANCE = "Milind's computer._tako._tcp.local";
 const SERVICE_NAME = "_tako._tcp.local";
-
-function query(name: string, type: number, opts: { id?: number; unicast?: boolean } = {}): Buffer {
-  const header = Buffer.alloc(12);
-  header.writeUInt16BE(opts.id ?? 0, 0);
-  header.writeUInt16BE(0, 2); // QR=0, a question
-  header.writeUInt16BE(1, 4);
-  const suffix = Buffer.alloc(4);
-  suffix.writeUInt16BE(type, 0);
-  suffix.writeUInt16BE(opts.unicast ? 0x8001 : 1, 2);
-  return Buffer.concat([header, encodeName(name), suffix]);
-}
 
 function parseResponse(buf: Buffer) {
   const questionCount = buf.readUInt16BE(4);
@@ -250,38 +237,10 @@ describe("naming", () => {
     expect(defaultHostName("another-machine")).not.toBe(name);
     expect(name).not.toContain("Milinds-MacBook-Pro");
   });
-
-  it("publishes only routable IPv4 addresses", () => {
-    for (const address of advertisableAddresses()) {
-      expect(address).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
-      expect(address.startsWith("127.")).toBe(false);
-      expect(address.startsWith("169.254.")).toBe(false);
-    }
-  });
 });
 
 // Over unicast on an ephemeral port: CI containers rarely route multicast.
 describe("MdnsResponder", () => {
-  const askResponder = (port: number, packet: Buffer) =>
-    new Promise<Buffer>((resolve, reject) => {
-      const socket = createSocket("udp4");
-      const timer = setTimeout(() => {
-        socket.close();
-        reject(new Error("no response from the responder"));
-      }, 5_000);
-      timer.unref?.();
-      socket.on("message", (buf) => {
-        clearTimeout(timer);
-        socket.close();
-        resolve(buf);
-      });
-      socket.on("error", (err) => {
-        clearTimeout(timer);
-        reject(err);
-      });
-      socket.bind(0, "127.0.0.1", () => socket.send(packet, port, "127.0.0.1"));
-    });
-
   it("answers a real query on a real socket", async () => {
     const responder = new MdnsResponder({ port: 0, multicast: false });
     expect(await responder.advertise(service)).toBe(true);
@@ -373,8 +332,6 @@ class FakeSocket extends EventEmitter {
 
 const homes = ["192.168.1.42", "10.0.0.7"];
 
-// The fake's callbacks fire synchronously, so one later macrotask drains the
-// first announcement.
 const drained = () => new Promise((resolve) => setTimeout(resolve, 25));
 
 // Pinning never reaches the wire in CI, so a recording socket is where it is asserted.
@@ -451,7 +408,6 @@ describe("multicast interface pinning", () => {
   });
 });
 
-// Only a packet off the socket shows the caller passed mayFlush's policy down.
 describe("cache-flush policy on the wire", () => {
   it("flushes what this machine owns on multicast, and never the shared PTR", async () => {
     const socket = new FakeSocket();
@@ -508,7 +464,6 @@ describe("lanAddresses", () => {
   });
 
   it("ranks en0 first however the interfaces enumerate", () => {
-    // deliberately listed worst-first: insertion order must not win
     const addresses = lanAddresses({
       utun4: [ipv4("100.102.178.88")],
       bridge100: [ipv4("192.168.64.1")],

@@ -3,14 +3,14 @@
 // Secrets travel only between this app's main process and the person's own places: this computer's over its private
 // port, a server's over this window's own sign-in there. Nothing here logs one.
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+import { record } from "./cloud-send-parts.mjs";
+
 const RANK = { server: 0, local: 1 };
 /** A lent token with less than this left is topped up; the holder lends one with at least 15 minutes left. */
 export const TOPUP_MS = 10 * 60_000;
 const NAME = /^[a-z][a-z0-9_-]{0,31}$/u;
 const DIGEST = /^[0-9a-f]{64}$/u;
 
-/** A place's GET /api/connector-sync, kept to its known shape; null when it is not one. */
 export function parseListing(value) {
   if (!record(value) || !Array.isArray(value.servers) || !record(value.place) || typeof value.place.id !== "string") return null;
   const times = (map) => Object.fromEntries(Object.entries(record(map) ? map : {}).filter(([url, at]) => typeof url === "string" && Number.isFinite(at)));
@@ -37,15 +37,14 @@ async function answer(response) {
 }
 
 function must(result, what) {
-  if (!result.ok) throw Object.assign(new Error(`${what} answered ${result.status}`), { status: result.status, code: typeof result.body?.code === "string" ? result.body.code : undefined });
+  if (!result.ok) throw Object.assign(new Error(`${what} answered ${result.status}`), { status: result.status });
   return result.body ?? {};
 }
 
-const enc = encodeURIComponent;
+const route = (name, rest = "") => `/api/connector-sync/servers/${encodeURIComponent(name)}${rest}`;
 
 /** The writes every place takes the same way: over HTTP, `call(method, route, body?)` answering { ok, status, body }. */
-export function writes(call) {
-  const route = (name, rest = "") => `/api/connector-sync/servers/${enc(name)}${rest}`;
+function writes(call) {
   return {
     list: async () => parseListing(must(await call("GET", "/api/connector-sync"), "list")),
     put: async (name, server, addedAt, editedAt = 0) => must(await call("PUT", route(name), { server, addedAt, ...(editedAt > 0 ? { editedAt } : {}) }), "put"),
@@ -57,7 +56,6 @@ export function writes(call) {
 }
 
 export function remotePlace(call) {
-  const route = (name, rest) => `/api/connector-sync/servers/${enc(name)}${rest}`;
   return {
     ...writes(call),
     definition: async (name) => must(await call("GET", route(name, "/definition")), "definition"),
@@ -89,10 +87,6 @@ export function localPlace(request, handoff) {
 
 const latest = (values) => values.reduce((max, value) => (Number.isFinite(value) && value > max ? value : max), 0);
 
-/**
- * One pass over the person's places. Each step that fails is skipped and tried again next pass; the others go on.
- * Returns what changed: { added, removed, edited, signedOut, moved, lent, failed }.
- */
 export async function syncConnectors(places, { now = Date.now, log = () => {} } = {}) {
   const result = { added: [], removed: [], edited: [], signedOut: [], moved: [], lent: [], failed: [] };
   const views = [];
@@ -124,7 +118,6 @@ export async function syncConnectors(places, { now = Date.now, log = () => {} } 
     }
     if (!have.length) continue;
 
-    // the server, everywhere: as the place that changed it last has it
     const source = have.reduce((best, view) => (serverAt(view, url).addedAt > serverAt(best, url).addedAt ? view : best));
     const name = serverAt(source, url).name;
     let definition = null;
@@ -140,7 +133,6 @@ export async function syncConnectors(places, { now = Date.now, log = () => {} } 
     }
     have = views.filter((view) => serverAt(view, url));
 
-    // the app's own settings, everywhere: as the place where the person changed them last has them
     const edited = have.reduce((best, view) => (serverAt(view, url).editedAt > serverAt(best, url).editedAt ? view : best), have[0]);
     const editedAt = serverAt(edited, url).editedAt;
     let settings = null;
@@ -155,7 +147,6 @@ export async function syncConnectors(places, { now = Date.now, log = () => {} } 
       result.edited.push({ name: server.name, place: view.label });
     }
 
-    // a sign-out anywhere ends every sign-in made before it
     const outAt = latest(views.map((view) => view.listing.signedOut[url]));
     for (const view of have) {
       const server = serverAt(view, url);
@@ -205,7 +196,6 @@ export async function syncConnectors(places, { now = Date.now, log = () => {} } 
       .sort((a, b) => serverAt(b, url).signIn.signedInAt - serverAt(a, url).signIn.signedInAt)[0];
     if (newest) await move(newest, holder, true);
 
-    // every other place uses the holder's token
     const holderName = serverAt(holder, url).name, holderSignIn = serverAt(holder, url).signIn;
     let lent = null;
     for (const view of have) {

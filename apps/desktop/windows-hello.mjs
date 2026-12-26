@@ -155,7 +155,6 @@ export function helloOutcome({ availability, result }) {
   return "unavailable";
 }
 
-/** Runs the helper once. Resolves its parsed output; never rejects. `mode`: "verify" (check, then ask), "check", or "force-verify" (tests: ask even when unavailable). */
 export function runWindowsHello({ hwnd = "0", reason = "", mode = "verify", timeoutMs = 120_000, spawn = nodeSpawn, env = process.env } = {}) {
   return new Promise((resolve) => {
     let stdout = "", timedOut = false, settled = false;

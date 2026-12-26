@@ -4,9 +4,8 @@
 const holding = new WeakSet();
 export const holdsKeys = (contents) => holding.has(contents);
 
-/** Whether a before-input-event press is the reload chord on this platform. */
 export function isReloadKey(input, platform = process.platform) {
-  if (!input || input.type !== "keyDown" || input.alt || typeof input.key !== "string" || input.key.toLowerCase() !== "r") return false;
+  if (input.type !== "keyDown" || input.alt || input.key.toLowerCase() !== "r") return false;
   return platform === "darwin" ? input.meta === true && !input.control : input.control === true && !input.meta;
 }
 

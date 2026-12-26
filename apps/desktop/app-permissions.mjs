@@ -19,13 +19,6 @@ function webOrigin(value) {
   }
 }
 
-/**
- * @param {string} permission
- * @param {string} requestingUrlOrOrigin
- * @param {string} rendererOrigin
- * @param {{ mediaTypes?: string[], mediaType?: string }} [details]
- * @returns {boolean}
- */
 export function appPermissionAllowed(permission, requestingUrlOrOrigin, rendererOrigin, details = {}) {
   const requesting = webOrigin(requestingUrlOrOrigin);
   const allowed = webOrigin(rendererOrigin);
@@ -65,11 +58,6 @@ export function remoteClipboardWriteAllowed(permission, requestingUrlOrOrigin, a
   return Boolean(requesting && active && requesting === active);
 }
 
-/**
- * @param {{ rendererOrigin: () => string, mainContents: () => unknown,
- *   activeRemoteOrigin?: () => string | null,
- *   activeRemoteMicrophone?: () => boolean, askRemoteMicrophone?: (origin: string) => Promise<unknown> | null }} context
- */
 export function appPermissionHandlers({ rendererOrigin, mainContents, activeRemoteOrigin = () => null,
   activeRemoteMicrophone = () => false, askRemoteMicrophone = () => null }) {
   const remotePageMayNotifyOrFullscreen = (origin, contents, permission, requesting, details) => {

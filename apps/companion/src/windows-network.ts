@@ -43,18 +43,16 @@ export function createPublicNetworkCheck({
   platform = process.platform,
   run = getNetConnectionProfile,
   now = Date.now,
-  maxAgeMs = MAX_AGE_MS,
 }: {
   platform?: NodeJS.Platform;
   run?: () => Promise<string>;
   now?: () => number;
-  maxAgeMs?: number;
 } = {}): () => ReadonlySet<string> {
   let known: ReadonlySet<string> = new Set();
   let checkedAt = Number.NEGATIVE_INFINITY;
   let asking = false;
   return () => {
-    if (platform !== "win32" || asking || now() - checkedAt < maxAgeMs) return known;
+    if (platform !== "win32" || asking || now() - checkedAt < MAX_AGE_MS) return known;
     asking = true;
     run()
       .then(

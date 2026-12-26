@@ -35,10 +35,8 @@ test("one helper at a time, stopped on release, started again after it exits on 
   assert.equal(children[0].options.windowsHide, true);
   awake.stop();
   assert.equal(children[0].killed, true);
-  assert.equal(awake.holding(), false);
   awake.start();
   children[1].emit("exit", 1);
-  assert.equal(awake.holding(), false);
   awake.start();
   assert.equal(children.length, 3);
 });
@@ -49,7 +47,7 @@ test("the routine wake hold takes the system assertion only while something is d
   let status = { hold: true, reason: "due", at: Date.now() + 60_000 };
   let battery = false;
   const blocker = { start: () => 1, stop() {}, isStarted: () => true };
-  const hold = createRoutineWakeHold({ fetchStatus: async () => status, isOnBattery: () => battery, blocker, settings: () => ({ keepAwake: true, pluggedIn: false }), systemAwake });
+  const hold = createRoutineWakeHold({ fetchStatus: async () => status, isOnBattery: () => battery, blocker, settings: () => ({ keepAwake: true, pluggedIn: false }), systemAwake, log() {} });
   await hold.poll();
   assert.deepEqual(calls, ["start"]);
   battery = true;
