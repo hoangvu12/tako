@@ -9,6 +9,7 @@ import { OpenApproval } from "./OpenApproval";
 import { inTheChat, openApproval } from "./PendingApproval";
 import { openSuggestion, SuggestedRoutineCard } from "./SuggestedRoutineCard";
 import { isQuestionCard } from "@/lib/question-card";
+import { JobOfferCard } from "./JobOfferCard";
 
 export function settledCardStays(card: NonNullable<Message["card"]>): boolean {
   const applied: boolean = showsSettledChange(card);
@@ -35,6 +36,8 @@ export function optionsCardRow({ message: m, transcript, botId, botName, botColo
   const card = m.helperIntro ? (
     <SimpleHelperIntro botId={botId} threadId={threadId} message={m} answered={shouldHideOnboardingCard(m, transcript)}
       followup={transcript.find((entry) => entry.helperFollowup)} />
+  ) : m.card?.jobOffer ? (
+    <JobOfferCard threadId={threadId} botName={botName} message={m} />
   ) : isQuestionCard(m.card) ? (
     <QuestionCard threadId={threadId} asker={asker ?? (botColor ? { name: botName, color: botColor } : undefined)} message={m} typedPast={typedPast(m, transcript)} />
   ) : inTheChat(m) && openApproval(m) ? (
