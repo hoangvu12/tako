@@ -9,7 +9,7 @@ export const KEEP_WORDS: ReadonlySet<string> = new Set([
   "PowerShell", "Qwen", "Reddit", "Safari", "Slack", "Soniox", "Stripe", "Tailscale", "Telegram", "Terminal", "Twitter", "Ubuntu",
   "Unsloth", "Venice", "Vercel", "Wayland", "Whop", "Windows", "Windsurf", "Xorg", "Zoom", "Access", "Accessibility", "Downloads", "Applications",
   // people and places
-  "Karan", "Bansal", "Europe", "Lisbon",
+  "Karan", "Bansal", "Europe", "Lisbon", "Norway",
   // days, months, languages
   "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
   "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",

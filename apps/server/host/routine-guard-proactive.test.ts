@@ -13,12 +13,12 @@ afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: tru
 const NOW = Date.parse("2026-11-20T10:00:00Z");
 const DAY = 24 * 60 * 60_000;
 
-function fakes(prompt = "Summarize my Gmail") {
+function fakes(watch?: Routine["watch"]) {
   const dir = mkdtempSync(join(tmpdir(), "tako-guard-proactive-"));
   dirs.push(dir);
   let now = NOW;
   const routine = {
-    id: "r1", name: "Mail digest", prompt, botId: "b1", enabled: true, target: "bot", sourceThreadId: "t1",
+    id: "r1", name: "Mail digest", prompt: "Summarize my Gmail", watch, botId: "b1", enabled: true, target: "bot", sourceThreadId: "t1",
     schedule: { type: "interval", everyMinutes: 60 }, createdAt: NOW, updatedAt: NOW, nextRunAt: NOW,
   } as unknown as Routine;
   const runs: RoutineRun[] = [];
@@ -76,7 +76,7 @@ describe("routine guard: sign-ins, one-off watches", () => {
   });
 
   it("stops a one-off watch once it reported, quietly", () => {
-    const { routine, finish, told } = fakes("Check the store and tell me when the new iPad ships.");
+    const { routine, finish, told } = fakes("once");
     finish("completed", [], { report: { state: "quiet" }, output: "" });
     expect(routine.enabled).toBe(true);
     finish("completed", [], { report: { state: "posted", threadId: "t1", messageId: "m1" }, output: "It shipped today." });
@@ -84,20 +84,23 @@ describe("routine guard: sign-ins, one-off watches", () => {
     expect(told).toEqual([expect.objectContaining({ quiet: true, text: expect.stringContaining("Mail digest") })]);
   });
 
-  it("keeps an ongoing routine after it reports", () => {
-    const { routine, finish } = fakes("Tell me every time a new iPad ships.");
+  it("keeps a repeating watch after it reports", () => {
+    const { routine, finish } = fakes("repeating");
     finish("completed", [], { report: { state: "posted", threadId: "t1", messageId: "m1" }, output: "One shipped." });
     expect(routine.enabled).toBe(true);
   });
 
   it("ends a one-off watch after 30 days without news", () => {
-    const { routine, guard, later, told } = fakes("Tell me when the new iPad ships.");
+    const { routine, guard, later, told } = fakes("once");
     const run = { id: "x", routineId: "r1", botId: "b1", target: "bot", manual: false } as RoutineRun;
     expect(guard.held(run)).toBeNull();
     later(30 * DAY);
     expect(guard.held(run)).toMatch(/ended after 30 days/);
     expect(routine.enabled).toBe(false);
     expect(told[0]!.text).toContain("30 days");
+    routine.enabled = true;
+    routine.updatedAt = NOW + 30 * DAY;
+    expect(guard.held(run)).toBeNull();
   });
 });
 

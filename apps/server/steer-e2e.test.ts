@@ -1099,6 +1099,36 @@ posixOnly("mid-turn steering e2e", () => {
     await waitFor(async () => (await getBot(created.id)).busy === false, "the steered turn to settle");
   }, 40_000);
 
+  it("a queue steer hands over the chat a waiting line points at with @, and keeps the @ on the line", async () => {
+    const created = (await api("POST", "/api/bots")).body.bot;
+    const other = (await api("POST", "/api/bots")).body.bot;
+    const instances = (await api("GET", "/api/instances")).body.instances;
+    const model = instances.find((i: any) => i.instanceId === "codex").models.default;
+    for (const bot of [created, other]) await api("PATCH", `/api/bots/${bot.id}`, { modelSelection: { instanceId: "codex", model } });
+    expect((await api("POST", `/api/bots/${other.id}/messages`, { text: "the order code is KIWI-42" })).status).toBe(202);
+    expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first turn" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.card), "the question card");
+
+    const person = await asPairedPerson();
+    const queued = await person("POST", `/api/bots/${created.id}/messages`, {
+      text: "use the code from @orders", followUp: "queue", refs: [{ kind: "thread", threadId: other.threadId }],
+    });
+    expect(queued.body).toMatchObject({ ok: true, queued: true });
+    const steered = await api("POST", `/api/bots/${created.id}/queue/${queued.body.queueId}/steer`, { threadId: created.threadId });
+    expect(steered.body.steered).toBe(true);
+
+    const line = (await getBot(created.id)).messages.find((m: any) => m.text === "use the code from @orders");
+    expect(line.refs).toEqual([expect.objectContaining({ kind: "thread", threadId: other.threadId })]);
+    const handedOver = readFileSync(join(home, ".tako", "native", `${created.threadId}.ndjson`), "utf8")
+      .trim().split("\n").map((row) => JSON.parse(row)).find((row) => row.dir === "out" && row.msg?.method === "turn/steer")?.msg.params.input;
+    expect(JSON.stringify(handedOver)).toContain("KIWI-42");
+
+    for (const bot of [created, other]) {
+      await api("POST", `/api/bots/${bot.id}/interrupt`);
+      await waitFor(async () => (await getBot(bot.id)).busy === false, "the turn to settle");
+    }
+  }, 40_000);
+
   it("the queue steer endpoint keeps a codex attachment queued and says why", async () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     const instances = (await api("GET", "/api/instances")).body.instances;

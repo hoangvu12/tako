@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { routineUsageReport } from "./routine-usage-report.ts";
 
-const period = (runs: number, usd: number, tokens = 100) => ({ runs, usd, tokens });
+const period = (runs: number, usd: number, tokens = 100, unpricedTokens = usd > 0 ? 0 : tokens) => ({ runs, usd, tokens, unpricedTokens });
 
 describe("what is using my usage", () => {
   it("ranks a bot's automations by 30-day use, folds a routine's address into it, and leaves other bots out", () => {
@@ -50,7 +50,7 @@ describe("what is using my usage", () => {
     });
     expect(report.basis).toBe("tokens");
     expect(report.automations.map(({ name, last30Days }) => [name, last30Days])).toEqual([
-      ["Poller", { runs: 23, usd: 9, tokens: 90_800 }],
+      ["Poller", { runs: 23, usd: 9, tokens: 90_800, partlyPriced: true }],
       ["Brief", { runs: 30, usd: 12, tokens: 1_600 }],
     ]);
     expect(report.note).toContain("leaves out runs on a model without a price");

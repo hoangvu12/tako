@@ -175,6 +175,11 @@ const TRIGGER_FIELDS_SCHEMA = {
     type: "boolean",
     description: "Repeating schedules only: also run once whenever Tako starts, for a computer often off when it is due.",
   },
+  watch: {
+    type: "string",
+    enum: ["once", "repeating"],
+    description: "Set it on every automation that watches for something to tell the person about, from what they mean in any language. once: it happens one time (\"tell me when the new iPad ships\"), so the first report ends it. repeating: it can happen again (\"alert me if a client replies\"), so it keeps telling them. Either way it ends after 30 days; tell them. Omit when it isn't a watch.",
+  },
   check: {
     type: "object",
     additionalProperties: false,

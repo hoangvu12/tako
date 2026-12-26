@@ -31,6 +31,7 @@ export function inputFromDefinition(definition: RoutineRequestDefinition, botId:
     ...runMinutesOf(definition),
     ...(definition.continuity ? { continuity: true } : {}),
     ...(definition.overlap === "queue" ? { overlap: "queue" as const } : {}),
-    ...(definition.runOnStartup ? { runOnStartup: true } : {}), ...(definition.probe ? { probe: definition.probe } : {}), ...(definition.chain ? { chain: definition.chain } : {}),
+    ...(definition.runOnStartup ? { runOnStartup: true } : {}), watch: definition.watch,
+    ...(definition.probe ? { probe: definition.probe } : {}), ...(definition.chain ? { chain: definition.chain } : {}),
   };
 }

@@ -15,20 +15,21 @@ const rounded = (period: UsagePeriod, priced: boolean) => ({
   runs: period.runs,
   ...(priced || period.usd > 0 ? { usd: Math.round(period.usd * 100) / 100 } : {}),
   ...(priced ? {} : { tokens: period.tokens }),
+  ...(period.usd > 0 && period.unpricedTokens > 0 ? { partlyPriced: true } : {}),
 });
 
 export function routineUsageReport(input: UsageReportInput) {
   const rows = input.rows.filter((row) => input.bots.has(row.botId));
-  const used = rows.filter((row) => row.month.tokens > 0 || row.month.usd > 0);
-  const priced = used.length > 0 && used.every((row) => row.month.usd > 0);
-  const partlyPriced = !priced && used.some((row) => row.month.usd > 0);
+  const anyPriced = rows.some((row) => row.month.usd > 0);
+  const priced = anyPriced && rows.every((row) => row.month.unpricedTokens === 0);
+  const partlyPriced = anyPriced && !priced;
   const merged = new Map<string, { botId: string; name: string; week: UsagePeriod; month: UsagePeriod }>();
   for (const row of rows) {
     const id = input.runsRoutine.get(row.routineId) ?? row.routineId;
     const held = merged.get(id);
     if (!held) { merged.set(id, { botId: row.botId, name: row.name, week: { ...row.week }, month: { ...row.month } }); continue; }
     for (const key of ["week", "month"] as const) {
-      held[key].runs += row[key].runs; held[key].usd += row[key].usd; held[key].tokens += row[key].tokens;
+      held[key].runs += row[key].runs; held[key].usd += row[key].usd; held[key].tokens += row[key].tokens; held[key].unpricedTokens += row[key].unpricedTokens;
     }
   }
   const ranked = [...merged.entries()]
