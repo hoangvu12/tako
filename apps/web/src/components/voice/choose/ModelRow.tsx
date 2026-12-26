@@ -21,7 +21,7 @@ export const usd = (amount: number): string => new Intl.NumberFormat(activeLocal
 export function Warning({ children }: { children: ReactNode }) {
   return (
     <span role="alert" className="flex items-start gap-1.5 text-ink">
-      <TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />
+      <span className="flex h-[1lh] shrink-0 items-center"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="text-warning" /></span>
       <span className="min-w-0">{children}</span>
     </span>
   );
