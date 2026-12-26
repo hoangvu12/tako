@@ -26,11 +26,11 @@ node --experimental-strip-types scripts/memory-eval/run.ts --repo /path/to/check
   History facts and lines held for review never load and are never recalled, so "current memory" is About me, the
   shared profile and each bot's live facts.
 - **Gateway** (live and run.ts). `TAKO_EVAL_URL` and `TAKO_EVAL_KEY`, else `MCHAT_BASE_URL` and `MCHAT_API_KEY`
-  from `~/Desktop/code/mchat/.env`. The key never leaves the eval process and the sandbox's own `config.json`
+  from the file `TAKO_EVAL_ENV_FILE` names. The key never leaves the eval process and the sandbox's own `config.json`
   (0600), and is never printed.
 - **Corpus** (`corpus.ts`). One invented person, Dana, January to November 2026, with three bots: Scout (personal
   assistant), Forge (project Atlas) and Ledger (budget and taxes). About me with typed lines and about 30 learned
-  ones (some saying the same thing in other words), `profile-learned.json`, the replaced-lines history, each bot's
+  ones (some saying the same thing in other words), `profile-learned.json`, each bot's
   `MEMORY.md` with dated, struck-through and `until` entries, topic files with frontmatter, and an archive. The gym
   day changed three times, the job twice, the home city twice, Atlas's database, host and launch date once each.
   Priya and Rohan live in Pune; Dana studied there. The suites create the bots, stop the server, write the corpus

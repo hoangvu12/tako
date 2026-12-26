@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { loadLocale } from "@/lib/i18n";
 import { intervalLabel, scheduleLabel } from "./schedule-label";
 
 describe("schedule labels", () => {
@@ -36,14 +37,21 @@ describe("schedule labels", () => {
       weekdays: [1, 2, 3, 4, 5], window: { start: "09:00", end: "17:00" },
       endsAt: new Date(2026, 8, 30, 23, 59).getTime() };
     const label = scheduleLabel(schedule);
-    expect(label).toContain("weekdays");
-    expect(label).toContain("until");
+    expect(label).toContain("Weekdays");
+    expect(label).toContain("Until");
     expect(label).toContain("2026");
   });
   it("names intervals", () => {
-    expect(intervalLabel(5)).toBe("every 5 min");
-    expect(intervalLabel(60)).toBe("every hour");
-    expect(intervalLabel(120)).toBe("every 2 hr");
-    expect(intervalLabel(90)).toBe("every 1 hr 30 min");
+    expect(intervalLabel(5)).toBe("Every 5 minutes");
+    expect(intervalLabel(60)).toBe("Every hour");
+    expect(intervalLabel(120)).toBe("Every 2 hours");
+    expect(intervalLabel(90)).toBe("Every 1 hr 30 min");
+  });
+  it("speaks the app's language, day names included", async () => {
+    await loadLocale("de");
+    const label = scheduleLabel({ type: "daily", time: "09:00", weekdays: [5] });
+    await loadLocale("en");
+    expect(label).toContain("Freitag");
+    expect(label).not.toMatch(/weekly|every/i);
   });
 });

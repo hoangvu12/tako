@@ -329,12 +329,16 @@ describe("a key a bot asks for in chat", () => {
   let kept: Record<Place, string[][]>;
   let provided: string[];
   let logins: string[];
+  let signInHosts: (string | undefined)[];
+  let saveTarget: { site?: string; signInHost?: string };
   let refuses: Place | undefined;
 
   beforeEach(() => {
     kept = { here: [], "laptop-c": [] };
     provided = [];
     logins = [];
+    signInHosts = [];
+    saveTarget = {};
     refuses = undefined;
     vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
       const url = new URL(String(input), "http://tako.test");
@@ -350,8 +354,10 @@ describe("a key a bot asks for in chat", () => {
       if (url.pathname.endsWith("/save-login") && init?.method === "POST") {
         const owner = url.pathname.includes(juniper.id) ? "laptop-c" : "here";
         logins.push(`${owner}: sealed for ${body.sealed.keyId}`);
+        signInHosts.push(body.signInHost);
         return body.sealed.keyId === owner ? new Response("{}") : new Response(JSON.stringify({ error: "Save again", sealKey: await sealKeys[owner] }), { status: 409 });
       }
+      if (url.pathname.endsWith("/save-login")) return Response.json(saveTarget);
       return new Response(url.pathname === "/api/auth/session" ? '{"kind":"loopback"}' : url.pathname === "/api/devices" ? '{"devices":[]}' : "{}");
     }));
   });
@@ -396,6 +402,20 @@ describe("a key a bot asks for in chat", () => {
       await settle(5);
     }
     expect(logins).toEqual(["laptop-c: sealed for laptop-c", "here: sealed for here", "laptop-c: sealed for laptop-c"]);
+  });
+
+  it.each([["left alone", undefined], ["ticked", "login.other.test"]])("a login goes to a sign-in page on another site only when the person ticks it: %s", async (choice, signInHost) => {
+    saveTarget = { site: "shop.test", signInHost: "login.other.test" };
+    const message = { id: "sign-in", role: "bot", kind: "signin", at: 1, text: "", signIn: { site: "shop.test", url: "https://shop.test", place: "browser" } } as unknown as Message;
+    await show(createElement(OnBotDevice, { of: atlas, children: createElement(SignInRequestCard, { botId: atlas.id, botName: atlas.name, threadId: atlas.threadId, message }) }));
+    await press("Save a login");
+    expect(text()).toContain("Also fill it on login.other.test");
+    const tick = document.querySelector<HTMLInputElement>("input[name=signInHost]")!;
+    expect(tick.checked).toBe(false);
+    if (choice === "ticked") await click(tick);
+    await type(document.querySelector<HTMLInputElement>("input[name=password]")!, "fake-password");
+    await press("Save and continue");
+    await vi.waitFor(async () => { await settle(); expect(signInHosts).toEqual([signInHost]); });
   });
 
   it("goes to that device from the inbox too", async () => {

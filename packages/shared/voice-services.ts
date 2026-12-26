@@ -88,7 +88,7 @@ export interface ElevenLabsAgentState {
   check?: ElevenLabsAgentCheck;
   /** Tako made the agent in use before it knew every language or voice model of today; choosing it again makes it anew. */
   outdated?: true;
-  /** Whether Tako made an agent in the account, used or not: it can be removed. */
+  /** Whether Tako made an agent that ElevenLabs has not said is gone, used or not: it can be removed. */
   takoAgent: boolean;
   /** Why the change just asked for did not happen. */
   refused?: ElevenLabsAgentRefusal;

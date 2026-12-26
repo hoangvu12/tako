@@ -824,6 +824,8 @@ export interface SignInRequestCardData {
   reason?: string;
   /** Where the login has to happen: the place the asking turn worked in. */
   place: Surface;
+  /** With `place: "local"`: the person's computer whose browser shows the page. */
+  computer?: { deviceId: string; name: string };
   done?: boolean;
   cancelled?: boolean;
   /** A newer request for the same site in this conversation replaced this
@@ -913,8 +915,8 @@ export type ServerFrame =
   /** The desktop app's built-in browser is still downloading (apps/server/app-parts.ts): `botIds` are the bots that needed it
    * since, whose chats show one progress line until `phase` is "ready". */
   | { kind: "browser-part"; phase: "download" | "setup" | "failed" | "ready"; received: number; total: number; botIds: string[] }
-  /** Where a bot just acted on its computer, in the desktop's own pixels. */
-  | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click" }
+  /** Where a bot just acted on its computer, in the desktop's own pixels; with `surface: "browser"`, in its page, in the page's CSS pixels. */
+  | { kind: "computer-pointer"; botId: string; threadId: string; x: number; y: number; phase: "move" | "click"; surface?: "browser" }
   | { kind: "bot.deleted"; botId: string } | import("./design/live.ts").DesignFrame
   /** The whole fleet in its new order (PUT /api/bots/order); a member is sent only the bots they see. */
   | { kind: "bots.order"; botIds: string[] }

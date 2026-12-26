@@ -16,10 +16,9 @@ import { rewordedRpcError } from "./rpc-error.ts";
 // (macOS) or auth.v2.keyring, falling back to auth.v2.file (names from the 0.196.0 binary).
 const AUTH_FILES = ["auth.v2.file", "auth.v2.loginkeychain", "auth.v2.keyring"];
 
-function authFilePaths(env: Record<string, string | undefined>) {
-  const home = env.FACTORY_HOME_OVERRIDE || userHome(env);
-  return AUTH_FILES.map((name) => join(home, ".factory", name));
-}
+const factoryDir = (env: Record<string, string | undefined>) => join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory");
+
+const authFilePaths = (env: Record<string, string | undefined>) => AUTH_FILES.map((name) => join(factoryDir(env), name));
 
 // `custom:` providers, modelFavorites and sessionDefaultSettings.model live in ~/.factory/settings.json.
 interface FactoryCustomModel {
@@ -55,7 +54,7 @@ export function ensureDroidInjectModel(
   if (!host) return modelId;
 
   const id = droidInjectId(inject.host, inject.model);
-  const dir = join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory");
+  const dir = factoryDir(env);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "settings.json");
   let settings: FactorySettings & Record<string, unknown> = {};
@@ -104,7 +103,7 @@ export function applyDroidLocalAuthEnv(
 }
 
 function readSettings(env: Record<string, string | undefined>): FactorySettings {
-  return JSON.parse(readFileSync(join(env.FACTORY_HOME_OVERRIDE || userHome(env), ".factory", "settings.json"), "utf8")) as FactorySettings;
+  return JSON.parse(readFileSync(join(factoryDir(env), "settings.json"), "utf8")) as FactorySettings;
 }
 
 function ownModels(env: Record<string, string | undefined>) {
@@ -207,8 +206,6 @@ const support: AcpSupport = {
     const modelId = turn.model ?? MODELS.default;
     await applySetting(request, "session/set_model", { sessionId, modelId }, `model "${modelId}"`);
   },
-
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const DroidAgentDriver = createAcpDriver(support);

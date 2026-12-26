@@ -15,7 +15,7 @@ describe("scripts/trail.mjs", () => {
     expect(matches(takeover, { grep: "takeover" })).toBe(true);
     expect(matches(takeover, { ev: "link." })).toBe(false);
     expect(matches(takeover, { cid: "abc123" })).toBe(true);
-    expect(matches({ ev: "http.req", cid: "abc123" }, { cid: "abc123" })).toBe(true);
+    expect(matches({ ev: "http.req", link: { cid: "abc123" } }, { cid: "abc123" })).toBe(true);
     expect(matches({ ev: "http.req", cid: "zzz" }, { cid: "abc123" })).toBe(false);
   });
 

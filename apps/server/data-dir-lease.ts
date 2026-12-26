@@ -2,7 +2,6 @@
 export {
   acquireDataDirLease,
   acquireDataDirLeaseForProcess,
-  clearRecordsFromOtherMachines,
   DataDirLeaseError,
 } from "../desktop/data-dir-lease.mjs";
 

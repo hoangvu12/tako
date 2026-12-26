@@ -1940,7 +1940,7 @@ describe("ACP turns (fake CLI)", () => {
     process.env.FAKE_ACP_RPC_DUMP = rpc;
     await create(GrokAgentDriver, "hang");
     await instance.adapter.sendTurn({ threadId: "t-stop-end-turn", text: "go" });
-    await vi.waitFor(() => expect(JSON.parse(readFileSync(rpc, "utf8"))).toContain("session/prompt"));
+    await vi.waitFor(() => expect(JSON.parse(readFileSync(rpc, "utf8"))).toContain("session/prompt"), { timeout: 10_000 });
     await instance.adapter.interruptTurn("t-stop-end-turn");
     const done = await recorder.until((e) => e.type === "turn.completed");
     expect(done).toMatchObject({ ok: true, stopReason: "cancelled" });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { CROSS_READ_REFUSALS, crossReadRefusal, crossReadTarget, isOwnScheduledRun, type CrossReadTurn } from "./cross-bot-read.ts";
 
-const own: CrossReadTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, ownScheduledRun: false };
+const own: CrossReadTurn = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, ownScheduledRun: false };
 const scheduled: Partial<CrossReadTurn> = { routineRun: true, personStarted: false, ownScheduledRun: true };
 const ask = (over: Partial<Parameters<typeof crossReadRefusal>[0]> = {}, turn: Partial<CrossReadTurn> = {}) =>
   crossReadRefusal({ enabled: true, self: false, ...over, turn: { ...own, ...turn } });
@@ -17,7 +17,7 @@ describe("crossReadRefusal", () => {
   });
 
   it("refuses every turn the person did not start in their own chat", () => {
-    for (const turn of [{ guest: true }, { depth: 1 }, { handedOff: true }, { routineRun: true }, { outsideDriven: true }, { personStarted: false }, { owned: false }]) {
+    for (const turn of [{ depth: 1 }, { handedOff: true }, { routineRun: true }, { outsideDriven: true }, { personStarted: false }, { owned: false }]) {
       expect(ask({}, turn), JSON.stringify(turn)).toBe(CROSS_READ_REFUSALS.turn);
     }
   });
@@ -27,8 +27,8 @@ describe("crossReadRefusal", () => {
     expect(ask({ enabled: false }, scheduled)).toBe(CROSS_READ_REFUSALS.off);
   });
 
-  it("still refuses a scheduled run that a guest, an outside event or another bot is behind", () => {
-    for (const turn of [{ guest: true }, { depth: 1 }, { handedOff: true }, { outsideDriven: true }, { owned: false }]) {
+  it("still refuses a scheduled run that an outside event or another bot is behind", () => {
+    for (const turn of [{ depth: 1 }, { handedOff: true }, { outsideDriven: true }, { owned: false }]) {
       expect(ask({}, { ...scheduled, ...turn }), JSON.stringify(turn)).toBe(CROSS_READ_REFUSALS.turn);
     }
   });

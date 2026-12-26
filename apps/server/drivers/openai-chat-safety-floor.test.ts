@@ -1,9 +1,3 @@
-// The chat runtime answers its own tool gate at Full access and under
-// "Always allow this session", so the safety floor is applied there too.
-//
-// Nothing here runs a shell command. The fixture MCP server's `exec` tool
-// only appends the command it was HANDED to a file in a temporary directory,
-// which is how a test tells "the call went through" from "it was refused".
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
@@ -18,12 +12,9 @@ import { flushDecisionLog, readDecisions } from "../decision-log.ts";
 import { bindSafetyFloor } from "../safety-floor-gate.ts";
 import { removeTempDir } from "../testing/cleanup.ts";
 import { recordEvents } from "../testing/events.ts";
-import { createChatToolApproval } from "./chat-tool-approval.ts";
 import { OpenAICompatDriver } from "./openai-compat.ts";
 
 const WIPE = "rm -rf /";
-/** The server's platform, given wherever the floor is expected to act, so
- * the suite says the same thing on a Windows runner. */
 const HOST = "linux" as const;
 const BLOCKED = "Blocked by the safety floor: recursive delete of the filesystem root";
 
@@ -50,7 +41,6 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 interface ChatRequest { messages: Array<{ role: string; content: unknown; tool_call_id?: string }> }
 
 const cleanups: Array<() => Promise<void>> = [];
-// A shell that already exports the switch must not turn the floor on here.
 beforeEach(() => { delete process.env.TAKO_SAFETY_FLOOR; });
 afterEach(async () => {
   bindSafetyFloor(() => ({}));
@@ -63,8 +53,6 @@ function sse(response: ServerResponse, delta: unknown, finishReason: string) {
   response.end("data: [DONE]\n\n");
 }
 
-/** A chat-completions provider that asks for one `shell_exec` call per
- * command, in order, then answers; and the fixture MCP server it calls. */
 async function fixture(commands: string[]) {
   const directory = mkdtempSync(join(tmpdir(), "tako-chat-floor-"));
   const requests: ChatRequest[] = [];
@@ -75,7 +63,6 @@ async function fixture(commands: string[]) {
       return;
     }
     let data = "";
-    // Only a turn's POST carries a body; the Ollama probe GETs /api/version first (ollama-context.ts).
     if (request.method !== "POST") { response.writeHead(404); response.end(); return; }
     for await (const part of request) data += part.toString();
     requests.push(JSON.parse(data) as ChatRequest);
@@ -108,7 +95,6 @@ async function fixture(commands: string[]) {
   });
   return {
     instance, recorder, requests, threadId,
-    /** Every command the fixture tool was handed, in order. */
     handed: (): string[] => existsSync(join(directory, "handed.ndjson"))
       ? readFileSync(join(directory, "handed.ndjson"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as string)
       : [],
@@ -118,8 +104,6 @@ async function fixture(commands: string[]) {
     completed: () => recorder.until((event) => event.type === "turn.completed"),
     cards: () => recorder.events.filter((event) => event.type === "request.opened"),
     notices: () => recorder.events.flatMap((event) => event.type === "runtime.notice" ? [event.message] : []),
-    /** What the model was handed back for one call, in the last request it
-     * received (every request resends the transcript before it). */
     toolResult: (callId: string) => requests.at(-1)!.messages.filter((message) => message.role === "tool" && message.tool_call_id === callId).map((message) => String(message.content)),
     decisions: async () => {
       await flushDecisionLog(DATA_DIR);
@@ -159,11 +143,9 @@ describe("the safety floor in the chat runtime", () => {
     const f = await fixture(["ls -la", WIPE, "git commit -m 'rm -rf /'"]);
     await f.start({ approvalMode: "full" });
     const done = await f.completed();
-    // the wipe never reached the tool; its neighbours did, with no card
     expect(f.handed()).toEqual(["ls -la", "git commit -m 'rm -rf /'"]);
     expect(f.cards()).toEqual([]);
     expect(f.notices()).toEqual([BLOCKED]);
-    // the model is told why, in the refused call's own result and nowhere else
     expect(f.toolResult("call_2")).toEqual([expect.stringContaining(BLOCKED)]);
     expect(f.toolResult("call_1")).toEqual([expect.stringContaining("Recorded, not run.")]);
     expect(f.toolResult("call_3")).toEqual([expect.stringContaining("Recorded, not run.")]);
@@ -212,26 +194,9 @@ describe("the safety floor in the chat runtime", () => {
     expect(card).toMatchObject({ tool: "shell_exec", allowSession: true });
     await f.instance.adapter.respondToRequest(f.threadId, card.requestId!, { behavior: "allow", always: true });
     await f.completed();
-    // one card for the whole turn: the grant covered the rest, except the wipe
     expect(f.cards()).toHaveLength(1);
     expect(f.handed()).toEqual(["ls", "pwd"]);
     expect(f.notices()).toEqual([BLOCKED]);
     expect(await f.decisions()).toEqual([expect.objectContaining({ decision: "auto-denied", source: "safety-floor", rule: "delete-root" })]);
-  });
-});
-
-describe("the chat tool gate", () => {
-  it("says whether a session grant would answer an ask without a card", () => {
-    const granted = new Set(["kept"]);
-    const noop = () => {};
-    const approval = createChatToolApproval({ signal: new AbortController().signal, granted, open: noop, resolved: noop, openQuestion: noop, resolvedQuestion: noop });
-    expect(approval.covered("kept")).toBe(true);
-    expect(approval.covered("other")).toBe(false);
-    expect(approval.covered(undefined)).toBe(false);
-    // a guest's turn uses none of the owner's grants
-    const guest = createChatToolApproval({ signal: new AbortController().signal, open: noop, resolved: noop, openQuestion: noop, resolvedQuestion: noop });
-    expect(guest.covered("kept")).toBe(false);
-    approval.close();
-    guest.close();
   });
 });

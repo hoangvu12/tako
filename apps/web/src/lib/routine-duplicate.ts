@@ -1,13 +1,14 @@
+import { t } from "@/lib/i18n";
 import { runMinutesOf } from "../../../../packages/shared/routines";
 import type { Routine, RoutineInput } from "./routines";
 
 const NAME_LIMIT = 80;
-const COPY_SUFFIX = " copy";
 
 /** The request that creates a paused copy of a routine: what it does, when and how, with none of its runs or state. */
 export function duplicateRoutineInput(source: Routine): RoutineInput {
+  const room = NAME_LIMIT - t("automations.duplicateName", { name: "" }).length;
   return {
-    name: `${source.name.trim().slice(0, NAME_LIMIT - COPY_SUFFIX.length)}${COPY_SUFFIX}`,
+    name: t("automations.duplicateName", { name: source.name.trim().slice(0, room) }),
     prompt: source.prompt,
     target: source.target,
     botId: source.botId,

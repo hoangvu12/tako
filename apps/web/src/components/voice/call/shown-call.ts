@@ -1,0 +1,73 @@
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+
+import { useCall, type CallView } from "@/lib/call/link";
+import type { Bot, Message } from "@/state/store";
+import { formatCallDuration } from "../../../../../../packages/shared/live-call";
+import { FOLD_MS } from "./morph";
+
+export interface ShownCall {
+  call: CallView;
+  foldingAway: boolean;
+}
+
+export function useShownCall(): ShownCall | null {
+  const live = useCall();
+  const last = useRef(live);
+  const [, gone] = useReducer((count: number) => count + 1, 0);
+  if (live) last.current = live;
+  useEffect(() => {
+    if (live || !last.current) return;
+    const timer = setTimeout(() => {
+      last.current = null;
+      gone();
+    }, FOLD_MS);
+    return () => clearTimeout(timer);
+  }, [live]);
+  const call = live ?? last.current;
+  return call ? { call, foldingAway: !live } : null;
+}
+
+const LINE_WAIT_MS = 1_000;
+
+export function useAwaitedLine(shown: ShownCall | null, messages: readonly Message[]): boolean {
+  const [waitedOut, setWaitedOut] = useState<string>();
+  const ended = useRef<string>(undefined);
+  if (shown) ended.current = shown.foldingAway && shown.call.startedAt !== undefined ? shown.call.callId : undefined;
+  const callId = ended.current;
+  const awaited = callId !== undefined && callId !== waitedOut && !messages.findLast((message) => message.call?.callId === callId) ? callId : undefined;
+  useEffect(() => {
+    if (awaited === undefined) return;
+    const timer = setTimeout(() => setWaitedOut(awaited), LINE_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [awaited]);
+  return awaited !== undefined;
+}
+
+type CallPlace = "message-box" | "over-picture" | "elsewhere";
+
+const PICTURE = "[data-media-viewer]";
+const pictureOpen = () => document.querySelector(PICTURE) !== null;
+
+function watchPictures(changed: () => void): () => void {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.body, { childList: true });
+  return () => observer.disconnect();
+}
+const never = () => () => {};
+
+export function useCallPlace(bot: Pick<Bot, "id" | "threadId">, call: CallView | undefined): CallPlace | null {
+  const picture = useSyncExternalStore(call ? watchPictures : never, pictureOpen, () => false);
+  if (!call) return null;
+  if (call.botId !== bot.id || call.threadId !== bot.threadId) return "elsewhere";
+  return picture ? "over-picture" : "message-box";
+}
+
+export function useCallClock(since: number | undefined): string | null {
+  const [, secondPassed] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => {
+    if (since === undefined) return;
+    const timer = setInterval(secondPassed, 1_000);
+    return () => clearInterval(timer);
+  }, [since]);
+  return since === undefined ? null : formatCallDuration((Date.now() - since) / 1_000);
+}

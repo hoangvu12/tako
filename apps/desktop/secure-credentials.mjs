@@ -95,17 +95,3 @@ export function createCredentialFile({ file, safeStorage, log }) {
   }
   return { load, save, unavailable: () => unavailable };
 }
-
-const RETIRED_CREDENTIALS = ["assemblyAiApiKey", "composioApiKey", "jevApiKey", "openrouterDeciderKey", "gatewayDeciderKey", "workersAiToken"];
-
-export async function dropRetiredCredentials({ credentials, save, log }) {
-  if (!RETIRED_CREDENTIALS.some((name) => Object.hasOwn(credentials, name))) return credentials;
-  const kept = Object.fromEntries(Object.entries(credentials).filter(([name]) => !RETIRED_CREDENTIALS.includes(name)));
-  try {
-    await save(kept);
-    return kept;
-  } catch (error) {
-    log(`retired keys not removed: ${error?.message ?? error}`);
-    return credentials;
-  }
-}

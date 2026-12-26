@@ -152,10 +152,10 @@ export type ScriptGate = { refused: string } | { card: true } | { apply: true };
  * fence (`unfenced`) at any level. Security: after an outside read a fenced script applies directly (the owner chose
  * that routines set up after reading a page just work), so the fence is what confines a command that text wrote. */
 export function scriptCheckGate(
-  turn: { owned: boolean; guest: boolean; depth: number; handedOff: boolean; outsideDriven: boolean; routineRun: boolean; personStarted: boolean; asksFirst: boolean },
+  turn: { owned: boolean; depth: number; handedOff: boolean; outsideDriven: boolean; routineRun: boolean; personStarted: boolean; asksFirst: boolean },
   trust: { unfenced: boolean },
 ): ScriptGate {
-  if (!turn.owned || turn.guest || turn.depth > 0 || turn.handedOff || turn.outsideDriven || turn.routineRun || !turn.personStarted) return { refused: SCRIPT_REFUSALS.notPerson };
+  if (!turn.owned || turn.depth > 0 || turn.handedOff || turn.outsideDriven || turn.routineRun || !turn.personStarted) return { refused: SCRIPT_REFUSALS.notPerson };
   return turn.asksFirst || trust.unfenced ? { card: true } : { apply: true };
 }
 
