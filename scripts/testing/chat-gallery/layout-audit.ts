@@ -307,7 +307,6 @@ export function auditLayout(options: AuditOptions = {}): LayoutIssue[] {
     }
   }
 
-  // 8. text contrast against what is painted behind it
   const behind = (element: Element) => {
     const layers: Array<{ r: number; g: number; b: number; a: number }> = [];
     for (let node: Element | null = element; node; node = node.parentElement) {

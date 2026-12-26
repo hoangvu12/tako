@@ -1,5 +1,3 @@
-// A headless Chromium driven over the DevTools protocol for the attack suite. It never opens the person's own browser: CHROMIUM_PATH, or Chrome for Testing from the
-// Playwright cache, with a throwaway profile.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";

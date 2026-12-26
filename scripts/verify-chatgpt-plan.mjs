@@ -1,4 +1,3 @@
-// Native protocol check, with synthetic Responses only. Never reads a login.
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,14 +17,13 @@ const { captures } = responses;
 let codex;
 let stderr = "";
 const start = () => startCodexAppServer({
-  // Fixture override only; the production endpoint is fixed HTTPS.
   args: [...chatgptPlanCodexArgs(), "-c", `model_providers.openai_chatgpt_plan.base_url=${JSON.stringify(responses.url)}`],
   env: { HOME: home, CODEX_HOME: home, TAKO_CHATGPT_TOKEN: token },
   onStderr: (chunk) => { stderr = (stderr + chunk).slice(-8000); },
 });
 async function turn(threadId) {
   await codex.rpc("turn/start", { threadId, input: [{ type: "text", text: "Reply with the fixture greeting." }] });
-  assert.equal((await codex.event("turn/completed")).params.turn.status, "completed");
+  assert.equal((await codex.takeNextEvent("turn/completed")).params.turn.status, "completed");
 }
 const timeout = setTimeout(() => { console.error("Native plan fixture timed out", root, stderr); process.exitCode = 1; void codex?.stop(); void responses.close(); }, 45_000);
 try {

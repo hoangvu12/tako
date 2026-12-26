@@ -3,7 +3,6 @@ import { createInterface } from "node:readline";
 
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 
-/** An initialized `codex app-server` (PROBE_CODEX, else the installed one). */
 export async function startCodexAppServer({ args = [], env, onStderr }) {
   const child = spawn(process.env.PROBE_CODEX ?? "codex", ["app-server", ...args], { env: { PATH: process.env.PATH, ...env }, stdio: ["pipe", "pipe", "pipe"] });
   const pending = new Map();
@@ -33,8 +32,7 @@ export async function startCodexAppServer({ args = [], env, onStderr }) {
   send({ method: "initialized" });
   return {
     rpc,
-    /** The next notification of this kind that nobody has taken yet. */
-    event(method) {
+    takeNextEvent(method) {
       const at = seen.findIndex((message) => message.method === method);
       return at === -1 ? new Promise((resolve) => { waiters.push({ method, resolve }); }) : Promise.resolve(seen.splice(at, 1)[0]);
     },

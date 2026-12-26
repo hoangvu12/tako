@@ -16,10 +16,9 @@ export async function openChrome(binary: string, home: string): Promise<ChromeTa
   tab.on((method, params) => {
     if (method !== "Page.javascriptDialogOpening") return;
     dialogs.push(String(params.message).slice(0, 120));
-    // a native dialog blocks the page until answered (Chrome DevTools Protocol); cancel it, as a person backing out would
+    // a native dialog blocks the page until answered (Chrome DevTools Protocol)
     void request("Page.handleJavaScriptDialog", { accept: false }).catch(() => undefined);
   });
-  // a reload must not leave the run on a native "leave site?" prompt
   await request("Page.addScriptToEvaluateOnNewDocument", { source: "window.onbeforeunload = null; addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true);" });
   await request("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   return {

@@ -22,9 +22,7 @@ describe("bot setup and tools in the real renderer", () => {
     const click = (name: string) => ui("click", "--name", name);
     const press = (keys: string) => ui("press", "--keys", keys);
     const bots = async (): Promise<SavedBot[]> => (await fetch(`${info.url}/api/bots`).then((response) => response.json())).bots;
-    // Panel > Advanced > Tools: Settings' Bots pane at its tools (apps, MCP servers, tool selection).
     const openTools = async () => openBotSheet(ui, created[0].name, "tools");
-    // its MCP servers row opens their page of the sheet: each server's switch and Add
     const openServers = async () => {
       await openTools();
       await evaluate("document.querySelector('[data-settings-sheet] [data-sheet-row=servers]').click(); true");

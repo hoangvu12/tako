@@ -1,4 +1,3 @@
-// Production UI and browser installability, in an owned disposable profile.
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

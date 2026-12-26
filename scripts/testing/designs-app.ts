@@ -70,7 +70,6 @@ export interface DesignsApp {
   close(): Promise<void>;
 }
 
-/** Where the Canvas has put the first Screen, in page pixels, and how far it is zoomed. */
 export async function canvasView(app: DesignsApp): Promise<{ x: number; y: number; zoom: number }> {
   const today = await app.box("[data-canvas-screen=today]"), trip = await app.box("[data-canvas-screen=trip]");
   return { x: today.x, y: today.y + today.height, zoom: (trip.x - today.x) / TODAY_TO_TRIP };

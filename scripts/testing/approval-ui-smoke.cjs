@@ -41,7 +41,6 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     await until(async () => await evaluate("innerWidth") === 390);
     writeFileSync(join(evidence, "narrow.png"), (await window.webContents.capturePage()).toPNG());
     await until(() => evaluate("document.documentElement.scrollWidth <= innerWidth"));
-    // Full applies the moment it is picked: no confirmation dialog.
     await selectFull('[data-tour=composer] button[aria-haspopup=menu][aria-label*=" for "]');
     await until(async () => await readMode() === "full");
     assert.equal(await evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), false);
@@ -58,7 +57,6 @@ module.exports = async function verifyApprovalUi({ root, url, api, until, grant 
     allThreads = true;
     await window.loadURL(`${preview.previewUrl}?bot=${bot.id}&permissions=1`);
     await until(() => evaluate("Boolean(document.querySelector('button[aria-haspopup=menu]'))"));
-    // In bot settings Full applies at once to the bot and every thread.
     await selectFull("button[aria-haspopup=menu]");
     await until(async () => (await api("/api/bots?messages=0")).body.bots.find(candidate => candidate.id === bot.id).tasks.every(task => task.approvalMode === "full"));
     assert.equal(await evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), false);

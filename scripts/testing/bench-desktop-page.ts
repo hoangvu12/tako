@@ -11,12 +11,10 @@ import { removeTempDir, waitForExit } from "../../apps/server/testing/cleanup.ts
 import { connect, type Cdp } from "./chat-gallery/cdp.ts";
 
 type Params = Record<string, unknown>;
-/** A page stuck in a loop never answers: fail by name rather than wait forever. */
 const CDP_ANSWER_MS = 120_000;
 
 export interface ProbeOptions {
   storage: Record<string, string>;
-  /** A stand-in desktop bridge with only the rail's entry point, for loading the rail's page. */
   railBridge?: boolean;
 }
 

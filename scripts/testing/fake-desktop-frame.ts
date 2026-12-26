@@ -1,5 +1,3 @@
-// A small fake desktop screenshot (PNG) for fixtures: a wallpaper, a browser-like window whose page and pointer move
-// with `tick`, and a taskbar. Each `seed` gets its own colors and layout, so a wall of them reads as different machines.
 import { encodePng } from "./png.ts";
 
 const HUES = [210, 150, 28, 280, 340, 190, 95, 45, 260, 0, 170, 230];

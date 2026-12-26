@@ -1,7 +1,5 @@
-// Real renderer, disposable fake engine and browser profile only.
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { runControlTako } from "../control-tako.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../packages/shared/connected-apps.ts";
 import { agentBrowser, sessionEnv, type UiHandle } from "./control-tako-ui.ts";
 import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
@@ -30,8 +28,6 @@ describe("trust controls in the real renderer", () => {
 
     const click = (name: string) => ui("click", "--name", name);
     const type = async (name: string, text: string) => {
-      // The mapped browser "type" appends and refocuses the field. Clear
-      // through the native input setter first, including React's input event.
       await evaluate(`(() => {
         const input = [...document.querySelectorAll('input')].find(el => el.getAttribute('aria-label') === ${JSON.stringify(name)});
         if (!input) throw new Error('No input to clear');
@@ -57,11 +53,6 @@ describe("trust controls in the real renderer", () => {
     const bot = (await bots()).find(candidate => candidate.name === "Pepper")!;
     expect(bot).toBeDefined();
     const saved = async () => (await bots()).find(candidate => candidate.id === bot.id)!;
-
-    // the bot runs a harmless fixture tool first. Its Activity panel, which showed that run, left the Share menu on
-    // purpose in 65902595e, so the run is not read back on screen here.
-    await runControlTako(["send", "--bot", bot.id, "--text", "Run the harmless fixture tool.", "--url", info.url]);
-    await runControlTako(["wait", "--bot", bot.id, "--timeout", "20", "--url", info.url]);
 
     const handle = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const browser = (...args: string[]) => agentBrowser(handle.binary, sessionEnv(handle), args);

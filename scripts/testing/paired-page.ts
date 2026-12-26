@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import type { fixtureApi } from "./preview-fixture.ts";
 
-/** Playwright's Chrome, from the copy these recipes name. */
 export async function launchPlaywright(): Promise<any> {
   const { chromium } = await import(process.env.TAKO_VERIFY_PLAYWRIGHT || "playwright");
   return chromium.launch({ headless: true, executablePath: process.env.TAKO_VERIFY_BROWSER_CHROME || undefined, args: ["--use-mock-keychain", "--password-store=basic"] });
 }
 
-/** A page of the preview, paired as the owner's browser. `errors` collects what the page throws. */
 export async function openPairedPage(browser: any, api: ReturnType<typeof fixtureApi>, previewUrl: string, height: number): Promise<{ page: any; errors: string[] }> {
   const pairing = await api("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
   const context = await browser.newContext({ viewport: { width: 1100, height } });

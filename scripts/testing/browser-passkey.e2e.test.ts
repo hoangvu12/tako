@@ -1,6 +1,3 @@
-// A passkey step in a bot's browser on today's engine (agent-browser), started as the server starts it: through the
-// generated launcher and the identity connection, headless. The step's request must end at once, as a dismissed passkey
-// sheet does, so the page's own "Try another way" works. Runs where browser-identity.e2e.test.ts runs.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +14,7 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
 if (!enabled) console.log("skipping browser passkey e2e: no agent-browser binary resolves; set TAKO_UI_E2E=1 to install the pinned release");
 const out = mkdtempSync(join(tmpdir(), "tako-passkey-e2e-"));
 
-/** The step's request, and what the page shows once it ends. WebAuthn needs a registrable RP ID: localhost, not 127.0.0.1. */
+/** WebAuthn needs a registrable RP ID: localhost, not 127.0.0.1. */
 const PASSKEY_STEP = `<!doctype html><meta charset="utf-8"><title>Sign in - Google Accounts</title><h1>Verifying it’s you</h1>
 <p>Complete sign-in using your passkey</p><a id="other" href="/v3/signin/challenge/selection">Try another way</a><p id="state">Waiting…</p>
 <script>

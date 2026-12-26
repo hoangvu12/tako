@@ -1,9 +1,3 @@
-// Advanced mode in the real ChatView: the chat gallery's advanced scenarios with the setting off (normal chat, no tool
-// steps) and on, desktop and phone, light and dark, folded and opened, and a turn playing in without a flicker. Evidence goes to TAKO_ADVANCED_DIR (default
-// .tako-scratch/verify-evidence/advanced-mode).
-//
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/advanced-mode-ui.e2e.test.ts
-//   TAKO_ADVANCED_SKINS=grok narrows the run.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -113,7 +107,6 @@ const OPEN_DETAILS = `(async () => {
       }
     }
 
-    // a turn playing in: each step lands running, then finishes; the turn stays open at the reply
     if (process.env.TAKO_ADVANCED_RECORD !== "0") {
       await request("Emulation.setTouchEmulationEnabled", { enabled: false });
       await api("PATCH", "/api/config", { features: { advancedMode: true } });

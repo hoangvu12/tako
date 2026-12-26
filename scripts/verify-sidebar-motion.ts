@@ -1,7 +1,3 @@
-// The sidebar opening and closing in the real app, against a disposable fake-engine server: stills of it open and as
-// avatars in each skin, a frame strip of each move sampled every 1/60 s, and the frame times of each move with the CPU
-// slowed 4x, with what layout, style and script cost each toggle. Run: node --experimental-strip-types scripts/verify-sidebar-motion.ts <dir> [--label before]
-// Headless Chrome (TAKO_CDP_CHROME, else the installed Google Chrome) in a throwaway profile; files go to <dir>.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,8 +20,7 @@ const BOTS: Record<string, string> = { Research: "pink", Inbox: "teal", Writer: 
 const ARCHIVED = ["Garden", "Taxes"];
 const NAMES = Object.keys(BOTS);
 
-/** The ⌘\ the sidebar listens for, sent the way a key press reaches the page. */
-const TOGGLE = `window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\\\", metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))`;
+const PRESS_SIDEBAR_SHORTCUT = `window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\\\", metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))`;
 
 const TIMED_TOGGLE = `(async () => {
   const stamps = [];
@@ -38,7 +33,7 @@ const TIMED_TOGGLE = `(async () => {
   requestAnimationFrame(tick);
   await new Promise((done) => setTimeout(done, 50));
   const start = performance.now();
-  ${TOGGLE};
+  ${PRESS_SIDEBAR_SHORTCUT};
   const handler = performance.now() - start;
   await new Promise((done) => setTimeout(done, 900));
   on = false;
@@ -115,11 +110,10 @@ try {
     await chrome.evaluate(`[...document.querySelectorAll("[data-sidebar] [role=button]")].find((node) => node.textContent.includes("Taxes"))?.click()`);
     await delay(900);
     await shot(join(out, `${label}-archived-chat-opened-daylight.png`));
-    // the frame strips: every animation the toggle starts, paused and stepped by hand, 1/60 s a frame
     for (const [move, rail] of [["close", false], ["open", true]] as const) {
       await load("daylight", rail);
       await chrome.send("Emulation.setDeviceMetricsOverride", { width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false });
-      await chrome.evaluate(`(async () => { ${TOGGLE}; await Promise.resolve(); await new Promise((done) => setTimeout(done, 0));
+      await chrome.evaluate(`(async () => { ${PRESS_SIDEBAR_SHORTCUT}; await Promise.resolve(); await new Promise((done) => setTimeout(done, 0));
         document.querySelectorAll("*").forEach((node) => getComputedStyle(node).width);
         window.__held = document.getAnimations().filter((animation) => animation.timeline === document.timeline); window.__held.forEach((animation) => { animation.pause(); animation.currentTime = 0; }); })()`);
       const dir = join(out, `${label}-${move}-frames`);

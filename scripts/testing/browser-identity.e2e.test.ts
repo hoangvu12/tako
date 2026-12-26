@@ -17,7 +17,6 @@ if (!enabled) console.log(`skipping browser identity e2e: no agent-browser binar
 const out = mkdtempSync(join(tmpdir(), "tako-identity-e2e-"));
 afterAll(async () => { await removeTempDir(out); });
 
-/** The real connection, with a page's or a frame's override answered late, as on a busy machine. */
 const slowOverride = (lateMs: number): typeof connectCdp => async (url, timeoutMs, listeners = {}) => {
   const types = new Map<string, string>();
   const cdp = await connectCdp(url, timeoutMs, { ...listeners, event(message) {

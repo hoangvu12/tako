@@ -11,18 +11,16 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const installed = Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 
 export const UI_E2E_ENABLED = process.env.TAKO_UI_E2E === "1" || installed;
-/** A first run downloads the browser. */
-export const UI_LAUNCH_MS = installed ? 180_000 : 600_000;
+const FIRST_RUN_BROWSER_DOWNLOAD_MS = 600_000;
+export const UI_LAUNCH_MS = installed ? 180_000 : FIRST_RUN_BROWSER_DOWNLOAD_MS;
 
 export interface UiInfo { ui: string; url: string; previewUrl: string; botId: string; dataDir: string; logPath: string }
 
 export type LaunchedUi = Pick<ReturnType<typeof driveUi>, "ui" | "evaluate" | "snapshot"> & {
   info: UiInfo;
-  /** Stops the app and resolves to its exit code. */
   close(): Promise<number | null>;
 };
 
-/** `control-tako ui launch` in a process of its own, ready to drive. */
 export async function startUi(args: string[] = [], env: NodeJS.ProcessEnv = {}): Promise<LaunchedUi> {
   // Windows ends a process on SIGINT without letting it clean up, so the stop is a message.
   const bootstrap = `import { launchUi } from ${JSON.stringify(new URL("./control-tako-ui.ts", import.meta.url).href)};

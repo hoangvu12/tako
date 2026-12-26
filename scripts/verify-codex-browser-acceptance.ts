@@ -50,8 +50,6 @@ async function observe(botId: string, prefix: string) {
           writeFileSync(join(output!, `${prefix}.jpg`), Buffer.from(item.data, "base64")); screenshot = true;
           if (viewerId) await api("POST", `/api/bots/${botId}/browser/action`, { viewerId, type: "ack", seq: item.seq });
         } else observations.push({ kind, ...item });
-        // The stream can begin with a cached frame from the previous page.
-        // ACK and collect fresh frames before saving the final screenshot.
         if (!finishTimer && screenshot && observations.some(item => item.kind === "url" || item.kind === "tabs")) finishTimer = setTimeout(() => abort.abort(), 4_000);
       }
     }

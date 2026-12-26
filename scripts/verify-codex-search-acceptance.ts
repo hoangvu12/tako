@@ -2,7 +2,7 @@ import { copyFileSync, mkdirSync, writeFileSync, readFileSync, existsSync } from
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
 import { fixtureApi } from "./testing/preview-fixture.ts";
-import { results, verifiedNativeSearch } from "./testing/native-search-evidence.ts";
+import { results, answerCitesOpenedOfficialPage } from "./testing/native-search-evidence.ts";
 
 const cli = process.env.TAKO_VERIFY_CODEX_CLI;
 const auth = process.env.TAKO_VERIFY_CODEX_AUTH;
@@ -47,7 +47,7 @@ try {
     // webSearch has no status field in Codex 0.154. Verify result records,
     // rather than mistaking an absent status or a completed turn for success.
     entry.failedSearchCalls = entry.searches.filter((item: any) => !results(item).length);
-    entry.verified = verifiedNativeSearch(entry.wait?.status, entry.searches, entry.messages.messages);
+    entry.verified = answerCitesOpenedOfficialPage(entry.wait?.status, entry.searches, entry.messages.messages);
     save();
     console.log(JSON.stringify({ model, status: entry.wait?.status, verified: entry.verified, searches: entry.searches }));
   }

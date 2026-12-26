@@ -13,8 +13,7 @@ const officialUrl = (raw: string) => {
 export const results = (item: SearchItem) => (item.results ?? []).filter(result =>
   result.type === "text_result" && result.url && result.snippet && result.title !== "Internal Error");
 
-/** An answer must cite an official page that a successful openPage returned. */
-export function verifiedNativeSearch(status: string | undefined, items: SearchItem[], messages: Array<{ role: string; kind: string; text?: string }>) {
+export function answerCitesOpenedOfficialPage(status: string | undefined, items: SearchItem[], messages: Array<{ role: string; kind: string; text?: string }>) {
   if (status !== "settled" || !items.some(item => item.action?.type === "search" && results(item).length)) return false;
   const opened = new Set(items.filter(item => item.action?.type === "openPage").flatMap(results)
     .map(result => officialUrl(result.url!)).filter((url): url is string => url !== null));

@@ -42,7 +42,7 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     await until(`document.querySelector('[data-bot-reorder-row="${ids.Echo}"]')`);
     await delay(800);
 
-    const { centre, mouse, lifted, photograph, drag } = sidebarDrag(page, ids);
+    const { centre, mouse, lifted, photograph, dragAndHold } = sidebarDrag(page, ids);
     const shown = async () => await evaluate(`[...document.querySelectorAll('[data-sidebar-bot-row]')].map((row) => row.dataset.sidebarBotRow)`) as string[];
     const shownNames = async () => (await shown()).map((id) => names[id]).filter(Boolean);
     const moved = () => evaluate(`[...document.querySelectorAll('[data-bot-reorder-row], [data-sidebar-section-id]')].filter((node) => node.style.transform).length`) as Promise<number>;
@@ -81,7 +81,7 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     expect(await evaluate(`document.querySelector('[data-sidebar-bot-row="${ids.Bea}"]').getAttribute('aria-current')`), "the drop opened no chat").toBe("page");
 
     const dodo = await centre("Dodo");
-    await drag(await centre("Cleo"), dodo);
+    await dragAndHold(await centre("Cleo"), dodo);
     expect(await moved()).toBeGreaterThan(0);
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -94,7 +94,7 @@ const strip = process.env.TAKO_SIDEBAR_DRAG_STRIP;
     expect(await savedLists()).toEqual([["Bea", "Cleo", "Atlas"], ["Dodo@Work", "Echo@Work"]]);
 
     const echo = await centre("Echo");
-    await drag(await centre("Cleo"), { x: echo.x, y: echo.y - 14 });
+    await dragAndHold(await centre("Cleo"), { x: echo.x, y: echo.y - 14 });
     await frame();
     await mouse("mouseReleased", echo.x, echo.y - 14);
     await delay(420);

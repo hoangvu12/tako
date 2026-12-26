@@ -39,7 +39,6 @@ const CARD_TOOLS = [
     const port = Number(new URL(fixture.info.url).port);
     if (OWNER_PORTS.has(port)) throw new Error(`the fixture landed on the developer's port ${port}`);
     const uiPort = await freePortBlock([0]);
-    // vite.config.ts reads TAKO_PORT for its /api proxy when it loads
     process.env.TAKO_PORT = String(port);
     vite = await createServer({ root: join(REPO_ROOT, "apps", "web"), logLevel: "warn", cacheDir: join(REPO_ROOT, ".tako-scratch", "vite-electron-cards"), server: { host: "127.0.0.1", port: uiPort, strictPort: true, hmr: false, fs: { allow: [REPO_ROOT, realpathSync(join(REPO_ROOT, "node_modules"))] } } });
     await vite.listen();
@@ -70,7 +69,6 @@ const CARD_TOOLS = [
     devtools = await connect(page!.webSocketDebuggerUrl);
     const send = devtools.request;
     const evaluate = (expression: string) => evaluateWith(send, expression);
-    // a returning person: no email gate or one-time notices between the run and its chat
     await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]);
     await evaluate(`localStorage.setItem("tako-email-gate", "skipped"); for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); location.reload(); true`).catch(() => undefined);
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label^="Message"]'))`).catch(() => false), { timeout: 120_000 }).toBe(true);
@@ -92,7 +90,6 @@ const CARD_TOOLS = [
       const tall = await evaluate(`(() => { const s = document.querySelector('[data-simple-rows]')?.closest('.glass-scroller'); return s ? Math.ceil(s.scrollHeight + (innerHeight - s.clientHeight)) : innerHeight; })()`);
       await send("Emulation.setDeviceMetricsOverride", { width, height: Math.min(Math.max(900, tall), 8000), deviceScaleFactor: 1, mobile: width < 500 });
       await evaluate(`new Promise((done) => setTimeout(done, 600))`);
-      // a desktop window is used with a mouse at any width: touch targets are the phone gallery's to check
       report[name] = await evaluate(`((__name) => (${auditLayout.toString()}))((f) => f)({ touch: false, scopeSelector: "[data-simple-rows], [data-composer-dock]" })`);
       const shot = await send("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(evidence, `electron-cards-${name}.png`), Buffer.from(shot.data, "base64"));

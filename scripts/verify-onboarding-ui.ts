@@ -11,8 +11,6 @@ const handle = process.argv[2];
 if (!handle) throw new Error("Usage: node --experimental-strip-types scripts/verify-onboarding-ui.ts /path/to/fixture/ui.json");
 const { ui, evaluate, snapshot, poll, visible } = driveUi(handle);
 const click = async (name: string) => {
-  // Let the 320ms spotlight transition land before sending a real pointer
-  // click; the browser CLI does not wait for moving controls to stabilize.
   await delay(400);
   return ui("click", "--name", name);
 };
@@ -32,13 +30,11 @@ const answerNextConfigWrite = (answer: string) => evaluate(`(() => {
 })()`);
 
 await evaluate("fetch('/api/config', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({profile:{name:'Onboarding fixture'}})}).then(r => r.ok)");
-// The standard fixture has Tako met already (no first-launch card); a new install's has met nobody yet.
 await evaluate("fetch('/api/bots').then(r => r.json()).then(data => Promise.all(data.bots.filter(bot => bot.defaultBot).map(bot => fetch('/api/bots/' + bot.id, {method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({welcomed:false})}).then(r => r.ok)))).then(oks => oks.length > 0 && oks.every(Boolean))");
 await evaluate("localStorage.clear(); sessionStorage.clear(); setTimeout(() => { location.search = '?onboarding=1'; }, 0); true");
 await visible("Wah! Meet Tako");
 await evaluate("document.documentElement.dataset.reducedMotion = 'true'; true");
 await screenshot("welcome");
-// The welcome asks nothing and shows no steps, Back or Skip; with an AI already connected the only other screen is the AI.
 assert.equal(await evaluate("document.querySelectorAll('[data-welcome] input').length"), 0, "no field on the first screen");
 for (const gone of ["Step 1", "Back", "Skip", "Your name"]) assert.equal((await snapshot()).includes(gone), false, gone);
 await click("Get started");
@@ -47,11 +43,9 @@ await visible("Claude is connected.");
 await screenshot("ai");
 console.log("PASS the first run is the welcome and the AI step, with no job screen after them");
 
-// The completion write failing never keeps the person out of the chat.
 await answerNextConfigWrite("Promise.resolve(new Response(JSON.stringify({ error: 'Fixture save rejected' }), { status: 503 }))");
 await click("Continue");
 await poll(() => evaluate("document.querySelectorAll('[data-welcome]').length"), 0, "the last Continue lands in the chat");
-// The welcome lands in the chat with the Chief (the server's first bot): its first messages, no AI asked.
 const first = await evaluate("fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.chiefOfStaff && !bot.hidden))");
 assert.ok(first?.name, "the Chief");
 await poll(() => evaluate(`fetch('/api/bots').then(r => r.json()).then(data => data.bots.find(bot => bot.id === ${JSON.stringify(first.id)}).welcomed)`), true, "Tako counts as introduced");
@@ -70,8 +64,6 @@ const selected = engines.find((engine: any) => engine.instanceId === starter.mod
 assert.equal(selected?.snapshot.state, "available", "starter uses an available provider");
 assert.notEqual(selected?.snapshot.authenticated, false, "starter uses a connected account");
 assert.equal(starter.modelSelection.model, selected.models.default);
-// The failed save left the server's record empty: a browser without this one's local mark shows the welcome again,
-// and this time it is saved.
 await evaluate("localStorage.removeItem('tako-email-gate'); setTimeout(() => location.reload(), 0); true");
 await visible("Wah! Meet Tako");
 await click("Get started");

@@ -1,6 +1,3 @@
-// The key field's check before saving, photographed light and dark with a headless Chrome in a throwaway profile against a
-// disposable server and a fake OpenAI-compatible provider on loopback that answers by the pasted key (no real provider).
-// Run: node --experimental-strip-types scripts/verify-key-check.ts <dir>
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

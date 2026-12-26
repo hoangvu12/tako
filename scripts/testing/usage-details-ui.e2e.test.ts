@@ -24,8 +24,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
     await ui("press", "--keys", "Enter");
     await ui("wait-settle", "--timeout", "60");
     await ui("type", "--name", "Message Pepper", "--text", "A draft that stays editable at every width");
-    // The chat header is the pill alone on a desktop window; a phone's header keeps ⋯ with the conversation's usage
-    // and export.
     await viewport(390);
     await ui("click", "--name", "More");
     const read = () => ui("eval", "--js", `(() => {
@@ -71,7 +69,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
         expect(layout.menu.right).toBeLessThanOrEqual(width);
       }
       expect(layout.controls.width).toBeGreaterThan(0);
-      // Simple mode keeps the editor and its controls on one row at every width.
       expect(layout.wraps).toBe(false);
       await ui("screenshot", "--out", `${info.logPath}.header-${width}.png`);
       if (phone) await ui("press", "--keys", "Escape");
@@ -95,8 +92,6 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
   }
 }, 660_000);
 
-// A desktop window's header is the pill alone; the conversation's usage, copy and download live in the bot panel's
-// Share menu, Grok's one menu of rich items. Activity and the Inspector left it on purpose (65902595e, 71de7f59b).
 (UI_E2E_ENABLED ? it : it.skip)("keeps a desktop window's chat usage, copy and download in the bot panel's Share menu", async () => {
   let launched: LaunchedUi | undefined;
   try {

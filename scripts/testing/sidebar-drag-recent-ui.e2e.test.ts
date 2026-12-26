@@ -37,7 +37,7 @@ const shots = process.env.TAKO_SIDEBAR_DRAG_SHOTS;
     await evaluate(`localStorage.setItem("tako.sidebarBotOrder", "recent"); window.dispatchEvent(new Event("tako-sidebar-bot-order"))`);
     await delay(800);
 
-    const { centre, mouse, lifted, photograph, drag } = sidebarDrag(page, ids);
+    const { centre, mouse, lifted, photograph, dragAndHold } = sidebarDrag(page, ids);
     const sectionOfRow = (name: string) => evaluate(`document.querySelector('[data-sidebar-bot-row="${ids[name]}"]').closest('[data-bot-drop-list]')?.getAttribute('data-bot-drop-list') ?? null`) as Promise<string | null>;
     const shot = async (suffix: string) => {
       if (!shots) return;
@@ -45,7 +45,7 @@ const shots = process.env.TAKO_SIDEBAR_DRAG_SHOTS;
     };
 
     const bea = await centre("Bea");
-    await drag(bea, { x: bea.x, y: bea.y + 60 });
+    await dragAndHold(bea, { x: bea.x, y: bea.y + 60 });
     expect(await lifted(), "the row lifts").toBe(true);
     expect(await evaluate(`document.querySelector('[data-bot-drop-line]').style.opacity`), "no line in its own section").toBe("0");
     await mouse("mouseReleased", bea.x, bea.y + 60);
@@ -53,7 +53,7 @@ const shots = process.env.TAKO_SIDEBAR_DRAG_SHOTS;
     expect(await sectionOf("Bea")).toBe("");
 
     const atlas = await centre("Atlas"), dodo = await centre("Dodo");
-    await drag(atlas, dodo);
+    await dragAndHold(atlas, dodo);
     expect(await lifted()).toBe(true);
     expect(await evaluate(`document.querySelector('[data-bot-drop-line]').style.opacity`), "a line where it will land").toBe("1");
     await shot("lifted");

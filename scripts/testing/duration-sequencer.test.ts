@@ -48,7 +48,6 @@ describe("vitest shard balance", () => {
   it("gives none of eight shards much more recorded time than the others", () => {
     const { loads } = planShards(FILES, WEIGHTS, 8);
     const mean = loads.reduce((sum, load) => sum + load, 0) / loads.length;
-    // equal file counts put three of the four slowest e2e files in one shard: ~1.4x the mean
     expect(Math.max(...loads) / mean, `recorded seconds per shard: ${loads.join(", ")}`).toBeLessThan(1.05);
   });
 

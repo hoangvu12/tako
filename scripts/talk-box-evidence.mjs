@@ -1,9 +1,3 @@
-// Renders the talk box (apps/desktop/talk-panel.mjs) in headless Chrome for every state, light and dark, into
-// TAKO_UI_EVIDENCE_DIR or a new temporary folder it prints. The viewport is the box's own window: 400 px wide and as tall as the card,
-// 56 to 240 px, at 2x. Each skin is rendered with macOS's appearance emulated the other way round, so the pictures show
-// the box following the app's skin. Reduced motion is on, so the listening ring is still.
-//
-//   node scripts/talk-box-evidence.mjs
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

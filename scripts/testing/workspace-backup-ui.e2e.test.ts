@@ -1,5 +1,3 @@
-// Real Settings controls against simulated backup endpoints in a disposable
-// full-app browser. Archive encryption/restart are separate server tests.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,8 +27,6 @@ describe("full backup Settings in the real renderer", () => {
       await ui("type", "--name", name, "--text", text);
     };
 
-    // Only this page mocks the archive service. The server, Settings modal,
-    // forms, validation, file input, React state and native link are real.
     await evaluate(`(() => {
       const originalFetch = window.fetch.bind(window);
       const originalClick = HTMLAnchorElement.prototype.click;

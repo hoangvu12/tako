@@ -1,5 +1,3 @@
-// Native Codex + production adapter, disposable homes, loopback model only: a mounted MCP server
-// that takes seconds to start must already be callable from the turn's first exec call.
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,11 +31,10 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 `);
 
 const execOutputs = [];
-// Like gpt-6.1-terra in Codex's code mode: list the tools exec can call, then answer.
-const LIST_TOOLS = "text(JSON.stringify(ALL_TOOLS.map((tool) => tool.name)));";
+const LIST_EXEC_CALLABLE_TOOLS = "text(JSON.stringify(ALL_TOOLS.map((tool) => tool.name)));";
 const responses = await startFakeResponses((body, n) => {
   const last = body.input?.at(-1);
-  if (last?.type !== "custom_tool_call_output") return { id: `ctc_${n}`, type: "custom_tool_call", status: "completed", call_id: `call_${n}`, name: "exec", input: LIST_TOOLS };
+  if (last?.type !== "custom_tool_call_output") return { id: `ctc_${n}`, type: "custom_tool_call", status: "completed", call_id: `call_${n}`, name: "exec", input: LIST_EXEC_CALLABLE_TOOLS };
   execOutputs.push(JSON.stringify(last.output));
   return messageItem("Fixture reply.", n);
 });

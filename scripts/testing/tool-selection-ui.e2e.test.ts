@@ -1,4 +1,3 @@
-// Actual settings, store and HTTP persistence in the owned browser fixture.
 import { expect, it } from "vite-plus/test";
 import { runControlTako } from "../control-tako.ts";
 import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
@@ -88,8 +87,6 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
       }; return true;
     })()`);
 
-    // A rejected save must leave the server and saved status unrestricted,
-    // while keeping the edit available for a successful retry.
     await answerNextSave("Promise.resolve(refuse('Fixture selection rejected'))");
     await mode("custom"); await fill("Allow (one per line)", "native:*");
     await click("Save tool selection");
@@ -99,12 +96,9 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     await expect.poll(() => scope()).toEqual({ allow: ["native:*"], deny: [] });
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Custom selection saved");
 
-    // Hold a failure across a real bot switch. Its late error and draft
-    // cannot populate the second bot's editor or write to that bot.
     await answerNextSave("new Promise(resolve => { window.rejectSelection = () => resolve(refuse('Late first-bot error')); })");
     await fill("Allow (one per line)", ""); await click("Save tool selection");
     await expect.poll(snapshot).toContain("Saving tool selection…");
-    // the settings sheet stays over the app until it is closed; a person closes it before going to another bot
     await closeSheet();
     await selectBot(second.name);
     await click("Open settings"); await openSelection(second.name);

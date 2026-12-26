@@ -58,7 +58,6 @@ const COPY = `[data-code-plate] button[aria-label="Copy code"],[data-code-plate]
     };
     await request("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
     await tab.requestBrowser("Browser.grantPermissions", { origin: new URL(preview.previewUrl).origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-    // the notices are not this test's subject, and on a phone one covers the last block.
     await seeNotices(tab, NOTICES);
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label="Message Pepper"]'))`), { timeout: 120_000 }).toBe(true);

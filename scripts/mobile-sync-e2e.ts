@@ -132,7 +132,6 @@ async function exercise(harness: string, phone: ReturnType<typeof phoneClient>, 
   }
 
   const ws = await phone.upgrade("/api/desktop-viewer/vps/scout/websockify");
-  // the fixture has no desktop, so the harness's own viewer gate answers: proof the upgrade reached it with the phone's session
   check("mac", "websocket upgrade reaches the harness viewer gate", /^(101|4\d\d)/.test(ws) && ws !== "401", ws);
 
   const removed = await owner(harness, "DELETE", `/api/mobile/devices/${deviceId}`);

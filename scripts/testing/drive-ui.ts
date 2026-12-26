@@ -3,7 +3,6 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { runControlTako } from "../control-tako.ts";
 
-/** Drives the page behind a handle `control-tako ui launch` printed. */
 export function driveUi(handlePath: string) {
   const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handlePath, ...args]) as Promise<Record<string, any>>;
   const snapshot = async (): Promise<string> => (await ui("snapshot")).snapshot;

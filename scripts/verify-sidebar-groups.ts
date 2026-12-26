@@ -1,8 +1,3 @@
-// Departments in the sidebar of the real app, against a disposable fake-engine server: how they look, a bot's menu,
-// naming and deleting one. Dragging is covered by scripts/testing/sidebar-drag-ui.e2e.test.ts.
-// Run: node --experimental-strip-types scripts/verify-sidebar-groups.ts [--shots <dir> [--only <view,view>]]
-// With --shots it photographs each view with a headless Chrome in a throwaway profile (TAKO_CDP_CHROME, else the
-// installed Google Chrome) at twice 1280x800 and exits; without, it prints the preview's address and waits.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";

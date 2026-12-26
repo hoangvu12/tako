@@ -1,6 +1,5 @@
 import type { Message } from "../../apps/server/store.ts";
 
-/** The parent-linked messages of a seeded data folder, 45 seconds apart on one clock that starts `days` ago. */
 export function messageLog(days: number) {
   let clock = Date.now() - days * 24 * 3600_000;
   let serial = 0;

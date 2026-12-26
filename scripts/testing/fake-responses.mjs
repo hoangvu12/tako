@@ -2,7 +2,6 @@ import { createServer } from "node:http";
 
 export const messageItem = (text, n) => ({ id: `msg_${n}`, type: "message", role: "assistant", status: "completed", content: [{ type: "output_text", text, annotations: [] }] });
 
-/** A loopback Responses API. `reply(body, n)` gives the output item for the n-th request; `captures` holds each one asked. */
 export async function startFakeResponses(reply) {
   const captures = [];
   const server = createServer(async (req, res) => {

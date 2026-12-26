@@ -63,14 +63,11 @@ if (!enabled) console.log("skipping the advanced mode live turn: set TAKO_UI_E2E
     await evaluate(RECORDER);
     await request("Page.startScreencast", { format: "jpeg", quality: 90, maxWidth: width * 2, maxHeight: 1400, everyNthFrame: 1 });
     await say("Upgrade the project to Python 3.14 and make the tests pass.");
-    // open the first step while later steps keep landing
     await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-advanced-turn] .adv-row'))`), { timeout: 30_000 }).toBe(true);
     await evaluate(`new Promise((done) => setTimeout(done, 1600))`);
     await evaluate(`document.querySelector('[data-advanced-turn] .adv-row').click(), true`);
     await expect.poll(() => evaluate(`document.querySelector('[data-simple-rows]')?.textContent?.includes(${JSON.stringify(LIVE_TURN_REPLY.slice(0, 40))}) ?? false`), { timeout: 90_000 }).toBe(true);
     await evaluate(`new Promise((done) => setTimeout(done, 1500))`);
-    // the finished turn stays open while it is in view; a second turn pushes it out of sight above, where it folds
-    // without moving anything on screen
     expect(await evaluate(`document.querySelector('[data-advanced-turn] .adv-turn-head').getAttribute('aria-expanded')`)).toBe("true");
     await say("Now do the same for the docs project.");
     await expect.poll(() => evaluate(`document.querySelector('[data-simple-rows]')?.textContent?.split(${JSON.stringify(LIVE_TURN_REPLY.slice(0, 40))}).length ?? 0`), { timeout: 90_000 }).toBe(3);

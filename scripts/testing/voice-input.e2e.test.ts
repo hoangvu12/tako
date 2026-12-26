@@ -1,4 +1,3 @@
-//   TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/voice-input.e2e.test.ts
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";

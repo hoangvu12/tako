@@ -1,7 +1,3 @@
-// Seeds a fixture data folder for scripts/bench-desktop.ts before its server starts: many bots in departments, two
-// threads each, a few unread, and one long conversation of markdown, code, tables, images and tool rows. Runs only in
-// a child whose TAKO_DATA_DIR and HOME are the fixture's own folder; prints the ids the bench needs as JSON.
-//   TAKO_DATA_DIR=... node --experimental-strip-types scripts/testing/bench-desktop-seed.ts BOTS THREADS MESSAGES
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { messageLog } from "./bench-seed-log.ts";

@@ -1,7 +1,3 @@
-// Seeds a fixture data folder for scripts/bench-switching.ts before its server starts: five conversations of text,
-// tool rows and pictures of different shapes, and some quiet bots around them. Runs only in a child whose
-// TAKO_DATA_DIR and HOME are the fixture's own folder; prints the ids the bench needs as JSON.
-//   TAKO_DATA_DIR=... node --experimental-strip-types scripts/testing/bench-switching-seed.ts MESSAGES
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { messageLog } from "./bench-seed-log.ts";
@@ -14,7 +10,6 @@ const [messages = 80] = process.argv.slice(2).map(Number);
 const { Store } = await import("../../apps/server/store.ts");
 const { ATTACHMENTS_DIR } = await import("../../apps/server/attachments.ts");
 
-/** A banded picture, so it has real bytes to fetch and decode. */
 const banded = (width: number, height: number, hue: number) =>
   encodePng(width, height, (x, y) => [(hue + x * 7 + y) & 0xff, (hue * 3 + y * 5) & 0xff, (x ^ y) & 0xff]);
 
@@ -54,7 +49,6 @@ function conversation(name: string, count: number, offset: number) {
       ...(turn % 3 === 0 ? { attachments: [{ kind: "image" as const, path: picture.path, mime: "image/png", name: `chart-${turn}.png` }] } : {}),
     });
   }
-  // the newest reply always carries a picture, so the bottom of every chat has one to load
   const last = rows.at(-1)!;
   if (last.role === "bot" && last.kind === "text" && !last.attachments) {
     const picture = pictures[offset % pictures.length]!;

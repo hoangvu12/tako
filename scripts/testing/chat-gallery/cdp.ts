@@ -41,7 +41,6 @@ export async function connect(url: string, answerMs = 60_000) {
   };
 }
 
-/** The value of an expression in the page, awaited when it is a promise; what the page throws, this throws. */
 export async function evaluateWith(request: (method: string, params: object) => Promise<any>, expression: string): Promise<any> {
   const { result, exceptionDetails } = await request("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
   if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
@@ -61,7 +60,6 @@ export interface GalleryTab {
 export const MOUSE_POINTER = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
 export const NO_SCROLLBARS = "--hide-scrollbars";
 
-/** One headless Chrome with its own profile and one tab. */
 export async function openChromeTab(binary: string, profile: string, home: string, flags: readonly string[]): Promise<GalleryTab> {
   mkdirSync(profile, { recursive: true });
   const chrome = spawn(binary, ["--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--password-store=basic", "--use-mock-keychain", ...flags, "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], {
@@ -88,7 +86,6 @@ export async function openChromeTab(binary: string, profile: string, home: strin
   }
 }
 
-/** A tab with a mouse for a pointer, reduced motion on and the app's one-time notices already seen. */
 export async function openGalleryTab(binary: string, profile: string, home: string, notices: readonly string[]): Promise<GalleryTab> {
   const tab = await openChromeTab(binary, profile, home, [NO_SCROLLBARS, MOUSE_POINTER]);
   try {

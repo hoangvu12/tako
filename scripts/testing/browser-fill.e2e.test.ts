@@ -158,8 +158,6 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     expect(image?.mimeType).toBe("image/jpeg");
     expect(imageDimensions(Buffer.from(image!.data!, "base64"))).toEqual({ w: 1280, h: 2400 });
 
-    // The bot's call holds the browser: the person's resize lands only after it. A page script that runs 1.5 s is a
-    // command the engine runs; wait_ms is answered beside the browser, so it holds nothing.
     const waited = call("eval", { script: "(() => { const end = Date.now() + 1500; while (Date.now() < end); return 1; })()" }).then((result) => {
       expect(result.isError, text(result)).not.toBe(true);
       return Date.now();

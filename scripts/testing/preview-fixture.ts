@@ -130,7 +130,6 @@ export function parkUntilSignal(): Promise<void> {
   });
 }
 
-/** What `check` returns once it is truthy; a timeout names the fixture's log. */
 export async function untilFixture<T>(fixture: { info: { logPath: string } }, check: () => T | Promise<T>, timeoutMs = 60_000): Promise<NonNullable<T>> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {

@@ -1,5 +1,3 @@
-// Optional native protocol smoke: requires a Codex binary, no credentials.
-// Synthetic model responses verify request shape, not model quality or token cost.
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,12 +31,12 @@ try {
         cursor = t.thread.id;
         await syncCodexInstructions("native-probe", cursor, developerInstructions, "", index > 0, codex.rpc);
         await codex.rpc('turn/start', { threadId: cursor, input: [{ type: 'text', text: index === 0 ? 'Remember ALPHA.' : 'Continue ' + index }] });
-        const completed = await codex.event('turn/completed');
+        const completed = await codex.takeNextEvent('turn/completed');
         assert.equal(completed.params?.turn?.status, 'completed');
         console.log(JSON.stringify({ index, method, status: completed.params?.turn?.status, captures: captures.length }));
         if (index === 5 || index === 7) {
             await codex.rpc('thread/compact/start', { threadId: cursor });
-            const compacted = await codex.event('turn/completed');
+            const compacted = await codex.takeNextEvent('turn/completed');
             console.log('compaction', JSON.stringify(compacted));
         }
         await codex.stop();
