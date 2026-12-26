@@ -175,13 +175,10 @@ describe("Tako, the person's helper", () => {
     expect(mdb.attentionRows(0).filter((row) => row.kind === "options")).toEqual([]);
   });
 
-  it("is hidden, kept while it is the Chief, and a hidden Tako is never made again", () => {
+  it("is hidden from the sidebar, and a hidden Tako is never made again", () => {
     const store = new Store(selection);
     const milo = boot(store)!;
     const other = store.createBot({ name: "Writer" });
-    expect(() => store.deleteBot(milo.id)).toThrow("tako is your Chief of Staff. Make another bot the Chief of Staff first.");
-    expect(store.bot(milo.id)).toBeTruthy();
-    expect(defaultBotPatchRefusal(store.bot(milo.id), { hidden: true }, store.bots)).toMatch(/is your Chief of Staff/);
     expect(defaultBotPatchRefusal(other, { sidebarHidden: true })).toMatch(/Only your helper/);
     expect(defaultBotPatchRefusal(milo, { sidebarHidden: "yes" })).toBe("sidebarHidden must be true or false");
     expect(defaultBotPatchRefusal(milo, { sidebarHidden: true })).toBeNull();
@@ -193,15 +190,12 @@ describe("Tako, the person's helper", () => {
     expect(new Store(selection).bot(milo.id)?.sidebarHidden).toBe(false);
   });
 
-  it("is deleted or archived like any bot once another bot is the Chief, and never made again", () => {
+  it("is deleted or archived like any bot once there is another bot, and never made again", () => {
     const store = new Store(selection);
     const milo = boot(store)!;
-    expect(() => store.deleteBot(milo.id)).toThrow(/Chief of Staff/);
+    expect(() => store.deleteBot(milo.id)).toThrow(/is your only bot/);
     const writer = store.createBot({ name: "Writer" });
-    store.setChiefOfStaff(writer.id);
-    const freed = store.bot(milo.id)!;
-    expect(freed.chiefOfStaff).toBeFalsy();
-    expect(defaultBotPatchRefusal(freed, { hidden: true }, store.bots)).toBeNull();
+    expect(defaultBotPatchRefusal(store.bot(milo.id), { hidden: true }, store.bots)).toBeNull();
     expect(store.deleteBot(milo.id)).toBe(true);
     expect(boot(store)).toBeNull();
     expect(store.bots.map((bot) => bot.id)).toEqual([writer.id]);
