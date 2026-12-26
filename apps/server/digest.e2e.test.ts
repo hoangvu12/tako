@@ -24,7 +24,6 @@ interface Msg {
   digest?: { turnId: string; tools: Array<{ name: string; count: number }>; files?: { added: string[]; changed: string[] }; hookCoverage: string; durationMs: number; model?: string; firstReplyMs?: number };
 }
 
-/** One row per engine family with a fake in apps/server/testing; `tools` is what that fake's default turn emits. */
 const ENGINES = [
   { id: "acp", driver: "grokAgent", cli: "fake-acp-cli.ts", env: {}, tools: ["run"] },
   { id: "claude", driver: "claudeAgent", cli: "fake-claude-cli.ts", env: {}, tools: ["Bash"] },
@@ -68,8 +67,6 @@ posixOnly("work digest e2e (every fake engine)", () => {
     for (const e of ENGINES) {
       instances[e.id] = { driver: e.driver, environment: e.env, config: { cli: fake(e.cli), fullAuto: true } };
     }
-    // a gated ACP instance for the file-change test, and a second plain ACP
-    // instance that echoes its prompt so the replay can be read back
     instances.gated = {
       driver: "grokAgent",
       environment: { FAKE_ACP_MODE: "echo-gated", FAKE_ACP_GATE_FILE: gate(), FAKE_ACP_STARTED_FILE: started() },
@@ -141,7 +138,6 @@ posixOnly("work digest e2e (every fake engine)", () => {
     expect((await api("PATCH", `/api/bots/${created.id}`, { cwd: project })).status).toBe(200);
     expect((await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "gated", model: "fake-model" } })).status).toBe(200);
 
-    // the turn is held open by the gate; "the engine" changes a file meanwhile
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "raise the retry limit" })).status).toBe(202);
     // busy flips at claim, BEFORE the pre-turn checkpoint; the fake's
     // started marker is written when the prompt reaches it, after that

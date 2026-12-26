@@ -144,7 +144,6 @@ describe("Settings → Logins routes", () => {
       expect((await call("POST", "/api/logins/1password", { token })).status, token).toBe(400);
     }
     expect((await call("POST", "/api/logins/1password", { token: "ops_wrong-fake-token" })).body.error).toBe(ONE_PASSWORD_REFUSED);
-    // A Connect token or a password is not a service account token: said so before 1Password is asked.
     expect((await call("POST", "/api/logins/1password", { token: "eyJhbGciOiJFUzI1NiJ9.fake-connect-token" })).body.error).toBe(LOGIN_ERRORS.notServiceAccount);
     expect(store.onePasswordToken()).toBeNull();
 
@@ -208,7 +207,6 @@ describe("Settings → Logins from an app through a relay", () => {
     const id = added.body.login.id;
     expect(store.get(id)?.password).toBe(PASSWORD);
 
-    // the same sealed password, sent for another site, opens nothing
     const moved = await sealValues({ password: PASSWORD }, key, "login.create", ["accounts.example.com", "alice"]);
     expect((await call("POST", "/api/logins", { site: "evil.example", username: "alice", sealed: moved })).status).toBe(400);
 
@@ -216,7 +214,6 @@ describe("Settings → Logins from an app through a relay", () => {
     const change = await sealValues({ password: NEW_PASSWORD }, key, "login.update", [id]);
     expect((await call("PATCH", `/api/logins/${id}`, { sealed: change, bots: "all" })).status).toBe(200);
     expect(store.get(id)?.password).toBe(NEW_PASSWORD);
-    // a removal and a change of who may use it need no seal
     expect((await call("PATCH", `/api/logins/${id}`, { totp: null, bots: ["quill"] })).body.login).toMatchObject({ hasTotp: false, bots: ["quill"] });
 
     expect(await call("POST", "/api/logins/1password", { token: TOKEN })).toMatchObject({ status: 400, body: { code: "seal_required" } });

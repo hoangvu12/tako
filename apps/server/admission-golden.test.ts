@@ -1,5 +1,3 @@
-// Golden freeze of every admission surface's policy: the recorded behaviour, not the wished-for one. A failing row means a
-// surface's policy changed; pair an intentional change with an update here so the diff says so.
 import { describe, expect, it } from "vite-plus/test";
 
 import { admit } from "./admission.ts";
@@ -15,7 +13,6 @@ describe("admission golden tables", () => {
     expect(admit("direct-busy", { ...plain, followUp: "steer" })).toEqual({ action: "steer" });
     expect(admit("direct-busy", { ...plain, followUp: "queue" })).toEqual({ action: "queue", chose: "queue" });
     expect(admit("direct-busy", { ...plain, followUp: "restart" })).toEqual({ action: "queue", chose: "restart" });
-    // A turn that cannot be steered queues a steer unchosen (it shows at once and runs next); a chosen queue stays chosen.
     expect(admit("direct-busy", { ...plain, engineCanSteer: false, followUp: "steer" })).toEqual({ action: "queue" });
     expect(admit("direct-busy", { ...plain, engineCanSteer: false, followUp: "queue" })).toEqual({ action: "queue", chose: "queue" });
     expect(admit("direct-busy", { ...plain, engineCanSteer: false, followUp: "restart" })).toEqual({ action: "queue", chose: "restart" });

@@ -68,7 +68,6 @@ function asBotsScript(args: Record<string, unknown>): Record<string, unknown> {
   return typeof asked.script !== "string" || isPointNameScript(asked.script) ? asked : { ...asked, script: `${asked.script}\n${LAST_LINE_OF_BOTS_SCRIPT}` };
 }
 
-/** What happened in a chat's tabs, for the chat's next answer. */
 function newsOf() {
   const running = new Map<unknown, unknown>();
   const ended: string[] = [];
@@ -87,16 +86,12 @@ function newsOf() {
   };
 }
 
-/** The bots' own tabs in the browser the person has open on this device: one agent-browser per chat, reached through the
- * extension's relay. */
 export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, remember }: {
   dataDir: string;
   takosAddresses(): WebAddresses;
   remember: FillLoginDeps["remember"];
   personsBrowser: {
-    /** The browser the person uses, when it is open and has the extension. */
     connected(desktop: PersonsDesktop): Promise<OpenBrowser | null>;
-    /** Opens it and puts the extension in it. An error's message is what the bot is told. */
     setUp(signal: AbortSignal, desktop: PersonsDesktop): Promise<OpenBrowser>;
   };
 }) {
@@ -104,7 +99,6 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
   const works = new Map<string, Work>();
   const lettingGo = new Map<string, Promise<void>>();
   const browserOf = new Map<string, OpenBrowser>();
-  /** Why there is no browser for a chat, until its turn is over: the setup isn't tried twice in one turn. */
   const notSetUp = new Map<string, string>();
   const hearAboutEdge = new Set<string>();
   /** Sessions whose tabs may still hold a password: the person's Cancel and a lost connection leave no way to clear it. */
@@ -292,7 +286,6 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
       const failedBefore = lastFailure;
       return async (signal) => {
         if (await isThere()) return;
-        // Another chat's setup may have failed while this one waited for its turn at the computer.
         if (lastFailure === failedBefore) {
           notSetUp.set(chat, SETUP_CUT_OFF);
           try {
@@ -338,7 +331,6 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
 
   return {
     ...deviceBrowser,
-    /** An engine of this data folder's, also one that outlived a crash. */
     owns: (session: string) => session.startsWith(sessions),
     inUse: (session: string) => works.has(session) || lettingGo.has(session),
     async watch(chat: string, view: Omit<TabView, "chat">, res: ServerResponse): Promise<void> {
@@ -350,7 +342,6 @@ export function createDeviceBrowser({ dataDir, takosAddresses, personsBrowser, r
     },
     act: (chat: string, action: Omit<TabAction, "chat">) => live.action({ ...action, botId: chat }),
     letGoOfAll: async () => { await Promise.all([...works.values()].map((work) => letGo(work))); },
-    /** Closes the chat's tabs and lets go of the browser; false when it wasn't working there. */
     close: closeChat,
   };
 }

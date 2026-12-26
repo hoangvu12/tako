@@ -45,7 +45,6 @@ class StdioAppClient implements AppClient {
     this.child = spawnCli(server.command, server.args, { cwd: process.cwd(), env: probeEnvironment(server), stdio: ["pipe", "pipe", "pipe"] });
     const splitter = createLineSplitter((line) => this.onLine(line, hooks));
     this.child.stdout.on("data", (chunk: Buffer) => {
-      // A connection lives for minutes; the bound is per message, not total.
       this.stdoutBytes += chunk.byteLength;
       if (this.stdoutBytes > MAX_REMOTE_MCP_BYTES) { this.fail(new McpHttpError("protocol", "message too large")); return; }
       splitter.push(chunk);
@@ -262,7 +261,6 @@ export class AppConnections {
     else void slot.client.then((client) => client.close()).catch(() => {});
   }
 
-  /** A connection that failed (not a JSON-RPC error answer) is closed, so the next request opens a new one. */
   async request(name: string, server: McpServerSpec, method: string, params: unknown, signal: AbortSignal, extension = true): Promise<unknown> {
     try { return await this.ask(name, server, method, params, signal, extension); }
     finally { this.closeIdleAbove(this.max); }

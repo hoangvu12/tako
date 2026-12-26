@@ -11,8 +11,6 @@ export function settledFileStamp(path: string): string | null {
   }
 }
 
-/** `parse()` of the file at `path()`, run again only once the file's stamp changes or after forget(). A parse that
- * throws is never kept. */
 export function settledFileCache<T>(path: () => string, parse: () => T): { read(): T; forget(): void } {
   let held: { stamp: string; value: T } | null = null;
   return {

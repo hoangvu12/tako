@@ -134,8 +134,6 @@ describe("bots.json save failures", () => {
     expect(() => store.setHandedMessages(bot.id, second.threadId, "claude", { session: "session-three", ids: [] }))
       .toThrow("Couldn't save what this conversation handed its engine");
     expect(second.handedMessages?.claude).toEqual({ session: "session-three", ids: [] });
-    // when a person last wrote is a per-turn mark that saves within a second (store.saveBotsLater): nothing throws, and
-    // it stays in memory for the next write
     store.setTaskAskedAt(bot.id, second.threadId, 1_234);
     expect(second.askedAt).toBe(1_234);
 

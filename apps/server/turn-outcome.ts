@@ -17,10 +17,8 @@ export interface TurnStop {
   turnId?: string;
   cause?: string;
   error?: string;
-  /** The engine's own flags on that error (a setup or credit refusal, a stall, a usage limit and its reset). */
   flags?: Pick<RuntimeError, "setup" | "stalled" | "limitResetsAt" | "limit">;
   handoffPath?: string;
-  /** The turn wrote words of its reply, ran a tool or asked something. */
   acted?: boolean;
 }
 
@@ -61,7 +59,6 @@ export class TurnStops {
     return stop && (!turnId || !stop.turnId || stop.turnId === turnId) ? stop : undefined;
   }
 
-  /** The turn's own last error, else the provider's stop reason in words; undefined for a turn that did not fail. */
   failureCause(event: { threadId: string; turnId?: string; ok: boolean; stopReason?: string | null }): string | undefined {
     if (event.ok) return undefined;
     return this.read(event.threadId, event.turnId)?.error ?? stopCause(event.stopReason);
@@ -181,8 +178,6 @@ const PROGRESS_STEPS = 15;
 const STEP_DETAIL_CHARS = 100;
 const LAST_WORDS_CHARS = 300;
 
-/** What a turn a restart cut had already done, as lines for the turn that continues it: each tool step in order with how
- * it ended, then the last words it wrote. */
 export function cutTurnProgress(rows: readonly Message[]): string[] {
   const steps = toolRows(rows).filter((row) => row.tool!.itemId !== undefined).map((row) => {
     const tool = row.tool!;

@@ -32,7 +32,6 @@ async function stream(onTunnel: boolean, acceptEncoding: string | undefined): Pr
   });
 }
 
-/** the stream's decoded text so far, and a wait for `until` to show up while the stream stays open */
 function reader(res: IncomingMessage) {
   const body = res.headers["content-encoding"] === "gzip" ? res.pipe(createGunzip()) : res;
   let text = "";

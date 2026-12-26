@@ -8,13 +8,9 @@ import { buildStamp } from "./environment.ts";
 import { afterFirstEngineRead } from "./first-engine-read.ts";
 
 const SAFE_INSTANCE_ID = /^[\w.-]+$/;
-/** A list this server's build read this recently is used as it is at start; an older one, or one an earlier build read,
- * is read again in the background. A sleeping Cloud wakes many times an hour, and each read can start the engine's CLI. */
 export const STARTUP_MODEL_CACHE_FRESH_MS = 10 * 60_000;
 export const ENGINE_LIST_REFRESH_MS = 4 * 60_000;
-/** A list that starts the engine's CLI is read again in the background this often; opening the picker reads it sooner. */
 export const CLI_ENGINE_LIST_REFRESH_MS = 29 * 60_000;
-/** Engines opened since this server started: opening one again means its key or settings just changed. */
 const openedThisRun = new Set<string>();
 
 export function startupModelCachePath(instanceId: string): string | null {
@@ -80,7 +76,6 @@ function catalogFrom(value: unknown): ModelCatalog | null {
 
 const unconfirmed = new WeakSet<ModelCatalog>();
 
-/** The engine did not give this list (its CLI timed out, or answered nothing): it is saved, but read again at the next start. */
 export function unconfirmedModelCatalog(catalog: ModelCatalog): void {
   unconfirmed.add(catalog);
 }
@@ -158,15 +153,12 @@ export function openStartupModelCatalog(input: {
   }
   const age = (input.now ?? Date.now()) - (entry?.checkedAt ?? -Infinity);
   if (cached && !reopened && entry?.build === buildStamp() && age >= 0 && age < STARTUP_MODEL_CACHE_FRESH_MS) return Promise.resolve(null);
-  // A saved list stands in while the refresh waits; with none the engine would offer no model at all until it runs.
   const startAfter = cached ? afterFirstEngineRead() : Promise.resolve();
   return { pending: startAfter.then(() => input.refresh()).then(persist, () => undefined) };
 }
 
 export type ReadsWithoutFreshList = WeakMap<object, { lastAt: number; count: number }>;
 
-/** Reads again, one engine at a time, each list last read over its `maxAge` ago (null: not now): a server that runs for
- * days (Tako cloud) otherwise keeps the list it started with. */
 export async function refreshStaleModelLists<T extends Pick<ProviderInstance, "instanceId" | "refreshModels">>(
   instances: ReadonlyArray<T>,
   now = Date.now(),

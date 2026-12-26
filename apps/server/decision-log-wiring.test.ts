@@ -1,5 +1,3 @@
-// Rows are written at the request.opened fold or in answerRequest, and both keep working (cards appear, approvals flow)
-// while logging silently rots, so these run the real server on the fake ACP CLI and assert the rows themselves.
 import { spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

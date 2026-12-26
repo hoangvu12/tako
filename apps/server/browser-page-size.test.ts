@@ -8,7 +8,6 @@ function deferred() {
   return { promise, resolve };
 }
 
-/** A browser lane with one bot call that runs until `finish`, and the sizes its page was given. */
 function setup({ watched = true } = {}) {
   const applied: PageSize[] = [];
   const call = deferred();

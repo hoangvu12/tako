@@ -161,7 +161,6 @@ const CATALOG_MS = 120_000;
 let catalog: Catalog | undefined;
 let loading: Promise<Catalog> | undefined;
 let generation = 0;
-/** Once searched, always searched: the engine was handed call_tool, and a tool it found must stay reachable. */
 let searching = false;
 const context: DirectoryContext = { server: directory?.server ?? "" };
 
@@ -186,7 +185,6 @@ const tasks = new Set<Promise<void>>();
 let initialized = false;
 let closing = false;
 
-/** A tool only an MCP app's view may call is never listed to the engine, and a call to it is refused. */
 async function upstream(method: string, params: unknown, signal: AbortSignal): Promise<unknown> {
   if (method === "initialize") {
     const result = await metadata.request("initialize", undefined, signal);
@@ -209,7 +207,6 @@ async function upstream(method: string, params: unknown, signal: AbortSignal): P
   return result;
 }
 
-/** Under its own deadline, so a cancelled first request does not cancel the read for the next one. */
 async function readCatalog(): Promise<CatalogTool[]> {
   const signal = AbortSignal.any([closed.signal, AbortSignal.timeout(CATALOG_MS)]);
   const tools: CatalogTool[] = [];

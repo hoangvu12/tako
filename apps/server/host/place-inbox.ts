@@ -20,7 +20,6 @@ const VIEW_ROWS = 200;
 const ROW_TEXT_MAX = 4_000;
 const NOTICE_TEXT_MAX = 2_000;
 const HOUR_MS = 60 * 60_000;
-/** Messages from one conversation in an hour: enough for real news, too few for a loop to bury the person. */
 export const PLACE_MESSAGES_HOURLY = 10;
 const ASK_NOTIFICATIONS: ReadonlySet<Notification["kind"]> = new Set([
   "approval", "question", "sign-in", "secret", "routine-failed", "routine-deferred", "turn-failed", "incident",
@@ -35,7 +34,6 @@ const lineSchema = z.object({
 const fileSchema = z.object({ version: z.literal(1), lines: z.array(lineSchema).max(MAX_LINES), seenAsks: z.array(id).max(MAX_SEEN_ASKS) });
 type Line = z.infer<typeof lineSchema>;
 
-/** An open card as the messages table holds it. */
 export interface OpenCardRow { threadId: string; id: string; at: number; card: string | null; fromBotId: string | null }
 
 /** Security: a local service, such as a bot's shell on a server, is not the person, so the inbox is empty for it. */
@@ -45,14 +43,9 @@ export interface PlaceInboxDeps {
   dataDir: string;
   store: Pick<Store, "bot" | "botByThread" | "taskByThread" | "appendMessage" | "patchTask" | "messagesFor" | "onChange">;
   openCards(): OpenCardRow[];
-  /** Whose answer counts on this card; decided where cards are answered, so a row never offers what the answer would refuse. */
   mayAnswer(auth: RequestAuth, threadId: string, requestId: string): boolean;
-  /** The bot that handed this conversation's work on. */
   handedBy(threadId: string): string | null;
-  /** Sends a notification as it is. */
   send(notification: Notification): void;
-  /** Conversations resting on the person for a card a running turn does not hold open: a password, a sign-in, an app to
-   * connect, or an ask left open after its turn ended. */
   waiting?(): Array<PersonWait & { threadId: string }>;
   now?: () => number;
 }
@@ -87,7 +80,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
 
   const titleOf = (botId: string, threadId: string): string => store.taskByThread(botId, threadId)?.title ?? store.bot(botId)?.name ?? "";
 
-  /** The person wrote in the conversation after a bot's message reached them: that is their answer. */
   function answeredThere(line: Line): boolean {
     if (line.kind !== "message") return false;
     const said = store.messagesFor(line.threadId);
@@ -156,7 +148,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   const sent = new Map<string, number[]>();
   const recent = (threadId: string) => (sent.get(threadId) ?? []).filter((at) => now() - at < HOUR_MS);
 
-  /** message_person: one line in the conversation that sent it, one row, and one notification. */
   function message(botId: string, threadId: string, text: string): { status: number; text: string } {
     const bot = store.bot(botId);
     if (!bot) return { status: 403, text: "This conversation isn't one you speak in." };
@@ -176,7 +167,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     return { status: 200, text: "It is in their Inbox and they were notified. Their answer comes back here, and you carry on from it." };
   }
 
-  /** A routine's report or a failure of work nobody is watching gets a line; the notification about it goes out as it is. */
   function route(notification: Notification, how: { routine?: boolean } = {}): Notification {
     const { kind, botId, threadId } = notification;
     const result = kind === "done" && how.routine === true;
@@ -201,7 +191,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     view,
     message,
     route,
-    /** What waits on this viewer: every open ask, and news they have not read. */
     count(auth: RequestAuth): number {
       return view(auth).rows.filter((row) => row.tab === "needs-you" || (row.tab === "info" && row.unread)).length;
     },
@@ -223,7 +212,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       }
       return askRows(auth).some((row) => row.id === lineId) ? "an ask" : "unknown";
     },
-    /** The person opened this conversation: what waited there for them is read. */
     seen(auth: RequestAuth, threadId: string): void {
       if (!theirs(auth)) return;
       let changed = false;

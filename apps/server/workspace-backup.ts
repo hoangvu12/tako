@@ -270,7 +270,6 @@ function databaseCounts(path: string): { threads: number; messages: number } {
  * Keep synchronous file validation/fsync intact, but off the request thread. */
 export async function createWorkspaceBackup(dataDir: string, options: CreateWorkspaceBackupOptions): Promise<CreatedWorkspaceBackup> {
   const source = new URL("./workspace-backup.worker.ts", import.meta.url);
-  // Assign ownership before the worker can create staging, even if it crashes before reporting back.
   const jobId = randomUUID();
   let worker: Worker | undefined;
   let completed = false;
@@ -636,7 +635,6 @@ export function commitPendingWorkspaceRestore(dataDir: string, id: string) {
   if (existsSync(join(root, `safety-${id}`))) throw new Error("This restore was already attempted. Preview the backup again to create a fresh restore attempt.");
   const metadata = readStagedWorkspaceBackup(dataDir, id);
   const manifest = validateStaged(join(jobPath(dataDir, id), "staged"));
-  // Adapt before persisting a restart request: a broken legacy file must not trap later boots.
   prepareRestore(dataDir, id, manifest);
   writeJson(join(root, "pending-restore.json"), { id });
   return { id, restartRequired: true as const, summary: metadata.summary };

@@ -1,4 +1,3 @@
-// propose_profile applies at once with an Undo. The owner's card (direct-apply.ts) is re-validated at confirm time, since it can sit open for days.
 import { soulDiffLines } from "../../packages/shared/line-diff.ts";
 import { BOT_PROFILE_LIMITS } from "../../packages/shared/bot-profile.ts";
 import { isTakoColor, TAKO_COLOR_NAMES } from "../../packages/shared/wire.ts";
@@ -122,7 +121,6 @@ function reasonText(value: unknown): string {
   return redactSecretsInText(trimmed);
 }
 
-/** parseBotProfilePatch accepts keys (like `voice`) a profile request must not carry: reject them first. */
 function parseChanges(input: unknown): ProfileRequestChanges {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw new ProfileRequestError(CHOOSE_ONE);

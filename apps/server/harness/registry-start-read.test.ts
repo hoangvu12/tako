@@ -1,5 +1,3 @@
-// The start-up read on a later start: the most used engine probed alone first, a turn's own engine at once, and the
-// engine list answered from the last run's status until the read reaches each engine.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -21,7 +19,6 @@ function gate() {
 }
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
-/** The recorded status is written a second after the last probe lands. */
 const saved = async () => { await vi.advanceTimersByTimeAsync(STATUS_SAVE_DELAY_MS); };
 const timersForTheFile = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 

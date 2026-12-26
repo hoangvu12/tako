@@ -48,7 +48,6 @@ function setup(options: { data?: string; bots?: Array<{ id: string; name: string
     tell: (text, about) => told.push({ text, about: about.id }),
     own: () => options.own ?? NONE, authState: (name) => (waiting.has(name) ? "needs-sign-in" : options.signedIn?.includes(name) ? "signed-in" : "none"), signInRefused: (name) => void waiting.add(name),
     ...(options.checksUrl ? { checksUrl: (name: string) => options.checksUrl!(name) } : {}),
-    // The image's python has no `mcp` module: these start only in Iris's own box, where it is installed.
     start: async (name, server, botId) => {
       started.push(`${name}:${botId}`);
       if (name === "broken" || name === "down") return { ok: false, error: "The server stopped before the MCP handshake finished." };
@@ -108,7 +107,6 @@ it("a restart, or turning a server off and on, shows in what the next turn start
   entry.enabled = true;
   host.health.changed("notes");
   expect(JSON.stringify(host.mounted(PAUL).notes), "off and on in one turn leaves the config the same").not.toBe(restarted);
-  expect(JSON.stringify(host.mounted(PAUL).blender)).toBe(JSON.stringify(host.mounted(PAUL).blender));
 });
 
 it("leaves servers reached by URL alone", async () => {

@@ -1,8 +1,3 @@
-// Personal answers for a new bot's setup card, written by the bot's own engine (or the helper) as a side job. A new
-// card waits for them for at most 6 s, and renaming the bot while its card is unanswered writes them again for the new
-// name. While they are written the card takes no pick, and they change only in the change that ends that wait, so a
-// letter key always picks a job the person could read. Without anything to go on the fixed answers (initial-greeting.ts)
-// show; when no one can write them, the card keeps what it shows.
 import { redactSecretsInText } from "../../packages/shared/redact.ts";
 import { toolkitName } from "./activity.ts";
 import type { AppConfig } from "./config.ts";
@@ -15,28 +10,21 @@ import type { SideJobText } from "./side-jobs.ts";
 import type { BotRecord, Message, Store } from "./store.ts";
 
 export interface SuggestionFacts {
-  /** As typed; absent when it is blank or the server picked it (isPickedBotName). */
   name?: string;
   title?: string;
   department?: string;
-  /** Display names of the connected apps this bot may use. */
   apps: readonly string[];
   /** Single-person installs only: aboutMeExcerpt(cfg.profile.aboutMe). */
   aboutMe?: string;
-  /** What the person's other bots do (title, else the first line of the description), never their names. */
   otherJobs: readonly string[];
-  /** The app's language as an English name ("Spanish", "Brazilian Portuguese"). */
   language: string;
   canBrowse: boolean;
 }
 
-/** The facts before the apps are known, with the app's language as a code for the checks on the reply. */
 export type SuggestionBasis = Omit<SuggestionFacts, "apps"> & { languageCode: string };
 
-/** The bot's connected apps: none possible (null), known now, or a read still on its way. */
 export type SuggestionApps = null | { known: readonly string[] } | { known: readonly string[]; later: Promise<readonly string[]> };
 
-/** One line of typed text: no [FACTS] markers, no line breaks, at most `max` characters. */
 export function factLine(value: string | undefined, max: number): string {
   return (value ?? "").replace(/\[\/?FACTS\]/gi, " ").replace(/\s+/g, " ").trim().slice(0, max).trim();
 }
@@ -103,7 +91,6 @@ const MAX_CHARS = 50;
 const JARGON = /\b(?:reconcil\w*|automat(?:e|es|ed|ing|ion|ions)|sync\w*|workflows?|dashboards?|pipelines?|integrat\w*|optimi[sz]\w*)\b/i;
 /** The prompt asks for no health details and is not always obeyed, so they are dropped here. */
 const HEALTH = /diabet|insulin|glucos|glicos|blood sugar|medicat|medicament|prescri|therap|terap|pregnan|embaraz|gravid|c[aâá]ncer|chemo|quimio|depress|depresi|anxi|ansied|diagnos|diagn[oó]s|symptom|s[ií]ntoma|surgery|cirug|cirurg/i;
-/** Links, email addresses, and digits (dates, amounts, phone numbers). */
 const UNSAFE = /https?:\/\/|www\.|@|\d/i;
 const SCRIPT: Record<string, RegExp> = {
   ja: /[぀-ヿ一-鿿]/, zh: /[一-鿿]/, ko: /[가-힣]/, ru: /[Ѐ-ӿ]/, uk: /[Ѐ-ӿ]/, hi: /[ऀ-ॿ]/,
@@ -127,7 +114,6 @@ function lastStringArray(reply: string): string[] | null {
   return null;
 }
 
-/** Up to five options that pass every check, or null (the fixed answers stay) when fewer than three do. */
 export function parseSetupSuggestions(reply: string, languageCode: string): string[] | null {
   const items = lastStringArray(reply);
   if (!items) return null;
@@ -163,7 +149,6 @@ export function aboutMeExcerpt(text: string | undefined, redact: (text: string) 
   return cut.slice(0, Math.max(cut.lastIndexOf(" "), 1000)).trim();
 }
 
-/** The fixed answers are as good when there is nothing to go on, and they show without a wait. */
 export function worthAsking(facts: SuggestionBasis, apps: SuggestionApps): boolean {
   if (!hasSetupChoices(facts.languageCode)) return true;
   return Boolean(facts.name || facts.title || facts.department || facts.aboutMe || facts.otherJobs.length
@@ -171,17 +156,13 @@ export function worthAsking(facts: SuggestionBasis, apps: SuggestionApps): boole
 }
 
 export const SETUP_SUGGESTIONS_DEADLINE_MS = 6_000;
-/** Renames closer together than this are written for once, with the latest name. */
 export const RENAME_SETTLE_MS = 600;
 const APPS_WAIT_MS = 700;
 
 export interface SetupSuggestionsDeps {
   store: SetupRequestStore & Pick<Store, "onChange">;
-  /** config.json features.smartSetupChoices, on unless false. */
   enabled(): boolean;
-  /** The bot's engine can set a bot up, as a pick needs. */
   canSetUp(bot: BotRecord): boolean;
-  /** sideJobs.text("setup-suggestions", botId). */
   writer(botId: string): SideJobText | null;
   facts(bot: BotRecord): SuggestionBasis;
   apps(bot: BotRecord): SuggestionApps;
@@ -192,11 +173,9 @@ const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolv
 
 const typedName = (name: string): string | undefined => (name.trim() && !isPickedBotName(name) ? name : undefined);
 
-/** What the prompt reads first: the typed name, the title and the department. */
 const calledKey = (bot: Pick<BotRecord, "name" | "title" | "section">): string =>
   JSON.stringify([factLine(typedName(bot.name), 80), factLine(bot.title, 120), factLine(bot.section, 60)]);
 
-/** One writing of a bot's card; a newer one for the same bot supersedes it. */
 interface CardJob {
   threadId: string;
   greetingId: string;
@@ -230,8 +209,6 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
     return job;
   }
 
-  /** Ends the job, so the card takes picks again: with `choices` while it is unanswered, else with what it shows. Null
-   * when a newer job owns the card. */
   function settle(botId: string, job: CardJob, choices: readonly string[] | null): boolean | null {
     if (jobs.get(botId) !== job) return null;
     drop(botId);
@@ -266,7 +243,6 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
     }
   }
 
-  /** `renamed`: the card already shows answers, and nothing to go on means the fixed ones. */
   async function write(bot: BotRecord, job: CardJob, writer: SideJobText, basis: SuggestionBasis, apps: SuggestionApps, renamed: boolean): Promise<void> {
     const started = Date.now();
     const { choices, outcome } = await ask(writer, basis, apps, job.stop.signal);
@@ -279,7 +255,6 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
     }
   }
 
-  /** Ends a rename's job without asking anyone. */
   function end(botId: string, job: CardJob, why: string, choices: readonly string[] | null = null): void {
     try {
       if (settle(botId, job, choices) !== null) deps.log?.(`setup card answers for ${botId} after a rename: ${why}`);
@@ -304,7 +279,6 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
     }
   }
 
-  /** The card takes no pick from now on, so a letter key never picks an answer written for the old name. */
   function renamed(bot: BotRecord): void {
     const greeting = deps.enabled() && deps.canSetUp(bot) ? unanswered(bot) : null;
     const current = jobs.get(bot.id);
@@ -338,7 +312,6 @@ export function createSetupSuggestions(deps: SetupSuggestionsDeps) {
 
   return {
     writing: (botId: string) => jobs.has(botId),
-    /** Marks the card as waiting before it returns, so the new bot's first transcript carries the mark. */
     personalise(botId: string): void {
       try {
         const bot = deps.store.bot(botId);
@@ -378,22 +351,17 @@ export function suggestionBasis(bot: BotRecord, place: { bots: readonly BotRecor
 
 type EngineCapabilities = Partial<Pick<ProviderAdapter["capabilities"], "agentsMcp" | "browserMcp" | "appsMcp">>;
 
-/** The server's side of the card's writer, read as each bot is made. */
 export interface SetupSuggestionsHost extends Pick<SetupSuggestionsDeps, "writer" | "log"> {
   store: SetupSuggestionsDeps["store"] & { readonly bots: readonly BotRecord[] };
   config(): Pick<AppConfig, "features" | "profile">;
-  /** The app's language code ("en", "pt-BR"). */
   languageCode(): string;
   engine(bot: BotRecord): EngineCapabilities | undefined;
-  /** The built-in browser is on here. */
   browserOn(): boolean;
   apps: { available(): boolean; connected(): Promise<string[]> };
 }
 
 const APPS_FRESH_MS = 10 * 60_000;
 
-/** createSetupSuggestions on this server's settings, people and connected apps. The apps are read at most every ten
- * minutes, and a card waits for a read on its way for at most 700 ms. */
 export function setupSuggestionsFor(host: SetupSuggestionsHost) {
   let read: { at: number; slugs: string[] } | null = null;
   let reading: Promise<string[]> | null = null;

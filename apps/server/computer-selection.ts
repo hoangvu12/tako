@@ -8,8 +8,6 @@ export interface ComputerOption {
   canCreate: boolean;
 }
 
-/** `startsOnFirstCall`: the turn's first computer call creates or wakes it, so it is this turn's before it is up, and
- * asking for it (or for Auto) keeps it rather than restarting the request elsewhere. */
 export function pickComputer<T extends ComputerOption>(
   options: readonly T[],
   requested: Surface | "auto",

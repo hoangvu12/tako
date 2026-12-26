@@ -89,15 +89,12 @@ interface Options {
   canPersist(botId: string, threadId: string): { ok: true } | { ok: false; status: number; error: string };
   validateModel(selection: ModelSelection, current?: BotRecord): string | null;
   targetBusy(botId: string, sourceThreadId?: string): boolean;
-  /** Null only where the owner confirms on a card (direct-apply.ts). */
   autoApply?(botId: string, threadId: string): DirectApply | null;
   driverCapabilities?(instanceId: string): DriverCapabilities | undefined;
-  /** `asking`: the Chief's turn that asked, which never counts as its own other work. */
   validateChange?(before: BotRecord, fields: TeamSetupFields, asking?: { botId: string; threadId: string }): void;
   prepareChange?(before: BotRecord, fields: TeamSetupFields, asking?: { botId: string; threadId: string }): Promise<void>;
   maxBots: number;
   ownsThread(botId: string, threadId: string): boolean;
-  /** `request` only for a reviewed deletion; Undo of a creation deletes without one. */
   deleteBot(botId: string, revalidate: () => void, request?: TeamSetupRequest): Promise<void>;
   newBotDefaults(maker: { botId: string; threadId: string }): Pick<TeamSetupFields, "computer" | "autoStartVps">;
 }
@@ -137,7 +134,6 @@ export class TeamSetupRequestService {
 
   private fields(input: z.infer<typeof fieldsSchema> & Pick<TeamSetupFields, "computer" | "autoStartVps">, current?: BotRecord): TeamSetupFields {
     const { section: targetSection, modelSelection, chiefOfStaff, cwd: rawCwd, color, mcpServers, computer, autoStartVps, ...profile } = input;
-    // the look is chosen once, at creation; the person changes it in the app
     if (current && (color !== undefined || profile.mascotBody !== undefined || profile.look !== undefined || profile.takoBody !== undefined)) throw new TeamSetupError("A bot's colour, body and look can only be chosen when creating it; the person changes them in the app");
     const safe = Object.fromEntries(Object.entries(profile).map(([key, value]) => [key, redactSecretsInText(value!)]));
     const parsed = parseBotProfilePatch(safe, true);
@@ -409,7 +405,6 @@ export class TeamSetupRequestService {
     return { created, before, revisions };
   }
 
-  /** Reverses a setup that applied on its own; changes nothing once a bot it touched changed since or a new bot was used. */
   async undo(args: { botId: string; threadId: string; requestId: string }): Promise<{ claimed: false } | { claimed: true; state: "already_undone" | "undone" }
     | { claimed: true; state: "invalid"; error: string; status: number; stale?: true }> {
     const message = this.options.store.messagesFor(args.threadId).find((item) => item.card?.requestId === args.requestId && item.card.teamSetupRequest);

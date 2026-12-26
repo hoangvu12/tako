@@ -167,7 +167,6 @@ test("persists per-conversation OpenCode efforts and sends them through ACP afte
     await turn(taskA, "VARIANT_A_1", "low");
     await turn(taskB, "VARIANT_B_1", undefined);
     await assertSelections();
-    // A real server restart verifies durable model choices, not just client state.
     await restart();
     await assertSelections();
     await turn(taskA, "VARIANT_A_2", "low");

@@ -31,13 +31,11 @@ type ChatRequest = {
   tools?: Array<{ function: { name: string; description?: string } }>;
 };
 
-// The chat drivers keep the system message to the stable half of the prompt, so the provider's cached prefix survives a memory write.
 function delivered(request: ChatRequest) {
   const system = request.messages.find((message) => message.role === "system")?.content ?? "";
   const turn = request.messages.findLast((message) => message.role === "user")?.content ?? "";
   return { system, turn, all: `${system}\n${turn}` };
 }
-// memory is held for the conversation in the cached system message since 25a49f3ca; the turn carries only its text
 function expectTurnEndsWith(request: ChatRequest, text: string) {
   const { turn } = delivered(request);
   expect(turn.slice(-text.length)).toBe(text);
@@ -62,8 +60,6 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
     let body = "";
     for await (const chunk of req) body += chunk;
     const request = JSON.parse(body) as ChatRequest;
-    // the turn's short progress messages (turn-beats.ts) ride the thread's own engine; the fixture skips them, and they
-    // are not the turns counted below
     const first = request.messages[0]?.content;
     if (typeof first === "string" && first.startsWith("You write one short chat message for")) {
       beats.push(request);
@@ -133,13 +129,11 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
     await api("POST", `/api/instances/${instanceId}/refresh-models`, {});
     const mcpScript = join(fixture.info.dataDir, "fixture-mcp.mjs");
     writeFileSync(mcpScript, MCP_FIXTURE);
-    // A server is started once to check it starts for the bots that use it; the starter bot uses none of these.
     for (const starter of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${starter.id}`, { mcpServers: [] });
     for (const mode of ["allow", "deny", "cancel", "text", "ordinary", "selected", "scope-empty", "tools-off"]) {
       scenario = mode;
       const artifact = join(fixture.info.dataDir, `${mode}-artifact.txt`);
       const startupMarker = join(fixture.info.dataDir, `${mode}-mcp-started.txt`);
-      // a new shared server joins every bot that already names some (266e265312): earlier scenarios' bots must not take it
       for (const earlier of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${earlier.id}`, { mcpServers: [] });
       await api("POST", "/api/mcp/servers", { name: mode, command: process.execPath, args: [mcpScript], env: { FIXTURE_ARTIFACT: artifact, FIXTURE_STARTED: startupMarker }, enabled: true });
       if (mode === "tools-off") {
@@ -152,7 +146,6 @@ it.each(["openaiCompat", "groq", "meta"] as const)("%s runs structured MCP calls
       await api("PATCH", `/api/mcp/servers/${mode}`, { enabled: true });
       const { bot } = await control(["new-bot", "--name", `API tool ${mode}`]);
       await control(["set-model", "--bot", bot.id, "--instance", instanceId, "--model", "fixture-model"]);
-      // On Ask, so each structured call stops on the harness's own card.
       await api("PATCH", `/api/bots/${bot.id}`, { mcpServers: [mode], approvalMode: "ask", description: "Verification assistant", soul: "Use structured tools when an operation is requested." });
       if (mode === "selected" || mode === "scope-empty") {
         await api("PATCH", `/api/bots/${bot.id}`, { toolScope: { allow: mode === "selected" ? [`mcp:${mode}:write_file`] : [] } });

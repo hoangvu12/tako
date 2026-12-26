@@ -32,7 +32,6 @@ export function partOfDay(hour: number): string {
 
 export const MID_CHAT_NOTE = " Mid-conversation: do not greet by time of day.";
 
-/** `greeting` false: mid-conversation, so the line names no part of the day a model would answer with "good afternoon". */
 export function turnClockLine(at: number, timeZone: string, greeting = true): string {
   let read: ReturnType<typeof parts>;
   try {

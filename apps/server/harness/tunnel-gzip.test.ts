@@ -110,7 +110,6 @@ afterAll(async () => {
   rmSync(socketDir, { recursive: true, force: true });
 });
 
-/** Raw bytes as they left the server. A stream resolves once its first event is in, still open. */
 function fetchRaw(path: string, headers: Record<string, string> = {}, { via = "tunnel", method = "GET" } = {}): Promise<Reply> {
   const target = via === "tunnel" ? { socketPath: tunnelPath } : { host: "127.0.0.1", port: localPort };
   return new Promise((resolve, reject) => {

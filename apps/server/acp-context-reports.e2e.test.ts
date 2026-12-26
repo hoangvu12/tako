@@ -24,7 +24,6 @@ const api = async (method: string, path: string, body?: unknown) => {
   });
   return { status: response.status, body: await response.json() as any };
 };
-/** What the agent reports before each prompt result: nothing, or these sizes. */
 const reports = (...used: number[]) => writeFileSync(usageFile, JSON.stringify(used));
 const acpBot = async (name: string) => {
   const { bot } = await control("new-bot", "--name", name);
@@ -34,8 +33,6 @@ const acpBot = async (name: string) => {
 const taskOf = async (bot: { id: string; activeTaskId: string }) => (await api("GET", "/api/bots")).body.bots
   .find((entry: any) => entry.id === bot.id).tasks.find((entry: any) => entry.threadId === bot.activeTaskId);
 
-/** One fresh 1:1 conversation of four asks: how many compaction records it
- * holds after each, and the context the conversation shows at the end. */
 async function conversation(name: string, ...used: number[]) {
   reports(...used);
   const bot = await acpBot(name);
@@ -99,7 +96,6 @@ it("shows an agent's plan in the chat as activity only once plan lines are switc
     { content: "Read the brief", priority: "high", status: "in_progress" },
     { content: "Write the tests", priority: "medium", status: "pending" },
   ] } }]));
-  /** One ask in a fresh conversation: the plan rows its transcript holds. */
   const planRows = async (name: string) => {
     const bot = await acpBot(name);
     await control("send", "--bot", bot.id, "--task", bot.activeTaskId, "--text", "Plan the launch.");

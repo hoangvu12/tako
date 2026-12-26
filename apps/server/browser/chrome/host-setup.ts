@@ -98,7 +98,6 @@ export async function missingLibraries(executable: string, env: NodeJS.ProcessEn
   return listed.length > 0 ? listed : [loaderError];
 }
 
-/** After a launch fails, the host setup it is missing, or null when neither explains it. */
 export async function diagnoseLaunchFailure(input: { executable: string; output: string; platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv }): Promise<BrowserHostError | null> {
   if (input.output.includes(NO_SANDBOX_SIGNATURE)) return new BrowserHostError("sandbox");
   if ((input.platform ?? process.platform) !== "linux") return null;
@@ -124,12 +123,10 @@ export const SYSTEM_CHROME = "/opt/google/chrome/chrome";
 export interface HostSetupDeps {
   platform: NodeJS.Platform;
   isRoot(): boolean;
-  /** What `browser install --with-deps` does: Chrome's system libraries; the exit code. */
   installLibraries(): Promise<number>;
   sandboxBlocked(): boolean;
   exists(path: string): boolean;
   writeProfile(path: string, text: string): void;
-  /** Loads the profile into the kernel (`apparmor_parser -r`). */
   loadProfile(path: string): Promise<void>;
   log(line: string): void;
   error(line: string): void;
@@ -137,7 +134,6 @@ export interface HostSetupDeps {
   setupCommand?: string;
 }
 
-/** `sudo tako browser setup`: what the host needs for the browser, the command the browser's own errors name. */
 export async function setUpBrowserHost(deps: HostSetupDeps): Promise<number> {
   if (deps.platform !== "linux") {
     deps.log("nothing to set up on this host; run `tako browser install` to get the browser");
@@ -169,7 +165,6 @@ export async function setUpBrowserHost(deps: HostSetupDeps): Promise<number> {
   return 0;
 }
 
-/** `tako browser setup` on this machine: its real root check, files and apparmor_parser. */
 export function setUpThisHost(installLibraries: () => Promise<number>, io: Pick<HostSetupDeps, "log" | "error" | "setupCommand">): Promise<number> {
   return setUpBrowserHost({
     platform: process.platform,

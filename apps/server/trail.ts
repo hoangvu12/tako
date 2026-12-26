@@ -25,7 +25,6 @@ export function startServerTrail({ dataDir, src, env = process.env }: { dataDir:
   } catch { /* the server runs without a trail rather than not at all */ }
 }
 
-/** the trail id a request carries, when it is a well-formed one */
 export function requestTrailId(req: IncomingMessage): string | undefined {
   const value = req.headers[TRAIL_HEADER];
   return validTrailId(value) ? value : undefined;
@@ -48,7 +47,6 @@ export function withRequestTrail<T>(req: IncomingMessage, res: ServerResponse, h
   return cid ? scope.run({ cid }, handle) : handle();
 }
 
-/** the trail id of the request this code runs for, if it named one */
 export function currentTrailId(): string | undefined {
   return scope.getStore()?.cid;
 }

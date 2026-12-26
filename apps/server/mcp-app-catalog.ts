@@ -1,6 +1,3 @@
-// Which of the person's MCP servers have apps, persisted to DATA_DIR/mcp-app-catalog.json. An entry belongs
-// to the configuration it was learned from, so an edited server is a server never seen, and a server never
-// probed or observed is mounted unchanged.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -38,10 +35,8 @@ function isRecord(value: unknown): value is Json {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-/** How many times a command server was restarted, in the spec a turn mounts (host/mcp-servers-host.ts). */
 export const MCP_RESTART_ENV = "TAKO_MCP_RESTART";
 
-/** The TAKO_ names the harness itself puts in a custom stdio server's env: the restart count and the test-run wrapper. */
 export const HARNESS_SET_MCP_ENV: ReadonlySet<string> = new Set([MCP_RESTART_ENV, DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV]);
 
 /** Headers are left out, so a refreshed sign-in token is the same server, and so is the restart count, so a restarted
@@ -135,7 +130,6 @@ export class McpAppCatalog {
     return next;
   }
 
-  /** `uiExtension` undefined keeps what was known. */
   recordList(name: string, server: McpServerSpec | Json, tools: unknown[], uiExtension?: UiExtensionState): McpAppCatalogEntry {
     const known: Record<string, McpAppCatalogTool> = {};
     for (const tool of tools) {

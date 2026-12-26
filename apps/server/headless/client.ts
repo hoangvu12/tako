@@ -11,7 +11,6 @@ export type ToolHooks = Parameters<ToolCaller>[4];
 
 export interface ClientDeps {
   env: NodeJS.ProcessEnv;
-  /** control-tako: a verb that changes something never runs on a server it merely found. */
   requireExplicitForMutations?: boolean;
   callTool?: ToolCaller;
   request?: Requester;
@@ -35,7 +34,6 @@ export interface HeadlessClient {
   baseUrl: string;
   explicit: boolean;
   json<T = any>(path: string, init?: RequestInit): Promise<T>;
-  /** `stream` lifts the request timeout. */
   raw(path: string, init?: RequestInit & { stream?: boolean }): Promise<Response>;
   tool(name: string, args: Record<string, unknown>, hooks?: ToolHooks, signal?: AbortSignal): Promise<any>;
 }

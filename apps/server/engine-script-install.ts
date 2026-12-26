@@ -39,7 +39,6 @@ export function scriptInstallerOf(install: EngineInstall | undefined, platform: 
 }
 
 export interface ScriptInstallOptions {
-  /** The CLI the install must leave on PATH. */
   cli?: string;
   timeoutMs?: number;
   env?: NodeJS.ProcessEnv;
@@ -53,7 +52,6 @@ export interface ScriptInstallOptions {
 
 const running = new Map<string, Promise<void>>();
 
-/** Runs one vendor installer; concurrent installs of the same one share a run. */
 export function installScriptEngine(installer: ScriptInstaller, options: ScriptInstallOptions = {}): Promise<void> {
   const existing = running.get(installer.url);
   if (existing) return existing;

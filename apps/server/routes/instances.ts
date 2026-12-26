@@ -53,20 +53,13 @@ export interface InstanceRouteDeps {
   cliProbeEnvironment(): NodeJS.ProcessEnv;
   threadBusy(botId: string, threadId: string): boolean;
   botForThread(botId: string, threadId: string): Pick<{ modelSelection: ModelSelection }, "modelSelection"> | null;
-  /** The server's tested-AI record (apps/server/tested-ai.ts): a check there also settles the new-bot default. */
   checkInstance?(instance: ProviderInstance): Promise<EngineCheck>;
   /** This server is a Tako cloud: an address on the person's own computer or network is out of its reach. */
-  /** Moves every bot, backup, conversation and default off a provider being disconnected; without it one in use stays. */
   releaseProvider?(instanceId: string): Promise<void>;
-  /** Called when an engine finishes signing in or out so cached plan limits refresh promptly. */
   onAuthChanged?(): void;
-  /** Records the person's choice of a provider without reloading it: starting its sign-in here is that choice, so a
-   * provider the app only found on this computer is no longer passed over for new bots and sends with no AI. */
   chooseProvider?(instanceId: string): void;
 }
 
-/** What a person may remove from Settings: accounts and endpoints they added. A built-in AI is found again on its own,
- * so it can only be disconnected. */
 function removableInstance(instanceId: string, entry: InstanceConfigMap[string]): boolean {
   if (entry.driver === "codex" && instanceId.startsWith("chatgpt-")) return true;
   if (entry.driver === "antigravityAgent" && instanceId.startsWith("antigravity-")) return true;
@@ -81,7 +74,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     botForThread,
   } = deps;
   const describeInstances = async () => withAddedConnections(await deps.describeInstances(), cfg.instances ?? {});
-  /** Bots, their backups and threads, the new-bot default, or a turn running on it: a provider in use can't go away. */
   const providerInUse = (instanceId: string): boolean => cfg.defaultModelSelection?.instanceId === instanceId || store.bots.some((bot) =>
     bot.modelSelection.instanceId === instanceId || bot.fallback?.some(candidate => candidate.instanceId === instanceId) || store.tasks(bot.id).some((task) => task.modelSelection?.instanceId === instanceId)) ||
     busyProviderSelections().some((selection) => selection.instanceId === instanceId);
@@ -91,8 +83,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     if (bot.busy && busyTasks.length === 0) selections.push(bot.modelSelection);
     return selections;
   });
-  /** After the app installed its own copy of an engine whose CLI found a copy that does not start: point the engine at the
-   * app's copy, as Set CLI would. Not while provider settings are changing or a bot is using the engine. */
   const useAppCopy = async (instanceId: string, cli: string): Promise<boolean> => {
     if (providerConfigBusy.get() || busyProviderSelections().some((selection) => selection.instanceId === instanceId)) return false;
     providerConfigBusy.set(true);
@@ -110,7 +100,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
   };
   // One updater per executable: Claude instances can share an install, and two self-updates would race its files.
   const claudeUpdatesInFlight = new Set<string>();
-  // A request the client dropped (sleep, a lost connection) keeps its install running; a repeat joins the same run.
   const installsRunning = new Map<string, number>();
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     if (method === "GET" && path === "/api/instances/hidden") {
@@ -229,7 +218,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
     if (method === "GET" && authStatus) {
       res.setHeader("cache-control", "no-store");
       const state = await providerAuthSessions.status(authStatus[1], auth.kind === "session" ? auth.session.id : "loopback", url.searchParams.get("flowId") ?? "");
-      // A finished device sign-in changed what the engine reports; the page reads the engines next.
       if (state.phase !== "waiting") {
         registry.forgetSnapshotsOfSameDriver(authStatus[1]);
         if (state.phase === "succeeded") deps.onAuthChanged?.();
@@ -310,7 +298,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
         if (action === "auth/complete") {
           const body = await readBody(req);
           const flowId = typeof body?.flowId === "string" ? body.flowId : "";
-          // `code` for a pasted sign-in code (Claude), `callbackUrl` for a browser callback
           const callbackUrl = typeof body?.callbackUrl === "string" ? body.callbackUrl : typeof body?.code === "string" ? body.code : "";
           if (!flowId || !callbackUrl) return json(res, 400, { error: "flowId and a code or callbackUrl are required" });
           const done = await providerAuthSessions.complete(instanceId, owner, flowId, callbackUrl);
@@ -331,14 +318,12 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       }
     }
 
-    // ?name=claude → every `claude` on the augmented PATH, in PATH order (first = what a bare name runs).
     if (method === "GET" && path === "/api/cli-candidates") {
       const name = url.searchParams.get("name") ?? "";
       resetPathCache();
       return json(res, 200, { candidates: findCliCandidates(name) });
     }
 
-    // POST {cli, driver} → spawn `<cli> --version` with the PATH a turn would use.
     if (method === "POST" && path === "/api/cli-test") {
       // JSON-only: this executes a local binary, so a hostile page must not send it as a simple cross-origin request.
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
@@ -388,7 +373,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       }
     }
 
-    // PATCH /api/instances/:id {cli: "/path/to/cli" | ""}: "" reverts to the driver default.
     const instancePatch = /^\/api\/instances\/([\w.-]+)$/.exec(path);
     if (method === "PATCH" && instancePatch) {
       // JSON-only, so a hostile page cannot send it as a simple request.
@@ -426,7 +410,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
           if (!deps.releaseProvider) return json(res, 409, { error: "Choose another model for the bots and default model using this provider before hiding it." });
           await deps.releaseProvider(instanceId);
         }
-        // disconnecting forgets the choice; reconnecting is one
         if (body.hidden === true) {
           entry.hidden = true;
           delete entry.chosen;
@@ -484,7 +467,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       if (providerInUse(instanceId)) {
         return json(res, 409, { error: "Choose another account for the bots and default model using this account before removing it." });
       }
-      // Tako keeps a ChatGPT or Antigravity account's sign-in in its own data folder: removing the account clears it.
       const live = addedChatgpt || addedAntigravity ? registry.get(instanceId) : undefined;
       if (live?.signOut) {
         try { await providerAuthSessions.signOut(live, auth.kind === "session" ? auth.session.id : "loopback"); }
@@ -501,7 +483,6 @@ export function createInstanceRoutes(deps: InstanceRouteDeps): RouteHandler {
       try {
         delete instances[instanceId];
         await persistProviderInstance(instanceId, instances);
-        // An added Antigravity account's Google sign-in lives in Tako's data folder too: removing the account deletes it.
         if (addedAntigravity) await removeAntigravityProfile(instanceId);
         return json(res, 200, { instances: await describeInstances() });
       } finally {

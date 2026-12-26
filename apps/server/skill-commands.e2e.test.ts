@@ -48,7 +48,6 @@ it("calls a skill mid-message from what a person typed, never from a webhook, an
     const say = (text: string, token?: string, extra: Record<string, unknown> = {}) =>
       api("POST", `/api/bots/${scout.id}/messages`, { threadId: scout.threadId, sendId: sendId(), text, ...extra }, token);
 
-    // Another bot's words, while its own turn holds a live capability.
     await api("POST", `/api/bots/${asker.id}/messages`, { threadId: asker.threadId, sendId: sendId(), text: "asker-start" });
     await reached("asker-start");
     const comms: string = agentsEnv(dump().mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN;
@@ -61,14 +60,12 @@ it("calls a skill mid-message from what a person typed, never from a webhook, an
     writeFileSync(gate, "finish");
     await quiet();
 
-    // An app's words, sent from a paired session: the person pressed something, they did not write this.
     await api("POST", `/api/bots/${asker.id}/messages`, { threadId: asker.threadId, sendId: sendId(), appMessage: { messageId: page.messageId, text: "app-marker please /standup now" } }, person);
     await reached("app-marker");
     expect(prompt()).toContain(" /standup now");
     expect(prompt()).not.toMatch(CALLED);
     await quiet();
 
-    // A webhook's payload, and the automation's own prompt.
     const hook = await api("POST", "/api/webhooks", { name: "Inbox", prompt: "Handle the event with /standup the event.\n/standup too", botId: scout.id });
     const delivered = await fetch(hook.credential.url, { method: "POST", headers: { "content-type": "text/plain" }, body: "webhook-marker please /standup now" });
     expect(delivered.status).toBe(202);
@@ -78,13 +75,11 @@ it("calls a skill mid-message from what a person typed, never from a webhook, an
     expect(prompt()).not.toMatch(CALLED);
     await quiet();
 
-    // Loopback with no session, the way a bot's own shell reaches this route on a headless server.
     await say("shell-marker please /standup now", undefined);
     await reached("shell-marker");
     expect(prompt()).not.toMatch(CALLED);
     await quiet();
 
-    // The person, from a paired session.
     await say("midline-marker please /standup the billing work", person);
     await reached("midline-marker");
     expect(prompt()).toMatch(/The user ran your standup skill with \/standup\. Read "[^"]*SKILL\.md"/);
@@ -108,7 +103,6 @@ it("calls a skill mid-message from what a person typed, never from a webhook, an
       await quiet();
     }
 
-    // Still the person's words after they waited their turn in the queue.
     rmSync(gate);
     await say("first-marker", person);
     await reached("first-marker");

@@ -1,5 +1,3 @@
-// Real harness, real provider/control routes, inert browser executable and
-// throwaway home. No browser, VM, device, or user data is opened.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

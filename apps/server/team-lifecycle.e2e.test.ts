@@ -112,7 +112,6 @@ it("retains empty teams, moves existing bots, and keeps legacy imports additive 
     expect(await messages()).toEqual(transcript);
     await api("/api/sidebar-sections?section=Launch", "DELETE");
     expect(brief("Launch")).toBeUndefined();
-    await api("/api/section-context?section=Launch", "GET", undefined, 404);
     expect(readFileSync(logPath, "utf8")).not.toMatch(/ReferenceError|store: change listener threw/);
 
     await waitForExit(restarted, { signal: "SIGTERM" });

@@ -2,7 +2,6 @@
 import { configSecrets, type CardSealKey } from "../../../packages/shared/saved-secrets.ts";
 import { sealValues } from "../../web/src/lib/card-seal.ts";
 
-/** The server's seal key, as GET /api/seal-key hands it to any client. */
 export async function fetchSealKey(baseUrl: string, headers: Record<string, string> = {}): Promise<CardSealKey> {
   const response = await fetch(`${baseUrl}/api/seal-key`, { headers, signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`GET /api/seal-key answered ${response.status}`);
@@ -24,7 +23,6 @@ export async function sealConfigPatch(patch: Record<string, unknown>, key: CardS
   return { ...rest, sealed, sealedPaths: paths };
 }
 
-/** Fetches the seal key with `headers` and seals `patch` for a PUT or PATCH /api/config. */
 export async function sealedConfigBody(baseUrl: string, patch: Record<string, unknown>, headers: Record<string, string> = {}): Promise<Record<string, unknown>> {
   if (!configSecrets(patch).size) return patch;
   return sealConfigPatch(patch, await fetchSealKey(baseUrl, headers));

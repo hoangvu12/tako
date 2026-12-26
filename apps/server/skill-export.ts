@@ -4,7 +4,6 @@ import type { ExportablePackageSkill } from "./package-export.ts";
 import { isSkillName } from "../../packages/shared/skill-md.ts";
 import type { BotRecord } from "./store.ts";
 
-/** The skill side of bot and team package export: which names may be exported, and each bot's exportable copies. */
 export function skillExport(host: Pick<AppSkillsHost, "listBotSkills" | "readBotSkillFile">) {
   const { readBotSkillFile } = host;
   const listBotSkills = (bot: BotRecord) => host.listBotSkills(bot).filter((skill) => !skill.project);

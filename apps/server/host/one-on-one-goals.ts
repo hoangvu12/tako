@@ -1,4 +1,3 @@
-// A goal in a one-on-one chat: the bot leads and does the work itself, one turn at a time.
 import { randomUUID } from "node:crypto";
 
 import type { HostTurnResult } from "../coordinator.ts";
@@ -12,7 +11,6 @@ export interface OneOnOneGoalDeps {
   store: Pick<Store, "appendMessage" | "bot" | "onChange" | "taskByThread" | "titleTaskFromFirstMessage">;
   cards: GoalCards;
   turns: GoalTurns;
-  /** startTurn would admit a turn in this conversation now. */
   canStart(botId: string, threadId: string): boolean;
   startTurn(botId: string, text: string, opts: {
     threadId: string;
@@ -20,7 +18,6 @@ export interface OneOnOneGoalDeps {
     requestMessageId: string;
     origin: WorkOrigin;
     unattended: boolean;
-    /** The goal run this step belongs to: the step is its own turn, so it can hand work to teammates. */
     goalRunId: string;
     onSettled: (outcome: HostTurnResult) => void;
   }): Promise<unknown>;
@@ -28,7 +25,6 @@ export interface OneOnOneGoalDeps {
 }
 
 export interface OneOnOneGoalStart {
-  /** The routine run this goal is; it names the run, and its work is never the person's own request. */
   runId?: string;
   sendId?: string;
   sender?: Message["sender"];
@@ -96,7 +92,6 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
       const minutes = Math.max(1, Math.round(GROUP_GOAL_WAIT_MAX_MS / 60_000));
       return { ran: false, replyText: "", outcome: "busy", stopReason: `${bot.name} stayed busy for ${minutes} minute${minutes === 1 ? "" : "s"}` };
     };
-    // One wait cap for the whole step: the busy wait and the lost-slot retries share it, so neither restarts the clock.
     const deadline = Date.now() + GROUP_GOAL_WAIT_MAX_MS;
     for (;;) {
       if (goal.cancelled || run.turnCount >= run.maxTurns) return { ran: false, replyText: "" };
@@ -124,7 +119,6 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
           const message = error instanceof Error ? error.message : String(error);
           if (code === "thread_busy" || code === "thread_limit") {
             outcome = "busy";
-            // The chat looked free but the turn kept losing its slot; past the wait cap the run ends blocked, as a busy wait does.
             if (Date.now() + LOST_RACE_RETRY_MS >= deadline) return stayedBusy();
             await new Promise((resolve) => setTimeout(resolve, LOST_RACE_RETRY_MS));
             continue;
@@ -152,7 +146,6 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     }
   }
 
-  /** Appends the person's goal line and its run card, then works until the bot reports an outcome or the turns run out. */
   function start(botId: string, threadId: string, text: string, options: OneOnOneGoalStart = {}): Message {
     const bot = store.bot(botId);
     if (!bot || !store.taskByThread(botId, threadId)) throw Object.assign(new Error("no such conversation"), { status: 404 });
@@ -191,7 +184,6 @@ export function createOneOnOneGoals(deps: OneOnOneGoalDeps) {
     return message;
   }
 
-  /** Ends the run on its card at once; the turn in flight is the caller's to interrupt. */
   function stop(threadId: string, outcome: { status: "stopped" | "limit-reached"; detail: string } = { status: "stopped", detail: "Stopped by you." }): boolean {
     const goal = live.get(threadId);
     if (!goal || goal.cancelled) return false;

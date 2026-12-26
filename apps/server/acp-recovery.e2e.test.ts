@@ -34,8 +34,6 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
   const promptTexts = () => existsSync(`${dumpFile}.prompts.jsonl`)
     ? readFileSync(`${dumpFile}.prompts.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.stringify((JSON.parse(line) as { prompt: unknown }).prompt)) : [];
   try {
-    // Add only the repository-owned synthetic provider to the launcher's
-    // temporary config while stopped. Never discover the person's CLI/home.
     await waitForExit(fixture.child, { signal: "SIGTERM" });
     const configPath = join(dataDir, "config.json");
     const config = JSON.parse(readFileSync(configPath, "utf8"));
@@ -62,7 +60,6 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
     const { bot } = await control("new-bot", "--name", "Recovery bot");
     const threadId = bot.activeTaskId;
     await api("PATCH", `/api/bots/${bot.id}/tasks/${threadId}`, { modelSelection: { instanceId: "opencodeGo", model: "fixture/recovery" } });
-    // No backup: the failure stays on this AI, so a replacement process of it answers the next message.
     await api("PATCH", `/api/bots/${bot.id}`, { fallback: [] });
     const messages = async () => (await api("GET", `/api/threads/${threadId}/messages?limit=100`)).messages as any[];
     const task = async () => (await api("GET", "/api/bots")).bots.find((entry: any) => entry.id === bot.id)
@@ -80,7 +77,6 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
 
     writeFileSync(failureFile, JSON.stringify({ code: -32603, message: "Internal error", data: { details: "OpenCode service failure" } }));
     await send(failedText);
-    // The failed run is reported once and not retried by itself.
     const failures = async () => (await messages()).filter((message) => message.tool?.ok === false && /OpenCode service failure/.test(message.tool.name));
     await expect.poll(async () => (await failures()).length, { timeout: 20_000 }).toBe(1);
     await expect.poll(async () => (await task()).busy, { timeout: 20_000 }).toBe(false);

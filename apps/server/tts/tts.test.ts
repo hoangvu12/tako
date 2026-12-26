@@ -4,7 +4,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-p
 import type { AppConfig } from "../config.ts";
 import * as elevenlabs from "./elevenlabs.ts";
 
-// a provider's own missing-key cases run as on a host with no voice of its own: on a Mac the computer's voice stands in
 const host = vi.hoisted(() => ({ voice: true }));
 vi.mock("./system-voices.ts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./system-voices.ts")>();
@@ -14,7 +13,6 @@ afterEach(() => {
   host.voice = true;
 });
 
-// apps/server/tsconfig.json targets ES2023: Promise.withResolvers is ES2024.
 function withResolvers<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
@@ -36,7 +34,6 @@ let modelsFail = false;
 let modelsDrop = false;
 let audioVoicesFail = false;
 let stubBase = "";
-// The streamed-response case: the first chunk goes out at once, the rest only when the test releases them.
 let speakStreamed: { first: Buffer; rest: Buffer; release: Promise<void> } | null = null;
 
 beforeAll(async () => {
@@ -321,7 +318,6 @@ describe("ElevenLabs", () => {
     const first = await clip.firstAudio;
     expect(first.mime).toBe("audio/mpeg");
     expect(Buffer.from(first.bytes)).toEqual(MP3.subarray(0, 4));
-    // The stub still holds the final chunk, so completion cannot have happened yet.
     let settled = false;
     void clip.audio.then(() => (settled = true));
     const flushed = withResolvers<void>();
@@ -386,7 +382,6 @@ describe("Fish Audio", () => {
       { id: "fish-1", label: "Narrator", description: "Warm and measured" },
       { id: "fish-2", label: "Studio Voice", description: undefined },
     ]);
-    // The public page and the owned-page walk run concurrently, so only the owned walk's own order is asserted.
     const urls = seen.slice(-3).map((call) => call.url);
     expect([...urls].sort()).toEqual([
       "/model?page_size=100&self=true&sort_by=created_at&page_number=1",
@@ -613,12 +608,10 @@ describe("built-in macOS voices", () => {
     expect(systemStandsIn(cfg({ provider: "elevenlabs" }), "darwin")).toBe(true);
     expect(systemStandsIn(cfg({ provider: "fish", voice: "fish-voice" }), "darwin")).toBe(true);
     expect(systemStandsIn(cfg({ provider: "chatterbox" }), "darwin")).toBe(true);
-    // a provider that can speak keeps speaking
     expect(systemStandsIn(cfg({ provider: "elevenlabs", key: "k" }), "darwin")).toBe(false);
     expect(systemStandsIn(cfg({ provider: "fish", fishKey: "f" }), "darwin")).toBe(false);
     expect(systemStandsIn(cfg({ provider: "system" }), "darwin")).toBe(false);
     expect(systemStandsIn({}, "darwin")).toBe(false);
-    // no computer voice to stand in with
     expect(systemStandsIn(cfg({ provider: "elevenlabs" }), "linux")).toBe(false);
     expect(systemStandsIn(cfg({ provider: "elevenlabs" }), "win32")).toBe(false);
   });
@@ -662,7 +655,6 @@ describe("the computer's best voice", () => {
     expect(preferredSystemVoice(voices, "en-US")).toBe("Ava (Premium)");
     expect(preferredSystemVoice(voices, "en-GB")).toBe("Serena (Premium)");
     expect(preferredSystemVoice(voices, "de")).toBe("Anna (Enhanced)");
-    // only a plain voice in that language: the default, which is the voice the person chose in System Settings
     expect(preferredSystemVoice(voices, "hi")).toBeUndefined();
     expect(preferredSystemVoice(voices, "ja-JP")).toBeUndefined();
   });
