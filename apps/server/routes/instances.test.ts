@@ -178,7 +178,7 @@ describe("installing an engine's own build from Settings", () => {
     const { status, body, persisted } = await serveInstall({ useCli: appCopy });
     expect(status).toBe(200);
     expect(body.usingAppCopy).toBe(true);
-    expect(persisted).toEqual([{ instanceId: "opencode", instances: { opencode: { driver: "opencodeGo", config: { cli: appCopy } } } }]);
+    expect(persisted).toEqual([{ instanceId: "opencode", instances: expect.objectContaining({ opencode: { driver: "opencodeGo", config: { cli: appCopy } } }) }]);
   });
 
   it("changes nothing while provider settings are being saved", async () => {

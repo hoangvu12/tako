@@ -65,7 +65,7 @@ import { exitDetail } from "./exit-report.ts";
 import { availableCommandNames, decodeAcpConfig, endTurn, isAccountError, isHermesReasoningReplay, readAcpImageBlocks, lookupResultArrived, skipSubscriptionAuthForLocalInject, trackRunningTool, type AccountErrorCode, type AcpAskFinish, type AcpConfig, type AcpSession, type AcpTurn } from "./turn-state.ts";
 export { skipSubscriptionAuthForLocalInject, type AccountErrorCode, type AcpConfig };
 import { recoveryPromptFor } from "../../resume-recovery.ts";
-import { engineIdleMs, keepWarm, sessionIdlePolicy, stopIdleClose } from "../session-idle.ts";
+import { keepWarm, sessionIdleMs, stopIdleClose } from "../session-idle.ts";
 import { classifyError } from "../retry.ts";
 import { authenticateWithRetry, type AuthenticateRetryPolicy } from "./authenticate-retry.ts";
 import { engineFailureKind, engineFailureMessage, stopCause } from "../engine-errors.ts";
@@ -374,7 +374,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         }
         return stopped;
       };
-      const sessionIdle = sessionIdlePolicy("ACP");
+      const sessionIdle = sessionIdleMs("ACP");
 
       const closeSession = (threadId: string, why: string) => {
         const session = sessions.get(threadId);
@@ -441,7 +441,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         const session = sessions.get(threadId);
         if (!session || session.current) return;
         if (session.idleTimer) clearTimeout(session.idleTimer);
-        (session.idleTimer = setTimeout(() => closeSession(threadId, "idle"), engineIdleMs(threadId, sessionIdle))).unref?.();
+        (session.idleTimer = setTimeout(() => closeSession(threadId, "idle"), sessionIdle)).unref?.();
         keepHostWarm(session.host);
       };
     // Session allows the driver keeps when the agent offered no `allow_always`: exact operations per
@@ -1133,10 +1133,6 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             if (pooled.dead) sessions.delete(threadId);
             else closeSession(threadId, remount ? "remount" : "contract");
           }
-          const joining = sharedHost(hostKey);
-          await turn.engineAdmission?.(joining ? "session" : "process", joining?.child.pid);
-          requireRunning();
-          if (active.has(threadId)) throw new Error("a turn is already running on this thread");
           session = launchSession();
           sessions.set(threadId, session);
         }
@@ -1833,7 +1829,7 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             effortLevels: support.effortLevels,
             modelVariants: support.modelVariants === true,
             localComputerMcp: true,
-            engineAdmission: true, ...(support.askTool ? { askTool: { kind: "native" as const, name: support.askTool } } : {}),
+            ...(support.askTool ? { askTool: { kind: "native" as const, name: support.askTool } } : {}),
           },
           sendTurn,
           interruptTurn: async (threadId) => active.get(threadId)?.interrupt(),

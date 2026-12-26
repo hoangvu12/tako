@@ -682,11 +682,8 @@ describe("the phone's Computer tab", () => {
     }
   });
 
-  it("on this computer follows an Auto bot's conversation onto the Private desktop and shows its screen", () => {
+  it("on this computer shows no screen of its own while a conversation is in the browser", () => {
     fixture.otherServer = null;
-    const onDesktop = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "vm", surfaceAuto: true }] as Bot["tasks"] }));
-    expect(onDesktop.nodes.find((node) => node.type === OwnComputer)?.props.bot).toMatchObject({ id: "scout" });
-    expect(onDesktop.html).toContain(">Scout&#x27;s screen<");
     const inBrowser = computer(makeBot({ tasks: [{ threadId: "thread-scout", title: "Main", surface: "browser", surfaceAuto: true }] as Bot["tasks"] }));
     expect(inBrowser.nodes.some((node) => node.type === OwnComputer)).toBe(false);
   });

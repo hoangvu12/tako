@@ -16,7 +16,7 @@ import { SteadyLabel } from "../../ui/SteadyLabel";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "./KeyBox";
 import { ServiceLogo, ServiceTile } from "./ServiceLogo";
 import {
-  cancelLocalVoice, choiceOf, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, removeServiceKey, removeTakoAgent, saveOwnServer, saveVoiceSettings, serves, serviceName, stopTakingCalls,
+  agentTakingCalls, cancelLocalVoice, choiceOf, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, removeServiceKey, removeTakoAgent, saveOwnServer, saveVoiceSettings, serves, serviceName, stopTakingCalls, takoAgentIsThere,
   takeCallsWith, takeCallsWithChosenAgent, useAgentForCalls, useLocalVoice, useOwnAgents, useVoiceServices, type AgentChoice, type CallChoice, type KeyedServiceId,
   type LocalVoice, type OwnAgents, type ServiceId, type VoiceSettingsPatch,
 } from "./services";
@@ -68,7 +68,7 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   const { voice, save } = useVoiceSettings();
   const turnElevenLabsCallsOn = useElevenLabsCalls();
   const elevenLabsAgent = useAgentForCalls(voice?.callService === "elevenlabs");
-  const callsUse = voice?.callService === "elevenlabs" && elevenLabsAgent && !elevenLabsAgent.agent ? null : voice?.callService ?? null;
+  const callsUse = voice?.callService === "elevenlabs" && elevenLabsAgent && !agentTakingCalls(elevenLabsAgent) ? null : voice?.callService ?? null;
   const [turningOn, setTurningOn] = useState(false);
   const [callsTrouble, setCallsTrouble] = useState<string | null>(null);
   const takeCallsOn = async (choice: CallChoice) => {
@@ -252,13 +252,14 @@ function KeyGroup({ service, agentStays }: { service: VoiceServiceStatus & { id:
   );
 }
 
-function UseRow({ title, hint, warn, inUse, action, busyActions, busy, onAct, onStop, kind }: {
+function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onAct, onStop, kind }: {
   title: string;
   hint?: string;
   warn?: string;
+  twoLines?: boolean;
   inUse: boolean;
   action: string;
-  busyActions: readonly string[];
+  actions: readonly string[];
   busy?: boolean;
   onAct: () => void;
   onStop?: () => void;
@@ -266,7 +267,7 @@ function UseRow({ title, hint, warn, inUse, action, busyActions, busy, onAct, on
 }) {
   return (
     <div role="group" aria-label={title} data-voice-use={kind} data-in-use={inUse ? "" : undefined} className={cn(rowCls, "min-h-[52px]")}>
-      <div className="min-w-0 flex-1">
+      <div className={cn("min-w-0 flex-1", twoLines && "min-h-[54px]")}>
         <div className="text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</div>
         {warn
           ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{warn}</div>
@@ -274,8 +275,8 @@ function UseRow({ title, hint, warn, inUse, action, busyActions, busy, onAct, on
       </div>
       {inUse && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}><Done>{t("voice.use.title")}</Done></span>}
       {inUse
-        ? onStop && <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={onStop}>{t("voice.settings.stopUsing")}</button>
-        : <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} aria-busy={busy || undefined} onClick={onAct}><SteadyLabel words={busyActions}>{action}</SteadyLabel></button>}
+        ? onStop && <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={onStop}><SteadyLabel words={actions}>{t("voice.settings.stopUsing")}</SteadyLabel></button>
+        : <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} aria-busy={busy || undefined} onClick={onAct}><SteadyLabel words={actions}>{action}</SteadyLabel></button>}
     </div>
   );
 }
@@ -331,6 +332,7 @@ function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: Eleven
   const nameOf = (choice: AgentChoice) => (choice.whose === "tako" ? TAKO_AGENT_NAME : yours.find(({ id }) => id === choice.id)?.name ?? choice.id);
   const takesCalls = voice?.callService === "elevenlabs";
   const callsLeave = takesCalls && inUse !== null;
+  const takoThere = takoAgentIsThere(state);
 
   const change = async (about: AgentChoice, ask: () => Promise<ElevenLabsAgentState>) => {
     setBusy(true);
@@ -349,7 +351,7 @@ function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: Eleven
   const pick = (agent: AgentChoice) => {
     setChosen(agent);
     setTrouble(null);
-    if (callsLeave && agentKey(agent) !== agentKey(inUse)) void change(agent, () => turnCallsOn(agent));
+    if (callsLeave && (agentKey(agent) !== agentKey(inUse) || (agent.whose === "tako" && !takoThere))) void change(agent, () => turnCallsOn(agent));
   };
   const removeTako = async () => {
     const leaves = callsLeave && inUse.whose === "tako";
@@ -366,8 +368,7 @@ function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: Eleven
   const pickedInUse = inUse !== null && agentKey(inUse) === agentKey(picked);
   const check = pickedInUse && state.check && !state.check.ok ? state.check : null;
   const failing = trouble?.agent === agentKey(picked) ? trouble.text : check ? whyNot(check, state.agent!.name) : undefined;
-  const takoGone = check?.reason === "gone" && picked.whose === "tako";
-  const action = failing ? (takoGone ? t("voice.settings.agent.setUpAgain") : t("common.checkAgain")) : t("voice.settings.useForCalls");
+  const action = failing ? (picked.whose === "tako" && !takoThere ? t("voice.settings.agent.setUpAgain") : t("common.checkAgain")) : t("voice.settings.useForCalls");
   const hint = !state.agent ? t("voice.settings.agent.callsHint")
     : state.agent.whose === "tako" ? t("voice.settings.agent.usesTako") : t("voice.settings.agent.usesOwn", { agent: state.agent.name });
   const radio = (agent: AgentChoice, title: string, sub?: string, end?: ReactNode) => {
@@ -388,8 +389,8 @@ function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: Eleven
     <>
       <SettingsGroup label={t("voice.settings.useItFor")} block="voice-use">
         <SettingsRows>
-          <UseRow kind="calls" title={t("voice.services.calls")} hint={hint} warn={failing} inUse={pickedInUse && takesCalls && !failing} action={action} busy={busy}
-            busyActions={[t("voice.settings.useForCalls"), t("common.checkAgain"), t("voice.settings.agent.setUpAgain")]}
+          <UseRow kind="calls" title={t("voice.services.calls")} hint={hint} warn={failing} twoLines inUse={pickedInUse && takesCalls && !failing} action={action} busy={busy}
+            actions={[t("voice.settings.useForCalls"), t("common.checkAgain"), t("voice.settings.agent.setUpAgain"), t("voice.settings.stopUsing")]}
             onAct={() => void change(picked, () => turnCallsOn(picked))} onStop={() => void change(picked, stopTakingCalls)} />
           {dictationRow}
         </SettingsRows>
@@ -400,8 +401,8 @@ function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: Eleven
           : yours.length === 0 && t("voice.settings.agent.noneOfYours"))}>
         <div role="radiogroup" aria-label={t("voice.settings.agent.title")} className="contents" onKeyDown={moveBetweenRadios}>
           <SettingsRows>
-            {radio(TAKO, t("voice.settings.agent.tako"), t(state.takoAgent ? "voice.settings.agent.takoAdded" : "voice.settings.agent.takoHint"),
-              state.takoAgent && <button type="button" data-voice-agent-remove="" className="ui-button ui-button-pill" disabled={busy} onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</button>)}
+            {radio(TAKO, t("voice.settings.agent.tako"), t(takoThere ? "voice.settings.agent.takoAdded" : "voice.settings.agent.takoHint"),
+              takoThere && <button type="button" data-voice-agent-remove="" className="ui-button ui-button-pill" disabled={busy} onClick={() => void removeTako()}>{t("voice.settings.agent.remove")}</button>)}
             {yours.map((agent) => radio({ whose: "own", id: agent.id }, agent.name))}
           </SettingsRows>
         </div>
@@ -425,13 +426,13 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
   const fallback: CallChoice | null = other ? (other.id as CallChoice) : localSetUp(local) ? "local" : null;
   const dictationRow = service.dictation && (
     <UseRow kind="dictation" title={t("voice.services.dictation")} inUse={voice?.dictationService === id} action={t("voice.settings.useForDictation")}
-      busyActions={[t("voice.settings.useForDictation")]} onAct={() => void save({ dictationService: id as DictationServiceId })} />
+      actions={[t("voice.settings.useForDictation")]} onAct={() => void save({ dictationService: id as DictationServiceId })} />
   );
   return (
     <>
       <PageHead id={id} line={serves(service)} />
       {id === "own-server" && <OwnServerAddress />}
-      <KeyGroup service={keyed} agentStays={agent?.takoAgent === true} />
+      <KeyGroup service={keyed} agentStays={agent !== null && takoAgentIsThere(agent)} />
       {service.configured && (elevenLabs
         ? agent && <ElevenLabsCalls state={agent} own={own} dictationRow={dictationRow} fallback={fallback} />
         : (
@@ -439,7 +440,7 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
             <SettingsRows>
               {service.calls && (
                 <UseRow kind="calls" title={t("voice.services.calls")} inUse={voice?.callService === id} action={t("voice.settings.useForCalls")}
-                  busyActions={[t("voice.settings.useForCalls")]} onAct={() => void save({ callService: id as CallChoice })} />
+                  actions={[t("voice.settings.useForCalls")]} onAct={() => void save({ callService: id as CallChoice })} />
               )}
               {dictationRow}
             </SettingsRows>
@@ -492,9 +493,9 @@ function LocalPage() {
         <SettingsGroup label={t("voice.settings.useItFor")} block="voice-use">
           <SettingsRows>
             <UseRow kind="calls" title={t("voice.services.calls")} inUse={voice?.callService === "local"} action={t("voice.settings.useForCalls")}
-              busyActions={[t("voice.settings.useForCalls")]} onAct={() => void save({ callService: "local" })} />
+              actions={[t("voice.settings.useForCalls")]} onAct={() => void save({ callService: "local" })} />
             <UseRow kind="dictation" title={t("voice.services.dictation")} inUse={voice?.dictationService === "local"} action={t("voice.settings.useForDictation")}
-              busyActions={[t("voice.settings.useForDictation")]} onAct={() => void save({ dictationService: "local" })} />
+              actions={[t("voice.settings.useForDictation")]} onAct={() => void save({ dictationService: "local" })} />
           </SettingsRows>
         </SettingsGroup>
       )}

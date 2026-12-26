@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { localizeComputerProblem, looksRaw } from "./computer-messages";
+import { panelErrorText } from "./computer-messages";
 
 describe("computer problems in the panel", () => {
   it("never shows docker's, a build's or a log's own output", () => {
@@ -11,8 +11,7 @@ describe("computer problems in the panel", () => {
       "connect ECONNREFUSED /run/tako-docker/docker.sock",
       "x".repeat(300),
     ]) {
-      expect(looksRaw(raw)).toBe(true);
-      expect(localizeComputerProblem(raw)).toBe("The screen isn't available right now. Try again in a moment.");
+      expect(panelErrorText(raw)).toBe("The screen isn't available right now. Try again in a moment.");
     }
   });
 
@@ -22,8 +21,7 @@ describe("computer problems in the panel", () => {
       "Docker over SSH could not reach the VPS; check the SSH alias and Docker on the VPS",
       "This computer couldn't be set up yet. It tries again by itself; try again in a few minutes.",
     ]) {
-      expect(looksRaw(plain)).toBe(false);
-      expect(localizeComputerProblem(plain)).toBe(plain);
+      expect(panelErrorText(plain)).toBe(plain);
     }
   });
 });

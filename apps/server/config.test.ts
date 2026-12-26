@@ -18,9 +18,6 @@ import { cacheUntilConfigChanges,
   isValidSshAlias,
   loadBrowserProfileIdAliases,
   loadConfig, configFileProblem,
-  localVmIdleTimeoutMinutes,
-  localVmMaxInstances,
-  localVmMode,
   parseConfigPatch,
   parseStoredConfig,
   persistableInstanceConfigs, withProviderChosen,
@@ -118,12 +115,10 @@ describe("configuration boundaries", () => {
 
   it("defaults to what each host holds, and a saved number wins", () => {
     const GB = 1024 ** 3;
-    const desktop = (gb: number) => ({ memoryGate: false, totalBytes: gb * GB });
+    const desktop = (gb: number) => gb * GB;
     for (const [gb, threads] of [[2, 3], [4, 3], [8, 4], [16, 8], [26, 13], [32, 16], [128, 16]] as const) expect(maxConcurrentBotThreads({}, desktop(gb))).toBe(threads);
     expect(maxConcurrentBotThreads({}, desktop(15.8)), "a 16 GB machine reports a little less").toBe(8);
-    for (const gb of [2, 8]) expect(maxConcurrentBotThreads({}, { memoryGate: true, totalBytes: gb * GB }), "the memory gate decides").toBe(16);
     expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, desktop(64))).toBe(2);
-    expect(maxConcurrentBotThreads({ threads: { maxConcurrentPerBot: 2 } }, { memoryGate: true, totalBytes: 8 * GB })).toBe(2);
     expect(botThreadLimitText({ threads: { maxConcurrentPerBot: 5 } }, desktop(16))).toBe("this bot has reached its limit of 5 parallel threads: wait for one to finish");
     expect(parseStoredConfig({ threads: { maxConcurrentPerBot: 16 } })).toEqual({ threads: { maxConcurrentPerBot: 16 } });
     expect(maxConcurrentBotThreads(parseConfigPatch({ threads: { maxConcurrentPerBot: 1 } }))).toBe(1);
@@ -483,30 +478,6 @@ describe("configuration boundaries", () => {
     expect(() => parseConfigPatch({ mcp: { callTimeoutMinutes: 10, surprise: 1 } })).toThrow("mcp");
   });
 
-  it("preserves shared Local VM behavior by default and accepts bounded per-bot mode", () => {
-    expect(localVmMode({})).toBe("shared");
-    expect(localVmMaxInstances({})).toBe(2);
-    expect(parseConfigPatch({ localVm: { mode: "per-bot", maxInstances: 4 } })).toEqual({
-      localVm: { mode: "per-bot", maxInstances: 4 },
-    });
-    expect(parseConfigPatch({ localVm: { maxInstances: 5 } })).toEqual({
-      localVm: { maxInstances: 5 },
-    });
-    expect(parseConfigPatch({ localVm: { mode: "per-bot", maxInstances: 8 } })).toEqual({
-      localVm: { mode: "per-bot", maxInstances: 8 },
-    });
-    expect(localVmMode({ localVm: { mode: "per-bot" } })).toBe("per-bot");
-    expect(localVmMaxInstances({ localVm: { maxInstances: 3 } })).toBe(3);
-  });
-
-  it("accepts pool mode with the same bounded seat count", () => {
-    expect(parseConfigPatch({ localVm: { mode: "pool", maxInstances: 4 } })).toEqual({
-      localVm: { mode: "pool", maxInstances: 4 },
-    });
-    expect(localVmMode({ localVm: { mode: "pool" } })).toBe("pool");
-    expect(localVmMode({})).toBe("shared");
-  });
-
   it("keeps skill authoring on by default with an explicit opt-out, and the browser off by default", () => {
     expect(skillAuthoringEnabled({})).toBe(true);
     expect(skillAuthoringEnabled({ features: {} })).toBe(true);
@@ -562,31 +533,6 @@ describe("configuration boundaries", () => {
     expect(showToolCallsEnabled({ features: { advancedMode: false, showToolCalls: true } })).toBe(false);
   });
 
-  it.each([0, 1.5, 9, "2", null])("rejects an invalid per-bot VM limit: %j", (maxInstances) => {
-    expect(() => parseConfigPatch({ localVm: { maxInstances } })).toThrow("localVm.maxInstances");
-  });
-
-  it("keeps the 8-hour Local VM idle timeout by default and accepts a bounded override", () => {
-    expect(localVmIdleTimeoutMinutes({})).toBe(480);
-    expect(localVmIdleTimeoutMinutes({ localVm: { mode: "per-bot" } })).toBe(480);
-    expect(parseStoredConfig({ localVm: { mode: "per-bot", maxInstances: 3 } })).toMatchObject({
-      localVm: { mode: "per-bot", maxInstances: 3 },
-    });
-    for (const idleTimeoutMinutes of [5, 30, 1_440]) {
-      expect(parseConfigPatch({ localVm: { idleTimeoutMinutes } })).toEqual({ localVm: { idleTimeoutMinutes } });
-      expect(localVmIdleTimeoutMinutes({ localVm: { idleTimeoutMinutes } })).toBe(idleTimeoutMinutes);
-    }
-    expect(parseStoredConfig({ localVm: { idleTimeoutMinutes: 30 } })).toMatchObject({ localVm: { idleTimeoutMinutes: 30 } });
-  });
-
-  it.each([0, 4, 1.5, 1_441, "30", null])("rejects an invalid Local VM idle timeout: %j", (idleTimeoutMinutes) => {
-    expect(() => parseConfigPatch({ localVm: { idleTimeoutMinutes } })).toThrow("localVm.idleTimeoutMinutes");
-    expect(() => parseStoredConfig({ localVm: { idleTimeoutMinutes } })).toThrow("localVm.idleTimeoutMinutes");
-  });
-
-  it.each(["one-per-bot", "windows", 1, null])("rejects an invalid Local VM mode: %j", (mode) => {
-    expect(() => parseConfigPatch({ localVm: { mode } })).toThrow("localVm.mode");
-  });
 });
 
 describe("a config.json saved with a byte order mark", () => {
@@ -888,7 +834,6 @@ describe("default fleet", () => {
     expect(map.groqProxy.environment).toEqual({});
     expect(map.groqOwn.environment).toEqual({ GROQ_API_KEY: "groq-own" });
     expect(cfg.instances).not.toHaveProperty("groq");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("groq");
   });
 
   it("preserves an existing compatible account named Groq when adding the built-in provider", () => {
@@ -918,7 +863,6 @@ describe("default fleet", () => {
     expect(map.metaProxy.environment).toEqual({});
     expect(map.metaOwn.environment).toEqual({ META_API_KEY: "meta-own" });
     expect(cfg.instances).not.toHaveProperty("meta");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("meta");
   });
 
   it("adds DeepSeek Harness to product fleets and hands its key only to that engine", () => {
@@ -933,7 +877,6 @@ describe("default fleet", () => {
     expect(map.kimi.environment).toEqual({});
     expect(map.deepseekOwn.environment).toEqual({ DEEPSEEK_API_KEY: "ds-own" });
     expect(cfg.instances).not.toHaveProperty("deepseek");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("deepseek");
   });
 
   it("accepts clearing a DeepSeek key and removes it from child environments", () => {
@@ -963,13 +906,11 @@ describe("default fleet", () => {
     const cfg: AppConfig = { instances: { codex: { driver: "codex", config: { cli: "/fixture/codex" }, environment: { CODEX_HOME: "/other-account", OPENAI_API_KEY: "not-for-plan" } } } };
     expect(instanceConfigs(cfg).chatgpt).toMatchObject({ driver: "codex", displayName: "ChatGPT plan", config: { cli: "/fixture/codex", authMode: "chatgpt-plan" }, environment: {} });
     expect(cfg.instances).not.toHaveProperty("chatgpt");
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("chatgpt");
   });
   it("adds Mistral to product fleets and scopes its saved credential to Mistral", () => {
     const map = instanceConfigs({ mistral: { key: "mistral-fixture" }, instances: { codex: { driver: "codex" } } });
     expect(map.mistral).toEqual({ driver: "mistral", environment: { MISTRAL_API_KEY: "mistral-fixture" } });
     expect(map.codex.environment).toEqual({});
-    expect(instanceConfigs({ instances: { standalone: { driver: "fake" } } })).not.toHaveProperty("mistral");
     expect(parseConfigPatch({ mistral: { key: "" } })).toEqual({ mistral: { key: "" } });
     const env = { MISTRAL_API_KEY: "mistral-fixture", KEEP: "yes" };
     stripWorkspaceCredentialEnv(env);
@@ -1164,9 +1105,24 @@ describe("default fleet", () => {
     expect(map.openaiCompat?.driver).toBe("openai-compat");
   });
 
-  it("does not expand a one-off shadow fleet", () => {
-    const map = instanceConfigs({ instances: { ghost: { driver: "not-a-real-driver" } } });
-    expect(Object.keys(map)).toEqual(["ghost"]);
+  it.each([
+    ["my-agent", { driver: "customAcp", config: { cli: "my-agent acp" } }],
+    ["gemini", { driver: "geminiAgent" }],
+    ["local", { driver: "openai-compat", config: { url: "http://127.0.0.1:11434/v1" } }],
+  ])("keeps every built-in AI when %s is the only one written into config.json", (id, entry) => {
+    const builtIn = Object.keys(instanceConfigs({}));
+    const map = instanceConfigs({ instances: { [id]: entry } });
+    expect(Object.keys(map).sort()).toEqual([...builtIn, id].sort());
+    expect(map[id]).toMatchObject(entry);
+  });
+
+  it("replaces only the built-in AI that config.json changes, beside an added one", () => {
+    const builtIn = instanceConfigs({});
+    const claude = { driver: "claudeAgent", config: { cli: "/opt/claude/bin/claude" } };
+    const map = instanceConfigs({ instances: { "my-agent": { driver: "customAcp", config: { cli: "my-agent acp" } }, claude } });
+    expect(Object.keys(map).sort()).toEqual([...Object.keys(builtIn), "my-agent"].sort());
+    expect(map.claude).toMatchObject(claude);
+    expect(map.codex).toEqual(builtIn.codex);
   });
 });
 
@@ -1742,9 +1698,9 @@ describe("credential env preference", () => {
     delete instances.retained.config;
 
     saveConfig({ instances }, { replaceInstances: true });
-    expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({
-      retained: { driver: "fixture-future-driver", futureSetting: { keep: true } },
-    });
+    const saved = JSON.parse(readFileSync(path, "utf8")).instances;
+    expect(saved.retained).toEqual({ driver: "fixture-future-driver", futureSetting: { keep: true } });
+    expect(saved).not.toHaveProperty("removed");
 
     saveConfig({ instances: {} }, { replaceInstances: true });
     expect(JSON.parse(readFileSync(path, "utf8")).instances).toEqual({});
@@ -2067,7 +2023,7 @@ describe("changedInstanceIds", () => {
     const own = instanceConfigs({ instances: { own: { driver: "mistral", config: { url: "http://127.0.0.1:9/v1" } } }, mistral: { key: "m1" } });
     expect(own.own!.environment?.MISTRAL_API_KEY).toBeUndefined();
     expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m1" }))).toEqual([]);
-    expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m2" }))).toEqual(["own"]);
+    expect(changedInstanceIds(engineLaunches(own, { MISTRAL_API_KEY: "m1" }), engineLaunches(own, { MISTRAL_API_KEY: "m2" }))).toEqual(["own", "mistral"]);
     const fleet = instanceConfigs({});
     const compat = (env: Record<string, string>) => changedInstanceIds(engineLaunches(fleet, {}), engineLaunches(fleet, env));
     expect(compat({ OPENAI_COMPAT_URL: "https://compat.example/v1" })).toEqual(["openaiCompat"]);

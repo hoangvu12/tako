@@ -9,8 +9,8 @@ const f = vi.hoisted(() => ({
   sent: [] as unknown[],
   dispatched: [] as unknown[],
   closes: [] as Array<[string, string | undefined]>,
-  signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "vm" | "local"; requestId: number; consumed: boolean },
-  computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "vm" | "local" } | null }>,
+  signInFocus: null as null | { botId: string; messageId: string; url: string; site: string; place: "browser" | "cloud" | "local"; requestId: number; consumed: boolean },
+  computerControl: {} as Record<string, { held: boolean; helpReason: string | null; help?: { botId: string; threadId: string; messageId: string; site: string; place: "browser" | "cloud" | "local" } | null }>,
   takes: 0,
   focusCalls: 0,
   surface: null as null | {

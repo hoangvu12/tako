@@ -208,7 +208,7 @@ the thread's redacted native log (`native/THREAD.ndjson` in the data
 directory), next to the tool names every request offered.
 
 Cloud routines use the executing bot's selected runner and the configured VPS,
-including an inherited team computer where eligible. They do not require a
+including the shared computer where eligible. They do not require a
 paid desktop account. Readiness and setup remain owned by the turn generation;
 failed or cancelled shared preparation releases its claim.
 
