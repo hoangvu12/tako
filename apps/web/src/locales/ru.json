@@ -4268,5 +4268,10 @@
   "call.trouble.homeComputer": "Нет связи с домашним компьютером. Звонок на удержании.",
   "settings.voice.progressShort": "Говорится, пока бот работает",
   "voice.bot.ownVoice": "Собственный голос {name} в звонках, на любом устройстве.",
-  "call.trouble.serviceLine": "Связь с {service} потеряна. Звонок на удержании."
+  "call.trouble.serviceLine": "Связь с {service} потеряна. Звонок на удержании.",
+  "dictation.throughHome": "Через домашний компьютер",
+  "dictation.thisPhone.hint": "Работает без домашнего компьютера",
+  "dictation.addHint": "Добавьте сервис в разделе Voice, и он появится здесь.",
+  "dictation.trouble.homeComputer": "Нет связи с домашним компьютером.",
+  "dictation.useThisPhone": "Использовать этот телефон"
 }

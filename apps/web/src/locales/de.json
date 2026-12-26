@@ -6764,5 +6764,10 @@
   "call.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar. Der Anruf wird gehalten.",
   "settings.voice.progressShort": "Gesprochen, während ein Bot arbeitet",
   "voice.bot.ownVoice": "{name}s eigene Stimme bei Anrufen, auf jedem Gerät.",
-  "call.trouble.serviceLine": "Die Leitung zu {service} ist abgebrochen. Der Anruf wird gehalten."
+  "call.trouble.serviceLine": "Die Leitung zu {service} ist abgebrochen. Der Anruf wird gehalten.",
+  "dictation.throughHome": "Über deinen Computer zu Hause",
+  "dictation.thisPhone.hint": "Funktioniert ohne deinen Computer zu Hause",
+  "dictation.addHint": "Füge unter Einstellungen › Spracheingabe einen Dienst hinzu, dann erscheint er hier.",
+  "dictation.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar.",
+  "dictation.useThisPhone": "Dieses Handy verwenden"
 }

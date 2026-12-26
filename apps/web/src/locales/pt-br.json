@@ -4198,5 +4198,10 @@
   "call.trouble.homeComputer": "Não foi possível acessar o computador de casa. A chamada está em espera.",
   "settings.voice.progressShort": "Falado enquanto um bot trabalha",
   "voice.bot.ownVoice": "A voz própria de {name} nas chamadas, em qualquer dispositivo.",
-  "call.trouble.serviceLine": "A linha com {service} caiu. A chamada está em espera."
+  "call.trouble.serviceLine": "A linha com {service} caiu. A chamada está em espera.",
+  "dictation.throughHome": "Pelo computador de casa",
+  "dictation.thisPhone.hint": "Funciona sem o computador de casa",
+  "dictation.addHint": "Adicione um serviço em Voice para vê-lo aqui.",
+  "dictation.trouble.homeComputer": "Não foi possível acessar o computador de casa.",
+  "dictation.useThisPhone": "Usar este celular"
 }

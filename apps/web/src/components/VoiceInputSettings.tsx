@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { putConfig } from "@/lib/sealed-send";
 import { serverListeningReady } from "@/lib/speech";
-import { dictationError } from "@/lib/use-composer-dictation";
+import { dictationError } from "@/lib/voice-input/dictation-error";
 import { currentVoiceDevice, onPhoneVoice, phoneVoice } from "@/lib/voice-input/device";
 import { resolveEngine, systemEngineWhere, type KeyState, type VoiceDevice } from "@/lib/voice-input/engines";
 import { useVoiceKeys } from "@/lib/voice-input/keys";

@@ -4264,5 +4264,10 @@
   "call.trouble.homeComputer": "無法連線到你家裡的電腦。通話已保留。",
   "settings.voice.progressShort": "機器人工作時說的話",
   "voice.bot.ownVoice": "{name} 在通話中的專屬聲音，所有裝置都適用。",
-  "call.trouble.serviceLine": "與 {service} 的連線中斷。通話已保留。"
+  "call.trouble.serviceLine": "與 {service} 的連線中斷。通話已保留。",
+  "dictation.throughHome": "透過你家裡的電腦",
+  "dictation.thisPhone.hint": "不需要家裡的電腦也能用",
+  "dictation.addHint": "在「語音」中新增服務後，會顯示在這裡。",
+  "dictation.trouble.homeComputer": "無法連線到你家裡的電腦。",
+  "dictation.useThisPhone": "使用這支手機"
 }

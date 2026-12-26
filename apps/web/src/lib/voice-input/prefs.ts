@@ -24,6 +24,8 @@ export interface VoicePrefs {
   cleanup: { on: boolean; instanceId: string; model: string };
   /** The first tap's sheet was seen. */
   firstRunSeen: boolean;
+  /** What this device dictates through. "": nobody chose here, so the home computer's service when it has one. */
+  dictateThrough: "" | "service" | "this-device";
   /** When the choices that follow the person last changed (ms); 0 when never changed here. */
   at: number;
 }
@@ -37,6 +39,7 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   whisperCpp: { binary: "", model: "" },
   cleanup: { on: false, instanceId: "", model: "" },
   firstRunSeen: false,
+  dictateThrough: "",
   at: 0,
 };
 
@@ -66,6 +69,7 @@ export function parseVoicePrefs(raw: unknown): VoicePrefs {
     whisperCpp: { binary: text(whisper.binary, 2_000), model: text(whisper.model, 2_000) },
     cleanup: { on: cleanup.on === true, instanceId: text(cleanup.instanceId, 200), model: text(cleanup.model, 500) },
     firstRunSeen: value.firstRunSeen === true,
+    dictateThrough: value.dictateThrough === "service" || value.dictateThrough === "this-device" ? value.dictateThrough : "",
     at: typeof value.at === "number" && Number.isSafeInteger(value.at) && value.at > 0 ? value.at : 0,
   };
 }

@@ -4272,5 +4272,10 @@
   "call.trouble.homeComputer": "Nie można połączyć się z komputerem w domu. Rozmowa jest wstrzymana.",
   "settings.voice.progressShort": "Mówione, gdy bot pracuje",
   "voice.bot.ownVoice": "Własny głos bota {name} w rozmowach, na każdym urządzeniu.",
-  "call.trouble.serviceLine": "Utracono połączenie z {service}. Rozmowa jest wstrzymana."
+  "call.trouble.serviceLine": "Utracono połączenie z {service}. Rozmowa jest wstrzymana.",
+  "dictation.throughHome": "Przez komputer w domu",
+  "dictation.thisPhone.hint": "Działa bez komputera w domu",
+  "dictation.addHint": "Dodaj usługę w Voice, aby zobaczyć ją tutaj.",
+  "dictation.trouble.homeComputer": "Nie można połączyć się z komputerem w domu.",
+  "dictation.useThisPhone": "Użyj tego telefonu"
 }

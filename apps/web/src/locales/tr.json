@@ -3758,5 +3758,10 @@
   "call.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor. Arama beklemede.",
   "settings.voice.progressShort": "Bot çalışırken söylenen",
   "voice.bot.ownVoice": "{name} için aramalardaki kendi sesi, her cihazda.",
-  "call.trouble.serviceLine": "{service} ile hat koptu. Arama beklemede."
+  "call.trouble.serviceLine": "{service} ile hat koptu. Arama beklemede.",
+  "dictation.throughHome": "Evdeki bilgisayarın üzerinden",
+  "dictation.thisPhone.hint": "Evdeki bilgisayarın olmadan çalışır",
+  "dictation.addHint": "Burada görmek için Voice altında bir hizmet ekle.",
+  "dictation.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor.",
+  "dictation.useThisPhone": "Bu telefonu kullan"
 }

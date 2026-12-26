@@ -2896,5 +2896,10 @@
   "call.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером. Дзвінок на утриманні.",
   "settings.voice.progressShort": "Говориться, поки бот працює",
   "voice.bot.ownVoice": "Власний голос {name} у дзвінках, на будь-якому пристрої.",
-  "call.trouble.serviceLine": "Зв'язок із {service} втрачено. Дзвінок на утриманні."
+  "call.trouble.serviceLine": "Зв'язок із {service} втрачено. Дзвінок на утриманні.",
+  "dictation.throughHome": "Через домашній комп'ютер",
+  "dictation.thisPhone.hint": "Працює без домашнього комп'ютера",
+  "dictation.addHint": "Додайте сервіс у розділі Voice, і він з'явиться тут.",
+  "dictation.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером.",
+  "dictation.useThisPhone": "Використати цей телефон"
 }

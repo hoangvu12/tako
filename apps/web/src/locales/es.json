@@ -6646,5 +6646,10 @@
   "call.trouble.homeComputer": "No se puede conectar con tu ordenador de casa. La llamada está en espera.",
   "settings.voice.progressShort": "Se dice mientras un bot trabaja",
   "voice.bot.ownVoice": "La voz propia de {name} en las llamadas, desde cualquier dispositivo.",
-  "call.trouble.serviceLine": "Se perdió la línea con {service}. La llamada está en espera."
+  "call.trouble.serviceLine": "Se perdió la línea con {service}. La llamada está en espera.",
+  "dictation.throughHome": "A través de tu ordenador de casa",
+  "dictation.thisPhone.hint": "Funciona sin tu ordenador de casa",
+  "dictation.addHint": "Añade un servicio en Ajustes › Voz para verlo aquí.",
+  "dictation.trouble.homeComputer": "No se puede conectar con tu ordenador de casa.",
+  "dictation.useThisPhone": "Usar este teléfono"
 }

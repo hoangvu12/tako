@@ -2670,5 +2670,10 @@
   "call.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison. L'appel est en attente.",
   "settings.voice.progressShort": "Dit pendant qu'un bot travaille",
   "voice.bot.ownVoice": "La voix propre à {name} pour les appels, depuis chaque appareil.",
-  "call.trouble.serviceLine": "La ligne avec {service} est coupée. L'appel est en attente."
+  "call.trouble.serviceLine": "La ligne avec {service} est coupée. L'appel est en attente.",
+  "dictation.throughHome": "Via votre ordinateur à la maison",
+  "dictation.thisPhone.hint": "Fonctionne sans votre ordinateur à la maison",
+  "dictation.addHint": "Ajoutez un service dans Voice pour le voir ici.",
+  "dictation.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison.",
+  "dictation.useThisPhone": "Utiliser ce téléphone"
 }

@@ -3758,5 +3758,10 @@
   "call.trouble.homeComputer": "Không kết nối được với máy tính ở nhà. Cuộc gọi đang được giữ.",
   "settings.voice.progressShort": "Nói trong lúc bot làm việc",
   "voice.bot.ownVoice": "Giọng riêng của {name} trong cuộc gọi, trên mọi thiết bị.",
-  "call.trouble.serviceLine": "Mất đường truyền tới {service}. Cuộc gọi đang được giữ."
+  "call.trouble.serviceLine": "Mất đường truyền tới {service}. Cuộc gọi đang được giữ.",
+  "dictation.throughHome": "Qua máy tính ở nhà",
+  "dictation.thisPhone.hint": "Hoạt động không cần máy tính ở nhà",
+  "dictation.addHint": "Thêm dịch vụ trong Voice để thấy ở đây.",
+  "dictation.trouble.homeComputer": "Không kết nối được với máy tính ở nhà.",
+  "dictation.useThisPhone": "Dùng điện thoại này"
 }

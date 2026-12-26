@@ -4160,5 +4160,10 @@
   "call.trouble.homeComputer": "Impossibile raggiungere il computer di casa. La chiamata è in attesa.",
   "settings.voice.progressShort": "Detto mentre un bot lavora",
   "voice.bot.ownVoice": "La voce propria di {name} nelle chiamate, da ogni dispositivo.",
-  "call.trouble.serviceLine": "La linea con {service} è caduta. La chiamata è in attesa."
+  "call.trouble.serviceLine": "La linea con {service} è caduta. La chiamata è in attesa.",
+  "dictation.throughHome": "Tramite il computer di casa",
+  "dictation.thisPhone.hint": "Funziona senza il computer di casa",
+  "dictation.addHint": "Aggiungi un servizio in Voice per vederlo qui.",
+  "dictation.trouble.homeComputer": "Impossibile raggiungere il computer di casa.",
+  "dictation.useThisPhone": "Usa questo telefono"
 }

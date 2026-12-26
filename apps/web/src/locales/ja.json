@@ -4282,5 +4282,10 @@
   "call.trouble.homeComputer": "自宅のコンピューターに接続できません。通話は保留中です。",
   "settings.voice.progressShort": "ボットの作業中に話す内容",
   "voice.bot.ownVoice": "通話での{name}専用の声。どのデバイスからでも同じです。",
-  "call.trouble.serviceLine": "{service}との回線が切れました。通話は保留中です。"
+  "call.trouble.serviceLine": "{service}との回線が切れました。通話は保留中です。",
+  "dictation.throughHome": "自宅のコンピューター経由",
+  "dictation.thisPhone.hint": "自宅のコンピューターがなくても使えます",
+  "dictation.addHint": "Voice でサービスを追加すると、ここに表示されます。",
+  "dictation.trouble.homeComputer": "自宅のコンピューターに接続できません。",
+  "dictation.useThisPhone": "このスマートフォンを使う"
 }

@@ -5128,5 +5128,10 @@
   "call.trouble.homeComputer": "无法连接到你家里的电脑。通话已保留。",
   "settings.voice.progressShort": "机器人工作时说的话",
   "voice.bot.ownVoice": "{name} 在通话中的专属声音，所有设备都适用。",
-  "call.trouble.serviceLine": "与 {service} 的连接已断开。通话已保持。"
+  "call.trouble.serviceLine": "与 {service} 的连接已断开。通话已保持。",
+  "dictation.throughHome": "通过你家里的电脑",
+  "dictation.thisPhone.hint": "不需要家里的电脑也能用",
+  "dictation.addHint": "在“语音”中添加服务后，会显示在这里。",
+  "dictation.trouble.homeComputer": "无法连接到你家里的电脑。",
+  "dictation.useThisPhone": "使用此手机"
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { VOICE_COMPANIES, type DictationServiceId } from "../../../../../packages/shared/voice-services";
 import { cleanTranscript } from "../voice-input/cleanup";
 import { voicePrefs } from "../voice-input/prefs";
-import { openTake, type DictationTake, type DictationTrouble } from "./link";
+import { openTake, type DictationTake, type DictationTrouble, type OpenTake } from "./link";
 import { draftWith, placeAt, wordsAfter, type DraftAroundWords } from "./take-text";
 
 export type DictationPhase = "idle" | "starting" | "listening" | "finishing";
@@ -34,10 +34,11 @@ interface Session {
   lastWords: ReturnType<typeof setTimeout> | null;
 }
 
-export function useDictation({ draftId, text, service, blocked, selection, onText }: {
+export function useDictation({ draftId, text, service, thisDevice, blocked, selection, onText }: {
   draftId: string;
   text: string;
   service: DictationServiceId | null;
+  thisDevice: OpenTake | null;
   blocked: boolean;
   selection(): { start: number; end: number };
   onText(text: string, caret: number): void;
@@ -51,8 +52,8 @@ export function useDictation({ draftId, text, service, blocked, selection, onTex
   const tidy = useRef<AbortController | null>(null);
   const draft = useRef({ id: draftId, text });
   draft.current = { id: draftId, text };
-  const latest = useRef({ service, selection, onText });
-  latest.current = { service, selection, onText };
+  const latest = useRef({ service, thisDevice, selection, onText });
+  latest.current = { service, thisDevice, selection, onText };
 
   const write = useCallback((s: Session, settled: string, faint: string) => {
     if (draft.current.id !== s.draftId) return;
@@ -117,17 +118,18 @@ export function useDictation({ draftId, text, service, blocked, selection, onTex
     }, LAST_WORDS_MS);
   }, [cancel, leave, stop]);
 
-  const begin = useCallback(() => {
-    const { service: uses, selection: where } = latest.current;
+  const begin = useCallback((onThisDevice = false) => {
+    const { service: uses, thisDevice: here, selection: where } = latest.current;
     tidy.current?.abort();
-    if (!uses) return setProblem({ why: "nothing-set-up", over: draft.current.text });
+    const open = uses && !onThisDevice ? openTake : here;
+    if (!open) return setProblem({ why: "nothing-set-up", over: draft.current.text });
     setProblem(null);
     setPhase("starting");
     const { start, end } = where();
     const original = draft.current.text;
     const s: Session = {
       draftId: draft.current.id, original, place: placeAt(original, start, end), lastWrittenDraft: original, said: 0, skip: 0, startedAt: 0, limit: null, lastWords: null,
-      take: openTake({
+      take: open({
         microphoneLive: () => {
           if (session.current !== s) return;
           s.startedAt = Date.now();
@@ -146,7 +148,7 @@ export function useDictation({ draftId, text, service, blocked, selection, onTex
         failed: (why) => {
           if (session.current !== s) return;
           leave(s);
-          setProblem({ why, over: draft.current.text, service: SERVICE_NAMES[uses]?.name });
+          setProblem({ why, over: draft.current.text, service: uses ? SERVICE_NAMES[uses]?.name : undefined });
         },
       }),
     };
@@ -157,6 +159,9 @@ export function useDictation({ draftId, text, service, blocked, selection, onTex
     if (session.current) finish();
     else if (!blocked) begin();
   }, [begin, blocked, finish]);
+  const startOnThisDevice = useCallback(() => {
+    if (!session.current && !blocked) begin(true);
+  }, [begin, blocked]);
 
   useEffect(() => {
     const s = session.current;
@@ -172,5 +177,5 @@ export function useDictation({ draftId, text, service, blocked, selection, onTex
     return () => { heard.delete(hear); };
   }, [heard]);
 
-  return { phase, startedAt, loose: phase === "listening" ? loose : null, problem, levels, toggle, finish, cancel, stop, dismissProblem: useCallback(() => setProblem(null), []) };
+  return { phase, startedAt, loose: phase === "listening" ? loose : null, problem, levels, toggle, startOnThisDevice, finish, cancel, stop, dismissProblem: useCallback(() => setProblem(null), []) };
 }

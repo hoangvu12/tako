@@ -37,10 +37,10 @@ it("fades Connect an AI in and out under reduced motion, without moving anything
 }, 60_000);
 
 it("keeps the message box's button fades under reduced motion", () => {
-  const style = computedInChrome("div", ["composer-glyph-out", "composer-mic-in", "composer-mic-out", "dictation-pill"],
+  const style = computedInChrome("div", ["composer-glyph-out", "composer-mic-out", "dictation-pill"],
     "{ animation: style.animationName + ' ' + style.animationDuration }", "--force-prefers-reduced-motion");
   expect(style).toEqual({
-    "composer-glyph-out": { animation: "composer-glyph-fade-out 0.2s" }, "composer-mic-in": { animation: "composer-glyph-fade 0.42s" },
+    "composer-glyph-out": { animation: "composer-glyph-fade-out 0.2s" },
     "composer-mic-out": { animation: "composer-glyph-fade-out 0.15s" }, "dictation-pill": { animation: "composer-glyph-fade 0.18s" },
   });
 }, 60_000);
