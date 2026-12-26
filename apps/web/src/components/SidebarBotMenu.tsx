@@ -47,7 +47,7 @@ export function BotContextMenu({
   menu: MenuState | null;
   onClose: () => void;
   onArchive: (bot: Bot) => void;
-  onReplaceMain: () => void;
+  onReplaceMain?: () => void;
   onDelete: (bot: Bot) => void;
   onRename?: (botId: string) => void;
   onNewSection?: (botId: string) => void;
@@ -267,7 +267,7 @@ export function BotContextMenu({
   const hide = bot.defaultBot
     ? <HideDefaultBotItem key="hide" bot={bot} onDone={onClose} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "hover:bg-transparent")} labelClassName={GROK_LABEL} icon={<GrokMenuIcon name="eye-slash" />} />
     : member ? null : grokItem("eye-slash", t("sidebar.grok.hide"), () => onArchive(bot), { disabled: archiveBlocked, hint: archiveHint });
-  const remove = member ? null : bot.id === mainBot?.id ? grokItem("arrows-swap", t("mainBot.replace"), onReplaceMain) : <BotDeleteMenuItem key="delete" deleting={deleting} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink hover:bg-transparent")} labelClassName={cn(GROK_LABEL, GROK_DANGER)} icon={deleting ? undefined : <GrokMenuIcon name="trash" danger />} label={t("sidebar.grok.delete")} onClick={() => { onClose(); onDelete(bot); }} />;
+  const remove = member ? null : bot.id === mainBot?.id ? onReplaceMain && grokItem("arrows-swap", t("mainBot.replace"), onReplaceMain) : <BotDeleteMenuItem key="delete" deleting={deleting} className={cn(GROK_MENU_ITEM, GROK_ROW_FILL, "text-ink hover:bg-transparent")} labelClassName={cn(GROK_LABEL, GROK_DANGER)} icon={deleting ? undefined : <GrokMenuIcon name="trash" danger />} label={t("sidebar.grok.delete")} onClick={() => { onClose(); onDelete(bot); }} />;
   const whileOnline = (key: string, items: ReactNode[]) => {
     const shownItems = items.filter(Boolean);
     return shownItems.length > 0 ? [<OffWhen key={key} off={bot.deviceOffline}>{shownItems}</OffWhen>] : [];
