@@ -30,7 +30,7 @@ export interface DoorTurn {
   threadId: string;
   active(): boolean;
   drafts: Set<string>;
-  script?: Pick<ScriptRun, "askOnce" | "heldForTheEnd">;
+  script?: Pick<ScriptRun, "askOnce" | "heldForTheEnd" | "words">;
 }
 
 export interface AppRequest {
@@ -206,11 +206,11 @@ export function createAppDoor(deps: AppDoorDeps) {
     const answeredByFence = deps.unattended.confines(turn.threadId);
     if (answeredByFence || !changesApp(call) || (full && (!call.app.raw || onlyGets(call)))) return {};
     if (turn.script && call.app.effect === "delete") {
-      turn.script.heldForTheEnd.push({ kind: "change", title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
+      turn.script.heldForTheEnd.push({ kind: "change", what: "changes", app: app.label, title: `${call.app.label} in ${app.label}`, text: redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1)), call, files: attachments });
       return { text: QUEUED, waits: true };
     }
     const repeats = !call.app.raw;
-    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, ...(turn.script && repeats ? { forScript: true as const } : {}) });
+    const askOnCard = () => deps.askForChange({ bot, threadId: turn.threadId, call, app, active: turn.active, ...(turn.script && repeats ? { script: turn.script.words } : {}) });
     const refused = await (turn.script ? turn.script.askOnce(repeats ? `${call.slug} ${call.app.account}` : undefined, askOnCard, (answer) => answer !== null) : askOnCard());
     return refused ? { text: refused } : {};
   }

@@ -21,10 +21,11 @@ import { yourComputerAsk } from "@/lib/your-computer";
 import { settingsTitle, settingWords } from "@/lib/settings-change";
 import { SettingRows, SettingsTitle } from "./SettingsChangeCard";
 import { askFirstLine } from "@/lib/ask-first";
-import { scriptListLine, waitsAsEmail } from "@/lib/script-list";
+import { scriptQuestion, waitsAsEmail } from "@/lib/script-list";
 import { RUN_COMMAND_TOOL } from "../../../../packages/shared/ask-first";
 import { EmailProblemLine, PurchaseSummaryView } from "./ReviewCards";
 import { isDraftCard } from "./DraftCard";
+import { ScriptCard } from "./ScriptCard";
 
 interface ApprovalLabels {
   [tool: string]: LocaleKey;
@@ -62,12 +63,12 @@ export function pendingApprovals(messages: Message[]): Pending[] {
   return messages.flatMap((message) => (message.card?.waits ? [] : openApproval(message) ?? []));
 }
 
-export const inTheChat = ({ card }: Message): boolean => Boolean(card?.waits || card?.computer || isDraftCard(card));
+export const inTheChat = ({ card }: Message): boolean => Boolean(waitsAsEmail(card) || card?.computer || isDraftCard(card));
 
 export function approvalsByPlace(messages: Message[]): { docked: Pending[]; inChat: Pending | undefined; draft: Pending | undefined } {
   const asks = pendingApprovals(messages);
   return {
-    docked: asks.filter(({ message }) => !inTheChat(message)),
+    docked: messages.flatMap((message) => (inTheChat(message) ? [] : openApproval(message) ?? [])),
     inChat: asks.find(({ message }) => message.card?.computer),
     draft: asks.find(({ message }) => isDraftCard(message.card)),
   };
@@ -92,6 +93,7 @@ export function spokenApprovalPrompt(pending: Pending, requester: string): strin
   const ask = yourComputerAsk(pending.message.card, requester);
   const card = pending.message.card;
   if (ask) return `${ask.line}. ${ask.detail}`;
+  if (card?.script) return scriptQuestion(card, requester);
   if (card && titledCard(card)) return `${requester}: ${card.title} review the details and choose ${card.options[0]} or ${card.options[1] ?? "cancel"}.`;
   const appLine = card && !outboundSummary(card) ? appActionLine(card) : undefined;
   if (appLine) return t("approval.voice.app", { requester, action: lowerFirst(appLine) });
@@ -161,7 +163,6 @@ function approvalWords(pending: Pending, botName?: string): { line: string; summ
   const detail = (pending.commandAllowlist?.command ?? pending.detail).trim();
   if (card?.purchase) return { line: t("purchase.title"), detail: "" };
   if (card?.outboundRequest?.purchase) return { line: t("purchase.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
-  if (card?.scriptList) return { line: scriptListLine(card.scriptList, botName ?? t("approval.someone")), inline: detail, detail: "" };
   if (card?.waits) return { line: t("emailReview.title"), ...(outbound?.summary ? { summary: outbound.summary } : {}), inline: detail, detail: "" };
   if (outbound) return { line: outbound.headline, ...(outbound.summary ? { summary: outbound.summary } : {}), detail };
   if (ask) return { line: ask.line, summary: ask.detail, detail: "" };
@@ -196,6 +197,8 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   more?: ReactNode;
 }) {
   const [openFor, setOpenFor] = useState<string>();
+  const { card } = pending.message;
+  if (card?.script) return <ScriptCard key={pending.requestId} card={card} script={card.script} asker={bot} name={botName ?? asker?.name ?? t("approval.someone")} pager={pager} actions={actions} />;
   const open = openFor === pending.requestId;
   const outbound = pending.message.card ? outboundSummary(pending.message.card) : undefined;
   const purchase = pending.message.card?.purchase;
@@ -323,7 +326,7 @@ export function PendingApprovalActions({
     ? reviewedSkillSha256(pending.message.card.skillRequest)
     : undefined;
   const purchase = pending.message.card?.purchase ?? pending.message.card?.outboundRequest?.purchase;
-  const waits = waitsAsEmail(pending.message.card), listed = pending.message.card?.scriptList?.items.length ?? 0;
+  const waits = waitsAsEmail(pending.message.card), list = pending.message.card?.scriptList ? pending.message.card : undefined;
   const computer = pending.message.card?.computer;
   const settings = Boolean(pending.message.card?.settingsChange);
   const decide = (behavior: "allow" | "deny", always = false, rememberCommand = false) =>
@@ -385,7 +388,7 @@ export function PendingApprovalActions({
           onClick={() => decide("deny")}
           className={cardTertiary(CARD_BUTTON_MD)}
         >
-          {isRoutineRequest || isProfileRequest || titled || purchase ? t("approval.action.cancel") : waits ? t("emailReview.dontSend") : t("approval.action.deny")}
+          {list ? list.options[1] : isRoutineRequest || isProfileRequest || titled || purchase ? t("approval.action.cancel") : waits ? t("emailReview.dontSend") : t("approval.action.deny")}
         </button>
         {computer && alwaysButton}
         <span className={cn("inline-flex shrink-0", arrowSpace === "beside" && "ps-5 pointer-coarse:ps-[38px]")}>
@@ -397,7 +400,7 @@ export function PendingApprovalActions({
             disabled={isSkillRequest && !reviewedSha256}
             className={cn(allow, allowAll ? "rounded-e-none pe-2 active:[scale:none]!" : arrowSpace === "inside" && "pe-[34px] pointer-coarse:pe-[52px]")}
           >
-            {titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : listed > 1 ? t("scriptList.allow", { count: listed }) : isSkillRequest
+            {list ? list.options[0] : titled ? pending.message.card?.options[0] : purchase ? t("purchase.confirm") : waits ? t("emailReview.send") : isSkillRequest
               ? pending.message.card?.skillRequest?.action === "update"
                 ? t("approval.action.update")
                 : t("approval.action.enable")

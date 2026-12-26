@@ -297,7 +297,7 @@ describe("purchases and emails on their own cards", () => {
     const call = { slug: "EMAIL_SEND_MESSAGE", arguments: { to: ["ana@example.com"], subject: "Friday", text: "See you at 5." } };
     const mail = { files: [], ownMailbox: "me@shop.example", inReplyToId: "<1@x>", reviewOverrides: { app: "me@shop.example", from: "me@shop.example" } };
     await expect(holdOwnEmail(held.hold, { bot: bot(undefined), threadId: "t1", call, mail, fullAccess: false, active: () => true, holdForScriptEnd: (one) => kept.push(one) })).resolves.toEqual({ ok: false, waits: true, text: '{"queued":true}' });
-    expect(kept).toMatchObject([{ kind: "send", call, title: "Send an email from me@shop.example", email: { ownMailbox: "me@shop.example", inReplyToId: "<1@x>" } }]);
+    expect(kept).toMatchObject([{ kind: "send", call, title: "Send an email from me@shop.example", mail: { ownMailbox: "me@shop.example", inReplyToId: "<1@x>" } }]);
     expect(kept[0]!.text).toContain("See you at 5.");
     expect([held.waiting, held.appended, held.outboundCounts.today("b1")]).toEqual([[], [], 0]);
   });

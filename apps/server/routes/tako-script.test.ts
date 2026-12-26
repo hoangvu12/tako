@@ -40,7 +40,7 @@ beforeEach(async () => {
 afterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
 async function run(script: string): Promise<string> {
-  const answer = await fetch(`${base}/api/internal/tako-script`, { method: "POST", body: JSON.stringify({ script }) });
+  const answer = await fetch(`${base}/api/internal/tako-script`, { method: "POST", body: JSON.stringify({ title: "Look around", script }) });
   return ((await answer.json()) as { content: Array<{ text: string }> }).content[0]!.text;
 }
 

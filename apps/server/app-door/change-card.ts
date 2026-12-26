@@ -1,6 +1,7 @@
 import type { AppCall } from "../../../packages/shared/app-calls.ts";
 import { appActionKind } from "../../../packages/shared/kinds-of.ts";
 import type { AppListing } from "../../../packages/shared/connected-apps.ts";
+import type { ScriptWords } from "../../../packages/shared/script-list.ts";
 import type { DecisionRow } from "../decision-log.ts";
 import { appActionCard, toolCallFacts } from "../mcp-tool-hints.ts";
 import { buildNotification, type Notification } from "../notify.ts";
@@ -22,7 +23,7 @@ export interface ChangeCardDeps {
   decide(row: Omit<DecisionRow, "at">): void;
 }
 
-export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; forScript?: true }) => Promise<string | null>;
+export type AskForChange = (input: { bot: Pick<BotRecord, "id" | "name" | "avatarUrl" | "notifications">; threadId: string; call: AppCall; app: AppListing; active(): boolean; script?: ScriptWords }) => Promise<string | null>;
 
 function shownInput(call: AppCall, language: string | undefined): string {
   const text = redactSecretsInText(JSON.stringify(call.arguments ?? {}, null, 1));
@@ -38,13 +39,13 @@ function appAction(call: AppCall, app: AppListing) {
 }
 
 export function createChangeCard({ store, requests, holdMs, language, notify, decide }: ChangeCardDeps): AskForChange {
-  return async ({ bot, threadId, call, app, active, forScript }) => {
+  return async ({ bot, threadId, call, app, active, script }) => {
     const held = requests.open({ botId: bot.id, threadId, tool: call.slug, timeoutMs: holdMs });
     const spoken = language(threadId);
-    const subtitle = `${shownInput(call, spoken)}${forScript ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
+    const first = shownInput(call, spoken), subtitle = `${first}${script ? `\n${mayRepeat(bot.name, spoken)}` : ""}`;
     const card = store.appendMessage(threadId, {
       role: "bot", kind: "options",
-      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(forScript ? { forScript } : {}) },
+      card: { title: serverLine(spoken, "server.approval.title"), subtitle, options: ["Allow", "Deny"], requestId: held.requestId, requestType: "permission", tool: call.slug, actionKind: appActionKind(call), appAction: appAction(call, app), ...(script ? { script: { ...script, first } } : {}) },
     });
     const row = { threadId, requestId: held.requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle.slice(0, 240) };
     decide({ ...row, decision: "card-shown", source: "connector-scope", rule: `ask:${app.id}` });

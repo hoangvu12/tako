@@ -46,8 +46,8 @@ async function create(name: string): Promise<Bot> {
   return { id: bot.id, threadId: bot.threadId };
 }
 
-async function script(bot: Bot, code: string, timeoutMs?: number): Promise<{ ok: boolean; text: string }> {
-  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { script: code, ...(timeoutMs ? { timeout_ms: timeoutMs } : {}) } }]));
+async function script(bot: Bot, code: string, more: { timeout_ms?: number; title?: string; steps?: string[] } = {}): Promise<{ ok: boolean; text: string }> {
+  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { title: "Look around", script: code, ...more } }]));
   rmSync(results, { force: true });
   await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Run it.", "--url", server.url]);
   await expect.poll(() => existsSync(results), { timeout: 30_000 }).toBe(true);
@@ -67,25 +67,32 @@ async function remember(bot: Bot, facts: string[]): Promise<void> {
   for (const fact of facts) expect((await api(`/api/bots/${bot.id}/library/facts`, { body: { type: "behavior", fact } })).status).toBe(200);
 }
 
-async function cards(bot: Bot): Promise<Array<{ title: string; subtitle: string; requestId: string; answered?: string }>> {
-  const { messages } = (await api(`/api/threads/${bot.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { tool?: string; title: string; subtitle: string; requestId: string; answered?: string } }> };
-  return messages.flatMap(({ card }) => card?.tool === "tako_action_card" ? [card] : []);
+interface List { requestId: string; title: string; options: string[]; answered?: string; script: unknown; scriptList: { items: Array<{ title: string; text: string; name?: string; state?: string; error?: string }> } }
+
+async function cards(bot: Bot): Promise<Array<Partial<List> & { requestId: string; tool?: string }>> {
+  const { messages } = (await api(`/api/threads/${bot.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { requestId: string } }> };
+  return messages.flatMap(({ card }) => card ? [card] : []);
 }
 
-async function answerFirstCard(bot: Bot, behavior: "allow" | "deny", afterMs = 0): Promise<void> {
-  await expect.poll(async () => (await cards(bot)).length, { timeout: 30_000 }).toBe(1);
-  await new Promise((resolve) => setTimeout(resolve, afterMs));
-  const { requestId } = (await cards(bot))[0]!;
-  expect((await api(`/api/threads/${bot.threadId}/respond`, { body: { requestId, behavior } })).status).toBeLessThan(300);
+const lists = async (bot: Bot): Promise<List[]> => (await cards(bot)).filter((card): card is List => card.scriptList !== undefined);
+
+async function answerOnlyCard(bot: Bot, behavior: "allow" | "deny"): Promise<void> {
+  const [card, ...more] = await cards(bot);
+  expect(more).toEqual([]);
+  const callInTheNewsTurn = [{ server: "agents", name: "list_bots", input: {} }];
+  writeFileSync(calls, JSON.stringify(callInTheNewsTurn));
+  rmSync(results, { force: true });
+  expect((await api(`/api/threads/${bot.threadId}/respond`, { body: { requestId: card!.requestId, behavior } })).status).toBe(200);
+  if (behavior === "allow") await expect.poll(() => existsSync(results), { timeout: 30_000 }).toBe(true);
 }
 
-const FORGET_EVERYTHING = (bots: Bot[], thenSleepMs = 0) => `
-  const removed = await Promise.all(${JSON.stringify(bots.map((bot) => bot.id))}.map(async (id) => {
+const outcomes = async (bot: Bot) => (await lists(bot))[0]!.scriptList.items.map(({ state, error }) => error ?? state);
+
+const FORGET_EVERYTHING = (bots: Bot[]) => `
+  for (const id of ${JSON.stringify(bots.map((bot) => bot.id))}) {
     const { facts } = await tako("tako_action", { action: "memory.list", input: { id } });
-    return Promise.all(facts.map(async ({ id: factId }) => ({ id, undoId: (await tako("tako_action", { action: "memory.forget", input: { id, factId } })).undo })));
-  }));
-  await sleep(${thenSleepMs});
-  return removed.flat();`;
+    for (const { id: factId } of facts) await tako("tako_action", { action: "memory.forget", input: { id, factId } });
+  }`;
 
 async function listed(): Promise<Array<{ name: string; _meta?: unknown }>> {
   const { mcpConfig } = JSON.parse(readFileSync(dump, "utf8")) as { mcpConfig: { mcpServers: { agents: McpMount } } };
@@ -165,15 +172,19 @@ it("posts in the chat and goes on after its messages", async () => {
   expect(messages.flatMap((message) => message.role === "bot" && message.text?.endsWith("is in") ? [message.text] : [])).toEqual(["Heron is in", "Osprey is in"]);
 }, 90_000);
 
-it("changes a setting of several bots after one yes", async () => {
-  const mira = await asksFirst("Mira"), nils = await create("Nils"), olga = await create("Olga");
-  const running = script(mira, `
+const modeOf = async (bot: Bot) => ((await api("/api/bots")).body.bots as Array<{ id: string; approvalMode?: string }>).find(({ id }) => id === bot.id)!.approvalMode;
+
+it("changes a setting of several bots after one yes at the end, except one the person changed meanwhile", async () => {
+  const mira = await asksFirst("Mira"), nils = await asksFirst("Nils"), olga = await asksFirst("Olga");
+  const { ok, text } = await script(mira, `
     for (const id of ${JSON.stringify([nils.id, olga.id])}) await tako("tako_action", { action: "bot.set-approval-mode", input: { id, approvalMode: "auto" } });`);
-  await answerFirstCard(mira, "allow");
-  const { ok, text } = await running;
   expect(ok, text).toBe(true);
-  const { bots } = (await api("/api/bots")).body as { bots: Array<{ id: string; approvalMode?: string }> };
-  expect(bots.filter((bot) => [nils.id, olga.id].includes(bot.id)).map((bot) => bot.approvalMode)).toEqual(["auto", "auto"]);
+  expect(await modeOf(nils)).toBe("ask");
+  expect((await lists(mira))[0]!.title).toBe("Make 2 changes?");
+  expect((await api(`/api/bots/${olga.id}`, { method: "PATCH", body: { approvalMode: "full" } })).status).toBe(200);
+  await answerOnlyCard(mira, "allow");
+  await expect.poll(() => outcomes(mira), { timeout: 30_000 }).toEqual(["done", expect.stringContaining("changed while the card waited")]);
+  expect([await modeOf(nils), await modeOf(olga)]).toEqual(["auto", "full"]);
 }, 90_000);
 
 it("goes on after a call whose card is answered later, with that card in the chat", async () => {
@@ -189,46 +200,60 @@ it("goes on after a call whose card is answered later, with that card in the cha
   expect(messages.filter((message) => message.card?.tool === "background_job" && !message.card.answered)).toHaveLength(1);
 }, 90_000);
 
-it("removes every fact of several bots after one yes, however long the person takes, and puts them back with Undo", async () => {
-  const hugo = await asksFirst("Hugo"), iris = await create("Iris"), jade = await create("Jade");
+it("removes every fact of several bots after one yes, on a card that counts them and shows what the bot says", async () => {
+  const hugo = await asksFirst("Hugo"), iris = await create("Iris");
   await remember(hugo, ["Tide tables hang in the hall", "The boat is blue"]);
-  await remember(iris, ["Rosa waters the fig tree", "The fig tree stands by the gate", "Figs ripen in August"]);
-  const running = script(hugo, FORGET_EVERYTHING([hugo, iris, jade], 2_000), 3_000);
-  await answerFirstCard(hugo, "allow", 4_500);
-  const { ok, text } = await running;
+  await remember(iris, ["Rosa waters the fig tree", "Figs ripen in August"]);
+  const { ok, text } = await script(hugo, FORGET_EVERYTHING([hugo, iris]), { title: "Clear every memory", steps: ["Go through both", "Remove every fact"] });
   expect(ok, text).toBe(true);
+  expect([(await factsOf(hugo)).length, (await factsOf(iris)).length]).toEqual([2, 2]);
+  const [list] = await lists(hugo);
+  expect(list).toMatchObject({ title: "Remove 4 facts from 2 bots?", options: ["Remove 4 facts", "Deny"],
+    script: { title: "Clear every memory", steps: ["Go through both", "Remove every fact"], code: expect.stringContaining("memory.forget") } });
+  expect(list!.scriptList.items.map(({ name }) => name).sort()).toEqual(["Figs ripen in August", "Rosa waters the fig tree", "The boat is blue", "Tide tables hang in the hall"]);
+  await answerOnlyCard(hugo, "allow");
+  await expect.poll(() => outcomes(hugo), { timeout: 30_000 }).toEqual(["done", "done", "done", "done"]);
   expect([await factsOf(hugo), await factsOf(iris)]).toEqual([[], []]);
-  expect(await cards(hugo)).toEqual([expect.objectContaining({ title: "Remove a fact from a bot's memory", subtitle: expect.stringMatching(/^bot: (Hugo|Iris)\nfact: (Tide tables hang in the hall|The boat is blue|Rosa waters the fig tree|The fig tree stands by the gate|Figs ripen in August)\nHugo's script may do this many times: your answer counts for all of them\.$/), forScript: true, answered: "allow" })]);
-
-  const removed = /^Returned: (.*)$/m.exec(text)![1]!;
-  const undone = await script(hugo, `for (const input of ${removed}) await tako("tako_action", { action: "memory.undo", input });`);
-  expect(undone.ok, undone.text).toBe(true);
-  expect(await factsOf(iris)).toEqual(["Figs ripen in August", "Rosa waters the fig tree", "The fig tree stands by the gate"]);
-  expect(await cards(hugo)).toHaveLength(1);
 }, 120_000);
 
-it("ends at the person's no, asks once, and changes nothing", async () => {
+it("removes nothing after the person's no", async () => {
   const kim = await asksFirst("Kim");
   await remember(kim, ["The kettle whistles", "The cat is called Momo"]);
-  const running = script(kim, `for (;;) { try {${FORGET_EVERYTHING([kim])}} catch {} }`);
-  await answerFirstCard(kim, "deny");
-  const { ok, text } = await running;
-  expect(ok).toBe(false);
-  expect(text).toContain("The person did not allow this");
+  await script(kim, FORGET_EVERYTHING([kim]));
+  await answerOnlyCard(kim, "deny");
+  expect((await lists(kim))[0]!.answered).toBe("deny");
   expect(await factsOf(kim)).toHaveLength(2);
-  expect(await cards(kim)).toHaveLength(1);
 }, 90_000);
+
+const pairingCodes = (count: number) => `
+  const codes = [];
+  for (let one = 0; one < ${count}; one++) codes.push((await tako("tako_action", { action: "pairing.create", input: {} })).id);
+  return codes.filter(Boolean).length;`;
+
+it("asks during the script, once, where the script needs the answer, and ends at a no", async () => {
+  const ruth = await asksFirst("Ruth");
+  const answer = async (count: number, behavior: "allow" | "deny") => {
+    await expect.poll(async () => (await cards(ruth)).length, { timeout: 30_000 }).toBe(count);
+    expect((await api(`/api/threads/${ruth.threadId}/respond`, { body: { requestId: (await cards(ruth))[count - 1]!.requestId, behavior } })).status).toBe(200);
+  };
+  const running = script(ruth, pairingCodes(2), { title: "Pair two phones" });
+  await answer(1, "allow");
+  const { ok, text } = await running;
+  expect(ok, text).toBe(true);
+  expect(text).toContain("Returned: 2");
+  expect(await cards(ruth)).toEqual([expect.objectContaining({ answered: "allow", script: expect.objectContaining({ title: "Pair two phones" }) })]);
+
+  const refused = script(ruth, `for (;;) { try {${pairingCodes(2)}} catch {} }`);
+  await answer(2, "deny");
+  expect(await refused).toMatchObject({ ok: false, text: expect.stringContaining("The person did not allow this") });
+  expect(await cards(ruth)).toHaveLength(2);
+}, 120_000);
 
 const DELETE = (bots: Bot[], then = "") => `
   const answers = [];
   for (const id of ${JSON.stringify(bots.map((bot) => bot.id))}) answers.push(await tako("tako_action", { action: "bot.delete", input: { id } }));
   ${then}
   return answers;`;
-
-async function lists(bot: Bot): Promise<Array<{ requestId: string; answered?: string; scriptList: { items: Array<{ title: string; text: string; state?: string }> } }>> {
-  const { messages } = (await api(`/api/threads/${bot.threadId}/messages?limit=100`)).body as { messages: Array<{ card?: { requestId: string; answered?: string; scriptList?: any } }> };
-  return messages.flatMap(({ card }) => card?.scriptList ? [card as any] : []);
-}
 
 const stillThere = async (bots: Bot[]): Promise<number> => ((await api("/api/bots")).body.bots as Bot[]).filter(({ id }) => bots.some((bot) => bot.id === id)).length;
 
@@ -238,14 +263,12 @@ it("asks once, when the script is done, for everything it deletes, and deletes a
   expect(ok, text).toBe(true);
   expect(text).toContain('Returned: [{"queued":true},{"queued":true}]');
   expect(text).toContain("2 queued calls wait for the person on one card");
-  expect(await cards(lars)).toEqual([]);
   expect(await stillThere(olds)).toBe(2);
   const [list, ...more] = await lists(lars);
   expect(more).toEqual([]);
-  expect(list!.scriptList.items).toEqual([{ title: "Delete a bot", text: "bot: Old One" }, { title: "Delete a bot", text: "bot: Old Two" }]);
+  expect(list).toMatchObject({ title: "Delete 2 bots?", scriptList: { items: [{ name: "Old One" }, { name: "Old Two" }] } });
 
-  writeFileSync(calls, "[]");
-  expect((await api(`/api/threads/${lars.threadId}/respond`, { body: { requestId: list!.requestId, behavior: "allow" } })).status).toBe(200);
+  await answerOnlyCard(lars, "allow");
   await expect.poll(async () => (await lists(lars))[0]!.scriptList.items.map(({ state }) => state), { timeout: 30_000 }).toEqual(["done", "done"]);
   expect(await stillThere(olds)).toBe(0);
 }, 120_000);

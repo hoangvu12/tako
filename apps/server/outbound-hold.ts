@@ -207,14 +207,14 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         const review = ask.review ? { ...ask.review, ...reviewOverrides } : savedDraft ?? null;
         const sized = review && files.length ? { ...review, files: files.map(({ filename, size }, index) => ({ name: review.files?.[index]?.name ?? filename, size })) } : review;
         if (holdForScriptEnd) {
-          holdForScriptEnd({ kind: "send", title: `Send an email from ${ownMailbox ?? app ?? outboundTool}`, text: sized ? emailText(sized) : outboundCard(outboundCalls, Infinity).summary, call: outboundCalls[0]!, email: { review: sized, ownMailbox, inReplyToId }, files });
+          holdForScriptEnd({ kind: "send", what: "emails", ...(app && !ownMailbox ? { app } : {}), ...(sized?.to.length ? { email: { to: sized.to.join(", "), subject: sized.subject } } : {}), title: `Send an email from ${ownMailbox ?? app ?? outboundTool}`, text: sized ? emailText(sized) : outboundCard(outboundCalls, Infinity).summary, call: outboundCalls[0]!, mail: { review: sized, ownMailbox, inReplyToId }, files });
           return QUEUED_SEND;
         }
         return { ok: false, waits: true, text: deps.emailCards.ask({ bot: currentSender, threadId, call: outboundCalls[0]!, review: sized, files, ownMailbox, inReplyToId }) };
       }
       if (holdForScriptEnd) {
         const [title, text] = ask.kind === "message" ? [`${ask.message.post ? "Post" : "Send a message"} with ${app ?? outboundTool}`, messageText(ask.message)] : [`Use ${[app, calls[0]!.label].filter(Boolean).join(": ")}`, outboundCard(outboundCalls, Infinity).summary];
-        holdForScriptEnd({ kind: "send", title, text, call: outboundCalls[0]!, files: attachments });
+        holdForScriptEnd({ kind: "send", what: ask.kind === "message" ? "messages" : "changes", ...(app ? { app } : {}), ...(ask.kind === "message" && ask.message.to ? { name: ask.message.to } : {}), title, text, call: outboundCalls[0]!, files: attachments });
         return QUEUED_SEND;
       }
       const outboundRequest = { tool: outboundTool, app, calls };

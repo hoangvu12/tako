@@ -22,6 +22,7 @@ export interface Action {
   asksFirst(input: Record<string, unknown>): boolean;
   asksEvenWithFullAccess: boolean;
   cannotUndo: boolean;
+  answerNeeded: boolean;
   personOnly: { doneIn: DoneIn } | null;
   otherDevice: boolean;
   done: string | null;
@@ -37,6 +38,7 @@ interface MoreOptions {
   asksOnlyWhen?: (input: Record<string, unknown>) => boolean;
   asksEvenWithFullAccess?: true;
   cannotUndo?: true;
+  answerNeeded?: true;
   done?: string;
 }
 
@@ -68,6 +70,7 @@ export function action(id: string, route: `${Method} /api/${string}`, title: str
     asksFirst: (input) => asks && (options.asksOnlyWhen?.(input) ?? true),
     asksEvenWithFullAccess: options.asksEvenWithFullAccess ?? false,
     cannotUndo: options.cannotUndo ?? options.asksEvenWithFullAccess ?? false,
+    answerNeeded: options.answerNeeded ?? method === "GET",
     personOnly: options.personOnly ? { doneIn: options.personOnly } : null,
     otherDevice: options.otherDevice ?? false,
     done: options.done ?? null,

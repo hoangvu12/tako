@@ -34,7 +34,7 @@ export interface SettingsCardsDeps {
 const BOTS = "/api/bots?messages=0";
 const NOT_A_VALUE = new Set(["id", "botId", "keepThreadModels", "nextTurn", "applyToAllThreads", "acknowledgePeerScope"]);
 const MOVES = new Set(["home.home", "bot-device.deviceId"]);
-const finishesAfterItsAnswer = (row: Pick<SettingChange, "setting">) => MOVES.has(row.setting);
+export const finishesAfterItsAnswer = (row: Pick<SettingChange, "setting">) => MOVES.has(row.setting);
 export const finishingAfterTheirAnswerLast = <Item>(items: readonly Item[], rowOf: (item: Item) => SettingChange): Item[] =>
   [false, true].flatMap((after) => items.filter((item) => finishesAfterItsAnswer(rowOf(item)) === after));
 

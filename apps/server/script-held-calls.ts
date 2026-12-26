@@ -1,8 +1,9 @@
 import { readUnchanged, type MailFile } from "./email/attachments.ts";
 import type { CardEmail, MailOutcome } from "./email/cards.ts";
+import type { createEmailHost } from "./email/host.ts";
 import type { AppDoor } from "./app-door/door.ts";
 import type { OutboundCounts } from "./outbound-counts.ts";
-import type { HeldChange, HeldOutcome, HeldSend } from "./script-lists.ts";
+import type { HeldChange, HeldMail, HeldOutcome, HeldSend } from "./script-lists.ts";
 
 export interface HeldAppCallDeps {
   apps: Pick<AppDoor, "runApproved">;
@@ -13,8 +14,8 @@ export interface HeldAppCallDeps {
 export async function runHeldAppCall({ apps, sendEmail, outboundCounts }: HeldAppCallDeps, { bot, threadId }: { bot: { id: string }; threadId: string }, held: HeldSend | HeldChange): Promise<HeldOutcome> {
   const read = readUnchanged(held.files);
   if ("problem" in read) return { state: "failed", error: `${read.problem.what} ${read.problem.kind === "gone" ? "is no longer there" : "changed after the script ran"}.` };
-  const outcome = held.kind === "send" && held.email
-    ? await sendEmail({ ...held.email, requestId: "", messageId: "", botId: bot.id, threadId, call: held.call, files: held.files, revision: 1, edited: false, state: "sending" }, read.files)
+  const outcome = held.kind === "send" && held.mail
+    ? await sendEmail({ ...held.mail, requestId: "", messageId: "", botId: bot.id, threadId, call: held.call, files: held.files, revision: 1, edited: false, state: "sending" }, read.files)
     : await apps.runApproved({ botId: bot.id, threadId, call: held.call, files: read.files });
   switch (outcome.outcome) {
     case "failed": return { state: "failed", error: outcome.reason };
@@ -25,4 +26,9 @@ export async function runHeldAppCall({ apps, sendEmail, outboundCounts }: HeldAp
       if (outcome.outcome === "unknown") return { state: "unknown" };
       return { state: "done", ...(outcome.refused?.length ? { error: `it was refused for ${outcome.refused.join(", ")}` } : {}) };
   }
+}
+
+export async function runHeldMail(host: Pick<ReturnType<typeof createEmailHost>, "handle">, { bot, threadId }: { bot: { id: string }; threadId: string }, { frame }: HeldMail): Promise<HeldOutcome> {
+  const answer = await host.handle(frame, { botId: bot.id, threadId }, () => {});
+  return "content" in answer && answer.isError ? { state: "failed", error: answer.content.map(({ text }) => text).join("\n") } : { state: "done" };
 }

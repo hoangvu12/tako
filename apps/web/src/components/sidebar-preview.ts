@@ -9,7 +9,7 @@ import { isReceipt } from "@/lib/receipts"; import { hiddenChatLine } from "@/li
 import { activityPreview, botEngine, failedTurnCause, STATUS_MARKER } from "@/lib/failed-turn";
 import { t } from "@/lib/i18n";
 import { waitLabel } from "@/lib/started-work";
-import { appActionLine } from "@/lib/app-action";
+import { appActionLine } from "@/lib/app-action"; import { lowerFirst } from "@/lib/lower-first"; import { scriptToDo } from "@/lib/script-list";
 import { sidebarConnectorPreview } from "@/lib/sidebar-layout";
 import { plainPreviewText } from "@/lib/plain-preview";
 import { isAutoApprovalChip } from "../../../../packages/shared/auto-approval";
@@ -113,7 +113,8 @@ export function waitingLine(bot: Bot, visible: Message[], instances: InstanceInf
   const asksElsewhere = bot.tasks?.some((task) => task.threadId === bot.threadId && task.activity !== "waiting-on-you");
   if (asksElsewhere) return plainPreviewText(jobAsk(visible)?.label ?? "");
   const wait = openWait(bot, visible);
-  const card = wait?.kind === "approval" ? visible.find(({ id }) => id === wait.messageId)?.card : undefined;
+  const waiting = wait && visible.find(({ id }) => id === wait.messageId)?.card, card = wait?.kind === "approval" ? waiting : undefined;
+  if (waiting?.script) return lowerFirst(scriptToDo(waiting));
   if (card?.computer) return t("approval.computer.use", { computer: card.computer.name });
   return appActionLine(card) || (wait && askLine(wait)) || plainPreviewText(jobAsk(visible)?.label ?? "") || lastLine(bot, untilBotsLastLine(visible), instances);
 }

@@ -133,7 +133,7 @@ export const BOTS: readonly Action[] = [
   action("computer.status", "GET /api/bots/:id/computer", "See a bot's computer and whether it is ready", { threadId: z.string().optional() }, { kind: "look" }),
   action("computer.control", "GET /api/bots/:id/computer/control", "Check who holds a bot's desktop", {}, { kind: "look" }),
   action("computer.control-set", "POST /api/bots/:id/computer/control", "Take control of a bot's desktop or hand it back", { action: z.enum(["take", "release", "check"]), controlLeaseId: z.string().optional() }, { kind: "do-yourself", personOnly: { spot: "computer-take-control" } }),
-  action("computer.provision", "POST /api/bots/:id/computer/provision", "Wake a bot's cloud desktop", { threadId: z.string().optional() }, { kind: "spending", query: ["threadId"] }),
+  action("computer.provision", "POST /api/bots/:id/computer/provision", "Wake a bot's cloud desktop", { threadId: z.string().optional() }, { kind: "spending", query: ["threadId"], answerNeeded: true }),
   action("computer.join", "POST /api/bots/:id/computer/join", "Open a bot's live desktop", {}, { kind: "do-yourself", personOnly: { spot: "computer-live-desktop" } }),
   action("computer.viewer-close", "POST /api/bots/:id/computer/viewer-close", "Close a bot's desktop viewer", {}, { kind: "small-change" }),
   action("computer.screenshot", "POST /api/bots/:id/computer/screenshot", "Preview a bot's screen", { threadId: z.string().optional() }, { kind: "look", query: ["threadId"] }),

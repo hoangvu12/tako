@@ -87,6 +87,7 @@ export function ApprovalDock({ approval: { shown, running, arrowSpace, allowAll,
         pending={shown}
         botName={bot?.name}
         asker={bot}
+        bot={bot}
         pager={pager}
         actions={
           <fieldset disabled={running} className="flex min-w-0 grow flex-wrap items-center justify-end gap-2">

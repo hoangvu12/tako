@@ -44,10 +44,10 @@ export const COMPUTERS: readonly Action[] = [
   action("web-panel.framing", "GET /api/web-panels/framing", "Check whether a page can show in a web panel", { url: z.string(), origin: z.string() }, { kind: "look" }),
   action("device.list", "GET /api/devices", "See your devices", {}, { kind: "look" }),
   action("device.bot-devices", "GET /api/bots/:id/devices", "See the devices a bot can start work on", {}, { kind: "look" }),
-  action("mobile.pairing", "POST /api/mobile/pairing", "Pair a phone with this computer", {}, { kind: "connection" }),
+  action("mobile.pairing", "POST /api/mobile/pairing", "Pair a phone with this computer", {}, { kind: "connection", answerNeeded: true }),
   action("mobile.devices", "GET /api/mobile/devices", "See paired mobile devices", {}, { kind: "look" }),
   action("mobile.unpair", "DELETE /api/mobile/devices/:id", "Unpair a phone", {}, { kind: "connection" }),
-  action("pairing.create", "POST /api/auth/pairing", "Create a pairing code", { scopes: z.unknown().optional(), label: z.string().optional() }, { kind: "connection" }),
+  action("pairing.create", "POST /api/auth/pairing", "Create a pairing code", { scopes: z.unknown().optional(), label: z.string().optional() }, { kind: "connection", answerNeeded: true }),
   action("pairing.list", "GET /api/auth/pairing", "List open pairing codes", {}, { kind: "look" }),
   action("pairing.cancel", "DELETE /api/auth/pairing/:id", "Cancel a pairing code", {}, { kind: "small-change" }),
 ];

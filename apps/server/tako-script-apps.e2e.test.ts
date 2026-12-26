@@ -10,7 +10,7 @@ import { startFakeApps, type FakeApps } from "./testing/fake-apps.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 
 type Bot = { id: string; threadId: string };
-interface Card { requestId: string; title: string; subtitle: string; tool?: string; answered?: string; revision?: number; email?: unknown; forScript?: true; scriptList?: { items: Array<{ title: string; text: string; state?: string }> } }
+interface Card { requestId: string; title: string; subtitle: string; tool?: string; answered?: string; revision?: number; email?: unknown; script?: { first?: string }; scriptList?: { items: Array<{ title: string; text: string; state?: string }> } }
 
 const root = mkdtempSync(join(tmpdir(), "tako-script-apps-"));
 const calls = join(root, "calls.json"), results = join(root, "results.jsonl");
@@ -79,7 +79,7 @@ it("reads an app's own data, changes it after one yes, and sends and deletes onl
     return [channel.name, ${runs("gmail", "gmail_send_email", letter("bo@example.test"))}, ${runs("gmail", "gmail_send_email", letter("cy@example.test"))}, ${runs("slack", "slack_delete_message", { ts: "17" })}];`);
   await expect.poll(async () => (await cards(ada)).length, { timeout: 40_000 }).toBe(1);
   const [change] = await cards(ada);
-  expect(change).toMatchObject({ forScript: true, subtitle: expect.stringContaining('"Mon"') });
+  expect(change).toMatchObject({ script: { first: expect.stringContaining('"Mon"') } });
   await answer(ada, change!, "allow");
   const { ok, text } = await running;
   expect(ok, text).toBe(true);
@@ -88,9 +88,10 @@ it("reads an app's own data, changes it after one yes, and sends and deletes onl
 
   const [, list, ...more] = await cards(ada);
   expect(more).toEqual([]);
-  expect(list!.scriptList!.items).toEqual([
-    { title: "Send an email from Gmail", text: expect.stringMatching(/To bo@example\.test\nSubject Friday\n\nDear bo/) },
-    { title: "Send an email from Gmail", text: expect.stringMatching(/To cy@example\.test\nSubject Friday\n\nDear cy/) },
+  expect(list!.title).toBe("Send 2 emails and make 1 change?");
+  expect(list!.scriptList!.items).toMatchObject([
+    { app: "Gmail", email: { to: "bo@example.test", subject: "Friday" }, text: expect.stringMatching(/To bo@example\.test\nSubject Friday\n\nDear bo/) },
+    { app: "Gmail", email: { to: "cy@example.test", subject: "Friday" }, text: expect.stringMatching(/To cy@example\.test\nSubject Friday\n\nDear cy/) },
     { title: "Delete Message in Slack", text: expect.stringContaining('"ts": "17"') },
   ]);
   apps.calls.length = 0;

@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import type { IncomingHttpHeaders } from "node:http";
 
 import { RUN_COMMAND_TOOL } from "../../packages/shared/ask-first.ts";
+import type { ScriptWords } from "../../packages/shared/script-list.ts";
 import type { AskFirstCardRequest, AskFirstOutcome, AskFirstRequest } from "./ask-first.ts";
-import { redactSecretsInText } from "./redact.ts";
 import type { HeldCall } from "./script-lists.ts";
 import { serverLine } from "./server-lines.ts";
 
@@ -18,7 +18,7 @@ export const mayRepeat = (name: string, language?: string): string => serverLine
 export class ScriptRun {
   readonly id = randomUUID();
   private readonly botName: string;
-  private readonly script: string;
+  readonly words: ScriptWords;
   private readonly answers = new Map<string, Promise<unknown>>();
   readonly heldForTheEnd: HeldCall[] = [];
   private openCards = 0;
@@ -26,9 +26,9 @@ export class ScriptRun {
   private waitedMs = 0;
   private declined = false;
 
-  constructor(botName: string, script: string) {
+  constructor(botName: string, words: ScriptWords) {
     this.botName = botName;
-    this.script = script;
+    this.words = words;
     running.set(this.id, this);
   }
 
@@ -55,7 +55,7 @@ export class ScriptRun {
 
   async ask(request: AskFirstRequest, showCard: (card: AskFirstCardRequest) => Promise<AskFirstOutcome>): Promise<AskFirstOutcome> {
     const key = request.oncePerScript;
-    return this.askOnce(key, () => showCard(key === undefined ? request : { ...request, change: this.changeForScript(request), forScript: true }), (answer) => answer === "deny");
+    return this.askOnce(key, () => showCard(key === undefined ? request : { ...request, change: this.changeForScript(request), script: { ...this.words, first: request.change } }), (answer) => answer === "deny");
   }
 
   async askOnce<T>(key: string | undefined, showCard: () => Promise<T>, isNo: (answer: T) => boolean): Promise<T> {
@@ -69,7 +69,7 @@ export class ScriptRun {
 
   private changeForScript({ tool, subject, change }: AskFirstRequest): string {
     return tool === RUN_COMMAND_TOOL
-      ? `${change}\n\n${this.botName}'s script may run more commands on ${subject}: your answer counts for all of them. The script:\n${redactSecretsInText(this.script)}`
+      ? `${change}\n\n${this.botName}'s script may run more commands on ${subject}: your answer counts for all of them. The script:\n${this.words.code}`
       : `${change}\n${mayRepeat(this.botName)}`;
   }
 }

@@ -323,7 +323,7 @@ export const EVENT_KINDS: Readonly<Record<WireEvent["kind"], ActionKind>> = {
 
 type DetailOfACard =
   | "title" | "subtitle" | "options" | "requestType" | "answered" | "answeredText" | "dismissed" | "answeredBy" | "decider" | "requestId" | "tool"
-  | "actionKind" | "held" | "expired" | "stopped" | "heldCode" | "allowKey" | "forScript" | "allowSession" | "allowTask" | "autoApplied" | "undone"
+  | "actionKind" | "held" | "expired" | "stopped" | "heldCode" | "allowKey" | "script" | "allowSession" | "allowTask" | "autoApplied" | "undone"
   | "fixedOptions" | "send" | "waits" | "revision" | "emailProblem" | "sendResult";
 
 type CardKinds = { readonly [Field in Exclude<keyof OptionCardData, DetailOfACard>]-?: ActionKind | ((value: NonNullable<OptionCardData[Field]>) => ActionKind) };

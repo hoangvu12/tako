@@ -1,6 +1,7 @@
 import type { ActionKind } from "../../packages/shared/action-kinds.ts";
 import { ASK_FIRST_CARDS, type AskFirstCard } from "../../packages/shared/ask-first.ts";
 import type { SettingsChange } from "../../packages/shared/settings-change.ts";
+import type { ScriptWords } from "../../packages/shared/script-list.ts";
 import { newId } from "./contracts.ts";
 import { optionCardsForTools } from "./message-db.ts";
 import { buildNotification, type Notification } from "./notify.ts";
@@ -28,7 +29,7 @@ export interface AskFirstRequest {
   settingsChange?: SettingsChange;
 }
 
-export type AskFirstCardRequest = AskFirstRequest & { forScript?: true };
+export type AskFirstCardRequest = AskFirstRequest & { script?: ScriptWords };
 
 interface Pending {
   threadId: string;
@@ -60,7 +61,7 @@ export function askFirst(
     const message = store.appendMessage(threadId, {
       role: "bot",
       kind: "options",
-      card: { title: ask.subject, subtitle: ask.change, options: [ask.forScript ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.forScript ? { forScript: true } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
+      card: { title: ask.subject, subtitle: ask.change, options: [ask.script ? "Allow for this script" : "Allow once", "Deny"], requestId, requestType: "permission", tool: ask.tool, actionKind: ask.kind, ...(ask.allowKey ? { allowKey: ask.allowKey } : {}), ...(ask.script ? { script: ask.script } : {}), ...(ask.settingsChange ? { settingsChange: ask.settingsChange } : {}) },
     });
     const entry: Pending = { threadId, messageId: message.id, botId: bot.id, store, resolve };
     pending.set(requestId, entry);

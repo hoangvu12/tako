@@ -99,7 +99,7 @@ import { useReadOnArrival } from "./use-read-on-arrival";
 export type { TakoColor } from "@/lib/mascot";
 export type { RoutineRunCardData } from "../../../../packages/shared/routine-run";
 
-export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange" | "jobOffer" | "scriptList"> {
+export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "webhookRequest" | "computer" | "waitRequest" | "stopped" | "mcpRequest" | "appAction" | "send" | "email" | "waits" | "revision" | "emailProblem" | "sendResult" | "messageReview" | "purchase" | "allowTask" | "skillsChange" | "settingsChange" | "jobOffer" | "scriptList" | "script"> {
   title: string;
   subtitle: string;
   options: string[];
@@ -118,7 +118,6 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "w
   expired?: boolean;
   heldCode?: string;
   allowKey?: string;
-  forScript?: true;
   allowSession?: boolean;
   commandAllowlist?: { command: string; cwd: string; providerInstanceId: string };
   autoApplied?: boolean;

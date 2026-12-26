@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const bot = { id: "b1", name: "Scout", color: "teal" as const, notifications: false };
-const call = (name: string): HeldCall => ({ kind: "action", action: "bot.delete", input: { id: name }, title: "Delete a bot", text: `bot: ${name}`, staysBehind: "" });
+const call = (name: string): HeldCall => ({ kind: "action", what: "bots", name, action: "bot.delete", input: { id: name }, title: "Delete a bot", text: `bot: ${name}`, staysBehind: "" });
 
 function place(outcomeOf: (name: string) => HeldOutcome | Promise<HeldOutcome>) {
   const rows: Array<{ id: string; card: OptionCardData }> = [];
@@ -42,7 +42,7 @@ function place(outcomeOf: (name: string) => HeldOutcome | Promise<HeldOutcome>) 
   return { start, card, done, turns, settled: () => vi.advanceTimersByTimeAsync(1_000), tap: (lists: ReturnType<typeof start>, behavior: "allow" | "deny" | "answer") => lists.answer({ threadId: "t1", requestId: card().requestId!, behavior }) };
 }
 
-const show = (lists: ReturnType<typeof createScriptLists>, names: string[]) => lists.show({ bot, threadId: "t1", calls: names.map(call) });
+const show = (lists: ReturnType<typeof createScriptLists>, names: string[]) => lists.show({ bot, threadId: "t1", calls: names.map(call), script: { title: "Tidy up", code: "" } });
 
 it("waits through a restart, then runs in order past a failure and tells the bot once what became of each", async () => {
   const at = place((name) => {
