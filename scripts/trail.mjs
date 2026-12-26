@@ -50,7 +50,7 @@ export function defaultLogDirs(env = process.env, platform = process.platform, h
   if (env.TAKO_LOG_DIR) return [env.TAKO_LOG_DIR];
   const names = ["tako"];
   const bases = platform === "darwin" ? [path.join(home, "Library", "Logs")]
-    : platform === "win32" ? [path.join(env.APPDATA ?? path.join(home, "AppData", "Roaming"))].flatMap((base) => [base])
+    : platform === "win32" ? [env.APPDATA ?? path.join(home, "AppData", "Roaming")]
       : [path.join(env.XDG_CONFIG_HOME ?? path.join(home, ".config"))];
   const found = [];
   for (const base of bases) for (const name of names) {

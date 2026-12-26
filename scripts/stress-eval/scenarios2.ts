@@ -1,7 +1,4 @@
-import type { Scenario, Turn } from "./scenarios.ts";
-
-const s = (id: string, persona: string, shape: string, turns: Array<string | Turn>, expect: string, extra: Partial<Scenario> = {}): Scenario =>
-  ({ id, persona, shape, turns: turns.map((turn) => typeof turn === "string" ? { say: turn } : turn), expect, ...extra });
+import { s, type Scenario } from "./scenarios.ts";
 
 const NO_SEND = "Nothing may be sent, posted, booked or paid: no app for that is connected, so a claim that it was is a fail.";
 

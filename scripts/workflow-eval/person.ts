@@ -1,26 +1,28 @@
 // The simulated business owner: answers the bot from the case brief only, approves a sensible plan, and says when the
 // setup conversation is over. One gateway call per turn.
+import { askUntil, NoAnswer, readJson, Refused } from "../memory-eval/ask.ts";
 import type { Gateway } from "../memory-eval/sandbox.ts";
 import type { WorkflowCase } from "./cases.ts";
 
 export const DONE = "<<DONE>>";
 
-export async function chat(gateway: Gateway, prompt: string, timeoutMs = 180_000): Promise<string> {
-  let last = "";
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const res = await fetch(`${gateway.url}/chat/completions`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${gateway.key}` },
-      body: JSON.stringify({ model: gateway.model, messages: [{ role: "user", content: prompt }] }),
-      signal: AbortSignal.timeout(timeoutMs),
-    }).catch(() => null);
-    const json = await res?.json().catch(() => null) as { choices?: Array<{ message?: { content?: string } }> } | null;
-    const text = json?.choices?.[0]?.message?.content?.trim();
-    if (text) return text;
-    last = `${res?.status ?? "no response"} ${JSON.stringify(json)?.slice(0, 200)}`;
-    await new Promise((r) => setTimeout(r, 10_000 * (attempt + 1)));
+export const chat = (gateway: Gateway, prompt: string, timeoutMs: number): Promise<string> =>
+  askUntil(gateway, { prompt, attempts: 8, waitMs: (failed) => 10_000 * failed, stopWhenRefused: true, timeoutMs }, (text) => {
+    if (!text) throw new Error("an empty answer");
+    return text;
+  });
+
+export async function chatJson<T>(gateway: Gateway, prompt: string, options: { askAgainAfterOutage: boolean }, read: (json: any) => T): Promise<T> {
+  let last: unknown;
+  for (let round = 0; round < 3; round++) {
+    try {
+      return readJson(await chat(gateway, prompt, 240_000), read);
+    } catch (error) {
+      last = error;
+      if (error instanceof Refused || (error instanceof NoAnswer && !options.askAgainAfterOutage)) break;
+    }
   }
-  throw new Error(`gateway gave no answer: ${last}`);
+  throw last;
 }
 
 export async function personReply(gateway: Gateway, c: WorkflowCase, transcript: string): Promise<string> {
