@@ -228,7 +228,7 @@ import {
   toWireTask,
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
-import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
+import { CallController } from "./voice/controller.ts"; import { CallSignedOutError } from "./voice/call-errors.ts"; import { callHistory, callInstructions, TASK_NOTE } from "./voice/opening.ts"; import { taskFromCall } from "./voice/call-task.ts";
 import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
@@ -5988,6 +5988,12 @@ async function acceptDirectSend(input: DirectSendInput): Promise<DirectSendRecei
 
       const typedStop = await stopOnTypedCommand({ botId, threadId, text, trigger, personPresent, fromApp, busy: currentAtStart.busy === true, row: { replyToId: replyTo?.id, sendId, sender, ...lineViaFields(via, callId), ...(relayed ? { relayed: true } : {}) } });
       if (typedStop) return typedStop;
+      const plainlyTyped = !via && !app && !relayed && !replyTo && !refs?.length && !mentions?.length && !opensWithCommand(text) && !store.messagesFor(threadId).some(({ signIn }) => signIn && signInWaits(signIn));
+      if (plainlyTyped && calls.takeTyped({ personKey: sender?.id, threadId, text })) {
+        const message = store.appendMessage(threadId, { role: "user", kind: "text", text, sendId, steered: true, sender });
+        store.setTaskAskedAt(botId, threadId, message.at);
+        return { ok: true as const, steered: true as const, threadId, message };
+      }
       const turn = quickReplies.inLine(threadId);
       inLine = turn;
       await turn.ready;
@@ -9462,11 +9468,11 @@ const callLanguageOf = (botId: string): string => {
 };
 const calls = new CallController({
   store,
-  send: async ({ auth, botId, threadId, text, context, callId }) => {
+  send: async ({ auth, botId, threadId, text, callId }) => {
     if (!callerSignedIn(auth)) throw new CallSignedOutError();
     const receipt = await acceptDirectSend({
       botId, threadId, text,
-      ...(context ? { app: { context: requestNote(context) } } : {}),
+      app: { context: TASK_NOTE },
       sendId: randomUUID().replaceAll("-", ""),
       sender: messageSender(auth),
       trigger: usageTriggerFor(auth),
@@ -9517,6 +9523,11 @@ const calls = new CallController({
   language: (threadId, choice) => choice === "auto" ? threadLanguage(threadId) : choice.toLowerCase(),
   speakable: (text) => toUtterances(text),
   gist: (botId, answer) => gistOf(answer, sideJobs.text("call-gist", botId)?.generateText ?? null),
+  writeTask: (botId, said) => taskFromCall(said, sideJobs.text("call-task", botId)?.generateText ?? null),
+  typedStays: (botId, threadId) => {
+    const bot = store.bot(botId);
+    if (bot) markTaskContextExternallyUpdated(bot, threadId);
+  },
   words: callWords,
   // One "call" row per call: its id, times and length, never anything said on it.
   recordCall: (input) => {

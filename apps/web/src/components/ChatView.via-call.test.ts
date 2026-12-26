@@ -35,18 +35,16 @@ const bot = (messages: Message[]): Bot => ({
   modelSelection: { instanceId: "test", model: "m" },
 });
 
-describe("via call label", () => {
-  it("marks a request spoken on a call, and only that one", () => {
+describe("what was said on a call", () => {
+  it("is no message of the person", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, {
       bot: bot([message("m1", "typed words"), message("m2", "spoken words", { via: "call" })]),
     }));
     expect(markup).toContain("typed words");
-    expect(markup).toContain("spoken words");
-    expect(markup.match(/>Via call</g)).toHaveLength(1);
-    expect(markup.indexOf(">Via call<")).toBeGreaterThan(markup.indexOf("spoken words"));
+    expect(markup).not.toContain("spoken words");
   });
 
-  it("draws a finished call's row as its record, and keeps the spoken request inline", () => {
+  it("draws a finished call's row as its record, without the task handed over on it", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, {
       bot: bot([
         message("m1", "spoken words", { via: "call", callId: "c1" }),
@@ -59,8 +57,7 @@ describe("via call label", () => {
     }));
     expect(markup).toContain('data-testid="call-record"');
     expect(markup).toContain("Call with Pepper");
-    expect(markup).toContain("spoken words");
-    expect(markup.match(/>Via call</g)).toHaveLength(1);
+    expect(markup).not.toContain("spoken words");
     expect(markup).not.toContain("call with Pepper · 0:42");
   });
 });

@@ -164,6 +164,17 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     expect(remote.askedToSay).toEqual([expect.stringContaining(service.saysResults === "exact" ? "The Falcon is the lightest." : "The Falcon is the lightest of the three.")]);
   }, 20_000);
 
+  it("answers what the person typed once the voice has finished, and never takes it for words they said", async () => {
+    const { standIn, service } = await kit();
+    const { line, remote, of, sees, talk } = await call({ standIn, service });
+    remote.person("I will give you a link", { say: "Go ahead, I am waiting for it.", seconds: 1 });
+    await sees(() => of("voice-words").length).toBeGreaterThan(0);
+    line.typed("https://example.com/a?b=1&c=%20d");
+    await sees(() => talk().join(" / ").replaceAll("it. / voice: ", "it. ")).toBe("person: I will give you a link / voice: Go ahead, I am waiting for it. Here is what came back.");
+    expect(remote.askedToSay).toEqual([expect.stringContaining("https://example.com/a?b=1&c=%20d")]);
+    expect(of("cut-off")).toEqual([]);
+  });
+
   it("takes a quiet note without a word about it", async () => {
     const { standIn, service } = await kit();
     const { line, remote, sees, talk } = await call({ standIn, service });
@@ -192,6 +203,7 @@ describe.each(Object.entries(kits) as Array<[VoiceServiceId, (typeof kits)[Voice
     await sees(() => of("closed")).toEqual([expect.objectContaining({ why })]);
     line.sound(new Uint8Array(320));
     line.say({ kind: "line", full: "Hello.", gist: "Hello.", when: "at-a-pause" });
+    line.typed("Anyone?");
     line.note("Nothing.");
     line.took("fc_1");
     line.close();
@@ -257,6 +269,17 @@ describe("the language of a call", () => {
     await sees(talk).toEqual(["person: hello", "voice: Hello there."]);
     expect(of("closed")).toEqual([]);
     expect(remote.openingInstructions).toContain("Speak fast.");
+  });
+
+  it("brings the job tool of Tako's ElevenLabs agent up to date at the start of a call, and leaves an own agent's alone", async () => {
+    const { standIn, service } = await elevenLabsWithItsAgent();
+    const own = addOwnAgent(standIn.account, "Reception");
+    const tools = () => [...standIn.account.tools].filter(([, tool]) => tool.tool_config.name === "delegate").map(([id, tool]) => [id, tool.tool_config.description]);
+    const ownTool = "own_tool_3", { [ownTool]: _none, ...asMade } = Object.fromEntries(tools());
+    for (const [id] of tools()) standIn.account.tools.get(id)!.tool_config.description = "as it was";
+    await call({ standIn, service });
+    await call({ standIn, service: serviceAt("elevenlabs", standIn, { whose: "own", id: own, setsSpeed: true }) });
+    expect(Object.fromEntries(tools())).toEqual({ ...asMade, [ownTool]: "as it was" });
   });
 
   it.each([["pt-PT", "pt-br"], ["de", "de"], ["en", "en"]])("goes to an own ElevenLabs agent as its owner set it up: %s as %s", async (language, form) => {

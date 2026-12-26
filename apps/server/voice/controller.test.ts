@@ -5,9 +5,10 @@ import type { CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { LiveCallState } from "../../../packages/shared/wire.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
+import { CallBusyError, CallSignedOutError, CallTroubleError } from "./call-errors.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import {
-  CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
+  CallController, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
   type CallActivity, type CallDeps, type VoiceChoice,
 } from "./controller.ts";
 
@@ -25,6 +26,7 @@ class ScriptedLine implements CallLine {
   readonly answer = "answer-sdp";
   readonly said: SayUpdate[] = [];
   readonly notes: string[] = [];
+  readonly typedIn: string[] = [];
   readonly taken: string[] = [];
   readonly changes: object[] = [];
   readonly heardMs: Array<[string, number]> = [];
@@ -34,6 +36,7 @@ class ScriptedLine implements CallLine {
   sound(pcm: Uint8Array) { this.microphone += pcm.length; }
   took(jobId: string) { this.taken.push(jobId); }
   say(update: SayUpdate) { this.said.push(update); }
+  typed(text: string) { this.typedIn.push(text); }
   note(text: string) { this.notes.push(text); }
   heard(turnId: string, ms: number) { this.heardMs.push([turnId, ms]); }
   change(patch: { language?: string }) { this.changes.push(patch); return patch.language ? "next-call" as const : "now" as const; }
@@ -61,6 +64,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   const send = vi.fn<CallDeps["send"]>(async () => ({ kind: "started", messageId: `m${++messages}` }));
   const respond = vi.fn<CallDeps["respond"]>(async () => ({ ok: true }));
   const recordCall = vi.fn<CallDeps["recordCall"]>();
+  const typedStays = vi.fn<CallDeps["typedStays"]>();
   const deps: CallDeps = {
     store: { onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
     send, respond,
@@ -76,6 +80,8 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     language: () => "en",
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
+    writeTask: async () => "",
+    typedStays,
     words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text }); } },
     recordCall,
     log: (line) => { logs.push(line); },
@@ -87,7 +93,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   let turns = 0;
   const line = () => lines.at(-1)!;
   return {
-    controller, send, respond, recordCall, lines, states, logs, queue, settings, choice, kept, emit, settle, line,
+    controller, send, respond, recordCall, typedStays, lines, states, logs, queue, settings, choice, kept, emit, settle, line,
     message: (m: Partial<Message> & { id: string }) => emit({ type: "message", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     patch: (m: Partial<Message> & { id: string }) => emit({ type: "message.patch", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     setActivity: async (next: CallActivity) => { activity = next; emit({ type: "bot", botId: "bot1" }); await settle(); },
@@ -108,6 +114,8 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
       line().tell({ type: "job", jobId, ...(request ? { request } : {}) });
       await vi.advanceTimersByTimeAsync(TRAILING_WORDS_MS + 1);
     },
+    type: (text: string, more: Partial<Parameters<CallController["takeTyped"]>[0]> = {}) => controller.takeTyped({ personKey: undefined, threadId: "t1", text, ...more }),
+    sent: () => send.mock.calls.map(([{ text }]) => text),
     said: (kind?: SayUpdate["kind"]) => line().said.filter((update) => !kind || update.kind === kind).map((update) => update.full),
   };
 }
@@ -601,18 +609,36 @@ describe("what the page gets", () => {
 });
 
 describe("work handed to the bot", () => {
-  it("sends the person's own words, with what the voice understood beside them, while the voice goes on", async () => {
+  it("sends the task the voice wrote and not the words it heard, while the voice goes on", async () => {
     const t = await onCall();
     const { callId } = t.controller.current()!;
-    t.hear("what is on");
-    t.hear("my calendar");
-    await t.ask("j1", "Look up today's calendar");
-    expect(t.send.mock.calls).toEqual([[{ auth: owner, botId: "bot1", threadId: "t1", text: "what is on my calendar", context: "Look up today's calendar", callId }]]);
+    t.hear("wat is on mike callender");
+    await t.ask("j1", "Look up today's calendar.");
+    expect(t.send.mock.calls).toEqual([[{ auth: owner, botId: "bot1", threadId: "t1", text: "Look up today's calendar.", callId }]]);
     expect(t.line().taken).toEqual(["j1"]);
     expect(t.line().notes).toEqual([LIVE_COPY.working]);
-    t.hear("and tomorrow");
+  });
+
+  it("sends each task when the voice writes two from one sentence", async () => {
+    const t = await onCall();
+    t.hear("check my calendar and then my mail");
+    await t.ask("j1", "Check today's calendar.");
+    await t.ask("j2", "Check the mail.");
+    expect(t.sent()).toEqual(["Check today's calendar.", "Check the mail."]);
+    expect(t.said()).toEqual([]);
+  });
+
+  it("has the task written from the call for a voice that writes none, and sends the heard words only when that fails", async () => {
+    const writeTask = vi.fn<CallDeps["writeTask"]>(async () => "Compare the weight of the Falcon and the Heron.");
+    const t = await onCall({ writeTask });
+    t.hear("I am looking at the Falcon and the Heron");
+    t.hear("which one is lighter");
+    await t.ask("j1");
+    expect(writeTask).toHaveBeenCalledWith("bot1", [{ who: "person", text: "I am looking at the Falcon and the Heron" }, { who: "person", text: "which one is lighter" }]);
+    writeTask.mockResolvedValue("");
+    t.hear("and the cheapest");
     await t.ask("j2");
-    expect(t.send.mock.calls.at(-1)![0]).toMatchObject({ text: "and tomorrow", callId });
+    expect(t.sent()).toEqual(["Compare the weight of the Falcon and the Heron.", "and the cheapest"]);
   });
 
   it("asks the person to repeat what was not heard", async () => {
@@ -759,6 +785,82 @@ describe("work handed to the bot", () => {
   });
 });
 
+describe("a message typed during the call", () => {
+  const LINK = "https://example.com/a_b/?q=caf%C3%A9&x=1#top";
+
+  it("reaches the voice, and goes to the bot once, letter for letter, inside the task that needs it", async () => {
+    const t = await onCall();
+    t.hear("I will give you this link, can you check how it looks");
+    expect(t.type(LINK)).toBe(true);
+    expect(t.line().typedIn).toEqual([LINK]);
+    expect(t.send).not.toHaveBeenCalled();
+    await t.ask("j1", "Open the link below and say how the page looks.");
+    await t.ask("j2", "Also check the title.");
+    expect(t.sent()).toEqual([`Open the link below and say how the page looks.\n\n${LINK}`, "Also check the title."]);
+  });
+
+  it("tells the voice that there is a picture, and gives the bot the picture", async () => {
+    const t = await onCall();
+    const text = 'What is this?\n<attached-image path="/tmp/a.png" />';
+    t.type(text);
+    expect(t.line().typedIn).toEqual([expect.stringMatching(/^What is this\?\n\(a picture[^<]*\)$/)]);
+    await t.ask("j1", "Say what the picture below shows.");
+    expect(t.sent()).toEqual([`Say what the picture below shows.\n\n${text}`]);
+  });
+
+  it("goes to the bot as ever when it is not for this call", async () => {
+    const t = await onCall();
+    expect(t.type("hi", { threadId: "t2" })).toBe(false);
+    expect(t.type("hi", { personKey: "p_sam" })).toBe(false);
+    t.settings.readTypedReplies = false;
+    expect(t.type("hi")).toBe(false);
+    t.settings.readTypedReplies = true;
+    t.message({ id: "q1", kind: "options", card: { title: "A question", subtitle: "Which account?", options: ["Main", "Savings"], requestId: "r7" } });
+    await t.settle();
+    expect(t.type("Main")).toBe(false);
+    t.page.call.pause();
+    expect(t.type("hi")).toBe(false);
+    expect(t.line().typedIn).toEqual([]);
+  });
+
+  it("goes with the next task when the one it went with could not be sent", async () => {
+    const t = await onCall();
+    t.type(LINK);
+    t.send.mockRejectedValueOnce(new Error("offline"));
+    await t.ask("j1", "Open the link below.");
+    await t.ask("j2", "Try the link below again.");
+    expect(t.sent().at(-1)).toBe(`Try the link below again.\n\n${LINK}`);
+  });
+
+  it("does not come between the bot and a stop", async () => {
+    const t = await onCall();
+    t.type(LINK);
+    await t.ask("j1", "stop");
+    await t.ask("j2", "Open the link below.");
+    expect(t.sent()).toEqual(["stop", `Open the link below.\n\n${LINK}`]);
+  });
+
+  it("is handed over when the person hangs up before the voice could react to it", async () => {
+    const t = await onCall({ writeTask: async (_bot, said) => `Do this: ${said[0]!.text}` });
+    t.hear("check how this link looks");
+    t.type(LINK);
+    t.controller.end(t.controller.current()!.callId);
+    await t.settle();
+    expect(t.sent()).toEqual([`Do this: check how this link looks\n\n${LINK}`]);
+    expect(t.typedStays).not.toHaveBeenCalled();
+  });
+
+  it("starts nothing after the call when the voice had answered it, and stays for the bot to read", async () => {
+    const t = await onCall();
+    t.type("haha");
+    t.speak("v1", "Glad you like it.", 1);
+    t.controller.end(t.controller.current()!.callId);
+    await t.settle();
+    expect(t.send).not.toHaveBeenCalled();
+    expect(t.typedStays.mock.calls).toEqual([["bot1", "t1"]]);
+  });
+});
+
 describe("hanging up by voice", () => {
   it("says goodbye, takes no more work, then ends", async () => {
     const t = await onCall();
@@ -844,6 +946,24 @@ describe("the bot's questions", () => {
     expect(t.line().notes.at(-1)).toBe(LIVE_COPY.granted);
   });
 
+  it("grants nothing when only the voice says that the person agreed", async () => {
+    const t = await asked(approval());
+    await t.ask("j1", "Yes");
+    expect(t.respond).not.toHaveBeenCalled();
+    expect(t.send).not.toHaveBeenCalled();
+  });
+
+  it("still hands over a task from before the bot asked", async () => {
+    const t = await onCall();
+    t.hear("check my mail");
+    t.message(approval());
+    t.message(question);
+    await t.settle();
+    await t.ask("j1", "Check the mail.");
+    expect(t.sent()).toEqual(["Check the mail."]);
+    expect(t.respond).not.toHaveBeenCalled();
+  });
+
   it.each(["yes, but do not delete it", "yes: wait, no", "yes, what does that delete?", "okay", "hmm what does that do"])("grants nothing on an unclear answer, and asks again: %s", async (words) => {
     const t = await asked(approval());
     t.hear(words);
@@ -922,6 +1042,13 @@ describe("the bot's questions", () => {
     await t.ask("j1");
     expect(t.respond.mock.calls).toEqual([[{ auth: owner, threadId: "t1", requestId: "r7", behavior: "answer", message: "savings", callId: t.controller.current()!.callId }]]);
     expect(t.send).not.toHaveBeenCalled();
+  });
+
+  it("answers a question with the option the voice understood", async () => {
+    const t = await asked(question);
+    t.hear("the safe ings one");
+    await t.ask("j1", "Savings");
+    expect(t.respond.mock.calls).toEqual([[expect.objectContaining({ behavior: "answer", message: "Savings" })]]);
   });
 
   it("keeps an answer said over the voice", async () => {

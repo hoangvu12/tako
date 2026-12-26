@@ -1,7 +1,7 @@
 import type { RawData, WebSocket } from "ws";
 
-import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type SayUpdate, type Speed, type Voice } from "./contract.ts";
-import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, reportOf, requestIn } from "./job-tools.ts";
+import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type OpenCall, type Speed, type Voice } from "./contract.ts";
+import { briefOf, DELEGATE, END_CALL, ENDING, noteOf, RECEIPT, requestIn } from "./job-tools.ts";
 import { publishedCode, XAI_LANGUAGES } from "./languages.ts";
 import { datedShelf, modelToUse } from "./models.ts";
 import { RelayLine, type LineEars, type PersonTurn } from "./relay-line.ts";
@@ -100,8 +100,8 @@ class XaiLine extends RelayLine {
     return patch.language === undefined ? "now" : "next-call";
   }
 
-  protected speak(update: SayUpdate): void {
-    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("user", reportOf(update)) });
+  protected tellVoice(text: string): void {
+    this.send("conversation.item.create", { type: "conversation.item.create", ...messageItem("user", text) });
     this.askForReply();
   }
 

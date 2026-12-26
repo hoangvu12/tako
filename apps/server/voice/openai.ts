@@ -165,6 +165,10 @@ class OpenAiLine implements CallLine {
     for (const content of commentaryChunks([full])) this.append("commentary", content, jobId);
   }
 
+  typed(text: string): void {
+    this.append("thinking", clampAppend(`Reply aloud now to what the user just typed in the chat, and delegate if it is for your work: "${text}"`));
+  }
+
   note(text: string): void {
     this.append("thinking", clampAppend(text));
   }

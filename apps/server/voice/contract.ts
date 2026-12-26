@@ -58,6 +58,8 @@ export interface CallLine {
   took(jobId: string): void;
   /** To be heard. */
   say(update: SayUpdate): void;
+  /** What the person typed in the chat during the call, to be answered as if they had said it. */
+  typed(text: string): void;
   /** For the voice to know, not to say. */
   note(text: string): void;
   /** The page's count of what was played before a cut. */
@@ -89,6 +91,7 @@ export type ServiceEvent =
   | { type: "voice-words"; turnId: string; text: string; final: boolean }
   | { type: "voice-stopped"; turnId: string }
   | { type: "cut-off"; turnId: string; heardMs?: number; heardText?: string }
+  /** `request` is the task as the voice wrote it; a service whose voice writes none leaves it out. */
   | { type: "job"; jobId: string; request?: string }
   | { type: "job-dropped"; jobId: string }
   | { type: "hang-up-asked" }

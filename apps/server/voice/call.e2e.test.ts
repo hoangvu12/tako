@@ -121,7 +121,7 @@ posixOnly("a call through a voice service", () => {
     mkdirSync(prompts);
     mkdirSync(join(home, ".tako"));
     const routes = join(home, "text-routes.json");
-    writeFileSync(routes, JSON.stringify({ "Requests:\nwhat is six times seven": "Times table question", [LONG_ANSWER]: SHORT_ANSWER }));
+    writeFileSync(routes, JSON.stringify({ "in the language the requests are written in.": "Bảng cửu chương sáu", [LONG_ANSWER]: SHORT_ANSWER }));
     const markers = join(home, "marker-replies.json");
     writeFileSync(markers, JSON.stringify({ "finished [thread id": BACKGROUND_ANSWER, "finished job ": BACKGROUND_ANSWER, "WEIGH-THEM": "The Falcon is the lightest.", "compare the three laptops": "I have someone on it." }));
     const claude = { driver: "claudeAgent", config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" } };
@@ -188,12 +188,12 @@ posixOnly("a call through a voice service", () => {
     page.socket.send(Buffer.alloc(3_200));
     await line.until(() => line.microphoneBytes === 3_200);
 
-    line.person("compare the three laptops for me", { delegate: "Compare three laptops" });
+    line.person("com pair the tree lab tops", { delegate: "Compare the Falcon, the Heron and the Wren." });
     const taken = await line.until(() => line.said("FunctionCallResponse")[0]);
     expect(taken).toMatchObject({ id: "fc_1", name: "delegate" });
     await expect.poll(() => isBusy(bot.id), { timeout: 20_000 }).toBe(true);
     const asked = (await lines(bot.threadId)).find((message) => message.role === "user")!;
-    expect(asked).toMatchObject({ text: "compare the three laptops for me", via: "call", callId: call.callId });
+    expect(asked).toMatchObject({ text: "Compare the Falcon, the Heron and the Wren.", via: "call", callId: call.callId });
 
     line.person("while you do that, tell me a joke", { say: "Why did the laptop cross the road?" });
     await page.hearsToTheEnd("Why did the laptop cross the road?");
@@ -227,7 +227,7 @@ posixOnly("a call through a voice service", () => {
     const bot = await createBot("hands"), other = await createBot("hands");
     writeFileSync(toolCalls, JSON.stringify([{ server: "agents", ...tool(other), for: "compare the three laptops" }]));
     const { line } = await startCall(bot);
-    line.person("compare the three laptops", { delegate: "Compare three laptops" });
+    line.person("compare the three laptops", { delegate: "compare the three laptops" });
     await line.asksToSay("I have someone on it.");
     await line.asksToSay(BACKGROUND_ANSWER);
   }, 60_000);
@@ -437,6 +437,29 @@ posixOnly("a call through a voice service", () => {
     await hangUp();
   }, 30_000);
 
+  it("gives the bot one task with the link the person typed, and shows the link as their own message", async () => {
+    const link = "https://example.com/spring?ref=a_b&size=2%20px#top";
+    const bot = await createBot();
+    const { line, page } = await startCall(bot);
+    line.person("I will give you this link, can you check how it looks", { say: "Sure, send it over." });
+    await page.hearsToTheEnd("send it over");
+    const typed = await post(`/api/bots/${bot.id}/messages`, { text: link, sendId: "typed-on-a-call-1" });
+    expect(typed.body).toMatchObject({ ok: true, message: { role: "user", text: link } });
+    await line.asksToSay(link);
+    expect(await isBusy(bot.id)).toBe(false);
+    line.handsOver("Open the link below and say how the page looks.");
+    await line.asksToSay("Six times seven is 42.");
+
+    const byThePerson = (await lines(bot.threadId)).filter(({ role }) => role === "user");
+    expect(byThePerson.map(({ text, via }) => [text, via])).toEqual([[link, undefined], [`Open the link below and say how the page looks.\n\n${link}`, "call"]]);
+    const turns = readdirSync(prompts).filter((name) => name.endsWith(".json")).map((name) => readFileSync(join(prompts, name), "utf8")).filter((prompt) => prompt.includes("size=2%20px#top"));
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toContain("Open the link below and say how the page looks.");
+    expect(turns[0]).not.toContain("I will give you this link");
+    const found = (await get(`/api/search?q=${encodeURIComponent("say how the page looks")}`)).hits;
+    expect(found).toEqual([]);
+  }, 60_000);
+
   it("holds one call at a time and says which", async () => {
     const bot = await createBot();
     const { call, hangUp } = await startCall(bot, "web");
@@ -460,8 +483,8 @@ posixOnly("a call through a voice service", () => {
     expect((await post(`/api/bots/${bot.id}/messages`, { text: "first" })).status).toBe(202);
     await expect.poll(() => isBusy(bot.id), { timeout: 20_000 }).toBe(true);
     const { call, line, hangUp } = await startCall(bot);
-    line.person("spell the word banana", { delegate: "Spell banana" });
-    const shown = async () => (await lines(bot.threadId)).find(({ text }) => text === "spell the word banana");
+    line.person("spell the word banana", { delegate: "Spell banana." });
+    const shown = async () => (await lines(bot.threadId)).find(({ text }) => text === "Spell banana.");
     await expect.poll(shown, { timeout: 20_000 }).toMatchObject({ role: "user", via: "call", callId: call.callId, steered: true });
     await stop(bot.id);
     await line.asksToSay("The result is in the chat.");
@@ -476,8 +499,8 @@ posixOnly("a call through a voice service", () => {
     expect((await post(`/api/bots/${bot.id}/messages`, { text: "first" })).status).toBe(202);
     await expect.poll(async () => (await lines(bot.threadId)).some(({ card }) => card?.requestId), { timeout: 20_000 }).toBe(true);
     const { call, line, hangUp } = await startCall(bot);
-    line.person("steer these queued words", { delegate: "Queued words" });
-    await expect.poll(async () => (await lines(bot.threadId)).find(({ text }) => text === "steer these queued words"), { timeout: 20_000 })
+    line.person("steer these queued words", { delegate: "Queued words." });
+    await expect.poll(async () => (await lines(bot.threadId)).find(({ text }) => text === "Queued words."), { timeout: 20_000 })
       .toMatchObject({ steered: true, via: "call", callId: call.callId });
     rmSync(refuseSteer);
     await stop(bot.id);
@@ -489,7 +512,7 @@ posixOnly("a call through a voice service", () => {
     const askAndHangUp = async () => {
       const bot = await createBot();
       const { call, line, hangUp } = await startCall(bot);
-      line.person("what is six times seven", { delegate: "Six times seven" });
+      line.person("sáu lần bảy là mấy", { delegate: "Sáu nhân bảy là bao nhiêu?" });
       await line.asksToSay("42");
       await hangUp();
       return async () => (await lines(bot.threadId)).find((message) => message.call?.callId === call.callId)?.call?.title;
@@ -498,7 +521,7 @@ posixOnly("a call through a voice service", () => {
     await titles(true);
     try {
       const titled = await askAndHangUp();
-      await expect.poll(titled, { timeout: 15_000 }).toBe("Times table question");
+      await expect.poll(titled, { timeout: 15_000 }).toBe("Bảng cửu chương sáu");
       expect(await untitled()).toBeUndefined();
     } finally {
       await titles(false);
