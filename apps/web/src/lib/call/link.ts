@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { CallStart, CallTrouble } from "../../../../../packages/shared/voice-call";
+import type { CallStart, CallStartRefusal, CallTrouble } from "../../../../../packages/shared/voice-call";
 import type { VoiceServiceId } from "../../../../../packages/shared/voice-services";
 import type { LiveCallState, LiveClient } from "../../../../../packages/shared/wire";
 import { api, ApiError } from "@/state/api";
@@ -98,7 +98,7 @@ async function askToStart(target: CallTarget, offer?: string): Promise<CallStart
     return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
   } catch (error) {
     if (!(error instanceof ApiError)) throw new CallFailed("network");
-    const { trouble, service, language } = (error.body ?? {}) as { trouble?: CallTrouble; service?: VoiceServiceId; language?: string };
+    const { trouble, service, language } = (error.body ?? {}) as Partial<CallStartRefusal>;
     throw new CallFailed(trouble ?? "service", service, language);
   }
 }
