@@ -834,6 +834,7 @@ try {
         return {
           window: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth,
           key: { row: wide(key.parentElement), lastFour: last.textContent, lastFourInsideTheRow: last.getBoundingClientRect().width > 0 && last.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 && key.getBoundingClientRect().right <= keyRow.right },
+          headings: [...document.querySelectorAll("[data-settings-heading]")].map((heading) => ({ heading: heading.textContent, lines: lines(heading) })),
           underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
           modelRows: [...document.querySelectorAll('[data-settings-block^="voice-use"] [data-setting-row]')].map((row) => ({ row: row.querySelector("[data-row-title]").textContent, width: wide(row), text: wide(row.querySelector("[data-row-title]").parentElement) })),
           agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector(".ui-button");
