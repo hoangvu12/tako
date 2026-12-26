@@ -491,7 +491,7 @@ export const MessagesList = memo(function MessagesList({
   onReply: (message: Message) => void;
   workingLineAnchorId?: string | null;
 }) {
-  const { botId, threadId, botName, botColor, bots, hasMore, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows, openedAt, dispatch } = useChatRows(), busy = use(ChatBusyContext);
+  const { botId, threadId, botName, botColor, bots, focus, showToolCalls, locale, bubbleStyle, cancelTool, shows, openedAt, dispatch } = useChatRows();
   const folded = use(FoldedNoticesContext);
   const items = useMemo(() => groupTranscript(messages, { advanced: showToolCalls }), [messages, locale, showToolCalls]);
   const linePlace = useMemo(() => ({ botId, titleOf: taskTitles(bots) }), [botId, bots]);
@@ -597,7 +597,7 @@ export const MessagesList = memo(function MessagesList({
             case "routine.run":
               return <RoutineRunRow message={m} botId={botId} />;
             case "call":
-              return m.call ? <CallRecordRow message={m} transcript={transcript} botName={botName} threadId={threadId} busy={busy} hasMore={hasMore} /> : null;
+              return m.call ? <CallRecordRow message={m} botName={botName} threadId={threadId} bubbleStyle={bubbleStyle} isArriving={m.at > openedAt} /> : null;
             case "activity": {
               return <ActivityChip message={m} place={place} />;
             }

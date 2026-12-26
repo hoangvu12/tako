@@ -67,7 +67,6 @@ function secondsOf(file: string): number {
 }
 
 async function buildPage(outDir: string): Promise<string> {
-  process.env.VITE_TAKO_LIVE_CALL = "1";
   const { build } = await import("vite");
   await build({ configFile: join(ROOT, "vite.config.ts"), logLevel: "error", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });
   return outDir;

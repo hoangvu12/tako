@@ -38,7 +38,6 @@ vi.mock("@/state/api", async (importOriginal) => ({
   },
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => false }));
-vi.mock("./CallView", () => ({ CallButton: () => null }));
 
 import { Composer } from "./Composer";
 

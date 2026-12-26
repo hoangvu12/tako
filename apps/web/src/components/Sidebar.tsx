@@ -252,10 +252,10 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   const bold = simpleRow && unread && !waiting;
   const shown = useMemo(() => withNewerPreview(visible, bot.previewMessages), [visible, bot.previewMessages]);
   const mainLine = useMainThreadLine(bot, simpleRow && awayFromMainThread(bot) && !lastLine(bot, shown, instances), instances);
-  const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
+  const onLiveCall = useBotOnCall(bot.id, liveCall);
+  const preview = waiting ? simpleRow ? grokWaiting(waitingLine(bot, shown, instances)) : t("sidebar.preview.waiting") : onLiveCall ? t("call.onCall") : teammateWait ? teammateWaitLabel : simpleRow && working ? workingLabel ?? lastLine(bot, shown, instances) : queued ? t("task.queued") : botPreview(bot, shown, instances) || mainLine;
   // grok names a row with what it is doing: "Manager, Main Bot, Needs attention", "Koder, Working", "Content, Unread activity"
   const grokName = [bot.name, main ? t("sidebar.grok.mainBot") : "", waiting ? t("sidebar.grok.needsAttention") : working ? t("sidebar.grok.working") : unread ? t("sidebar.grok.unreadActivity") : "", ago ? localizedRelativeTime(botActivityAt(bot), activeLocale()) : ""].filter(Boolean).join(", ");
-  const onLiveCall = useBotOnCall(bot.id, liveCall);
   const avatarAnimated = working || waiting || markMoves(markState);
   const body = (
     <>
@@ -300,7 +300,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         )}
         {onLiveCall && iconOnly && (
           <span className="absolute -right-1 -top-1 flex rounded-full bg-panel p-0.5">
-            <OnCallMark size="icon" />
+            <OnCallMark size="icon" bot={bot} />
           </span>
         )}
       </span>
@@ -322,7 +322,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
                 <title>{t("sidebar.bot.chiefOfStaff")}</title>
               </Crown>
             )}
-            {onLiveCall && !iconOnly && !renaming && <OnCallMark size="row" />}
+            {onLiveCall && !iconOnly && !renaming && <OnCallMark size="row" bot={bot} since={liveCall?.startedAt} />}
             {!simpleRow && title && !renaming && <SidebarBotRole role={title} />}
           </span>
           {ago && !renaming ? (

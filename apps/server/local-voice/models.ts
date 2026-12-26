@@ -1,6 +1,6 @@
 // Licenses: Kokoro-82M weights Apache-2.0 (hexgrad); Moonshine base English MIT (Useful Sensors); misaki lexicons
-// Apache-2.0 (hexgrad); cmu_misaki_us.json Apache-2.0 (KittenML), derived from CMUdict (BSD-style). Parakeet TDT 0.6B v3
-// CC-BY-4.0 (NVIDIA), ONNX export by istupakov (onnx-asr). ONNX Runtime MIT (Microsoft).
+// Apache-2.0 (hexgrad); cmu_misaki_us.json Apache-2.0 (KittenML), derived from CMUdict (BSD-style). ONNX Runtime
+// MIT (Microsoft).
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
@@ -58,7 +58,6 @@ export const RUNTIME_FILES: readonly ModelFile[] = RUNTIMES[`${process.platform}
 const KOKORO = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
 const MOONSHINE = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad";
 const MISAKI = "https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data";
-const PARAKEET = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af41686ac16739edcdf3f3292d8cab5789";
 const KITTEN = "https://huggingface.co/KittenML/kitten-tts-2-mini/resolve/8e89ae2a718ee4bb893c67d67657e520e6112faf";
 
 const voice = (id: string, sha256: string): ModelFile => ({ path: `kokoro/voices/${id}.bin`, url: `${KOKORO}/voices/${id}.bin`, bytes: 522240, sha256 });
@@ -89,30 +88,11 @@ export const MODEL_FILES: readonly ModelFile[] = [...RUNTIME_FILES, ...HEARING_F
 
 export const TOTAL_BYTES = MODEL_FILES.reduce((sum, file) => sum + file.bytes, 0);
 
-export const PARAKEET_FILES: readonly ModelFile[] = [
-  ...RUNTIME_FILES,
-  { path: "parakeet/nemo128.onnx", url: `${PARAKEET}/nemo128.onnx`, bytes: 139764, sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f" },
-  { path: "parakeet/vocab.txt", url: `${PARAKEET}/vocab.txt`, bytes: 93939, sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d" },
-  { path: "parakeet/decoder_joint-model.int8.onnx", url: `${PARAKEET}/decoder_joint-model.int8.onnx`, bytes: 18202004, sha256: "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70" },
-  { path: "parakeet/encoder-model.int8.onnx", url: `${PARAKEET}/encoder-model.int8.onnx`, bytes: 652183999, sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09" },
-];
-
-export const HEAR_MODELS = ["moonshine-base", "parakeet-v3"] as const;
-export type HearModel = (typeof HEAR_MODELS)[number];
-export const DEFAULT_HEAR_MODEL: HearModel = "moonshine-base";
-
-export function isHearModel(value: unknown): value is HearModel {
-  return HEAR_MODELS.includes(value as HearModel);
-}
-
-/** The languages Parakeet TDT 0.6B v3 was trained to transcribe, ISO 639-1. */
-export const PARAKEET_LANGUAGES = ["bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"] as const;
-
 export type ModelGroup = "hear" | "speak";
 
 export function groupOf(file: ModelFile): ModelGroup | "runtime" {
   if (file.path.startsWith("runtime/")) return "runtime";
-  return file.path.startsWith("moonshine/") || file.path.startsWith("parakeet/") ? "hear" : "speak";
+  return file.path.startsWith("moonshine/") ? "hear" : "speak";
 }
 
 /** Shared by every workspace on the computer, outside any data directory a backup copies. */
@@ -131,8 +111,6 @@ export type DownloadState =
   | { phase: "ready"; hear: true; speak: true }
   | { phase: "failed"; error: string; offline: boolean; received: number; total: number; hear: boolean; speak: boolean };
 
-export type RuntimeNeed = "nothing" | "installed-files" | "whole-folder";
-
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 async function sha256Of(file: string): Promise<string> {
@@ -150,7 +128,6 @@ function sizeOf(file: string): number {
 }
 
 class Unreachable extends Error {}
-export class DownloadCancelled extends Error {}
 
 const installed = (file: ModelFile) => file.keepFromArchive ?? [file];
 
@@ -158,7 +135,6 @@ const installed = (file: ModelFile) => file.keepFromArchive ?? [file];
 const TAR = process.platform === "win32" ? path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 
 export class ModelStore {
-  private static readonly downloadsSharedByStores = new Map<string, Promise<void>>();
   readonly dir: string;
   private state: DownloadState;
   private running: Promise<void> | null = null;
@@ -193,16 +169,16 @@ export class ModelStore {
     return installed(file).every(({ path: kept, bytes }) => sizeOf(this.file(kept)) === bytes);
   }
 
-  private rest(keepRuntime: RuntimeNeed = "nothing"): DownloadState {
+  private rest(): DownloadState {
     const hear = this.ready("hear");
     const speak = this.ready("speak");
     if (hear && speak) return { phase: "ready", hear, speak };
-    return this.everythingBut(keepRuntime).length > 0 ? { phase: "unfinished", received: this.received(), total: this.total(), hear, speak } : { phase: "missing", hear, speak };
+    return this.filesHere().length > 0 ? { phase: "unfinished", received: this.received(), total: this.total(), hear, speak } : { phase: "missing", hear, speak };
   }
 
-  status({ keepRuntime }: { keepRuntime?: RuntimeNeed } = {}): DownloadState {
+  status(): DownloadState {
     if (this.state.phase === "downloading") return { ...this.state, received: this.received() };
-    if (!this.running && this.state.phase !== "failed") this.state = this.rest(keepRuntime);
+    if (!this.running && this.state.phase !== "failed") this.state = this.rest();
     return this.state;
   }
 
@@ -230,32 +206,16 @@ export class ModelStore {
     try {
       for (const file of this.files) {
         signal.throwIfAborted();
-        await this.arrive(file, signal);
+        await this.fetchFile(file, signal);
         if (this.state.phase === "downloading") this.state = { ...this.state, ...halves() };
       }
       signal.throwIfAborted();
       this.state = { phase: "ready", hear: true, speak: true };
     } catch (error) {
-      if (signal.aborted) throw new DownloadCancelled("the download was cancelled");
+      if (signal.aborted) throw new Error("the download was cancelled");
       this.state = { phase: "failed", error: error instanceof Error ? error.message : String(error), offline: error instanceof Unreachable, received: this.received(), total, ...halves() };
       throw error;
     }
-  }
-
-  private async arrive(file: ModelFile, signal: AbortSignal): Promise<void> {
-    const target = this.file(file.path);
-    for (let other; (other = ModelStore.downloadsSharedByStores.get(target)); ) {
-      const cancelledByOther = await other.then(() => false, (error: unknown) => {
-        if (error instanceof DownloadCancelled) return true;
-        throw error;
-      });
-      if (!cancelledByOther) return;
-    }
-    const started = this.fetchFile(file, signal)
-      .catch((error: unknown) => { throw signal.aborted ? new DownloadCancelled("the download was cancelled") : error; })
-      .finally(() => ModelStore.downloadsSharedByStores.delete(target));
-    ModelStore.downloadsSharedByStores.set(target, started);
-    return started;
   }
 
   private async fetchFile(file: ModelFile, signal: AbortSignal): Promise<void> {
@@ -320,25 +280,17 @@ export class ModelStore {
     await this.running?.catch(() => undefined);
   }
 
-  remove({ keepRuntime }: { keepRuntime: RuntimeNeed }): void {
+  remove(): void {
     if (this.running) throw new Error("the download is still running");
-    for (const file of this.everythingBut(keepRuntime)) rmSync(file, { force: true });
-    this.state = this.rest(keepRuntime);
+    for (const file of this.filesHere()) rmSync(file, { force: true });
+    this.state = this.rest();
   }
 
-  runtimeNeed(): RuntimeNeed {
-    if (this.running) return "whole-folder";
-    return this.files.some((file) => groupOf(file) !== "runtime" && this.present(file)) ? "installed-files" : "nothing";
-  }
-
-  private everythingBut(keepRuntime: RuntimeNeed): string[] {
+  private filesHere(): string[] {
     const folders = new Set(this.files.map((file) => file.path.split("/")[0]!));
-    if (keepRuntime === "whole-folder") folders.delete("runtime");
-    const kept = keepRuntime === "installed-files" ? this.files.filter((file) => groupOf(file) === "runtime").flatMap<{ path: string }>(installed).map((file) => this.file(file.path)) : [];
     return [...folders].map((folder) => this.file(folder)).filter(existsSync)
       .flatMap((folder) => readdirSync(folder, { recursive: true, withFileTypes: true }))
-      .filter((entry) => !entry.isDirectory()).map((entry) => path.join(entry.parentPath, entry.name))
-      .filter((file) => !kept.includes(file));
+      .filter((entry) => !entry.isDirectory()).map((entry) => path.join(entry.parentPath, entry.name));
   }
 
   has(relative: string): boolean {
