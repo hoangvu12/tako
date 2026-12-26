@@ -3,13 +3,8 @@ import { computerProblem } from "./computer-problem";
 
 describe("a bot computer's problem in plain words", () => {
   it("names an incompatible VPS desktop as an update, fixed by replacing it on its home volume", () => {
-    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true, keepsFiles: true } }))
-      .toEqual({ line: "botPanel.screen.updateReady", fix: "replace", keepsFiles: true });
-  });
-
-  it("says when Fix would lose files: a desktop from before the home volume keeps nothing", () => {
-    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true, keepsFiles: false } }))
-      .toEqual({ line: "botPanel.screen.updateReady", fix: "replace", keepsFiles: false });
+    expect(computerProblem({ phase: "vps-incompatible", failed: true, vps: { managed: true } }))
+      .toEqual({ line: "botPanel.screen.updateReady", fix: "replace" });
   });
 
   it("never replaces a container Tako did not make, nor a team's shared computer, from one bot's tab", () => {

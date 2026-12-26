@@ -191,18 +191,6 @@ describe("usage summaries", () => {
     expect(summary.total.turns).toBe(4);
   });
 
-  it("prices groups from the operator's list and adds a billable column to the CSV only then", () => {
-    const prices = { default: { inputPerMillion: 1000, outputPerMillion: 2000 }, "codex/gpt-5": { inputPerMillion: 0, outputPerMillion: 0 } };
-    const priced = summarizeUsage(rows, "bot", prices);
-    expect(priced.groups[0]!.billableUsd).toBeCloseTo((1200 * 1000 + 300 * 2000) / 1e6 + (100 * 1000 + 50 * 2000) / 1e6, 9);
-    expect(priced.groups[1]!.billableUsd).toBeCloseTo((1200 * 1000 + 300 * 2000) / 1e6, 9);
-    expect(priced.total.billableUsd).toBeCloseTo(priced.groups[0]!.billableUsd! + priced.groups[1]!.billableUsd!, 9);
-    expect(summarizeUsage(rows, "bot").total.billableUsd).toBeNull();
-    expect(usageCsv([rows[0]!], prices).split("\n")[0]).toContain(",cost_usd,cost_source,billable_usd,thread");
-    expect(usageCsv([rows[0]!], prices).split("\n")[1]).toContain(",0.012,reported,1.8,t1");
-    expect(usageCsv([rows[0]!]).split("\n")[0]).not.toContain("billable_usd");
-  });
-
   it("names a person's turns by their device and never throws on an empty trigger", () => {
     expect(triggerLabel({ kind: "user", label: "Phone" })).toBe("Phone");
     expect(triggerKey({ kind: "user" })).toBe("user:unknown");

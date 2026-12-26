@@ -7,7 +7,6 @@ import { join } from "node:path";
 
 import { writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
-import { markBotWritten } from "./memory-facts.ts";
 import { type MemoryDoc, hashMemoryText, writeMemoryDoc } from "./memory-store.ts";
 import { redactSecretsInText } from "./redact.ts";
 import { memoryFilesOnDisk, readMemoryText, workspaceDir } from "./workspace.ts";
@@ -394,7 +393,6 @@ function reconcile(botId: string, actor: MemoryActor, via: string, threadId: str
   const baseline = baselineFor(botId);
   const docs = currentDocs(botId);
   const rows: MemoryJournalEntry[] = [];
-  const added: Array<{ file: string; lines: string[] }> = [];
   for (const [path, text] of docs) {
     const known = baseline.get(path);
     if (known === text) continue;
@@ -404,15 +402,6 @@ function reconcile(botId: string, actor: MemoryActor, via: string, threadId: str
     }
     const row = recordMemoryChange(botId, { path, actor, via, threadId, before: known ?? null, after: text });
     if (row) rows.push(row);
-    const had = new Set((known ?? "").split("\n"));
-    added.push({ file: path, lines: text.split("\n").filter((line) => !had.has(line)) });
-  }
-  if (actor === "bot" && added.length) {
-    try {
-      markBotWritten(botId, added);
-    } catch (error) {
-      console.error(`memory-journal: could not label ${botId}'s own lines:`, error instanceof Error ? error.message : error);
-    }
   }
   for (const path of baseline.keys()) {
     if (docs.has(path)) continue;

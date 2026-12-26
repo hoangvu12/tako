@@ -14,7 +14,6 @@ import { BrowserLive } from "../browser-live.ts";
 import { browserEgress, listeningPorts } from "../browser/egress/registry.ts";
 import {
   agentBrowserIntegration,
-  BUILT_IN_BROWSER_SYSTEM_PROMPT,
   browserDaemonFile,
   browserEngineEncryptionKey,
   prepareBrowserSessionState,
@@ -37,7 +36,6 @@ import { createDeviceBrowser } from "../browser/open-browser/device-browser.ts";
 import { gatedAgentRpc } from "../browser/gated-calls.ts";
 import { readOnAgentBrowser, type ReadAnswer, type ResponseRead } from "../x-providers/cdp-read.ts";
 import type { XSessionTarget } from "../x-providers/session.ts";
-import { LOCAL_MODEL_BROWSER_PROMPT } from "../browser/prompt.ts";
 import { REFUSED_SIGN_IN } from "../browser/agent-browser-args.ts";
 import { passkeyAnnotation } from "../browser/passkey-notice.ts";
 import { linkPort } from "../device-link/link-port.ts";
@@ -319,9 +317,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const spec = browserSessionSpec(engine.binaryPath, session, profile, inBox ? undefined : await browserEgress.open(session), inBox ?? undefined);
     return { session, spec: used && used.env.AGENT_BROWSER_CDP === spec.env.AGENT_BROWSER_CDP ? used : spec };
   }
-  function browserSystemPrompt({ localModel = false } = {}): string {
-    return localModel ? LOCAL_MODEL_BROWSER_PROMPT : BUILT_IN_BROWSER_SYSTEM_PROMPT;
-  }
   function closeBrowser(session: string, spec: Spec): Promise<boolean> {
     return closeBrowserSession(spec.command, browserRuntimeEnv({ ...spec.env, AGENT_BROWSER_SESSION: session }));
   }
@@ -382,7 +377,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   return {
     browserRuntime, browserToolCall, browserLive, deviceBrowser, usedBrowserSessions, browserSweep, temporaryBrowserSessions, browserIdleMs: idleMs,
     currentBrowserSession, forgetTemporaryBrowser, browserIntegration,
-    browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, browserSystemPrompt, closeBrowser,
+    browserReady, hostBrowserUsable, currentBrowserSpec, xSessionTarget, xSessionRead, browserRunning, loginInput, closeBrowser,
     eraseDeletedBrowser, engineSummary, browserSessionsOf, signedInSitesTarget, uploadPaths,
     flushBrowsers,
   };

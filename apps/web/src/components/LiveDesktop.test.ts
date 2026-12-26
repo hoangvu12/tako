@@ -336,27 +336,33 @@ describe("the live desktop", () => {
     });
   });
 
-  it("draws the bot's pointer where it acts while watching, scaled to the picture, and none once a person drives", () => {
+  it("draws the bot's pointer where it acts while watching, scaled to the picture, and none once a person drives", async () => {
     const fit = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       return (this instanceof HTMLCanvasElement ? { left: 10, top: 20, width: 640, height: 400 } : { left: 0, top: 0, width: 660, height: 440 }) as DOMRect;
     });
     const sized = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(640);
+    const ink = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ clearRect() {}, putImageData() {} } as never);
+    vi.stubGlobal("ImageData", class {});
+    document.documentElement.dataset.reducedMotion = "true";
+    const middles = () => [...document.querySelectorAll<HTMLCanvasElement>("[data-bot-pointer] canvas")].filter(({ style }) => style.visibility === "visible")
+      .map(({ width, style }) => /translate\((\S+)px, (\S+)px\)/.exec(style.transform)!.slice(1).map((at) => Number(at) + width / 2));
     try {
       draw({ viewOnly: true, botId: "bot-1", bot: { color: "blue" } });
       flushSync(() => fixture.attempts[0]!.events.connected());
-      expect(document.querySelector("[data-bot-pointer]")).toBeNull();
-      flushSync(() => publishBotPointer({ kind: "computer-pointer", botId: "bot-1", x: 640, y: 400, phase: "click" }));
-      const pointer = document.querySelector<HTMLElement>("[data-bot-pointer]")!;
-      expect(pointer.dataset.botPointer).toBe("click");
-      expect(pointer.style.transform).toBe("translate3d(330px, 220px, 0)");
-      expect(pointer.parentElement!.getAttribute("aria-hidden")).toBe("true");
-      flushSync(() => publishBotPointer({ kind: "computer-pointer", botId: "another-bot", x: 0, y: 0, phase: "move" }));
-      expect(document.querySelector<HTMLElement>("[data-bot-pointer]")!.style.transform).toBe("translate3d(330px, 220px, 0)");
+      await settle();
+      expect(middles()).toEqual([]);
+      publishBotPointer({ kind: "computer-pointer", botId: "another-bot", x: 0, y: 0, phase: "move" });
+      expect(middles()).toEqual([]);
+      publishBotPointer({ kind: "computer-pointer", botId: "bot-1", x: 640, y: 400, phase: "move" });
+      await vi.waitFor(() => expect(middles()).toEqual([[330, 220]]));
       draw({ viewOnly: false });
-      expect(document.querySelector("[data-bot-pointer]")).toBeNull();
+      expect(middles()).toEqual([]);
     } finally {
       fit.mockRestore();
       sized.mockRestore();
+      ink.mockRestore();
+      vi.unstubAllGlobals();
+      delete document.documentElement.dataset.reducedMotion;
     }
   });
 });

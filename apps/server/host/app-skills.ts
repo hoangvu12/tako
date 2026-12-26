@@ -19,7 +19,8 @@ import { skillIndexBlock, type IndexEntry } from "../skill-index.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { threadSkills } from "../thread-picks.ts";
 import { typedWords } from "../typed-sends.ts";
-import { supportsWorkspaceFiles, TASK_WORKSPACES_DIR } from "../workspace.ts";
+import { TASK_WORKSPACES_DIR } from "../workspace.ts";
+import { supportsWorkspaceFiles } from "../../../packages/shared/workspace-files.ts";
 
 export interface SkillListing extends ListedUsage {
   id?: string;

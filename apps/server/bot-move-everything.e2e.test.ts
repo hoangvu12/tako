@@ -263,7 +263,7 @@ function placesHolding(dataDir: string, bot: string, chats: readonly string[]): 
   return [...found].sort();
 }
 
-const NUMBERED_OR_WORKED_OUT_THERE = new Set(["seq", "embedding", "embed_model"]);
+const NUMBERED_OR_WORKED_OUT_THERE = new Set(["seq"]);
 const OF_THE_DEVICE = /(?:^|\/)(?:managed-links\.json|task-links\/)/u;
 function broughtAlong(server: LinkedServer, bot: string, chats: readonly string[]) {
   const db = new DatabaseSync(join(server.dataDir, "messages.db"), { readOnly: true });
@@ -340,7 +340,6 @@ it("knows every place that holds something of a bot, and brings along what goes 
   notice.run("notice-read", AT, bot.id, bot.threadId);
   notice.run("notice-of-another-bot", AT, "another-bot", "another-chat");
   db.prepare("INSERT INTO standing_rules (owner, ident, message_id, created_at) VALUES (?, 'never dig on sunday', 'm1', ?)").run(bot.id, AT);
-  db.prepare("INSERT INTO memory_facts (id, owner, file, ident, text, learned_at, status, source, trust) VALUES ('fact-forgotten', ?, 'MEMORY.md', 'mint is fine', 'Mint is fine', ?, 'suppressed', 'typed', 'high')").run(bot.id, AT);
   db.close();
   await laptopC.start();
 
