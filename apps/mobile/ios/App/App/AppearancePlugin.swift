@@ -25,6 +25,24 @@ public class AppearancePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+/// While on, the phone does not dim or lock its screen by itself: a voice call is quiet for the touch screen.
+@objc(ScreenAwakePlugin)
+public class ScreenAwakePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ScreenAwakePlugin"
+    public let jsName = "TakoScreen"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "keepOn", returnType: CAPPluginReturnPromise)
+    ]
+
+    @objc func keepOn(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            UIApplication.shared.isIdleTimerDisabled = on
+            call.resolve()
+        }
+    }
+}
+
 /// Native pasteboard access so async UIMenu actions ("Paste from phone") can read the clipboard without WKWebView's
 /// synchronous user-gesture restriction.
 @objc(ClipboardPlugin)

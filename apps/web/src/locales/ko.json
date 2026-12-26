@@ -4538,5 +4538,8 @@
   "kept.key.undated": "{device}의 다른 키",
   "voice.call.switch": "{from}와의 통화를 끝내고 {to}에게 전화할까요?",
   "voice.call.wordsFailed": "나눈 말을 불러오지 못했어요.",
-  "voice.call.noLanguage": "{service}에서는 {language}로 통화할 수 없어요."
+  "voice.call.noLanguage": "{service}에서는 {language}로 통화할 수 없어요.",
+  "call.paused": "Tako가 화면에 없는 동안 통화가 일시 중지됐어요.",
+  "call.resume": "통화 다시 시작",
+  "call.trouble.allowMicrophone": "마이크 허용"
 }

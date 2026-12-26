@@ -391,6 +391,96 @@ html[data-mobile-app="android"] .tako-mobile [data-mobile-chat] .voice-call-pill
 @media (prefers-reduced-transparency: reduce) {
   .tako-mobile [data-mobile-chat] .voice-call-pill { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+.tako-mobile [data-phone-call] [data-call-seat] {
+  position: relative;
+  animation: voice-call-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.tako-mobile [data-phone-call] [data-call-shape] {
+  width: 100%;
+  height: 48px;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 24px;
+  background-color: var(--g-tint);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(180%);
+  box-shadow: inset 0 0 0 .5px var(--g-rim), 0 12px 28px -14px rgb(0 0 0 / .8);
+}
+html[data-mobile-app="android"] .tako-mobile [data-phone-call] [data-call-shape] {
+  background-color: var(--g-container);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tako-mobile [data-phone-call] [data-call-shape] { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.tako-mobile [data-phone-call] [data-call-seat="top"] [data-call-face] { zoom: .8; }
+.tako-mobile [data-phone-call] [data-call-line] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  overflow: hidden;
+}
+.tako-mobile [data-phone-call] .call-slide { width: 120px; }
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label] {
+  width: 32px;
+  height: 32px;
+}
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label] > svg { width: 20px; height: 20px; }
+.tako-mobile [data-phone-call] [data-call-shape] > button[aria-label]:not(.bg-danger, [aria-expanded="true"], [aria-pressed="true"]) { background-color: transparent; }
+.tako-mobile [data-phone-call] [data-call-tray] {
+  left: 0;
+  right: 0;
+  width: auto;
+  max-width: none;
+  margin-top: 8px;
+  translate: none;
+  border-radius: 24px;
+}
+.tako-mobile [data-phone-call] .call-tray-lines {
+  max-height: 136px;
+  font-size: 15px;
+}
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] {
+  display: grid;
+  grid-template-columns: 32px 1fr 32px;
+  gap: 8px 10px;
+  height: auto;
+  white-space: normal;
+}
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > svg { display: none; }
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > span {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0;
+  overflow: visible;
+  white-space: normal;
+  font-size: 15px;
+  line-height: 20px;
+}
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > button[aria-label] { grid-area: 1 / 3; }
+.tako-mobile [data-phone-call] [data-call-shape][role="status"] > button:not([aria-label]) {
+  grid-area: 2 / 1 / 3 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  border-radius: 999px;
+  background-color: var(--color-ink);
+  color: var(--color-app);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.tako-mobile [data-phone-call] [data-call-seat="pill"] [data-call-shape] {
+  height: 40px;
+  padding: 0 4px 0 0;
+  border-radius: 20px;
+}
 /* with nothing working, the working line's slot gives its room back, and the 12px the transcript keeps over the dock
    with it, so the last message ends as far above the composer as messages sit apart (16px); it opens and closes as a
    card resizes while the chat follows its end */

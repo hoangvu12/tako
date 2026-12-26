@@ -2652,5 +2652,8 @@
   "server.call.signIn": "कृपया चैट में {name} में साइन इन करें, फिर मैं आगे बढ़ सकता हूँ.",
   "voice.call.switch": "{from} के साथ कॉल खत्म करके {to} को कॉल करें?",
   "voice.call.wordsFailed": "जो कहा गया था, वह लोड नहीं हो सका।",
-  "voice.call.noLanguage": "{service} {language} नहीं बोल सकता."
+  "voice.call.noLanguage": "{service} {language} नहीं बोल सकता.",
+  "call.paused": "Tako के स्क्रीन पर न रहने के दौरान कॉल रुक गई।",
+  "call.resume": "कॉल फिर शुरू करें",
+  "call.trouble.allowMicrophone": "माइक्रोफ़ोन की अनुमति दें"
 }

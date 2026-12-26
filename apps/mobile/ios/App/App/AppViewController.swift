@@ -102,6 +102,7 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ShortcutsPlugin())
         bridge?.registerPluginInstance(AppearancePlugin())
         bridge?.registerPluginInstance(ClipboardPlugin())
+        bridge?.registerPluginInstance(ScreenAwakePlugin())
         bridge?.registerPluginInstance(PulldownMenuPlugin())
         bridge?.registerPluginInstance(ChromePlugin())
         bridge?.registerPluginInstance(ControlsPlugin())

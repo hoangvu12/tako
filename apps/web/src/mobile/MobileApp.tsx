@@ -48,6 +48,7 @@ import { MessageHold } from "./MessageHold";
 import { ViewerHost } from "./viewers/ViewerHost";
 import { opensBrowserTakeoverDirectly, PhoneBrowserTakeover } from "./PhoneBrowserTakeover";
 import { usePlatform } from "./platform";
+import { usePhoneCallHold } from "./call/use-phone-call-hold";
 import type { MobileSheet } from "./sheets";
 import { PanelDetailsTab } from "@/components/bot-panel/PanelShell";
 import { loadLimits } from "@/lib/limit-resets";
@@ -61,6 +62,7 @@ type Entrance = NonNullable<ComponentProps<typeof NavStack>["entrance"]>;
 
 function Shell() {
   const platform = usePlatform();
+  usePhoneCallHold();
   const { state, dispatch } = useStore();
   useNoteConnectedAis(state.instances);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -348,6 +350,7 @@ function Shell() {
     <ChatScreen
       bot={bot}
       onBack={backToList}
+      onOpenChat={tapChat}
       split={split}
       onProfile={() => openSheet({ kind: "profile", id: bot.id })}
       onComputer={(onlyToLook) => {

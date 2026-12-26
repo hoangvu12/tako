@@ -4277,5 +4277,8 @@
   "kept.key.undated": "{device} 上的另一個金鑰",
   "voice.call.switch": "要結束與 {from} 的通話並撥給 {to} 嗎?",
   "voice.call.wordsFailed": "無法載入通話內容。",
-  "voice.call.noLanguage": "{service} 無法使用 {language} 通話。"
+  "voice.call.noLanguage": "{service} 無法使用 {language} 通話。",
+  "call.paused": "Tako 不在螢幕上時，通話已暫停。",
+  "call.resume": "繼續通話",
+  "call.trouble.allowMicrophone": "允許使用麥克風"
 }

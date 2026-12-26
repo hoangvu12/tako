@@ -4158,5 +4158,8 @@
   "kept.key.undated": "Un'altra chiave da {device}",
   "voice.call.switch": "Terminare la chiamata con {from} e chiamare {to}?",
   "voice.call.wordsFailed": "Impossibile caricare ciò che è stato detto.",
-  "voice.call.noLanguage": "{service} non parla {language}."
+  "voice.call.noLanguage": "{service} non parla {language}.",
+  "call.paused": "La chiamata è andata in pausa mentre Tako non era sullo schermo.",
+  "call.resume": "Riprendi la chiamata",
+  "call.trouble.allowMicrophone": "Consenti il microfono"
 }

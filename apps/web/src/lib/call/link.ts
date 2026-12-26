@@ -9,7 +9,7 @@ import { SOUND_PATHS } from "./sound-paths";
 
 export type { CallTrouble };
 
-export type CallPhase = "connecting" | "quiet" | "person" | "bot" | "your-turn" | "ending" | "trouble";
+export type CallPhase = "connecting" | "quiet" | "person" | "bot" | "your-turn" | "ending" | "trouble" | "paused";
 
 export interface CallTarget {
   botId: string;
@@ -41,6 +41,9 @@ export interface CallLink {
   mute(on: boolean): void;
   change(patch: { voice?: string; speed?: number; language?: string }): void;
   retry(): void;
+  /** Closes the microphone and the voice and puts the call on hold, where its service is not connected. */
+  pause(): void;
+  resume(): void;
   hangUp(): void;
 }
 
@@ -55,7 +58,7 @@ export interface CallHost {
 export interface SoundPath {
   levels(): { person: number; bot: number };
   mute(on: boolean): void;
-  close(): void;
+  close(pausing?: boolean): void;
 }
 
 export type OpenSound = (host: CallHost, started: CallStart, muted: boolean) => Promise<SoundPath>;
@@ -116,14 +119,15 @@ export function openCall(target: CallTarget): CallLink {
   let sound: SoundPath | null = null;
   let started: CallStart | null = null;
   let attempt = 0;
+  let pausedAt = 0;
 
   const set = (patch: Partial<CallView>) => {
     view = { ...view, ...patch };
     if (current === link) notify();
   };
-  const closeSound = () => {
+  const closeSound = (pausing = false) => {
     attempt += 1;
-    sound?.close();
+    sound?.close(pausing);
     sound = null;
   };
   const trouble = (why: CallTrouble, service = view.service, refusedLanguage?: string) => {
@@ -155,7 +159,7 @@ export function openCall(target: CallTarget): CallLink {
           return answer;
         }
         started = answer;
-        set({ callId: answer.call.callId, service: answer.call.service, turns: [] });
+        set({ callId: answer.call.callId, service: answer.call.service, ...(answer.call.callId === view.callId ? {} : { turns: [], startedAt: undefined }) });
         return answer;
       },
       phase: (phase) => { if (live() && view.phase !== phase) set({ phase }); },
@@ -216,6 +220,18 @@ export function openCall(target: CallTarget): CallLink {
       void api(`/api/bots/${target.botId}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(() => undefined);
     },
     retry: () => void reconnect(),
+    pause: () => {
+      if (!sound) return;
+      closeSound(true);
+      started = null;
+      pausedAt = Date.now();
+      set({ phase: "paused" });
+    },
+    resume: () => {
+      if (view.phase !== "paused") return;
+      if (view.startedAt !== undefined) set({ startedAt: view.startedAt + Date.now() - pausedAt });
+      void connect();
+    },
     hangUp: () => {
       if (view.callId) void endOnServer(view.callId);
       leave();

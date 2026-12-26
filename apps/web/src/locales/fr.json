@@ -2653,5 +2653,8 @@
   "server.call.signIn": "Connecte-toi à {name} dans le chat et je pourrai continuer.",
   "voice.call.switch": "Mettre fin à l'appel avec {from} et appeler {to} ?",
   "voice.call.wordsFailed": "Impossible de charger ce qui a été dit.",
-  "voice.call.noLanguage": "{service} ne parle pas {language}."
+  "voice.call.noLanguage": "{service} ne parle pas {language}.",
+  "call.paused": "L'appel s'est mis en pause pendant que Tako n'était plus à l'écran.",
+  "call.resume": "Reprendre l'appel",
+  "call.trouble.allowMicrophone": "Autoriser le micro"
 }

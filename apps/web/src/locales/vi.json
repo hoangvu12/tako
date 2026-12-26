@@ -3752,5 +3752,8 @@
   "kept.key.undated": "Khóa khác từ {device}",
   "voice.call.switch": "Kết thúc cuộc gọi với {from} và gọi {to}?",
   "voice.call.wordsFailed": "Không tải được những gì đã nói.",
-  "voice.call.noLanguage": "{service} không nói được {language}."
+  "voice.call.noLanguage": "{service} không nói được {language}.",
+  "call.paused": "Cuộc gọi đã tạm dừng khi Tako không ở trên màn hình.",
+  "call.resume": "Tiếp tục cuộc gọi",
+  "call.trouble.allowMicrophone": "Cho phép dùng micrô"
 }

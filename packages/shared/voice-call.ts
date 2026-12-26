@@ -18,8 +18,9 @@ export type CallFrame =
   | { type: "ended"; trouble?: CallTrouble };
 
 /** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
- * `heard` says how much of a turn was played, once it has played to its end or was stopped. */
-export type CallPageFrame = { type: "heard"; turn: string; ms: number };
+ * `heard` says how much of a turn was played, once it has played to its end or was stopped.
+ * `pause` puts the call on hold: the service's line closes, and the call waits for the same caller to start it again. */
+export type CallPageFrame = { type: "heard"; turn: string; ms: number } | { type: "pause" };
 
 export type CallSound =
   | { kind: "relay"; outputRate: number }

@@ -4266,5 +4266,8 @@
   "kept.key.undated": "Другой ключ с {device}",
   "voice.call.switch": "Завершить звонок с {from} и позвонить {to}?",
   "voice.call.wordsFailed": "Не удалось загрузить сказанное.",
-  "voice.call.noLanguage": "{service} не говорит на языке {language}."
+  "voice.call.noLanguage": "{service} не говорит на языке {language}.",
+  "call.paused": "Звонок был приостановлен, пока Tako не было на экране.",
+  "call.resume": "Продолжить звонок",
+  "call.trouble.allowMicrophone": "Разрешить микрофон"
 }

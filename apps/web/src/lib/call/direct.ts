@@ -149,16 +149,16 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
     else if (event.type === "session.output_transcript.delta") talk.words("bot", event.delta ?? "", performance.now());
     else if (event.type === "session.closed") endTimer ??= setTimeout(() => host.ended(), END_REASON_MS);
   };
-  const close = () => {
+  const close = (pausing = false) => {
     clearTimeout(endTimer);
-    onCall?.leave();
+    onCall?.leave(pausing ? { type: "pause" } : undefined);
     stopWatching();
     events.onmessage = null;
-    if (events.readyState === "open") events.send(JSON.stringify({ type: "session.close" }));
+    if (!pausing && events.readyState === "open") events.send(JSON.stringify({ type: "session.close" }));
     mic.close();
     ear.close();
     peer.close();
-    if (callId) void endOnServer(callId);
+    if (callId && !pausing) void endOnServer(callId);
   };
   try {
     await peer.setLocalDescription();

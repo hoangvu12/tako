@@ -57,11 +57,12 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
   return {
     levels: () => ({ person, bot: player.level() }),
     mute: (on) => mic.setMuted(on),
-    close: () => {
+    close: (pausing) => {
       line.onclose = null;
       line.onmessage = null;
       mic.close();
       player.close();
+      if (pausing && line.readyState === WebSocket.OPEN) line.send(JSON.stringify({ type: "pause" } satisfies CallPageFrame));
       line.close();
     },
   };

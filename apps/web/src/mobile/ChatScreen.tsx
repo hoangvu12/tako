@@ -18,14 +18,17 @@ import { installMessageTimes } from "./message-times";
 import { installSwipeReply } from "./swipe-reply";
 import { BAR_RANK, useNativeBar } from "./chrome";
 import { useNavLeaving } from "./NavStack";
+import { PhoneCallInChat } from "./call/PhoneCall";
+import { useShownCall } from "@/components/voice/call/shown-call";
 
 const PRESS_CLICK_MS = 1000;
 
 /** The shared chat, with floating glass nav in place of its header row: back, the bot's pill (its profile) centred,
  * and the computer. The shared header keeps its height under the nav, so the transcript starts where it always does. */
-export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }: {
+export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, split = false }: {
   bot: Bot;
   onBack: () => void;
+  onOpenChat: (botId: string) => void;
   onProfile: () => void;
   onComputer: (onlyToLook: boolean) => void;
   /** Beside the chat list: no way back, and the list's bar stays on screen. */
@@ -47,7 +50,8 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   }, []);
   const live = Boolean(bot && (bot.busy || state.computerControl[bot.id]?.held));
   const link = useLiveConnection();
-  const linkNotice = useSteadyNotice(link.notice === "reconnecting" ? null : link.notice);
+  const callTakesItsPlace = useShownCall() !== null;
+  const linkNotice = useSteadyNotice(link.notice === "reconnecting" || callTakesItsPlace ? null : link.notice);
   const leaving = useNavLeaving();
   useNativeBar(BAR_RANK.chat, leaving || split ? null : "none", {});
   const pressedAt = useRef(-Infinity);
@@ -131,6 +135,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
           </RoundButton>
         </div>
       </nav>
+      <PhoneCallInChat bot={bot} onOpenChat={onOpenChat} />
     </div>
   );
 }

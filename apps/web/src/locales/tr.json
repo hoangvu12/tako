@@ -3752,5 +3752,8 @@
   "kept.key.undated": "{device} cihazından başka bir anahtar",
   "voice.call.switch": "{from} ile görüşme bitirilip {to} aransın mı?",
   "voice.call.wordsFailed": "Söylenenler yüklenemedi.",
-  "voice.call.noLanguage": "{service}, {language} dilinde konuşamıyor."
+  "voice.call.noLanguage": "{service}, {language} dilinde konuşamıyor.",
+  "call.paused": "Tako ekranda değilken arama duraklatıldı.",
+  "call.resume": "Aramaya devam et",
+  "call.trouble.allowMicrophone": "Mikrofona izin ver"
 }

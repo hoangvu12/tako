@@ -4280,5 +4280,8 @@
   "kept.key.undated": "{device} の別のキー",
   "voice.call.switch": "{from}との通話を終了して、{to}に電話しますか?",
   "voice.call.wordsFailed": "話した内容を読み込めませんでした。",
-  "voice.call.noLanguage": "{service} は {language} を話せません。"
+  "voice.call.noLanguage": "{service} は {language} を話せません。",
+  "call.paused": "Tako が画面から離れている間、通話は一時停止しました。",
+  "call.resume": "通話を再開",
+  "call.trouble.allowMicrophone": "マイクを許可"
 }

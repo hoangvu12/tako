@@ -26,6 +26,11 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { threadRefUrl } from "@/lib/thread-refs";
 import { RoundButton } from "./RoundButton";
+import { PhoneCallOnHome } from "./call/PhoneCall";
+import { botColorOf } from "@/components/voice/call/CallBar";
+import { useBotOnCall } from "@/components/voice/call/places";
+import { useShownCall } from "@/components/voice/call/shown-call";
+import { Icon } from "@/components/Icon";
 import { ContextMenu, useLongPress, type ContextAction, type NativePress } from "./ContextMenu";
 import { useNativeHold, type HeldMenu } from "./native-menu";
 import { PullToRefresh } from "./PullToRefresh";
@@ -65,6 +70,7 @@ function sameEntry(a: Entry, b: Entry): boolean {
 
 const BAR_TOP = "var(--m-safe-top)";
 const LIST_TOP = "calc(var(--m-safe-top) + 58px)";
+const CALL_PILL_ROOM = 48;
 /** Under the system's bar the safe area already ends below its buttons; keep that height while a chat hides the bar. */
 const LIST_TOP_UNDER_BAR = "calc(max(var(--m-safe-top), var(--m-home-bar-top, var(--m-home-bar-fallback, 0px))) + 8px)";
 
@@ -216,7 +222,9 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
     search: () => onOpenSheet({ kind: "search" }),
     new: () => onOpenSheet({ kind: "create" }),
   });
-  const listTop = systemBar ? LIST_TOP_UNDER_BAR : LIST_TOP;
+  const barBottom = systemBar ? LIST_TOP_UNDER_BAR : LIST_TOP;
+  const callShown = useShownCall() !== null;
+  const listTop = callShown ? `calc(${barBottom} + ${CALL_PILL_ROOM}px)` : barBottom;
 
   return (
     <div data-bar-screen className="relative h-full bg-app">
@@ -348,6 +356,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
         <RoundButton floating glass data-home-glass="search" label={t("mobile.home.search")} onClick={() => onOpenSheet({ kind: "search" })} className="pointer-events-auto"><Search size={19} strokeWidth={1.9} /></RoundButton>
         <RoundButton floating glass data-home-glass="newBot" label={t("mobile.home.newBot")} onClick={() => onOpenSheet({ kind: "create" })} className="pointer-events-auto"><Plus size={21} strokeWidth={1.9} /></RoundButton>
       </header>}
+      <PhoneCallOnHome top={`calc(${barBottom} - 6px)`} onOpenChat={onOpenChat} />
 
       <ContextMenu
         open={Boolean(menu)}
@@ -455,6 +464,7 @@ function RowFace({ entry }: { entry: Entry }) {
   const { bot } = entry;
   const { deviceOffline: offline, device } = bot;
   const working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
+  const onCall = useBotOnCall(bot.id, null);
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
       <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>
@@ -466,7 +476,8 @@ function RowFace({ entry }: { entry: Entry }) {
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
+            {onCall ? <span data-home-on-call="" className="flex items-center gap-1.5" style={{ color: botColorOf(bot) }}><Icon name="waveform" variant="filled" size={14} />{t("call.onCall")}</span>
+              : offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
               ? <SidebarWorkingWord bot={bot} last={lastPreviewable(sidebarPreviewMessages(bot))} />
               : entry.preview || " "}
           </span>

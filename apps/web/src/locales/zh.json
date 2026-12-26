@@ -5146,5 +5146,8 @@
   "kept.key.undated": "{device} 上的另一个密钥",
   "voice.call.switch": "要结束与 {from} 的通话并呼叫 {to} 吗?",
   "voice.call.wordsFailed": "无法加载通话内容。",
-  "voice.call.noLanguage": "{service} 无法使用 {language} 通话。"
+  "voice.call.noLanguage": "{service} 无法使用 {language} 通话。",
+  "call.paused": "Tako 不在屏幕上时，通话已暂停。",
+  "call.resume": "继续通话",
+  "call.trouble.allowMicrophone": "允许使用麦克风"
 }

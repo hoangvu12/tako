@@ -7,7 +7,7 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
 import { CallRefused, LanguageRefused, type CallLine, type CallService, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import {
-  CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
+  CallBusyError, CallController, CallSignedOutError, CallTroubleError, CONSENT_SETTLE_MS, GOODBYE_MS, PAGE_RETURN_MS, PAUSE_LIMIT_MS, IDLE_CHECK_MS, TRAILING_WORDS_MS, PROGRESS_INTERVAL_MS,
   type CallActivity, type CallDeps, type VoiceChoice,
 } from "./controller.ts";
 
@@ -246,6 +246,49 @@ describe("a call's start and end", () => {
     const t = await onCall();
     t.page.call.gone(true);
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
+  });
+
+  it("closes the service's line when the page pauses the call, and keeps the call far longer than one whose page is only gone", async () => {
+    const t = await onCall();
+    const first = t.line();
+    t.page.call.pause();
+    expect(first.closed).toBe(true);
+    expect(t.page.closed()).toBe(true);
+    expect(t.controller.current()).toMatchObject({ status: "live", paused: true });
+    first.tell({ type: "closed", why: "done" });
+    await vi.advanceTimersByTimeAsync(PAUSE_LIMIT_MS - 1_000);
+    expect(t.controller.current()).toMatchObject({ status: "live", paused: true });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "idle" });
+  });
+
+  it("resumes a paused call for whoever started it, on a new line that knows what was said, and counts no paused time", async () => {
+    const t = await onCall();
+    const callId = t.controller.current()!.callId;
+    t.hear("Is the build green?");
+    await vi.advanceTimersByTimeAsync(10_000);
+    t.page.call.pause();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    await expect(t.start({ auth: session("other") })).rejects.toBeInstanceOf(CallBusyError);
+    expect(await t.start()).toMatchObject({ call: { callId, status: "live" }, sound: { kind: "relay" } });
+    expect(t.controller.current()?.paused).toBeUndefined();
+    expect(t.lines).toHaveLength(2);
+    expect(t.line().given.history).toEqual([{ who: "person", text: "hello" }, { who: "person", text: "Is the build green?" }]);
+    expect(t.join().joined).toBe(true);
+    await vi.advanceTimersByTimeAsync(20_000);
+    t.controller.end(callId);
+    expect(t.recordCall.mock.calls[0]![0].record.seconds).toBe(30);
+  });
+
+  it("asks a paused call's page for a new offer before it resumes where the page sends sound to the service itself", async () => {
+    const t = setup({}, { sound: "direct" });
+    await t.start({ offer: "offer-sdp" });
+    const callId = t.controller.current()!.callId;
+    t.join().call.pause();
+    expect(await t.start()).toEqual({ next: "offer" });
+    expect(t.controller.current()).toMatchObject({ callId, paused: true });
+    expect(await t.start({ offer: "second-offer" })).toMatchObject({ call: { callId }, sound: { kind: "direct" } });
+    expect(t.line().given.offer).toBe("second-offer");
   });
 
   it("gives a call's sound only to whoever started it", async () => {
