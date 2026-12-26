@@ -7134,6 +7134,8 @@
   "messageReview.attachments.one": "1 attachment",
   "messageReview.send": "Send",
   "messageReview.post": "Post",
+  "cards.links.label": "Links",
+  "cards.links.more": "{count} more links",
   "cards.shopping.label": "Products",
   "cards.shopping.oldPrice": "{price} before",
   "cards.shopping.buy": "Buy now",
