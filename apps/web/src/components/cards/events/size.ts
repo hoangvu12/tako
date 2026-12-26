@@ -20,13 +20,15 @@ const LINE = 20;
 const LINE_ABOVE = 2;
 const TEXT_SIDES = 32;
 
-const monthDay = (): Intl.DateTimeFormat => new Intl.DateTimeFormat(activeLocale(), { month: "short", day: "numeric", timeZone: "UTC" });
-
 export function whenText({ date, endDate, time }: EventListing): string | undefined {
   if (!date) return undefined;
-  if (endDate) return `${monthDay().format(Date.parse(date))} – ${monthDay().format(Date.parse(endDate))}`;
+  const clock = time && new Intl.DateTimeFormat(activeLocale(), { timeStyle: "short", timeZone: "UTC" }).format(Date.parse(`${date}T${time}:00Z`));
+  if (endDate) {
+    const days = new Intl.DateTimeFormat(activeLocale(), { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).formatRange(Date.parse(date), Date.parse(endDate));
+    return clock ? t("cards.events.daysFromTime", { days, time: clock }) : days;
+  }
   const day = new Intl.DateTimeFormat(activeLocale(), { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(Date.parse(date));
-  return time ? `${day}, ${new Intl.DateTimeFormat(activeLocale(), { timeStyle: "short", timeZone: "UTC" }).format(Date.parse(`${date}T${time}:00Z`))}` : day;
+  return clock ? `${day}, ${clock}` : day;
 }
 
 export const lineText = (listing: EventListing): string | undefined => [whenText(listing), listing.venue].filter(Boolean).join(" · ") || listing.note;

@@ -9,8 +9,8 @@ interface Line { text?: string; cards?: unknown; tool?: { name: string; ok?: boo
 
 const HOUR_MS = 3_600_000;
 const RECORDED_FROM = Date.UTC(2026, 11, 26, 0);
-const LISBON_IN_WINTER = "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-52.5%2C-90%2C52.5%2C90";
-const LISBON_IN_SUMMER = "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-37.5%2C-90%2C67.5%2C90";
+const LISBON_IN_WINTER = "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-52.5%2C-90%2C52.5%2C90&lang=en";
+const LISBON_IN_SUMMER = "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-37.5%2C-90%2C67.5%2C90&lang=en";
 const FORECAST = "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=38.7078&lon=-9.1366";
 
 function forecastFromThisHour(): unknown {
@@ -42,8 +42,8 @@ it("posts the weather of the town the bot named as a card, and refuses a town th
     expect(refused).toMatchObject({ ok: false, output: expect.stringContaining("was not found where the clock runs on Europe/Lisbon. Name the town with its country and give that town's own time_zone, or answer in text. weather takes fields {place, time_zone") });
     const withCards = (await lines()).filter((line) => line.cards);
     expect(withCards).toMatchObject([{
-      text: expect.stringMatching(/^Lisbon: -?\d+°C, [a-z ]+\.\n- Today: [\s\S]*\nData from MET Norway\.$/u),
-      cards: { kind: "weather", place: "Lisbon", timeZone: "Europe/Lisbon", daysShown: 3, now: { temperature: expect.any(Number), wind: expect.any(Number) }, sun: [] },
+      text: expect.stringMatching(/^Lisbon, Portugal \(asked for "Lisbon"\): -?\d+°C, [a-z ]+\.\n- Today: [\s\S]*\nData from MET Norway\.$/u),
+      cards: { kind: "weather", place: "Lisbon, Portugal", askedFor: "Lisbon", timeZone: "Europe/Lisbon", daysShown: 3, now: { temperature: expect.any(Number), wind: expect.any(Number) }, sun: [] },
     }]);
     expect((withCards[0]!.cards as { days: unknown[] }).days.length).toBeGreaterThanOrEqual(8);
   } finally {
