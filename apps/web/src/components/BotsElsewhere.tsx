@@ -37,14 +37,10 @@ export function BotsElsewhere() {
   const bridge = typeof window === "undefined" ? undefined : window.takoDesktop?.elsewhere;
   const rail = usePlaces();
   const [view, setView] = useState<ElsewhereView | null>(null);
-  // null while main is asked, so the screen never shows a place before it is known to hold bots
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
-  // the place being opened: the screen stays, saying so, until the window has gone there (main answers once it is over)
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  // the add-a-place sheet opens over this screen rather than hiding it, so closing the sheet comes back here
   const covered = state.appSettingsOpen;
-  // picked here, this run: the page is this computer's from now on, whatever main's older answer said
   const [stayed, setStayed] = useState(false);
   const empty = state.hydrated === true && state.connected && emptyHere(state.bots);
 

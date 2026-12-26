@@ -55,7 +55,7 @@ describe("a failure card, whatever the engine said", () => {
           if (!card) { problems.push(`${at}: no card`); continue; }
           const limit = reason === "usage_limit";
           if (card.getAttribute("role") !== (limit ? "status" : "alert")) problems.push(`${at}: ${limit ? "not a notice" : "not an error card"}`);
-          if (!(limit ? /^Claude hit its limit/ : /failed to respond|couldn't respond/).test(title)) problems.push(`${at}: title "${title}"`);
+          if (!(limit ? /^Claude hit its limit/ : /failed to respond/).test(title)) problems.push(`${at}: title "${title}"`);
           if (!plain || rawDetailIn(plain)) problems.push(`${at}: plain line "${plain}"`);
           const firstLine = shortenHomePaths(cause).split("\n")[0]!;
           if ((card.textContent ?? "").includes(firstLine)) problems.push(`${at}: shows the raw cause`);
