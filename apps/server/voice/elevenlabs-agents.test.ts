@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { VoiceConfig } from "./config.ts";
 import { agentInUse, createElevenLabsAgents, type ElevenLabsAgents } from "./elevenlabs-agents.ts";
-import { STAND_IN_KEYS, type Message } from "./stand-in/call.ts";
+import { STAND_IN_KEYS } from "./stand-in/call.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 
 let standIn: Awaited<ReturnType<typeof startElevenLabsStandIn>>;
@@ -50,20 +50,20 @@ describe("Tako's own ElevenLabs agent", () => {
   it("is missed when someone deleted it, and made again when asked for", async () => {
     const { agent } = await agents.use({ whose: "tako" });
     standIn.account.agents.delete(agent!.id);
-    expect(await agents.state()).toMatchObject({ agent: { id: agent!.id }, check: { ok: false, reason: "gone" }, takoAgent: true });
+    expect(await agents.state()).toMatchObject({ agent: { id: agent!.id }, check: { ok: false, reason: "gone" }, takoAgent: false });
     const again = await agents.use({ whose: "tako" });
     expect(again.check).toEqual({ ok: true });
     expect(standIn.account.agents.size).toBe(1);
     expect(standIn.account.tools.size).toBe(2);
   });
 
-  it.each([
-    ["a language", (made: Message) => { delete made.conversation_config.language_presets.ca; }],
-    ["leave to pick the model", (made: Message) => { delete made.platform_settings.overrides.conversation_config_override.tts.model_id; }],
-  ])("says it is outdated when it lacks %s, and is made again when asked for", async (_what, lose) => {
+  it.each<[string, (config: { agent: { prompt: { llm?: string } }; language_presets: Record<string, object> }) => void]>([
+    ["lacks a language", (config) => { delete config.language_presets.ca; }],
+    ["thinks with another model", (config) => { config.agent.prompt.llm = "deepseek-v41-flash"; }],
+  ])("says it is outdated when it %s, and is made again when asked for", async (_what, makeOutdated) => {
     const { agent, ...first } = await agents.use({ whose: "tako" });
     expect(first).not.toHaveProperty("outdated");
-    lose(standIn.account.agents.get(agent!.id)!);
+    makeOutdated(standIn.account.agents.get(agent!.id)!.conversation_config);
     expect(await agents.state()).toMatchObject({ agent: { id: agent!.id }, check: { ok: true }, outdated: true });
     const again = await agents.use({ whose: "tako" });
     expect(again).not.toHaveProperty("outdated");
@@ -75,6 +75,22 @@ describe("Tako's own ElevenLabs agent", () => {
     const { agent } = await agents.use({ whose: "tako" });
     expect(await agents.stop()).toEqual({ agent: null, takoAgent: true });
     expect((await agents.use({ whose: "tako" })).agent!.id).toBe(agent!.id);
+  });
+
+  it("is not said to be in the account once someone deleted it, while an own agent takes the calls and while calls are off", async () => {
+    const own = addOwnAgent(standIn.account, "Reception");
+    const { agent } = await agents.use({ whose: "tako" });
+    expect(await agents.use({ whose: "own", id: own })).toMatchObject({ agent: { whose: "own" }, takoAgent: true });
+    standIn.account.agents.delete(agent!.id);
+    expect(await agents.state()).toMatchObject({ agent: { whose: "own", id: own }, check: { ok: true }, takoAgent: false });
+    expect(await agents.stop()).toEqual({ agent: null, takoAgent: false });
+  });
+
+  it("is still said to be in the account when ElevenLabs cannot be asked", async () => {
+    await agents.use({ whose: "tako" });
+    await agents.stop();
+    key = "a-wrong-key";
+    expect(await agents.state()).toEqual({ agent: null, takoAgent: true });
   });
 
   it("is not made with a key ElevenLabs refuses", async () => {

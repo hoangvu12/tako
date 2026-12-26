@@ -16,9 +16,9 @@ export function mergedRoutes(record: Pick<MobileConnectionRecord, "via" | "origi
   return JSON.stringify(merged) === JSON.stringify(record.via ?? saved) ? null : merged;
 }
 
-export async function learnRoutes(record: MobileConnectionRecord, working: PhoneTransport & { asleep?: true },
+export async function learnRoutes(record: MobileConnectionRecord, working: PhoneTransport,
   save: (id: string, via: MobileTransport[]) => Promise<void>, ask: typeof fetch = fetch): Promise<void> {
-  if (working.asleep || working.kind === "same-origin") return;
+  if (working.kind === "same-origin") return;
   try {
     const response = await ask("/api/mobile/routes", { headers: BACKGROUND_HEADERS, signal: AbortSignal.timeout(15_000) });
     if (!response.ok) { await response.body?.cancel().catch(() => {}); return; }

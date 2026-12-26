@@ -1,14 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
-import { onboardingHints } from "./onboarding-record.mjs";
 import { DEFAULT_POINT_KEY, isPointKey } from "./point/point-keys.mjs";
 import { DEFAULT_TALK_KEY, isTalkKey } from "./talk-keys.mjs";
 import { accountFullName } from "./system-name.mjs";
 
-export { DESKTOP_PORTS } from "./desktop-ports.mjs";
-/** The only notices a page may record, so no page can write anything else into the file. */
-export const DESKTOP_NOTICES = Object.freeze(["whats-new-2026-11", "grok-move-2026-11"]);
-const WHATS_NEW = DESKTOP_NOTICES[0];
 /** A locale code such as "de" or "pt-br", or "" for following the system. */
 const LANGUAGE = /^(?:[a-z]{2,3}(?:-[a-z0-9]{2,8}){0,2})?$/i;
 const isLanguage = value => typeof value === "string" && value.length <= 24 && LANGUAGE.test(value);
@@ -46,12 +41,11 @@ function parsePointChatSize(value) {
 
 function parse(raw) {
   const record = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const seen = Array.isArray(record.seen) ? DESKTOP_NOTICES.filter(id => record.seen.includes(id)) : [];
   const quickAsks = record.quickAsks && typeof record.quickAsks === "object" && !Array.isArray(record.quickAsks)
     ? Object.fromEntries(Object.entries(record.quickAsks).flatMap(([server, chat]) => { const parsed = parseChat(chat); return parsed ? [[server, parsed]] : []; }))
     : {};
   const pointChatSize = parsePointChatSize(record.pointChatSize);
-  return { seen, ...(isLanguage(record.language) ? { language: record.language } : {}),
+  return { ...(isLanguage(record.language) ? { language: record.language } : {}),
     ...(typeof record.talkShortcut === "boolean" ? { talkShortcut: record.talkShortcut } : {}),
     ...(isTalkKey(record.talkKey) ? { talkKey: record.talkKey } : {}),
     ...(typeof record.pointShortcut === "boolean" ? { pointShortcut: record.pointShortcut } : {}),
@@ -72,11 +66,6 @@ export function createDesktopPrefs({ read, write }) {
   };
   const save = next => { record = next; try { write(next); return true; } catch { return false; } };
   return {
-    seen: () => [...current().seen],
-    markSeen(id) {
-      const saved = current();
-      if (DESKTOP_NOTICES.includes(id) && !saved.seen.includes(id)) save({ ...saved, seen: [...saved.seen, id] });
-    },
     /** null until a language is picked; "" is a pick too: follow the system. */
     language: () => current().language ?? null,
     setLanguage(language) {
@@ -113,36 +102,26 @@ export function createDesktopPrefs({ read, write }) {
   };
 }
 
-export function registerDesktopPrefs({ prefs: given, ipcMain, read, write, page, localConfig = () => null, languageChanged = () => {}, systemName = accountFullName, loginName = () => os.userInfo().username }) {
-  let prefs = given ?? null;
-  const store = () => prefs ??= createDesktopPrefs({ read, write });
+export function registerDesktopPrefs({ prefs, ipcMain, page, languageChanged = () => {}, systemName = accountFullName, loginName = () => os.userInfo().username }) {
   const from = (channel, pages, handler) => (event, ...args) => {
     const asking = page(event);
     if (!pages.includes(asking)) throw new Error(`${channel} is only available in this app's window`);
     return handler(asking, ...args);
   };
-  const state = async () => {
-    let hints = [];
-    try { hints = onboardingHints(localConfig()); } catch {}
-    const seen = store().seen(), closed = hints.includes(WHATS_NEW);
-    return { seen: closed && !seen.includes(WHATS_NEW) ? [...seen, WHATS_NEW] : seen };
-  };
   const ANY = ["local", "server"];
-  ipcMain.handle("desktop-notices:state", from("desktop-notices:state", ANY, state));
-  ipcMain.handle("desktop-notices:seen", from("desktop-notices:seen", ANY, (_, id) => store().markSeen(id)));
   ipcMain.handle("desktop-profile:system-name", from("desktop-profile:system-name", ["local"], () => systemName()));
   ipcMain.handle("desktop-profile:login-name", from("desktop-profile:login-name", ["local"], () => { try { return String(loginName() ?? "").trim() || null; } catch { return null; } }));
   ipcMain.on("desktop-language:read", event => {
-    try { event.returnValue = page(event) ? store().language() : null; } catch { event.returnValue = null; }
+    try { event.returnValue = page(event) ? prefs.language() : null; } catch { event.returnValue = null; }
   });
   const setLanguage = from("desktop-language:set", ANY, (_, language) => {
-    const before = store().language();
-    return store().setLanguage(language) && before !== language;
+    const before = prefs.language();
+    return prefs.setLanguage(language) && before !== language;
   });
   ipcMain.handle("desktop-language:set", (event, language) => {
     if (setLanguage(event, language)) {
       try { languageChanged(language, event.sender); } catch {}
     }
-    return store().language() === language;
+    return prefs.language() === language;
   });
 }

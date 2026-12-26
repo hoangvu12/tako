@@ -1,5 +1,3 @@
-// The agents catalog's set_status tool: the bot's own words for its status line. The harness reads the label from the
-// engine's report of the call (apps/server/harness/status-calls.ts), so the call itself only answers.
 import { STATUS_LABEL_MAX, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import type { ToolCallResult } from "./agents-call.ts";
 

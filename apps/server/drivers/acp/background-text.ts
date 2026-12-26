@@ -1,5 +1,5 @@
 import type { TextGenerationOptions, TextGenerationUsage } from "../../contracts.ts";
-import type { killCliTree, spawnCli } from "../../procs.ts";
+import { killCliTree, spawnCli } from "../../procs.ts";
 import { stripLeakedSystemHarnessMessages } from "../../../../packages/shared/system-message-guard.ts";
 import { authenticateWithRetry, type AuthenticateRetryPolicy } from "./authenticate-retry.ts";
 import { acpRpcError } from "./rpc-error.ts";
@@ -11,8 +11,6 @@ const MAX_STDOUT_BYTES = 4_000_000;
 
 export interface AcpOneShotInput {
   displayName: string;
-  spawn: typeof spawnCli;
-  kill: typeof killCliTree;
   command: string;
   argv: string[];
   env: Record<string, string | undefined>;
@@ -38,7 +36,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
   const name = input.displayName;
   if (signal?.aborted) return Promise.reject(new Error(`${name} background call aborted`));
   return new Promise<string>((resolve, reject) => {
-    const child = input.spawn(input.command, input.argv, { cwd: input.cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
+    const child = spawnCli(input.command, input.argv, { cwd: input.cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
     let settled = false;
     let buffer = "";
     let received = 0;
@@ -58,7 +56,7 @@ export function runAcpOneShot(input: AcpOneShotInput): Promise<string> {
       for (const waiter of pending.values()) waiter.reject(error ?? new Error(`${name} background call closed`));
       pending.clear();
       // Windows keeps the session folder locked until the process exits.
-      await input.kill(child).catch(() => undefined);
+      await killCliTree(child).catch(() => undefined);
       if (!error && usage) {
         try {
           onUsage?.(usage);

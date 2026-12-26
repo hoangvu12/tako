@@ -30,7 +30,7 @@ function world({ bot: given = {}, accounts = [], answer, confined = false, actio
   home.accounts.onChange((change) => { if (change.kind === "connected") void cards.connected(change.app); });
   const unattended = { refusesAppCall: () => false, claimDraft: () => true, confines: () => confined, refusesConnecting: () => confined };
   const decide = (row: Omit<DecisionRow, "at">) => { decisions.push(row); };
-  const door = createAppDoor({ actions: apps.actions, accounts: home.accounts, bot: () => bot, choices: () => ({ defaults: {}, bots: {} }), outsideDriven: () => false, fullAccess: () => true, testRun: () => false, unattended,
+  const door = createAppDoor({ actions: apps.actions, accounts: home.accounts, bot: () => bot, choices: () => ({ defaults: {}, bots: {} }), fullAccess: () => true, testRun: () => false, unattended,
     hold: { hold: async () => ({ ok: true, approved: true }), reserve: () => {}, showSendResult: () => {} }, askForChange: async () => null, decide, files: { read: (_bot, _thread, paths) => ({ files: paths.map((ref) => ({ ref, name: ref, bytes: new Uint8Array() })), attachments: [] }) } });
   const tools = createAppTools({ door, actions: apps.actions, accounts: home.accounts, cards, bot: () => bot, unattended, decide, keep: (_bot, _thread, files) => files.map((file) => `/kept/${file.name}`) });
   const turn = { botId: "b1", threadId: "t1", active: () => true, drafts: new Set<string>() };

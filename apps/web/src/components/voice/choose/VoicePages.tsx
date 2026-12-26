@@ -16,7 +16,7 @@ import { SteadyLabel } from "../../ui/SteadyLabel";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "./KeyBox";
 import { ServiceLogo, ServiceTile } from "./ServiceLogo";
 import {
-  agentTakingCalls, cancelLocalVoice, choiceOf, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, removeServiceKey, removeTakoAgent, saveOwnServer, saveVoiceSettings, serves, serviceName, stopTakingCalls, takoAgentIsThere,
+  agentTakingCalls, cancelLocalVoice, choiceOf, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, removeServiceKey, removeTakoAgent, saveOwnServer, saveVoiceSettings, serves, serviceName, stopTakingCalls,
   takeCallsWith, takeCallsWithChosenAgent, useAgentForCalls, useLocalVoice, useOwnAgents, useVoiceServices, type AgentChoice, type CallChoice, type KeyedServiceId,
   type LocalVoice, type OwnAgents, type ServiceId, type VoiceSettingsPatch,
 } from "./services";
@@ -252,6 +252,11 @@ function KeyGroup({ service, agentStays }: { service: VoiceServiceStatus & { id:
   );
 }
 
+function TwoLines({ text }: { text: string }) {
+  const [cut, setCut] = useState(false);
+  return <span ref={(el) => { if (el) setCut(el.scrollHeight > el.clientHeight); }} title={cut ? text : undefined} className="line-clamp-2 min-w-0">{text}</span>;
+}
+
 function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onAct, onStop, kind }: {
   title: string;
   hint?: string;
@@ -270,7 +275,7 @@ function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onA
       <div className={cn("min-w-0 flex-1", twoLines && "min-h-[54px]")}>
         <div className="text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</div>
         {warn
-          ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{warn}</div>
+          ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{twoLines ? <TwoLines text={warn} /> : warn}</div>
           : hint && <div className={QUIET_NOTE}>{hint}</div>}
       </div>
       {inUse && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}><Done>{t("voice.use.title")}</Done></span>}
@@ -332,7 +337,7 @@ function ElevenLabsCalls({ state, own, dictationRow, fallback }: { state: Eleven
   const nameOf = (choice: AgentChoice) => (choice.whose === "tako" ? TAKO_AGENT_NAME : yours.find(({ id }) => id === choice.id)?.name ?? choice.id);
   const takesCalls = voice?.callService === "elevenlabs";
   const callsLeave = takesCalls && inUse !== null;
-  const takoThere = takoAgentIsThere(state);
+  const takoThere = state.takoAgent;
 
   const change = async (about: AgentChoice, ask: () => Promise<ElevenLabsAgentState>) => {
     setBusy(true);
@@ -432,7 +437,7 @@ function ServicePage({ id }: { id: KeyedServiceId }) {
     <>
       <PageHead id={id} line={serves(service)} />
       {id === "own-server" && <OwnServerAddress />}
-      <KeyGroup service={keyed} agentStays={agent !== null && takoAgentIsThere(agent)} />
+      <KeyGroup service={keyed} agentStays={agent !== null && agent.takoAgent} />
       {service.configured && (elevenLabs
         ? agent && <ElevenLabsCalls state={agent} own={own} dictationRow={dictationRow} fallback={fallback} />
         : (

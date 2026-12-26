@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { ASK_USER_QUESTION_TOOL, ASK_USER_TOOL, MAX_QUESTIONS, parseAskQuestions, questionAnswersById, questionAnswersByQuestion, type AskQuestion } from "../../../packages/shared/ask-question.ts";
 import type { Json } from "./agents-client.ts";
+import { asRecord } from "../plan-usage-types.ts";
 import type { McpAnswer } from "../session-mcp.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 
@@ -16,9 +17,6 @@ export interface CanUseTool {
   input?: unknown;
   permission_suggestions?: unknown;
 }
-
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 
 /** Each question the card can show, with its text as the CLI sent it: the CLI looks an answer up by that exact text. */
 const askedQuestions = (input: unknown) => {

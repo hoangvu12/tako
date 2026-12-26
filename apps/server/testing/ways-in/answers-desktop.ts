@@ -54,9 +54,7 @@ export const DESKTOP_ANSWERS = answers(
     appUpdate.state
     companion.refreshTailscale
     companion.state
-    computerSharing.state
     desktopLanguage.choice
-    desktopNotices.state
     desktopNotifications.asks
     desktopProfile.loginName
     desktopProfile.systemName
@@ -68,8 +66,6 @@ export const DESKTOP_ANSWERS = answers(
     openAtLogin.state
     permStatus
     point.shortcut
-    rail.drawsFrame
-    rail.state
     reconnect.state
     routines.wakeState
     spellingKnows
@@ -89,7 +85,6 @@ export const DESKTOP_ANSWERS = answers(
     appUpdate.seen
     callActive
     desktopBots.busy
-    desktopNotices.seen
     desktopNotifications.presence
     desktopNotifications.show
     desktopNotifications.withdraw
@@ -106,26 +101,13 @@ export const DESKTOP_ANSWERS = answers(
     copyText
     focusWindow
     openExternal
+    rail.expand
     windowControls.close
     windowControls.minimize
-    windowControls.resizeWidthBy
     windowControls.toggleMaximize
     workspaces.menu`)],
   [no("a system window that asks the person something for another button, which has its own answer"), ["confirm", "pickFolder", "requireUserPresence"]],
   [no("the window a sign-in opens; the sign-in has its own Action"), ["authRelay.close", "authRelay.done", "authRelay.next", "authRelay.open"]],
-  [no("kept so that a page from an older version doesn't break; it does nothing"), each(`
-    androidDevice.frame
-    androidDevice.input
-    androidDevice.status
-    computerSharing.activity
-    computerSharing.chooseFolder
-    computerSharing.revoke
-    computerSharing.save
-    desktopNotices.shown
-    rail.expand
-    rail.setHidden
-    workspaces.line
-    workspaces.makeHome`)],
 );
 
 export const SHELL_ANSWERS = answers(

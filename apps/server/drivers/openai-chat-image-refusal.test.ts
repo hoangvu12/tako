@@ -1,5 +1,3 @@
-// A picture sent to a model that takes none: the own-API-key chat engine against a fake provider on a real socket. The
-// turn must end in an answer, never in the provider's refusal.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,7 +38,7 @@ async function setup(model: string, reply: (request: FakeProviderRequest) => Fak
     await instance.adapter.sendTurn({ threadId: `t${Math.random()}`, text: "What is in this picture?", approvalMode: "full",
       images: [{ path: image, mime: "image/png", bytes: PNG.length }], ...extra });
     await vi.waitFor(() => expect(events.some((event) => event.type === "turn.completed")).toBe(true), { timeout: 20_000 });
-    (off as unknown as (() => void) | undefined)?.();
+    off();
     return {
       text: events.filter((event) => event.type === "item.completed" && (event as any).itemType === "assistant_text").map((event) => (event as any).text).join(""),
       errors: events.filter((event) => event.type === "runtime.error").map((event) => (event as any).message as string),
@@ -64,7 +62,6 @@ describe("a picture for a model that takes none", () => {
       expect(userText(provider!.requests[1]!)).toContain("What is in this picture?");
       expect(userText(provider!.requests[1]!)).toContain("this model cannot see images");
 
-      // the refusal is remembered for that run, not for the life of the process: the next run asks again
       const second = await turn();
       expect(second.errors).toEqual([]);
       expect(second.text).toBe("I can't see pictures with this model.");

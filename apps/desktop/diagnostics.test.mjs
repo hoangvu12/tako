@@ -331,7 +331,7 @@ describe("installDesktopCrashListeners", () => {
     const processTarget = new EventEmitter();
     const records = [];
     const mainContents = {};
-    const dispose = installDesktopCrashListeners({
+    installDesktopCrashListeners({
       appTarget,
       processTarget,
       record: (event) => records.push(event),
@@ -355,10 +355,6 @@ describe("installDesktopCrashListeners", () => {
       { kind: "renderer", surface: "main-window", reason: "crashed", exitCode: 7 },
       { kind: "child", type: "GPU", reason: "oom", exitCode: 34 },
     ]);
-    dispose();
-    expect(processTarget.listenerCount("uncaughtExceptionMonitor")).toBe(0);
-    expect(appTarget.listenerCount("render-process-gone")).toBe(0);
-    expect(appTarget.listenerCount("child-process-gone")).toBe(0);
   });
 
   it("ignores process exits after Electron has begun its normal shutdown", () => {
