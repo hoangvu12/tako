@@ -2635,7 +2635,7 @@
   "call.trouble.micRefused": "L'accès au micro est désactivé pour Tako.",
   "call.trouble.openWindowsSettings": "Ouvrir les paramètres Windows",
   "call.trouble.micMissing": "Aucun micro trouvé. Branches-en un pour continuer à parler.",
-  "call.trouble.allowance": "Ton crédit gratuit {service} est épuisé.",
+  "call.trouble.allowance": "Ton crédit {service} est épuisé.",
   "call.trouble.pickAnother": "Choisir un autre service",
   "call.trouble.service": "{service} a eu un problème. Réessaie l'appel.",
   "call.trouble.theService": "Le service vocal",

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import type { VoiceConfig } from "./config.ts";
 import { agentInUse, createElevenLabsAgents, type ElevenLabsAgents } from "./elevenlabs-agents.ts";
-import { STAND_IN_KEYS, type Message } from "./stand-in/call.ts";
+import { STAND_IN_KEYS } from "./stand-in/call.ts";
 import { addOwnAgent, startElevenLabsStandIn } from "./stand-in/elevenlabs.ts";
 
 let standIn: Awaited<ReturnType<typeof startElevenLabsStandIn>>;
@@ -57,13 +57,13 @@ describe("Tako's own ElevenLabs agent", () => {
     expect(standIn.account.tools.size).toBe(2);
   });
 
-  it.each([
-    ["a language", (made: Message) => { delete made.conversation_config.language_presets.ca; }],
-    ["leave to pick the model", (made: Message) => { delete made.platform_settings.overrides.conversation_config_override.tts.model_id; }],
-  ])("says it is outdated when it lacks %s, and is made again when asked for", async (_what, lose) => {
+  it.each<[string, (config: { agent: { prompt: { llm?: string } }; language_presets: Record<string, object> }) => void]>([
+    ["lacks a language", (config) => { delete config.language_presets.ca; }],
+    ["thinks with another model", (config) => { config.agent.prompt.llm = "deepseek-v41-flash"; }],
+  ])("says it is outdated when it %s, and is made again when asked for", async (_what, makeOutdated) => {
     const { agent, ...first } = await agents.use({ whose: "tako" });
     expect(first).not.toHaveProperty("outdated");
-    lose(standIn.account.agents.get(agent!.id)!);
+    makeOutdated(standIn.account.agents.get(agent!.id)!.conversation_config);
     expect(await agents.state()).toMatchObject({ agent: { id: agent!.id }, check: { ok: true }, outdated: true });
     const again = await agents.use({ whose: "tako" });
     expect(again).not.toHaveProperty("outdated");
