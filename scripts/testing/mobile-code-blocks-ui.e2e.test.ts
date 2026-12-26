@@ -1,9 +1,8 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
+import { MOUSE_POINTER, openChromeTab, seeNotices, type GalleryTab } from "./chat-gallery/cdp.ts";
 import { ensureUiBrowser } from "./control-tako-ui.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./preview-fixture.ts";
 import { NOTICES } from "../../apps/web/src/lib/notices.ts";
@@ -30,46 +29,10 @@ const reply = [
 const blocks = `Array.from(document.querySelectorAll('.chat-md .chat-code-block'))`;
 const COPY = `[data-code-plate] button[aria-label="Copy code"],[data-code-plate] button[aria-label="Copied to clipboard"],[data-code-plate] button[aria-label="Could not copy"]`;
 
-async function connect(url: string) {
-  const socket = new WebSocket(url);
-  const pending = new Map<number, { resolve(value: any): void; reject(error: Error): void }>();
-  let next = 0;
-  socket.addEventListener("message", event => {
-    const value = JSON.parse(String(event.data));
-    const waiting = pending.get(value.id);
-    if (!waiting) return;
-    pending.delete(value.id);
-    if (value.error) waiting.reject(new Error(value.error.message));
-    else waiting.resolve(value.result);
-  });
-  const rejectPending = () => {
-    for (const waiting of pending.values()) waiting.reject(new Error("Fixture Chrome connection closed"));
-    pending.clear();
-  };
-  socket.addEventListener("close", rejectPending);
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => { socket.close(); reject(new Error("Fixture Chrome connection timed out")); }, 20_000);
-    socket.addEventListener("open", () => { clearTimeout(timer); resolve(); }, { once: true });
-    socket.addEventListener("error", () => { clearTimeout(timer); socket.close(); reject(new Error("Fixture Chrome connection failed")); }, { once: true });
-  });
-  return {
-    close() { rejectPending(); socket.close(); },
-    request(method: string, params: unknown = {}, sessionId?: string): Promise<any> {
-      const id = ++next;
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Fixture Chrome ${method} timed out`)); }, 30_000);
-        pending.set(id, { resolve(value) { clearTimeout(timer); resolve(value); }, reject(error) { clearTimeout(timer); reject(error); } });
-        socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-      });
-    },
-  };
-}
-
 (enabled ? it : it.skip)("keeps each mobile text/code block copyable and reachable without hover", async () => {
   let fixture: VerificationServer | undefined;
   let preview: MountedPreview | undefined;
-  let chrome: ChildProcess | undefined;
-  let cdp: Awaited<ReturnType<typeof connect>> | undefined;
+  let tab: GalleryTab | undefined;
   let evidence: string | undefined;
   const receipts: Record<string, any> = { geometry: [], copied: [], clipboard: "Chrome Clipboard API read/write after real pointer events; permission granted only to the isolated fixture origin; refusal stubbed afterward" };
   try {
@@ -85,40 +48,18 @@ async function connect(url: string) {
     for (const bot of bots.filter((bot: { defaultBot?: unknown }) => bot.defaultBot)) await api("PATCH", `/api/bots/${bot.id}`, { welcomed: true });
     const created = await runControlTako(["new-bot", "--name", "Pepper", "--url", fixture.info.url]) as { bot: { id: string; activeTaskId: string } };
     preview = await mountPreview(fixture, { entry: "/scripts/testing/threads-preview.tsx", route: "/__mobile-blocks.html", title: "Isolated mobile code blocks", logLevel: "warn" });
-    const profile = join(fixture.info.dataDir, "chrome");
-    mkdirSync(profile, { recursive: true });
-    // A hosted Linux runner has no mouse, so headless Chrome there reports no hover and no pointer. These settings give
-    // the page a fine, hovering pointer on every host. Any touch-emulation call, even one that turns it off, swaps in the
-    // host's own pointer again, so the desktop pass below runs before touch emulation is ever touched.
-    const mouse = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2";
-    chrome = spawn(tools.chrome, ["--headless=new", "--no-sandbox", "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--password-store=basic", "--use-mock-keychain", mouse, "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], {
-      env: { PATH: process.env.PATH, HOME: fixture.info.dataDir, USERPROFILE: fixture.info.dataDir, ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) }, stdio: "ignore",
-    });
-    const portFile = join(profile, "DevToolsActivePort");
-    await expect.poll(() => {
-      if (chrome!.exitCode !== null || chrome!.signalCode !== null) throw new Error("Fixture Chrome exited before startup");
-      return existsSync(portFile);
-    }, { timeout: 30_000 }).toBe(true);
-    const [port, endpoint] = readFileSync(portFile, "utf8").trim().split("\n");
-    cdp = await connect(`ws://127.0.0.1:${port}${endpoint}`);
-    const target = await cdp.request("Target.createTarget", { url: "about:blank" });
-    const { sessionId } = await cdp.request("Target.attachToTarget", { targetId: target.targetId, flatten: true });
-    const request = (method: string, params: unknown = {}) => cdp!.request(method, params, sessionId);
-    const evaluate = async (expression: string) => {
-      const response = await request("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description || response.exceptionDetails.text);
-      return response.result.value;
-    };
+    // Any touch-emulation call, even one that turns it off, swaps the mouse pointer for the host's own, so the desktop pass
+    // below runs before touch emulation is ever touched.
+    tab = await openChromeTab(tools.chrome, join(fixture.info.dataDir, "chrome"), fixture.info.dataDir, [MOUSE_POINTER]);
+    const { request, evaluate } = tab;
     const screenshot = async (name: string) => {
       const shot = await request("Page.captureScreenshot", { format: "png" });
       writeFileSync(join(evidence!, name), Buffer.from(shot.data, "base64"));
     };
-    await request("Page.enable");
-    await request("Runtime.enable");
     await request("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
-    await cdp.request("Browser.grantPermissions", { origin: new URL(preview.previewUrl).origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+    await tab.requestBrowser("Browser.grantPermissions", { origin: new URL(preview.previewUrl).origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
     // the notices are not this test's subject, and on a phone one covers the last block.
-    await request("Page.addScriptToEvaluateOnNewDocument", { source: `try { for (const notice of ${JSON.stringify(NOTICES)}) localStorage.setItem(notice, "1"); } catch {}` });
+    await seeNotices(tab, NOTICES);
     await request("Page.navigate", { url: preview.previewUrl });
     await expect.poll(() => evaluate(`Boolean(document.querySelector('textarea[aria-label="Message Pepper"]'))`), { timeout: 120_000 }).toBe(true);
     await evaluate(`document.querySelector('textarea[aria-label="Message Pepper"]').focus()`);
@@ -232,11 +173,10 @@ async function connect(url: string) {
     save();
     console.log(`Mobile code-block evidence: ${evidence}`);
   } finally {
-    cdp?.close();
-    if (chrome) await waitForExit(chrome, { signal: "SIGTERM" });
+    await tab?.close();
     const closed = await Promise.allSettled([preview?.close(), fixture?.close()]);
     if (evidence) {
-      receipts.cleanup = { chromeExited: !chrome || chrome.exitCode !== null || chrome.signalCode !== null, serverExited: !fixture || fixture.child.exitCode !== null || fixture.child.signalCode !== null, dataRemoved: !fixture || !existsSync(fixture.info.dataDir) };
+      receipts.cleanup = { chromeExited: !tab || tab.chrome.exitCode !== null || tab.chrome.signalCode !== null, serverExited: !fixture || fixture.child.exitCode !== null || fixture.child.signalCode !== null, dataRemoved: !fixture || !existsSync(fixture.info.dataDir) };
       writeFileSync(join(evidence, "receipt.json"), JSON.stringify(receipts, null, 2));
       expect(receipts.cleanup).toEqual({ chromeExited: true, serverExited: true, dataRemoved: true });
     }
