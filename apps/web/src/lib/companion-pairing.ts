@@ -6,8 +6,6 @@ export type CompanionPairingRouteMode = "local" | "tailscale";
 
 export interface CompanionPairingRouteSource {
   port: number;
-  addresses?: string[];
-  tailscale?: string;
   tailnetName?: string;
   lan?: string | null;
   hosts?: string[];
@@ -18,8 +16,7 @@ export interface CompanionPairingRouteSource {
 export interface CompanionPairingRoute {
   address: string;
   port: number;
-  hosts?: string[];
-  endpoints?: CompanionEndpoint[];
+  endpoints: CompanionEndpoint[];
 }
 
 export interface CompanionPairingRoutePin {
@@ -27,22 +24,19 @@ export interface CompanionPairingRoutePin {
   protectedEndpoint: CompanionEndpoint | null;
 }
 
-const deduplicatedHosts = (hosts: string[]): string[] => {
-  const seen = new Set<string>();
-  const values: string[] = [];
-  for (const host of hosts) {
-    const normalized = host.trim();
-    if (!normalized || seen.has(normalized)) continue;
-    seen.add(normalized);
-    values.push(normalized);
-  }
-  return values;
-};
-
 const directHTTPOrigin = (host: string, port: number): string => {
   const authority = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
   return `http://${authority}:${port}`;
 };
+
+function pairingRoute(preferred: CompanionEndpoint, others: CompanionEndpoint[]): CompanionPairingRoute {
+  const parsed = new URL(preferred.url);
+  return {
+    address: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 80,
+    endpoints: [preferred, ...others.filter((endpoint) => endpoint.url !== preferred.url)].map((endpoint, index) => ({ ...endpoint, priority: index * 100 })),
+  };
+}
 
 export function companionPairingRoute(
   source: CompanionPairingRouteSource,
@@ -60,28 +54,7 @@ export function companionPairingRoute(
     }
     if (!preferred) return null;
 
-    const parsed = new URL(preferred.url);
-    const address = parsed.hostname;
-    const port = parsed.port ? Number(parsed.port) : 80;
-    const protectedRoutes = advertised.filter(
-      (endpoint) => endpoint.url !== preferred.url && ["hosted", "tailnet"].includes(endpoint.kind),
-    );
-    const endpoints = [preferred, ...protectedRoutes].map((endpoint, index) => ({
-      ...endpoint,
-      priority: index * 100,
-    }));
-    return {
-      address,
-      port,
-      // Legacy clients walk `hosts` untyped: no cleartext LAN fallbacks where the one-time credential could be replayed.
-      hosts: deduplicatedHosts([
-        address,
-        ...(source.hosts ?? []).filter((host) =>
-          host.trim().toLowerCase().replace(/\.$/, "").endsWith(".ts.net")
-        ),
-      ]),
-      endpoints,
-    };
+    return pairingRoute(preferred, advertised.filter((endpoint) => ["hosted", "tailnet"].includes(endpoint.kind)));
   }
 
   let preferred = advertised.find((endpoint) => endpoint.kind === "lan")
@@ -103,31 +76,10 @@ export function companionPairingRoute(
   }
   if (!preferred) return null;
 
-  const parsed = new URL(preferred.url);
-  const address = parsed.hostname;
-  const port = parsed.port ? Number(parsed.port) : 80;
-  const protectedRoutes = advertised.filter(
-    (endpoint) => endpoint.url !== preferred.url && endpoint.kind === "hosted",
-  );
-  const otherLocalRoutes = advertised.filter(
-    (endpoint) => endpoint.url !== preferred.url && !["hosted", "tailnet"].includes(endpoint.kind),
-  );
-  const endpoints = [preferred, ...protectedRoutes, ...otherLocalRoutes].map((endpoint, index) => ({
-    ...endpoint,
-    priority: index * 100,
-  }));
-  return {
-    address,
-    port,
-    // Choosing local must not smuggle a tailnet route into legacy clients.
-    hosts: deduplicatedHosts([
-      address,
-      ...(source.hosts ?? []).filter((host) =>
-        !host.trim().toLowerCase().replace(/\.$/, "").endsWith(".ts.net")
-      ),
-    ]),
-    endpoints,
-  };
+  return pairingRoute(preferred, [
+    ...advertised.filter((endpoint) => endpoint.kind === "hosted"),
+    ...advertised.filter((endpoint) => !["hosted", "tailnet"].includes(endpoint.kind)),
+  ]);
 }
 
 /** Frozen per QR, so a later refresh cannot reinterpret the one-time credential as Tailscale or plain LAN. */
@@ -138,16 +90,7 @@ export function companionPairingRoutePin(
   const route = companionPairingRoute(source, mode);
   if (!route) return null;
 
-  const endpoints = qrEndpoints(route.endpoints);
-  const protectedEndpoint = mode === "local"
-    ? null
-    : endpoints.find((endpoint) => endpoint.kind === "tailnet") ?? null;
-  if (mode !== "local" && !protectedEndpoint) return null;
-
-  return {
-    route: { ...route, endpoints },
-    protectedEndpoint,
-  };
+  return { route, protectedEndpoint: mode === "local" ? null : route.endpoints[0]! };
 }
 
 /** No silent substitution of another protected endpoint: a new transport needs a fresh pairing credential. */

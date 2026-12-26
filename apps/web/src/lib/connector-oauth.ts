@@ -11,7 +11,6 @@ export function reusableConnectionUrl(page: PendingAuthorization | null | undefi
   return page && now >= page.createdAt && now - page.createdAt < AUTHORIZATION_LINK_MS ? page.url : null;
 }
 
-/** True inside the desktop app, where every page opens in the system browser rather than a tab. */
 export const opensPagesExternally = () => Boolean(window.takoDesktop);
 
 /** Reserve the tab during the click, before an authorization request consumes the browser's user activation. */
@@ -55,10 +54,6 @@ export function reserveConnectionPage() {
     cancel() {
       cancelled = true;
       if (!navigated && page && !page.closed) page.close();
-    },
-    /** The page we navigated was closed by the person; false when it went to the system browser, where we cannot tell. */
-    closed(): boolean {
-      return navigated && page !== null && page.closed;
     },
   };
 }

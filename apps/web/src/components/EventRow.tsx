@@ -8,7 +8,6 @@ import { openBot } from "@/state/thread-navigation";
 import { openBotSettingsPage } from "./bot-panel/panel-link";
 import { BotAvatar } from "./Avatar";
 import { Icon } from "./Icon";
-import { useOpenDm } from "./right-side/use-open-dm";
 import { useOpenHelper } from "./right-side/use-open-helper";
 
 const ROW = "flex min-h-6 w-full min-w-0 flex-col items-center gap-1 text-[12px] leading-4 tracking-[0.01em]";
@@ -27,13 +26,12 @@ type LeadsToBot = Extract<LineOpens, { kind: "bot" | "settings" }>;
 
 function useLineOpener(botId: string, opens: Leads): () => void {
   const { state, dispatch } = useStore();
-  const openDm = useOpenDm();
   const openHelper = useOpenHelper();
   return () => {
-    if (opens.kind === "dm") return openDm({ botId, withBotId: opens.withBotId, at: opens.at });
+    if (opens.kind === "dm") return dispatch({ type: "openDm", botId, withBotId: opens.withBotId, at: opens.at });
     const { threadId, messageId } = opens;
     const dm = dmOfThread(state.bots, threadId);
-    if (dm) return openDm({ ...dm, ...(messageId ? { at: { threadId, messageId } } : {}) });
+    if (dm) return dispatch({ type: "openDm", ...dm, ...(messageId ? { at: { threadId, messageId } } : {}) });
     if (!state.bots.some((bot) => bot.tasks?.some((task) => task.threadId === threadId))) return void openThread(dispatch, opens, state);
     openHelper(opens);
     if (messageId) dispatch({ type: "focusMessage", threadId, messageId });

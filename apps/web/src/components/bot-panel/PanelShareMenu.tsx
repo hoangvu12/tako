@@ -31,7 +31,6 @@ const SHARE_SYMBOL: Record<string, string> = {
   usage: "gauge.with.needle",
 };
 
-/** Grok's icon tile: a 36px elevated circle in a 40px slot. */
 function IconTile({ name }: { name: IconName }) {
   return (
     <span aria-hidden="true" className="relative flex size-10 shrink-0 items-center justify-center">
@@ -43,7 +42,6 @@ function IconTile({ name }: { name: IconName }) {
 }
 
 export function PanelShareMenu({ bot }: { bot: Bot }) {
-  // a "Copied" note never follows the panel into another conversation
   return <ShareMenu key={bot.threadId} bot={bot} />;
 }
 
@@ -97,23 +95,14 @@ function ShareMenu({ bot }: { bot: Bot }) {
         ? rect
         : new DOMRect(Math.max(16, window.innerWidth - 60), 12, 44, 44);
       const all = [...share, ...more];
-      void native(anchor, [
-        ...share.map((entry) => ({
-          key: entry.key,
-          label: entry.title,
-          detail: entry.detail,
-          symbol: SHARE_SYMBOL[entry.key],
-          disabled: entry.disabled,
-        })),
-        ...more.map((entry, index) => ({
-          key: entry.key,
-          label: entry.title,
-          detail: entry.detail,
-          symbol: SHARE_SYMBOL[entry.key],
-          disabled: entry.disabled,
-          separated: index === 0,
-        })),
-      ]).then((key) => {
+      void native(anchor, all.map((entry) => ({
+        key: entry.key,
+        label: entry.title,
+        detail: entry.detail,
+        symbol: SHARE_SYMBOL[entry.key],
+        disabled: entry.disabled,
+        separated: entry === more[0],
+      }))).then((key) => {
         if (key !== null) all.find((entry) => entry.key === key)?.onSelect();
       });
       return;
@@ -202,7 +191,7 @@ function ShareMenu({ bot }: { bot: Bot }) {
       >
         <Icon name="arrow-bracket-from-up" size={16} />
       </button>
-      {typeof document !== "undefined" && createPortal(
+      {createPortal(
         motion.shown && place && (
           <div
             ref={menu}

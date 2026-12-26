@@ -13,12 +13,14 @@ const never = <T>() => new Promise<T>(() => {});
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal("window", { fetch: vi.fn() });
   vi.spyOn(console, "warn").mockImplementation(() => {});
   app.getInfo.mockResolvedValue({ version: "9.9.9" });
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   app.getInfo.mockReset();
   app.getLaunchUrl.mockReset();
 });

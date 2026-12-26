@@ -47,7 +47,6 @@ export function UpdateArt({ updated, className, children }: { updated: boolean; 
   );
 }
 
-/** "Updated to 0.2.32", then the changes under New, Better and Fixed: the first few, and the rest a press away */
 export function UpdateNotes({ releases, label, heading, phone = false }: { releases: readonly Release[]; label: string; heading?: string; phone?: boolean }) {
   const all = useMemo(() => changesIn(releases), [releases]);
   const [expanded, setExpanded] = useState(false);
@@ -60,7 +59,7 @@ export function UpdateNotes({ releases, label, heading, phone = false }: { relea
       {heading && <h2 id="whats-new-title" className={cn("m-0 mt-0.5 font-medium text-ink", phone ? "text-[20px] leading-[26px] tracking-[-0.01em]" : "text-[17px] leading-6 tracking-[-0.006em]")}>{heading}</h2>}
       {groups.map((group) => (
         <section key={group.kind ?? "all"} data-change-kind={group.kind ?? "all"} className="mt-4">
-          {group.kind && <h3 className={cn("m-0 mb-1 font-normal tracking-[0.015em] text-ink-secondary", phone ? "text-[13px] leading-[18px]" : "text-[13px] leading-[18px]")}>{t(KIND_LABEL[group.kind])}</h3>}
+          {group.kind && <h3 className="m-0 mb-1 text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{t(KIND_LABEL[group.kind])}</h3>}
           <ul className="m-0 flex list-none flex-col p-0">
             {group.items.map((item, index) => (
               <li key={`${group.kind}-${index}`} className={cn("flex items-start gap-2.5 py-[5px] text-pretty text-ink", text)}>
@@ -82,7 +81,6 @@ export function UpdateNotes({ releases, label, heading, phone = false }: { relea
   );
 }
 
-/** What's new for this app: shown once after an update, and from Settings > Updates */
 export function WhatsNewDialog({ open, releases, version, updated = false, onClose }: { open: boolean; releases: readonly Release[]; version: string; updated?: boolean; onClose: () => void }) {
   return <AnimatePresence>{open && releases.length > 0 && <WhatsNewSheet key="whats-new" releases={releases} version={version} updated={updated} onClose={onClose} />}</AnimatePresence>;
 }

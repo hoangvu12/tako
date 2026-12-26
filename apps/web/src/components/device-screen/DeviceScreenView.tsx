@@ -153,7 +153,7 @@ export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice;
   );
 }
 
-const Over = ({ children, onImage = false }: { children: ReactNode; onImage?: boolean }) => (
+const Over = ({ children, onImage }: { children: ReactNode; onImage: boolean }) => (
   <div className={cn("absolute inset-0 flex flex-col items-center justify-center gap-3 p-4 text-center", onImage && "text-white")}>{children}</div>
 );
 

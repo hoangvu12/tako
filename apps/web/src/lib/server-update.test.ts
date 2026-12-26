@@ -22,7 +22,6 @@ describe("self-hosted update row", () => {
       label: "Version 0.1.93 available (release notes)",
       subtitle: "Update with: tako update, then restart the app",
     });
-    // an install it cannot recognise still learns there is a new version
     expect(serverUpdateRow("available", check({ install: "unknown", available: true, latest: "0.1.93" }))).toEqual({
       label: "Version 0.1.93 available (release notes)",
       subtitle: undefined,
@@ -34,7 +33,6 @@ describe("self-hosted update row", () => {
   });
 
   it("asks a page older than its server to reload instead of calling it up to date", () => {
-    // The server was updated while this page kept running the bundle About reports
     const stale = check({ current: "0.1.114" });
     expect(serverCheckPhase(stale, "0.1.113")).toBe("reload");
     expect(serverUpdateRow("reload", stale, "0.1.113")).toEqual({

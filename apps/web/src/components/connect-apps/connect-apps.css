@@ -569,8 +569,7 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
   align-items: stretch;
   background: var(--m-sheet-page, var(--color-app));
 }
-.tako-mobile .ca-scrim[data-native-bar] { z-index: 70; align-items: stretch; background: var(--m-sheet-page, var(--color-app)); }
-.tako-mobile :is([data-phone-pushed-page] .ca-scrim, .mobile-sheet .ca-scrim, .ca-scrim[data-native-bar]) .ca-dialog {
+.tako-mobile :is([data-phone-pushed-page] .ca-scrim, .mobile-sheet .ca-scrim) .ca-dialog {
   --ca-control: color-mix(in srgb, var(--color-ink) 8%, transparent);
   width: 100%;
   height: 100%;
@@ -578,11 +577,6 @@ textarea.ca-input { min-height: 88px; padding-block: 7px; resize: vertical; }
   border-radius: 0;
   background: var(--m-sheet-page, var(--color-app));
 }
-.tako-mobile :is([data-phone-pushed-page] .ca-scrim, .mobile-sheet .ca-scrim, .ca-scrim[data-native-bar]) .ca-layout { height: 100%; max-height: none; }
-.tako-mobile [data-phone-pushed-page] .ca-scrim:not([data-native-bar]) .ca-title { box-sizing: content-box; padding-top: var(--m-safe-top, 0px); }
-.tako-mobile [data-phone-pushed-page] .ca-scrim:not([data-native-bar]) .ca-close { top: calc(var(--m-safe-top, 0px) + 10px); }
-.tako-mobile .ca-scrim[data-native-bar] :is(.ca-title, .ca-close) { display: none; }
-.tako-mobile .ca-scrim[data-native-bar] .ca-pane { padding-top: calc(max(var(--m-safe-top, 0px), 16px) + 12px); }
-.tako-mobile .ca-scrim[data-native-bar] .ca-content { padding-bottom: calc(max(var(--m-safe-bottom, 0px), 16px) + 24px); }
-html[data-mobile-glass] .tako-mobile .ca-scrim[data-native-bar] .ca-card { border-radius: 22px; background: var(--m-ios-card); }
-html[data-mobile-glass] .tako-mobile .ca-scrim[data-native-bar] .ca-field { background: var(--m-ios-card); }
+.tako-mobile :is([data-phone-pushed-page] .ca-scrim, .mobile-sheet .ca-scrim) .ca-layout { height: 100%; max-height: none; }
+.tako-mobile [data-phone-pushed-page] .ca-scrim .ca-title { box-sizing: content-box; padding-top: var(--m-safe-top, 0px); }
+.tako-mobile [data-phone-pushed-page] .ca-scrim .ca-close { top: calc(var(--m-safe-top, 0px) + 10px); }

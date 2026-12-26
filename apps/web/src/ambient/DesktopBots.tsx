@@ -1,6 +1,3 @@
-// The app window's side of apps/desktop/desktop-bots.mjs: it tells main which bots are working, so one ⌘Q waits for a
-// hold while they do, shows the pill that press brings up, and carries out the menu's Stop Bot and Stop All Bots. It
-// also tells main which bots wait on the person, so an ask's banner closes once it is answered anywhere.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useStore, type AppState, type Bot } from "@/state/store";
@@ -9,7 +6,6 @@ import { activeLocale, t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { waitsOnPerson } from "./summary";
 
-/** The pill stays up this long after the last press. */
 export const QUIT_HINT_MS = 2_400;
 const NAMED = 3;
 
@@ -33,7 +29,6 @@ const busyThreads = (bot: Bot) => {
   return tasks.length ? tasks : bot.busy ? [workingThreadId(bot)] : [];
 };
 
-/** ⌘. stops the open chat's turn, ⌥⌘. every turn running here: nothing for a chat with none. */
 export function stopActions(state: Pick<AppState, "bots" | "selectedId">, all: boolean): StopAction[] {
   if (all) {
     return state.bots.flatMap((bot) => busyThreads(bot).map((threadId): StopAction => ({ type: "interrupt", botId: bot.id, threadId })));
@@ -42,7 +37,6 @@ export function stopActions(state: Pick<AppState, "bots" | "selectedId">, all: b
   return bot?.busy ? [{ type: "interrupt", botId: bot.id, threadId: workingThreadId(bot) }] : [];
 }
 
-// the store keeps an unchanged bot's object, so each is read once per change of its own
 const waitsOf = new WeakMap<Bot, boolean>();
 const waits = (bot: Bot) => {
   let known = waitsOf.get(bot);
@@ -50,7 +44,6 @@ const waits = (bot: Bot) => {
   return known;
 };
 
-/** Every loaded bot, waiting on the person or not. */
 export function askReport(bots: readonly Bot[]): { waiting: string[]; settled: string[] } {
   const waiting: string[] = [], settled: string[] = [];
   for (const bot of bots) (waits(bot) ? waiting : settled).push(bot.id);

@@ -12,7 +12,6 @@ const out = process.argv[2] ?? join(tmpdir(), "tako-phone-cards");
 const SCREENS = [{ width: 390, height: 844 }, { width: 360, height: 780 }];
 const THUMB = 44;
 const NAV_ROOM = 110;
-const DROP_IPHONE_GLASS = `new MutationObserver(() => { const root = document.documentElement; if (root && "mobileGlass" in root.dataset) delete root.dataset.mobileGlass; }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-mobile-glass"] });`;
 
 const failures: string[] = [];
 function check(where: string, what: string, ok: boolean, seen: unknown) {
@@ -56,7 +55,6 @@ const scrollTo = (index: number, edge: "top" | "bottom") => `(async () => {
 mkdirSync(out, { recursive: true });
 const started = Date.now();
 const stage = await startStage();
-await stage.page.send("Page.addScriptToEvaluateOnNewDocument", { source: DROP_IPHONE_GLASS });
 try {
   for (const screen of SCREENS) {
     await stage.page.send("Emulation.setDeviceMetricsOverride", { ...screen, deviceScaleFactor: 3, mobile: true });

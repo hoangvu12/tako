@@ -1,14 +1,10 @@
-// Pure helpers that hold English in module-scope tables can resolve a label once at import and never follow the language.
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { setLocale } from "./i18n";
-import { liveActivityLabel } from "./live-activity";
+import { activityStepLabel } from "./live-activity";
 import { replyAuthor, replySnippet } from "./replies";
 import { costCaption, usageChip, usageDetail } from "./usage";
 import type { Message } from "@/state/store";
-
-const activity = (name: string, extra: Record<string, unknown> = {}): Message =>
-  ({ id: "a", at: 1, role: "bot", kind: "activity", tool: { ...extra, name } }) as Message;
 
 afterEach(() => {
   setLocale("en");
@@ -17,18 +13,17 @@ afterEach(() => {
 describe("live activity label", () => {
   it("translates the fallback table, which is built once at import time", () => {
     setLocale("pt-br");
-    expect(liveActivityLabel()).toBe("Pensando");
-    expect(liveActivityLabel(activity("Bash: pnpm test"))).toBe("Executando um comando");
-    expect(liveActivityLabel(activity("mcp__computer__click"))).toBe("Usando a tela");
+    expect(activityStepLabel({ name: "Bash: pnpm test" })).toBe("Executando um comando");
+    expect(activityStepLabel({ name: "mcp__computer__click" })).toBe("Usando a tela");
 
     setLocale("ja");
-    expect(liveActivityLabel(activity("web_search"))).toBe("ウェブを検索中");
-    expect(liveActivityLabel(activity("something_unknown"))).toBe("作業中");
+    expect(activityStepLabel({ name: "web_search" })).toBe("ウェブを検索中");
+    expect(activityStepLabel({ name: "something_unknown" })).toBe("作業中");
   });
 
   it("leaves the server's own narration alone", () => {
     setLocale("pt-br");
-    expect(liveActivityLabel(activity("Edit", { spoken: "editando um arquivo" }))).toBe(
+    expect(activityStepLabel({ name: "Edit", spoken: "editando um arquivo" })).toBe(
       "editando um arquivo",
     );
   });

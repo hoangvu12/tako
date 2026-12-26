@@ -5,7 +5,6 @@ import { OffWhen } from "@/components/OfflineDevice";
 import { cancelFollowUp as cancel, EVERY_BOT, followUpWhen, useBotFollowUps, type FollowUp } from "@/lib/bot-follow-ups";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { systemDialogs } from "@/lib/system-dialog";
 import { friendlyError } from "@/lib/plain-error";
 import { routineNextLabel } from "@/lib/routine-display";
 import { upperFirst } from "@/lib/lower-first";
@@ -66,22 +65,7 @@ export function RoutinesSheet({ sheet, open, onClose, onOpenChat }: SheetPagePro
   useEffect(() => { if (!armed) return; const timer = window.setTimeout(() => setArmed(null), 3000); return () => window.clearTimeout(timer); }, [armed]);
   const work = async (routine: Routine, action: "toggle" | "delete") => {
     if (pending.current.has(routine.id)) return;
-    if (action === "delete") {
-      const dialogs = systemDialogs();
-      if (dialogs) {
-        const outcome = await dialogs.alert({
-          title: t("mobile.routines.delete"),
-          message: routine.name,
-          confirmLabel: t("mobile.routines.delete"),
-          cancelLabel: t("common.cancel"),
-          tone: "danger",
-        });
-        if (outcome !== "confirm") return;
-      } else if (armed !== routine.id) {
-        setArmed(routine.id);
-        return;
-      }
-    }
+    if (action === "delete" && armed !== routine.id) { setArmed(routine.id); return; }
     pending.current.add(routine.id);
     setBusy([...pending.current]);
     setError(null);

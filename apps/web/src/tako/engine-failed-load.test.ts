@@ -10,7 +10,6 @@ vi.mock("./moves/sway.json", () => { // test-pattern-allowed: the stored move st
 let frames: FrameRequestCallback[] = [];
 let displayTime = 0;
 vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
-vi.stubGlobal("cancelAnimationFrame", () => {});
 
 function showFrames(count: number) {
   for (let shown = 0; shown < count; shown += 1) {

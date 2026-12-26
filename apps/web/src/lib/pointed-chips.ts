@@ -4,7 +4,6 @@ import { isDesignPick, type DesignPick, type Pointed } from "../../../../package
 import { randomUuid } from "./random-uuid";
 
 interface PagePart extends PointedElement {
-  /** The page's title when it was picked. */
   title: string;
 }
 
@@ -54,7 +53,6 @@ function asSent({ id: _id, ...at }: PointedChip, index: number): Pointed {
   return { ...element, number };
 }
 
-/** The chips a send carries, taken out of the composer; `restore` puts them back when the send fails. */
 export function takePointedChips(threadId: string): { pointed: Pointed[]; restore(): void } | null {
   const list = chips[threadId];
   if (!list?.length) return null;

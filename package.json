@@ -33,7 +33,7 @@
     "test:phone-cards": "node --experimental-strip-types apps/mobile/store/cards-check.ts",
     "mobile:build": "pnpm --filter @tako/mobile build",
     "mobile:gate": "node apps/mobile/scripts/release-gate.mjs",
-    "mobile:release": "pnpm --filter @tako/mobile build && node apps/mobile/scripts/release-gate.mjs && pnpm --filter @tako/mobile exec cap sync",
+    "mobile:release": "pnpm --filter @tako/mobile build && node apps/mobile/scripts/release-gate.mjs && pnpm --filter @tako/mobile exec cap sync android",
     "companion": "node --experimental-strip-types apps/companion/src/index.ts",
     "tako": "node --experimental-strip-types apps/server/tako.ts",
     "pair": "node --experimental-strip-types apps/server/tako.ts pair",

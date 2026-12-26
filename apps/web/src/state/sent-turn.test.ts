@@ -2,7 +2,7 @@ import { createElement, type Dispatch } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { initialState, StoreProvider, useStore, type Action, type Bot } from "./store";
-import { followSentTurn, resetSentTurns, sentTurn, SENT_TURN_GIVE_UP_MS } from "./sent-turn";
+import { dropSentTurn, followSentTurn, sentTurn, SENT_TURN_GIVE_UP_MS } from "./sent-turn";
 
 const SEND = "/api/bots/bot/messages";
 const SEND_ID = "send-0123456789abcdef";
@@ -11,7 +11,6 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const idle = { id: "bot", threadId: "thread", name: "Pepper", busy: false, messages: [], modelSelection: { instanceId: "test", model: "m" },
   tasks: [{ threadId: "thread", title: "", createdAt: 1, busy: false }] } as unknown as Bot;
 
-/** The owner's trail: the server answered "hi" 6.9 s after Enter, and nothing of the bot showed until it did. */
 function sendWith(answer: () => Promise<Response>, bot: Bot = idle) {
   vi.useFakeTimers();
   initialState.bots = [bot];
@@ -25,7 +24,7 @@ function sendWith(answer: () => Promise<Response>, bot: Bot = idle) {
 const later = (ms: number, body: unknown, status = 202) => () => new Promise<Response>((resolve) => setTimeout(() => resolve(response(body, status)), ms));
 const started = { ok: true, threadId: "thread", message: { id: "m1", role: "user", kind: "text", text: "hi", at: 1, sendId: SEND_ID } };
 
-afterEach(() => { initialState.bots = []; resetSentTurns(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { initialState.bots = []; dropSentTurn("thread"); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 it("starts the bot's turn the moment the message is sent, before the server answers", async () => {
   sendWith(later(6_900, started));

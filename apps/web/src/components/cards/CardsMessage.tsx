@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { openExternalLink } from "@/lib/app-links";
+import { useStore } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import type { ChatCard } from "../../../../../packages/shared/cards";
 import { ChatCardView } from ".";
@@ -16,5 +17,6 @@ export function CardsMessage({ botId, threadId, messageId, card }: { botId: stri
     if (url) void openExternalLink(url);
     return url !== undefined;
   }, [store, botId, threadId, messageId]);
-  return <ChatCardView card={card} openItem={openItem} sendAsPerson={useSendAsPerson(botId, threadId)} />;
+  const botColor = useStore().state.bots.find(({ id }) => id === botId)?.color;
+  return <ChatCardView card={card} openItem={openItem} sendAsPerson={useSendAsPerson(botId, threadId)} botColor={botColor} />;
 }

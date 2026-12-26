@@ -4,7 +4,6 @@ import { haptic, type HapticAction } from "./haptics";
 
 type Last = { id: string; optimistic: boolean; userId: string | null; replied: boolean } | null;
 
-/** The newest row, the person's newest message, and whether a bot has said something in words since it. */
 function lastOf(state: AppState, chatId: string | null): Last {
   if (!chatId) return null;
   const owner = state.bots.find((bot) => bot.id === chatId);
@@ -66,7 +65,6 @@ export function useChatHaptics(state: AppState, chatId: string | null, onSent?: 
       const action = tapHaptic(event.target);
       if (action) haptic(action);
     };
-    // a long press that brings up a message's actions answers with a tick, as a context menu does
     const shown = new MutationObserver((records) => {
       // the system's context menu gives its own haptic
       if (document.documentElement.dataset.nativeMenu !== undefined) return;

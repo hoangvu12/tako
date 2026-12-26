@@ -12,12 +12,8 @@ function isFontId(value: unknown): value is FontId {
 }
 
 export function readFont(): FontId {
-  try {
-    const stored = savedHereIfAllowed()?.getItem(KEY);
-    return isFontId(stored) ? stored : DEFAULT_FONT;
-  } catch {
-    return DEFAULT_FONT;
-  }
+  const stored = savedHereIfAllowed()?.getItem(KEY);
+  return isFontId(stored) ? stored : DEFAULT_FONT;
 }
 
 export function applyFont(id: FontId): void {

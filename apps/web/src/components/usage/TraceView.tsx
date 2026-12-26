@@ -9,10 +9,8 @@ import { TraceWaterfall } from "./TraceWaterfall";
 import { friendlyError } from "@/lib/plain-error";
 import { formCloseCls } from "../ui/GrokDialog";
 
-/** Refetches at most this often while the run is live; the now-line ticks in between. */
 const LIVE_REFRESH_MS = 1_000;
 
-/** Loads one trace and keeps it current from the runtime events the app already receives. */
 export function useTrace(id: string, at?: number): { detail: TraceDetail | null; error: string | null; now: number } {
   const [detail, setDetail] = useState<TraceDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +64,6 @@ export function TraceView({ id, at, actions }: { id: string; at?: number; action
   );
 }
 
-/** The waterfall over the chat, for one turn's "View trace". */
 export function TraceDialog({ id, at, onClose }: { id: string; at?: number; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const close = useRef(onClose);

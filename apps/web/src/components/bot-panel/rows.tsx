@@ -1,11 +1,9 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight, Trash2, type GlyphIcon } from "../../icons";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { TAKO_COLOR_NAMES, type TakoColor } from "@/lib/mascot";
-import { useSystemControl } from "@/lib/system-control";
-import { systemMenu } from "@/lib/system-menu";
 import { GROK_BOT_FILLS } from "@/lib/user-bubble-tone";
 import { rowCls, RowText, SwitchRow as ListSwitchRow } from "../ListRows";
 import { Toggle } from "../ui/Toggle";
@@ -44,11 +42,6 @@ export function PillRow({ label, hint, children, row }: { label: string; hint?: 
       data-panel-row={row}
       data-select-row=""
       className={cn(rowCls, "relative gap-1.5")}
-      onClick={(event) => {
-        if (!systemMenu()) return;
-        const pill = event.currentTarget.querySelector<HTMLButtonElement>("[data-select-pill]");
-        if (pill && !pill.contains(event.target as Node)) pill.click();
-      }}
     >
       <RowText title={label} hint={hint} />
       {children}
@@ -89,40 +82,6 @@ export function Segmented<V extends string>({ options, value, onChange, label, a
   /** Grok's tab pills instead of a filled track: 26px, the chosen one on a 6% ink wash. */
   compact?: boolean;
 }) {
-  const room = useRef<HTMLDivElement>(null);
-  const allDisabled = options.length > 0 && options.every((option) => option.disabled);
-  const plain = options.every((option) => typeof option.label === "string" && (allDisabled || !option.disabled));
-  const system = useSystemControl(
-    room,
-    plain
-      ? {
-          kind: "segmented",
-          items: options.map((option) => option.label as string),
-          selected: options.findIndex((option) => option.value === value),
-          disabled: allDisabled,
-          label,
-        }
-      : null,
-    (index) => {
-      const option = typeof index === "number" ? options[index] : undefined;
-      if (option && !option.disabled && option.value !== value) onChange(option.value);
-    },
-  );
-  if (system) {
-    return (
-      <div
-        ref={room}
-        aria-hidden="true"
-        data-segmented-room=""
-        className={cn(compact ? "inline-flex h-9 max-w-full items-center" : "flex h-9 w-full items-center")}
-        style={{ visibility: "hidden" }}
-      >
-        {options.map((option) => (
-          <span key={option.value} className={cn("whitespace-nowrap px-3 text-[15px] font-medium", !compact && "flex-1 text-center")}>{option.label}</span>
-        ))}
-      </div>
-    );
-  }
   if (compact) {
     return (
       <div role="group" aria-label={label} className="flex min-w-0 gap-0.5">

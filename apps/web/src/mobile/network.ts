@@ -15,7 +15,6 @@ if (typeof globalThis.window?.addEventListener === "function") {
   window.addEventListener("offline", () => { lastEvent = "offline"; }, { capture: true });
 }
 
-/** The phone has no network: the system said so, either through its flag or its last online/offline event. */
 export function phoneOffline(): boolean {
   if (lastEvent) return lastEvent === "offline";
   return globalThis.navigator?.onLine === false;

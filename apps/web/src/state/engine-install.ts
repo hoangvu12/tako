@@ -1,5 +1,6 @@
-// What the server says about installing an engine on the machine it runs on, and what the last install changed.
 import { useSyncExternalStore } from "react";
+
+import { valueStore } from "./value-store";
 
 export interface EngineInstall {
   platform?: "darwin" | "win32" | "linux";
@@ -10,7 +11,6 @@ export interface EngineInstall {
   managed?: { label: string; downloadBytes: number };
   server?: { package?: string; standalone?: { version: string; downloadBytes: number }; script?: boolean };
   settings?: "connections";
-  /** The CLI runs the copy Tako installed, which the person's terminal does not reach: set up in the app, not there. */
   appCopy?: boolean;
 }
 
@@ -25,49 +25,29 @@ function hostPlatform(): Platform {
   return "linux";
 }
 
-/** Tako can install this engine itself on the computer the bots run on. */
 export function installsHere(install: EngineInstall | undefined): boolean {
   return Boolean(install?.server || install?.managed);
 }
 
-/** The command that installs this engine where the server runs, falling back to this computer's platform. */
 export function installCommandFor(install: EngineInstall | undefined): string | null {
   return install?.command?.[install.platform ?? hostPlatform()] ?? null;
 }
 
-// Engines an install switched to the app's own copy because the copy their CLI found doesn't start. The line saying so
-// outlives the setup panel that showed it (the engine turns Ready), until the person dismisses it or leaves Settings.
-let switched: ReadonlySet<string> = new Set();
-const listeners = new Set<() => void>();
+const switched = valueStore<ReadonlySet<string>>(new Set());
 
-function publish(next: ReadonlySet<string>): void {
-  switched = next;
-  for (const listener of listeners) listener();
-}
-
-/** The last install of this engine switched it to the app's copy (`true`), or did not. */
 export function noteAppCopySwitch(instanceId: string, didSwitch: boolean): void {
-  if (switched.has(instanceId) === didSwitch) return;
-  const next = new Set(switched);
+  if (switched.get().has(instanceId) === didSwitch) return;
+  const next = new Set(switched.get());
   if (didSwitch) next.add(instanceId);
   else next.delete(instanceId);
-  publish(next);
-}
-
-export function dismissAppCopySwitch(instanceId: string): void {
-  noteAppCopySwitch(instanceId, false);
+  switched.set(next);
 }
 
 export function forgetAppCopySwitches(): void {
-  if (switched.size) publish(new Set());
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  if (switched.get().size) switched.set(new Set());
 }
 
 export function useAppCopySwitch(instanceId: string): boolean {
-  const read = () => switched.has(instanceId);
-  return useSyncExternalStore(subscribe, read, read);
+  const read = () => switched.get().has(instanceId);
+  return useSyncExternalStore(switched.subscribe, read, read);
 }

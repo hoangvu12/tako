@@ -42,7 +42,6 @@ it("an inbox that could not be read says so with Try again, and Try again reads 
   expect(list()).toContain("Nothing for you yet.");
 });
 
-// last: its read never answers, and the inbox store keeps waiting on it
 it("while the inbox is still being read it does not say there is nothing for you", async () => {
   server.answer = () => new Promise(() => {});
   void refreshInbox();

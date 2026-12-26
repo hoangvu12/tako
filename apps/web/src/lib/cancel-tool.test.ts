@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { runtimeFrameAction } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import { CANCEL_TOOL_REPEAT_MS, forgetCancelToolPresses, sendCancelTool } from "./cancel-tool";
+import { CANCEL_TOOL_REPEAT_MS, sendCancelTool } from "./cancel-tool";
 import { forgetStops } from "./stop-turn";
 
 const frame = (type: string, turnId: string, threadId = "thread-1") =>
@@ -13,7 +13,6 @@ const bodies = (api: ReturnType<typeof vi.fn>) => api.mock.calls.map(([path, ini
 beforeEach(() => {
   vi.useFakeTimers();
   forgetStops();
-  forgetCancelToolPresses();
 });
 
 afterEach(() => {
@@ -31,7 +30,7 @@ describe("sendCancelTool", () => {
   it("debounces a repeat press on the same tool", () => {
     const api = vi.fn().mockResolvedValue({ ok: true, outcome: "cancelled" });
     runtimeFrameAction(frame("turn.started", "turn-1"));
-    const request = { botId: "bot-1", threadId: "thread-1", itemId: "call_wait" };
+    const request = { botId: "bot-1", threadId: "thread-1", itemId: "call_twice" };
     sendCancelTool(api, request, vi.fn());
     vi.advanceTimersByTime(CANCEL_TOOL_REPEAT_MS - 1);
     sendCancelTool(api, request, vi.fn());
@@ -41,7 +40,7 @@ describe("sendCancelTool", () => {
   it("takes a later deliberate cancel on the same tool", () => {
     const api = vi.fn().mockResolvedValue({ ok: true, outcome: "cancelled" });
     runtimeFrameAction(frame("turn.started", "turn-1"));
-    const request = { botId: "bot-1", threadId: "thread-1", itemId: "call_wait" };
+    const request = { botId: "bot-1", threadId: "thread-1", itemId: "call_later" };
     sendCancelTool(api, request, vi.fn());
     vi.advanceTimersByTime(CANCEL_TOOL_REPEAT_MS);
     sendCancelTool(api, request, vi.fn());

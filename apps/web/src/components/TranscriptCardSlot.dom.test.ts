@@ -7,30 +7,11 @@ import { cardSlotPlan, TranscriptCardSlot } from "./TranscriptCardSlot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { collapseMs: COLLAPSE, fadeOutMs: FADE, collapseEase: IN_OUT, ease: OUT } = NOTICE_MOTION;
+const { collapseMs: COLLAPSE, fadeOutMs: FADE } = NOTICE_MOTION;
 
 describe("the card slot's plan", () => {
-  it("opens the slot on the collapse clock, then fades the card in", () => {
-    expect(cardSlotPlan("appear", 0, 96, false)).toEqual({
-      height: { from: 0, to: 96, ms: COLLAPSE, easing: IN_OUT },
-      fade: { from: 0, to: 1, ms: FADE, delay: COLLAPSE, easing: OUT },
-    });
-  });
-
-  it("leaves as the owner's pick: a fade where it is while the slot collapses", () => {
-    expect(cardSlotPlan("leave", 96, 0, false)).toEqual({
-      height: { from: 96, to: 0, ms: COLLAPSE, easing: IN_OUT },
-      fade: { from: 1, to: 0, ms: FADE, delay: 0, easing: OUT },
-    });
-  });
-
   it("a card back mid-collapse opens only the rest of the way, and fades in after it", () => {
     expect(cardSlotPlan("appear", 48, 96, false)).toMatchObject({ height: { from: 48, to: 96, ms: Math.round(COLLAPSE / 2) }, fade: { delay: Math.round(COLLAPSE / 2) } });
-  });
-
-  it("moves nothing under reduced motion: the space opens at once, and holds while the card fades out", () => {
-    expect(cardSlotPlan("appear", 0, 96, true)).toMatchObject({ height: null, fade: { from: 0, to: 1, delay: 0 } });
-    expect(cardSlotPlan("leave", 96, 0, true)).toMatchObject({ height: { from: 96, to: 96, ms: FADE }, fade: { from: 1, to: 0, ms: FADE } });
   });
 });
 

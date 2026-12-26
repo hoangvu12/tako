@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { cameraFitting, grouped, onScreen, type LatLon } from "./geo";
+import { cameraFitting, GROUP_WITHIN, grouped, onScreen, type LatLon } from "./geo";
 
 const SIZE = { width: 708, height: 440 };
 const CLEAR = { top: 83, right: 45, bottom: 170, left: 45 };
@@ -34,6 +34,6 @@ it("does not zoom past street level for places a few steps apart", () => {
 it("gathers places closer than a pin's width into one spot and leaves the rest alone", () => {
   const camera = cameraFitting([CASTLE, PANTHEON, RAMIRO], SIZE, CLEAR);
   const besideCastle: LatLon = { lat: 38.71392, lon: -9.13352 };
-  const groups = grouped([CASTLE, PANTHEON, besideCastle, RAMIRO], (position) => onScreen(position, camera, SIZE));
+  const groups = grouped([CASTLE, PANTHEON, besideCastle, RAMIRO], (position) => onScreen(position, camera, SIZE), GROUP_WITHIN.pins);
   expect(groups.map(({ pins }) => pins)).toEqual([[CASTLE, besideCastle], [PANTHEON], [RAMIRO]]);
 });

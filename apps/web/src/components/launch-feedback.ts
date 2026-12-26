@@ -3,18 +3,15 @@ import { useEffect, useState, type RefObject } from "react";
 // the bot desktop's dock (deploy/bot-desktop tint2rc): 50px tall at the bottom, three 34px icons 10px apart, centered
 const DOCK_HEIGHT = 50;
 const DOCK_HALF_WIDTH = 80;
-/** how long the ring waits for the app's window before giving up */
 export const LAUNCH_MS = 8_000;
 const POLL_MS = 250;
 const SAMPLE_W = 32;
 const SAMPLE_H = 18;
 
-/** Whether a point on the desktop, in its own pixels, is on the dock's launchers. */
 export function onDockLauncher(x: number, y: number, width: number, height: number): boolean {
   return width > 0 && height > DOCK_HEIGHT && y >= height - DOCK_HEIGHT && y <= height && Math.abs(x - width / 2) <= DOCK_HALF_WIDTH;
 }
 
-/** Whether two small samples of the screen above the dock differ enough to be a new window (a tooltip is not). */
 export function screenChanged(before: Uint8ClampedArray, after: Uint8ClampedArray): boolean {
   if (before.length !== after.length || before.length === 0) return false;
   let moved = 0;
@@ -35,9 +32,6 @@ function sample(canvas: HTMLCanvasElement, into: CanvasRenderingContext2D): Uint
   }
 }
 
-/** A click on a dock launcher while in control opens an app, which takes a few seconds on a bot desktop: this gives
- * where to draw a spinning ring round the person's pointer (in `host`'s box) until the screen above the dock changes or
- * LAUNCH_MS passes. The desktop's own pointer is blank, so its busy cursor would never show. */
 export function useLaunchFeedback(host: RefObject<HTMLElement | null>, active: boolean): { x: number; y: number } | null {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {

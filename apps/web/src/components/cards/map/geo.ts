@@ -8,7 +8,7 @@ const TILE = 512;
 export const MOST_ZOOM = 19;
 const MOST_FIT_ZOOM = 16;
 const ONE_PLACE_ZOOM = 15;
-const GROUP_WITHIN = 30;
+export const GROUP_WITHIN = { pins: 30, prices: 56 };
 
 const worldSize = (zoom: number): number => TILE * 2 ** zoom;
 
@@ -43,11 +43,11 @@ export function cameraFitting(positions: readonly LatLon[], size: Size, clear: I
 
 export interface Placed<Pin> { pins: Pin[]; at: Point }
 
-export function grouped<Pin>(pins: readonly Pin[], spotOf: (pin: Pin) => Point): Placed<Pin>[] {
+export function grouped<Pin>(pins: readonly Pin[], spotOf: (pin: Pin) => Point, within: number): Placed<Pin>[] {
   const groups: Placed<Pin>[] = [];
   for (const pin of pins) {
     const at = spotOf(pin);
-    const near = groups.find((group) => Math.hypot(group.at.x - at.x, group.at.y - at.y) < GROUP_WITHIN);
+    const near = groups.find((group) => Math.hypot(group.at.x - at.x, group.at.y - at.y) < within);
     if (!near) groups.push({ pins: [pin], at });
     else {
       near.at = { x: (near.at.x * near.pins.length + at.x) / (near.pins.length + 1), y: (near.at.y * near.pins.length + at.y) / (near.pins.length + 1) };

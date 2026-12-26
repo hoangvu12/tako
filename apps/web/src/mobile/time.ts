@@ -1,13 +1,8 @@
 import { activeLocale } from "@/lib/i18n";
 import { deviceHourCycle } from "@/lib/format-time";
+import { startOfDay } from "@/lib/routine-calendar";
 
 const DAY = 86_400_000;
-
-function startOfDay(at: number): number {
-  const date = new Date(at);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
-}
 
 /** A list row's time, as a messages app shows it: the clock today, "Yesterday", the weekday this week, else the date. */
 export function listTime(at: number, now = Date.now()): string {

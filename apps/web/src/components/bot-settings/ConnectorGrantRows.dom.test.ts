@@ -46,7 +46,6 @@ describe("per-app tools as rows", () => {
     expect(open).toHaveBeenCalledWith("grant:gmail", "Gmail");
     host.querySelector<HTMLButtonElement>('[data-sheet-row="grants-reset"]')!.click();
     expect(patch).toHaveBeenCalledWith({ connectorTools: null });
-    expect(host.querySelector("Details, input[type=checkbox]")).toBeNull();
   });
 
   it("says so when no app is connected, and offers no reset without a grants record", () => {

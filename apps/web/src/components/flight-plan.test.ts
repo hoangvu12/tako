@@ -31,7 +31,6 @@ const sized = (el: HTMLElement, scrollHeight: number, clientHeight: number, scro
 };
 
 it("reads a list too short to scroll as at its end, whatever the chat's frame around it overflows by", () => {
-  // the chat's frame runs 34px past the screen; the list inside it holds two rows and scrolls nowhere
   const frame = document.createElement("div"), scroller = document.createElement("div"), log = document.createElement("div");
   scroller.className = "glass-scroller";
   log.setAttribute("role", "log");
