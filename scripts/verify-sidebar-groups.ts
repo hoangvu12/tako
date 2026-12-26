@@ -21,8 +21,8 @@ const VIEWS: Array<{ name: string; setup: Setup; act?: string; ready?: string; s
   { name: "menu-simple", setup: "departments", act: "menu('Inbox')", ready: "[data-bot-menu]" },
   { name: "menu-move-simple", setup: "departments", act: "menu('Inbox'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']", skins: ["daylight", "midnight"] },
   { name: "menu-move-member-simple", setup: "departments", act: "menu('Writer'); await pause(300); document.querySelector('[data-bot-menu-move]').click()", ready: "[data-bot-menu-flyout='move']" },
-  { name: "rename-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Rename department').click()", ready: "[data-section-name-field]" },
-  { name: "delete-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Delete department').click()", ready: "[role='dialog'], [role='alertdialog']", wide: true },
+  { name: "rename-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Rename').click()", ready: "[data-section-name-field]" },
+  { name: "delete-simple", setup: "departments", act: "teamMenu('Work'); await pause(300); item('Delete').click()", ready: "[role='dialog'], [role='alertdialog']", wide: true },
 ];
 
 const helpers = (ids: Record<string, string>) => `
