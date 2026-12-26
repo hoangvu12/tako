@@ -55,7 +55,6 @@ export function claudeToolSearchValue(value: string | undefined): string {
   return percent > 0 && percent < 100 ? "true" : value;
 }
 
-/** ENABLE_TOOL_SEARCH in a settings file's `env`, or undefined when the file is missing, not JSON or silent. */
 function settingsValue(file: string): string | undefined {
   const text = smallFile(file);
   if (text === null) return undefined;

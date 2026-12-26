@@ -42,16 +42,6 @@ describe("withContextNote", () => {
 });
 
 describe("prompt-split receipts", () => {
-  it("round-trips the halves a native session last carried", () => {
-    const scope = "test-driver";
-    const key = randomUUID();
-    expect(readPromptSplitReceipt(scope, key)).toBeNull();
-    const receipt = promptSplitFingerprints("stable rules", "memory");
-    writePromptSplitReceipt(scope, key, receipt);
-    expect(readPromptSplitReceipt(scope, key)).toEqual(receipt);
-    expect(readPromptSplitReceipt(scope, randomUUID())).toBeNull();
-  });
-
   it("round-trips the re-anchor turn counter and drops receipts on demand", () => {
     const scope = "test-driver";
     const key = randomUUID();
@@ -64,28 +54,15 @@ describe("prompt-split receipts", () => {
     deletePromptSplitReceipt(scope, randomUUID());
   });
 
-  it("round-trips the last reported context size and drops invalid values", () => {
-    const scope = "test-driver";
-    const key = randomUUID();
-    const receipt = { ...promptSplitFingerprints("stable rules", "memory"), lastUsed: 167218 };
-    writePromptSplitReceipt(scope, key, receipt);
-    expect(readPromptSplitReceipt(scope, key)).toEqual(receipt);
-    for (const invalid of [0, -4096, "167218", null, undefined]) {
-      writePromptSplitReceipt(scope, key, { ...receipt, lastUsed: invalid } as unknown as PromptSplitReceipt);
-      expect(readPromptSplitReceipt(scope, key)?.lastUsed).toBeUndefined();
-    }
-    deletePromptSplitReceipt(scope, key);
-  });
-
-  it("retains the context high-water mark separately from the final report", () => {
+  it.each(["lastUsed", "peakUsed"] as const)("round-trips %s and drops invalid values", (field) => {
     const scope = "test-driver";
     const key = randomUUID();
     const receipt = { ...promptSplitFingerprints("stable rules", "memory"), lastUsed: 75000, peakUsed: 100000 };
     writePromptSplitReceipt(scope, key, receipt);
     expect(readPromptSplitReceipt(scope, key)).toEqual(receipt);
     for (const invalid of [0, -4096, "100000", null, undefined]) {
-      writePromptSplitReceipt(scope, key, { ...receipt, peakUsed: invalid } as unknown as PromptSplitReceipt);
-      expect(readPromptSplitReceipt(scope, key)?.peakUsed).toBeUndefined();
+      writePromptSplitReceipt(scope, key, { ...receipt, [field]: invalid } as unknown as PromptSplitReceipt);
+      expect(readPromptSplitReceipt(scope, key)?.[field]).toBeUndefined();
     }
     deletePromptSplitReceipt(scope, key);
   });
@@ -156,13 +133,5 @@ describe("splitSessionPrompt", () => {
       state = splitSessionPrompt("stable rules.", "memory", state.receipt, fullSystem, "turn " + turn);
       expect(state.text).toBe("turn " + turn);
     }
-  });
-
-  it("counts a legacy receipt without a turn counter from zero", () => {
-    const legacy = promptSplitFingerprints("stable rules.", "memory");
-    let state = splitSessionPrompt("stable rules.", "memory", legacy, fullSystem, "first", false, 1);
-    expect(state.text).toBe("first");
-    state = splitSessionPrompt("stable rules.", "memory", state.receipt, fullSystem, "second", false, 1);
-    expect(state.text).toBe(fullSystem + "\n\nsecond");
   });
 });

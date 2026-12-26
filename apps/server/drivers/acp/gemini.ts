@@ -3,7 +3,7 @@
 // {"instances": {"gemini": {"driver": "geminiAgent"}}} in config.json. Remaining auth: GEMINI_API_KEY,
 // Vertex, or an enterprise Code Assist licence. Untested against a live CLI: the flag and auth ids
 // follow the published Gemini CLI ACP contract.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { userHome } from "../../env-path.ts";
@@ -37,7 +37,7 @@ export function geminiIsAuthenticated(env: Record<string, string | undefined>): 
   return (
     nonBlank(env.GEMINI_API_KEY) ||
     nonBlank(env.GOOGLE_API_KEY) ||
-    (existsSync(join(userHome(env), ".gemini", "oauth_creds.json")) && liveOauthCredential(env))
+    liveOauthCredential(env)
   );
 }
 
@@ -85,8 +85,6 @@ const support: AcpSupport = {
   authFailure: "continue",
 
   isAuthenticated: geminiIsAuthenticated,
-
-  buildPromptText: (turn) => (turn.system ? `${turn.system}\n\n${turn.text}` : turn.text),
 };
 
 export const GeminiAgentDriver = createAcpDriver(support);

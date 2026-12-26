@@ -3,7 +3,6 @@ import { USAGE_LIMIT } from "./retry.ts";
 import { CODEX_USAGE_LIMIT_REACHED } from "../../../packages/shared/codex-usage-limit.ts";
 import { failureCode, failureOf, policyRefusalCode, rpcFailureCode } from "../../../packages/shared/usage-signals.ts";
 
-/** How a Codex turn reaches OpenAI: Tako's ChatGPT plan, Codex's own sign-in, or any other provider. */
 export type CodexRoute = "plan" | "own" | "other";
 
 // codex-cli 0.160.1 holding no login sends no Authorization header and gets this 401.
@@ -64,7 +63,6 @@ export function codexLimitFacts(raw: string, route: CodexRoute, codexErrorInfo?:
 // "The 'gpt-6.1-sol' model is not supported when using Codex with a ChatGPT account."
 const ACCOUNT_MODEL_REFUSED = /model is not supported when using Codex with a ChatGPT account/i;
 
-/** A ChatGPT sign-in, Tako's ChatGPT plan or Codex's own, refused because its account can't use the selected model. */
 export function codexAccountRefusedModel(value: string, route: CodexRoute): boolean {
   return route !== "other" && ACCOUNT_MODEL_REFUSED.test(value);
 }
@@ -143,8 +141,6 @@ export function missingNativeCodexThread(error: unknown, cursor: string): boolea
 export const archivedNativeCodexThread = (error: unknown, cursor: string): boolean =>
   error instanceof CodexRpcError && error.message.includes(cursor) && /\bis archived\b/.test(error.message);
 
-/** the usage code for a Codex error shown in codexUserError's words, which may no longer say why ("This model isn't
- * available on your ChatGPT plan"): Codex's own words name the reason, ahead of its code ("model_not_found:other") */
 export function codexUsageCode(raw: string, shown: string, code: string | undefined): string | undefined {
   const join = (lead: string) => code ? `${lead}:${code}` : lead;
   if (raw.includes("provider_not_configured")) return join("provider_not_configured");
@@ -153,7 +149,6 @@ export function codexUsageCode(raw: string, shown: string, code: string | undefi
   return said === "unknown" ? code : join(said);
 }
 
-/** a failed request's usage code as a runtime.error field: its JSON-RPC code and what it was about, read as codexUsageCode */
 export function codexRequestFailureCode(error: unknown, raw: string, shown: string): { errorCode?: string } {
   const errorCode = codexUsageCode(raw, shown, error instanceof CodexRpcError ? rpcFailureCode(error.code, raw) : undefined);
   return errorCode ? { errorCode } : {};

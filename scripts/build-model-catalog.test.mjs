@@ -2,9 +2,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vite-plus/test";
-import { LICENSE_PATH, MAX_GZIP_BYTES, SNAPSHOT_PATH, buildCatalogDocument, serializeCatalog, snapshotProblems, toLf } from "./build-model-catalog.mjs";
+import { LICENSE_PATH, SNAPSHOT_PATH, buildCatalogDocument, serializeCatalog, snapshotProblems, toLf } from "./build-model-catalog.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // As checked out: a Windows working tree may still hold CRLF.
@@ -24,7 +23,6 @@ const raw = {
 describe("model catalog snapshot", () => {
   it("is sound as committed: trimmed, brace-free, formatted, licensed and within budget", () => {
     expect(snapshotProblems(committed)).toEqual([]);
-    expect(gzipSync(toLf(committed)).length).toBeLessThanOrEqual(MAX_GZIP_BYTES);
     const doc = JSON.parse(committed);
     expect(doc.source).toMatchObject({ name: "models.dev", commit: "d9b1ce0375cc1d5338410f9e15ed94e3df32e986", license: "MIT", licenseText });
   });

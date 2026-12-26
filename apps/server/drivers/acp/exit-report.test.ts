@@ -82,10 +82,10 @@ describe("the last stderr lines", () => {
   });
 
   it("joins a line split across writes, and drops an overlong line unread to its end", () => {
-    const tail = new StderrTail(3, 16);
+    const tail = new StderrTail();
     tail.write("CHECK in Num");
     tail.write("CPUs\n");
-    tail.write("x".repeat(40));
+    tail.write("x".repeat(64 * 1024 + 1));
     tail.write("unlabeled-value-at-the-end");
     tail.write("\nlast\n");
     expect(tail.text).toBe("CHECK in NumCPUs | last");

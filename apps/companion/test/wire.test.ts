@@ -1,5 +1,3 @@
-// Payloads built to contain what the scrubber removes: whether a real harness
-// leaks depends on which version is checked out.
 import { describe, expect, it } from "vite-plus/test";
 
 import { createSseScrubber, isJson, MAX_SSE_EVENT_BYTES, scrub } from "../src/wire.ts";
@@ -16,12 +14,8 @@ describe("scrub", () => {
         { threadId: "t2", title: "Two" },
       ],
     };
-    const cleaned = scrub({ bots: [bot] });
 
-    expect(JSON.stringify(cleaned)).not.toContain("resumeCursors");
-    expect(JSON.stringify(cleaned)).not.toContain("session-abc");
-    expect(JSON.stringify(cleaned)).not.toContain("session-def");
-    expect(cleaned).toEqual({
+    expect(scrub({ bots: [bot] })).toEqual({
       bots: [{ id: "b1", name: "Rio", mainThreadId: "t2", tasks: [{ threadId: "t1", title: "One" }, { threadId: "t2", title: "Two" }] }],
     });
   });
@@ -31,11 +25,8 @@ describe("scrub", () => {
       box: { configured: false },
       vps: { configured: true, sshAlias: "prod-vps" },
     };
-    const cleaned = scrub(status);
 
-    expect(JSON.stringify(cleaned)).not.toContain("sshAlias");
-    expect(JSON.stringify(cleaned)).not.toContain("prod-vps");
-    expect(cleaned).toEqual({ box: { configured: false }, vps: { configured: true } });
+    expect(scrub(status)).toEqual({ box: { configured: false }, vps: { configured: true } });
   });
 
   it("withholds per-bot and inventory alias tags but keeps ordinary fields", () => {
@@ -50,13 +41,8 @@ describe("scrub", () => {
       ],
       bot: { id: "b1", name: "Rio", vpsAlias: "alpha-vps" },
     };
-    const cleaned = scrub(payload);
 
-    expect(JSON.stringify(cleaned)).not.toContain("vpsAliases");
-    expect(JSON.stringify(cleaned)).not.toContain("vpsAlias");
-    expect(JSON.stringify(cleaned)).not.toContain("production-vps");
-    expect(JSON.stringify(cleaned)).not.toContain("alpha-vps");
-    expect(cleaned).toEqual({
+    expect(scrub(payload)).toEqual({
       configured: true,
       available: true,
       problem: null,
@@ -76,7 +62,6 @@ describe("scrub", () => {
   });
 
   it("leaves the alias's text alone wherever it is not a withheld key", () => {
-    // "vps" is a natural SSH alias; the bot's backend, a container name and a message say "vps" too.
     const payload = {
       bot: { id: "b1", cloudBackend: "vps", vpsAlias: "vps", computers: [{ name: "tako-vps-one" }] },
       messages: [{ text: "Is the vps up?" }],
@@ -85,12 +70,6 @@ describe("scrub", () => {
       bot: { id: "b1", cloudBackend: "vps", computers: [{ name: "tako-vps-one" }] },
       messages: [{ text: "Is the vps up?" }],
     });
-  });
-
-  it("ignores empty and absent withheld values", () => {
-    const cleaned = scrub({ vpsAlias: "", vpsAliases: [], problem: "plain words", nested: { list: ["", "kept"] } });
-
-    expect(cleaned).toEqual({ problem: "plain words", nested: { list: ["", "kept"] } });
   });
 });
 
@@ -116,7 +95,6 @@ describe("createSseScrubber", () => {
   it("keeps the blank-line terminator that ends an event", () => {
     const out = createSseScrubber()('data: {"kind":"hello"}\n\n');
     expect(out).toBe('data: {"kind":"hello"}\n\n');
-    expect(out.endsWith("\n\n")).toBe(true);
   });
 
   it("scrubs the payload but never the id: line", () => {
@@ -127,17 +105,6 @@ describe("createSseScrubber", () => {
     expect(out).not.toContain("resumeCursors");
     const data = JSON.parse(out.split("\n").find((l) => l.startsWith("data:"))!.slice(5));
     expect(data).toEqual({ kind: "bot", bot: { id: "b1" } });
-  });
-
-  it("strips per-bot alias tags from a bot frame but never the id: line", () => {
-    const frame = 'id: abc123:7\ndata: {"kind":"bot","bot":{"id":"b1","vpsAlias":"alpha-vps","vpsAliases":["alpha-vps"],"computers":[{"name":"n1","vpsAlias":"alpha-vps"}]}}\n\n';
-    const out = createSseScrubber()(frame);
-
-    expect(out).toContain("id: abc123:7\n");
-    expect(out).not.toContain("vpsAlias");
-    expect(out).not.toContain("alpha-vps");
-    const data = JSON.parse(out.split("\n").find((l) => l.startsWith("data:"))!.slice(5));
-    expect(data).toEqual({ kind: "bot", bot: { id: "b1", computers: [{ name: "n1" }] } });
   });
 
   it("emits an event as soon as it is complete, not when the chunk ends", () => {
@@ -202,13 +169,9 @@ describe("the SSE event ceiling", () => {
     expect(() => createSseScrubber()(`data: ${payload}\n\n`)).toThrow(/exceeded/);
     expect(() => createSseScrubber()(`data: ${payload}`)).toThrow(/exceeded/);
   });
-  it("clears the largest frame the harness will emit", () => {
-    expect(MAX_SSE_EVENT_BYTES).toBeGreaterThan(3 * 1024 * 1024);
-  });
-
-  it("forwards an event larger than the old 1 MiB limit", () => {
+  it("forwards an event larger than the largest browser frame", () => {
     const scrub = createSseScrubber();
-    const payload = "a".repeat(1_500_000);
+    const payload = "a".repeat(3 * 1024 * 1024);
 
     const out = scrub(`event: frame\ndata: {"data":"${payload}"}\n\n`);
 

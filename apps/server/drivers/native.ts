@@ -1,5 +1,3 @@
-// Tees every provider-native message beside the canonical stream, so protocol drift shows up in a diff. Lines are held
-// per thread and appended together every FLUSH_MS, when a caller flushes, and at exit.
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -25,7 +23,6 @@ function imageMedia(record: Record<string, unknown>): boolean {
   return typeof media === "string" && media.startsWith("image/");
 }
 
-/** Screenshots and files inline as base64 carry no protocol shape, only their length. */
 function withoutInlineData(value: unknown, depth = 0): unknown {
   if (typeof value === "string") {
     return value.length > INLINE_DATA_CHARS && DATA_URL.test(value) ? `[data URL: ${value.length} chars]` : value;
@@ -77,7 +74,6 @@ export function appendNative(threadId: string, entry: { dir: "in" | "out"; sourc
   if (lines) lines.push(line);
   else held.set(threadId, [line]);
   heldChars += line.length;
-  // What Tako sent is a few lines a turn, and the line a bug report most needs: it lands at once.
   if (entry.dir === "out") flushNativeLog(threadId);
   else if (heldChars >= MAX_HELD_CHARS) flushNativeLogs();
   else if (!timer) {
@@ -100,7 +96,6 @@ export function flushNativeLogs(): void {
   for (const threadId of Array.from(held.keys())) flushNativeLog(threadId);
 }
 
-/** A deleted thread's held lines are dropped, so a later flush cannot recreate its log. */
 export function discardNativeLog(threadId: string): void {
   take(threadId);
 }

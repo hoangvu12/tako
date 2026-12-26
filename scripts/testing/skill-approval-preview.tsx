@@ -1,4 +1,3 @@
-// Real conversation and task controls, connected only to the disposable server.
 import { createRoot } from "react-dom/client";
 import { ChatView } from "../../apps/web/src/components/ChatView";
 import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/DesktopCapabilities";

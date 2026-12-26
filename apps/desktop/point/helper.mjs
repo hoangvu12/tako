@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import readline from "node:readline";
 
-export const ANSWER_WITHIN_MS = 4_000;
+const ANSWER_WITHIN_MS = 4_000;
 const START_WITHIN_MS = 20_000;
 const FAILED = Object.freeze({ found: "failed" });
 

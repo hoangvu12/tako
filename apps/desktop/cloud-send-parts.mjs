@@ -37,7 +37,7 @@ export const itemKey = Object.freeze({
   moved: (kind, id) => `${kind}:${id}`,
 });
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+export const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const KEY = /^(?:bot|routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}$/u;
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;

@@ -2,11 +2,9 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { isRecord } from "../../../packages/shared/json.ts";
 import { mountedMcpServerName } from "./codex-mcp-names.ts";
 import type { TurnStdioMcpServer } from "./turn-mcp.ts";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
 
 function readServers(path: string, scope: "user" | "project"): [string, unknown][] {
   try {

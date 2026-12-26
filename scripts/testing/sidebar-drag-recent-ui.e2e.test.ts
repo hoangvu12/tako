@@ -1,6 +1,3 @@
-// Dragging a bot into another section while the sidebar sorts bots by recent activity, in the real
-// sidebar against a disposable fake-engine server, with real pointer input from a headless Chrome. TAKO_SIDEBAR_DRAG_SHOTS=<prefix>
-// also writes <prefix>-lifted.png and <prefix>-dropped.png.
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -59,7 +56,6 @@ const shots = process.env.TAKO_SIDEBAR_DRAG_SHOTS;
       await delay(260);
     };
 
-    // within its own section nothing opens: the list sorts itself
     const bea = await centre("Bea");
     await drag(bea, { x: bea.x, y: bea.y + 60 });
     expect(await lifted(), "the row lifts").toBe(true);
@@ -68,7 +64,6 @@ const shots = process.env.TAKO_SIDEBAR_DRAG_SHOTS;
     await delay(420);
     expect(await sectionOf("Bea")).toBe("");
 
-    // Atlas, dragged up into Work, joins it and stays there
     const atlas = await centre("Atlas"), dodo = await centre("Dodo");
     await drag(atlas, dodo);
     expect(await lifted()).toBe(true);

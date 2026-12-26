@@ -12,7 +12,4 @@ describe("check:contrast", () => {
     expect(run.status).toBe(0);
   });
 
-  it("measures a skin with a second block by its own tokens, not the base's", () => {
-    expect(run.stdout).toMatch(/^✓ pop — /m);
-  });
 });

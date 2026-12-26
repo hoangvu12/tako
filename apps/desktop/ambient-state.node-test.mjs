@@ -45,7 +45,6 @@ test("a summary keeps only the shapes the surfaces draw, each line cut short", (
 
 test("the surfaces may only ask to reply, allow, deny, answer, stop or make a bot", () => {
   assert.deepEqual(parseAct({ kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: " main " }), { kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: "main" });
-  // a typed answer may be longer than a choice; the app's page decides whether the question takes one
   assert.equal(parseAct({ kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: "x".repeat(5000) }).text.length, 2000);
   assert.equal(parseAct({ kind: "answer", botId: "nova", threadId: "t1", text: "main" }), null);
   assert.equal(parseAct({ kind: "answer", botId: "nova", threadId: "t1", requestId: "q1", text: " " }), null);

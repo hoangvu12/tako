@@ -29,6 +29,9 @@ describe("buildApplicationMenu", () => {
         onSwitch: vi.fn(),
         onAddFromClipboard: vi.fn(),
         onForget: vi.fn(),
+        onQuit: vi.fn(),
+        onStop: vi.fn(),
+        onSaveLogs: vi.fn(),
         ...overrides,
       }),
     );
@@ -77,7 +80,6 @@ describe("buildApplicationMenu", () => {
     item.click(item, null, { triggeredByAccelerator: true });
     item.click(item, null, { triggeredByAccelerator: false });
     expect(onQuit.mock.calls).toEqual([[true], [false]]);
-    expect(build(platform).flatMap((menu) => menu.submenu ?? []).some((entry) => entry.role === "quit")).toBe(platform === "darwin");
   });
 
   it.each(["darwin", "linux", "win32"])("puts Stop Bot on ⌘. and Stop All Bots on ⌥⌘. in the File menu on %s", (platform) => {
@@ -85,7 +87,7 @@ describe("buildApplicationMenu", () => {
     const template = build(platform, { onStop });
     const file = template.find((entry) => entry.label === "File");
     expect(file.submenu.slice(0, 2).map((entry) => [entry.label, entry.accelerator])).toEqual([["Stop bot", "CmdOrCtrl+."], ["Stop all bots", "Alt+CmdOrCtrl+."]]);
-    expect(file.submenu.at(-1).role).toBe(platform === "darwin" ? "close" : "quit");
+    expect(file.submenu.at(-1)).toMatchObject(platform === "darwin" ? { role: "close" } : { id: "quit" });
     file.submenu[0].click();
     file.submenu[1].click();
     expect(onStop.mock.calls).toEqual([[false], [true]]);
@@ -93,7 +95,7 @@ describe("buildApplicationMenu", () => {
 
   it.each(["linux", "win32"])("does not add an app menu on %s", (platform) => {
     const template = build(platform);
-    expect(template[0].role).toBe("fileMenu");
+    expect(template[0].label).toBe("File");
     for (const item of template) {
       expect(item.label).not.toBe("Tako");
     }
@@ -102,8 +104,8 @@ describe("buildApplicationMenu", () => {
   it.each(["darwin", "linux", "win32"])("has a Help menu with what's new on %s", async platform => {
     const { shell } = await import("electron");
     const help = build(platform).find((entry) => entry.role === "help");
-    expect(help.submenu.map((entry) => entry.label)).toEqual(["What's new"]);
-    for (const entry of help.submenu) entry.click?.();
+    expect(help.submenu.map((entry) => entry.label)).toEqual(["What's new", undefined, "Save logs…"]);
+    help.submenu[0].click();
     expect(shell.openExternal.mock.calls.at(-1)?.[0]).toBe("https://github.com/hoangvu12/tako/releases");
   });
 

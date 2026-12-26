@@ -16,7 +16,6 @@ function harness({ platform = "linux", windows = [] } = {}) {
 
 test("a drain that fired during startup still quits once startup settles", () => {
   const { app, quit, emit } = harness();
-  // The splash fallback destroyed the only window mid-boot: the gated event will not fire again.
   emit("window-all-closed");
   quit.settleStartup();
   assert.equal(app.quitCalls.length, 1);
@@ -40,7 +39,7 @@ test("macOS never quits on the window drain, before or after startup", () => {
   assert.equal(app.quitCalls.length, 0);
 });
 
-test("a boot drained mid-startup recovers into the main window instead of exiting (#2028)", () => {
+test("a boot drained mid-startup recovers into the main window instead of exiting", () => {
   const windows = [];
   const { app, quit, emit } = harness({ windows });
   // The splash fallback destroyed the only window; boot is still running.

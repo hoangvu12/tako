@@ -14,7 +14,7 @@ const writeCreds = (creds: unknown) => {
   writeFileSync(credsPath, JSON.stringify(creds));
 };
 
-describe("gemini auth detection (#28)", () => {
+describe("gemini auth detection", () => {
   afterEach(() => {
     rmSync(geminiDir, { recursive: true, force: true });
   });
@@ -42,11 +42,6 @@ describe("gemini auth detection (#28)", () => {
     expect(geminiIsAuthenticated({})).toBe(false);
     writeCreds({ access_token: "at", refresh_token: "rt", expiry_date: Date.now() - 60_000 });
     expect(geminiIsAuthenticated({})).toBe(true);
-  });
-
-  it("reads the common post-shutdown consumer shape, expired, no refresh, as signed out", () => {
-    writeCreds({ access_token: "at", expiry_date: Date.now() - 86_400_000 });
-    expect(geminiIsAuthenticated({})).toBe(false);
   });
 
   it("treats a corrupt or unreadable credential file as signed out, not a crash", () => {

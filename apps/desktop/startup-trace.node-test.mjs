@@ -12,7 +12,6 @@ test("logs each milestone once, in order, when the launch finishes", () => {
   clock = 910; trace.finish("shown");
   clock = 2000; trace.mark("late"); trace.finish("again");
   assert.deepEqual(lines, ["startup: ready 120ms, server 300ms, shown 910ms"]);
-  assert.deepEqual(trace.marks().map(({ name }) => name), ["ready", "server", "shown"]);
 });
 
 test("reports each new milestone as it happens, once, and a throwing listener cannot break the trace", () => {

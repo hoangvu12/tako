@@ -50,7 +50,7 @@ try {
   for (const [threadId, messages] of threads) messageDb.importThread(threadId, messages as never, String(messages.at(-1)?.id ?? ""));
   const raw = new DatabaseSync(join(process.env.TAKO_DATA_DIR, "messages.db"));
   console.log(JSON.stringify({ bytes: (raw.prepare("SELECT page_count * page_size AS bytes FROM pragma_page_count(), pragma_page_size()").get() as { bytes: number }).bytes }));
-  const sources = { bots, groups: [], routines: null, engines: [], parked: [] };
+  const sources = { bots, routines: null, engines: [], parked: [] };
   const viewer = { admin: true, thread: () => true, routine: () => true };
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);

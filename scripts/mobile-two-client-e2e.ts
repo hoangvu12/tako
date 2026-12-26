@@ -1,11 +1,3 @@
-// Two real clients on one workspace: the desktop renderer and the phone app, each in its own headless Chrome, against an
-// isolated fixture with the fake engine. What one does, the other must show.
-//
-//   node --experimental-strip-types scripts/mobile-two-client-e2e.ts
-//
-// It starts its own fixture and its own two dev servers on free ports and never touches a running app. The phone page
-// reaches the fixture as a same-origin client; the bearer, relay and companion routes are covered by
-// scripts/mobile-sync-e2e.ts and the unit tests beside apps/web/src/mobile/transport.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";

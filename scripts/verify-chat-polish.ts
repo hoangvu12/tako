@@ -1,4 +1,3 @@
-// Real app + real file routes, entirely within a disposable fake-engine home.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

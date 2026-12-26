@@ -33,8 +33,6 @@ const VIEWPORT_IDS = (process.env.TAKO_GALLERY_VIEWPORTS ?? "desktop,phone").spl
 const VIEWPORTS = ALL_VIEWPORTS.filter((one) => VIEWPORT_IDS.includes(one.id));
 const SKINS = (process.env.TAKO_GALLERY_SKINS ?? "grok,grok-dark,midnight,atelier,pop").split(",");
 const ONLY = process.env.TAKO_GALLERY_ONLY?.split(",");
-// "still": the transcript as a reopened chat shows it; "arrive": its rows landing one by one while the chat follows;
-// "churn": the same rows handed over again under new ids, so every row mounts afresh at once
 const MODES = (process.env.TAKO_GALLERY_MODES ?? "still,arrive,churn").split(",");
 
 const photo = encodePng(240, 160, (x, y) => [80 + (x % 120), 120 + (y % 80), 200]);
@@ -45,7 +43,7 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
   let preview: MountedPreview | undefined;
   const evidence = process.env.TAKO_GALLERY_DIR || join(process.env.TAKO_UI_EVIDENCE_DIR || join(REPO_ROOT, ".tako-scratch", "verify-evidence"), "chat-gallery");
   mkdirSync(evidence, { recursive: true });
-  const report: Array<{ shot: string; probe?: unknown; caught?: unknown[]; issues: LayoutIssue[] }> = [];
+  const report: Array<{ shot: string; issues: LayoutIssue[] }> = [];
   const tabs: GalleryTab[] = [];
   const errors: string[] = [];
   // arrivals are about motion and order, not colour: one skin is enough
@@ -103,14 +101,10 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
       await request("Page.navigate", { url: `${previewUrl}?scenario=${scenario.id}&skin=${skin}${mode === "arrive" ? "&arrive=1" : mode === "churn" ? "&churn=1" : ""}` });
       // arrivals are checked while they land too: each step's rows must already sit clear of one another
       const during: LayoutIssue[] = [];
-      const caught: unknown[] = [];
       await expect.poll(async () => {
         if (mode === "arrive") {
           const found = await evaluate(`window.__galleryAudit({ touch: false, scopeSelector: "[data-none]" })`) as LayoutIssue[];
           during.push(...found);
-          // TAKO_GALLERY_CATCH=1: a picture of the first frame an arrival check flags
-          if (found.length && process.env.TAKO_GALLERY_CATCH === "1" && !caught.length) writeFileSync(join(evidence, `${shot}-caught.png`), Buffer.from((await request("Page.captureScreenshot", { format: "png" })).data, "base64"));
-          if (found.length && process.env.TAKO_GALLERY_PROBE) caught.push(await evaluate(process.env.TAKO_GALLERY_PROBE));
         }
         return evaluate(`Boolean(document.querySelector('[data-gallery-ready="${scenario.id}"] [data-simple-rows]'))`);
       }, { timeout: 120_000, interval: 300, message: `${shot} is ready` }).toBe(true);
@@ -132,9 +126,7 @@ const wide = encodePng(480, 120, (x, y) => [200, 100 + (x % 100), 80 + (y % 40)]
           await request("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
         }
       }
-      // TAKO_GALLERY_PROBE: an expression to read in each shot while chasing a finding (saved beside its issues)
-      const probe = process.env.TAKO_GALLERY_PROBE ? await evaluate(process.env.TAKO_GALLERY_PROBE) : undefined;
-      report[index] = { shot, ...(probe === undefined ? {} : { probe }), ...(caught.length ? { caught } : {}), issues: [...issues, ...during.map((issue) => ({ ...issue, detail: `while arriving: ${issue.detail}` }))] };
+      report[index] = { shot, issues: [...issues, ...during.map((issue) => ({ ...issue, detail: `while arriving: ${issue.detail}` }))] };
     });
     writeFileSync(join(evidence, "report.json"), JSON.stringify(report.filter(Boolean), null, 2));
     const hard = report.flatMap(({ shot, issues }) => issues.filter((issue) => issue.hard).map((issue) => `${shot}: ${issue.kind} ${issue.where}: ${issue.detail}`));

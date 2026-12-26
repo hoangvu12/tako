@@ -12,7 +12,7 @@ const LOGS = join(home, "Library", "Logs", "tako");
 // what only the owner changes: any byte different is a failure
 const STRICT = [
   ...listFiles(join(home, ".config", "tako")),
-  ...["environments.json", "environments-staging.json", "places-chosen.json", "companion-settings.json", "desktop-prefs.json", "server-enroll.json", "account-places.json"].map((name) => join(APP, name)),
+  ...["environments.json", "places-chosen.json", "companion-settings.json", "desktop-prefs.json"].map((name) => join(APP, name)),
   join(home, ".tako", "config.json"),
 ];
 

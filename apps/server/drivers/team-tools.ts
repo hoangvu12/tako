@@ -1,4 +1,3 @@
-/** Shown in the chat when an engine could not start the `agents` MCP server, a bot's only way to reach other bots. */
 export const TEAM_TOOLS_FAILED = "Couldn't reach your other bots this time. It tries again on your next message.";
 
 /** One MCP server's startup state, as Claude Code's `system/init` lists it in `mcp_servers` and

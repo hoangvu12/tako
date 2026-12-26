@@ -55,7 +55,6 @@ export function readClaudeStoredLogin(file: string | null): ClaudeStoredLogin {
   return { state: "oauth", expiresAt, renewable: refresh.length > 0, accessHash: createHash("sha256").update(access).digest("hex") };
 }
 
-/** The CLI will renew this login the next time it starts. */
 export function claudeRenewalDue(login: ClaudeStoredLogin, now = Date.now()): boolean {
   return login.state === "oauth" && login.renewable && login.expiresAt !== null && login.expiresAt - now <= CLAUDE_RENEWAL_MARGIN_MS;
 }
@@ -89,10 +88,9 @@ export async function killClaudeTree(
   child: Parameters<typeof killCliTree>[0],
   env: NodeJS.ProcessEnv,
   timeoutMs?: number,
-  kill: typeof killCliTree = killCliTree,
 ): Promise<boolean> {
   await settleClaudeRenewal(claudeCredentialsFile(env), { gone: () => child.exitCode !== null || child.signalCode !== null });
-  return kill(child, timeoutMs);
+  return killCliTree(child, timeoutMs);
 }
 
 /** The renewal of the login `env` signs Claude in with, null when it has none in a file (a Mac keeps it in the Keychain,

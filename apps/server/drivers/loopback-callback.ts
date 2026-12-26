@@ -1,5 +1,5 @@
 // A provider CLI's own browser sign-in ends on http://localhost:<port>/<path> on the machine running the CLI. When
-// the browser is on another computer (Tako cloud, the person's server), the desktop app listens on that same port
+// the browser is on another computer (the person's server), the desktop app listens on that same port
 // there and hands the callback here over the authenticated link; this file checks it belongs to the sign-in and gives
 // it to the CLI's own listener. The CLI does its own token exchange: no token ever crosses the link, and none is logged.
 import { request } from "node:http";
@@ -39,9 +39,7 @@ export function isLoopbackCallback(value: string): boolean {
   return /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+\//i.test(value.trim());
 }
 
-type Get = (port: number, host: string, pathAndQuery: string) => Promise<{ status: number; location: string | null }>;
-
-const get: Get = (port, host, pathAndQuery) => new Promise((resolve, reject) => {
+const get = (port: number, host: string, pathAndQuery: string) => new Promise<{ status: number; location: string | null }>((resolve, reject) => {
   const req = request({ host, port, path: pathAndQuery, method: "GET", headers: { host: `localhost:${port}` }, timeout: 45_000 }, (res) => {
     res.resume();
     const location = typeof res.headers.location === "string" ? res.headers.location : null;
@@ -53,8 +51,6 @@ const get: Get = (port, host, pathAndQuery) => new Promise((resolve, reject) => 
   req.end();
 });
 
-/** Hands a relayed callback to the CLI listening on this machine. Answers the https page the CLI sends the browser on
- * to, if any; its own same-port pages (Codex's /success) are fetched here so the CLI can finish, never shown. */
 export function checkLoopbackCallback(expected: Loopback, callbackUrl: string): URL {
   if (callbackUrl.length > 16_384) throw new Error("The sign-in response is too long.");
   let callback: URL;
@@ -67,15 +63,17 @@ export function checkLoopbackCallback(expected: Loopback, callbackUrl: string): 
   return callback;
 }
 
-export async function forwardLoopbackCallback(expected: Loopback, callbackUrl: string, fetchLoopback: Get = get): Promise<string | undefined> {
+/** Hands a relayed callback to the CLI listening on this machine. Answers the https page the CLI sends the browser on
+ * to, if any; its own same-port pages (Codex's /success) are fetched here so the CLI can finish, never shown. */
+export async function forwardLoopbackCallback(expected: Loopback, callbackUrl: string): Promise<string | undefined> {
   const callback = checkLoopbackCallback(expected, callbackUrl);
   let target = `${callback.pathname}${callback.search}`;
   for (let hop = 0; hop < 3; hop++) {
-    let answer: Awaited<ReturnType<Get>> | null = null;
+    let answer: Awaited<ReturnType<typeof get>> | null = null;
     let lastError: unknown = null;
     // the CLI may listen on either loopback family
     for (const host of ["127.0.0.1", "::1"]) {
-      try { answer = await fetchLoopback(expected.port, host, target); break; } catch (error) { lastError = error; }
+      try { answer = await get(expected.port, host, target); break; } catch (error) { lastError = error; }
     }
     if (!answer) throw Object.assign(new Error("The sign-in on the server stopped before it could finish. Start sign-in again."), { cause: lastError });
     if (answer.status >= 400) throw new Error("The provider did not accept this sign-in. Start sign-in again.");

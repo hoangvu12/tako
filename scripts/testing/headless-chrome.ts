@@ -26,7 +26,7 @@ export interface HeadlessPage {
 
 /** A cold /usr/bin/google-chrome on a GitHub ubuntu-24.04 runner took 4.4 to 12.6 s to write its DevTools port file
  * (December 2026), about 3 s of it failing to reach D-Bus. */
-export const CHROME_START_MS = 45_000;
+const CHROME_START_MS = 45_000;
 
 export async function openHeadlessChrome(profile: string, flags: readonly string[] = []): Promise<HeadlessPage> {
   const chrome = spawn(CHROME_PATH, ["--headless=new", "--disable-gpu", "--disable-lcd-text", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",

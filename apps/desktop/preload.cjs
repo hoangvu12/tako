@@ -11,26 +11,27 @@ ipcRenderer.on("package:install", (_event, url) => {
   for (const listener of packageInstallListeners) listener(url);
 });
 
-let pendingChatLink = null;
-const chatLinkListeners = new Set();
-ipcRenderer.on("chat:open", (_event, link) => {
-  if (typeof link !== "string") return;
-  if (!chatLinkListeners.size) {
-    pendingChatLink = link;
-    return;
-  }
-  for (const listener of chatLinkListeners) listener(link);
-});
-
-let pendingNotificationOpen = null;
-const notificationOpenListeners = new Set();
-ipcRenderer.on("desktop-notifications:open", (_event, target) => {
-  if (!notificationOpenListeners.size) {
-    pendingNotificationOpen = target;
-    return;
-  }
-  for (const listener of notificationOpenListeners) listener(target);
-});
+/** Holds the channel's newest value until the page listens. */
+function heldUntilHeard(channel, accepts = () => true) {
+  let pending = null;
+  const listeners = new Set();
+  ipcRenderer.on(channel, (_event, value) => {
+    if (!accepts(value)) return;
+    if (!listeners.size) pending = value;
+    for (const listener of listeners) listener(value);
+  });
+  return (cb) => {
+    listeners.add(cb);
+    if (pending) {
+      const value = pending;
+      pending = null;
+      cb(value);
+    }
+    return () => listeners.delete(cb);
+  };
+}
+const onChatLink = heldUntilHeard("chat:open", (link) => typeof link === "string");
+const onNotificationOpen = heldUntilHeard("desktop-notifications:open");
 
 function unreadBadgePng(count) {
   if (!Number.isFinite(count) || count < 1 || typeof document === "undefined") return null;
@@ -78,7 +79,7 @@ function railKeepsItsSize() {
 if (typeof window !== "undefined") {
   for (const type of ["resize", "DOMContentLoaded"]) window.addEventListener(type, railKeepsItsSize);
 }
-const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "onCapabilitiesChanged", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
+const REMOTE_SAFE = new Set(["platform", "app", "getCapabilities", "applySkin", "setUnreadCount", "permStatus", "workspaces", "rail", "desktopNotices", "desktopNotifications", "desktopLanguage", "windowControls", "onOpenAppSettings", "ambient", "point", "desktopBots", "requireUserPresence", "trail"]);
 const PLACE_PAGE = ["appUpdate", "vaultCopy", "callActive", "speechStart", "speechStop", "speechFinish", "onSpeechTranscript", "onSpeechEnd", "onSpeechLevel", "voiceInput", "spellingKnows"];
 function placePage() {
   try { return ipcRenderer.sendSync("place:page") === true; } catch { return false; }
@@ -108,9 +109,17 @@ function invokeWithPlainError(channel, ...args) {
   });
 }
 
+const subscribe = (channel, read = (value) => value) => (cb) => {
+  const handler = (_event, value) => cb(read(value));
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
+
+/** A server's page may do this only from the person's click. */
+const fromClick = (refusal, run) => isLocalPage || navigator.userActivation?.isActive === true ? run() : Promise.reject(new Error(refusal));
+
 const bridge = {
   platform: process.platform,
-  arch: process.arch,
   /** This app's version, and whether this page is this app's own (served by this computer, not a server from the Server menu). */
   app: { version: appVersion, ownPage: isLocalPage },
   // Safe on a cloud page: the person chooses in a native menu, or a circle of the rail main listed (only for this app's
@@ -118,42 +127,29 @@ const bridge = {
   workspaces: {
     state: () => ipcRenderer.invoke("workspaces:state"),
     menu: () => ipcRenderer.invoke("workspaces:menu"),
-    // line, makeHome: stubs for pages of a server still on the last two releases (bridge-contract.json).
+    // line, makeHome: stubs for pages of a server on an older release.
     line: () => Promise.resolve(null),
     places: () => ipcRenderer.invoke("workspaces:places"),
-    open: (id) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:open", String(id)) : Promise.reject(new Error("Choose a place to open it.")),
-    add: (choice, link) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link] : [])) : Promise.reject(new Error("Choose what to add.")),
+    open: (id) => fromClick("Choose a place to open it.", () => ipcRenderer.invoke("workspaces:open", String(id))),
+    add: (choice, link) => fromClick("Choose what to add.", () => ipcRenderer.invoke("workspaces:add", String(choice), ...(typeof link === "string" ? [link] : []))),
     // The colour of the place this page is (never another's): read, and changed only from the person's click.
     look: () => ipcRenderer.invoke("workspaces:look"),
-    color: (swatch) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:color", swatch === null ? null : String(swatch)) : Promise.reject(new Error("Choose a color.")),
+    color: (swatch) => fromClick("Choose a color.", () => ipcRenderer.invoke("workspaces:color", swatch === null ? null : String(swatch))),
     // The colour of a place the window's rail lists, from a click on the rail's own page (main refuses any other page).
-    recolor: (id, swatch) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:recolor", String(id), swatch === null ? null : String(swatch)) : Promise.reject(new Error("Choose a color.")),
+    recolor: (id, swatch) => fromClick("Choose a color.", () => ipcRenderer.invoke("workspaces:recolor", String(id), swatch === null ? null : String(swatch))),
     // Remove from list, for a Cloud the window's rail lists as removable, from a click on the rail's own page (main refuses any other page).
-    remove: (id) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("workspaces:remove", String(id)) : Promise.reject(new Error("Choose Remove from list.")),
+    remove: (id) => fromClick("Choose Remove from list.", () => ipcRenderer.invoke("workspaces:remove", String(id))),
     makeHome: () => Promise.reject(new Error("Moving every bot to a server at once is no longer available.")),
-    onChanged: (cb) => {
-      const handler = () => cb();
-      ipcRenderer.on("workspaces:changed", handler);
-      return () => ipcRenderer.removeListener("workspaces:changed", handler);
-    },
-    onSwitching: (cb) => {
-      const handler = (_event, on) => cb(on === true);
-      ipcRenderer.on("workspaces:switching", handler);
-      return () => ipcRenderer.removeListener("workspaces:switching", handler);
-    },
+    onChanged: subscribe("workspaces:changed", () => undefined),
+    onSwitching: subscribe("workspaces:switching", (on) => on === true),
     handLook: (look) => ipcRenderer.send("workspaces:switch-look", look),
     takeLook: () => { try { return ipcRenderer.sendSync("workspaces:switch-look-take") ?? null; } catch { return null; } },
     arrived: () => { try { return ipcRenderer.sendSync("workspaces:switch-arrived") === true; } catch { return false; } },
   },
   // The sheet's page (this app's /rail, over the window while the accounts sheet is open) asks for the keyboard and hears
   // the skin of the page under it.
-  // `state`, `drawsFrame`, `setHidden`, `onState` and `onFramed` are stubs for pages of older releases
-  // (bridge-contract.json): there is never a rail to hide, and the window has no frame to draw.
+  // `state`, `drawsFrame`, `setHidden`, `onState` and `onFramed` are stubs for pages of older releases:
+  // there is never a rail to hide, and the window has no frame to draw.
   rail: {
     state: () => Promise.resolve({ available: false, hidden: false }),
     drawsFrame: () => Promise.resolve(),
@@ -161,11 +157,7 @@ const bridge = {
     onState: () => () => {},
     ...(isLocalPage ? {
       expand: (on) => ipcRenderer.invoke("rail:expand", on === true),
-      onSkin: (cb) => {
-        const handler = (_event, skin) => cb(String(skin));
-        ipcRenderer.on("rail:skin", handler);
-        return () => ipcRenderer.removeListener("rail:skin", handler);
-      },
+      onSkin: subscribe("rail:skin", String),
       onFramed: () => () => {},
     } : {}),
   },
@@ -173,33 +165,19 @@ const bridge = {
   // them and carries out their asks; a server's page changes the choices only from the person's click.
   ambient: {
     prefs: () => ipcRenderer.invoke("ambient:prefs"),
-    set: (change) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("ambient:set", change && typeof change === "object" ? { ...change } : {}) : Promise.reject(new Error("Choose a setting to change it.")),
+    set: (change) => fromClick("Choose a setting to change it.", () => ipcRenderer.invoke("ambient:set", change && typeof change === "object" ? { ...change } : {})),
     wanted: () => ipcRenderer.invoke("ambient:wanted"),
-    onWanted: (cb) => {
-      const handler = (_event, wanted) => cb(wanted === true);
-      ipcRenderer.on("ambient:wanted", handler);
-      return () => ipcRenderer.removeListener("ambient:wanted", handler);
-    },
+    onWanted: subscribe("ambient:wanted", (wanted) => wanted === true),
     publish: (snapshot) => ipcRenderer.send("ambient:publish", snapshot),
-    onViewing: (cb) => {
-      const handler = (_event, viewing) => cb(viewing && typeof viewing === "object" ? viewing : null);
-      ipcRenderer.on("ambient:viewing", handler);
-      return () => ipcRenderer.removeListener("ambient:viewing", handler);
-    },
-    onAct: (cb) => {
-      const handler = (_event, act) => cb(act);
-      ipcRenderer.on("ambient:act", handler);
-      return () => ipcRenderer.removeListener("ambient:act", handler);
-    },
+    onViewing: subscribe("ambient:viewing", (viewing) => (viewing && typeof viewing === "object" ? viewing : null)),
+    onAct: subscribe("ambient:act"),
   },
   point: process.platform !== "win32" ? undefined : {
     shortcut: () => ipcRenderer.invoke("point:shortcut"),
-    setShortcut: (change) => isLocalPage || navigator.userActivation?.isActive === true
-      ? ipcRenderer.invoke("point:set-shortcut", {
-        ...(typeof change?.enabled === "boolean" ? { enabled: change.enabled } : {}),
-        ...(typeof change?.key === "string" ? { key: change.key } : {}),
-      }) : Promise.reject(new Error("Choose a setting to change it.")),
+    setShortcut: (change) => fromClick("Choose a setting to change it.", () => ipcRenderer.invoke("point:set-shortcut", {
+      ...(typeof change?.enabled === "boolean" ? { enabled: change.enabled } : {}),
+      ...(typeof change?.key === "string" ? { key: change.key } : {}),
+    })),
     start: (botId) => navigator.userActivation?.isActive === true ? ipcRenderer.invoke("point:start", String(botId)) : Promise.reject(new Error("Pointing starts from a click.")),
   },
   // This computer's page only: where the person's bots live while it has none (apps/desktop/bots-elsewhere.mjs).
@@ -212,19 +190,10 @@ const bridge = {
   // The window's working bots for ⌘Q (main counts only this computer's page), and the menu's Stop commands.
   desktopBots: {
     busy: (names) => ipcRenderer.send("desktop-bots:busy", Array.isArray(names) ? names.slice(0, 40).map((entry) => String(entry).slice(0, 60)) : []),
-    onQuitHint: (cb) => {
-      const handler = (_event, names) => cb(Array.isArray(names) ? names.map(String) : []);
-      ipcRenderer.on("desktop-bots:quit-hint", handler);
-      return () => ipcRenderer.removeListener("desktop-bots:quit-hint", handler);
-    },
-    onStop: (cb) => {
-      const handler = (_event, command) => cb({ all: command?.all === true });
-      ipcRenderer.on("desktop-bots:stop", handler);
-      return () => ipcRenderer.removeListener("desktop-bots:stop", handler);
-    },
+    onQuitHint: subscribe("desktop-bots:quit-hint", (names) => (Array.isArray(names) ? names.map(String) : [])),
+    onStop: subscribe("desktop-bots:stop", (command) => ({ all: command?.all === true })),
   },
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
-  onCapabilitiesChanged: () => () => {},
   companion: {
     state: () => ipcRenderer.invoke("companion:state"),
     start: () => ipcRenderer.invoke("companion:start"),
@@ -248,7 +217,7 @@ const bridge = {
   },
   /** While held, the reload and menu shortcuts go to the page. */
   holdKeys: (held) => ipcRenderer.send("keys:hold", held === true),
-  // stub: the android device tab is gone, kept for pages of the last two releases (bridge-contract.json)
+  // stub: the android device tab is gone, kept for pages of older releases
   androidDevice: {
     status: () => Promise.resolve({ available: false, reasonCode: "adb-unavailable", devices: [] }),
     frame: () => Promise.reject(new Error("android device view was removed")),
@@ -298,16 +267,8 @@ const bridge = {
     },
     finish: id => ipcRenderer.invoke("voice-input:finish", String(id)),
     stop: id => ipcRenderer.invoke("voice-input:stop", String(id)),
-    onTranscript: cb => {
-      const handler = (_event, line) => cb(line);
-      ipcRenderer.on("voice-input:transcript", handler);
-      return () => ipcRenderer.removeListener("voice-input:transcript", handler);
-    },
-    onEnd: cb => {
-      const handler = (_event, info) => cb(info);
-      ipcRenderer.on("voice-input:end", handler);
-      return () => ipcRenderer.removeListener("voice-input:end", handler);
-    },
+    onTranscript: subscribe("voice-input:transcript"),
+    onEnd: subscribe("voice-input:end"),
     findWhisperCpp: () => ipcRenderer.invoke("voice-input:find-whisper"),
     prefs: {
       read: () => ipcRenderer.invoke("voice-input:prefs:read"),
@@ -363,36 +324,20 @@ const bridge = {
     close: () => ipcRenderer.invoke("window:close"),
     state: () => ipcRenderer.invoke("window:state"),
     resizeWidthBy: (deltaWidth) => ipcRenderer.invoke("window:resize-width-by", deltaWidth),
-    onMaximizedChanged: (cb) => {
-      const handler = (_event, maximized) => cb(maximized);
-      ipcRenderer.on("window:maximized-changed", handler);
-      return () => ipcRenderer.removeListener("window:maximized-changed", handler);
-    },
+    onMaximizedChanged: subscribe("window:maximized-changed"),
   },
   onPackageInstall: (cb) => {
     packageInstallListeners.add(cb);
     if (pendingPackageInstallUrl) cb(pendingPackageInstallUrl);
     return () => packageInstallListeners.delete(cb);
   },
-  onChatLink: (cb) => {
-    chatLinkListeners.add(cb);
-    if (pendingChatLink) {
-      const link = pendingChatLink;
-      pendingChatLink = null;
-      cb(link);
-    }
-    return () => chatLinkListeners.delete(cb);
-  },
+  onChatLink,
   setUnreadCount: (count) => ipcRenderer.send("desktop:unread-count", count, process.platform === "win32" ? unreadBadgePng(count) : null),
   desktopViewer: {
     open: (url, title, contextId) => ipcRenderer.invoke("desktop-viewer:open", url, title, contextId),
     close: (contextId) => ipcRenderer.invoke("desktop-viewer:close", contextId),
     currentState: () => ipcRenderer.invoke("desktop-viewer:state-now"),
-    onState: (cb) => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("desktop-viewer:state", handler);
-      return () => ipcRenderer.removeListener("desktop-viewer:state", handler);
-    },
+    onState: subscribe("desktop-viewer:state"),
   },
   pickFolder: (current) => ipcRenderer.invoke("desktop:pick-folder", current),
   exportDiagnostics: () => ipcRenderer.invoke("desktop:export-diagnostics"),
@@ -407,11 +352,7 @@ const bridge = {
     state: () => ipcRenderer.invoke("open-at-login:state"),
     set: on => on !== true || isLocalPage || navigator.userActivation?.isActive === true
       ? ipcRenderer.invoke("open-at-login:set", on === true) : Promise.reject(new Error("Turn on the switch to open Tako at login.")),
-    onChanged: (cb) => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("open-at-login:changed", handler);
-      return () => ipcRenderer.removeListener("open-at-login:changed", handler);
-    },
+    onChanged: subscribe("open-at-login:changed"),
   },
   // An AppImage's own entry in the app menu (apps/desktop/appimage-menu-entry.mjs); this computer's page only.
   appMenuEntry: {
@@ -421,11 +362,7 @@ const bridge = {
 
   /** A remote page may read the list but never change where this window goes. */
   environments: {
-    onOpenSettings: (cb) => {
-      const handler = (_event, computerId) => cb(computerId);
-      ipcRenderer.on("workspaces:open-settings", handler);
-      return () => ipcRenderer.removeListener("workspaces:open-settings", handler);
-    },
+    onOpenSettings: subscribe("workspaces:open-settings"),
   },
   // Settings > Vault: this computer's page and a place's own page copy chosen items to another of the person's own places.
   // Values stay in main; main answers only those pages.
@@ -442,11 +379,7 @@ const bridge = {
     seen: () => ipcRenderer.invoke("app-update:seen"),
     open: () => ipcRenderer.invoke("app-update:open"),
     move: () => ipcRenderer.invoke("app-update:move"),
-    onState: cb => {
-      const handler = (_event, state) => cb(state);
-      ipcRenderer.on("app-update:changed", handler);
-      return () => ipcRenderer.removeListener("app-update:changed", handler);
-    },
+    onState: subscribe("app-update:changed"),
   },
   // Start fresh (the bot panel's reset): main checks the page and acts as this app's own sign-ins; the page sends only the typed words.
   startFresh: {
@@ -455,13 +388,9 @@ const bridge = {
     run: typed => ipcRenderer.invoke("start-fresh:run", String(typed)),
     retry: () => ipcRenderer.invoke("start-fresh:retry"),
     finish: () => ipcRenderer.invoke("start-fresh:finish"),
-    onChanged: cb => {
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("start-fresh:changed", handler);
-      return () => ipcRenderer.removeListener("start-fresh:changed", handler);
-    },
+    onChanged: subscribe("start-fresh:changed"),
   },
-  // lending this computer to a server is gone: a stub until pages of the last two releases stop calling it (bridge-contract.json).
+  // lending this computer to a server is gone: a stub for pages of older releases.
   computerSharing: Object.fromEntries(["state", "chooseFolder", "save", "revoke", "activity"].map(name => [name, () => Promise.reject(new Error("Lending this computer is no longer available."))])),
   confirm: message => ipcRenderer.invoke("dialog:confirm", message),
   /** The OS's own check that a person is at this computer (Touch ID, Windows Hello, polkit), else an in-app confirm.
@@ -470,11 +399,7 @@ const bridge = {
   /** This computer's page while the chosen server isn't answering (main refuses any other sender). */
   reconnect: isLocalPage ? {
     state: () => ipcRenderer.invoke("workspace-reconnect:state"),
-    onState: cb => {
-      const handler = (_event, view) => cb(view);
-      ipcRenderer.on("workspace-reconnect:changed", handler);
-      return () => ipcRenderer.removeListener("workspace-reconnect:changed", handler);
-    },
+    onState: subscribe("workspace-reconnect:changed"),
     retry: () => ipcRenderer.invoke("workspace-reconnect:retry"),
     open: id => ipcRenderer.invoke("workspace-reconnect:open", String(id)),
     remove: () => ipcRenderer.invoke("workspace-reconnect:remove"),
@@ -490,7 +415,6 @@ const bridge = {
     // when it was missing. Nothing asks main any more: never the first showing today, so that page reports nothing.
     shown: () => Promise.resolve(false),
   },
-  // A bot's notification, shown by main so its click outlives this page; older apps have no such key and the page shows its own.
   desktopNotifications: {
     show: (note) => ipcRenderer.invoke("desktop-notifications:show", note),
     asks: (report) => ipcRenderer.send("desktop-notifications:asks", {
@@ -499,15 +423,7 @@ const bridge = {
     }),
     withdraw: (ids) => ipcRenderer.send("desktop-notifications:withdraw", Array.isArray(ids) ? ids.slice(0, 200).map(String) : []),
     presence: () => ipcRenderer.invoke("desktop-notifications:presence"),
-    onOpen: (cb) => {
-      notificationOpenListeners.add(cb);
-      if (pendingNotificationOpen) {
-        const target = pendingNotificationOpen;
-        pendingNotificationOpen = null;
-        cb(target);
-      }
-      return () => notificationOpenListeners.delete(cb);
-    },
+    onOpen: onNotificationOpen,
   },
   desktopLanguage: {
     choice: () => {

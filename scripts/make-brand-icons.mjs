@@ -27,11 +27,6 @@ write("build/icon.svg", `${MAC}\n`);
 write("build/icon-1024.png", png(MAC, 1024));
 write("apps/desktop/resources/app-icon.png", png(MAC, 1024));
 
-for (const base of [16, 32, 64, 128, 256, 512]) {
-  write(`build/icon.iconset/icon_${base}x${base}.png`, macPng(base));
-  write(`build/icon.iconset/icon_${base}x${base}@2x.png`, macPng(base * 2));
-}
-
 // icns: a magic and a length, then each png under the four-letter type macOS reads that size from
 function icns(images) {
   const blocks = images.flatMap(({ type, data }) => {

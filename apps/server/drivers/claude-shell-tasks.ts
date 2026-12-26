@@ -17,9 +17,6 @@ interface Shell {
   background: boolean;
 }
 
-/** The main conversation's shell commands as the CLI's `task_*` frames report them. A message steered in while one runs
- * in the foreground moves it to the background through `moveToBackground`, at most twice per message, until a model call
- * reads the message. A command in the background stays an open step until its `task_notification`. */
 export function claudeShellTasks(moveToBackground: ((toolUseId: string) => void) | null) {
   const shells = new Map<string, Shell>();
   const unread = new Map<string, number>();

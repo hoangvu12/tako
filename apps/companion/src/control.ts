@@ -6,8 +6,8 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type Server, type ServerResponse } from "node:http";
 
 import type { DeviceRegistry } from "./devices.ts";
-import { companionEndpointCandidates, hostedCompanionUrl } from "./endpoints.ts";
-import { lanAddresses, lanInterfaces, tailnetName, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
+import { companionEndpointCandidates } from "./endpoints.ts";
+import { lanInterfaces, tailnetName, tailscaleAddress } from "../../server/device-link/network-addresses.ts";
 import { defaultHostName } from "./mdns.ts";
 import { publicNetworks } from "./windows-network.ts";
 
@@ -21,13 +21,8 @@ export interface ControlOptions {
   /** HPKE recipient public key shown in pairing QRs; the private key never
    * leaves Electron's encrypted store. */
   secretPublicKey?: () => string | null;
-  hostedUrl?: () => string | null;
-  /** Electron publishes a route after its connector health check succeeds
-   * and withdraws it on connector loss. */
-  setHostedUrl?: (url: string | null) => void;
   discovery: () => { advertising: boolean; name: string };
   connectedDeviceIds?: () => string[];
-  /** Terminate every event stream and viewer relay session a device owns. */
   disconnectDevice?: (deviceId: string) => void;
   /** Revoked, not merely changed: the harness ends the Live call that phone holds. */
   revoked?: (deviceId: string) => void;
@@ -37,7 +32,7 @@ export interface ControlOptions {
 
 /** A bracketed IPv6 literal has colons of its own. A malformed authority comes
  * back unchanged, so it fails the allowlist instead of skipping it. */
-export function hostOf(authority: string): string {
+function hostOf(authority: string): string {
   if (!authority.startsWith("[")) return authority.split(":")[0].toLowerCase();
   const end = authority.indexOf("]");
   // Only a port may follow the bracket, or `[::1].evil.example` unwraps to `::1`.
@@ -53,7 +48,7 @@ const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
  * origin fails, and parsing (not prefix-matching) refuses
  * `https://127.0.0.1.evil.example`. The caller also requires this server's own
  * origin. */
-export function originIsLoopback(origin: string | undefined): boolean {
+function originIsLoopback(origin: string | undefined): boolean {
   if (!origin) return true;
   try {
     return LOOPBACK_HOSTS.has(new URL(origin).hostname.toLowerCase());
@@ -83,57 +78,10 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
   res.end(text);
 };
 
-interface HostedEndpointPayload {
-  url: string | null;
-}
-
-/** Dependency-free (the packaged sidecar has no node_modules) and exact: one
- * own enumerable `url` property, no extras. */
-const isHostedEndpointPayload = (value: unknown): value is HostedEndpointPayload => {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const keys = Object.keys(value);
-  if (keys.length !== 1 || keys[0] !== "url") return false;
-  const url = (value as { url?: unknown }).url;
-  return url === null || typeof url === "string";
-};
-
-const readHostedEndpoint = (
-  req: import("node:http").IncomingMessage,
-): Promise<HostedEndpointPayload> =>
-  new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks: Buffer[] = [];
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > 4096) {
-        reject(new Error("body too large"));
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("error", reject);
-    req.on("end", () => {
-      try {
-        const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        if (!isHostedEndpointPayload(parsed)) throw new Error("invalid shape");
-        resolve(parsed);
-      } catch {
-        reject(new Error("invalid JSON body"));
-      }
-    });
-  });
-
-const currentHostedUrl = (options: Pick<ControlOptions, "hostedUrl">): string | null =>
-  options.hostedUrl?.() ?? null;
-
 /** Best first: the MagicDNS name, the LAN addresses, then the sidecar's mDNS
  * name, which resolves only while it runs. The bare tailnet address is absent:
  * iOS refuses plain HTTP to 100.64/10. */
-export function hostCandidates(
-  addresses: string[] = lanAddresses(),
-  magicDnsName: string | null = tailnetName(),
-): string[] {
+export function hostCandidates(addresses: string[], magicDnsName: string | null): string[] {
   const tailscale = tailscaleAddress(addresses);
   const out: string[] = [];
   if (tailscale && magicDnsName) out.push(magicDnsName);
@@ -144,7 +92,6 @@ export function hostCandidates(
   return out;
 }
 
-/** Recomputed per request: addresses change when you join another network. */
 export function companionState(options: Omit<ControlOptions, "controlToken">) {
   const interfaces = lanInterfaces();
   const addresses = interfaces.map((entry) => entry.address);
@@ -158,7 +105,6 @@ export function companionState(options: Omit<ControlOptions, "controlToken">) {
     : null;
   const secretPublicKey = options.secretPublicKey?.() ?? null;
   return {
-    // Lets a parent tell this sidecar from an unrelated process on the control port.
     pid: process.pid,
     port: options.companionPort,
     addresses,
@@ -168,16 +114,10 @@ export function companionState(options: Omit<ControlOptions, "controlToken">) {
     // Windows has this network as Public, so its firewall likely drops a phone.
     ...(publicNetwork ? { publicNetwork } : {}),
     hosts: hostCandidates(addresses, name),
-    endpoints: companionEndpointCandidates(
-      options.companionPort,
-      addresses,
-      name,
-      currentHostedUrl(options),
-    ),
+    endpoints: companionEndpointCandidates(options.companionPort, addresses, name),
     ...(secretPublicKey ? { secretPublicKey } : {}),
     pairing: pairing ? { code: pairing.code, token: pairing.token, expiresAt: pairing.expiresAt } : null,
     devices: options.devices.list(),
-    // An empty list from an unreadable file must not read as "nothing paired".
     ...(options.devices.devicesUnreadable() ? { devicesUnreadable: true } : {}),
     connectedDeviceIds: options.connectedDeviceIds?.() ?? [],
     discovery: options.discovery(),
@@ -227,58 +167,25 @@ export function createControlServer(options: ControlOptions): Server {
       return;
     }
     if (method === "POST" && path === "/pairing") {
-      const window = options.devices.openPairing();
-      // Credentials at the top level too, for native clients that do not poll.
-      return json(res, 201, {
-        ...companionState(options),
-        code: window.code,
-        token: window.token,
-      });
+      options.devices.openPairing();
+      return json(res, 201, companionState(options));
     }
     if (method === "DELETE" && path === "/pairing") {
       const expectedToken = requestUrl.searchParams.get("expectedToken") ?? undefined;
       options.devices.closePairing(expectedToken);
       return json(res, 200, companionState(options));
     }
-    const updateHostedUrl = options.setHostedUrl;
-    if (method === "PUT" && path === "/hosted-endpoint" && updateHostedUrl) {
-      readHostedEndpoint(req).then(
-        (body) => {
-          try {
-            const requested = body.url == null || body.url === "" ? null : hostedCompanionUrl(body.url);
-            updateHostedUrl(requested);
-            return json(res, 200, companionState(options));
-          } catch {
-            return json(res, 400, { error: "invalid hosted endpoint" });
-          }
-        },
-        (error: Error) => json(res, 400, { error: error.message }),
-      );
-      return;
-    }
-    const cloudDesktop = path.match(/^\/devices\/([\w-]+)\/cloud-desktop$/);
-    if (cloudDesktop && (method === "POST" || method === "DELETE")) {
+    const access = path.match(/^\/devices\/([\w-]+)\/(cloud-desktop|browser-control)$/);
+    if (access && (method === "POST" || method === "DELETE")) {
+      const [, id, name] = access;
+      const grant = name === "cloud-desktop" ? "cloudDesktopAccess" : "browserControlAccess";
       try {
-        if (!options.devices.setCloudDesktopAccess(cloudDesktop[1], method === "POST")) {
-          return json(res, 404, { error: "no such device" });
-        }
+        if (!options.devices.setAccess(id, grant, method === "POST")) return json(res, 404, { error: "no such device" });
       } catch {
-        return json(res, 500, { error: "could not save cloud desktop access" });
-      }
-      options.disconnectDevice?.(cloudDesktop[1]);
-      return json(res, 200, companionState(options));
-    }
-    const browserControl = path.match(/^\/devices\/([\w-]+)\/browser-control$/);
-    if (browserControl && (method === "POST" || method === "DELETE")) {
-      try {
-        if (!options.devices.setBrowserControlAccess(browserControl[1], method === "POST")) {
-          return json(res, 404, { error: "no such device" });
-        }
-      } catch {
-        return json(res, 500, { error: "could not save browser control access" });
+        return json(res, 500, { error: `could not save ${name.replace("-", " ")} access` });
       }
       // Revoking must reach the streams this device already holds open.
-      options.disconnectDevice?.(browserControl[1]);
+      options.disconnectDevice?.(id);
       return json(res, 200, companionState(options));
     }
     const revoke = path.match(/^\/devices\/([\w-]+)$/);
@@ -333,12 +240,10 @@ function page(): string {
   <section id="devices"></section>
 </main>
 <script type="module">
-/** Shorthand for the handful of nodes this page updates. */
 const el = (id) => document.getElementById(id);
 /** Escape before interpolating. Device names are user-supplied and end up in
  * innerHTML, which is the one place here that has to be airtight. */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-/** A timestamp as "3 minutes ago", for the paired-device list. */
 const ago = (at) => {
   const s = Math.round((Date.now() - at) / 1000);
   if (s < 90) return "just now";
@@ -352,7 +257,6 @@ const ago = (at) => {
 const token = new URLSearchParams(location.hash.slice(1)).get("token") ?? "";
 history.replaceState(null, "", location.pathname);
 
-/** Call the control API and return the state it answers with. */
 async function api(path, method) {
   const res = await fetch(path, { method: method ?? "GET", headers: { "x-tako-control-token": token } });
   if (res.status === 403) {
@@ -362,7 +266,6 @@ async function api(path, method) {
   return res.json();
 }
 
-/** Redraw the whole page from one state object, listeners included. */
 function render(s) {
   // The tailnet name beats the address: iOS refuses plain HTTP to 100.64/10,
   // which is CGNAT space rather than one of the ranges its local-networking
@@ -421,14 +324,7 @@ function render(s) {
       b.dataset.browserAllowed === "1" ? "DELETE" : "POST"
     )));
   }
-  if (s.pairing) {
-    const tick = () => {
-      const left = Math.max(0, Math.round((s.pairing.expiresAt - Date.now()) / 1000));
-      const node = el("left");
-      if (node) node.textContent = left;
-    };
-    tick();
-  }
+  if (s.pairing) el("left").textContent = Math.max(0, Math.round((s.pairing.expiresAt - Date.now()) / 1000));
 }
 
 // Two cadences, keyed to what the page is actually waiting for.

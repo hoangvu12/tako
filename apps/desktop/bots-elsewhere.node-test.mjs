@@ -12,17 +12,17 @@ test("the saved servers are listed in the person's order", () => {
   assert.deepEqual(placesElsewhere([]), []);
 });
 
-function wire({ environments = [], chosen = placesChosenStore(memory()) } = {}) {
+function wire({ chosen = placesChosenStore(memory()), open, log } = {}) {
   const handlers = new Map(), opened = [];
   installBotsElsewhere({
     ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere(environments), counts: async () => ({}), open: (id) => opened.push(id), chosen,
+    places: () => placesElsewhere([SERVER]), counts: async () => ({}), open: open ?? ((id) => opened.push(id)), chosen, log,
   });
   return { opened, call: (channel, ...args) => handlers.get(channel)({}, ...args) };
 }
 
 test("with bots on a linked server, the page is told so and opens only a place main knows", async () => {
-  const w = wire({ environments: [SERVER] });
+  const w = wire();
   assert.deepEqual(await w.call("elsewhere:state"), { places: [{ id: "srv", name: "my-vps" }], chosen: false });
   assert.equal(await w.call("elsewhere:open", "elsewhere"), false);
   assert.equal(await w.call("elsewhere:open", "srv"), true);
@@ -30,15 +30,10 @@ test("with bots on a linked server, the page is told so and opens only a place m
 });
 
 test("open answers only once the switch is over, so the page never drops its screen before the window leaves", async () => {
-  const handlers = new Map();
   let finish;
-  installBotsElsewhere({
-    ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere([SERVER]), counts: async () => ({}), chosen: placesChosenStore(memory()),
-    open: () => new Promise((resolve) => { finish = resolve; }),
-  });
+  const w = wire({ open: () => new Promise((resolve) => { finish = resolve; }) });
   let answered = false;
-  const reply = handlers.get("elsewhere:open")({}, "srv").then((value) => { answered = true; return value; });
+  const reply = w.call("elsewhere:open", "srv").then((value) => { answered = true; return value; });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(answered, false);
   finish();
@@ -46,27 +41,18 @@ test("open answers only once the switch is over, so the page never drops its scr
 });
 
 test("a switch that throws answers false, so the page can say the place didn't open", async () => {
-  const handlers = new Map(), lines = [];
-  installBotsElsewhere({
-    ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere([SERVER]), counts: async () => ({}), chosen: placesChosenStore(memory()),
-    open: async () => { throw new Error("unreachable"); }, log: (line) => lines.push(line),
-  });
-  assert.equal(await handlers.get("elsewhere:open")({}, "srv"), false);
+  const lines = [];
+  const w = wire({ open: async () => { throw new Error("unreachable"); }, log: (line) => lines.push(line) });
+  assert.equal(await w.call("elsewhere:open", "srv"), false);
   assert.match(lines[0], /unreachable/);
 });
 
 test("a switch that says it didn't open answers false; any other answer means it went", async () => {
-  const handlers = new Map();
   let said = false;
-  installBotsElsewhere({
-    ipcMain: { handle: (channel, run) => handlers.set(channel, run) }, guard: (_channel, run) => run,
-    places: () => placesElsewhere([SERVER]), counts: async () => ({}), chosen: placesChosenStore(memory()),
-    open: async () => said,
-  });
-  assert.equal(await handlers.get("elsewhere:open")({}, "srv"), false);
+  const w = wire({ open: async () => said });
+  assert.equal(await w.call("elsewhere:open", "srv"), false);
   said = undefined;
-  assert.equal(await handlers.get("elsewhere:open")({}, "srv"), true);
+  assert.equal(await w.call("elsewhere:open", "srv"), true);
 });
 
 test("bot counts come from each place's own list as the signed-in person; unreadable places get none", async () => {
@@ -84,7 +70,7 @@ test("bot counts come from each place's own list as the signed-in person; unread
 
 test("the places are offered until the person picks once, here or a place, and the pick outlives a restart", async () => {
   const file = memory();
-  const w = wire({ environments: [SERVER], chosen: placesChosenStore(file) });
+  const w = wire({ chosen: placesChosenStore(file) });
   assert.equal((await w.call("elsewhere:state")).chosen, false);
   assert.equal(await w.call("elsewhere:stay"), true);
   assert.equal((await w.call("elsewhere:state")).chosen, true);
@@ -92,7 +78,7 @@ test("the places are offered until the person picks once, here or a place, and t
   assert.equal(placesChosenStore(file).chosen(), true);
 
   const other = memory();
-  const opened = wire({ environments: [SERVER], chosen: placesChosenStore(other) });
+  const opened = wire({ chosen: placesChosenStore(other) });
   assert.equal(await opened.call("elsewhere:open", "nowhere"), false);
   assert.equal(other.kept(), null);
   assert.equal(await opened.call("elsewhere:open", "srv"), true);

@@ -100,7 +100,6 @@ export function codexRenewalSource(env: Env): RenewalSource | null {
   };
 }
 
-/** Taken before a Codex process starts: only one of them renews a due ChatGPT login at a time, on the whole install. */
 export function enterCodexRenewal(env: Env, clock?: RenewalClock): Promise<RenewalHold> {
   return enterRenewal(codexRenewalSource(env), clock);
 }

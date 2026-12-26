@@ -1,6 +1,3 @@
-// A throwaway Tako server for the stress eval: its own data dir under --tmp, a port pair in 8900-8999, one
-// OpenAI-compatible engine instance pointed straight at the gateway (streaming, as the app runs it). The key is written
-// only into the sandbox's own config.json (0600) and never printed.
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -17,7 +14,6 @@ async function free(port: number): Promise<boolean> {
 }
 
 async function freePair(): Promise<number> {
-  // several runner processes share this range: each starts at its own random pair, so two rarely race for one port
   const start = Math.floor(Math.random() * 49);
   for (let i = 0; i < 49; i++) {
     const port = 8900 + 2 * ((start + i) % 49);
@@ -38,8 +34,6 @@ export interface StressServer {
 
 export type Engine = "openai-compat" | "codex" | "opencode";
 
-/** The one engine instance ("gw") a server's bots run on: the gateway as an OpenAI-compatible endpoint, Codex with the
- * gateway as its Company endpoint, or OpenCode with Zen's free models (no key; needs the network). */
 function instanceFor(engine: Engine, gateway: Gateway, models: string[], dataDir: string): Record<string, unknown> {
   if (engine === "codex") {
     mkdirSync(join(dataDir, "codex-home"), { recursive: true });
@@ -49,7 +43,6 @@ function instanceFor(engine: Engine, gateway: Gateway, models: string[], dataDir
   return { driver: "openai-compat", displayName: "Eval gateway", config: { url: gateway.url, key: gateway.key, model: models[0] } };
 }
 
-/** `reuseRoot`: start again on the data folder of a server closed with keep, as after a restart. */
 export async function launchServer(repo: string, tmp: string, gateway: Gateway, models: string[], extraConfig: Record<string, unknown> = {}, reuseRoot?: string,
   options: { engine?: Engine; env?: Record<string, string> } = {}): Promise<StressServer> {
   const port = await freePair();
@@ -75,7 +68,6 @@ export async function launchServer(repo: string, tmp: string, gateway: Gateway, 
     TAKO_DATA_DIR: dataDir,
     TAKO_PORT: String(port),
     TAKO_WEBHOOK_PORT: String(port + 1),
-    TAKO_NO_TEST_BOTS: "1",
     // HOME is the data folder here, so the Vault key would land inside it and saving secrets would be refused
     TAKO_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key"),
     ...(process.env.TAKO_MODEL_DIR ? { TAKO_MODEL_DIR: process.env.TAKO_MODEL_DIR } : {}),

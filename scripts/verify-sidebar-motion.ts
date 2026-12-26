@@ -70,8 +70,6 @@ async function openChrome(profile: string) {
 /** The ⌘\ the sidebar listens for, sent the way a key press reaches the page. */
 const TOGGLE = `window.dispatchEvent(new KeyboardEvent("keydown", { key: "\\\\", metaKey: true, ctrlKey: true, bubbles: true, cancelable: true }))`;
 
-/** rAF deltas over the 900ms after one toggle, the time the toggle's own handler took, and the main thread's long tasks
- * meanwhile. */
 const TIMED_TOGGLE = `(async () => {
   const stamps = [];
   const long = [];

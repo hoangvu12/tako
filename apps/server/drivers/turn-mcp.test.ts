@@ -57,9 +57,10 @@ describe("Tako's own MCP servers for an engine that reaches servers by URL", () 
   });
 });
 
+const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
+  Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));
+
 describe("the MCP servers a Kimi Code turn gets", () => {
-  const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
-    Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));
   const withRemote = (extra: Partial<SendTurnInput> = {}) => {
     const base = turn(extra);
     return { ...base, integrations: { ...base.integrations, custom: { ...base.integrations!.custom, docs: { type: "http", url: "https://mcp.example.com/mcp", headers: {} } } } } as SendTurnInput;
@@ -112,8 +113,6 @@ describe("the MCP servers a Kimi Code turn gets", () => {
 });
 
 describe("the MCP servers of a turn whose model takes a limited number of tools", () => {
-  const env = (server: ReturnType<typeof acpMcpServers>[number]) =>
-    Object.fromEntries(("env" in server ? server.env : []).map(({ name, value }) => [name, value]));
   const header = (server: ReturnType<typeof acpMcpServers>[number], name: string) =>
     ("headers" in server ? server.headers : []).find((entry) => entry.name === name)?.value;
   const agentsTools = agentsToolList(turn().integrations!.agents!.env).listed.length;

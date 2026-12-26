@@ -6,9 +6,6 @@ import { describe, expect, it } from "vite-plus/test";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = join(HERE, "..", "src", "index.ts");
 
-/** Never reaches `listen`. HOME/USERPROFILE and TAKO_COMPANION_DIR must travel:
- * DeviceRegistry reads its file at module scope, before the port check, and
- * would otherwise read the developer's real paired fleet. */
 const start = (env: Record<string, string>): Promise<{ code: number | null; err: string }> =>
   new Promise((resolve) => {
     const child = spawn(process.execPath, [ENTRY], {
@@ -76,8 +73,6 @@ describe("port conflicts with the harness", () => {
     expect(code).toBe(1);
     expect(err).toContain("webhook receiver");
 
-    // The companion port is checked before the control port, so an error
-    // naming the control port proves the vacated 9101 got through.
     const moved = await start({
       TAKO_PORT: "9100",
       TAKO_WEBHOOK_PORT: "9500",

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import net from "node:net";
 import test from "node:test";
 
-import { createDevServerChild, devOwnServerWanted, portTaken, watchServerSource } from "./dev-server-child.mjs";
+import { createDevServerChild, devOwnServerWanted, watchServerSource } from "./dev-server-child.mjs";
 
 function harness({ taken = false, ...options } = {}) {
   const forked = [];
@@ -45,7 +44,6 @@ test("the dev server child the app forks is handed what only the app's own serve
   const second = forked[1];
   assert.ok(second, "a child that died is started again");
   assert.deepEqual(second.sent, ["the app's keys"]);
-  assert.equal(child.current(), second);
 });
 
 test("a port someone else already serves is reported and nothing is forked", async () => {
@@ -63,12 +61,12 @@ test("restart swaps the child, and stop leaves none running", async () => {
   child.restart();
   await tick();
   assert.equal(forked[0].killed, true);
-  assert.equal(child.current(), forked[1]);
+  assert.equal(forked[1].killed, false);
   assert.equal(forked[1].sent.length, 1);
   assert.equal(await child.stop(), true);
   await tick();
   assert.equal(forked.length, 2);
-  assert.equal(child.current(), null);
+  assert.equal(forked[1].killed, true);
 });
 
 test("a child that keeps dying right away stops being restarted", async () => {
@@ -85,15 +83,6 @@ test("a child that keeps dying right away stops being restarted", async () => {
   child.restart();
   await tick();
   assert.equal(forked.length, 6, "a later restart tries again");
-});
-
-test("a taken port is noticed, a free one is not", async () => {
-  const server = net.createServer();
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  assert.equal(await portTaken(port), true);
-  await new Promise((resolve) => server.close(resolve));
-  assert.equal(await portTaken(port), false);
 });
 
 test("source changes restart once after the last save; tests do not", async () => {

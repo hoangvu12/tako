@@ -1,9 +1,3 @@
-// The desktop app itself, hidden: real Electron with its own data folder, user data and free ports (never the
-// developer's 5199/8799), every window offscreen (electron-hidden.cjs). The fake engine calls the real card tools
-// (FAKE_CLAUDE_MCP_TOOLS), so the server posts real secret, login, sign-in and widget cards; the chat-gallery layout
-// check then runs in the app's own window. Screenshots go beside the gallery's.
-//
-//   TAKO_ELECTRON_E2E=1 pnpm exec vp test run scripts/testing/electron-cards.e2e.test.ts
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";

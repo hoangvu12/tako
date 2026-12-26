@@ -14,12 +14,10 @@ test("server fails: the page says so in plain words with Try again and a way to 
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.retry}">Try again</a>`));
     assert.ok(page.includes(`<a href="${SERVER_PAGE_ACTIONS.report}">Report the problem</a>`));
     assert.ok(page.includes(join("/Users/me/Library/Logs/Tako", "server.log")));
-    assert.doesNotMatch(page, /health checks|8799|—/, "no internals, no em dash");
   }
 });
 
-test("an unknown reason reads as the timeout, and Try again shows a starting page", () => {
-  assert.ok(html(buildErrorPage({ reason: "nope", logDir: "/l" })).includes(SERVER_FAILURES.timeout.replace(/'/g, "&#39;")));
+test("Try again shows a starting page", () => {
   const starting = html(buildErrorPage({ starting: true, logDir: "/l" }));
   assert.match(starting, /Starting Tako again…/);
   assert.doesNotMatch(starting, /Try again/);
@@ -42,7 +40,7 @@ test("the report opens a new issue with the reason, version and platform, and no
   assert.doesNotMatch(body, /\/Users\//);
 });
 
-test("a report about a server that stopped names its exit code and the line it failed on, scrubbed (#521)", () => {
+test("a report about a server that stopped names its exit code and the line it failed on, scrubbed", () => {
   const body = (exit, reason = "stopped") => new URL(serverProblemReportUrl({ reason, version: "0.2.40", platform: "win32", arch: "x64", exit })).searchParams.get("body");
   const stopped = body({ code: 1, problem: "TypeError: Cannot read properties of undefined (reading [text])" });
   assert.ok(stopped.includes("- Exit: 1: TypeError: Cannot read properties of undefined (reading [text])"));

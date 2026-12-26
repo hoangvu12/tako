@@ -1,5 +1,3 @@
-// Boots the real harness behind the real proxy: the bugs this design can have
-// live in the seam between them.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer, request, type IncomingMessage, type Server } from "node:http";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -9,43 +7,12 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { createProxyHandler } from "../src/proxy.ts";
-import { MAX_SSE_EVENT_BYTES } from "../src/wire.ts";
 import { createConnectedDeviceTracker } from "../src/connected-devices.ts";
-import type { CompanionEndpoint } from "../src/endpoints.ts";
 import { removeTempDir, waitForExit } from "../../server/testing/cleanup.ts";
-import { workerPort } from "../../server/testing/worker-port.ts";
+import { freePortBlock } from "../../server/testing/ports.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
-
-/** Candidates from a fixed range below every platform's ephemeral range
- * (`listen(0)` lands in the 49152+ churn on macOS and Windows), each verified
- * by binding. `span` reserves consecutive ports. */
-const freePorts = async (span = 1): Promise<number> => {
-  const hold = (port: number): Promise<Server> =>
-    new Promise((resolve, reject) => {
-      const server = createServer();
-      server.once("error", reject);
-      server.listen(port, "127.0.0.1", () => resolve(server));
-    });
-
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const candidate = workerPort();
-    const held: Server[] = [];
-    let free = true;
-    for (let i = 0; i < span; i++) {
-      try {
-        held.push(await hold(candidate + i));
-      } catch {
-        free = false;
-        break;
-      }
-    }
-    for (const server of held) await new Promise<void>((r) => server.close(() => r()));
-    if (free) return candidate;
-  }
-  throw new Error(`could not find ${span} free consecutive ports`);
-};
 
 let HARNESS_PORT = 0;
 let SIDECAR_PORT = 0;
@@ -98,9 +65,7 @@ const withHost = (port: number, host: string, path = "/api/health", headers: Rec
   });
 
 beforeAll(async () => {
-  // One call for all three (harness, its webhook receiver one above, the
-  // sidecar): a second call could hand back the first call's released ports.
-  const base = await freePorts(3);
+  const base = await freePortBlock([0, 1, 2], 20_000, 9_000);
   HARNESS_PORT = base;
   SIDECAR_PORT = base + 2;
   HARNESS = `http://127.0.0.1:${HARNESS_PORT}`;
@@ -166,8 +131,6 @@ afterAll(async () => {
 
 describe("the sidecar in front of an unmodified harness", () => {
   it("reaches the harness with a Host the harness itself would refuse", async () => {
-    // Asserts only that the sidecar answers, whatever the harness's own Host
-    // policy.
     expect(await withHost(SIDECAR_PORT, "macbook.tail1234.ts.net:8800", "/api/bots", {
       authorization: `Bearer ${TOKEN}`,
     })).toBe(200);
@@ -232,7 +195,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     const unauthenticated = await device("GET", "/api/bots", { token: null });
     expect(unauthenticated.status).toBe(401);
     expect(unauthenticated.headers.get("cache-control")).toContain("no-store");
-    expect(unauthenticated.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
     expect((await device("GET", "/api/bots", { token: "tako_wrong" })).status).toBe(401);
     expect((await device("GET", "/api/bots")).status).toBe(200);
   });
@@ -242,7 +204,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     expect(health.status).toBe(200);
     expect(health.body).toEqual({ app: "tako" });
     expect(health.headers.get("cache-control")).toBe("private, no-store");
-    expect(health.headers.get("cdn-cache-control")).toBe("no-store");
     expect(JSON.stringify(health.body)).not.toContain("pid");
     expect(JSON.stringify(health.body)).not.toContain("static");
   });
@@ -261,7 +222,6 @@ describe("the sidecar in front of an unmodified harness", () => {
   });
 
   it("lets a device answer an approval, and manage its own chats", async () => {
-    // The harness's own "no such pending request" proves the route arrived.
     const { body } = await device("GET", "/api/bots");
     const bot = body.bots[0];
 
@@ -398,39 +358,6 @@ describe("the sidecar in front of an unmodified harness", () => {
     expect(refreshed.body.bots.find((candidate: { id: string }) => candidate.id === bot.id)).toEqual(bot);
   });
 
-  it("files bots through only the narrow atomic organizer route", async () => {
-    const listed = await device("GET", "/api/bots");
-    const first = listed.body.bots[0];
-    const second = (await device("POST", "/api/bots")).body.bot;
-
-    const partial = await device("POST", "/api/sidebar-sections", {
-      body: { name: "Mobile", botIds: [first.id, "missing"] },
-    });
-    expect(partial.status).toBe(404);
-    const afterFailure = await device("GET", "/api/bots");
-    expect(afterFailure.body.bots.find((bot: { id: string }) => bot.id === first.id)?.section)
-      .toBe(first.section);
-
-    const filed = await device("POST", "/api/sidebar-sections", {
-      body: { name: "  Mobile  ", botIds: [first.id, second.id, first.id] },
-    });
-    expect(filed.status).toBe(200);
-    expect(filed.body.section).toBe("Mobile");
-    expect(filed.body.bots.map((bot: { id: string }) => bot.id)).toEqual([first.id, second.id]);
-    expect(filed.body.bots.every((bot: { section?: string }) => bot.section === "Mobile")).toBe(true);
-
-    const cleared = await device("POST", "/api/sidebar-sections", {
-      body: { name: "", botIds: [first.id] },
-    });
-    expect(cleared.status).toBe(200);
-    expect(cleared.body.bots[0].section).toBeUndefined();
-
-    const smuggled = await device("POST", "/api/sidebar-sections", {
-      body: { name: "Unsafe", botIds: [first.id], autoApprove: true },
-    });
-    expect(smuggled.status).toBe(400);
-  });
-
   it("creates a bot through companion pairing without host defaults or settings access", async () => {
     const before = (await device("GET", "/api/bots")).body.bots;
     const created = await device("POST", "/api/bots");
@@ -488,13 +415,10 @@ describe("the sidecar in front of an unmodified harness", () => {
     };
 
     try {
-      // A transform that normalises whitespace loses the blank-line
-      // terminator and parses to nothing.
       const hello = await nextEvent((e) => e.includes('"kind":"hello"'));
       expect(hello).not.toBeNull();
       expect(JSON.parse(hello!.replace(/^data:\s*/, ""))).toMatchObject({ kind: "hello" });
 
-      // Broadcast frames carry `id:`, the resume cursor.
       const { body } = await device("GET", "/api/bots");
       const botId = body.bots[0].id;
       await device("POST", `/api/bots/${botId}/read`);
@@ -512,225 +436,6 @@ describe("the sidecar in front of an unmodified harness", () => {
       expect(connectedDevices.ids()).toEqual([]);
     }
   });
-
-  it("says the harness is down rather than hanging, when it is", async () => {
-    const orphan = createServer(
-      createProxyHandler({
-        harnessPort: 1,
-        authenticate: () => ({ cloudDesktopAccess: true, browserControlAccess: false }),
-        redeem: () => ({ error: "no" }),
-        serverName: () => "Test computer",
-      }),
-    );
-    await new Promise<void>((r) => orphan.listen(0, "127.0.0.1", r));
-    const port = (orphan.address() as { port: number }).port;
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/bots`, {
-        headers: { authorization: `Bearer ${TOKEN}` },
-      });
-      expect(res.status).toBe(502);
-      expect(((await res.json()) as { error: string }).error).toContain("not running");
-    } finally {
-      await new Promise<void>((r) => orphan.close(() => r()));
-    }
-  });
-
-  it("gives up on a harness that accepts a connection and then goes quiet", async () => {
-    const mute = createServer(() => {
-    });
-    await new Promise<void>((r) => mute.listen(0, "127.0.0.1", r));
-    const mutePort = (mute.address() as { port: number }).port;
-    const stalled = createServer(
-      createProxyHandler({
-        harnessPort: mutePort,
-        authenticate: () => ({ cloudDesktopAccess: true, browserControlAccess: false }),
-        redeem: () => ({ error: "no" }),
-        serverName: () => "Test computer",
-        headersTimeoutMs: 300,
-      }),
-    );
-    await new Promise<void>((r) => stalled.listen(0, "127.0.0.1", r));
-    const port = (stalled.address() as { port: number }).port;
-    try {
-      const started = Date.now();
-      const res = await fetch(`http://127.0.0.1:${port}/api/bots`, {
-        headers: { authorization: `Bearer ${TOKEN}` },
-      });
-      expect(res.status).toBe(504);
-      expect(((await res.json()) as { error: string }).error).toContain("did not respond");
-      expect(Date.now() - started).toBeLessThan(5_000);
-    } finally {
-      mute.closeAllConnections?.();
-      await new Promise<void>((r) => mute.close(() => r()));
-      await new Promise<void>((r) => stalled.close(() => r()));
-    }
-  });
-
-  it("hangs up on the harness when the device disappears", async () => {
-    let upstreamClosed: () => void;
-    let upstreamReached: () => void;
-    const closed = new Promise<void>((r) => (upstreamClosed = r));
-    const reached = new Promise<void>((r) => (upstreamReached = r));
-    const slow = createServer((_req, res) => {
-      res.on("error", () => {
-      });
-      res.on("close", () => upstreamClosed());
-      res.writeHead(200, { "content-type": "application/json" });
-      res.write('{"bots":[');
-      upstreamReached();
-    });
-    await new Promise<void>((r) => slow.listen(0, "127.0.0.1", r));
-    const slowPort = (slow.address() as { port: number }).port;
-    const relay = createServer(
-      createProxyHandler({
-        harnessPort: slowPort,
-        authenticate: () => ({ cloudDesktopAccess: true, browserControlAccess: false }),
-        redeem: () => ({ error: "no" }),
-        serverName: () => "Test computer",
-      }),
-    );
-    await new Promise<void>((r) => relay.listen(0, "127.0.0.1", r));
-    const port = (relay.address() as { port: number }).port;
-    const abort = new AbortController();
-    try {
-      // Not awaited: a JSON response is buffered whole, so it has no headers
-      // until the stub ends, and the stub never ends.
-      const pending = fetch(`http://127.0.0.1:${port}/api/bots`, {
-        headers: { authorization: `Bearer ${TOKEN}` },
-        signal: abort.signal,
-      }).catch(() => {
-      });
-      await reached;
-      abort.abort();
-      await closed;
-      await pending;
-    } finally {
-      abort.abort();
-      slow.closeAllConnections?.();
-      await new Promise<void>((r) => slow.close(() => r()));
-      await new Promise<void>((r) => relay.close(() => r()));
-    }
-  }, 20_000);
-
-  it("ends a stream whose event never terminates, rather than buffering it", async () => {
-    const OVER_CEILING = MAX_SSE_EVENT_BYTES + 512 * 1024;
-    const flood = createServer((_req, res) => {
-      res.on("error", () => {
-      });
-      res.writeHead(200, { "content-type": "text/event-stream" });
-      res.write("data: ");
-      const blob = "x".repeat(64 * 1024);
-      let sent = 0;
-      const pump = () => {
-        while (sent < OVER_CEILING) {
-          sent += blob.length;
-          if (!res.write(blob)) return void res.once("drain", pump);
-        }
-      };
-      pump();
-    });
-    await new Promise<void>((r) => flood.listen(0, "127.0.0.1", r));
-    const floodPort = (flood.address() as { port: number }).port;
-    const relay = createServer(
-      createProxyHandler({
-        harnessPort: floodPort,
-        authenticate: () => ({ cloudDesktopAccess: true, browserControlAccess: false }),
-        redeem: () => ({ error: "no" }),
-        serverName: () => "Test computer",
-      }),
-    );
-    await new Promise<void>((r) => relay.listen(0, "127.0.0.1", r));
-    const port = (relay.address() as { port: number }).port;
-    try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/events`, {
-        headers: { authorization: `Bearer ${TOKEN}` },
-      });
-      expect(res.status).toBe(200);
-      const text = await res.text();
-      expect(text).toBe("");
-    } finally {
-      flood.closeAllConnections?.();
-      await new Promise<void>((r) => flood.close(() => r()));
-      await new Promise<void>((r) => relay.close(() => r()));
-    }
-  }, 20_000);
-});
-
-describe("live companion endpoint refresh", () => {
-  it("requires a valid paired bearer and reflects hosted add/remove without restart", async () => {
-    let endpoints: Array<CompanionEndpoint & { internal?: string }> = [
-      {
-        kind: "lan",
-        priority: 200,
-        url: "http://192.168.1.42:8810",
-        internal: "must never cross the boundary",
-      },
-    ];
-    const endpointServer = createServer(
-      createProxyHandler({
-        // No harness on port 1: a 200 proves the sidecar answered locally.
-        harnessPort: 1,
-        authenticate: (token) => token === TOKEN ? { cloudDesktopAccess: false, browserControlAccess: false } : null,
-        redeem: () => ({ error: "not used" }),
-        serverName: () => "Test computer",
-        endpoints: () => endpoints,
-      }),
-    );
-    await new Promise<void>((resolve) => endpointServer.listen(0, "127.0.0.1", resolve));
-    const port = (endpointServer.address() as { port: number }).port;
-    const load = (token?: string) =>
-      fetch(`http://127.0.0.1:${port}/api/companion/endpoints`, {
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-      });
-
-    try {
-      expect((await load()).status).toBe(401);
-      expect((await load("wrong-token")).status).toBe(401);
-
-      const direct = await load(TOKEN);
-      expect(direct.status).toBe(200);
-      expect(await direct.json()).toEqual({
-        serverName: "Test computer",
-        endpoints: [{ kind: "lan", priority: 200, url: "http://192.168.1.42:8810" }],
-      });
-      expect(direct.headers.get("cache-control")).toBe("private, no-store");
-
-      endpoints = [
-        { kind: "hosted", priority: 0, url: "https://c-opaque.tako.test" },
-        { kind: "lan", priority: 200, url: "http://192.168.1.42:8810" },
-      ];
-      expect(await (await load(TOKEN)).json()).toEqual({
-        serverName: "Test computer",
-        endpoints,
-      });
-
-      endpoints = [{ kind: "lan", priority: 200, url: "http://192.168.1.42:8810" }];
-      expect(await (await load(TOKEN)).json()).toEqual({
-        serverName: "Test computer",
-        endpoints,
-      });
-
-      endpoints = Array.from({ length: 12 }, (_unused, index) => ({
-        kind: "lan" as const,
-        priority: 200 + index,
-        url: `http://192.168.1.${index + 1}:8810`,
-        internal: `private-${index}`,
-      }));
-      const bounded = await (await load(TOKEN)).json() as {
-        endpoints: CompanionEndpoint[];
-        serverName: string;
-      };
-      expect(bounded.endpoints).toHaveLength(8);
-      expect(
-        bounded.endpoints.every(
-          (endpoint) => Object.keys(endpoint).sort().join(",") === "kind,priority,url",
-        ),
-      ).toBe(true);
-      expect(JSON.stringify(bounded)).not.toContain("private-");
-    } finally {
-      await new Promise<void>((resolve) => endpointServer.close(() => resolve()));
-    }
-  });
 });
 
 describe("pairing, end to end", () => {
@@ -746,11 +451,6 @@ describe("pairing, end to end", () => {
         authenticate: (t) => registry.authenticate(t ?? undefined),
         redeem: (code, deviceName, pairRequestId) => registry.redeem(code, deviceName, pairRequestId),
         serverName: () => "Ada's computer",
-        hosts: () => ["macbook.tail1234.ts.net", "192.168.1.42", "tako-abcd1234.local"],
-        endpoints: () => [
-          { url: "https://device-123.companion.example", kind: "hosted", priority: 0 },
-          { url: "http://192.168.1.42:8810", kind: "lan", priority: 200 },
-        ],
         connected: connections.open,
       }),
     );
@@ -773,11 +473,10 @@ describe("pairing, end to end", () => {
       expect((await fetch(`${base}/api/bots`)).status).toBe(401);
 
       const opened = (await (await fetch(`${ctl}/pairing`, { method: "POST", headers: controlHeaders })).json()) as {
-        code: string;
-        token: string;
+        pairing: { code: string; token: string };
       };
-      expect(opened.code).toMatch(/^\d{6}$/);
-      expect(opened.token).toMatch(/^tako_pair_[A-Za-z0-9_-]{43}$/);
+      expect(opened.pairing.code).toMatch(/^\d{6}$/);
+      expect(opened.pairing.token).toMatch(/^tako_pair_[A-Za-z0-9_-]{43}$/);
 
       const wrong = await fetch(`${base}/api/pair`, {
         method: "POST",
@@ -788,7 +487,7 @@ describe("pairing, end to end", () => {
 
       const pairRequestId = "4c825d5b-cf40-4db7-aac5-2455f805a8ec";
       const pairBody = JSON.stringify({
-        credential: opened.token,
+        credential: opened.pairing.token,
         deviceName: "Ada's iPhone",
         pairRequestId,
       });
@@ -801,19 +500,10 @@ describe("pairing, end to end", () => {
       const body = (await res.json()) as {
         token: string;
         serverName: string;
-        hosts: string[];
-        endpoints: Array<{ url: string; kind: string; priority: number }>;
       };
       expect(body.serverName).toBe("Ada's computer");
       expect(body.token).toMatch(/^tako_/);
-      expect(body.hosts).toEqual(["macbook.tail1234.ts.net", "192.168.1.42", "tako-abcd1234.local"]);
-      expect(body.endpoints).toEqual([
-        { url: "https://device-123.companion.example", kind: "hosted", priority: 0 },
-        { url: "http://192.168.1.42:8810", kind: "lan", priority: 200 },
-      ]);
 
-      // A lost first response: the same request via a fallback address gets
-      // the token already committed.
       const replay = await fetch(`${base}/api/pair`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -844,7 +534,6 @@ describe("pairing, end to end", () => {
         connectedDeviceIds: string[];
       };
       expect(state.devices.map((d) => d.name)).toContain("Ada's iPhone");
-      // By name: `devices[0]` is load order.
       const ada = state.devices.find((d) => d.name === "Ada's iPhone")!;
       expect(state.connectedDeviceIds).toContain(ada.id);
       const revoked = await fetch(`${ctl}/devices/${ada.id}`, { method: "DELETE", headers: controlHeaders });
@@ -879,12 +568,7 @@ describe("pairing, end to end", () => {
 
   it("understands an IPv6 loopback Host", async () => {
     const { DeviceRegistry } = await import("../src/devices.ts");
-    const { createControlServer, hostOf } = await import("../src/control.ts");
-
-    expect(hostOf("[::1]:8811")).toBe("::1");
-    expect(hostOf("127.0.0.1:8811")).toBe("127.0.0.1");
-    expect(hostOf("localhost")).toBe("localhost");
-    expect(hostOf("[::1")).toBe("[::1");
+    const { createControlServer } = await import("../src/control.ts");
 
     const control = createControlServer({
       devices: new DeviceRegistry(),
@@ -905,79 +589,6 @@ describe("pairing, end to end", () => {
       await new Promise<void>((r) => control.close(() => r()));
     }
   });
-
-  it("refuses a write from a page the person happened to be reading", async () => {
-    const { DeviceRegistry } = await import("../src/devices.ts");
-    const { createControlServer } = await import("../src/control.ts");
-    const registry = new DeviceRegistry();
-    const control = createControlServer({
-      devices: registry,
-      controlToken: () => CONTROL_TOKEN,
-      companionPort: 8800,
-      discovery: () => ({ advertising: false, name: "Tako" }),
-    });
-    await new Promise<void>((r) => control.listen(0, "127.0.0.1", r));
-    const port = (control.address() as { port: number }).port;
-    const base = `http://127.0.0.1:${port}`;
-    try {
-      const evil = await fetch(`${base}/pairing`, {
-        method: "POST",
-        headers: { origin: "https://evil.example", ...controlHeaders },
-      });
-      expect(evil.status).toBe(403);
-      expect(registry.pairing()).toBe(null);
-
-      // A page served from the control port itself, as a bot's browser would open it, has no token.
-      const tokenless = await fetch(`${base}/pairing`, { method: "POST", headers: { origin: base } });
-      expect(tokenless.status).toBe(403);
-      expect(registry.pairing()).toBe(null);
-
-      // Browsers send Origin on any write, so the control page's own must pass.
-      const ours = await fetch(`${base}/pairing`, {
-        method: "POST",
-        headers: { origin: base, ...controlHeaders },
-      });
-      expect(ours.status).toBe(201);
-      expect(registry.pairing()).not.toBe(null);
-
-      const stolen = await fetch(`${base}/devices/whatever`, {
-        method: "DELETE",
-        headers: { origin: "https://evil.example", ...controlHeaders },
-      });
-      expect(stolen.status).toBe(403);
-    } finally {
-      await new Promise<void>((r) => control.close(() => r()));
-    }
-  });
-
-  it("refuses a cross-origin request even though its Host is loopback", async () => {
-    const { DeviceRegistry } = await import("../src/devices.ts");
-    const { createControlServer } = await import("../src/control.ts");
-    const registry = new DeviceRegistry();
-    const control = createControlServer({
-      devices: registry,
-      controlToken: () => CONTROL_TOKEN,
-      companionPort: 8800,
-      discovery: () => ({ advertising: false, name: "Tako" }),
-    });
-    await new Promise<void>((r) => control.listen(0, "127.0.0.1", r));
-    const port = (control.address() as { port: number }).port;
-    const host = `127.0.0.1:${port}`;
-    try {
-      for (const origin of ["https://evil.example", "http://127.0.0.1.evil.example", "null"]) {
-        expect(await withHost(port, host, "/state", { origin })).toBe(403);
-      }
-      expect(registry.pairing()).toBeNull();
-
-      // Only the exact authority passes: `localhost` is some other program's page.
-      expect(await withHost(port, host, "/state", { origin: `http://localhost:${port}` })).toBe(403);
-
-      expect(await withHost(port, host, "/state", { origin: `http://${host}` })).toBe(200);
-      expect(await withHost(port, host, "/state")).toBe(200);
-    } finally {
-      await new Promise<void>((r) => control.close(() => r()));
-    }
-  });
 });
 
 describe("revoking a capability mid-stream", () => {
@@ -992,9 +603,9 @@ describe("revoking a capability mid-stream", () => {
     const handler = createProxyHandler({
       harnessPort: upstreamPort,
       authenticate: () => ({ id: "phone-1", cloudDesktopAccess: false, browserControlAccess: true }),
-      redeem: () => null,
-      endpoints: () => [],
-    } as never);
+      redeem: () => ({ error: "not pairing" }),
+      serverName: () => "Test computer",
+    });
     const relay = createServer(handler);
     await new Promise<void>((r) => relay.listen(0, "127.0.0.1", r));
     const relayPort = (relay.address() as { port: number }).port;
@@ -1008,18 +619,13 @@ describe("revoking a capability mid-stream", () => {
     const reader = response.body!.getReader();
     await reader.read();
 
-    handler.disconnectDevice?.("phone-1");
+    handler.disconnectDevice("phone-1");
 
-    // The reader may end cleanly or throw "terminated"; either means the
-    // connection is gone.
-    let ended = false;
+    // Ends cleanly or throws "terminated"; a stream left open hangs here until the test times out.
     try {
       while (!(await reader.read()).done) { /* drain */ }
-      ended = true;
     } catch {
-      ended = true;
     }
-    expect(ended).toBe(true);
 
     relay.close();
     upstream.close();

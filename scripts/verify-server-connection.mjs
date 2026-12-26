@@ -32,7 +32,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       onConnect: () => event.sender.send("workspaces:open-settings"),
       onForget: () => {},
     }));
-    // Select the production native MenuItem; no fixture-only renderer dropdown.
     menu.getMenuItemById(menuChoice).click();
   });
   // Electron 43 leaves a sendSync with no listener unanswered, which freezes the page.
@@ -86,9 +85,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       await until(() => saved.activeId === id, `native menu switched to ${id}`);
     }
 
-    // Real app shell, Settings navigation and onboarding against a disposable
-    // fake-engine server. Opening the page must not require local AI setup.
-    // Connecting a server opens the guided setup; only sharing this computer with one lands on Settings.
     const serversSettings = `document.querySelector('[role=dialog] [data-settings-block="remote"]')`;
     win.setSize(1180, 850);
     await win.loadURL(`${url}?app=1&desktop-settings=workspaces&share-computer=1`);
@@ -107,8 +103,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
     assert.deepEqual(await remote.webContents.executeJavaScript("({ server: typeof window.takoDesktop?.environments, node: typeof window.require, switcher: ['state', 'menu'].every((name) => typeof window.takoDesktop?.workspaces?.[name] === 'function') })"),
       { server: "undefined", node: "undefined", switcher: true });
     assert.deepEqual(blockedRequests, [], "unexpected external request attempted");
-    // Exercise Chromium's actual HttpOnly cookie jar and main-process fetch.
-    // The server is the isolated fake-engine fixture, never the user's app.
     const opened = await fetch(`${serverUrl}/api/auth/pairing`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label: "Electron fixture", scopes: ["client"] }) }).then(response => response.json());
     const paired = await session.defaultSession.fetch(`${serverUrl}/api/auth/pair`, { method: "POST", credentials: "include", headers: { "content-type": "application/json", origin: serverUrl }, body: JSON.stringify({ code: opened.code, cookie: true }) });
     assert.equal(paired.status, 200);
@@ -139,7 +133,7 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
       name: "server-connection-fixture",
       resolveId(id) { if (id === "virtual:server-connection") return `\0${id}`; },
       load(id) {
-        if (id === "\0virtual:server-connection") return `import React from 'react'; import { createRoot } from 'react-dom/client'; import { setLocale } from '/src/lib/i18n.ts'; import { StoreProvider } from '/src/state/store.tsx'; import { DesktopWorkspaceSwitcher } from '/src/components/DesktopWorkspaceSwitcher.tsx'; import '/src/styles.css'; setLocale('en'); localStorage.setItem('tako-analytics-opt-out', '1'); const root = createRoot(document.getElementById('root')); if (location.search.includes('app=1')) { document.body.classList.remove('p-4'); import('/src/App.tsx').then(({default: App}) => root.render(React.createElement(App))); } else root.render(React.createElement(StoreProvider, null, React.createElement(DesktopWorkspaceSwitcher)));`;
+        if (id === "\0virtual:server-connection") return `import React from 'react'; import { createRoot } from 'react-dom/client'; import { setLocale } from '/src/lib/i18n.ts'; import { StoreProvider } from '/src/state/store.tsx'; import { DesktopWorkspaceSwitcher } from '/src/components/DesktopWorkspaceSwitcher.tsx'; import '/src/styles.css'; setLocale('en'); const root = createRoot(document.getElementById('root')); if (location.search.includes('app=1')) { document.body.classList.remove('p-4'); import('/src/App.tsx').then(({default: App}) => root.render(React.createElement(App))); } else root.render(React.createElement(StoreProvider, null, React.createElement(DesktopWorkspaceSwitcher)));`;
       },
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
@@ -175,6 +169,6 @@ if (process.versions.electron && process.argv.includes(fixtureFlag)) {
   } finally {
     await ui.close();
     await fixture.close();
-    for (const dir of ["home", "user-data", "native-profile", "shared-folder"]) rmSync(join(output, dir), { recursive: true, force: true });
+    for (const dir of ["home", "user-data"]) rmSync(join(output, dir), { recursive: true, force: true });
   }
 }

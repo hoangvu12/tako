@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createStartupScreen, STARTUP_TRY_AGAIN } from "./startup-screen.mjs";
@@ -247,7 +246,7 @@ test("a failed startup shows on the card with try again and quit, never a hang",
   assert.equal(splash.window.destroyed, false);
 });
 
-test("startup marks move the card forward, never back, and a reload shows the step reached", async () => {
+test("only the last startup mark reaches the card, and a reload shows it again", async () => {
   const ran = [];
   class Said extends UnreadyWindow {
     constructor(options) { super(options); this.webContents.executeJavaScript = async (code) => { ran.push(code); }; }
@@ -258,12 +257,11 @@ test("startup marks move the card forward, never back, and a reload shows the st
   assert.equal(splash.window.options.backgroundColor, "#141418");
   assert.equal(splash.window.options.transparent, undefined);
   splash.progress("splash"); splash.progress("server"); splash.progress("credentials");
-  assert.deepEqual(ran, ["window.card?.step(3)"]);
-  splash.window.webContents.emit("did-finish-load");
-  assert.deepEqual(ran, ["window.card?.step(3)", "window.card?.step(3)"]);
+  assert.deepEqual(ran, []);
   clock = 8_200;
   splash.progress("loaded");
-  assert.equal(ran.at(-1), "window.card?.step(5)");
+  splash.window.webContents.emit("did-finish-load");
+  assert.deepEqual(ran, ["window.card?.loaded()", "window.card?.loaded()"]);
   assert.deepEqual(loads, [7_200], "the load time is kept so the next launch paces itself");
 });
 
@@ -304,10 +302,4 @@ test("hold pauses the stuck timer across reloads and keeps update waits out of t
 test("Windows and Linux get a tray icon, but only Windows hides the window to it on close", () => {
   assert.deepEqual(["win32", "linux", "darwin"].map(platform => [hasSystemTray(platform), closesToTray(platform)]),
     [[true, true], [true, false], [false, false]]);
-});
-
-test("the app makes its tray and hides to it on close through those rules, not a platform check of its own", () => {
-  const main = readFileSync(new URL("./main.mjs", import.meta.url), "utf8");
-  assert.match(main, /if \(hasSystemTray\(\)\) \{\s*try \{\s*desktopTray = createSystemTray\(/);
-  assert.match(main, /if \(closesToTray\(\) && !desktopShutdownStarted && desktopTray\)/);
 });

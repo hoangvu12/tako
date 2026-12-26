@@ -1,7 +1,3 @@
-// A model that is stuck says so by repeating itself: the same call, the same answer, until the round limit. Counted per
-// call rather than back to back, so taking turns between two stuck calls is still stuck. A different answer starts the
-// count over, because that is progress. Every model gets the notes; a local model, whose rounds cost tens of seconds on a
-// laptop, is also refused a call that keeps failing and stopped long before the limit.
 import { createHash } from "node:crypto";
 
 const REFUSE_AFTER_FAILURES = 3;
@@ -11,7 +7,6 @@ const SAME_ANSWER_STOP_AT = 10;
 const IN_A_ROW_NOTE_AT = 3;
 const LONGEST_CYCLE = 4;
 const HISTORY = 64;
-/** A repeated answer this long goes back to the model as a pointer to the first one. */
 export const STUB_MIN_CHARS = 512;
 
 interface Seen {
@@ -20,7 +15,6 @@ interface Seen {
   streak: number;
 }
 
-/** The same arguments in another key order are the same call. */
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
   if (value === null || typeof value !== "object") return value;
@@ -50,12 +44,10 @@ export class ChatRepeatGuard {
   private calls = 0;
   private cycleNotedAt = -Infinity;
 
-  /** `stops`: refuse a call that keeps failing the same way and end the turn of a model that cannot stop repeating. */
   constructor({ stops = true }: { stops?: boolean } = {}) {
     this.stops = stops;
   }
 
-  /** Why this call must not run again, or null. Asked before it runs. */
   refuses(name: string, args: string): string | null {
     if (!this.stops) return null;
     const seen = this.seen.get(callKey(name, args));
@@ -66,8 +58,6 @@ export class ChatRepeatGuard {
     return `[Tako app: this exact call was not run. It already failed ${seen.streak} times the same way. Use different inputs, try another approach, or say what is blocking.]`;
   }
 
-  /** A result the model has seen before, with a note to add to it. A screenshot is never the same answer: its text says
-   * little, and the picture is what changed. */
   noteAfter(name: string, args: string, result: { ok: boolean; text: string; images?: readonly unknown[] }): string | undefined {
     const key = callKey(name, args);
     if (result.images?.length) {
@@ -97,8 +87,6 @@ export class ChatRepeatGuard {
     return streak >= SAME_ANSWER_NOTE_AT ? `[Tako app: this call has returned this same result ${streak} times. If that was expected, carry on. Otherwise use the result, try something else, or give your answer.]` : undefined;
   }
 
-  /** The id of an earlier call this turn whose long answer this one repeats word for word, or undefined. Each call of
-   * the turn that runs should come through here once, after `noteAfter`. */
   sameAnswerAs(name: string, args: string, result: { ok: boolean; text: string; images?: readonly unknown[] }, callId: string): string | undefined {
     if (!result.ok || result.images?.length || result.text.length < STUB_MIN_CHARS) return undefined;
     const key = `${callKey(name, args)}\n${digest(result.text)}`;
@@ -107,15 +95,12 @@ export class ChatRepeatGuard {
     return first;
   }
 
-  /** The words to send back for a call's result: a pointer to the earlier call when that call's result, as `sent`
-   * recorded it, is still in `messages` word for word, else `text`. */
   shown(call: { id: string; name: string; args: string }, result: { ok: boolean; text: string; images?: readonly unknown[] }, text: string, messages: ReadonlyArray<{ tool_call_id?: string; content: unknown }>): string {
     const earlier = this.sameAnswerAs(call.name, call.args, result, call.id);
     const kept = earlier !== undefined && messages.some((message) => message.tool_call_id === earlier && message.content === this.sent.get(earlier));
     return kept ? `[Tako app: the same result, word for word, as your earlier call ${earlier} in this turn; read it there.]` : text;
   }
 
-  /** The content a call's result went to the model as. */
   record(callId: string, content: string): string {
     this.sent.set(callId, content);
     return content;
@@ -134,7 +119,6 @@ export class ChatRepeatGuard {
     return count;
   }
 
-  /** The period, 2 to LONGEST_CYCLE, of the cycle the last calls just went round twice; one call repeating is not one. */
   private cycle(): number | null {
     const history = this.history;
     for (let period = 2; period <= LONGEST_CYCLE; period++) {
@@ -146,7 +130,6 @@ export class ChatRepeatGuard {
     return null;
   }
 
-  /** Set once the turn should end: the words to end it with. */
   get stopped(): string | null {
     return this.stuck;
   }
