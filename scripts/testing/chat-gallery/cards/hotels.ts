@@ -25,7 +25,7 @@ const MOXY: Listing = { name: "Moxy Lisbon City", at: [38.7417, -9.1339], perNig
 const MYRIAD: Listing = { name: "Myriad by Sana Hotels", at: [38.7748, -9.0918], perNight: 186.5, rating: 4.6, reviews: 1461, photo: photoOf("b/b8/Myriad_Hotel%2C_Torre_Vasco_da_Gama%2C_Passeio_do_Tejo%2C_Lisbon%2C_Portugal_julesvernex2.jpg") };
 const LAPA: Listing = { name: "Olissippo Lapa Palace", at: [38.7071, -9.1632], perNight: 412, rating: 4.8, reviews: 1283, photo: photoOf("6/6b/Entrance%2C_Olissippo_Lapa_Palace_Hotel%2C_Lisbon%2C_2010.jpg") };
 const CENTRAL: Listing[] = [BLUE, DUO, ALTIS, MOXY];
-const TWENTY: Listing[] = [...CENTRAL, MYRIAD, LAPA, ...Array.from({ length: 14 }, (_, index) => ({ ...[DUO, MOXY, BLUE][index % 3]!, name: `${["Baixa", "Chiado", "Alfama"][index % 3]} House ${index + 1}`, perNight: 60 + index * 7, at: index === 13 ? undefined : [38.708 + (index % 5) * 0.004, -9.145 + Math.floor(index / 5) * 0.006] as [number, number] }))];
+const TWENTY: Listing[] = [...CENTRAL, MYRIAD, LAPA, ...Array.from({ length: 14 }, (_, index) => ({ ...[DUO, MOXY, BLUE][index % 3]!, name: `${["Baixa", "Chiado", "Alfama"][index % 3]} House ${index + 1}`, perNight: 60 + index * 7, at: index === 13 ? undefined : [38.704 + (index % 5) * 0.011, -9.175 + Math.floor(index / 5) * 0.027 + (index % 2) * 0.012] as [number, number] }))];
 
 const BY_AREA: Listing[] = [
   { ...BLUE, place: "Avenida da Liberdade" },

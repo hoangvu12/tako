@@ -75,6 +75,7 @@ it("shows four of seven, and the rest in the card where nothing can open beside 
 });
 
 const AT = { lat: 38.71, lon: -9.14 };
+const apart = (index: number) => ({ lat: AT.lat + (index % 2) / 20, lon: AT.lon + Math.floor(index / 2) / 20 });
 const pin = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
 
 it("offers the map only when a hotel has a position", () => {
@@ -85,7 +86,7 @@ it("offers the map only when a hotel has a position", () => {
 });
 
 it("puts every hotel on the map's row and a price where each one with a position is, then goes back to four", () => {
-  const listed = Array.from({ length: 7 }, (_, index) => ({ ...hotel(index), ...(index === 6 ? {} : { position: { lat: AT.lat + index / 100, lon: AT.lon + index / 100 } }), ...(index === 5 ? { sold_out: true } : {}) }));
+  const listed = Array.from({ length: 7 }, (_, index) => ({ ...hotel(index), ...(index === 6 ? {} : { position: apart(index) }), ...(index === 5 ? { sold_out: true } : {}) }));
   show(cardOf(0, 0, { hotels: listed }));
   act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show map"]')!.click());
   expect(seen()).toContain("7 hotels");
@@ -101,7 +102,7 @@ it("puts every hotel on the map's row and a price where each one with a position
 });
 
 it("moves to a hotel's tile from its price on the map without opening the hotel", () => {
-  show(cardOf(0, 0, { hotels: [0, 1, 2].map((index) => ({ ...hotel(index), position: { lat: AT.lat + index / 100, lon: AT.lon + index / 100 } })) }));
+  show(cardOf(0, 0, { hotels: [0, 1, 2].map((index) => ({ ...hotel(index), position: apart(index) })) }));
   act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Show map"]')!.click());
   act(() => pin("Hotel 1")!.click());
   expect(document.activeElement).toBe(button("$101/night"));

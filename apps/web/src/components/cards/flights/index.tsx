@@ -17,8 +17,8 @@ import type { CardProps, DetailProps } from "../view";
 import { AirlineMark, durationText, Journey, stopsText } from "./Journey";
 import { FIRST_SHOWN, FOOTER, hasFareRow, HEADER, MORE, MORE_ADDS, NO_TABS, offersOf, ROW, SINGLE, singleTotalHeight, TABS, totalText, type FlightsLayout } from "./size";
 
-const SOURCE_FITS = "flex min-w-0 [&>button]:min-w-0 [&>button]:max-w-full";
-const ONE_LINE = cn(SOURCE_FITS, "[&>button]:self-center [&>button]:truncate touch:[&>button]:py-1");
+const SOURCE_FITS = "flex min-w-0 [&>button]:min-w-0 [&>button]:max-w-full touch:[&>button]:py-1";
+const ONE_LINE = cn(SOURCE_FITS, "[&>button]:self-center [&>button]:truncate");
 const TWO_LINES = cn(SOURCE_FITS, "[&>button]:line-clamp-2");
 const FACT_ROW = "flex min-w-0 items-start gap-5 px-4 pt-4";
 const FACT_LABEL = "w-[72px] shrink-0 text-[13px] leading-[18px] text-ink-secondary";
@@ -164,7 +164,7 @@ function Results({ card, sendAsPerson, layout, unfold }: Pick<CardProps<"flights
           </button>
         )}
         <div style={{ height: layout.narrow ? FOOTER.narrowHeight : FOOTER.height }} className={cn("mt-4 flex min-w-0 pt-2.5", layout.narrow ? "flex-col-reverse justify-end gap-2 px-4" : "items-start justify-between gap-3 px-8")}>
-          <span className={cn("items-center gap-3", layout.narrow ? TWO_LINES : cn(ONE_LINE, "h-8"))}>
+          <span className={cn(TWO_LINES, "items-center gap-3", !layout.narrow && "min-h-8")}>
             {!layout.narrow && steps}
             <SourceLine source={chosen.total.source} />
           </span>

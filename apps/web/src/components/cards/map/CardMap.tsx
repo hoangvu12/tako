@@ -5,7 +5,7 @@ import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { BOX_SURFACE, TILE_SURFACE } from "../frame/Shell";
-import { cameraFitting, grouped, leastZoom, MOST_ZOOM, onScreen, overlaps, type Camera, type Insets, type LatLon, type Point, type Rect, type Size } from "./geo";
+import { cameraFitting, GROUP_WITHIN, grouped, leastZoom, MOST_ZOOM, onScreen, overlaps, type Camera, type Insets, type LatLon, type Point, type Rect, type Size } from "./geo";
 import type { Ground } from "./ground";
 
 export interface MapPin {
@@ -176,7 +176,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
     { left: size.width - EDGE - CONTROL - 4, top: ZOOM_TOP - 4, width: CONTROL + EDGE + 4, height: 2 * CONTROL + 8 },
     { left: 0, top: lower + 2 * EDGE, width: size.width, height: size.height },
   ];
-  const spots = labelled(grouped(pins, ({ position }) => onScreen(position, camera, size)), openId, controls, size.width)
+  const spots = labelled(grouped(pins, ({ position }) => onScreen(position, camera, size), pins.some(({ badge }) => badge !== undefined) ? GROUP_WITHIN.prices : GROUP_WITHIN.pins), openId, controls, size.width)
     .filter(({ at }) => at.x > -OPEN_PIN.width && at.x < size.width + OPEN_PIN.width && at.y > -PIN && at.y < size.height + OPEN_PIN.height);
   const atLeast = camera.zoom <= leastZoom(size.width) + 0.01;
   const atMost = camera.zoom >= MOST_ZOOM - 0.01;
@@ -231,7 +231,7 @@ export function CardMap({ inChatSize, pins, countLabel, tint, clear, activeId, o
           : <span className={cn(PILL, "shrink-0 whitespace-nowrap px-3")}>{countLabel}</span>}
         <div className="flex min-w-0 items-start gap-2">
           <div className="relative flex min-w-0 flex-col items-end gap-1">
-            <span className={cn(PILL, "min-w-0 gap-1 pe-1 ps-2.5 text-[12px] font-normal leading-4 text-ink-secondary")}>
+            <span className={cn(PILL, "min-w-0 max-w-full gap-1 pe-1 ps-2.5 text-[12px] font-normal leading-4 text-ink-secondary")}>
               <span className="truncate">© OpenStreetMap</span>
               <button type="button" aria-expanded={creditsOpen} aria-label={t("cards.map.credits")} onClick={() => setCreditsOpen(!creditsOpen)} className={cn("relative flex size-6 shrink-0 items-center justify-center rounded-full", PRESSABLE, "touch:after:absolute touch:after:-inset-2.5")}>
                 {creditsOpen ? <X size={14} aria-hidden="true" /> : <Info size={14} aria-hidden="true" />}
