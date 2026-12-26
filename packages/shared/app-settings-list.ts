@@ -143,7 +143,6 @@ export const CONFIG_SETTINGS = {
     email: NO_ROW,
     avatarUrl: { notOnCard: "a picture, not a value" },
     accountName: { notOnCard: "read from the person's account" },
-    accountFace: { notOnCard: "read from the person's account" },
   } },
   tts: { fields: {
     provider: { label: "voice.engine", settingsPage: VOICE, shows: { elevenlabs: "voice.elevenlabs.label", fish: "voice.fish.label", xai: "voice.grok.label", chatterbox: "voice.chatterboxLocal", system: "voice.macBuiltIn" }, cannotUndoBecause: "every bot's own voice was cleared with it" },

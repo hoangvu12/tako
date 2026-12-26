@@ -59,7 +59,7 @@ app or copy live data into a fixture.
 ## Shared VPS computer and retired provider settings
 
 ```sh
-pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts apps/server/legacy-cloud-migration.e2e.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
 ```
 

@@ -228,24 +228,11 @@ describe("grok's profile menu", () => {
 });
 
 describe("personFace", () => {
-  it("draws the face this place kept for the same person, else a photo, else a head from the address or name; nothing for nobody", async () => {
+  it("draws the person's photo, else a head from the address or name; nothing for nobody", async () => {
     const { personFace } = await import("./SidebarProfileMenu");
-    const kept = { id: "acc_1", email: "ada@example.test", avatarUrl: "https://lh3.googleusercontent.com/a/ada" };
-    expect(personFace({ name: "Ada", accountFace: kept })).toEqual({ id: "acc_1", avatarUrl: kept.avatarUrl });
-    expect(personFace({ email: "ADA@example.test", accountFace: { ...kept, avatar: "g:abc123" } })).toEqual({ id: "acc_1", avatarUrl: kept.avatarUrl, avatar: "g:abc123" });
-    expect(personFace({ email: "bob@example.test", accountFace: kept })).toEqual({ id: "bob@example.test" });
+    expect(personFace({ email: "BOB@example.test" })).toEqual({ id: "bob@example.test" });
     expect(personFace({ name: "Bob", avatarUrl: "/bob.png" })).toEqual({ id: "Bob", avatarUrl: "/bob.png", avatar: "photo" });
     expect(personFace({})).toBeNull();
     expect(personFace(undefined)).toBeNull();
-  });
-
-  it("shows the person's own photo over a kept one unless they picked a drawing", async () => {
-    const { personFace } = await import("./SidebarProfileMenu");
-    const { userAvatarFace } = await import("../../../../packages/shared/user-avatar");
-    const own = { email: "ada@example.test", avatarUrl: "https://photos.example.test/own.png" };
-    const kept = { id: "acc_1", email: "ada@example.test", avatarUrl: "https://photos.example.test/google.png" };
-    expect(userAvatarFace(personFace({ ...own, accountFace: kept })!)).toEqual({ kind: "photo", url: own.avatarUrl });
-    expect(userAvatarFace(personFace({ email: own.email, accountFace: kept })!)).toEqual({ kind: "photo", url: kept.avatarUrl });
-    expect(userAvatarFace(personFace({ ...own, accountFace: { ...kept, avatar: "g:abc123" } })!)).toEqual({ kind: "drawn", seed: "abc123" });
   });
 });
