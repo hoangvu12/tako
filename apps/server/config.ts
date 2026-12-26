@@ -219,6 +219,8 @@ const appConfigSchema = z.object({
   profile: z.object({ name: optionalText, email: optionalText, aboutMe: z.string().max(24_000).optional(), avatarUrl: z.union([z.literal(""), botAvatarUrlSchema]).optional(), accountName: optionalText }).optional(),
   /** UI language override (BCP-47, lowercase), absent follows the system; what a paired phone calls this computer, "" for the default. */
   language: optionalText, talkingStyle: z.enum(TALKING_STYLES).optional(), spokenProgress: z.enum(SPOKEN_PROGRESS).optional(), voiceInput: syncedVoiceInputSchema.optional(),
+  /** The bot the person chose as the main one; "" when nobody chose. */
+  mainBotId: optionalText,
   mcp: mcpConfigSchema.optional(),
   context: z.object(replaySettings).optional(),
   threads: threadsConfigSchema.optional(),
@@ -269,6 +271,7 @@ export interface AppConfig extends HelperConfig {
     phone?: "ios" | "android";
   };
   mcpServers?: Record<string, unknown>;
+  mainBotId?: string;
   language?: string; /** How every bot talks; absent is warm. */ talkingStyle?: TalkingStyle; /** What a voice call says while a bot works; absent is human. */ spokenProgress?: SpokenProgress; /** Dictation choices that follow the person. */ voiceInput?: SyncedVoiceInput;
   xai?: { key?: string; url?: string };
   mistral?: { key?: string };
@@ -701,7 +704,7 @@ export function saveConfig(
     disk[key] = merged;
   }
   if (checkedPatch.vps !== undefined) disk.vps = { ...mergeVpsConfig(normalizeVpsConfig(disk.vps), checkedPatch.vps) };
-  for (const key of ["language", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
+  for (const key of ["mainBotId", "language", "talkingStyle", "spokenProgress", "voiceInput"] as const) if (checkedPatch[key] !== undefined) disk[key] = checkedPatch[key];
   if (checkedPatch.customDomain !== undefined) disk.customDomain = checkedPatch.customDomain;
   // Replace the section so clearing a backup cannot revive the old selection.
   if (checkedPatch.automaticRecovery !== undefined) disk.automaticRecovery = checkedPatch.automaticRecovery;
