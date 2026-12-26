@@ -4242,7 +4242,6 @@
   "seal.untrusted": "此服务器无法证明它就是此应用关联的那台，所以没有发送任何内容。如果你重新安装了它，请重新关联。",
   "linkDirect.title": "快速直连",
   "linkDirect.off": "所有流量都走中继。开启后通过 SSH 端口直接连接服务器，中继作为备用。",
-  "routeTraffic.notice": "你的电脑已离线，机器人电脑暂时使用服务器的网络。电脑上线后会自动切回。",
   "settings.mobile.title": "移动应用",
   "settings.mobile.hint": "在家或外出时，都能用手机使用你的机器人。",
   "settings.mobile.pair": "配对手机",
