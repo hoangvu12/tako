@@ -1,6 +1,3 @@
-// GET /api/cloud-send/manifest: everything of the person's this server holds that a move carries, by id with a
-// fingerprint per kind, on this computer and on their Cloud alike, so the desktop can check that a move carried it all.
-// Read only, never a secret.
 import { attachmentNames, type ChatStore } from "./cloud-chat-merge.ts";
 import { listBotFiles, type BotFile } from "./cloud-send-files.ts";
 import { chatHeads, conversationSettings } from "./cloud-send-chats.ts";
@@ -19,21 +16,15 @@ export interface CloudSendManifest {
   v: 1;
   appVersion: string;
   items: CloudSendSummary["items"];
-  /** Each memory file of the bots a move carries, with its pieces' identities (cloud-send-memory.ts). */
   memory: Array<{ bot: string; path: string; hash: string; lines: string[] }>;
-  /** Each bot's latest memory journal rows, by id. */
   journal: Array<{ bot: string; ids: string[] }>;
-  /** What bots learned about the person, and what the person removed of it, by identity. */
   learned: string[];
   forgotten: string[];
   teams: Array<{ section: string; context: string[] | null; memory: string[] }>;
   conversations: ManifestConversation[];
-  /** The stored attachments the conversations' rows name. */
   attachments: string[];
   files: BotFile[];
-  /** Each automation and whether it is on: the switch turns on there what was on here. */
   automations: Array<{ key: string; on: boolean }>;
-  /** The routines' finished runs, by id with their routine's. */
   runs: Array<{ id: string; routine: string }>;
 }
 
@@ -41,10 +32,8 @@ export interface ManifestSources {
   summary(): CloudSendSummary;
   store: ChatStore & { bots: BotRecord[] };
   dataDir: string;
-  /** Each conversation's stored rows and its newest. */
   heads(): Map<string, { lastId: string; rows: number }>;
   kinds?: MoveKindsDeps;
-  /** A move of this one bot into a team: what it carries only (its summary is already kept to it). */
   bot?: string;
   profile?: Scope | null;
 }

@@ -1,9 +1,7 @@
 import { parseSkillMd } from "../../packages/shared/skill-md.ts";
 
-/** A skill a bot writes on its own holds only the non-obvious rules: anything longer is general knowledge or a log of today. */
 export const DRAFT_BODY_MAX_CHARS = 3_000;
 export const DRAFT_BODY_MAX_LINES = 50;
-/** What the person asked to have learned (/learn, save this run) may carry more of its source. */
 export const ASKED_BODY_MAX_CHARS = 6_000;
 export const ASKED_BODY_MAX_LINES = 100;
 export const DRAFT_DESCRIPTION_MAX = 200;
@@ -18,7 +16,6 @@ export interface DraftNeighbour {
 export interface DraftCheckInput {
   action: "create" | "update";
   skillMd: string;
-  /** The SKILL.md an update replaces. */
   previous?: string | null;
   skills: readonly DraftNeighbour[];
   asked?: boolean;
@@ -63,7 +60,6 @@ function codeLines(body: string): { longest: number; total: number } {
   return { longest, total };
 }
 
-/** The skill this draft repeats: one whose name and description say the same kind of work. */
 export function sameWorkAs(name: string, description: string, skills: readonly DraftNeighbour[]): DraftNeighbour | null {
   const draft = draftWords(`${name.replace(/-/g, " ")} ${description}`);
   const draftName = draftWords(name.replace(/-/g, " "));

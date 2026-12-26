@@ -8,7 +8,6 @@ const PNG = Buffer.from(
   "base64",
 );
 
-/** A person's message with a picture, enough newer messages that it has left the engine's context, then a reply to it. */
 async function replyToOldPicture(url: string, created: { id: string; threadId?: string; activeTaskId?: string }, wait: () => Promise<void>) {
   const bot = { id: created.id, threadId: created.threadId ?? created.activeTaskId! };
   const api = async (method: string, path: string, body?: unknown) => {

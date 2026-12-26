@@ -36,11 +36,9 @@ export interface UsageRow {
   costUsd: number | null;
   costSource?: CostSource;
   trigger: UsageTrigger;
-  /** Trace fields, on rows booked since traces were recorded: older rows have none and show as untimed. */
   turnId?: string;
   startedAt?: string;
   endedAt?: string;
-  /** The turn that delegated, handed off or resumed into this one. */
   parent?: TraceParent;
   outcome?: { status: TraceStatus; reason?: string; failure?: UsageFailure };
   steps?: number;

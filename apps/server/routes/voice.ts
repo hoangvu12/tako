@@ -1,6 +1,3 @@
-// Voice input's optional clean-up: a quick model on one of the person's AI connections tidies dictated words (punctuation,
-// capitals, filler words, obvious formatting) and keeps their language and meaning. Speech itself never reaches the
-// server: it is heard on the person's device. Scope is keyed by path in apps/server/request-auth.ts.
 import type { ProviderInstance } from "../contracts.ts";
 import { fastModelFor } from "../turn-route.ts";
 import { PASS, type RouteHandler } from "./table.ts";

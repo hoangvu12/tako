@@ -9,7 +9,6 @@ export type TurnOwner = {
 /** Whole-turn claims on app-managed resources (a desktop, a browser session, a phone), so a screenshot and its click see the same desktop. Not a shell sandbox. */
 export class TurnResources {
   private readonly owners = new Map<string, TurnOwner>();
-  /** Only turns actually waiting: a lazy claim that failed once and moved on must not block the front. */
   private readonly waiters = new Map<string, TurnOwner[]>();
   private readonly waitStats = new Map<string, { ewmaMs: number; samples: number }>();
   private readonly claimListeners = new Set<(resource: string, owner: TurnOwner) => void>();
@@ -21,7 +20,6 @@ export class TurnResources {
     return () => { this.claimListeners.delete(listener); };
   }
 
-  /** Told each time a holder lets a resource go, after it is free; returns the way to stop listening. */
   onRelease(listener: (resource: string, owner: TurnOwner) => void): () => void {
     this.releaseListeners.add(listener);
     return () => { this.releaseListeners.delete(listener); };
@@ -80,7 +78,6 @@ export class TurnResources {
     if (this.blocker(resource, owner)) return false;
     const existing = this.owners.get(resource);
     if (existing && sameOwner(existing, owner)) return true;
-    // A current holder's revalidation never loses its own claim to this queue.
     const queue = this.waiters.get(resource);
     if (queue?.length && !sameOwner(queue[0]!, owner)) return false;
     if (queue?.length) {

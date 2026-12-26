@@ -1,14 +1,10 @@
-// The status line's label while the bot sets none of its own: what its tool calls are doing, in a few words of the
-// person's language ("Searching for keyboard reviews", "Reading theverge.com", "Using the computer").
 import { STATUS_LABEL_MAX, type LiveStep } from "../../../packages/shared/turn-progress.ts";
 import { USE_TOOL } from "../drivers/agents-bridge.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { hasServerLine, serverLine, type ServerLineKey } from "../server-lines.ts";
 import { commandKind, commandName, sayableName, sayableSite, type CommandKind } from "../../../packages/shared/step-words.ts";
 
-/** The least time a derived label shows before the next replaces it. */
 export const LABEL_HOLD_MS = 2_500;
-/** How long a label the bot set with set_status stands over derived ones. */
 export const MODEL_HOLD_MS = 20_000;
 
 export interface DerivedCall {
@@ -74,7 +70,6 @@ export function searchTopic(query: string): string {
     .trim();
 }
 
-/** Words a cut phrase must not end on ("best desks under"). */
 const DANGLING = /(?:\s+(?:a|an|the|of|for|to|in|on|at|by|with|from|and|or|under|over|near|vs|about|into|than))+$/i;
 
 function cutWords(text: string, max: number): string {
@@ -85,7 +80,6 @@ function cutWords(text: string, max: number): string {
   return kept.replace(/[\s,;:.-]+$/, "");
 }
 
-/** The line with its one `{name}` filled, the filler cut at a word so the whole label fits. */
 function filled(language: string | undefined, key: ServerLineKey, name: string, value: string, max: number): string | undefined {
   const template = serverLine(language, key);
   const room = max - (template.length - `{${name}}`.length);
@@ -124,7 +118,6 @@ function commandLabel(target: string, language: string | undefined, max: number)
 
 const NAVIGATE = /navigate|open_url|goto|new_tab|tab_new|browser_open/i;
 
-/** What the turn did before this call: how many pages it has read and whether it has used the browser. */
 export interface DerivedSeen {
   pages?: number;
   browser?: boolean;
@@ -136,7 +129,6 @@ export interface Derived {
   site?: string;
 }
 
-/** The label for one tool call, or undefined when nothing short and true can be said about it. `max`: its length. */
 export function derivedLabel(call: DerivedCall, language: string | undefined, lastSite?: string, max = STATUS_LABEL_MAX, seen: DerivedSeen = {}): Derived | undefined {
   const { name, args } = unwrap(call);
   if (!name || TOOL_LOOKUP.test(name)) return undefined;

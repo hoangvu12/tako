@@ -31,10 +31,8 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect(codex).toBeDefined();
     const selection = (instance: any) => ({ instanceId: instance.instanceId, model: instance.models.default });
     const chief = (await api("POST", "/api/bots", { name: "Clive", title: "Chief of Staff", section: "Operations", modelSelection: selection(claude) }, 201)).bot;
-    // At Ask: team setup applies at once, since Tako adds no card of its own.
     await api("PATCH", `/api/bots/${chief.id}`, { chiefOfStaff: true, approvalMode: "ask", connectorTools: { slack: { tools: ["SLACK_SEND_MESSAGE"] } } });
     const state = async () => (await api("GET", "/api/bots")).bots;
-    // The fixture pins its starter's name, but identity is the honest comparison: a name once collided with a random starter.
     const initialBotIds = new Set((await state()).map((bot: any) => bot.id));
     const start = async (text: string) => {
       if (existsSync(gate)) unlinkSync(gate);
@@ -88,27 +86,23 @@ it("Clive sets up multi-provider teams at Ask with no card, keeps existing threa
     expect(changed).toMatchObject({ section: "Growth", modelSelection: selection(claude), description: "Shared delivery specialist" });
     expect(changed.tasks.find((task: any) => task.threadId === engineer.threadId))
       .toMatchObject({ modelSelection: selection(claude), followsBotModel: true });
-    // Patch changed since the first setup, so its Undo changes nothing.
     expect((await api("POST", `/api/threads/${chief.threadId}/undo`, { requestId: applied.requestId }, 409)).code).toBe("changed-since");
     expect((await state()).some((bot: any) => bot.name === "Mira")).toBe(true);
 
     token = await start("Delete Patch as requested.");
     const deletion = await api("POST", "/api/internal/bot-deletion-requests", { targetBotId: engineer.id, reason: "User explicitly requested deletion" }, 201, token);
-    // deleting can't be undone, so below Full access it waits for the person's yes on its card
     expect(deletion).toMatchObject({ state: "pending", applied: false });
     expect(deletion.detail).toContain("Permanently removes");
     expect((await state()).some((bot: any) => bot.id === engineer.id)).toBe(true);
     await finish();
     await api("POST", `/api/bots/${chief.id}/respond`, { threadId: chief.threadId, requestId: deletion.requestId, behavior: "allow" });
     await expect.poll(async () => (await state()).some((bot: any) => bot.id === engineer.id), { timeout: 20_000 }).toBe(false);
-    // the decision resumes Clive once; let that turn start, then settle, before the next one starts
     const dumps = () => readdirSync(gates).filter((name) => /^dump-\d+\.json$/.test(name)).map((name) => JSON.parse(readFileSync(join(gates, name), "utf8")));
     await expect.poll(() => dumps().some((dump) => JSON.stringify(dump.prompt ?? "").includes(deletion.requestId)), { timeout: 20_000 }).toBe(true);
     await expect.poll(async () => !(await state()).find((bot: any) => bot.id === chief.id).busy, { timeout: 20_000 }).toBe(true);
     expect((await state()).filter((bot: any) => initialBotIds.has(bot.id)).map((bot: any) => bot.id).sort())
       .toEqual([...initialBotIds].sort());
 
-    // A specialist Clive picks without being asked is added at once like a requested one: no card, nothing resumes Clive, and Undo removes it.
     token = await start("Does the team need anyone else?");
     const picked = await api("POST", "/api/internal/create-bot", { name: "Scout", role: "Research scout", instructions: "Find and check sources.", suggestion: true, greet: false }, 201, token);
     expect(picked).toMatchObject({ state: "applied", applied: true, name: "Scout" });

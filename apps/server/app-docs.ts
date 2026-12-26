@@ -1,6 +1,3 @@
-// Content-addressed app documents under DATA_DIR/app-docs/: html/<sha256>.html, data/<sha256>.json, file/<sha256>.bin
-// (a folder page's other files), and doc/<sha256>.json, the manifest an AppPayload.doc names. A file written in the last ten minutes is never
-// swept, so a document stored a moment before its row is appended cannot be lost to a sweep in between.
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,13 +13,9 @@ const KINDS = { html: ".html", data: ".json", doc: ".json", file: ".bin" } as co
 type Kind = keyof typeof KINDS;
 
 export interface AppDocData {
-  /** The stored text is a React component file (show_html `jsx`), not HTML. */
   format?: "jsx";
-  /** A folder page: the file or folder it was read from, canonical, and the content id of each file beside
-   * index.html by its path in the folder. */
   folder?: string;
   files?: Record<string, string>;
-  /** Videos that stay on disk, by path in the folder. They take no room in this store. */
   videos?: Record<string, PageVideo>;
   tool?: AppToolDefinition;
   toolInput?: Record<string, unknown>;
@@ -79,7 +72,6 @@ export class AppDocs {
     try { return readdirSync(join(this.dir, kind)); } catch { return []; }
   }
 
-  /** An existing blob's time is refreshed, so the sweep's grace covers the row about to name it. */
   private write(kind: Kind, id: string, text: string | Buffer): void {
     const target = this.path(kind, id);
     try {
@@ -95,7 +87,6 @@ export class AppDocs {
     this.used = before + (typeof text === "string" ? Buffer.byteLength(text) : text.byteLength);
   }
 
-  /** A file beside a folder page's index.html, by its path in the folder; null when the document has none by that path. */
   readFile(doc: string, path: string): Buffer | null {
     const id = this.read(doc)?.data?.files?.[path];
     if (!id || !ID.test(id)) return null;

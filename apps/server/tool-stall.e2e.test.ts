@@ -1,5 +1,3 @@
-// The real server with two silent turns side by side: a Claude turn that hangs with no tool, and an ACP turn whose one
-// tool holds until a gate opens. A marker file brings the stall watchdog's twenty minutes forward.
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -41,7 +39,6 @@ it("stops a silent turn but spares one whose tool is still running", async () =>
   const read = (path: string) => {
     try { return readFileSync(path, "utf8"); } catch { return ""; }
   };
-  // Each turn's last frame before its silence: a frame read after the marker starts that turn's window over.
   await expect.poll(() => read(join(dataDir, "native", `${quiet.activeTaskId}.ndjson`)).split("\n")
     .some((line) => line.includes('"dir":"in"') && line.includes('"subtype":"init"')), { timeout: hostTimeout(30_000) }).toBe(true);
   await expect.poll(() => read(join(dataDir, "events", `${busy.activeTaskId}.ndjson`)).includes('"itemId":"tc-slow"'),
@@ -51,7 +48,6 @@ it("stops a silent turn but spares one whose tool is still running", async () =>
 
   writeFileSync(join(dataDir, "stall-turns"), "");
   await expect.poll(() => transcript(quiet), { timeout: hostTimeout(15_000) }).toContain(STALLED);
-  // The sweep that stopped the quiet turn looked at every watched turn.
   expect(await transcript(busy)).not.toMatch(/No activity for \d+ minutes/i);
 
   rmSync(join(dataDir, "stall-turns"));

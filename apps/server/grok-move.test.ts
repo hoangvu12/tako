@@ -7,7 +7,6 @@ import { GROK_EXPORT_FORMAT, grokMovePlan, parseGrokExport } from "../../package
 
 let home: string;
 
-/** The real package path over a throwaway home: what a moved Bot actually becomes. */
 async function installation() {
   home = mkdtempSync(join(tmpdir(), "tako-grok-move-"));
   vi.resetModules();
@@ -77,12 +76,10 @@ describe("a moved Bot, through the real package path", () => {
     expect(result.routines).toHaveLength(1);
     expect(app.routines.listRoutines()[0]).toMatchObject({ name: "Desk: Open up", enabled: false, botId: bot.id, schedule: { type: "cron", expression: "0 8 * * 1-5", timeZone: "Asia/Tokyo" } });
 
-    // The package path leaves it off; the move switches on what the scan passed, through the bot's own skill route.
     expect(app.skills.everySkill(bot).filter((skill) => skill.name === "greet").map((skill) => skill.enabled)).toEqual([false]);
 
     const memory = app.workspace.readMemoryFile(bot.id).text;
     expect(memory).toContain("- The door sticks");
-    // facts about the person go to About me (plan.facts, 633ca1c57), not into the bot's notebook
     expect(memory).not.toContain("Lives in Tokyo");
     expect(result.facts).toEqual(["Lives in Tokyo"]);
     expect(app.workspace.readMemoryTopic(bot.id, "grok-bot-event-routines.md")).toContain("Answer it.");

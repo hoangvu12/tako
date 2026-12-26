@@ -1,9 +1,7 @@
 import { alwaysCore } from "./memory-entries.ts";
 import { BLOCKED_LINE, looksLikeInstruction } from "./memory-trust.ts";
 
-/** Learned lines loaded into every turn beyond the person's own lines; the rest reach a turn through recall. */
 export const GENERAL_LOAD_CHARS = 2_000;
-/** Health and safety lines always load, up to this much, newest first. */
 export const GENERAL_PINNED_CHARS = 1_000;
 
 const LEARNED = /^\s*-\s*(\d{4}-\d{2}-\d{2}) · learned by ([^·\n]*?) · (.*)$/;

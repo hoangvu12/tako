@@ -13,6 +13,7 @@ export const DEEPGRAM_VOICES: Readonly<Record<string, string>> = {
   bn: "Afsana|Clear, melodic;Ishrat|Clear, polite;Mamun|Clear, melodic;Sabbir|Clear, caring;Shuvo|Clear, polite;Sumaiya|Warm, friendly",
   bg: "Desislava|Clear, professional;Gergana|Clear, polite",
   ca: "Jordi|Clear, warm;Judit|Clear, warm",
+  zh: "Bo|Calm, warm;Haoran|Clear, calm;Jian|Clear, professional;Jie|Clear, polite;Lijuan|Clear, melodic;Shufen|Polite, clear;Wenbo|Patient, calm;Wenjing|Breathy, warm;Zhen|Clear, polite;Chiaying|Clear, polite;Kuanyu|Clear, polite;Yawen|Clear, polite;Yuting|Clear, calm",
   hr: "Dalibor|Calm, clear;Danijela|Clear, approachable;Domagoj|Calm, clear;Jasna|Clear, calm;Josipa|Clear, calm;Mihaela|Clear, calm;Vedran|Calm, clear",
   cs: "Jakub|Confident, clear",
   da: "Pernille|Clear, professional;Rasmus|Calm, clear;Rikke|Clear, professional",

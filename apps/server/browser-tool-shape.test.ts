@@ -31,7 +31,6 @@ describe("browser tool shaping", () => {
     expect(slim.tools[0].inputSchema.required).toEqual(["interactive"]);
     expect(slim.tools[0].inputSchema.additionalProperties).toBe(false);
     expect(slim.tools[1]).toEqual({ name: "agent_browser_close" });
-    // the fixture covers the whole set, so a new owned parameter cannot slip past this test
     for (const name of HARNESS_OWNED_BROWSER_PARAMS) expect(snapshotTool.inputSchema.properties).toHaveProperty(name);
     expect(snapshotTool.inputSchema.properties).toHaveProperty("session");
   });
@@ -72,7 +71,6 @@ describe("browser tool shaping", () => {
     expect(shaped).not.toHaveProperty("structuredContent");
     expect(shaped.content).toEqual(small.content);
     expect(shaped.isError).toBe(false);
-    // an image-only result has no text form to fall back to, so its structured payload stays
     const imageOnly = { content: [{ type: "image", data: "AAAA", mimeType: "image/png" }], structuredContent: { ok: true } };
     expect(shapeBrowserToolResult(imageOnly)).toEqual(imageOnly);
     expect(shapeBrowserToolResult({ error: "x" })).toEqual({ error: "x" });

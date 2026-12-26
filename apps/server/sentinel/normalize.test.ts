@@ -14,7 +14,6 @@ describe("sentinel signatures", () => {
     expect(normalizeSignatureText("commit 9f2c4e1ab07d failed")).toBe("commit <id> failed");
     expect(normalizeSignatureText("call tu-4821-7 timed out after 30.5 s")).toBe("call <id> timed out after <n> s");
     expect(normalizeSignatureText("see https://example.com/a?b=1 or mail someone@example.com")).toBe("see <url> or mail <email>");
-    // an apostrophe is not a quote, and the words around it stay
     expect(normalizeSignatureText("can't reach the room,   it's busy")).toBe("can't reach the room, it's busy");
     expect(normalizeSignatureText("x".repeat(1000)).length).toBe(240);
   });

@@ -5,14 +5,12 @@ import { autoBotHost, e2bBotHost, isSandboxPerBotAlias, setHost } from "./comput
 
 type HostedBot = { id?: string; vpsAlias?: string; computer?: string } | null | undefined;
 
-/** A bot's own SSH alias wins over the default; both are validated the same way. */
 export function vpsSshAliasForBot(cfg: AppConfig, bot: HostedBot): string | null {
   const host = setHost(bot);
   if (!isValidSshAlias(host)) return onlyComputer(bot?.computer) ? null : vpsSshAlias(cfg) ?? (bot?.id && bot.computer === undefined ? autoBotHost(bot.id) : null);
   return bot?.id && isSandboxPerBotAlias(host) ? e2bBotHost(host, bot.id) : host;
 }
 
-/** A config scoped to one bot's VPS alias, shaped for the vps-computer calls. */
 export function vpsConfigForBot(cfg: AppConfig, bot: HostedBot): AppConfig {
   const sshAlias = vpsSshAliasForBot(cfg, bot);
   return sshAlias ? { vps: { sshAlias } } : {};

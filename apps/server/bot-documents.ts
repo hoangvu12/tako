@@ -1,5 +1,3 @@
-// Each bot's documents (packages/shared/documents.ts) under DATA_DIR/bot-documents/<botId>/<id>.json, one file per document
-// holding its text and up to DOCUMENT_VERSIONS_KEPT earlier versions.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -86,7 +84,6 @@ export class BotDocuments {
     }
   }
 
-  /** Newest change first. */
   list(botId: string): DocumentMeta[] {
     return this.ids(botId).flatMap((id) => {
       const stored = this.read(botId, id);
@@ -120,8 +117,6 @@ export class BotDocuments {
     return { ok: true, document: view(stored) };
   }
 
-  /** A new version: the text it replaces is kept among the earlier versions. `expectedVersion`, when given, refuses a
-   * change made over a newer one. */
   update(botId: string, id: string, change: { title?: unknown; content?: unknown; expectedVersion?: unknown }, by: DocumentAuthor): DocumentResult {
     const stored = this.read(botId, id);
     if (!stored) return fail(404, "No such document. list_documents shows the ones this bot keeps.");

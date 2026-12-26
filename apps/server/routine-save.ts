@@ -12,7 +12,6 @@ import { workspaceRelative } from "./routine-quiet.ts";
 export const SAVED_MAX_BYTES = 1024 * 1024;
 const OUTSIDE = "its folder leads outside the bot's own folder";
 
-/** What a script printed, without a last {"wakeAgent": …} line. */
 export function savedText(output: string): string {
   const lines = output.replace(/\s+$/, "").split(/\r?\n/);
   if (wakeAsked(output) !== undefined) lines.pop();

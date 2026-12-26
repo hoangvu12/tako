@@ -5,18 +5,14 @@ import type { StdioMcpSpec } from "./contracts.ts";
 import { addDisabledMcpServer, isRemoteMcpServer, parseStoredMcpServer, type DisabledMcpServerAdd, type StoredStdioMcpServer } from "./mcp-registry.ts";
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
-/** What one server's files copied out of a conversation folder may add up to. */
 export const MAX_KEPT_BYTES = 512 * 1024 ** 2;
 const MAX_KEPT_FILES = 50_000;
 
 export interface BotFolderUse {
   botId: string;
-  /** Entries of the bot's conversation folders the server uses (`task-workspaces/<bot>/<thread>/<entry>`, or the whole
-   * conversation folder when it names that). */
   temporary: string[];
 }
 
-/** One value of a command, argument or environment variable, as the paths it may hold. */
 function pathsIn(value: string): string[] {
   const text = value.startsWith("--") && value.includes("=") ? value.slice(value.indexOf("=") + 1) : value;
   return text.split(delimiter).filter((part) => isAbsolute(part));
@@ -32,7 +28,6 @@ function segments(path: string, root: string): string[] | null {
   return rel.split(sep);
 }
 
-/** The bot whose folders this server's paths are in, "several" when they are in more than one bot's, else null. */
 export function botFolderUse(server: StdioMcpSpec, dataDir: string): BotFolderUse | "several" | null {
   const workspaces = join(dataDir, "workspaces"), tasks = join(dataDir, "task-workspaces");
   let botId: string | null = null;
@@ -52,7 +47,6 @@ export function botFolderUse(server: StdioMcpSpec, dataDir: string): BotFolderUs
   return botId ? { botId, temporary } : null;
 }
 
-/** Bytes and files under `path`, never following a link; null once past the limits. */
 function size(path: string, total = { bytes: 0, files: 0 }): { bytes: number; files: number } | null {
   const stat = lstatSync(path);
   total.bytes += stat.size;
@@ -77,8 +71,6 @@ export type KeptServer =
   | { ok: true; server: StoredStdioMcpServer; moved: Array<{ from: string; to: string }> }
   | { ok: false; error: string };
 
-/** Copies the server's files out of the bot's conversation folders into `workspaces/<bot>/tools/` and points the
- * server there. */
 export function keepInBotFolder(server: StoredStdioMcpServer, use: BotFolderUse, dataDir: string): KeptServer {
   if (!use.temporary.length) return { ok: true, server, moved: [] };
   const own = join(dataDir, "workspaces", use.botId), tools = join(own, "tools");
@@ -149,7 +141,6 @@ const isOwnServer = (name: string, raw: unknown, botId: string): boolean => {
   return parsed.ok && parsed.server.bot === botId;
 };
 
-/** Without the servers that were this deleted bot's own; null when it had none. */
 export function withoutBotMcpServers(raw: Record<string, unknown> | undefined, botId: string): Record<string, unknown> | null {
   const kept = Object.entries(raw ?? {}).filter(([name, value]) => !isOwnServer(name, value, botId));
   return kept.length === Object.keys(raw ?? {}).length ? null : Object.fromEntries(kept);

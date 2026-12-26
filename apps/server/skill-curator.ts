@@ -12,7 +12,6 @@ export const STALE_AFTER_MS = 14 * DAY_MS;
 export interface Clock {
   seenAt: number;
   usedAt?: number;
-  /** Turns that read the skill. */
   uses?: number;
 }
 
@@ -21,9 +20,7 @@ export interface SkillUsage {
   usedAt?: number;
 }
 
-/** What a skill listing says about its use. */
 export interface ListedUsage {
-  /** Turns that read the skill, and the last one. */
   uses?: number;
   lastUsedAt?: number;
 }
@@ -125,7 +122,6 @@ export const skillCurator = createSkillCurator({ statePath: join(DATA_DIR, "skil
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Skills a turn read: a tool call that opened `<name>/SKILL.md`, read_skill, or a `/name` the person typed. */
 export function skillsReadInTurn(
   messages: ReadonlyArray<{ role?: string; kind?: string; turnId?: string; text?: string; tool?: { name?: string; input?: string; summary?: string } }>,
   turnId: string,

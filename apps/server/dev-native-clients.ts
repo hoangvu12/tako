@@ -1,12 +1,9 @@
-// a source checkout's server signs in to Tako's own OAuth apps (packages/shared/native-connectors.json) with the clients in
-// the operator's secrets file, as a release bakes them in; without them every one-click sign-in reads as not set up.
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { NATIVE_CLIENT_ENVS } from "../../packages/shared/native-connectors.ts";
 
-/** The native client values `text` (a tako.env) sets that `env` lacks: only those names, never anything else. */
 export function nativeClientsFrom(text: string, env: NodeJS.ProcessEnv, names: readonly string[] = NATIVE_CLIENT_ENVS): Record<string, string> {
   const wanted = new Set(names.filter((name) => !env[name]?.trim()));
   const found: Record<string, string> = {};
@@ -19,7 +16,6 @@ export function nativeClientsFrom(text: string, env: NodeJS.ProcessEnv, names: r
   return found;
 }
 
-/** Fills the missing native client names from TAKO_ENV or ~/.config/tako/tako.env, when that file is there. */
 export function loadDevNativeClients(env: NodeJS.ProcessEnv = process.env): number {
   let text: string;
   try {

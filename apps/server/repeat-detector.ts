@@ -1,5 +1,3 @@
-// Observes only: counts a repeated tool call in one turn and says so; the person has Stop.
-
 /** Null for a bare tool name: Claude's item.started carries only the name, and five "Bash" calls may be five commands. */
 export function callKey(tool: string, args: string | undefined): string | null {
   const a = (args ?? "").replace(/\s+/g, " ").trim();

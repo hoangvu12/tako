@@ -122,7 +122,6 @@ describe("new bot default model selection", () => {
     const signedOut = { ...claude, snapshot: { state: "available", authenticated: false } satisfies ProviderSnapshot };
     expect(selectDefaultModelSelection([signedOut, codex])).toEqual({ instanceId: "codex", model: "codex-default" });
     expect(selectDefaultModelSelection([codex, signedOut])).toEqual({ instanceId: "codex", model: "codex-default" });
-    // Nothing can run yet: the first available engine, Claude first.
     const codexOut = { ...codex, snapshot: { state: "available", authenticated: false } satisfies ProviderSnapshot };
     expect(selectDefaultModelSelection([codexOut, signedOut])).toEqual({ instanceId: "claude", model: "claude-default" });
     const custom = { ...codexOut, instanceId: "router", access: "custom" as const };
@@ -174,24 +173,20 @@ describe("new bot default: one ranking with the welcome, tested AIs first", () =
   });
 
   it("moves a free pick the catalog no longer lists onto the free model there is now, not to setup", () => {
-    // nothing else is ready, so a pick it no longer lists runs on the free model there is now
 expect(selectDefaultModelSelection([openCodeFree], { instanceId: "opencodeGo", model: "opencode/hy4-flash-free" }))
       .toEqual({ instanceId: "opencodeGo", model: "opencode/big-pickle" });
-    // any other AI with a model that vanished still sends the person to setup, never to another model
     expect(selectDefaultModelSelection([openCodeFree, claude], { instanceId: "claude", model: "claude-gone" }))
       .toEqual({ instanceId: "", model: "" });
   });
 
   it("keeps the free model while an added server only has a key saved, and gives way once it answers", () => {
     const saved = { instanceId: "opencodeGo", model: "opencode/big-pickle" };
-    // an OpenAI-compatible server added on a cloud home with an address only the person's own computer can reach
     const server = { ...ready("openai-compat-1", "openai-compat", "meta-llama/llama-3.3-70b-instruct"), access: "api" as const };
     const untested = { answered: () => undefined };
     expect(freeBackupOverConnected([openCodeFree, server], saved, untested)).toBe(false);
     expect(selectDefaultModelSelection([openCodeFree, server], saved, untested)).toEqual(saved);
     expect(freeBackupOverConnected([openCodeFree, server], saved, { answered: (instance: SelectableInstance) => instance.instanceId === "opencodeGo" ? true : false })).toBe(false);
     expect(freeBackupOverConnected([openCodeFree, server], saved, { answered: (instance: SelectableInstance) => instance === server ? true : undefined })).toBe(true);
-    // a sign-in that missed its test twice is no reason to leave the free model either
     expect(freeBackupOverConnected([openCodeFree, claudeReady], saved, { answered: (instance: SelectableInstance) => instance === claudeReady ? false : undefined })).toBe(false);
     expect(freeBackupOverConnected([openCodeFree, claudeReady], saved, untested)).toBe(true);
   });
@@ -215,9 +210,7 @@ expect(selectDefaultModelSelection([openCodeFree], { instanceId: "opencodeGo", m
     expect(pick([grok, claudeReady, chatgpt], { answered: failed("claude") })).toBe("chatgpt");
     expect(pick([grok, claudeReady, chatgpt], { answered: (instance: SelectableInstance) => instance.instanceId === "claude" ? false : instance.instanceId === "grok" })).toBe("grok");
     expect(pick([grok, claudeReady], { answered: () => undefined })).toBe("claude");
-    // Nothing answered: the ranking still decides, so a new bot is never left without an AI.
     expect(pick([grok, claudeReady], { answered: () => false })).toBe("claude");
-    // The free backup that answered beats a real AI that didn't.
     expect(pick([claudeReady, openCodeFree], { answered: (instance: SelectableInstance) => instance.instanceId === "opencodeGo" ? true : false })).toBe("opencodeGo");
   });
 

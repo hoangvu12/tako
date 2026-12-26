@@ -1,6 +1,3 @@
-// What apps/server/index.ts needs from the Email connector, in one object so the host file gains next to nothing: the per-turn
-// mount, the prompt part, the internal MCP handler (per-bot verdict, decision rows, what a read marks) and the Cloud health
-// merge. The tools run here, in the server: the box gets a turn's capability, never the password or a way to a mail server.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -37,20 +34,17 @@ export interface EmailHostDeps {
   dataDir: string;
   bot(id: string, threadId: string): EmailBot | undefined | null;
   appendMessage(threadId: string, message: Record<string, unknown>): void;
-  /** The bot's own folders a message it sends may attach files from. */
   attachableRoots?(botId: string, threadId: string): string[];
   /** Mail is outside text: the conversation that read some is outside work from then on (apps/server/host/outside-lineage.ts). */
   markOutside(threadId: string): void;
   reviewSend(input: { botId: string; threadId: string; call: { slug: EmailToolName; arguments: Record<string, unknown> }; mail: EmailCardDetails; active: () => boolean }): Promise<OwnEmailAnswer>;
   /** An organisation's policy can keep this app off. */
   appAllowed?(): boolean;
-  /** Calls back on what the store changes. */
   onChange?(listener: (change: { type: string; threadId?: string; botId?: string }) => void): unknown;
   /** Test seams. */
   run?: Partial<{ listMailboxes: typeof listMailboxes; listMessages: typeof listMessages; searchMessages: typeof searchMessages; readMessage: typeof readMessage; moveMessages: typeof moveMessages; archiveMessages: typeof archiveMessages; markMessages: typeof markMessages; sendMessage: typeof sendMessage }>;
 }
 
-/** Whether this bot gets the Email tools at all: off with connected apps off, or with a scope or grant record that leaves it out. */
 export function emailAllowedFor(bot: Pick<EmailBot, "composio" | "connectorScopes" | "connectorTools">): boolean {
   if (bot.composio === false) return false;
   if (bot.connectorScopes && !Object.hasOwn(bot.connectorScopes.apps, EMAIL_SLUG)) return false;
@@ -78,7 +72,6 @@ const CANNOT_SEND = "Reading works. Sending doesn't yet.";
 
 export function createEmailHost(deps: EmailHostDeps) {
   const { service } = deps;
-  // A message's saved attachments go with the conversation, or the bot, that asked for them.
   deps.onChange?.((change) => {
     const root = join(deps.dataDir, "box-uploads");
     const gone = (path: string) => { try { rmSync(path, { recursive: true, force: true }); } catch (error) { console.warn("Email: a saved attachment could not be removed:", error); } };
@@ -169,7 +162,6 @@ export function createEmailHost(deps: EmailHostDeps) {
     },
     toolListing: () => (service.status().state === "unavailable" ? null : { email: EMAIL_TOOLS.map(({ name, description }) => ({ name, description })) }),
 
-    /** The JSON-RPC entry the harness proxy reaches: tools/list (what this bot may run) and tools/call (validate, verdict, run). */
     async handle(body: unknown, capability: { botId: string; threadId: string }, assertActive: () => void): Promise<{ tools: EmailTool[]; instructions: string } | EmailToolResult> {
       const request = (body ?? {}) as { method?: unknown; params?: unknown };
       // Re-read the live bot on every call, so a permission change wins over a request authenticated under the old one.

@@ -23,8 +23,6 @@ describe("which list entries are new", () => {
   it("treats a shorter list as cleared or restarted: all of it is new", () => {
     const cursor = newEntries(entries("a", "b", "c"), key, { ready: false, count: 0, tail: [] }).cursor;
     expect(newEntries(entries("fresh"), key, cursor).fresh.map(key)).toEqual(["fresh"]);
-    // Also when the new list repeats the old one's last entries: the same
-    // errors again after the engine restarted and the page loaded again.
     const longer = newEntries(entries("p", "q", "x", "y", "z"), key, { ready: false, count: 0, tail: [] }).cursor;
     expect(newEntries(entries("x", "y", "z", "w"), key, longer).fresh.map(key)).toEqual(["x", "y", "z", "w"]);
   });
@@ -32,7 +30,6 @@ describe("which list entries are new", () => {
   it("finds its place in a list that dropped its oldest at the engine's 1,000 cap, duplicates included", () => {
     const flood = Array.from({ length: 1_000 }, (_, index) => ({ text: `TypeError at line ${index % 7}` }));
     const cursor = newEntries(flood, key, { ready: false, count: 0, tail: [] }).cursor;
-    // 100 more of the same flood rotate the list; then one new error.
     const rotated = [...flood.slice(101), ...Array.from({ length: 100 }, (_, index) => ({ text: `TypeError at line ${(1_000 + index) % 7}` })), { text: "RangeError: the new one" }];
     expect(rotated).toHaveLength(1_000);
     const read = newEntries(rotated, key, cursor);
@@ -110,11 +107,9 @@ describe("the line a bot reads", () => {
   it("masks a held secret before the line is cut or its spaces collapse, so no part of it is left", () => {
     const remove = addHeldSecretScrubber((text) => text.replaceAll("fake-held-tail-9876", HELD_SECRET_MASK).replaceAll("fake  held  pw", HELD_SECRET_MASK));
     try {
-      // The secret straddles the 120-character cut: masked first, nothing of it stays.
       const cut = sanitizePageText(`${"x".repeat(100)} password fake-held-tail-9876 rejected`, 120);
       expect(cut).not.toContain("fake-held");
       expect(cut).toContain(HELD_SECRET_MASK);
-      // Collapsing the page's double spaces first would make it unrecognizable.
       expect(sanitizePageText("Login failed with fake  held  pw", 120)).toBe(`Login failed with ${HELD_SECRET_MASK}`);
       const line = healthLine(delta({ console: [{ level: "error", text: `${"y".repeat(105)} fake-held-tail-9876` }] }), [], "after", 1.5)!;
       expect(line).not.toContain("fake-held");
@@ -148,7 +143,6 @@ describe("the line a bot reads", () => {
   });
 });
 
-/** A relay stand-in: the engine's three lists, as relayed reads answer them. */
 function engine() {
   const lists = { console: [] as Array<{ type: string; text: string }>, errors: [] as Array<{ text: string; line: number | null; column: number | null; url: null }>, requests: [] as Array<Record<string, unknown>> };
   const read: RelayRead = async (command) => {
@@ -203,7 +197,6 @@ describe("reading a session's page health", () => {
   });
 
   it("takes a session's first read as where every list stands, its failed requests too", async () => {
-    // A daemon that outlived this server, or that a person used first, holds failures that are no call's news.
     const health = new PageHealthReader();
     const { lists, read } = engine();
     health.setPage("s", "https://www.example.com/");

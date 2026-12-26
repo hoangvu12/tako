@@ -41,7 +41,6 @@ describe("carrying an unfinished list on", () => {
     for (let turn = 0; turn < 20 && counts(h.get()).open > 0; turn++) {
       h.guard.onEvent(started());
       h.sendNext(10);
-      // the engine's step limit ends the turn as a failure partway through the list
       h.guard.onEvent(completed(false));
       h.flush();
     }
@@ -49,7 +48,6 @@ describe("carrying an unfinished list on", () => {
     expect(h.notes).toHaveLength(9);
     expect(h.lines.map((line) => line.progress)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => `${n} of 94 sent`));
     expect(h.notes[0]).toContain("10 of 94 sent, 84 still open");
-    // the note lists only what is left: a ticked person is never offered again
     expect(h.notes[0]).not.toMatch(/@person(?:[1-9]|10);/);
     expect(h.notes[0]).toContain("Open: @person11; @person12");
   });

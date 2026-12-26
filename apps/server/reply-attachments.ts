@@ -21,8 +21,6 @@ function goneNote(item: Quoted): string {
   return `[The quoted message's ${item.kind === "image" ? "image" : "file"} "${item.name}" is no longer stored, so it can't be shown.]`;
 }
 
-/** What a quoted message carried: its own recorded attachments, and the attached-image and attached-file lines of a
- * person's message. Only uploads in the server's attachment store count; a tag naming any other path stays prose. */
 export function quotedAttachments(target: Pick<Message, "role" | "text" | "attachments">, dir = ATTACHMENTS_DIR): Quoted[] {
   const store = resolve(dir);
   const found = new Map<string, Quoted>();
@@ -44,8 +42,6 @@ function stored(path: string): boolean {
   try { return existsSync(path) && statSync(path).isFile(); } catch { return false; }
 }
 
-/** The lines a reply's turn carries for the quoted message's attachments: a tag per one still stored, which an engine
- * that reads pictures receives as an image and any other opens by its path, and a plain note per one that is gone. */
 export function quotedAttachmentLines(target: Pick<Message, "role" | "text" | "attachments">, dir = ATTACHMENTS_DIR): string[] {
   const items = quotedAttachments(target, dir);
   if (!items.length) return [];
@@ -54,8 +50,6 @@ export function quotedAttachmentLines(target: Pick<Message, "role" | "text" | "a
     : goneNote(item))];
 }
 
-/** The quoted pictures a turn's text names, as native image input within what is left of the turn's image budget
- * after `current`; any past it is replaced by a plain note. An engine that reads no pictures keeps the text as it is. */
 export function withQuotedImages(
   text: string,
   current: readonly TurnImageInput[],

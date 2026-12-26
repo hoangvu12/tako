@@ -1,5 +1,3 @@
-/** The panels' screen previews: one capture per computer at a time, shared by everyone watching it. A preview reads the
- * screen and changes nothing, so it never holds the computer's lifecycle lock, and taking control never waits for it. */
 export function createComputerPreviews() {
   const inFlight = new Map<string, Promise<unknown>>();
   return {

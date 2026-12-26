@@ -1,4 +1,3 @@
-// Where this computer can be reached and what it is called there. Binds nothing.
 import { execFile } from "node:child_process";
 import { homedir, networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 import { delimiter, join } from "node:path";
@@ -23,9 +22,6 @@ const VIRTUAL_INTERFACE =
  * German/Chinese "WLAN". */
 const PHYSICAL_INTERFACE = /^(en|eth|wl)[a-z0-9]*$|^(wi-?fi|wlan|ethernet)\b/i;
 
-/** Lower sorts earlier: physical, then unrecognized (a localized Windows name,
- * a hotspot), then virtual. Virtual is checked first so "vEthernet" is never
- * mistaken for "Ethernet". */
 const interfaceRank = (name: string): number => {
   if (VIRTUAL_INTERFACE.test(name)) return 2;
   if (PHYSICAL_INTERFACE.test(name)) return 0;
@@ -106,7 +102,6 @@ export function tailscaleCandidates(home = homedir()): string[] {
   ];
 }
 
-/** For the whole CLI hunt, across every candidate path. */
 const TAILSCALE_BUDGET_MS = 5000;
 
 export const searchPath = (): string =>

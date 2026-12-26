@@ -47,7 +47,6 @@ const ALLOWED: Record<SessionKind, ReadonlySet<string>> = {
   ]),
 };
 
-/** Why `method` may not be sent on a session of this kind, or null when it may. */
 export function methodRefusal(kind: SessionKind, method: string, params: Readonly<Record<string, unknown>>, flags: SendFlags = {}): string | null {
   if (NEVER.some((pattern) => pattern.test(method))) return `${method} is never sent: it lets pages detect the automation.`;
   if (!ALLOWED[kind].has(method)) return `${method} is not on the driver's allowlist for ${kind} sessions.`;

@@ -55,7 +55,6 @@ describe("the private login handoff to the desktop's main process", () => {
     ask({ type: LOGIN_HANDOFF_REQUEST, requestId: "request-0101", what: { kind: "1password" } });
     problem = ONE_PASSWORD_MALFORMED;
     ask({ type: LOGIN_HANDOFF_REQUEST, requestId: "request-0102", what: { kind: "1password" } });
-    // Not reaching 1Password says nothing about the token: My Cloud checks it for itself.
     problem = "Could not reach 1Password. Check the internet connection and try again.";
     ask({ type: LOGIN_HANDOFF_REQUEST, requestId: "request-0103", what: { kind: "1password" } });
     expect(posted).toEqual([

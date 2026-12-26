@@ -38,7 +38,6 @@ describe("a reply to a message with attachments", () => {
     expect(native.text).not.toContain("<attached-image");
     expect(native.text).toContain(`<attached-file path="${file}"`);
 
-    // an engine that reads no pictures opens it by its path
     expect(withQuotedImages(prompt, [], false, { attachmentsDir: root })).toEqual({ text: prompt, images: [] });
   });
 

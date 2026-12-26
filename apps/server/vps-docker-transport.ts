@@ -18,7 +18,6 @@ export function isTransientDockerTransport(message: string): boolean {
   return TRANSIENT.test(message);
 }
 
-/** Runs a read-only docker call again after a transient transport failure, waiting `delays` ms before each retry. */
 export async function retryTransient<T>(run: () => Promise<T>, delays: readonly number[] = [400, 1_500]): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     try { return await run(); }
@@ -30,7 +29,6 @@ export async function retryTransient<T>(run: () => Promise<T>, delays: readonly 
   }
 }
 
-/** The problem a person reads when docker could not be asked; the raw transport words go to the log only. */
 export function dockerUnreachableProblem(
   message: string,
   where: { thisServer: boolean; alias: string | null },

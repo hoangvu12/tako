@@ -13,7 +13,6 @@ import { fakeOnePasswordSdk } from "./testing/fake-onepassword.ts";
 import { parseTotpKey, totpCode } from "./totp.ts";
 import { vaultOps } from "./vault-ops.ts";
 
-// Obvious fakes only; no network.
 const TOKEN = "ops_fake-service-account-token";
 const VAULT_PASSWORD = "fake-1P-Passw0rd";
 const KEY = "otpauth://totp/Example:alice?secret=JBSWY3DPEHPK3PXP&issuer=Example";
@@ -158,7 +157,6 @@ describe("1Password logins", () => {
 
   it("never blames the token when this installation cannot load 1Password, and says so plainly", async () => {
     const logged: string[] = [];
-    // As the server connects: a require that fails becomes onePasswordUnavailable.
     const connect = async () => { throw onePasswordUnavailable(new Error("Cannot find module '@1password/sdk'\nRequire stack:\n- /app/dist-server/index.js"), (line) => logged.push(line)); };
     const source = new OnePasswordLogins({ token: () => null, connect });
     const refused = source.refresh(TOKEN);

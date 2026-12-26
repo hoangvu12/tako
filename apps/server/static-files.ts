@@ -1,4 +1,3 @@
-// The desktop bundle served from TAKO_STATIC_DIR: content types, cache rules and the SPA fallback.
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
@@ -21,7 +20,6 @@ const MIME: Record<string, string> = {
 /** Never framed (a hidden frame could act on a pair or sign-in page unseen), and no Referer. */
 const PAGE_HEADERS = { "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } as const;
 
-/** Pages with an entry of their own: the app, and the desktop window's rail of places. */
 const PAGES: Record<string, string> = { "/": "/index.html", "/rail": "/rail.html" };
 
 const COMPRESSIBLE = new Set(["text/javascript", "text/css", "image/svg+xml", "application/json", "application/manifest+json", "text/plain; charset=utf-8", "application/wasm"]);
@@ -29,8 +27,6 @@ const COMPRESS_MIN_BYTES = 1024;
 type Encoding = "br" | "gzip";
 const encoded = new Map<string, Promise<Buffer>>();
 
-/** The coding to answer a forwarded request with, or null. Loopback pages read the bundle off this machine, where
- * encoding would only spend CPU; a forwarded one (the VPS link agent, a phone tunnel) crosses a slow network. */
 export function staticEncoding(req: Pick<IncomingMessage, "headers"> | undefined): Encoding | null {
   if (!req || req.headers["x-forwarded-for"] === undefined) return null;
   const accepted = new Map<string, number>();
@@ -77,7 +73,6 @@ export function serveStatic(res: ServerResponse, path: string, staticDir: string
       res.end(data);
       return true;
     }
-    // hashed files never change under one name, so each is encoded once per process
     encode(file, data, encoding).then(
       (body) => res.writeHead(200, { ...headers, "content-encoding": encoding, "content-length": body.length, vary: "Accept-Encoding" }).end(body),
       () => res.writeHead(200, { ...headers, vary: "Accept-Encoding" }).end(data),

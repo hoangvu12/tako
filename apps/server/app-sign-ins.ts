@@ -8,11 +8,9 @@ export const APP_SIGN_IN_LASTS_MS = 15 * 60_000;
 export function createAppSignIns(now: () => number = Date.now) {
   const open = new Map<string, number>();
   return {
-    /** a sign-in page went out for this app */
     started(slug: string) {
       open.set(slug.toLowerCase(), now() + APP_SIGN_IN_LASTS_MS);
     },
-    /** apps that are connected now: their sign-in is over. True when one of them was still open. */
     settled(connected: Iterable<string>): boolean {
       let landed = false;
       for (const slug of connected) if (open.delete(slug.toLowerCase())) landed = true;

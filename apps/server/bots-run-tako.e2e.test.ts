@@ -1,7 +1,3 @@
-// A bot changes Tako for its owner, and decides small things itself, on one server of the person's own with the scripted
-// fake engine. Scout, on a line the person typed, moves Quill to another model and sets up a routine for Quill; the same
-// calls from a run a webhook started change nothing. At the default level a choice Scout could make itself is not put to
-// the person, while a deletion still is. It proves where things land, not a model's judgement.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -40,7 +36,6 @@ async function scenario(test: (f: Row) => Promise<void>) {
       expect(sent.status, JSON.stringify(sent.body)).toBeLessThan(300);
     };
     const turn = (key: string) => jsonl(`${planPath}.evidence.jsonl`).find((candidate) => candidate.planKey === key);
-    /** What each scripted step of a turn got back, as text. */
     const results = (key: string): string[] => (turn(key)?.evidence ?? []).filter((entry: any) => entry?.step)
       .map((entry: any) => String(entry.response.result?.content?.[0]?.text ?? entry.response.error?.message ?? ""));
     const bots = async (): Promise<Row[]> => (await api("GET", "/api/bots?messages=0")).body.bots;

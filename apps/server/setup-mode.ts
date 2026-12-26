@@ -66,7 +66,6 @@ function connectedAppsClause(apps: SetupConnectedApps): string {
 const SIGN_IN_CLAUSE =
   " For a website no connected app covers, call request_sign_in at its sign-in page so the user signs in themselves; never ask for a password or code in chat. Gmail and other Google accounts only connect through connected apps: Google blocks sign-in in your browser.";
 
-// The Chief role is a flag propose_profile cannot touch, but a soul saying "your only job is X" would still narrow it.
 const CHIEF_CLAUSE =
   " You are also the Chief of Staff, and setting yourself up does not change that: keep your Chief duties, add this job to your standing instructions instead of replacing them, and never write that this job is all you do.";
 
@@ -89,7 +88,6 @@ export interface SetupPromptOptions {
   skills?: boolean;
   cwd?: string;
   connectedApps: SetupConnectedApps;
-  /** The bot is its scope's Chief of Staff. */
   chief?: boolean;
 }
 

@@ -13,7 +13,6 @@ const LINE_CHARS = 600;
 const BLOCK_CHARS = 3_000;
 const NOTE_ROUTINES = 2;
 
-/** Failures that say nothing about how the bot went at the job: it never started, or something outside stopped it. */
 const NOT_THE_BOTS = new Set(["missed", "held", "not_ready", "restarted", "unanswered"]);
 
 /** Security invariant: a routine's instructions show on its card, so a secret in a correction goes to the Vault and only
@@ -30,7 +29,6 @@ const oneLine = (text: string, max: number) => {
 
 type RunPick = Pick<RoutineRun, "id" | "routineId" | "botId" | "status" | "error" | "failedFor" | "createdAt" | "finishedAt" | "startedAt" | "threadId" | "dryRun">;
 
-/** The bot's own earlier runs of this routine that failed in a row, newest first, up to the last one that finished well. */
 export function failureStreak<T extends RunPick>(run: Pick<RoutineRun, "id" | "routineId" | "botId">, runs: readonly T[]): T[] {
   const streak: T[] = [];
   for (const outcome of outcomesNewestFirst(runs, run.routineId, run.id)) {
@@ -56,8 +54,6 @@ export function failureStreakBlock(run: Pick<RoutineRun, "id" | "routineId" | "b
   ].join("\n");
 }
 
-/** Where the context window of a run opens: the start of the latest run that did not fail, or, while runs keep failing,
- * the first run of that streak (so a correction made during it reaches every run until one succeeds). */
 export function windowStart(run: Pick<RoutineRun, "id" | "routineId" | "botId">, routine: Pick<Routine, "createdAt">, runs: readonly RunPick[]): number {
   const earlier = runs.filter((one) => one.routineId === run.routineId && one.botId === run.botId && one.id !== run.id && one.startedAt !== undefined && !one.dryRun)
     .sort((a, b) => b.startedAt! - a.startedAt!);
@@ -73,8 +69,6 @@ export interface ChatLine { at: number; who: "person" | "you"; text: string }
 
 const URL_IN = /https?:\/\/\S+/i;
 
-/** In a chat that holds more than this routine, a person line about it: right after one of its runs, naming it, or
- * giving a link. Every person line of a chat that is the routine's alone counts. */
 export function chatLines(messages: readonly Message[], routine: Pick<Routine, "id" | "name">, since: number, ownChat: boolean): ChatLine[] {
   const lines: ChatLine[] = [];
   const name = routine.name.trim().toLowerCase();
@@ -125,7 +119,6 @@ export function chatSinceBlock(routine: Pick<Routine, "id">, lines: readonly Cha
 
 export interface RoutineChatGate {
   onlyFullAccess?(): boolean;
-  /** The bot's own one-on-one chat, open or archived. */
   botChat(botId: string, threadId: string): boolean;
 }
 
@@ -136,8 +129,6 @@ export function readableRoutineChat(gate: RoutineChatGate, routine: Pick<Routine
   return gate.onlyFullAccess?.() ?? false;
 }
 
-/** The blocks a run of a bot's routine gets about what happened since its earlier runs: their failures and the person's
- * words in its chats (the starred chat it works in, and the chats older runs worked or reported in). */
 export function routineRunContext(
   run: RoutineRun,
   routine: Routine | undefined,
@@ -148,8 +139,6 @@ export function routineRunContext(
   const streak = failureStreakBlock(run, runs);
   if (!messages) return streak;
   const since = windowStart(run, routine, runs);
-  // a run that worked apart (before runs joined the starred chat) left a chat of its own and one it reported to: every
-  // person line there is about this routine
   const earlier = runs.filter((one) => one.routineId === routine.id && one.botId === run.botId && one.id !== run.id && one.threadId && (one.startedAt ?? 0) >= since);
   const current = new Set([run.threadId, run.resultsThreadId]);
   const ownChats = new Set<string>([routine.resultsThreadId, ...earlier.filter(ranApart).flatMap((one) => [one.threadId, one.resultsThreadId])]
@@ -164,9 +153,7 @@ export function routineRunContext(
   return [streak, chatSinceBlock(routine, lines)].filter(Boolean).join("\n\n");
 }
 
-/** A person's turn in a chat a routine works or reports in: replying alone never reaches its next run, saving does. */
 export function routineChatNote(threadId: string, botId: string, mainChat: string | undefined, routines: readonly Routine[], runOfThread: RoutineRun | null, readable: (routine: Routine, threadId: string) => boolean): string {
-  // the starred chat holds every automation of the bot: only one that keeps failing earns the note there
   const tied = routines.filter((routine) => routine.target === "bot" && routine.botId === botId &&
     (routine.resultsThreadId === threadId || (runOfThread?.routineId === routine.id && runOfThread.threadId !== mainChat) ||
       ((routine.failureStreak ?? 0) > 0 && (routine.sourceThreadId === threadId || mainChat === threadId))) &&

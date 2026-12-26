@@ -1,6 +1,3 @@
-// Browser step evidence: DATA_DIR/evidence/<threadId>/<generation>/steps.jsonl and step-NNNNNN.jpg; folders 0700, files
-// 0600, never in a workspace backup. Screenshots stop at 200 MB a conversation, the smaller of 2 GB and a quarter of free
-// space overall, or under 1 GB free; step lines stop at 50 MB a conversation, so a looping bot cannot fill the disk.
 import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, constants, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { open, readFile, stat, statfs as statfsAsync } from "node:fs/promises";
@@ -81,7 +78,6 @@ export class BrowserEvidence {
   private totalBytes: number | null = null;
   private budget = { cap: EVIDENCE_LIMITS.totalBytes as number, low: false };
   private lastImage = new Map<string, { step: number; file: string; sha256: string }>();
-  /** Generations written by this process recently: never evicted. */
   private active = new Map<string, number>();
   private deps: EvidenceDeps | null = null;
   private timer?: NodeJS.Timeout;
@@ -117,7 +113,6 @@ export class BrowserEvidence {
 
   private ensureDir(path: string): void { mkdirSync(path, { recursive: true, mode: 0o700 }); }
 
-  /** Unique across this instance and its restarts: numbers are reserved on disk a block at a time. */
   nextStep(): number {
     if (!this.counter) {
       let saved = 1;
@@ -267,7 +262,6 @@ export class BrowserEvidence {
     } catch { return null; }
   }
 
-  /** Regular files only, under POSIX paths. */
   async exportTar(threadId: string, out: Writable): Promise<void> {
     const all = this.readSteps(threadId).map((step) => this.withImageUrl(threadId, step));
     const files = new Map<string, string>();
@@ -330,7 +324,6 @@ export class BrowserEvidence {
     if (this.totalBytes !== null) this.totalBytes = Math.max(0, this.totalBytes - bytes);
   }
 
-  /** Never a generation being written now or `keep`'s; their steps stay. */
   private evict(keep: string | null): void {
     if (this.totalBytes === null || this.totalBytes < this.budget.cap) return;
     const recent = this.now() - 10 * 60_000;

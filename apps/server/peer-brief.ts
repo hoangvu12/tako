@@ -1,5 +1,3 @@
-// What a teammate reads of an ask: the message, then what the asker needs back and the asker's own context, each
-// labelled, whole. A brief over PEER_MESSAGE_MAX is refused, never clipped.
 export const PEER_MESSAGE_MAX = 120_000;
 
 export const AWAITED_SENT_NEXT = "Completion wakes this conversation. Do not wait on it or poll it (assignment_status, sleep, watchers). " +
@@ -18,7 +16,6 @@ export function peerBrief(message: string, extra: { expecting?: unknown; context
   return brief;
 }
 
-/** The refusal for a brief too long to send, or null. */
 export function oversizedBrief(brief: string): string | null {
   return brief.length > PEER_MESSAGE_MAX
     ? `coordinate_bots: message, expecting and context come to ${brief.length.toLocaleString("en")} characters, over the ${PEER_MESSAGE_MAX.toLocaleString("en")}-character limit. Nothing was sent: put the bulk in a file and send its path, or split the work into separate requests.`

@@ -1,4 +1,3 @@
-// Stuck means the same shell command failing the same way, back to back; a success ends the streak, since a poll is work.
 import { createHash } from "node:crypto";
 
 import { previewIsPartial } from "./tool-summary.ts";
@@ -29,7 +28,6 @@ export class RepeatStreak<C extends { readonly key: string }> {
     }
   }
 
-  /** A null `call` still ran, so it ends the streak when it completes; one without an item id ends it now. */
   started(threadId: string, itemId: string | undefined, call: C | null): void {
     let turn = this.turns.get(threadId);
     if (!turn) this.turns.set(threadId, (turn = { pending: new Map() }));
@@ -39,7 +37,6 @@ export class RepeatStreak<C extends { readonly key: string }> {
     turn.pending.set(itemId, call);
   }
 
-  /** An item this did not track (a read or an edit between two runs) leaves the streak alone. */
   completed(threadId: string, itemId: string | undefined, failure: string | null): { call: C; streak: number } | null {
     const turn = this.turns.get(threadId);
     if (!turn || itemId === undefined || !turn.pending.has(itemId)) return null;

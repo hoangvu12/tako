@@ -1,4 +1,3 @@
-// The store is the only state: tick() is the only place work is admitted or dispatched, and no timer lives here.
 import { randomUUID } from "node:crypto";
 import { plainComputerFailure } from "../../../packages/shared/computer-unreachable.ts";
 
@@ -14,7 +13,6 @@ import { DEFAULT_LIMITS, type Assignment, type Assignee, type AwayState, type Ch
   type Reply, type Requester, type RunInput, type RunResult, type StatusView, terminal, type TerminalStatus, type TurnRunner } from "./types.ts";
 
 export interface RuntimeOptions {
-  /** Default: Date.now and performance.now. */
   clock?: Clock;
   /** Merged over DEFAULT_LIMITS. */
   limits?: Partial<Limits>;
@@ -23,17 +21,13 @@ export interface RuntimeOptions {
 }
 
 export interface BeginRequest {
-  /** The host's own id for the requesting turn (its generation); default a fresh uuid. */
   id?: string;
   origin: Origin;
   /** person | routine_run | external_runtime */
   requester: Requester;
-  /** The requesting conversation's own bot and thread. */
   assignee: Assignee;
-  /** The person's message or the routine's instructions (at most 12 000 characters). */
   brief: string;
   level: Level;
-  /** Default "resume"; external runtimes use "poll". */
   reply?: Reply;
   goalRunId?: string;
 }
@@ -78,12 +72,10 @@ export class Runtime {
     this.bootAt = this.clock.now();
   }
 
-  /** Restart reconciliation and re-park of needs_input, from stored data only. Idempotent; runs before the first tick. */
   open(): void {
     if (this.opened) return;
     this.opened = true;
     const now = this.clock.now();
-    // Deepest first: a child's fate marks its parent before the parent's own turn is judged.
     const live = this.store.all({ nonTerminal: true }).sort((a, b) => b.depth - a.depth);
     this.withBatch(() => {
       for (const snapshot of live) {
@@ -129,7 +121,6 @@ export class Runtime {
     });
   }
 
-  /** A requesting turn starts: the root, already running. The host runs that turn and ends it with end(). */
   begin(req: BeginRequest): Assignment {
     const now = this.clock.now();
     const id = req.id ?? randomUUID();
@@ -148,13 +139,11 @@ export class Runtime {
     return root;
   }
 
-  /** Never throws: an unknown id, a child or a root that is not running is logged and left alone. */
   end(rootId: string, result: EndResult): void {
     const n = this.store.get(rootId);
     if (!n || n.parentId !== undefined || n.status !== "running") { this.log(`end(${rootId}): not a running root`); return; }
     if (!result.ok && !result.needsInput && !result.continue && this.closing) return;
     const live = this.turns.get(rootId);
-    // Dropping the handle without an abort makes turnEnded ignore the run() result that follows.
     this.turns.delete(rootId);
     const evidence = result.evidence ? { evidence: result.evidence } : {};
     const outcome: RunResult = result.needsInput
@@ -176,7 +165,6 @@ export class Runtime {
     return this.store.prune(before);
   }
 
-  /** Hand work to a teammate from a running node. Never throws. */
   enqueue(req: EnqueueRequest): EnqueueResult {
     try {
       return this.withBatch(() => this.admit(req));
@@ -220,8 +208,6 @@ export class Runtime {
     return { ok: true, assignment: node };
   }
 
-  /** How soon the next tick() matters: "busy" while work may move without a call in here (a turn, a queued or resumable
-   * assignment, a report to send); "parked" while live assignments only wait on a person, a teammate or a time limit. */
   pace(): "busy" | "parked" | "idle" {
     if (!this.opened) this.open();
     if (this.turns.size > 0 || this.reportDue.size > 0) return "busy";
@@ -230,7 +216,6 @@ export class Runtime {
     return live.length > 0 ? "parked" : "idle";
   }
 
-  /** Never overlaps itself; does nothing after close(). */
   tick(): void {
     if (!this.opened) this.open();
     if (this.closing || this.ticking) return;
@@ -301,7 +286,6 @@ export class Runtime {
         continue;
       }
       const thread = n.assignee.destination.threadId;
-      // Same-conversation turns never overlap.
       if (busyThreads.has(thread)) { this.heldBehindTurn(n, "an earlier turn in its conversation is running"); continue; }
       const parent = n.parentId ? this.store.get(n.parentId) : undefined;
       const resumed = n.status === "resume";
@@ -395,7 +379,6 @@ export class Runtime {
     return true;
   }
 
-  /** Only the live handle's result settles the node: an ended, cancelled or stalled turn has no handle. */
   private turnEnded(id: string, live: LiveTurn, result: RunResult): void {
     try {
       if (this.turns.get(id) !== live) return;
@@ -423,7 +406,6 @@ export class Runtime {
     if (!this.lastThrew && problem) { this.settle(n, "failed", "refused", problem); return; }
     const root = n.parentId ? this.store.get(n.rootId) : n;
     if (result.kind === "continue") {
-      // The count comes from events because dispatch deletes n.continuation.
       n.result = clip(result.text, RESULT_MAX);
       n.status = "queued"; n.lastActivityAt = now;
       n.continuation = { note: result.note, ...(result.handoffPath ? { handoffPath: result.handoffPath } : {}), count: continuations(this.store, n.id) + 1 };
@@ -465,13 +447,11 @@ export class Runtime {
     else this.settle(n, "failed", result.outcome, undefined, ownTurn);
   }
 
-  /** Held by a turn this tick already knows of: the host's words for it when it has any, as it may know more. */
   private heldBehindTurn(n: Assignment, otherwise: string): void {
     const can = this.safe("canStart", () => this.runner.canStart(n));
     this.held(n.id, typeof can === "string" ? can : otherwise);
   }
 
-  /** Why this assignment is not moving now, recorded each time the reason changes. */
   held(id: string, why: string): void {
     const n = this.store.get(id);
     if (!n || isTerminal(n) || this.heldFor.get(id) === why) return;
@@ -504,6 +484,13 @@ export class Runtime {
     this.store.update(n, { kind: goesOn ? "resume_due" : "progress", at: n.lastActivityAt, detail: `${n.status}: changed by its requester` });
     this.touch(n);
     return true;
+  }
+
+  changeNotRead(id: string, changeId: string): void {
+    const n = this.store.get(id), change = n?.changes?.find(c => c.id === changeId);
+    if (!n || !change) return;
+    delete change.inTurn;
+    this.store.update(n);
   }
 
   worksIn(id: string, cwd: string): void {
@@ -570,7 +557,6 @@ export class Runtime {
     return [...this.store.all({ nonTerminal: true }).filter(runsAway), ...[...this.stopNotTold].flatMap(id => this.store.get(id) ?? [])];
   }
 
-  /** A newer card replaced one this parked turn waits on: it waits on the newer one. */
   followCard(id: string, from: string, to: string): void {
     const n = this.store.get(id);
     if (!n || n.status !== "needs_input" || !n.cards?.includes(from)) return;
@@ -579,7 +565,6 @@ export class Runtime {
     this.touch(n);
   }
 
-  /** Cancel this node and everything under it; abort running turns. */
   cancel(id: string, reason = "Stopped by user", by?: StoppedBy): void {
     const n = this.store.get(id);
     if (!n) return;
@@ -659,9 +644,6 @@ export class Runtime {
     if (lost) this.store.update(n, { kind: "progress", at: this.clock.now(), detail: "a thread it waited for ended without a result" });
   }
 
-  /** The person stopped the requester's conversation, and stop means stop: everything it handed out ends with it, work
-   * that never started and teammates mid-turn alike (and what they handed on), and nothing resumes the stopped
-   * conversation. */
   stopRequester(owner: Owner, reason = "Stopped by user"): void {
     this.withBatch(() => {
       for (const n of this.requesting(owner)) {
@@ -737,7 +719,6 @@ export class Runtime {
     return edges;
   }
 
-  /** Undelivered inbox items for this owner, marked delivered now. */
   poll(owner: Owner): { items: InboxItem[]; assignments: Assignment[] } {
     const now = this.clock.now();
     const items = this.store.inbox(owner, true);
@@ -763,8 +744,6 @@ export class Runtime {
     this.touch(...rows);
   }
 
-  /** Shutdown began: dispatch nothing more; running turns are left for the
-   * next open() to find cut. */
   close(): void {
     this.closing = true;
   }
@@ -849,10 +828,6 @@ export class Runtime {
     return Math.max(at, this.bootAt);
   }
 
-  /** Each needs_input inbox item resumes its waiting requester at most once: dispatch marks it delivered in the
-   * same transaction that starts the turn, and a delivered item never counts again, across restarts too. */
-  /** A root's teammates only said "noted": a turn would read that and do nothing, and no assignment above it waits on its answer.
-   * A routine's run and an outside runtime always take their turn: their last words are what they report. */
   private nothingToAnswer(n: Assignment): boolean {
     if (n.requester.kind !== "person" && n.requester.kind !== "bot_turn") return false;
     const news = settledSince(this.store, n);
@@ -885,7 +860,6 @@ export class Runtime {
     return Number.isFinite(this.limits.inputWaitMs) && !(n.cards && n.cards.length > 0);
   }
 
-  /** Whether its requester takes a turn for its question: a one-way notice's never does, nor a `poll` root. */
   private decidable(n: Assignment): boolean {
     if (!n.parentId) return n.reply === "resume";
     const parent = this.store.get(n.parentId);

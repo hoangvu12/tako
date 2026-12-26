@@ -21,7 +21,6 @@ const TOOLS = [
   { name: "agent_browser_eval", inputSchema: { type: "object", properties: { script: { type: "string" } }, required: ["script"] } },
 ];
 
-// PROBES: a file of page probes, one per settle read, the last repeated. HOLD: a file whose presence makes a fill wait.
 const FAKE = String.raw`
 const fs = require('node:fs');
 const lines = require('node:readline').createInterface({ input: process.stdin });
@@ -137,7 +136,6 @@ describe("a batch on the agent-browser engine", () => {
     expect(lines[1]).toMatch(/^1\. fill: fill \{"selector":"#email","text":"ada@example.com"\}/);
     expect(lines[2]).toMatch(/^2\. click: click \{"selector":"#send"\}/);
     expect(lines.slice(3)).toEqual([expect.stringMatching(/^3\. screenshot: shot/), "[image]"]);
-    // a page action reads the page with eval before and after it, as a single call does
     expect(calls().map((entry) => entry.name)).toEqual([
       "agent_browser_eval", "agent_browser_fill", "agent_browser_eval", "agent_browser_eval", "agent_browser_click", "agent_browser_eval", "agent_browser_screenshot",
     ]);

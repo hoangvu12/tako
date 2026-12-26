@@ -116,7 +116,6 @@ export class EmailStore {
     return this.list().find((account) => same(account.address, address)) ?? null;
   }
 
-  /** Adds a mailbox, or replaces the one at that address. */
   put(account: EmailAccount): void {
     this.write({ ...this.read(), accounts: [...this.list().filter((other) => !same(other.address, account.address)), account] });
   }
@@ -136,7 +135,6 @@ export class EmailStore {
     this.put({ ...rest, ...(problem ? { problem } : {}) });
   }
 
-  /** The passwords, for secret redaction. */
   secretValues(): string[] {
     return [...this.list(), ...this.read().kept.map(({ value }) => value)].map((account) => account.password);
   }

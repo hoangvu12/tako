@@ -17,7 +17,6 @@ function refusal(error: unknown): Unsealed {
   throw error;
 }
 
-/** The body with its sealed `fields` opened, or the answer that refuses it. */
 export async function unsealFields(
   body: Record<string, unknown>,
   options: { auth: RequestAuth; sealer: CardSealer; purpose: SealPurpose; target: readonly string[]; fields: readonly string[] },

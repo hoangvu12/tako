@@ -33,7 +33,6 @@ it("stamps every turn with the time it was sent", async () => {
     try {
       return readFileSync(prompts, "utf8").trim().split("\n").filter(Boolean)
         .map((line) => JSON.parse(line) as { message?: { content?: unknown } } | string)
-        // a new session's first message carries the volatile half of the instructions ahead of the person's words
         .map((prompt) => splitLaunchNote(prompt).prompt)
         // a stream-json user message: plain text, or text blocks beside images
         .map((prompt) => {

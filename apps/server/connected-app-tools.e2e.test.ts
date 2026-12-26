@@ -8,7 +8,6 @@ import { recordsBody } from "./records-block.ts";
 import { startFakeApps } from "./testing/fake-apps.ts";
 import { connectMcp, type McpMount } from "./testing/mounted-mcp.ts";
 
-/** Starts a mounted connected-apps bridge the way the engine would and asks it for its tools and one call. */
 async function ask(bridge: McpMount, call: { name: string; arguments: Record<string, unknown> }) {
   const connection = connectMcp(bridge);
   try {

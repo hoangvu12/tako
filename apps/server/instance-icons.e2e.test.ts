@@ -1,4 +1,3 @@
-// Real server: the engine list carries each OpenAI-compatible server's mark, so every client shows it without the address.
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +17,6 @@ afterEach(async () => {
   for (const home of homes.splice(0)) await removeTempDir(home);
 });
 
-// No key and a fixed model list: the server never asks these hosts for anything.
 const server = (url: string, extra: object = {}) => ({ driver: "openai-compat", ...extra, config: { url, managedModels: ["fixture-model"] } });
 
 it("lists an OpenAI-compatible server with its provider's mark, and a stored icon over it", async () => {

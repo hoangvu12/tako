@@ -43,7 +43,6 @@ export function sealedCardSecret(value: unknown): SealedCardSecret | null {
 
 export const SEAL_IDENTITY_FILE = "seal-identity.key";
 
-/** The identity's public half as the app pins it: `x.y`, base64url. */
 export function sealIdentityOf(key: KeyObject): string {
   const jwk = createPublicKey(key).export({ format: "jwk" }) as webcrypto.JsonWebKey;
   return `${jwk.x}.${jwk.y}`;

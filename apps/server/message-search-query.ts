@@ -76,7 +76,6 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   const needle = query.trim().toLowerCase();
   if (!needle) return [];
   database.function("tako_lower", { deterministic: true }, (value) => (typeof value === "string" ? value.toLowerCase() : null));
-  // One conversation's rows are few and indexed by thread already; asking the trigram index first only adds its work.
   const trigrams = threadId ? null : trigramMatchQuery(needle);
   const scope = threadId ? "thread_id = ? AND " : "";
   const candidates = trigrams ? `(rowid IN (SELECT rowid FROM messages_search WHERE messages_search MATCH ?) OR ${NOT_IN_TRIGRAM_INDEX}) AND ` : "";
@@ -101,7 +100,6 @@ export function searchMessagesInDatabase(database: DatabaseSync, query: string, 
   }>;
   return rows.map((row) => {
     const raw = row.kind === "activity" ? (row.tool_name ?? "") : (row.text ?? "");
-    // a person reads the words, not the markdown around them; the raw text stays when flattening hides the match
     const plain = row.kind === "activity" ? raw : plainPreviewText(raw);
     const haystack = plain.toLowerCase().includes(needle) ? plain : raw;
     const hitAt = Math.max(0, haystack.toLowerCase().indexOf(needle));

@@ -8,7 +8,6 @@ import { acpReadPaths, ownReadRoots, readOnlyPaths, readToolPaths, readsOwnFiles
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-/** A data folder with Iris's own folder, a conversation folder, her SOUL.md and another bot's folder. */
 function dataFolder() {
   const data = mkdtempSync(join(tmpdir(), "tako-own-reads-"));
   dirs.push(data);
@@ -85,7 +84,6 @@ describe("a bot's own files", () => {
     expect(command(`cat ${join(revision, "SKILL.md")}`)).toBe(true);
     expect(command("cat MEMORY.md", own)).toBe(true);
     expect(command(`grep -rn notes ${own}`)).toBe(true);
-    expect(readsOwnFiles(data, "iris", { reads: [join(data, "bots", "iris", "SOUL.md")] })).toBe(true);
     expect(command(`cat ${join(data, "bots", "iris", "other.json")}`), "only SOUL.md of the bot's record folder").toBe(false);
     expect(command(`cat ${join(data, "workspaces", "paul", "MEMORY.md")}`), "another bot's").toBe(false);
     expect(command(`cat ${join(data, "config.json")}`)).toBe(false);

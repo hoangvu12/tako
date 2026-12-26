@@ -8,10 +8,8 @@ export interface ReplayFrame {
 }
 
 export const REPLAY_MAX_FRAMES = 500;
-/** A bot frame carries every task the bot has, so a few hundred of them can hold hundreds of megabytes. */
 export const REPLAY_MAX_CHARS = 8_000_000;
 
-/** A frame's payload is kept beside its serialization and costs about as much again. */
 function retainedChars(entry: ReplayFrame): number {
   const frame = entry.frame?.length ?? 0;
   const clientFrame = entry.clientFrame !== entry.frame ? entry.clientFrame?.length ?? 0 : 0;
@@ -23,7 +21,6 @@ function retainedChars(entry: ReplayFrame): number {
  * to a page that reconnects after waking the home, would send that page straight back to sleep. */
 const LIVE_ONLY = new Set(["screen", "power"]);
 
-/** The newest frames for reconnecting streams, oldest first; the newest frame always stays. */
 export class ReplayBuffer {
   private frames: ReplayFrame[] = [];
   private chars = 0;
@@ -44,7 +41,6 @@ export class ReplayBuffer {
     }
   }
 
-  /** Whether every frame after `since` is still here, so a stream resuming from it misses nothing. */
   covers(since: number, lastSeq: number): boolean {
     const oldest = this.frames[0];
     return oldest === undefined ? since === lastSeq : oldest.seq <= since + 1;
