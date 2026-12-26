@@ -26,7 +26,7 @@ import { phoneApp } from "@/lib/store-app";
 import { emptyRightSide, forgetChat, isSideAction, placeTab, reduceRightSide, savedRightSide, saveRightSide, settleRightSide, uncoverChat, withBotTab, type RightSide, type SideAction } from "./right-side";
 import { forgetClosedTabs } from "./tab-memory"; import { configStatusFromFrame } from "./config-status";
 import { isNotificationFeedAction, reduceNotificationFeed, type NotificationFeedAction } from "./notification-feed";
-import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
+import type { SaveAnswer } from "@/lib/model-for-all"; import { clearedSettings, clearDeviceOfOwnBot, withSettingsHeld } from "./index-row"; import { withoutOfflineWork } from "./offline-work";
 import { bumpThreadUpdatedAt, mergeTaskStamps, previewOtherThread, rewindThreadUpdatedAt, withTaskSettings } from "./thread-stamps";
 import { botOpensTo, openBot } from "./thread-navigation";
 import { dmOfThread, reduceDm, type DmAction, type OpenedDm } from "./bot-dm";
@@ -271,7 +271,7 @@ export interface Bot extends DefaultBotFields, Pick<WireBot, "emailReview" | "ma
   avatarFocusX?: number;
   avatarFocusY?: number;
   unread: boolean;
-  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true;
+  device?: { id: string; name: string }; deviceOffline?: boolean; fromIndex?: true; recordStale?: true;
   busy?: boolean;
   activity?: "working" | "waiting-on-you" | "idle" | "no-signal" | "dead" | "parked.computer";
   turnStartedAt?: number | null;
@@ -777,7 +777,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
         ...state,
         bots: action.bots.map((sent) => {
           const previous = state.bots.find((candidate) => candidate.id === sent.id);
-          const bot = heldTranscript(previous, { ...sent, messages: sent.messages ?? [] }, !action.loadedThreads || action.loadedThreads.includes(sent.threadId));
+          const bot = heldTranscript(previous, withSettingsHeld({ ...sent, messages: sent.messages ?? [] }, previous), !action.loadedThreads || action.loadedThreads.includes(sent.threadId));
           const merged = previous ? { ...bot, tasks: mergeTaskStamps(previous.tasks, bot.tasks) } : bot;
           if (openElsewhere(previous, sent)) return { ...keepBotNavigation(previous, merged, true, action.taskIdsAtStart), transcriptStale: true };
           return keepBotNavigation(previous, merged,
@@ -1975,7 +1975,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (action.type === "switchTask" && !action.cached) action = { ...action, cached: transcriptCache.shown(action.threadId, stateRef.current.source === "saved") };
       if (action.type === "openSideThread") action = { ...action, cached: transcriptCache.shown(action.threadId, false) };
       if (action.type === "taskSwitched") action = { ...action, bot: withTaskWrites(action.bot) as Bot };
-      if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
+      if (action.type === "botPatched") action = { ...action, bot: withTaskWrites({ ...action.bot, ...botPatchQueue.overlayFor(action.bot.id) }) };
       if ((action.type === "send" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"

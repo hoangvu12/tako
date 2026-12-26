@@ -97,6 +97,18 @@ describe("one bot list across Devices", () => {
     expect((await bot(desktopD, writer.id))?.device).toBeUndefined();
   });
 
+  it("answers a change to the other Device's Chief of Staff without making it the chief here", async () => {
+    expect((await api(serverA, "PATCH", `/api/bots/${scout.id}`, { chiefOfStaff: true })).bot).toMatchObject({ chiefOfStaff: true });
+    try {
+      const { status, bot: answered } = await api(desktopD, "PATCH", `/api/bots/${scout.id}`, { voiceSpeed: "1.25" });
+      expect(status).toBe(200);
+      expect(answered).toMatchObject({ id: scout.id, voiceSpeed: "1.25" });
+      expect(answered).not.toHaveProperty("chiefOfStaff");
+    } finally {
+      await api(serverA, "PATCH", `/api/bots/${scout.id}`, { chiefOfStaff: false });
+    }
+  });
+
   it("opens a bot on the other Device, shows its card and its unread reply, and clears both from desktop-d", async () => {
     const live: SseRecorder = await openSse(`${desktopD.url}/api/events`);
     try {

@@ -16,7 +16,7 @@ const record = { ...listed, fromIndex: undefined, description: "Keeps the ledger
 
 afterEach(() => { initialState.bots = []; vi.unstubAllGlobals(); });
 
-async function open(answer: () => Response) {
+async function open(answer: () => Response | Promise<Response>) {
   initialState.bots = [{ ...listed, messages: [] }];
   const asked: string[] = [];
   vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (path) => {
@@ -48,6 +48,24 @@ it("reads a listed bot's settings from its Owner when it opens, and a later Inde
   expect(seen.state!.bots[0]!.tasks).toEqual([{ threadId: "main", title: "Plans", createdAt: 1, approvalMode: "full" }]);
   expect(seen.record).toBe("here");
   expect(asked).toHaveLength(1);
+  act(() => root.unmount());
+});
+
+it("keeps the settings on screen while the whole list is read again, and then shows what the Owner says now", async () => {
+  let answer = () => Promise.resolve(new Response(JSON.stringify({ bot: record })));
+  const { asked, seen, root } = await open(() => answer());
+  const secondAnswer = Promise.withResolvers<Response>();
+  answer = () => secondAnswer.promise;
+  await act(async () => seen.dispatch!({ type: "hydrate", bots: [{ ...listed, name: "Ranger", messages: [] }], computerControl: {} }));
+  expect(asked).toHaveLength(2);
+  expect(seen.record).toBe("here");
+  expect(seen.state!.bots[0]).toMatchObject({ name: "Ranger", description: "Keeps the ledger", approvalMode: "edits", computer: "off" });
+
+  await act(async () => secondAnswer.resolve(new Response(JSON.stringify({ bot: { ...record, name: "Ranger", description: "Counts the stock" } }))));
+  await act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
+  expect(seen.record).toBe("here");
+  expect(seen.state!.bots[0]).toMatchObject({ name: "Ranger", description: "Counts the stock" });
+  expect(asked).toHaveLength(2);
   act(() => root.unmount());
 });
 

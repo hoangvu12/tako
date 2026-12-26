@@ -98,6 +98,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
 
   const elsewhere = (bot: Wire, owner: string): Wire => bot.defaultBot && owner !== deps.chosenHome() ? { ...bot, defaultBot: undefined, sidebarHidden: true } : bot;
 
+  const asRelayed = (bot: Wire, owner: string): Wire => ({ ...elsewhere(bot, owner), chiefOfStaff: undefined, deviceOffline: false, deviceId: owner });
+
   const reads = createDeviceReads({ ask: askJson, changedSinceServed: listsStale });
   const automations = createRemoteAutomations({
     selfId: link.id, reads, here: deps.automations, devices: () => link.devices().filter((device) => !device.self), read: askJson,
@@ -255,7 +257,7 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
       owners.bots.set(bot.id, deviceId);
       for (const id of threadIds(bot)) { owners.threads.set(id, deviceId); threadBots.set(id, bot.id); }
       if (bot.busy) deps.sawBusy(bot.id);
-      broadcast({ ...payload, bot: { ...elsewhere(bot, deviceId), chiefOfStaff: undefined, deviceOffline: false, deviceId }, [RELAYED_FIELD]: deviceId });
+      broadcast({ ...payload, bot: asRelayed(bot, deviceId), [RELAYED_FIELD]: deviceId });
       return;
     }
     if (RELAY_OF[kind as ServerFrame["kind"]] !== "passed on") return;
@@ -428,6 +430,10 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
         const chunks: Buffer[] = [];
         answer.on("data", (chunk: Buffer) => chunks.push(chunk));
         answer.once("end", () => rememberMade(deviceId, Buffer.concat(chunks).toString("utf8")));
+      }
+      if (method === "PATCH" && answer.statusCode === 200 && url.pathname.startsWith("/api/bots/")) {
+        const changed = JSON.parse((await buffer(answer)).toString("utf8")) as { bot?: Wire };
+        return ctx.json(res, 200, changed.bot ? { ...changed, bot: withHosted(asRelayed(changed.bot, deviceId)) } : changed);
       }
       relayAnswer(answer, res);
     } catch (error) {

@@ -75,7 +75,7 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
   const sounding = playing === inUse.id;
   const open = place !== null;
   const inRow = phoneApp();
-  const grid = (columns: 2 | 3, height: number) => <VoiceGrid voices={offered} value={inUse.id} columns={columns} height={height} onPick={(next) => { onPick(next); setPlace(null); }} />;
+  const grid = (columns: 2 | 3, height: number) => <VoiceGrid voices={offered} value={inUse.id} columns={columns} height={height} onPick={(next) => { onPick(next); setPlace(null); opener.current!.focus({ preventScroll: true }); }} />;
   const layOverRowsBelow = () => {
     const card = opener.current!.closest("[data-panel-card-surface]")!.getBoundingClientRect();
     const top = opener.current!.closest("[data-panel-row]")!.getBoundingClientRect().bottom + LIST_GAP;
