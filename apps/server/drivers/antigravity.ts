@@ -1,5 +1,3 @@
-// Google Antigravity through its official CLI ACP server (`agy acp`): managed runtime,
-// isolated Google profile, model/mode configuration, `--login` OAuth, and ACP `logout`.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ApprovalMode } from "../../../packages/shared/approval-mode.ts";
@@ -10,7 +8,6 @@ import type {
   ProviderDriver,
   ProviderInstance,
   ProviderSnapshot,
-  SendTurnInput,
 } from "../contracts.ts";
 import { createAcpDriver, type AcpConfig, type AcpSupport } from "./acp/core.ts";
 import { acpModelOption, offeredModels } from "./acp/config-options.ts";
@@ -25,7 +22,6 @@ import {
   validateAntigravityRuntime,
 } from "./antigravity-acp.ts";
 import {
-  antigravityManagedInstallAvailable,
   installAntigravityRuntime,
   resolveAntigravityRuntime,
 } from "./antigravity-runtime.ts";
@@ -51,17 +47,6 @@ export const STATIC_ANTIGRAVITY_MODELS: ModelCatalog = {
   ],
 };
 
-/** Bots saved before the thinking-level option hold ids like `gemini-3.8-flash-medium` or `gemini-4-argon-high`;
- * the official runtime offers only the base model with that option, so run the base at the saved level. A runtime
- * that still offers the suffixed id, or lacks the base, or a turn that chose its own level, keeps its selection. */
-export function normalizeAntigravityTurn(turn: SendTurnInput, offeredModels: readonly string[]): SendTurnInput {
-  if (turn.variant !== undefined) return turn;
-  const match = turn.model?.match(/^(.+)-(low|medium|high)$/u);
-  return match && offeredModels.includes(match[1]) && !offeredModels.includes(match[0])
-    ? { ...turn, model: match[1], variant: match[2] }
-    : turn;
-}
-
 /** Google retires models per account and tier (Gemini 3.8 Flash left Antigravity on 2026-11-30), and Antigravity CLI
  * answers `session/set_config_option` for an id it no longer offers with -32602, so a saved pick it lacks runs the
  * account's default instead: Tako's catalog default when offered, else the session's own current model. */
@@ -73,43 +58,16 @@ export function antigravityFallbackModel(sessionConfig: unknown, catalogDefault:
   return offered[0] ?? null;
 }
 
-function advertisedModeValues(configOptions: readonly any[]): string[] | undefined {
-  const modeOption = configOptions.find((option) => option?.id === "mode");
-  if (!Array.isArray(modeOption?.options)) return undefined;
-  const values: string[] = [];
-  const visit = (entry: any) => {
-    if (Array.isArray(entry?.options)) entry.options.forEach(visit);
-    else if (typeof entry?.value === "string" && entry.value) values.push(entry.value);
-  };
-  modeOption.options.forEach(visit);
-  return values.length ? values : undefined;
-}
-
-/** Antigravity CLI 1.5+ rejects legacy `yolo` and `auto_edit` modes, staying in `default` while the
- * harness answers permission requests; when the session advertises `auto` or `accept-edits` (or legacy
- * `yolo` / `auto_edit`), select the matching offered mode. */
-export function antigravityPermissionMode(
-  fullAuto: boolean,
-  approvalMode?: ApprovalMode,
-  offeredModes?: readonly string[],
-): string {
-  if (fullAuto || approvalMode === "full") {
-    return !offeredModes || offeredModes.includes("yolo") ? "yolo" : "default";
-  }
-  if (approvalMode === "edits") {
-    if (!offeredModes || offeredModes.includes("auto_edit")) return "auto_edit";
-    if (offeredModes.includes("accept-edits")) return "accept-edits";
-    return "default";
-  }
-  if (approvalMode === "auto") {
-    return offeredModes?.includes("auto") ? "auto" : "default";
-  }
+/** The mode Antigravity CLI 1.5+ offers for this turn; it stays in `default` while the harness answers permission requests. */
+export function antigravityPermissionMode(approvalMode: ApprovalMode | undefined, offeredModes: readonly string[]): string {
+  if (approvalMode === "edits" && offeredModes.includes("accept-edits")) return "accept-edits";
+  if (approvalMode === "auto" && offeredModes.includes("auto")) return "auto";
   return "default";
 }
 
 // Antigravity CLI 1.5+ parses slash commands anywhere in `session/prompt` text
 // (not only at column 0), injecting built-in workflows such as `/learn` -> `learning_proposal.md`.
-export const ANTIGRAVITY_SLASH_COMMANDS: readonly string[] = [
+const ANTIGRAVITY_SLASH_COMMANDS: readonly string[] = [
   "learn",
   "goal",
   "compact",
@@ -276,6 +234,11 @@ export function describeAntigravityFailure(message: string): string | undefined 
 
 const managedAsset = resolveAntigravityReleaseAsset();
 
+async function runtimeAndProfile(cli: string, env: NodeJS.ProcessEnv, instanceId: string) {
+  const runtime = await resolveAntigravityRuntime(cli, env);
+  return { runtime, profile: await prepareAntigravityProfile({ instanceId, runtime, baseEnv: env }) };
+}
+
 const support: AcpSupport = {
   driverKind: "antigravityAgent",
   modelCatalogKey: "google",
@@ -287,14 +250,13 @@ const support: AcpSupport = {
   install: {
     docsUrl: "https://antigravity.google/docs/getting-started",
     ...(managedAsset
-      ? { managed: { label: "Install official Antigravity", downloadBytes: managedAsset.archiveBytes ?? 90_000_000 } }
+      ? { managed: { label: "Install official Antigravity", downloadBytes: managedAsset.archiveBytes! } }
       : {}),
   },
   images: true,
   spawnArgs: () => [],
   selectModel: { configId: "model" },
   modelVariants: true,
-  normalizeSessionSelection: normalizeAntigravityTurn,
   fallbackModel: antigravityFallbackModel,
   // Google's server reads its new-session default from this variable when present; a later switch re-fetches models.
   sessionModelEnv: "AGY_ACP_DEFAULT_MODEL",
@@ -309,8 +271,7 @@ const support: AcpSupport = {
   sanitizePromptText: neutralizeAntigravitySlashCommands,
 
   resolveCommand: async (env, config, instanceId) => {
-    const runtime = await resolveAntigravityRuntime(config.cli, env);
-    const profile = await prepareAntigravityProfile({ instanceId, runtime, baseEnv: env });
+    const { runtime, profile } = await runtimeAndProfile(config.cli, env, instanceId);
     await ensureAntigravitySignIn(profile).catch(() => {});
     if (profile.tempDirectory) scheduleAntigravityTempSweep(instanceId);
     return {
@@ -321,8 +282,7 @@ const support: AcpSupport = {
   },
 
   resolveModels: async (env, config, instanceId) => {
-    const runtime = await resolveAntigravityRuntime(config.cli, env);
-    const profile = await prepareAntigravityProfile({ instanceId, runtime, baseEnv: env });
+    const { runtime, profile } = await runtimeAndProfile(config.cli, env, instanceId);
     if (!(await antigravityProfileAuthenticated(profile))) throw new Error(support.loginNote);
     return probeAntigravityModels({
       runtime,
@@ -354,8 +314,7 @@ const support: AcpSupport = {
       : undefined,
   isAuthenticated: async (env, config, instanceId) => {
     try {
-      const runtime = await resolveAntigravityRuntime(config.cli, env);
-      const profile = await prepareAntigravityProfile({ instanceId, runtime, baseEnv: env });
+      const { profile } = await runtimeAndProfile(config.cli, env, instanceId);
       return antigravityProfileAuthenticated(profile);
     } catch {
       return false;
@@ -363,8 +322,7 @@ const support: AcpSupport = {
   },
   snapshot: async (env, config, instanceId): Promise<ProviderSnapshot> => {
     try {
-      const runtime = await resolveAntigravityRuntime(config.cli, env);
-      const profile = await prepareAntigravityProfile({ instanceId, runtime, baseEnv: env });
+      const { runtime, profile } = await runtimeAndProfile(config.cli, env, instanceId);
       return {
         state: "available",
         version: runtime.version,
@@ -376,12 +334,11 @@ const support: AcpSupport = {
     }
   },
 
-  configureSession: async ({ request, sessionId, config, turn, configOptions }) => {
+  configureSession: async ({ request, sessionId, turn, configOptions }) => {
     if (!Array.isArray(configOptions) || !configOptions.some((option) => option?.id === "mode")) {
       return;
     }
-    const offered = advertisedModeValues(configOptions);
-    const wanted = antigravityPermissionMode(config.fullAuto, turn.approvalMode, offered);
+    const wanted = antigravityPermissionMode(turn.approvalMode, offeredModels({ configOptions }, "mode"));
     const result = await request("session/set_config_option", {
       sessionId,
       configId: "mode",
@@ -402,24 +359,19 @@ export const AntigravityDriver: ProviderDriver<AcpConfig> = {
     const base = await AcpAntigravityDriver.create(input);
     scheduleAntigravityTempSweep(input.instanceId);
     scheduleAntigravityTempSweep(VERIFICATION_TEMP_KEY);
-    let lastProfilePaths: { tokenPath: string; legacyTokenPath: string } | null = null;
+    let lastTokenPath: string | null = null;
     const auth = new AntigravityAuthController(() => {
-      if (lastProfilePaths) clearAntigravityAccountCache(lastProfilePaths.tokenPath, lastProfilePaths.legacyTokenPath);
+      if (lastTokenPath) clearAntigravityAccountCache(lastTokenPath);
       void base.refreshModels?.();
     });
     let installFailure: string | undefined;
     let signingOut = false;
-    const runtimeAndProfile = async () => {
+    const ownRuntimeAndProfile = async () => {
       // A GUI launch's raw PATH may omit the official runtime the model picker found.
       const environment = { ...process.env, ...input.environment, PATH: augmentedPath() };
-      const runtime = await resolveAntigravityRuntime(input.config.cli, environment);
-      const profile = await prepareAntigravityProfile({
-        instanceId: input.instanceId,
-        runtime,
-        baseEnv: environment,
-      });
-      lastProfilePaths = { tokenPath: profile.tokenPath, legacyTokenPath: profile.legacyTokenPath };
-      return { runtime, profile };
+      const resolved = await runtimeAndProfile(input.config.cli, environment, input.instanceId);
+      lastTokenPath = resolved.profile.tokenPath;
+      return resolved;
     };
     return {
       ...base,
@@ -437,7 +389,7 @@ export const AntigravityDriver: ProviderDriver<AcpConfig> = {
           ? { ...snapshot, reason: installFailure }
           : snapshot;
       },
-      ...(antigravityManagedInstallAvailable()
+      ...(managedAsset
         ? {
             installRuntime: async (onProgress) => {
               installFailure = undefined;
@@ -455,7 +407,7 @@ export const AntigravityDriver: ProviderDriver<AcpConfig> = {
           throw Object.assign(new Error("Antigravity sign-out is already in progress."), { status: 409 });
         }
         await base.adapter.stopAll();
-        const { runtime, profile } = await runtimeAndProfile();
+        const { runtime, profile } = await ownRuntimeAndProfile();
         return auth.start(runtime, profile);
       },
       completeAuthentication: async (flowId, response) => auth.complete(flowId, response),
@@ -468,9 +420,9 @@ export const AntigravityDriver: ProviderDriver<AcpConfig> = {
         try {
           await auth.cancelAndWait();
           await base.adapter.stopAll();
-          const { runtime, profile } = await runtimeAndProfile();
+          const { runtime, profile } = await ownRuntimeAndProfile();
           await logoutAntigravity(runtime, profile);
-          clearAntigravityAccountCache(profile.tokenPath, profile.legacyTokenPath);
+          clearAntigravityAccountCache(profile.tokenPath);
           base.resetModels?.();
         } finally {
           signingOut = false;

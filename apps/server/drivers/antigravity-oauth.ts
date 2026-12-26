@@ -1,6 +1,4 @@
-// The Google sign-in URLs Antigravity CLI 1.5+ prints, the code or redirect a person pastes back, and the loopback
-// callback forwarded to the CLI's own listener.
-import { request as httpRequest } from "node:http";
+// The Google sign-in URLs Antigravity CLI 1.5+ prints, and the code or redirect a person pastes back.
 
 export const ANTIGRAVITY_CODE_REDIRECT_URI = "https://antigravity.google/oauth-callback";
 
@@ -50,12 +48,8 @@ export function parseAntigravityAuthorizationUrl(
 
 const LOGIN_CODE = /^[\w./~-]{1,2048}$/u;
 
-/** What a paste turned into: the line for `agy acp --login`, or why it was turned away. `stale` is a page from an
- * earlier sign-in, whose code only that sign-in's ended login process could have used. */
 export type AntigravityLoginPaste = { line: string } | { refused: "invalid" | "stale" };
 
-/** A paste as people bring it: wrapped across lines, in quotes, with a label in front, the code still %-encoded, or
- * the page's address with or without its `https://`. */
 export function readAntigravityLoginResponse(
   pending: Pick<AntigravityAuthorizationUrl, "redirectUri" | "state">,
   response: string,
@@ -111,63 +105,4 @@ function readOne(
   if (states.length === 0) return { line: codes[0] };
   if (states[0] === pending.state) return { line: url.href === address ? address : url.href };
   return { refused: earlierStates.includes(states[0]!) ? "stale" : "invalid" };
-}
-
-/** Validates what `agy acp --login` accepts on stdin: the code from the Antigravity page or that page's full URL. */
-export function antigravityLoginResponse(
-  pending: Pick<AntigravityAuthorizationUrl, "redirectUri" | "state">,
-  response: string,
-): string | undefined {
-  const read = readAntigravityLoginResponse(pending, response);
-  return "line" in read ? read.line : undefined;
-}
-
-export function validateAntigravityCallbackUrl(
-  pending: { redirectUri: string; state: string },
-  callbackUrl: string,
-): URL {
-  if (callbackUrl.length > 16_384) throw new Error("The sign-in response URL is too long.");
-  let callback: URL;
-  try { callback = new URL(callbackUrl); }
-  catch { throw new Error("Paste the complete redirect URL from Google."); }
-  const expected = new URL(pending.redirectUri);
-  const states = callback.searchParams.getAll("state");
-  const codes = callback.searchParams.getAll("code");
-  const errors = callback.searchParams.getAll("error");
-  const issuers = callback.searchParams.getAll("iss");
-  if (
-    callback.protocol !== "http:" || callback.hostname !== "127.0.0.1" ||
-    callback.origin !== expected.origin || callback.pathname !== expected.pathname ||
-    callback.username || callback.password || callback.hash ||
-    states.length !== 1 || states[0] !== pending.state ||
-    !((codes.length === 1 && codes[0] && errors.length === 0) ||
-      (errors.length === 1 && errors[0] && codes.length === 0)) ||
-    issuers.length > 1 || (issuers.length === 1 && issuers[0] !== "https://accounts.google.com")
-  ) throw new Error("This redirect URL does not belong to the current sign-in.");
-  return callback;
-}
-
-export function forwardAntigravityCallback(callback: URL): Promise<void> {
-  return new Promise((resolveForward, reject) => {
-    const req = httpRequest({
-      protocol: "http:",
-      hostname: "127.0.0.1",
-      port: callback.port,
-      path: `${callback.pathname}${callback.search}`,
-      method: "GET",
-      agent: false,
-      timeout: 10_000,
-    }, (response) => {
-      response.resume();
-      response.once("end", () => {
-        const status = response.statusCode ?? 0;
-        if (status >= 200 && status < 300) resolveForward();
-        else reject(new Error("Could not deliver the Google sign-in response."));
-      });
-      response.once("error", reject);
-    });
-    req.once("timeout", () => req.destroy(new Error("The Google sign-in response timed out.")));
-    req.once("error", reject);
-    req.end();
-  });
 }
