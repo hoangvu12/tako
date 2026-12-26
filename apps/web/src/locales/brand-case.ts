@@ -84,6 +84,7 @@ const FRAGMENT_KEYS = new RegExp(`^(${[
   "call\\.questionOptions", "inbox\\.recommendedInline", "voice\\.provider",
   "storage\\.total\\.(where|everywhere|measuring)", "inbox\\.(in|via)", "model\\.variant\\.(unverified|unavailable)", "vpsLink\\.device\\.\\w+",
   "automations\\.(time|source|skip)\\.\\w+",
+  "reviewLearnings\\.age\\.now",
   "settingsCard\\.becomes", "botPanel\\.useComputer\\.inTitle", "automations\\.does\\.default",
   "server\\.(runs\\.state|incidents\\.where|reports\\.(when|why))\\.\\w+",
   "grokImport\\.(readFromWords|shipsDisabled)", "botPanel\\.avatar\\.or", "voice\\.settings\\.agent\\.need\\.\\w+",

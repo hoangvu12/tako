@@ -181,17 +181,52 @@ export function insertFact(scope: Scope, fact: NewFact, opts: { ledger?: boolean
     const now = fact.learnedAt ?? Date.now();
     const file = resolveFile(scope, fact.type, fact.meta, true, now)!;
     const text = fact.text.replace(/\s+/g, " ").trim();
-    const ident = factIdentity(foldForMatch(text));
+    const ident = identOf(text);
     const state = fact.state ?? "live";
+    const held = state === "live" ? heldTwin(file.id, ident) : null;
     const known = db().prepare("SELECT id FROM library_facts WHERE file_id = ? AND ident = ? AND state = ?").get(file.id, ident, state) as { id: string } | undefined;
-    if (known) return { status: "known", path: file.path, id: known.id };
+    if (known) {
+      if (held) {
+        approveInPlaceOf(held, known.id);
+        bump(scope);
+      }
+      return { status: "known", path: file.path, id: known.id };
+    }
     if (fact.importKey && db().prepare("SELECT 1 FROM library_facts WHERE import_key = ?").get(fact.importKey)) return { status: "known", path: file.path, id: "" };
     const id = randomUUID();
     db().prepare("INSERT INTO library_facts (id, file_id, text, ident, learned_at, writer, writer_name, source, message_id, state, import_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(id, file.id, text, ident, now, fact.writer?.id || null, fact.writer?.name || null, fact.source ?? null, fact.messageId ?? null, state, fact.importKey ?? null);
+    if (held) approveInPlaceOf(held, id);
     bump(scope);
     if (opts.ledger !== false && state === "live") record(scope, "write", storedFact(file, text, now, fact.writer?.id ?? null), now);
     return { status: "saved", path: file.path, id };
+  });
+}
+
+const identOf = (text: string) => factIdentity(foldForMatch(text.replace(/\s+/g, " ").trim()));
+
+function heldTwin(fileId: string, ident: string): string | null {
+  const row = db().prepare("SELECT id FROM library_facts WHERE file_id = ? AND ident = ? AND state = 'quarantine'").get(fileId, ident) as { id: string } | undefined;
+  return row?.id ?? null;
+}
+
+function markApproved(id: string): void {
+  db().prepare("INSERT INTO library_approved (fact_id, at) VALUES (?, ?) ON CONFLICT(fact_id) DO UPDATE SET at = excluded.at").run(id, Date.now());
+}
+
+function approveInPlaceOf(heldId: string, liveId: string): void {
+  db().prepare("DELETE FROM library_facts WHERE id = ?").run(heldId);
+  markApproved(liveId);
+}
+
+export function rejectHeld(scope: Scope, type: LibraryType, meta: FactMeta, text: string): string | null {
+  return inLibraryTransaction(() => {
+    const file = resolveFile(scope, type, meta, false);
+    const held = file && heldTwin(file.id, identOf(text));
+    if (!file || !held) return null;
+    removeFacts([held]);
+    bump(scope);
+    return file.path;
   });
 }
 
@@ -203,7 +238,7 @@ export function forgetExact(scope: Scope, type: LibraryType, meta: FactMeta, tex
   return inLibraryTransaction(() => {
     const file = resolveFile(scope, type, meta, false);
     if (!file) return { status: "missing" };
-    const ident = factIdentity(foldForMatch(text.replace(/\s+/g, " ").trim()));
+    const ident = identOf(text);
     const row = db().prepare("SELECT id, text, learned_at, writer, writer_name FROM library_facts WHERE file_id = ? AND ident = ? AND state = 'live'").get(file.id, ident) as
       { id: string; text: string; learned_at: number; writer: string | null; writer_name: string | null } | undefined;
     if (!row) return { status: "missing" };
@@ -224,6 +259,7 @@ export function removeFacts(ids: readonly string[]): void {
     if (!row) continue;
     files.add(row.file_id);
     handle.prepare("DELETE FROM library_facts WHERE id = ?").run(id);
+    handle.prepare("DELETE FROM library_approved WHERE fact_id = ?").run(id);
   }
   for (const file of files) {
     if (!handle.prepare("SELECT 1 FROM library_facts WHERE file_id = ?").get(file)) handle.prepare("DELETE FROM library_files WHERE id = ?").run(file);
@@ -276,6 +312,7 @@ export function restoreFact(fact: LibraryFact): WriteOutcome {
 export function deleteScope(scope: Scope): void {
   inLibraryTransaction(() => {
     const handle = db();
+    handle.prepare("DELETE FROM library_approved WHERE fact_id IN (SELECT f.id FROM library_facts f JOIN library_files l ON l.id = f.file_id WHERE l.scope = ?)").run(scope);
     handle.prepare("DELETE FROM library_facts WHERE file_id IN (SELECT id FROM library_files WHERE scope = ?)").run(scope);
     handle.prepare("DELETE FROM library_files WHERE scope = ?").run(scope);
     handle.prepare("DELETE FROM library_ledger WHERE scope = ?").run(scope);
@@ -375,11 +412,26 @@ export function keepQuarantined(scopes: readonly Scope[], id: string): LibraryFa
   const fact = factsIn(scopes, ["quarantine"]).find((one) => one.id === id);
   if (!fact) return null;
   inLibraryTransaction(() => {
-    const known = db().prepare("SELECT 1 FROM library_facts live JOIN library_facts held ON held.file_id = live.file_id AND held.ident = live.ident WHERE held.id = ? AND live.state = 'live'").get(id);
+    const known = db().prepare("SELECT live.id FROM library_facts live JOIN library_facts held ON held.file_id = live.file_id AND held.ident = live.ident WHERE held.id = ? AND live.state = 'live'").get(id) as { id: string } | undefined;
     bump(fact.scope);
-    if (known) return removeFacts([id]);
+    if (known) return approveInPlaceOf(id, known.id);
     db().prepare("UPDATE library_facts SET state = 'live' WHERE id = ?").run(id);
+    markApproved(id);
     record(fact.scope, "write", { type: fact.type, kind: fact.kind, name: fact.name, text: fact.text, learnedAt: fact.learnedAt, writer: fact.writer }, Date.now());
   });
   return { ...fact, state: "live" };
+}
+
+export function heldFacts(scopes: readonly Scope[]): Array<{ fact: LibraryFact; source: string | null }> {
+  const sourceOf = db().prepare("SELECT source FROM library_facts WHERE id = ?");
+  return factsIn(scopes, ["quarantine"]).sort((a, b) => b.learnedAt - a.learnedAt || a.id.localeCompare(b.id))
+    .map((fact) => ({ fact, source: (sourceOf.get(fact.id) as { source: string | null }).source }));
+}
+
+export function approvedSince(scopes: readonly Scope[], since: number): Array<{ fact: LibraryFact; approvedAt: number }> {
+  const approvedAt = db().prepare("SELECT at FROM library_approved WHERE fact_id = ? AND at >= ?");
+  return factsIn(scopes).flatMap((fact) => {
+    const row = approvedAt.get(fact.id, since) as { at: number } | undefined;
+    return row ? [{ fact, approvedAt: row.at }] : [];
+  }).sort((a, b) => b.approvedAt - a.approvedAt || a.fact.id.localeCompare(b.fact.id));
 }

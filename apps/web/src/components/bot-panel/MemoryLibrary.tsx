@@ -110,21 +110,6 @@ function SearchResults({ bot, query, library, onClear }: { bot: Bot; query: stri
   );
 }
 
-function ReviewCard({ bot, facts, library }: { bot: Bot; facts: readonly LibraryFactView[]; library: MemoryLibraryState }) {
-  return (
-    <Card data-sheet-group="memory-review" label={t("botPanel.memory.review")} footnote={t("botPanel.memory.reviewHint", { name: bot.name })}>
-      {facts.map((fact) => (
-        <FactRow key={fact.id} fact={fact} action={(
-          <div className="flex shrink-0 gap-1">
-            <button type="button" data-modal-action="keep" className={rowButtonCls} disabled={library.working} aria-label={t("botPanel.memory.keepLine", { note: clipped(fact.text) })} onClick={() => void library.keep(fact)}>{t("botPanel.memory.keep")}</button>
-            <button type="button" data-modal-action="remove" className={rowButtonCls} disabled={library.working} aria-label={t("botPanel.memory.removeLine", { note: clipped(fact.text) })} onClick={() => void library.remove(fact)}>{t("botPanel.memory.remove")}</button>
-          </div>
-        )} />
-      ))}
-    </Card>
-  );
-}
-
 function importedNote(report: LibraryImportReport): string {
   return t("botPanel.memory.imported", {
     mapped: report.mapped, history: report.history, quarantined: report.quarantined, skipped: report.skipped, duplicates: report.duplicates,
@@ -221,7 +206,6 @@ export function MemoryLibrary({ bot, library }: { bot: Bot; library: MemoryLibra
   return (
     <>
       {readFailed && <Card><MemoryReadError readAgain={reload} /></Card>}
-      {view.review.length > 0 && <ReviewCard bot={bot} facts={view.review} library={library} />}
       <Card data-sheet-group="memory-find">
         <div className="px-[var(--row-x,8px)] py-[var(--row-y,6px)]"><SearchField value={query} onChange={setQuery} label={t("botPanel.memory.search")} /></div>
         <NavRow data-sheet-row="add-note" title={t("botPanel.memory.add")} onClick={() => setAdding(true)} />

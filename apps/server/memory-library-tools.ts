@@ -1,7 +1,7 @@
 import { contactDetail } from "./host/vault-contacts.ts";
 import { localDay } from "./local-time.ts";
 import {
-  factsIn, forgetExact, inLibraryTransaction, insertFact, isLegacyType, normName, recallFacts, recentNotesWithin, WORLD_KINDS, WRITABLE_TYPES,
+  factsIn, forgetExact, inLibraryTransaction, insertFact, isLegacyType, normName, recallFacts, recentNotesWithin, rejectHeld, WORLD_KINDS, WRITABLE_TYPES,
   type FactMeta, type LibraryFact, type RecallAsk, type Scope, type WritableType, type Writer,
 } from "./memory-library.ts";
 import { keyedLink, looksLikeInstruction, personAskedToSave, saidByPerson, type WriteTrust } from "./memory-trust.ts";
@@ -69,7 +69,8 @@ export function memoryUpdate(turn: MemoryTurn, body: Record<string, unknown>): M
     const gone = forgetExact(scope, type, meta, fact, type === "user_profile" ? turn.writer.id : null);
     if (gone.status === "forgotten") return { ok: true, status: "forgotten", path: gone.path };
     if (gone.status === "foreign") return { ok: false, error: `${gone.writerName} saved that line, so only they or the person can remove it. When the person tells you what is true now, write that with replaces.` };
-    return { ok: false, error: NO_SUCH_LINE };
+    const rejected = rejectHeld(scope, type, meta, fact);
+    return rejected ? { ok: true, status: "forgotten", path: rejected } : { ok: false, error: NO_SUCH_LINE };
   }
   const replaces = typeof body.replaces === "string" ? body.replaces : null;
   if (replaces !== null && outside) return { ok: false, error: REPLACED_FROM_OUTSIDE };
@@ -82,7 +83,7 @@ export function memoryUpdate(turn: MemoryTurn, body: Record<string, unknown>): M
   const said = outside?.personSaid ?? [];
   if (outside && !saidByPerson(fact, said) && !((type === "world" || type === "workstream") && personAskedToSave(said))) {
     insertFact(scope, { type, meta, text: redactSecretsInText(fact), writer: turn.writer, source: outside.source, state: "quarantine" });
-    return { ok: true, status: "unconfirmed", note: "Held for the person to review, not saved: this turn read content from outside, and the person hasn't said this. Ask them once, quoting it, whether to keep it; save it when they say yes." };
+    return { ok: true, status: "unconfirmed", note: "Held for the person to review, not saved: this turn read content from outside, and the person hasn't said this. Ask them once, quoting it, whether to keep it; when they say yes, save it, and when they say no, forget it with the same type, meta and words." };
   }
   if (type === "behavior" && !turn.personMessageId) {
     return { ok: false, error: "Only the person's own message in a conversation with you sets a standing rule." };

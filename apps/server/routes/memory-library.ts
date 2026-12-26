@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import {
-  botScope, factsIn, personForgets, keepQuarantined, libraryGeneration, recallFacts, restoreFact, scopeReport, userScope,
+  approvedSince, botScope, factsIn, heldFacts, personForgets, keepQuarantined, libraryGeneration, recallFacts, restoreFact, scopeReport, userScope,
   type LibraryFact, type Scope,
 } from "../memory-library.ts";
 import { importDistillBody, keepImported } from "../import-distill.ts";
 import { applyLibraryImport, backupSealer, importMemoryText, planLibraryImport, restoreLegacy } from "../memory-library-import.ts";
 import { memoryUpdate } from "../memory-library-tools.ts";
 import type { ImportReport } from "../memory-library-import.ts";
-import type { LibraryFactView, LibraryView } from "../../../packages/shared/memory-library.ts";
+import type { LearnedFrom, LibraryFactView, LibraryView } from "../../../packages/shared/memory-library.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface MemoryLibraryRouteDeps {
@@ -22,6 +22,9 @@ export interface MemoryLibraryRouteDeps {
 }
 
 const UNDO_FOR_MS = 10 * 60_000;
+const APPROVED_SHOWN_FOR_MS = 7 * 24 * 60 * 60_000;
+const READ_FROM: readonly string[] = ["web", "other-bot", "tool"] satisfies LearnedFrom[];
+const learnedFrom = (source: string | null): LearnedFrom => (source !== null && READ_FROM.includes(source) ? source as LearnedFrom : "import");
 const noteBody = z.object({ path: z.string().regex(/^(?:MEMORY\.md|memory\/[\w.-]{1,80}\.md)$/), text: z.string().max(200_000) }).strict();
 
 const view = (fact: LibraryFact): LibraryFactView => ({
@@ -58,7 +61,8 @@ export function createMemoryLibraryRoutes(deps: MemoryLibraryRouteDeps): RouteHa
       const body: LibraryView = {
         facts: factsIn([mine]).map(view),
         shared: owner ? factsIn([userScope(owner)]).map(view) : [],
-        review: factsIn(scopes, ["quarantine"]).map(view),
+        review: heldFacts(scopes).map(({ fact, source }) => ({ ...view(fact), from: learnedFrom(source) })),
+        approved: approvedSince(scopes, Date.now() - APPROVED_SHOWN_FOR_MS).map(({ fact, approvedAt }) => ({ ...view(fact), approvedAt })),
         ...report(mine),
       };
       return json(res, 200, body);

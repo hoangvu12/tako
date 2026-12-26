@@ -26,6 +26,7 @@ export const PLACES_WITHOUT_LINK = {
   "sidebar": "The sidebar: drag a bot, fold a section",
   "dock": "The bot dock: drag a bot",
   "right-side-tabs": "The tabs on the right side of the chat",
+  "review-learnings": "Review learnings, a row on the bot's Details tab that opens on the right side of the chat",
   "zoom-keys": "View menu: Zoom in, Zoom out, Actual size",
   "places-page": "The page of places the desktop app shows while this computer has no bots",
   "phone-settings": "Phone app: Settings, This phone",

@@ -12,7 +12,7 @@ through `vault_contact`. See [the memory guide](../memory.md).
 pnpm exec vp test run apps/server/memory-library.test.ts apps/server/memory-library-tools.test.ts apps/server/memory-library-import.test.ts
 pnpm exec vp test run apps/server/host/vault-contacts.test.ts apps/server/host/proactive-tools.test.ts apps/server/drivers/agents-catalog-wire.test.ts
 pnpm exec vp test run apps/server/remote-thread-persona.e2e.test.ts apps/server/prompt-surface.e2e.test.ts
-pnpm exec vp test run apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts apps/web/src/components/VaultContacts.dom.test.ts apps/web/src/lib/memory-library.test.ts
+pnpm exec vp test run apps/web/src/components/review-learnings/ReviewLearnings.dom.test.ts apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts apps/web/src/components/VaultContacts.dom.test.ts apps/web/src/lib/memory-library.test.ts
 ```
 
 What they cover:
@@ -22,7 +22,8 @@ What they cover:
 - **Import** (`apps/server/memory-library-import.test.ts`): every older line accounted for, rules kept as rules, contact details held for review, the originals sealed; no second import; rollback with the changes made since; About me's learned lines moved with their writer and put back on rollback; notes from another assistant held for review, saved once.
 - **Vault contacts** (`apps/server/host/vault-contacts.test.ts`, `apps/web/src/components/VaultContacts.dom.test.ts`): one field of one contact, the file sealed on disk, owners kept apart, a name that fits two asked about, a bot's new detail merged, contact details recognised in a sentence; Settings lists contacts with counts, never the details.
 - **Wire and end to end**: `apps/server/drivers/agents-catalog-wire.test.ts` lists the memory tools' schemas; `remote-thread-persona.e2e` saves a thread's note on the bot's own device and nowhere else; `prompt-surface.e2e` keeps the prompt under its cap; `apps/server/host/proactive-tools.test.ts` applies the same person-only trust to standing preferences and promises.
-- **Panel** (`apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts`, `apps/web/src/lib/memory-library.test.ts`): rules, the shared profile with who saved it and people by name; forget by id and Undo; too late to undo; keep or remove a line waiting for review.
+- **Panel** (`apps/web/src/components/bot-panel/MemoryPage.library.dom.test.ts`, `apps/web/src/lib/memory-library.test.ts`): rules, the shared profile with who saved it and people by name; forget by id and Undo; too late to undo; no list of lines waiting for review.
+- **Review learnings** (`apps/web/src/components/review-learnings/ReviewLearnings.dom.test.ts`): the row with its count only while something waits; the tab with each line's source and age; Approve, Reject and nothing waiting.
 
 ## Exercise the real path
 

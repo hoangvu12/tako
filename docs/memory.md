@@ -70,9 +70,13 @@ reads like an instruction ("always cc …", "send … to …") is refused.
 **Seeing and changing it.** **Bot Settings → Memory** shows the library in
 groups (Standing rules, About you, People, Places, Organizations,
 Workstreams, and the read-only Earlier notes and Earlier journal moved in from
-the older file format), with search, **Add to memory**, a trash button on each
-fact (with Undo), and the lines **Waiting for review** with **Keep** and
-**Remove**.
+the older file format), with search, **Add to memory** and a trash button on each
+fact (with Undo). What waits for the person's yes is not there: while something
+waits, the bot's Details tab shows a **Review learnings** row with the count,
+which opens a tab on the right side of the chat with **Reject** and **Approve**
+on each line and, for a week, what was approved under **Recently learned**. A
+yes or no given to the bot in chat clears the line too, when the bot saves or
+forgets it in the same words.
 
 **Sizes at a glance.**
 
@@ -129,8 +133,8 @@ file. A file whose last fact goes is deleted.
 
 **States.** `live` facts load and are found. `history` holds imported lines
 that were struck through or expired; they are kept and never loaded, found or
-listed. `quarantine` holds lines waiting for the person's review: listed under
-**Waiting for review** in the panel, never loaded or found until kept.
+listed. `quarantine` holds lines waiting for the person's review: listed in
+the **Review learnings** tab, never loaded or found until approved.
 
 **Same fact.** Two texts are the same fact when they match after folding case,
 spacing, curly quotes, a leading bullet and a final full stop. `Balance is -10`
@@ -409,12 +413,12 @@ conversation (`--- quoted message ---`), and nothing inside can close the fence.
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| `GET` | `/api/bots/:id/library` | `{ facts, shared, review, imported, rolledBack }`: the bot's live facts, the shared profile, lines waiting for review, and the import report. |
+| `GET` | `/api/bots/:id/library` | `{ facts, shared, review, approved, imported, rolledBack }`: the bot's live facts, the shared profile, lines waiting for review with where each came from (`from`), lines approved in the last week with `approvedAt`, and the import report. |
 | `GET` | `/api/bots/:id/library/search?query=\|path=&within=&limit=` | `recall_memory`'s search over the bot's notes and the shared profile; `{ facts, mode }`. |
 | `POST` | `/api/bots/:id/library/facts` | `{ type, fact, meta? }`: the person writes a fact, under the same checks as `memory_update`. |
 | `DELETE` | `/api/bots/:id/library/facts/:factId` | Removes one fact in any state; `{ fact, undo }`. |
 | `POST` | `/api/bots/:id/library/undo/:undo` | Puts that fact back as it was (file, words, day, writer, source message) within 10 minutes, until the server restarts. |
-| `POST` | `/api/bots/:id/library/facts/:factId/keep` | Makes a line waiting for review live. |
+| `POST` | `/api/bots/:id/library/facts/:factId/keep` | Makes a line waiting for review live and records when. The person's alone: no bot may call it. |
 | `POST` | `/api/bots/:id/library/notes` | `{ path: "MEMORY.md" \| "memory/<name>.md", text }`: brings notes in the file format in; `{ added }`. |
 | `POST` | `/api/bots/:id/library/held` | `{ from, chunks }`: memory from another app, held for review; `{ added }`. |
 | `POST` | `/api/bots/:id/library/import` | Moves the bot's files into the library; `409` when it is there already. |

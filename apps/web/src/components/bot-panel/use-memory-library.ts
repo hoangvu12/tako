@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import {
-  fetchLibrary, forgetFact, importLibrary, keepFact, libraryGroups, rollBackLibrary, saveFact, searchLibrary, undoForget,
+  fetchLibrary, forgetFact, importLibrary, libraryGroups, rollBackLibrary, saveFact, searchLibrary, undoForget,
   type LibraryFactView, type LibraryView, type NewFact,
 } from "@/lib/memory-library";
 import { friendlyError } from "@/lib/plain-error";
@@ -72,8 +72,6 @@ export function useMemoryLibrary(bot: Pick<Bot, "id" | "memoryEnabled" | "busy">
     working,
     error,
     forget,
-    keep: (fact: LibraryFactView) => act(() => keepFact(bot.id, fact.id)),
-    remove: (fact: LibraryFactView) => act(() => forgetFact(bot.id, fact.id)),
     add: (fact: NewFact) => act(() => saveFact(bot.id, fact)),
     rollBack: () => act(() => rollBackLibrary(bot.id)),
     bringBack: () => act(() => importLibrary(bot.id)),

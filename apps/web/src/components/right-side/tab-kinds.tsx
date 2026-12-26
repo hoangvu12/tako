@@ -3,7 +3,7 @@ import { isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
-import { Clock, FileText, Globe, Inbox, LayoutGrid, ListChecks, Monitor, Palette, type GlyphIcon } from "../../icons";
+import { Brain, Clock, FileText, Globe, Inbox, LayoutGrid, ListChecks, Monitor, Palette, type GlyphIcon } from "../../icons";
 import { lazyScreen, type LazyScreen } from "../lazy-screen";
 
 export type DesignLook = Pick<DesignCardPayload, "revision" | "screens"> & { takesFocus: boolean };
@@ -22,6 +22,7 @@ interface TabContents {
   routine: { botId: string; routineId: string; name: string };
   followUp: { botId: string; waitId: string; name: string };
   checkIn: Record<never, never>;
+  review: { botId: string };
   computer: { botId: string; wake?: true };
   screen: { deviceId: string; name: string };
 }
@@ -96,6 +97,11 @@ const KINDS: { [K in Exclude<TabKind, "bot">]: Kind<TabOf<K>> } & { bot: Omit<Ki
     belongsTo: "bot", expands: () => false, identity: [], named: false,
     icon: () => Clock, title: () => t("checkIn.title"),
     Draw: lazyScreen("CheckInTab", async () => (await import("./CheckInTab")).CheckInTab),
+  },
+  review: {
+    belongsTo: "bot", expands: () => false, identity: ["botId"], named: false,
+    icon: () => Brain, title: () => t("reviewLearnings.title"),
+    Draw: lazyScreen("ReviewLearningsTab", async () => (await import("./ReviewLearningsTab")).ReviewLearningsTab),
   },
   browser: {
     belongsTo: "bot", expands: () => true, identity: ["botId"], named: false,

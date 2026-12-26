@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { botScope, factsIn, forgetExact, insertFact, keepQuarantined, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";
+import { approvedSince, botScope, factsIn, forgetExact, heldFacts, insertFact, keepQuarantined, personForgets, recallFacts, restoreFact, userScope } from "./memory-library.ts";
 import { closeMessageDb, memoryStoreDb } from "./message-db.ts";
 
 beforeEach(() => {
@@ -94,4 +94,20 @@ it("deletes the old nightly summaries when the store opens, and keeps every fact
   closeMessageDb();
   expect(factsIn([mine]).map((fact) => fact.text)).toEqual(["Answer in short lines"]);
   expect(memoryStoreDb().prepare("SELECT name FROM sqlite_master WHERE name LIKE '%digest%'").all()).toEqual([]);
+});
+
+it("lists what waits with where it came from, and what was approved with when", () => {
+  const sally = { type: "world" as const, meta: { kind: "person" as const, name: "Sally Kim" }, writer: scout, state: "quarantine" as const };
+  const page = insertFact(mine, { ...sally, text: "Sally Kim moved her practice to Porto", source: "web", learnedAt: 1_000 });
+  insertFact(mine, { ...sally, text: "Sally Kim now leads the clinic", source: "other-bot", learnedAt: 2_000 });
+  expect(heldFacts([mine]).map(({ fact, source }) => [fact.text, source])).toEqual([["Sally Kim now leads the clinic", "other-bot"], ["Sally Kim moved her practice to Porto", "web"]]);
+  expect(approvedSince([mine], 0)).toEqual([]);
+
+  const before = Date.now();
+  keepQuarantined([mine], page.id);
+  const approved = approvedSince([mine], before);
+  expect(approved.map(({ fact }) => fact.text)).toEqual(["Sally Kim moved her practice to Porto"]);
+  expect(approved[0]!.approvedAt).toBeGreaterThanOrEqual(before);
+  expect(approvedSince([mine], Date.now() + 60_000)).toEqual([]);
+  expect(heldFacts([mine]).map(({ fact }) => fact.text)).toEqual(["Sally Kim now leads the clinic"]);
 });

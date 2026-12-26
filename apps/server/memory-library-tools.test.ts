@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { botScope, factsIn, ledgerSince, userScope } from "./memory-library.ts";
+import { approvedSince, botScope, factsIn, heldFacts, ledgerSince, userScope } from "./memory-library.ts";
 import { memoryProjection, memoryRecall, memoryUpdate, type MemoryTurn } from "./memory-library-tools.ts";
 import { closeMessageDb } from "./message-db.ts";
 
@@ -92,6 +92,26 @@ describe("memory_update", () => {
     memoryUpdate(direct, { action: "write", type: "world", fact: "Sally Kim is the owner's dentist", meta: person("Sally Kim") });
     expect(memoryUpdate(outside, { action: "forget", type: "world", fact: "Sally Kim is the owner's dentist", meta: person("Sally Kim") })).toMatchObject({ ok: false });
     expect(memoryRecall(direct, { path: "/bot/person/sally-kim" }).text).toContain("Sally Kim is the owner's dentist");
+  });
+
+  it("clears a held fact when the person answers the bot's question in chat: saved on a yes, gone on a no", () => {
+    const outside: MemoryTurn = { ...direct, trust: { from: "outside", source: "other-bot" } };
+    const porto = { type: "world", fact: "Sally Kim moved her practice to Porto", meta: person("Sally Kim") };
+    const lisbon = { type: "world", fact: "Sally Kim opens a second practice in Lisbon", meta: person("Sally Kim") };
+    memoryUpdate(outside, { action: "write", ...porto });
+    memoryUpdate(outside, { action: "write", ...lisbon });
+    expect(heldFacts([direct.scope]).map(({ fact, source }) => [fact.text, source])).toEqual(expect.arrayContaining([[porto.fact, "other-bot"], [lisbon.fact, "other-bot"]]));
+
+    const asked = Date.now();
+    expect(memoryUpdate(direct, { action: "write", ...porto })).toMatchObject({ ok: true, status: "saved" });
+    expect(heldFacts([direct.scope]).map(({ fact }) => fact.text)).toEqual([lisbon.fact]);
+    expect(approvedSince([direct.scope], asked).map(({ fact }) => fact.text)).toEqual([porto.fact]);
+    expect(memoryRecall(direct, { query: "Porto" }).text).toContain(porto.fact);
+
+    expect(memoryUpdate(outside, { action: "forget", ...lisbon })).toMatchObject({ ok: false });
+    expect(memoryUpdate(direct, { action: "forget", ...lisbon })).toMatchObject({ ok: true, status: "forgotten" });
+    expect(heldFacts([direct.scope])).toEqual([]);
+    expect(memoryRecall(direct, { query: "Lisbon" }).text).toContain("Nothing in memory matches");
   });
 });
 

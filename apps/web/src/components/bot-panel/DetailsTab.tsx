@@ -7,6 +7,7 @@ import { SelectPill } from "../ui/SelectPill";
 import type { SimplePageId } from "./page-registry";
 import { BotRoutines } from "../routines/BotRoutines";
 import { CheckInRow } from "../check-in/CheckInRow";
+import { ReviewLearningsRow } from "../review-learnings/ReviewLearningsRow";
 import { BotDmsCard } from "../BotDms";
 import { OffWhileOffline } from "../OfflineDevice";
 import { ConversationsCard } from "./ConversationsCard";
@@ -153,6 +154,7 @@ export function DetailsTab({ bot }: {
 }) {
   return (
     <PanelSections data-panel-tabpanel="details">
+      <ReviewLearningsRow bot={bot} />
       <CheckInRow bot={bot} />
       <BotRoutines bot={bot} />
       <ConversationsCard bot={bot} />

@@ -29,7 +29,7 @@ const answers: Record<string, unknown> = {
   "/api/vault/contacts": { contacts: [] },
   "/api/secrets": { secrets: [] },
   "/api/app-skills": { skills: [{ id: "s1", name: "brief", description: "Writes a brief.", source: "test", addedAt: 1, warnings: [] }], shared: true },
-  "/api/bots/nova/library": { facts: [], shared: [], review: [], imported: null, rolledBack: false },
+  "/api/bots/nova/library": { facts: [], shared: [], review: [], approved: [], imported: null, rolledBack: false },
   "/api/bots/nova/skills": { skills: [] },
   "/api/app-skills/import": { skills: [] },
   "/api/bot-defaults": { defaults: { profile: {} }, modelSelection: { instanceId: "claude", model: "m1" }, suggestedName: "" },

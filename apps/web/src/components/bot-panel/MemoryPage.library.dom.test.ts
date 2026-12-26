@@ -27,7 +27,8 @@ beforeEach(() => {
   view = {
     facts: [fact({}), fact({ id: "f2", path: "/bot/behavior", type: "behavior", kind: null, name: null, text: "Reply in short lines" })],
     shared: [fact({ id: "f3", path: "/user/profile", type: "user_profile", kind: null, name: null, text: "Lives in Porto", writerName: "Nova" })],
-    review: [fact({ id: "f4", path: "/bot/profile", type: "profile", kind: null, name: null, text: "Call Asha on Sundays", state: "quarantine" })],
+    review: [{ ...fact({ id: "f4", path: "/bot/profile", type: "profile", kind: null, name: null, text: "Call Asha on Sundays", state: "quarantine" }), from: "import" }],
+    approved: [],
     imported: null,
     rolledBack: false,
   };
@@ -97,14 +98,9 @@ it("says so when it is too late to undo", async () => {
   expect(host.textContent).not.toContain("Asha moved to Lisbon");
 });
 
-it("keeps or removes a line waiting for review", async () => {
+it("leaves what waits for the person's yes to the Review learnings tab", async () => {
   await render();
-  expect(host.textContent).toContain("Waiting for review");
-  await act(async () => button("Keep “Call Asha on Sundays”")!.click());
-  await settle();
-  expect(sent.at(-1)).toMatchObject({ method: "POST", path: "/api/bots/scout/library/facts/f4/keep" });
-  await act(async () => button("Remove “Call Asha on Sundays”")!.click());
-  await settle();
-  expect(sent.at(-1)).toMatchObject({ method: "DELETE", path: "/api/bots/scout/library/facts/f4" });
+  expect(host.textContent).toContain("Asha moved to Lisbon");
+  expect(host.textContent).not.toContain("Call Asha on Sundays");
 });
 

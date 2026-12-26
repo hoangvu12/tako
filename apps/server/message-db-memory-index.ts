@@ -65,6 +65,10 @@ export function ensureLibraryStore(db: DatabaseSync): void {
       import_key TEXT UNIQUE
     );
     CREATE INDEX IF NOT EXISTS library_facts_file ON library_facts(file_id, state);
+    CREATE TABLE IF NOT EXISTS library_approved (
+      fact_id TEXT PRIMARY KEY,
+      at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS library_scopes (
       scope TEXT PRIMARY KEY,
       generation TEXT NOT NULL,
