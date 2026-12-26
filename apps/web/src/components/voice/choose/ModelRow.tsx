@@ -40,9 +40,12 @@ export const secondLine = (text: string, warns = false): ReactNode =>
 
 type Listed = Extract<VoiceModels, { models: unknown }>;
 
-function rowWith({ models, recommended, trouble }: Listed, saved: string | undefined): { models: readonly VoiceModel[]; inUse: string; dropped: string | null } {
-  if (!saved || saved === recommended || models.some(({ id }) => id === saved)) return { models, inUse: saved || recommended, dropped: null };
-  return trouble ? { models: [...models, { id: saved, name: saved }], inUse: saved, dropped: null } : { models, inUse: recommended, dropped: saved };
+function rowWith({ models, recommended, picked, dropped, trouble }: Listed, saved: string | undefined): { models: readonly VoiceModel[]; inUse: string; dropped: string | null } {
+  if (!saved || saved === recommended) return { models, inUse: recommended, dropped: null };
+  const listed = models.some(({ id }) => id === saved);
+  const knownGone = trouble ? dropped === true && saved === picked : !listed;
+  if (knownGone) return { models: models.filter(({ id }) => id !== saved), inUse: recommended, dropped: saved };
+  return { models: listed ? models : [...models, { id: saved, name: saved }], inUse: saved, dropped: null };
 }
 
 function optionsOf(models: readonly VoiceModel[], recommended: string): SettingsSelectOption[] {

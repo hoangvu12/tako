@@ -28,6 +28,7 @@ interface Home {
   services: VoiceServiceStatus[];
   offered: Partial<Record<`${VoiceServiceId}/${ModelUse}`, VoiceModel[]>>;
   unreadable: Set<string>;
+  knownGone: Set<string>;
   listWaitsFor?: Promise<void>;
   agent: ElevenLabsAgentState;
   saved: unknown[];
@@ -57,6 +58,7 @@ function freshHome(): Home {
       "elevenlabs/hearing": [{ id: "scribe_v2_realtime", name: "Scribe v2 Realtime" }],
     },
     unreadable: new Set(),
+    knownGone: new Set(),
     agent: { agent: { whose: "tako", id: "tako-agent", name: "Tako" }, check: { ok: true }, takoAgent: true },
     saved: [],
   };
@@ -66,6 +68,7 @@ function modelsAnswer(id: VoiceServiceId, use: ModelUse): VoiceModels {
   if (id === "elevenlabs" && use !== "hearing" && home.agent.agent?.whose === "own") return { setInAgent: { id: home.agent.agent.id, name: home.agent.agent.name } };
   const offered = home.offered[`${id}/${use}`]!, recommended = offered[0]!, picked = home.voice.models[id]?.[use] ?? null;
   if (home.unreadable.has(`${id}/${use}`)) {
+    if (picked && home.knownGone.has(picked)) return { models: [recommended], recommended: recommended.id, picked, inUse: recommended.id, dropped: true, trouble: "network" };
     return { models: [recommended, ...(picked ? [{ id: picked, name: picked }] : [])], recommended: recommended.id, picked, inUse: picked ?? recommended.id, trouble: "network" };
   }
   const dropped = picked !== null && !offered.some((model) => model.id === picked);
@@ -216,6 +219,17 @@ describe("a service's model rows", () => {
     expect(says(row())).toBe("Hears you and answers out loud.");
     expect(select("voice-model-answering").textContent).toBe("Gemini 4 Live");
     expect([...row().querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Try again");
+  });
+
+  it("say that the saved model is no longer offered, not that the list can't be read, when both are so", async () => {
+    home.voice.models = { gemini: { answering: "gemini-3.8-live" } };
+    home.unreadable.add("gemini/answering");
+    home.knownGone.add("gemini-3.8-live");
+    await show("gemini");
+    const row = () => rowOf("voice-model-answering");
+    expect(says(row())).toBe("gemini-3.8-live is no longer offered. Calls use the recommended model.");
+    expect(select("voice-model-answering").textContent).toBe("Gemini Live 1");
+    expect([...row().querySelectorAll("button")].map((button) => button.textContent)).toContain("Try again");
   });
 
   it("show the list that Try again read, also when the person picked from the short list before it arrived", async () => {
