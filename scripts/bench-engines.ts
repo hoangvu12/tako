@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
-import { becomesHealthy, medianLow, percentile, spawnServer, waitIdle } from "./bench-common.ts";
+import { answersHealth, becomesHealthy, goesIdle, medianLow, percentile, spawnServer } from "./bench-common.ts";
 import { gatewayFromEnv } from "./memory-eval/sandbox.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 
@@ -245,7 +245,7 @@ async function startFixture(proxyUrl: string): Promise<Fixture> {
   if (opts.server !== "ts") env.TAKO_SERVER_COMPILE_CACHE = join(tmpdir(), "tako-bench-compile-cache");
   const child = spawnServer(entry, env, logPath);
   const url = `http://127.0.0.1:${port}`;
-  if (!await becomesHealthy(child, url, { pollMs: 100, timeoutMs: 90_000 })) throw new Error(`server did not start; see ${logPath}`);
+  if (!await becomesHealthy(child, answersHealth(url), { pollMs: 100, timeoutMs: 90_000 })) throw new Error(`server ${child.exitCode === null ? "did not start" : "exited"}; see ${logPath}`);
   return { specs, url, dataDir: root, child, stampDir, logPath };
 }
 
@@ -387,10 +387,8 @@ try {
         if ((mode === "warm" || mode === "idle") && run === 0) { sample.mode = `${mode}-first`; }
         samples.push(sample);
         console.error(`${spec.id} ${sample.mode} #${run}: ${sample.ok ? "ok" : "FAILED"} ${HOPS.map((hop) => `${hop}=${sample.marks[hop] ?? "-"}`).join(" ")} calls=${sample.modelCalls} prompt=${sample.promptBytes}b cache=${sample.cacheRead}/${sample.inputTokens} "${sample.text}"`);
-        try {
-          await waitIdle(async () => (await api(fixture, "GET", "/api/bots?messages=0")).bots, bot.id, 75);
-        } catch (error) {
-          console.error(`${spec.id}: ${(error as Error).message}, its other turns are left out`);
+        if (!await goesIdle(async () => (await api(fixture, "GET", "/api/bots?messages=0")).bots, bot.id, { pollMs: 100, reads: 300 })) {
+          console.error(`${spec.id}: bot ${bot.id} never went idle, its other turns are left out`);
           continue engines;
         }
         await sleep(500);

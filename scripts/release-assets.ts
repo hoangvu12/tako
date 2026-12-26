@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { blockMap, blocksName } from "../apps/desktop/app-update-blocks.mjs";
-import { releaseManifest, sha256sums } from "./release-manifest.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = "hoangvu12/tako";
@@ -119,6 +118,7 @@ async function main() {
   mkdirSync(dir, { recursive: true });
   if (values["pack-cli"]) log(`packed ${packCli(dir, version)}`);
   for (const name of await writeBlockMaps(dir, version)) log(`wrote ${name}`);
+  const { sha256sums, releaseManifest } = await import("./release-manifest.ts");
   const sums = sha256sums(dir);
   writeFileSync(join(dir, "SHA256SUMS"), sums);
   const extras = releaseExtras(dir, version);

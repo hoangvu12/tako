@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -11,6 +12,19 @@ if (appImages.length !== 1) {
 }
 const unpacked = path.join(root, "release", "linux-unpacked", "tako");
 const appImage = path.join(root, "release", appImages[0]);
+
+async function cleanupRuntime(directory) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    try {
+      rmSync(directory, { recursive: true, force: true });
+      return;
+    } catch {
+      // dbus-run-session can exit just before a portal-owned socket in here disappears.
+      await delay(100);
+    }
+  }
+  throw new Error(`[run-linux-package-smoke] could not clean released runtime ${directory}`);
+}
 
 const lanes = [
   ...[unpacked, appImage].map((executable) => ({ name: path.basename(executable), executable, env: {} })),
@@ -37,6 +51,5 @@ for (const lane of lanes) {
     process.exitCode = result.status ?? 1;
     break;
   }
-  // dbus-run-session can exit just before a portal-owned socket in here disappears.
-  rmSync(runtimeDirectory, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
+  await cleanupRuntime(runtimeDirectory);
 }

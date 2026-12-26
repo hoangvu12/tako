@@ -169,7 +169,10 @@ export function writeTextAtomically(path, contents) {
     writeFileSync(temp, contents, { flag: "wx" });
     renameSync(temp, path);
   } finally {
-    rmSync(temp, { force: true });
+    try {
+      rmSync(temp, { force: true });
+    } catch {
+    }
   }
 }
 

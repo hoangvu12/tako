@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { becomesHealthy, fillDataDir, medianLow, round, PAST_ONBOARDING_STORAGE, waitIdle } from "./bench-common.ts";
+import { answersHealth, becomesHealthy, fillDataDir, goesIdle, medianLow, round, PAST_ONBOARDING_STORAGE } from "./bench-common.ts";
 import { verificationServerEnvironment } from "./control-tako.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
@@ -73,7 +73,7 @@ async function startFixture(dataDir: string | null, cpuProf?: string, server = o
   };
   child.stdout!.on("data", onLine);
   child.stderr!.on("data", onLine);
-  if (!await becomesHealthy(child, url, { pollMs: 5, requestMs: 2_000 })) throw new Error(`the server never became ready:\n${log.slice(-30).join("\n")}`);
+  if (!await becomesHealthy(child, answersHealth(url, 2_000), { pollMs: 5 })) throw new Error(`server ${child.exitCode === null ? "never answered" : "exited"}:\n${log.slice(-30).join("\n")}`);
   marks.health = performance.now() - t0;
   const bots = await fetch(`${url}/api/bots`, { headers: { origin: url } });
   await bots.arrayBuffer();
@@ -200,7 +200,9 @@ async function ui() {
   }
 }
 
-const idle = (fixture: Fixture, botId: string) => waitIdle(async () => (await api(fixture, "/api/bots?messages=0")).bots, botId);
+async function idle(fixture: Fixture, botId: string) {
+  if (!await goesIdle(async () => (await api(fixture, "/api/bots?messages=0")).bots, botId)) throw new Error(`bot ${botId} never went idle`);
+}
 
 async function reply() {
   const fixture = await startFixture(null, phases.has("start") ? undefined : opts["cpu-prof"]);
