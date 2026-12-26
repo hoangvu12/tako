@@ -29,7 +29,7 @@ const { ComputerPanel } = await import("./ComputerPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { publishLiveFrame } = await import("@/lib/live-events");
 
-const bot = makeBot({ id: "bot", busy: true, computer: "cloud" });
+const bot = makeBot({ id: "bot", busy: true, computer: "0a1b2c3d4e5f" });
 
 let root: Root;
 let value: Parameters<typeof BotEditorStore>[0]["value"];

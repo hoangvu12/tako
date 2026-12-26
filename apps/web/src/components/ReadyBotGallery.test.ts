@@ -4,10 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const opened = vi.hoisted(() => ({ props: null as null | { open: boolean; onCancel: () => void; onConfirm: () => void }, dispatch: vi.fn(), state: { config: null, bots: [] } as { config: object | null; bots: object[] } }));
-vi.mock("./LocalComputerAutoWarning", () => ({
-  LocalComputerAutoWarning: (props: NonNullable<typeof opened.props>) => { opened.props = props.open ? props : null; return null; },
-}));
+const opened = vi.hoisted(() => ({ dispatch: vi.fn(), state: { config: null, bots: [] } as { config: object | null; bots: object[] } }));
 const made = vi.hoisted(() => ({ defaults: { profile: {}, memory: {}, skills: [], routines: [] } as { profile: Record<string, unknown>; memory: object; skills: unknown[]; routines: unknown[] }, create: vi.fn() }));
 vi.mock("@/state/store", () => ({
   useStore: () => ({ dispatch: opened.dispatch, state: opened.state }),
@@ -21,11 +18,10 @@ const { READY_BOTS } = await import("@/lib/ready-bots");
 
 let root: Root;
 let host: HTMLElement;
-const onDialog = vi.fn();
 const onAdded = vi.fn();
 
 function render(search = "") {
-  flushSync(() => root.render(createElement(ReadyBotGallery, { search, onDialog, onAdded })));
+  flushSync(() => root.render(createElement(ReadyBotGallery, { search, onAdded })));
 }
 const cards = () => [...host.querySelectorAll("[data-ready-bot]")].map((card) => card.getAttribute("data-ready-bot"));
 const button = (name: string) => [...host.querySelectorAll("button")].find((candidate) =>
@@ -35,13 +31,11 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  opened.props = null;
   opened.state = { config: null, bots: [] };
   opened.dispatch.mockReset();
   made.defaults = { profile: {}, memory: {}, skills: [], routines: [] };
   made.create.mockReset();
   made.create.mockImplementation(async (draft: { bot: { name: string } }) => ({ bot: { id: "new-bot", name: draft.bot.name }, warnings: [] }));
-  onDialog.mockClear();
   onAdded.mockClear();
 });
 afterEach(() => { flushSync(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
@@ -75,8 +69,6 @@ describe("ready-made bots gallery", () => {
     render();
     flushSync(() => button("Add Penny, Bookkeeper").click());
     await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith({ id: "new-bot", name: "Penny" }));
-    expect(opened.props).toBeNull();
-    expect(onDialog).not.toHaveBeenCalled();
     expect(opened.dispatch).toHaveBeenCalledWith({ type: "botCreationPending", on: true });
     expect(opened.dispatch).toHaveBeenLastCalledWith({ type: "botCreationPending", on: false });
   });
@@ -93,30 +85,5 @@ describe("ready-made bots gallery", () => {
     flushSync(() => button("Add Penny, Bookkeeper").click());
     await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith({ id: "new-bot", name: "Penny" }));
     expect(host.querySelector("[role=alert]")).toBeNull();
-  });
-
-  it("asks in place before a bot that would approve its own work on this computer, then makes it with that yes", async () => {
-    made.defaults = { profile: { approvalMode: "auto", computer: "local" }, memory: {}, skills: [], routines: [] };
-    render();
-    flushSync(() => button("Add Penny, Bookkeeper").click());
-    await vi.waitFor(() => expect(opened.props?.open).toBe(true));
-    expect(made.create).not.toHaveBeenCalled();
-    expect(onDialog).toHaveBeenLastCalledWith(true);
-    flushSync(() => opened.props!.onConfirm());
-    expect(onDialog).toHaveBeenLastCalledWith(false);
-    await vi.waitFor(() => expect(onAdded).toHaveBeenCalledWith({ id: "new-bot", name: "Penny" }));
-    expect(made.create.mock.calls[0][0].consent).toEqual({ acknowledgeLocalAuto: true });
-  });
-
-  it("gives Templates its keys back when the question is declined, and makes nothing", async () => {
-    made.defaults = { profile: { approvalMode: "auto", computer: "local" }, memory: {}, skills: [], routines: [] };
-    render();
-    flushSync(() => button("Add Edie, Writer and editor").click());
-    await vi.waitFor(() => expect(opened.props).not.toBeNull());
-    flushSync(() => opened.props!.onCancel());
-    expect(onDialog).toHaveBeenLastCalledWith(false);
-    expect(opened.props).toBeNull();
-    expect(made.create).not.toHaveBeenCalled();
-    expect(onAdded).not.toHaveBeenCalled();
   });
 });

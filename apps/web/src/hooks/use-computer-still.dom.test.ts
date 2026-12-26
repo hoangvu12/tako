@@ -10,7 +10,7 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 function Card({ wanted }: { wanted: boolean }) {
-  const picture = useComputerStill({ id: "ada", threadId: "t1" }, { wanted, change: "step-1", running: false });
+  const picture = useComputerStill({ id: "ada", threadId: "t1" }, { wanted, change: "step-1", running: false, pageIsShown: false });
   return createElement("img", { alt: picture ?? "none" });
 }
 

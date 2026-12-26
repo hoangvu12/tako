@@ -14,6 +14,7 @@ import type { MovingBot } from "../device-bots/moving-bots.ts";
 import { deviceSupports, ONE_SKILL_LIST } from "../device-bots/serve.ts";
 import { whyNotOnline, type DeviceLink } from "../device-link/link.ts";
 import { DeviceLinkError } from "../device-link/route.ts";
+import { pressedByPerson } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { BotRecord, Store } from "../store.ts";
 import { conversationLanguage, serverLine } from "../server-lines.ts";
@@ -38,6 +39,8 @@ export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> 
   loopbackUrl: string;
   dataDir: string;
   openJob(botId: string): { title: string; peer: string } | undefined;
+  computerRefusal(botId: string, threadId: string, deviceId: string): string | null;
+  desktopManaged: boolean;
   autoChoice(botId: string): AutoChoice | undefined;
   parcels: Pick<Parcels, "pack">;
   staysBehind(bot: BotRecord, deviceId: string, joinsMainBot?: boolean): Promise<StaysBehind[]>;
@@ -406,7 +409,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
     });
   };
 
-  const routes: RouteHandler = async ({ req, res, url, path, method, json, readBody }) => {
+  const routes: RouteHandler = async ({ req, res, url, path, method, auth, json, readBody }) => {
     const [, bot, plans] = /^\/api\/device-moves\/([\w-]{1,128})(\/plan)?$/u.exec(path) ?? [];
     if (!bot) return PASS;
     if (method === "GET" && !plans) return json(res, 200, { move: view(bot) });
@@ -421,6 +424,8 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
       if (!device) return { status: 404, error: "No such device." };
       if (device.self) return { status: 400, error: `${record.name} is on ${device.name} already.` };
       if (!device.online) return { status: 409, error: `${whyNotOnline(device)} A bot moves only to a device Tako can reach.` };
+      const kept = pressedByPerson(auth, req, deps.desktopManaged) ? null : deps.computerRefusal(bot, record.threadId, deviceId);
+      if (kept) return { status: 403, error: kept };
       if (record.defaultBot) return { status: 409, error: `${record.name} is this device's own bot, so it stays here.` };
       const job = deps.openJob(bot);
       if (job) return { status: 409, error: `${record.name} has an open job with ${job.peer}, "${job.title}". It can move once that is done or stopped.` };

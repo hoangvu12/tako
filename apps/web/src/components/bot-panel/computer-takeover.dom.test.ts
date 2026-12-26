@@ -25,14 +25,6 @@ vi.mock("../DesktopCapabilities", async (original) => ({
   ...await original<typeof import("../DesktopCapabilities")>(),
   useDesktopCapabilities: () => ({ capabilities: { host: { platform: "linux" } } }),
 }));
-vi.mock("@/lib/use-place-views", () => ({
-  usePlaceViews: () => ({
-    local: { offered: false, reachable: false, view: { line: "" } },
-    browser: { offered: true, reachable: true, view: { line: "" } },
-    cloud: { offered: true, reachable: true, view: { line: "" } },
-    vm: { offered: false, reachable: false, view: { line: "" } },
-  }),
-}));
 vi.mock("@/lib/other-server", () => ({
   desktopShowsOtherServer: () => false,
   useOtherServerName: () => null,
@@ -48,7 +40,7 @@ import { ComputerTab } from "./ComputerTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "cloud" } as never;
+const BOT = { id: "micro", name: "Micro", threadId: "t1", browser: true, computer: "0a1b2c3d4e5f" } as never;
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {

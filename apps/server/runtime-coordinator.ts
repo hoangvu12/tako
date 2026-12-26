@@ -245,6 +245,11 @@ export class RuntimeCoordinator implements Coordinator {
     return this.runtime.change(id, change, inTurn);
   }
 
+  changeNotRead(id: string, changeId: string): void {
+    this.ready();
+    this.runtime.changeNotRead(id, changeId);
+  }
+
   changeNote(id: string, change: Pick<Change, "text" | "passedOn" | "asked">): string {
     this.ready();
     const a = this.store.get(id)!;

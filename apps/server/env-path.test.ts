@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
@@ -140,6 +140,7 @@ describe("augmentedPath", () => {
 
       resetPathCache();
       expect(augmentedPath().split(delimiter)).toContain(rcOnlyBin);
+      await once(vi.mocked(spawn).mock.results.at(-1)!.value, "close");
     } finally {
       if (previousShell === undefined) delete process.env.SHELL;
       else process.env.SHELL = previousShell;
@@ -163,6 +164,37 @@ describe("augmentedPath", () => {
       await once(vi.mocked(spawn).mock.results[0]!.value, "close");
       await new Promise((resolve) => setImmediate(resolve));
       expect(augmentedPath().split(delimiter)).toEqual(expect.arrayContaining(["/opt/only-in-process-path", "/rc-only/bin"]));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  posixIt("keeps the newest login-shell PATH when an older read of it ends last", async () => {
+    const shell = (name: string, body: string) => {
+      const path = join(homedir(), name);
+      writeFileSync(path, `#!/bin/sh\n${body}\n`);
+      chmodSync(path, 0o755);
+      return path;
+    };
+    const release = join(homedir(), "release-older-shell");
+    execFileSync("mkfifo", [release]);
+    const older = shell("older-login-shell", `read go < '${release}'\nprintf '__TAKO_PATH__/older/bin'`);
+    const newer = shell("newer-login-shell", "printf '__TAKO_PATH__/newer/bin'");
+    vi.stubEnv("VITEST", undefined);
+    try {
+      vi.mocked(spawn).mockClear();
+      vi.stubEnv("SHELL", older);
+      augmentedPath();
+      resetPathCache();
+      vi.stubEnv("SHELL", newer);
+      augmentedPath();
+      const [olderRead, newerRead] = vi.mocked(spawn).mock.results.map(({ value }) => value);
+      await once(newerRead, "close");
+      const olderClosed = once(olderRead, "close");
+      writeFileSync(release, "go\n");
+      await olderClosed;
+      resetPathCache();
+      expect(augmentedPath().split(delimiter)).toContain("/newer/bin");
     } finally {
       vi.unstubAllEnvs();
     }

@@ -32,10 +32,11 @@ function MentionAt({ bot }: { bot: MentionBot }) {
   );
 }
 
-export function MentionText({ text, peers, links, hoverStart, command, chips = true }: {
+export function MentionText({ text, peers, links, hoverStart, command, unsettledWords, chips = true }: {
   text: string; peers: readonly MentionPeer[]; links?: "highlight" | "open";
   hoverStart?: number | null;
   command?: { end: number; color: string };
+  unsettledWords?: { start: number; end: number } | null;
   chips?: boolean;
 }) {
   const addresses = links ? linkRanges(text) : [];
@@ -45,9 +46,13 @@ export function MentionText({ text, peers, links, hoverStart, command, chips = t
     ...(command ? [{ start: 0, end: command.end, command: command.color }] : []),
     ...addresses.map((link) => ({ ...link, link: true as const })), ...mentions,
   ].sort((a, b) => a.start - b.start);
+  const plain = (from: number, to: number): ReactNode => {
+    const start = Math.max(from, unsettledWords?.start ?? to), stop = Math.min(to, unsettledWords?.end ?? from);
+    return start < stop ? <>{text.slice(from, start)}<span data-dictation-loose="" className="text-ink/[0.54]">{text.slice(start, stop)}</span>{text.slice(stop, to)}</> : text.slice(from, to);
+  };
   let end = 0;
   const parts = ranges.map((range) => {
-    const prefix = text.slice(end, range.start);
+    const prefix = plain(end, range.start);
     end = range.end;
     const value = text.slice(range.start, range.end);
     let node: ReactNode;
@@ -65,5 +70,5 @@ export function MentionText({ text, peers, links, hoverStart, command, chips = t
     }
     return <Fragment key={range.start}>{prefix}{node}</Fragment>;
   });
-  return <>{parts}{text.slice(end)}</>;
+  return <>{parts}{plain(end, text.length)}</>;
 }

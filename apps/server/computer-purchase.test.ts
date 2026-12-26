@@ -14,7 +14,7 @@ const page = (title: string, address: string, buttons: Record<string, string>) =
   },
 });
 const checkout = page("Checkout - Acme Home - Chromium", "shop.example.com/checkout/payment", { e7: "Apply", e9: "Place your order", e10: "Pay" });
-const elsewhere = async () => false;
+const elsewhere = async () => null;
 const click = (ref: string) => ({ command: "click", ref_id: `@s8f3k2p9:${ref}` });
 
 describe("a computer's screen and the last step of a purchase", () => {
@@ -59,16 +59,16 @@ describe("a computer's screen and the last step of a purchase", () => {
     expect(await purchases.refusal("chat", { command: "press", combo: "enter" }, elsewhere)).toBeNull();
   });
 
-  it("counts a checkout the bot's browser is on, whatever the screen was last seen to show", async () => {
+  it("goes by what the bot's browser says of its page, whatever the screen was last seen to show", async () => {
     const purchases = createComputerPurchases();
     purchases.seen("chat", page("Inbox - Chromium", "mail.example.com", { e2: "Reply" }));
     const steps = [{ command: "press", combo: "return" }, { command: "type", ref_id: "@s8f3k2p9:e1", text: "123\n" }, { command: "mouse-click", xy: "640,520" }, click("e9")];
     for (const step of steps) {
-      expect(await purchases.refusal("chat", step, async () => true), step.command).toBe(COMPUTER_PURCHASE_REFUSAL);
+      expect(await purchases.refusal("chat", step, async () => "not on this page"), step.command).toBe("not on this page");
       expect(await purchases.refusal("chat", step, elsewhere), step.command).toBeNull();
     }
-    expect(await purchases.refusal("chat", { command: "type", ref_id: "@s8f3k2p9:e1", text: "4242" }, async () => true)).toBeNull();
-    expect(await purchases.refusal("chat", click("e2"), async () => true)).toBeNull();
+    expect(await purchases.refusal("chat", { command: "type", ref_id: "@s8f3k2p9:e1", text: "4242" }, async () => "not on this page")).toBeNull();
+    expect(await purchases.refusal("chat", click("e2"), async () => "not on this page")).toBeNull();
   });
 
   it("a confirmation holds for ten minutes, in its own conversation", async () => {

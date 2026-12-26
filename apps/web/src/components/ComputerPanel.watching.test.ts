@@ -32,7 +32,7 @@ const { publishLiveFrame } = await import("@/lib/live-events");
 
 const RESOURCE = "computer:vps:box:bot";
 const READY = { configured: true, ready: true, managed: true, imageMatches: true, container: "running", resourceKey: RESOURCE };
-const bot = makeBot({ id: "bot", busy: true, computer: "cloud" });
+const bot = makeBot({ id: "bot", busy: true, computer: "0a1b2c3d4e5f" });
 
 let root: Root;
 const settle = async () => {

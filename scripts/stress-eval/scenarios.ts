@@ -19,7 +19,6 @@ export interface Scenario {
   expect: string;
   /** the bot gets the built-in (headless) browser */
   browser?: boolean;
-  /** off (default): Works on is Off, chat only; workspace: Works on is Auto, for an engine with its own shell in the bot's folder */
   setup?: "off" | "workspace";
   /** the turns name the eval's own site at {{SITE}} (site.ts); what the bot did there goes to the judge */
   site?: boolean;

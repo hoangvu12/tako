@@ -76,13 +76,6 @@ describe("Just do it in bot settings", () => {
       type: "updateBot", botId: "pepper", patch: { approvalMode: "full", applyToAllThreads: true },
     });
   });
-
-  it("still warns before Auto on this computer", () => {
-    render({ ...base, computer: "local" });
-    choose("Decide for me");
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(dialogs()).toBe(1);
-  });
 });
 
 describe("the Chief of Staff card", () => {

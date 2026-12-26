@@ -13,7 +13,7 @@ export const TAB_LABEL: Record<PanelTab, LocaleKey> = {
 };
 
 export type PageId =
-  | "settings" | "where"
+  | "settings"
   | "setup" | "model" | "instructions" | "approvals" | "always" | "routines"
   | "memory"
   | "folder" | "android"
@@ -38,7 +38,6 @@ export interface PageMeta {
 
 export const PAGES: Record<PageId, PageMeta> = {
   settings: { title: "botPanel.page.settings", home: "advanced" },
-  where: { title: "botPanel.ui.computerSimpleWhereWorks", home: "advanced" },
   setup: { title: "botPanel.page.setup", home: "details" },
   model: { title: "botPanel.page.model", home: "details" },
   instructions: { title: "botPanel.ui.botSettingsSimpleInstructions", home: "details" },
@@ -84,7 +83,7 @@ const SECTION_TARGET: Record<BotSettingsSection, PanelTarget> = {
   memory: { tab: "advanced", page: "memory" },
   library: { tab: "advanced", anchor: "library" },
   routines: { tab: "details", page: "routines" },
-  access: { tab: "advanced", sheet: "where" },
+  access: { tab: "advanced", anchor: "access" },
   model: { tab: "details", anchor: "model" },
   permissions: { tab: "advanced", sheet: "permissions" },
   voice: { tab: "advanced", anchor: "call" },

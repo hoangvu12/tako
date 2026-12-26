@@ -37,9 +37,9 @@ describe("one line and at most one action for every place", () => {
     const catalog = en as Record<string, string>;
     for (const [key, value] of Object.entries(PLACE_EN)) expect(catalog[key], key).toBe(value);
     const mirrored = new Set(Object.keys(PLACE_EN));
-    const inCatalog = Object.keys(catalog).filter((key) => /^place\.(view|action)\./.test(key) || key === "place.askAdmin" || key === "place.backOnAuto");
+    const inCatalog = Object.keys(catalog).filter((key) => /^place\.(view|action)\./.test(key) || key === "place.askAdmin" || key === "place.nextTry");
     expect(inCatalog.filter((key) => !mirrored.has(key))).toEqual([]);
-    for (const sentence of Object.values(PLACE_WORDS)) expect(sentence).not.toMatch(/\x42oat|\bbox\b|Tako|Hosted desktop|Cloud box|Works on to Auto|\btools?\b/i);
+    for (const sentence of Object.values(PLACE_WORDS)) expect(sentence).not.toMatch(/\x42oat|\bbox\b|Tako|Hosted desktop|Cloud box|\btools?\b/i);
   });
 
   it("routes stored provider and billing states to VPS setup", () => {
@@ -87,11 +87,10 @@ describe("VPS place facts", () => {
 describe("a failed place and its source", () => {
   const row = (source: PlaceSource, state: PlaceState = "cc-unavailable") => ({ state, params: { bot: "Scout" }, source });
   it("offers retry, clearing a pin or changing a routine at the appropriate source", () => {
-    const view = (source: PlaceSource, mode?: "simple" | "advanced") => placeRowView(row(source), { role: "admin", mode, worksOnLabel: "Auto" });
+    const view = (source: PlaceSource) => placeRowView(row(source), { role: "admin" });
     expect(view("works-on").action?.id).toBe("try-again");
-    expect(view("pin", "advanced").action).toEqual({ id: "clear-pin", label: "Clear this conversation's place" });
-    expect(view("pin", "simple").action).toEqual({ id: "clear-pin", label: "Use Auto" });
-    expect(view("auto-pin").line).toContain("This conversation is back on auto.");
+    expect(view("pin").action).toEqual({ id: "clear-pin", label: "Use another computer" });
+    expect(view("auto-pin").line).toContain("The next try can use another computer.");
     expect(view("routine").action?.id).toBe("change-routine");
     expect(view("room").action).toBeNull();
   });

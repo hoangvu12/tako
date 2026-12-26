@@ -26,7 +26,7 @@ async function api<T = any>(path: string, init: { method?: string; body?: unknow
 
 async function botOnE2b(name: string): Promise<{ id: string; threadId: string }> {
   const bot = (await api<{ bot: { id: string; threadId: string } }>("/api/bots", { method: "POST", body: { name } })).body.bot;
-  const patched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "cloud", vpsAlias: computer.alias, browser: false } });
+  const patched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { vpsAlias: computer.alias, browser: false } });
   expect(patched.status, JSON.stringify(patched.body)).toBe(200);
   return bot;
 }
@@ -129,14 +129,15 @@ describe("E2B added once in Computers", () => {
     expect(fake.sandboxes.size).toBe(existing.size + 1);
   }, 120_000);
 
-  it("pauses a bot's sandbox when the bot is switched to another computer", async () => {
+  it("pauses a bot's sandbox when the bot may only use another computer", async () => {
     const bot = await botOnE2b("Switches off");
     const existing = new Set(fake.sandboxes.keys());
     await api(`/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
     const sandbox = [...fake.sandboxes.values()].find((one) => !existing.has(one.id))!;
     expect(sandbox.state).toBe("running");
 
-    const switched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: "local" } });
+    const { devices } = (await api("/api/devices")).body;
+    const switched = await api(`/api/bots/${bot.id}`, { method: "PATCH", body: { computer: devices.find((device: { self?: boolean }) => device.self).id } });
     expect(switched.status, JSON.stringify(switched.body)).toBe(200);
     const deadline = Date.now() + 15_000;
     while (sandbox.state !== "paused" && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 250));

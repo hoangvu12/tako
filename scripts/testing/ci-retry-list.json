@@ -11,7 +11,7 @@
     },
     {
       "file": "apps/server/delta-context-switch.e2e.test.ts",
-      "test": "offers a steer written into a resume the provider then rejected on the next turn",
+      "test": "runs a steer written into a resume the provider then rejected as the next turn, once",
       "owner": "milind-soni",
       "reason": "Failed 7 runs (6 branches, 2 main runs) since Sep 24, Windows; same commit later green.",
       "since": "2026-10-08",
@@ -160,14 +160,6 @@
       "reason": "takodachi: failed in release runs 50171131910 and 50420464659 with the file unchanged; passed alone on E2B.",
       "since": "2026-12-19",
       "expires": "2027-02-17"
-    },
-    {
-      "file": "apps/server/surface-pins.e2e.test.ts",
-      "test": "surface pin provenance against the real server > clears a select_computer pin to a cloud computer that fails, and keeps a person's pin, its first call saying why",
-      "owner": "hoangvu12",
-      "reason": "'Fixture wait expired' in release runs 51028384636, 51054461864 and 51061135334 (Dec 22), green on a rerun of the same commits; cause not known.",
-      "since": "2026-12-24",
-      "expires": "2027-01-07"
     },
     {
       "file": "apps/server/bot-move-everything.e2e.test.ts",

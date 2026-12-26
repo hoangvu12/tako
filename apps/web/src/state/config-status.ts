@@ -103,7 +103,6 @@ export interface ConfigStatus {
   browserEngine?: BrowserEngineSummary;
   /** Named browser sessions any bot can be pointed at. */
   browserProfiles?: BrowserProfile[];
-  offersThisComputer?: boolean;
 }
 
 export interface BrowserEngineSummary {
@@ -158,7 +157,6 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     browserEngine: frame.browserEngine,
     browserProfiles: frame.browserProfiles,
     references: frame.references,
-    offersThisComputer: frame.offersThisComputer,
     waitingForRoom: frame.waitingForRoom,
     defaultModelSelection: frame.defaultModelSelection,
     ...(frame.configFile ? { configFile: frame.configFile } : {}),
