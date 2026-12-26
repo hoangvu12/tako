@@ -91,7 +91,7 @@ import { apartThread, betweenBots, isEffortLevel, isTakoColor, TAKO_COLOR_NAMES,
 import { talkingStyleOf } from "../../packages/shared/talking-style.ts"; import { spokenProgressOf } from "../../packages/shared/spoken-progress.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../../packages/shared/ask-question.ts";
 import { parseToolScope } from "../../packages/shared/tool-scope.ts";
-import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
+import { liveDecisionRefusal } from "../../packages/shared/live-approval.ts"; import { decidesOnlyComputerUse } from "../../packages/shared/your-computer.ts"; import type { PersonWaitKind } from "../../packages/shared/person-wait.ts";
 import { vpsLeftBehindNotice } from "./cloud-backend.ts";
 import { createConnectedReads } from "./connected-reads.ts";
 import { chiefOfStaffSystemPrompt } from "./chief-of-staff.ts"; import { chiefLevel } from "./chief-level.ts"; import { defaultBotRefusal, ensureDefaultBot } from "./default-bot.ts";
@@ -3474,11 +3474,13 @@ async function respondToCard(input: {
   const card = cardMessage?.card;
   const refused = liveDecisionRefusal(card);
   if (refused) return { ok: false, status: 409, error: refused };
+  const reactedToComputer = via === "reaction" && decidesOnlyComputerUse(card);
+  if (reactedToComputer && behavior !== "deny" && !madeByPerson(auth, DESKTOP_MANAGED)) return { ok: false, status: 403, error: "Only the person can let a bot use a computer." };
   const away = awayGuard.resolve(threadId, requestId, message);
   if (away) return "error" in away.body ? { ok: false, status: away.status, error: away.body.error } : { ok: true };
   let result: CardRespondResult = { ok: true };
   await answeringCardAs(auth, threadId, requestId, async () => {
-    if (card && resolvePeerComms(approvalBus, requestId, behavior)) return;
+    if (via === undefined || reactedToComputer ? await harnessCardOutcome(threadId, requestId, behavior, message) : card && resolvePeerComms(approvalBus, requestId, behavior)) return;
     const outcome = await answerRequest(
       threadId, botForThread(bot.id, threadId)?.modelSelection.instanceId ?? "", requestId, behavior, message,
       { id: bot.id, name: bot.name }, undefined, undefined, engineMessage,

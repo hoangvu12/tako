@@ -1,10 +1,14 @@
 import { formatQuestionAnswers, type AskQuestion } from "../../../packages/shared/ask-question.ts";
 import { liveCardKind } from "../../../packages/shared/live-approval.ts";
+import { reactionAnswer } from "../../../packages/shared/reactions.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
+import { decidesOnlyComputerUse } from "../../../packages/shared/your-computer.ts";
 
 export interface CardChoice { label: string; reply: { behavior: "allow" | "deny" | "answer"; message?: string } }
 
 const MAX_CHOICES = 8;
+const YES_REACTIONS = new Set(["👍", "❤", "❤️", "✅", "👌"]);
+const YES_CHOICE = /^\s*(?:yes|yep|yeah|sure|ok|okay|go ahead|do it|confirm|approve)\b/i;
 
 /** Security: buttons only for the cards a Live call or a 👍 may answer (liveCardKind), and for an email the card
  * reads field by field, which goes out whole above its buttons; any other review, a purchase or a setup change waits for Tako. */
@@ -23,6 +27,17 @@ export function cardChoices(card: OptionCardData | undefined): CardChoice[] | nu
   const only = questions.length === 1 && !questions[0]!.multiSelect ? questions[0]! : null;
   if (!only?.options.length || only.options.length > MAX_CHOICES) return null;
   return only.options.map((option) => ({ label: option.label, reply: { behavior: "answer", message: formatQuestionAnswers(questions, [[option.label]]) } }));
+}
+
+/** Security: a 👍 allows only what a computer card asks for, or answers a question card with exactly one yes-like choice among
+ * at most three; never another approval, a review or a send to others. */
+export function choiceByReaction(card: OptionCardData, emoji: string): number | null {
+  const choices = cardChoices(card) ?? [];
+  const isYes = decidesOnlyComputerUse(card)
+    ? ({ reply }: CardChoice) => reactionAnswer(emoji) === "yes" && reply.behavior === "allow"
+    : ({ label }: CardChoice) => liveCardKind(card) === "question" && !card.outboundRequest && YES_REACTIONS.has(emoji) && YES_CHOICE.test(label);
+  const yes = choices.flatMap((choice, index) => isYes(choice) ? [index] : []);
+  return yes.length === 1 && choices.length <= 3 ? yes[0]! : null;
 }
 
 export function cardText(card: OptionCardData): string {
