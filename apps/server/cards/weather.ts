@@ -104,13 +104,18 @@ async function sunOn(help: FillHelp, position: string[][], timeZone: string, at:
   });
 }
 
+function hoursFromUtc(offset: string): number {
+  const [hours, minutes] = offset.slice(1).split(":").map(Number);
+  return (offset.startsWith("-") ? -1 : 1) * (hours! + minutes! / 60);
+}
+
 /** api.met.no refuses coordinates with more than four decimals (terms of service, 2026). */
 const metPosition = ({ lat, lon }: Position): string[][] => [["lat", lat.toFixed(4)], ["lon", lon.toFixed(4)]];
 
 export async function fillWeather(asked: WeatherAsked, help: FillHelp): Promise<WeatherCard> {
   const { place, timeZone, sentAt } = asked;
-  const found = await findPlace(help, place);
-  if (!found) throw new CardRefusal(`place: "${place}" was not found. Name the town with its region or country, or answer in text.`);
+  const found = await findPlace(help, place, hoursFromUtc(offsetIn(timeZone, sentAt)));
+  if (!found) throw new CardRefusal(`place: "${place}" was not found where the clock runs on ${timeZone}. Name the town with its country and give that town's own time_zone, or answer in text.`);
   const position = metPosition(found.position);
   const url = new URL(FORECAST);
   for (const [name, value] of position) url.searchParams.set(name!, value!);

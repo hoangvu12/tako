@@ -5,7 +5,7 @@ import { eventsMaker } from "./events.ts";
 import { flightsMaker } from "./flights.ts";
 import { hotelsMaker } from "./hotels.ts";
 import { linksMaker } from "./links.ts";
-import type { CardMaker, MadeCard, Reach } from "./maker.ts";
+import type { CardMaker, MadeCard } from "./maker.ts";
 import { placesMaker } from "./places.ts";
 import { shoppingMaker } from "./shopping.ts";
 import { weatherMaker } from "./weather.ts";
@@ -23,9 +23,9 @@ const MAKERS: { [Kind in CardKind]: CardMaker<CardOf<Kind>> } = {
   events: eventsMaker,
 };
 
-export async function makeCard({ kind, fields, ...beside }: Record<string, unknown>, reach?: Reach): Promise<MadeCard<ChatCard>> {
+export async function makeCard({ kind, fields, ...beside }: Record<string, unknown>): Promise<MadeCard<ChatCard>> {
   if (!isCardKind(kind)) return { ok: false, error: `kind: must be one of ${CARD_KINDS.join(", ")}.` };
   const [stray] = Object.keys(beside);
-  const made = await MAKERS[kind](stray === undefined ? fields : undefined, reach);
+  const made = await MAKERS[kind](stray === undefined ? fields : undefined);
   return made.ok || stray === undefined ? made : { ok: false, error: `"${stray}" does not belong beside kind and fields. What the kind takes goes inside fields. ${made.error}` };
 }
