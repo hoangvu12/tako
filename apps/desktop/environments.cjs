@@ -21,6 +21,8 @@ function parsePairingLink(input) {
   const origin = normalizeOrigin(input);
   if (!origin) return null;
   const url = new URL(input.trim());
+  // A code travels in the hash only: a query string reaches server logs.
+  if (url.searchParams.has("code")) return null;
   const code = /(?:^|[#&])code=([^&]+)/.exec(url.hash)?.[1] ?? null;
   const isPairPage = url.pathname === "/pair" || url.pathname === "/pair/";
   if (code && !isPairPage) return null;

@@ -12,13 +12,14 @@ test("origins are bare http(s) origins, nothing else", () => {
   for (const bad of ["ftp://x", "mini.example", "https://user:pw@host", "", 42, null]) assert.equal(env.normalizeOrigin(bad), null, String(bad));
 });
 
-test("a pairing link keeps its code in the hash", () => {
+test("a pairing link keeps its code in the hash; a code anywhere else is refused", () => {
   assert.deepEqual(env.parsePairingLink("https://mini.example/pair#code=ABCD-EFGH-JKLM"), {
     origin: "https://mini.example",
     code: "ABCD-EFGH-JKLM",
     url: "https://mini.example/pair#code=ABCD-EFGH-JKLM",
   });
   assert.deepEqual(env.parsePairingLink("  https://mini.example  "), { origin: "https://mini.example", code: null, url: "https://mini.example" });
+  assert.equal(env.parsePairingLink("https://mini.example/?code=ABCD"), null);
   assert.equal(env.parsePairingLink("not a link"), null);
 });
 
