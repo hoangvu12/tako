@@ -31,7 +31,7 @@ light and dark skins (`light-*.png`, `dark-*.png`, written to
 `TAKO_UI_EVIDENCE_DIR` or a temporary folder it prints), run:
 
 ```sh
-node scripts/talk-box-evidence.mjs   # Chrome path as an argument or CHROME= when not in /Applications
+node scripts/talk-box-evidence.mjs   # TAKO_CDP_CHROME=<path> when Chrome is not in /Applications
 ```
 
 It renders at the box's own size: a 400 px wide viewport as tall as the card

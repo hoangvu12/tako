@@ -29,8 +29,8 @@ export interface HeadlessPage {
  * (December 2026), about 3 s of it failing to reach D-Bus. */
 const CHROME_START_MS = 45_000;
 
-export async function openHeadlessChrome(profile: string, flags: readonly string[] = []): Promise<HeadlessPage> {
-  const chrome = spawn(CHROME_PATH, ["--headless=new", "--disable-gpu", "--disable-lcd-text", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",
+export async function openHeadlessChrome(profile: string, flags: readonly string[] = [], { gpu = false } = {}): Promise<HeadlessPage> {
+  const chrome = spawn(CHROME_PATH, ["--headless=new", ...(gpu ? [] : ["--disable-gpu"]), "--disable-lcd-text", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", ...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: chromeLaunchEnv() });
   let said = "";
   chrome.stderr!.on("data", (chunk) => { said = (said + String(chunk)).slice(-2_000); });
