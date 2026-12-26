@@ -23,11 +23,9 @@ const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
 const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const CONTAINER_ID = "b".repeat(64);
-/** Shortened, but past the 2 s after which the bridges' old control client told the model a person had taken control. */
 const CALL_WAIT_MS = 3_000;
 const BOT_NAME_NOT_ECHO = "Routing bot";
 
-// the fake docker is a POSIX shell script, like every process fixture here
 const posixOnly = describe.skipIf(process.platform === "win32");
 
 const FAKE_DOCKER = `#!/bin/sh
@@ -87,7 +85,6 @@ posixOnly("VPS turn routing e2e (fake ACP fleet + fake docker over SSH)", () => 
   let stderr = "";
   let gateFile: string;
   let acpDump: string;
-  // A second engine with its own gate: a teammate that stays mid-turn while the VPS bot answers it.
   let askerGate: string;
   let askerDump: string;
   let dockerLog: string;
@@ -142,7 +139,6 @@ posixOnly("VPS turn routing e2e (fake ACP fleet + fake docker over SSH)", () => 
 
     writeFileSync(join(fakeBin, "docker"), FAKE_DOCKER, { mode: 0o755 });
     chmodSync(join(fakeBin, "docker"), 0o755);
-    // Only the viewer's local listening socket is simulated; no SSH network or real VPS is contacted.
     writeFileSync(join(fakeBin, "ssh"), `#!${process.execPath}
 import { createServer } from 'node:net';
 ${FAKE_SSH_RUNS_DOCKER_ON_BOX}const args = process.argv.slice(2);
@@ -218,13 +214,9 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
     for (const bot of (await api("GET", "/api/bots?messages=0")).body.bots as Array<{ id: string }>) installBots.add(bot.id);
   }, hostTimeout(40_000));
 
-  // Every test starts with no bot left from the one before: a bot still running (a switched turn, a queued wake) or still
-  // set up for a VPS otherwise takes the shared fake engine's dump, the fake docker state and the computer lock from the
-  // next test, which then fails or passes by timing.
   afterEach(async () => {
     writeFileSync(gateFile, "open");
     writeFileSync(askerGate, "open");
-    // the install's own bot (the Chief of Staff, which cannot be deleted) is no test's
     const bots = async () => ((await api("GET", "/api/bots?messages=0")).body.bots as Array<{ id: string; busy?: boolean }>)
       .filter((bot) => !installBots.has(bot.id));
     for (const bot of await bots()) await api("POST", `/api/bots/${bot.id}/interrupt`, {});
@@ -479,15 +471,12 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const original = readFileSync(template, "utf8");
       try {
         if (state === "stopped") writeFileSync(template, original.replace('"Running":true', '"Running":false'));
-        // only this bot's container is missing: an earlier case's bot that wakes now must not make it exist
         else if (state === "missing") writeFileSync(missing, vpsContainerName(bot.id));
         writeFileSync(join(dirname(dockerLog), "container.name"), vpsContainerName(bot.id));
         rmSync(gateFile, { force: true }); rmSync(`${acpDump}.mcp.json`, { force: true });
         await api("PATCH", `/api/bots/${bot.id}`, { browser: false, cloudBackend: "vps", computer: null, autoStartVps: false,
           modelSelection: { instanceId: "vps", model: "fake-model" } });
         expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Open Chrome on the available remote VM" })).status).toBe(202);
-        // every session on the shared fake engine writes the plain dump (an earlier case's bot waking, a side job), so this
-        // reads the copy kept for this bot's own sessions
         const ownDump = `${acpDump}.mcp.${bot.id}.json`;
         const turnTools = () => { try { return JSON.parse(readFileSync(ownDump, "utf8")) as any[]; } catch { return null; } };
         await until(async () => turnTools() !== null, "the discovery turn");
@@ -745,7 +734,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const calls = readFileSync(dockerLog, "utf8");
       expect(driverSessions(calls)).toMatch(new RegExp(`ssh://production-vps .*${CONTAINER_ID}`));
 
-      // The Local VM boot probe also hits the fake docker, without -H.
       const invocations = calls
         .split("\n")
         .filter((line) => line.startsWith("-H ssh://"));
@@ -792,7 +780,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       const routineMessages = (await api("GET", `/api/threads/${completed.threadId}/messages?limit=100`)).body.messages;
       expect(routineMessages.some((message: any) => message.text?.includes("a sandboxed computer on the person's own VPS"))).toBe(true);
 
-      // a run reads completed a beat before its turn lets the VPS go; this checks the guard for the computers left behind
       await until(async () => !(await botById(bot.id))?.busy, "the routine's turn to let the VPS go");
       const released = await api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } });
       expect(released.status, JSON.stringify(released.body)).toBe(409);
@@ -865,7 +852,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         const contended = await callScreen(refillMount);
         expect(contended.result).toMatchObject({ isError: true, content: [{ type: "text", text: CONTROL_BUSY }] });
         expect(Date.now() - started).toBeGreaterThanOrEqual(CALL_WAIT_MS - 200);
-        // The chip may add a queue position and an estimate; the holder it names is what is under test.
         const waitChip = /^Waiting for its turn on this computer(?:, \d+(?:st|nd|rd|th) in queue)?: TCPR operator is running Queue check\. Starts automatically when that finishes(?:; recent waits here have taken [^.]+)?\.$/;
         await until(async () => (await activities(refill.threadId)).some((name) => waitChip.test(name)), "the wait chip naming the holder");
 
@@ -951,7 +937,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect((await botById(alpha.id)).vpsAlias).toBe("alpha-vps");
       expect((await botById(beta.id)).vpsAlias).toBeUndefined();
 
-      // Each bot's status inspects the server it was pointed at.
       const alphaStatus = await api("GET", `/api/bots/${alpha.id}/computer`);
       expect(alphaStatus.status, JSON.stringify(alphaStatus.body)).toBe(200);
       expect(alphaStatus.body).toMatchObject({ backend: "vps", ready: true });
@@ -962,7 +947,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(log).toMatch(/-H ssh:\/\/alpha-vps (?:container )?inspect /);
       expect(log).toMatch(/-H ssh:\/\/production-vps (?:container )?inspect /);
 
-      // The preview and the panel's own actions go to the bot's server and never touch the default.
       const hosts = () => [...readFileSync(dockerLog, "utf8").matchAll(/-H ssh:\/\/([\w.-]+)/g)].map((match) => match[1]);
       writeFileSync(dockerLog, "");
       expect((await api("POST", `/api/bots/${alpha.id}/computer/screenshot`, {})).status).toBe(200);
@@ -970,7 +954,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(hosts().length).toBeGreaterThan(0);
       expect(new Set(hosts())).toEqual(new Set(["alpha-vps"]));
 
-      // The Settings inventory spans both servers and tags every computer with its alias.
       const inventory = await api("GET", "/api/computers/vps");
       expect(inventory.status, JSON.stringify(inventory.body)).toBe(200);
       expect(inventory.body.vpsAliases).toEqual(["production-vps", "alpha-vps"]);
@@ -979,24 +962,20 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
       expect(alphaRow).toMatchObject({ vpsAlias: "alpha-vps", name: alphaName, state: "running" });
       expect(betaRow).toMatchObject({ vpsAlias: "production-vps", name: betaName, state: "running" });
 
-      // The default server stays attached while a computer still lives on it.
       expect((await api("PUT", "/api/config", { vps: { sshAlias: "other-vps" } })).status).toBe(409);
 
-      // A live computer blocks its owner's move, even to clear the override.
       const blocked = await api("PATCH", `/api/bots/${alpha.id}`, { vpsAlias: "gamma-vps" });
       expect(blocked.status).toBe(409);
       expect(blocked.body.error).toMatch(/remove this bot's VPS computer/i);
       expect((await api("PATCH", `/api/bots/${alpha.id}`, { vpsAlias: null })).status).toBe(409);
       expect((await botById(alpha.id)).vpsAlias).toBe("alpha-vps");
 
-      // A bot with no computer of its own chooses a server freely, then falls back to the default.
       expect((await api("PATCH", `/api/bots/${free.id}`, { vpsAlias: "gamma-vps" })).status).toBe(200);
       expect((await botById(free.id)).vpsAlias).toBe("gamma-vps");
       expect((await api("PATCH", `/api/bots/${free.id}`, { vpsAlias: null })).status).toBe(200);
       expect((await botById(free.id)).vpsAlias).toBeUndefined();
       expect((await api("PATCH", `/api/bots/${free.id}`, { vpsAlias: "bad alias!" })).status).toBe(400);
 
-      // A real turn mounts the computer bridge against the bot's own server.
       expect((await api("PATCH", `/api/bots/${alpha.id}`, { browser: false, modelSelection: { instanceId: "vps", model: "fake-model" } })).status).toBe(200);
       rmSync(`${acpDump}.mcp.${alpha.id}.json`, { force: true });
       rmSync(gateFile, { force: true });
@@ -1012,7 +991,6 @@ createServer(socket => socket.end()).listen(port, '127.0.0.1');
         await api("POST", `/api/bots/${alpha.id}/interrupt`, {});
       }
 
-      // Deleting the bot checks and removes its computer on its own server only.
       await until(async () => (await botById(alpha.id))?.busy === false, "the alpha turn to settle");
       writeFileSync(dockerLog, "");
       const deleted = await api("DELETE", `/api/bots/${alpha.id}`);

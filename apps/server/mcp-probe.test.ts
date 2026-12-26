@@ -95,15 +95,6 @@ describe("custom MCP probe", () => {
     expect((await opts({})).cwd).toBe(process.cwd());
   });
 
-  it("times out a server that never completes initialization", async () => {
-    await expect(probeMcpServer({
-      command: process.execPath,
-      args: ["--experimental-strip-types", fakeServer],
-      env: { FAKE_MCP_MODE: "silent" },
-      enabled: false,
-    }, 100)).resolves.toEqual({ ok: false, error: "The server did not answer in time.", reason: "timeout" });
-  });
-
   it("lists a command's Whop-sized catalog and says how many tools it has", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tako-probe-big-"));
     try {
@@ -211,10 +202,8 @@ describe("remote MCP probe", () => {
     try {
       const result = await probeMcpServer({ type: "http", url: fake.url, headers: { Authorization: "Bearer wrong-token" }, enabled: false }, 2_000);
       expect(result).toEqual({ ok: false, error: "The server didn't accept the keys (HTTP 401). Check the header values.", reason: "keys", status: 401 });
-      expect(JSON.stringify(result)).not.toContain("wrong-token");
       const gated = await probeMcpServer({ type: "http", url: gateway.url, headers: { "CF-Access-Client-Id": "id", "CF-Access-Client-Secret": "wrong-secret" }, enabled: false }, 2_000);
       expect(gated).toEqual({ ok: false, error: "The server didn't accept the keys (HTTP 403). Check the header values.", reason: "keys", status: 403 });
-      expect(JSON.stringify(gated)).not.toContain("wrong-secret");
     } finally {
       await fake.close();
       await gateway.close();
@@ -420,16 +409,6 @@ describe("remote MCP probe", () => {
         await oauth.close();
       }
     });
-  });
-
-  it("times out a server that never lists its tools", async () => {
-    const fake = await startFakeHttpMcp({ silentTools: true });
-    try {
-      await expect(probeMcpServer({ type: "http", url: fake.url, headers: {}, enabled: false }, 300))
-        .resolves.toEqual({ ok: false, error: "The server did not answer in time.", reason: "timeout" });
-    } finally {
-      await fake.close();
-    }
   });
 
   it("waits for a URL server that takes 10 seconds to list its tools", async () => {

@@ -1,8 +1,3 @@
-// A routine's probe check (Routine.probe): plain code reads one public page (or part of it), feed, price or script output
-// before any AI turn. A posting script (`post`) is not compared: what it prints is each run's reply. Otherwise the same
-// reading as last time is nothing new and wakes no model; a change becomes one run, and the reading is kept only once
-// that run's answer is, so a run that fails sees the change again. A read that fails is a failed check, never "nothing
-// new", and says so once per streak; one that fails in an `apps` script starts an ordinary run instead. State is a hash or a price and a few item ids per routine (routine-probes.json).
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,28 +17,23 @@ const EXCERPT = 6_000;
 const FEED_ITEMS = 30;
 const PENDING_MS = 3 * 60 * 60_000;
 const LAST_KEPT = 2_000;
-/** Failed reads in a row before the person hears of it, once per streak; from then on reads back off. */
 export const STUCK_AFTER = 3;
 const RETRY_FIRST_MS = 15 * 60_000;
 const RETRY_MAX_MS = 4 * 60 * 60_000;
-/** A script that met a network blip (a Cloud just woke, a DNS hiccup) runs once more after this, before its run fails. */
 export const SCRIPT_RETRY_MS = 15_000;
 const PASSING = new Set(["network", "timeout", "provider_down", "rate_limit"]);
 const passingScriptError = (error: string) => !error.startsWith("The script ran longer than") && PASSING.has(failureOf(error).reason);
 export const NO_SCRIPTS = "Script checks run only on the person's own computer, not here.";
 
-/** What one read found: `value` is what is compared (a hash, a price), `items` a feed's newest item ids. */
 export interface ProbeReading {
   value: string;
   items?: Array<{ id: string; title: string; link?: string }>;
   text?: string;
   price?: string;
-  /** A script asked to be woken whatever changed. */
   wake?: true;
 }
 
 interface Kept {
-  /** The probe's address, with its selector or script hash: another one starts over. */
   url: string;
   kind: RoutineProbe["kind"];
   value: string;
@@ -51,11 +41,9 @@ interface Kept {
   price?: string;
   at: number;
   failing?: true;
-  /** Failed reads in a row, and no read before `retryAt` once they reach STUCK_AFTER. */
   fails?: number;
   retryAt?: number;
   trouble?: string;
-  /** A script's last output, so a change can be shown beside it. */
   last?: string;
   pending?: Record<string, { at: number; value: string; seen?: string[]; price?: string; last?: string }>;
 }
@@ -68,7 +56,6 @@ const tag = (block: string, name: string): string | undefined => {
   return match ? unescape(match[1]!) : undefined;
 };
 
-/** A feed's newest items, RSS or Atom: each by its guid, id or link. */
 export function feedItems(xml: string): NonNullable<ProbeReading["items"]> {
   const items: NonNullable<ProbeReading["items"]> = [];
   for (const match of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
@@ -82,8 +69,6 @@ export function feedItems(xml: string): NonNullable<ProbeReading["items"]> {
   return items;
 }
 
-/** The page's price: its structured data first (JSON-LD, microdata, Open Graph), else the first amount with a currency
- * sign in its words. Null when there is none. */
 export function pagePrice(html: string, text: string): string | null {
   const structured = /"price"\s*:\s*"?(\d[\d,]*(?:\.\d+)?)"?/.exec(html)?.[1] ??
     /itemprop=["']price["'][^>]*content=["']([\d.,]+)["']/i.exec(html)?.[1] ??
@@ -97,7 +82,6 @@ export function pagePrice(html: string, text: string): string | null {
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** The inside of the first element `selector` (#id, .class, tag, tag#id, tag.class) names; null when none does. */
 export function sectionOf(html: string, selector: string): string | null {
   const parts = /^([a-z][a-z0-9-]*)?(?:([#.])([\w-]+))?$/i.exec(selector);
   if (!parts || (!parts[1] && !parts[3])) return null;
@@ -127,19 +111,16 @@ export function sectionOf(html: string, selector: string): string | null {
   return null;
 }
 
-/** What a script printed, as a reading: a {"wakeAgent": false} line is nothing new, so it never reaches here. */
 export function scriptReading(output: string): ProbeReading {
   const text = output.trim();
   return { value: sha(text), text, ...(wakeAsked(text) === true ? { wake: true as const } : {}) };
 }
 
-/** What a posting script's output says to the person: its words without a last {"wakeAgent": true} line; empty is quiet. */
 export function scriptPost(output: string): string {
   const text = output.trim().slice(0, SCRIPT_OUTPUT_MAX);
   return wakeAsked(text) === true ? text.split(/\r?\n/).slice(0, -1).join("\n").trim() : text;
 }
 
-/** Where a probe reads from, as kept: a page with its selector, or a script by its command's hash. */
 export const probeSource = (probe: RoutineProbe) =>
   probe.kind === "script" ? `script:${sha(probe.command ?? "")}` : probe.kind === "apps" ? `apps:${sha(probe.code ?? "")}` : probe.selector ? `${probe.url} ${probe.selector}` : probe.url;
 
@@ -163,13 +144,9 @@ export interface RoutineProbesDeps {
   dataDir: string;
   now?: () => number;
   fetch?: (url: string) => Promise<PublicPage>;
-  /** Runs a script check's command; absent, script checks fail with NO_SCRIPTS. */
   script?: (routine: Routine, command: string, dryRun: boolean) => Promise<ScriptResult>;
   apps?: (botId: string, code: string) => Promise<ScriptResult>;
-  /** Waits before a script's one retry; tests pass a quick one. */
   pause?: (ms: number) => Promise<void>;
-  /** Once per streak, at its STUCK_AFTER-th failed read: the person hears it, so a probe that cannot read never looks
-   * quiet for long. */
   failed?(routine: Routine, sentence: string, count: number): void;
 }
 
@@ -269,7 +246,6 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       const from = probeSource(probe);
       if (kept && (kept.url !== from || kept.kind !== probe.kind)) kept = undefined;
       for (const [key, pending] of Object.entries(kept?.pending ?? {})) if (now() - pending.at > PENDING_MS) delete kept!.pending![key];
-      // a run already holds a change: it is that run's to answer
       if (!context.dryRun && kept?.pending && Object.keys(kept.pending).length) return { held: true };
       if (!context.manual && kept?.retryAt !== undefined && now() < kept.retryAt) return { held: true, ...(kept.trouble ? { trouble: kept.trouble } : {}) };
       const reading = await read(routine, probe, context.dryRun === true);
@@ -305,7 +281,6 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
       }
       const last = probe.kind === "apps" ? reading.text : probe.kind === "script" ? reading.text!.slice(0, LAST_KEPT) : undefined;
       const seen = reading.items?.map((item) => item.id);
-      // the first good read is the baseline: nothing to compare yet
       if ((!kept || !kept.value) && !reading.wake) {
         entries[routine.id] = { url: from, kind: probe.kind, value: reading.value, at: now(), ...(seen ? { seen } : {}), ...(reading.price ? { price: reading.price } : {}), ...(last ? { last } : {}) };
         keep();
@@ -348,7 +323,6 @@ export function createRoutineProbes(deps: RoutineProbesDeps) {
   return checks;
 }
 
-/** One set of checks for the routine manager: a routine with a probe goes to the probe, every other to `inner`. */
 export function withProbes(inner: RoutineChecks | undefined, probes: RoutineChecks): RoutineChecks {
   return {
     check: (routine, context) => routine.checks?.includes("probe") ? probes.check(routine, context) : inner?.check(routine, context) ?? Promise.resolve({}),

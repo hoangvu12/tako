@@ -61,7 +61,6 @@ export class OutboundRequestService {
     return { claimed: true, state: answer === "allow" ? "allowed" : "denied" };
   }
 
-  /** Settles every card still waiting in this thread as replied; returns their request ids. */
   replied(threadId: string): string[] {
     const ids = this.pending(threadId);
     for (const requestId of ids) this.settle(requestId, "replied");
@@ -85,7 +84,6 @@ export class OutboundRequestService {
   }
 }
 
-/** What a "Send on your behalf?" card shows: each app action and its arguments, cut at `most` characters. */
 export function outboundCard(outboundCalls: ConnectorCall[], most = 400): { app: string | null; calls: { app: string | null; label: string }[]; summary: string } {
   const calls = outboundCalls.map((call) => {
     const { app, label } = describeTool(call.slug);

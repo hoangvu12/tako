@@ -58,7 +58,6 @@ function toolName(tool: JsonObject): string {
   return typeof tool.name === "string" && tool.name ? tool.name : "unnamed";
 }
 
-/** The note a shortened tool carries, so the model fills in what its schema no longer spells out. */
 export function shortenedToolNote(provider: string): string {
   return `(Tako shortened this tool's parameters to fit ${provider}'s size limit for one tool: give any field it no longer lists `
     + "as this description says. The tool still checks every call against its full schema.)";
@@ -86,8 +85,6 @@ function withAlwaysLoadMeta(tool: JsonObject, key: string | undefined): JsonObje
   return { ...tool, _meta: { ...(isObject(tool._meta) ? tool._meta : {}), [key]: true } };
 }
 
-/** A tool list under a provider's profile: each schema keeps a plain object root and fits, or the tool is left out.
- * Every change is one line to `log`; a tool already within the limits is the same object. */
 export function fitToolList(tools: readonly unknown[], profile: ToolSchemaProfile, log: (line: string) => void = () => {}): unknown[] {
   const finalize = (next: JsonObject): JsonObject => withAlwaysLoadMeta(compactedTool(next, profile), profile.alwaysLoadMeta);
   const fitted: unknown[] = [];
@@ -127,7 +124,6 @@ export function fitToolList(tools: readonly unknown[], profile: ToolSchemaProfil
   return fitted;
 }
 
-/** A `tools/list` result with its tools fitted to `profile`; anything else as it came. */
 export function fitToolListResult(result: unknown, profile: ToolSchemaProfile | undefined, log?: (line: string) => void): unknown {
   if (!profile || !isObject(result) || !Array.isArray(result.tools)) return result;
   return { ...result, tools: fitToolList(result.tools, profile, log) };

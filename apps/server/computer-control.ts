@@ -5,7 +5,6 @@
 import type { ComputerHelpRef } from "../../packages/shared/wire.ts";
 
 export interface ControlSnapshot {
-  /** True while the person is driving; the bot's hands are refused. */
   held: boolean;
   helpReason: string | null;
   heldSinceMs: number | null;
@@ -15,13 +14,11 @@ export interface ControlSnapshot {
 export interface ControlLeaseResult {
   snapshot: ControlSnapshot;
   owned: boolean;
-  /** True only when this call changed an unheld record into a held one. */
   acquired: boolean;
 }
 
 export interface ControlLeaseReleaseResult {
   snapshot: ControlSnapshot;
-  /** True only when this call removed a hold owned by the supplied lease. */
   released: boolean;
 }
 
@@ -35,11 +32,9 @@ const MAX_REASON_CHARS = 280;
 
 interface Entry {
   heldSinceMs: number | null;
-  /** Open pleas, oldest first; the newest is the one shown. */
   pleas: Array<{ reason: string; ref: ComputerHelpRef; at?: number }>;
   /** Opaque workspace lease. It is deliberately absent from every snapshot. */
   controlLeaseId: string | null;
-  /** When the lease holder last showed it is still there; a plain `take` has none and never goes silent. */
   heardAtMs: number | null;
 }
 
@@ -68,7 +63,6 @@ export class ComputerControl {
     };
   }
 
-  /** Idempotent: a second click must not reset `heldSinceMs`. */
   take(botId: string): ControlSnapshot {
     const entry = this.entries.get(botId);
     if (entry?.heldSinceMs != null) return this.snapshot(botId);
@@ -91,14 +85,12 @@ export class ComputerControl {
     return { snapshot: this.changed(botId), owned: true, acquired: true };
   }
 
-  /** The lease holder's heartbeat; false when this lease does not hold the computer. */
   heard(botId: string, controlLeaseId: string): boolean {
     if (!this.ownsLease(botId, controlLeaseId)) return false;
     this.entries.get(botId)!.heardAtMs = this.now();
     return true;
   }
 
-  /** Releases every lease hold not heard from for `silenceMs`, as a hand-back would: a force-quit app never hands back. */
   releaseSilent(silenceMs: number): string[] {
     const now = this.now();
     const silent = [...this.entries].filter(([, entry]) =>
@@ -122,7 +114,6 @@ export class ComputerControl {
     return false;
   }
 
-  /** An open plea stays: handing back is not answering the card that asked. */
   release(botId: string): ControlSnapshot {
     const entry = this.entries.get(botId);
     if (!entry || (entry.heldSinceMs === null && entry.pleas.length)) return this.snapshot(botId);
@@ -130,7 +121,6 @@ export class ComputerControl {
     return this.changed(botId);
   }
 
-  /** A newer or legacy holder is observed but never disturbed. */
   releaseLease(botId: string, controlLeaseId: string): ControlLeaseReleaseResult {
     const entry = this.entries.get(botId);
     if (!entry || entry.heldSinceMs === null || entry.controlLeaseId !== controlLeaseId) {
@@ -150,8 +140,6 @@ export class ComputerControl {
     return this.changed(botId);
   }
 
-  /** Whether a card asked the person for help on this computer less than `withinMs` ago and is still open: such a
-   * computer stays awake, so the card's Take over opens at once instead of waking it. */
   pleaHolds(botId: string, withinMs: number): boolean {
     const now = this.now();
     return this.entries.get(botId)?.pleas.some((plea) => plea.at !== undefined && now - plea.at < withinMs) ?? false;

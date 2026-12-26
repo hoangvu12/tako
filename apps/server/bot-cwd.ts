@@ -11,7 +11,6 @@ const SYSTEM_FOLDERS = new Set([
   "/private/etc", "/private/var", "/dev", "/proc", "/sys", "/boot", "/home", "/root", "/lib", "/lib64", "/snap", "/srv", "/mnt", "/media",
 ].map((path) => path.toLowerCase()));
 
-/** A disk's root or a folder the system itself lives in, on macOS, Linux or Windows (C:\, C:\Windows, C:\Program Files). */
 export function isSystemFolder(path: string): boolean {
   const unix = path.replace(/\\/g, "/").replace(/\/+$/, "") || "/";
   if (/^[a-z]:$/i.test(unix)) return true;
@@ -41,15 +40,12 @@ export function validateBotCwd(input: unknown): CwdValidation {
   return { ok: true, cwd };
 }
 
-/** The working folder a thread moves to on this turn: its bot's, while the thread is still in its own folder. Never for a
- * conversation that keeps a private folder (a Cloud guest's), nor for an engine that works in no folder. */
 export function folderToFollow(bot: { id: string; cwd?: string }, threadId: string, threadCwd: string | null | undefined,
   opts: { worksInFolders: boolean; keepsPrivateFolder: boolean; dataDir: string }): string | undefined {
   if (!bot.cwd || !opts.worksInFolders || opts.keepsPrivateFolder) return undefined;
   return isOwnThreadFolder(threadCwd, bot.id, threadId) && !pickedFolderLost(bot.cwd, opts.dataDir) ? bot.cwd : undefined;
 }
 
-/** A conversation's folder a teammate may be sent to: one that still exists, outside Tako's own data (a bot's private workspace). */
 export function sharedProjectFolder(cwd: string | null | undefined, dataDir: string): string | undefined {
   const checked = cwd ? validateBotCwd(cwd) : undefined;
   if (!checked?.ok || !checked.cwd) return undefined;
@@ -57,7 +53,6 @@ export function sharedProjectFolder(cwd: string | null | undefined, dataDir: str
   return inside === "" || (!inside.startsWith("..") && !isAbsolute(inside)) ? undefined : checked.cwd;
 }
 
-/** coordinate_bots' in_my_folder: the sender's project folder for the teammate threads it opens, or why an explicit true cannot be honoured. Omitted means on whenever there is a folder to share. */
 export function inMyFolderCwd(wanted: boolean | undefined, senderCwd: string | null | undefined, dataDir: string): { cwd?: string; error?: string } {
   if (wanted === false) return {};
   const cwd = sharedProjectFolder(senderCwd, dataDir);

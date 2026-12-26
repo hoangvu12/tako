@@ -242,7 +242,6 @@ const WEB_SEARCH = /web.?search|search.?(?:the.?)?web|google.?search|brave.?sear
 const FETCH = /fetch|read.?page|read.?url|get.?page|scrape|crawl|browser_(?:open|navigate|read)$|open.?url|navigate$/i;
 const EXEC = /(?:^|_)(?:vm_exec|exec|run_command|shell|terminal)$/i;
 
-/** A search tool's query: its `query`, or the first of a batch's `queries` (web_search_many). */
 function searchQuery(parsed: Record<string, unknown> | string | undefined): string | undefined {
   if (typeof parsed === "string" && !parsed.trimStart().startsWith("{")) return parsed;
   const one = inputField(parsed, ["query", "q", "search_query", "searchQuery"]);

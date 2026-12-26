@@ -10,7 +10,6 @@ const GB = 1024 ** 3;
 const ENV = "env-1";
 const name = (owner: string) => `${DOCKER_NAMES.vpsPrefix}-${owner}-${owner.padEnd(12, "0").slice(0, 12).replace(/[^a-f0-9]/g, "a")}`;
 
-/** a docker that knows which desktops run and the host's memory, and records what it was asked */
 function fakeHost(memory: number, running: Array<{ name: string; environment?: string; labelled?: string }>) {
   const calls: string[][] = [];
   const awake = new Map(running.map(row => [row.name, row]));
@@ -80,7 +79,6 @@ describe("desktops a VPS keeps awake", () => {
       sleep: async owner => { if (owner === "b") return false; slept.push(owner); host.awake.delete(name(owner)); return true; },
     }));
     await admitVpsDesktop({ alias: "vps", containerName: name("d"), shared: false, local: false, environmentId: ENV, docker: host.docker }, async () => host.docker(["start", name("d")]));
-    // b was least recent but busy, so c (next oldest) slept; a, the most recent, stayed awake
     expect(slept).toEqual(["c"]);
     expect([...host.awake.keys()].sort()).toEqual([name("a"), name("b"), name("d")].sort());
   });

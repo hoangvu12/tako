@@ -1,7 +1,3 @@
-// "Start fresh" (the desktop app's reset): its owner asks this server to forget everything it holds, every bot, chat,
-// memory, routine, file and sign-in, and come back as a brand-new install. The ask only leaves a marker and restarts; the
-// next start removes the data folder's contents before anything opens it, so nothing still open writes a file back, and a
-// start cut off halfway wipes again. Tools and caches that hold nothing of the person's stay, so the next start is quick.
 import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -15,21 +11,18 @@ export function requestStartFresh(dataDir: string): void {
   writeFileSync(join(dataDir, START_FRESH_MARKER), JSON.stringify({ v: 1, at: Date.now() }), { mode: 0o600 });
 }
 
-/** At start, before any store opens: true when a start-fresh was pending and the folder is now empty of the person's data. */
 export function applyPendingStartFresh(dataDir: string): boolean {
   if (!existsSync(join(dataDir, START_FRESH_MARKER))) return false;
   for (const name of readdirSync(dataDir)) {
     if (name === START_FRESH_MARKER || kept(name)) continue;
     rmSync(join(dataDir, name), { recursive: true, force: true });
   }
-  // the marker goes last: a start that stops before here wipes again
   rmSync(join(dataDir, START_FRESH_MARKER), { force: true });
   return true;
 }
 
 export interface StartFreshRouteDeps {
   dataDir: string;
-  /** a server of one person's own, and this request is theirs (own-home.ts) */
   owner(auth: RequestAuth): boolean;
   restart(): void;
 }

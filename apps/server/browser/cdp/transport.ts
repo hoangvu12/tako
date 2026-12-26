@@ -1,6 +1,5 @@
 import type { Readable, Writable } from "node:stream";
 
-/** One CDP connection's bytes: a launched Chrome's pipe, a WebSocket, or the desktop link. */
 export interface CdpTransport {
   send(message: string): void;
   onMessage(listener: (message: string) => void): void;
@@ -125,7 +124,6 @@ export interface SentCommand {
   params: Readonly<Record<string, unknown>>;
 }
 
-/** Records every command as it leaves for the browser, below the driver's own guard. */
 export function tracingTransport(inner: CdpTransport, record: (sent: SentCommand) => void): CdpTransport {
   return {
     send(message) {

@@ -1,5 +1,3 @@
-// config.json is the settings file people edit by hand. A good read leaves a copy beside it; a read that fails starts
-// from that copy (or the defaults) and leaves the broken file as it is, for the person to fix.
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 

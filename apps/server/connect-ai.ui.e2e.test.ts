@@ -54,7 +54,6 @@ async function toModels(page: any) {
 
 it.skipIf(!ready)("a sign-in nobody finishes ends on its timeout message with Try again, and another card cancels it", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
-  // the page's own clock, so the 15 minute sign-in deadline can pass in a moment
   await page.clock.install();
   const opened: string[] = [];
   await page.exposeFunction("__openedLink", (link: string) => { opened.push(link); });

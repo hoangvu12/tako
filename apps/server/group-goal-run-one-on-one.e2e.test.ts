@@ -193,7 +193,6 @@ describe("goal runs in a bot's chat", () => {
       detail: expect.stringMatching(/finishing what it is doing/),
     });
     writeFileSync(patientGate, "observed the waiting goal");
-    // The fixture's goal turn ends without a marker, so the run stops after exactly the one turn it waited for.
     await expect.poll(() => cardIn(bot.threadId), { timeout: hostTimeout(15_000) })
       .toMatchObject({ status: "blocked", turnCount: 1, detail: "Patient did not provide a valid next-step decision." });
     expect((await messagesIn(bot.threadId)).filter((message) => message.kind === "goal.run")).toHaveLength(1);

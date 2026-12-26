@@ -8,7 +8,6 @@ export type McpCardAction = McpChangeRequest["action"];
 export type McpChangeResult = NonNullable<McpChangeRequest["result"]>;
 /** The bot's fields for an update. Security: held in memory only, never on the card, since they can carry secrets. */
 export type McpUpdateFields = Record<string, unknown>;
-/** `note`: the card's reason when it did not apply. `busy`: another change holds the config, so the card stays open. */
 export type McpApplied = (McpChangeResult & { note?: string }) | { state: "busy" };
 type Decision = "card-shown" | "user-approved" | "user-denied";
 
@@ -44,7 +43,6 @@ export interface McpRequestOptions {
     patchMessage(threadId: string, messageId: string, patch: { card: OptionCardData }): unknown;
   };
   apply(request: McpChangeRequest, fields?: McpUpdateFields): Promise<McpApplied>;
-  /** Hands the decision to the turn parked on this card; false when none took it. */
   answer(threadId: string, messageId: string, text: string): boolean;
   decide(row: { threadId: string; requestId: string; botId: string; summary: string; decision: Decision }): void;
   language?(threadId: string): string | undefined;
@@ -59,8 +57,6 @@ export class McpRequestService {
   private readonly options: McpRequestOptions;
   constructor(options: McpRequestOptions) { this.options = options; }
 
-  /** An older open card about the same server is superseded, so only the newest proposal can be answered, and every
-   * earlier card's held fields are freed, a Stop-closed one's included. `fields`: an update's. */
   propose(request: Omit<McpChangeRequest, "requestId" | "result" | "resumed">, subtitle: string, fields?: McpUpdateFields): { requestId: string; messageId: string; text: string } {
     const { store } = this.options;
     for (const line of store.messagesFor(request.threadId)) {
@@ -82,7 +78,6 @@ export class McpRequestService {
     return { requestId, messageId: message.id, text: MCP_CARD_PROPOSED };
   }
 
-  /** Null when no MCP card has this id. */
   async respond(args: { botId: string; threadId: string; requestId: string; behavior: string }, ownerReview: boolean): Promise<Respond | null> {
     const message = this.find(args.threadId, args.requestId);
     const card = message?.card, request = card?.mcpRequest;
@@ -112,8 +107,6 @@ export class McpRequestService {
     return { status: 200, body: { ok: true, outcome: settled.result?.state === "applied" ? "allowed-once" : "rejected", result: settled.result, alreadySettled: duplicate } };
   }
 
-  /** Whether the card has a decision for the turn parked on it. An open Change card whose fields a restart lost expires
-   * now, so the turn hears why instead of waiting on a card nothing can apply. */
   decided(threadId: string, messageId: string): boolean {
     const card = this.options.store.messagesFor(threadId).find((line) => line.id === messageId)?.card, request = card?.mcpRequest;
     if (!card || !request) return false;
@@ -123,8 +116,6 @@ export class McpRequestService {
     return true;
   }
 
-  /** Hands the card's decision to a parked turn; true once that turn took it. A restart calls it again for a card
-   * answered while no turn could take it. */
   resume(threadId: string, messageId: string, answer: (text: string) => boolean): boolean {
     const message = this.options.store.messagesFor(threadId).find((line) => line.id === messageId);
     const card = message?.card, request = card?.mcpRequest;
@@ -157,7 +148,6 @@ export class McpRequestService {
     return settled;
   }
 
-  /** Only an update needs fields from memory; a restart loses them. */
   private lost(request: McpChangeRequest): boolean {
     return request.action === "update" && !this.held.has(request.requestId);
   }

@@ -86,7 +86,6 @@ export async function readMessage(ctx: VerbContext, positional: string | undefin
   return message.trim();
 }
 
-/** A send id this command makes up, so a retried send is never a second message. */
 export const newSendId = () => `cli-${randomBytes(12).toString("base64url")}`;
 
 export const waitPolicy = (ctx: VerbContext) => ({

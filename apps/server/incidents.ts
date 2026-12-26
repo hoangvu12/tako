@@ -1,4 +1,3 @@
-// A failed run in words the person reads, and the ledger that keeps one thread's failures from notifying without end.
 import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
 export type IncidentKind = "failed" | "stalled" | "could-not-start" | "routine-failed";
@@ -16,7 +15,6 @@ export interface Incident {
   detail: string;
 }
 
-/** Why retry_thread cannot resume a thread yet, in words the Chief can act on. */
 export const RETRY_BLOCKED = {
   running: "that thread is still running: wait for it to settle before retrying",
   settling: "that thread's last run has ended but is still shutting down: try again in a minute",
@@ -70,7 +68,6 @@ const CHIP: Record<IncidentKind, readonly [plain: ServerLineKey, why: ServerLine
   "routine-failed": ["server.problem.routineFailed", "server.problem.routineFailedWhy"],
 };
 
-/** What the person reads (the status row and its notification), in their language. */
 export function incidentChip(incident: Incident, language?: string): string {
   const where = incident.title ? serverLine(language, "server.incidents.where.thread", { title: fold(incident.title, 60) })
     : serverLine(language, "server.incidents.where.main");

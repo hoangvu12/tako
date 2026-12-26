@@ -4,8 +4,6 @@ type Row = [id: string, label: string, url: string, domain: string, category: st
 
 // vendors' own hosted MCP servers. "oauth" rows sign in with the person's own account and no app registered per vendor:
 // the server's authorization server registers clients dynamically, or takes Tako's client id metadata document
-// (packages/shared/mcp-client-metadata.ts; railway, mongodb). scripts/probe-remote-mcp.ts checks every row live: discovery,
-// registration, an authorize page that loads and a refused fake token. Last run 2026-11-13, all passing.
 // left out on purpose: no dynamic registration and no metadata document (github, hubspot, slack, box, xero, docusign,
 // asana v2, render, pagerduty, smartsheet, calendly, gamma), refuses unreviewed clients (figma, dropbox: dropbox signs in
 // through Tako's own app instead, packages/shared/native-connectors.json), or no OAuth at all (similarweb).
@@ -77,7 +75,6 @@ const OAUTH: readonly Row[] = [
   ["morningstar", "Morningstar", "https://mcp.morningstar.com/mcp", "morningstar.com", "finance research", "Fund, stock and market research"],
 ];
 
-// answer without a sign-in
 const OPEN: readonly Row[] = [
   ["huggingface", "Hugging Face", "https://huggingface.co/mcp", "huggingface.co", "research", "Models, datasets, Spaces and papers"],
   ["exa", "Exa", "https://mcp.exa.ai/mcp", "exa.ai", "search", "Web search and page contents for agents"],

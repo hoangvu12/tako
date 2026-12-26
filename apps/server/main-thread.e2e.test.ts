@@ -42,7 +42,6 @@ async function launch() {
 it("stamps askedAt where a person writes, never for a routine, a webhook, start_thread or a teammate's hand-off", async () => {
   const { fixture, dataDir, api, cli, wire, stamps, thread, idle, said, replied, finished } = await launch();
   try {
-    // One turn at a time per bot, each step settling first, so every turn meets its own scripted entry.
     await api("PUT", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
     const { bot } = await cli("new-bot", "--name", "Asker");
     const { bot: teammate } = await cli("new-bot", "--name", "Teammate");
@@ -168,7 +167,6 @@ it("marks a job's review answer and a webhook post unread where they land", asyn
     const hook = await api("POST", "/api/webhooks", { name: "Deploys", prompt: "", botId: asker.id, delivery: "post" }, 201);
     const delivered = await fetch(hook.credential.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "Deploy finished." }) });
     expect(delivered.ok).toBe(true);
-    // the post is kept in a hidden Updates thread, never unread itself, and lands as news in the starred chat
     await expect.poll(async () => unread(asker.id, asker.activeTaskId), { timeout: 20_000 }).toBe(true);
     expect((await tasks(asker.id)).find((task) => task.title === "Updates")).toMatchObject({ background: true, unread: false });
   } finally {
@@ -197,7 +195,6 @@ it("keeps the person's own chat main after they open and write in a thread the b
     await replied(bot.id, side.threadId, "Looking into the login bug.");
     await replied(bot.id, main, "Read the thread's result.");
     await cli("wait", "--bot", bot.id, "--task", main, "--timeout", "30");
-    // the person opens the new session and writes in it
     await api("POST", `/api/bots/${bot.id}/tasks/${side.threadId}?messages=50`, {});
     await cli("send", "--bot", bot.id, "--task", side.threadId, "--text", "Also check the logout button.");
     await replied(bot.id, side.threadId, "Done with the login bug.");
@@ -205,9 +202,7 @@ it("keeps the person's own chat main after they open and write in a thread the b
     await cli("wait", "--bot", bot.id, "--task", main, "--timeout", "30");
     const after = await wire(bot.id);
     expect(after.threadId).toBe(side.threadId);
-    // the bot's row still leads back to the chat the person started in
     expect(after.mainThreadId).toBe(main);
-    // writing in the main chat again keeps it main
     await cli("send", "--bot", bot.id, "--task", main, "--text", "Thanks, back here.");
     await replied(bot.id, main, "Back in the main chat.");
     expect((await wire(bot.id)).mainThreadId).toBe(main);
@@ -228,7 +223,6 @@ it("stars a /new conversation, keeps the star where it is when the person writes
     await cli("send", "--bot", bot.id, "--task", main, "--text", "Hello in main.");
     await replied(bot.id, main, "Main one.");
 
-    // /new: a conversation beside the first one, selected and starred
     const side = (await api("POST", `/api/bots/${bot.id}/tasks`, { from: main }, 201)).task;
     expect(side.side).toBe(true);
     expect(await wire(bot.id)).toMatchObject({ threadId: side.threadId, mainThreadId: side.threadId });
@@ -238,7 +232,6 @@ it("stars a /new conversation, keeps the star where it is when the person writes
     await replied(bot.id, main, "Main again.");
     expect((await wire(bot.id)).mainThreadId).toBe(side.threadId);
 
-    // an empty /new conversation is archived once it is left, and only that
     const empty = (await api("POST", `/api/bots/${bot.id}/tasks`, { from: side.threadId }, 201)).task;
     await api("POST", `/api/bots/${bot.id}/tasks/${main}?messages=0`, {});
     const after = await tasks(bot.id);
@@ -246,7 +239,6 @@ it("stars a /new conversation, keeps the star where it is when the person writes
     expect(after.find((task) => task.threadId === side.threadId).archivedAt).toBeUndefined();
     expect(after.find((task) => task.threadId === main).archivedAt).toBeUndefined();
 
-    // the star moves when the person says so
     await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: side.threadId });
     expect((await wire(bot.id)).mainThreadId).toBe(side.threadId);
     await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: main });
@@ -279,18 +271,15 @@ it("deleting conversations makes another main, takes an empty /new one left behi
     await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: main });
     expect((await wire(bot.id)).mainThreadId).toBe(main);
 
-    // the main chat goes: a side chat the person wrote in becomes main, and the empty one beside it is archived
     await api("DELETE", `/api/bots/${bot.id}/tasks/${main}`);
     expect((await wire(bot.id)).mainThreadId).toBe(second.threadId);
     expect((await tasks(bot.id)).find((task) => task.threadId === second.threadId).side).toBeUndefined();
     expect((await tasks(bot.id)).find((task) => task.threadId === empty.threadId).archivedAt).toEqual(expect.any(Number));
 
-    // the promoted chat stays main after the person writes in the other side chat
     await cli("send", "--bot", bot.id, "--task", first.threadId, "--text", "Back in the first side chat.");
     await replied(bot.id, first.threadId, "Side again.");
     expect((await wire(bot.id)).mainThreadId).toBe(second.threadId);
 
-    // the conversation on screen goes: the one left is on screen and main
     await api("DELETE", `/api/bots/${bot.id}/tasks/${second.threadId}`);
     const open = (await tasks(bot.id)).filter((task) => task.archivedAt === undefined && !task.routineRunId);
     expect(open.map((task) => task.threadId)).toEqual([first.threadId]);

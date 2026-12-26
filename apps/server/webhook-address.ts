@@ -8,7 +8,6 @@ import type { WebhookManager } from "./webhooks.ts";
 export interface AddressAsk {
   from: RosterMember;
   owner: RosterMember;
-  /** A Cloud turn its owner did not drive. */
   guestDriven: boolean;
   /** A run a webhook or app event started, or work one handed on. */
   outsideDriven: boolean;
@@ -26,7 +25,6 @@ export function addressRefusal(ask: AddressAsk): string | null {
   return `Only ${ask.owner.name}, which owns this automation, or a Chief of Staff gets its address.`;
 }
 
-/** Null when no webhook has that id. A webhook from before addresses were kept that an app already reached stays unreadable. */
 export function webhookAddress(webhooks: Pick<WebhookManager, "currentSecret">, id: string, baseUrl: string): WebhookAddress | null {
   const current = webhooks.currentSecret(id, true);
   if (!current) return null;
@@ -47,7 +45,6 @@ export function webhookAddress(webhooks: Pick<WebhookManager, "currentSecret">, 
   };
 }
 
-/** The address for a trigger create result or a trigger_info request: the address, or why this turn does not get it. */
 export function addressFor(ask: AddressAsk, webhooks: Pick<WebhookManager, "currentSecret">, id: string, baseUrl: string):
   { address: WebhookAddress } | { addressRefused: string } | Record<string, never> {
   const refused = addressRefusal(ask);
@@ -56,7 +53,6 @@ export function addressFor(ask: AddressAsk, webhooks: Pick<WebhookManager, "curr
   return address ? { address } : {};
 }
 
-/** The id of the webhook that runs this routine, made the first time someone asks for its address. */
 export function routineAddress(webhooks: Pick<WebhookManager, "forRoutine" | "create">, routineId: string, botId: string, name: string): string {
   return webhooks.forRoutine(routineId)?.id ?? webhooks.create({ name: name.slice(0, 80) || "Routine", prompt: "", botId, routineId }).webhook.id;
 }

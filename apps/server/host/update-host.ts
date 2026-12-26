@@ -11,7 +11,6 @@ export interface UpdateHostDeps {
   dataDir: string;
   version: string;
   health(): boolean;
-  /** the bot's browser binary, or null when this install has none (or the built-in browser is off) */
   browser(): Promise<string | null>;
   reads(): Promise<ReadSession | null>;
   runs(): ReadonlyArray<RunFailure & { id: string; finishedAt?: number }>;

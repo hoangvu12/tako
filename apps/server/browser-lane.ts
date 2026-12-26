@@ -1,10 +1,8 @@
 // One bot call per browser at a time, from its first page read to its last, so another call's console clear never lands
 // between an action and its read, and fill_login's typing never shares the browser with a capture.
 
-/** The call holding a browser's lane and when it took it. */
 export interface LaneHolder { call: string; since: number }
 
-/** A call that gave up waiting, with what held the lane when it did. */
 export type LaneGaveUp = (gaveUp: { session: string; call: string; waitedMs: number; holder: LaneHolder | null }) => void;
 
 export class BrowserLanes {
@@ -36,7 +34,6 @@ export class BrowserLanes {
       let timer: NodeJS.Timeout | undefined;
       const ready = await Promise.race([previous.then(() => true), new Promise<false>((resolve) => { timer = setTimeout(() => resolve(false), waitMs); timer.unref(); })]);
       clearTimeout(timer);
-      // Gave up: later calls still wait for the earlier one, not for this.
       if (!ready) {
         release();
         void tail.then(leave);

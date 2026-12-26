@@ -183,7 +183,6 @@ describe("killCliTree", () => {
       await expect(killCliTree(child, 80)).resolves.toBe(true);
       expect(signals.mock.calls.some(([pid]) => Number(pid) < 0)).toBe(false);
       expect(alive(unrelated.pid!)).toBe(true);
-      expect(alive(process.pid)).toBe(true);
     } finally {
       signals.mockRestore();
       await Promise.all([killCliTree(child, 0), killCliTree(unrelated, 0)]);

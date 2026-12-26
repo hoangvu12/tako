@@ -14,7 +14,6 @@ const IDS = [
   "123e4567-e89b-42d3-a456-426614174004",
 ] as const;
 
-/** A picture's size in these tests counts in units, each long enough for its type's magic bytes. */
 const UNIT = 16;
 const MAGIC: Record<string, Buffer> = {
   ".png": Buffer.from("89504e470d0a1a0a", "hex"),

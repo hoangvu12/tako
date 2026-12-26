@@ -26,7 +26,6 @@ export function ensureMemoryIndex(db: DatabaseSync): void {
   `);
 }
 
-/** One row per remembered fact: the text lives in the memory files and About me, the structure lives here. */
 export function ensureFactStore(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS memory_facts (

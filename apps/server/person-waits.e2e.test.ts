@@ -1,6 +1,3 @@
-// A bot asks for a password and ends its turn. Real server and agents tools on the fake engine: the person hears about
-// it, every surface says the conversation waits on them, and only settling the card ends that. Nothing here reaches the
-// user's data or port 8799.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
@@ -59,8 +56,6 @@ it("a card in the person's own conversation: they are told, it waits on them unt
   expect(await f.notesOf("done")).toEqual([]);
   expect((await f.api("/api/needs-you")).items).toEqual([expect.objectContaining({ kind: "question", threadId: thread, botId: f.bot.id, text: expect.stringContaining("Mailbox password") })]);
 
-  // Writing past the card moves the conversation on: their line runs a turn as usual, the card waits on nobody, and the
-  // reply is ordinary news with no second password reminder.
   await f.say(thread, "WHERE is the card?");
   await f.said(thread, "STILL: the card is in this conversation.");
   await f.settled(thread);
@@ -70,7 +65,6 @@ it("a card in the person's own conversation: they are told, it waits on them unt
   await expect.poll(() => f.notesOf("done"), { timeout: 10_000 }).toHaveLength(1);
   expect(await f.notesOf("secret")).toHaveLength(1);
 
-  // The card stays answerable where it is: declining it still carries the bot on, and nothing waits on them after.
   const asked = await f.card(thread);
   await f.api(`/api/bots/${f.bot.id}/secret-cards/${asked.id}/dismiss`, { threadId: thread });
   await f.said(thread, "RESUMED: no password, so no mail.");

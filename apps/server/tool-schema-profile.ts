@@ -438,7 +438,6 @@ function needsSchemaCompaction(schema: Json, compact: ToolCompaction): boolean {
   return found;
 }
 
-/** Strips non-constraining schema annotations and parameter prose while keeping every parameter name, type, enum, required list, and pattern. */
 export function compactToolSchema(schema: Json, compact: ToolCompaction): Json {
   if (!needsSchemaCompaction(schema, compact)) return schema;
   const working = structuredClone(schema);

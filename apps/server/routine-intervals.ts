@@ -1,5 +1,3 @@
-// When an interval routine may run: its days, its hours and its end, read in this computer's local time. Moved out of
-// routines.ts unchanged.
 import type { RoutineIntervalSchedule } from "./routine-schedules.ts";
 
 export const MAX_DATE_MS = 8_640_000_000_000_000;

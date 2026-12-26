@@ -5,9 +5,7 @@ type Refused = { target: RosterMember; from: RosterMember };
 
 export interface RefusedHandoffDeps {
   bots(): readonly RosterMember[];
-  /** The run this conversation is, when it is one. */
   runOf(threadId: string): object | undefined;
-  /** The language of a line in this conversation. */
   language(threadId: string): string | undefined;
 }
 
@@ -19,7 +17,6 @@ export function createRefusedHandoffs(deps: RefusedHandoffDeps) {
   }
 
   return {
-    /** A coordinate_bots call in a routine's run came back: remembers the bots it could not reach, and forgets one it has reached since. */
     settled(threadId: string, from: RosterMember, named: readonly string[], status: number): void {
       if (!deps.runOf(threadId)) return;
       const seen = refused.get(threadId) ?? new Map<string, Refused>();
@@ -31,7 +28,6 @@ export function createRefusedHandoffs(deps: RefusedHandoffDeps) {
       if (seen.size) refused.set(threadId, seen);
       else refused.delete(threadId);
     },
-    /** The run in this conversation is ending well: what it must say instead, once; null when nothing was refused. */
     take(threadId: string): string | null {
       const seen = [...refused.get(threadId)?.values() ?? []];
       if (!seen.length) return null;

@@ -1,5 +1,3 @@
-// GET /api/link-preview?url=: what a link in chat points at (apps/server/link-preview/service.ts).
-// GET /api/link-preview/image/<id>: that preview's picture, fetched by this server.
 import { join } from "node:path";
 
 import { LINK_PREVIEW_IMAGE_PATH } from "../../../packages/shared/link-preview.ts";
@@ -34,9 +32,11 @@ export function createLinkPreviewRoutes(previews: LinkPreviews): RouteHandler {
   };
 }
 
+let previews: LinkPreviews | null = null;
+export const linkPreviews = (): LinkPreviews => previews ??= createLinkPreviews({ dir: join(DATA_DIR, "cache", "link-previews") });
+
 let shared: RouteHandler | null = null;
-/** The table's entry: the cache sits in the data folder's device-only cache, made on the first request. */
 export const linkPreviewRoutes: RouteHandler = (ctx) => {
-  shared ??= createLinkPreviewRoutes(createLinkPreviews({ dir: join(DATA_DIR, "cache", "link-previews") }));
+  shared ??= createLinkPreviewRoutes(linkPreviews());
   return shared(ctx);
 };

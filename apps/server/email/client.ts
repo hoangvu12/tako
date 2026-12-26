@@ -17,14 +17,12 @@ export class EmailError extends Error {
   }
 }
 
-/** The real address to connect to, or a refusal; off a Cloud home the name as it is. */
 export type EmailGuard = (server: { host: string; port: number }) => Promise<{ host: string; servername?: string }>;
 export const openGuard: EmailGuard = async ({ host }) => ({ host });
 
 const CONNECT_MS = 10_000;
 const COMMAND_MS = 45_000;
 const TLS = { minVersion: "TLSv1.2" as const };
-/** Past this a message is not read: its size says so instead. */
 export const MAX_MESSAGE_BYTES = 40 * 1024 * 1024;
 export const MAX_TEXT_CHARS = 40_000;
 export const LIST_MAX = 50;
@@ -95,7 +93,6 @@ function summary(message: { uid: number; envelope?: { from?: Address[]; to?: Add
 
 const QUERY = { uid: true, envelope: true, flags: true, size: true, internalDate: true } as const;
 
-/** What a connection test proves: this mailbox opens, and a real header of its newest message reads back as one. */
 export async function testMailbox(account: Pick<EmailAccount, "username" | "password" | "imap">, guard: EmailGuard): Promise<{ messages: number; newest?: { from: string; subject: string } }> {
   return imapSession(account, guard, async (client) => {
     const lock = await client.getMailboxLock("INBOX", { readOnly: true });
@@ -111,7 +108,6 @@ export async function testMailbox(account: Pick<EmailAccount, "username" | "pass
   });
 }
 
-/** Whether this server sends with this password; nothing is sent. */
 export async function testSending(account: Pick<EmailAccount, "username" | "password">, server: EmailServer, guard: EmailGuard): Promise<void> {
   const transport = await smtpTransport(account, server, guard);
   try { await transport.verify(); } catch (error) { throw failure(error); } finally { transport.close(); }
@@ -199,7 +195,6 @@ export function saveAttachment(folder: string, name: string, content: Buffer): s
   }
 }
 
-/** Reads one message by uid: never marks it read. `saveTo`: its attachments go to files there. */
 export async function readMessage(account: EmailAccount, guard: EmailGuard, input: { mailbox: string; uid: number; saveTo?: string }): Promise<ReadMessage> {
   return imapSession(account, guard, async (client) => {
     const lock = await client.getMailboxLock(input.mailbox, { readOnly: true });
@@ -288,7 +283,6 @@ export interface SendInput {
   headers?: Record<string, string>;
 }
 
-/** The message as it goes out from `from`: its envelope and raw bytes. */
 export async function composeMail(from: string, input: SendInput) {
   const { default: MailComposer } = await import("nodemailer/lib/mail-composer");
   const composed = new MailComposer({
@@ -308,7 +302,6 @@ function refusedForSure(error: unknown): boolean {
     ["EAUTH", "ETLS", "EDNS", "EENVELOPE"].includes(code ?? "") || /^(?:Connection timeout|Greeting never received)/u.test(message ?? "");
 }
 
-/** Sends as the mailbox's own address and files a copy in its Sent folder when it has one. */
 export async function sendMessage(account: EmailAccount, guard: EmailGuard, input: SendInput): Promise<{ messageId: string; accepted: string[]; rejected: string[]; filed: boolean }> {
   if (!account.smtp) throw new EmailError("refused", `No server that sends was found for ${account.address}. Reconnect it under Connected apps and enter its outgoing server.`);
   const { composed, envelope, raw } = await composeMail(account.address, input);

@@ -79,7 +79,6 @@ describe("start fresh on a Tako server", () => {
     requestStartFresh(dir);
     expect(applyPendingStartFresh(dir)).toBe(true);
     expect(readdirSync(dir).sort()).toEqual([SERVER_LEASE_NAME, "tools"].sort());
-    // a second start finds nothing pending
     expect(applyPendingStartFresh(dir)).toBe(false);
   });
 });

@@ -3,7 +3,6 @@ import type { BotRecord, Store } from "../store.ts";
 
 export interface LiveApprovalDeps {
   store: Pick<Store, "projectBotForTask">;
-  /** The level a bot's turn in a thread runs at. */
   turnLevel: (bot: BotRecord, peerInitiated: boolean, threadId: string) => ApprovalMode;
 }
 

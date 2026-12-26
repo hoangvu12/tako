@@ -4,7 +4,6 @@ import type { SteerQueueReason } from "../../../packages/shared/wire.ts";
 
 export interface WaitWordsDeps {
   language(threadId: string): string | undefined;
-  /** The record of what the turn this thread runs is waiting for. */
   held(threadId: string, why: string): void;
   changed(): void;
 }

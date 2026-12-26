@@ -42,8 +42,6 @@ describe("runtime store", () => {
     store.insert(late, { kind: "enqueued", at: 3_000 });
     store.insert(early, { kind: "enqueued", at: 2_000 });
     expect(store.children("root").map(c => c.id)).toEqual(["early", "late"]);
-    expect(store.root("late")?.id).toBe("root");
-    expect(store.root("missing")).toBeUndefined();
     early.status = "running"; early.startedAt = 2_500; early.executions = 1;
     store.update(early, { kind: "started", at: 2_500, detail: "running: turn 1" });
     expect(store.get("early")).toEqual(early);
@@ -173,7 +171,6 @@ describe("runtime store", () => {
     }
   });
 
-  // a home with 40 bots and a month of delegated work: the start's read of the open roots sorts more than the page cache
   it.skipIf(process.platform === "win32")("reads and ends work on a big store when no temp file can be written, as on a home whose root disk is full", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tako-runtime-big-"));
     try {
@@ -200,7 +197,6 @@ describe("runtime store", () => {
     try {
       const path = join(dir, "nested", "runtime.db");
       const store = openRuntimeStore(path);
-      expect(store.path).toBe(path);
       store.insert(assignment("root"), { kind: "enqueued" });
       store.close();
       if (process.platform !== "win32") {

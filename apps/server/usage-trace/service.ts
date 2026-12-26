@@ -1,4 +1,3 @@
-// Answers the trace routes: the period's roots with totals, and one root's span tree, limited to the threads a viewer may see.
 import type { TraceDetail, TraceList, TraceRootSummary } from "../../../packages/shared/usage-trace.ts";
 import type { WireMessage } from "../../../packages/shared/wire.ts";
 import { routineStartOf } from "../../../packages/shared/routine-run.ts";
@@ -17,7 +16,6 @@ export interface TraceServiceDeps {
 
 const DAY_MS = 24 * 60 * 60_000;
 const TITLE_MAX = 140;
-/** A child or a resumed turn can land days after the turn it belongs to. */
 const LINK_SLACK_MS = 3 * DAY_MS;
 export const PAGE_MAX = 100;
 
@@ -41,7 +39,6 @@ export function createTraceService(deps: TraceServiceDeps) {
     return asked.text ? clip(asked.text) : "";
   }
 
-  /** Roots, newest first. */
   async function roots(from: number, to: number): Promise<TurnNode[]> {
     const rows = await ledgerRows(deps.dataDir, from - LINK_SLACK_MS, to + LINK_SLACK_MS);
     return linkTurns(rows, deps.recorder.liveTurns(), deps.liveBot)
@@ -64,7 +61,6 @@ export function createTraceService(deps: TraceServiceDeps) {
     return { from: range.from.toISOString(), to: range.to.toISOString(), totals, roots: summaries, ...(next < found.length ? { next } : {}) };
   }
 
-  /** The tree of the root holding `id`, which names a root or any turn under one; `around` is when it ran. */
   async function detail(id: string, around: number | null): Promise<TraceDetail | null> {
     const at = now();
     const center = around ?? at;

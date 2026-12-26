@@ -9,8 +9,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
 
-// The fake claude CLI's one-shot text mode answers from a file each test rewrites.
-
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..", "..");
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
@@ -100,7 +98,6 @@ describe("Regenerate title", { timeout: 60_000 }, () => {
       modelSelection: { instanceId: "titled", model: "claude-sonnet-5" }, requireAvailableModel: true,
     })).body.bot;
     botId = bot.id;
-    // background memory capture is a one-shot too; keep it off this dump
     rmSync(titleFile, { force: true });
     const sent = await api("POST", `/api/bots/${botId}/messages`, { text: "every login hangs after the session expires" });
     expect(sent.status).toBe(202);

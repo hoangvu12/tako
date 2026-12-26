@@ -1,25 +1,17 @@
-// POST /api/bots/:id/intro (routes/bot-messages.ts) and a Chief's create_bot: a bot just made writes its own first
-// message, as a real turn on its own engine and model with its full instructions, from its name, role, template, skills,
-// apps, where it runs and what it knows about the person. The words to the model are control-plane context, never a line
-// the person wrote, so the chat shows only the bot's reply. When the engine cannot answer, the person gets a fixed hello.
 import type { TalkingStyle } from "../../packages/shared/talking-style.ts";
 import type { Message } from "./store.ts";
 import { serverLine } from "./server-lines.ts";
 import { partOfDay, turnClockLine } from "./turn-clock.ts";
 
-/** Only a conversation nobody has spoken in yet gets the intro, so a retry, a second window or a late call never adds a
- * second hello or talks over the person. */
 export function introAllowed(transcript: readonly Pick<Message, "role">[]): boolean {
   return !transcript.some((message) => message.role === "user" || message.role === "bot");
 }
 
-/** The name as the bot says it: a name typed in lower case ("writer") reads with a capital, one already cased stays. */
 export function introName(name: string): string {
   const trimmed = name.trim();
   return trimmed && trimmed === trimmed.toLowerCase() ? trimmed[0]!.toUpperCase() + trimmed.slice(1) : trimmed;
 }
 
-/** The hello when the engine cannot write one (not signed in, unavailable, failed): fixed words, nothing broken shown. */
 export function introFallback(language: string | undefined, bot: { name: string }): string {
   return serverLine(language, "server.intro.hello", { name: introName(bot.name) });
 }
@@ -65,14 +57,11 @@ export function introMoment(at: number, timeZone: string): IntroMoment {
   return { clock: turnClockLine(at, timeZone).replace(/^[^:]+: /, ""), weekday: read.find((part) => part.type === "weekday")?.value ?? "", partOfDay: partOfDay(hour), hour };
 }
 
-/** Their recent lines, cut to what shows their tone: never a whole pasted document, at most three. */
 export function toneSamples(lines: ReadonlyArray<{ to: string; text: string }>): Array<{ to: string; text: string }> {
   return lines.map((line) => ({ to: line.to, text: line.text.replace(/\s+/g, " ").trim() })).filter((line) => line.text && !line.text.startsWith("/"))
     .slice(0, 3).map((line) => (line.text.length > 160 ? { to: line.to, text: `${line.text.slice(0, 160)}…` } : line));
 }
 
-/** How the person writes, read from their lines: the length and emoji the hello mirrors. Their casing is not mirrored:
- * a bot writes in Sentence case unless they asked it to write otherwise. */
 export function writingHabits(samples: ReadonlyArray<{ text: string }>): string | null {
   if (!samples.length) return null;
   const letters = samples.map((line) => line.text).join(" ");
@@ -114,7 +103,6 @@ export function languageName(code: string | undefined): string | null {
 
 const list = (items: readonly string[], max: number) => items.slice(0, max).map((item) => item.trim()).filter(Boolean).join("; ");
 
-/** What the bot is asked to do, with the facts it is to ground the hello in. */
 export function introPrompt(facts: IntroFacts): string {
   const spoken = languageName(facts.language);
   const known = [

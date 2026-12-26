@@ -64,7 +64,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     expect((await api("GET", "/api/routines")).runs.some((run: RoutineRun) => run.routineId === onStartup.id)).toBe(false);
     await waitForExit(fixture.child, { signal: "SIGTERM" });
 
-    // The original child is gone; only its owned temporary store is edited.
     const file = join(dataDir, "routines.json");
     const scheduler = new RoutineManager({
       file, botState: () => "busy", createTask: () => null, startTurn: async () => {},
@@ -105,7 +104,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
       }],
     }));
 
-    // Reuse the fixture home, never the parent's CLI accounts or app state.
     const env: NodeJS.ProcessEnv = {};
     for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
       if (process.env[key]) env[key] = process.env[key];
@@ -147,7 +145,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     const resumedRun = runs.find((run) => run.id === "interrupted-run")!;
     expect(resumedRun.error).toBeUndefined();
     expect(resumedRun.finishedAt).toBeGreaterThan(dueAt);
-    // The fake answers every turn with the same words, so the resume shows in the run's conversation.
     const resumedThread = (await api("GET", `/api/threads/${interruptedBot.threadId}/messages?limit=100`)).messages as Array<{ botJob?: { peer: { botId: string }; state: string } }>;
     expect(resumedThread.flatMap((message) => message.botJob ?? [])).toEqual([expect.objectContaining({ peer: expect.objectContaining({ botId: orphanPeer.id }), state: "replied" })]);
     expect(runs.filter(run => run.routineId === cron.id && run.scheduledFor < Math.floor(Date.now() / 60_000) * 60_000)).toHaveLength(1);
@@ -177,7 +174,6 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     writeFileSync(`${logPath}.routines-restart.json`, JSON.stringify(evidence, null, 2));
     console.log(JSON.stringify({ logPath, evidencePath: `${logPath}.routines-restart.json` }));
   } catch (error) {
-    // CI must retain the owned fixture's diagnostics, not only a fetch timeout.
     try { console.error(`Routine startup fixture ${logPath}\n${readFileSync(logPath, "utf8").slice(-8_000)}`); }
     catch {}
     throw error;

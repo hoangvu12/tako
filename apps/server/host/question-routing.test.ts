@@ -15,7 +15,6 @@ function world(options: { live?: string[]; steers?: boolean; takesAnswers?: bool
   const rows = (threadId: string) => threads.get(threadId) ?? [];
   const tasks: Record<string, Array<{ threadId: string; title: string; activity?: string; archivedAt?: number; openedBy?: { botId: string } }>> = { dachs: [
     { threadId: "work", title: "Fix" }, { threadId: "other-work", title: "Other" },
-    // The person's own chats with Dachs, one archived, and a thread Fuchs opened on Dachs.
     { threadId: "chat", title: "Dachs", activity: "waiting-on-you" }, { threadId: "old-chat", title: "Old", activity: "waiting-on-you", archivedAt: 1 },
     { threadId: "chief-work", title: "Chief", activity: "waiting-on-you", openedBy: { botId: "fuchs" } }] };
   const store = {
@@ -173,7 +172,6 @@ describe("a Chief's answer, for the person, to a question a teammate asks them",
     for (const threadId of ["chat", "old-chat", "chief-work"]) asks(w, threadId);
     const waiting = w.routing.waitingForPerson(FUCHS, [DACHS, OTTER]);
     expect(waiting).toEqual([{ botId: DACHS.id, bot: "Dachs", threadId: "chat", thread: "Dachs", question: QUESTION, since: expect.any(Number) }]);
-    // Since when: the card's own time, so a Chief can say how long it has waited.
     expect(waiting[0]!.since).toBe(w.rows("chat").find((row) => row.card)!.at);
     expect(w.routing.waitingForPerson(FUCHS, [DACHS], (threadId) => threadId !== "chat")).toEqual([]);
   });

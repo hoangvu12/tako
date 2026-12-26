@@ -18,9 +18,7 @@ type Entry = NonNullable<Message["reactions"]>[number];
 
 export interface ReactionDeps {
   store: Pick<Store, "bot" | "botByThread" | "messagesFor" | "setReaction">;
-  /** `repeated`: that reply had reached the bot already. */
   reply(input: { auth: RequestAuth; threadId: string; owner: BotRecord; target: ReplyTarget; answer: string; sendId: string }): Promise<{ queued: boolean; repeated?: true }>;
-  /** Answers the card the way a spoken yes or no on a call does, with the same checks on who may answer. */
   answerCard(input: { auth: RequestAuth; threadId: string; requestId: string } & CardReply): Promise<{ ok: true } | { ok: false; status: number; error: string }>;
   withdraw(threadId: string, owner: BotRecord, sendId: string): void;
 }
@@ -51,7 +49,6 @@ export function cardReply(card: OptionCardData, answer: "yes" | "no"): CardReply
 const reactorName = (userName: string) => peerName(userName.replace(/[()]/g, " "));
 const feelings = (message: Message) => (message.reactions ?? []).filter((reaction) => !reactionAnswer(reaction.emoji));
 
-/** `turnIds`: the lines this turn carries. */
 export function withReactionNotes(text: string, path: readonly Message[], turnIds: ReadonlySet<string>, userName: string): string {
   const start = path.findIndex((message) => turnIds.has(message.id));
   if (start < 0) return text;
@@ -71,8 +68,6 @@ export function createReactions(deps: ReactionDeps) {
     return store.botByThread(threadId);
   }
 
-  /** Each reaction a person sets is stamped later than any before it, so its answer's sendId is its own: a withdrawn
-   * answer's sendId stays cancelled, and choosing that answer again sends a new one. */
   let lastStamp = 0;
   const stamp = () => (lastStamp = Math.max(Date.now(), lastStamp + 1));
 
@@ -101,7 +96,6 @@ export function createReactions(deps: ReactionDeps) {
     return receipt.queued ? "queued" : receipt.repeated ? "none" : "started";
   }
 
-  /** `on` sets (true) or clears (false) the person's `emoji`; absent, a second tap of the same emoji clears it. */
   async function react(input: {
     auth: RequestAuth; threadId: string; messageId: string; emoji: Reaction; on?: boolean;
   }): Promise<{ message: Message; delivery: ReactionDelivery }> {

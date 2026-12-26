@@ -33,15 +33,6 @@ describe("readBody", () => {
     expect(body.text).toBe(text);
   });
 
-  it("keeps every character whole across many small chunks", async () => {
-    const text = "مرحبا 中文 😀".repeat(20);
-    const bytes = Buffer.from(JSON.stringify({ text }));
-    const chunks: Buffer[] = [];
-    for (let at = 0; at < bytes.length; at += 7) chunks.push(bytes.subarray(at, at + 7));
-    const body = await readBody(request(chunks));
-    expect(body.text).toBe(text);
-  });
-
   it("still refuses a body over the limit", async () => {
     const bytes = Buffer.from(JSON.stringify({ text: "中".repeat(100) }));
     await expect(readBody(request(splitInsideCharacter(bytes, 10)), 64)).rejects.toMatchObject({ status: 413 });

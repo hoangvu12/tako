@@ -1,8 +1,5 @@
 import type { RuntimeEvent } from "./contracts.ts";
 
-// A turn whose thread emits nothing for stallMs is wedged; waiting on a person or a computer is not a stall.
-// Drivers report a tool only when it starts and when it ends, so a turn with a tool running may stay silent for toolStallMs.
-/** how many tool limits a running tool's signs of life may keep one turn going */
 export const TOOL_LIFE_CEILING = 3;
 /** How often an engine that beats sends its heartbeat while a tool runs (Claude Code's tool_progress). */
 export const TOOL_HEARTBEAT_MS = 30_000;
@@ -32,7 +29,6 @@ export function stallLimitMs(raw: string | undefined, fallback: number): number 
 
 const parked = (turn: WatchedTurn): boolean => turn.waitingOnHuman || turn.waitingOnComputer;
 
-/** Why the watchdog ended a turn: it went silent, or the person's Stop never reached its end. */
 export type StallReason = "silent" | "stopped";
 
 export interface TurnWatchdogOptions {
@@ -109,7 +105,6 @@ export class TurnWatchdog {
     this.turns.delete(threadId);
   }
 
-  /** A Stop that discards the turn's later events leaves no way for a tool or a wait to report its end: watch the teardown as a fresh silent turn. */
   eventsDiscarded(threadId: string): void {
     const turn = this.turns.get(threadId);
     if (!turn) return;
@@ -117,8 +112,6 @@ export class TurnWatchdog {
     if (turn.stopAt !== undefined) Object.assign(this.turns.get(threadId)!, { stopAt: turn.stopAt, stopByPerson: turn.stopByPerson });
   }
 
-  /** A person's Stop frees the bot within graceMs even when the engine never reports the turn's end: an engine that
-   * cannot be stopped must not keep the chat busy until the silence limit. */
   stopRequested(threadId: string, graceMs: number, byPerson = true): void {
     const turn = this.turns.get(threadId);
     if (!turn || turn.stopAt !== undefined) return;
@@ -171,7 +164,6 @@ export class TurnWatchdog {
       const silentMs = toolRuns ? toolLimitMs : this.opts.stallMs;
       if (at - turn.lastEventAt < silentMs) continue;
       const quiet = toolRuns ? this.opts.toolQuietMs?.(turn.threadId) ?? null : null;
-      // signs of life stretch a turn, never past TOOL_LIFE_CEILING tool limits from its start: a tool that prints forever ends too
       if (quiet !== null && quiet < silentMs && at - turn.startedAt < TOOL_LIFE_CEILING * this.opts.toolStallMs) {
         turn.lastEventAt = at - quiet;
         continue;

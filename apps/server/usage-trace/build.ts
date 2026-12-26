@@ -1,4 +1,3 @@
-// Builds trace roots and span trees from usage rows, their span lines and the turns still running. Pure: the routes read.
 import {
   traceRootId, traceToolLook, type TraceGroup, type TraceNode, type TraceParent, type TraceRootSummary, type TraceSource,
   type TraceStatus, type TraceStep, type TraceTokens, type TraceTool, type TraceTotals, type TraceTurn, type TraceUsageStatus,
@@ -33,7 +32,6 @@ export interface TurnNode {
   parent?: TraceParent;
   trigger?: UsageTrigger;
   children: TurnNode[];
-  /** Spans of a turn that has not been booked yet. */
   liveSpans?: Array<SpanRecord & { running?: boolean }>;
 }
 
@@ -44,7 +42,6 @@ export interface LiveBot {
   driverKind: string;
 }
 
-/** Consecutive uses of one kind of tool fold into a group once there are this many. */
 export const GROUP_MIN = 3;
 
 const turnKey = (threadId: string, turnId: string) => `${threadId}:${turnId}`;
@@ -139,7 +136,6 @@ function nodeFromLive(turn: LiveTurnView, bot: LiveBot | null): TurnNode {
   };
 }
 
-/** Every turn as a node, linked under its parent when the parent is among them. Returns the roots. */
 export function linkTurns(rows: readonly UsageRow[], live: readonly LiveTurnView[], liveBot: (threadId: string) => LiveBot | null): TurnNode[] {
   const nodes = new Map<string, TurnNode>();
   for (const row of rows) {
@@ -277,7 +273,6 @@ function toolOf(span: ToolSpan & { running?: boolean }): TraceTool {
 
 const groupKey = (tool: TraceTool) => `${tool.icon}:${tool.app ?? tool.server ?? (tool.icon === "tool" || tool.icon === "mcp" ? tool.name : "")}`;
 
-/** Folds each run of GROUP_MIN or more same-kind tools, with the AI steps between them, into one group. */
 export function groupRuns(items: Array<TraceTool | TraceStep>): Array<TraceTool | TraceStep | TraceGroup> {
   const out: Array<TraceTool | TraceStep | TraceGroup> = [];
   let index = 0;

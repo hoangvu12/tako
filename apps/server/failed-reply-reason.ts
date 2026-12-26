@@ -1,5 +1,3 @@
-// what stopped a reply, in one word the app turns into plain words: read from the flags the driver set and the
-// classifiers retries and account switching already use, so a failed row and the retry logic always agree.
 import type { FailedReplyReason } from "../../packages/shared/failed-turn.ts";
 import { plainCauseReason } from "../../packages/shared/failure-plan.ts";
 import { engineFailureKind } from "./drivers/engine-errors.ts";
@@ -7,7 +5,6 @@ import { classifyError } from "./drivers/retry.ts";
 import { isServerLine } from "./server-lines.ts";
 import { failureOf, policyRefusalCode, type UsageReason } from "../../packages/shared/usage-signals.ts";
 
-// the usage reasons the app has its own words for, beyond the ones above
 const BY_USAGE: Partial<Record<UsageReason, FailedReplyReason>> = {
   model_not_found: "model_not_found", bad_request: "bad_request", context: "context", provider_down: "provider_down", cli_exit_early: "cli_exit", crashed: "cli_exit",
 };
