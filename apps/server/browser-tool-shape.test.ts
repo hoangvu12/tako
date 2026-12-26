@@ -78,7 +78,7 @@ describe("browser tool shaping", () => {
 
   it("cuts oversized text to the budget and says how to narrow the next call", () => {
     const text = "line of accessibility tree\n".repeat(4_000);
-    const shaped = shapeBrowserToolResult({ content: [{ type: "text", text }], structuredContent: {} }, { toolName: "agent_browser_snapshot" }) as { content: Array<{ text: string }> };
+    const shaped = shapeBrowserToolResult({ content: [{ type: "text", text }], structuredContent: {} }, {}) as { content: Array<{ text: string }> };
     expect(shaped.content[0].text.length).toBeLessThan(DEFAULT_BROWSER_RESULT_BUDGET + 600);
     expect(shaped.content[0].text).toContain("TRUNCATED by Tako");
     expect(shaped.content[0].text).toContain("agent_browser_get_text");
@@ -97,7 +97,7 @@ describe("browser tool shaping", () => {
       "agent_browser_forward", "agent_browser_reload", "agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch",
       "agent_browser_tab_close", BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "agent_browser_dialog", "agent_browser_batch", "agent_browser_skills_get",
     ]);
-    const hint = (shapeBrowserToolResult({ content: [{ type: "text", text: "x\n".repeat(40_000) }] }, { toolName: "agent_browser_snapshot" }) as { content: Array<{ text: string }> }).content[0].text;
+    const hint = (shapeBrowserToolResult({ content: [{ type: "text", text: "x\n".repeat(40_000) }] }, {}) as { content: Array<{ text: string }> }).content[0].text;
     for (const text of [BUILT_IN_BROWSER_SYSTEM_PROMPT, browserGuide().content[0]!.text, hint]) {
       const names = text.match(/agent_browser_[a-z_]+/g) ?? [];
       expect(names.length).toBeGreaterThan(0);
