@@ -92,6 +92,20 @@ describe("a call that cannot go on", () => {
     else expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true }));
   });
 
+  it("leads from a refused key to Voice settings on the phone, which has no page of keys", async () => {
+    document.documentElement.dataset.mobileApp = "android";
+    try {
+      answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "key", service: "deepgram" }, 409);
+      chat(ada);
+      press("Call Ada");
+      await vi.waitFor(() => expect(named("Check the key")).toBeDefined());
+      press("Check the key");
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+    } finally {
+      delete document.documentElement.dataset.mobileApp;
+    }
+  });
+
   it("names the service and the language when the service holds no call in the chosen language, and leads to where both are chosen", async () => {
     answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", service: "deepgram", language: "ar-EG" }, 409);
     chat(ada);
@@ -101,6 +115,27 @@ describe("a call that cannot go on", () => {
     expect(named("Try again")).toBeUndefined();
     press("Open Voice settings");
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  });
+
+  it("leads to the bot's own language when that is the one the service cannot speak", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", service: "deepgram", language: "ar-EG" }, 409);
+    chat({ ...ada, voiceLanguage: "ar-EG" });
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Change the language")).toBeDefined());
+    expect(said().textContent).toContain("Deepgram can't speak Arabic (Egypt).");
+    expect(named("Open Voice settings")).toBeUndefined();
+    press("Change the language");
+    expect(dispatch).toHaveBeenCalledWith({ type: "toggleSettings", open: true, section: "voice", botId: "ada" });
+    expect(currentLink()).toBeNull();
+  });
+
+  it("says the voice on this computer hears English only when the refused language comes without a service", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", language: "es-ES" }, 502);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Open Voice settings")).toBeDefined());
+    expect(said().textContent).toContain("The voice on this computer hears English only.");
+    expect(named("Try again")).toBeUndefined();
   });
 
   it("closes by its own button and frees the line", async () => {
@@ -120,6 +155,19 @@ describe("a call that cannot go on", () => {
     await vi.waitFor(() => expect(named("Try again")).toBeDefined());
     expect(currentLink()?.view().trouble).toBe("network");
     press("Call Ada");
+    await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
+  });
+
+  it("says a call that never began did not start, and leaves it alone when the network comes back until the person tries again", async () => {
+    answers["/api/voice/call/start"] = () => Promise.reject(new TypeError("Failed to fetch"));
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Try again")).toBeDefined());
+    expect(text()).toContain("No internet connection. The call didn't start.");
+    window.dispatchEvent(new Event("online"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(sent("/api/voice/call/start")).toHaveLength(1);
+    press("Try again");
     await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
   });
 

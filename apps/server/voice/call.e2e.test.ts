@@ -1,5 +1,6 @@
 // POSIX-gated: the fakes are shebang scripts.
 import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -12,7 +13,7 @@ import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { openSse } from "../testing/sse.ts";
-import { STAND_IN_KEYS, type StandIn, type StandInCall } from "./stand-in/call.ts";
+import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn, type DeepgramStandInCall } from "./stand-in/deepgram.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -74,7 +75,6 @@ posixOnly("a call through a voice service", () => {
       for (const { id, from } of heard) socket.send(JSON.stringify({ type: "heard", turn: id, ms: Math.max(0, Date.now() - from) }));
     };
     const socket = new WebSocket(`${base.replace("http", "ws")}/api/voice/call/${callId}/sound${session ? `?access_token=${session}` : ""}`, { origin });
-    await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
     socket.on("message", (data, binary) => {
       if (binary) {
         const { length } = data as Buffer;
@@ -91,6 +91,7 @@ posixOnly("a call through a voice service", () => {
         playsUntil = 0;
       }
     });
+    await new Promise<void>((resolve, reject) => { socket.once("open", resolve).once("error", reject); });
     const of = <T extends CallFrame["type"]>(type: T) => frames.filter((frame): frame is Extract<CallFrame, { type: T }> => frame.type === type);
     const hearsToTheEnd = async (part: string) => {
       await expect.poll(() => of("words").some(({ who, text, final }) => who === "bot" && final && text.includes(part)), { timeout: 20_000 }).toBe(true);
@@ -372,16 +373,36 @@ posixOnly("a call through a voice service", () => {
     expect(output).not.toContain(phone.token);
   }, 30_000);
 
-  it.each([
-    ["the service breaks", (line: StandInCall) => line.giveUp(), "service", "error"],
-    ["the line drops", (line: StandInCall) => line.drop(), "network", "connection-lost"],
-  ] as const)("when %s during a call, the page hearsToTheEnd why and the chat keeps the call's row", async (_what, breaks, trouble, endReason) => {
+  it("when the service breaks during a call, the page hears why and the chat keeps the call's row", async () => {
     const bot = await createBot();
     const { call, line, page } = await startCall(bot);
-    breaks(line);
-    await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble }]);
+    line.giveUp();
+    await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble: "service" }]);
     expect(await current()).toBeNull();
-    await expect.poll(async () => (await lines(bot.threadId)).find(({ kind }) => kind === "call")?.call, { timeout: 5_000 }).toMatchObject({ callId: call.callId, endReason });
+    await expect.poll(async () => (await lines(bot.threadId)).find(({ kind }) => kind === "call")?.call, { timeout: 5_000 }).toMatchObject({ callId: call.callId, endReason: "error" });
+  }, 30_000);
+
+  it("when the line drops during a call, the page hears why, the call is held, and going on with it leaves one row in the chat", async () => {
+    const bot = await createBot();
+    const { call, line, page, hangUp } = await startCall(bot);
+    line.drop();
+    await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble: "network" }]);
+    expect(await current()).toMatchObject({ callId: call.callId, status: "live", paused: true });
+    expect((await lines(bot.threadId)).filter(({ kind }) => kind === "call")).toEqual([]);
+    const again = await post("/api/voice/call/start", { botId: bot.id, threadId: bot.threadId, client: "desktop", callId: call.callId });
+    expect(again.body).toMatchObject({ call: { callId: call.callId, status: "live" } });
+    expect((await current())?.paused).toBeUndefined();
+    await hangUp();
+    await expect.poll(async () => (await lines(bot.threadId)).filter(({ kind }) => kind === "call").map((row) => row.call?.callId), { timeout: 5_000 }).toEqual([call.callId]);
+  }, 30_000);
+
+  it("tells the page its line is alive as soon as it joins", async () => {
+    const { page, hangUp } = await startCall(await createBot());
+    const answered = once(page.socket, "pong");
+    page.socket.ping();
+    await answered;
+    expect(page.of("alive")).toContainEqual({ type: "alive" });
+    await hangUp();
   }, 30_000);
 
   it("tells a working key from a refused and an empty one, saved or pasted", async () => {
