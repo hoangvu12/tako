@@ -103,6 +103,16 @@ describe("parseWidgetInput", () => {
     expect(fine).toMatchObject({ min: "2026-01-01", max: "2026-12-31", defaultValue: "2026-06-01" });
   });
 
+  it("leaves out a date the calendar does not have", () => {
+    const root = parsed({ type: "Card", children: [
+      { type: "DatePicker", name: "day", max: "2026-02-28", defaultValue: "2026-02-28" },
+      { type: "DatePicker", name: "leap", min: "2028-02-29", max: "2028-02-31", defaultValue: "2028-04-31" },
+    ] });
+    expect(root.children![0]).toMatchObject({ max: "2026-02-28", defaultValue: "2026-02-28" });
+    expect(root.children![1]).toMatchObject({ min: "2028-02-29" });
+    expect("max" in root.children![1] || "defaultValue" in root.children![1]).toBe(false);
+  });
+
   it("refuses with the path of the problem", () => {
     expect(refusal(null)).toBe("widget: must be an object with a type.");
     expect(refusal("not json")).toBe("widget: must be a JSON object, not text.");

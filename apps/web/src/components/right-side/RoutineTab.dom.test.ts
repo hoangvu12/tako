@@ -234,6 +234,12 @@ describe("a routine's tab", () => {
     expect(text()).not.toContain("$6.00");
   });
 
+  it("offers where to run and how many runs may wait only for a webhook that starts runs", async () => {
+    const settings = () => [...document.querySelectorAll("[data-routine-card=settings] [data-routine-row]")].map((row) => row.getAttribute("data-routine-row"));
+    await open({ webhooks: [{ ...webhook, delivery: "post" }] }, "Sales leads");
+    expect(settings()).toEqual(["address", "bot", "events"]);
+  });
+
   it("shows a webhook's settings and its refused deliveries without what was in them", async () => {
     const refused = { id: "a1", webhookId: "h1", receivedAt: now, outcome: "rejected" as const, statusCode: 400, reason: "Invalid JSON webhook body", preview: "PRIVATE-BODY" };
     await open({ webhooks: [webhook], webhookAttempts: [refused] }, "Sales leads");

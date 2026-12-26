@@ -321,7 +321,7 @@ export function LocalBrowserLive({ bot, from, wide, started = false, signIn = nu
               <img src={lastFrame} alt="" aria-hidden="true" data-local-browser-kept="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
             )}
             {!fixture && !painted && lastFrame && wasLive && (
-              <p role="status" className="pointer-events-none absolute inset-x-0 bottom-3 m-0 mx-auto flex w-fit items-center gap-1.5 rounded-xl bg-card px-3 py-2 text-[12px] leading-4 text-ink shadow-lg">{connecting}</p>
+              <p role="status" className="pointer-events-none absolute inset-x-0 bottom-3 m-0 mx-auto flex w-fit items-center gap-1.5 rounded-xl bg-card px-3 py-2 text-[12px] leading-4 text-ink shadow-lg transition-opacity delay-500 duration-150 starting:opacity-0">{connecting}</p>
             )}
             {!interactive && (
               <button type="button" data-local-browser-action="open-page" aria-label={t("localBrowser.expand")} onClick={openTab}

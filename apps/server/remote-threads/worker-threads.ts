@@ -53,8 +53,8 @@ export interface WorkerThreadsDeps {
   state(botId: string, threadId: string): "running" | "queued" | "waiting-on-you" | "idle";
   answerableQuestion(threadId: string): { requestId: string; question: string } | undefined;
   answer(botId: string, threadId: string, requestId: string, text: string, by: { name: string }, passedOn: PassedOnMessage[]): Promise<boolean>;
-  steer(threadId: string, prompt: string): Promise<boolean>;
-  queue(botId: string, threadId: string, text: string, options: { peerAsk: { botId: string; name: string }; origin?: WorkOrigin; passedOn: Message["passedOn"]; prompt: string }): void;
+  steer(threadId: string, prompt: string, unread: () => void): Promise<boolean>;
+  queue(botId: string, threadId: string, text: string, options: { peerAsk: { botId: string; name: string }; origin?: WorkOrigin; passedOn: Message["passedOn"]; prompt: string; rowId?: string }): void;
   stop(botId: string, threadId: string): Promise<void>;
   messaged(threadId: string): void;
   stopped(threadId: string): void;
@@ -209,11 +209,13 @@ export function createWorkerThreads(deps: WorkerThreadsDeps) {
     const prompt = `${line}\n\n(This comes from a thread above yours in the same work, not the person's words. Your result reaches it when your turn ends.)`;
     const peerAsk = { botId: from.botId, name: from.name };
     const waits = state === "waiting-on-you" ? " It waits on the person to answer a card there first." : "";
-    if (state === "running" && await deps.steer(input.threadId, `${passedOnLead(passedOn, prompt)}${prompt}`)) {
-      store.appendMessage(input.threadId, { role: "user", kind: "text", text: line, peerAsk, passedOn, steered: true });
+    const queue = (rowId?: string) => deps.queue(bot.id, input.threadId, line, { peerAsk, passedOn, ...(input.origin ? { origin: input.origin } : {}), prompt, rowId });
+    let row: Message | undefined;
+    if (state === "running" && await deps.steer(input.threadId, `${passedOnLead(passedOn, prompt)}${prompt}`, () => queue(row?.id))) {
+      row = store.appendMessage(input.threadId, { role: "user", kind: "text", text: line, peerAsk, passedOn, steered: true });
       return `Sent to ${where}. It is running, so it reads this at its next step.`;
     }
-    deps.queue(bot.id, input.threadId, line, { peerAsk, passedOn, ...(input.origin ? { origin: input.origin } : {}), prompt });
+    queue();
     if (state === "idle") return `Sent to ${where}. It was not running, so this starts a new turn there.`;
     return `Sent to ${where}. It reads this when its current turn ends.${waits}`;
   }

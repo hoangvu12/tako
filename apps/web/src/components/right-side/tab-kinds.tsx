@@ -3,7 +3,7 @@ import { isHtmlFile } from "@/lib/file-preview-kind";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import type { DesignCardPayload } from "../../../../../packages/shared/design/card";
-import { Clock, FileText, Globe, Inbox, ListChecks, Monitor, Palette, type GlyphIcon } from "../../icons";
+import { Clock, FileText, Globe, Inbox, LayoutGrid, ListChecks, Monitor, Palette, type GlyphIcon } from "../../icons";
 import { lazyScreen, type LazyScreen } from "../lazy-screen";
 
 export type DesignLook = Pick<DesignCardPayload, "revision" | "screens"> & { takesFocus: boolean };
@@ -16,6 +16,7 @@ interface TabContents {
   design: { botId: string; designId: string; name: string; look?: DesignLook };
   document: { botId: string; documentId: string; name: string };
   file: { threadId: string; messageId: string; path: string; name: string };
+  card: { botId: string; threadId: string; messageId: string; itemId: string; name: string };
   helper: { botId: string; threadId: string; name: string };
   dm: { botId: string; withBotId: string; name: string };
   routine: { botId: string; routineId: string; name: string };
@@ -58,6 +59,11 @@ const KINDS: { [K in Exclude<TabKind, "bot">]: Kind<TabOf<K>> } & { bot: Omit<Ki
     icon: ({ name }) => (isHtmlFile(name) ? Globe : FileText), title: ({ name }) => name,
     Draw: lazyScreen("FileTab", async () => (await import("./FileTab")).FileTab),
     offers: { under: "chat", Rows: lazyScreen("FileOffers", async () => (await import("./offers")).FileOffers) },
+  },
+  card: {
+    belongsTo: "bot", expands: () => false, identity: ["botId", "threadId", "messageId", "itemId"], named: true,
+    icon: () => LayoutGrid, title: ({ name }) => name,
+    Draw: lazyScreen("CardTab", async () => (await import("./CardTab")).CardTab),
   },
   document: {
     belongsTo: "bot", expands: () => false, identity: ["botId", "documentId"], named: true,

@@ -1,5 +1,5 @@
 import { buysWithApp, type AppCall } from "../../packages/shared/app-calls.ts";
-import { DECLINED_BEFORE, declinedBefore, sendKey } from "../../packages/shared/declined-sends.ts";
+import { DECLINED_BEFORE, sendDecline, sendKey } from "../../packages/shared/declined-sends.ts";
 
 import { mailOf, type EmailReview } from "../../packages/shared/email-review.ts";
 import { editedMessageArguments, editedMessageReview, messageReviewOf, type MessageEdits, type MessageReview } from "../../packages/shared/message-review.ts";
@@ -162,7 +162,8 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
       const refuseOutbound = (text: string): OutboundHoldAnswer => ({ ok: false, text });
       const ask = sendingOf(outboundCalls, nonSendingCalls);
       const sent = sendKey(outboundCalls);
-      if (declinedBefore(store.messagesFor(threadId), sent)) {
+      const decline = sendDecline(store.messagesFor(threadId), sent);
+      if (decline === "refused-until-person-writes") {
         appendDecision(DATA_DIR, { threadId, botId: currentSender.id, botName: currentSender.name, tool: outboundTool, decision: "auto-denied", source: "outbound", rule: "declined-before" });
         return refuseOutbound(DECLINED_BEFORE);
       }
@@ -178,7 +179,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
           decision: confirmed ? "auto-approved" : "auto-denied", source: "outbound", rule: confirmed ? "purchase-confirmed" : "purchase-needs-summary" });
         return confirmed ? { ok: true, approved: true } : refuseOutbound(APP_PURCHASE_REFUSAL);
       }
-      const allowance = outboundDailyCap(currentSender, fullAccess, opaque, ask);
+      const allowance = decline === "needs-new-card" ? null : outboundDailyCap(currentSender, fullAccess, opaque, ask);
       const { app, calls, summary } = outboundCard(outboundCalls);
       const capNote = (count: number, full: boolean) =>
         `Tako did not send this. ${currentSender.name} has reached its daily limit of ${count} outbound action${count === 1 ? "" : "s"}${full ? " at “Just do it”" : ""}. Tell the user it was not sent, and ask them to ${full ? "set a sending rule" : "raise the limit"} under the bot's Permissions before trying again.`;
@@ -231,7 +232,7 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
         throw new Error(text);
       };
       const allowance = outboundDailyCap(fresh, fullAccess, opaque, sendingOf(outboundCalls));
-      if (allowance) {
+      if (allowance && !outboundApproved) {
         let reserved: number | null;
         try { reserved = outboundCounts.reserve(fresh.id, outboundCalls.length, allowance.cap); }
         catch { refuseDispatch("The daily allowance could not be saved. Nothing was sent."); }
