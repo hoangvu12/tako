@@ -12,7 +12,7 @@ import { parseBotProfilePatch } from "../bot-profile.ts";
 import type { BrowserLive } from "../browser-live.ts";
 import type { BrowserRuntime } from "../browser-runtime.ts";
 import type { CacheKeepWarm } from "../cache-keepwarm.ts";
-import { vpsLeftBehindNotice,VPS_BOT_ALIAS_CHANGE_ERROR, VPS_BOT_ALIAS_LIFECYCLE_ERROR, VPS_BOT_ALIAS_RESOURCES_ERROR } from "../cloud-backend.ts";
+import { cloudBackendChangeError, vpsBotAliasChangeError, vpsLeftBehindNotice, VPS_BOT_ALIAS_CHANGE_ERROR, VPS_BOT_ALIAS_LIFECYCLE_ERROR, VPS_BOT_ALIAS_RESOURCES_ERROR } from "../cloud-backend.ts";
 import { isValidSshAlias, type AppConfig } from "../config.ts";
 import type { ModelSelection } from "../contracts.ts";
 import type { createApprovalModeSupport } from "../harness-capabilities.ts";
@@ -170,6 +170,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (body[key] !== undefined) patch[key] = body[key];
       }
       if (body.hidden === true && existingBot?.defaultBot) Object.assign(patch, { defaultBot: undefined, sidebarHidden: undefined });
+      if (body.cloudBackend === "box" || body.cloudBackend === "vps") patch.cloudBackend = "vps";
       const computerSpecified = Object.prototype.hasOwnProperty.call(body, "computer");
       let requestedComputer = existingBot?.computer;
       if (computerSpecified) {
@@ -257,6 +258,7 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.voiceNotes !== "boolean") return json(res, 400, { error: "voiceNotes must be true or false" });
         patch.voiceNotes = body.voiceNotes;
       }
+      // Spends the Cloud plan's monthly X research calls: an admin decision too.
       if (body.xResearch !== undefined) {
         if (typeof body.xResearch !== "boolean") return json(res, 400, { error: "xResearch must be true or false" });
         patch.xResearch = body.xResearch;
@@ -278,10 +280,9 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           patch.connectorTools = parsed.grants;
         }
       }
-      for (const key of ["parkDirectMessages", "helperModel", "readsOtherChats", "recordBrowserSteps", "autoStartVps", "approvePeerComms"] as const) {
-        if (body[key] === undefined) continue;
-        if (typeof body[key] !== "boolean") return json(res, 400, { error: `${key} must be true or false` });
-        patch[key] = body[key];
+      if (body.parkDirectMessages !== undefined) {
+        if (typeof body.parkDirectMessages !== "boolean") return json(res, 400, { error: "parkDirectMessages must be true or false" });
+        patch.parkDirectMessages = body.parkDirectMessages;
       }
       let requestedMcpServers = existingBot?.mcpServers;
       if (Object.hasOwn(body, "toolScope")) {
@@ -315,12 +316,24 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (body.cacheKeepWarm !== null && typeof body.cacheKeepWarm !== "boolean") return json(res, 400, { error: "cacheKeepWarm must be true, false or null" });
         patch.cacheKeepWarm = body.cacheKeepWarm ?? undefined;
       }
+      if (body.helperModel !== undefined) {
+        if (typeof body.helperModel !== "boolean") return json(res, 400, { error: "helperModel must be true or false" });
+        patch.helperModel = body.helperModel;
+      }
       if (body.browser !== undefined) {
         if (typeof body.browser !== "boolean") return json(res, 400, { error: "browser must be true or false" });
         if (existingBot?.busy && body.browser !== (existingBot.browser !== false)) {
           return json(res, 409, { error: "stop this bot's turn before changing its browser access", code: "bot_busy" });
         }
         patch.browser = body.browser;
+      }
+      if (body.readsOtherChats !== undefined) {
+        if (typeof body.readsOtherChats !== "boolean") return json(res, 400, { error: "readsOtherChats must be true or false" });
+        patch.readsOtherChats = body.readsOtherChats;
+      }
+      if (body.recordBrowserSteps !== undefined) {
+        if (typeof body.recordBrowserSteps !== "boolean") return json(res, 400, { error: "recordBrowserSteps must be true or false" });
+        patch.recordBrowserSteps = body.recordBrowserSteps;
       }
       if (body.browserProfile !== undefined) {
         const requestedProfile = body.browserProfile === null || body.browserProfile === ""
@@ -341,8 +354,12 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           patch.browserProfile = requestedProfile;
         } else return json(res, 400, { error: "browserProfile must name an existing browser profile" });
       }
-      if (body.cloudBackend !== undefined && body.cloudBackend !== "vps") {
-        return json(res, 400, { error: "cloudBackend must be vps" });
+      if (body.cloudBackend !== undefined && !["box", "vps"].includes(String(body.cloudBackend))) {
+        return json(res, 400, { error: "cloudBackend must be box or vps" });
+      }
+      if (body.autoStartVps !== undefined) {
+        if (typeof body.autoStartVps !== "boolean") return json(res, 400, { error: "autoStartVps must be true or false" });
+        patch.autoStartVps = body.autoStartVps;
       }
       if (body.vpsAlias !== undefined) {
         if (body.vpsAlias === null || body.vpsAlias === "") {
@@ -358,6 +375,10 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.chiefOfStaff !== undefined && typeof body.chiefOfStaff !== "boolean") {
         return json(res, 400, { error: "chiefOfStaff must be true or false" });
       }
+      if (body.cloudBackend !== undefined) {
+        const backendError = cloudBackendChangeError(Boolean(existingBot?.busy), activeVpsThreads.has(m[1]));
+        if (backendError) return json(res, 409, { error: backendError, code: "bot_busy" });
+      }
       let vpsLeftOn: string | null = null;
       if (body.vpsAlias !== undefined && existingBot &&
           vpsSshAliasForBot(cfg, { ...existingBot, vpsAlias: patch.vpsAlias as string | undefined }) !== vpsSshAliasForBot(cfg, existingBot)) {
@@ -366,7 +387,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           const current = store.bot(m[1]);
           if (!current) return json(res, 404, { error: "no such bot" });
           if (vpsSshAliasForBot(cfg, { ...current, vpsAlias: patch.vpsAlias as string | undefined }) === vpsSshAliasForBot(cfg, current)) break;
-          if (current.busy || activeVpsThreads.has(m[1])) return json(res, 409, { error: VPS_BOT_ALIAS_CHANGE_ERROR, code: "bot_busy" });
+          const aliasError = vpsBotAliasChangeError(Boolean(current.busy), activeVpsThreads.has(m[1]));
+          if (aliasError) return json(res, 409, { error: aliasError, code: "bot_busy" });
           if (vps.vpsLifecycleBusy()) return json(res, 409, { error: VPS_BOT_ALIAS_LIFECYCLE_ERROR, code: "server_busy" });
           const scannedVpsAlias = current.vpsAlias;
           const scannedBusy = current.busy;
@@ -549,13 +571,14 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           (freshBrowserBot.busy || browserRuntime.heldBy(currentBrowserSession(freshBrowserBot.id, freshBrowserBot.browserProfile)))) {
         return json(res, 409, { error: "Stop the bot and release browser control before changing its profile.", code: "browser_held" });
       }
-      if (freshBrowserBot) await assertTeamComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
       if (profile.patch.soul !== undefined) {
+        if (freshBrowserBot) await assertTeamComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
         const runtimePatch = { ...patch };
         for (const field of Object.keys(profile.patch)) delete runtimePatch[field];
         if (Object.keys(runtimePatch).length) store.patchBot(m[1], runtimePatch);
         bot = store.patchBotProfile(m[1], profile.patch);
       } else {
+        if (freshBrowserBot) await assertTeamComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
         bot = store.patchBot(m[1], patch);
       }
       if (!bot) return json(res, 404, { error: "no such bot" });
@@ -569,7 +592,11 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           void forgetTemporaryBrowser(bot.id).catch((error) => console.warn("temporary browser cleanup failed", error));
         }
       }
-      if (body.chiefOfStaff === true || chiefMovedSections) store.setChiefOfStaff(bot.id);
+      const chiefChanges =
+        body.chiefOfStaff === true || chiefMovedSections
+          ? store.setChiefOfStaff(bot.id)
+          : [];
+      if (chiefChanges === null) return json(res, 404, { error: "no such bot" });
       if (beforeProfile) {
         const now = store.bot(bot.id)!;
         recordProfileChange(bot.id, "user", "api", beforeProfile, profileSnapshot(now));
