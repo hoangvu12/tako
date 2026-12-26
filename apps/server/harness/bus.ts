@@ -266,7 +266,6 @@ export class EventBus {
   }
 
   private async drain(): Promise<void> {
-    if (this.queued.length === 0) return;
     const batch = this.queued.splice(0, MAX_BATCH_LINES);
     let bytes = 0;
     for (const item of batch) bytes += item.bytes;

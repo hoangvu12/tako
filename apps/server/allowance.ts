@@ -165,7 +165,6 @@ export function createAllowance(deps: AllowanceDeps) {
         state.hitAt = now();
         state.overrunUsd += Math.max(0, spent - limit()!);
         delete state.dismissed;
-        save();
         state.notice = "over";
         return save();
       }
@@ -199,7 +198,7 @@ export function createAllowance(deps: AllowanceDeps) {
         weeklyUsd: state.weeklyUsd ?? null,
         extraUsd: state.extraUsd,
         limitUsd: cap,
-        spentUsd: cap === null ? cents(spent) : cents(Math.min(spent, cap)),
+        spentUsd: cap === null ? spent : cents(Math.min(spent, cap)),
         overrunUsd: cents(state.overrunUsd),
         share: cap ? Math.min(1, spent / cap) : 0,
         level,

@@ -17,20 +17,9 @@ export interface IdleFacts {
   queued: boolean;
 }
 
-export type IdleSkip = "off" | "not-claude" | "subagent" | "archived" | "small" | "busy" | "question" | "background" | "queued" | "expired";
-
-export function idleSkip(facts: IdleFacts, cacheExpired: boolean): IdleSkip | null {
-  if (!(facts.threadChoice ?? facts.settingOn)) return "off";
-  if (!facts.claude) return "not-claude";
-  if (!facts.compactable) return "subagent";
-  if (facts.archived) return "archived";
-  if ((facts.contextTokens ?? 0) < IDLE_COMPACT_MIN_TOKENS) return "small";
-  if (facts.busy) return "busy";
-  if (facts.awaitingAnswer) return "question";
-  if (facts.backgroundRunning) return "background";
-  if (facts.queued) return "queued";
-  if (cacheExpired) return "expired";
-  return null;
+export function idleSkip(facts: IdleFacts, cacheExpired: boolean): boolean {
+  return !(facts.threadChoice ?? facts.settingOn) || !facts.claude || !facts.compactable || Boolean(facts.archived)
+    || (facts.contextTokens ?? 0) < IDLE_COMPACT_MIN_TOKENS || Boolean(facts.busy || facts.awaitingAnswer || facts.backgroundRunning || facts.queued) || cacheExpired;
 }
 
 interface Clock {

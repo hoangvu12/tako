@@ -1,7 +1,7 @@
 // fill_login on a bot's own desktop: the page in front of its Chromium, reached over that box's DevTools relay. Reads run in
 // an isolated world the page's scripts cannot see or patch, and typing goes to that page's own renderer as real input, so
 // nothing lands in another window of the desktop. The password is only ever an Input.insertText argument.
-import { CdpConnection, type CdpSession, type Params } from "./browser/cdp/connection.ts";
+import { CdpConnection, type CdpSession } from "./browser/cdp/connection.ts";
 import { webSocketTransport } from "./browser/cdp/transport.ts";
 import { BOTS_SCRIPT_RAN_AT } from "./browser-bots-script.ts";
 import type { FillLoginDeps } from "./login-fill.ts";
@@ -10,7 +10,6 @@ export type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" |
 
 export interface BoxLoginPage {
   input: LoginInput;
-  url: string;
   close(): void;
 }
 
@@ -19,24 +18,18 @@ const VERSION_ATTEMPTS = 4;
 const VERSION_RETRY_MS = 1_500;
 const LOAD_ANEW_MS = 15_000;
 
-type Fetch = (url: string, init?: { signal?: AbortSignal }) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
-
 export interface BoxLoginOptions {
   guard?: () => void;
-  fetch?: Fetch;
   connect?: (wsUrl: string) => Promise<CdpConnection>;
-  sleep?: (ms: number) => Promise<void>;
 }
 
-export async function boxChromeSocket(httpUrl: string, options: Pick<BoxLoginOptions, "fetch" | "sleep"> = {}): Promise<string> {
-  const fetchJson = options.fetch ?? ((url, init) => fetch(url, init));
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+export async function boxChromeSocket(httpUrl: string): Promise<string> {
   const base = new URL(httpUrl);
   let last = "it did not answer";
   for (let attempt = 0; attempt < VERSION_ATTEMPTS; attempt++) {
-    if (attempt) await sleep(VERSION_RETRY_MS);
+    if (attempt) await new Promise<void>((resolve) => setTimeout(resolve, VERSION_RETRY_MS));
     try {
-      const answer = await fetchJson(new URL("/json/version", base).toString(), { signal: AbortSignal.timeout(8_000) });
+      const answer = await fetch(new URL("/json/version", base).toString(), { signal: AbortSignal.timeout(8_000) });
       const body = answer.ok ? await answer.json() as { webSocketDebuggerUrl?: unknown } : null;
       const socket = typeof body?.webSocketDebuggerUrl === "string" ? new URL(body.webSocketDebuggerUrl) : null;
       if (socket) {
@@ -57,7 +50,7 @@ async function defaultConnect(wsUrl: string): Promise<CdpConnection> {
   return new CdpConnection(await webSocketTransport(wsUrl), { defaultTimeoutMs: 10_000 });
 }
 
-type TargetInfo = { targetId: string; type: string; url: string; attached?: boolean };
+type TargetInfo = { targetId: string; type: string; url: string };
 
 const PAGE_URL = /^(?:https?:|about:blank)/iu;
 
@@ -93,11 +86,8 @@ class PageWorld {
 
 async function attach(connection: CdpConnection, targetId: string): Promise<CdpSession> {
   const { sessionId } = await connection.root.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
-  for (let tick = 0; tick < 20; tick++) {
-    const session = connection.session(sessionId);
-    if (session) return session;
-    await new Promise<void>((resolve) => setTimeout(resolve, 25));
-  }
+  const session = connection.session(sessionId);
+  if (session) return session;
   throw new Error("the page did not accept a DevTools session");
 }
 
@@ -138,9 +128,7 @@ async function loads(session: CdpSession, start: () => Promise<unknown>): Promis
   }
 }
 
-const KEYS: Record<string, Params> = {
-  Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" },
-};
+const ENTER = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, text: "\r", unmodifiedText: "\r" };
 
 const CLICK_POINT = (selector: string) => `(() => {
   const find = (sel, root) => {
@@ -163,7 +151,7 @@ const CLICK_POINT = (selector: string) => `(() => {
 
 export async function openBoxLoginPage(httpUrl: string, options: BoxLoginOptions = {}): Promise<BoxLoginPage | { refusal: string }> {
   const guard = options.guard ?? (() => undefined);
-  const socket = await boxChromeSocket(httpUrl, options);
+  const socket = await boxChromeSocket(httpUrl);
   const connection = await (options.connect ?? defaultConnect)(socket);
   let front: Awaited<ReturnType<typeof frontPage>>;
   try {
@@ -205,12 +193,10 @@ export async function openBoxLoginPage(httpUrl: string, options: BoxLoginOptions
       guard();
       await session.send("Input.insertText", { text });
     },
-    press: async (key) => {
-      const spec = KEYS[key];
-      if (!spec) throw new Error(`fill_login cannot press ${key} here`);
+    press: async () => {
       guard();
-      await session.send("Input.dispatchKeyEvent", { type: "keyDown", ...spec });
-      await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...spec, text: undefined, unmodifiedText: undefined });
+      await session.send("Input.dispatchKeyEvent", { type: "keyDown", ...ENTER });
+      await session.send("Input.dispatchKeyEvent", { type: "keyUp", ...ENTER, text: undefined, unmodifiedText: undefined });
     },
     click: async (selector) => {
       const point = JSON.parse(String(await world.evaluate(CLICK_POINT(selector)))) as { found?: boolean; x?: number; y?: number; hit?: boolean };
@@ -224,7 +210,6 @@ export async function openBoxLoginPage(httpUrl: string, options: BoxLoginOptions
   };
   return {
     input,
-    url: target.url,
     close: () => {
       void connection.root.send("Target.detachFromTarget", { sessionId: session.id }).catch(() => undefined).finally(() => connection.close());
     },

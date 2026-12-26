@@ -76,5 +76,3 @@ export function createRateLimitWaits(options: { now?: () => number; sleep?: (ms:
     },
   };
 }
-
-export type RateLimitWaits = ReturnType<typeof createRateLimitWaits>;

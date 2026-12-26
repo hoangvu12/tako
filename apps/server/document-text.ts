@@ -82,7 +82,6 @@ export function refuseLargeDocument(size: number): void {
 /** A document's text from its bytes and extension, or a DocumentTextError in words a bot can pass on; `scanned` marks a
  * PDF with no text layer. */
 export async function documentText(bytes: Buffer, extension: string, signal?: AbortSignal): Promise<string> {
-  if (!DOCUMENT_EXTENSIONS.has(extension)) throw new DocumentTextError("That is not a PDF, Word, Excel, PowerPoint or OpenDocument file.");
   refuseLargeDocument(bytes.length);
   if (extension === ".pdf") {
     try {

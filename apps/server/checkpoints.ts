@@ -59,8 +59,6 @@ logs/
 .DS_Store
 Thumbs.db
 *.env*
-.env
-.env.*
 *.pem
 *.key
 *.jpg

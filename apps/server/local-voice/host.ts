@@ -54,7 +54,6 @@ export function localVoiceRoutes({ models = new ModelStore(), parakeet = new Mod
       await engine.warmHear(model);
     },
     removeHear: async (model) => {
-      if (model !== "parakeet-v3") return;
       await engine.unload(model);
       parakeet.remove({ keepRuntime: "whole-folder" });
     },

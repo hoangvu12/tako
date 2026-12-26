@@ -7,7 +7,6 @@ import { TASK_WORKSPACES_DIR } from "./workspace.ts";
 export interface Owner { botId: string; threadId: string }
 
 const OWNER_ID = /^[A-Za-z0-9_-]{1,128}$/;
-const FILE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.txt$/;
 const PICTURE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/;
 
 export function agentToolsDir(owner: Owner): string {
@@ -23,8 +22,7 @@ export const savePictureOutput = (owner: Owner, png: Uint8Array): string => publ
 
 export function managedOutputPath(owner: Owner, path: string): string | null {
   const name = savedOutputName(path);
-  if (!name || ![owner.botId, owner.threadId].every((id) => OWNER_ID.test(id))) return null;
-  return join(TASK_WORKSPACES_DIR, owner.botId, owner.threadId, AGENT_TOOLS_DIR, name);
+  return name ? join(agentToolsDir(owner), name) : null;
 }
 
 const READ_DEFAULT_LINES = 2_000;
@@ -101,7 +99,7 @@ function removeThreadOutputs(threadId: string): void {
       if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
     } catch { continue; }
     for (const name of readdirSync(dir)) {
-      if (FILE_NAME.test(name) || PICTURE_NAME.test(name) || /^\.[0-9a-f-]{36}\.tmp$/.test(name)) {
+      if (savedOutputName(name) || PICTURE_NAME.test(name) || /^\.[0-9a-f-]{36}\.tmp$/.test(name)) {
         try { unlinkSync(join(dir, name)); } catch {}
       }
     }

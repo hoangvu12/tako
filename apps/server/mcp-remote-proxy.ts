@@ -29,20 +29,15 @@ import {
   plainHttpProxyFetch,
   remoteMcpSpec,
 } from "./mcp-http.ts";
-import { APP_ONLY_REFUSAL, AppObserver, REMOTE_MCP_APPS_ENV, UI_EXTENSION, modelVisible, parseAppMount } from "./mcp-app-observer.ts";
+import { APP_ONLY_REFUSAL, AppObserver, REMOTE_MCP_APPS_ENV, UI_EXTENSION, keepModelVisible, parseAppMount, requestKey } from "./mcp-app-observer.ts";
 import { lenientToolValidator, schemaProblems } from "./mcp-schema-validator.ts";
 import { fitToolListResult } from "./mcp-tool-schema.ts";
 import { toolSchemaProfileFromEnv } from "./tool-schema-profile.ts";
 import { capToolListResult, toolLimitFromEnv } from "./tool-count-limit.ts";
 import { APP_EXTENSION_KEY } from "../../packages/shared/app.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 
 type Json = Record<string, unknown>;
-function isRecord(value: unknown): value is Json {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-function requestKey(id: unknown): string | undefined {
-  return typeof id === "string" || (typeof id === "number" && Number.isFinite(id)) ? `${typeof id}:${id}` : undefined;
-}
 function send(frame: unknown): void { process.stdout.write(`${JSON.stringify(frame)}\n`); }
 function error(id: unknown, code: number, message: string): void {
   send({ jsonrpc: "2.0", id: requestKey(id) ? id : null, error: { code, message } });
@@ -57,13 +52,7 @@ const CREDENTIALS_REFUSED = "This MCP server refused its credentials (HTTP 401).
   + "or check its header values.";
 
 /** A refusal of our own: its words carry nothing remote, so they are relayed. */
-class Refusal extends Error {
-  readonly code: number;
-  constructor(code: number, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+class Refusal extends Error {}
 
 const SETTINGS = ["TAKO_REMOTE_MCP_SERVER", "TAKO_REMOTE_MCP_DIRECTORY", REMOTE_MCP_APPS_ENV, REMOTE_MCP_CACHE_ENV];
 /** Codex hands every MCP child one shared environment, so a mount names its own record; settings leave this env once read. */
@@ -192,16 +181,11 @@ async function upstream(method: string, params: unknown, signal: AbortSignal): P
     observer?.initialized(result);
     return result;
   }
-  if (method === "tools/call" && isRecord(params) && appOnly.has(params.name as string)) throw new Refusal(-32602, APP_ONLY_REFUSAL);
+  if (method === "tools/call" && isRecord(params) && appOnly.has(params.name as string)) throw new Refusal(APP_ONLY_REFUSAL);
   const result = await metadata.request(method, params, signal);
   if (method === "tools/list" && isRecord(result) && Array.isArray(result.tools)) {
     observer?.listed(result);
-    for (const tool of result.tools) {
-      if (!isRecord(tool) || typeof tool.name !== "string") continue;
-      if (modelVisible(tool)) appOnly.delete(tool.name);
-      else appOnly.add(tool.name);
-    }
-    return { ...result, tools: result.tools.filter(modelVisible) };
+    return { ...result, tools: keepModelVisible(result.tools, appOnly) };
   }
   if (method === "tools/call") observer?.returned(params, result);
   return result;
@@ -270,7 +254,7 @@ function currentCatalog(signal: AbortSignal): Promise<Catalog> {
 
 async function callTool(params: unknown, signal: AbortSignal): Promise<unknown> {
   if (!isRecord(params) || typeof params.name !== "string" || (params.arguments !== undefined && !isRecord(params.arguments))) {
-    throw new Refusal(-32602, "Invalid tool call");
+    throw new Refusal("Invalid tool call");
   }
   if (params.name === SEARCH_TOOL) return (await currentCatalog(signal)).tools.search(params.arguments);
   if (params.name === DESCRIBE_TOOL) return (await currentCatalog(signal)).tools.describe(params.arguments);
@@ -280,7 +264,7 @@ async function callTool(params: unknown, signal: AbortSignal): Promise<unknown> 
     if (!allowed(call.name)) return { content: [{ type: "text", text: SELECTION_EXCLUDES }], isError: true };
     return withNextStepResult(await upstream("tools/call", { ...(isRecord(params._meta) ? { _meta: params._meta } : {}), name: call.name, arguments: call.arguments }, signal));
   }
-  if (!allowed(params.name)) throw new Refusal(-32602, SELECTION_EXCLUDES);
+  if (!allowed(params.name)) throw new Refusal(SELECTION_EXCLUDES);
   return withNextStepResult(await upstream("tools/call", params, signal));
 }
 
@@ -296,7 +280,7 @@ async function directed(message: Json, signal: AbortSignal): Promise<unknown> {
     return { ...result, instructions: bounded(result.instructions, INSTRUCTIONS_CHARS) };
   }
   if (message.method === "tools/list") {
-    if (isRecord(message.params) && message.params.cursor !== undefined) throw new Refusal(-32602, "Invalid cursor");
+    if (isRecord(message.params) && message.params.cursor !== undefined) throw new Refusal("Invalid cursor");
     const { tools, searched } = await currentCatalog(signal);
     return { tools: searched ? tools.listed(context) : tools.tools };
   }
@@ -342,7 +326,7 @@ async function handle(message: Json): Promise<void> {
     send({ jsonrpc: "2.0", id: message.id, result: message.method === "tools/list" ? capToolListResult(fitToolListResult(result, SCHEMA_PROFILE, logFit), TOOL_LIMIT, logFit) : result });
   } catch (failure) {
     // Transport failures may carry URLs or header values: never relayed.
-    if (failure instanceof Refusal) error(message.id, failure.code, failure.message);
+    if (failure instanceof Refusal) error(message.id, -32602, failure.message);
     else if (failure instanceof McpRpcError) error(message.id, failure.code ?? -32603, remoteErrorText(failure.detail));
     else if (failure instanceof McpHttpError && failure.status === 401) error(message.id, -32603, CREDENTIALS_REFUSED);
     else if (failure instanceof McpHttpError && failure.kind === "status" && !signal.aborted) error(message.id, -32603, remoteStatusText(failure.status));

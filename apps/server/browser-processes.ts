@@ -36,7 +36,7 @@ function execText(file: string, args: string[], env: NodeJS.ProcessEnv = {}, tim
   return new Promise((done) => {
     const child = execFile(file, args, { encoding: "utf8", timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, LC_ALL: "C", ...env } }, (error, stdout) => done(error ? null : stdout));
     // nothing is ever written to it; windows powershell can wait on an open stdin before it exits
-    child?.stdin?.end();
+    child.stdin?.end();
   });
 }
 

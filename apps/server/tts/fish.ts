@@ -1,24 +1,13 @@
 // The API key stays on the harness: the renderer gets only voice metadata and audio bytes.
 import type { FishTtsModel } from "../config.ts";
+import type { Audio, Voice } from "./elevenlabs.ts";
+import type { VerifyResult } from "./http-audio.ts";
 
 const API = (process.env.TAKO_FISH_AUDIO_API || "https://api.fish.audio").replace(/\/+$/, "");
 export const DEFAULT_FISH_MODEL: FishTtsModel = "s2.1-pro";
 const MAX_ERROR_LENGTH = 240;
 const PAGE_SIZE = 100;
 const MAX_OWNED_PAGES = 100;
-
-export interface Voice {
-  id: string;
-  label: string;
-  description?: string;
-}
-
-export interface Audio {
-  bytes: Uint8Array;
-  mime: string;
-}
-
-export type VerifyResult = { ok: true } | { ok: false; message: string };
 
 async function safeBody(res: Response): Promise<unknown> {
   try {

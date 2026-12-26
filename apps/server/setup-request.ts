@@ -86,7 +86,7 @@ export function takeSetupRequest(store: SetupRequestStore, turn: SetupTurn): Mes
 
 function mark(store: SetupRequestStore, threadId: string, line: Message, mounted: boolean): Message | null {
   if (!mounted) return null;
-  return store.patchMessage(threadId, line.id, { setupRequest: true }) ?? { ...line, setupRequest: true };
+  return store.patchMessage(threadId, line.id, { setupRequest: true })!;
 }
 
 export function setupCommandText(text: string): string {

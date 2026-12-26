@@ -29,7 +29,6 @@ export async function pdfText(bytes: Buffer, signal?: AbortSignal): Promise<stri
       workerData: data, transferList: [data.buffer], heapMb: 128, readMs: PDF_TEXT_LIMITS.timeoutMs, signal,
     });
     if ("error" in reply) throw new PdfTextError(ERRORS[reply.error]);
-    if (Buffer.byteLength(reply.text) > PDF_TEXT_LIMITS.textBytes) throw new PdfTextError(ERRORS.large);
     return reply.text;
   } catch (error) {
     throw error instanceof DocumentWorkerError ? new PdfTextError(STOPPED[error.why]) : error;

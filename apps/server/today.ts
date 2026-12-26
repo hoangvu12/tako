@@ -3,28 +3,14 @@ import type { TurnDigest } from "../../packages/shared/digest.ts";
 import { isClientCancellation } from "../../packages/shared/client-cancel.ts";
 import { failedTurnCause } from "../../packages/shared/failed-turn.ts";
 import type { PlaceRow, PlaceState } from "../../packages/shared/place-view.ts";
-import type { RoutineRunReport, RoutineRunStatus, RoutineRunTrigger } from "../../packages/shared/routines.ts";
+import type { RoutineRun } from "../../packages/shared/routines.ts";
 import { classifyToolCall, isReportRoutine, minutesSaved, OUTCOME_CATEGORIES, toolApp, type OutcomeCategory, type OutcomeCounts } from "../../packages/shared/today-outcomes.ts";
 import { NEEDS_YOU_WINDOW_MS, TODAY_MAX_LINES, TODAY_MAX_WINDOW_MS, type NeedsYouItem, type TodayLine, type TodayReport, type TodayStarter } from "../../packages/shared/today.ts";
 import { toolkitName } from "./activity.ts";
 import { classifyError } from "./drivers/retry.ts";
 import { attentionRows, requestSenders, successfulCallsMentioning, workRows, type AttentionRow, type WorkRow } from "./message-db.ts";
 
-interface RunRecord {
-  id: string;
-  routineId: string;
-  routineName: string;
-  botId: string;
-  status: RoutineRunStatus;
-  manual: boolean;
-  triggerSource?: RoutineRunTrigger;
-  threadId?: string;
-  scheduledFor: number;
-  startedAt?: number;
-  finishedAt?: number;
-  error?: string;
-  report?: RoutineRunReport;
-}
+type RunRecord = Pick<RoutineRun, "id" | "routineId" | "routineName" | "botId" | "status" | "manual" | "triggerSource" | "threadId" | "scheduledFor" | "startedAt" | "finishedAt" | "error" | "report">;
 
 export interface TodaySources {
   bots: ReadonlyArray<{ id: string; threadId: string; tasks?: ReadonlyArray<{ threadId: string }>; modelSelection?: { instanceId: string } }>;
@@ -48,17 +34,16 @@ const RUN_SETTLES_MS = 60_000;
 /** Enough of an app's name to find its calls however a tool spells it (GOOGLEDRIVE_…, claude_ai_Google_Drive). */
 const APP_WORD_CHARS = 5;
 
-type Owner = { botId: string };
 type QuestionCard = NonNullable<Parameters<typeof isPersistentQuestionCard>[0]> & {
   requestId?: string; title?: string; subtitle?: string; questionRequest?: QuestionRequestCardData; outboundRequest?: unknown; quotaSwitch?: unknown;
-  teamMemoryRequest?: unknown; autoApplied?: boolean;
+  autoApplied?: boolean;
 };
 
-function threadOwners(sources: TodaySources): Map<string, Owner> {
-  const owners = new Map<string, Owner>();
+function threadOwners(sources: TodaySources): Map<string, string> {
+  const owners = new Map<string, string>();
   for (const bot of sources.bots) {
-    owners.set(bot.threadId, { botId: bot.id });
-    for (const task of bot.tasks ?? []) owners.set(task.threadId, { botId: bot.id });
+    owners.set(bot.threadId, bot.id);
+    for (const task of bot.tasks ?? []) owners.set(task.threadId, bot.id);
   }
   return owners;
 }
@@ -162,7 +147,7 @@ export function todayReport(sources: TodaySources, admin: boolean, requestedSinc
   const turnLines: Array<TodayLine & { requestMessageId?: string; turn?: string }> = [];
   for (const { row, digest } of digests) {
     if (inRun(row.threadId, row.at)) continue;
-    const botId = digest.botId || row.fromBotId || owners.get(row.threadId)?.botId;
+    const botId = digest.botId || row.fromBotId || owners.get(row.threadId);
     if (!botId) continue;
     const turn = digest.turnId || row.turnId || "";
     turnLines.push({
@@ -179,7 +164,7 @@ export function todayReport(sources: TodaySources, admin: boolean, requestedSinc
       if (!settledBy.ok && !settledBy.error) settledBy.error = plainTitle(cause);
       continue;
     }
-    const botId = row.fromBotId || owners.get(row.threadId)?.botId;
+    const botId = row.fromBotId || owners.get(row.threadId);
     if (botId) lines.push({ id: row.id, at: row.at, botId, threadId: row.threadId, title: "", ok: false, error: plainTitle(cause), outcomes: {} });
   }
   lines.push(...turnLines);
@@ -213,9 +198,9 @@ export function needsYouNow(sources: TodaySources, admin: boolean, now = Date.no
   return needsYou(sources, admin, owners, (threadId): threadId is string => Boolean(threadId && owners.has(threadId)), now);
 }
 
-function needsYou(sources: TodaySources, admin: boolean, owners: Map<string, Owner>, seen: (threadId: string | undefined) => threadId is string, now: number): NeedsYouItem[] {
+function needsYou(sources: TodaySources, admin: boolean, owners: Map<string, string>, seen: (threadId: string | undefined) => threadId is string, now: number): NeedsYouItem[] {
   const rows = attentionRows(now - NEEDS_YOU_WINDOW_MS).filter((row) => seen(row.threadId));
-  const botOf = (row: AttentionRow) => row.digestBotId ?? row.fromBotId ?? owners.get(row.threadId)?.botId;
+  const botOf = (row: AttentionRow) => row.digestBotId ?? row.fromBotId ?? owners.get(row.threadId);
   const engineOf = new Map(sources.bots.map((bot) => [bot.id, bot.modelSelection?.instanceId]));
   const lastTurnByBot = new Map<string, number>();
   for (const row of rows) {
@@ -240,7 +225,7 @@ function needsYou(sources: TodaySources, admin: boolean, owners: Map<string, Own
     if (row.kind === "options") {
       const card = parse<QuestionCard>(row.card);
       const botId = botOf(row);
-      if (!card || !botId || card.outboundRequest || card.quotaSwitch || card.teamMemoryRequest || card.autoApplied) continue;
+      if (!card || !botId || card.outboundRequest || card.quotaSwitch || card.autoApplied) continue;
       if (!isPersistentQuestionCard(card)) continue;
       const earlier = card.requestId ? askedIn.get(card.requestId) : undefined;
       if (earlier && earlier !== `question:${row.threadId}`) items.delete(earlier);

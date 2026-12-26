@@ -72,10 +72,9 @@ export function showUiCard(args: {
   }
   const version = existing.version + 1;
   const card = stored(parsed.value, version, done, threadId);
-  const patched = store.patchMessage(threadId, input.card_id, { text: card.text, ui: card.ui });
-  if (!patched) return { ok: false, status: 404, error: NO_SUCH_CARD };
-  args.authored?.(patched.id);
-  return { ok: true, messageId: patched.id, version, ...(card.masked ? { masked: true as const } : {}) };
+  store.patchMessage(threadId, input.card_id, { text: card.text, ui: card.ui });
+  args.authored?.(input.card_id);
+  return { ok: true, messageId: input.card_id, version, ...(card.masked ? { masked: true as const } : {}) };
 }
 
 type UiCardRefusal = { ok: false; status: 400 | 404 | 409; error: string; latest?: Message };

@@ -62,7 +62,7 @@ export const SETTINGS_SPOTS = {
   notifications: spot("appearance", "settings.deviceNotifications.title"),
   "notification-sound": spot("appearance", "settings.notificationSound.title"),
   "open-at-login": spot("appearance", "settings.openAtLogin.title"),
-  "voice-engine": spot("voice", "settings.voice.engine"),
+  "voice-engine": spot("voice", "voice.services.dictation"),
   "voice-language": spot("voice", "settings.voice.language"),
   "voice-test": spot("voice", "settings.voice.test"),
   "voice-cleanup": spot("voice", "settings.voice.cleanup"),

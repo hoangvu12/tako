@@ -39,7 +39,7 @@ const instances: InstanceInfo[] = [
   install: { command: { darwin: "echo 'Isolated preview — no installation'", linux: "echo 'Isolated preview — no installation'", win32: "echo Isolated preview — no installation" } },
 }));
 instances[0].snapshot.account = { email: "personal@example.test" };
-instances[0].claudeAccount = { configDir: "", isDefault: true, signInCommand: "echo 'Preview only'", signInShell: "sh" };
+instances[0].claudeAccount = { configDir: "", signInCommand: "echo 'Preview only'" };
 instances[1].authentication = { method: "device-code", signOut: true };
 instances[1].snapshot.account = { email: "work@example.test" };
 instances[4].install = { managed: { label: "Install Antigravity", downloadBytes: 200_000_000 } };

@@ -1,5 +1,6 @@
 import { STATUS_LABEL_MAX, type LiveStep } from "../../../packages/shared/turn-progress.ts";
 import { USE_TOOL } from "../drivers/agents-bridge.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
 import { redactSecretsInText } from "../redact.ts";
 import { hasServerLine, serverLine, type ServerLineKey } from "../server-lines.ts";
 import { commandKind, commandName, sayableName, sayableSite, type CommandKind } from "../../../packages/shared/step-words.ts";
@@ -13,10 +14,6 @@ export interface DerivedCall {
   step?: LiveStep;
 }
 
-type Args = Record<string, unknown>;
-
-const record = (value: unknown): value is Args => value !== null && typeof value === "object" && !Array.isArray(value);
-
 function parsed(input: string | undefined): unknown {
   if (!input?.trim()) return undefined;
   try {
@@ -27,12 +24,12 @@ function parsed(input: string | undefined): unknown {
 }
 
 function field(args: unknown, names: readonly string[]): string | undefined {
-  if (!record(args)) return undefined;
+  if (!isRecord(args)) return undefined;
   for (const name of names) {
     const value = args[name];
     if (typeof value === "string" && value.trim()) return value.trim();
     if (Array.isArray(value)) {
-      const first = value.find((item) => typeof item === "string" && item.trim()) ?? value.find(record);
+      const first = value.find((item) => typeof item === "string" && item.trim()) ?? value.find(isRecord);
       if (typeof first === "string") return first.trim();
       const nested = field(first, ["query", "q", "url"]);
       if (nested) return nested;
@@ -45,11 +42,11 @@ function field(args: unknown, names: readonly string[]): string | undefined {
 function unwrap(call: DerivedCall): { name: string; args: unknown } {
   const name = (call.title ?? "").trim().replace(/^mcp__.+?__/, "").replace(/^(?:agents__|agents_)/, "");
   const args = parsed(call.input);
-  if (name === USE_TOOL && record(args) && typeof args.name === "string") return { name: args.name, args: args.arguments };
+  if (name === USE_TOOL && isRecord(args) && typeof args.name === "string") return { name: args.name, args: args.arguments };
   return { name, args };
 }
 
-function hostOf(raw: string | undefined): string | undefined {
+export function hostOf(raw: string | undefined): string | undefined {
   if (!raw || !/^https?:\/\//i.test(raw)) return undefined;
   try {
     return new URL(raw).hostname.replace(/^www\./i, "") || undefined;

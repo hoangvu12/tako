@@ -5,14 +5,12 @@
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 
+import { isRecord } from "../../packages/shared/json.ts";
 import { isReadOnlyTool } from "../../packages/shared/outbound.ts";
 import { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV } from "./dry-run-env.ts";
 import { readsByHint, toolHint, type McpToolHint } from "./mcp-tool-hints.ts";
 
-export { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV };
-
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 export function testRunMayCall(tool: string, hints: ReadonlyMap<string, McpToolHint>): boolean {
   return readsByHint(tool, hints.get(tool)) || (hints.has(tool) && hints.get(tool)!.destructive !== true && isReadOnlyTool(tool));
