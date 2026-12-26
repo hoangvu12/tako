@@ -69,7 +69,7 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
 export const noGaps = (gaps) => Boolean(gaps) && Object.values(gaps).every((entries) => entries.length === 0);
 
 /** A conversation's row ids on this computer, and its visible path's, a chunk at a time. */
-export async function* rowIdChunks(localJson, threadId) {
+async function* rowIdChunks(localJson, threadId) {
   for (let from = 0, more = true; more; from += IDS) {
     const page = await localJson(`/api/cloud-send/chats/ids?thread=${threadId}&from=${from}`);
     if (!record(page)) throw new Error("Tako on this computer did not list a conversation's rows.");
@@ -81,7 +81,7 @@ export async function* rowIdChunks(localJson, threadId) {
 export async function checkChats({ localJson, session, threads }) {
   const out = [];
   for (const threadId of threads.filter((id) => THREAD.test(id))) {
-    let missing = 0, unstamped = 0, after = null, holds = true, cloud = null, localLeaf = null, length = 0;
+    let missing = 0, after = null, holds = true, cloud = null, localLeaf = null, length = 0;
     for await (const chunk of rowIdChunks(localJson, threadId)) {
       localLeaf = chunk.leaf ?? localLeaf;
       length += chunk.path.length;
@@ -90,7 +90,6 @@ export async function checkChats({ localJson, session, threads }) {
       const checked = answer.ok ? list(answer.body?.conversations).find((entry) => entry?.threadId === threadId) : null;
       if (!checked) throw Object.assign(new Error("The other computer did not check the chats."), { status: answer.status });
       missing += list(checked.missing).length;
-      unstamped += Number.isSafeInteger(checked.unstamped) ? checked.unstamped : 0;
       if (asked.path) {
         holds = checked.path?.holds === true;
         after = checked.path?.at ?? null;
@@ -98,13 +97,13 @@ export async function checkChats({ localJson, session, threads }) {
       }
     }
     const path = !holds ? "broken" : cloud && cloud.leaf === localLeaf && cloud.length === length ? "equal" : "inside";
-    out.push({ threadId, missing, unstamped, path });
+    out.push({ threadId, missing, path });
   }
   return out;
 }
 
 export const checkPassed = ({ gaps, chats, attachments }) => noGaps(gaps)
-  && chats.every((thread) => !thread.missing && !thread.unstamped && thread.path !== "broken")
+  && chats.every((thread) => !thread.missing && thread.path !== "broken")
   && !attachments.length;
 
 export async function missingAttachments(session, names) {

@@ -1,13 +1,11 @@
 import { AUTOMATION_KINDS, BOT_PARTS, EMPTY, MOVE_BOT_PARTS, MOVE_KINDS, PICTURE_PART, itemKey, parseSendSummary, pendingRows, planSend } from "./cloud-send-parts.mjs";
 import { createMoveKinds, mergeRoutines } from "./cloud-send-kinds.mjs";
-import { checkChats, checkPassed, manifestGaps, missingAttachments, rowIdChunks } from "./cloud-send-check.mjs";
+import { checkChats, checkPassed, manifestGaps, missingAttachments } from "./cloud-send-check.mjs";
 
 const LOCAL_ROUTE = /^\/api\/(?:cloud-send|cloud-send\?move=1|cloud-send\/manifest|cloud-send\/chats|cloud-send\/chats\?attachments=1|cloud-send\/kind\?key=[\w%.-]{1,300}|cloud-send\/memory|cloud-send\/memory\?bot=[\w-]{1,128}|cloud-send\/files|cloud-send\/files\?path=[\w%.()~!*'-]{1,12000}&offset=\d{1,16}&length=\d{1,9}|cloud-send\/chats\/rows\?thread=[\w-]{1,200}&after=\d{1,16}&id=[\w%.-]{0,600}|cloud-send\/chats\/ids\?thread=[\w-]{1,200}&from=\d{1,9}|cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}|bots\?messages=0|bots\/[\w-]{1,128}\/(?:memory|memory\/file\?path=[\w%.-]{1,200})|attachments\/[A-Za-z0-9-]{1,80}\.(?:png|jpg|gif|webp))$/u;
 const CHATS_BATCH_BYTES = 4 * 1024 * 1024;
 const CHATS_BATCH_PAGES = 40;
 const ATTACHMENT_NAMES = 2000;
-const ROW_IDS = 10_000;
-const ROW_ID_CONVERSATIONS = 200;
 const PICTURE_TYPES = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
 const OUTDATED_FOR_MOVE = "The other computer runs an older version of Tako. Update it there, then start the move again.";
 
@@ -178,7 +176,6 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       if (latest.chats) {
         try {
           await sendChatRows(origin, session, latest, result);
-          await stampHeld(origin, session, latest);
         } catch (error) { result.failed.push({ key: "chats", kind: "chats", label: "Chats", error: sentence(error?.message) ?? "The chats could not be added." }); }
       }
       try { result.conversationSettings = await kinds.moveSettings(ctx); }
@@ -274,29 +271,6 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
         } else if (page.lastId) kept.chats[head.threadId] = { after: page.last, id: page.lastId };
         if (!page.more || !page.lastId) break;
         cursor = { after: page.last, id: page.lastId };
-      }
-    }
-    await flush();
-  }
-
-  async function stampHeld(origin, session, theirs) {
-    const listed = await localJson(scoped("/api/cloud-send/chats"));
-    const kept = entry(origin);
-    const cloudBots = new Set(theirs.items.filter((item) => item.kind === "bot" && item.id).map((item) => item.id));
-    const threads = (Array.isArray(listed?.conversations) ? listed.conversations : []).filter((head) => record(head) && cloudBots.has(head.bot)
-      && typeof head.threadId === "string" && /^[\w-]{1,200}$/u.test(head.threadId) && kept.chats[head.threadId] !== "removed").map((head) => head.threadId);
-    let batch = [], ids = 0;
-    const flush = async () => {
-      if (!batch.length) return;
-      const answer = await session.call("POST", "/api/cloud-send/chats/owner", { v: 1, conversations: batch });
-      if (!answer.ok) throw new CloudSendError("refused", refusal(answer, "The other computer could not keep the chats' lines as yours."));
-      batch = []; ids = 0;
-    };
-    for (const threadId of threads) {
-      for await (const chunk of rowIdChunks(localJson, threadId)) {
-        if (ids + chunk.ids.length > ROW_IDS || batch.length >= ROW_ID_CONVERSATIONS) await flush();
-        batch.push({ threadId, ids: chunk.ids });
-        ids += chunk.ids.length;
       }
     }
     await flush();
@@ -448,7 +422,7 @@ export function createCloudSend({ local, cloud, store, bot, now = Date.now }) {
       const chats = await checkChats({ localJson, session, threads });
       const attachments = await missingAttachments(session, Array.isArray(here.attachments) ? here.attachments : []);
       const ok = checkPassed({ gaps, chats, attachments });
-      const short = new Set([...gaps.conversations, ...gaps.settings, ...chats.filter((entry) => entry.missing || entry.unstamped || entry.path === "broken").map((entry) => entry.threadId)]);
+      const short = new Set([...gaps.conversations, ...gaps.settings, ...chats.filter((entry) => entry.missing || entry.path === "broken").map((entry) => entry.threadId)]);
       const botNamesById = ok ? {} : Object.fromEntries((here.items ?? []).filter((item) => item.kind === "bot" && item.id).map((item) => [item.id, item.label]));
       const botIdByShortThread = ok ? {} : Object.fromEntries((here.conversations ?? []).filter((head) => short.has(head.threadId)).map((head) => [head.threadId, head.bot]));
       return { ok, gaps, chats, attachments, names: botNamesById, owners: botIdByShortThread };

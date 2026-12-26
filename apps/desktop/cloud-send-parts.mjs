@@ -26,7 +26,7 @@ export const MOVE_BOT_PARTS = Object.freeze({
 /** Each server stores a picture under its own name, so the picture is compared by its bytes. */
 export const PICTURE_PART = "picture";
 /** What only a move carries, each by its own id: automations go last, after the chats, and arrive switched off. */
-export const AUTOMATION_KINDS = Object.freeze(["routine", "call", "webhook", "app-event"]);
+export const AUTOMATION_KINDS = Object.freeze(["routine", "webhook", "app-event"]);
 export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "tracked-tasks"]);
 export const KINDS = Object.freeze(["bot", ...MOVE_KINDS]);
 /** A part a server has no value for. */
@@ -38,7 +38,7 @@ export const itemKey = Object.freeze({
 });
 
 export const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const KEY = /^(?:bot|routine|call|webhook|app-event|tracked-tasks):[\w-]{1,128}$/u;
+const KEY = /^(?:bot|routine|webhook|app-event|tracked-tasks):[\w-]{1,128}$/u;
 const PART = /^[a-z]{1,20}$/u;
 const HASH = /^[\w:.-]{1,80}$/u;
 

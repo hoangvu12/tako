@@ -42,7 +42,7 @@ export interface CloudMoveCheck {
     teams: string[];
     settings: string[];
   };
-  chats: Array<{ threadId: string; missing: number; unstamped: number; path: "equal" | "inside" | "broken" }>;
+  chats: Array<{ threadId: string; missing: number; path: "equal" | "inside" | "broken" }>;
   attachments: string[];
 }
 

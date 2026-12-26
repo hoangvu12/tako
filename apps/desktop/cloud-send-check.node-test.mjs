@@ -50,7 +50,7 @@ test("a move's check names what the other computer lacks: items, parts, memory a
   assert.equal(manifestGaps(null, there), null);
 });
 
-function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped = [] }) {
+function chatsSides({ rows, path, cloudRows = rows, cloudPath = path }) {
   const asked = [];
   const localJson = async (route) => {
     const from = Number(/from=(\d+)/u.exec(route)[1]);
@@ -62,7 +62,7 @@ function chatsSides({ rows, path, cloudRows = rows, cloudPath = path, unstamped 
       const { threadId, ids, path: chunk } = body.conversations[0];
       let at = chunk?.after ? cloudPath.indexOf(chunk.after) + 1 : 0, holds = true, last = chunk?.after ?? null;
       for (const id of chunk?.ids ?? []) { const found = cloudPath.indexOf(id, at); if (found < 0) { holds = false; break; } at = found + 1; last = id; }
-      return { ok: true, status: 200, body: { v: 1, conversations: [{ threadId, missing: ids.filter((id) => !cloudRows.includes(id)), unstamped: ids.filter((id) => unstamped.includes(id)).length,
+      return { ok: true, status: 200, body: { v: 1, conversations: [{ threadId, missing: ids.filter((id) => !cloudRows.includes(id)),
         ...(chunk ? { path: { holds, at: last, ...(chunk.last ? { leaf: cloudPath.at(-1), length: cloudPath.length } : {}) } } : {}) }] } };
     },
   };
@@ -73,30 +73,27 @@ test("each conversation's check says the rows the other computer lacks and wheth
   const ids = (count, prefix = "r") => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
   const long = ids(12_001);
   const equal = chatsSides({ rows: long, path: long });
-  assert.deepEqual(await checkChats({ localJson: equal.localJson, session: equal.session, threads: ["t-a"] }), [{ threadId: "t-a", missing: 0, unstamped: 0, path: "equal" }]);
+  assert.deepEqual(await checkChats({ localJson: equal.localJson, session: equal.session, threads: ["t-a"] }), [{ threadId: "t-a", missing: 0, path: "equal" }]);
   assert.equal(equal.asked.length, 3, "ids and the path go in chunks of 5,000");
   assert.deepEqual(equal.asked.map((chunk) => chunk.path.after), [null, "r4999", "r9999"]);
 
   const woven = chatsSides({ rows: ids(4), path: ids(4), cloudRows: [...ids(4), "c1"], cloudPath: ["r0", "r1", "c1", "r2", "r3"] });
-  assert.deepEqual(await checkChats({ localJson: woven.localJson, session: woven.session, threads: ["t-b"] }), [{ threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }]);
+  assert.deepEqual(await checkChats({ localJson: woven.localJson, session: woven.session, threads: ["t-b"] }), [{ threadId: "t-b", missing: 0, path: "inside" }]);
 
   const hidden = chatsSides({ rows: ids(6), path: ids(6), cloudPath: ["r3", "r4", "r5"] });
-  assert.deepEqual(await checkChats({ localJson: hidden.localJson, session: hidden.session, threads: ["t-c"] }), [{ threadId: "t-c", missing: 0, unstamped: 0, path: "broken" }]);
+  assert.deepEqual(await checkChats({ localJson: hidden.localJson, session: hidden.session, threads: ["t-c"] }), [{ threadId: "t-c", missing: 0, path: "broken" }]);
   const short = chatsSides({ rows: ids(3), path: ids(3), cloudRows: ["r0"], cloudPath: ["r0"] });
-  assert.deepEqual(await checkChats({ localJson: short.localJson, session: short.session, threads: ["t-d"] }), [{ threadId: "t-d", missing: 2, unstamped: 0, path: "broken" }]);
-  const held = chatsSides({ rows: long, path: long, unstamped: ["r3", "r7000"] });
-  assert.deepEqual(await checkChats({ localJson: held.localJson, session: held.session, threads: ["t-e"] }), [{ threadId: "t-e", missing: 0, unstamped: 2, path: "equal" }]);
+  assert.deepEqual(await checkChats({ localJson: short.localJson, session: short.session, threads: ["t-d"] }), [{ threadId: "t-d", missing: 2, path: "broken" }]);
 });
 
-test("a move's check passes only when nothing is missing, every path holds, and every line of the owner's carries them", () => {
+test("a move's check passes only when nothing is missing and every path holds", () => {
   const passing = { gaps: { items: [], parts: [], memory: [], conversations: [] },
-    chats: [{ threadId: "t-a", missing: 0, unstamped: 0, path: "equal" }, { threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }],
+    chats: [{ threadId: "t-a", missing: 0, path: "equal" }, { threadId: "t-b", missing: 0, path: "inside" }],
     attachments: [] };
   assert.equal(checkPassed(passing), true);
   for (const [why, failing] of [
     ["a gap", { ...passing, gaps: { ...passing.gaps, memory: [{ bot: "ember", path: "MEMORY.md" }] } }],
     ["a missing row", { ...passing, chats: [{ ...passing.chats[0], missing: 1 }] }],
-    ["a line of the owner's that does not carry them", { ...passing, chats: [{ ...passing.chats[0], unstamped: 1 }] }],
     ["a path that does not hold", { ...passing, chats: [{ ...passing.chats[0], path: "broken" }] }],
     ["a missing attachment", { ...passing, attachments: ["00000001.png"] }],
   ]) assert.equal(checkPassed(failing), false, why);

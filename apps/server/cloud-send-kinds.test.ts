@@ -8,7 +8,6 @@ import type { Routine, RoutineRun } from "./routines.ts";
 import { WebhookManager } from "./webhooks.ts";
 
 const HERE = "/Users/amit/.tako";
-const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
 
 /** Routines held in memory as the routine manager holds them, adopting the way it does. */
 function routinesHeld(routines: Routine[] = [], runs: RoutineRun[] = []) {
@@ -25,16 +24,16 @@ const routine = (fields: Partial<Routine> = {}): Routine => ({ id: "r1", name: "
 const run = (id: string, status: string, fields: Partial<RoutineRun> = {}): RoutineRun => ({ id, routineId: "r1", routineName: "Morning", target: "bot", botId: "b1", runOn: "here",
   scheduledFor: 10, status: status as never, manual: false, createdAt: 10, output: `Wrote ${HERE}/workspaces/b1/out.md`, ...fields });
 
-function deps(dataDir: string, over: Partial<MoveKindsDeps> = {}): MoveKindsDeps & { owned: Array<[string, string]>; patched: Array<[string, unknown]>; chief: string[] } {
+function deps(dataDir: string, over: Partial<MoveKindsDeps> = {}): MoveKindsDeps & { patched: Array<[string, unknown]>; chief: string[] } {
   const bots = new Map<string, Record<string, unknown>>([["b1", { id: "b1", projects: [{ id: "p-cloud", name: "Mine" }] }]]);
-  const owned: Array<[string, string]> = [], patched: Array<[string, unknown]> = [], chief: string[] = [];
+  const patched: Array<[string, unknown]> = [], chief: string[] = [];
   return {
-    dataDir, owned, patched, chief,
+    dataDir, patched, chief,
     store: { bots: [...bots.values()] as never, bot: (id: string) => bots.get(id) as never, group: () => undefined,
       patchBot: (id: string, patch: object) => { patched.push([id, patch]); Object.assign(bots.get(id)!, patch); return bots.get(id) as never; },
       setChiefOfStaff: (id: string | null) => { chief.push(String(id)); return []; } } as never,
     routines: () => null, webhooks: () => null,
-    instanceExists: (id) => id === "claude", owner: () => OWNER, ownRoutine: (r, person) => owned.push([r.id, person]),
+    instanceExists: (id) => id === "claude", owner: () => true,
     ...over,
   };
 }
@@ -75,7 +74,7 @@ describe("what a move compares", () => {
 });
 
 describe("My Cloud takes a routine", () => {
-  it("under its own id, switched off, with its finished runs, this computer's folder named as its own, and as its owner's", async () => {
+  it("under its own id, switched off, with its finished runs, and this computer's folder named as its own", async () => {
     const cloud = mkdtempSync(join(tmpdir(), "tako-kinds-"));
     const held = routinesHeld();
     const d = deps(cloud, { routines: () => held });
@@ -84,7 +83,6 @@ describe("My Cloud takes a routine", () => {
     expect(held.routines).toEqual([expect.objectContaining({ id: "r1", enabled: false, nextRunAt: null, prompt: `Read ${join(cloud, "workspaces", "b1", "notes.md")}` })]);
     expect((held.routines[0]!.attachments as Array<{ path: string }>)[0]!.path).toBe(join(cloud, "attachments", "plan.md"));
     expect(held.runs.map((entry) => [entry.id, entry.output])).toEqual([["run-1", `Wrote ${join(cloud, "workspaces", "b1", "out.md")}`]]);
-    expect(d.owned).toEqual([["r1", OWNER.person]]);
 
     held.routines[0]!.enabled = true;
     held.routines[0]!.nextRunAt = 555;
@@ -95,7 +93,7 @@ describe("My Cloud takes a routine", () => {
 
   it("only from its owner, only once its bot is there", async () => {
     const held = routinesHeld();
-    expect((await take(deps("/data", { routines: () => held, owner: () => null }), itemKey.moved("routine", "r1"), routine())).status).toBe(403);
+    expect((await take(deps("/data", { routines: () => held, owner: () => false }), itemKey.moved("routine", "r1"), routine())).status).toBe(403);
     expect((await take(deps("/data", { routines: () => held }), itemKey.moved("routine", "r1"), routine({ botId: "gone" }))).status).toBe(409);
     expect(held.routines).toEqual([]);
   });
@@ -108,7 +106,7 @@ describe("an app event an older copy sends", () => {
   });
 });
 
-describe("My Cloud takes a webhook and a call", () => {
+describe("My Cloud takes a webhook", () => {
   it("a webhook gets an address and a secret of its own there and starts off; taken again, it keeps them and its switch", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tako-kinds-"));
     const here = new WebhookManager({ file: join(dir, "here.json"), botState: () => "ready", enqueue: () => ({ runId: "x" }) } as never);
@@ -127,20 +125,12 @@ describe("My Cloud takes a webhook and a call", () => {
     expect(there.list()[0]).toMatchObject({ endpointId: arrived.endpointId, enabled: true, prompt: "File it twice." });
     expect(there.currentSecret(arrived.id, false)!.secret).toBe(secret);
   });
-
-  it("a scheduled call from a computer that still has them is taken as nothing, so the move goes on", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "tako-kinds-"));
-    const call = { id: "c1", name: "Sync", description: "", botIds: ["b1"], schedule: { type: "daily" as const, time: "10:00", weekdays: [1] }, durationMinutes: 30,
-      attachments: [], nextRunAt: 999, createdAt: 1, updatedAt: 2 };
-    expect((await take(deps(dir), itemKey.moved("call", "c1"), call)).status).toBe(200);
-    expect(kindRecord(deps(dir), "call", "c1")).toBeNull();
-  });
 });
 
 describe("My Cloud sets a bot's move-only fields", () => {
   it("as this computer has them: its own projects kept beside, an engine it lacks left out, and absent ones cleared", async () => {
     const d = deps("/data");
-    const fields = { hidden: null, pinned: true, chiefOfStaff: true, managedSections: ["Ops", "Ops"], fallback: [{ instanceId: "claude", model: "h" }, { instanceId: "gone", model: "x" }],
+    const fields = { hidden: null, pinned: true, chiefOfStaff: true, fallback: [{ instanceId: "claude", model: "h" }, { instanceId: "gone", model: "x" }],
       projects: [{ id: "p1", name: "Launch", emoji: "🚀" }], playbooks: [{ key: "k", name: "Close", summary: "s", triggers: ["t"], instructions: "i" }], installedPackage: null };
     expect((await take(d, "bot:b1", fields)).status).toBe(200);
     expect(d.patched[0]![1]).toEqual({ pinned: true, fallback: [{ instanceId: "claude", model: "h" }],

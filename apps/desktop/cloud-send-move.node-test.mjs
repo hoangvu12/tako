@@ -170,49 +170,6 @@ test("a pass says how many conversations did not all go", async () => {
   assert.equal(outcome.result.chats.left, 2, "one a bot is answering in, and one the other computer did not take yet");
 });
 
-test("a move has the other computer keep as its owner's the lines it already held of this computer's bots, by row id only", async () => {
-  const conversations = [
-    { bot: "ember", threadId: "t-ember", last: 1, lastId: "t-ember-1", busy: false },
-    { bot: "juno", threadId: "t-juno", last: 1, lastId: "t-juno-1", busy: false },
-  ];
-  const asked = [];
-  const make = () => sides({ here: [bot("ember", { soul: "s" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations, rowIds: { "t-ember": 12_001 },
-    onCall: (method, route, body) => {
-      if (route !== "/api/cloud-send/chats/owner") return null;
-      asked.push(body.conversations.map((entry) => [entry.threadId, entry.ids.length, entry.ids[0]]));
-      return reply(200, { v: 1, stamped: 1 });
-    } });
-  const outcome = await createCloudSend(make().deps).send();
-  assert.deepEqual(outcome.result.failed, []);
-  assert.deepEqual(asked, [[["t-ember", 5_000, "t-ember-1"], ["t-ember", 5_000, "t-ember-5001"]], [["t-ember", 2_001, "t-ember-10001"]]],
-    "Ember's row ids, at most 10,000 a request; Juno is not on the other computer");
-});
-
-test("a move names at most 200 of the conversations the other computer held a request, never one removed there, and says it when the other computer refuses", async () => {
-  const conversations = [
-    ...Array.from({ length: 201 }, (_, i) => ({ bot: "ember", threadId: `t-ember-${i}`, last: 1, lastId: `t-ember-${i}-1`, busy: false })),
-    { bot: "ember", threadId: "t-gone", last: 1, lastId: "t-gone-1", busy: false },
-  ];
-  let refuse = false;
-  const asked = [];
-  const make = () => {
-    const both = sides({ here: [bot("ember", { soul: "s" })], there: [bot("ember", { soul: "s" })], bots: { ember: { soul: "s" } }, conversations,
-      onCall: (method, route, body) => {
-        if (route !== "/api/cloud-send/chats/owner") return null;
-        asked.push(body.conversations.map((entry) => entry.threadId));
-        return refuse ? reply(500, { error: "the store is busy" }) : reply(200, { v: 1, stamped: 0 });
-      } });
-    both.deps.store = stored({ v: 1, clouds: { [CLOUD]: { chats: { "t-gone": "removed" } } } });
-    return both;
-  };
-  assert.deepEqual((await createCloudSend(make().deps).send()).result.failed, []);
-  assert.deepEqual(asked.map((threads) => threads.length), [200, 1]);
-  assert.ok(!asked.flat().includes("t-gone"), "removed on the other computer, its lines are never named");
-  refuse = true;
-  const refused = await createCloudSend(make().deps).send();
-  assert.deepEqual(refused.result.failed.map((failure) => [failure.key, failure.error]), [["chats", "The other computer said: the store is busy"]]);
-});
-
 test("a move sends what only it carries last, after the chats and their settings, switched off there", async () => {
   const kind = (key, kindName, parts) => ({ key, kind: kindName, label: key, id: key.split(":")[1], bot: "ember", parts });
   const conversations = [{ bot: "ember", threadId: "a", last: 1, lastId: "a-1", busy: false, settings: { snoozedUntil: 5 } }];
@@ -292,7 +249,7 @@ test("a check that finds things missing names, for what may stay behind, each sh
     if (route === "/api/cloud-send/manifest") return reply(200, manifest("there"));
     if (route === "/api/cloud-send/chats/verify") {
       const threadId = body.conversations[0].threadId;
-      return reply(200, { v: 1, conversations: [{ threadId, missing: threadId === "t-b1" ? body.conversations[0].ids : [], unstamped: 0, path: { holds: true, at: null, leaf: `${threadId}-1`, length: 1 } }] });
+      return reply(200, { v: 1, conversations: [{ threadId, missing: threadId === "t-b1" ? body.conversations[0].ids : [], path: { holds: true, at: null, leaf: `${threadId}-1`, length: 1 } }] });
     }
     if (route === "/api/cloud-send/chats/attachments") return reply(200, { missing: body.names });
     return null;
