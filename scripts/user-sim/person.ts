@@ -1,8 +1,6 @@
 import type { Gateway } from "../memory-eval/sandbox.ts";
-import { chat } from "../workflow-eval/person.ts";
+import { chat, DONE } from "../workflow-eval/person.ts";
 import type { Persona } from "./world.ts";
-
-export const DONE = "<<DONE>>";
 
 export interface PersonTurn {
   persona: Persona; goal: string; knows?: string; now: string; transcript: string; turnsLeft: number;

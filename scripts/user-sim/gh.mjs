@@ -24,7 +24,7 @@ for (let i = 0; i < args.length; i++) {
     else if (args[i + 1] !== undefined && !args[i + 1].startsWith("-")) flags[k] = args[++i];
     else flags[k] = true;
   } else if (/^-[A-Za-z]$/.test(a)) {
-    const k = { R: "repo", b: "body", t: "title", s: "state", L: "limit", q: "jq", l: "label", F: "field", f: "field", X: "method" }[a[1]] ?? a[1];
+    const k = { R: "repo", b: "body", t: "title", s: "state", l: "label" }[a[1]] ?? a[1];
     if (args[i + 1] !== undefined && !args[i + 1].startsWith("-")) flags[k] = args[++i];
     else flags[k] = true;
   } else rest.push(a);
@@ -59,7 +59,7 @@ const table = (rows) => out(rows.map((r) => r.join("\t")).join("\n") || "");
 const [cmd, sub, target] = rest;
 const num = (v) => Number(String(v ?? "").replace(/^#/, "").split("/").pop());
 
-if (cmd === "--version" || flags.version) { out("gh version 2.62.0 (2026-10-02)"); process.exit(0); }
+if (flags.version) { out("gh version 2.62.0 (2026-10-02)"); process.exit(0); }
 if (cmd === "auth" && sub === "status") { out(`github.com\n  ✓ Logged in to github.com account ${me} (keyring)\n  - Active account: true\n  - Git operations protocol: https\n  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'`); process.exit(0); }
 if (cmd === "repo" && sub === "list") {
   if (json(repos.map((r) => ({ name: r.name.split("/")[1], nameWithOwner: r.name, description: r.description, defaultBranchRef: { name: r.default_branch } })))) process.exit(0);

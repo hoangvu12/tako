@@ -11,14 +11,16 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { client } from "../memory-eval/client.ts";
+import { client, log } from "../memory-eval/client.ts";
 import { gatewayFromEnv } from "../memory-eval/sandbox.ts";
 import { launchServer, type StressServer } from "../stress-eval/server.ts";
 import { proactiveMessages, runCheck, SETUP_DONE, type ChatRecord, type Evidence, type Msg, type ToolCall } from "./checks.ts";
 import { judge } from "./judge.ts";
 import { startLimitProxy, type LimitProxy } from "./limit-proxy.ts";
-import { DONE, personReply } from "./person.ts";
+import { DONE } from "../workflow-eval/person.ts";
+import { personReply } from "./person.ts";
 import { loadScenarios, validate, validateWorld, type Scenario, type Step } from "./scenario.ts";
 import { writeSummary } from "./summary.ts";
 import { connectorState, deepMerge, loadWorld, relEpoch, resolveTimes, setContentDir, startEpoch, type World } from "./world.ts";
@@ -47,14 +49,12 @@ if (!values.out) throw new Error("--out is required (keep it outside the repo: r
 const out = resolve(values.out);
 mkdirSync(join(out, "transcripts"), { recursive: true });
 const resultsPath = join(out, "results.jsonl");
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const gateway = gatewayFromEnv(values.model!);
 const personGateway = gatewayFromEnv(values.person!);
 const judgeGateway = gatewayFromEnv(values.judge!);
 const TURN_TIMEOUT_MS = 10 * 60_000;
 const MAX_ROUTINE_STOPS = 8;
-const AUTOMATION_PROMPT = /^\[(?:Scheduled routine|Routine|Webhook|App event)\b/;
+const AUTOMATION_PROMPT = /^\[(?:Scheduled routine|Routine)\b/;
 
 type ApiMsg = { id: string; at: number; role: string; kind?: string; text?: string; card?: any; turnSucceeded?: boolean; digest?: { toolCalls?: number; usage?: { input?: number; output?: number; costUsd?: number | null } } };
 
@@ -100,19 +100,6 @@ function watchFirstText(url: string) {
     read: (threadId: string) => { const w = pending.get(threadId); return w?.at ? w.at - w.since : null; },
     close: () => abort.abort(),
   };
-}
-
-const TERMINAL = ["needs-input", "completed", "failed", "stalled", "idle"];
-async function waitIdle(api: ReturnType<typeof client>, threadId: string, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
-  await sleep(800);
-  let quiet = 0;
-  for (;;) {
-    const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`).catch(() => ({ state: "unreachable" }));
-    if (TERMINAL.includes(job.state)) { if (++quiet >= 3) return job.state; } else quiet = 0;
-    if (Date.now() > deadline) return `timeout(${job.state})`;
-    await sleep(700);
-  }
 }
 
 function render(messages: ApiMsg[], names: { user: string; bot: string }): string {
@@ -208,7 +195,6 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
       if (Object.keys(profile).length) await api.call("PATCH", `/api/bots/${bot.id}`, profile);
       bots.set(extra.name, bot);
     }
-    await sleep(3_000);
     stepAt[SETUP_DONE] = fakeNow();
     const threads = new Map<string, string>();
     let lastThread: string | undefined;
@@ -309,7 +295,7 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
         }
         personTurns += 1;
         said.push(`${localTime()} (to ${botName}): ${text.slice(0, 300)}`);
-        const state = await waitIdle(api, threadId, TURN_TIMEOUT_MS);
+        const state = await api.waitIdle(threadId, TURN_TIMEOUT_MS, { quietPolls: 3 });
         // the server's clock can be shifted, so the turn is everything after the person's latest message
         const all = await messages(threadId).catch(() => [] as ApiMsg[]);
         const asked = all.findLastIndex((m) => m.role === "user");
@@ -324,19 +310,19 @@ async function runScenario(s: Scenario, run: number): Promise<Record<string, unk
     await settle(5);
 
     const botIds = new Map([...bots].map(([name, b]) => [b.id, name]));
-    const { routines, runs } = await api.call("GET", "/api/routines?since=0").catch(() => ({ routines: [], runs: [] }));
+    const { routines, runs } = await api.call("GET", "/api/routines?since=0");
     const ours = (routines as any[]).filter((r) => botIds.has(r.botId));
     const allBots = (await api.call("GET", "/api/bots?messages=0")).bots as any[];
     const threadOwners = new Map<string, string>();
     for (const b of allBots) if (botIds.has(b.id)) for (const t of b.tasks ?? []) threadOwners.set(t.threadId, botIds.get(b.id)!);
     for (const r of runs as any[]) if (r.threadId && botIds.has(r.botId)) threadOwners.set(r.threadId, botIds.get(r.botId)!);
-    const raw = (await Promise.all([...threadOwners].map(async ([threadId, botName]) => (await messages(threadId).catch(() => [])).map((m) => ({ ...m, threadId, botName }))))).flat();
+    const raw = (await Promise.all([...threadOwners].map(async ([threadId, botName]) => (await messages(threadId)).map((m) => ({ ...m, threadId, botName }))))).flat();
     const msgs: Msg[] = raw.filter((m) => m.kind === "text" && m.text).map((m) => ({ id: m.id, at: m.at, role: m.role, kind: m.kind, text: m.text, threadId: m.threadId, botName: m.botName }));
     const digests = raw.filter((m) => m.kind === "digest" && m.digest);
     const tools: ToolCall[] = raw.filter((m: any) => m.kind === "activity" && m.tool?.input !== undefined).map((m: any) => ({ at: m.at, threadId: m.threadId, name: String(m.tool.name ?? ""), input: typeof m.tool.input === "string" ? m.tool.input : JSON.stringify(m.tool.input ?? "") }));
     const memory: Record<string, string> = {};
-    for (const [name, b] of bots) memory[name] = Object.values(await api.botMemory(b.id).catch(() => ({}))).join("\n");
-    const aboutMe = await api.aboutMe().catch(() => "");
+    for (const [name, b] of bots) memory[name] = Object.values(await api.botMemory(b.id)).join("\n");
+    const aboutMe = await api.aboutMe();
     const state = JSON.parse(readFileSync(statePath, "utf8"));
     const evidence: Evidence = { state, routines: ours, runs: (runs as any[]).filter((r) => botIds.has(r.botId)), chats, messages: msgs, stepAt, memory, aboutMe, home: srv.dataDir, tools };
     const checks = s.checks.map((c) => runCheck(c, evidence));
