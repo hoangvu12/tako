@@ -15,8 +15,6 @@ afterEach(async () => {
   await close();
 });
 
-const phoneHoldsControl = async () => true;
-
 const viewerFixture = async () => {
   let resolveUpstream: (socket: Duplex) => void = () => {};
   const upstream = new Promise<Duplex>((resolve) => {
@@ -32,7 +30,7 @@ const viewerFixture = async () => {
     resolveUpstream(socket);
   });
   const viewerPort = await listen(viewer);
-  const relay = new CompanionViewerRelay(phoneHoldsControl);
+  const relay = new CompanionViewerRelay();
   const rewritten = relay.rewriteJoinResponse(
     "/api/bots/bot-1/computer/join",
     { joinUrl: `http://127.0.0.1:${viewerPort}/vnc.html` },
@@ -71,7 +69,7 @@ const openViewer = (port: number, path: string, until?: string) =>
 
 describe("VPS companion viewer relay", () => {
   it("rewrites only a generated loopback noVNC URL and keeps its password in the fragment", () => {
-    const relay = new CompanionViewerRelay(phoneHoldsControl);
+    const relay = new CompanionViewerRelay();
     const rewritten = relay.rewriteJoinResponse(
       "/api/bots/bot-1/computer/join",
       { joinUrl: "http://127.0.0.1:45678/vnc.html#autoconnect=true&password=viewer-secret" },
@@ -114,7 +112,7 @@ describe("VPS companion viewer relay", () => {
     });
     const viewerPort = await listen(viewer);
 
-    const relay = new CompanionViewerRelay(phoneHoldsControl);
+    const relay = new CompanionViewerRelay();
     const rewritten = relay.rewriteJoinResponse(
       "/api/bots/bot-1/computer/join",
       { joinUrl: `http://127.0.0.1:${viewerPort}/vnc.html#password=viewer-secret` },
@@ -151,7 +149,7 @@ describe("VPS companion viewer relay", () => {
   });
 
   it("refuses viewer request targets that are not URLs", async () => {
-    const relay = new CompanionViewerRelay(phoneHoldsControl);
+    const relay = new CompanionViewerRelay();
     const rewritten = relay.rewriteJoinResponse(
       "/api/bots/bot-1/computer/join",
       { joinUrl: "http://127.0.0.1:45678/vnc.html" },
@@ -222,7 +220,7 @@ describe("VPS companion viewer relay", () => {
     });
     const viewerPort = await listen(viewer);
 
-    const relay = new CompanionViewerRelay(phoneHoldsControl);
+    const relay = new CompanionViewerRelay();
     const rewritten = relay.rewriteJoinResponse(
       "/api/bots/bot-1/computer/join",
       { joinUrl: `http://127.0.0.1:${viewerPort}/vnc.html` },
