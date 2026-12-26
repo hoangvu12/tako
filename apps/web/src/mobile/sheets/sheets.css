@@ -95,6 +95,7 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
 
 .tako-mobile .mobile-panel-sheet [data-select-pill],
 .tako-mobile [data-phone-bot-page] [data-select-pill],
+.tako-mobile [data-panel-row="voice"] [data-voice-open],
 .tako-mobile [data-settings-look="simple"] [data-settings-select]:not([data-segmented]) {
   height: auto;
   min-height: 28px;
@@ -204,3 +205,16 @@ html[data-scheme="dark"] .tako-mobile [data-app-face] {
 .tako-mobile .ca-row-open:not(:disabled, [aria-disabled="true"]):active {
   opacity: 1;
 }
+
+.tako-mobile [data-phone-voice-page] :is([data-settings-block="voice"], [data-settings-block="voice-services"], [data-settings-block="voice-calls"], [data-settings-block="voice-read-aloud"]) [data-row-hint]:not([data-voice-add] *) {
+  display: none;
+}
+.tako-mobile [data-phone-voice-page] [data-settings-select] > [data-select-preview] { display: none; }
+.tako-mobile [data-phone-voice-page] [data-settings-select] > svg {
+  width: 18px;
+  height: 18px;
+  rotate: -90deg;
+  color: var(--color-ink-tertiary);
+}
+.tako-mobile [data-panel-row="voice"] { flex-wrap: wrap; }
+.tako-mobile :is([data-panel-row="voice"], [data-panel-row="language"]) [data-row-hint] { display: none; }

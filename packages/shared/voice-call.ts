@@ -4,6 +4,10 @@ import type { RefusedModel, VoiceServiceId } from "./voice-services.ts";
 /** Why a call cannot start or go on, as a person can act on it. */
 export type CallTrouble = "nothing-set-up" | "key" | "network" | "mic-refused" | "mic-missing" | "allowance" | "service" | "busy";
 
+/** How often the home server sends `alive` on a call's sound socket. A page that has had one and then gets none for
+ * three of these takes its line for lost: a browser's page cannot see the socket's own pings. */
+export const CALL_ALIVE_MS = 4_000;
+
 /** The sound socket's text frames to the page. Its binary frames are the voice: 16-bit mono PCM of the last `voice` frame's turn. */
 export type CallFrame =
   | { type: "open" }
@@ -16,11 +20,13 @@ export type CallFrame =
   /** Stop playing now, this turn and those before it, and answer with `heard` for each that has not played to its end. */
   | { type: "stop"; turn: string }
   /** `refusedModel` is the reason when it is there: say so instead of `trouble`'s own text. */
-  | { type: "ended"; trouble?: CallTrouble; refusedModel?: RefusedModel };
+  | { type: "ended"; trouble?: CallTrouble; refusedModel?: RefusedModel }
+  | { type: "alive" };
 
 /** The page's text frames; its binary frames are the microphone: 16-bit mono PCM at 16 kHz.
- * `heard` says how much of a turn was played, once it has played to its end or was stopped. */
-export type CallPageFrame = { type: "heard"; turn: string; ms: number };
+ * `heard` says how much of a turn was played, once it has played to its end or was stopped.
+ * `pause` puts the call on hold: the service's line closes, and the call waits for the same caller to start it again. */
+export type CallPageFrame = { type: "heard"; turn: string; ms: number } | { type: "pause" };
 
 export type CallSound =
   | { kind: "relay"; outputRate: number }

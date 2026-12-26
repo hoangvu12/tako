@@ -43,6 +43,7 @@ export const PHONE_ANSWERS: Readonly<Record<string, Answer>> = {
   ...each("MobilePlatform.turnActivity", { notAPersons: "the page shows a running turn on the lock screen; the switch for it is tako.mobile.liveActivity in the saved list" }, "start", "update", "end"),
   ...each("MobilePlatform.shortcuts", { notAPersons: "the page keeps Siri's list of bots in step" }, "setBots", "forget"),
   ...each("MobilePlatform", { notAPersons: "the page closes the sign-in page it opened once the sign-in is done" }, "closeBrowser"),
+  ...each("MobilePlatform", { notAPersons: "the page keeps the phone's screen on while a call is live" }, "keepScreenOn"),
   ...each("MobilePlatform.camera", { notAPersons: "the page shows that a scanned code is being read" }, "start().busy"),
   ...each("PhoneVoice.voice", { notAPersons: "reads a bot's words aloud in a call or after Listen, and changes nothing" }, "speak", "stop"),
 

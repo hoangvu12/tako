@@ -205,6 +205,7 @@ function nativeDialogs(plugin: DialogPlugin): SystemDialogs {
 
 /** The app's own look on the system's surfaces (ios/App/App/AppearancePlugin.swift). */
 const TakoAppearance = registerPlugin<{ set(options: { scheme: "system" | "light" | "dark" }): Promise<void> }>("TakoAppearance");
+const TakoScreen = registerPlugin<{ keepOn(options: { on: boolean }): Promise<void> }>("TakoScreen");
 const TakoClipboard = registerPlugin<{ read(): Promise<{ text?: string }>; write(options: { text: string }): Promise<void> }>("TakoClipboard");
 
 /** The app's own dictation(ios/App/App/SpeechRecognizerPlugin.swift, android .../SpeechRecognizerPlugin.java): the
@@ -1192,6 +1193,7 @@ export async function nativePlatform(): Promise<MobilePlatform> {
     onPause(listener) {
       return unsubscribe([App.addListener("pause", listener)]);
     },
+    keepScreenOn: Capacitor.isPluginAvailable("TakoScreen") ? (on) => { void TakoScreen.keepOn({ on }).catch(() => {}); } : undefined,
     onNetworkChange(listener) {
       let last: string | null = null;
       return unsubscribe([Network.addListener("networkStatusChange", ({ connected, connectionType }) => {

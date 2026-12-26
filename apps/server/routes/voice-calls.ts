@@ -40,6 +40,7 @@ const startBody = z.object({
   threadId: id.optional(),
   client: z.enum(["desktop", "web", "ios", "android"]),
   offer: verbatimOffer.optional(),
+  callId: id.optional(),
 }).strict();
 const endBody = z.object({ callId: id }).strict();
 const settingsBody = z.object({
@@ -83,12 +84,12 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
     if (method === "POST" && path === "/api/voice/call/start") {
       const parsed = startBody.safeParse(await bodyOf(req, readBody));
       if (!parsed.success) return json(res, 400, { error: "The call request was not valid." });
-      const { client, offer } = parsed.data;
+      const { client, offer, callId } = parsed.data;
       const target = deps.resolveTarget(parsed.data.botId, parsed.data.threadId);
       if (!target) return json(res, 404, { error: "That bot or chat does not exist." });
       try {
         const device = companionDevice(req);
-        const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}) });
+        const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}), ...(callId ? { callId } : {}) });
         return json(res, "next" in started ? 200 : 201, started);
       } catch (error) {
         if (error instanceof CallBusyError) return json(res, 409, { error: error.message, trouble: "busy", activeCall: error.call });

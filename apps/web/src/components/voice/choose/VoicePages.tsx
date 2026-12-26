@@ -2,13 +2,13 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
 import type { DictationServiceId, ElevenLabsAgentNeed, ElevenLabsAgentRefusal, ElevenLabsAgentState, VoiceServiceStatus, VoiceSettings } from "../../../../../../packages/shared/voice-services";
-import { ChevronRight, CircleAlert, CircleCheck, Mic, Plus, TriangleAlert } from "../../../icons";
+import { Check, ChevronRight, CircleAlert, CircleCheck, Mic, Plus, Smartphone, TriangleAlert } from "../../../icons";
 import { activeLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/plain-error";
 import { useStore } from "@/state/store";
 import { askConfirm } from "../../ConfirmDialog";
-import { rowCls, RowText, useSubPage } from "../../ListRows";
+import { rowCls, RowText, useSubPage, type SubPage } from "../../ListRows";
 import { SettingRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { SettingsSelect, type SettingsSelectOption } from "../../SettingsSelect";
 import { textFieldCls } from "../../ui/GrokDialog";
@@ -21,14 +21,20 @@ import {
   type LocalVoice, type OwnAgents, type ServiceId, type VoiceSettingsPatch,
 } from "./services";
 import { moveBetweenRadios } from "./radio-keys";
+import { phoneApp } from "@/lib/store-app";
+import { serviceForTakesHere, useThisDeviceTake } from "@/lib/dictation/this-device";
+import { setVoicePrefs, useVoicePrefs } from "@/lib/voice-input/prefs";
 
 const ADD = "voice-add";
+const DICTATION = "voice-dictation";
 const MORE = "voice-more";
 const SERVICE_PAGE = "voice-service:";
 const pageOf = (id: ServiceId) => `${SERVICE_PAGE}${id}`;
+export const servicePage = (id: ServiceId): SubPage => ({ id: pageOf(id), title: t("settings.voice.title") });
 const MORE_FOR_DICTATION: readonly ServiceId[] = ["sarvam", "soniox", "own-server"];
 const IDLE_MINUTES = [1, 2, 5, 10, 15, 30, 60] as const;
 const QUIET_NOTE = "text-[13px] leading-[18px] text-ink-secondary";
+const OPENS_PAGE = cn(rowCls, "w-full cursor-pointer gap-x-3 text-start outline-none hover:bg-ink/[0.035] active:bg-ink/[0.05] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus");
 
 const localSetUp = (local: LocalVoice | null): boolean => local?.model.phase === "ready";
 
@@ -47,7 +53,7 @@ function useVoiceSettings(): { voice: VoiceSettings | undefined; save(patch: Voi
 function ServiceRow({ id, hint, value, onOpen }: { id: ServiceId; hint: string; value?: ReactNode; onOpen: () => void }) {
   return (
     <button type="button" data-voice-service={id} onClick={onOpen}
-      className={cn(rowCls, "w-full cursor-pointer gap-x-3 text-start outline-none hover:bg-ink/[0.035] active:bg-ink/[0.05] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+      className={OPENS_PAGE}>
       <ServiceTile id={id} />
       <RowText title={serviceName(id)} hint={hint} />
       {value && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}>{value}</span>}
@@ -57,6 +63,62 @@ function ServiceRow({ id, hint, value, onOpen }: { id: ServiceId; hint: string; 
 }
 
 const Done = ({ children }: { children: ReactNode }) => <><CircleCheck size={13} fill="currentColor" aria-hidden="true" className="text-success" />{children}</>;
+
+function useDictationHere(): { through: DictationServiceId | null; listensHere: boolean } {
+  const listensHere = useThisDeviceTake() !== null;
+  const { voice } = useVoiceSettings();
+  return { through: serviceForTakesHere(useVoicePrefs().dictateThrough, voice?.dictationService ?? null, listensHere), listensHere };
+}
+
+function useDictationServices(): DictationServiceId[] {
+  const services = useVoiceServices() ?? [];
+  const local = localSetUp(useLocalVoice());
+  return [...services.filter((service) => service.id !== "local" && service.configured && service.dictation).map((service) => service.id as DictationServiceId), ...(local ? ["local" as const] : [])];
+}
+
+function PhoneDictationRow() {
+  const { open } = useSubPage();
+  const { through, listensHere } = useDictationHere();
+  return (
+    <button type="button" data-voice-dictation-row="" onClick={() => open(DICTATION, t("voice.services.dictation"))} className={OPENS_PAGE}>
+      <RowText title={t("voice.services.dictation")} />
+      <span className="shrink-0 text-[15px] leading-5 text-ink-secondary">{through ? serviceName(through) : listensHere ? t("mobile.settings.phone") : t("voice.use.none")}</span>
+      <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+    </button>
+  );
+}
+
+function DictationChoice({ mark, title, hint, chosen, onChoose }: { mark: ReactNode; title: string; hint: string; chosen: boolean; onChoose(): void }) {
+  return (
+    <button type="button" role="radio" aria-checked={chosen} onClick={onChoose} className={OPENS_PAGE}>
+      {mark}
+      <RowText title={title} hint={hint} />
+      {chosen && <Check size={18} aria-hidden="true" className="shrink-0 text-ink" />}
+    </button>
+  );
+}
+
+function PhoneDictationPage() {
+  const { save } = useVoiceSettings();
+  const { through, listensHere } = useDictationHere();
+  const services = useDictationServices();
+  return (
+    <SettingsGroup block="voice-dictation" footnote={t("dictation.addHint")}>
+      <div role="radiogroup" aria-label={t("voice.use.dictation")}>
+        <SettingsRows>
+          {services.map((id) => (
+            <DictationChoice key={id} mark={<ServiceTile id={id} />} title={serviceName(id)} hint={t("dictation.throughHome")} chosen={through === id}
+              onChoose={() => { setVoicePrefs({ dictateThrough: "service" }); void save({ dictationService: id }); }} />
+          ))}
+          {listensHere && (
+            <DictationChoice mark={<span className="flex size-[30px] shrink-0 items-center justify-center text-ink-secondary"><Smartphone size={18} aria-hidden="true" /></span>}
+              title={t("mobile.settings.phone")} hint={t("dictation.thisPhone.hint")} chosen={through === null} onChoose={() => setVoicePrefs({ dictateThrough: "this-device" })} />
+          )}
+        </SettingsRows>
+      </div>
+    </SettingsGroup>
+  );
+}
 
 function inUseOptions(ids: readonly CallChoice[] | readonly DictationServiceId[], current: string | null): SettingsSelectOption[] {
   const choices = ids.map((id) => ({ value: id as string, label: serviceName(id), preview: <ServiceLogo id={id} size={14} /> }));
@@ -90,7 +152,7 @@ export function VoiceHome({ children }: { children: ReactNode }) {
   const setUp = keyed.filter((service) => service.configured);
   const localReady = localSetUp(local);
   const forCalls: CallChoice[] = [...setUp.filter((service) => service.calls).map((service) => service.id as CallChoice), ...(localReady ? ["local" as const] : [])];
-  const forDictation: DictationServiceId[] = [...setUp.filter((service) => service.dictation).map((service) => service.id as DictationServiceId), ...(localReady ? ["local" as const] : [])];
+  const forDictation = useDictationServices();
   const languages = [{ value: "auto", label: t("voice.use.automatic") }, ...VOICE_LANGUAGES.filter(([code]) => code !== "auto").map(([code, name]) => ({ value: code as string, label: name as string }))];
   return (
     <>
@@ -101,24 +163,26 @@ export function VoiceHome({ children }: { children: ReactNode }) {
             <SettingsSelect data-settings-select="voice-calls" aria-label={t("voice.use.calls")} value={callsUse ?? ""} disabled={turningOn}
               options={inUseOptions(forCalls, callsUse)} onChange={(event) => void takeCallsOn(event.target.value as CallChoice)} />
           </SettingRow>
-          <SettingRow title={t("voice.services.dictation")} subtitle={t("voice.settings.use.dictationHint")}>
-            <SettingsSelect data-settings-select="voice-dictation" aria-label={t("voice.use.dictation")} value={voice?.dictationService ?? ""}
-              options={inUseOptions(forDictation, voice?.dictationService ?? null)} onChange={(event) => void save({ dictationService: event.target.value as DictationServiceId })} />
-          </SettingRow>
+          {phoneApp() ? <PhoneDictationRow /> : (
+            <SettingRow title={t("voice.services.dictation")} subtitle={t("voice.settings.use.dictationHint")}>
+              <SettingsSelect data-settings-select="voice-dictation" aria-label={t("voice.use.dictation")} value={voice?.dictationService ?? ""}
+                options={inUseOptions(forDictation, voice?.dictationService ?? null)} onChange={(event) => void save({ dictationService: event.target.value as DictationServiceId })} />
+            </SettingRow>
+          )}
           <SettingRow title={t("settings.voice.language")} subtitle={t("settings.voice.languageHint")}>
             <SettingsSelect data-settings-select="voice-language" aria-label={t("settings.voice.language")} value={voice?.language ?? "auto"}
               options={languages} onChange={(event) => void save({ language: event.target.value })} />
           </SettingRow>
         </SettingsRows>
       </SettingsGroup>
-      <SettingsGroup label={t("voice.settings.services")} block="voice-services" actions={<span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}>
+      <SettingsGroup label={t("voice.settings.services")} block="voice-services" {...(phoneApp() ? { footnote: t("voice.services.lead") } : { actions: <span className={QUIET_NOTE}>{t("voice.services.lead")}</span> })}>
         <SettingsRows>
           {setUp.map((service) => (
             <ServiceRow key={service.id} id={service.id} hint={serves(service)} value={<Done>{t("voice.key.added")}</Done>} onOpen={() => open(pageOf(service.id), t("settings.voice.title"))} />
           ))}
           {localReady && <ServiceRow id="local" hint={t("voice.settings.serves.both")} value={<Done>{t("voice.local.downloaded")}</Done>} onOpen={() => open(pageOf("local"), t("settings.voice.title"))} />}
           <button type="button" data-voice-add="" onClick={() => open(ADD, t("voice.settings.add"))}
-            className={cn(rowCls, "w-full cursor-pointer gap-x-3 text-start outline-none hover:bg-ink/[0.035] active:bg-ink/[0.05] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+            className={OPENS_PAGE}>
             <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full border border-dashed border-ink/30 text-ink-secondary"><Plus size={14} aria-hidden="true" /></span>
             <RowText title={t("voice.settings.add")} hint={t("voice.settings.addHint")} />
             <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
@@ -157,7 +221,7 @@ function AddPage({ more }: { more: boolean }) {
         <SettingsGroup block="voice-add-more">
           <SettingsRows>
             <button type="button" data-voice-more="" onClick={() => open(MORE, t("voice.settings.add"))}
-              className={cn(rowCls, "w-full cursor-pointer gap-x-3 text-start outline-none hover:bg-ink/[0.035] active:bg-ink/[0.05] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}>
+              className={OPENS_PAGE}>
               <span className="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-ink-secondary"><Mic size={16} aria-hidden="true" /></span>
               <RowText title={t("voice.settings.more")} hint={t("voice.settings.moreHint")} />
               <ChevronRight size={14} aria-hidden="true" className="-me-0.5 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
@@ -270,18 +334,19 @@ function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onA
   onStop?: () => void;
   kind: "calls" | "dictation";
 }) {
+  const button = inUse
+    ? onStop && <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={onStop}><SteadyLabel words={actions}>{t("voice.settings.stopUsing")}</SteadyLabel></button>
+    : <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} aria-busy={busy || undefined} onClick={onAct}><SteadyLabel words={actions}>{action}</SteadyLabel></button>;
   return (
     <div role="group" aria-label={title} data-voice-use={kind} data-in-use={inUse ? "" : undefined} className={cn(rowCls, "min-h-[52px]")}>
       <div className={cn("min-w-0 flex-1", twoLines && "min-h-[54px]")}>
         <div className="text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</div>
         {warn
-          ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{twoLines ? <TwoLines text={warn} /> : warn}</div>
+          ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{twoLines && !phoneApp() ? <TwoLines text={warn} /> : warn}</div>
           : hint && <div className={QUIET_NOTE}>{hint}</div>}
       </div>
       {inUse && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}><Done>{t("voice.use.title")}</Done></span>}
-      {inUse
-        ? onStop && <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} onClick={onStop}><SteadyLabel words={actions}>{t("voice.settings.stopUsing")}</SteadyLabel></button>
-        : <button type="button" className="ui-button ui-button-pill shrink-0" disabled={busy} aria-busy={busy || undefined} onClick={onAct}><SteadyLabel words={actions}>{action}</SteadyLabel></button>}
+      {twoLines && button ? <span className="flex h-[54px] shrink-0 items-center self-start">{button}</span> : button}
     </div>
   );
 }
@@ -511,6 +576,7 @@ function LocalPage() {
 export function voiceSubPage(at: string | undefined): ReactNode {
   if (at === ADD) return <AddPage more={false} />;
   if (at === MORE) return <AddPage more />;
+  if (at === DICTATION) return <PhoneDictationPage />;
   if (!at?.startsWith(SERVICE_PAGE)) return null;
   const service = at.slice(SERVICE_PAGE.length) as ServiceId;
   return service === "local" ? <LocalPage /> : <ServicePage id={service} />;

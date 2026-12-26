@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cleanTranscript, cleanupWanted } from "./cleanup";
 import { providerReady, providerRunsOn, resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
 import { DEFAULT_VOICE_PREFS, parseVoicePrefs, type VoicePrefs } from "./prefs";
-import { joinDictation, previewText, PREVIEW_MAX_CHARS } from "./preview";
 import { voiceShortcut } from "./shortcut";
 
 const prefs = (change: Partial<VoicePrefs> = {}): VoicePrefs => ({ ...DEFAULT_VOICE_PREFS, ...change });
@@ -68,34 +67,6 @@ describe("which engine listens", () => {
   it("names the device for the first-run sheet", () => {
     expect([mac, windows, iphone, browser, { kind: "phone", os: "android", system: null, providers: true } as VoiceDevice].map(systemEngineWhere))
       .toEqual(["mac", "windows", "iphone", "browser", "android"]);
-  });
-});
-
-describe("the one-line preview", () => {
-  it("shows a short transcript whole", () => {
-    expect(previewText("  hello   there ")).toBe("hello there");
-  });
-
-  it("keeps only the latest words of a long one, cut at a word", () => {
-    const said = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen";
-    const shown = previewText(said, 40);
-    expect(shown.startsWith("…")).toBe(true);
-    expect(shown.length).toBeLessThanOrEqual(40);
-    expect(said.endsWith(shown.slice(1))).toBe(true);
-    expect(said.split(" ")).toContain(shown.slice(1).split(" ")[0]);
-  });
-
-  it("cuts an unspaced script by characters", () => {
-    const said = "あ".repeat(PREVIEW_MAX_CHARS + 30);
-    const shown = previewText(said);
-    expect(shown).toBe(`…${"あ".repeat(PREVIEW_MAX_CHARS - 1)}`);
-  });
-
-  it("joins landed words to the draft with one space", () => {
-    expect(joinDictation("", "hi")).toBe("hi");
-    expect(joinDictation("typed", "said")).toBe("typed said");
-    expect(joinDictation("typed\n", "said")).toBe("typed\nsaid");
-    expect(joinDictation("typed", "  ")).toBe("typed");
   });
 });
 

@@ -7,6 +7,7 @@ import { useMenuMotion } from "@/components/MenuMotion";
 import { useYou } from "@/components/use-you";
 import { UserFace } from "@/components/UserAvatar";
 import { t } from "@/lib/i18n";
+import { consumeVoiceServiceTarget, useVoiceServiceTarget } from "@/lib/open-settings";
 import { effectiveLanguage, setLanguageChoice, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { applySkinChoice, readSkinChoice, subscribeSkin, THEME_SKINS } from "@/lib/skins";
 import { localeChoices } from "@/locales";
@@ -20,6 +21,7 @@ import { WorkingDots } from "@/components/WorkingIndicator";
 import { SubPageContext, type SubPage } from "@/components/ListRows";
 import { SIMPLE_BUTTONS } from "@/components/SettingsPrimitives";
 import { VoiceInputSettings } from "@/components/VoiceInputSettings";
+import { servicePage } from "@/components/voice/choose/VoicePages";
 import { PhoneSettingsPage } from "@/components/bot-panel/PhoneSettingsPage";
 import { SkillsSheet } from "@/components/skills/SkillsSheet";
 import { usePlatform } from "../platform";
@@ -241,12 +243,20 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
 }
 
 function VoicePage({ onClose }: { onClose: () => void }) {
-  const [pages, setPages] = useState<SubPage[]>([]);
-  const back = () => setPages(pages.slice(0, -1));
+  const service = useVoiceServiceTarget();
+  const [pages, setPages] = useState<SubPage[]>(() => (service ? [servicePage(service)] : []));
+  useEffect(() => {
+    if (!service) return;
+    setPages([servicePage(service)]);
+    consumeVoiceServiceTarget();
+  }, [service]);
+  const back = useCallback(() => setPages((opened) => opened.slice(0, -1)), []);
+  const onSubPage = pages.length > 0;
+  useEffect(() => (onSubPage ? closesOnBack(back) : undefined), [onSubPage, back]);
   const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string) => setPages([...pages.filter((page) => page.id !== id), { id, title }]) };
   return (
-    <Sheet open onClose={pages.length ? back : onClose} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
-      <div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
+    <Sheet open onClose={onClose} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
+      <div data-settings-look="simple" data-phone-voice-page="" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
         <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
       </div>
     </Sheet>

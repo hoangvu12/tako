@@ -47,8 +47,9 @@ typed and shows one line inside the box; `scripts/testing/dictation-app.e2e.test
 with the mouse and with Enter, in the whole app, and sees Settings open at Voice. Fetch `messages` with the fixture's
 printed URL and bot ID to see what was sent. Stop only the fixture launcher with Ctrl-C to remove its temporary data.
 
-The phone app keeps its own recognizer (`apps/web/src/lib/use-composer-dictation.ts`);
-`apps/web/src/components/Composer.dictation.test.ts` covers it. The rest of this page is about the Mac's speech helper, which calls still use.
+The phone app dictates the same way, through the service or with the phone's own recognizer
+(`apps/web/src/lib/dictation/this-device.ts`); `apps/web/src/components/Composer.dictation.test.ts` covers it. The
+rest of this page is about the Mac's speech helper, which calls still use.
 
 ## The Mac's speech helper
 
