@@ -3,17 +3,8 @@ import { createElement, type Dispatch } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { StoreProvider, useStore, type Action, type AppState, type Bot, type Message } from "./store";
-
-class FixtureEventSource {
-  static current: FixtureEventSource;
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string }) => void) | null = null;
-  constructor() { FixtureEventSource.current = this; }
-  close() {}
-  send(frame: object) { this.onmessage?.({ data: JSON.stringify(frame) }); }
-}
 
 const line = (id: string): Message => ({ id, at: 1, role: "user", kind: "text", text: id, parentId: null });
 const tasks = ["a", "b"].map(threadId => ({ threadId, title: threadId, createdAt: 1 }));
@@ -45,7 +36,7 @@ let snapshots: number;
 let sends: unknown[];
 const shown = () => state.bots[0]!;
 const resync = async () => {
-  FixtureEventSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:0" });
+  FixtureEventSource.opened.at(-1)!.send({ kind: "hello", resumed: false, cursor: "fixture:0" });
   await vi.waitFor(() => expect(snapshots).toBe(2));
 };
 const applySnapshot = async (threadId = "a", taskIds = ["a", "b"]) => {
@@ -81,7 +72,6 @@ beforeEach(async () => {
     if (path === "/api/bots/bot/tasks") return newTaskResponse?.promise ?? json({});
     if (path.startsWith("/api/bots/other/tasks/other-b")) return json({ bot: { ...other, threadId: "other-b", messages: [line("fresh-other-b")], activeLeafId: "fresh-other-b" } });
     if (path === "/api/bots/bot/messages") {
-      // a confirmed receipt, or the send is asked again and lands in a later test's sends
       const sent = JSON.parse(String(init?.body)) as { threadId: string; sendId: string };
       sends.push(sent);
       return json({ ok: true, threadId: sent.threadId, message: { id: `sent-${sent.sendId}` } });
@@ -94,11 +84,10 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  const previous = FixtureEventSource.current;
+  const previous = FixtureEventSource.opened.at(-1)!;
   flushSync(() => root.render(createElement(StoreProvider, null, createElement(Probe))));
-  // the stream opens once the start-up read settles; this fixture's has no chat, so the snapshot is read after hello
-  await vi.waitFor(() => expect(FixtureEventSource.current).not.toBe(previous));
-  FixtureEventSource.current.send({ kind: "hello", resumed: false, cursor: "fixture:0" });
+  await vi.waitFor(() => expect(FixtureEventSource.opened.at(-1)!).not.toBe(previous));
+  FixtureEventSource.opened.at(-1)!.send({ kind: "hello", resumed: false, cursor: "fixture:0" });
   await vi.waitFor(() => expect(state.hydrated).toBe(true));
 });
 afterEach(() => {
@@ -132,7 +121,7 @@ describe("navigation while a reconnect snapshot is in flight", () => {
     expect(shown().threadId).toBe(target);
     expect(shown().messages.map(message => message.id)).toEqual([`fresh-${target}`]);
     expect(shown().activeLeafId).toBe(`fresh-${target}`);
-    FixtureEventSource.current.send({ kind: "bot", bot: bot("a", "stale-frame") });
+    FixtureEventSource.opened.at(-1)!.send({ kind: "bot", bot: bot("a", "stale-frame") });
     flushSync(() => dispatch({ type: "send", botId: "bot", text: "Next", sendId: "next" }));
     await vi.waitFor(() => expect(sends).toHaveLength(1));
     expect(sends[0]).toMatchObject({ threadId: target, text: "Next" });

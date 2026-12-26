@@ -1,4 +1,3 @@
-// Off-thread Shiki syntax highlighter worker so large code fences do not block the UI thread.
 import type { HighlighterCore } from "shiki/core";
 import { GROK_LIGHT_THEME } from "./code-theme-grok";
 

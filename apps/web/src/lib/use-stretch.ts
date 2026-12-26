@@ -2,9 +2,6 @@ import { useLayoutEffect, useRef } from "react";
 import { animate, useMotionValue, useTransform, type MotionValue } from "motion/react";
 import { SPRING } from "./motion-presets";
 
-/** A highlight that stretches between two edges: the edge facing the move runs on the stiff lead spring and the other
- * catches up on the trail spring, so a long jump visibly stretches, then settles. The first placement, and any move
- * while `instant` (reduced motion, a resize), lands at once. */
 export function useStretch(target: { start: number; end: number } | null, instant = false): { start: MotionValue<number>; end: MotionValue<number>; size: MotionValue<number> } {
   const start = useMotionValue(target?.start ?? 0);
   const end = useMotionValue(target?.end ?? 0);

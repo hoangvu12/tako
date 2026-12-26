@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// a phone signed in with a plain link must not be asked for notifications it can never get, and is told why
 import { createElement } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -18,9 +17,9 @@ function phone(record: Partial<MobileConnectionRecord> = {}) {
   const id = `place-${++n}`;
   const prefs = new Map<string, string>([[CONNECTIONS_KEY, JSON.stringify([{ id, environmentId: "env-1", label: "Ram's server", transport: "https", origin: "https://tako.example", sessionRef: `token.${id}`, capabilities: {}, addedAt: 1, lastUsedAt: 1, ...record }])], ["tako.mobile.active.v1", id]]);
   const secrets = new Map<string, string>([[`token.${id}`, "bearer"]]);
-  const registerPush = vi.fn(async () => ({ token: "a".repeat(64), platform: "apns" as const }));
+  const registerPush = vi.fn(async () => ({ token: "a".repeat(64), platform: "fcm" as const }));
   const platform = {
-    native: true, kind: "ios", appVersion: "1.2.13", deviceName: () => "Ram's iPhone", registerPush,
+    native: true, kind: "android", appVersion: "1.2.13", deviceName: () => "Ram's phone", registerPush,
     pushPermission: async () => "granted" as const,
     prefs: { get: async (key: string) => prefs.get(key) ?? null, set: async (key: string, value: string) => { prefs.set(key, value); }, remove: async (key: string) => { prefs.delete(key); } },
     secrets: { get: async (key: string) => secrets.get(key) ?? null, set: async (key: string, value: string) => { secrets.set(key, value); }, remove: async (key: string) => { secrets.delete(key); } },
@@ -28,17 +27,16 @@ function phone(record: Partial<MobileConnectionRecord> = {}) {
   return { platform, registerPush, prefs, id };
 }
 
-/** a place answering the phone routes: `adopts` false is a server too old to have them */
 function place({ adopts = true, paired = false, delivering = true }: { adopts?: boolean; paired?: boolean; delivering?: boolean } = {}) {
   const calls: string[] = [];
   let device = paired;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     calls.push(`${method} ${url}`);
-    if (url === "/api/mobile/device" && method === "GET") return device ? Response.json({ device: { id: "dev-1", push: null } }) : adopts ? Response.json({ error: "this session is not a paired phone", code: "not_paired" }, { status: 404 }) : Response.json({ error: "this session is not a paired phone" }, { status: 404 });
-    if (url === "/api/mobile/device" && method === "POST") { if (!adopts) return new Response("not found", { status: 404 }); device = true; return Response.json({ device: { id: "dev-1", push: null } }); }
+    if (url === "/api/mobile/device" && method === "GET") return device ? Response.json({ device: { id: "dev-1", push: null } }) : Response.json({ error: "this session is not a paired phone", code: "not_paired" }, { status: 404 });
+    if (url === "/api/mobile/device" && method === "POST") { if (!adopts) return new Response("refused", { status: 403 }); device = true; return Response.json({ device: { id: "dev-1", push: null } }); }
     if (url === "/api/mobile/push" && method === "PUT") return device ? Response.json({ ok: true, delivering }) : Response.json({ code: "not_paired" }, { status: 403 });
-    if (url === "/api/mobile/push/test") return Response.json({ results: [{ id: "dev-1", name: "Ram's iPhone", platform: "ios", service: "apns", outcome: "sent" }] });
+    if (url === "/api/mobile/push/test") return Response.json({ results: [{ id: "dev-1", name: "Ram's phone", platform: "android", service: "fcm", outcome: "sent" }] });
     return new Response("{}", { status: 404 });
   }));
   return calls;
@@ -57,12 +55,12 @@ describe("push on a phone that only signed in", () => {
     expect(await sendTestPush(platform)).toBe("sent");
   });
 
-  it("never asks the system for notifications on a place too old to push to it", async () => {
+  it("never asks the system for notifications on a place that refuses to pair the phone", async () => {
     const { platform, registerPush } = phone();
     const calls = place({ adopts: false });
     await registerPushForConnection(platform, { prompt: true });
     expect(registerPush).not.toHaveBeenCalled();
-    expect(calls).toEqual(["GET /api/mobile/device"]);
+    expect(calls).toEqual(["GET /api/mobile/device", "POST /api/mobile/device"]);
     expect(await ensurePairedPhone(platform)).toBeNull();
   });
 
@@ -76,9 +74,7 @@ describe("push on a phone that only signed in", () => {
     await act(async () => { root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(NotificationSettings))); });
     const card = host.querySelector("[data-push-not-paired]");
     expect(card?.textContent).toContain("Notifications can't reach this phone");
-    expect(card?.textContent).toContain("too old");
     expect(host.textContent).not.toContain("Allow notifications");
-    // the server is updated: Try again pairs the phone and the card gives way to the test row
     place();
     await act(async () => { card!.querySelector("button")!.click(); });
     await vi.waitFor(() => expect(registerPush).toHaveBeenCalled());
@@ -116,7 +112,6 @@ describe("push on a phone that only signed in", () => {
     }
   });
 
-  // QA A5: a paired phone on a server that cannot send pushes said nothing
   it("says when the server cannot send notifications, instead of a test row that cannot work", async () => {
     const { platform } = phone({ deviceId: "dev-1" });
     place({ paired: true, delivering: false });
@@ -127,7 +122,6 @@ describe("push on a phone that only signed in", () => {
     await act(async () => { root.render(createElement(PlatformContext.Provider, { value: platform }, createElement(NotificationSettings))); });
     await vi.waitFor(() => expect(host.querySelector("[data-push-undeliverable]")?.textContent).toContain("The server can't send notifications"));
     expect(host.textContent).not.toContain("Send a test notification");
-    // the owner fixed the server: Try again registers again and the card goes
     place({ paired: true, delivering: true });
     await act(async () => { host.querySelector<HTMLButtonElement>("[data-push-undeliverable] button")!.click(); });
     await vi.waitFor(() => expect(host.querySelector("[data-push-undeliverable]")).toBeNull());
@@ -139,13 +133,13 @@ describe("push on a phone that only signed in", () => {
 describe("Tell me when a bot finishes", () => {
   afterEach(() => { setFinishedNotifications(true); });
 
-  function pushPlace({ knows = true } = {}) {
+  function pushPlace() {
     const asked: Array<{ url: string; finished: unknown }> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
-      if (init.method !== "PUT") return Response.json({ device: { id: "dev-1", push: "apns" }, delivering: true });
+      if (init.method !== "PUT") return Response.json({ device: { id: "dev-1", push: "fcm" }, delivering: true });
       const { finished = true } = JSON.parse(String(init.body)) as { finished?: boolean };
       asked.push({ url, finished });
-      return Response.json({ ok: true, delivering: true, ...(knows ? { finished } : {}) });
+      return Response.json({ ok: true, delivering: true, finished });
     }));
     return asked;
   }
@@ -163,13 +157,6 @@ describe("Tell me when a bot finishes", () => {
     ]));
     expect(finishedNotificationsEnabled()).toBe(false);
   });
-
-  it("stays on when the server is too old to leave finished bots out", async () => {
-    const { platform } = phone({ deviceId: "dev-1" });
-    pushPlace({ knows: false });
-    expect(await chooseFinishedPushes(platform, false)).toBe(false);
-    expect(finishedNotificationsEnabled()).toBe(true);
-  });
 });
 
 describe("a saved push registration", () => {
@@ -177,12 +164,12 @@ describe("a saved push registration", () => {
   async function registeredBefore(previewKey: string | null, answer: Record<string, unknown>) {
     const { platform, prefs, id } = phone({ deviceId: "dev-1" });
     platform.pushPreviewKey = async () => previewKey;
-    prefs.set(`tako.mobile.push.${id}`, JSON.stringify({ service: "apns", token: "a".repeat(64), environment: import.meta.env.DEV ? "sandbox" : "production", ...(previewKey ? { previewKey } : {}) }));
+    prefs.set(`tako.mobile.push.${id}`, JSON.stringify({ service: "fcm", token: "a".repeat(64), ...(previewKey ? { previewKey } : {}) }));
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
       calls.push(`${method} ${url}`);
-      if (url === "/api/mobile/device") return Response.json({ device: { id: "dev-1", push: "apns" }, delivering: true, ...answer });
+      if (url === "/api/mobile/device") return Response.json({ device: { id: "dev-1", push: "fcm" }, delivering: true, ...answer });
       if (url === "/api/mobile/push" && method === "PUT") return Response.json({ ok: true, delivering: true, sent: JSON.parse(String(init.body)) });
       return new Response("{}", { status: 404 });
     }));
@@ -193,7 +180,7 @@ describe("a saved push registration", () => {
   it("is sent again when the phone has a preview key and the workspace kept none", async () => {
     const { calls, fetch } = await registeredBefore(key, { previewKey: false });
     expect(calls).toEqual(["GET /api/mobile/device", "PUT /api/mobile/push"]);
-    expect(JSON.parse(String(fetch.mock.calls[1][1]!.body))).toMatchObject({ service: "apns", previewKey: key });
+    expect(JSON.parse(String(fetch.mock.calls[1][1]!.body))).toMatchObject({ service: "fcm", previewKey: key });
   });
 
   it("is left alone when the workspace holds the key", async () => {

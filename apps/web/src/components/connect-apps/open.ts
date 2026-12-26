@@ -12,7 +12,6 @@ export interface ConnectAppsState {
   open: boolean;
   page: ConnectAppsPage;
   device?: Bot["device"];
-  /** A new number for every open, so opening the same page again starts it fresh. */
   nonce: number;
 }
 

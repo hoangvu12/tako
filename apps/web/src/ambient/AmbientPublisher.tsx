@@ -1,6 +1,3 @@
-// Mounted once in the app: while the island or the dock is on, it sums up the bots for them (from the store and the
-// live stream this page already reads, never a request of its own) and carries out what they ask. It also keeps main's
-// view of the working bots for ⌘Q (DesktopBots).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore, type AppState } from "@/state/store";
 import { onAnyTurnLive, turnLive } from "@/state/turn-status";
@@ -18,7 +15,6 @@ import { useAmbientAwayValue } from "./away";
 import { sendPointed } from "./send-pointed";
 import type { AmbientAct, AmbientViewing } from "./types";
 
-/** Summaries go out at most this often: a streaming reply changes a bot's status line many times a second. */
 export const PUBLISH_MS = 250;
 
 type Dispatch = ReturnType<typeof useStore>["dispatch"];
@@ -61,9 +57,7 @@ export function AmbientPublisher() {
   latest.current = state;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sent = useRef("");
-  // what the person watched in this window: those bots stay quiet on the surfaces (summary.ts Watch)
   const watched = useRef(new Map<string, string>());
-  // the chat a surface is showing: that bot's summary carries a long stretch of it, loaded further back on request
   const viewing = useRef<AmbientViewing | null>(null);
 
   useEffect(() => {
@@ -91,7 +85,6 @@ export function AmbientPublisher() {
     }, PUBLISH_MS);
   }, [bridge]);
 
-  // nothing until the app has loaded its bots: an empty list at start-up would show an empty dock
   useEffect(() => {
     if (!wanted) { sent.current = ""; return; }
     if (!state.hydrated) return;
@@ -103,7 +96,6 @@ export function AmbientPublisher() {
   useEffect(() => bridge?.onViewing?.((next) => {
     viewing.current = next && typeof next.botId === "string" ? { botId: next.botId, limit: Math.max(1, Math.min(VIEWED_MAX, Math.floor(next.limit) || 0)), ...(next.written === true ? { written: true } : {}) } : null;
     const bot = viewing.current && latest.current.bots.find((entry) => entry.id === viewing.current!.botId);
-    // more than the page holds: the next older page, once per stretch asked for
     const key = bot ? `${bot.threadId}:${viewing.current!.limit}` : "";
     if (bot && bot.hasMore && viewing.current!.limit > sidebarPreviewMessages(bot).length && asked.current !== key) {
       asked.current = key;

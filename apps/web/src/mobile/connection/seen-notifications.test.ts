@@ -13,7 +13,6 @@ const feed = [{ id: "n1", read: false }, { id: "n2", read: true }, { id: "n3", r
 it("clears pushes read on any device and the one for the conversation on screen, and keeps the rest", () => {
   expect(seenDelivered(delivered, feed, null)).toEqual(["b"]);
   expect(seenDelivered(delivered, feed, "t3")).toEqual(["b", "c"]);
-  // a push for a notification this phone has not loaded yet stays
   expect(seenDelivered([{ id: "e", threadId: "t9", notificationId: "n9" }], feed, null)).toEqual([]);
 });
 

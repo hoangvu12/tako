@@ -6,14 +6,9 @@ import { idsOf, mergeEntries } from "./merge";
 const entry = (id: string, kind: AppEntry["kind"], label: string, patch: Partial<AppEntry> = {}): AppEntry =>
   ({ id, kind, label, description: `${label} from ${kind}`, categories: ["other"], icon: {}, ...patch });
 
-// our own cards, as nativeEntries() lists them
 const OWN: AppEntry[] = [
   entry("1password", "logins", "1Password", { categories: ["credentials"], website: "1password.com", icon: { image: "1password.svg" } }),
-  entry("email", "native", "Email"),
   entry("x", "native", "X", { website: "x.com" }),
-  entry("custom-mcp", "native", "Custom MCP"),
-  entry("whop", "hosted", "Whop", { website: "whop.com" }),
-  entry("agentcard", "hosted", "Agentcard", { website: "agentcard.sh" }),
 ];
 
 describe("one row per app across our cards, the app list and the vendors' own servers", () => {
@@ -37,7 +32,7 @@ describe("one row per app across our cards, the app list and the vendors' own se
   });
 
   it("matches known pairs that share nothing but the app, and keeps look-alikes apart", () => {
-    const rows = mergeEntries([OWN[2]!, entry("twitter", "app", "Twitter"), entry("gender_api", "app", "Gender API"), entry("genderapi_io", "app", "GenderAPI.io")]);
+    const rows = mergeEntries([OWN[1]!, entry("twitter", "app", "Twitter"), entry("gender_api", "app", "Gender API"), entry("genderapi_io", "app", "GenderAPI.io")]);
     expect(rows.map((row) => row.id)).toEqual(["x", "gender_api", "genderapi_io"]);
     expect(rows[0]!.app).toBe("twitter");
   });

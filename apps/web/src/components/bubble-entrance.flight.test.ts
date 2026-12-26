@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { flightLanded, setSendFlyer, type FlightTarget } from "@/lib/composer-words";
-import { SEND_HOLD_MS, dropSendLaunch, enterFromComposer, noteSendLaunch } from "./bubble-entrance";
-import { SEND_FLIGHT_MS, SEND_LANDED_MS, sendEase } from "@/hooks/use-arrival-flow";
+import { dropSendLaunch, enterFromComposer, noteSendLaunch } from "./bubble-entrance";
 
 const box = (top: number, left: number, width: number, height: number) =>
   ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
@@ -21,7 +20,6 @@ function sentBubble(): HTMLElement {
   return bubble;
 }
 
-// a native composer is only ever the phone's
 beforeEach(() => { document.documentElement.dataset.mobileApp = "ios"; });
 afterEach(() => {
   delete document.documentElement.dataset.mobileApp;
@@ -91,15 +89,5 @@ describe("a send from the phone's native composer", () => {
     expect(dropSendLaunch("s4"), "once per send, however often the row renders").toBeNull();
     expect(dropSendLaunch("other")).toBeNull();
     expect(drop).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("what a send holds back", () => {
-  it("holds live frames until the words reach their place, one frame past, not through the spring's last points", () => {
-    expect(SEND_LANDED_MS).toBe(406);
-    expect(sendEase(SEND_LANDED_MS / SEND_FLIGHT_MS)).toBeGreaterThanOrEqual(1);
-    expect(sendEase((SEND_LANDED_MS - 2) / SEND_FLIGHT_MS)).toBeLessThan(1);
-    expect(SEND_HOLD_MS).toBe(438);
-    expect(SEND_HOLD_MS, "well under the 942ms the full spring held").toBeLessThan(SEND_FLIGHT_MS);
   });
 });

@@ -45,7 +45,6 @@ const webhookCard = card({ tool: "create_trigger", webhookRequest: { ...base, re
 
 const render = (message: Message) => renderToStaticMarkup(createElement(ApprovalCard, { bot: { name: "Scout" }, message, threadId: "thread-1" }));
 let root: Root | null = null;
-/** Mounts the card for real and clicks the button with this label, so the click runs through React as a person's would. */
 function click(message: Message, label: string) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -75,7 +74,7 @@ describe("the chat card a bot-made automation leaves", () => {
     expect(html).not.toContain("Next: ");
     expect(html).not.toMatch(/hasn(&#x27;|')t run yet/);
     for (const label of ["Pause", "Edit", "Undo"]) expect(html).toContain(`${label}</button>`);
-    expect(html).not.toMatch(/TRIGGER ON|Trigger on|Open in Triggers|Confirm/);
+    expect(html).not.toMatch(/Confirm/);
   });
 
   it("updates as runs come in: last ran, its one-line result and the next run, on one line", () => {

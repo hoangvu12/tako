@@ -13,7 +13,6 @@ export function onAmbientAway(listener: () => void): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** While `active`, this screen covers the bots: the surfaces stay closed. */
 export function useAmbientAway(reason: string, active: boolean): void {
   useEffect(() => {
     if (!active) return;

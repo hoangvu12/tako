@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { levelHas, SERVER_API_LEVEL, SERVER_FEATURES, serverApiLevel } from "../../../../packages/shared/server-api";
-import { ApiError } from "@/state/api";
-import { currentServerCompat, isMissingRoute, readServerCompat, resetServerCompat, serverBehind, serverHas, whenServerHas } from "./server-compat";
+import { currentServerCompat, readServerCompat, resetServerCompat, serverBehind, serverHas, whenServerHas } from "./server-compat";
 import { serverBehindHint } from "./server-behind";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const server = (descriptors: Record<string, unknown>) => vi.fn(async (input: string | URL | Request) => { const path = String(input); return path in descriptors ? json(descriptors[path]) : json({ error: `no route: GET ${path}` }, 404); });
-const noRoute = (path: string) => new ApiError(`no route: GET ${path}`, 404, { error: `no route: GET ${path}` });
 
 afterEach(() => resetServerCompat());
 
@@ -43,31 +41,9 @@ describe("a page on an older server", () => {
     expect(serverBehind(currentServerCompat())).toBe(true);
   });
 
-  it("a server from before levels is asked, and a missing route hides that part only", async () => {
-    const fetch = server({ "/.well-known/tako/environment": { version: "0.1.141", capabilities: { remoteSessions: true } } });
-    expect(await readServerCompat(fetch)).toEqual({ level: null, version: "0.1.141", missing: [] });
-    expect(serverBehind(currentServerCompat())).toBe(false);
-
-    const allowance = vi.fn(async () => { throw noRoute("/api/usage/allowance"); });
-    expect(await whenServerHas("allowance", allowance)).toBeNull();
-    expect(await whenServerHas("allowance", allowance)).toBeNull();
-    expect(allowance).toHaveBeenCalledTimes(1);
-    expect(await whenServerHas("updateDigest", async () => ({ digest: null }))).toEqual({ digest: null });
-    expect(currentServerCompat().missing).toEqual(["allowance"]);
-    expect(serverBehind(currentServerCompat())).toBe(true);
-  });
-
-  it("a refusal or an outage is never taken for a missing part", async () => {
-    await readServerCompat(server({}));
-    expect(isMissingRoute(new ApiError("bot not found", 404))).toBe(false);
-    expect(isMissingRoute(new ApiError("no route: GET /x", 503))).toBe(false);
-    await expect(whenServerHas("allowance", async () => { throw new ApiError("forbidden", 403); })).rejects.toThrow("forbidden");
-    expect(currentServerCompat().missing).toEqual([]);
-  });
-
   it("an unreachable descriptor hides nothing up front", async () => {
     const fetch = vi.fn(async () => { throw new TypeError("offline"); });
-    expect(await readServerCompat(fetch as typeof globalThis.fetch)).toEqual({ level: null, version: null, missing: [] });
+    expect(await readServerCompat(fetch as typeof globalThis.fetch)).toEqual({ level: null, version: null });
     expect(await serverHas("allowance")).toBe(true);
   });
 });

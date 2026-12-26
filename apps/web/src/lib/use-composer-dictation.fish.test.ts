@@ -42,7 +42,6 @@ describe("composer dictation through Fish Audio", () => {
   beforeEach(() => {
     cacheDesktopCapabilities({ ...initialDesktopCapabilities(), dictation: { available: true, engine: "fish-audio", onDevice: false } });
     fixture.config = { savedKeys: { fishAudioKey: { configured: true } } };
-    // Linux's desktop app: Fish Audio stands in for a built-in recognizer
     window.takoDesktop = { platform: "linux" } as unknown as typeof window.takoDesktop;
     setVoicePrefs({ ...DEFAULT_VOICE_PREFS, firstRunSeen: true });
     typed = [];

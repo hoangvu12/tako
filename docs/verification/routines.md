@@ -21,7 +21,7 @@ This guard only applies to agent creation proposals; intentional duplicates
 in the manual editor remain possible. Existing routines are never removed.
 
 ```sh
-pnpm exec vp test run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-calendar.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
+pnpm exec vp test run packages/shared/routine-schedule.test.ts apps/server/routine-cron.e2e.test.ts apps/server/routine-requests.test.ts apps/server/routines.test.ts apps/server/routines-startup.test.ts apps/web/src/lib/routine-when.test.ts apps/web/src/lib/schedule-label.test.ts apps/web/src/components/routines/BotRoutines.test.ts apps/server/bot-package.test.ts apps/server/package-export.test.ts
 ```
 
 ## Launch the isolated renderer

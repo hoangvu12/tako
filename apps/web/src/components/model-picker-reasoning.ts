@@ -2,7 +2,6 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { AppState, InstanceInfo, ModelSelection } from "@/state/store";
 import type { EffortLevel } from "../../../../packages/shared/wire";
 
-/** The thinking levels `model` takes on `instance`: the engine's own, or the model's where only some of its models think. */
 export function effortLevelsFor(instance: InstanceInfo | undefined, model: string): readonly EffortLevel[] | undefined {
   if (!instance?.capabilities?.effortByModel) return instance?.capabilities?.effortLevels;
   return instance.models.options.find((option) => option.id === model)?.effortLevels;
@@ -19,18 +18,12 @@ export function variantChoices(state: Pick<AppState, "instances" | "modelVariant
   return { instance, reported, options };
 }
 
-/** Whether the full menu shows a reasoning row (effort levels or model variants) for `next` on `instance`. */
 export function offersReasoning(state: Pick<AppState, "instances" | "modelVariantSessions">, instance: InstanceInfo, next: ModelSelection, threadId: string | undefined): boolean {
   return instance.capabilities?.modelVariants
     ? Boolean(variantChoices(state, next, threadId))
     : Boolean(effortLevelsFor(instance, next.model)?.length);
 }
 
-/**
- * Applying a pick, or clearing the search after one, can redraw or remove the focused row and drop focus out of
- * the open menu. Call the returned function after either: focus comes back (to the thinking level when there is
- * one) so Escape and the arrow keys keep working.
- */
 export function useRefocusAfterPick(menuRef: RefObject<HTMLElement | null>, open: boolean, selection: ModelSelection, query: string): () => void {
   const pending = useRef(false);
   useEffect(() => {

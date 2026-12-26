@@ -9,7 +9,6 @@ import { countDoors, score, scoreTable } from "./doors.ts";
 import { addressesIn, otherAddressesIn } from "./read-addresses.ts";
 import { pageFunctionsIn, shellIn } from "./read-desktop.ts";
 import { liveIn, takenIn } from "./read-live.ts";
-import { intentsIn } from "./read-phone-native.ts";
 import { messageBoxIn, chatAppIn, headlessIn, terminalIn } from "./read-typed.ts";
 import { fieldsOf, kindsOf } from "./read-types.ts";
 import { FIRST_GAPS, HOW_TO_ANSWER, NOTHING_WRONG, OPEN_GAPS, rollCall } from "./roll-call.ts";
@@ -143,12 +142,6 @@ const EXAMPLES: Record<string, { door: Door; before: string[]; after: string[]; 
     before: fieldsOf({ file: "a.ts", text: "interface Prefs { speed: number }" }, "Prefs"),
     after: fieldsOf({ file: "a.ts", text: "interface Prefs { speed: number; quiet?: boolean }" }, "Prefs"),
     added: "quiet",
-  },
-  "a Siri or lock screen action": {
-    door: "phone",
-    before: intentsIn("struct OpenBotIntent: AppIntent {}"),
-    after: intentsIn("struct OpenBotIntent: AppIntent {}\nstruct EraseIntent: LiveActivityIntent {}\nstruct BotEntity: AppEntity {}"),
-    added: "iPhone EraseIntent",
   },
   "a terminal command": {
     door: "typed",

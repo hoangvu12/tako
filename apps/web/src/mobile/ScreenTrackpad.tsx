@@ -8,7 +8,6 @@ import {
   type FrameRect, type FrameSize, type ScreenView, type TrackpadAction,
 } from "./screen-trackpad";
 
-/** What the trackpad drives: the remote desktop's pointer and keyboard, in desktop pixels and X keysyms. */
 export interface RemoteInput {
   size(): { width: number; height: number } | null;
   pointer(x: number, y: number, mask: number): void;
@@ -16,17 +15,12 @@ export interface RemoteInput {
   text(text: string): void;
 }
 
-/** The viewer that holds the trackpad: touches anywhere on it, margins included, are trackpad touches. */
-export const TRACKPAD_SURFACE = "[data-computer-fullscreen]";
-/** What keeps its own touches on that surface: the viewer's buttons, menus, dialogs and the control pill. */
+const TRACKPAD_SURFACE = "[data-computer-fullscreen]";
 const OWN_TOUCHES = "button, a, input, textarea, select, [data-computer-control], [data-takeover-help-sheet], [data-takeover-menu], [data-browser-surface] [role=dialog], [role=listbox], [role=menu]";
 const BLOCKED_EMULATED_EVENTS = ["mousedown", "mouseup", "click", "dblclick", "contextmenu", "selectstart"] as const;
 
 type DirectTouch = { x: number; y: number; startX: number; startY: number };
 
-/** The phone's touch layer over a remote screen: in `trackpad` mode touches anywhere on the viewer drive a drawn cursor;
- * in `direct` mode taps click where touched, one finger drags, two fingers scroll (or pan when zoomed) or right-click,
- * and pinch zooms. The hidden field takes the phone keyboard's typing. */
 export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = "trackpad", recenterNonce = 0 }: {
   screen: RefObject<HTMLElement | null>;
   input: RemoteInput;
@@ -106,9 +100,8 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     const state = live.current;
     const element = pad.current;
     const picture = screen.current;
-    if (!element || !picture) return;
-    const surface = element.closest<HTMLElement>(TRACKPAD_SURFACE) ?? element;
-    // the margins take touches as the picture does: no browser panning, zooming, selecting, callout or tap flash there
+    const surface = element?.closest<HTMLElement>(TRACKPAD_SURFACE);
+    if (!element || !picture || !surface) return;
     const claimed = [
       "touch-action",
       "user-select",
@@ -119,12 +112,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     ];
     const before = claimed.map((name) => surface.style.getPropertyValue(name));
     const claimedValues = ["none", "none", "none", "none", "transparent", "none"];
-    if (surface !== element) {
-      claimed.forEach((name, idx) => surface.style.setProperty(name, claimedValues[idx]!));
-    } else {
-      surface.style.setProperty("overscroll-behavior", "none");
-      surface.style.setProperty("-webkit-tap-highlight-color", "transparent");
-    }
+    claimed.forEach((name, idx) => surface.style.setProperty(name, claimedValues[idx]!));
 
     const desktop = (): { width: number; height: number } | null => {
       const size = remote.current.size();
@@ -148,9 +136,8 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       return { size: { w: size.width, h: size.height }, cursor: state.cursor };
     };
 
-    const dispatcher = new PointerDispatchQueue((msg) => remote.current.pointer(msg.x, msg.y, msg.mask));
+    const dispatcher = new PointerDispatchQueue((x, y, mask) => remote.current.pointer(x, y, mask));
 
-    // unzoomed frame px of the picture's own box (handles both sized canvases and object-contain letterboxing)
     const fitRect = (): FrameRect | null => {
       const size = desktop();
       const canvas = picture.querySelector("canvas");
@@ -198,7 +185,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       const box = fitRect();
       if (isTrackpad && tracked) {
         if (flush) {
-          dispatcher.queueMove(tracked.cursor.x, tracked.cursor.y, state.mask, tracked.size);
+          dispatcher.queueMove(tracked.cursor.x, tracked.cursor.y, state.mask);
           dispatcher.flushMove();
         }
         if (box) {
@@ -232,7 +219,6 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     const schedule = () => { state.raf ||= requestAnimationFrame(paint); };
     state.repaint = schedule;
 
-    // a button never waits on the next frame: the move before it goes first so it lands where the cursor is drawn
     const flushPendingMove = () => {
       const tracked = syncCursorToBounds();
       if (!tracked) return null;
@@ -241,7 +227,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
         state.raf = 0;
       }
       if (!dispatcher.hasSent(tracked.cursor.x, tracked.cursor.y, state.mask)) {
-        dispatcher.queueMove(tracked.cursor.x, tracked.cursor.y, state.mask, tracked.size);
+        dispatcher.queueMove(tracked.cursor.x, tracked.cursor.y, state.mask);
       }
       dispatcher.flushMove();
       return tracked;
@@ -252,13 +238,13 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       const horizontal = wheelSteps(state.wheel.x, dx);
       state.wheel = { x: horizontal.rest, y: vertical.rest };
       for (const [x, y, nextMask] of [...wheelEvents(vertical.steps, false, pt.x, pt.y, mask), ...wheelEvents(horizontal.steps, true, pt.x, pt.y, mask)]) {
-        dispatcher.sendScroll(x, y, nextMask, size);
+        dispatcher.send(x, y, nextMask, size);
       }
     };
     const emitClick = (pt: { x: number; y: number }, size: FrameSize | null, buttonMask: number, feedback: HapticKind) => {
-      dispatcher.queueMove(pt.x, pt.y, 0, size);
-      dispatcher.sendButton(pt.x, pt.y, buttonMask, size);
-      dispatcher.sendButton(pt.x, pt.y, 0, size);
+      dispatcher.queueMove(pt.x, pt.y, 0);
+      dispatcher.send(pt.x, pt.y, buttonMask, size);
+      dispatcher.send(pt.x, pt.y, 0, size);
       buzz.current?.(feedback);
     };
     const scrollOrPan = (dx: number, dy: number, center: { x: number; y: number }) => {
@@ -275,7 +261,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       const d = state.direct;
       const pt = fallback ?? d.lastDesktop;
       const size = desktop();
-      if (state.mask && pt) dispatcher.sendButton(pt.x, pt.y, 0, size ? { w: size.width, h: size.height } : null);
+      if (state.mask && pt) dispatcher.send(pt.x, pt.y, 0, size ? { w: size.width, h: size.height } : null);
       state.mask = 0;
       d.lastDesktop = null;
     };
@@ -294,13 +280,13 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
             pxPerFrame,
             state.view.scale,
           );
-          dispatcher.queueMove(state.cursor.x, state.cursor.y, state.mask, tracked.size);
+          dispatcher.queueMove(state.cursor.x, state.cursor.y, state.mask);
           schedule();
         } else if (action.kind === "press" || action.kind === "click") {
           const tracked = flushPendingMove();
           if (!tracked) continue;
           for (const [x, y, mask] of pointerEvents(action, tracked.cursor.x, tracked.cursor.y, state.mask)) {
-            dispatcher.sendButton(x, y, mask, tracked.size);
+            dispatcher.send(x, y, mask, tracked.size);
             if (action.kind === "press") state.mask = mask;
           }
           paintOverlay(false);
@@ -365,19 +351,19 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
           const size = desktop();
           const fSize = size ? { w: size.width, h: size.height } : null;
           const now = clientToDesktop(touch.x, touch.y, true);
-          dispatcher.sendButton(start.x, start.y, 0, fSize);
-          dispatcher.sendButton(start.x, start.y, 1, fSize);
+          dispatcher.send(start.x, start.y, 0, fSize);
+          dispatcher.send(start.x, start.y, 1, fSize);
           state.mask = 1;
           d.lastDesktop = start;
           if (now) {
-            dispatcher.sendButton(now.x, now.y, 1, fSize);
+            dispatcher.send(now.x, now.y, 1, fSize);
             d.lastDesktop = now;
           }
         } else if (d.phase === "drag") {
           const size = desktop();
           const now = clientToDesktop(touch.x, touch.y);
           if (now) {
-            dispatcher.sendButton(now.x, now.y, 1, size ? { w: size.width, h: size.height } : null);
+            dispatcher.send(now.x, now.y, 1, size ? { w: size.width, h: size.height } : null);
             d.lastDesktop = now;
           }
         } else if (d.phase === "two" || d.phase === "scroll" || d.phase === "pinch") {
@@ -485,10 +471,13 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     // noVNC 1.7's screen div is overflow:auto, so its canvas can scroll without resizing
     picture.addEventListener("scroll", onViewportChange, true);
 
+    const touching = (event: PointerEvent) => modeRef.current === "direct"
+      ? state.direct.touches.has(event.pointerId)
+      : state.gestures.hasTouch(event.pointerId);
     const handlers = {
       down(event: PointerEvent) {
         if (event.pointerType === "mouse" && event.button !== 0) return;
-        if (surface !== element && event.target instanceof Element && event.target.closest(OWN_TOUCHES)) return;
+        if (event.target instanceof Element && event.target.closest(OWN_TOUCHES)) return;
         // iOS Safari: a cancelled pointerdown keeps focus (and the phone keyboard) where it is and sends no compatibility mouse events
         event.preventDefault();
         surface.setPointerCapture?.(event.pointerId);
@@ -497,10 +486,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
         else run(state.gestures.down(event.pointerId, event.clientX, event.clientY, event.timeStamp));
       },
       move(event: PointerEvent) {
-        const tracked = modeRef.current === "direct"
-          ? state.direct.touches.has(event.pointerId)
-          : state.gestures.hasTouch(event.pointerId);
-        if (!tracked) return;
+        if (!touching(event)) return;
         event.preventDefault();
         if (modeRef.current === "direct") {
           directHandlers.move(event);
@@ -513,31 +499,18 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
         }
       },
       up(event: PointerEvent) {
-        const tracked = modeRef.current === "direct"
-          ? state.direct.touches.has(event.pointerId)
-          : state.gestures.hasTouch(event.pointerId);
-        if (!tracked) return;
+        if (!touching(event)) return;
         event.preventDefault();
         if (modeRef.current === "direct") directHandlers.up(event);
         else run(state.gestures.up(event.pointerId, event.timeStamp));
       },
       cancel(event: PointerEvent) {
-        const tracked = modeRef.current === "direct"
-          ? state.direct.touches.has(event.pointerId)
-          : state.gestures.hasTouch(event.pointerId);
-        if (!tracked) return;
+        if (!touching(event)) return;
         if (modeRef.current === "direct") directHandlers.cancel();
         else run(state.gestures.cancel());
       },
-      lostCapture(event: PointerEvent) {
-        if (modeRef.current === "direct") {
-          if (state.direct.touches.has(event.pointerId)) directHandlers.cancel();
-        } else if (state.gestures.hasTouch(event.pointerId)) {
-          run(state.gestures.cancel());
-        }
-      },
       blockEmulated(event: Event) {
-        if (surface !== element && event.target instanceof Element && event.target.closest(OWN_TOUCHES)) return;
+        if (event.target instanceof Element && event.target.closest(OWN_TOUCHES)) return;
         event.preventDefault();
       },
     };
@@ -547,7 +520,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
     surface.addEventListener("pointermove", handlers.move, passiveFalse);
     surface.addEventListener("pointerup", handlers.up, passiveFalse);
     surface.addEventListener("pointercancel", handlers.cancel, passiveFalse);
-    surface.addEventListener("lostpointercapture", handlers.lostCapture);
+    surface.addEventListener("lostpointercapture", handlers.cancel);
     for (const type of BLOCKED_EMULATED_EVENTS) {
       surface.addEventListener(type, handlers.blockEmulated, captureBlock);
     }
@@ -556,7 +529,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       surface.removeEventListener("pointermove", handlers.move);
       surface.removeEventListener("pointerup", handlers.up);
       surface.removeEventListener("pointercancel", handlers.cancel);
-      surface.removeEventListener("lostpointercapture", handlers.lostCapture);
+      surface.removeEventListener("lostpointercapture", handlers.cancel);
       for (const type of BLOCKED_EMULATED_EVENTS) {
         surface.removeEventListener(type, handlers.blockEmulated, true);
       }
@@ -567,12 +540,7 @@ export function ScreenTrackpad({ screen, input, keyboard, haptic, label, mode = 
       picture.removeEventListener("scroll", onViewportChange, true);
       resizeObserver.disconnect();
       mutationObserver.disconnect();
-      if (surface !== element) {
-        claimed.forEach((name, index) => surface.style.setProperty(name, before[index]!));
-      } else {
-        surface.style.setProperty("overscroll-behavior", before[5]!);
-        surface.style.setProperty("-webkit-tap-highlight-color", before[4]!);
-      }
+      claimed.forEach((name, index) => surface.style.setProperty(name, before[index]!));
       cancelAnimationFrame(state.raf);
       state.raf = 0;
       clearTimeout(state.hold);

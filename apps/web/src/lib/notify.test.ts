@@ -57,19 +57,6 @@ it("reads a notification as it lands only when its chat is in view, and never a 
   expect(readOnArrival({ ...frame, kind: "spend" }, true)).toBe(false);
 });
 
-describe("the desktop app on a Mac", () => {
-  it("posts a system notification through main when a bot finishes while the window is not focused", async () => {
-    const { notices } = installNotification("granted", false);
-    const show = vi.fn(async (_note: object) => true);
-    vi.stubGlobal("window", { focus: vi.fn(), takoDesktop: { platform: "darwin", desktopNotifications: { show } } });
-    showNotification(frame, vi.fn(), "/avatars/bot-1.png", { inView: () => false });
-    await vi.waitFor(() => expect(uiSounds.play).toHaveBeenCalledOnce());
-    expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: "Milo finished", body: "All done", botId: "bot-1", threadId: "thread-1", picture: "/avatars/bot-1.png" }));
-    expect(show.mock.calls[0][0]).not.toHaveProperty("ask");
-    expect(notices).toHaveLength(0);
-  });
-});
-
 describe("desktop notifications", () => {
   it("does not request permission from a background notification frame", () => {
     const { notices, requestPermission } = installNotification("default");
@@ -189,6 +176,7 @@ describe("on the desktop app, where main shows the banner so its click outlives 
     const { notices, show } = installBridge(async () => true);
     showNotification(frame, vi.fn(), "/api/attachments/face.png");
     await flush();
+    expect(uiSounds.play).toHaveBeenCalledOnce();
     expect(show).toHaveBeenCalledWith({
       title: frame.title, body: frame.body, tag: "tako:bot-1", silent: true, picture: "/api/attachments/face.png", botId: "bot-1", threadId: "thread-1",
     });

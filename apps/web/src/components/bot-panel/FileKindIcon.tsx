@@ -16,25 +16,22 @@ const kinds: Array<[FileKind, string]> = [
 ];
 for (const [kind, list] of kinds) for (const extension of list.split(" ")) EXTENSION_KIND[extension] = kind;
 
-/** The kind of page drawn for a file name: its extension, or "unknown" when it has none we know. */
 export function fileKind(name: string): FileKind {
   const dot = name.lastIndexOf(".");
   return (dot > 0 && EXTENSION_KIND[name.slice(dot + 1).toLowerCase()]) || "unknown";
 }
 
-/** The 24px file glyph: a folded page with the file's coloured tag (red PDF, green sheet, blue document...). */
 export function FileKindIcon({ name }: { name: string }) {
   const kind = fileKind(name);
-  const glyph = FILE_KIND_SVG[kind];
   return (
     <svg
       aria-hidden="true"
       data-file-kind-icon={kind}
       width="24"
       height="24"
-      viewBox={glyph.viewBox}
+      viewBox="0 0 24 24"
       className="shrink-0"
-      dangerouslySetInnerHTML={{ __html: glyph.body }}
+      dangerouslySetInnerHTML={{ __html: FILE_KIND_SVG[kind] }}
     />
   );
 }

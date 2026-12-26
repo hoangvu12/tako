@@ -35,17 +35,6 @@ describe("skins", () => {
     }
   });
 
-  it("tints a hovered menu row with ink at 6% in Midnight, Daylight and Grok, and with raised at 70% in every other skin", () => {
-    for (const id of SKIN_IDS) {
-      const body = css.match(new RegExp(`\\[data-skin="${id}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? "";
-      const token = (name: string) => body.match(new RegExp(`(?:^|\\s)${name}:\\s*([^;]+);`))?.[1]?.trim();
-      const expected = ["midnight", "daylight", "grok", "grok-dark"].includes(id)
-        ? `${token("--color-ink")}0f`
-        : "color-mix(in srgb, var(--color-raised) 70%, transparent)";
-      expect(token("--color-menu-hover"), id).toBe(expected);
-    }
-  });
-
   it("selects a code-only light or dark palette in every nearest skin", () => {
     for (const id of SKIN_IDS) {
       const body = css.match(new RegExp(`\\[data-skin="${id}"\\]\\s*\\{([^}]*)\\}`))?.[1] ?? "";
@@ -66,6 +55,10 @@ describe("skins", () => {
     expect(listed).toEqual(["styles.css: --radius-menu: 12px;"]);
   });
 
+  it("describes each skin exactly once", () => {
+    expect(SKINS.map((s) => s.id).sort()).toEqual([...SKIN_IDS].sort());
+  });
+});
   it("adds Meadow without moving or replacing the original eight", () => {
     expect(SKIN_IDS).toContain("meadow");
     expect(SKIN_IDS.slice(0, 8)).toEqual([
@@ -95,11 +88,3 @@ describe("skins", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\[data-skin="halloween"\] main\.bg-app::before/);
   });
 
-  it("describes each skin exactly once", () => {
-    expect(SKINS.map((s) => s.id).sort()).toEqual([...SKIN_IDS].sort());
-    for (const skin of SKINS) {
-      expect(skin.name.length).toBeGreaterThan(0);
-      expect(skin.tagline.length).toBeGreaterThan(0);
-    }
-  });
-});

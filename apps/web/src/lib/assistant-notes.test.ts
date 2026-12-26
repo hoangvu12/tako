@@ -8,7 +8,7 @@ vi.mock("./own-profile", () => ({ saveTeamProfile: vi.fn() }));
 import { setLocale } from "@/lib/i18n";
 import type { Action } from "@/state/store";
 import { NOTES_FORMAT } from "../../../../packages/shared/assistant-notes";
-import { GrokImportError } from "../../../../packages/shared/grok-import";
+import { GrokImportError, grokMovePlan, readBot } from "../../../../packages/shared/grok-import";
 import {
   aboutMeSaver, bringOfferedNotesIn, copyNotesPrompt, dismissNotesOffer, importNotes, notesOffer, looksLikeNotes, notesErrorLine, notesInFiles, notesOutcomeLine, notesWaiting, notesWatch, REMIND_AFTER_MS, scheduleNotesReminder, stopWaiting,
   takeNotesFromDownloads, WATCH_FOR_MS,
@@ -157,8 +157,6 @@ describe("bringing notes in", () => {
 
   it("keeps open threads in the first bot's notes, adds a later part's memories to the bot an earlier part made, and says so in its chat", async () => {
     const recipe = { name: "Recipe helper", instructions: "", memories: ["Sam bakes sourdough."] };
-    const { grokMovePlan } = await import("../../../../packages/shared/grok-import");
-    const { readBot } = await import("../../../../packages/shared/grok-import");
     const packageId = grokMovePlan(readBot({ name: "Recipe helper", instructions: "Scale recipes." }), { from: { name: "Claude", key: "claude" } }).packageId;
     const library = notesLibrary();
     f.api.mockImplementation(async (path: string, init?: { method?: string; body?: string }) => {
@@ -317,7 +315,6 @@ describe("bringing notes in", () => {
     expect(await notesInFiles([file("photo.png", notes()), file("readme.md", "# hi {"), file("claude-notes.json", notes())]))
       .toEqual({ names: ["claude-notes.json"], text: notes() });
     expect(await notesInFiles([file("readme.md", "plain")])).toBeNull();
-    // the file the prompt asks for now: markdown with front matter, dropped or picked into any chat
     const md = "---\nformat: tako-notes\nversion: 3\nfrom: Grok\n---\n\n# Memories\n- Likes tea\n\nEND OF TAKO NOTES\n";
     expect(looksLikeNotes(md)).toBe(true);
     expect(await notesInFiles([file("notes.md", "# my notes\n- nothing here"), file("tako-notes.md", md)])).toEqual({ names: ["tako-notes.md"], text: md });

@@ -17,7 +17,6 @@ export function useExternalChatLinks(state: AppState, dispatch: (action: Action)
   }, [link, state, dispatch]);
 }
 
-/** A click on a notification main showed brought this page up, maybe a page just loaded for it. */
 export function useDesktopNotificationOpens(state: AppState, dispatch: (action: Action) => void): void {
   const [target, setTarget] = useState<ThreadTarget | null>(null);
   useEffect(() => window.takoDesktop?.desktopNotifications?.onOpen(setTarget), []);

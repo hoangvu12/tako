@@ -87,6 +87,14 @@ describe("VoiceSettings", () => {
     expect(onPatch).not.toHaveBeenCalled();
   });
 
+  it("a voice list that could not be fetched says so, instead of an empty picker", async () => {
+    fixture.api.mockRejectedValue(new Error("ElevenLabs didn't answer."));
+    await render(bot("pepper"), vi.fn());
+    for (let i = 0; i < 3; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(fixture.api).toHaveBeenCalledWith(expect.stringContaining("/api/tts/voices"));
+    expect(host.querySelector("[role=alert]")?.textContent).toBeTruthy();
+  });
+
   const provider = () => host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Voice provider"]')!;
   const keyField = () => host.querySelector('input[type="password"]');
   const choices = () => [...document.querySelectorAll<HTMLElement>('[role="listbox"]:not([inert]) [role="option"]')];

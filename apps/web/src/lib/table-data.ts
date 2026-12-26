@@ -12,7 +12,6 @@ export function tableDelimiter(name: string): "," | "\t" | null {
   return /\.csv$/i.test(name) ? "," : /\.tsv$/i.test(name) ? "\t" : null;
 }
 
-/** Strings stay strings: leading zeroes and long IDs must never be coerced. */
 export function parseTableFile(text: string, delimiter: "," | "\t"): TextTable {
   if (text.includes("\0")) throw new Error("format");
   const parsed = Papa.parse<string[]>(text.replace(/^\uFEFF/, ""), {
@@ -20,8 +19,7 @@ export function parseTableFile(text: string, delimiter: "," | "\t"): TextTable {
   });
   if (parsed.errors.length) throw new Error("format");
   const [headers = [], ...rows] = parsed.data;
-  const columns = Math.max(headers.length, ...rows.slice(0, 1).map((row) => row.length));
-  if (rows.length > MAX_ROWS || parsed.meta.truncated || columns > MAX_COLUMNS) throw new Error("size");
+  if (rows.length > MAX_ROWS || parsed.meta.truncated || headers.length > MAX_COLUMNS) throw new Error("size");
   let cells = headers.length;
   for (const row of rows) {
     cells += row.length;
@@ -35,10 +33,8 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 const NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 export function isTableNumber(text: string): boolean { return NUMBER.test(text.trim()); }
 
-/** A table with more rows than this can be searched. */
 export const SEARCHABLE_TABLE_ROWS = 8;
 
-/** A figure as a reply writes one: grouped digits, a currency sign, a percent, a unit like "pt", a scale like "1M". */
 const FIGURE = /^([+−-]?)[$€£¥]?(\d[\d,]*(?:\.\d+)?)\s?(%|pt|pp|x|×|k|m|bn)?$/i;
 const SCALE: Record<string, number> = { k: 1e3, m: 1e6, bn: 1e9 };
 
@@ -49,7 +45,6 @@ function figure(text: string): number | null {
   return match[1] && match[1] !== "+" ? -value : value;
 }
 
-/** Which of a table's columns hold only figures, judged by its first 200 rows; those line up on the right. */
 export function numericColumns(count: number, rows: readonly (readonly string[])[]): boolean[] {
   const sample = rows.slice(0, 200);
   return Array.from({ length: count }, (_, index) => {

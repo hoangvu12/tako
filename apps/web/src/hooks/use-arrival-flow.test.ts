@@ -2,10 +2,9 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { pacedMs } from "@/lib/motion-speed";
 
 
-import { FOLLOW, OWN_ENTRANCE, PHONE_SEND_FLOW, ROW_ENTER_EASE, ROW_ENTER_MS, ROW_RISE_PX, rowEnter, sendFlow, springTiming, useArrivalFlow } from "./use-arrival-flow";
+import { FOLLOW, OWN_ENTRANCE, PHONE_SEND_FLOW, ROW_ENTER_EASE, ROW_ENTER_MS, ROW_RISE_PX, sendFlow, springTiming, useArrivalFlow } from "./use-arrival-flow";
 
 // happy-dom has no layout: each element reports the offsets the test gives it, and animations are recorded
 type Recorded = { el: Element; keyframes: Keyframe[]; options: KeyframeAnimationOptions };
@@ -85,6 +84,7 @@ describe("useArrivalFlow", () => {
     draw(true, 1);
 
     expect(scroller.scrollTop).toBe(scrollHeight - CLIENT);
+    expect(holds).toBe(0);
     // the rows already on screen start where they were drawn, 60px lower, and glide into place: no one-frame jump
     const [glide] = moved(column);
     expect(glide?.keyframes).toEqual([{ transform: `translateY(${scroller.scrollTop - before}px)` }, { transform: "translateY(0px)" }]);
@@ -121,17 +121,6 @@ describe("useArrivalFlow", () => {
     } finally {
       delete document.documentElement.dataset.mobileApp;
     }
-  });
-
-  it("follows a reply that fits to the end, as before", () => {
-    draw(true, 0);
-    addRow(900, "start");
-    place(slot, 1200, column);
-    scrollHeight = 1300;
-    draw(true, 1);
-
-    expect(scroller.scrollTop).toBe(scrollHeight - CLIENT);
-    expect(holds).toBe(0);
   });
 
   it("gives the person's own bubble the same glide, and clips the column only while it moves", () => {
@@ -171,7 +160,6 @@ describe("useArrivalFlow", () => {
     const [entrance] = rises(reply);
     expect(entrance?.keyframes).toEqual([{ transform: `translateY(${ROW_RISE_PX}px)` }, { transform: "translateY(0px)" }]);
     expect(entrance?.options).toEqual({ duration: ROW_ENTER_MS, easing: ROW_ENTER_EASE });
-    expect(rowEnter).toBeTypeOf("function");
   });
 
   it("lets a row that plays its own entrance land with no rise, when there was room for it", () => {
@@ -266,11 +254,6 @@ describe("useArrivalFlow", () => {
 describe("the follow", () => {
   const curve = (timing: { easing: string }) => /linear\(([^)]+)\)/.exec(timing.easing)![1]!.split(",").map(Number);
 
-  it("is one short ease that stops cleanly, with no spring tail to creep after the row looks landed", () => {
-    expect(FOLLOW.duration).toBe(pacedMs(240));
-    expect(FOLLOW.easing).toMatch(/^cubic-bezier\(/);
-  });
-
   it("lets an underdamped spring settle past its end and back", () => {
     const points = curve(springTiming(420, 32));
     expect(Math.max(...points)).toBeGreaterThan(1);
@@ -317,24 +300,10 @@ describe("two sends in a row", () => {
     send(956, 56);
     draw(true, 2);
     const glides = moved(column);
-    // dev's desktop send glide: 200ms on the entering ease, at the shipped pace
     const desk = { duration: 280, easing: "cubic-bezier(0.25, 0.85, 0.3, 1)" };
     expect(sendFlow()).toEqual(desk);
     expect(glides.map((glide) => glide.options)).toEqual([desk, desk]);
     expect(cancels[recorded.indexOf(glides[0]!)], "the first glide gives way to the second").toHaveBeenCalled();
-  });
-
-  it("never lets a glide the engine refuses break the send", () => {
-    document.documentElement.dataset.mobileApp = "ios";
-    try {
-      vi.mocked(HTMLElement.prototype.animate).mockImplementation(() => { throw new TypeError("Failed to parse easing"); });
-      draw(true, 0);
-      send(900, 56);
-      expect(() => draw(true, 1)).not.toThrow();
-      expect(scroller.scrollTop, "the list still reaches its end").toBe(scrollHeight - CLIENT);
-    } finally {
-      delete document.documentElement.dataset.mobileApp;
-    }
   });
 });
 

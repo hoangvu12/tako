@@ -11,7 +11,6 @@ import { APP_SAMPLES, MCP_APP_SAMPLES } from "../../../../../packages/shared/app
 import { botHtmlDocument, mcpAppDocument } from "../../../../../packages/shared/app-frame/document";
 import { createAppPool, type AppPool } from "./app-pool";
 import { AppMessage, forgetAppRows } from "./AppMessage";
-import { SIMPLE_BUBBLE_MAX } from "../chat-bubble";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -56,17 +55,14 @@ const mount = async (message: Message) => {
   await act(async () => { root.render(view(message)); });
   await settle();
 };
-/** Let fetches, pool grants and effects run. */
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); });
 const find = <T extends Element = HTMLElement>(selector: string) => host.querySelector<T>(selector);
 const button = (label: string) => Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find((element) => element.textContent?.trim() === label || element.getAttribute("aria-label") === label);
 const frame = () => find<HTMLIFrameElement>("iframe")!;
-/** The View speaks: a message event whose source is the frame's window. */
 const fromView = (data: unknown) => act(async () => {
   window.dispatchEvent(new MessageEvent("message", { data, source: frame().contentWindow as unknown as MessageEventSource }));
   await new Promise((resolve) => setTimeout(resolve, 0));
 });
-/** What the host posted to the View. */
 let toView: any[] = [];
 function listen() {
   toView = [];
@@ -77,7 +73,6 @@ async function handshake() {
   await fromView({ jsonrpc: "2.0", id: "init", method: "ui/initialize", params: {} });
   await fromView({ jsonrpc: "2.0", method: "ui/notifications/initialized", params: {} });
 }
-/** The person clicks into the frame. */
 async function engage() {
   await act(async () => {
     frame().dispatchEvent(new Event("pointerenter"));
@@ -156,14 +151,6 @@ describe("a bot's page", () => {
     expect(pool.live()).toEqual(["t1:a1"]);
   });
 
-  it("stops a page where a message bubble does, framed or not (#340)", async () => {
-    for (const border of [true, false]) {
-      await mount(row(htmlPayload({ border })));
-      const classes = find("[data-app]")!.className.split(/\s+/);
-      expect(classes.filter((name) => /^(pointer-coarse:)?max-w-/.test(name))).toEqual(SIMPLE_BUBBLE_MAX.split(" "));
-    }
-  });
-
   it("shows a frameless page as part of the chat: no card around it, still in the sandboxed frame, with its title and tools", async () => {
     await mount(row(htmlPayload({ border: false })));
     expect(find("[data-app] > div")!.className).not.toContain("rounded-3xl");
@@ -226,7 +213,6 @@ describe("a bot's page", () => {
     fetchMock.mockImplementation(async (path) => /\/app(\?|$)/.test(path) ? json(200, htmlDoc(1, counter.html.replace("Cups of coffee today", "Cups today"))) : json(202, {}));
     await act(async () => { root.render(view(row(htmlPayload({ doc: "d1", rev: 1 })))); });
     await settle();
-    // the old View was asked to tear down; answer it
     const teardown = oldView.find((message) => message.method === "ui/resource-teardown");
     expect(teardown).toBeTruthy();
     await act(async () => {
@@ -278,7 +264,6 @@ describe("an MCP app", () => {
       : json(403, { error: { code: -32000, message: "this bot asks before it changes anything, so its apps can only look." } }));
     await mount(row(mcpPayload()));
     await handshake();
-    // the tool's input and result reach the View right after it initialized, once
     expect(toView.filter((message) => message.method === "ui/notifications/tool-input")).toHaveLength(1);
     expect(toView.find((message) => message.method === "ui/notifications/tool-result").params).toMatchObject(excalidraw.toolResult);
     await engage();

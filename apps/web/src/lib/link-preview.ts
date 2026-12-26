@@ -1,6 +1,5 @@
 import type { LinkPreview } from "../../../../packages/shared/link-preview";
 
-/** Null means the server had nothing to show (or could not be asked): the card falls back to the address. */
 export type LoadedPreview = LinkPreview | null;
 
 const KEEP = 300;
@@ -13,7 +12,6 @@ function keep(href: string, value: LoadedPreview) {
   if (loaded.size > KEEP) loaded.delete(loaded.keys().next().value!);
 }
 
-/** Resolves once the picture has loaded or failed, so a card never grows after it appears. */
 export function preloadImage(src: string): Promise<boolean> {
   return new Promise((resolve) => {
     const image = new Image();
@@ -23,7 +21,6 @@ export function preloadImage(src: string): Promise<boolean> {
   });
 }
 
-/** undefined: not asked yet or still loading. */
 export function cachedLinkPreview(href: string): LoadedPreview | undefined {
   return loaded.get(href);
 }
