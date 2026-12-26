@@ -58,6 +58,7 @@ export function VoiceGrid({ voices, value, columns, height, onPick }: {
   const { playing, toggle } = useVoiceSample();
   const rows = Math.ceil(voices.length / columns);
   const cut = rows * (ROW + GAP) - GAP > height;
+  const someHaveSamples = voices.some((voice) => voice.sampleUrl);
   return (
     <div
       role="radiogroup"
@@ -80,6 +81,7 @@ export function VoiceGrid({ voices, value, columns, height, onPick }: {
               {voice.line && <span className="block truncate text-[12px] leading-4 text-ink-secondary">{voice.line}</span>}
             </button>
             {on && <Check size={13} aria-hidden="true" className="shrink-0 text-ink" />}
+            {!voice.sampleUrl && someHaveSamples && <span aria-hidden="true" data-voice-no-sample="" className="size-7 shrink-0" />}
             {voice.sampleUrl && (
               <button type="button" aria-label={t("voice.settings.hear", { voice: voice.name })} aria-pressed={sounding} onClick={() => toggle(voice)}
                 className={cn("relative flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus",

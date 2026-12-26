@@ -228,9 +228,9 @@ import {
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
 import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
-import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, isSetUp, lacksAgent, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor } from "./voice/settings.ts";
+import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { heardOnThisComputer } from "./voice/languages.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
-import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { namesToHear } from "./voice/dictation/vocabulary.ts";
+import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
 import { createTtsRoutes } from "./routes/tts.ts";
@@ -9479,7 +9479,7 @@ const calls = new CallController({
     const bot = store.bot(botId);
     const voice = bot?.voices?.[service.id] ?? "";
     const language = callLanguageOf(botId);
-    return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })) };
+    return { voice, language, speed: speedFor(bot?.voiceSpeed, service.speeds({ language, voice })), ...callSettingsFor(cfg, service.id) };
   },
   opening: (botId, threadId) => {
     const bot = store.bot(botId);
@@ -9523,6 +9523,8 @@ const stopUsingLocalVoice = async () => {
   if (Object.keys(uses).length) await saveVoice(uses);
 };
 const elevenLabsKey = () => serviceKey(cfg, "elevenlabs");
+const voiceShelves: Shelves = { services: callServices, dictation: dictationServices, key: (id) => serviceKey(cfg, id), picks: (id) => picksFor(cfg, id) };
+readPickedLists(voiceShelves);
 ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
   upgrades,
   now: () => {
@@ -9534,10 +9536,15 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
       if (!heardOnThisComputer(language)) return { trouble: "english-only" };
     }
     if (!isSetUp(cfg, service.id)) return { trouble: serviceKeyIsAway(service.id) ? "network" : "refused" };
-    return { service, key: serviceKey(cfg, service.id), language, vocabulary: namesToHear([cfg.profile?.name, ...store.bots.map(({ name }) => name)]) };
+    const words = cfg.voice?.words ?? [];
+    return {
+      service, key: serviceKey(cfg, service.id), language,
+      vocabulary: wordsToHear([...words, cfg.profile?.name, ...store.bots.map(({ name }) => name)]), personWroteWords: words.length > 0,
+      picked: picksFor(cfg, service.id).hearing,
+    };
   },
 }), createVoiceCallRoutes({
-  calls, services: callServices, sealer,
+  ...voiceShelves, services: callServices, dictation: dictationServices, calls, sealer,
   resolveTarget: (botId, threadId) => {
     const bot = store.bot(botId);
     if (!bot) return null;
@@ -9546,19 +9553,21 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
     return { botId: bot.id, botName: bot.name, threadId: target };
   },
   serviceStatus: (admin) => {
-    const call = new Map(callServices.map((service) => [service.id as string, service])), dictation = new Set<string>(dictationServices.map(({ id }) => id));
+    const call = new Map(callServices.map((service) => [service.id as string, service])), dictation = new Map(dictationServices.map((service) => [service.id as string, service]));
     return [...new Set([...callServices, ...dictationServices].map(({ id }) => id))].map((id) => {
-      const service = call.get(id);
+      const service = call.get(id), hears = dictation.get(id), picks = picksFor(cfg, id), acts = service?.acts(picks);
       return {
-        id, calls: service !== undefined, dictation: dictation.has(id),
+        id, calls: service !== undefined, dictation: hears !== undefined,
         configured: isSetUp(cfg, id),
         ...(admin ? serviceKeyHint(cfg, id) : {}),
         ...(service ? { speeds: service.speeds({ language: cfg.voice?.language ?? "auto", voice: "" }), languages: service.languages() } : {}),
+        models: MODEL_USES.filter((use) => shelfOf(voiceShelves, id, use)),
+        acts: { pause: acts?.pause ?? false, wordsInCalls: acts?.words ?? false, wordsInDictation: hears?.takesVocabulary(picks.hearing) ?? false },
       };
     });
   },
-  key: (id) => serviceKey(cfg, id),
-  saveSettings: saveVoice,
+  ownAgent: (id) => ownAgent(cfg, id),
+  saveSettings: ({ models, ...patch }) => saveVoice({ ...patch, ...(models ? { models: withPicks(cfg.voice?.models ?? {}, models) } : {}) }),
   words: (place) => callWords.read(place),
   byPerson: (auth, req) => pressedByPerson(auth, req, DESKTOP_MANAGED),
 }));

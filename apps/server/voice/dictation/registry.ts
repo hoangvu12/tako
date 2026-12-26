@@ -18,17 +18,17 @@ export function createDictationServices({ ownServer, hearing, env = process.env 
   const http = (id: string, address: string) => standIn ? `${standIn}/${id}` : address;
   const socket = (id: string, address: string) => standIn ? `${standIn.replace("http", "ws")}/${id}` : address;
   return [
-    createDeepgramDictation(socket("deepgram", "wss://api.deepgram.com/v1/listen")),
+    createDeepgramDictation({ listenUrl: socket("deepgram", "wss://api.deepgram.com/v1/listen"), apiUrl: http("deepgram", "https://api.deepgram.com/v1") }),
     createElevenLabsDictation(socket("elevenlabs", "wss://api.elevenlabs.io/v1/speech-to-text/realtime")),
     createOpenAiDictation(socket("openai", "wss://api.openai.com/v1/realtime?intent=transcription")),
-    createPieceDictation("groq", openAiStyle(() => ({ url: http("groq", "https://api.groq.com/openai/v1"), model: "whisper-large-v3-turbo" }))),
+    createPieceDictation("groq", openAiStyle(() => ({ url: http("groq", "https://api.groq.com/openai/v1"), model: "whisper-large-v3-turbo" })), true),
     createAssemblyAiDictation(socket("assemblyai", "wss://streaming.assemblyai.com/v3/ws")),
     createPieceDictation("sarvam", sarvam(http("sarvam", "https://api.sarvam.ai"))),
     createPieceDictation("soniox", soniox(http("soniox", "https://api.soniox.com/v1"))),
     createPieceDictation("own-server", openAiStyle(() => {
       const { url, model } = ownServer();
       return { url, model: model || OWN_SERVER_MODEL };
-    })),
+    }), true),
     createPieceDictation("local", local(hearing)),
   ];
 }

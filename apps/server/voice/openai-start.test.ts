@@ -16,7 +16,7 @@ async function startFails(prepare: (fake: typeof standIn["fake"], hangUp: AbortC
   const hangUp = new AbortController();
   prepare(standIn.fake, hangUp);
   const opening = createOpenAi({ apiUrl: standIn.env.TAKO_OPENAI_LIVE_URL }).open({
-    key: STAND_IN_KEYS.good, voice: "", speed: "normal", language: "auto", instructions: "You are Ada.", history: [], offer: "v=0\r\n",
+    key: STAND_IN_KEYS.good, voice: "", speed: "normal", language: "auto", instructions: "You are Ada.", history: [], picks: {}, pause: "normal", words: [], offer: "v=0\r\n",
   }, () => {}, hangUp.signal);
   await expect(opening).rejects.toMatchObject({ name: "CallRefused" });
 }

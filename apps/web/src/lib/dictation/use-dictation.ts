@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { DictationServiceId } from "../../../../../packages/shared/voice-services";
+import type { DictationServiceId, RefusedModel } from "../../../../../packages/shared/voice-services";
 import { cleanTranscript } from "../voice-input/cleanup";
 import { voicePrefs } from "../voice-input/prefs";
 import { openTake, type DictationTake, type DictationTrouble, type OpenTake } from "./link";
@@ -15,6 +15,7 @@ const ACCIDENTAL_TAKE_MS = 500;
 export interface DictationProblem {
   why: DictationTrouble;
   service?: DictationServiceId;
+  refusedModel?: RefusedModel;
 }
 
 type Levels = (heard: (level: number) => void) => () => void;
@@ -143,10 +144,10 @@ export function useDictation({ draftId, text, service, thisDevice, blocked, sele
           leave(s);
           tidyUp(s, wordsAfter(s.skip, said, "").settled);
         },
-        failed: (why) => {
+        failed: (why, refusedModel) => {
           if (session.current !== s) return;
           leave(s);
-          setProblem({ why, over: draft.current.text, service: uses ?? undefined });
+          setProblem({ why, over: draft.current.text, service: uses ?? undefined, refusedModel });
         },
       }),
     };

@@ -2,13 +2,16 @@ import { WebSocket } from "ws";
 
 import { clampAppend, commentaryChunks } from "../../../packages/shared/live-call.ts";
 import { checkProviderKey } from "../provider-key-check.ts";
-import { CallRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type SayUpdate, type ServiceEvent } from "./contract.ts";
+import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type SayUpdate, type ServiceEvent } from "./contract.ts";
 import { briefOf } from "./job-tools.ts";
+import { modelToUse } from "./models.ts";
+import { isAboutTheModel, OPENAI_ANSWERING } from "./openai-models.ts";
 import { OPENAI_VOICES } from "./openai-voices.ts";
 import { closeSocket, jsonIn, OPEN_TIMEOUT_MS, openSocket, refusedBy, traceSince } from "./service-socket.ts";
 
 const API_URL = "https://api.openai.com";
-const MODEL = "gpt-live-1.2";
+/** developers.openai.com/api/docs/guides/live-conversations, read 2026-12-26: a call that says nothing gets "medium". */
+const PAUSES: Readonly<Record<PauseStep, object>> = { patient: { speech_eagerness: "low" }, normal: {}, eager: { speech_eagerness: "high" } };
 const NEW_TURN_AFTER_MS = 1_500;
 const ECHO_LAG_MS = 300;
 const SESSION_CLOSED_WAIT_MS = 2_000;
@@ -44,7 +47,7 @@ const said = ({ who, text }: OpenCall["history"][number]) => who === "person"
 
 const SESSION_ID = /"session"\s*:\s*\{[^{}]*?"id"\s*:\s*"([^"]+)"/;
 
-async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: string; answer?: string }> {
+async function createSession(apiUrl: string, input: OpenCall, model: ListedModel): Promise<{ id: string; answer?: string }> {
   let response: Response;
   try {
     response = await fetch(`${apiUrl}/v1/live/sessions`, {
@@ -52,7 +55,8 @@ async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: str
       headers: { authorization: `Bearer ${input.key}`, "content-type": "application/json" },
       body: JSON.stringify({
         session: {
-          model: MODEL,
+          model: model.id,
+          ...PAUSES[input.pause],
           instructions: briefOf({ ...input, history: [] }, { functions: false }),
           delegation: { type: "client" },
           audio: { output: { voice: input.voice || OPENAI_VOICES[0]!.id } },
@@ -68,8 +72,8 @@ async function createSession(apiUrl: string, input: OpenCall): Promise<{ id: str
     throw new CallRefused("network", "no session");
   }
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new CallRefused(refusedBy(response.status), `HTTP ${response.status}`);
+    const { error } = await response.json().catch(() => ({})) as { error?: { code?: string } };
+    throw isAboutTheModel(error?.code) ? new ModelRefused("openai", "answering", model) : new CallRefused(refusedBy(response.status), `HTTP ${response.status}`);
   }
   const text = await textSoFar(response), id = SESSION_ID.exec(text)?.[1];
   if (!id) throw new CallRefused("service", "no session in the answer");
@@ -266,17 +270,19 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
     sound: "direct",
     saysResults: "own-words",
     outputRate: 24_000,
+    models: { answering: OPENAI_ANSWERING },
+    acts: () => ({ pause: true, words: false }),
     languages: () => "auto",
     speeds: () => ({ kind: "words" }),
     voices: async () => OPENAI_VOICES,
     checkKey: async (key, signal) => {
       const verdict = await checkProviderKey({ provider: "openai", key, url: `${apiUrl}/v1`, modelLimit: Infinity }, (url, init) => fetch(url, { ...init, signal }));
       if (!verdict.ok) return { ok: false, reason: verdict.reason === "unreachable" ? "unreachable" : verdict.status === 401 ? "refused" : verdict.status === 403 ? "no-access" : verdict.status === 429 ? "allowance" : "unexpected", ...(verdict.status ? { status: verdict.status } : {}) };
-      return verdict.models.includes(MODEL) ? { ok: true } : { ok: false, reason: "no-access" };
+      return verdict.models.includes(OPENAI_ANSWERING.recommended.id) ? { ok: true } : { ok: false, reason: "no-access" };
     },
     open: async (input, on, signal) => {
       const log = traceSince(trace);
-      const creating = createSession(apiUrl, input);
+      const creating = createSession(apiUrl, input, modelToUse(OPENAI_ANSWERING, input.picks.answering, input.key));
       try {
         const { id, answer } = await unlessStopped(creating, AbortSignal.any([signal, AbortSignal.timeout(OPEN_TIMEOUT_MS)]));
         if (!answer) throw new CallRefused("service", "no answer to the page's offer");

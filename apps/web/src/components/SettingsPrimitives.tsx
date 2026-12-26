@@ -132,7 +132,7 @@ export function SettingsGroup({ label, hint, block, actions, footnote, children 
       {(label || actions) && (
         <div data-settings-group-head="" className="flex min-h-[18px] items-center gap-3 px-3">
           <div className="min-w-0 flex-1">
-            <div className="flex w-full items-center justify-between gap-3">
+            <div className="flex w-full items-center justify-between gap-x-3 gap-y-1 max-sm:flex-wrap">
               {label && <h3 id={labelId} {...spot} data-settings-heading="" className="text-[13px] leading-[18px] font-normal tracking-[0.015em] text-ink-secondary">{label}</h3>}
               {actions}
             </div>
