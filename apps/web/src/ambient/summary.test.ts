@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Bot, Message } from "@/state/store";
-import { noteTurnEvent, resetTurnLive, turnLive } from "@/state/turn-status";
-import { noteReplyEvent, resetLiveReplies } from "@/state/live-reply";
+import { forgetTurnStatuses, noteTurnEvent, turnLive } from "@/state/turn-status";
+import { forgetLiveReplies, noteReplyEvent } from "@/state/live-reply";
 import { ambientBot, ambientSnapshot } from "./summary";
 
 let at = 0;
@@ -9,7 +9,7 @@ const message = (fields: Partial<Message>): Message => ({ id: `m${++at}`, at, ro
 const bot = (fields: Partial<Bot> = {}): Bot => ({ id: "nova", name: "Nova", color: "blue", threadId: "t1", messages: [], busy: false, unread: false, ...fields }) as unknown as Bot;
 const approval = (fields: Record<string, unknown> = {}) => message({ kind: "options", card: { title: "Run a command", subtitle: "npm test", options: ["allow", "deny"], requestId: "r1", tool: "Bash", requestType: "permission", ...fields } } as Partial<Message>);
 
-afterEach(() => resetTurnLive());
+afterEach(() => forgetTurnStatuses());
 
 describe("the summary the island and the dock draw", () => {
   it("says what a running turn is doing, from the live stream", () => {
@@ -81,7 +81,7 @@ describe("the summary the island and the dock draw", () => {
     const busy = bot({ busy: true, messages: [message({ role: "user", text: "Plan Friday" })] });
     noteReplyEvent({ type: "content.delta", threadId: "t1", turnId: "u1", streamKind: "assistant_text", delta: "Booked **the** table" } as never);
     expect(ambientBot(busy, [], turnLive).streaming).toBe("Booked the table");
-    resetLiveReplies();
+    forgetLiveReplies();
     const long = bot({ messages: Array.from({ length: 50 }, (_, index) => message({ text: index === 49 ? "First line\n\n- second line" : `line ${index}` })) });
     expect(ambientBot(long, [], turnLive).chat).toHaveLength(6);
     const viewed = ambientBot(long, [], turnLive, 40).chat!;

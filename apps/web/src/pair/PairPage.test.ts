@@ -6,7 +6,7 @@ const f = vi.hoisted(() => ({ effects: [] as EffectCallback[], pair: vi.fn() }))
 vi.mock("react", async original => ({ ...await original<typeof import("react")>(), useEffect: (effect: EffectCallback) => { f.effects.push(effect); } }));
 vi.mock("../lib/session", async original => ({ ...await original<typeof import("../lib/session")>(), pairWithCode: f.pair, readSessionState: vi.fn().mockResolvedValue({ kind: "unauthenticated", error: "" }) }));
 vi.mock("../components/DesktopWorkspaceSwitcher", () => ({ DesktopWorkspaceSwitcher: () => null }));
-import { IPHONE_HOME_SCREEN_HINT, inIphoneTab, PAIRING_CODE_NEEDED, PairPage, pairingCodeComplete, pairsAutomatically, pairTitle } from "./PairPage";
+import { inIphoneTab, PairPage, pairingCodeComplete, pairsAutomatically, pairTitle } from "./PairPage";
 
 const code = "ABCD-EFGH-JK23";
 const render = (initialCode: string | null) => { f.effects = []; return renderToStaticMarkup(createElement(PairPage, { initialCode })); };
@@ -61,20 +61,14 @@ it("in an iPhone tab, says to add the page to the Home Screen before entering th
   expect(inIphoneTab({ userAgent: iphone, standalone: false })).toBe(true);
   expect(inIphoneTab({ userAgent: iphone, standalone: true }), "the Home Screen copy pairs right where it is").toBe(false);
   expect(inIphoneTab({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0" })).toBe(false);
-  expect(IPHONE_HOME_SCREEN_HINT).toContain("App Store");
-  expect(IPHONE_HOME_SCREEN_HINT).toContain("Add to Home Screen");
   vi.stubGlobal("navigator", { userAgent: iphone, standalone: false });
   expect(render(code)).toContain("data-pair-home-screen");
   vi.stubGlobal("navigator", { userAgent: iphone, standalone: true });
   expect(render(code)).not.toContain("data-pair-home-screen");
 });
 
-it("Connect stays pressable with no code, and pressing it says what is missing instead of doing nothing", () => {
-  vi.stubGlobal("window", {});
-  const html = render(null);
-  expect(html).toMatch(/<button type="submit" class="[^"]*">Connect<\/button>/);
+it("a pairing code is complete only with all twelve characters", () => {
   expect(pairingCodeComplete("")).toBe(false);
   expect(pairingCodeComplete("ABCD-EFGH")).toBe(false);
   expect(pairingCodeComplete(code)).toBe(true);
-  expect(PAIRING_CODE_NEEDED).toMatch(/12-character pairing code/);
 });

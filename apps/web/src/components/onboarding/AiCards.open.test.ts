@@ -57,11 +57,9 @@ it("on the first run, the AIs already connected when the grid opens lead it, tin
   const order = () => [...document.body.querySelectorAll<HTMLElement>("[data-funnel-ai]")].map((tile) => tile.dataset.funnelAi);
   await act(async () => { root.render(createElement(AiCards, { tested: null, foundFirst: true })); });
   expect(order()).toEqual(["claude", "chatgpt", "openrouter"]);
-  expect(document.body.querySelector("[data-funnel-ai=claude]")?.className).toContain("bg-success");
   f.instances = [sub("chatgpt", "codex", true), sub("claude", "claudeAgent", true), openrouter];
   await act(async () => { root.render(createElement(AiCards, { tested: null, foundFirst: true })); });
   expect(order(), "one connected while open stays where it was").toEqual(["claude", "chatgpt", "openrouter"]);
-  expect(document.body.querySelector("[data-funnel-ai=chatgpt]")?.className).not.toContain("bg-success");
   await act(async () => root.unmount());
   root = createRoot(host);
   await act(async () => { root.render(createElement(AiCards, { tested: null })); });

@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 
 import { shownBotIds } from "@/lib/sidebar-shortcut-order";
 
-/** Long enough that ⌘C, ⌘V and the like never flash the hints; a deliberate hold still feels immediate. */
 export const SHORTCUT_HOLD_MS = 300;
 
 export type ShortcutModifier = "Meta" | "Control";
@@ -16,7 +15,6 @@ const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "OS"]);
 
 type Listener = () => void;
 
-/** The held modifier and, while held on its own, each shown row's 1-based slot in the order ⌘1…⌘9 opens (App.tsx). */
 export function createShortcutHold(modifier: ShortcutModifier, readOrder: () => string[]) {
   const listeners = new Set<Listener>();
   let slots: Map<string, number> | null = null;
@@ -43,7 +41,6 @@ export function createShortcutHold(modifier: ShortcutModifier, readOrder: () => 
       return;
     }
     if (MODIFIER_KEYS.has(event.key)) return;
-    // a chord like ⌘C, or a key pressed once the hints show that is not one of their numbers
     if (timer || !/^[1-9]$/.test(event.key)) release();
   };
   const onUp = (event: KeyboardEvent) => {
@@ -80,7 +77,6 @@ const hold = () => (shared ??= createShortcutHold(shortcutModifier(), () => show
 
 const noSubscribe = () => () => {};
 
-/** This bot's number while ⌘ (Ctrl elsewhere) is held, else null. */
 export function useShortcutSlot(rowId: string, enabled = true): number | null {
   const store = hold();
   return useSyncExternalStore(
@@ -90,7 +86,6 @@ export function useShortcutSlot(rowId: string, enabled = true): number | null {
   );
 }
 
-/** A small tonal key cap at the row's right end, where its unread dot sits. */
 export function ShortcutBadge({ n }: { n: number }) {
   return (
     <span aria-hidden="true" data-shortcut-badge="" className="pointer-events-none absolute inset-y-0 right-2 flex items-center max-md:hidden touch:hidden">

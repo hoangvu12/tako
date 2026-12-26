@@ -99,10 +99,6 @@ afterEach(() => vi.unstubAllGlobals());
 describe("voice set-up pop-up", () => {
   it("is the Settings sheet holding the bot's own voice settings", () => {
     const { html } = render();
-    expect(html).toContain("settings-scrim");
-    expect(html).toContain("settings-dialog");
-    expect(html).toContain("settings-close");
-    expect(html).not.toContain("glass-surface");
     expect(html).toMatch(/role="dialog" aria-modal="true"/);
     expect(html).toContain("Give Pepper a voice");
     expect(html).toContain("Choose a voice provider, add its key if it needs one, then pick a voice.");

@@ -33,7 +33,6 @@ describe("a dialog's way out", () => {
     expect(played.count).toBe(1);
     mountAndClose(true);
     expect(played.count).toBe(1);
-    // a handoff covers only its own commit: a close a moment later plays its way out again
     vi.advanceTimersByTime(600);
     mountAndClose(false);
     expect(played.count).toBe(2);

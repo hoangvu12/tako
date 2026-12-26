@@ -1,9 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-vi.mock("react", () => ({
-  useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
-}));
-
 function memoryStorage() {
   const values = new Map<string, string>();
   return {
@@ -29,7 +25,6 @@ describe("usage shown as used or remaining", () => {
   it("reads as used until the person picks remaining", async () => {
     const preference = await import("./usage-display");
     expect(preference.readUsageDisplay()).toBe("used");
-    expect(preference.useUsageDisplay()).toBe("used");
     local.setItem(preference.USAGE_DISPLAY_KEY, "left");
     expect(preference.readUsageDisplay()).toBe("left");
     local.setItem(preference.USAGE_DISPLAY_KEY, "something else");

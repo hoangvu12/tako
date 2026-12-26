@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The inbox panel as a tab: a searchable list of three-line rows, and a line read in full with the bot's words in context,
-// answered there (a question's choices as cards, a note, send), which then gives way to the next line.
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -18,7 +16,7 @@ vi.mock("../../state/api", () => ({
 
 import { initialState, StoreContext, type AppState, type Bot } from "@/state/store";
 import { currentInbox, readInboxLine, setInboxView } from "@/state/inbox";
-import type { InboxRow, InboxView } from "../../../../../packages/shared/inbox";
+import type { InboxRow } from "../../../../../packages/shared/inbox";
 import { InboxPanel } from "./InboxPanel";
 import { answerKindOf, choicesLine, headlineOf, nextAfter, recommendedOf } from "./inbox-answer";
 
@@ -46,7 +44,6 @@ const news: InboxRow = {
   id: "n1", kind: "result", tab: "info", unread: false, at: AT - 2, from: { name: "Reporter", botId: "reporter" },
   origin: { botId: "reporter", threadId: "rep-daily", title: "Daily digest", messageId: "n1" }, text: "Daily digest: 3 new leads.",
 };
-const placeView = (rows: InboxRow[]): InboxView => ({ rows });
 
 let root: Root;
 const dispatch = vi.fn();
@@ -68,7 +65,7 @@ beforeEach(() => {
   server.calls.length = 0;
   server.context = [];
   dispatch.mockClear();
-  setInboxView(placeView([hoster, why, news]));
+  setInboxView({ rows: [hoster, why, news] });
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -170,7 +167,7 @@ describe("a line read in full", () => {
   });
 
   it("goes back to the list once the last line waiting is answered, and × closes a question unanswered", async () => {
-    setInboxView(placeView([why]));
+    setInboxView({ rows: [why] });
     await act(async () => { readInboxLine("q2"); });
     await mount();
     await click('[data-inbox-option="Trust and data control"]');
@@ -180,7 +177,7 @@ describe("a line read in full", () => {
     expect(document.querySelector("[data-inbox-list]")).not.toBeNull();
 
     dispatch.mockClear();
-    setInboxView(placeView([hoster]));
+    setInboxView({ rows: [hoster] });
     await act(async () => { readInboxLine("q1"); });
     await click('[data-inbox-answer="question"] [data-inbox-action="close"]');
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "decideRequest", threadId: "plan-thread", requestId: "req-q1", behavior: "answer" }));
@@ -194,7 +191,7 @@ describe("a line read in full", () => {
       { ...base, id: "si", signIn: { url: "https://shop.test", site: "shop.test", place: "browser", reason: "To see the order" } as InboxRow["signIn"] },
       { ...base, id: "co", connector: { label: "Gmail", description: "read mail", resumeKey: "r1", status: "required" } as InboxRow["connector"] },
     ];
-    setInboxView(placeView(rows));
+    setInboxView({ rows });
     await mount([reporter]);
     for (const [id, kind, words] of [["pw", "password", "Stripe key"], ["si", "sign-in", "shop.test"], ["co", "connect", "Gmail"]] as const) {
       await act(async () => { readInboxLine(id); });
@@ -206,7 +203,7 @@ describe("a line read in full", () => {
 
   it("shows a waiting email in full and sends the version it showed", async () => {
     const email: InboxRow = { ...news, id: "em", kind: "ask", tab: "needs-you", card: { title: "Send email", subtitle: "", options: ["Send", "Don't send"], requestId: "req-em", tool: "send_email", waits: true, revision: 2, email: { app: "Gmail", to: ["ana@example.com"], subject: "Plan", body: "The plan is ready." } } };
-    setInboxView(placeView([email]));
+    setInboxView({ rows: [email] });
     await mount([reporter]);
     await act(async () => { readInboxLine("em"); });
     const answer = document.querySelector<HTMLElement>("[data-inbox-answer-kind]")!;
@@ -230,7 +227,7 @@ describe("a line read in full", () => {
       ["news to reply to", from(reporter, "a", { kind: "message", tab: "info", replies: true }), from(planner, "b", { kind: "message", tab: "info", replies: true })],
     ];
     it.each(pairs)("%s", async (_, first, second) => {
-      setInboxView(placeView([first, second]));
+      setInboxView({ rows: [first, second] });
       await act(async () => { readInboxLine(first.id); });
       await mount([reporter, planner]);
       await type(field(), "typed for the first");
@@ -247,7 +244,7 @@ describe("a line read in full", () => {
   });
 
   it("asks for a password only when it knows the bot, whose device keeps it", async () => {
-    setInboxView(placeView([{ ...news, kind: "ask", tab: "needs-you", id: "pw", from: { name: "Gone", botId: "gone" }, secret: { target: "openaiApiKey", label: "OpenAI API key", description: "", placeholder: "", helpUrl: "", requestKey: "k" } as unknown as InboxRow["secret"] }]));
+    setInboxView({ rows: [{ ...news, kind: "ask", tab: "needs-you", id: "pw", from: { name: "Gone", botId: "gone" }, secret: { target: "openaiApiKey", label: "OpenAI API key", description: "", placeholder: "", helpUrl: "", requestKey: "k" } as unknown as InboxRow["secret"] }] });
     await mount();
     await act(async () => { readInboxLine("pw"); });
     expect(document.querySelector("input[type=password]")).toBeNull();

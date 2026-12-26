@@ -3,17 +3,8 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import type { AppState, BotAnnouncement } from "./store";
-
-class FixtureEventSource {
-  static opened: FixtureEventSource[] = [];
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
-  constructor(readonly url: string) { FixtureEventSource.opened.push(this); }
-  close() {}
-  send(frame: object, id?: string) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: id }); }
-}
 
 const opus = { instanceId: "claude", model: "claude-opus-5" };
 const codex = { instanceId: "codex", model: "gpt-5-codex" };

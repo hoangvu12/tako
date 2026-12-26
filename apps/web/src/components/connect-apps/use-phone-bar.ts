@@ -17,15 +17,9 @@ export function useConnectAppsPhoneBar(title: string, trailDepth: number, back: 
   const handleBack = useCallback(() => backRef.current(), []);
   const rank = totalDepth > 0 ? BAR_RANK.sheetPushed + totalDepth * 0.01 : BAR_RANK.sheetPage;
   const closeItem = { id: "close", role: "close" as const, label: t("connectApps.close") };
-  const leading = nativePush
-    ? totalDepth > 0
-      ? [{ id: "back", symbol: "chevron.backward", label: t("connectApps.back") }]
-      : [closeItem]
-    : pushed
-      ? [{ id: hasTrail ? "stepBack" : "back", symbol: "chevron.backward", label: t("connectApps.back") }]
-      : hasTrail
-        ? [{ id: "stepBack", symbol: "chevron.backward", label: t("connectApps.back") }]
-        : [closeItem];
+  const leading = pushed || hasTrail
+    ? [{ id: hasTrail && !nativePush ? "stepBack" : "back", symbol: "chevron.backward", label: t("connectApps.back") }]
+    : [closeItem];
   const trailing = hasTrail && !pushed ? [closeItem] : [];
   const nativeBar = useNativeBar(rank, phone ? { title, leading, trailing } : null, {
     back: handleBack,

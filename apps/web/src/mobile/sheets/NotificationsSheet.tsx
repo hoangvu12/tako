@@ -1,5 +1,5 @@
 import { plainPreviewText } from "@/lib/plain-preview";
-import { useMemo, useState, type ComponentType } from "react";
+import { useMemo, useState } from "react";
 import { BotAvatar, TakoAvatar } from "@/components/Avatar";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -26,10 +26,9 @@ export function groupNotifications(entries: readonly NotificationLogEntry[], now
 
 export type NotificationStack = { key: string; latest: NotificationLogEntry; entries: NotificationLogEntry[]; unread: boolean };
 
-/** One row per bot within a day: its newest note on top, the older ones counted under it. */
 export function stackByOwner(entries: readonly NotificationLogEntry[]): NotificationStack[] {
   const stacks = new Map<string, NotificationStack>();
-  for (const entry of [...entries].sort((a, b) => b.at - a.at)) {
+  for (const entry of entries) {
     const key = entry.botId ?? entry.id;
     const stack = stacks.get(key);
     if (stack) { stack.entries.push(entry); stack.unread ||= !entry.read; }
@@ -38,7 +37,7 @@ export function stackByOwner(entries: readonly NotificationLogEntry[]): Notifica
   return [...stacks.values()];
 }
 
-export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> = ({ open, onClose, onOpenChat }) => {
+export const NotificationsSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"notifications">) => {
   const { state, dispatch } = useStore();
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<"read" | "missing" | null>(null);
@@ -74,7 +73,7 @@ export const NotificationsSheet: ComponentType<SheetPageProps<"notifications">> 
   };
 
   return (
-    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full actions={unread ? [{ key: "readAll", label: t("mobile.notifications.readAll"), symbol: "checkmark.circle", disabled: reading, onPress: () => { void readAll(); } }] : undefined} trailing={unread ? <button type="button" disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-[15px] font-semibold text-ink">{t("mobile.notifications.readAll")}</span></button> : undefined}>
+    <Sheet open={open} onClose={onClose} title={t("mobile.notifications.title")} full trailing={unread ? <button type="button" disabled={reading} onClick={() => { void readAll(); }} className="mobile-press flex min-h-11 items-center"><span className="flex h-11 items-center rounded-full bg-ink/[0.05] px-4 text-[15px] font-semibold text-ink">{t("mobile.notifications.readAll")}</span></button> : undefined}>
       {error && <p role="alert" className="px-6 py-3 text-[15px] text-danger">{t(error === "missing" ? "mobile.notifications.chatMissing" : "mobile.notifications.readError")}</p>}
       {state.notifications.length === 0 ? (
         <EmptyState tako={{ look: "halo", state: "happy" }} title={t("mobile.notifications.emptyTitle")} body={t("mobile.notifications.emptyBody")} className="pt-20" />

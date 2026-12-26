@@ -1,6 +1,6 @@
 # Tako mobile
 
-The iOS and Android app: Capacitor around the React app, with the phone layer in `src/mobile/`.
+The Android app: Capacitor around the React app, with the phone layer in `src/mobile/`.
 
 ## Web phone preview
 
@@ -24,34 +24,19 @@ cd android && ./gradlew assembleDebug && adb install -r app/build/outputs/apk/de
 `localhost` keeps the WebView a secure context (WebCrypto needs one); without `TAKO_MOBILE_DEV_URL` the app runs its
 bundled build and pairs like a real phone.
 
-## iOS simulator
-
-Needs a simulator runtime (`xcodebuild -downloadPlatform iOS`).
-
-```sh
-cd apps/mobile
-pnpm build && TAKO_MOBILE_DEV_URL=http://localhost:5320 npx cap sync ios
-npx cap run ios                                        # or: npx cap open ios
-xcrun simctl io booted screenshot shot.png
-```
-
 ## Store builds
 
 ```sh
-pnpm mobile:release      # build the bundle, run the release gate, cap sync
+pnpm mobile:release      # build the bundle, run the release gate, cap sync android
 pnpm mobile:gate         # the gate alone, on apps/mobile/dist
 ```
 
 The gate (`scripts/release-gate.mjs`) refuses a bundle that carries material flagged by the copy audit or development
-leftovers, and the Xcode Release configuration runs it before anything else. `VITE_TAKO_ALLOW_SIGNED_OUT=1` builds an
-app that pairs without the account sign-in screen.
+leftovers. `VITE_TAKO_ALLOW_SIGNED_OUT=1` builds an app that pairs without the account sign-in screen.
 
-- `apps/mobile/scripts/build-ios-release.sh [--check|--upload|--unsigned]` archives, exports or uploads to TestFlight;
-  `apps/mobile/scripts/build-android-release.sh` builds the signed Play `.aab`. Signing, listings, privacy answers and
+- `apps/mobile/scripts/build-android-release.sh` builds the signed Play `.aab`. Signing, listings, privacy answers and
   the owner's console steps: `docs/store-launch.md`.
 - `node apps/mobile/scripts/make-icons.mjs` redraws the app icon and launch images from `build/icon.svg`.
-- The store screenshot sets in `docs/store/ios` and `docs/store/play` come from `apps/mobile/store/capture.ts` and
-  `compose.ts` (`docs/store-launch.md`, Screenshots). The older `node --experimental-strip-types apps/mobile/scripts/store-shots.ts` starts its own isolated fixture (the test bots,
-  scripted chats, a temp data dir, its own ports) and draws the store screenshot set into `docs/store/ios`.
-- Readiness notes, the App Store checklist and the steps left: `docs/mobile-readiness.md`. Listing text:
-  `docs/store/ios-listing.md`.
+- The store screenshots in `docs/store/play` come from `apps/mobile/store/capture.ts` and
+  `compose.ts` (`docs/store-launch.md`, Screenshots).
+- Readiness notes: `docs/mobile-readiness.md`.

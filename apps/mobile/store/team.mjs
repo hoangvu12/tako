@@ -22,7 +22,6 @@ export const TEAM = [
       ["me", "saffron house!", 27],
       ["Pip", "booked **Saffron House** for 4 at 7:45 on friday. it's on your calendar and i texted the group.", 26],
     ],
-    /** a real turn the fake engine holds open, so the chat shows Pip mid-work */
     live: { text: "amazing. can you grab 4 movie tickets for after?", tool: "mcp__browser__navigate", input: { url: "https://tickets.example.com" } },
   },
   {

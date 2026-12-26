@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
-import { forgetTurnStatuses, noteTurnEvent, resetTurnLive, turnLive } from "./turn-status";
+import { forgetTurnStatuses, noteTurnEvent, turnLive } from "./turn-status";
 
 let seq = 0;
 const note = (event: Partial<RuntimeEvent>, threadId = "t") =>
   noteTurnEvent({ eventId: `e${++seq}`, provider: "claudeAgent", threadId, createdAt: "2026-10-23T12:00:00.000Z", turnId: "turn-1", ...event } as RuntimeEvent);
 
-afterEach(() => resetTurnLive());
+afterEach(() => forgetTurnStatuses());
 
 describe("a thread's live turn", () => {
   it("drops every status when the stream restarts without the frames it missed, so a missed end never shows as working", () => {

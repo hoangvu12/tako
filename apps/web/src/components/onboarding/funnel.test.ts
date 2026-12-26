@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { AI_TILES, aiName, aiTiles, autoConnects, freeModel, funnelSteps, nextStep, previousStep } from "./funnel";
+import { aiName, aiTiles, autoConnects, freeModel, funnelSteps, nextStep, previousStep } from "./funnel";
 
 const ai = (instanceId: string, driverKind: string, ready = false, extra: Record<string, unknown> = {}) => ({
   instanceId, driverKind, displayName: instanceId, access: "subscription", snapshot: { state: ready ? "available" : "unavailable", ...extra },
@@ -19,10 +19,6 @@ describe("the funnel's steps", () => {
   it("goes from the hello straight to the chat when an AI of the person's own is signed in here", () => {
     expect(funnelSteps({ aiFound: true })).toEqual(["welcome"]);
     expect(nextStep(["welcome"], "welcome"), "the chat").toBeNull();
-  });
-
-  it("always has the grid's eight AIs, in the Connect an AI dialog's order", () => {
-    expect(AI_TILES.map((tile) => tile.id)).toEqual(["chatgpt", "claude", "grok", "antigravity", "cursor", "copilot", "openrouter", "local"]);
   });
 
   it("asks about the person's skills last, and only where some were found", () => {

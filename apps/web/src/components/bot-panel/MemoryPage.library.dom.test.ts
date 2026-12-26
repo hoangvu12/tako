@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { LibraryFactView, LibraryView } from "@/lib/memory-library";
 import { initialState, StoreContext, type Bot } from "@/state/store";
-import { MemoryPage } from "./pages";
+import { MemoryModal } from "./modals/MemoryModal";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const bot = { id: "scout", threadId: "t1", name: "Scout", title: "", description: "", notifications: true, color: "green", unread: false, messages: [],
@@ -61,7 +61,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); document.body.innerH
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 const render = async () => {
   const store = { state: { ...initialState, config: {} }, dispatch: vi.fn() } as never;
-  await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryPage, { bot, derived: {} as never }))); });
+  await act(async () => { root.render(createElement(StoreContext.Provider, { value: store }, createElement(MemoryModal, { bot, derived: {} as never }))); });
   await settle();
 };
 const button = (name: string) => [...document.body.querySelectorAll("button")].find((one) => one.textContent === name || one.getAttribute("aria-label") === name);

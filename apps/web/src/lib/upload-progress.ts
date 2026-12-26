@@ -1,6 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-/** Past this size the ring shows from the first byte; smaller uploads show it only once they are slow. */
 export const PROGRESS_SIZE_BYTES = 7 * 1024 * 1024;
 export const PROGRESS_DELAY_MS = 2000;
 
@@ -8,7 +7,6 @@ export type UploadState = {
   size: number;
   startedAt: number;
   loaded: number;
-  /** Null until the path reports bytes sent; some paths never do. */
   total: number | null;
 };
 
@@ -25,18 +23,15 @@ export function showsUploadProgress(state: Pick<UploadState, "size" | "startedAt
   return state.size > PROGRESS_SIZE_BYTES || now - state.startedAt >= PROGRESS_DELAY_MS;
 }
 
-/** When a hidden ring is due, in ms from now; null once it shows. */
 export function uploadProgressDueIn(state: Pick<UploadState, "size" | "startedAt">, now: number): number | null {
   return showsUploadProgress(state, now) ? null : PROGRESS_DELAY_MS - (now - state.startedAt);
 }
 
-/** Held below 1 while the bytes are sent but the server has not answered, so 100% means done. */
 export function uploadFraction(state: Pick<UploadState, "loaded" | "total">): number | null {
   if (state.total === null || !(state.total > 0)) return null;
   return Math.min(0.99, Math.max(0, state.loaded / state.total));
 }
 
-/** The signal stops this upload when its tile is removed. */
 export function startUpload(id: string, size: number, now = Date.now()): AbortSignal {
   controllers.get(id)?.abort();
   const controller = new AbortController();
@@ -70,7 +65,6 @@ export function uploadState(id: string): UploadState | undefined {
   return uploads.get(id);
 }
 
-/** The picked file stays in memory while its tile can still retry it. */
 export function keepUploadSource(id: string, file: File): void {
   sources.set(id, file);
 }

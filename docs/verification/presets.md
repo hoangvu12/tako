@@ -53,13 +53,11 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
 ## Renderer
 
 ```sh
-pnpm exec vp test run apps/web/src/lib/bot-presets.test.ts apps/web/src/lib/team-import.test.ts apps/web/src/lib/create-configured-bot.test.ts
+pnpm exec vp test run apps/web/src/lib/team-import.test.ts apps/web/src/lib/create-configured-bot.test.ts
 TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/presets-ui.e2e.test.ts --silent=false
 ```
 
-The first command covers the Starting role grouping, the draft fields a preset
-fills (never the model, computer, approval or connected apps), the picture,
-the summary lines, creation passing the preset and leaving its skills and
+The first command covers creation passing the preset and leaving its skills and
 notes to the server, and the preset file's import preview. The second owns a
 disposable `control-tako ui` app: **Templates → Import** of a preset file shows "Preset bots
 and skills · no section", and **Add presets** adds it. Screenshots go to

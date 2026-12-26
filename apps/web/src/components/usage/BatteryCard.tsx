@@ -22,7 +22,6 @@ import { EmptyNote } from "../ui/TakoPicture";
 
 const SHOWN = 6;
 
-/** What used the last seven days, ranked like a phone's Battery screen: each bot with its routines under it. */
 export function BatteryCard({ version }: { version: number }) {
   const { state } = useStore();
   const [saved, setSaved] = useState(0);

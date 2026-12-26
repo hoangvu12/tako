@@ -4,7 +4,6 @@ import { haptic } from "./haptics";
 import { Sheet } from "./Sheet";
 import { SettingsSection } from "./sheets/SettingsRow";
 
-/** Which folder a chat goes in: every folder, then none ("Chats", as the home list heads the chats in no folder). */
 export function MoveToSheet({ open, folders, current, onMove, onClose }: {
   open: boolean;
   folders: readonly string[];

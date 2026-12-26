@@ -2,7 +2,6 @@ const FILES = import.meta.glob<string>("../../assets/app-logos/*.svg", { eager: 
 
 export interface AppLogo {
   src: string;
-  /** A bare mark set inside the tile rather than a whole tile that fills it. */
   padded?: boolean;
 }
 
@@ -19,7 +18,6 @@ const LOGOS = new Map<string, AppLogo>(Object.entries(FILES).map(([path, src]) =
   return [key(file.replace(/(\.tile)?\.svg$/, "")), tile ? { src } : { src, padded: true }];
 }));
 
-/** The tile or brand mark we keep for an app, by its id or its name. */
 export function appLogo(...names: Array<string | null | undefined>): AppLogo | undefined {
   for (const name of names) {
     if (!name) continue;

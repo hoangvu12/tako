@@ -165,7 +165,6 @@ export function VoiceSettings({
 
   const chooseVoice = (voiceId: string) => onPatch({ voice: voiceId });
 
-  // An add that settles after the bot or the provider changed belongs to neither: it must not set this voice.
   useEffect(() => {
     addGeneration.current += 1;
     setAddingVoice(null);
@@ -301,17 +300,10 @@ export function VoiceSettings({
             </SettingRow>
           )}
 
-          {provider === "xai" && (
+          {(provider === "xai" || provider === "openai") && (
             <SettingRow
-              title={t("voice.providerKey", { provider: "Grok" })}
-              subtitle={configured ? t("voice.grok.ready") : modelsPageHere() ? <>{t("voice.grok.missingKey")} <KeysLink id="xai" /></> : t("voice.keyOnBotsComputer", { service: "xAI" })}
-            >{null}</SettingRow>
-          )}
-
-          {provider === "openai" && (
-            <SettingRow
-              title={t("voice.providerKey", { provider: "OpenAI" })}
-              subtitle={configured ? t("voice.openai.ready") : modelsPageHere() ? <>{t("voice.openai.missingKey")} <KeysLink id="openai" /></> : t("voice.keyOnBotsComputer", { service: "OpenAI" })}
+              title={t("voice.providerKey", { provider: provider === "xai" ? "Grok" : "OpenAI" })}
+              subtitle={configured ? t(provider === "xai" ? "voice.grok.ready" : "voice.openai.ready") : modelsPageHere() ? <>{t(provider === "xai" ? "voice.grok.missingKey" : "voice.openai.missingKey")} <KeysLink id={provider} /></> : t("voice.keyOnBotsComputer", { service: provider === "xai" ? "xAI" : "OpenAI" })}
             >{null}</SettingRow>
           )}
 

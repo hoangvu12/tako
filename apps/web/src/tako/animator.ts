@@ -8,7 +8,6 @@ import { REST } from "./puppet/rest.ts";
 export type LookWay = "left" | "right" | "up" | "center";
 export type Gaze = [right: number, up: number];
 
-/** How long the tako takes to blend from the drawing it is in into another move, or into standing. */
 export const BLEND_SECONDS = 0.4;
 const FACE_CHANGE_SECONDS = 0.28;
 const BLINK_SECONDS = 0.26;
@@ -24,26 +23,17 @@ const GLANCES: Record<Exclude<LookWay, "center">, Gaze> = { left: [-1, 0], right
 export interface TakoFrame {
   key: TakoKey;
   face: FaceLook;
-  /** What the move draws around the tako, for a body. */
   around: ((body: TakoBodyId) => string) | null;
 }
 
 export interface AnimatorStatus {
-  /** The move playing, or waiting for the one playing to end; null when the tako stands. */
   move: MoveName | null;
   standing: boolean;
-  /** Nothing left to draw: standing, no blink, glance or change of face under way. */
   settled: boolean;
 }
 
 export interface Animator {
-  /**
-   * Plays a move: once, or over and over. The tako blends into it from the drawing it is in, except during a move played once,
-   * which finishes first (skipping any still span) and then gives way, and during a move over and over that turns the tako away,
-   * which plays on to the next time it stands and gives way there.
-   */
   play(move: Move, once: boolean): void;
-  /** Ends what plays the same way and stands. */
   stand(): void;
   advance(seconds: number): void;
   frame(): TakoFrame;

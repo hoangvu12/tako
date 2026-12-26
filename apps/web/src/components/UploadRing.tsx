@@ -7,17 +7,11 @@ const LEAVE_MS = 180;
 
 type Phase = "progress" | "failed" | null;
 
-/**
- * A stroke tracing the tile's rounded edge while its upload runs, with the percentage in a corner. It shows from the
- * start for a large file and after a couple of seconds for any other, completes and fades when the upload lands, and
- * stays as a quiet error edge when it fails. A path that cannot count bytes gets a travelling arc instead.
- */
 export function UploadRing({ id, name, uploading, failed, radius, percentClassName }: {
   id: string;
   name: string;
   uploading: boolean;
   failed: boolean;
-  /** The tile's inner corner radius, in px. */
   radius: number;
   percentClassName: string;
 }) {

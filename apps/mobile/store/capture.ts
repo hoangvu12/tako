@@ -49,7 +49,6 @@ const SCREENS: Record<string, Screen> = {
   },
 };
 
-/** the store set: [file name, screen, scheme] */
 const STORE_SET: Array<[string, string, Scheme]> = [
   ["home", "home", "light"], ["chat-nova", "chat-nova", "light"], ["chat-pip", "chat-pip", "light"], ["chat-echo", "chat-echo", "light"],
   ["routines-dark", "routines", "dark"], ["apps", "apps", "light"], ["home-dark", "home", "dark"],

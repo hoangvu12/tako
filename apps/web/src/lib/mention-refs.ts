@@ -10,7 +10,6 @@ export type RefSection = "made" | "chats" | "files";
 export interface RefChoice {
   value: MessageRef;
   section: RefSection;
-  /** The row's second line. */
   detail?: string;
 }
 
@@ -34,7 +33,6 @@ export function madeInChat(messages: readonly Pick<Message, "document">[]): RefC
   return made;
 }
 
-/** A query that already starts with a finished tag ("@Nova hello") is the message going on, not a search. */
 export function queryAfterTag(query: string, names: readonly string[]): boolean {
   const lower = query.toLowerCase();
   return names.some((name) => name && lower.startsWith(`${name.toLowerCase()} `));
@@ -60,7 +58,6 @@ export function refChoices({ query, made, threads, threadId, files }: {
   ];
 }
 
-/** Files the bot's folders hold for `query`, asked of the server while the @ list is open. */
 export function useReferenceFiles(threadId: string, query: string | null): ReferenceFile[] {
   const [answer, setAnswer] = useState<{ key: string; files: ReferenceFile[] }>({ key: "", files: [] });
   const key = query === null ? "" : `${threadId}\n${query.trim()}`;
@@ -74,7 +71,6 @@ export function useReferenceFiles(threadId: string, query: string | null): Refer
     }, FILES_DELAY_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [key]);
-  // the last answer stays while the next is on its way, so the rows do not blink out between keys
   return query === null || !answer.key.startsWith(`${threadId}\n`) ? [] : answer.files;
 }
 
@@ -82,7 +78,6 @@ type Request = { threadId: string; ref: MessageRef; at: number };
 let request: Request | null = null;
 const listeners = new Set<() => void>();
 
-/** A card's @ action: the composer of `threadId` writes the card's tag into its draft. */
 export function mentionInComposer(threadId: string, ref: MessageRef): void {
   request = { threadId, ref, at: Date.now() };
   for (const listener of listeners) listener();
@@ -93,14 +88,11 @@ export function useMentionRequest(threadId: string): Request | null {
   return current?.threadId === threadId ? current : null;
 }
 
-/** The composer's half of @ for things: the picks of one draft, and the rows the open @ list adds for `query`. */
 export function useRefMentions({ draftId, threadId, query, messages, names, threads }: {
   draftId: string;
   threadId: string;
-  /** The open @ list's query; null while it is closed. */
   query: string | null;
   messages: readonly Pick<Message, "document">[] | undefined;
-  /** Bots' names: a query that runs past one is the message going on. */
   names: readonly string[];
   threads: readonly ThreadRefCandidate[];
 }) {
@@ -114,7 +106,6 @@ export function useRefMentions({ draftId, threadId, query, messages, names, thre
     .map((ref) => ({ id: `ref:${messageRefKey(ref.value)}`, name: ref.value.label, ref })), [searching, made, threads, threadId, files]);
   const gate = useRef<EnterGate>({ moved: false, rowsWhenTyped: false });
   const enterGate = useMemo(() => ({
-    /** The person changed the text; `rowsShown`: the @ list showed rows as they typed it. */
     typed: (rowsShown: boolean) => { gate.current = { moved: false, rowsWhenTyped: rowsShown }; },
     moved: () => { gate.current = { ...gate.current, moved: true }; },
     takes: (choice: { ref?: RefChoice } | undefined) => enterTakesRow(choice, gate.current),
@@ -124,20 +115,17 @@ export function useRefMentions({ draftId, threadId, query, messages, names, thre
 
 type EnterGate = { moved: boolean; rowsWhenTyped: boolean };
 
-/** Rows that arrive from the server after a key (files) never take Enter by themselves: Enter picks one only once the
- * person moved the selection, or when the list already showed rows as they typed. Otherwise Enter sends, as it did. */
 export function enterTakesRow(choice: { ref?: RefChoice } | undefined, gate: EnterGate): boolean {
   return choice?.ref?.section !== "files" || gate.moved || gate.rowsWhenTyped;
 }
 
-/** What this server reads with @: nothing on an older server, or drawn outside any store; files only for its owner
+/** What this server reads with @: nothing when drawn outside any store; files only for its owner
  * or an admin. */
 export function useRefsOffered(): { refs: boolean; files: boolean } {
   const references = useContext(StoreContext)?.state.config?.references;
   return { refs: Boolean(references), files: references?.files === true };
 }
 
-/** Runs `insert` once for each card @ pressed while this chat's composer is mounted. */
 export function useCardMention(threadId: string, insert: (ref: MessageRef) => void): void {
   const request = useMentionRequest(threadId);
   const handled = useRef(request?.at);

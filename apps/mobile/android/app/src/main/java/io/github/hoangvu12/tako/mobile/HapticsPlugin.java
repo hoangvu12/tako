@@ -19,7 +19,6 @@ public class HapticsPlugin extends Plugin {
     public void play(PluginCall call) {
         String kind = call.getString("kind", "light");
         View view = getBridge().getWebView();
-        if (view == null) { call.resolve(); return; }
         int constant;
         switch (kind) {
             case "medium": constant = HapticFeedbackConstants.LONG_PRESS; break;

@@ -108,7 +108,7 @@ describe("PhoneBrowserTakeover direct launch", () => {
 
       flushSync(() => {
         surfaceProps.onClient?.(client);
-        surfaceProps.onControl?.({ canOperate: true, controller: "unclaimed", owned: false } as PreviewStreamControl);
+        surfaceProps.onControl?.({ controller: "unclaimed", owned: false } as PreviewStreamControl);
         surfaceProps.onConnectedChange?.(true);
       });
       await vi.waitFor(() => expect(take).toHaveBeenCalledOnce());

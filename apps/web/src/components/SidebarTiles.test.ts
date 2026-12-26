@@ -38,24 +38,8 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the sidebar tiles", () => {
-  it.each([true, false])("draws the main tile and a pinned tile the same: 80 by 100, radius 10, a 62px avatar over a one-line 13px medium name (main %s)", (primary) => {
-    const html = renderToStaticMarkup(createElement(SidebarBotTile, { ...props(bot({ chiefOfStaff: primary })), primary }));
-    expect(html).toMatch(new RegExp(`data-sidebar-tile="${primary ? "primary" : "pinned"}"[^>]*class="[^"]*\\bh-\\[100px\\] w-\\[80px\\][^"]*\\brounded-\\[10px\\]`));
-    expect(html).toContain("width:62px;height:62px");
-    expect(html).toMatch(/truncate text-center text-\[13px\] font-medium leading-4 text-ink"[^>]*>Tako</);
-    expect(html).not.toContain("data-provider-mark");
-  });
-
-  it("gives the crown to the main tile only, and only when it is the Chief", () => {
-    const tileHtml = (extra: Partial<Bot>, primary: boolean) => renderToStaticMarkup(createElement(SidebarBotTile, { ...props(bot(extra)), primary }));
-    const main = tileHtml({ chiefOfStaff: true }, true);
-    expect(main).toContain('data-testid="chief-badge"');
-    expect(tileHtml({ chiefOfStaff: true }, false)).not.toContain('data-testid="chief-badge"');
-    expect(tileHtml({}, true)).not.toContain('data-testid="chief-badge"');
-  });
-
   it("fills the selected tile and marks it current, and shows working, waiting and unread as a dot on the avatar", () => {
-    const selected = renderToStaticMarkup(createElement(SidebarBotTile, { ...props(bot(), true), primary: true }));
+    const selected = renderToStaticMarkup(createElement(SidebarBotTile, props(bot(), true)));
     expect(selected).toContain('aria-current="page"');
     expect(selected).toContain("[--tile:var(--color-raised)]");
     expect(renderToStaticMarkup(createElement(SidebarBotTile, props(bot({ busy: true }))))).toContain('data-testid="working-dot"');
@@ -67,7 +51,7 @@ describe("the sidebar tiles", () => {
 
   it("opens the bot on Enter and its menu from the ContextMenu key", () => {
     let tree: ReactNode;
-    function Capture() { tree = tile({ ...props(bot()), primary: true }); return tree; }
+    function Capture() { tree = tile(props(bot())); return tree; }
     renderToStaticMarkup(createElement(Capture));
     const element = find(tree, "data-sidebar-tile")!;
     const key = (name: string) => (element.props.onKeyDown as (event: KeyboardEvent) => void)({
@@ -85,7 +69,7 @@ describe("a tile with a dot", () => {
     const withWork = bot({ threadId: "main", mainThreadId: "main", unread: true, tasks: [{ threadId: "main", title: "Main", createdAt: 1 }, { threadId: "work", title: "@Scout · work", createdAt: 2, unread: true }] });
     expect(renderToStaticMarkup(createElement(SidebarBotTile, props(withWork)))).not.toContain('data-testid="unread-dot"');
     let tree: ReactNode;
-    function Capture() { tree = tile({ ...props(withWork), primary: true }); return tree; }
+    function Capture() { tree = tile(props(withWork)); return tree; }
     renderToStaticMarkup(createElement(Capture));
     (find(tree, "data-sidebar-tile")!.props.onKeyDown as (event: KeyboardEvent) => void)({ key: "Enter", preventDefault: vi.fn() } as unknown as KeyboardEvent);
     expect(dispatch).toHaveBeenCalledWith({ type: "select", id: "tako" });
@@ -94,7 +78,7 @@ describe("a tile with a dot", () => {
   it("still lands on a question waiting on the person in another thread", () => {
     const asking = bot({ threadId: "main", mainThreadId: "main", tasks: [{ threadId: "main", title: "Main", createdAt: 1 }, { threadId: "work", title: "@Scout · work", createdAt: 2, activity: "waiting-on-you" }] });
     let tree: ReactNode;
-    function Capture() { tree = tile({ ...props(asking), primary: true }); return tree; }
+    function Capture() { tree = tile(props(asking)); return tree; }
     renderToStaticMarkup(createElement(Capture));
     (find(tree, "data-sidebar-tile")!.props.onKeyDown as (event: KeyboardEvent) => void)({ key: "Enter", preventDefault: vi.fn() } as unknown as KeyboardEvent);
     expect(dispatch).toHaveBeenCalledWith({ type: "switchTask", botId: "tako", threadId: "work" });
@@ -102,47 +86,28 @@ describe("a tile with a dot", () => {
 });
 
 describe("the tile grid", () => {
-  const main = bot({ chiefOfStaff: true });
   const pins = (count: number) => Array.from({ length: count }, (_, index) => bot({ id: `pin${index}`, name: `Pin ${index}`, pinned: true }));
-  const grid = (primary: Bot | null, pinned: Bot[]) => {
-    const bots = [...(primary ? [primary] : []), ...pinned];
-    const row = (candidate: Bot) => botRowProps({ ...initialState, bots, selectedId: "", activeView: "chat" }, dispatch, candidate, { density: "comfortable", query: "", onMenu });
-    return renderToStaticMarkup(createElement(SidebarTileGrid, { primary, pinned, row }));
+  const grid = (pinned: Bot[]) => {
+    const row = (candidate: Bot) => botRowProps({ ...initialState, bots: pinned, selectedId: "", activeView: "chat" }, dispatch, candidate, { density: "comfortable", query: "", onMenu });
+    return renderToStaticMarkup(createElement(SidebarTileGrid, { primary: null, pinned, row }));
   };
   const tiles = (html: string) => [...html.matchAll(/data-sidebar-bot-row="([^"]+)" data-sidebar-tile="([^"]+)" draggable="(true|false)"/g)]
     .map(([, id, kind, draggable]) => `${kind}:${id}${draggable === "true" ? ":drag" : ""}`);
 
   afterEach(() => setPinnedCircleOrder([]));
 
-  it.each([0, 1, 2, 3, 5])("puts the main bot first, then %i pinned bots, as same-size tiles in one centred, wrapping grid", (count) => {
-    const html = grid(main, pins(count));
+  it.each([1, 2, 3, 5])("draws %i pinned bots, which can be dragged once there are two", (count) => {
     const drag = count > 1 ? ":drag" : "";
-    expect(tiles(html)).toEqual(["primary:tako", ...pins(count).map((pin) => `pinned:${pin.id}${drag}`)]);
-    expect(html).toMatch(/^<div data-sidebar-tiles="" class="flex max-h-\[40vh\] flex-wrap justify-center gap-1 overflow-y-auto /);
-    expect(html.match(/\bh-\[100px\] w-\[80px\]/g)).toHaveLength(count + 1);
-    expect(html.match(/width:62px;height:62px/g)).toHaveLength(count + 1);
-    expect(html.match(/data-testid="chief-badge"/g)).toHaveLength(1);
+    expect(tiles(grid(pins(count)))).toEqual(pins(count).map((pin) => `pinned:${pin.id}${drag}`));
   });
 
-  it("follows the saved pinned order after the main bot, which never moves", () => {
-    setPinnedCircleOrder(["pin2", "pin0", "tako"]);
-    expect(tiles(grid(main, pins(3)))).toEqual(["primary:tako", "pinned:pin2:drag", "pinned:pin0:drag", "pinned:pin1:drag"]);
+  it("follows the saved pinned order", () => {
+    setPinnedCircleOrder(["pin2", "pin0"]);
+    expect(tiles(grid(pins(3)))).toEqual(["pinned:pin2:drag", "pinned:pin0:drag", "pinned:pin1:drag"]);
   });
 
-  it("shows the pinned tiles alone when there is no main bot, and nothing when there is neither", () => {
-    expect(tiles(grid(null, pins(2)))).toEqual(["pinned:pin0:drag", "pinned:pin1:drag"]);
-    expect(grid(null, [])).toBe("");
+  it("shows nothing when no bot is pinned", () => {
+    expect(grid([])).toBe("");
   });
 
-  // A grid taller than its 40vh cap scrolls, and its 8px scrollbar takes from the room.
-  it.each([[280, 3], [360, 4]])("fits %ipx of sidebar to %i tiles across, with or without a scrollbar", (width, columns) => {
-    const html = grid(main, pins(5));
-    const tile = Number(/data-sidebar-tile="primary"[^>]*class="[^"]*\bw-\[(\d+)px\]/.exec(html)![1]);
-    const gridClass = /data-sidebar-tiles="" class="([^"]*)"/.exec(html)![1]!;
-    const gap = 4 * Number(/\bgap-(\d+)\b/.exec(gridClass)![1]);
-    const gutters = 2 * 4 * Number(/\bpx-(\d+)\b/.exec(gridClass)![1]);
-    const across = (room: number) => Math.floor((room + gap) / (tile + gap));
-    expect(across(width - gutters)).toBe(columns);
-    expect(across(width - gutters - 8)).toBe(columns);
-  });
 });
