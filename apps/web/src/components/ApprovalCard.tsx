@@ -8,6 +8,7 @@ import { SkillFiles, SkillRequestPreview } from "@/components/SkillRequestPrevie
 import { outboundSummary } from "@/lib/approval-summary";
 import { appToolWords } from "@/lib/app-tools";
 import { ReviewRecord, showsReviewRecord } from "./ReviewCards";
+import { DraftRecord, isDraftCard } from "./DraftCard";
 import { formatTime } from "@/lib/format-time";
 import { cadenceWhen, niceDate, scheduleLabel } from "@/lib/schedule-label";
 import { cronCadence, cronScheduleLabel } from "../../../../packages/shared/cron-label";
@@ -338,7 +339,7 @@ export function ApprovalCard({
 }) {
   const card = message.card;
   if (!card) return null;
-  if (showsReviewRecord(card)) return <ReviewRecord card={card} />;
+  if (showsReviewRecord(card)) return isDraftCard(card) ? <DraftRecord card={card} /> : <ReviewRecord card={card} />;
   if (cardAutomation(card)) return <TriggerCard card={card} threadId={threadId} />;
   if (showsSettledChange(card) && (card.autoApplied === true || card.settingsChange)) return <SettledChangeEvent message={message} threadId={threadId} />;
   const settled = card.answered;
