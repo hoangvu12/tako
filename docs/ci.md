@@ -49,14 +49,13 @@ identity and browser driver jobs are separate.
 October 2026 that put three of the four slowest e2e files in one shard.
 `scripts/testing/duration-sequencer.ts` deals the files out by recorded time
 instead, slowest first, each to the shard with the least time so far. The
-times are `scripts/testing/vitest-shard-weights.json`: for each platform
-(`linux`, `win32`, `darwin`), each file's median seconds on that platform's
-runners, for every file over five seconds and every e2e file. A file not in it
+times are `scripts/testing/vitest-shard-weights.json`: each file's median
+seconds on the runners, for every file over five seconds and every e2e file. A file not in it
 counts one second, or the median e2e time if it is an e2e file. Every file
 still runs exactly once, and each shard job logs a `duration-sequencer:` line
 with its share.
 
-Refresh the Linux times from a few recent release runs whose vitest shards all
+Refresh the times from a few recent release runs whose vitest shards all
 passed when shards drift apart:
 
 ```sh
@@ -68,21 +67,13 @@ To reproduce a failing Vitest job locally:
 1. Use the checkout revision shown in that job's log and install its locked
    dependencies with `pnpm install --frozen-lockfile`. A PR's CI checkout may
    be a merge commit rather than the branch tip.
-2. Use the same OS. Shard weights are platform-specific, so Windows shard 3
-   and Linux shard 3 do not contain the same files.
+2. Use Linux, as the runners do.
 3. Copy the expanded command from **Run tests**, including any file filters
    and the complete `--shard=n/count` fraction. Copy its `TAKO_VITEST_SUBSET` and `TAKO_VITEST_WORKERS` environment values too. On a CI VM, the static job
    contains each shard's output in a `vitest (ubuntu-latest, ...)` lane's
    log group; the lane uses the same matrix values.
 
-For example, a full Windows shard 3/8 uses PowerShell syntax:
-
-```powershell
-$env:TAKO_VITEST_SUBSET = ""
-pnpm exec vp test run --shard=3/8
-```
-
-The full Linux shard 3/8 uses a POSIX shell:
+For example, shard 3/8:
 
 ```sh
 TAKO_VITEST_SUBSET= TAKO_VITEST_WORKERS=4 pnpm exec vp test run --shard=3/8

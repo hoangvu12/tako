@@ -45,10 +45,9 @@ export function buildWeights(samples, exists) {
   return weights;
 }
 
-export const RUNNER_PLATFORMS = { "ubuntu-latest": "linux", "windows-latest": "win32", "macos-latest": "darwin" };
 const VITEST_JOB = /^vitest \(shard \d+\/\d+\)$/;
 
-function releaseRunLinuxSample(id) {
+function releaseRunSample(id) {
   const gh = (...args) => execFileSync("gh", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   const shards = JSON.parse(gh("run", "view", id, "--json", "jobs")).jobs.filter((job) => VITEST_JOB.test(job.name));
   if (shards.length === 0) throw new Error(`run ${id} has no vitest jobs`);
@@ -57,33 +56,18 @@ function releaseRunLinuxSample(id) {
   return new Map(shards.flatMap((job) => [...parseVitestLog(gh("run", "view", id, "--log", "--job", String(job.databaseId)))]));
 }
 
-/** The weights file with each sampled platform's table rebuilt and the others kept. */
-export function mergePlatformWeights(existing, samplesByPlatform, exists) {
-  const merged = Object.fromEntries(Object.entries(existing).filter(([platform]) => Object.values(RUNNER_PLATFORMS).includes(platform)));
-  for (const [platform, samples] of Object.entries(samplesByPlatform)) {
-    if (samples.length > 0) merged[platform] = buildWeights(samples, exists);
-  }
-  return Object.fromEntries(Object.keys(merged).sort().map((platform) => [platform, merged[platform]]));
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const usage = () => {
-    console.error("usage: update-shard-weights.mjs --run <release run id> ... | [--platform linux|win32|darwin] <vitest log or json report> ...");
-    process.exit(2);
-  };
   const args = process.argv.slice(2);
-  const samples = { linux: [], win32: [], darwin: [] };
-  let platform = Object.hasOwn(samples, process.platform) ? process.platform : "linux";
+  const samples = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--run") samples.linux.push(releaseRunLinuxSample(args[++i]));
-    else if (args[i] === "--platform") platform = Object.hasOwn(samples, args[++i]) ? args[i] : usage();
-    else samples[platform].push((args[i].endsWith(".json") ? parseVitestJson : parseVitestLog)(readFileSync(args[i], "utf8")));
+    if (args[i] === "--run") samples.push(releaseRunSample(args[++i]));
+    else samples.push((args[i].endsWith(".json") ? parseVitestJson : parseVitestLog)(readFileSync(args[i], "utf8")));
   }
-  if (Object.values(samples).every((list) => list.length === 0)) usage();
-  const existing = existsSync(resolve(ROOT, OUTPUT)) ? JSON.parse(readFileSync(resolve(ROOT, OUTPUT), "utf8")) : {};
-  const weights = mergePlatformWeights(existing, samples, (file) => existsSync(resolve(ROOT, file)));
+  if (samples.length === 0) {
+    console.error("usage: update-shard-weights.mjs --run <release run id> ... | <vitest log or json report> ...");
+    process.exit(2);
+  }
+  const weights = buildWeights(samples, (file) => existsSync(resolve(ROOT, file)));
   writeFileSync(resolve(ROOT, OUTPUT), `${JSON.stringify(weights, null, 2)}\n`);
-  for (const [name, list] of Object.entries(samples)) {
-    if (list.length > 0) console.log(`${OUTPUT}: ${name} ${Object.keys(weights[name]).length} files from ${list.length} samples`);
-  }
+  console.log(`${OUTPUT}: ${Object.keys(weights).length} files from ${samples.length} samples`);
 }
