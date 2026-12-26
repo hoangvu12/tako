@@ -3500,7 +3500,6 @@
   "settings.import.rowTitle": "Mang vào từ ứng dụng khác",
   "settings.import.rowHint": "Bot, bộ nhớ và kỹ năng từ các ứng dụng AI khác của bạn",
   "common.tryAgain": "Thử lại",
-  "settings.voice.fellBack": "{service} chưa được thiết lập nên tạm thời dùng bản tích hợp sẵn.",
   "settings.voice.noRecognizer": "Trên thiết bị này chưa có gì chuyển được giọng nói thành chữ. Hãy chọn một dịch vụ và thiết lập.",
   "settings.voice.noneHere": "Ở đây chưa có gì chuyển được giọng nói thành chữ. Trên máy tính chạy bot của bạn, hãy thêm khóa OpenAI hoặc Groq trong cài đặt, ở mục Models.",
   "settings.voice.language": "Ngôn ngữ bạn nói",

@@ -4027,7 +4027,6 @@
   "settings.point.taken": "このショートカットは別のプログラムが使っています。別のものを選んでください。",
   "settings.import.rowTitle": "ほかのアプリから取り込む",
   "settings.import.rowHint": "ほかのAIアプリにあるボット、記憶、スキル",
-  "settings.voice.fellBack": "{service}はまだ設定されていないため、今は内蔵のものを使います。",
   "settings.voice.noRecognizer": "このデバイスには、音声を文字にできるものがまだありません。サービスを選んで設定してください。",
   "settings.voice.noneHere": "ここには、音声を文字にできるものがまだありません。ボットが動いているコンピューターの設定の「Models」で、OpenAIかGroqのキーを追加してください。",
   "settings.voice.language": "話す言語",

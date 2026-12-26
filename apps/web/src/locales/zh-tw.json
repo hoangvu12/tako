@@ -2932,7 +2932,6 @@
   "settings.voice.finding": "正在尋找…",
   "settings.voice.findNone": "在常用位置沒有找到 whisper.cpp 程式或模型。",
   "settings.voice.findFailed": "無法尋找 whisper.cpp：{reason}",
-  "settings.voice.fellBack": "{service} 尚未設定，暫時使用內建引擎。",
   "settings.voice.notHere": "{service} 無法在此裝置上執行，因此使用內建引擎。",
   "settings.voice.noRecognizer": "這台裝置上還沒有可以將語音轉成文字的工具。請選擇一項服務並完成設定。",
   "settings.voice.noneHere": "這裡還沒有可以將語音轉成文字的工具。請在執行機器人的電腦上，於設定的「模型」中加入 OpenAI 或 Groq 金鑰。",

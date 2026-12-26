@@ -4015,7 +4015,6 @@
   "settings.point.taken": "Inny program używa tego skrótu. Wybierz inny.",
   "settings.import.rowTitle": "Przenieś z innych aplikacji",
   "settings.import.rowHint": "Boty, pamięć i umiejętności z twoich innych aplikacji AI",
-  "settings.voice.fellBack": "Usługa {service} nie jest jeszcze skonfigurowana, więc na razie działa wbudowana.",
   "settings.voice.noRecognizer": "Na tym urządzeniu nic jeszcze nie zamienia mowy na tekst. Wybierz usługę i ją skonfiguruj.",
   "settings.voice.noneHere": "Tutaj nic jeszcze nie zamienia mowy na tekst. Na komputerze, na którym działają twoje boty, dodaj klucz OpenAI lub Groq w ustawieniach, w sekcji Models.",
   "settings.voice.language": "Język, którym mówisz",

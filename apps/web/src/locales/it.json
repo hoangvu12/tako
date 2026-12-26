@@ -3905,7 +3905,6 @@
   "settings.point.taken": "Un altro programma usa questa scorciatoia. Scegline un'altra.",
   "settings.import.rowTitle": "Porta da altre app",
   "settings.import.rowHint": "Bot, memoria e skill dalle tue altre app di AI",
-  "settings.voice.fellBack": "{service} non è ancora configurato, quindi per ora si usa quello integrato.",
   "settings.voice.noRecognizer": "Su questo dispositivo niente può ancora trasformare la voce in testo. Scegli un servizio e configuralo.",
   "settings.voice.noneHere": "Qui niente può ancora trasformare la voce in testo. Sul computer su cui girano i tuoi bot, aggiungi una chiave OpenAI o Groq nelle impostazioni, in Models.",
   "settings.voice.language": "Lingua che parli",
