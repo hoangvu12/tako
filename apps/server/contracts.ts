@@ -573,6 +573,14 @@ export interface TextGenerationOptions {
   toolFree?: true;
 }
 
+/** The checker's standing instructions apart from the step it judges, so an engine can send them as its system prompt. */
+export interface PermissionReview {
+  instructions: string;
+  question: string;
+}
+
+export const reviewAsOnePrompt = ({ instructions, question }: PermissionReview): string => `${instructions}\n\n${question}`;
+
 export interface SmallModelFallback {
   /** The bot's own model on this instance: used instead of a small model the sign-in cannot use, and once more when the provider refuses the small one. */
   model?: string;
@@ -621,8 +629,8 @@ export interface ProviderInstance {
   generateText?(prompt: string, options?: TextGenerationOptions): Promise<string>;
   /** One-shot text for background steps only, on engines whose turns are whole agent processes; never for titles or compaction. */
   generateMemoryText?(prompt: string, options?: TextGenerationOptions): Promise<string>;
-  /** Isolated, tool-free permission review; separate from generateText so no security capability is inferred from a generic helper. */
-  reviewPermission?(prompt: string, signal?: AbortSignal): Promise<string>;
+  /** One permission check on the named model, the quickest way this engine has: no tools of Tako's, nothing kept, nothing in a chat. */
+  reviewPermission?(review: PermissionReview, options: TextGenerationOptions & { model: string }): Promise<string>;
   dispose(): Promise<void>;
 }
 

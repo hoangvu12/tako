@@ -1842,7 +1842,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       return { state: "available", version, ...auth, ...claudeBilling(env, auth.account), ...(update ? { update } : {}), ...(warning ? { warning } : {}) };
     };
 
-    const generateReview = async (prompt: string, signal?: AbortSignal, onUsage?: TextGenerationOptions["onUsage"], timeoutMs?: number, named?: string, toolFree?: true): Promise<string> => {
+    const generateReview = async (prompt: string, signal?: AbortSignal, onUsage?: TextGenerationOptions["onUsage"], timeoutMs?: number, named?: string, toolFree?: true, instructions?: string): Promise<string> => {
       await ensureCliVersion(environment());
       const renewal = await enterClaudeRenewal(environment(named ?? config.managedModels?.[0] ?? "claude-haiku-5-5"));
       return new Promise((resolve, reject) => {
@@ -1853,7 +1853,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         }
         const model = named ?? config.managedModels?.[0] ?? "claude-haiku-5-5";
         const env = environment(model);
-        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(toolFree ? { toolFree } : {}) });
+        const args = backgroundCallArgs({ model, outputFormat: onUsage ? "json" : "text", supports: (flag) => cliVersion !== null && claudeCliSupports(cliVersion, flag), isolated: !inheritsUserConfig(env), ...(toolFree ? { toolFree } : {}), instructions });
         if (!args) {
           renewal.release();
           reject(new Error("This Claude Code cannot prove the call has no tools."));
@@ -2007,7 +2007,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
         },
       },
       generateText: (prompt, options) => generateReview(prompt, options?.signal, options?.onUsage, options?.timeoutMs, options?.model, options?.toolFree),
-      reviewPermission: generateReview,
+      reviewPermission: ({ instructions, question }, { signal, onUsage, timeoutMs, model }) => generateReview(question, signal, onUsage, timeoutMs, model, true, instructions),
       dispose: async () => {
         try {
           await login.dispose();

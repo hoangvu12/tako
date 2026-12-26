@@ -86,6 +86,18 @@ describe("ACP memory one-shot (generateMemoryText)", () => {
     expect(argv.slice(0, 2)).toEqual(["--permission-mode", "default"]);
   });
 
+  it("reviews a step on the named model", async () => {
+    process.env.FAKE_ACP_TEXT_REPLY = "the verdict";
+    process.env.FAKE_ACP_DUMP = join(scratch, "dump.json");
+    process.env.FAKE_ACP_DUMP_PROMPT = "1";
+    const engine = await create(GrokAgentDriver);
+    await expect(engine.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "grok-review-model" })).resolves.toBe("the verdict");
+    const { argv } = JSON.parse(readFileSync(process.env.FAKE_ACP_DUMP, "utf8"));
+    expect(argv.join(" ")).toContain("grok-review-model");
+    const sent = JSON.parse(readFileSync(`${process.env.FAKE_ACP_DUMP}.prompt.json`, "utf8"))[0].text as string;
+    expect(sent).toMatch(/^Review the step\.[^]*the step$/);
+  });
+
   it("fails closed when the agent reaches for a tool", async () => {
     const engine = await create(GrokAgentDriver);
     // the default fake turn streams text and then a tool call

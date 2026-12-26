@@ -19,6 +19,7 @@ export function backgroundCallArgs(input: {
   supports: (flag: BackgroundFlag) => boolean;
   isolated: boolean;
   toolFree?: true;
+  instructions?: string;
 }): string[] | null {
   const args = ["-p", "--model", input.model, "--output-format", input.outputFormat, "--settings", backgroundSettings(input.model)];
   if (input.toolFree) {
@@ -27,6 +28,7 @@ export function backgroundCallArgs(input: {
   } else if (input.supports("--tools")) args.push("--tools", "");
   if (input.supports("--no-session-persistence")) args.push("--no-session-persistence");
   if (input.supports("--disable-slash-commands")) args.push("--disable-slash-commands");
+  if (input.instructions !== undefined) args.push("--system-prompt", input.instructions, ...(/haiku/i.test(input.model) ? [] : ["--effort", "low"]));
   if (input.isolated) {
     if (!input.toolFree && input.supports("--strict-mcp-config")) args.push("--strict-mcp-config");
     if (input.supports("--setting-sources")) args.push("--setting-sources", "project");

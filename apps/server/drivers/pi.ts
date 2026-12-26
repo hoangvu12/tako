@@ -35,7 +35,7 @@ import type {
   SteerOutcome,
 } from "../contracts.ts";
 import { EFFORT_LEVELS } from "../../../packages/shared/wire.ts";
-import { newEventId, newId } from "../contracts.ts";
+import { newEventId, newId, reviewAsOnePrompt } from "../contracts.ts";
 import { ASK_USER_TOOL, MAX_QUESTION_TEXT, parseAskQuestions, parseChoices, questionAnswersByQuestion } from "../../../packages/shared/ask-question.ts";
 import {
   decodeInjectId,
@@ -45,7 +45,7 @@ import {
   mergeLocalInject,
 } from "./local-inject.ts";
 import { appendNative } from "./native.ts";
-import { createHiddenTurns, HIDDEN_TURN_PREFIX } from "./hidden-turn-text.ts";
+import { createHiddenTurns, HIDDEN_TURN_PREFIX, type HiddenTurnRunner } from "./hidden-turn-text.ts";
 import { allowsTool, parseToolScope } from "../../../packages/shared/tool-scope.ts";
 import { buildMcpServers } from "./pi-mcp-servers.ts";
 
@@ -867,6 +867,7 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       return { state: "available", version, authenticated: true };
     };
 
+    const hiddenRunner: HiddenTurnRunner = { send: sendTurn, stop: async (threadId) => { await active.get(threadId)?.stop(); } };
     return {
       instanceId,
       driverKind: DRIVER_KIND,
@@ -878,7 +879,8 @@ export const PiDriver: ProviderDriver<PiConfig> = {
       refreshModels,
       ...(startupModelRefresh ? { startupModelRefresh } : {}),
       snapshot,
-      generateMemoryText: (prompt, options = {}) => hidden.text(prompt, options, { send: sendTurn, stop: async (threadId) => { await active.get(threadId)?.stop(); } }),
+      generateMemoryText: (prompt, options = {}) => hidden.text(prompt, options, hiddenRunner),
+      reviewPermission: (review, options) => hidden.text(reviewAsOnePrompt(review), options, hiddenRunner),
       adapter: {
         provider: DRIVER_KIND,
         capabilities: {

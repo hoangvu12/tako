@@ -25,7 +25,7 @@ vi.mock("./codex-release.ts", async (importOriginal) => ({
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-codex-app-server.ts");
 
-interface ExecCall { argv: string[]; cwd: string; prompt: string; env: Record<string, string> }
+interface ExecCall { argv: string[]; cwd: string; prompt: string; env: Record<string, string>; instructions?: string }
 
 describe("codexBackgroundModel", () => {
   const row = (id: string, custom = false) => ({ id, label: id, ...(custom ? { custom } : {}) });
@@ -146,11 +146,19 @@ describe("Codex generateMemoryText (fake CLI)", () => {
     await removeTempDir(scratch);
   });
 
-  it("is offered only as the background variant: no titles, compaction or permission review", async () => {
+  it("is offered only as the background variant: no titles or compaction", async () => {
     const codex = await create();
     expect(codex.generateMemoryText).toBeTypeOf("function");
     expect(codex.generateText).toBeUndefined();
-    expect(codex.reviewPermission).toBeUndefined();
+  });
+
+  it("reviews a step on the named model, under the review's own instructions instead of Codex's coding ones", async () => {
+    const codex = await create({ FAKE_CODEX_LUNA: "1", FAKE_CODEX_TEXT_REPLY: "the verdict" });
+    await expect(codex.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "gpt-5.6-terra" })).resolves.toBe("the verdict");
+    const [call] = calls();
+    expect(call!.prompt).toBe("the step");
+    expect(call!.argv[call!.argv.indexOf("--model") + 1]).toBe("gpt-5.6-terra");
+    expect(call!.instructions).toBe("Review the step.");
   });
 
   it("asks the cheapest listed model in an empty folder, with no MCP and the prompt only on stdin", async () => {

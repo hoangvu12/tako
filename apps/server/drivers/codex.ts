@@ -1613,7 +1613,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     };
   };
 
-  const generateMemoryText = async (prompt: string, options: TextGenerationOptions = {}): Promise<string> => {
+  const oneShotText = async (prompt: string, options: TextGenerationOptions, instructions?: string): Promise<string> => {
     if (startupModelRefresh) await startupModelRefresh;
     if (disposed) throw new Error("This provider was removed.");
     const env = childEnv();
@@ -1636,7 +1636,7 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     return runCodexBackgroundRoute(route, (id) => {
       const selection = planAuth || config.managed ? { model: id, modelProvider: null } : decodeCodexSelection(id);
       return runCodexOneShot({
-        spawn: spawnCli, kill: killCliTree, cli: config.cli, env, prompt, options,
+        spawn: spawnCli, kill: killCliTree, cli: config.cli, env, prompt, instructions, options,
         model: selection.model ?? id,
         modelProvider: selection.modelProvider,
         providerArgs: planAuth || config.managed ? providerArgs : [...codexLocalProviderArgs(env, id), ...codexProviderArgs(env, selection.modelProvider)],
@@ -1661,7 +1661,8 @@ export const CodexDriver: ProviderDriver<CodexConfig> = {
     quickModelsUsable: smallModelsUsable,
     refreshModels,
     ...(startupModelRefresh ? { startupModelRefresh } : {}),
-    generateMemoryText,
+    generateMemoryText: (prompt, options = {}) => oneShotText(prompt, options),
+    reviewPermission: ({ instructions, question }, options) => oneShotText(question, options, instructions),
     ...(plan ? { authenticationMethod: "browser-pkce" as const } : {}),
     startAuthentication: async (options) => {
       if (planSigningOut || disposed) throw new Error("This account is being disconnected. Wait before signing in again.");

@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import { helperModelAllowed } from "../../packages/shared/wire.ts";
-import type { ProviderInstance, SmallModelFallback, TextGenerationOptions } from "./contracts.ts";
+import type { PermissionReview, ProviderInstance, SmallModelFallback, TextGenerationOptions } from "./contracts.ts";
+import { checkingModel } from "./permissions/checking-model.ts";
 import { refusesModel } from "./quick-model-fallback.ts";
 import { fastModelFor } from "./turn-route.ts";
 import type { UsageRow, UsageTrigger } from "./usage-ledger.ts";
@@ -39,7 +40,7 @@ export function helperSelection(cfg: HelperConfig, env: Record<string, string | 
 /** "thread-title": a conversation's title from its first message, on the engine's quick model. */
 export type SideJob = "compaction" | "setup-suggestions" | "status-reply" | "turn-beat" | "side-reply" | "new-chat-greeting" | "thread-title" | "import-schedule" | "call-gist" | "call-task";
 
-export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "models" | "quickModelsUsable">;
+export type SideJobInstance = Pick<ProviderInstance, "instanceId" | "driverKind" | "enabled" | "generateText" | "generateMemoryText" | "reviewPermission" | "models" | "quickModelsUsable">;
 
 export interface SideJobBot {
   id: string;
@@ -52,6 +53,11 @@ export interface SideJobBot {
 export interface SideJobText {
   via: "engine" | "helper";
   generateText: (prompt: string, options?: Pick<TextGenerationOptions, "signal" | "timeoutMs" | "toolFree">) => Promise<string>;
+}
+
+export interface PermissionReviewer {
+  model: string;
+  review: (review: PermissionReview, options: Pick<TextGenerationOptions, "signal" | "timeoutMs">) => Promise<string>;
 }
 
 export interface SideJobsDeps {
@@ -67,6 +73,7 @@ export interface SideJobsDeps {
 export interface SideJobs {
   /** Null when nobody can write it and the job keeps its fallback. `at.instance`: the conversation's engine, for the summary. */
   text(job: SideJob, botId: string, at?: { instance?: SideJobInstance; conversationModel?: string }): SideJobText | null;
+  permissionReviewer(botId: string): PermissionReviewer | null;
 }
 
 type TextCall = (prompt: string, options?: TextGenerationOptions) => Promise<string>;
@@ -115,27 +122,25 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
       }
     };
 
+  const booking = (job: string, bot: SideJobBot, instance: SideJobInstance, trigger: UsageTrigger): NonNullable<TextGenerationOptions["onUsage"]> => {
+    const threadId = `${job}-${randomUUID()}`;
+    return (usage) => deps.book({
+      botId: bot.id,
+      botName: bot.name,
+      threadId,
+      instanceId: instance.instanceId,
+      driverKind: instance.driverKind,
+      model: usage.model,
+      input: usage.input ?? 0,
+      output: usage.output ?? 0,
+      ...(usage.cachedInput !== undefined ? { cachedInput: usage.cachedInput } : {}),
+      costUsd: usage.costUsd ?? null,
+      trigger,
+    }, usage.input !== undefined && usage.output !== undefined);
+  };
+
   const booked = (job: SideJob, bot: SideJobBot, instance: SideJobInstance, call: TextCall, trigger: UsageTrigger, fixed: () => TextGenerationOptions): SideJobText["generateText"] =>
-    async (prompt, options) => {
-      const threadId = `${job}-${randomUUID()}`;
-      return call(prompt, {
-        ...options,
-        ...fixed(),
-        onUsage: (usage) => deps.book({
-          botId: bot.id,
-          botName: bot.name,
-          threadId,
-          instanceId: instance.instanceId,
-          driverKind: instance.driverKind,
-          model: usage.model,
-          input: usage.input ?? 0,
-          output: usage.output ?? 0,
-          ...(usage.cachedInput !== undefined ? { cachedInput: usage.cachedInput } : {}),
-          costUsd: usage.costUsd ?? null,
-          trigger,
-        }, usage.input !== undefined && usage.output !== undefined),
-      });
-    };
+    async (prompt, options) => call(prompt, { ...options, ...fixed(), onUsage: booking(job, bot, instance, trigger) });
 
   /** Whatever the lookup throws reads as no helper: a helper never fails a job or the turn waiting on one. */
   function usableHelper(): { instance: SideJobInstance; call: TextCall; model?: string } | null {
@@ -169,6 +174,28 @@ export function createSideJobs(deps: SideJobsDeps): SideJobs {
   }
 
   return {
+    permissionReviewer(botId) {
+      const bot = deps.bot(botId);
+      const own = bot && deps.instance(bot.modelSelection.instanceId);
+      const ask = own?.enabled ? own.reviewPermission?.bind(own) : undefined;
+      if (!bot || !own || !ask) return null;
+      const botModel = bot.modelSelection.model || own.models.default;
+      const model = checkingModel(own.models, botModel, deps.smallModels.refused(own.instanceId));
+      if (!model) return null;
+      return {
+        model,
+        review: async (review, options) => {
+          const onUsage = booking("permission-check", bot, own, { kind: "upkeep", botId: bot.id, job: "permission-check" });
+          try {
+            return await ask(review, { ...options, model, onUsage });
+          } catch (error) {
+            if (model === botModel || !refusesModel(error instanceof Error ? error.message : String(error), model)) throw error;
+            deps.smallModels.remember(own.instanceId, model);
+            return ask(review, { ...options, model: botModel, onUsage });
+          }
+        },
+      };
+    },
     text(job, botId, at = {}) {
       const bot = deps.bot(botId);
       const own = at.instance ?? (bot ? deps.instance(bot.modelSelection.instanceId) : null);

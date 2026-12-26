@@ -352,6 +352,14 @@ describe("PiDriver turns (fake CLI)", () => {
     }
   });
 
+  it("reviews a step on the named model, as a hidden turn", async () => {
+    await create(undefined, { FAKE_PI_SCOPE_READY: "1" });
+    const usage: unknown[] = [];
+    await expect(instance.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "openai/gpt-4o", onUsage: (row) => usage.push(row) })).resolves.toBe("Hello from pi");
+    expect(usage).toEqual([{ input: 12, output: 3, model: "openai/gpt-4o" }]);
+    expect(recorder.events).toEqual([]);
+  });
+
   it.each([
     ["Pi selects another model than the one named", "openai/gpt-4o", { FAKE_PI_SET_MODEL_REPORTS: "another/different" }, /Pi selected another\/different, not openai\/gpt-4o/],
     ["the named model has no provider", "gpt-4o", {}, /Pi cannot select the model gpt-4o/],

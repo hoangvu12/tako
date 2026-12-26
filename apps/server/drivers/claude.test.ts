@@ -3740,14 +3740,12 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const dump = join(scratch, "no-thinking.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
     const seen = () => JSON.parse(readFileSync(dump, "utf8")) as { argv: string[]; env: Record<string, string | undefined> };
-    for (const call of [() => instance.generateText!("summarize"), () => instance.reviewPermission!("review this request")]) {
-      await call();
-      const { argv, env } = seen();
-      expect(argv[argv.indexOf("--model") + 1]).toBe("claude-haiku-5-5");
-      expect(JSON.parse(argv[argv.indexOf("--settings") + 1]!)).toEqual({ alwaysThinkingEnabled: false, disableAllHooks: true });
-      expect(argv).not.toContain("--effort");
-      expect(env.MAX_THINKING_TOKENS).toBeUndefined();
-    }
+    await instance.generateText!("summarize");
+    const { argv, env } = seen();
+    expect(argv[argv.indexOf("--model") + 1]).toBe("claude-haiku-5-5");
+    expect(JSON.parse(argv[argv.indexOf("--settings") + 1]!)).toEqual({ alwaysThinkingEnabled: false, disableAllHooks: true });
+    expect(argv).not.toContain("--effort");
+    expect(env.MAX_THINKING_TOKENS).toBeUndefined();
     const turnDump = join(scratch, "own-thinking-turn.json");
     process.env.FAKE_CLAUDE_DUMP = turnDump;
     await instance.adapter.sendTurn({ threadId: "t-own-thinking", text: "go", approvalMode: "ask", model: "claude-sonnet-5" });
@@ -3755,6 +3753,20 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const turn = JSON.parse(readFileSync(turnDump, "utf8")) as { argv: string[] };
     expect(turn.argv[turn.argv.indexOf("--model") + 1]).toBe("claude-sonnet-5");
     expect(turn.argv.join(" ")).not.toContain("alwaysThinkingEnabled");
+  });
+
+  it("reviews a step on the named model with the review's own instructions, little thinking and no tools", async () => {
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296" });
+    const dump = join(scratch, "review.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+    await expect(instance.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "claude-sonnet-5" })).resolves.toBe("fake generated text");
+    const { argv } = JSON.parse(readFileSync(dump, "utf8")) as { argv: string[] };
+    const after = (flag: string) => argv[argv.indexOf(flag) + 1];
+    expect(after("--model")).toBe("claude-sonnet-5");
+    expect(after("--system-prompt")).toBe("Review the step.");
+    expect(after("--effort")).toBe("low");
+    expect(after("--tools")).toBe("");
+    expect(argv).not.toContain("the step");
   });
 
   it("reads the CLI version before a helper call, so an older CLI gets no --tools", async () => {
@@ -3808,19 +3820,19 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     process.env.FAKE_CLAUDE_DUMP = dump;
 
     await expect(instance.generateText!("summarize")).rejects.toThrow("No Anthropic API key");
-    await expect(instance.reviewPermission!("review request")).rejects.toThrow("No Anthropic API key");
+    await expect(instance.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "claude-sonnet-5" })).rejects.toThrow("No Anthropic API key");
     await expect(instance.adapter.sendTurn({ threadId: "t-api-no-key", text: "hello" })).rejects.toThrow("No Anthropic API key");
     expect(existsSync(dump)).toBe(false);
   });
 
   it("uses the selected API key for API-key-only helper calls", async () => {
-    await create(undefined, { ANTHROPIC_API_KEY: "selected-api-key" }, { requireApiKey: true });
+    await create(undefined, { ANTHROPIC_API_KEY: "selected-api-key", FAKE_CLAUDE_VERSION: "2.1.296" }, { requireApiKey: true });
     const dump = join(scratch, "api-key-helper.json");
     process.env.FAKE_CLAUDE_DUMP = dump;
 
     await expect(instance.generateText!("summarize")).resolves.toBe("fake generated text");
     expect(JSON.parse(readFileSync(dump, "utf8")).env.ANTHROPIC_API_KEY).toBe("selected-api-key");
-    await expect(instance.reviewPermission!("review request")).resolves.toBe("fake generated text");
+    await expect(instance.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "claude-sonnet-5" })).resolves.toBe("fake generated text");
     expect(JSON.parse(readFileSync(dump, "utf8")).env.ANTHROPIC_API_KEY).toBe("selected-api-key");
   });
 
@@ -3905,9 +3917,6 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(model()).toBe("claude-haiku-4-5");
     await expect(instance.generateText!("summarize")).resolves.toBe("fake generated text");
     expect(model()).toBe("claude-haiku-5-5");
-    // the contract gives permission review no way to name a model
-    await expect(instance.reviewPermission!("review this request")).resolves.toBe("fake generated text");
-    expect(model()).toBe("claude-haiku-5-5");
   });
 
   it.each(["not JSON", '{"type":"assistant"}'])("rejects malformed one-shot output without invented usage (%s)", async result => {
@@ -3929,10 +3938,10 @@ describe("ClaudeDriver turns (fake CLI)", () => {
   });
 
   it("stops permission review when its caller gives up", async () => {
-    await create();
+    await create(undefined, { FAKE_CLAUDE_VERSION: "2.1.296" });
     const controller = new AbortController();
     controller.abort();
-    await expect(instance.reviewPermission?.("review this request", controller.signal)).rejects.toThrow(/aborted/);
+    await expect(instance.reviewPermission!({ instructions: "Review the step.", question: "the step" }, { model: "claude-sonnet-5", signal: controller.signal })).rejects.toThrow(/aborted/);
   });
 });
 

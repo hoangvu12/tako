@@ -53,7 +53,7 @@
 //   FAKE_CODEX_COMPLETE_BEFORE_ACK  with FAKE_CODEX_ROOM_PLAN: stream the whole turn before acknowledging turn/start
 //   FAKE_CODEX_TEXT_ROUTES  `codex exec`: JSON {"marker": "reply"}; the first marker in the prompt picks the reply
 //   FAKE_CODEX_TEXT_REPLY  `codex exec` reply when no route matches (default "fake background answer")
-//   FAKE_CODEX_TEXT_LOG  `codex exec`: append {argv, cwd, prompt, env} per call
+//   FAKE_CODEX_TEXT_LOG  `codex exec`: append {argv, cwd, prompt, env, instructions} per call
 //   FAKE_CODEX_TEXT_MODE  `codex exec`: ok (default) | fail | exit | hang | tool | noisy
 //   FAKE_CODEX_TEXT_REFUSE  `codex exec`: comma-separated models answered with the 400 a ChatGPT account gets for gpt-5.4-mini
 //   FAKE_CODEX_LUNA  "1": model/list also offers gpt-6-luna
@@ -139,7 +139,9 @@ if (process.argv[2] === "exec") {
   const textMode = process.env.FAKE_CODEX_TEXT_MODE ?? "ok";
   if (process.env.FAKE_CODEX_TEXT_LOG) {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(?:HOME|CODEX_HOME|OPENAI_API_KEY|TAKO_.*)$/.test(key)));
-    appendFileSync(process.env.FAKE_CODEX_TEXT_LOG, `${JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), prompt, env })}\n`);
+    const file = process.argv.find((arg) => arg.startsWith("model_instructions_file="))?.split("=")[1];
+    const instructions = file && readFileSync(JSON.parse(file), "utf8");
+    appendFileSync(process.env.FAKE_CODEX_TEXT_LOG, `${JSON.stringify({ argv: process.argv.slice(2), cwd: process.cwd(), prompt, env, instructions })}\n`);
   }
   const event = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
   if (textMode === "hang") {

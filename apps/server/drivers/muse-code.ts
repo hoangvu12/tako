@@ -9,7 +9,7 @@ import type {
   ModelCatalog, ProviderDriver, ProviderInstance, ProviderSnapshot, RequestOutcome, RuntimeEvent,
   RuntimeEventListener, SendTurnInput, SteerOutcome,
 } from "../contracts.ts";
-import { newEventId, newId } from "../contracts.ts";
+import { newEventId, newId, reviewAsOnePrompt } from "../contracts.ts";
 import { augmentedPath } from "../env-path.ts";
 import { describeSpawnFailure, execCli, killCliTree, spawnCli, type CliOwner } from "../procs.ts";
 import { redactSecretsInText } from "../redact.ts";
@@ -21,7 +21,7 @@ import type { EffortLevel } from "../../../packages/shared/wire.ts";
 import { promptHalves, readPromptSplitReceipt, splitSessionPrompt, writePromptSplitReceipt, type PromptSplitReceipt } from "./prompt-split.ts";
 import { turnStdioMcpServers } from "./turn-mcp.ts";
 import { museMcpConfig, museMcpToolReferences } from "./muse-mcp.ts";
-import { createHiddenTurns } from "./hidden-turn-text.ts";
+import { createHiddenTurns, type HiddenTurnRunner } from "./hidden-turn-text.ts";
 
 const DRIVER_KIND = "museCode";
 const PROVIDER_ID = "meta";
@@ -791,6 +791,16 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       },
     };
 
+    const hiddenRunner: HiddenTurnRunner = {
+      send: (turn) => adapter.sendTurn(turn),
+      stop: (threadId) => adapter.interruptTurn(threadId),
+      release: async (threadId) => {
+        const state = threads.get(threadId);
+        threads.delete(threadId);
+        if (state) await closeHost(state);
+      },
+    };
+
     void refreshModels();
     return {
       instanceId,
@@ -800,15 +810,8 @@ export const MuseCodeDriver: ProviderDriver<MuseConfig> = {
       get models() { return catalog; },
       refreshModels,
       adapter,
-      generateMemoryText: (prompt, options = {}) => options.toolFree ? Promise.reject(new Error("Muse Code cannot prove a call has no tools.")) : hidden.text(prompt, options, {
-        send: (turn) => adapter.sendTurn(turn),
-        stop: (threadId) => adapter.interruptTurn(threadId),
-        release: async (threadId) => {
-          const state = threads.get(threadId);
-          threads.delete(threadId);
-          if (state) await closeHost(state);
-        },
-      }),
+      generateMemoryText: (prompt, options = {}) => options.toolFree ? Promise.reject(new Error("Muse Code cannot prove a call has no tools.")) : hidden.text(prompt, options, hiddenRunner),
+      reviewPermission: (review, options) => hidden.text(reviewAsOnePrompt(review), options, hiddenRunner),
       async snapshot(): Promise<ProviderSnapshot> {
         version ??= await probeVersion();
         if (version === null) {

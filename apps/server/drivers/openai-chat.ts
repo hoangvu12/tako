@@ -946,6 +946,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       if (toolCalls.length) throw new ChatProtocolError("provider returned tool calls to a text-only helper");
       return text.trim() ? text : reasoning;
     },
+    reviewPermission: async ({ instructions, question }, { model, signal, onUsage }) => {
+      if (!options.apiKey) throw new Error(options.missingKeyError);
+      const messages: OpenAIChatMessage[] = [{ role: "system", content: instructions }, { role: "user", content: question }];
+      return (await complete(messages, model, false, signal, undefined, [], onUsage, "low")).text;
+    },
     dispose: async () => {
       await stopAll();
       listeners.clear();

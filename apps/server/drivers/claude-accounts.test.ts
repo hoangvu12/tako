@@ -112,7 +112,7 @@ describe("Claude account configuration", () => {
       await recorder.until(event => event.type === "turn.completed");
       expect(recorder.events.some(event => event.type === "item.completed" && event.itemType === "assistant_text" && event.text === `${name}@example.test`)).toBe(true);
       recorder.stop();
-      expect(await provider.reviewPermission?.("review fixture only")).toBe(`${name}@example.test`);
+      expect(await provider.generateText?.("review fixture only")).toBe(`${name}@example.test`);
       const recorded = calls(dirs[index]!);
       expect(recorded).toHaveLength(4);
       for (const call of recorded) {
@@ -142,7 +142,7 @@ describe("Claude account configuration", () => {
       CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: "99",
       UNSLOTH_STUDIO_AUTH_TOKEN: "fixture-local-key",
     });
-    await provider.reviewPermission?.("fixture review");
+    await provider.generateText?.("fixture review");
     expect(calls(dir)[0]?.env).toEqual({ ANTHROPIC_BASE_URL: "http://127.0.0.1:9999", ANTHROPIC_AUTH_TOKEN: "fixture-custom-key" });
     const recorder = recordEvents(provider.adapter);
     await provider.adapter.sendTurn({ threadId: "account-injected", text: "hello", model: "unsloth::fixture-model" });

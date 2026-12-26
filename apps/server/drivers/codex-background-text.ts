@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -72,6 +72,7 @@ export interface CodexBackgroundArgsInput {
   modelProvider?: string | null;
   providerArgs: readonly string[];
   cwd: string;
+  replacementInstructionsFile?: string;
 }
 
 export function codexBackgroundArgs(input: CodexBackgroundArgsInput): string[] {
@@ -88,6 +89,7 @@ export function codexBackgroundArgs(input: CodexBackgroundArgsInput): string[] {
     "-c", `model_reasoning_effort=${JSON.stringify(CODEX_BACKGROUND_EFFORT)}`,
     "-c", 'approval_policy="never"',
     "-c", 'web_search="disabled"',
+    ...(input.replacementInstructionsFile ? ["-c", `model_instructions_file=${JSON.stringify(input.replacementInstructionsFile)}`] : []),
     ...(input.modelProvider ? ["-c", `model_provider=${JSON.stringify(input.modelProvider)}`] : []),
     ...input.providerArgs,
     ...codexToolSurfaceArgs(),
@@ -104,6 +106,7 @@ export interface CodexOneShotInput {
   cli: string;
   env: Record<string, string | undefined>;
   prompt: string;
+  instructions?: string;
   model: string;
   modelProvider?: string | null;
   providerArgs: readonly string[];
@@ -116,8 +119,10 @@ export async function runCodexOneShot(input: CodexOneShotInput): Promise<string>
   if (signal?.aborted) throw new Error("Codex background call aborted");
   const cwd = mkdtempSync(join(tmpdir(), "tako-codex-background-"));
   try {
+    const replacementInstructionsFile = input.instructions === undefined ? undefined : join(cwd, "instructions.md");
+    if (replacementInstructionsFile) writeFileSync(replacementInstructionsFile, input.instructions!);
     return await new Promise<string>((resolve, reject) => {
-      const argv = codexBackgroundArgs({ model: input.model, modelProvider: input.modelProvider, providerArgs: input.providerArgs, cwd });
+      const argv = codexBackgroundArgs({ model: input.model, modelProvider: input.modelProvider, providerArgs: input.providerArgs, cwd, replacementInstructionsFile });
       const child = input.spawn(input.cli, argv, { cwd, env: input.env, stdio: ["pipe", "pipe", "pipe"], botWork: true });
       const describe = input.describeError;
       let settled = false;

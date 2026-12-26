@@ -39,6 +39,7 @@ import type {
   ProviderAuthenticationOptions,
   ProviderDriver,
   ProviderInstance,
+  PermissionReview,
   ProviderSnapshot,
   ModelCatalog,
   RuntimeEvent,
@@ -48,7 +49,7 @@ import type {
   RequestOutcome,
   TextGenerationOptions,
 } from "../../contracts.ts";
-import { newEventId, newId, TurnNotStartedError } from "../../contracts.ts";
+import { newEventId, newId, reviewAsOnePrompt, TurnNotStartedError } from "../../contracts.ts";
 import { conversationLanguage, serverLine } from "../../server-lines.ts";
 import { augmentedPath } from "../../env-path.ts";
 import { supportsApprovalMode } from "../../../../packages/shared/approval-mode.ts";
@@ -1693,8 +1694,9 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         }
         const cwd = mkdtempSync(join(await support.oneShotFolder?.() ?? tmpdir(), "tako-acp-memory-"));
         try {
-          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "ask", cwd } as SendTurnInput;
-          support.applyTurnEnv?.(env, { fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [] });
+          const model = rung && (support.resolveTurnModel?.(rung.model, env) ?? rung.model);
+          const turn = { threadId: `memory-text-${newId()}`, text: prompt, approvalMode: "ask", cwd, model } as SendTurnInput;
+          support.applyTurnEnv?.(env, { model, requestedModel: rung?.model, fullAuto: false, cwd, threadId: turn.threadId, mcpServers: [] });
           const launch = support.resolveCommand ? await support.resolveCommand(env, turnConfig, instanceId) : { command: turnConfig.cli };
           const spawnEnv = launch.env ?? env;
           return await runAcpOneShot({
@@ -1704,14 +1706,14 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
             env: spawnEnv,
             cwd,
             prompt,
-            defaultModel: catalog.models.default,
+            defaultModel: rung?.model ?? catalog.models.default,
             pickAuthMethod: (methods) => support.pickAuthMethod(methods, spawnEnv),
             auth: support,
             clientCapabilitiesMeta: support.clientCapabilitiesMeta,
             sanitizePromptText: support.sanitizePromptText,
             ...(rung && support.selectModel ? {
               configure: async ({ request, sessionId }) => {
-                const picked = await request("session/set_config_option", { sessionId, configId: support.selectModel!.configId, value: rung.model });
+                const picked = await request("session/set_config_option", { sessionId, configId: support.selectModel!.configId, value: model });
                 const effort = acpVariantOption(picked);
                 if (rung.variant && effort?.options.some((entry) => entry.id === rung.variant)) {
                   await request("session/set_config_option", { sessionId, configId: effort.configId, value: rung.variant });
@@ -1742,7 +1744,8 @@ export function createAcpDriver(support: AcpSupport): ProviderDriver<AcpConfig> 
         instanceId,
         driverKind: DRIVER_KIND,
         displayName: input.displayName,
-        ...(support.backgroundText === false ? {} : { generateMemoryText }),
+        ...(support.backgroundText === false ? {} : { generateMemoryText,
+          reviewPermission: (review: PermissionReview, options: TextGenerationOptions & { model: string }) => oneShotText(reviewAsOnePrompt(review), options, { model: options.model }) }),
         enabled: input.enabled,
         get models() {
           return catalog.models;
