@@ -24,6 +24,7 @@ const webhook = path("webhook", "id");
 export const FIRST_MATCHING_POLICY: ReadonlyArray<readonly [route: string, policy: RoutePolicy]> = [
   ["GET /api/bots", several("chat")],
   ["PUT /api/bots/order", several("order")],
+  ["PUT /api/main-bot", owner(body("bot", "botId"))],
   ["* /api/bots/:id", owner(path("bot", "id"))],
   ["* /api/bots/:id/*", owner(path("bot", "id"))],
   ["* /api/threads/:id/*", owner(path("thread", "id"))],

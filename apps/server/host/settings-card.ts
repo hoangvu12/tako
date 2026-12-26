@@ -63,6 +63,7 @@ function settingsOf({ action, input }: SettingStep): Array<Pick<SettingChange, "
   const { store, idField } = SETTINGS_BY_PATH[action.path] ?? {};
   const found = store === "config" ? configRows(values).map(([setting, to]) => ({ setting, to }))
     : store === "screen" ? [{ setting: `screen.${String(input.name)}`, to: input.value }]
+    : store === "main-bot" ? [{ setting: "main-bot.botId", to: input.botId }]
     : store ? named(store, idField && input[idField])
     : DESKTOP_PATHS.has(action.path) ? named(`desktop.${action.path.slice(DESKTOP.length)}`)
     : [];
@@ -105,6 +106,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
       if (store === "bot-device") return at(await botFromItsOwnDevice(row.owner!.id), ["device", "id"]);
       if (store === "device") return at(await rowOf("/api/devices", "devices", row.owner!.id, row.otherDevice?.id), path);
       if (store === "home") return at(await read("/api/home", row.otherDevice?.id), path);
+      if (store === "main-bot") return at(await read("/api/main-bot", row.otherDevice?.id), path);
       if (store === "instant-events") return at(await read("/api/instant-events", row.otherDevice?.id), path);
       if (store === "screen") return at(await read(SCREEN_PATH, row.otherDevice?.id), ["prefs", path[0]!, "value"]);
       if (row.setting === "config.newBotDefaults") return at(await read("/api/bot-defaults", row.otherDevice?.id), ["defaults"]);
@@ -123,6 +125,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
 
   function nameOf(setting: string, value: unknown): string | undefined {
     if (MOVES.has(setting)) return typeof value === "string" ? deps.nameOf("device", value) : undefined;
+    if (setting === "main-bot.botId") return typeof value === "string" ? deps.nameOf("bot", value) : undefined;
     if (setting === "bot.peers" && Array.isArray(value)) return value.map((id) => deps.nameOf("bot", String(id)) ?? String(id)).join(", ");
     return setting === "bot.computer" && typeof value === "string" ? deps.nameOf("computer", value) : undefined;
   }

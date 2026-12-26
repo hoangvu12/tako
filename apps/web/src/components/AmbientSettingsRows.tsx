@@ -76,7 +76,7 @@ export function AmbientRows() {
 
 function IslandPreviews({ size }: { size: Size }) {
   const { state } = useStore();
-  const snapshot = useMemo(() => ambientSnapshot(state.bots, state.instances, turnLive, activeLocale()), [state.bots, state.instances]);
+  const snapshot = useMemo(() => ambientSnapshot(state.bots, state.instances, turnLive, activeLocale(), undefined, null, state.config?.mainBotId), [state.bots, state.instances, state.config?.mainBotId]);
   const bot = state.bots.find((entry) => entry.id === [...snapshot.bots].sort((a, b) => b.at - a.at)[0]?.id) ?? state.bots[0];
   const emoji = MOOD_EMOJI[moodOf(snapshot.bots)];
   const s = ISLAND_SIZES[size];
