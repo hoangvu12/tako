@@ -23,7 +23,6 @@ const ACTIONS = ["list", "add", "update", "enable", "disable", "restart", "test"
 type McpAction = (typeof ACTIONS)[number];
 const MAX_TOOL_NAMES = 100;
 
-const OWNER_ONLY = "MCP servers are managed by the owner.";
 
 const WHEN = {
   live: { arrive: "The new tools arrive on your next turn.", leave: "Its tools leave on your next turn." },
@@ -44,8 +43,6 @@ export interface InternalMcpDeps {
   sender: { id: string; name: string; mcpServers?: string[] };
   threadId: string;
   fullAccess(): boolean;
-  /** Refuses every action, list included. */
-  guestDriven(): boolean;
   /** The bot's tool selection reaches this server; never widened here. */
   canUse(name: string): boolean;
   config: McpConfig;
@@ -76,7 +73,6 @@ export type McpCall = { action: McpAction; name?: string };
 export function createInternalMcpRoutes(deps: InternalMcpDeps): RouteHandler {
   return async ({ res, path, method, json }) => {
     if (path !== PATH || (method !== "GET" && method !== "POST")) return PASS;
-    if (deps.guestDriven()) return json(res, 403, { error: OWNER_ONLY });
     const controller = new AbortController();
     const disconnect = () => { if (!res.writableEnded) controller.abort(); };
     res.once("close", disconnect);

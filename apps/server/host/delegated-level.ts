@@ -15,7 +15,6 @@ export interface DelegatedLevelDeps {
   sourceLevel: (botId: string, threadId: string) => ApprovalMode;
   turnLevel: (bot: BotRecord, peerInitiated: boolean, threadId: string) => ApprovalMode;
   driverKind: (bot: BotRecord) => string | undefined;
-  guestDriven: (threadId: string) => boolean;
   /** Outside lineage inherits nothing (docs/runtime-contract.md §3). */
   handsNoLevel: (threadId: string) => boolean;
 }
@@ -84,7 +83,7 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
   }
 
   function levelUnderJob(bot: BotRecord, threadId: string, generation: string | undefined, own: ApprovalMode): ApprovalMode {
-    return deps.guestDriven(threadId) ? own : carried(jobGivenFrom(threadId, generation), bot, own);
+    return carried(jobGivenFrom(threadId, generation), bot, own);
   }
 
   function narrowedByJob(bot: BotRecord, threadId: string, generation: string | undefined, own: ApprovalMode): ApprovalMode {

@@ -1,34 +1,19 @@
-// Security invariant: a confined turn is judged from records that stay. A run, a hand-off or a turn ends; the words that
-// came in from outside stay in the conversation, so once work traces to outside that conversation, and everything it
-// starts, retries, wakes, queues or schedules, stays outside. A person's line in such a conversation runs confined too:
-// its engine reads those words as context, whoever typed last.
-import { CLOUD_OUTSIDE_KEY, outsideDriven } from "../cloud-sharing.ts";
+// Security invariant: a run, a hand-off or a turn ends, but the words that came in from outside stay in the conversation,
+// so it stays marked, with everything it starts, retries, wakes or queues.
+import { outsideDriven } from "../cloud-sharing.ts";
 import type { HandoffView } from "../coordinator.ts";
 import type { RoutineRun } from "../routines.ts";
 import type { Store } from "../store.ts";
 
 export const OUTSIDE_STAYS_HERE = "This work came in from outside, so it stays in this conversation and can't reach that one. Finish it here and say plainly what a person would need to do.";
 
-const ROUTINE_FROM_BEFORE = "This routine was made before this update. Open it and save it once to run it with full access.";
-const ROUTINE_FROM_OUTSIDE = "A webhook's run made or changed this routine, so it runs without full access. Open it and save it once to run it with full access.";
-const CONVERSATION_FROM_BEFORE = "This conversation is from before this server was only yours, so this bot works in it without a shell. Start a new conversation to use it fully.";
+export const ROUTINE_FROM_BEFORE = "This routine was made before this update. Open it and save it once to run it with full access.";
 
 const MAX_HOPS = 32;
 
 export interface OutsideLineageDeps {
-  /** A Cloud home of any kind; off a Cloud nothing is confined, the record only stops a level travelling. */
-  home: boolean;
-  /** A Cloud only its owner has ever used. */
-  solo(): boolean;
   store: Pick<Store, "botByThread" | "taskByThread" | "patchTask" | "messagesFor">;
-  /** This conversation's running turn was started confined. */
-  confinedNow(threadId: string): boolean;
   activeRun(threadId: string): RoutineRun | null;
-  writer(routineId: string): string | undefined;
-  starter(threadId: string): string | undefined;
-  /** Someone but the owner opened it, on a personal Cloud. */
-  guestOpened(threadId: string): boolean;
-  ownerPerson(person: string | undefined): boolean;
   // Read lazily: index.ts builds the coordinator after this module.
   node(id: string): HandoffView | undefined;
   active(): HandoffView[];
@@ -64,67 +49,19 @@ export function createOutsideLineage(deps: OutsideLineageDeps) {
     handedFrom: (id) => deps.active().filter((node) => node.threadId === id).flatMap((node) => handedFrom(node.id)),
   });
 
-  /** A guest-driven turn runs in Ask whatever the bot's own level, with no shell. On a Cloud only its owner ever used, only what came in from outside is. */
-  function cloudGuestDriven(threadId: string): boolean {
-    if (!deps.home) return false;
-    if (deps.confinedNow(threadId)) return true;
-    const run = deps.activeRun(threadId);
-    const writer = run ? deps.writer(run.routineId) : undefined;
-    const madeFromOutside = writer === CLOUD_OUTSIDE_KEY || deps.starter(threadId) === CLOUD_OUTSIDE_KEY;
-    if (deps.solo()) return madeFromOutside;
-    if (deps.guestOpened(threadId)) return true;
-    return Boolean(writer && !deps.ownerPerson(writer));
-  }
-
-  /** Work a guest's turn hands a teammate is the guest's too, however deep. */
-  const cloudGuestDrivenHandoff = (nodeId: string | undefined): boolean => deps.home && handedFrom(nodeId).some(cloudGuestDriven);
-
-  /** Where the confinement rests on the conversation's own records, a thread opened from it would start with none, at the bot's own level. */
-  const outsideWorkStaysHere = (threadId: string): boolean => cloudGuestDriven(threadId) && deps.solo();
-
-  /** The one rule for every reach: confined work goes nowhere that is not confined already. */
-  const mayReach = (fromThreadId: string, toThreadId: string): boolean => !cloudGuestDriven(fromThreadId) || cloudGuestDriven(toThreadId);
-
-  /** A routine's runs are confined as this conversation is, so a confined turn may start it. */
-  const routineRunsConfined = (routineId: string): boolean => {
-    const writer = deps.writer(routineId);
-    if (writer === CLOUD_OUTSIDE_KEY) return true;
-    return !deps.solo() && !deps.ownerPerson(writer);
-  };
-
   const carry = (fromThreadId: string, toThreadId: string): void => {
-    if (outsideDrivenThread(fromThreadId) || outsideWorkStaysHere(fromThreadId)) mark(toThreadId);
+    if (outsideDrivenThread(fromThreadId)) mark(toThreadId);
   };
-
-  /** A level comes down a hand-off only from work a person or their routine started. */
-  const handsNoLevel = (threadId: string): boolean => outsideDrivenThread(threadId) || cloudGuestDriven(threadId);
-
-  function confinedWhy(threadId: string): string {
-    const run = deps.activeRun(threadId);
-    const writer = run ? deps.writer(run.routineId) : undefined;
-    if (run && writer === CLOUD_OUTSIDE_KEY) return ROUTINE_FROM_OUTSIDE;
-    return run && !deps.ownerPerson(writer) ? ROUTINE_FROM_BEFORE : CONVERSATION_FROM_BEFORE;
-  }
-
-  function guestEngineRefusal(threadId: string): string {
-    const why = confinedWhy(threadId);
-    return why !== CONVERSATION_FROM_BEFORE ? `This bot's AI can't run it that way. ${why}`
-      : "This conversation is from before the Cloud was only yours, and this bot's AI can't work in it. Start a new conversation.";
-  }
 
   function settle(runs: readonly RoutineRun[]): void {
     for (const run of runs) {
       if (run.triggerSource !== "webhook" || !run.threadId) continue;
-      if (deps.home || (run.eventSource !== "wait" && run.eventSource !== "routine")) mark(run.threadId);
+      if (run.eventSource !== "wait" && run.eventSource !== "routine") mark(run.threadId);
     }
     for (const node of deps.active()) {
       if (handedFrom(node.id).some((threadId) => outsideDrivenThread(threadId))) mark(node.threadId);
     }
   }
 
-  return {
-    mark, carry, settle, mayReach, handsNoLevel, routineRunsConfined,
-    outsideDrivenThread, cloudGuestDriven, cloudGuestDrivenHandoff, outsideWorkStaysHere,
-    confinedWhy, guestEngineRefusal,
-  };
+  return { mark, carry, settle, outsideDrivenThread };
 }
