@@ -180,8 +180,6 @@ export class Store {
   private listeners = new Set<(change: StoreChange) => void>();
   private registeringInitialSections = true;
   private readonly botsFile = new OwnedFile(BOTS_FILE, { mode: 0o600 });
-  /** Clearing this slot must not clear a concurrently running task's activity. */
-  private legacyActivities = new Map<string, BotActivity>();
   private hosted?: HostedThreads;
 
   constructor(
@@ -1215,16 +1213,6 @@ export class Store {
     return { ok: true, bots: this.bots.filter(bot => ids.has(bot.id)) };
   }
 
-  setActivity(botId: string, activity: BotActivity): BotRecord | null {
-    const bot = this.bot(botId);
-    if (!bot) return null;
-    if ((this.legacyActivities.get(botId) ?? "idle") === activity) return bot;
-    this.legacyActivities.set(botId, activity);
-    this.refreshBotActivity(bot);
-    this.emit({ type: "bot", botId });
-    return bot;
-  }
-
   setTaskActivity(botId: string, threadId: string, activity: BotActivity, noTurnRunning = false): BotRecord | null {
     const bot = this.bot(botId);
     const task = this.taskByThread(botId, threadId);
@@ -1246,10 +1234,10 @@ export class Store {
   }
 
   private refreshBotActivity(bot: BotRecord) {
-    const activities = [this.legacyActivities.get(bot.id), ...(bot.tasks ?? []).map((task) => task.activity)];
+    const activities = (bot.tasks ?? []).map((task) => task.activity);
     bot.activity = (["waiting-on-you", "no-signal", "working", "dead"] as const)
       .find((activity) => activities.includes(activity)) ?? "idle";
-    bot.busy = ACTIVITY_BUSY.has(this.legacyActivities.get(bot.id) ?? "idle") || (bot.tasks ?? []).some((task) => task.busy);
+    bot.busy = (bot.tasks ?? []).some((task) => task.busy);
   }
 
   /** Makes `id` the workspace's one Chief, or with no `id` leaves it without one. */

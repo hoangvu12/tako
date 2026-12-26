@@ -3613,7 +3613,6 @@ const watchdog = new TurnWatchdog({
         stopScreenPoller(currentBot.id, turn.threadId);
         vpsThreadEnded(currentBot.id, turn.threadId);
         if (store.taskByThread(currentBot.id, turn.threadId)) store.setTaskActivity(currentBot.id, turn.threadId, "idle");
-        else store.setActivity(currentBot.id, "idle");
         directTurnBots.delete(turn.threadId);
         // Stands in for the missing turn.completed: release everything queued behind this bot.
         drainQueuedSends();
