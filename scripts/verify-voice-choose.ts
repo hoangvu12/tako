@@ -615,10 +615,8 @@ try {
     }
 
     if (wanted("options")) {
-      const places: Record<string, Record<string, number[]>> = {};
-      const said: Record<string, unknown> = {};
-      report.optionsPlaces = places;
-      report.optionsSaid = said;
+      const places: Record<string, Record<string, number[]>> = report.optionsPlaces = {};
+      const said: Record<string, unknown> = report.optionsSaid = {};
       const PLACES = `(() => { const scroll = document.querySelector("[data-settings-scroll]"); const scrolled = scroll ? scroll.scrollTop : 0;
         const place = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scrolled, r.right, r.bottom + scrolled].map((edge) => Math.round(edge * 100) / 100); };
         const shown = (selector) => [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length && !el.closest('[role="listbox"]'));
@@ -804,11 +802,10 @@ try {
       await clearTyped();
       await point("[data-voice-words-edit]");
 
-      const NOTHING_ACTS = { pause: false, wordsInCalls: false, wordsInDictation: false };
       const staged = async (state: string, picture: string, calls: string, dictation: string, ignores: Record<string, Partial<VoiceServiceStatus["acts"]>> = {}) => {
         now = scene({ configured: ["deepgram", "openai", "xai", "groq"] });
         now.local.model = { phase: "ready" };
-        now.services.push({ ...service("deepgram", true, true), id: "local", acts: NOTHING_ACTS } as unknown as VoiceServiceStatus);
+        now.services.push({ ...service("deepgram", true, true), id: "local", acts: { pause: false, wordsInCalls: false, wordsInDictation: false } } as unknown as VoiceServiceStatus);
         for (const [id, acts] of Object.entries(ignores)) Object.assign(found(id)!.acts, acts);
         now.voice = { ...now.voice, callService: calls, dictationService: dictation, words: ["Nova", "Quill", "Brightwater"] } as VoiceSettings;
         await open("settings", '[data-settings-select="voice-pause"]');
@@ -827,8 +824,7 @@ try {
 
     if (narrow && wanted("elevenlabs-narrow")) {
       const { account } = elevenLabs;
-      const widths: Record<string, unknown> = {};
-      report.elevenLabsRowWidths = widths;
+      const widths: Record<string, unknown> = report.elevenLabsRowWidths = {};
       const WIDTHS = `(() => {
         const wide = (el) => Math.round(el.getBoundingClientRect().width * 10) / 10;
         const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size; };
@@ -836,13 +832,12 @@ try {
         const note = document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]');
         const sentence = note.querySelector('[role="alert"] span:last-child') ?? note.firstElementChild;
         return {
-          window: innerWidth,
+          window: innerWidth, sideways: document.documentElement.scrollWidth > innerWidth,
           key: { row: wide(key.parentElement), lastFour: last.textContent, lastFourInsideTheRow: last.getBoundingClientRect().width > 0 && last.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 && key.getBoundingClientRect().right <= keyRow.right },
           underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
           modelRows: [...document.querySelectorAll('[data-settings-block^="voice-use"] [data-setting-row]')].map((row) => ({ row: row.querySelector("[data-row-title]").textContent, width: wide(row), text: wide(row.querySelector("[data-row-title]").parentElement) })),
           agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector(".ui-button");
             return { agent: text.firstElementChild.textContent, row: wide(row), text: wide(text), lines: Math.round(text.getBoundingClientRect().height / 18), ...(button ? { button: button.textContent.trim(), buttonUnderTheText: button.getBoundingClientRect().top >= text.getBoundingClientRect().bottom } : {}) }; }),
-          sideways: document.documentElement.scrollWidth > innerWidth,
         }; })()`;
       const toElevenLabs = async () => {
         await open("settings", '[data-settings-select="voice-pause"]', "server");
@@ -860,8 +855,7 @@ try {
       const faulty = addOwnAgent(account, "Old line");
       const old = account.agents.get(faulty)!, mayBeSet = old.platform_settings.overrides.conversation_config_override;
       old.platform_settings.auth.enable_auth = false;
-      mayBeSet.tts.voice_id = false;
-      mayBeSet.agent.prompt.prompt = false;
+      mayBeSet.tts.voice_id = mayBeSet.agent.prompt.prompt = false;
       account.tools.set(old.conversation_config.agent.prompt.tool_ids[0], { tool_config: { type: "client", name: "look_up", expects_response: true } });
       old.conversation_config.tts.agent_output_audio_format = "ulaw_8000";
       const frontDesk = addOwnAgent(account, "Front desk");
