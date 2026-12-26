@@ -82,7 +82,7 @@ export const createOpenAiDictation = (url: string): DictationService => ({
   models: OPENAI_HEARING,
   takesVocabulary: (picked) => picked !== WHISPER,
   open: async (input, on, signal) => {
-    const model = await modelToUse(OPENAI_HEARING, input.picked, input.key, signal);
+    const model = modelToUse(OPENAI_HEARING, input.picked, input.key);
     return openSocket({
       url,
       headers: { authorization: `Bearer ${input.key}` },

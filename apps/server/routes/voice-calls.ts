@@ -8,23 +8,21 @@ import type { CardSealer } from "../card-seal.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { unsealFields } from "../sealed-fields.ts";
 import { modelPickChangesSchema, pauseSchema, wordsSchema } from "../voice/config.ts";
-import type { CallService, Picks } from "../voice/contract.ts";
+import type { CallService } from "../voice/contract.ts";
 import { CallBusyError, CallSignedOutError, CallTroubleError, type CallController } from "../voice/controller.ts";
 import type { DictationService } from "../voice/dictation/contract.ts";
-import { modelsOn, troubleIn } from "../voice/models.ts";
+import { modelsOn, shelfOf, troubleIn, type Shelves } from "../voice/models.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 const SERVICE_ANSWER_MS = 10_000;
 const MAX_OFFER_BYTES = 64 * 1024;
 
-export interface VoiceCallRouteDeps {
+export interface VoiceCallRouteDeps extends Shelves {
   calls: Pick<CallController, "start" | "end" | "current" | "deviceRevoked">;
   resolveTarget(botId: string, threadId: string | undefined): { botId: string; botName: string; threadId: string } | null;
   services: readonly CallService[];
   dictation: readonly DictationService[];
   serviceStatus(admin: boolean): VoiceServiceStatus[];
-  key(id: VoiceServiceId): string;
-  picks(id: VoiceServiceId): Picks;
   ownAgent(id: VoiceServiceId): ElevenLabsAgent | null;
   saveSettings(patch: VoiceSettingsPatch): Promise<VoiceSettings>;
   words(place: { threadId: string; callId: string }): CallTurn[];
@@ -40,6 +38,7 @@ const startBody = z.object({
   threadId: id.optional(),
   client: z.enum(["desktop", "web", "ios", "android"]),
   offer: verbatimOffer.optional(),
+  callId: id.optional(),
 }).strict();
 const endBody = z.object({ callId: id }).strict();
 const settingsBody = z.object({
@@ -83,12 +82,12 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
     if (method === "POST" && path === "/api/voice/call/start") {
       const parsed = startBody.safeParse(await bodyOf(req, readBody));
       if (!parsed.success) return json(res, 400, { error: "The call request was not valid." });
-      const { client, offer } = parsed.data;
+      const { client, offer, callId } = parsed.data;
       const target = deps.resolveTarget(parsed.data.botId, parsed.data.threadId);
       if (!target) return json(res, 404, { error: "That bot or chat does not exist." });
       try {
         const device = companionDevice(req);
-        const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}) });
+        const started = await deps.calls.start({ auth, ...(device ? { device } : {}), ...target, client, ...(offer ? { offer } : {}), ...(callId ? { callId } : {}) });
         return json(res, "next" in started ? 200 : 201, started);
       } catch (error) {
         if (error instanceof CallBusyError) return json(res, 409, { error: error.message, trouble: "busy", activeCall: error.call });
@@ -146,7 +145,7 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
     const [, modelsFor, useNamed] = method === "GET" ? MODELS.exec(path) ?? [] : [];
     if (modelsFor) {
       const service = serviceNamed(modelsFor), use = MODEL_USES.find((one) => one === useNamed);
-      const shelf = use === "hearing" ? deps.dictation.find(({ id: one }) => one === modelsFor)?.models : use && service?.models[use];
+      const shelf = use && shelfOf(deps, modelsFor, use);
       if (!service || !use || !shelf) return json(res, 404, { error: "There are no such models to pick from." });
       const setInAgent = use === "hearing" ? null : deps.ownAgent(service.id);
       if (setInAgent) return json(res, 200, { setInAgent } satisfies VoiceModels);

@@ -282,7 +282,7 @@ export function createOpenAi({ apiUrl = API_URL, trace }: OpenAiOptions = {}): C
     },
     open: async (input, on, signal) => {
       const log = traceSince(trace);
-      const creating = createSession(apiUrl, input, await modelToUse(OPENAI_ANSWERING, input.picks.answering, input.key, signal));
+      const creating = createSession(apiUrl, input, modelToUse(OPENAI_ANSWERING, input.picks.answering, input.key));
       try {
         const { id, answer } = await unlessStopped(creating, AbortSignal.any([signal, AbortSignal.timeout(OPEN_TIMEOUT_MS)]));
         if (!answer) throw new CallRefused("service", "no answer to the page's offer");

@@ -196,7 +196,7 @@ export function createGemini({ liveUrl = LIVE_URL, apiUrl = API_URL, trace }: Ge
       status,
     })),
     open: async (input, on, signal) => {
-      const log = traceSince(trace), model = await modelToUse(answering, input.picks.answering, input.key, signal);
+      const log = traceSince(trace), model = modelToUse(answering, input.picks.answering, input.key);
       const first = JSON.stringify(setupFor(input, model.id));
       return openSocket({
         // Security: the key is part of the address, so the address never reaches a log or an error.

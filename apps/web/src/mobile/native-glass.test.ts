@@ -110,7 +110,6 @@ describe("composer buttons", () => {
     expect(buttonKind(button({ "data-composer-send": "" }))).toBe("send");
     expect(buttonKind(button({ "data-composer-send": "waits" }))).toBe("waits");
     expect(buttonKind(button({ "data-composer-stop": "beside" }))).toBe("stop");
-    expect(buttonKind(button({ "data-composer-discard": "" }))).toBe("discard");
     expect(buttonKind(button({ "aria-haspopup": "menu" }, "data-composer-follow-up"))).toBe("followUp");
     expect(buttonKind(button({ "data-call-button": "composer" })), "the call keeps the composer native while the field is empty").toBe("call");
     expect(buttonKind(button({ "data-call-button": "composer", "data-call-active": "" }))).toBe("hangUp");

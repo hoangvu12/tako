@@ -1,20 +1,61 @@
-import type { VoiceModel, VoiceModels } from "../../../packages/shared/voice-services.ts";
-import { CallRefused, type ListedModel, type ModelShelf } from "./contract.ts";
+import { MODEL_USES, type ModelUse, type VoiceModel, type VoiceModels } from "../../../packages/shared/voice-services.ts";
+import { CallRefused, type CallService, type ListedModel, type ModelShelf, type Picks, type VoiceServiceId } from "./contract.ts";
+import type { DictationService } from "./dictation/contract.ts";
 import { refusedBy } from "./service-socket.ts";
 
 /** Models that a service lists and that failed a call Tako held with them: when that was seen, and what the service said or did. */
 export type SeenFailing = Readonly<Record<string, { seen: string; what: string }>>;
 
-const LIST_BEFORE_START_MS = 3_000;
+const LIST_ANSWER_MS = 10_000;
 
-export const datedShelf = (recommended: VoiceModel, ...others: readonly VoiceModel[]): ModelShelf => ({ recommended, list: async () => [recommended, ...others] });
+export function datedShelf(recommended: VoiceModel, ...others: readonly VoiceModel[]): ModelShelf {
+  const models = [recommended, ...others];
+  return { recommended, read: async () => models, find: (id) => models.find((model) => model.id === id) };
+}
 
-export async function modelToUse({ recommended, list }: ModelShelf, picked: string | undefined, key: string, signal: AbortSignal): Promise<ListedModel> {
-  if (!picked || picked === recommended.id) return recommended;
-  try {
-    return (await list(key, AbortSignal.any([signal, AbortSignal.timeout(LIST_BEFORE_START_MS)]))).find(({ id }) => id === picked) ?? recommended;
-  } catch {
-    return { id: picked, name: picked };
+export function liveShelf(recommended: ListedModel, list: (key: string, signal: AbortSignal) => Promise<readonly ListedModel[]>, failing: SeenFailing = {}): ModelShelf {
+  let last: { key: string; models: readonly ListedModel[] } | null = null;
+  return {
+    recommended,
+    read: async (key, signal) => {
+      const models = (await list(key, signal)).filter(({ id }) => !Object.hasOwn(failing, id));
+      last = { key, models };
+      return models;
+    },
+    find: (id, key) => {
+      if (Object.hasOwn(failing, id)) return undefined;
+      return last?.key === key ? last.models.find((model) => model.id === id) : { id, name: id };
+    },
+  };
+}
+
+const readBeside = (shelf: ModelShelf, key: string): void => void shelf.read(key, AbortSignal.timeout(LIST_ANSWER_MS)).catch(() => {});
+
+const found = (shelf: ModelShelf, picked: string | undefined, key: string): ListedModel =>
+  (picked && picked !== shelf.recommended.id && shelf.find(picked, key)) || shelf.recommended;
+
+export function modelToUse(shelf: ModelShelf, picked: string | undefined, key: string): ListedModel {
+  if (picked) readBeside(shelf, key);
+  return found(shelf, picked, key);
+}
+
+export interface Shelves {
+  services: readonly Pick<CallService, "id" | "models">[];
+  dictation: readonly Pick<DictationService, "id" | "models">[];
+  key(id: VoiceServiceId): string;
+  picks(id: VoiceServiceId): Picks;
+}
+
+export const shelfOf = ({ services, dictation }: Pick<Shelves, "services" | "dictation">, id: string, use: ModelUse): ModelShelf | undefined =>
+  use === "hearing" ? dictation.find((one) => one.id === id)?.models : services.find((one) => one.id === id)?.models[use];
+
+export function readPickedLists(shelves: Shelves): void {
+  for (const { id } of shelves.services) {
+    const key = shelves.key(id), picks = shelves.picks(id);
+    for (const use of MODEL_USES) {
+      const shelf = picks[use] && shelfOf(shelves, id, use);
+      if (key && shelf) readBeside(shelf, key);
+    }
   }
 }
 
@@ -25,16 +66,15 @@ export const troubleIn = (error: unknown): "key" | "network" | "service" => {
 
 const onTheWire = ({ id, name, price }: ListedModel): VoiceModel => ({ id, name, ...(price ? { price } : {}) });
 
-export async function modelsOn({ recommended, list }: ModelShelf, picked: string | undefined, key: string, signal: AbortSignal): Promise<VoiceModels> {
-  const answer = { recommended: recommended.id, picked: picked ?? null };
-  try {
-    const others = (await list(key, signal)).filter(({ id }) => id !== recommended.id);
-    const dropped = picked !== undefined && picked !== recommended.id && !others.some(({ id }) => id === picked);
-    return { ...answer, models: [recommended, ...others].map(onTheWire), inUse: dropped ? recommended.id : picked ?? recommended.id, ...(dropped ? { dropped } : {}) };
-  } catch (error) {
-    const own = picked && picked !== recommended.id ? [{ id: picked, name: picked }] : [];
-    return { ...answer, models: [onTheWire(recommended), ...own], inUse: picked ?? recommended.id, trouble: troubleIn(error) };
-  }
+export async function modelsOn(shelf: ModelShelf, picked: string | undefined, key: string, signal: AbortSignal): Promise<VoiceModels> {
+  const read = await shelf.read(key, signal).then((models) => ({ models }), (error: unknown) => ({ trouble: troubleIn(error) }));
+  const { recommended } = shelf, inUse = found(shelf, picked, key);
+  const others = ("models" in read ? read.models : [inUse]).filter(({ id }) => id !== recommended.id);
+  return {
+    recommended: recommended.id, picked: picked ?? null, models: [recommended, ...others].map(onTheWire), inUse: inUse.id,
+    ...(picked && inUse.id !== picked ? { dropped: true } : {}),
+    ...("trouble" in read ? { trouble: read.trouble } : {}),
+  };
 }
 
 export async function everyPage<Page>(first: string, headers: Record<string, string>, signal: AbortSignal, next: (page: Page) => string | undefined): Promise<Page[]> {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { VOICE_SERVICE_IDS, type VoiceServiceId } from "../../../packages/shared/voice-services.ts";
@@ -292,9 +292,29 @@ describe("the settings of a call", () => {
   });
 
   it.each(VOICE_SERVICE_IDS)("start %s with the recommended model once the picked one is no longer in its list", async (id) => {
-    const { standIn, service } = await kits[id]();
+    const { standIn, service } = await kits[id](), answering = service.models.answering!;
+    await answering.read(STAND_IN_KEYS.good, AbortSignal.timeout(5_000));
     const { remote } = await call({ standIn, service }, { picks: { answering: "a-model-of-last-year" } });
-    expect(String(SETTINGS_SENT[id](remote, standIn).model)).toContain(service.models.answering!.recommended.id);
+    expect(String(SETTINGS_SENT[id](remote, standIn).model)).toContain(answering.recommended.id);
+  });
+
+  it.each([["deepgram", "gpt-6-luna"], ["gemini", "gemini-4-live"], ["elevenlabs", "claude-sonnet-5-5"]] as const)("start %s with the picked model while its list of models never comes", async (id, model) => {
+    const { standIn, service } = await kits[id]();
+    standIn.silentOn = /\/(models|list)$/;
+    const { remote } = await call({ standIn, service }, { picks: { answering: model } });
+    expect(String(SETTINGS_SENT[id](remote, standIn).model)).toContain(model);
+  });
+
+  it("go by the list that was read beside the call before", async () => {
+    const { standIn, service } = await kits.deepgram(), start = () => call({ standIn, service }, { picks: { answering: "a-model-of-last-year" } });
+    await expect(start()).rejects.toMatchObject({ model: { id: "a-model-of-last-year" } });
+    await vi.waitFor(async () => expect(SETTINGS_SENT.deepgram((await start()).remote, standIn).model).toBe("claude-haiku-5-5"), 5_000);
+  });
+
+  it("never start a model that failed Tako's own calls, also before any list was read", async () => {
+    const { standIn, service } = await kits.deepgram();
+    const { remote } = await call({ standIn, service }, { picks: { answering: "gpt-5.4" } });
+    expect(SETTINGS_SENT.deepgram(remote, standIn).model).toBe("claude-haiku-5-5");
   });
 
   it.each([
@@ -303,11 +323,12 @@ describe("the settings of a call", () => {
   ] as const)("name the model when %s lists it and still refuses it", async (id, model, name) => {
     const { standIn, service } = await kits[id]();
     standIn.listedButRefused.add(model);
+    await service.models.answering!.read(STAND_IN_KEYS.good, AbortSignal.timeout(5_000));
     await expect(service.open(asked(service, { picks: { answering: model } }), () => {}, AbortSignal.timeout(20_000))).rejects.toMatchObject({ why: "service", model: { service: id, use: "answering", id: model, name } });
   });
 
   it("let every model Deepgram offers hand work to the bot, also one that reasons unless told not to", async () => {
-    const { standIn, service } = await kits.deepgram(), offered = await service.models.answering!.list(STAND_IN_KEYS.good, AbortSignal.timeout(5_000));
+    const { standIn, service } = await kits.deepgram(), offered = await service.models.answering!.read(STAND_IN_KEYS.good, AbortSignal.timeout(5_000));
     expect(offered.map(({ id }) => id)).toContain("gpt-6-luna");
     for (const { id } of offered) {
       const { remote, of, sees } = await call({ standIn, service }, { picks: { answering: id } });

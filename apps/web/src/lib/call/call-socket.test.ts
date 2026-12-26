@@ -41,3 +41,13 @@ it("does not stay when it left before the socket opened", async () => {
   await expect.poll(() => joins).toBe(1);
   await here().toBe(0);
 });
+
+it("tells the call it pauses as it leaves", async () => {
+  const page = await onCall();
+  const told: string[] = [];
+  await here().toBe(1);
+  for (const client of server.clients) client.on("message", (data) => told.push(String(data)));
+  page.leave({ type: "pause" });
+  await here().toBe(0);
+  expect(told).toEqual(['{"type":"pause"}']);
+});

@@ -11,10 +11,12 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { Message, StoreChange } from "../store.ts";
 import type { CallWords } from "./call-words.ts";
 import { CallRefused, LanguageRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type OpenCall, type SayUpdate, type ServiceEvent, type VoiceServiceId } from "./contract.ts";
+import { endedFrame, soundOfEnded } from "./ended-call.ts";
 import { Heard } from "./heard.ts";
 import { spokenHangUp } from "./opening.ts";
 import type { SoundCall, SoundPage } from "./sound-socket.ts";
 import { spokenIn, type Spoken } from "./spoken.ts";
+import { textHeard, textHeardBy, type VoiceTurn } from "./voice-turn.ts";
 
 export const TRAILING_WORDS_MS = 700;
 export const CONSENT_SETTLE_MS = 1_200;
@@ -23,6 +25,8 @@ export const IDLE_CHECK_MS = 15_000;
 export const STATUS_INTERVAL_MS = 30_000;
 export const GOODBYE_MS = 4_000;
 export const PAGE_RETURN_MS = 60_000;
+export const PAUSE_LIMIT_MS = 30 * 60_000;
+const RESUME_HISTORY_TURNS = 8;
 const DECISION_ECHO_MS = 4_000;
 const PLAYBACK_LAG_MS = 300;
 const HEARD_ANSWER_MS = 1_000;
@@ -43,7 +47,7 @@ export interface CallDeps {
   personKey(auth: RequestAuth): string | undefined;
   activity(botId: string, threadId: string): CallActivity;
   broadcast(frame: { kind: "live.call"; botId: string; threadId: string; call: LiveCallState | null }): void;
-  service(): { service: CallService; key: string } | { trouble: CallTrouble } | { next: "turns" };
+  service(botId: string): { service: CallService; key: string } | { trouble: CallTrouble; language?: string } | { next: "turns" };
   settings(): { readTypedReplies: boolean; idleMinutes: number };
   voice(botId: string, service: CallService): VoiceChoice;
   opening(botId: string, threadId: string): Pick<OpenCall, "instructions" | "history">;
@@ -91,25 +95,6 @@ interface OpenCard {
   submitted: boolean;
 }
 
-interface VoiceTurn {
-  id: string;
-  text: string;
-  at: number;
-  sentMs: number;
-  audibleUntil: number;
-  over: boolean;
-  played: boolean;
-}
-
-function textHeard({ text, sentMs }: VoiceTurn, ms: number): string {
-  const share = sentMs ? Math.min(1, ms / Math.floor(sentMs)) : 1;
-  return share === 1 ? text : text.slice(0, Math.round(text.length * share)).replace(/\s*\S*$/, "");
-}
-
-function textHeardBy(turn: VoiceTurn, at: number): string {
-  return turn.played ? turn.text : textHeard(turn, Math.max(0, turn.sentMs - Math.max(0, turn.audibleUntil - at)));
-}
-
 interface Call {
   state: LiveCallState;
   auth: RequestAuth;
@@ -122,7 +107,11 @@ interface Call {
   say: ReturnType<typeof spokenIn>;
   choice: VoiceChoice;
   page: SoundPage | null;
+  pageCame: boolean;
   holdTimer: Timer | null;
+  pausedAt: number | null;
+  pausedMs: number;
+  said: Array<OpenCall["history"][number]>;
   wentLive: boolean;
   heard: Heard;
   personSpokeOverVoice: boolean;
@@ -170,10 +159,6 @@ const END_OF: Record<CloseReason, { reason: LiveEndReason; trouble?: CallTrouble
   service: { reason: "error", trouble: "service" },
 };
 
-const endedFrame = ({ trouble, refusedModel }: LiveCallState) => ({ type: "ended" as const, ...(trouble ? { trouble } : {}), ...(refusedModel ? { refusedModel } : {}) });
-
-const NOTHING_TO_CARRY: SoundCall = { sound: () => {}, heard: () => {}, gone: () => {} };
-
 const sameCaller = (a: RequestAuth, b: RequestAuth): boolean =>
   a.kind === "session" && b.kind === "session" ? a.session.id === b.session.id : a.kind === b.kind;
 
@@ -191,23 +176,36 @@ export class CallController {
     return this.call ? { ...this.call.state } : null;
   }
 
-  async start(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; offer?: string }): Promise<CallStart> {
-    if (this.call) throw new CallBusyError({ ...this.call.state });
+  async start(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; offer?: string; callId?: string }): Promise<CallStart> {
+    const running = this.call;
+    const resumes = running !== null && sameCaller(running.auth, input.auth) && running.state.botId === input.botId && running.state.threadId === input.threadId
+      && (running.state.paused === true || running.state.callId === input.callId);
+    if (running && !resumes) throw new CallBusyError({ ...running.state });
     if (input.device && this.revokedDevices.has(input.device)) throw new CallSignedOutError();
-    const chosen = this.deps.service();
+    const chosen = this.deps.service(input.botId);
+    if (running && (!("service" in chosen) || chosen.service !== running.service)) this.finish(running, "hung-up");
     if ("next" in chosen) return chosen;
-    if ("trouble" in chosen) throw new CallTroubleError(chosen.trouble);
+    if ("trouble" in chosen) throw new CallTroubleError(chosen.trouble, undefined, { language: chosen.language });
     const { service, key } = chosen;
     if (service.sound === "direct" && !input.offer) return { next: "offer" };
-    const call = this.newCall(input, service);
+    const resumed = this.call;
+    if (resumed) {
+      this.pause(resumed);
+      if (!resumed.state.paused) throw new CallBusyError({ ...resumed.state });
+      this.leavePause(resumed);
+      this.takeSettings(resumed);
+    }
+    const call = resumed ?? this.newCall(input, service);
     this.call = call;
     this.emit(call);
+    const opening = call.opening;
     let line: CallLine;
     try {
+      const { instructions, history } = this.deps.opening(input.botId, input.threadId);
       line = await service.open(
-        { key, ...call.choice, ...this.deps.opening(input.botId, input.threadId), ...(input.offer ? { offer: input.offer } : {}) },
-        (event) => this.countingErrors(call, () => this.onService(call, event)),
-        call.opening.signal,
+        { key, ...call.choice, instructions, history: [...history, ...call.said.slice(-RESUME_HISTORY_TURNS)], ...(input.offer ? { offer: input.offer } : {}) },
+        (event) => this.countingErrors(call, () => { if (call.opening === opening) this.onService(call, event); }),
+        opening.signal,
       );
     } catch (error) {
       const why = error instanceof CallRefused ? error.why : "service", refusedModel = error instanceof ModelRefused ? error.model : undefined;
@@ -216,21 +214,23 @@ export class CallController {
       if (call.state.status !== "ended") this.finish(call, END_OF[why].reason, END_OF[why].trouble, refusedModel);
       throw new CallTroubleError(END_OF[why].trouble ?? "service", service.id, { refusedModel, ...(error instanceof LanguageRefused ? { language: error.language } : {}) });
     }
-    if (this.call !== call) {
+    if (this.call !== call || call.opening !== opening) {
       line.close();
       throw new CallTroubleError("service");
     }
     call.line = line;
-    call.state.status = "live";
-    call.state.startedAt = this.now();
     this.touch(call);
-    call.lastActivity = this.deps.activity(input.botId, input.threadId);
-    if (call.lastActivity === "working") this.beginWork(call);
-    call.unsubscribe = this.deps.store.onChange((change) => this.onStoreChange(call, change));
-    call.idleTimer = setInterval(() => this.countingErrors(call, () => this.checkIdle(call)), IDLE_CHECK_MS);
-    call.idleTimer.unref();
+    if (!resumed) {
+      call.state.status = "live";
+      call.state.startedAt = this.now();
+      call.lastActivity = this.deps.activity(input.botId, input.threadId);
+      if (call.lastActivity === "working") this.beginWork(call);
+      call.unsubscribe = this.deps.store.onChange((change) => this.onStoreChange(call, change));
+      call.idleTimer = setInterval(() => this.countingErrors(call, () => this.checkIdle(call)), IDLE_CHECK_MS);
+      call.idleTimer.unref();
+    }
     this.hold(call);
-    this.deps.log(`[call] started bot=${input.botId} service=${service.id} client=${input.client}`);
+    this.deps.log(`[call] ${resumed ? "resumed" : "started"} bot=${input.botId} service=${service.id} client=${input.client}`);
     this.emit(call);
     return {
       call: { ...call.state },
@@ -243,14 +243,11 @@ export class CallController {
   soundOf(callId: string, auth: RequestAuth): ((page: SoundPage) => SoundCall) | null {
     const call = [this.call, this.endedBeforeItsPage].find((one) => one?.state.callId === callId);
     if (!call?.line || !sameCaller(call.auth, auth)) return null;
-    if (call.state.status === "ended") return (page) => {
-      page.tell(endedFrame(call.state));
-      page.close();
-      return NOTHING_TO_CARRY;
-    };
+    if (call.state.status === "ended") return soundOfEnded(call.state);
     return (page) => {
       call.page?.close();
       call.page = page;
+      call.pageCame = true;
       call.wentLive = true;
       if (call.holdTimer) this.clear(call, call.holdTimer);
       call.holdTimer = null;
@@ -258,12 +255,14 @@ export class CallController {
       return {
         sound: (pcm) => { if (call.page === page) call.line?.sound(pcm); },
         heard: (turn, ms) => this.countingErrors(call, () => this.onHeard(call, turn, ms)),
+        pause: () => this.countingErrors(call, () => { if (call.page === page) this.pause(call); }),
         gone: (left) => {
           if (call.page !== page) return;
           call.page = null;
           if (call.state.status === "ended") return;
-          if (left) this.finish(call, "hung-up");
-          else this.hold(call);
+          if (left) return this.finish(call, "hung-up");
+          this.hold(call);
+          if (call.service.sound === "relay") this.pause(call);
         },
       };
     };
@@ -311,7 +310,11 @@ export class CallController {
       say: spokenIn(this.deps.language(input.threadId, choice.language)),
       choice,
       page: null,
+      pageCame: false,
       holdTimer: null,
+      pausedAt: null,
+      pausedMs: 0,
+      said: [],
       wentLive: false,
       heard: new Heard(),
       personSpokeOverVoice: false,
@@ -352,7 +355,45 @@ export class CallController {
   }
 
   private hold(call: Call): void {
-    call.holdTimer = this.later(call, () => this.finish(call, "connection-lost", "network"), PAGE_RETURN_MS);
+    if (call.holdTimer) this.clear(call, call.holdTimer);
+    call.holdTimer = this.later(call, () => {
+      if (call.pageCame) this.pause(call);
+      if (!call.state.paused) this.finish(call, "connection-lost", "network");
+    }, PAGE_RETURN_MS);
+  }
+
+  private pause(call: Call): void {
+    if (call.state.status !== "live" || call.state.paused || call.goodbye) return;
+    this.settleCut(call);
+    this.keepVoiceTurns(call);
+    call.opening.abort();
+    call.opening = new AbortController();
+    call.line?.close();
+    call.line = null;
+    call.activeJob = undefined;
+    const page = call.page;
+    call.page = null;
+    page?.tell({ type: "ended", trouble: "network" });
+    page?.close();
+    call.state.paused = true;
+    call.pausedAt = this.now();
+    if (call.holdTimer) this.clear(call, call.holdTimer);
+    call.holdTimer = this.later(call, () => this.finish(call, "idle"), PAUSE_LIMIT_MS);
+    this.deps.log(`[call] paused bot=${call.state.botId} service=${call.state.service} client=${call.state.client}`);
+    this.emit(call);
+  }
+
+  private leavePause(call: Call): void {
+    if (call.pausedAt === null) return;
+    call.pausedMs += this.now() - call.pausedAt;
+    call.pausedAt = null;
+    delete call.state.paused;
+  }
+
+  private takeSettings(call: Call): void {
+    call.choice = this.deps.voice(call.state.botId, call.service);
+    call.say = spokenIn(this.deps.language(call.state.threadId, call.choice.language));
+    delete call.state.changesNextCall;
   }
 
   private finish(call: Call, reason: LiveEndReason, trouble?: CallTrouble, refusedModel?: RefusedModel): void {
@@ -361,6 +402,7 @@ export class CallController {
       this.settleCut(call);
       this.keepVoiceTurns(call);
     }
+    this.leavePause(call);
     call.state.status = "ended";
     call.state.endReason = reason;
     if (trouble) call.state.trouble = trouble;
@@ -373,7 +415,7 @@ export class CallController {
     call.line?.close();
     call.page?.tell(endedFrame(call.state));
     call.page?.close();
-    this.endedBeforeItsPage = call.wentLive ? null : call;
+    this.endedBeforeItsPage = call.page ? null : call;
     if (this.call === call) this.call = null;
     this.emit(call);
     this.writeRecord(call, reason);
@@ -382,7 +424,7 @@ export class CallController {
   }
 
   private secondsOf(call: Call): number {
-    return call.wentLive ? Math.max(0, Math.round((this.now() - call.state.startedAt) / 1000)) : 0;
+    return call.wentLive ? Math.max(0, Math.round((this.now() - call.state.startedAt - call.pausedMs) / 1000)) : 0;
   }
 
   private writeRecord(call: Call, reason: LiveEndReason): void {
@@ -408,6 +450,7 @@ export class CallController {
 
   private checkIdle(call: Call): void {
     if (!this.deps.signedIn(call.auth)) return this.endSignedOut(call);
+    if (call.state.paused) return;
     if (this.deps.activity(call.state.botId, call.state.threadId) === "working") {
       this.touch(call);
       this.maybeStatus(call);
@@ -484,6 +527,8 @@ export class CallController {
       case "closed": {
         const { reason, trouble } = END_OF[event.why];
         if (event.detail) this.recordError(call, event.detail);
+        if (event.why === "network" && call.pageCame) this.pause(call);
+        if (call.state.paused) return;
         if (call.goodbye) this.finish(call, "hung-up");
         else this.finish(call, reason, trouble, event.refusedModel);
       }
@@ -558,6 +603,7 @@ export class CallController {
 
   private keep(call: Call, turn: CallTurn): void {
     if (!turn.text) return;
+    call.said.push({ who: turn.who, text: turn.text });
     try { this.deps.words.put({ threadId: call.state.threadId, callId: call.state.callId }, turn); }
     catch { this.recordError(call, "words"); }
   }

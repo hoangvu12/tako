@@ -61,7 +61,7 @@ export const createElevenLabsDictation = (url: string): DictationService => ({
   models: ELEVENLABS_HEARING,
   takesVocabulary: () => true,
   open: async ({ key, language, vocabulary, picked }, on, signal) => {
-    const model = await modelToUse(ELEVENLABS_HEARING, picked, key, signal);
+    const model = modelToUse(ELEVENLABS_HEARING, picked, key);
     const query = new URLSearchParams({ model_id: model.id, audio_format: "pcm_16000", commit_strategy: "vad" });
     const spoken = publishedCode(SCRIBE_LANGUAGES, language);
     if (spoken) query.set("language_code", spoken);

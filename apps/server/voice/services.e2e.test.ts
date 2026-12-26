@@ -1,6 +1,6 @@
 // POSIX-gated: the fake engine is a shebang script.
 import { spawn, type ChildProcess } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DictationFrame } from "../../../packages/shared/voice-dictation.ts";
 import { VOICE_SERVICE_IDS, type ModelChoices, type Voice, type VoiceModels, type VoiceServiceId, type VoiceServiceStatus } from "../../../packages/shared/voice-services.ts";
+import { MODEL_FILES } from "../local-voice/models.ts";
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { CONSENT_SETTLE_MS } from "./controller.ts";
@@ -67,7 +68,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
       cwd: join(SERVER_DIR, "..", ".."), stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home,
-        ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_DICTATION_API: dictation.url, TAKO_VOICE_TRACE: trace,
+        ...Object.assign({}, ...Object.values(standIns).map(({ env }) => env)), TAKO_DICTATION_API: dictation.url, TAKO_VOICE_TRACE: trace, TAKO_VOICE_MODELS_DIR: join(home, "voice"),
         TAKO_PORT: String(port), TAKO_WEBHOOK_PORT: String(port + 1), TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", TAKO_DEV_TRUST_LOCAL_BROWSER: "1",
       },
     });
@@ -90,6 +91,62 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     const { bot } = (await request("POST", "/api/bots", {})).body;
     expect(await request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" })).toMatchObject({ status: 409, body: { trouble: "nothing-set-up" } });
     expect(elevenLabs.account.agents.size).toBe(0);
+  });
+
+  describe("the voice on this computer", () => {
+    afterAll(async () => {
+      await request("DELETE", "/api/voice/local");
+      await request("PATCH", "/api/voice/settings", { callService: "elevenlabs", language: "auto" });
+    });
+
+    const useIt = async (more: object = {}) => (await request("PATCH", "/api/voice/settings", { callService: "local", dictationService: "local", ...more })).body.voice;
+    const inUse = async () => (await request("GET", "/api/config")).body.voice;
+    const putFilesOfTheRightSize = (files: typeof MODEL_FILES) => {
+      for (const { path, bytes } of files.flatMap<{ path: string; bytes: number }>((file) => file.keepFromArchive ?? [file])) {
+        const file = join(home, "voice", path);
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, "");
+        truncateSync(file, bytes);
+      }
+    };
+    const dictationAnswers = () => new Promise((resolve, reject) => {
+      const page = new WebSocket(`${base.replace("http", "ws")}/api/voice/dictation`, { origin: base });
+      page.once("error", reject).once("message", (data) => {
+        resolve(JSON.parse(String(data)));
+        page.close();
+      });
+    });
+
+    it("holds calls in English or whatever is spoken, and names any other language it is asked for", async () => {
+      putFilesOfTheRightSize(MODEL_FILES);
+      const { bot } = (await request("POST", "/api/bots", {})).body;
+      const start = () => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" });
+      await useIt({ language: "es-MX" });
+      expect(await start()).toMatchObject({ status: 502, body: { trouble: "service", language: "es-MX" } });
+      await request("PATCH", `/api/bots/${bot.id}`, { voiceLanguage: "en" });
+      expect(await start()).toEqual({ status: 200, body: { next: "turns" } });
+      await request("PATCH", `/api/bots/${bot.id}`, { voiceLanguage: "auto" });
+      await useIt({ language: "auto" });
+      expect(await start()).toEqual({ status: 200, body: { next: "turns" } });
+    });
+
+    it.each([["removed", "DELETE", "/api/voice/local", MODEL_FILES], ["cancelled half-way", "POST", "/api/voice/local/cancel", MODEL_FILES.slice(-1)]] as const)("is no longer in use once %s", async (_how, method, path, files) => {
+      putFilesOfTheRightSize(files);
+      expect(await useIt()).toMatchObject({ callService: "local", dictationService: "local" });
+      expect((await request(method, path)).body).toMatchObject({ model: { phase: "missing" } });
+      expect(await inUse()).toMatchObject({ callService: null, dictationService: null });
+    });
+
+    it("says nothing is set up when picked for dictation before it is downloaded", async () => {
+      await useIt();
+      expect(await dictationAnswers()).toEqual({ type: "failed", why: "nothing-set-up" });
+    });
+
+    it.each([["de", { type: "failed", why: "english-only" }], ["es-MX", { type: "failed", why: "english-only" }], ["en", { type: "open" }], ["auto", { type: "open" }]])("answers a dictation in %s with %j", async (language, answer) => {
+      putFilesOfTheRightSize(MODEL_FILES);
+      await useIt({ language });
+      expect(await dictationAnswers()).toEqual(answer);
+    });
   });
 
   it("lists the account's agents, says what a picked one lacks, and lets go of what it made", async () => {
@@ -175,7 +232,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ picked: "nova-2-general", inUse: "nova-2-general" });
     expect(await modelsAt("deepgram/models/hearing")).not.toHaveProperty("dropped");
     dictation.deepgramListsModels = false;
-    expect(await modelsAt("deepgram/models/hearing")).toEqual({ trouble: "service", recommended: "nova-3", picked: "nova-2-general", inUse: "nova-2-general", models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-2-general", name: "nova-2-general" }] });
+    expect(await modelsAt("deepgram/models/hearing")).toEqual({ trouble: "service", recommended: "nova-3", picked: "nova-2-general", inUse: "nova-2-general", models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-2-general", name: "Nova-2 General" }] });
     dictation.deepgramListsModels = true;
     await settle({ models: { deepgram: { hearing: "nova-1-last-year" } } });
     expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ dropped: true, picked: "nova-1-last-year", inUse: "nova-3" });
@@ -185,6 +242,16 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     await request("PUT", "/api/config", { tts: { geminiKey: "a-wrong-key" } });
     expect(await modelsAt("gemini/models/answering")).toMatchObject({ trouble: "key", recommended: "gemini-live-1" });
     await request("PUT", "/api/config", { tts: { geminiKey: key } });
+  });
+
+  it("saves each word to know once, at its first place, and no more or longer ones than the limits", async () => {
+    expect((await settle({ words: ["Tako", "Nguyễn", "tako", " Tako ", "NGUYỄN", "Hà Nội"] })).words).toEqual(["Tako", "Nguyễn", "Hà Nội"]);
+    const most = Array.from({ length: 100 }, (_, at) => `word ${at}`), longest = "a".repeat(50);
+    expect((await settle({ words: [...most, "WORD 0"] })).words).toEqual(most);
+    for (const words of [[...most, "one more"], [`${longest}a`]]) expect((await request("PATCH", "/api/voice/settings", { words })).status).toBe(400);
+    expect((await request("GET", "/api/config")).body.voice.words).toEqual(most);
+    expect((await settle({ words: [longest] })).words).toEqual([longest]);
+    await settle({ words: [] });
   });
 
   it("says that the models belong to an ElevenLabs agent of the person's own, and where the shared settings act", async () => {
@@ -201,16 +268,23 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     await request("PUT", "/api/voice/elevenlabs/agent", { whose: "tako" });
   });
 
-  it("holds the next call with the picked model, the pause and the words, and names a model the service refuses", async () => {
+  it("holds the next call, and one that goes on, with the picked model, the pause and the words, and names a model the service refuses", async () => {
     await saveKeys();
-    const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string } }, start = () => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop" });
+    const { bot } = (await request("POST", "/api/bots", {})).body as { bot: { id: string } }, start = (running: { callId?: string } = {}) => request("POST", "/api/voice/call/start", { botId: bot.id, client: "desktop", ...running });
     expect(await settle({ callService: "gemini", pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } })).toMatchObject({ pause: "eager", words: ["Nguyễn"], models: { gemini: { answering: "gemini-4-live" } } });
     const opening = standIns.gemini.nextCall(), { body: { call: { callId } } } = await start();
     const [{ setup }] = (await opening).received as [{ setup: Record<string, any> }];
     expect([setup.model, setup.inputAudioTranscription.customVocabulary, setup.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-4-live", ["Nguyễn"], 500]);
-    await request("POST", "/api/voice/call/end", { callId });
+
+    await settle({ pause: "patient", words: ["Tako"], models: { gemini: { answering: null } } });
+    const goingOn = standIns.gemini.nextCall();
+    expect(await start({ callId })).toMatchObject({ body: { call: { callId, status: "live" } } });
+    const [{ setup: later }] = (await goingOn).received as [{ setup: Record<string, any> }];
+    expect([later.model, later.inputAudioTranscription.customVocabulary, later.realtimeInputConfig?.automaticActivityDetection.silenceDurationMs]).toEqual(["models/gemini-live-1", ["Tako"], 1200]);
+
+    await settle({ models: { gemini: { answering: "gemini-4-live" } } });
     standIns.gemini.listedButRefused.add("gemini-4-live");
-    expect(await start()).toMatchObject({ status: 502, body: { trouble: "service", service: "gemini", refusedModel: { service: "gemini", use: "answering", id: "gemini-4-live", name: "Gemini 4 Live" } } });
+    expect(await start({ callId })).toMatchObject({ status: 502, body: { trouble: "service", service: "gemini", refusedModel: { service: "gemini", use: "answering", id: "gemini-4-live", name: "Gemini 4 Live" } } });
     expect(await settle({ pause: "normal", words: [], models: { gemini: { answering: null } } })).toMatchObject({ pause: "normal", words: [], models: {} });
   }, 30_000);
 

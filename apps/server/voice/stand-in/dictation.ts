@@ -15,7 +15,7 @@ export interface DictationStandIn {
   script: string[];
   asked: Message[];
   listedButRefused: Set<string>;
-  deepgramListsModels: boolean;
+  deepgramListsModels: boolean | "never-answers";
   kept: Set<string>;
   readonly open: number;
   drop(): void;
@@ -166,6 +166,7 @@ export async function startDictationStandIn(): Promise<DictationStandIn> {
     const url = new URL(request.url ?? "/", "http://stand-in"), [, service, ...rest] = url.pathname.split("/"), path = `/${rest.join("/")}`;
     const status = statusFor(keyIn(request));
     if (status !== 200) return answer(response, status);
+    if (path === "/models" && standIn.deepgramListsModels === "never-answers") return;
     if (path === "/models" && service === "deepgram") return standIn.deepgramListsModels ? answer(response, 200, { stt: DEEPGRAM_MODELS, tts: [] }) : answer(response, 503);
     void (async () => {
       if (path === "/audio/transcriptions" || (service === "sarvam" && path === "/speech-to-text")) {

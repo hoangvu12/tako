@@ -52,7 +52,7 @@ export const createDeepgramDictation = ({ listenUrl, apiUrl }: { listenUrl: stri
   models,
   takesVocabulary: (picked = models.recommended.id) => takesKeyterms(picked),
   open: async ({ key, language, vocabulary, personWroteWords, picked }, on, signal) => {
-    const model = await modelToUse(models, picked, key, signal), isRecommended = model.id === models.recommended.id;
+    const model = modelToUse(models, picked, key), isRecommended = model.id === models.recommended.id;
     const query = new URLSearchParams({
       model: model.id, language: languageFor(language, model),
       encoding: "linear16", sample_rate: "16000", channels: "1",

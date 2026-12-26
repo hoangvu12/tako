@@ -1,6 +1,5 @@
 import { setTimeout as wait } from "node:timers/promises";
 
-import type { ModelStore } from "../../local-voice/models.ts";
 import type { VoiceProcess } from "../../local-voice/voice-process.ts";
 import { decodeWav } from "../../local-voice/wav.ts";
 import { CallRefused } from "../contract.ts";
@@ -80,11 +79,7 @@ export const soniox = (apiUrl: string): Transcribe => async (wav, { key, languag
 };
 
 export interface LocalHearing {
-  models: ModelStore;
   engine: Pick<VoiceProcess, "transcribe">;
 }
 
-export const local = ({ models, engine }: LocalHearing): Transcribe => async (wav) => {
-  if (!models.ready("hear")) throw new CallRefused("service", "nothing on this computer hears yet");
-  return engine.transcribe(decodeWav(wav, RATE));
-};
+export const local = ({ engine }: LocalHearing): Transcribe => async (wav) => engine.transcribe(decodeWav(wav, RATE));
