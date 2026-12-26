@@ -13,15 +13,17 @@ import { useDeviceApi } from "@/lib/other-device";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
 import { PanelModal } from "./bot-panel/modals/PanelModals";
 import { sheetLabel, type SheetPage } from "./bot-panel/modals/panel-modal";
-import { rowCls, RowText, SheetInSettings, useSubPage } from "./ListRows";
+import { rowCls, RowText, SheetInSettings, useSubPage, type SubPage } from "./ListRows";
+import { MESSENGER_LABELS } from "../../../../packages/shared/messengers";
 import { ModelPicker } from "./ModelPicker";
 import { SettingsGroup, SettingsRows } from "./SettingsPrimitives";
 import { DialogPane } from "./ui/GrokDialog";
 import { NewBotEffortRow } from "./AppSettingsRows";
 import { LoadFailedRow } from "./usage/LoadFailedRow";
 
-export function targetPage(target: SettingsBotTarget, bot: Bot): { id: string; title: string } {
-  return { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
+export function targetPages(target: SettingsBotTarget, bot: Bot): SubPage[] {
+  const page = { id: `bot:${target.row}`, title: sheetLabel(target.row, bot) };
+  return "chatApp" in target ? [page, { id: target.chatApp, title: MESSENGER_LABELS[target.chatApp] }] : [page];
 }
 
 export function BotsPane({ bot, onDone }: { bot: Bot; onDone: () => void }) {

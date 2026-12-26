@@ -7,6 +7,7 @@ import type { IconName } from "@/components/Icon";
 import { openBotSettings as openBotPanel } from "@/components/bot-panel/panel-link";
 import type { ServiceId } from "@/components/voice/choose/services";
 import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsPage } from "../../../../packages/shared/app-places";
+import type { MessengerPlatform } from "../../../../packages/shared/messengers";
 import { phoneApp } from "./store-app";
 
 export type AdvancedPage = (typeof PAGES)[number]["id"];
@@ -38,7 +39,8 @@ export function modelsPageHere(): boolean {
   return !phoneApp();
 }
 
-export type SettingsBotTarget = { id: string; row: BotSettingsPage; nonce: number };
+export type BotSettingsTarget = { id: string; row: BotSettingsPage } | { id: string; row: "chatApps"; chatApp: MessengerPlatform };
+export type SettingsBotTarget = BotSettingsTarget & { nonce: number };
 
 let botTarget: SettingsBotTarget | null = null;
 let nonce = 0;
@@ -46,7 +48,7 @@ const watchers = new Set<() => void>();
 const notify = () => { for (const watch of Array.from(watchers)) watch(); };
 const subscribe = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
 
-export function openBotSettings(target: { id: string; row: BotSettingsPage }): Action {
+export function openBotSettings(target: BotSettingsTarget): Action {
   botTarget = { ...target, nonce: ++nonce };
   notify();
   return { type: "toggleAppSettings", open: true, section: target.row === "skills" ? "skills" : "bots" };

@@ -4,7 +4,7 @@ import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { Bot } from "@/state/store";
-import { MESSENGER_LABELS, type MessengerPlatform, type MessengersStatus, type MessengerStatus } from "../../../../../packages/shared/messengers";
+import type { MessengerPlatform, MessengersStatus, MessengerStatus } from "../../../../../packages/shared/messengers";
 import { useBotEditor } from "../bot-settings/BotEditorContext";
 
 const known = new Map<string, readonly MessengerStatus[]>();
@@ -70,9 +70,9 @@ export function useChatApps(bot: Pick<Bot, "id">, everyMs?: number) {
   return { apps, failed, load, change };
 }
 
-export function useConnectedChatApps(bot: Pick<Bot, "id">): string | undefined {
-  const { apps } = useChatApps(bot);
-  if (!apps) return undefined;
-  const names = apps.filter((app) => app.owner).map((app) => MESSENGER_LABELS[app.platform]);
-  return names.length > 0 ? names.join(", ") : t("botPanel.none");
+export function stateLine(app: MessengerStatus): string {
+  if (app.state === "not_connected") return t("chatApps.notConnected");
+  if (app.state === "error") return t("chatApps.notWorking");
+  if (!app.owner) return t("chatApps.notFinished");
+  return app.waiting.length > 0 ? t("chatApps.groupsWaiting", { count: app.waiting.length }) : app.handle ?? "";
 }
