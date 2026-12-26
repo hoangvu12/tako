@@ -1,4 +1,5 @@
 import type { OpenCall, SayUpdate } from "./contract.ts";
+import { languageBrief } from "./languages.ts";
 
 export const DELEGATE = {
   name: "delegate",
@@ -31,11 +32,11 @@ export const isReport = (text: string): boolean => text.trimStart().startsWith(R
 
 const PACE = { slower: "Speak slowly.", normal: "", faster: "Speak fast." } as const;
 
-export function briefOf({ instructions, history, language, speed }: Pick<OpenCall, "instructions" | "history" | "language" | "speed">, { functions = true }: { functions?: boolean } = {}): string {
+export function briefOf({ instructions, history, language, likely, speed }: Pick<OpenCall, "instructions" | "history" | "language" | "likely" | "speed">, { functions = true }: { functions?: boolean } = {}): string {
   return [
     instructions,
     ...(functions ? [HOW_TO_DELEGATE, HOW_TO_REPORT] : []),
-    ...(language === "auto" ? [] : [`The user speaks the language with the code ${language}. Speak it too.`]),
+    ...languageBrief({ language, likely }),
     ...(typeof speed === "string" && PACE[speed] ? [PACE[speed]] : []),
     ...(history.length ? ["", "The chat before this call:", ...history.map(({ who, text }) => `${who === "person" ? "User" : "You"}: ${text}`)] : []),
   ].join("\n");

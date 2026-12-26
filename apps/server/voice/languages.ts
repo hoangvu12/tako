@@ -1,4 +1,4 @@
-import { LanguageRefused } from "./contract.ts";
+import { LanguageRefused, type OpenCall } from "./contract.ts";
 
 const codes = (list: string): readonly string[] => list.split(" ");
 
@@ -9,7 +9,7 @@ export const ISO_639_1 = codes("aa ab ae af ak am an ar as av ay az ba be bg bi 
 export const NOVA_3_LANGUAGES = codes("ab ady af af-ZA ak sq am ar ar-AE ar-SA ar-QA ar-KW ar-SY ar-LB ar-PS ar-JO ar-EG ar-SD ar-TD ar-MA ar-DZ ar-TN ar-IQ ar-IR hy as as-IN az eu be bn brx bs bg ca ckb zh-HK zh zh-CN zh-Hans zh-TW zh-Hant hr cs cs-CZ da da-DK dv nl mhr en en-US en-AU en-GB en-IN en-NZ et fi nl-BE fr fr-CA gl ka ka-GE de de-DE de-AT de-CH el gu gu-IN ha he hi hu is is-IS id it ja kbd kab kln kn ks kk kk-KZ rw kok ko ko-KR ky lv lt lg luo mk ms ml mr mn ne kmr no or ps ps-AF fa pl pt pt-BR pt-PT pa pa-IN ro ru sat sr sd si sk sl nr es es-419 sw sv sv-SE tl dav ta te th th-TH tn tr tr-TR uk ur ug uz uz-UZ ve vi cy fy yo zu");
 
 /** `flux-general-multi-v1.5` (developers.deepgram.com/docs/flux/language-prompting, read 2026-12-25). */
-export const FLUX_LANGUAGES = codes("af ar be bn bs bg ca zh-HK zh-CN hr cs da nl en et fi nl-BE fr gl de el gu he hi hu id it ja kn ko lv lt mk ms mr no fa pl pt ro ru sr sk sl es sv tl ta te th tr uk vi xh zu");
+export const FLUX_LANGUAGES = codes("af ar be bn bs bg ca zh-CN zh-HK hr cs da nl en et fi nl-BE fr gl de el gu he hi hu id it ja kn ko lv lt mk ms mr no fa pl pt ro ru sr sk sl es sv tl ta te th tr uk vi xh zu");
 
 /** ai.google.dev/gemini-api/docs/live-api/capabilities#supported-languages, read 2026-12-25. */
 export const GEMINI_LANGUAGES = codes("af ak sq am ar hy as az eu be bn bs bg my ca ceb zh-Hans zh-Hant hr cs da nl en en-US en-GB en-AU en-IN en-NG en-SG et fo fil fi fr gl ka de el gu ha he hi hu is id ga it ja kn kk km rw ko ku ky lo lv lt mk ms ml mt mi mr mn ne no nb or om ps fa pl pt-BR pt-PT pa qu ro rm ru sr sd si sk sl so st es sw sv tg ta te th tn tr tk uk ur uz vi cy fy wo yo zu");
@@ -43,6 +43,17 @@ export function publishedCode(published: readonly string[], language: string): s
   const listed = (code: string | undefined) => published.find((one) => one.toLowerCase() === code);
   const anyRegion = published.find((one) => baseLanguage(one) === plain);
   return listed(wanted) ?? listed(LATIN_AMERICAN[wanted]) ?? listed(plain) ?? anyRegion;
+}
+
+export const publishedCodes = (published: readonly string[], languages: readonly string[]): string[] =>
+  [...new Set(languages.flatMap((language) => publishedCode(published, language) ?? []))];
+
+const NAMES = new Intl.DisplayNames("en", { type: "language" });
+
+export function languageBrief({ language, likely }: Pick<OpenCall, "language" | "likely">): string[] {
+  if (language !== "auto") return [`The user speaks the language with the code ${language}. Speak it too.`];
+  if (!likely.length) return [];
+  return [`The languages the user is likely to speak, the likeliest first: ${likely.map((one) => NAMES.of(baseLanguage(one))).join(", ")}. A word or two that seem to be in any other language were misheard: answer them in the language of the conversation so far, or in the likeliest one. Change to another language once the user says a whole sentence in it or asks for it.`];
 }
 
 export function codeForCall(spoken: readonly string[], language: string): string | undefined {

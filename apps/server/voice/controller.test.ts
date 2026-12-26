@@ -72,7 +72,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     service: () => ({ service, key: KEY }),
     settings: () => settings,
     voice: () => ({ ...choice }),
-    opening: () => ({ instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] }),
+    opening: () => ({ instructions: "Be Ada.", history: [{ who: "person", text: "hello" }], likely: ["vi"] }),
     language: () => "en",
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
@@ -125,7 +125,7 @@ describe("a call's start and end", () => {
   it("opens the service with its key, the bot's voice and the chat so far, and keeps the key to itself", async () => {
     const t = setup();
     const answer = await t.start({ client: "ios" });
-    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [], instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
+    expect(t.line().given).toEqual({ key: KEY, voice: "sol", speed: 1, language: "en", picks: {}, pause: "normal", words: [], likely: ["vi"], instructions: "Be Ada.", history: [{ who: "person", text: "hello" }] });
     expect(answer).toMatchObject({ call: { botId: "bot1", threadId: "t1", client: "ios", service: "deepgram", status: "live" }, sound: { kind: "relay", outputRate: 24_000 } });
     expect(t.states.map((state) => state?.status)).toEqual(["connecting", "live"]);
     t.controller.shutdown();

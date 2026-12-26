@@ -28,6 +28,7 @@ const within = (value: number | undefined, least: number, most: number) => value
  * `FunctionCallResponse`. */
 export class DeepgramStandInCall extends StandInCall {
   settings: Message | null = null;
+  hearsLanguage = "en";
   private readonly jobs = new Map<string, object>();
   private latencyReports: ReturnType<typeof setInterval> | undefined;
   private readonly listedButRefused: ReadonlySet<string>;
@@ -69,7 +70,7 @@ export class DeepgramStandInCall extends StandInCall {
 
   protected personSaid(words: string): void {
     this.tell({ type: "UserStartedSpeaking" });
-    this.tell({ type: "ConversationText", role: "user", content: words, languages: ["en"] });
+    this.tell({ type: "ConversationText", role: "user", content: words, languages: [this.hearsLanguage] });
     this.tell({ type: "History", role: "user", content: words });
   }
 
@@ -125,6 +126,9 @@ export class DeepgramStandInCall extends StandInCall {
       case "UpdatePrompt":
         this.toldQuietly.push(String(message.prompt));
         return this.tell({ type: "PromptUpdated" });
+      case "UpdateListen":
+        if (!(message.listen.provider.language_hints ?? []).every((code: string) => FLUX_LANGUAGES.includes(code))) return this.fail("INVALID_SETTINGS");
+        return this.tell({ type: "ListenUpdated" });
       case "UpdateSpeak":
         return this.tell({ type: "SpeakUpdated" });
     }

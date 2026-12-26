@@ -4,10 +4,10 @@ import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseR
 import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering, reasoningFor } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
 import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn } from "./job-tools.ts";
-import { baseLanguage, codeForCall, FLUX_LANGUAGES, publishedCode } from "./languages.ts";
+import { baseLanguage, codeForCall, FLUX_LANGUAGES, languageBrief, publishedCode, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
-import { wordsWithin } from "./words.ts";
+import { wordsIn, wordsWithin } from "./words.ts";
 
 const AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse";
 const API_URL = "https://api.deepgram.com/v1";
@@ -16,6 +16,7 @@ const OUTPUT_RATE = 24_000;
 const KEEP_ALIVE_MS = 5_000;
 const SAY_AGAIN_MS = 700;
 const REFUSAL_WINDOW_MS = 1_500;
+const WORDS_TO_BELIEVE_A_NEW_LANGUAGE = 4;
 const GENUINE_KEY_WITHOUT_RIGHTS = 403;
 /** Deepgram cuts a prompt, notes included, at 25,000 characters. */
 const PROMPT_CHARS = 24_000;
@@ -68,8 +69,15 @@ function speakWith(voice: Voice, speed: Speed) {
   return { provider: { type: "deepgram", version: "v2", model: voice.id, speed: Math.round(rate * 20) / 20 } };
 }
 
+const listeningFor = (languages: readonly string[]) => {
+  const hints = publishedCodes(FLUX_LANGUAGES, languages);
+  return { type: "deepgram", version: "v2", model: "flux-general-multi-v1.5", ...(hints.length ? { language_hints: hints } : {}) };
+};
+
+const promptFor = (input: OpenCall): string => [input.instructions, HOW_TO_DELEGATE, ...languageBrief(input)].join("\n");
+
 function settingsFor(input: OpenCall, voice: Voice, model: ListedModel) {
-  const language = publishedCode(FLUX_LANGUAGES, input.language), words = wordsWithin(input.words, KEYTERM_LIMIT);
+  const words = wordsWithin(input.words, KEYTERM_LIMIT);
   return {
     type: "Settings",
     mip_opt_out: true,
@@ -80,12 +88,11 @@ function settingsFor(input: OpenCall, voice: Voice, model: ListedModel) {
     agent: {
       ...(input.history.length ? { context: { messages: input.history.map(({ who, text }) => ({ type: "History", role: who === "person" ? "user" : "assistant", content: text })) } } : {}),
       listen: { provider: {
-        type: "deepgram", version: "v2",
-        ...(language === "en" ? { model: "flux-general-en" } : { model: "flux-general-multi-v1.5", ...(language ? { language_hints: [language] } : {}) }),
+        ...(input.language === "en" ? { type: "deepgram", version: "v2", model: "flux-general-en" } : listeningFor(input.language === "auto" ? input.likely : [input.language])),
         ...PAUSES[input.pause],
         ...(words.length ? { keyterms: words } : {}),
       } },
-      think: { provider: { type: companyOf(model.id), model: model.id, ...reasoningFor(model.id) }, prompt: `${input.instructions}\n${HOW_TO_DELEGATE}`, functions: [DELEGATE, END_CALL].map((one) => ({ ...one, defer_until_eot: true })) },
+      think: { provider: { type: companyOf(model.id), model: model.id, ...reasoningFor(model.id) }, prompt: promptFor(input), functions: [DELEGATE, END_CALL].map((one) => ({ ...one, defer_until_eot: true })) },
       speak: speakWith(voice, input.speed),
     },
   };
@@ -111,6 +118,8 @@ class DeepgramLine implements CallLine {
   private readonly on: (event: ServiceEvent) => void;
   private readonly trace: (line: string) => void;
   private voice: Voice;
+  private expected: readonly string[];
+  private unexpected = { language: "", words: 0 };
   private speed: Speed;
   private readonly keepAlive: ReturnType<typeof setInterval>;
   private lastSentAt = Date.now();
@@ -130,10 +139,11 @@ class DeepgramLine implements CallLine {
     this.input = input;
     this.model = model;
     this.voice = voice;
+    this.expected = input.likely;
     this.speed = input.speed;
     this.on = on;
     this.trace = trace;
-    this.promptChars = input.instructions.length + HOW_TO_DELEGATE.length;
+    this.promptChars = promptFor(input).length;
     this.keepAlive = setInterval(() => {
       if (Date.now() - this.lastSentAt >= KEEP_ALIVE_MS) this.send({ type: "KeepAlive" });
     }, KEEP_ALIVE_MS / 2);
@@ -230,7 +240,7 @@ class DeepgramLine implements CallLine {
     if (role === "user") {
       this.on({ type: "person-stopped" });
       this.on({ type: "person-words", turnId: `person-${++this.turns}`, text, final: true });
-      this.followLanguage(languages?.[0]);
+      if (this.input.language === "auto" && languages?.[0]) this.followLanguage(languages[0], text);
       return;
     }
     this.sayTaken();
@@ -239,10 +249,26 @@ class DeepgramLine implements CallLine {
     this.on({ type: "voice-words", turnId: turn.id, text: turn.text, final: false });
   }
 
-  private followLanguage(heard: string | undefined): void {
-    if (this.input.language !== "auto" || !heard || !Object.hasOwn(DEEPGRAM_VOICES, baseLanguage(heard)) || baseLanguage(heard) === this.voice.languages![0]) return;
+  private followLanguage(heard: string, text: string): void {
+    const language = baseLanguage(heard);
+    if (!this.believes(language, text)) return;
+    if (!this.expects(language)) {
+      this.expected = [heard, ...this.expected];
+      this.send({ type: "UpdateListen", listen: { provider: listeningFor(this.expected) } });
+    }
+    if (!Object.hasOwn(DEEPGRAM_VOICES, language) || language === this.voice.languages![0]) return;
     this.voice = voiceFor(this.input.voice, heard);
     this.send({ type: "UpdateSpeak", speak: speakWith(this.voice, this.speed) });
+  }
+
+  private expects(language: string): boolean {
+    return this.expected.some((one) => baseLanguage(one) === language);
+  }
+
+  private believes(language: string, text: string): boolean {
+    const before = this.unexpected.language === language ? this.unexpected.words : 0;
+    this.unexpected = { language, words: before + wordsIn(text).length };
+    return this.expects(language) || this.unexpected.words >= WORDS_TO_BELIEVE_A_NEW_LANGUAGE;
   }
 
   private openTurn(): { id: string; text: string; bytes: number } {
@@ -337,7 +363,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
 
     async open(input, on, signal) {
       const log = traceSince(trace);
-      const voice = voiceFor(input.voice, codeForCall(SPOKEN, input.language) ?? "auto");
+      const voice = voiceFor(input.voice, codeForCall(SPOKEN, input.language) ?? publishedCodes(SPOKEN, input.likely)[0] ?? "auto");
       const model = modelToUse(answering, input.picks.answering, input.key);
       return openSocket<CallLine>({
         url: agentUrl,
