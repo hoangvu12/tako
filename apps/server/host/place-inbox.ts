@@ -166,7 +166,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     return { status: 200, text: "It is in their Inbox and they were notified. Their answer comes back here, and you carry on from it." };
   }
 
-  function route(notification: Notification, how: { routine?: boolean } = {}): Notification {
+  function route(notification: Notification, how: { routine?: boolean } = {}): void {
     const { kind, botId, threadId } = notification;
     const result = kind === "done" && how.routine === true;
     const notice = NOTICE_NOTIFICATIONS.has(kind) && (how.routine === true || deps.handedBy(threadId) !== null);
@@ -176,7 +176,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       addLine({ id: crypto.randomUUID(), botId: bot.id, threadId, kind: result ? "result" : "notice", from: bot.name.slice(0, 200),
         ...(handed ? { workingFor: handed } : {}), text: clip(notification.body || notification.title, NOTICE_TEXT_MAX), at: now() });
     }
-    return notification;
   }
 
   store.onChange((change: StoreChange) => {
