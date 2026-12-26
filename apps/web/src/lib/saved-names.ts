@@ -37,7 +37,6 @@ export const SAVED_NAMES = {
   "tako.mobile.home.collapsedFolders": "the person's choice",
   "tako.mobile.connections.v1": "the person's choice",
   "tako.mobile.active.v1": "the person's choice",
-  "voice.<id>": "the person's choice",
 
   "tako-drafts": { own: "words typed and not sent yet" },
   "tako-draft-attachments": { own: "files added to a message not sent yet" },
