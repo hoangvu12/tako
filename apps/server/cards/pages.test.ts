@@ -21,7 +21,7 @@ const html = (head: string) => Buffer.from(`<!doctype html><html><head>${head}</
 
 const NEVER_ANSWERS = "never";
 
-function previewsOfWebWith(pages: Record<string, Partial<Answer> | typeof NEVER_ANSWERS>) {
+function previewsOfWebWith(pages: Record<string, Partial<Answer> | typeof NEVER_ANSWERS>, now?: () => number) {
   const dir = mkdtempSync(join(tmpdir(), "tako-card-pages-"));
   dirs.push(dir);
   const request: PinnedRequest = (url) => {
@@ -30,7 +30,7 @@ function previewsOfWebWith(pages: Record<string, Partial<Answer> | typeof NEVER_
     return Promise.resolve(page ? { status: 200, location: null, type: "text/html", body: Buffer.alloc(0), ...page } : { status: 404, location: null, type: "", body: Buffer.alloc(0) });
   };
   const resolve = async (): Promise<LookupAddress[]> => [{ address: "93.184.215.14", family: 4 }];
-  const previews = createLinkPreviews({ dir, net: { resolve, request } });
+  const previews = createLinkPreviews({ dir, net: { resolve, request }, now });
   return () => previews;
 }
 
@@ -94,6 +94,20 @@ describe("shopping from product pages", () => {
       { id: "1", title: "Tide Clock Kit", url: KIT, price: { amount: 42.5, currency: "GBP", source: { name: "clocks.example", url: KIT, readAt: expect.any(Number) } } },
     ]);
     expect(products[0]!.price!.source.readAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it("dates a price by when its page was read, also when the page is one read earlier and kept", async () => {
+    let clock = Date.UTC(2026, 11, 25, 8);
+    const show = shoppingMakerFrom(previewsOfWebWith({ [PACK]: { body: recorded("product.html") } }, () => clock));
+    await show({ products: [PACK] });
+    clock += 3 * 60 * 60 * 1000;
+    expect(await show({ products: [PACK] })).toMatchObject({ card: { products: [{ price: { source: { readAt: Date.UTC(2026, 11, 25, 8) } } }] } });
+  });
+
+  it("says a product is sold out when its page says so", async () => {
+    const lamp = "https://lamps.example/sold";
+    const show = shoppingMakerFrom(previewsOfWebWith({ [lamp]: { body: html(`<script type="application/ld+json">{"@type":"Product","name":"Harbour Lamp","offers":{"price":80,"priceCurrency":"EUR","availability":"https://schema.org/OutOfStock"}}</script>`) } }));
+    expect(await show({ products: [lamp] })).toMatchObject({ text: `Harbour Lamp, €80.00, sold out: ${lamp}`, card: { products: [{ soldOut: true }] } });
   });
 
   it("shows nothing and names the address whose page gave no product, no price, or no answer", async () => {

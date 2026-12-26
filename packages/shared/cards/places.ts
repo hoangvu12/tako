@@ -1,8 +1,8 @@
 import { CardRefusal, type CardBase, type CardShape, type Rating, type Source, type Sourced } from "./card.ts";
 import { readOpeningHours, type OpeningHours } from "./places-hours.ts";
-import { needed, readFields, readHttps, readList, readNumber, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { needed, readFields, readHttps, readList, readNumber, readOneOf, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
 
-export const PLACE_CATEGORIES = ["food", "cafe", "bar", "museum", "arts", "landmark", "park", "shopping", "lodging", "entertainment", "transit", "other"] as const;
+const PLACE_CATEGORIES = ["food", "cafe", "bar", "museum", "arts", "landmark", "park", "shopping", "lodging", "entertainment", "transit", "other"] as const;
 export type PlaceCategory = (typeof PLACE_CATEGORIES)[number];
 
 export interface Position { lat: number; lon: number }
@@ -43,19 +43,13 @@ export interface PlacesCard extends CardBase<"places"> {
 
 const MAX_PLACES = 20;
 
-function readPosition(value: unknown, at: string): Position | undefined {
+export function readPosition(value: unknown, at: string): Position | undefined {
   if (value === undefined || value === null) return undefined;
   const { lat, lon } = readFields(value, ["lat", "lon"], at);
   return {
     lat: needed(readNumber(lat, `${at}.lat`, { min: -85, max: 85 }), `${at}.lat`),
     lon: needed(readNumber(lon, `${at}.lon`, { min: -180, max: 180 }), `${at}.lon`),
   };
-}
-
-function readCategory(value: unknown, at: string): PlaceCategory | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (!(PLACE_CATEGORIES as readonly unknown[]).includes(value)) throw new CardRefusal(`${at}: must be one of ${PLACE_CATEGORIES.join(", ")}.`);
-  return value as PlaceCategory;
 }
 
 function readHours(value: unknown, at: string): OpeningHours | undefined {
@@ -89,7 +83,7 @@ function readPlace(value: unknown, index: number, cardSource: Source | undefined
     id: String(index),
     name: needed(readText(fields.name, `${at}.name`, 120), `${at}.name`),
     address, position,
-    category: readCategory(fields.category, `${at}.category`),
+    category: readOneOf(fields.category, `${at}.category`, PLACE_CATEGORIES),
     label: readText(fields.label, `${at}.label`, 40),
     url: readHttps(fields.url, `${at}.url`),
     phone: readText(fields.phone, `${at}.phone`, 40),

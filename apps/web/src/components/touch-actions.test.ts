@@ -17,6 +17,8 @@ const notActions: Array<{ file: string; snippet: string; why: string }> = [
   { file: "components/SidebarArchived.tsx", snippet: "shrink-0 opacity-60 transition-opacity", why: "an archived bot's avatar, dimmed until hovered; the whole row is the tap target and already visible" },
   { file: "components/SidebarArchived.tsx", snippet: "pr-7 opacity-60 transition-opacity", why: "an archived bot's name and preview, dimmed until hovered; the whole row is the tap target and already visible" },
   { file: "components/ComposerResizeEdge.tsx", snippet: "group-hover/edge:opacity-100", why: "aria-hidden grip hint on the composer's resize strip; the strip is the drag target and the arrow keys work on it, and the hint shows while it is dragged or focused" },
+  { file: "components/cards/frame/Strip.tsx", snippet: "group-hover/strip:opacity-100", why: "a strip's arrow is a mouse aid; on touch the strip scrolls under the finger and the arrow is hidden" },
+  { file: "components/cards/frame/Strip.tsx", snippet: "group-hover/strip:opacity-40", why: "the same arrow at the end of its strip, dimmed while the pointer stays on it; hidden on touch" },
   { file: "components/SimpleModelMenu.tsx", snippet: "group-hover/heading:opacity-0", why: "the provider mark swaps for a grip only under a mouse; on touch the mark stays, and the heading itself is the drag target (Alt+Up/Down reorders from the keyboard)" },
   { file: "components/SimpleModelMenu.tsx", snippet: "group-hover/heading:opacity-100", why: "aria-hidden grip that replaces the provider mark under a mouse; nothing to tap, the heading is the drag target" },
 ];

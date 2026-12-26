@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { Star } from "@/icons";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
+import type { Rating } from "../../../../../../packages/shared/cards/card";
 import type { Place } from "../../../../../../packages/shared/cards/places";
 import { openStateAt, type OpenState } from "../../../../../../packages/shared/cards/places-hours";
-import { scoreText } from "../frame/Score";
+import { scoreText } from "../frame/rating";
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -51,12 +52,11 @@ export function PriceMarks({ level }: { level: number }) {
   );
 }
 
-export function RatingPill({ place: { rating }, className }: { place: Place; className?: string }) {
+export function RatingPill({ rating }: { rating?: Rating }) {
   if (!rating || rating.value <= 0) return null;
   return (
     <span role="img" aria-label={t("cards.rating", { score: scoreText(rating.value) })}
-      className={cn("absolute bottom-2 start-2 flex h-[22px] items-center gap-[3px] rounded-full px-1.5 text-[13px] leading-[18px]",
-        "border-[0.5px] border-white/[0.12] bg-[#1c1c1c99] text-[#fcfcfc] backdrop-blur-[10px]", className)}>
+      className="absolute bottom-2 start-2 flex h-[22px] items-center gap-[3px] rounded-full bg-[#00000073] px-1.5 text-[13px] leading-[18px] text-[#fcfcfc] backdrop-blur-[10px]">
       <Star size={10} fill="currentColor" aria-hidden="true" />{scoreText(rating.value)}
     </span>
   );

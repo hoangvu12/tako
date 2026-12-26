@@ -1,7 +1,7 @@
 import { isRecord } from "../json.ts";
 import { CardRefusal, type CardBase, type CardShape, type Money, type Source, type Sourced } from "./card.ts";
-import { moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
-import { isGiven, readDay, readPlaceTime } from "./travel.ts";
+import { isGiven, moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { readDay, readPlaceTime } from "./travel.ts";
 
 export interface Airport { /** As the airline writes it, like "LIS". */ code: string; name?: string }
 
@@ -47,7 +47,7 @@ export interface FlightsCard extends CardBase<"flights"> {
   children?: number;
   cabin?: string;
   offers: FlightOffer[];
-  /** The flights back; each total is the whole round trip's with that flight. */
+  /** The flights back; each total is the whole round trip's with that flight, and an offer's total the lowest round trip with it. */
   returns?: FlightOffer[];
   tabs?: FlightTab[];
   /** The one offer on its own, with its total and fare. */
@@ -59,7 +59,7 @@ export interface FlightsCard extends CardBase<"flights"> {
 const MOST_OFFERS = 24;
 const MOST_SEGMENTS = 6;
 const MOST_TABS = 4;
-export const NO_PRICES = "No prices: give the schedule as text with links.";
+const NO_PRICES = "No prices: give the schedule as text with links.";
 
 function readAirport(value: unknown, at: string): Airport {
   if (typeof value === "string") return { code: needed(readText(value, at, 40), at) };
@@ -110,7 +110,7 @@ const unpriced = (offers: unknown): boolean => Array.isArray(offers) && offers.s
 export const stopsOf = ({ segments }: FlightOffer): number => segments.length - 1;
 
 export const flights: CardShape<FlightsCard> = {
-  fieldsHelp: `flights takes fields {from, to, offers, date?, return_date?, adults?, children?, cabin?, tabs?, returns?, single?, previous_total?, source?}. Every offer needs its total: without prices, answer in text with links instead. from and to: the places as the person said them. offers: 1 to ${MOST_OFFERS} of {airline, url, total, segments, airline_url?, fare?, minutes?, bags?, changes?, refunds?, source?}; three show, the rest behind "More flights". url: the https page the offer was read on; it opens when the person books. total: {amount, currency} for all travelers, like {"amount": 184, "currency": "USD"}. segments: 1 to ${MOST_SEGMENTS} flights in order, each {from, to, depart, arrive, minutes?, flight?, aircraft?}; from and to are {code, name?} or a code like "LIS"; depart and arrive are that airport's own clock, like "2027-01-10T09:20". minutes on the offer: the whole trip, stops included. airline_url: the airline's own https site, for its icon. bags, changes, refunds: a few words each, like "1 carry-on, no checked bag". tabs: 2 to ${MOST_TABS} of {label, offers}, offers being positions in the list starting at 1, like {"label": "Cheapest", "offers": [2, 1]}. returns: the flights back, shaped like offers, each total being the round trip's total with that flight. single: true shows one offer on its own; previous_total there is what it cost before. date and return_date: days like "2027-01-10". source: the page the prices were read on, ${SOURCE_FIELDS}; on the card it counts for every offer without its own.`,
+  fieldsHelp: `flights takes fields {from, to, offers, date?, return_date?, adults?, children?, cabin?, tabs?, returns?, single?, previous_total?, source?}. Every offer needs its total: without prices, answer in text with links instead. from and to: the places as the person said them. offers: 1 to ${MOST_OFFERS} of {airline, url, total, segments, airline_url?, fare?, minutes?, bags?, changes?, refunds?, source?}; three show, the rest behind "More flights". url: the https page the offer was read on; it opens when the person books. total: {amount, currency} for all travelers, like {"amount": 184, "currency": "USD"}. segments: 1 to ${MOST_SEGMENTS} flights in order, each {from, to, depart, arrive, minutes?, flight?, aircraft?}; from and to are {code, name?} or a code like "LIS"; depart and arrive are that airport's own clock, like "2027-01-10T09:20". minutes on the offer: the whole trip, stops included. airline_url: the airline's own https site, for its icon. bags, changes, refunds: a few words each, like "1 carry-on, no checked bag". tabs: 2 to ${MOST_TABS} of {label, offers}, offers being positions in the list starting at 1, like {"label": "Cheapest", "offers": [2, 1]}. returns: the flights back, shaped like offers, each total being the round trip's total with that flight; an offer's total is then the lowest round trip with that flight out. Every total in one currency. single: true shows one offer on its own; previous_total there is what it cost before. date and return_date: days like "2027-01-10". source: the page the prices were read on, ${SOURCE_FIELDS}; on the card it counts for every offer without its own.`,
   parse(value, now) {
     const fields = readFields(value, ["from", "to", "offers", "date", "return_date", "adults", "children", "cabin", "tabs", "returns", "single", "previous_total", "source"], "fields");
     if (unpriced(fields.offers) || unpriced(fields.returns)) throw new CardRefusal(NO_PRICES);
@@ -120,6 +120,7 @@ export const flights: CardShape<FlightsCard> = {
     if (date && returnDate && returnDate < date) throw new CardRefusal("return_date: must not be before date.");
     const offers = readList(fields.offers, "offers", MOST_OFFERS).map((offer, index) => readOffer(offer, `offers[${index}]`, String(index), source, now));
     const returns = isGiven(fields.returns) ? readList(fields.returns, "returns", MOST_OFFERS).map((offer, index) => readOffer(offer, `returns[${index}]`, `back-${index}`, source, now)) : undefined;
+    if (new Set([...offers, ...(returns ?? [])].map(({ total }) => total.currency)).size > 1) throw new CardRefusal("total: give every total in one currency, the one the page shows.");
     const tabs = isGiven(fields.tabs) ? readList(fields.tabs, "tabs", MOST_TABS).map((tab, index) => readTab(tab, `tabs[${index}]`, offers)) : undefined;
     if (tabs?.length === 1) throw new CardRefusal("tabs: give at least two, or none.");
     const single = isGiven(fields.single) && fields.single !== false;

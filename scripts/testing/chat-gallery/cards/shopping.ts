@@ -64,4 +64,5 @@ export const shopping: ShoppingCard[] = [
   ]),
   card([...PACKS.slice(0, 2), { ...ROVER, badge: "Best for rain" }, { ...REFRACTION, photo: undefined }, { ...CLASSIC, was: 59.99, badge: "25% off" }, CITY, ...MORE_PACKS], "Twelve under $160, sorted by how small they pack"),
   card(ODD_PHOTOS),
+  { ...card([{ ...ROVER, rating: { value: 4.6, count: 41 } }]), products: [{ ...card([ROVER]).products[0]!, soldOut: true }] },
 ];

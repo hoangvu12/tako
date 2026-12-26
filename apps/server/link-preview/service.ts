@@ -26,8 +26,11 @@ const IMAGE_ID = /^[a-f0-9]{32}$/;
 export interface LinkPreviews {
   /** Null only for something that is not an http(s) address; anything else gets a preview, at worst an empty one. */
   get(raw: unknown): Promise<LinkPreview | null>;
+  read(raw: unknown): Promise<ReadPreview | null>;
   image(id: string): Promise<{ type: string; body: Buffer } | null>;
 }
+
+export interface ReadPreview { preview: LinkPreview; readAt: number }
 
 interface Entry { at: number; ok: boolean; preview: LinkPreview }
 
@@ -75,7 +78,7 @@ function fileTitle(url: URL): string | null {
 
 export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: string; net?: GuardedGetDeps; now?: () => number }): LinkPreviews {
   const memory = new Map<string, Entry>();
-  const running = new Map<string, Promise<LinkPreview>>();
+  const running = new Map<string, Promise<Entry>>();
   const imageSources = new Map<string, string>();
   const imagesRunning = new Map<string, Promise<{ type: string; body: Buffer } | null>>();
   type Picture = { sniffed: SniffedImage; body: Buffer };
@@ -195,21 +198,21 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     }
   }
 
-  async function load(url: URL): Promise<LinkPreview> {
+  async function load(url: URL): Promise<Entry> {
     const key = hash(url.href);
     const kept = memory.get(key);
-    if (kept && fresh(kept)) return kept.preview;
+    if (kept && fresh(kept)) return kept;
     const file = join(pagesDir, `${key}.json`);
     const disk = await readFile(file, "utf8").then((text) => JSON.parse(text) as Entry).catch(() => null);
     if (disk && typeof disk.at === "number" && disk.preview && fresh(disk)) {
       remember(key, disk);
-      return disk.preview;
+      return disk;
     }
     const entry = await build(url).catch(() => ({ at: now(), ok: false, preview: emptyPreview(url) }));
     remember(key, entry);
     write(file, JSON.stringify(entry));
     void prune();
-    return entry.preview;
+    return entry;
   }
 
   async function loadImage(id: string): Promise<Picture | null> {
@@ -246,18 +249,17 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     return pending;
   }
 
-  return {
-    get(raw) {
-      const url = normalizeLinkUrl(raw);
-      if (!url) return Promise.resolve(null);
-      if (!fetchableUrl(url)) return Promise.resolve(emptyPreview(url));
-      let pending = running.get(url.href);
-      if (!pending) {
-        pending = gated(() => load(url)).finally(() => running.delete(url.href));
-        running.set(url.href, pending);
-      }
-      return pending;
-    },
-    image,
-  };
+  function read(raw: unknown): Promise<ReadPreview | null> {
+    const url = normalizeLinkUrl(raw);
+    if (!url) return Promise.resolve(null);
+    if (!fetchableUrl(url)) return Promise.resolve({ preview: emptyPreview(url), readAt: now() });
+    let pending = running.get(url.href);
+    if (!pending) {
+      pending = gated(() => load(url)).finally(() => running.delete(url.href));
+      running.set(url.href, pending);
+    }
+    return pending.then(({ preview, at }) => ({ preview, readAt: at }));
+  }
+
+  return { read, get: async (raw) => (await read(raw))?.preview ?? null, image };
 }
