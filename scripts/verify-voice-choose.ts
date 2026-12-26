@@ -170,7 +170,7 @@ try {
     return preview.previewUrl;
   };
   const wanted = (name: string) => !only || only.test(name);
-  const withMyAnswers = ["setup", "settings", "bot", "gear"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
+  const withMyAnswers = ["setup", "settings", "bot", "gear", "options"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
   const withTheServersAnswers = ["elevenlabs", "gone", "microphone", "options", "elevenlabs-narrow"].some(wanted) ? await mount("/__voice-real.html", []) : "";
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-voice-choose-chrome-"));
