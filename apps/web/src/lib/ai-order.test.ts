@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { InstanceInfo, ModelSelection } from "@/state/store";
-import { dropAi, inAiOrder, parseAiOrder, savedAiOrder, stepAi } from "./ai-order";
+import { dropAi, inAiOrder, stepAi } from "./ai-order";
 import { simpleModelMenu } from "./simple-model-menu";
 
 const ai = (instanceId: string) => ({ instanceId });
 
 describe("the order of a person's AIs", () => {
-  it("reads only a list of ids, once each", () => {
-    expect(parseAiOrder(null)).toEqual([]);
-    expect(parseAiOrder("not json")).toEqual([]);
-    expect(parseAiOrder('{"a":1}')).toEqual([]);
-    expect(parseAiOrder('["codex", 3, "claude", "codex"]')).toEqual(["codex", "claude"]);
-  });
-
   it("puts placed AIs first in the person's order and the rest after, as they were", () => {
     const list = [ai("claude"), ai("codex"), ai("groq"), ai("ollama")];
     expect(inAiOrder(list, []).map((one) => one.instanceId)).toEqual(["claude", "codex", "groq", "ollama"]);
@@ -31,11 +24,6 @@ describe("the order of a person's AIs", () => {
     expect(dropAi(["a", "b", "c"], "a", "c", "after")).toEqual(["b", "c", "a"]);
     expect(dropAi(["a", "b", "c"], "a", "a", "after")).toEqual(["a", "b", "c"]);
     expect(dropAi(["a", "b"], "x", "a", "before")).toEqual(["a", "b"]);
-  });
-
-  it("keeps AIs not shown now beside the ones they were saved next to", () => {
-    expect(savedAiOrder(["a", "hidden", "b", "c"], ["c", "a", "b"])).toEqual(["c", "a", "hidden", "b"]);
-    expect(savedAiOrder([], ["b", "a"])).toEqual(["b", "a"]);
   });
 });
 

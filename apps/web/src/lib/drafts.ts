@@ -332,8 +332,8 @@ function restoredSend(draftId: string): RestoredSend | undefined {
   const memory = restoredSends.get(draftId);
   if (memory) return memory;
   const stored = read(savedHereIfAllowed(), SEND_IDS_KEY)[draftId];
-  if (!stored || (typeof stored !== "string" && typeof stored !== "object")) return undefined;
-  const value = typeof stored === "string" ? { sendId: stored } : stored as Record<string, unknown>;
+  if (!stored || typeof stored !== "object") return undefined;
+  const value = stored as Record<string, unknown>;
   if (typeof value.sendId !== "string" || (value.requestText !== undefined && typeof value.requestText !== "string")) return undefined;
   const send = { sendId: value.sendId, requestText: value.requestText };
   restoredSends.set(draftId, send);
@@ -358,40 +358,30 @@ export function restoreComposerDraft(id: string, draft: DraftRestore): void {
   for (const listener of restoreListeners.get(id) ?? []) listener(draft);
 }
 
-export function appendComposerDraft(id: string, text: string): void {
+function joinDraft(id: string, join: (current: string) => string): void {
   const store = savedHereIfAllowed();
   const current = getDraft(store, id);
   markDraftEdited(id);
   restoreComposerDraft(id, {
-    text: current ? `${current}\n\n${text}` : text,
+    text: join(current),
     attachments: getDraftAttachments(store, id),
     channelMode: getDraftChannelMode(store, id),
   });
 }
 
+export function appendComposerDraft(id: string, text: string): void {
+  joinDraft(id, (current) => current ? `${current}\n\n${text}` : text);
+}
+
 export function prependComposerDraft(id: string, text: string): void {
-  const store = savedHereIfAllowed();
-  const current = getDraft(store, id);
-  markDraftEdited(id);
-  restoreComposerDraft(id, {
-    text: current.trim() ? `${text}\n\n${current}` : text,
-    attachments: getDraftAttachments(store, id),
-    channelMode: getDraftChannelMode(store, id),
-  });
+  joinDraft(id, (current) => current.trim() ? `${text}\n\n${current}` : text);
 }
 
 /** Voice input that ended after its chat was left: its words still land in that chat's draft, after a space. */
 export function appendDictatedText(id: string, words: string): void {
   const said = words.trim();
   if (!said) return;
-  const store = savedHereIfAllowed();
-  const current = getDraft(store, id);
-  markDraftEdited(id);
-  restoreComposerDraft(id, {
-    text: !current ? said : /\s$/.test(current) ? `${current}${said}` : `${current} ${said}`,
-    attachments: getDraftAttachments(store, id),
-    channelMode: getDraftChannelMode(store, id),
-  });
+  joinDraft(id, (current) => !current ? said : /\s$/.test(current) ? `${current}${said}` : `${current} ${said}`);
 }
 
 /** Leads the draft with `text` once: asking again does not stack it. */

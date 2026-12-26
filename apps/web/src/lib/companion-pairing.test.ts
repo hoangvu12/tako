@@ -49,10 +49,6 @@ describe("companionPairingRoute", () => {
 
     expect(route?.address).toBe("192.168.1.42");
     expect(route?.port).toBe(8810);
-    expect(route?.hosts).toEqual([
-      "192.168.1.42",
-      "tako-aa.local",
-    ]);
     const link = phonePairingLink({ ...route!, code: "004209", token });
     expect(new URL(link!).searchParams.get("address")).toBe("192.168.1.42:8810");
     expect(decodedEndpoints(link!)).toEqual([
@@ -79,14 +75,12 @@ describe("companionPairingRoute", () => {
     expect(route).toMatchObject({
       address: "mac.tail1234.ts.net",
       port: 8810,
-      hosts: ["mac.tail1234.ts.net"],
     });
     const link = phonePairingLink({ ...route!, code: "004209", token });
     expect(decodedEndpoints(link!)).toEqual([
       { url: "http://mac.tail1234.ts.net:8810", kind: "tailnet", priority: 0 },
       { url: "https://tako.example", kind: "hosted", priority: 100 },
     ]);
-    expect(new URL(link!).searchParams.get("hosts")).toBe("mac.tail1234.ts.net");
   });
 
   it("refuses a Tailscale label that is not a MagicDNS ts.net name", () => {
@@ -123,7 +117,6 @@ describe("companionPairingRoute", () => {
     }, "local");
 
     expect(route?.address).toBe("tako-aa.local");
-    expect(route?.hosts?.[0]).toBe("tako-aa.local");
     expect(route?.endpoints?.map((endpoint) => endpoint.kind)).toEqual(["bonjour", "hosted"]);
   });
 

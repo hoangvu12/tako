@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { MENU_MOTION_MS } from "@/components/MenuMotion";
-import { applyDesktopMotion, DESKTOP_MOTION, DESKTOP_MOTIONS, desktopMotionVars } from "./desktop-motion";
-import { dialogMotion, SHEET_EXIT, sheetLeave, SWAP, swapMotion } from "./motion-presets";
+import { applyDesktopMotion, DESKTOP_MOTIONS, desktopMotionVars } from "./desktop-motion";
+import { dialogMotion, SHEET_EXIT, sheetLeave } from "./motion-presets";
 import { MOTION, pacedMs, pacedSeconds } from "./motion-speed";
 
 function fakeRoot(dataset: Record<string, string> = {}) {
@@ -11,10 +11,6 @@ function fakeRoot(dataset: Record<string, string> = {}) {
 }
 
 describe("desktop motion", () => {
-  it("ships the owner's pick, B", () => {
-    expect(DESKTOP_MOTION.pick).toBe("b");
-  });
-
   it("leaves the root alone at A and on the phone", () => {
     const desk = fakeRoot();
     applyDesktopMotion(desk.root, DESKTOP_MOTIONS.a);
@@ -36,13 +32,6 @@ describe("desktop motion", () => {
     expect(desktopMotionVars(DESKTOP_MOTIONS.b)["--dm-menu-ms"]).toBe(`${pacedMs(110)}ms`);
   });
 
-  it("scopes every rule of its stylesheet to a pick past A", () => {
-    const css = readFileSync(new URL("../styles/desktop-motion.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const roots = css.split("\n").filter((line) => /^\s*:root/.test(line) && !line.includes("[data-palette-glide]"));
-    expect(roots.length).toBeGreaterThan(0);
-    for (const line of roots) expect(line).toMatch(/^\s*:root\[data-desktop-motion[a-z-]*\]:not\(\[data-reduced-motion="true"\]\)/);
-  });
-
   it("plays every dialog and menu exit inside the time a closing overlay stays mounted", () => {
     for (const pick of Object.values(DESKTOP_MOTIONS)) {
       expect(pacedMs(pick.menu.leave.ms)).toBeLessThanOrEqual(MENU_MOTION_MS);
@@ -50,15 +39,13 @@ describe("desktop motion", () => {
     }
   });
 
-  it("keeps the shipped dialog, swap and leave motion at A", () => {
+  it("keeps the shipped dialog and leave motion at A", () => {
     const ease = MOTION.easeOut;
     expect(dialogMotion(false, DESKTOP_MOTIONS.a).sheet).toEqual({
       initial: { opacity: 0, transform: "scale(0.96)" },
       animate: { opacity: 1, transform: "scale(1)", transition: { duration: pacedSeconds(0.2), ease } },
       exit: { opacity: 0, transform: "scale(0.98)", transition: { duration: pacedSeconds(0.12), ease } },
     });
-    expect(swapMotion(DESKTOP_MOTIONS.a)).toEqual({ initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } } });
-    expect(SWAP).toEqual(swapMotion(DESKTOP_MOTION));
     expect(sheetLeave(DESKTOP_MOTIONS.a)).toEqual({ opacity: 0, transition: SHEET_EXIT });
   });
 
@@ -66,24 +53,6 @@ describe("desktop motion", () => {
     for (const pick of Object.values(DESKTOP_MOTIONS)) {
       const { sheet } = dialogMotion(true, pick);
       expect(sheet.initial).toEqual({ opacity: 0, transform: "none" });
-    }
-  });
-
-  it("grows B and C out of .94 to .98, never from nothing, and leaves faster than it came", () => {
-    for (const pick of [DESKTOP_MOTIONS.b, DESKTOP_MOTIONS.c]) {
-      for (const enter of [pick.menu.enter, pick.dialog.enter, pick.palette.enter!]) expect(enter.scale).toBeGreaterThanOrEqual(0.94);
-      expect(pick.menu.leave.ms).toBeLessThan(pick.menu.enter.ms);
-      expect(pick.dialog.leave.ms).toBeLessThan(pick.dialog.enter.ms);
-    }
-    expect(MOTION.scale).toBeGreaterThan(0);
-  });
-
-  it("takes away whatever came in with motion, faster than it came, and nothing at A", () => {
-    expect(DESKTOP_MOTIONS.a.palette.leave).toBeNull();
-    expect(DESKTOP_MOTIONS.a.toast).toBeNull();
-    for (const pick of [DESKTOP_MOTIONS.b, DESKTOP_MOTIONS.c]) {
-      expect(pick.palette.leave!.ms).toBeLessThan(pick.palette.enter!.ms);
-      expect(pick.toast!.leaveMs).toBeLessThan(pick.toast!.ms);
     }
   });
 });

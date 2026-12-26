@@ -16,7 +16,6 @@ export function platformLabel(platform?: string): string | null {
   return (platform && PLATFORM_NAMES[platform]) ?? null;
 }
 
-/** How an app that is not the desktop window shows a web page and puts it away: the phone's in-app browser. */
 export interface ExternalPages {
   open(url: string): Promise<void>;
   close?(): void;
@@ -28,12 +27,10 @@ export function setExternalPages(pages: ExternalPages | null): void {
   hostPages = pages;
 }
 
-/** The app's own way to show a page outside this one; null in a plain browser tab, where a new tab is the way. */
 export function externalOpener(): ((url: string) => Promise<unknown>) | null {
   return window.takoDesktop?.openExternal ?? hostPages?.open ?? null;
 }
 
-/** Puts away the page an app showed for a sign-in once it has done its job, so the person is back in the app. */
 export function closeExternalPage(): void {
   hostPages?.close?.();
 }

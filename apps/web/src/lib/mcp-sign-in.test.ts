@@ -28,7 +28,7 @@ describe("mcpSignInLink", () => {
     expect(mcpSignInLink(null)).toBeNull();
   });
 
-  it("accepts a plain http sign-in page only on this machine (#3994)", () => {
+  it("accepts a plain http sign-in page only on this machine", () => {
     expect(mcpSignInLink("http://127.0.0.1:3773/oauth/mcp/authorize?x=1")).toBe("http://127.0.0.1:3773/oauth/mcp/authorize?x=1");
     expect(mcpSignInLink("http://localhost:3773/authorize")).toBe("http://localhost:3773/authorize");
     expect(mcpSignInLink("http://[::1]:3773/authorize")).toBe("http://[::1]:3773/authorize");
@@ -65,7 +65,7 @@ describe("runMcpSignIn", () => {
     expect(calls).toContainEqual(["DELETE", `/api/mcp/servers/hf/sign-in/${waiting.flowId}`]);
   });
 
-  it("opens a local http sign-in page instead of cancelling the flow (#3994)", async () => {
+  it("opens a local http sign-in page instead of cancelling the flow", async () => {
     const local = { ...waiting, authorizationUrl: "http://127.0.0.1:3773/oauth/mcp/authorize?client_id=x" };
     const calls: Array<[string, string]> = [];
     const statuses = [{ ...local }, { ...local, phase: "succeeded", authorizationUrl: null }];

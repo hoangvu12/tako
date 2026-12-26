@@ -390,7 +390,6 @@
   "apps/web/src/lib/focus-message.test.ts": {"fake": 2},
   "apps/web/src/lib/follow-up.test.ts": {"fake": 1},
   "apps/web/src/lib/github-refs.test.ts": {"markup": 1},
-  "apps/web/src/lib/glass-surface.test.ts": {"markup": 2, "source": 2},
   "apps/web/src/lib/grok-move.test.ts": {"fake": 1},
   "apps/web/src/lib/i18n.test.ts": {"fake": 1},
   "apps/web/src/lib/language-preference.test.ts": {"fake": 1},
@@ -405,7 +404,6 @@
   "apps/web/src/lib/setup-import.test.ts": {"fake": 1},
   "apps/web/src/lib/social-posts-template.test.ts": {"markup": 2},
   "apps/web/src/lib/system-control.dom.test.ts": {"markup": 1},
-  "apps/web/src/lib/title-at-boot.test.ts": {"source": 1},
   "apps/web/src/lib/usage-display.test.ts": {"fake": 1},
   "apps/web/src/lib/usage-trace.test.ts": {"fake": 1},
   "apps/web/src/lib/use-composer-dictation.fish.test.ts": {"fake": 3},
@@ -446,7 +444,6 @@
   "apps/web/src/mobile/text-scale.test.ts": {"spy": 2},
   "apps/web/src/mobile/time.test.ts": {"fake": 1},
   "apps/web/src/mobile/viewers/safe-area.dom.test.ts": {"markup": 3},
-  "apps/web/src/pair/BrowserSignInPage.test.ts": {"markup": 1},
   "apps/web/src/pair/PairPage.dom.test.ts": {"fake": 2},
   "apps/web/src/pair/PairPage.test.ts": {"markup": 1, "fake": 3},
   "apps/web/src/state/live-frames.test.ts": {"spy": 3}

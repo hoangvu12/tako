@@ -3,7 +3,7 @@ import { RefreshCw } from "../icons";
 import type RFB from "@novnc/novnc";
 import { cn } from "@/lib/cn";
 import { copyText } from "@/lib/copy-text";
-import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, keyOnDesktop, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
+import { connectDesktop, copyFromDesktop, desktopSize, isPasteShortcut, pasteOnDesktop, pointerOnDesktop, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { PlatformContext } from "@/mobile/platform";
@@ -80,7 +80,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
   const remoteInput = useMemo<RemoteInput>(() => ({
     size: () => rfb.current && desktopSize(rfb.current),
     pointer: (x, y, mask) => { if (rfb.current) pointerOnDesktop(rfb.current, x, y, mask); },
-    key: (keysym, code) => { if (rfb.current) keyOnDesktop(rfb.current, keysym, code); },
+    key: (keysym, code) => { rfb.current?.sendKey(keysym, code); },
     text: (typed) => { if (rfb.current && !rfb.current.viewOnly) typeOnDesktop(rfb.current, typed); },
   }), []);
 

@@ -26,24 +26,23 @@ function json(body: unknown): Response {
   });
 }
 
-describe("Speaker lifecycle", () => {
-  beforeEach(() => {
-    FakeAudio.latest = null;
-    vi.restoreAllMocks();
-    vi.stubGlobal("Audio", FakeAudio);
-    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:voice-test");
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  });
+function stubVoice(...utterances: string[]) {
+  vi.stubGlobal("fetch", vi.fn(async (input: string | URL | Request) =>
+    String(input).endsWith("/prepare") ? json({ ready: true, utterances }) : new Response(new Blob(["mp3"]), { status: 200 })));
+}
 
+beforeEach(() => {
+  FakeAudio.latest = null;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.stubGlobal("Audio", FakeAudio);
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:voice-test");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+});
+
+describe("Speaker lifecycle", () => {
   it("settles an in-progress speak when stop interrupts audio", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request) =>
-        String(input).endsWith("/prepare")
-          ? json({ ready: true, utterances: ["Hello there."] })
-          : new Response(new Blob(["mp3"]), { status: 200 }),
-      ),
-    );
+    stubVoice("Hello there.");
     const speaker = new Speaker();
     const speaking = speaker.speak("Hello there.");
     await vi.waitFor(() => expect(FakeAudio.latest).not.toBeNull());
@@ -180,14 +179,6 @@ describe("Speaker lifecycle", () => {
 });
 
 describe("external voice claims", () => {
-  beforeEach(() => {
-    FakeAudio.latest = null;
-    vi.restoreAllMocks();
-    vi.stubGlobal("Audio", FakeAudio);
-    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:voice-test");
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  });
-
   it("a new claim pauses the previous holder, and a stale release cannot clear the newer claim", () => {
     const speaker = new Speaker();
     const first = vi.fn();
@@ -217,14 +208,7 @@ describe("external voice claims", () => {
   });
 
   it("starting an utterance pauses the holder: call mode takes the voice", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request) =>
-        String(input).endsWith("/prepare")
-          ? json({ ready: true, utterances: ["Incoming."] })
-          : new Response(new Blob(["mp3"]), { status: 200 }),
-      ),
-    );
+    stubVoice("Incoming.");
     const speaker = new Speaker();
     const pause = vi.fn();
     speaker.claimExternalVoice(pause);
@@ -237,14 +221,7 @@ describe("external voice claims", () => {
   });
 
   it("claiming during an utterance stops the utterance: a note takes the voice", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request) =>
-        String(input).endsWith("/prepare")
-          ? json({ ready: true, utterances: ["Talking."] })
-          : new Response(new Blob(["mp3"]), { status: 200 }),
-      ),
-    );
+    stubVoice("Talking.");
     const speaker = new Speaker();
     const speaking = speaker.speak("Talking.");
     await vi.waitFor(() => expect(FakeAudio.latest).not.toBeNull());
@@ -317,7 +294,6 @@ describe("prefetch window", () => {
         if (String(input).endsWith("/prepare")) {
           return Promise.resolve(json({ ready: true, utterances }));
         }
-        // The Speaker serializes { text, voiceId } itself; the cast reads back what it sent.
         const body = JSON.parse(String(init?.body)) as { text: string };
         synthOrder.push(body.text);
         synthesizing += 1;
@@ -496,26 +472,10 @@ describe("prefetch window", () => {
 });
 
 describe("stream identification", () => {
-  beforeEach(() => {
-    FakeAudio.latest = null;
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    vi.stubGlobal("Audio", FakeAudio);
-    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:voice-test");
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  });
-
   it("adopts the completed message id into the snapshot and probe records", async () => {
     const probe: VoiceProbeSample[] = [];
     vi.stubGlobal("window", { __takoVoiceProbe: probe });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request) =>
-        String(input).endsWith("/prepare")
-          ? json({ ready: true, utterances: ["Hello.", "Bye."] })
-          : new Response(new Blob(["mp3"]), { status: 200 }),
-      ),
-    );
+    stubVoice("Hello.", "Bye.");
     const captions: string[] = [];
     const speaker = new Speaker();
     const stream = speaker.begin({ botId: "bot" });
@@ -541,14 +501,7 @@ describe("stream identification", () => {
   });
 
   it("cancel tears down only the stream that is still current", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string | URL | Request) =>
-        String(input).endsWith("/prepare")
-          ? json({ ready: true, utterances: ["Old."] })
-          : new Response(new Blob(["mp3"]), { status: 200 }),
-      ),
-    );
+    stubVoice("Old.");
     const speaker = new Speaker();
     const first = speaker.begin({});
     first.push("Old.");

@@ -57,7 +57,7 @@ vi.mock("../browser/StreamSurface", async () => {
           stop: () => {},
           transport: { send, drain: async () => {}, settle: async () => {}, size: () => 0, stopped: () => false, take: async () => { f.takes++; return { waited: false }; }, release: async () => {} },
         });
-        props.onControl?.({ canOperate: true, controller: "unclaimed", generation: 1, dialog: null });
+        props.onControl?.({ controller: "unclaimed", dialog: null });
         props.onConnectedChange(true);
       }, []);
       f.surface = { onMessage: props.onMessage, onFirstFrame: props.onFirstFrame, onControl: props.onControl, quietNotice: props.quietNotice };

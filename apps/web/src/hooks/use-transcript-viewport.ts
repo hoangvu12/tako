@@ -26,7 +26,7 @@ import {
   resolveTranscriptWindow,
   tailWindowStart,
 } from "@/lib/transcript-window";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { MOTION, pacedMs } from "@/lib/motion-speed";
 import { PHONE_SEND_FLOW, sendRowsEase, useArrivalFlow } from "@/hooks/use-arrival-flow";
 import { useStore } from "@/state/store";
@@ -235,7 +235,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
    * frame: on iOS a scroll written beside a transform lands a frame apart from it, and the rows were seen to step back. */
   const glideToEnd = (from: number) => {
     const el = scrollRef.current;
-    if (!el || reducedMotion()) return;
+    if (!el || motionReduced()) return;
     stopGlide();
     el.scrollTop = from;
     previousScrollTop.current = from;
@@ -552,7 +552,7 @@ export function useTranscriptViewport<T extends { id: string; role?: string; sen
         return;
       }
       const end = () => el.scrollHeight - el.clientHeight;
-      if (reducedMotion()) {
+      if (motionReduced()) {
         el.scrollTop = end();
         previousScrollTop.current = el.scrollTop;
         glide.current = undefined;

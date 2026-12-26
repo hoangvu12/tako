@@ -1,4 +1,3 @@
-import { hasPriorRun } from "./prior-run";
 import { savedHereIfAllowed } from "@/lib/saved";
 
 export const SKIN_IDS = [
@@ -63,11 +62,8 @@ export type SkinChoice = SkinId | "system";
 export const THEME_SKINS = { light: "grok", dark: "grok-dark" } as const satisfies Record<"light" | "dark", SkinId>;
 
 const DEFAULT_SKIN_CHOICE: SkinChoice = "system";
-export const PRIOR_INSTALL_SKIN: SkinId = "midnight";
 
 const KEY = "tako-skin";
-// set once every install has been moved onto the Grok look; a pick made after that sticks
-const GROK_MOVE_KEY = "tako-skin-grok";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function isSkinId(value: unknown): value is SkinId {
@@ -79,11 +75,7 @@ function isSkinChoice(value: unknown): value is SkinChoice {
 }
 
 function systemPrefersDark(): boolean {
-  try {
-    return typeof matchMedia === "function" && matchMedia(DARK_QUERY).matches;
-  } catch {
-    return true;
-  }
+  return typeof matchMedia === "function" && matchMedia(DARK_QUERY).matches;
 }
 
 export function resolveSkin(choice: SkinChoice, prefersDark = systemPrefersDark()): SkinId {
@@ -93,17 +85,10 @@ export function resolveSkin(choice: SkinChoice, prefersDark = systemPrefersDark(
 
 export function readSkinChoice(): SkinChoice {
   try {
-    const store = savedHereIfAllowed();
-    if (store && store.getItem(GROK_MOVE_KEY) == null) {
-      store.setItem(GROK_MOVE_KEY, "1");
-      store.setItem(KEY, DEFAULT_SKIN_CHOICE);
-      return DEFAULT_SKIN_CHOICE;
-    }
-    const stored = store?.getItem(KEY);
-    if (isSkinChoice(stored)) return stored;
-    return hasPriorRun(store) ? PRIOR_INSTALL_SKIN : DEFAULT_SKIN_CHOICE;
+    const stored = savedHereIfAllowed()?.getItem(KEY);
+    return isSkinChoice(stored) ? stored : DEFAULT_SKIN_CHOICE;
   } catch {
-    return PRIOR_INSTALL_SKIN;
+    return DEFAULT_SKIN_CHOICE;
   }
 }
 
@@ -131,10 +116,7 @@ function wear(id: SkinId): void {
 function paintSkin(id: SkinId): void {
   wear(id);
   // On Windows the caption buttons sit in a native overlay the main process paints, out of CSS's reach.
-  try {
-    void window.takoDesktop?.applySkin?.(id)?.catch(() => undefined);
-  } catch {
-  }
+  void window.takoDesktop?.applySkin?.(id)?.catch(() => undefined);
 }
 
 function followSystem(follow: boolean): void {

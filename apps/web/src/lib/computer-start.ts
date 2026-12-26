@@ -12,7 +12,6 @@ export function computerStartLine(start: ComputerStart | undefined, name: string
   return t(start.state === "waking" ? "chat.computerWaking" : "chat.computerStarting", { name });
 }
 
-/** The computer's first screen ends its start line: while one is awaited, the stream carries screen frames. */
 export function useScreensWhile(waiting: boolean): void {
   useEffect(() => (waiting ? listenLiveFrames({ screens: true, onFrame: () => {} }) : undefined), [waiting]);
 }

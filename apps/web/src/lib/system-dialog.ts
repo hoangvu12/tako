@@ -8,7 +8,6 @@ export interface SystemAlertOptions {
   alternativeLabel?: string;
   tone?: "danger" | "neutral";
   singleAction?: boolean;
-  style?: "alert" | "actionSheet";
 }
 
 export type SystemAlertOutcome = "confirm" | "alternative" | "cancel";
@@ -34,9 +33,7 @@ export interface SystemFormOptions {
   description?: string;
   saveLabel?: string;
   cancelLabel?: string;
-  /** Require at least one field value to differ from its initial value to enable Save (default true). */
   requireChange?: boolean;
-  /** Runs while the native form stays open with a spinner; return an error string to keep it open and display it. */
   onSubmit?: (values: Record<string, string>) => Promise<string | null | undefined> | string | null | undefined;
   fields: SystemFormField[];
 }
@@ -53,7 +50,6 @@ export interface SystemDialogs {
 
 let installed: SystemDialogs | null = null;
 
-/** The phone app installs its platform's native dialogs here so shared components present UIKit/SwiftUI dialogs. */
 export function installSystemDialogs(next: SystemDialogs | null): void {
   installed = next;
 }
@@ -80,7 +76,6 @@ export async function confirmWithSystem(
   return window.confirm(message);
 }
 
-/** Extracts plain text from simple React copy; returns null when the node contains interactive or rich layout markup. */
 export function plainDialogText(node: ReactNode): string | null {
   if (node === null || node === undefined || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number") return String(node);

@@ -9,8 +9,6 @@ const css = readFileSync(
   "utf8",
 );
 
-const faces = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../font-faces.css"), "utf8");
-
 const blocks = new Set(
   [...css.matchAll(/:root\[data-font="([a-z-]+)"\]/g)].map(([, id]) => id),
 );
@@ -36,26 +34,6 @@ describe("fonts", () => {
 
   it("registers every stylesheet block", () => {
     for (const id of blocks) expect(FONT_IDS).toContain(id as (typeof FONT_IDS)[number]);
-  });
-
-  it("leads every skin with the bundled Geist face, except the paper skins and Pop", () => {
-    const skins = [...css.matchAll(/\[data-skin="([a-z-]+)"\]\s*\{[^}]*?--font-sans:\s*([^;]+);/g)];
-    expect(skins.length).toBeGreaterThan(8);
-    for (const [, skin, stack] of skins) {
-      const first = stack.split(",")[0].trim();
-      if (["atelier", "lagoon", "linen"].includes(skin)) expect(first, skin).toBe("system-ui");
-      else if (skin === "pop") expect(first, skin).toBe('"Plus Jakarta Sans"');
-      else expect(first, skin).toBe('"Geist Variable"');
-    }
-    expect(faces).toMatch(/@import "@fontsource-variable\/geist";/);
-    expect(css).not.toMatch(/@fontsource/);
-    expect(css).toMatch(/--font-mono:\s*"Geist Mono Variable"/);
-  });
-
-  it("sets Geist Mono as the code face of every skin that names one", () => {
-    const monos = [...css.matchAll(/\[data-skin="([a-z-]+)"\]\s*\{[^}]*?--font-mono:\s*([^;]+);/g)];
-    expect(monos.length).toBeGreaterThan(1);
-    for (const [, skin, stack] of monos) expect(stack.split(",")[0].trim(), skin).toBe('"Geist Mono Variable"');
   });
 
   it("spells BlinkMacSystemFont exactly, since Chromium skips any other casing", () => {

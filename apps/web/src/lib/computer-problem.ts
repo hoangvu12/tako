@@ -1,9 +1,5 @@
-// A bot computer's problem in plain words with one way out. The server's own sentence (image, container, network
-// details) stays available behind Advanced; the tab leads with what a person can do about it.
 import type { LocaleKey } from "@/locales";
 
-/** `replace`: a new computer on the VPS from the current version, on the bot's home volume; `retry`: look again or wake
- * it again; `settings`: the person has a step to take in Settings (an occupied name, a VPS that isn't set up). */
 export type ComputerFix = "replace" | "retry" | "settings";
 
 export interface ComputerProblem {
@@ -14,9 +10,8 @@ export interface ComputerProblem {
 
 export interface ComputerProblemInput {
   phase: string;
-  /** The panel has an error to show at all. */
   failed: boolean;
-  vps?: { configured?: boolean; managed?: boolean; container?: string; daemonUp?: boolean; keepsFiles?: boolean; teamComputer?: unknown } | null;
+  vps?: { configured?: boolean; managed?: boolean; daemonUp?: boolean; keepsFiles?: boolean; teamComputer?: unknown } | null;
 }
 
 export function computerProblem({ phase, failed, vps }: ComputerProblemInput): ComputerProblem | null {

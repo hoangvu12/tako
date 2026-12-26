@@ -5,14 +5,11 @@ export type ComposerSlashCommandId = "goal" | "learn" | "setup" | "new" | "clear
 export type ComposerSlashCommand =
   | { kind: "command"; id: ComposerSlashCommandId; label: `/${ComposerSlashCommandId}`; description: string }
   | { kind: "skill"; id: string; label: `/${string}`; description: string; fromTools?: true }
-  /** The closed row that shows the skills from the person's other AI tools. */
   | { kind: "more"; id: "more"; label: string; description: string; count: number };
 
 export interface SlashSkill {
   name: string;
   description: string;
-  /** Found in another AI tool's own skills folder (the engine's, or brought in from Claude Code, Codex and the rest),
-   * not made in Tako by the person or a bot. */
   fromTools?: true;
 }
 
@@ -23,8 +20,6 @@ export function skillSlashCommands(skills: readonly SlashSkill[]): ComposerSlash
     .map((skill) => ({ kind: "skill", id: skill.name, label: `/${skill.name}`, description: skill.description, ...(skill.fromTools ? { fromTools: true as const } : {}) }));
 }
 
-/** The / list: Tako's commands, then the skills made in Tako, then the other tools' skills behind one More row
- * until it is opened. A typed search looks through all of them. */
 export function slashMenuRows(
   commands: readonly ComposerSlashCommand[],
   skills: readonly ComposerSlashCommand[],
@@ -37,7 +32,6 @@ export function slashMenuRows(
   const matching = (rows: readonly ComposerSlashCommand[]) => rows.filter((row) => slashCommandMatches(row, query));
   if (query || moreOpen || !tools.length) {
     const rows = [...matching(commands), ...matching(own), ...matching(tools)];
-    // a name the search starts comes before a row that only mentions it, each group keeping its order
     const named = (row: ComposerSlashCommand) => Boolean(query) && row.id.startsWith(query.toLowerCase());
     return [...rows.filter(named), ...rows.filter((row) => !named(row))];
   }

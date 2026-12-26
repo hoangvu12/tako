@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from "react";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 
 export const PEEK_MAX = 82;
 const PEEK_SLOP = 6;
@@ -55,7 +55,7 @@ export function useTimestampPeek(ref: RefObject<HTMLElement | null>): void {
       mode = "idle";
       if (!peeking) return;
       el.style.removeProperty("overflow-y");
-      if (peek === 0 || reducedMotion() || typeof el.animate !== "function") {
+      if (peek === 0 || motionReduced() || typeof el.animate !== "function") {
         set(0);
         done();
         return;

@@ -200,7 +200,6 @@ export function shouldOpenKeyboardShortcuts(event: KeyboardEvent): boolean {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return true;
   if (target.closest("dialog, [role=dialog]")) return false;
-  // a bare ? is typing in a field; the ⌘/ chord isn't, and focus sits in the composer most of the time
   return helpChord || !(target.isContentEditable || target.closest("input, textarea, select"));
 }
 

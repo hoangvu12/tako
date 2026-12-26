@@ -1,5 +1,3 @@
-// where each setting lives and the action that opens Settings there: kept apart from the Settings screens so a link to
-// Settings from the chat or the panel never pulls those screens into the launch bundle
 import { useSyncExternalStore } from "react";
 import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
@@ -18,14 +16,12 @@ export const SETTINGS_PANES: ReadonlyArray<{ id: SettingsPane; labelKey: LocaleK
 
 export type SettingsLocation = { pane: SettingsPane; page?: AdvancedPage };
 
-/** Where a section lives now: its pane, and inside Advanced its page. Every old deep link lands somewhere. */
 export function settingsLocation(section: AppSettingsSection): SettingsLocation {
   const page = ADVANCED_PAGES.find((entry) => entry.sections.includes(section));
   if (page) return { pane: "advanced", page: page.id };
   return { pane: SETTINGS_PANES.find((pane) => pane.sections.includes(section))?.id ?? "general" };
 }
 
-/** Open Settings at a pane, an Advanced page, or the section that holds a setting. */
 export function openSettings(target: SettingsPane | AdvancedPage | AppSettingsSection = "general"): Action {
   const pane = SETTINGS_PANES.find((entry) => entry.id === target);
   const page = ADVANCED_PAGES.find((entry) => entry.id === target);
@@ -59,7 +55,6 @@ export function openPlace({ target }: AppPlace, botId: string, dispatch: (action
   }
 }
 
-/** The bot asked for, until Settings has acted on it. */
 export function useBotTarget(): SettingsBotTarget | null {
   return useSyncExternalStore(subscribe, () => botTarget, () => botTarget);
 }

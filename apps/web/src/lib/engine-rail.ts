@@ -47,10 +47,6 @@ export function signInFamily(instance: { driverKind: string; access?: InstanceIn
 
 export const SIGN_IN_FAMILY_LABEL: Record<SignInFamily, string> = { claude: "Claude", openai: "OpenAI" };
 
-export function isClaudeAccount(instance: { driverKind: string; access?: InstanceInfo["access"] } | undefined): boolean {
-  return signInFamily(instance) === "claude";
-}
-
 export function splitEngineRail<T>(instances: readonly T[]): {
   subscription: T[];
   api: T[];

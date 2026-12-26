@@ -52,8 +52,6 @@ function stepWords(tool: StepTool, state: NowStepState): string {
 const isCall = (message: Message) =>
   message.kind === "activity" && Boolean(message.tool?.itemId) && !message.tool?.rescue;
 
-/** The current ask's tool calls, newest last: what it did and what it is doing, with the live call the chat has no row
- * for yet (a file whose content the engine is still writing). */
 export function nowSteps(messages: readonly Message[], status: LiveStatus | null, limit = 4): NowStep[] {
   const asked = messages.findLastIndex((message) => message.role === "user" && message.kind === "text" && !message.steered);
   const calls = messages.slice(asked + 1).filter(isCall);
@@ -70,7 +68,6 @@ export function nowSteps(messages: readonly Message[], status: LiveStatus | null
 
 const PROCESS_STATE = { network: "chat.liveness.network", busy: "chat.liveness.busy", idle: "chat.liveness.idle" } as const;
 
-/** "last output 2 min ago", or what the call's processes show while it has printed nothing. */
 export function quietText(quiet: StepQuiet | undefined, now: number): string | undefined {
   if (!quiet) return undefined;
   if (quiet.kind !== "output") return t(PROCESS_STATE[quiet.kind]);

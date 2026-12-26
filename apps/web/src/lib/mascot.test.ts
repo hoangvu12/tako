@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { t } from "./i18n";
-import { CHROME_GRADIENT, colorSwatch, MASCOT_INK, TAKO_COLOR_LABEL, TAKO_COLOR_NAMES, TAKO_COLORS, PICKER_COLORS, stateForBot } from "./mascot";
+import { CHROME_GRADIENT, colorSwatch, TAKO_COLOR_LABEL, TAKO_COLOR_NAMES, TAKO_COLORS, stateForBot } from "./mascot";
 
 describe("stateForBot", () => {
   it("still alerts on a failed tool call when a digest receipt follows it", () => {
@@ -41,21 +41,10 @@ describe("stateForBot", () => {
   });
 });
 
-describe("the tako colours", () => {
-  it("are offered after the first ten, each in its own paint and under its own name", () => {
-    expect(PICKER_COLORS.slice(10)).toEqual(["plum", "lavender", "indigo", "lime", "grey"]);
-    expect(PICKER_COLORS).toHaveLength(15);
-    expect([MASCOT_INK.plum, MASCOT_INK.lavender, MASCOT_INK.indigo, MASCOT_INK.lime, MASCOT_INK.grey]).toEqual(["#604878", "#9078c0", "#4744e2", "#7ac70f", "#786c90"]);
-    expect(t(TAKO_COLOR_LABEL.grey)).toBe("Tako grey");
-    expect(t(TAKO_COLOR_LABEL.plum)).toBe("Plum");
-  });
-});
-
 describe("silver", () => {
   it("is a colour every picker offers, drawn at #a3aab3 and named Silver", () => {
     expect(TAKO_COLOR_NAMES).toContain("silver");
     expect(TAKO_COLORS.silver).toBe("#a3aab3");
-    expect(TAKO_COLORS).toEqual(MASCOT_INK);
     expect(t(TAKO_COLOR_LABEL.silver)).toBe("Silver");
   });
 });
@@ -68,6 +57,6 @@ describe("chrome", () => {
     expect(swatch.startsWith("radial-gradient(")).toBe(true);
     expect(swatch).not.toContain("repeating");
     for (const tone of CHROME_GRADIENT) expect(swatch).toContain(tone);
-    expect(colorSwatch("blue")).toBe(MASCOT_INK.blue);
+    expect(colorSwatch("blue")).toBe(TAKO_COLORS.blue);
   });
 });

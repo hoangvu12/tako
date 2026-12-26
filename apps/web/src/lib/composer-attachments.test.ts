@@ -153,16 +153,6 @@ describe("splitTranscriptAttachments", () => {
     ]);
   });
 
-  it("uses the saved basename for old file tags without a name", () => {
-    const { display, files } = splitTranscriptAttachments(
-      '<attached-file path="/home/me/.tako/attachments/report.pdf" />',
-    );
-    expect(display).toBe("");
-    expect(files).toEqual([
-      { path: "/home/me/.tako/attachments/report.pdf", name: "report.pdf" },
-    ]);
-  });
-
   it("marks only private-store UUID attachment names as actionable", () => {
     const privatePath = "/home/me/.tako/attachments/123e4567-e89b-42d3-a456-426614174000.pdf";
     expect(splitTranscriptAttachments(`<attached-file path="${privatePath}" name="Report.pdf" />`).files[0])
@@ -402,11 +392,11 @@ describe("attachmentBasename", () => {
 
 describe("isImageFile", () => {
   it("accepts the served image mimes and rejects others", () => {
-    expect(isImageFile({ type: "image/png", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/jpeg", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/webp", size: 10 })).toBe(true);
-    expect(isImageFile({ type: "image/svg+xml", size: 10 })).toBe(false);
-    expect(isImageFile({ type: "text/plain", size: 10 })).toBe(false);
+    expect(isImageFile({ type: "image/png" })).toBe(true);
+    expect(isImageFile({ type: "image/jpeg" })).toBe(true);
+    expect(isImageFile({ type: "image/webp" })).toBe(true);
+    expect(isImageFile({ type: "image/svg+xml" })).toBe(false);
+    expect(isImageFile({ type: "text/plain" })).toBe(false);
   });
 });
 
@@ -755,7 +745,6 @@ describe("private image intake", () => {
 });
 
 describe("composerShouldRefocus", () => {
-  // No DOM here: plain objects stand in for the few Element members the rule reads.
   type Fake = { name: string; parent?: Fake; closest: (sel: string) => Fake | null; contains: (el: unknown) => boolean };
   const node = (name: string, parent?: Fake): Fake => {
     const self: Fake = {

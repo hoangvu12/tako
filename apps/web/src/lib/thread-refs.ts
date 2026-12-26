@@ -133,64 +133,42 @@ export function threadRefUrl(ref: { botId: string; threadId: string }): string {
   return THREAD_URL_PREFIX + encodeURIComponent(ref.threadId) + "?bot=" + encodeURIComponent(ref.botId);
 }
 
-export function parseThreadRefUrl(value: string): ThreadRefAddress | null {
+function readRefUrl(value: string, prefix: string): { id: string; query: URLSearchParams } | null {
   const raw = value.trim();
-  if (!raw.toLowerCase().startsWith(THREAD_URL_PREFIX)) return null;
+  if (!raw.toLowerCase().startsWith(prefix)) return null;
   let url: URL;
+  let decoded: string;
   try {
     url = new URL(raw);
+    decoded = decodeURIComponent(url.pathname.slice(1));
   } catch {
     return null;
   }
   if (url.username || url.password || url.port || url.hash) return null;
-  if (url.hostname.toLowerCase() !== "thread") return null;
-  let threadId: string;
-  try {
-    threadId = decodeURIComponent(url.pathname.slice(1));
-  } catch {
-    return null;
-  }
-  if (!threadId || threadId.includes("/") || url.pathname.slice(1) !== encodeURIComponent(threadId)) return null;
-  const keys = [...url.searchParams.keys()];
-  if (keys.some((key) => key !== "bot")) return null;
-  const bot = url.searchParams.get("bot");
-  if (keys.length > 1 || (bot !== null && !bot)) return null;
-  const thread = plainId(threadId);
-  const owner = bot === null ? undefined : plainId(bot);
-  if (!thread || owner === null) return null;
-  return owner ? { threadId: thread, botId: owner } : { threadId: thread };
+  if (decoded.includes("/") || url.pathname.slice(1) !== encodeURIComponent(decoded)) return null;
+  const id = plainId(decoded);
+  return id ? { id, query: url.searchParams } : null;
+}
+
+export function parseThreadRefUrl(value: string): ThreadRefAddress | null {
+  const link = readRefUrl(value, THREAD_URL_PREFIX);
+  if (!link) return null;
+  const keys = [...link.query.keys()];
+  if (keys.length > 1 || keys.some((key) => key !== "bot")) return null;
+  const bot = link.query.get("bot");
+  if (bot === null) return { threadId: link.id };
+  const botId = plainId(bot);
+  return botId ? { threadId: link.id, botId } : null;
 }
 
 export function parseBotRefUrl(value: string): { botId: string } | null {
-  const raw = value.trim();
-  if (!raw.toLowerCase().startsWith(BOT_URL_PREFIX)) return null;
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return null;
-  }
-  if (url.username || url.password || url.port || url.hash) return null;
-  if (url.hostname.toLowerCase() !== "bot") return null;
-  if ([...url.searchParams.keys()].length) return null;
-  let botId: string;
-  try {
-    botId = decodeURIComponent(url.pathname.slice(1));
-  } catch {
-    return null;
-  }
-  if (!botId || botId.includes("/") || url.pathname.slice(1) !== encodeURIComponent(botId)) return null;
-  const bot = plainId(botId);
-  return bot ? { botId: bot } : null;
+  const link = readRefUrl(value, BOT_URL_PREFIX);
+  return link && ![...link.query.keys()].length ? { botId: link.id } : null;
 }
 
 /** Even a link that fails strict parsing must never reach the shell as an external link. */
 export function looksLikeThreadRefUrl(value: string): boolean {
   return value.trim().toLowerCase().startsWith(THREAD_URL_PREFIX);
-}
-
-export function isThreadUuid(value: string): boolean {
-  return UUID.test(value.trim());
 }
 
 export function resolveThreadRefAddress(
@@ -313,7 +291,7 @@ function splitThreadLinkMarkdown(text: string): MarkdownLinkSpan[] {
     at += 1;
   }
   flush();
-  return spans.length ? spans : [{ raw: text }];
+  return spans;
 }
 
 
@@ -326,13 +304,8 @@ export function serializeThreadRefs(text: string, threads: ThreadRefCandidate[],
     .join("");
 }
 
-export interface ThreadRefDisplaySpan {
-  text: string;
-  ref?: ResolvedThreadRef;
-}
-
-export function splitThreadRefsForDisplay(text: string, threads: ThreadRefCandidate[], currentBotId?: string): ThreadRefDisplaySpan[] {
-  const spans: ThreadRefDisplaySpan[] = [];
+export function splitThreadRefsForDisplay(text: string, threads: ThreadRefCandidate[], currentBotId?: string): ThreadRefSpan[] {
+  const spans: ThreadRefSpan[] = [];
   for (const span of splitThreadLinkMarkdown(text)) {
     if (span.link) {
       const ref = span.link.address ? resolveThreadRefAddress(threads, span.link.address, currentBotId) : null;
@@ -356,7 +329,7 @@ export function threadTokenFromPaste(
   const wrapped = /^\[((?:\\.|[^\\\]])*)\]\((tako:\/\/thread\/[^()\s]*)\)$/.exec(trimmed);
   const address = wrapped
     ? parseThreadRefUrl(wrapped[2])
-    : parseThreadRefUrl(trimmed) ?? (isThreadUuid(trimmed) ? { threadId: trimmed } : null);
+    : parseThreadRefUrl(trimmed) ?? (UUID.test(trimmed) ? { threadId: trimmed } : null);
   if (!address) return null;
   const ref = resolveThreadRefAddress(threads, address, currentBotId);
   if (!ref) return null;

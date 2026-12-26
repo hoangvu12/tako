@@ -56,12 +56,6 @@ describe("the plain sentence", () => {
     expect(doesPhrase("If it is urgent, call me")).toBe("if it is urgent, call you");
   });
 
-  it("says how often a step cron runs, as the bot writes one for every 2 minutes", () => {
-    expect(plainWhen({ type: "cron", expression: "*/2 * * * *", timeZone: "UTC" })).toBe("Every 2 minutes");
-    expect(plainWhen({ type: "cron", expression: "*/15 * * * *", timeZone: "Asia/Kolkata" })).toBe("Every 15 minutes");
-    expect(plainWhen({ type: "cron", expression: "*/2 9-17 * * 1-5", timeZone: "UTC" })).not.toBe("Every 2 minutes");
-  });
-
   it.each([
     ["* * * * *", "Every minute"],
     ["*/1 * * * *", "Every minute"],

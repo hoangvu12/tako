@@ -15,7 +15,7 @@ import { Icon } from "./Icon";
 import { SignInScreen, signInScreenPath } from "./SignInScreen";
 import { LoginForm } from "./LoginForm";
 import { friendlyError } from "@/lib/plain-error";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { SCREEN_GROW_MS } from "./ComputerFullscreen";
 import { useSignInTakeover } from "./SignInTakeover";
 
@@ -66,7 +66,7 @@ function useSettleMotion(settled: boolean) {
     const to = node.getBoundingClientRect().height;
     if (!from || Math.abs(from - to) < 1) return;
     const timing = { duration: SCREEN_GROW_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
-    const motion = reducedMotion()
+    const motion = motionReduced()
       ? node.animate([{ opacity: 0 }, { opacity: 1 }], timing)
       : node.animate([{ height: `${from}px`, opacity: 0.5, overflow: "clip" }, { height: `${to}px`, opacity: 1, overflow: "clip" }], timing);
     return () => motion.cancel();

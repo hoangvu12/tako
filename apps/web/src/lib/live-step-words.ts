@@ -19,7 +19,6 @@ const COMMAND_LINES: Record<CommandKind, LocaleKey> = {
   build: "server.status.building", start: "server.status.startingApp", git: "server.status.usingGit", files: "server.status.lookingThroughFiles",
 };
 
-/** A command in plain words, from its step target ("pnpm test", "scrape.py", "curl example.com"). */
 export function commandWords(target: string | undefined): string | undefined {
   const kind = commandKind(target);
   if (kind) return tOptional(COMMAND_LINES[kind]);
@@ -38,15 +37,11 @@ const POOL: Record<string, string> = { command: "commands", web: "web", fetch: "
 
 const isCall = (message: Message) => message.kind === "activity" && Boolean(message.tool?.itemId) && !message.tool?.rescue;
 
-/** The running ask's tool calls, oldest first. */
 export function turnCalls(messages: readonly Message[]): Message[] {
   const asked = messages.findLastIndex((message) => message.role === "user" && message.kind === "text" && !message.steered);
   return messages.slice(asked + 1).filter(isCall);
 }
 
-/** The words for what the bot is doing right now, specific to the step, or null when the step has nothing safe and plain to
- * say. `calls` are the running ask's tool calls (turnCalls), for counts ("Reading 3 pages") and whether the browser is
- * already open. */
 export function stepPhrases(status: LiveStatus | null, message: Message | undefined, calls: readonly Message[] = []): LiveActivityPhrases | null {
   const running = message?.kind === "activity" && message.tool && message.tool.ok === undefined ? message.tool : undefined;
   const itemId = status?.itemId ?? running?.itemId;

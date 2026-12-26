@@ -120,7 +120,6 @@ export function useFocusMessage(threadId: string, ready: boolean) {
       const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
       target.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
       target.classList.add(...FLASH_CLASSES);
-      // A reply split into bubbles and table cards has several text roots; a quoted reply's text is not the message's.
       const found = target.querySelectorAll<HTMLElement>(".chat-md, .chat-text");
       const textRoots: HTMLElement[] = [];
       for (let index = 0; index < found.length; index++) {
@@ -140,7 +139,6 @@ export function useFocusMessage(threadId: string, ready: boolean) {
           scroller.scrollTop += match.top + match.height / 2 - viewport.top - viewport.height / 2;
         });
       }
-      // `consumed` is deliberately not a dependency, so this flash survives the bookkeeping update.
       dispatch({ type: "focusMessageConsumed", nonce: focus.nonce });
       flashTimer = setTimeout(() => target?.classList.remove(...FLASH_CLASSES), 1800);
     };

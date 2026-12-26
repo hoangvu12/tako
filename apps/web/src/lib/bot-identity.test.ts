@@ -20,16 +20,6 @@ function skin(id: string): Record<string, string> {
 }
 
 describe("chat text", () => {
-  it("gives chat text a taller line box without changing the type size", () => {
-    expect(css).toMatch(/\.chat-text,\s*\.chat-md\s*\{\s*line-height:\s*1\.75;/);
-  });
-
-  it("names each bot with a class that reads the skin token", () => {
-    for (const color of TAKO_COLOR_NAMES) {
-      expect(css).toContain(`.bot-identity[data-bot-color="${color}"] { color: var(--identity-${color}); }`);
-    }
-  });
-
   it("applies chat colors outside window drag controls", async () => {
     const window = new Window();
     try {

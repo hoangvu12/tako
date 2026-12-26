@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { firstSentence, soulPatchFor, utf8Bytes } from "./soul";
-
-describe("firstSentence", () => {
-  it("returns the text up to the first sentence end, trimmed", () => {
-    expect(firstSentence("Files bugs. Never noise.")).toBe("Files bugs.");
-    expect(firstSentence("  Tracks Discord!\nMore.")).toBe("Tracks Discord!");
-    expect(firstSentence("No punctuation here")).toBe("No punctuation here");
-  });
-
-  it("stops at the first line break and caps the length", () => {
-    expect(firstSentence("Line one\nLine two.")).toBe("Line one");
-    expect(firstSentence("a".repeat(500), 200)).toHaveLength(200);
-    expect(firstSentence("")).toBe("");
-  });
-});
+import { soulPatchFor, utf8Bytes } from "./soul";
 
 describe("soulPatchFor", () => {
   it("returns a patch for a draft exactly at the byte limit", () => {

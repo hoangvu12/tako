@@ -54,7 +54,6 @@ export async function changeLogin(id: string, change: { password?: string; totp?
     }))).login;
 }
 
-/** Which bots may use the logins in one 1Password vault. */
 export async function grantVault(vaultId: string, bots: LoginBots): Promise<OnePasswordStatus> {
   return (await api<{ onePassword: OnePasswordStatus }>(`/api/logins/1password/vaults/${encodeURIComponent(vaultId)}`, {
     method: "PATCH",
@@ -70,8 +69,6 @@ type CardRef = Pick<ComputerHelpRef, "botId" | "threadId" | "messageId">;
 
 const cardSavePath = (ref: CardRef) => `/api/bots/${encodeURIComponent(ref.botId)}/sign-in-cards/${encodeURIComponent(ref.messageId)}/save-login`;
 
-/** Where a login saved from the card fills: its site, and a sign-in page on another site the browser shows now, which
- * the person may add. */
 export async function cardSaveTarget(ref: CardRef): Promise<{ site: string; signInHost?: string }> {
   return await api<{ site: string; signInHost?: string }>(`${cardSavePath(ref)}?threadId=${encodeURIComponent(ref.threadId)}`);
 }

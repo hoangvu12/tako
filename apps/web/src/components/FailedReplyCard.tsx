@@ -2,7 +2,7 @@ import { createContext, useMemo, useState } from "react";
 import { t } from "@/lib/i18n";
 import { botEngine, claudeUpdateTarget, signedInChatGpt } from "@/lib/failed-turn";
 import { modelSelectionForPick } from "@/lib/model-choices";
-import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, mostActionable, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
+import { blockerDetail, canOfferSignIn, engineRefusal, ownAiInstead, currentFailureWords, failedReplyDetail, failedReplyKind, ownKeyCommand, restartAlreadyDid, trailingRows, type EngineRefusal } from "@/lib/failed-reply";
 import { statusActivity } from "@/lib/activity-runs";
 import { resetTime } from "@/lib/limit-resets";
 import { providerName } from "@/lib/simple-model-menu";
@@ -98,7 +98,7 @@ export function FailedReplyCard({ rows, botId: ownBotId, threadId, onRetry, rout
     if (answersOnOwnAiNow || aiChangedSince(aiWhenFirstShown, message.id, bot?.modelSelection, aisLoaded ? ownAi : undefined)) { dismissed.add(message.id); return null; }
     return { message, bot, engine, kind: failedReplyKind(message.tool!, engine, ownAi) };
   }).filter((item) => item !== null);
-  const lead = mostActionable(items);
+  const lead = items[0];
   const tool = lead?.message.tool;
   const leadBotId = lead?.bot?.id ?? ownBotId;
   const resume = useLimitResetContinue(leadBotId, threadId, lead?.kind === "usage_limit" ? tool?.limitResetsAt : undefined);

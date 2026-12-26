@@ -7,7 +7,6 @@ import {
   EMPTY_ONBOARDING,
   firstRunPatch,
   hintSeen,
-  spotlightsQuiet,
   hintSeenPatch,
   knownBeat,
   LOCAL_VIEWER,
@@ -23,7 +22,7 @@ import {
   welcomeFinishedThisLaunch,
 } from "./onboarding";
 
-const done = { completedAt: "2026-09-09T10:00:00.000Z", version: WELCOME_VERSION, reelSeen: false, hintsSeen: [] };
+const done = { completedAt: "2026-09-09T10:00:00.000Z", version: WELCOME_VERSION, hintsSeen: [] };
 
 describe("welcomeDue", () => {
   it("waits for the server before deciding", () => {
@@ -60,12 +59,6 @@ describe("welcomeDue", () => {
 });
 
 describe("welcomeViewer", () => {
-  it("keeps spotlights quiet until the viewer is known", () => {
-    expect(spotlightsQuiet(null)).toBe(true);
-    expect(spotlightsQuiet({ canSave: false })).toBe(false);
-    expect(spotlightsQuiet(LOCAL_VIEWER)).toBe(false);
-  });
-
   it("reads the session defensively", () => {
     expect(welcomeViewer({ kind: "loopback", scopes: ["admin", "client"] })).toEqual({ canSave: true });
     expect(welcomeViewer({ kind: "session", scopes: ["client"] })).toEqual({ canSave: false });
@@ -118,9 +111,7 @@ describe("the AI the welcome stands on", () => {
     expect(stand([ai("grok", "grokAgent"), ai("claude", "claudeAgent")])).toEqual({ id: "claude", state: "testing" });
     expect(stand([ai("grok", "grokAgent"), ai("claude", "claudeAgent", { aiTest: "testing" })])).toEqual({ id: "claude", state: "testing" });
     expect(stand([ai("grok", "grokAgent"), ai("claude", "claudeAgent", { aiTest: "passed" })])).toEqual({ id: "claude", state: "passed" });
-    // An AI with nothing to test it with is trusted, as before.
     expect(stand([ai("muse", "museCode", { aiTest: "untestable" })])).toEqual({ id: "muse", state: "untestable" });
-    // Only those two let the welcome leave out its Connect an AI step.
     expect(["passed", "untestable", "testing", "failed"].map((state) => aiWorks({ state: state as Ai["aiTest"] & string }))).toEqual([true, true, false, false]);
     expect(aiWorks(null)).toBe(false);
   });
@@ -169,7 +160,6 @@ describe("the first run's screens", () => {
   it("resumes the saved screen while it is offered, else starts at the first", () => {
     expect(resumeBeat(BEAT_ORDER, "ai")).toBe("ai");
     expect(resumeBeat(BEAT_ORDER, undefined)).toBe("welcome");
-    expect(resumeBeat(BEAT_ORDER, "chief" as never), "a step from an older welcome").toBe("welcome");
   });
 });
 

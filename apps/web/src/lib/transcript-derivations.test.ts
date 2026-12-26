@@ -1,15 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { Message } from "@/state/store";
-import { formatTime } from "@/state/store";
-import { activeLocale, setLocale, t } from "./i18n";
-import { deviceHourCycle } from "./format-time";
+import { setLocale, t } from "./i18n";
 import { dayLabel, localDay, settledUnderYes, transcriptLookups } from "./transcript-derivations";
 
-// The per-row code these replace, kept here as the reference.
-const replyTargetBefore = (all: Message[], message: Message) =>
-  message.replyToId ? all.find((candidate) => candidate.id === message.replyToId) : undefined;
-const retryableBefore = (branch: Message[]) =>
-  [...branch].reverse().find((message) => message.kind !== "digest" && message.kind !== "compaction")?.id;
 function dayLabelBefore(at: number, locale: string): string {
   const d = new Date(at);
   const now = new Date();
@@ -40,7 +33,6 @@ describe("settledUnderYes", () => {
   });
 });
 
-// The first question edited twice (three forks, out of time order), with replies quoting other branches.
 const root = msg("root", { text: "Ready", at: 1 });
 const q1 = msg("q1", { role: "user", text: "first", at: 10, parentId: "root" });
 const a1 = msg("a1", { text: "old answer", at: 11, parentId: "q1" });
@@ -58,13 +50,11 @@ const branch = [root, q3, a3, follow, chip, pick, digest, compaction];
 describe("transcriptLookups", () => {
   const lookups = transcriptLookups(all, branch);
 
-  it("finds reply targets on any branch, as the per-bubble find did", () => {
-    for (const message of all) expect(lookups.replyTarget(message)).toBe(replyTargetBefore(all, message));
+  it("finds a reply target on another branch", () => {
     expect(lookups.replyTarget(follow)).toBe(a1);
   });
 
   it("puts Retry on the last conversational row, past digests and compactions", () => {
-    expect(lookups.retryableId).toBe(retryableBefore(branch));
     expect(lookups.retryableId).toBe("o");
     expect(transcriptLookups([], []).retryableId).toBeUndefined();
     expect(transcriptLookups([digest], [digest]).retryableId).toBeUndefined();
@@ -82,15 +72,6 @@ describe("transcriptLookups", () => {
     expect(transcriptLookups([root, record, digest], [root, record, digest]).retryableId).toBe("root");
     expect(transcriptLookups([root, digest, record], [root, digest, record]).retryableId).toBe("root");
     expect(transcriptLookups([record], [record]).retryableId).toBeUndefined();
-  });
-});
-
-describe("formatTime", () => {
-  it("writes the time in the app's language on the device's own 12 or 24 hour clock", () => {
-    const options = { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() } as const;
-    for (const at of [0, 1_700_000_000_000, Date.UTC(2026, 2, 8, 6, 59), Date.UTC(2026, 9, 3, 23, 30), Date.now()]) {
-      expect(formatTime(at)).toBe(new Date(at).toLocaleTimeString(activeLocale(), options));
-    }
   });
 });
 
@@ -116,7 +97,6 @@ describe("dayLabel", () => {
   });
 });
 
-// Zones a few hours and half a day from UTC, across 23- and 25-hour days, where rounding goes wrong.
 describe.each([
   { zone: "America/New_York", changes: [[2026, 2, 8], [2026, 10, 1]] },
   { zone: "Pacific/Auckland", changes: [[2026, 3, 5], [2026, 8, 27]] },

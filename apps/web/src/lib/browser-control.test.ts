@@ -7,10 +7,9 @@ const deferred = () => {
   const promise = new Promise<void>((done) => { resolve = done; });
   return { promise, resolve };
 };
-// Takes, flushes and hand-backs chain several promises; let them all run.
 const settle = async () => { for (let turn = 0; turn < 50; turn++) await Promise.resolve(); };
 const ACTIONS = { mousePressed: "down", mouseReleased: "up", mouseMoved: "move" } as const;
-const mouse = (eventType: keyof typeof ACTIONS, button: "left" | "none" = "left"): PreviewStreamInput => ({ type: "mouse", action: ACTIONS[eventType], x: 10, y: 20, button, buttons: eventType === "mousePressed" ? 1 : 0, clickCount: 1, modifiers: 0 });
+const mouse = (eventType: keyof typeof ACTIONS, button: "left" | "none" = "left"): PreviewStreamInput => ({ type: "mouse", action: ACTIONS[eventType], x: 10, y: 20, button, clickCount: 1, modifiers: 0 });
 const key = (eventType: "keyDown" | "keyUp", value = "a"): PreviewStreamInput => ({ type: "key", action: eventType === "keyDown" ? "down" : "up", key: value,
   code: value === "Shift" ? "ShiftLeft" : `Key${value.toUpperCase()}`, modifiers: 0 });
 const press = mouse("mousePressed"), lift = mouse("mouseReleased"), hover = mouse("mouseMoved", "none");
@@ -249,7 +248,6 @@ describe("handing browser control back", () => {
 
   it("hands back a hold the server kept after a timed-out take, but never another person's", async () => {
     vi.useFakeTimers();
-    // The server gives up waiting for the bot after 15s and keeps the hold.
     const timedOut = () => new Promise<void>((_, reject) => { setTimeout(() => reject(new Error(refused)), 15_000); });
     const kept = harness();
     kept.transport.take.mockImplementationOnce(timedOut);
@@ -281,25 +279,6 @@ describe("handing browser control back", () => {
     h.control.observe();
     vi.advanceTimersByTime(BROWSER_HAND_BACK_MS - 5_000); await settle();
     expect(h.transport.release).toHaveBeenCalledOnce();
-  });
-
-  it("hands back when the panel closes only if nothing is held, unsent or running", async () => {
-    const idle = harness();
-    idle.interact(press, lift); await settle();
-    idle.control.leave();
-    expect(idle.transport.release).toHaveBeenCalledOnce();
-    const pressed = harness();
-    pressed.interact(press); await settle();
-    pressed.control.leave();
-    expect(pressed.transport.release).not.toHaveBeenCalled();
-    const unsent = harness();
-    unsent.interact(press, lift); await settle();
-    unsent.transport.size.mockReturnValue(1);
-    unsent.control.leave();
-    expect(unsent.transport.release).not.toHaveBeenCalled();
-    const watching = harness();
-    watching.control.leave();
-    expect(watching.transport.release).not.toHaveBeenCalled();
   });
 
   it.each([

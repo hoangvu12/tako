@@ -3,7 +3,6 @@
 
 let shared: { context: AudioContext; input: AudioNode } | null = null;
 
-/** A soft compressor, about +6 dB of make-up and a limiter at -1 dBFS, ending at `destination`. */
 export function loudnessChain(context: BaseAudioContext, destination: AudioNode): AudioNode {
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -26;

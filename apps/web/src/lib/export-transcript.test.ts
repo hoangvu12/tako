@@ -6,7 +6,6 @@ import { composeMessage, fileAttachment } from "./composer-attachments";
 import { WIDGET_SAMPLES } from "../../../../packages/shared/widget-samples";
 import { parseWidgetInput, widgetToText } from "../../../../packages/shared/widget";
 import {
-  copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
   transcriptFilename,
@@ -222,17 +221,15 @@ describe("export-transcript", () => {
     expect(fromMarkdown(markdown).children.filter((node) => node.type === "heading")).toHaveLength(4);
   });
 
-  it("keeps attachment-like examples intact and excludes tool activity on request", () => {
+  it("keeps attachment-like examples intact", () => {
     const text = '```xml\n<attached-image path="/example.png" />\n```';
     const markdown = formatTranscriptMarkdown({
-      title: "Assistant", includeTools: false, exportedAt: fixedDate,
+      title: "Assistant", exportedAt: fixedDate,
       messages: [
         { id: "1", role: "user", kind: "text", text, at: 2 },
-        { id: "2", role: "bot", kind: "activity", tool: { name: "PRIVATE_TOOL" }, at: 1 },
       ],
     });
     expect(markdown).toContain(text);
-    expect(markdown).not.toContain("PRIVATE_TOOL");
   });
 
   it("exports only the active branch in transcript order, not timestamp order", () => {
@@ -253,17 +250,6 @@ describe("export-transcript", () => {
     const filename = transcriptFilename("../" + "A".repeat(1_000));
     expect(filename.length).toBeLessThan(200);
     expect(filename).not.toMatch(/[\\/]/);
-  });
-
-  it("reports clipboard success, absence, and denied permission without requests", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    expect(await copyTranscriptToClipboard("transcript")).toBe(true);
-    expect(writeText).toHaveBeenCalledWith("transcript");
-    writeText.mockRejectedValueOnce(new Error("denied"));
-    expect(await copyTranscriptToClipboard("transcript")).toBe(false);
-    vi.stubGlobal("navigator", {});
-    expect(await copyTranscriptToClipboard("transcript")).toBe(false);
   });
 
   it("downloads a local Markdown blob and revokes its URL", async () => {

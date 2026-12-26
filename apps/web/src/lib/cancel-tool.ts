@@ -4,15 +4,9 @@ export const CANCEL_TOOL_REPEAT_MS = 1_000;
 
 const lastCancels = new Map<string, number>();
 
-/** Tests only. */
-export function forgetCancelToolPresses(): void {
-  lastCancels.clear();
-}
-
-export type CancelToolRequest = { botId: string; threadId: string; itemId: string; onError?: () => void };
+export type CancelToolRequest = { botId: string; threadId: string; itemId: string };
 type Api = (path: string, init?: RequestInit) => Promise<unknown>;
 
-/** Stops the named running call of the live turn; the turn goes on and the model reads that it was stopped. */
 export function sendCancelTool(api: Api, request: CancelToolRequest, showError: (error: unknown) => void): void {
   const key = `${request.threadId}:${request.itemId}`;
   const now = Date.now();
@@ -30,6 +24,5 @@ export function sendCancelTool(api: Api, request: CancelToolRequest, showError: 
   }).catch((error) => {
     if (lastCancels.get(key) === now) lastCancels.delete(key);
     showError(error);
-    request.onError?.();
   });
 }

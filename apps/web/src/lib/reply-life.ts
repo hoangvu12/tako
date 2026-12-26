@@ -7,7 +7,6 @@ function hash(text: string): number {
   return (value ^ (value >>> 16)) >>> 0;
 }
 
-/** A span inside `range`, the same for the same seed and salt. */
 export function lifeDraw(seed: string, salt: string, range: { min: number; max: number }): number {
   return range.min + (hash(`${seed}|life|${salt}`) % (range.max - range.min + 1));
 }

@@ -8,7 +8,6 @@ import { readBotDefaults, type BotDefaultsAnswer } from "./bot-defaults-prefetch
 
 export type { BotDefaultsAnswer } from "./bot-defaults-prefetch";
 
-/** The saved New bot defaults, with the workspace's default AI when they name none; `named` also gives the bot a name. */
 export function startingTemplate(answer: BotDefaultsAnswer, named: boolean): NewBotDefaults {
   const template = structuredClone(answer.defaults);
   const selection = template.profile.modelSelection;
@@ -17,15 +16,12 @@ export function startingTemplate(answer: BotDefaultsAnswer, named: boolean): New
   return template;
 }
 
-/** `name`, or the first "name 2", "name 3"… that no bot here has. */
 export function freeName(name: string, bots: ReadonlyArray<Pick<Bot, "name">>): string {
   const taken = new Set(bots.map((bot) => bot.name.trim().toLowerCase()));
   if (!taken.has(name.trim().toLowerCase())) return name;
   for (let next = 2; ; next++) if (!taken.has(`${name} ${next}`.toLowerCase())) return `${name} ${next}`;
 }
 
-/** The bot writes its own hello as its chat opens, from `template` too when it was made from a ready-made bot; the
- * server skips it once anyone has spoken there, and a bot with no AI to answer says a fixed hello. */
 export function greetNewBot(bot: Pick<Bot, "id">, request: typeof api = api, template?: string): void {
   void request(`/api/bots/${bot.id}/intro`, { method: "POST", ...(template ? { body: JSON.stringify({ template }) } : {}) }).catch(() => {});
 }
@@ -49,7 +45,6 @@ async function createNewBot(section: string | undefined, bots: readonly Bot[], r
   return createConfiguredBot(draft, request, undefined, undefined, choices?.look, choices?.body);
 }
 
-/** New bot: a bot made at once from the New bot defaults, with its chat open and ready for the first message. */
 export async function makeNewBot(action: Extract<Action, { type: "newBot" }>, bots: readonly Bot[], dispatch: (action: Action) => void,
   here: typeof api = api): Promise<void> {
   const request = action.device ? onDevice(here, action.device) : here;

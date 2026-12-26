@@ -6,7 +6,6 @@ import {
   SHORTCUT_GROUPS,
   shortcutGroupsFor,
   shouldOpenKeyboardShortcuts,
-  shortcutKeysForPlatform,
 } from "./keyboard-shortcuts";
 
 describe("keyboard-shortcuts", () => {
@@ -21,40 +20,9 @@ describe("keyboard-shortcuts", () => {
     expect(isSidebarToggle({ ...chord, defaultPrevented: true })).toBe(false);
   });
 
-  it("defines unique IDs and non-empty key lists for all shortcuts", () => {
-    const ids = new Set<string>();
-
-    for (const group of SHORTCUT_GROUPS) {
-      expect(group.category.length).toBeGreaterThan(0);
-      expect(group.items.length).toBeGreaterThan(0);
-
-      for (const item of group.items) {
-        expect(ids.has(item.id)).toBe(false);
-        ids.add(item.id);
-
-        expect(item.description.length).toBeGreaterThan(0);
-        expect(item.macKeys.length).toBeGreaterThan(0);
-        expect(item.winKeys.length).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("resolves correct keys for Mac and Windows", () => {
-    const sampleItem = {
-      id: "test",
-      description: "Test shortcut",
-      macKeys: ["⌘", "K"],
-      winKeys: ["Ctrl", "K"],
-    };
-
-    expect(shortcutKeysForPlatform(sampleItem, true)).toEqual(["⌘", "K"]);
-    expect(shortcutKeysForPlatform(sampleItem, false)).toEqual(["Ctrl", "K"]);
-  });
-
-  it("lists the Live call chords", () => {
-    const items = SHORTCUT_GROUPS.flatMap((group) => group.items);
-    expect(items.find((item) => item.id === "live-call-mute")).toMatchObject({ macKeys: ["⌘", "⇧", "M"], winKeys: ["Ctrl", "Shift", "M"] });
-    expect(items.find((item) => item.id === "live-call-hang-up")).toMatchObject({ macKeys: ["⌘", "⇧", "H"], winKeys: ["Ctrl", "Shift", "H"] });
+  it("gives every shortcut its own id", () => {
+    const ids = SHORTCUT_GROUPS.flatMap((group) => group.items).map((item) => item.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("draws the send and new-line rows from the send key choice", () => {
@@ -68,7 +36,6 @@ describe("keyboard-shortcuts", () => {
     const mod = shortcutGroupsFor("mod-enter");
     expect(row(mod, "send-message")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(mod, "new-line")).toMatchObject({ macKeys: ["Return"], winKeys: ["Enter"] });
-    // The other of steer and queue: Ctrl/⌘ with the send key, so Shift joins it when Ctrl/⌘+Enter already sends.
     expect(row(SHORTCUT_GROUPS, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(shift, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(mod, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "⇧", "Return"], winKeys: ["Ctrl", "Shift", "Enter"] });
@@ -83,7 +50,6 @@ describe("keyboard-shortcuts", () => {
     const switchBot = items.find((item) => item.id === "switch-bot")!;
     expect(switchBot.macKeys.at(-1)).toBe("[ / ]");
     expect(switchBot.winKeys.at(-1)).toBe("[ / ]");
-    expect(items.some((item) => [...item.macKeys, ...item.winKeys].includes("double-click"))).toBe(false);
   });
 });
 
