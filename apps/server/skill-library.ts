@@ -72,12 +72,39 @@ export function loadBundledSkills(root = process.env.TAKO_SKILLS_DIR || join(pro
   return skills;
 }
 
+export function loadUserSkills(root: string): BundledSkill[] {
+  if (!existsSync(root)) return [];
+  let names: string[];
+  try {
+    names = readdirSync(root).sort();
+  } catch {
+    return [];
+  }
+  const skills: BundledSkill[] = [];
+  for (const name of names) {
+    try {
+      const skill = loadSkillDirectory(join(root, name));
+      if (skill) skills.push(skill);
+    } catch {
+    }
+  }
+  return skills;
+}
+
 export function skillPages(directory: string): Array<{ path: string; content: string }> {
   return readdirSync(directory, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name.endsWith(".md") && entry.name !== "SKILL.md")
     .map((entry) => join(entry.parentPath, entry.name))
     .sort()
     .map((file) => ({ path: relative(directory, file).split(sep).join("/"), content: readFileSync(file, "utf8") }));
+}
+
+export function mergeSkills(bundled: readonly BundledSkill[], user: readonly BundledSkill[]): BundledSkill[] {
+  const byId = new Map(bundled.map((skill) => [skill.manifest.id, skill]));
+  for (const skill of user) {
+    if (!byId.has(skill.manifest.id)) byId.set(skill.manifest.id, skill);
+  }
+  return [...byId.values()];
 }
 
 export function selectBundledSkills(
