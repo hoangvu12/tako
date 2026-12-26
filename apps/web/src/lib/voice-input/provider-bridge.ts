@@ -120,7 +120,7 @@ function phoneProvider(provider: VoiceProvider, prefs: VoicePrefs, secrets: NonN
 function localProvider(prefs: VoicePrefs): VoiceBridge {
   const chosen = voiceProviderModel("local", prefs.models.local);
   const model = isHearModel(chosen) ? chosen : "parakeet-v3";
-  return pageProvider(async () => localTranscriber(model), 1);
+  return pageProvider(async (locale) => localTranscriber(model, locale || prefs.language || undefined), 1);
 }
 
 /** The page hears the microphone and sends each pause-separated piece itself. */
