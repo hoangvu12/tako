@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   canonicalJson,
-  downgradeToV1,
   NEWER_PACKAGE_MESSAGE,
   PACKAGE_MAX_BYTES,
   PACKAGE_MAX_SKILLS,
@@ -17,7 +16,6 @@ import {
   parsePackageDocument,
   parsePackageV1,
   upgradeV1,
-  type PackageDocument,
 } from "./package-format.ts";
 
 const FIXTURES = join(import.meta.dirname, "package-fixtures");
@@ -26,7 +24,7 @@ const fixture = (name: string): any => (name.endsWith(".md") ? fixtureText(name)
 const manifest = JSON.parse(fixtureText("manifest.json")) as {
   fixtures: Record<string, {
     sha256?: string; keys?: string[]; secretFindings?: string[];
-    downgrade?: { dropped?: string[]; error?: string }; error?: { code: string; message: string };
+    error?: { code: string; message: string };
   }>;
 };
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
@@ -49,18 +47,13 @@ describe("package fixtures", () => {
       expect({ code: error.code, message: error.message }).toEqual(expected.error);
       return;
     }
-    const document = parsePackageDocument(fixture(name), { trust: "file" });
+    const document = parsePackageDocument(fixture(name));
     const actual = {
       sha256: sha256(canonicalJson(document)),
       keys: packageKeys(document),
       secretFindings: packageSecretFindings(document),
-      downgrade: (() => {
-        const result = downgradeToV1(document);
-        return "error" in result ? { error: result.error } : { dropped: result.dropped };
-      })(),
     };
-    // A deliberate format change regenerates manifest.json from these values.
-    expect(actual, JSON.stringify(actual)).toEqual(expected);
+    expect(actual, `After a deliberate format change, put this in manifest.json: ${JSON.stringify(actual)}`).toEqual(expected);
   });
 
   it("reads v1 JSON and BotMRR Markdown as the same v2 document", () => {
@@ -108,11 +101,9 @@ describe("package v2 reader", () => {
     expect(text).not.toContain("value-that-must-not-travel");
   });
 
-  it("drops a publisher the file claims unless the caller is the organization channel", () => {
+  it("drops a publisher the file claims", () => {
     const input = fixture("full-team.v2.json");
     expect(parsePackageDocument(input).package.publisher).toBeUndefined();
-    expect(parsePackageDocument(input, { trust: "file" }).package.publisher).toBeUndefined();
-    expect(parsePackageDocument(input, { trust: "org" }).package.publisher).toEqual(input.package.publisher);
   });
 
   it("keeps a pack of many small skills one skill per name, up to the team's skill limit", () => {
@@ -207,31 +198,3 @@ describe("canonical form", () => {
   });
 });
 
-describe("files for older apps", () => {
-  it("writes a v1 team that the v1 reader accepts", () => {
-    const result = downgradeToV1(parsePackageDocument(fixture("full-team.v2.json"), { trust: "org" }));
-    if ("error" in result) throw new Error(result.error);
-    expect(result.dropped).toContain("package.publisher");
-    const v1 = parsePackageV1(result.document);
-    expect(v1.package.chiefOfStaff).toBe("lead");
-    expect(v1.package.routines).toEqual(["daily-digest", "weekly-review"].map((key) => expect.objectContaining({ key, enabledAfterInstall: false })));
-    expect(v1.package.skills?.entries.map((skill) => skill.name)).toEqual(["pricing-policy", "research-brief"]);
-    expect(JSON.stringify(v1)).not.toMatch(/"avatar"|"seed"|"approval"|"connections"|"presets"|"brief"/);
-  });
-
-  it("drops run on startup for an older app, and says so", () => {
-    const document: PackageDocument = parsePackageDocument(fixture("full-team.v2.json"));
-    document.package.routines!.find((routine) => routine.key === "daily-digest")!.runOnStartup = true;
-    const result = downgradeToV1(document);
-    if ("error" in result) throw new Error(result.error);
-    expect(result.dropped).toContain("routines[daily-digest].runOnStartup");
-    expect(JSON.stringify(parsePackageV1(result.document))).not.toContain("runOnStartup");
-  });
-
-  it("refuses what v1 cannot represent", () => {
-    expect(downgradeToV1(parsePackageDocument(fixture("library-only.v2.json")))).toEqual({ error: expect.stringContaining("without bots") });
-    const document: PackageDocument = parsePackageDocument(fixture("full-team.v2.json"));
-    document.package.routines![0]!.timeoutMinutes = 2;
-    expect(downgradeToV1(document)).toEqual({ error: expect.stringContaining("5 to 240 minutes") });
-  });
-});

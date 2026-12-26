@@ -49,7 +49,7 @@ async function installation() {
         const plan = grokMovePlan(bot, { timeZone: "UTC", from: moveFrom(app) });
         facts.push(...plan.facts);
         if (store.bots.some((here) => here.installedPackage?.id === plan.packageId)) continue;
-        const result = importer.importPackageDocument(plan.document, { trust: "file", mode: "add" }, deps);
+        const result = importer.importPackageDocument(plan.document, { mode: "add" }, deps);
         if (result.alreadyAdded) throw new Error("unexpected");
         added.push(...result.bots.map((one) => one.id));
       }

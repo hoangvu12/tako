@@ -1,12 +1,7 @@
 // Packages are untrusted: import only adds new records, sets every privilege-bearing field itself, and rolls back on any failure.
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { mcpServerNameError, MAX_MCP_SERVERS, parseStoredMcpServer } from "./mcp-registry.ts";
-import {
-  AGENT_PARTS, agentReleaseValues, connectionLocalValue, connectionReleaseValue, pair, pairs, playbookValues,
-  ROUTINE_PARTS, routineReleaseValues, scheduleValue, sha256Hex, TEAM_PARTS,
-  type AgentPart, type PartPair, type TeamPart,
-} from "./package-parts.ts";
 import type { PresetRegistry } from "./presets.ts";
 import type { Routine, RoutineInput, RoutineManager } from "./routines.ts";
 import { appSkills, keepOnlyAppSkills } from "./app-skills/list.ts";
@@ -15,13 +10,13 @@ import type { BotRecord, Store } from "./store.ts";
 import { importedMemberProfile, type ParsedTeamManifest, type TeamManifestMember } from "./team-manifest.ts";
 import { chiefTaken } from "../../packages/shared/one-chief.ts";
 import { takeImportName } from "../../packages/shared/import-name.ts";
-import { decodeBase64, type PackageAgent, type PackageDocument, type PackageTrust } from "../../packages/shared/package-format.ts";
+import { decodeBase64, type PackageAgent, type PackageDocument } from "../../packages/shared/package-format.ts";
 import type { ModelSelection, InstalledPackageMetadata } from "../../packages/shared/wire.ts";
 
 export const NO_BOTS_MESSAGE = "This package has no bots. Add it from your organization's shelf, or update Tako.";
 export const NO_PRESETS_MESSAGE = "This file has no bots or preset bots to add. Its skills can be added from your organization's shelf.";
 
-export type PackageImportErrorCode = "no_bots" | "invalid_package";
+export type PackageImportErrorCode = "no_bots";
 
 export class PackageImportError extends Error {
   readonly status = 400;
@@ -44,7 +39,7 @@ export interface ImportSkip { part: string; reason: ImportSkipReason }
 
 export interface PackageImportDeps {
   store: Store;
-  routines: Pick<RoutineManager, "create" | "remove"> & Partial<Pick<RoutineManager, "stampInstalledPackage">>;
+  routines: Pick<RoutineManager, "create" | "remove">;
   skills: Pick<AppSkillsHost, "addForBot">;
   memory: {
     writeIndex(botId: string, text: string): void;
@@ -60,38 +55,14 @@ export interface PackageImportDeps {
   presets?: PresetRegistry;
 }
 
-export interface OrgImportContext {
-  installId: string;
-  ref: string;
-  packageId: string;
-  sha256: string;
-  publisher: { organizationId: string; slug: string; name: string };
-  adminOrigin: string;
-  organizationId: string;
-}
-
 export interface PackageImportOptions {
-  /** A function argument only; never read from any request. */
-  trust: PackageTrust;
   mode: "add" | "project";
   cwd?: string | null;
-  /** Who may see the new bots: the admin's choice, never the file's. */
-  org?: OrgImportContext;
-}
-
-export interface OrgInstallIndex {
-  kind: "team" | "library";
-  section: string;
-  team: { parts: Partial<Record<TeamPart, PartPair>> };
-  bots: Record<string, string>;
-  routines: Record<string, string>;
-  connections: Record<string, { name: string; r: string; w: string }>;
 }
 
 export interface PackageImportResult {
   alreadyAdded: false;
   installId?: string;
-  org?: OrgInstallIndex;
   name: string;
   section: string;
   bots: BotRecord[];
@@ -109,10 +80,6 @@ export type ImportResult = PackageImportResult | { alreadyAdded: true; installId
 
 /** The category of a package that moves a bot in from another app: its id names that bot, so it is added once. */
 export const MOVED_IN_CATEGORY = "Imported";
-
-export function orgInstallId(adminOrigin: string, organizationId: string, packageId: string): string {
-  return createHash("sha256").update(`tako-install:v1\n${adminOrigin}\n${organizationId}\n${packageId}`, "utf8").digest("hex").slice(0, 32);
-}
 
 export function memberFromAgent(agent: PackageAgent): TeamManifestMember {
   return {
@@ -153,39 +120,9 @@ export function importPackageDocument(
 ): ImportResult {
   const pkg = document.package;
   const library = !pkg.agents.length || !pkg.team;
-  if (library && options.trust !== "org" && !deps.presets) throw new PackageImportError("no_bots", NO_BOTS_MESSAGE);
-  if (options.trust === "org") {
-    const org = options.org;
-    if (!org) throw new PackageImportError("invalid_package", "This package is missing its organization details.");
-    if (org.installId !== orgInstallId(org.adminOrigin, org.organizationId, org.packageId)) {
-      throw new PackageImportError("invalid_package", "This package's install id does not match its organization.");
-    }
-    if (pkg.publisher?.organization !== org.publisher.slug) {
-      throw new PackageImportError("invalid_package", "This package was not published by the organization that shared it.");
-    }
-    if (org.ref !== `${org.publisher.slug}/${pkg.id}`) {
-      throw new PackageImportError("invalid_package", "This package is not the one your organization listed.");
-    }
-    if (!deps.routines.stampInstalledPackage) {
-      throw new PackageImportError("invalid_package", "This installation cannot add packages from an organization.");
-    }
-    if (deps.store.bots.some((bot) => bot.installedPackage?.installId === org.installId && !bot.installedPackage.presetKey)) {
-      return { alreadyAdded: true, installId: org.installId };
-    }
-    if (library) {
-      const registered = deps.presets?.register(document, { source: "org", installId: org.installId, org });
-      return {
-        alreadyAdded: false, installId: org.installId, name: pkg.name, section: "", bots: [], routines: [], renamedSkills: {},
-        offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
-        skipped: registered?.skipped ?? (pkg.presets ?? []).map((preset) => ({ part: `presets[${preset.key}]`, reason: "presets_not_supported_yet" as const })),
-        brief: false, notes: 0,
-        ...(registered ? { presets: [...registered.added, ...registered.existing] } : {}),
-        org: { kind: "library", section: "", team: { parts: {} }, bots: {}, routines: {}, connections: {} },
-      };
-    }
-  }
+  if (library && !deps.presets) throw new PackageImportError("no_bots", NO_BOTS_MESSAGE);
   if (library) return importLibraryFile(document, deps.presets!);
-  const moved = options.trust === "file" && pkg.category === MOVED_IN_CATEGORY
+  const moved = pkg.category === MOVED_IN_CATEGORY
     ? deps.store.bots.find((bot) => !bot.hidden && bot.installedPackage?.source === "file" && bot.installedPackage.id === pkg.id)?.installedPackage
     : undefined;
   if (moved) return { alreadyAdded: true, installId: moved.installId ?? pkg.id };
@@ -196,7 +133,7 @@ function importLibraryFile(document: PackageDocument, presets: PresetRegistry): 
   const pkg = document.package;
   if (!pkg.presets?.length) throw new PackageImportError("no_bots", NO_PRESETS_MESSAGE);
   const installId = randomUUID();
-  const registered = presets.register(document, { source: "file", installId });
+  const registered = presets.register(document, installId);
   return {
     alreadyAdded: false, installId, name: pkg.name, section: "", bots: [], routines: [], renamedSkills: {},
     offeredSkills: (pkg.skills?.entries ?? []).map((skill) => skill.name), connections: [],
@@ -206,10 +143,10 @@ function importLibraryFile(document: PackageDocument, presets: PresetRegistry): 
 
 export function importTeamManifest(
   manifest: ParsedTeamManifest,
-  options: Omit<PackageImportOptions, "trust" | "org">,
+  options: PackageImportOptions,
   deps: PackageImportDeps,
 ): PackageImportResult {
-  return runImport({ kind: "manifest", manifest }, { ...options, trust: "file" }, deps);
+  return runImport({ kind: "manifest", manifest }, options, deps);
 }
 
 function runImport(source: ImportSource, options: PackageImportOptions, deps: PackageImportDeps): PackageImportResult {
@@ -217,8 +154,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   const pkg = source.kind === "package" ? source.document.package : null;
   const name = pkg?.name ?? (source.kind === "manifest" ? source.manifest.team.name : "");
   const teamName = pkg?.team?.name ?? name;
-  const org = options.trust === "org" ? options.org : undefined;
-  const installId = pkg ? org?.installId ?? randomUUID() : undefined;
+  const installId = pkg ? randomUUID() : undefined;
   const members = pkg
     ? pkg.agents.map((agent) => ({ member: memberFromAgent(agent), agent }))
     : (source as { manifest: ParsedTeamManifest }).manifest.team.members.map((member) => ({ member, agent: undefined }));
@@ -227,7 +163,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
   const createdServers: string[] = [];
   const createdPresets: string[] = [];
   const skipped: ImportSkip[] = [];
-  const orgIndex: OrgInstallIndex = { kind: "team", section: "", team: { parts: {} }, bots: {}, routines: {}, connections: {} };
   const takenNames = new Set(store.bots.map((bot) => bot.name.trim().toLowerCase()));
   const botIds = new Map<string, string>();
   const renamedSkills: Record<string, string> = {};
@@ -269,9 +204,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         createdServers.push(serverName);
         serverForKey.set(connection.key, serverName);
         connections.push({ key: connection.key, name: serverName, label: connection.label });
-        if (org) {
-          orgIndex.connections[connection.key] = { name: serverName, ...pair(connectionReleaseValue(connection), connectionLocalValue(server)) };
-        }
       }
       if (createdServers.length) deps.mcp.persist(next);
     }
@@ -295,12 +227,10 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         return playbook ? [{ ...playbook }] : [];
       });
       let avatar: Partial<Pick<BotRecord, "avatarUrl" | "avatarCrop">> = {};
-      let avatarHash: string | null = null;
       if (agent?.appearance.avatar) {
         const bytes = decodeBase64(agent.appearance.avatar.data);
         if (!bytes) throw new Error(`The picture for ${member.name} could not be read`);
         avatar = { avatarUrl: deps.images.save(bytes, agent.appearance.avatar.mime), avatarCrop: agent.appearance.avatar.crop };
-        avatarHash = sha256Hex(bytes);
       }
       const installed: InstalledPackageMetadata | undefined = pkg
         ? {
@@ -308,11 +238,10 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
             name: pkg.name,
             release: pkg.release,
             requiredApps: pkg.requirements.apps.map((app) => ({ ...app })),
-            source: org ? "org" : "file",
+            source: "file",
             installId,
             agentKey: member.key,
             ...(agent?.approval ? { suggestedApproval: agent.approval } : {}),
-            ...(org ? { publisher: { ...org.publisher }, ref: org.ref, sha256: org.sha256 } : {}),
           }
         : undefined;
       // No connected apps (absence would mean allowed) and no approval level: an imported bot starts at the defaults.
@@ -329,12 +258,7 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       for (const skillName of agent?.skills ?? []) {
         const skill = skillByName.get(skillName);
         if (!skill) throw new Error(`Package skill "${skillName}" is unavailable`);
-        // The organization channel names its own source, so ownership can never be forged.
-        const text = { skillMd: skill.instructions, files: [] }, nameSuffix = pkg!.id;
-        const added = org
-          ? deps.skills.addForBot(created, { text, nameSuffix, source: `org:${org.ref}@${pkg!.release}`, trusted: true,
-              package: { installId: org.installId, key: skill.name, release: pkg!.release, ...pair(skill.instructions, skill.instructions) } }, true)
-          : deps.skills.addForBot(created, { text, nameSuffix, source: skill.source ?? `package:${pkg!.id}` }, false);
+        const added = deps.skills.addForBot(created, { text: { skillMd: skill.instructions, files: [] }, nameSuffix: pkg!.id, source: skill.source ?? `package:${pkg!.id}` }, false);
         if ("error" in added) throw new Error(`Package skill "${skillName}" could not be imported: ${added.error}`);
         if (added.name !== skillName) renamedSkills[skillName] = added.name;
       }
@@ -342,31 +266,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
         if (path === "MEMORY.md") deps.memory.writeIndex(created.id, text);
         else deps.memory.writeTopic(created.id, path.slice("memory/".length), text);
         notes += 1;
-      }
-      // Part hashes are written last: after a crash, a bot that has them is complete.
-      if (org && agent) {
-        const written = store.bot(created.id)!;
-        const local: Record<AgentPart, unknown> = {
-          name: written.name,
-          title: written.title ?? "",
-          description: written.description ?? "",
-          soul: written.soul ?? "",
-          look: {
-            color: written.color,
-            mascotExpression: written.mascotExpression ?? null,
-            mascotBody: written.mascotBody ?? null,
-            ...(written.look ? { look: written.look } : {}),
-            ...(written.takoBody ? { takoBody: written.takoBody } : {}),
-            avatar: avatarHash,
-            crop: written.avatarCrop ?? null,
-          },
-          playbooks: playbookValues(written.playbooks ?? []),
-          skills: [...(agent.skills ?? [])].sort(),
-          connections: [...(written.mcpServers ?? [])].sort(),
-          approval: "ask",
-        };
-        store.patchBot(created.id, { packageBase: pairs(AGENT_PARTS, agentReleaseValues(agent, playbookByKey), local) });
-        orgIndex.bots[member.key] = created.id;
       }
     }
 
@@ -392,32 +291,14 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
       };
       const created = deps.routines.create(input);
       createdRoutines.push(created);
-      if (org) {
-        const local = {
-          name: created.name,
-          prompt: created.prompt,
-          schedule: scheduleValue(created),
-          target: { botId: created.botId, groupId: null },
-        };
-        deps.routines.stampInstalledPackage!(created.id, { installId: org.installId, key: routine.key, parts: pairs(ROUTINE_PARTS, routineReleaseValues(routine), local) });
-        orgIndex.routines[routine.key] = created.id;
-      }
     }
 
     // the leader leads as Chief only where nobody is Chief yet: one per workspace, and an import never demotes the person's
     const leader = pkg?.team?.leader ? store.bot(botIds.get(pkg.team.leader)!) : undefined;
     if (leader && !chiefTaken(store.bots, leader.id)) store.setChiefOfStaff(leader.id);
-    if (org && pkg?.team) {
-      orgIndex.section = section;
-      orgIndex.team.parts = pairs(TEAM_PARTS, {
-        name: pkg.team.name, brief: pkg.team.brief ?? "", leader: pkg.team.leader ?? null,
-      }, {
-        name: section, brief: "", leader: pkg.team.leader ? botIds.get(pkg.team.leader)! : null,
-      });
-    }
     let presets: PackageImportResult["presets"];
-    if (source.kind === "package" && deps.presets && (pkg?.presets?.length || org)) {
-      const registered = deps.presets.register(source.document, { source: org ? "org" : "file", installId: installId!, ...(org ? { org } : {}) });
+    if (source.kind === "package" && deps.presets && pkg?.presets?.length) {
+      const registered = deps.presets.register(source.document, installId!);
       createdPresets.push(...registered.added.map((preset) => preset.id));
       skipped.push(...registered.skipped);
       presets = [...registered.added, ...registered.existing];
@@ -431,7 +312,6 @@ function runImport(source: ImportSource, options: PackageImportOptions, deps: Pa
     return {
       alreadyAdded: false,
       ...(installId ? { installId } : {}),
-      ...(org ? { org: orgIndex } : {}),
       name,
       section,
       bots,
