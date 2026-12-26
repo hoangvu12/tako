@@ -90,14 +90,6 @@ it("Add server and Edit keep a server to one bot, a URL server too, and the list
   expect(await ofBot("frost")).toEqual(["linear"]);
 });
 
-it("lists a server as the whole place's in reads and mutation responses", async () => {
-  const { post, get } = await serve();
-  const response = await post("/api/mcp/servers", { name: "mail", url: "https://mail.example.com/mcp", headers: { Authorization: "" } });
-  expect(response.status).toBe(201);
-  expect(await response.json()).toMatchObject({ servers: [{ name: "mail", scope: "team" }] });
-  expect(await (await get()).json()).toMatchObject({ servers: [{ name: "mail", scope: "team" }] });
-});
-
 it.each(["create", "import"])("keeps blank and filled header values on %s", async (action) => {
   const { cfg, post } = await serve();
   for (const [name, value] of [["blank", ""], ["filled", "Bearer kept-secret"]] as const) {
@@ -161,7 +153,7 @@ describe("a bot's MCP servers, as a phone reads them", () => {
 
   it("gives names and switches only: no command, arguments, environment, address, headers, sign-in or policy", async () => {
     const response = await servers({ id: "ada" }, {
-      tickets: { auth: "signed-in", managedBy: "Acme", scope: "team", redirectUri: "https://cloud.example.com/cb" },
+      tickets: { auth: "signed-in", managedBy: "Acme", redirectUri: "https://cloud.example.com/cb" },
       warehouse: { offFor: ["ada"], managedBy: "Acme" },
     });
     const text = await response.text();

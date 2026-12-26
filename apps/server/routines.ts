@@ -1160,7 +1160,7 @@ export class RoutineManager {
     if (
       run.target === "room-goal" &&
       (
-        run.goalStatus === "needs-input" || run.goalStatus === "paused" ||
+        run.goalStatus === "needs-input" ||
         event.type === "turn.completed" || (event.type === "item.completed" && event.itemType === "assistant_text")
       )
     ) return null;
@@ -1271,8 +1271,8 @@ export class RoutineManager {
         safeDetail ||
           (status === "limit-reached" ? "The goal reached its turn limit" : "The goal is blocked"),
       );
-    } else if (status === "needs-input" || status === "paused") {
-      this.wait(run, safeDetail.slice(0, 500) || (status === "paused" ? "The goal is paused" : "The team needs your input"));
+    } else if (status === "needs-input") {
+      this.wait(run, safeDetail.slice(0, 500) || "The team needs your input");
       run.error = undefined;
       this.saveLater();
       this.emitRun(run);

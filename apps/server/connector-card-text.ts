@@ -3,7 +3,7 @@ import { serverLine } from "./server-lines.ts";
 const oneLine = (text: string | undefined) => text?.replace(/\s+/g, " ").trim() ?? "";
 
 export function connectorCardText(label: string, alias?: string, language?: string): string {
-  const app = oneLine(label) || serverLine(language, "server.connect.thisApp");
+  const app = oneLine(label);
   const account = oneLine(alias);
   return account ? serverLine(language, "server.connect.cardAs", { app, account }) : serverLine(language, "server.connect.card", { app });
 }

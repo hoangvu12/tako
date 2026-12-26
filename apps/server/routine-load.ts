@@ -35,7 +35,6 @@ const ROUTINE_GOAL_STATUSES = new Set<RoutineGoalStatus>([
   "needs-input",
   "blocked",
   "limit-reached",
-  "paused",
   "stopped",
   "failed",
 ]);
