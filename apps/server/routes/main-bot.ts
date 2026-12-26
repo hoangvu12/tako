@@ -15,9 +15,9 @@ export interface MainBotRouteDeps {
 
 const choiceSchema = z.strictObject({ botId: z.string().regex(/^[\w-]+$/).nullable() });
 
-export function mainBotDeleteRefusal(store: Pick<Store, "bots">, botId: string): string | null {
+export function mainBotRefusal(store: Pick<Store, "bots">, botId: string, then: "delete" | "archive"): string | null {
   const main = proactiveOwner(store);
-  return main?.id === botId ? `${main.name} is your main bot. Replace it with a different bot first, then delete it.` : null;
+  return main?.id === botId ? `${main.name} is your main bot. Replace it with a different bot first, then ${then} it.` : null;
 }
 
 export function createMainBotRoutes({ store, chosen, choose, homeIsElsewhere }: MainBotRouteDeps): RouteHandler {
