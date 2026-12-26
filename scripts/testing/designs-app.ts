@@ -20,6 +20,7 @@ export const CANVAS = "[data-design-canvas]";
 export const CLOSE = "[data-side-tab]:has([aria-selected=true]) [data-side-close]";
 export const SURFACE = "[data-canvas-surface]";
 export const COMPOSER = "[data-tour=composer] textarea";
+export const [TODAY_TO_TRIP, SCREEN_W, SCREEN_H] = [470, 390, 844];
 
 type Said = { role: "user" | "bot"; text: string };
 const TALK: Said[] = [
@@ -67,6 +68,12 @@ export interface DesignsApp {
   asked(address: RegExp): boolean;
   errors: string[];
   close(): Promise<void>;
+}
+
+/** Where the Canvas has put the first Screen, in page pixels, and how far it is zoomed. */
+export async function canvasView(app: DesignsApp): Promise<{ x: number; y: number; zoom: number }> {
+  const today = await app.box("[data-canvas-screen=today]"), trip = await app.box("[data-canvas-screen=trip]");
+  return { x: today.x, y: today.y + today.height, zoom: (trip.x - today.x) / TODAY_TO_TRIP };
 }
 
 export async function openDesignsApp(): Promise<DesignsApp> {
