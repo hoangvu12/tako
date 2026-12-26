@@ -4,7 +4,7 @@ import { cancelFollowUp, followUpWhen, useBotFollowUps, type FollowUp } from "@/
 import { automationSentence, automationsFrom, automationStatus, plainWhen, type Automation } from "@/lib/automations";
 import { cn } from "@/lib/cn";
 import { composerField } from "@/lib/composer-focus";
-import { startComposerDraft } from "@/lib/drafts";
+import { fillEmptyComposerDraft } from "@/lib/drafts";
 import { friendlyError } from "@/lib/plain-error";
 import { t } from "@/lib/i18n";
 import { lowerFirst, upperFirst } from "@/lib/lower-first";
@@ -32,7 +32,7 @@ function whenLine(automation: Automation): string {
 const EXAMPLES = ["botPanel.routines.example.inbox", "botPanel.routines.example.email", "botPanel.routines.example.reminder"] as const;
 
 function startInChat(bot: Bot, text: string, chatIsCovered: boolean, dispatch: (action: Action) => void) {
-  startComposerDraft(`bot:${bot.id}:${bot.threadId}`, text);
+  fillEmptyComposerDraft(`bot:${bot.id}:${bot.threadId}`, text);
   dispatch(chatIsCovered ? { type: "toggleSettings", open: false } : { type: "expandSide", expanded: false });
   const focusOnceShown = (framesLeft: number) => requestAnimationFrame(() => {
     const field = composerField();
