@@ -169,9 +169,9 @@ describe("the SSE event ceiling", () => {
     expect(() => createSseScrubber()(`data: ${payload}\n\n`)).toThrow(/exceeded/);
     expect(() => createSseScrubber()(`data: ${payload}`)).toThrow(/exceeded/);
   });
-  it("forwards an event larger than the old 1 MiB limit", () => {
+  it("forwards an event larger than the largest browser frame", () => {
     const scrub = createSseScrubber();
-    const payload = "a".repeat(1_500_000);
+    const payload = "a".repeat(3 * 1024 * 1024);
 
     const out = scrub(`event: frame\ndata: {"data":"${payload}"}\n\n`);
 

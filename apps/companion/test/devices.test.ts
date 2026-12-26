@@ -62,6 +62,27 @@ describe("DeviceRegistry", () => {
     expect(new DeviceRegistry().authenticate(token)).not.toBeNull();
   });
 
+  it("completes a record that is missing its labels and leaves every access off", () => {
+    const registry = new DeviceRegistry();
+    const { token, device } = pair(registry);
+
+    const file = join(DATA_DIR, "devices.json");
+    const stored = JSON.parse(readFileSync(file, "utf8"));
+    delete stored.devices[0].name;
+    delete stored.devices[0].lastSeenAt;
+    delete stored.devices[0].createdAt;
+    delete stored.devices[0].cloudDesktopAccess;
+    delete stored.devices[0].browserControlAccess;
+    writeFileSync(file, JSON.stringify(stored));
+
+    const reloaded = new DeviceRegistry();
+    const [listed] = reloaded.list();
+    expect(listed).toMatchObject({ id: device.id, name: "Companion", cloudDesktopAccess: false, browserControlAccess: false });
+    expect(Number.isFinite(listed.createdAt)).toBe(true);
+    expect(Number.isFinite(listed.lastSeenAt)).toBe(true);
+    expect(reloaded.authenticate(token)?.id).toBe(device.id);
+  });
+
   // POSIX only: Windows stat reports a synthesised 0666 and ignores the mode
   // arguments; access there is an ACL question.
   it.skipIf(process.platform === "win32")(

@@ -147,7 +147,9 @@ describe("preparing a harness response for a device", () => {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(deeplyNested);
     };
-    expect((await device()).status).toBe(502);
+    const { status, text } = await device();
+    expect(status).toBe(502);
+    expect(text).not.toContain("cursor-value");
   });
 
   it("passes a body through untouched when it was never JSON", async () => {
