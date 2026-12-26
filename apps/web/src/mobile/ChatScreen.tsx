@@ -15,12 +15,15 @@ import { useSteadyNotice } from "./connection/connection-notice";
 import { PhoneChatMenu } from "./PhoneChatMenu";
 import { installMessageTimes } from "./message-times";
 import { installSwipeReply } from "./swipe-reply";
+import { PhoneCallInChat } from "./call/PhoneCall";
+import { useShownCall } from "@/components/voice/call/shown-call";
 
 const PRESS_CLICK_MS = 1000;
 
-export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }: {
+export function ChatScreen({ bot, onBack, onOpenChat, onProfile, onComputer, split = false }: {
   bot: Bot;
   onBack: () => void;
+  onOpenChat: (botId: string) => void;
   onProfile: () => void;
   onComputer: (onlyToLook: boolean) => void;
   split?: boolean;
@@ -40,7 +43,8 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
   }, []);
   const live = Boolean(bot && (bot.busy || state.computerControl[bot.id]?.held));
   const link = useLiveConnection();
-  const linkNotice = useSteadyNotice(link.notice === "reconnecting" ? null : link.notice);
+  const callTakesItsPlace = useShownCall() !== null;
+  const linkNotice = useSteadyNotice(link.notice === "reconnecting" || callTakesItsPlace ? null : link.notice);
   const pressedAt = useRef(-Infinity);
   const chatRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -117,6 +121,7 @@ export function ChatScreen({ bot, onBack, onProfile, onComputer, split = false }
           </RoundButton>
         </div>
       </nav>
+      <PhoneCallInChat bot={bot} onOpenChat={onOpenChat} />
     </div>
   );
 }

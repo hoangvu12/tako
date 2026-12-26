@@ -20,6 +20,8 @@ export function openStandInCall(target: CallTarget): StandInLink {
     mute: (muted) => link.show({ muted }),
     change: () => {},
     retry: () => link.show({ phase: "connecting", trouble: undefined }),
+    pause: () => link.show({ phase: "paused" }),
+    resume: () => link.show({ phase: "quiet" }),
     hangUp: () => {
       endCall(target.botId);
       setCurrentLink(null);

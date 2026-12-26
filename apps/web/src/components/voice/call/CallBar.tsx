@@ -133,13 +133,14 @@ export function CallBar({ bot, call, foldingAway, bubbleStyle, className, style 
         </div>
         <div className="flex h-[52px] shrink-0 items-center gap-1.5 p-1.5">
           <CallFace bot={bot} size={40} mood={MOODS[call.phase as keyof typeof MOODS] ?? "idle"} faceRef={face} />
-          <div data-call-line="" style={{ color: botColorOf(bot) }} className="flex h-10 min-w-[196px] shrink-0 items-center justify-start px-2">
-            {waiting
-              ? <span className="call-slide" role="status" aria-label={t(botWorksInTurns ? "call.progress.working" : "call.live.connecting")} />
-              : <span className="flex text-ink" title={call.phase === "your-turn" ? t("call.yourTurn") : undefined}><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
+          <div className="flex min-w-0 flex-1 flex-wrap content-start items-center gap-x-1.5 self-stretch overflow-hidden">
+            <div data-call-line="" style={{ color: botColorOf(bot) }} className="flex h-10 min-w-0 max-w-[196px] flex-[1_1_0] items-center justify-start overflow-hidden px-2">
+              {waiting
+                ? <span className="call-slide shrink-0" role="status" aria-label={t(botWorksInTurns ? "call.progress.working" : "call.live.connecting")} />
+                : <span className="flex shrink-0 text-ink" title={call.phase === "your-turn" ? t("call.yourTurn") : undefined}><VoiceCallWave source={sound} height={28} botColor={botColorOf(bot)} onFrame={onFrame} /></span>}
+            </div>
+            <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>
           </div>
-          <span data-call-clock="" className="flex h-6 shrink-0 items-center rounded-full bg-ink/[0.07] px-2 text-[12px] leading-4 tabular-nums text-ink-secondary">{clock ?? "0:00"}</span>
-          <span className="min-w-0 flex-1" />
           <RoundButton label={t("call.gear.title")} look={open.gear ? "open" : "rest"} aria-expanded={open.gear} onClick={() => toggle("gear")}><Settings size={18} /></RoundButton>
           <RoundButton label={t("call.transcript")} look={open.words ? "open" : "rest"} aria-expanded={open.words} onClick={() => toggle("words")}><MessageSquare size={18} /></RoundButton>
           <RoundButton label={muteLabel} hint={liveCallChord("mute", isMac)} look={call.muted ? "solid" : "rest"} aria-pressed={call.muted} onClick={() => currentLink()?.mute(!call.muted)}>

@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PushSetupPlugin.class);
         registerPlugin(HapticsPlugin.class);
         registerPlugin(InsetsPlugin.class);
+        registerPlugin(ScreenAwakePlugin.class);
         registerPlugin(ShortcutsPlugin.class);
         registerPlugin(SseStreamPlugin.class);
         registerPlugin(NotificationsPlugin.class);

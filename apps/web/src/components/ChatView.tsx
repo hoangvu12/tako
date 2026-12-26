@@ -474,7 +474,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
           className={cn("mr-[calc(max(var(--caption-room,0px),0.75rem)-0.75rem)] flex shrink-0 items-center gap-2", !phone && "col-start-3 justify-self-end")}
         >
           {phone && <UsageAlert engine={bot.modelSelection?.instanceId} />}
-          <CallElsewhere bot={bot} />
+          {!phoneApp() && <CallElsewhere bot={bot} />}
           {phone && <ChatMoreMenu bot={bot} phoneHeader />}
         </div>
         </div>
@@ -624,7 +624,7 @@ export function ChatView({ bot: profile, besideTheChat = false, onComputer }: { 
         <div className="pointer-events-auto"><ChatErrorBanner message={error} botId={bot.id} onDismiss={() => dispatch({ type: "error", message: null })} /></div>
         <div className="pointer-events-auto">{canWrite && !trailing?.failures.length && !trailing?.notices.length && <ComposerSignInNotice bot={bot} />}</div>
       </ComposerNoticeSlot>
-      {!besideTheChat && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} messages={messages} />}
+      {!besideTheChat && !phoneApp() && <CallOnMessageBox bot={bot} bubbleStyle={bubbleStyle} messages={messages} />}
       {subagent ? <SubagentReadOnly subagent={subagent} /> : bot.deviceOffline ? <DeviceOfflineInstead of={bot} /> : !canWrite ? (
         <ViewOnlyInstead bot={bot} />
       ) : (

@@ -403,7 +403,6 @@
   "apps/web/src/lib/system-control.dom.test.ts": {"markup": 1},
   "apps/web/src/lib/usage-display.test.ts": {"fake": 1},
   "apps/web/src/lib/usage-trace.test.ts": {"fake": 1},
-  "apps/web/src/lib/use-composer-dictation.fish.test.ts": {"fake": 3},
   "apps/web/src/lib/user-bubble-preference.test.ts": {"fake": 1},
   "apps/web/src/lib/user-presence.test.ts": {"source": 2},
   "apps/web/src/lib/voice-input/device.test.ts": {"fake": 1},

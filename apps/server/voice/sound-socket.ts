@@ -1,7 +1,7 @@
 import type { RawData } from "ws";
 import { z } from "zod";
 
-import type { CallFrame } from "../../../packages/shared/voice-call.ts";
+import { CALL_ALIVE_MS, type CallFrame } from "../../../packages/shared/voice-call.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { PASS, type RouteHandler } from "../routes/table.ts";
 import type { Upgrades } from "../routes/upgrades.ts";
@@ -20,6 +20,7 @@ export interface SoundPage {
 export interface SoundCall {
   sound(pcm: Uint8Array): void;
   heard(turn: string, ms: number): void;
+  pause(): void;
   gone(left: boolean): void;
 }
 
@@ -28,7 +29,10 @@ export interface SoundSocketDeps {
   call(callId: string, auth: RequestAuth): ((page: SoundPage) => SoundCall) | null;
 }
 
-const pageFrame = z.object({ type: z.literal("heard"), turn: z.string().max(200), ms: z.number().min(0) });
+const pageFrame = z.union([
+  z.object({ type: z.literal("heard"), turn: z.string().max(200), ms: z.number().min(0) }),
+  z.object({ type: z.literal("pause") }),
+]);
 
 function frameIn(data: RawData): z.output<typeof pageFrame> | null {
   try { return pageFrame.parse(JSON.parse(bytesOf(data).toString("utf8"))); }
@@ -54,9 +58,17 @@ export function createSoundSocket({ upgrades, call }: SoundSocketDeps): RouteHan
       ws.on("message", (data, binary) => {
         if (binary) return joined.sound(bytesOf(data));
         const frame = frameIn(data);
-        if (frame) joined.heard(frame.turn, frame.ms);
+        if (frame?.type === "heard") joined.heard(frame.turn, frame.ms);
+        else if (frame) joined.pause();
       });
-      ws.on("close", (code) => joined.gone(code === GOING_AWAY));
+      const sayAlive = () => ws.send(JSON.stringify({ type: "alive" } satisfies CallFrame));
+      sayAlive();
+      const alive = setInterval(sayAlive, CALL_ALIVE_MS);
+      alive.unref();
+      ws.on("close", (code) => {
+        clearInterval(alive);
+        joined.gone(code === GOING_AWAY);
+      });
     });
   };
 }
