@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -81,7 +81,8 @@ try {
   closers.push(preview.close);
   mkdirSync(shots, { recursive: true });
   // Chrome 131 on Linux refuses to start as root with its sandbox on
-  const page = await openHeadlessChrome(mkdtempSync(join(tmpdir(), "tako-voice-rows-fit-chrome-")), process.getuid?.() === 0 ? ["--no-sandbox"] : []);
+  const profile = mkdtempSync(join(tmpdir(), "tako-voice-rows-fit-chrome-"));
+  const page = await openHeadlessChrome(profile, process.getuid?.() === 0 ? ["--no-sandbox"] : []);
   try {
     await page.send("Emulation.setDeviceMetricsOverride", WINDOW);
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
@@ -138,6 +139,7 @@ try {
     }
   } finally {
     await page.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   const tried = join(fixture.info.dataDir, "outside-addresses-tried.log");
   const outsideAddressesTried = existsSync(tried) ? [...new Set(readFileSync(tried, "utf8").trim().split("\n"))] : [];
