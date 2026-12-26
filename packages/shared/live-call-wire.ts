@@ -27,6 +27,8 @@ export interface LiveCallState {
   trouble?: CallTrouble;
   /** A voice, speed or language picked during the call that its service can only use from the next one on. */
   changesNextCall?: true;
+  /** On hold: no line to the service is open until the same caller starts the call again. */
+  paused?: true;
 }
 
 /** One finished call, written once when a call that went live ends. Never carries speech. */

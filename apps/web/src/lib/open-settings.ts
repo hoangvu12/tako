@@ -5,6 +5,7 @@ import type { LocaleKey } from "@/locales";
 import type { Action, AppSettingsSection } from "@/state/store";
 import type { IconName } from "@/components/Icon";
 import { openBotSettings as openBotPanel } from "@/components/bot-panel/panel-link";
+import type { ServiceId } from "@/components/voice/choose/services";
 import { ADVANCED_PAGES as PAGES, SETTINGS_PANES as PANES, type AppPlace, type BotSettingsPage } from "../../../../packages/shared/app-places";
 import { phoneApp } from "./store-app";
 
@@ -49,6 +50,24 @@ export function openBotSettings(target: { id: string; row: BotSettingsPage }): A
   botTarget = { ...target, nonce: ++nonce };
   notify();
   return { type: "toggleAppSettings", open: true, section: target.row === "skills" ? "skills" : "bots" };
+}
+
+let voiceService: ServiceId | null = null;
+
+export function openVoiceService(service: ServiceId): Action {
+  voiceService = service;
+  notify();
+  return openSettings("voice");
+}
+
+export function useVoiceServiceTarget(): ServiceId | null {
+  return useSyncExternalStore(subscribe, () => voiceService, () => voiceService);
+}
+
+export function consumeVoiceServiceTarget(): void {
+  if (!voiceService) return;
+  voiceService = null;
+  notify();
 }
 
 export function openPlace({ target }: AppPlace, botId: string, dispatch: (action: Action) => void): void {

@@ -5,6 +5,7 @@ import { friendlyError } from "@/lib/plain-error";
 import { api, useStore, type ConfigStatus } from "@/state/store";
 import { SettingRow } from "./SettingsPrimitives";
 import { SettingsSelect } from "./SettingsSelect";
+import { phoneApp } from "@/lib/store-app";
 
 export function SpokenProgressRow() {
   const { state, dispatch } = useStore();
@@ -27,7 +28,7 @@ export function SpokenProgressRow() {
     }
   };
   return (
-    <SettingRow title={t("settings.voice.progress")} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
+    <SettingRow title={t(phoneApp() ? "settings.voice.progressShort" : "settings.voice.progress")} message={error ? <p role="alert" className="text-danger">{error}</p> : null}>
       <SettingsSelect
         data-settings-select="voice-spoken-progress"
         aria-label={t("settings.voice.progress")}
