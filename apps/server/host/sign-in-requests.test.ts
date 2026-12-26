@@ -29,6 +29,7 @@ function harness(recover: LadderResult[] = [{ outcome: "check", homeTried: false
     },
     connectorThread: () => ({ bot, group: undefined }),
     signInPlace: () => place,
+    computerInUse: () => ({ deviceId: "d1", name: "Laptop" }),
     threadLanguage: () => undefined,
     followCard: () => undefined,
     computerControl: {

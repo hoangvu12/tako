@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { json, readBody } from "../harness/http.ts";
 import { createJobsHost, JOB_NOTIFY_PATH, JOBS_PATH, type JobTurn } from "./host.ts";
 
-export const PERSON_TURN: JobTurn = { owned: true, guest: false, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
+export const PERSON_TURN: JobTurn = { owned: true, depth: 0, handedOff: false, routineRun: false, outsideDriven: false, personStarted: true, asksFirst: false };
 
 export async function jobsFixture(options: { root?: string; dataDir?: string; secrets?: Record<string, string>; port?: number; threadBusy?: () => boolean; now?: () => number } = {}) {
   const root = options.root ?? mkdtempSync(join(tmpdir(), "tako-jobs-host-"));

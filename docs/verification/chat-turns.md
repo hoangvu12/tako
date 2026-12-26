@@ -116,7 +116,7 @@ This does not prove resumption or cleanup of real provider sessions after a cras
 
 Every hand-off between bots is an assignment on the job runtime
 (docs/runtime-contract.md §9): `coordinate_bots` from a chat, a
-routine run, a webhook run, a goal run, a Cloud guest's turn or a standing
+routine run, a webhook run, a goal run, or a standing
 external runtime. There is no mailbox: a queued assignment is bounded by
 the runtime's queue clock (§6, 24 hours, `failed(expired)` and reported), its
 windows restart at boot, and nothing outside `apps/server/runtime/` holds hand-off

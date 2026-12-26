@@ -17,7 +17,6 @@ const ALWAYS_LOAD_META = "anthropic/alwaysLoad";
 
 const CLAUDE_UPFRONT_TOOL_NAMES: ReadonlySet<string> = new Set([...BRIDGE_HOT_TOOL_NAMES, REACT_TOOL]);
 
-/** What the agents server lists for `env`, before any tool limit. */
 export function agentsToolList(env: NodeJS.ProcessEnv) {
   const available = availableTools(catalogProfileFromEnv(env));
   const bridge = env[TOOL_BRIDGE_ENV] === "1" ? createToolBridge(available) : undefined;

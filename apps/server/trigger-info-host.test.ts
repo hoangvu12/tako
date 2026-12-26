@@ -26,9 +26,9 @@ function setup() {
       { routineId: "x", botId: "other", name: "Not mine", week: { runs: 1, usd: 9, tokens: 1, unpricedTokens: 0 }, month: { runs: 1, usd: 9, tokens: 1, unpricedTokens: 0 } },
     ],
   });
-  const call = async (path: string, context: { guestDriven?: boolean; outside?: boolean } = {}) => {
+  const call = async (path: string, context: { outside?: boolean } = {}) => {
     let answer: { status: number; body: any } | null = null;
-    await host.internalRoutes({ from: bots.scout, threadId: "t1", ownsThread: () => true, guestDriven: context.guestDriven ?? false, outsideDriven: () => context.outside ?? false, triggerTarget: async () => ({}), everywhere: async () => ({}), usageElsewhere: async () => ({ bots: [], parts: [], unreachable: [] }) })({
+    await host.internalRoutes({ from: bots.scout, threadId: "t1", ownsThread: () => true, outsideDriven: () => context.outside ?? false, triggerTarget: async () => ({}), everywhere: async () => ({}), usageElsewhere: async () => ({ bots: [], parts: [], unreachable: [] }) })({
       res: {} as never, url: new URL(`http://x${path}`), path: path.split("?")[0]!, method: "GET",
       json: ((_res: unknown, status: number, body: unknown) => { answer = { status, body }; }) as never,
     } as never);
@@ -55,10 +55,10 @@ describe("a routine's address and usage from chat", () => {
     expect(webhooks.list()).toHaveLength(0);
   });
 
-  it("reports what this bot's automations used, and refuses a guest's turn", async () => {
+  it("reports what this bot's automations used, and refuses a turn an outside event drove", async () => {
     const { call } = setup();
     const usage = await call("/api/internal/trigger-usage");
     expect(usage.body.automations).toEqual([expect.objectContaining({ trigger_id: "r1", runsEveryMinutes: 15, last7Days: { runs: 96, usd: 2 } })]);
-    expect((await call("/api/internal/trigger-usage", { guestDriven: true })).status).toBe(403);
+    expect((await call("/api/internal/trigger-usage", { outside: true })).status).toBe(403);
   });
 });

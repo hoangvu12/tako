@@ -73,6 +73,18 @@ function sides({ here = [], bots = {}, there = [], conversations = [], rowIds = 
   return { calls, cloud, deps };
 }
 
+test("a bot removed on the other computer after a move stays removed when the move runs again", async () => {
+  const move = sides({ here: [bot("ember", { soul: "h:mine" })], bots: { ember: { soul: "mine" } } });
+  const send = createCloudSend(move.deps);
+  await send.send();
+  assert.ok(move.cloud.has(itemKey.bot("ember")));
+  move.cloud.delete(itemKey.bot("ember"));
+  for (let again = 0; again < 2; again++) {
+    await send.send();
+    assert.equal(move.cloud.has(itemKey.bot("ember")), false);
+  }
+});
+
 test("a bot a move made on the other computer has all its fields sent again when the move was cut short before they were recorded", async () => {
   let cut = true;
   const move = sides({ here: [bot("ember", { soul: "h:mine", title: "h:boss" })], bots: { ember: { soul: "mine", title: "boss" } },

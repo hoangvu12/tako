@@ -29,6 +29,7 @@ type ServerMessage = {
     inputTranscription?: { text?: string };
     outputTranscription?: { text?: string };
     interrupted?: boolean;
+    generationComplete?: boolean;
     turnComplete?: boolean;
   };
   toolCall?: { functionCalls?: Array<{ id?: string; name?: string; args?: unknown }> };
@@ -103,6 +104,7 @@ class GeminiLine extends RelayLine {
     if (!message) return;
     const { serverContent: content, toolCall, voiceActivity, goAway } = message;
     if (goAway) this.leaving = true;
+    if (voiceActivity?.type) this.log(`in voiceActivity ${voiceActivity.type}`);
     if (voiceActivity?.type === "ACTIVITY_START") this.personInterrupts();
     if (voiceActivity?.type === "ACTIVITY_END") this.personStops();
     if (content) this.receiveContent(content);
@@ -125,8 +127,9 @@ class GeminiLine extends RelayLine {
     return this.leaving ? "expired" : closedBy(code, reason);
   }
 
-  private receiveContent({ modelTurn, inputTranscription, outputTranscription, interrupted, turnComplete }: NonNullable<ServerMessage["serverContent"]>): void {
+  private receiveContent({ modelTurn, inputTranscription, outputTranscription, interrupted, generationComplete, turnComplete }: NonNullable<ServerMessage["serverContent"]>): void {
     if (interrupted) {
+      this.log("in interrupted");
       this.cutEnds = true;
       this.personInterrupts();
     }
@@ -137,6 +140,7 @@ class GeminiLine extends RelayLine {
     }
     for (const { inlineData } of modelTurn?.parts ?? []) if (inlineData?.data) this.voiceSounds(Buffer.from(inlineData.data, "base64"));
     if (outputTranscription?.text) this.voiceSays((this.voiceTurn?.text ?? "") + outputTranscription.text);
+    if (generationComplete) this.log("in generationComplete");
     if (!turnComplete) return;
     this.log("in turnComplete");
     if (this.cutEnds) this.cutEnds = false;
