@@ -129,23 +129,23 @@ function cleanId(entry) {
   return typeof entry?.id === "string" && /^[\w-]{1,64}$/.test(entry.id) && entry.id !== LOCAL_ID ? entry.id : null;
 }
 
-/** Null for a file this version cannot read. */
 function parseEnvironments(raw) {
   let value;
   try {
     value = typeof raw === "string" ? JSON.parse(raw) : raw;
   } catch {
-    return null;
+    return { environments: [], activeId: LOCAL_ID };
   }
-  if (value?.version !== 2) return null;
-  const list = Array.isArray(value.environments) ? value.environments : [];
+  const version = value?.version ?? 1;
+  if (version !== 1 && version !== 2) return { environments: [], activeId: LOCAL_ID };
+  const list = Array.isArray(value?.environments) ? value.environments : [];
   const seen = new Set();
   const environments = [];
   for (const entry of list) {
     const id = cleanId(entry);
     if (!id || seen.has(id)) continue;
     const origin = normalizeOrigin(entry?.origin);
-    if (!origin || seen.has(origin)) continue;
+    if (!origin || (entry?.kind !== undefined && entry.kind !== "remote") || entry.home || entry.cloud || entry.team || seen.has(origin)) continue;
     seen.add(id);
     seen.add(origin);
     const color = cleanColor(entry?.color);

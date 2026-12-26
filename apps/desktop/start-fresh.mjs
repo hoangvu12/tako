@@ -9,10 +9,13 @@ export const confirmed = (typed) => typeof typed === "string" && typed.trim().to
 /** userData's marker: the next start deletes this computer's data before anything reads it */
 export const DESKTOP_MARKER = "start-fresh.pending";
 /** what in a data folder isn't the person's: the running server's lease and child, downloaded tools and caches */
-const KEPT_IN_DATA = new Set(["tools", "cache", ".cache", "tmp", ".tmp", "dist-native", SERVER_CHILD_DIR, SERVER_LEASE_NAME]);
+const KEPT_IN_DATA = new Set(["tools", "cache", ".cache", "tmp", ".tmp", "dist-native", "tunnel-runtime", SERVER_CHILD_DIR, SERVER_LEASE_NAME]);
 export const keptInDataDir = (name) => KEPT_IN_DATA.has(name) || name.startsWith(`${SERVER_LEASE_NAME}.`);
 /** userData files that hold nothing of the person's: where the window was, the startup look, the updater's id */
 const KEPT_IN_USER_DATA = new Set(["window-state.json", "startup-theme.json", "startup-loads.json", "last-run-version.json", "server-compile-cache", DESKTOP_MARKER]);
+/** userData folders that are Tako's own (the rest is Chromium's, cleared through its session) */
+const OWN_FOLDERS = /^(cloud-sync(-.+)?|vps-backups)$/;
+
 const errorText = (error) => String(error?.message ?? error ?? "failed").slice(0, 200);
 
 export function createStartFresh(deps) {
@@ -97,7 +100,7 @@ export function applyPendingDesktopStartFresh({ userData, dataDir, fs = nodeFs, 
   try { for (const name of fs.readdirSync(dataDir)) if (!keptInDataDir(name)) rm(path.join(dataDir, name)); } catch (error) { if (error?.code !== "ENOENT") log(`start fresh: ${errorText(error)}`); }
   for (const name of names) {
     if (KEPT_IN_USER_DATA.has(name)) continue;
-    if (/\.(json|bin)$/.test(name) || /\.unreadable-\d+$/.test(name)) rm(path.join(userData, name));
+    if (/\.(json|bin)$/.test(name) || /\.unreadable-\d+$/.test(name) || OWN_FOLDERS.test(name)) rm(path.join(userData, name));
   }
   rm(marker);
   return true;

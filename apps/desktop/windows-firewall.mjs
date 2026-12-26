@@ -23,7 +23,8 @@ export function blockingRules(reportJson) {
   const report = JSON.parse(reportJson);
   const profile = FIREWALL_PROFILE[report?.tailscale];
   if (!profile) return [];
-  return report.rules.filter((rule) => rule.direction === "Inbound" && rule.action === "Block" && rule.enabled === "True"
+  const rules = Array.isArray(report.rules) ? report.rules : report.rules ? [report.rules] : [];
+  return rules.filter((rule) => rule.direction === "Inbound" && rule.action === "Block" && rule.enabled === "True"
     && (rule.profile === "Any" || String(rule.profile).split(", ").includes(profile))).map((rule) => rule.name);
 }
 

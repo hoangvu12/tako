@@ -20,6 +20,7 @@ export class UpdateError extends Error {
 const DISK = new Set(["ENOSPC", "EDQUOT"]);
 const ACCESS = new Set(["EACCES", "EPERM", "EROFS"]);
 
+/** a short word for any failure, safe for analytics: [a-z0-9_], at most 40 characters, no paths, urls or quoted text */
 export function failReason(error) {
   if (error instanceof UpdateError) return word(error.code);
   const code = typeof error?.code === "string" ? error.code : typeof error?.cause?.code === "string" ? error.cause.code : null;
@@ -34,6 +35,11 @@ export function failReason(error) {
 
 function word(text) {
   const slug = String(text)
+    .replace(/[a-z]+:\/\/\S+/gi, " ")
+    // a path may hold spaces (a person's name), so everything after where one starts goes
+    .replace(/(?:~|\.{0,2})?\/.*$/s, " ")
+    .replace(/[A-Za-z]:\\.*$/s, " ")
+    .replace(/(["'`]).*?\1/g, " ")
     .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+/, "").slice(0, 40).replace(/_+$/, "");
   return slug || "unknown";
 }

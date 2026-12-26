@@ -23,10 +23,15 @@ test("a pairing link keeps its code in the hash; a code anywhere else is refused
   assert.equal(env.parsePairingLink("not a link"), null);
 });
 
+test("a saved Cloud, home or team place is left out rather than read as a server the person added", () => {
+  const own = { id: "a1", kind: "remote", name: "Mini", origin: "https://mini.example" };
+  const marked = [["home", "h1"], ["cloud", "c1"], ["team", "t1"]].map(([mark, id]) => ({ id, kind: "remote", name: mark, origin: `https://${id}.example`, [mark]: true }));
+  assert.deepEqual(env.parseEnvironments({ version: 2, environments: [...marked, own], activeId: "c1" }), { environments: [own], activeId: "local" });
+});
+
 test("persisted state parses defensively and never resurrects Local as a remote", () => {
   const parsed = env.parseEnvironments(
     JSON.stringify({
-      version: 2,
       environments: [
         { id: "a1", name: "  Cab   mini ", origin: "https://mini.example/" },
         { id: "local", name: "sneaky", origin: "https://evil.example" },
@@ -45,8 +50,8 @@ test("persisted state parses defensively and never resurrects Local as a remote"
     ],
     activeId: "b2",
   });
-  assert.deepEqual(env.parseEnvironments("{not json"), null);
-  assert.deepEqual(env.parseEnvironments({ version: 2, environments: [], activeId: "ghost" }), { environments: [], activeId: "local" });
+  assert.deepEqual(env.parseEnvironments("{not json"), { environments: [], activeId: "local" });
+  assert.deepEqual(env.parseEnvironments({ environments: [], activeId: "ghost" }), { environments: [], activeId: "local" });
   assert.deepEqual(env.parseEnvironments(env.serializeEnvironments(parsed)), parsed);
 });
 
@@ -140,9 +145,32 @@ test("native window identity distinguishes hosted HTML and the local workspace",
   assert.equal(env.workspaceWindowTitle(env.withActive(state, "local")), "Tako");
 });
 
-test("a file from a newer version is not read", () => {
+test("a version 1 file parses as all-remote with kind stamped and activeId preserved, and serializes back as version 2", () => {
+  const v1 = JSON.stringify({
+    version: 1,
+    environments: [{ id: "a1", name: "Cab mini", origin: "https://mini.example" }],
+    activeId: "a1",
+  });
+  const parsed = env.parseEnvironments(v1);
+  assert.deepEqual(parsed, {
+    environments: [{ id: "a1", kind: "remote", name: "Cab mini", origin: "https://mini.example" }],
+    activeId: "a1",
+  });
+  assert.equal(JSON.parse(env.serializeEnvironments(parsed)).version, 2);
+  assert.deepEqual(env.parseEnvironments(env.serializeEnvironments(parsed)), parsed);
+});
+
+test("a file from a newer version reads as no saved servers", () => {
   const future = { version: 3, environments: [{ id: "a1", kind: "remote", name: "x", origin: "https://x.example" }], activeId: "a1" };
-  assert.deepEqual(env.parseEnvironments(future), null);
+  assert.deepEqual(env.parseEnvironments(future), { environments: [], activeId: "local" });
+});
+
+test("a saved second folder on this computer is left out, and This computer opens when it was the open one", () => {
+  const saved = { version: 2, activeId: "l1", environments: [
+    { id: "l1", kind: "local", name: "Work", dataDir: "/Users/me/.tako-work" },
+    { id: "r1", kind: "remote", name: "Office", origin: "https://box.example" },
+  ] };
+  assert.deepEqual(env.parseEnvironments(saved), { environments: [{ id: "r1", kind: "remote", name: "Office", origin: "https://box.example" }], activeId: "local" });
 });
 
 test("the places popup wears each place's kind as its icon where main has them (macOS template images), else its colour's dot", () => {

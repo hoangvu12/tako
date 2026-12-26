@@ -355,11 +355,12 @@ test("a .part longer than the file (416) is checked as it is, and a finished fil
   rmSync(dir, { recursive: true, force: true });
 });
 
-test("failure reasons are short words", () => {
+test("failure reasons are short words with no paths, urls or quoted text", () => {
   assert.equal(failReason(new TypeError("terminated", { cause: { code: "UND_ERR_SOCKET" } })), "terminated_und_err_socket");
   assert.equal(failReason(new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } })), "enotfound");
   assert.equal(failReason(Object.assign(new Error("EACCES: permission denied, open '/Users/sam/Library/x'"), { code: "EACCES" })), "no_access");
   assert.equal(failReason(new Error("Cannot update while running on a read-only volume. The application is on /Volumes/Tako/Tako.app")), "cannot_update_while_running_on_a_read_on");
+  assert.equal(failReason(new Error("could not open /Users/sam/Library/Application Support/x and https://example.com/a?b=c 'sam@example.com'")), "could_not_open");
   assert.equal(failReason(new DOMException("The operation was aborted due to timeout", "TimeoutError")), "timeout");
   for (const reason of ["terminated_und_err_socket", "no_access", "cannot_update_while_running_on_a_read_on"]) assert.match(reason, /^[a-z][a-z0-9_]{0,39}$/);
 });
