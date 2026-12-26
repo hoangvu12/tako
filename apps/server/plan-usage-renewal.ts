@@ -5,10 +5,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import { writeFileAtomic } from "./atomic.ts";
-import { asRecord, numericValue as numericSeconds, parseJson, secretString as nonEmptySecret, timeMs as readTimeMs, type PlanFetch } from "./plan-usage-types.ts";
+import { asRecord, numericValue as numericSeconds, parseJson, secretString as nonEmptySecret, timeMs as readTimeMs } from "./plan-usage-types.ts";
 
 export interface PlanHttpResponse {
   ok: boolean;
@@ -24,6 +23,8 @@ export interface PlanFetchInit {
   signal: AbortSignal;
 }
 
+export type PlanFetchFn = (url: string, init: PlanFetchInit) => Promise<PlanHttpResponse>;
+
 export type RenewalOutcome =
   | { status: "renewed"; token: string; refreshToken?: string; expiresAt: number | null }
   | { status: "rejected" }
@@ -36,6 +37,8 @@ export interface ClaudeRenewalTarget {
   service?: string;
   account?: string;
 }
+
+export type CredentialStoreTarget = ClaudeRenewalTarget;
 
 export const CLAUDE_USER_AGENT = "claude-cli/2.1.294 (external, cli)";
 const CLAUDE_TOKEN_URL = "https://platform.claude.com/v1/oauth/token";
@@ -54,7 +57,7 @@ const KEYCHAIN_MAX_BUFFER = 1_000_000;
 const KEYCHAIN_REFUSAL_TTL_MS = 5 * 60_000;
 // security -i enforces a 4032-char interactive line limit; longer writes fall back to argv.
 const SECURITY_INTERACTIVE_MAX_LINE = 4032;
-const RENEWAL_TIMEOUT_MS = 8_000;
+const RENEWAL_TIMEOUT_MS = 10_000;
 
 const rejectedRefreshes = new Set<string>();
 const keychainRefusals = new Map<string, number>();
@@ -72,11 +75,23 @@ function parseJsonObject(text: string | null): Record<string, unknown> | null {
   return asRecord(parseJson(text));
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolveSleep) => {
+    const timer = setTimeout(resolveSleep, ms);
+    timer.unref?.();
+  });
+}
+
 export function jwtClaims(token: string | null | undefined): Record<string, unknown> | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length < 2 || !parts[1]) return null;
-  return parseJsonObject(Buffer.from(parts[1], "base64url").toString("utf8"));
+  try {
+    const decoded = Buffer.from(parts[1], "base64url").toString("utf8");
+    return asRecord(JSON.parse(decoded));
+  } catch {
+    return null;
+  }
 }
 
 export function jwtExpiryMs(token: string | null | undefined): number | null {
@@ -130,30 +145,34 @@ export function readDarwinKeychain(service: string, account?: string, now = Date
   if (refusedUntil !== undefined && refusedUntil > now) return Promise.resolve(null);
   const args = ["find-generic-password", "-s", service, ...(account ? ["-a", account] : []), "-w"];
   return new Promise((resolveRead) => {
-    execFile(
-      "/usr/bin/security",
-      args,
-      {
-        timeout: KEYCHAIN_TIMEOUT_MS,
-        maxBuffer: KEYCHAIN_MAX_BUFFER,
-        windowsHide: true,
-        shell: false,
-        encoding: "utf8",
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          const timedOut = (error as { killed?: boolean }).killed === true;
-          const text = `${error.message} ${stderr ?? ""}`.toLowerCase();
-          if (timedOut || /user canceled|interaction is not allowed|denied/.test(text)) {
-            keychainRefusals.set(key, Date.now() + KEYCHAIN_REFUSAL_TTL_MS);
+    try {
+      execFile(
+        "/usr/bin/security",
+        args,
+        {
+          timeout: KEYCHAIN_TIMEOUT_MS,
+          maxBuffer: KEYCHAIN_MAX_BUFFER,
+          windowsHide: true,
+          shell: false,
+          encoding: "utf8",
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            const timedOut = (error as { killed?: boolean }).killed === true;
+            const text = `${error.message} ${stderr ?? ""}`.toLowerCase();
+            if (timedOut || /user canceled|interaction is not allowed|denied/.test(text)) {
+              keychainRefusals.set(key, Date.now() + KEYCHAIN_REFUSAL_TTL_MS);
+            }
+            resolveRead(null);
+            return;
           }
-          resolveRead(null);
-          return;
-        }
-        keychainRefusals.delete(key);
-        resolveRead(stdout ? stdout : null);
-      },
-    );
+          keychainRefusals.delete(key);
+          resolveRead(stdout ? stdout : null);
+        },
+      );
+    } catch {
+      resolveRead(null);
+    }
   });
 }
 
@@ -313,7 +332,7 @@ async function acquireFolderLocks(locks: FolderLock[], attempts: number, minWait
     for (const lock of held.reverse()) lock.release();
     if (attempt < attempts) {
       const span = Math.max(0, maxWaitMs - minWaitMs);
-      await sleep(minWaitMs + Math.floor(Math.random() * (span + 1)), undefined, { ref: false });
+      await sleep(minWaitMs + Math.floor(Math.random() * (span + 1)));
     }
   }
   return null;
@@ -325,13 +344,13 @@ async function acquireStorageLock(folder: string, maxWaitMs: number): Promise<Fo
   let waitMs = 100;
   while (!lock.take()) {
     if (Date.now() >= deadline) return null;
-    await sleep(waitMs, undefined, { ref: false });
+    await sleep(waitMs);
     waitMs = Math.min(waitMs * 2, 1_000);
   }
   return lock;
 }
 
-async function postJson(fetchImpl: PlanFetch, url: string, headers: Record<string, string>, payload: unknown, timeoutMs: number) {
+async function postJson(fetchImpl: PlanFetchFn, url: string, headers: Record<string, string>, payload: unknown, timeoutMs: number) {
   try {
     const response = await fetchImpl(url, {
       method: "POST",
@@ -358,8 +377,10 @@ export async function renewClaudeToken(input: {
   target: ClaudeRenewalTarget;
   token: string;
   turnedAway?: boolean;
-  fetch: PlanFetch;
+  fetch: PlanFetchFn;
   now?: () => number;
+  timeoutMs?: number;
+  lockAttempts?: number;
   storageWaitMs?: number;
 }): Promise<RenewalOutcome> {
   const now = input.now ?? Date.now;
@@ -373,7 +394,7 @@ export async function renewClaudeToken(input: {
       new FolderLock(join(target.folder, ".oauth_refresh.lock"), 60_000),
       new FolderLock(`${resolvedFolder}.lock`, 60_000),
     ],
-    5,
+    input.lockAttempts ?? 5,
     1_000,
     2_000,
   );
@@ -433,7 +454,7 @@ export async function renewClaudeToken(input: {
           client_id: clientId,
           scope: (scopes.length ? scopes : CLAUDE_DEFAULT_SCOPES).join(" "),
         },
-        RENEWAL_TIMEOUT_MS,
+        input.timeoutMs ?? RENEWAL_TIMEOUT_MS,
       );
       if (!response) return { status: "unchanged" };
       const renewedToken = response.ok ? nonEmptySecret(response.body?.access_token) : null;
@@ -463,7 +484,7 @@ export async function renewClaudeToken(input: {
 
       let written = false;
       for (let attempt = 0; attempt < 3 && !written; attempt += 1) {
-        if (attempt > 0) await sleep(100 * attempt, undefined, { ref: false });
+        if (attempt > 0) await sleep(100 * attempt);
         const saved = await readStore();
         const savedOauth = asRecord(saved?.claudeAiOauth);
         if (!saved || !savedOauth) continue;

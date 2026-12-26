@@ -158,7 +158,7 @@ export function peerLineText(rawName: string, text: string, kind: "report" | "de
 }
 
 /** A person-role line as a bot reads it: the person's own typed line in a one-on-one chat as it is; every other one
- * (relayed) under its note, an information-only body
+ * (relayed, or one person of several in a shared chat) under its note, an information-only body
  * JSON-encoded so it cannot start a line of its own that reads as the person. */
 export function labelledLine(line: ProvenanceLine, text: string, labels: LineLabels): string {
   const note = lineNote(line, labels);

@@ -2,10 +2,10 @@ import { createPublicKey, verify } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join, sep } from "node:path";
 
-import { GITHUB_RELEASES_URL, LATEST_URL, parseGitHubReleases, RELEASES_PAGE, type Release } from "../../packages/shared/release-notes.ts";
+import { GITHUB_RELEASES_URL, parseGitHubReleases, type Release } from "../../packages/shared/release-notes.ts";
 import { compareVersions, RELEASE_VERSION } from "../../packages/shared/update-guard.ts";
 import type { InstallKind, UpdateCheck } from "../../packages/shared/server-update.ts";
-import { PINNED_RELEASE_KEYS } from "./release-signing.ts";
+export type { InstallKind, UpdateCheck } from "../../packages/shared/server-update.ts";
 
 export function installKind(input: {
   desktopManaged: boolean;
@@ -19,9 +19,16 @@ export function installKind(input: {
   return "unknown";
 }
 
+export const RELEASES_PAGE = "https://github.com/hoangvu12/tako/releases";
+/** the signed desktop release manifest: `{ v: 1, signature: "r1.<kid>.<manifest>.<sig>" }`, written by scripts/release-manifest.ts */
+export const DESKTOP_MANIFEST_URL = `${RELEASES_PAGE}/download/feed/latest.json`;
 export const DESKTOP_DOWNLOAD_URL = RELEASES_PAGE;
 
-export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: string; x: string }[] = PINNED_RELEASE_KEYS): { version: string; sha256: string } | null {
+export const DESKTOP_RELEASE_KEYS: readonly { kid: string; x: string }[] = [
+  { kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" },
+];
+
+export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: string; x: string }[] = DESKTOP_RELEASE_KEYS): { version: string; sha256: string } | null {
   const signature = body && typeof body === "object" ? (body as { signature?: unknown }).signature : undefined;
   if (typeof signature !== "string") return null;
   const parts = signature.trim().split(".");
@@ -39,27 +46,34 @@ export function verifiedDesktopRelease(body: unknown, keys: readonly { kid: stri
   }
 }
 
+export function verifiedDesktopVersion(body: unknown, keys: readonly { kid: string; x: string }[] = DESKTOP_RELEASE_KEYS): string | null {
+  return verifiedDesktopRelease(body, keys)?.version ?? null;
+}
+
 export function newerVersion(a: string, b: string): boolean {
   return RELEASE_VERSION.test(a) && RELEASE_VERSION.test(b) && compareVersions(a, b) > 0;
 }
 
 const RELEASE_CHECK_TTL_MS = 60 * 60_000;
+let desktopCache: { at: number; latest: string | null } | null = null;
 
 export function createUpdateChecker(options: {
   current: string;
   install: InstallKind;
   fetch?: typeof fetch;
+  now?: () => number;
+  manifestUrl?: string;
   keys?: readonly { kid: string; x: string }[];
 }) {
-  let desktopCache: { at: number; latest: string | null } | null = null;
+  const now = options.now ?? Date.now;
   return async function check(): Promise<UpdateCheck> {
     const base: UpdateCheck = { current: options.current, install: options.install, available: false };
     if (options.install !== "desktop" && options.install !== "npm") return base;
-    if (!desktopCache || Date.now() - desktopCache.at >= RELEASE_CHECK_TTL_MS) {
-      const response = await (options.fetch ?? fetch)(LATEST_URL, { redirect: "follow", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } });
-      if (response.status === 404) desktopCache = { at: Date.now(), latest: null };
+    if (!desktopCache || now() - desktopCache.at >= RELEASE_CHECK_TTL_MS) {
+      const response = await (options.fetch ?? fetch)(options.manifestUrl ?? DESKTOP_MANIFEST_URL, { redirect: "follow", signal: AbortSignal.timeout(10_000), headers: { accept: "application/json" } });
+      if (response.status === 404) desktopCache = { at: now(), latest: null };
       else if (!response.ok) throw new Error(`the release manifest answered ${response.status}`);
-      else desktopCache = { at: Date.now(), latest: verifiedDesktopRelease(await response.json().catch(() => null), options.keys)?.version ?? null };
+      else desktopCache = { at: now(), latest: verifiedDesktopVersion(await response.json().catch(() => null), options.keys) };
     }
     const latest = desktopCache.latest;
     if (options.install === "npm") {
@@ -71,6 +85,8 @@ export function createUpdateChecker(options: {
     return latest && newerVersion(latest, options.current) ? { ...base, latest, available: true, releaseUrl: DESKTOP_DOWNLOAD_URL } : base;
   };
 }
+
+export function resetDesktopUpdateCacheForTests() { desktopCache = null; }
 
 /** GitHub allows 60 unauthenticated REST reads an hour per IP. */
 export function createChangelogReader(options: { fetch?: typeof fetch; now?: () => number } = {}) {

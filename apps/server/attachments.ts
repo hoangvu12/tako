@@ -134,7 +134,7 @@ export function isHeifHead(bytes: Buffer): boolean {
   return bytes.length >= 12 && bytes.toString("latin1", 4, 8) === "ftyp" && /^(?:heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1|avif)$/.test(bytes.toString("latin1", 8, 12));
 }
 
-export function imageMimeOf(bytes: Buffer): "image/png" | "image/jpeg" | "image/gif" | "image/webp" | null {
+export function imageMimeOf(bytes: Buffer): string | null {
   if (bytes.length >= 8 && bytes[0] === 0x89 && bytes.toString("latin1", 1, 8) === "PNG\r\n\x1a\n") return "image/png";
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
   if (bytes.length >= 6 && /^GIF8[79]a$/.test(bytes.toString("latin1", 0, 6))) return "image/gif";
@@ -143,7 +143,8 @@ export function imageMimeOf(bytes: Buffer): "image/png" | "image/jpeg" | "image/
 }
 
 export function extensionForMime(mime: string | undefined): string | null {
-  return IMAGE_MIMES[normalizedMime(mime) ?? ""] ?? null;
+  if (!mime) return null;
+  return IMAGE_MIMES[mime.split(";")[0]!.trim().toLowerCase()] ?? null;
 }
 
 export function ensureAttachmentsDir(): void {
@@ -278,9 +279,10 @@ function cleanupAttachmentPartialsForUpload(uploadId: string): void {
 
 class AttachmentReservation {
   private held = 0;
+  private released = false;
 
   reserve(bytes: number): void {
-    if (bytes <= 0) return;
+    if (this.released || bytes <= 0) return;
     this.reserveAtLeast(bytes, bytes);
   }
 
@@ -313,6 +315,8 @@ class AttachmentReservation {
   }
 
   release(): void {
+    if (this.released) return;
+    this.released = true;
     reservedAttachmentBytes -= this.held;
     this.held = 0;
   }
@@ -335,7 +339,9 @@ async function withUploadLock<T>(uploadId: string | undefined, operation: () => 
   }
 }
 
-const KNOWN_ATTACHMENT_EXTENSIONS = Array.from(new Set(Object.values(FILE_MIMES)));
+const KNOWN_ATTACHMENT_EXTENSIONS = Array.from(
+  new Set([...Object.values(IMAGE_MIMES), ...Object.values(FILE_MIMES)]),
+);
 
 function statSizeIfFile(path: string): number | null {
   try {
@@ -375,7 +381,7 @@ export interface SavedFile extends SavedAttachment {
   name: string;
 }
 
-export function statusError(status: number, message: string): Error & { status: number } {
+function statusError(status: number, message: string): Error & { status: number } {
   return Object.assign(new Error(message), { status });
 }
 
@@ -428,13 +434,19 @@ export async function saveFile(
   options: { uploadId?: string; expectedBytes?: number } = {},
 ): Promise<SavedFile> {
   const normalized = normalizedMime(mime);
-  const extension = normalized && extensionForFileMime(normalized);
-  if (!normalized || !extension) {
+  if (!normalized || !extensionForFileMime(normalized)) {
     throw statusError(400, "content-type must be a supported document or audio type");
   }
   const name = sanitizeSharedFileName(originalName, normalized);
+  const extension = extensionForFileMime(normalized)!;
   const uploadId = validateAttachmentUploadId(options.uploadId);
   const expectedBytes = options.expectedBytes;
+  if (expectedBytes !== undefined && (!Number.isSafeInteger(expectedBytes) || expectedBytes < 0)) {
+    throw statusError(400, "content-length must be a non-negative integer");
+  }
+  if (expectedBytes !== undefined && expectedBytes > FILE_MAX_BYTES) {
+    throw statusError(413, `file exceeds ${FILE_MAX_BYTES} bytes`);
+  }
 
   return withUploadLock(uploadId, async () => {
     ensureAttachmentsDir();
@@ -573,10 +585,10 @@ export async function saveNamedAttachment(name: string, chunks: AsyncIterable<Ui
 /** The UUID filename is never attacker-controlled and never collides. */
 export function saveImage(bytes: Buffer, mime: string, requestedUploadId?: string): SavedAttachment {
   const ext = extensionForMime(mime);
-  if (!ext) throw statusError(400, "unsupported image type");
-  if (bytes.byteLength === 0) throw statusError(400, "empty image");
+  if (!ext) throw Object.assign(new Error("unsupported image type"), { status: 400 });
+  if (bytes.byteLength === 0) throw Object.assign(new Error("empty image"), { status: 400 });
   if (bytes.byteLength > IMAGE_MAX_BYTES) {
-    throw statusError(413, `image exceeds ${IMAGE_MAX_BYTES} bytes`);
+    throw Object.assign(new Error(`image exceeds ${IMAGE_MAX_BYTES} bytes`), { status: 413 });
   }
   const uploadId = validateAttachmentUploadId(requestedUploadId);
   ensureAttachmentsDir();
@@ -636,11 +648,11 @@ const AUDIO_MIMES: Readonly<Record<string, { mime: string; ext: string }>> = {
 export function saveAudio(bytes: Buffer, mime: string): SavedAttachment {
   const format = AUDIO_MIMES[mime.split(";")[0]!.trim().toLowerCase()];
   if (!format) {
-    throw statusError(400, "unsupported audio type");
+    throw Object.assign(new Error("unsupported audio type"), { status: 400 });
   }
-  if (bytes.byteLength === 0) throw statusError(400, "empty audio");
+  if (bytes.byteLength === 0) throw Object.assign(new Error("empty audio"), { status: 400 });
   if (bytes.byteLength > FILE_MAX_BYTES) {
-    throw statusError(413, `audio exceeds ${FILE_MAX_BYTES} bytes`);
+    throw Object.assign(new Error(`audio exceeds ${FILE_MAX_BYTES} bytes`), { status: 413 });
   }
   ensureAttachmentsDir();
   const reservation = new AttachmentReservation();
@@ -653,8 +665,16 @@ export function saveAudio(bytes: Buffer, mime: string): SavedAttachment {
   let partialCleanupFailed = false;
   try {
     writeFileSync(partialPath, bytes, { mode: 0o600, flag: "wx" });
-    linkSync(partialPath, path);
-    addCommittedBytes(bytes.byteLength);
+    try {
+      linkSync(partialPath, path);
+      addCommittedBytes(bytes.byteLength);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const saved = readFileSync(path);
+      if (!saved.equals(bytes)) {
+        throw Object.assign(new Error("audio destination already exists with different bytes"), { status: 409 });
+      }
+    }
     unlinkSync(partialPath);
     return { path, mime: format.mime, bytes: bytes.byteLength };
   } catch (error) {
@@ -733,8 +753,9 @@ export function attachmentExists(name: string): boolean {
 
 /** Only a bare filename inside ATTACHMENTS_DIR resolves: the route must never become a file server for the data dir. */
 export function readAttachment(name: string): { bytes: Buffer; mime: string } | null {
-  if (!/^[A-Za-z0-9-]+\.(png|jpg|gif|webp|mp3|wav)$/.test(name)) return null;
+  if (!/^[A-Za-z0-9-]+\.(png|jpg|jpeg|gif|webp|mp3|wav)$/.test(name)) return null;
   const path = join(ATTACHMENTS_DIR, name);
+  if (extname(path) === ".jpeg") return null;
   try {
     return { bytes: readFileSync(path), mime: mimeForExt(extname(path)) };
   } catch {
@@ -743,9 +764,22 @@ export function readAttachment(name: string): { bytes: Buffer; mime: string } | 
 }
 
 function mimeForExt(ext: string): string {
-  return Object.keys(IMAGE_MIMES).find((mime) => IMAGE_MIMES[mime] === ext)
-    ?? Object.values(AUDIO_MIMES).find((format) => format.ext === ext)?.mime
-    ?? "application/octet-stream";
+  switch (ext) {
+    case ".png":
+      return "image/png";
+    case ".jpg":
+      return "image/jpeg";
+    case ".gif":
+      return "image/gif";
+    case ".webp":
+      return "image/webp";
+    case ".mp3":
+      return "audio/mpeg";
+    case ".wav":
+      return "audio/wav";
+    default:
+      return "application/octet-stream";
+  }
 }
 
 /** `none`: answer as if no Range header (absent, malformed, non-bytes, multi-range); `unsatisfiable`: a start at or past EOF, answered 416. */

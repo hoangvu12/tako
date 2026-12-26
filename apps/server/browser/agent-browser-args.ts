@@ -141,7 +141,12 @@ export function needsPageSelector(selector: string): boolean {
   if (!value || value.startsWith("@") || REF.test(value) || value.startsWith("xpath=")) return false;
   if (/^(?:text|role|label|placeholder|alt|title|testid|data-testid)=/iu.test(value)) return true;
   if (/:(?:has-text|text-is|text|text-matches)\(|:visible\b|\s>>\s?|^getBy/iu.test(value)) return true;
+  if (/^\(?\/\//u.test(value)) return true;
   return !/[#.[\]:>~+*=()'"]/u.test(value) && /\s|[A-Z]/u.test(value);
+}
+
+export function plainXpath(selector: string): string | null {
+  return /^\(?\/\//u.test(selector.trim()) ? `xpath=${selector.trim()}` : null;
 }
 
 export const PICK_ATTRIBUTE = "data-tako-pick";
@@ -285,7 +290,7 @@ export async function pickPageSelector(params: unknown, rpc: Rpc, remainingMs: (
   const args = record?.arguments as Args | undefined;
   if (typeof record?.name !== "string" || !SELECTOR_TOOLS.has(record.name) || !args || typeof args.selector !== "string") return { params };
   const selector = args.selector;
-  const xpath = /^\(?\/\//u.test(selector.trim()) ? `xpath=${selector.trim()}` : null;
+  const xpath = plainXpath(selector);
   if (xpath) return { params: { ...record, arguments: { ...args, selector: xpath } } };
   if (!needsPageSelector(selector)) return { params };
   const waitMs = record.name === "agent_browser_wait_for_selector" ? wholeMs(args.waitTimeoutMs) ?? 15_000 : PICK_WAIT_MS;

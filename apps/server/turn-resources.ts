@@ -10,7 +10,7 @@ export type TurnOwner = {
 export class TurnResources {
   private readonly owners = new Map<string, TurnOwner>();
   private readonly waiters = new Map<string, TurnOwner[]>();
-  private readonly waitStats = new Map<string, number>();
+  private readonly waitStats = new Map<string, { ewmaMs: number; samples: number }>();
   private readonly claimListeners = new Set<(resource: string, owner: TurnOwner) => void>();
   private readonly releaseListeners = new Set<(resource: string, owner: TurnOwner) => void>();
 
@@ -20,8 +20,9 @@ export class TurnResources {
     return () => { this.claimListeners.delete(listener); };
   }
 
-  onRelease(listener: (resource: string, owner: TurnOwner) => void): void {
+  onRelease(listener: (resource: string, owner: TurnOwner) => void): () => void {
     this.releaseListeners.add(listener);
+    return () => { this.releaseListeners.delete(listener); };
   }
 
   private released(resource: string, owner: TurnOwner): void {
@@ -58,12 +59,14 @@ export class TurnResources {
   noteWait(resource: string, waitedMs: number): void {
     if (!Number.isFinite(waitedMs) || waitedMs < 0) return;
     const sample = Math.min(waitedMs, 24 * 60 * 60_000);
-    const ewmaMs = this.waitStats.get(resource);
-    this.waitStats.set(resource, ewmaMs === undefined ? sample : ewmaMs + 0.25 * (sample - ewmaMs));
+    const stats = this.waitStats.get(resource);
+    this.waitStats.set(resource, stats
+      ? { ewmaMs: stats.ewmaMs + 0.25 * (sample - stats.ewmaMs), samples: stats.samples + 1 }
+      : { ewmaMs: sample, samples: 1 });
   }
 
   waitEstimateMs(resource: string): number | undefined {
-    return this.waitStats.get(resource);
+    return this.waitStats.get(resource)?.ewmaMs;
   }
 
   blocker(resource: string, owner: TurnOwner): TurnOwner | undefined {

@@ -23,7 +23,7 @@ const LAST_PART_MS = 24 * 60 * 60_000;
 const NOBODY: Holders = new Map();
 const EXPORT_BYTES = 8 * 1024 * 1024;
 const names = (devices: readonly DeviceName[]) => devices.map(({ id, name }) => ({ id, name }));
-export const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
+const parsed = (answer: DeviceAnswer): Json => JSON.parse(answer.bytes.toString("utf8")) as Json;
 export const ids = (value: unknown): string[] => (Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []);
 
 function pathOf({ path, url }: RouteContext, { read, without = [] }: { read?: ReadHow; without?: string[] } = {}): string {

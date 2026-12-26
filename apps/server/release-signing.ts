@@ -32,14 +32,14 @@ export function signRelease(manifest: Omit<ReleaseManifest, "v">, signingKey: st
   return `${head}.${sign(null, Buffer.from(head), privateKey).toString("base64url")}`;
 }
 
-export function verifyRelease(signature: string, expect: { kind: ReleaseKind; sha256?: string }, keys: readonly ReleaseKey[]): ReleaseManifest {
+export function verifyRelease(signature: string, expect: { kind: ReleaseKind; sha256?: string; name?: string }, keys: readonly ReleaseKey[] = PINNED_RELEASE_KEYS): ReleaseManifest {
   const parts = signature.trim().split(".");
   if (parts.length !== 4 || parts[0] !== "r1" || !B64URL.test(parts[2]!) || !B64URL.test(parts[3]!)) throw new Error("Release signature is malformed.");
   const key = keys.find(k => k.kid === parts[1]);
   if (!key) throw new Error("Release signature is from an unknown key.");
   if (!verify(null, Buffer.from(parts.slice(0, 3).join(".")), keyObject(key), Buffer.from(parts[3]!, "base64url"))) throw new Error("Release signature does not verify.");
   const manifest = JSON.parse(Buffer.from(parts[2]!, "base64url").toString("utf8")) as ReleaseManifest;
-  if (manifest.v !== 1 || manifest.kind !== expect.kind || (expect.sha256 !== undefined && manifest.sha256 !== expect.sha256)) {
+  if (manifest.v !== 1 || manifest.kind !== expect.kind || (expect.sha256 !== undefined && manifest.sha256 !== expect.sha256) || (expect.name !== undefined && manifest.name !== expect.name)) {
     throw new Error("Release signature is for another artifact.");
   }
   return manifest;

@@ -11,8 +11,6 @@ import { closeUnclosedFileLinks } from "../../packages/shared/markdown-unclosed-
 import { windowsPathDestinations } from "../../packages/shared/markdown-windows-paths.ts";
 import { FILE_MAX_BYTES } from "../../packages/shared/upload-limits.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
-import { utf8Prefix } from "./tool-output-file.ts";
-import { decodeAttachmentAttribute } from "../web/src/lib/composer-attachments.ts";
 
 export const MESSAGE_FILE_MAX_BYTES = FILE_MAX_BYTES;
 
@@ -218,6 +216,35 @@ export function messageReferencesFile(text: string, requested: string): boolean 
   return false;
 }
 
+/** A single pass on purpose: double-encoded input stays encoded and must not become a path while being authorised. */
+export function decodeAttachmentAttribute(value: string): string {
+  return value.replace(
+    /&(quot|lt|gt|amp);|&#(9|10|13);/g,
+    (entity, named: string | undefined, numeric: string | undefined) => {
+      if (numeric === "9") return "\t";
+      if (numeric === "10") return "\n";
+      if (numeric === "13") return "\r";
+      if (named === "quot") return '"';
+      if (named === "lt") return "<";
+      if (named === "gt") return ">";
+      if (named === "amp") return "&";
+      return entity;
+    },
+  );
+}
+
+function utf8Prefix(value: string, maximumBytes: number): string {
+  let bytes = 0;
+  let result = "";
+  for (const character of value) {
+    const size = Buffer.byteLength(character);
+    if (bytes + size > maximumBytes) break;
+    result += character;
+    bytes += size;
+  }
+  return result;
+}
+
 /** Below common 255-byte name limits, with room for the app's temporary-file suffix. */
 function boundedDisplayName(value: string, maximumBytes = 180): string {
   if (Buffer.byteLength(value) <= maximumBytes) return value;
@@ -278,7 +305,7 @@ export function messageAttachmentName(text: string, requested: string): string |
   return found;
 }
 
-export function containedBy(root: string, candidate: string): boolean {
+function containedBy(root: string, candidate: string): boolean {
   const suffix = relative(root, candidate);
   return suffix === "" || (suffix !== ".." && !suffix.startsWith(`..${sep}`) && !isAbsolute(suffix));
 }

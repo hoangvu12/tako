@@ -34,6 +34,7 @@ const OLD_PREFIX = ".old-";
 const NEW_PREFIX = ".new-";
 const POINTER_TEMP = /^current\.json\..+\.tmp$/u;
 
+const ENGINE_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 // No slash, and it cannot be "." or "..": the first character is a letter or digit.
 const VERSION_NAME = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/u;
 
@@ -41,6 +42,7 @@ function usableVersionName(name: string): boolean {
   return VERSION_NAME.test(name) && name !== BIN && name !== CURRENT;
 }
 const SHA256 = /^[0-9a-f]{64}$/u;
+const TEAM_ID = /^[A-Z0-9]{10}$/u;
 
 export interface StandaloneInstalled {
   version: string;
@@ -57,6 +59,7 @@ export interface StandaloneInstallOptions {
   platformKey?: string;
   fetchImpl?: typeof fetch;
   codesign?: CodesignRunner;
+  timeoutMs?: number;
   stallMs?: number;
   onProgress?: ProgressSink;
 }
@@ -109,8 +112,12 @@ export function standaloneAssetFor(release: StandaloneRelease | undefined, key: 
   return assets && Object.hasOwn(assets, key) ? assets[key] ?? null : null;
 }
 
+export function standaloneRoot(baseDir = DATA_DIR): string {
+  return standaloneEnginesRoot(baseDir);
+}
+
 export function standaloneEngineDir(engine: string, baseDir = DATA_DIR): string {
-  return join(standaloneEnginesRoot(baseDir), engine);
+  return join(standaloneRoot(baseDir), engine);
 }
 
 const activeVersions = new Set<string>();
@@ -277,10 +284,11 @@ export function appStandaloneProgram(release: StandaloneRelease, baseDir = DATA_
   }
 }
 
-export function registerStandaloneBinDirs(baseDir = DATA_DIR, releases: readonly StandaloneRelease[]): void {
+export function registerStandaloneBinDirs(baseDir = DATA_DIR, releases: readonly StandaloneRelease[] = []): void {
   // Never through a link: a linked folder could lead to the person's own files.
-  if (!realDirectory(standaloneEnginesRoot(baseDir))) return;
+  if (!realDirectory(standaloneRoot(baseDir))) return;
   for (const release of releases) {
+    if (!ENGINE_NAME.test(release.engine)) continue;
     const engineDir = standaloneEngineDir(release.engine, baseDir);
     if (!realDirectory(engineDir)) continue;
     try {
@@ -301,12 +309,21 @@ function resolvesInside(folder: string, cli: string, path?: string): boolean {
 }
 
 export function isAppStandaloneCopy(cli: string, baseDir = DATA_DIR, path?: string): boolean {
-  return resolvesInside(standaloneEnginesRoot(baseDir), cli, path);
+  return resolvesInside(standaloneRoot(baseDir), cli, path);
 }
 
 export function standaloneRunEnv(release: StandaloneRelease | undefined, cli: string, baseDir = DATA_DIR, path?: string): Record<string, string> {
   if (!release?.runEnv) return {};
   return resolvesInside(standaloneEngineDir(release.engine, baseDir), cli, path) ? { ...release.runEnv } : {};
+}
+
+function checkRelease(release: StandaloneRelease, asset: StandaloneAsset): void {
+  if (
+    !ENGINE_NAME.test(release.engine) || !usableVersionName(release.version) || !SHA256.test(asset.sha256)
+    || typeof asset.executableSha256 !== "string" || !SHA256.test(asset.executableSha256)
+    || !safeArchivePath(asset.executable) || !Number.isSafeInteger(asset.approxBytes) || asset.approxBytes <= 0
+    || (release.macTeamId !== undefined && !TEAM_ID.test(release.macTeamId))
+  ) throw new StandaloneInstallError(`${release.name}'s install details are invalid. Nothing was downloaded.`);
 }
 
 function trustedUrl(url: URL, hosts: readonly string[]): boolean {
@@ -344,7 +361,7 @@ async function download(release: StandaloneRelease, asset: StandaloneAsset, dest
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, STANDALONE_DOWNLOAD_TIMEOUT_MS);
+  }, options.timeoutMs ?? STANDALONE_DOWNLOAD_TIMEOUT_MS);
   timer.unref?.();
   let stallTimer: NodeJS.Timeout | undefined;
   const progressed = () => {
@@ -658,6 +675,7 @@ async function installOnce(release: StandaloneRelease, options: StandaloneInstal
   const key = options.platformKey ?? standalonePlatformKey();
   const asset = standaloneAssetFor(release, key);
   if (!asset) throw new StandaloneInstallError(`${release.name} has no download for this computer.`);
+  checkRelease(release, asset);
   const codesign = options.codesign ?? runCodesign;
   const engineDir = standaloneEngineDir(release.engine, options.baseDir);
   const versionDir = join(engineDir, release.version);
@@ -666,7 +684,7 @@ async function installOnce(release: StandaloneRelease, options: StandaloneInstal
   const staging = join(engineDir, `${STAGING_PREFIX}${tag}`);
   try {
     // Never through a link: the standalone folder, this engine's folder and its bin/ are real folders or nothing changes.
-    const root = standaloneEnginesRoot(options.baseDir ?? DATA_DIR);
+    const root = standaloneRoot(options.baseDir);
     await mkdir(dirname(root), { recursive: true, mode: 0o700 });
     await realFolder(root, release);
     await realFolder(engineDir, release);

@@ -7,7 +7,7 @@ const KEPT_ANSWERS = 200;
 
 const listOf = (deviceId: string, path: string) => `${deviceId} ${path.split("?", 1)[0]}`;
 
-export type Soon<T> = { answer: T | undefined; missing: boolean };
+export type Soon<T> = { answer: T | undefined; from: "device" | "last-known"; missing: boolean };
 
 export async function within<T>(work: Promise<T>, waitMs: number): Promise<T | "late"> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,16 +73,16 @@ export function createDeviceReads(deps: {
     async soon<T>(device: WireDevice, path: string, options: { atOnce: boolean; learn?: (answer: T) => void; lastKnown?: () => T }): Promise<Soon<T>> {
       const key = `${device.id} ${path}`;
       const lastKnown = options.lastKnown ?? (() => answers.get(key) as T | undefined);
-      if (!device.online) return { answer: options.lastKnown?.(), missing: true };
+      if (!device.online) return { answer: options.lastKnown?.(), from: "last-known", missing: true };
       const unread = (changedAt.get(device.id) ?? 0) > (readAt.get(listOf(device.id, path)) ?? 0);
       const wasSilent = silent.has(device.id);
       const served = lastKnown();
       const work = ask<T>(device.id, path, options.learn ?? ((answer) => keepAnswer(key, answer)));
       const waitMs = wasSilent ? 0 : options.atOnce ? (unread ? GRACE_MS : 0) : unread ? READ_MS : GRACE_MS;
       const answer = await within(work, waitMs);
-      if (answer !== "late") return answer === undefined ? { answer: lastKnown(), missing: true } : { answer, missing: false };
+      if (answer !== "late") return answer === undefined ? { answer: lastKnown(), from: "last-known", missing: true } : { answer, from: "device", missing: false };
       void work.then((late) => { if (late !== undefined && JSON.stringify(served) !== JSON.stringify(lastKnown())) deps.changedSinceServed(device.id); });
-      return { answer: served, missing: wasSilent || served === undefined };
+      return { answer: served, from: "last-known", missing: wasSilent || served === undefined };
     },
     now: <T>(device: WireDevice, path: string, learn: (answer: T) => void): Promise<T | undefined> => (device.online ? ask(device.id, path, learn) : Promise.resolve(undefined)),
   };

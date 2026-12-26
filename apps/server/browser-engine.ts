@@ -95,10 +95,10 @@ function runBrowserCommand(binaryPath: string, env: NodeJS.ProcessEnv, args: str
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
       killTimer = setTimeout(() => { if (!exited) child.kill("SIGKILL"); }, 5_000);
-      killTimer.unref();
+      killTimer.unref?.();
       finish(false);
     }, Math.max(1, deadline - Date.now()));
-    timer.unref();
+    timer.unref?.();
     child.stdout?.on("data", (chunk: Buffer) => {
       output += String(chunk);
       if (output.length > 262_144) { clearTimeout(timer); child.kill(); finish(false); }
@@ -166,11 +166,11 @@ async function closeOnce(binaryPath: string, env: NodeJS.ProcessEnv, session: st
 }
 
 /** Starts a session's browser with its launch settings in `env`, or keeps the running one on its page: `open` without a URL. */
-export async function startBrowserSession(binaryPath: string, env: NodeJS.ProcessEnv): Promise<boolean> {
+export async function startBrowserSession(binaryPath: string, env: NodeJS.ProcessEnv, timeoutMs = 30_000): Promise<boolean> {
   const session = env.AGENT_BROWSER_SESSION;
   if (!session || !/^[A-Za-z0-9_.-]{1,96}$/.test(session)) return false;
   await releaseBrowserProfile(env.AGENT_BROWSER_PROFILE, binaryPath, env.AGENT_BROWSER_EXECUTABLE_PATH);
-  return (await runBrowserCommand(binaryPath, env, ["open", "--json", "--no-webmcp"], Date.now() + 30_000)).ok;
+  return (await runBrowserCommand(binaryPath, env, ["open", "--json", "--no-webmcp"], Date.now() + timeoutMs)).ok;
 }
 
 export async function inRunningBrowser(binaryPath: string, env: NodeJS.ProcessEnv, args: string[], timeoutMs = 15_000): Promise<Record<string, unknown> | null> {
@@ -236,7 +236,7 @@ export async function prepareBrowserSessionState(
   const restoreKey = browserRestoreKey(session);
   const check = () => { if (options.isCurrent?.() === false) throw new Error("Browser access changed while connecting."); };
   check();
-  const env = browserRuntimeEnv({ ...options.env, AGENT_BROWSER_SESSION: session });
+  const env = browserRuntimeEnv({ ...options.env, AGENT_BROWSER_SESSION: session, AGENT_BROWSER_HEADLESS: "1" });
   ensureManagedBrowserConfig(env);
   if (options.persistent === false) return;
   await releaseBrowserProfile(env.AGENT_BROWSER_PROFILE, binaryPath, env.AGENT_BROWSER_EXECUTABLE_PATH);
@@ -285,7 +285,7 @@ export type BrowserEngineStatus =
   | { kind: "ready"; binaryPath: string; version: string; managed: boolean; warning?: string }
   | { kind: "unavailable"; reason: string; installable: boolean };
 
-type AgentBrowserVersionRunner = (binaryPath: string) => Promise<string>;
+export type AgentBrowserVersionRunner = (binaryPath: string) => Promise<string>;
 
 const runVersion: AgentBrowserVersionRunner = (binaryPath) => new Promise((resolve, reject) => {
   execFile(binaryPath, ["--version"], { encoding: "utf8", timeout: 1_500, windowsHide: true }, (error, stdout) => {
@@ -416,7 +416,7 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
   const platform = options.platform ?? process.platform;
   const exists = options.exists ?? existsSync;
   const override = env.TAKO_AGENT_BROWSER_PATH?.trim();
-  if (override) return exists(resolve(override)) ? resolve(override) : null;
+  if (override) return resolve(override) && exists(resolve(override)) ? resolve(override) : null;
   const bundle = packagedBrowser(options);
   if (bundle && exists(bundle.directory)) return completePackage(bundle, exists) ? bundle.engine : null;
   if (browserPartPending(env)) return null;
@@ -432,13 +432,15 @@ export function resolveAgentBrowserBinary(options: BrowserLookupOptions = {}): s
 export async function installAgentBrowserBinary(options: {
   dataDir?: string;
   platform?: NodeJS.Platform;
+  arch?: string;
+  musl?: boolean;
   asset?: AgentBrowserReleaseAsset;
   fetchImpl?: typeof fetch;
   log?: (line: string) => void;
 } = {}): Promise<string> {
   const platform = options.platform ?? process.platform;
-  const asset = options.asset ?? resolveAgentBrowserReleaseAsset(platform, process.arch, isMusl(platform));
-  if (!asset) throw new Error(`agent-browser publishes no build for ${platform}-${process.arch}.`);
+  const asset = options.asset ?? resolveAgentBrowserReleaseAsset(platform, options.arch ?? process.arch, options.musl ?? isMusl(platform));
+  if (!asset) throw new Error(`agent-browser publishes no build for ${platform}-${options.arch ?? process.arch}.`);
   const destination = pinnedBinaryPath(options.dataDir, platform);
   const directory = join(destination, "..");
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -446,7 +448,7 @@ export async function installAgentBrowserBinary(options: {
   options.log?.(`downloading agent-browser ${AGENT_BROWSER_VERSION} (${Math.round(asset.bytes / 1024 / 1024)} MB, digest pinned)`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
-  timer.unref();
+  timer.unref?.();
   let body: Buffer;
   try {
     const response = await (options.fetchImpl ?? fetch)(url, { redirect: "follow", signal: controller.signal });
@@ -465,8 +467,11 @@ export async function installAgentBrowserBinary(options: {
       } catch (error) {
         if (received <= asset.bytes) throw error;
       }
+      body = Buffer.concat(chunks);
+    } else {
+      body = Buffer.from(await response.arrayBuffer());
+      if (body.length > asset.bytes) controller.abort();
     }
-    body = Buffer.concat(chunks);
   } finally {
     clearTimeout(timer);
   }
@@ -530,10 +535,10 @@ export function ensureChrome(binaryPath: string, options: EnsureChromeOptions = 
       timedOut = true;
       child.kill("SIGTERM");
       const killTimer = setTimeout(() => { if (!exited) child.kill("SIGKILL"); }, 5_000);
-      killTimer.unref();
+      killTimer.unref?.();
       fail(new Error("agent-browser install timed out"));
     }, DOWNLOAD_TIMEOUT_MS);
-    timer.unref();
+    timer.unref?.();
     child.on("error", (error) => { exited = true; clearTimeout(timer); fail(error); });
     child.on("exit", (code) => {
       exited = true;
@@ -639,6 +644,7 @@ export function agentBrowserIntegration(input: {
   encryptionKey: string;
   /** Guest sessions must never save cookies or localStorage to disk. */
   persistent?: boolean;
+  headless?: boolean;
   /** The egress gate port a launched Chrome connects through; without one the browser connects nowhere. */
   egressPort?: number;
   env?: NodeJS.ProcessEnv;
@@ -663,6 +669,7 @@ export function agentBrowserIntegration(input: {
     })),
   };
   // Headless on a displayless Linux host; an explicit AGENT_BROWSER_HEADED=0 also brings back headless a daemon that kept a headed launch config.
+  const displayless = (input.platform ?? process.platform) === "linux" && !sourceEnv.DISPLAY && !sourceEnv.WAYLAND_DISPLAY;
   if (input.attach) {
     env.AGENT_BROWSER_CDP = input.attach.cdpUrl;
     // It keeps its own sign-ins: restoring or saving would copy cookies between it and Tako's store.
@@ -672,8 +679,10 @@ export function agentBrowserIntegration(input: {
     env.AGENT_BROWSER_RESTORE = browserRestoreKey(input.session);
     env.AGENT_BROWSER_RESTORE_SAVE = input.persistent === false ? "never" : "auto";
     if (input.persistent !== false) env.AGENT_BROWSER_PROFILE = browserProfileDirectory(input.session, input.dataDir);
-    env.AGENT_BROWSER_HEADLESS = "1";
-    env.AGENT_BROWSER_HEADED = "0";
+    if (input.headless !== false || displayless) {
+      env.AGENT_BROWSER_HEADLESS = "1";
+      env.AGENT_BROWSER_HEADED = "0";
+    }
   }
   // MCP clients may filter the parent env, so the Chrome path is carried explicitly, without unrelated secrets or flags.
   for (const name of ["PATH", "AGENT_BROWSER_EXECUTABLE_PATH"] as const) {
@@ -693,11 +702,24 @@ export function agentBrowserIntegration(input: {
   return { command: input.binaryPath, args: ["mcp", "--tools", "core", "--no-webmcp"], env };
 }
 
-export async function setBrowserViewport(binaryPath: string, env: NodeJS.ProcessEnv, size: PageSize = BROWSER_VIEWPORT): Promise<boolean> {
-  if (!ownsBrowserViewport(env)) return true;
-  const answer = await runBrowserCommand(binaryPath, browserRuntimeEnv(env), [...viewportArgs(size), "--json", "--no-webmcp"], Date.now() + 30_000, true);
-  try { return answer.ok && JSON.parse(answer.output)?.success === true; }
-  catch { return false; }
+export function setBrowserViewport(binaryPath: string, env: NodeJS.ProcessEnv, size: PageSize = BROWSER_VIEWPORT, timeoutMs = 30_000): Promise<boolean> {
+  if (!ownsBrowserViewport(env)) return Promise.resolve(true);
+  return new Promise((settle) => {
+    let child: ReturnType<typeof spawn>;
+    try { child = spawnBotWork(() => spawn(binaryPath, [...viewportArgs(size), "--json", "--no-webmcp"], { env: browserRuntimeEnv(env), stdio: ["ignore", "pipe", "ignore"], windowsHide: true })); }
+    catch { settle(false); return; }
+    let output = "";
+    let settled = false;
+    const finish = (ok: boolean) => { if (!settled) { settled = true; clearTimeout(timer); settle(ok); } };
+    const timer = setTimeout(() => { child.kill("SIGKILL"); finish(false); }, timeoutMs);
+    timer.unref?.();
+    child.stdout?.on("data", (chunk: Buffer) => { if (output.length < 65_536) output += String(chunk); });
+    child.on("error", () => finish(false));
+    child.on("close", (code) => {
+      try { finish(code === 0 && JSON.parse(output)?.success === true); }
+      catch { finish(false); }
+    });
+  });
 }
 
 function temporaryBrowserPrefix(dataDir: string): string {
@@ -729,7 +751,7 @@ export function noteBrowserEngineUnavailable(status: Extract<BrowserEngineStatus
 
 export type BrowserMissing = "setting-up" | "unavailable";
 
-const BROWSER_SETTING_UP_PROMPT =
+export const BROWSER_SETTING_UP_PROMPT =
   " Your built-in browser is still being set up on this computer, so its tools are missing this turn. Read pages with web search and page fetching meanwhile. For a step that needs clicking, typing or signing in on a site, say in one plain line that the browser is still setting up, do everything else, and never say you have no browser.";
 
 const BROWSER_UNAVAILABLE_PROMPT =
@@ -759,7 +781,7 @@ export async function clearBrowserSessionState(
 ): Promise<boolean> {
   // agent-browser's state-clear CLI ignores the daemon session and its named form drops the name before dispatch: never use it.
   if (!/^[A-Za-z0-9_.-]{1,96}$/.test(session)) return false;
-  const env = browserRuntimeEnv({ ...options.env, AGENT_BROWSER_SESSION: session });
+  const env = browserRuntimeEnv({ ...options.env, AGENT_BROWSER_SESSION: session, AGENT_BROWSER_HEADLESS: "1" });
   let directory: string;
   try { directory = browserSessionsDirectory(env); }
   catch { return false; }

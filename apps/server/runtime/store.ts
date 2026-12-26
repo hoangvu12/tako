@@ -16,6 +16,7 @@ export const originSchema = z.object({
   source: z.enum(["chat", "routine", "webhook", "relay", "external_runtime", "guest", "peer", "api"]),
   ref: z.string().optional(),
   quote: z.string().optional(),
+  onBehalfOf: z.string().optional(),
 });
 
 export const stoppedBySchema = z.discriminatedUnion("kind", [z.object({ kind: z.literal("person") }), z.object({ kind: z.literal("bot"), botId: z.string(), name: z.string() })]);
@@ -39,7 +40,7 @@ const assignmentSchema = z.object({
   assignee: z.object({
     botId: z.string().min(1),
     destination: z.object({
-      kind: z.enum(["work_thread", "standing_thread"]),
+      kind: z.enum(["work_thread", "standing_thread", "room_thread"]),
       threadId: z.string(),
     }).refine(d => d.threadId.length > 0 || d.kind === "standing_thread", { message: "threadId must not be empty" }),
     device: z.string().min(1).optional(),
@@ -55,8 +56,8 @@ const assignmentSchema = z.object({
   output: z.unknown().optional(),
   goalRunId: z.string().optional(),
   status: z.enum(["queued", "running", "needs_input", "waiting", "resume", "completed", "failed", "cancelled"]),
-  outcome: z.enum(["done", "needs_input", "stalled", "interrupted", "provider_error", "host_error", "denied",
-    "expired", "stopped", "refused", "no_output"]).optional(),
+  outcome: z.enum(["done", "needs_input", "cap_continued", "stalled", "interrupted", "budget", "provider_error", "host_error", "denied",
+    "expired", "stopped", "refused", "duplicate", "no_output"]).optional(),
   outcomeDetail: z.string().optional(),
   level,
   levelSource: z.enum(["own", "chief", "engine_cap", "asker"]),
@@ -76,7 +77,7 @@ const assignmentSchema = z.object({
   redoOf: z.string().optional(),
   folder: z.object({ cwd: z.string(), makeWorktreeOf: z.object({ repo: z.string(), commit: z.string(), subfolder: z.string() }).optional() }).optional(),
   question: z.string().optional(),
-  decide: z.literal(true).optional(),
+  decide: z.union([z.literal(true), z.object({}).transform(() => true as const)]).optional(),
   answer: z.string().optional(),
   cards: z.array(z.string()).optional(),
   continuation: z.object({ note: z.string(), handoffPath: z.string().optional(), count: z.number().int().nonnegative() }).optional(),
@@ -184,6 +185,7 @@ function readAssignment(row: Row): Assignment {
   return result.data;
 }
 
+const toJson = (a: Assignment): string => JSON.stringify(a);
 
 function readInbox(row: Row): InboxItem {
   const item: InboxItem = {
@@ -279,7 +281,7 @@ export function openRuntimeStore(path: string): RuntimeStore {
 
   const columns = (a: Assignment): SQLInputValue[] => [
     a.rootId, a.parentId ?? null, a.status, a.requester.threadId ?? null, a.requester.runId ?? null,
-    a.assignee.botId, a.assignee.destination.threadId, a.createdAt, a.finishedAt ?? null, JSON.stringify(a),
+    a.assignee.botId, a.assignee.destination.threadId, a.createdAt, a.finishedAt ?? null, toJson(a),
   ];
   const writeEvent = (id: string, event: { kind: EventKind; detail?: string; at?: number }) => {
     statements.event.run(id, event.at ?? Date.now(), event.kind, event.detail ?? null);

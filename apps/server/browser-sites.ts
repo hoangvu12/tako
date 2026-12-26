@@ -38,6 +38,7 @@ export interface CdpListeners { event?(message: CdpEvent): void; closed?(): void
 
 export interface BrowserSitesDeps {
   engine?: (target: BrowserSitesTarget, args: string[]) => Promise<Record<string, unknown> | null>;
+  connect?: (url: string) => Promise<Cdp>;
   start?: (target: BrowserSitesTarget) => Promise<boolean>;
   stop?: (target: BrowserSitesTarget) => Promise<boolean>;
 }
@@ -338,6 +339,10 @@ async function runningState(target: BrowserSitesTarget, deps: BrowserSitesDeps):
   } finally { rmSync(scratch, { recursive: true, force: true }); }
 }
 
+function directoryOf(target: BrowserSitesTarget): string {
+  return browserSessionsDirectory(browserRuntimeEnv({ ...target.env, AGENT_BROWSER_SESSION: target.session }));
+}
+
 const queues = new Map<string, Promise<unknown>>();
 function serially<T>(session: string, work: () => Promise<T>): Promise<T> {
   const previous = queues.get(session) ?? Promise.resolve();
@@ -358,7 +363,7 @@ export function signOutOfSites(target: BrowserSitesTarget, site: string | null, 
 }
 
 async function visit(target: BrowserSitesTarget, deps: BrowserSitesDeps, site: string | null, signOut: boolean): Promise<SignedInSites> {
-  const directory = browserSessionsDirectory(sessionEnv(target));
+  const directory = directoryOf(target);
   const listed = (sites: SignedInSite[]) => site === null || sites.some((entry) => entry.site === site);
   const stopped = (): SignedInSites => {
     const before = savedState(directory, target.session, target.encryptionKey);
@@ -376,14 +381,16 @@ async function visit(target: BrowserSitesTarget, deps: BrowserSitesDeps, site: s
   }
   try {
     if (!live) return stopped();
-    const result = await signOutLiveState(target, deps, site, signOut, live, stopped, directory, listed);
+    const result = await signOutLiveState(target, deps, site, signOut, live, stopped);
     return starting ? { ...result, running: false } : result;
   } finally {
     if (starting) await (deps.stop ?? defaultStop)(target).catch(() => false);
   }
 }
 
-async function signOutLiveState(target: BrowserSitesTarget, deps: BrowserSitesDeps, site: string | null, signOut: boolean, live: SavedState, stopped: () => SignedInSites, directory: string, listed: (sites: SignedInSite[]) => boolean): Promise<SignedInSites> {
+async function signOutLiveState(target: BrowserSitesTarget, deps: BrowserSitesDeps, site: string | null, signOut: boolean, live: SavedState, stopped: () => SignedInSites): Promise<SignedInSites> {
+  const directory = directoryOf(target);
+  const listed = (sites: SignedInSite[]) => site === null || sites.some((entry) => entry.site === site);
   const sites = signedInSites(live.cookies, live.origins);
   if (!signOut || !listed(sites)) return { running: true, sites };
   const answer = await (deps.engine ?? defaultEngine)(target, ["get", "cdp-url"]);
@@ -393,7 +400,7 @@ async function signOutLiveState(target: BrowserSitesTarget, deps: BrowserSitesDe
   if (typeof url !== "string" || !/^wss?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+\//u.test(url)) {
     throw new Error("The running browser did not give its DevTools address. Close it and try again.");
   }
-  const cdp = await connectCdp(url);
+  const cdp = await (deps.connect ?? connectCdp)(url);
   try { await signOutLive(cdp, site, live); }
   finally { cdp.close(); }
   rewriteSavedState(directory, target.session, target.encryptionKey, site);

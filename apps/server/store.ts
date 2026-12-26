@@ -12,6 +12,7 @@ import type { TeamComputers } from "./team-computers.ts";
 import { removeBotFolder, soulFile, soulHash, writeSoulMirror } from "./bot-folder.ts";
 import { deleteBotTrackedTasks } from "./tracked-tasks.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
+import { peerAllowKey, type PeerAction } from "./peer-approval-key.ts";
 import { rebaseStoredFolders } from "./own-folders.ts";
 import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, loadBrowserProfileIdAliases } from "./config.ts";
 import { moveToTheOpenBrowser } from "./own-chrome-removal.ts";
@@ -19,7 +20,7 @@ import * as mdb from "./message-db.ts";
 import { pruneScreenFrames } from "./screen-frames.ts";
 import { truncateLeaf } from "./truncate-branch.ts";
 import { forgetBotMemoryJournal, journalFile, rotatedJournalFile } from "./memory-journal.ts";
-import { botScope, deleteScope } from "./memory-library.ts";
+import { botScope, forgetLibrary } from "./memory-library.ts";
 import { runCommand, type Command } from "./commands.ts";
 import { workspaceDir } from "./workspace.ts";
 import type { Destination } from "./surface.ts";
@@ -27,7 +28,8 @@ import { newId, type ModelSelection } from "./contracts.ts";
 import { pickBotName } from "./names.ts";
 import { rotationColor } from "./bot-look.ts";
 import { redactBotAuthored } from "./message-redaction.ts"; import { missingMediaSizes, withMediaSizes } from "./media-size.ts";
-import { approvalModeFor, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
+import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../../packages/shared/bot-avatar.ts";
+import { approvalModeFor, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { lastChangeRequestUrl } from "../../packages/shared/thread-link.ts";
 import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-engine-removal.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../../packages/shared/team-setup.ts";
@@ -49,6 +51,14 @@ import { ThreadCache, type ThreadState } from "./thread-cache.ts";
 import { pageBefore, tailPage, type ThreadPage } from "./thread-pages.ts";
 import { threadPreviewPages } from "./thread-previews.ts";
 import { isProjectEmoji } from "./project-emoji.ts";
+export { isProjectEmoji };
+export type {
+  BotActivity, OptionCardData,
+  SecretRequestCardData, Surface, TaskClosedBy, TaskOpenedBy, TaskUsage,
+} from "../../packages/shared/wire.ts";
+export type { BotProject as BotProjectRecord } from "../../packages/shared/wire.ts";
+export type { InstalledPlaybook, InstalledPackageMetadata, TakoColor, TakoExpression } from "../../packages/shared/wire.ts";
+
 export type Message = WireMessage;
 
 export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
@@ -85,7 +95,14 @@ const TASK_PATCH_FIELDS = [
 ] as const satisfies readonly (keyof TaskRecord)[];
 export type TaskPatch = Partial<Pick<TaskRecord, typeof TASK_PATCH_FIELDS[number]>>;
 
-export const savedTask = ({ busy: _busy, activity: _activity, turnStartedAt: _turnStartedAt, ...task }: TaskRecord): TaskRecord => task;
+function persistedPin<T extends { pinned?: boolean }>(task: T): T {
+  if (task.pinned === true) return task;
+  if (!("pinned" in task)) return task;
+  const { pinned: _pinned, ...rest } = task;
+  return rest as T;
+}
+
+export const savedTask = ({ busy: _busy, activity: _activity, turnStartedAt: _turnStartedAt, ...task }: TaskRecord): TaskRecord => persistedPin(task);
 
 export const ACTIVITY_BUSY: ReadonlySet<BotActivity> = new Set(["working", "waiting-on-you", "no-signal"]);
 
@@ -99,6 +116,8 @@ export type StoreChange =
   | { type: "bot.deleted" | "bot.left"; botId: string }
   /** The fleet was reordered as a whole; the broadcast carries every id in its new place. */
   | { type: "bots.order" };
+
+export { UNTITLED_TASK, UNTITLED_THREAD, threadTitleFrom, titleFromMessage, titleFromLlm } from "./thread-title.ts";
 
 export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
   tasks?: TaskRecord[];
@@ -135,7 +154,9 @@ export interface HostedThreads {
 }
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
+const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
+const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
 /** Owner-only (0600): the registries hold souls, project paths and per-bot settings. Best effort; Windows has no POSIX mode bits. */
@@ -215,6 +236,23 @@ export class Store {
         b.browserProfile = browserProfile;
         botsMigrated = true;
       }
+      if (b.cloudBackend !== "vps") {
+        b.cloudBackend = "vps";
+        botsMigrated = true;
+      }
+      if (b.autoStartVps !== undefined && b.autoStartVps !== true && b.autoStartVps !== false) {
+        delete b.autoStartVps;
+        botsMigrated = true;
+      }
+      for (const field of RETIRED_BOT_FIELDS) {
+        if (!(field in b)) continue;
+        Reflect.deleteProperty(b, field);
+        botsMigrated = true;
+      }
+      if (b.approvalMode !== undefined && !isApprovalMode(b.approvalMode)) {
+        delete b.approvalMode;
+        botsMigrated = true;
+      }
       // Revoke an unactivated elevation before schedulers, listeners or HTTP can start any new work.
       if (b.approvalGrant !== undefined) {
         const threadOnly = b.approvalGrant.threadOnly === true;
@@ -235,6 +273,36 @@ export class Store {
         delete b.approvalGrant;
         botsMigrated = true;
       }
+      const avatar = botAvatarProfile(b);
+      if (b.avatarUrl !== undefined && avatar.avatarUrl !== b.avatarUrl) {
+        delete b.avatarUrl;
+        botsMigrated = true;
+      }
+      if (b.avatarCrop !== undefined && avatar.avatarCrop !== b.avatarCrop) {
+        delete b.avatarCrop;
+        botsMigrated = true;
+      }
+      if (b.avatarZoom !== undefined) {
+        const zoom = clampAvatarZoom(b.avatarZoom);
+        if (zoom === AVATAR_ZOOM_MIN) {
+          delete b.avatarZoom;
+          botsMigrated = true;
+        } else if (b.avatarZoom !== zoom) {
+          b.avatarZoom = zoom;
+          botsMigrated = true;
+        }
+      }
+      for (const key of ["avatarFocusX", "avatarFocusY"] as const) {
+        if (b[key] === undefined) continue;
+        const focus = clampAvatarFocus(b[key]);
+        if (focus === AVATAR_FOCUS_CENTER) {
+          delete b[key];
+          botsMigrated = true;
+        } else if (b[key] !== focus) {
+          b[key] = focus;
+          botsMigrated = true;
+        }
+      }
     }
     for (const b of this.bots) {
       if (!b.chiefOfStaff) continue;
@@ -249,8 +317,41 @@ export class Store {
       b.chiefOfStaff = false;
       botsMigrated = true;
     }
+    // A legacy ask_bot:@Name grant converts only when the name is unique; an ambiguous one stays inert.
+    for (const b of this.bots) {
+      if (!b.alwaysAllow?.length) continue;
+      let changed = false;
+      const migrated = b.alwaysAllow.map((key) => {
+        const match = key.match(/^(ask_bot|delegate_bot):@(.+)$/);
+        if (!match) return key;
+        const candidates = this.bots.filter((candidate) => candidate.name === match[2]);
+        if (candidates.length !== 1) return key;
+        changed = true;
+        return peerAllowKey(match[1] as PeerAction, candidates[0]!.id);
+      });
+      if (changed) {
+        b.alwaysAllow = [...new Set(migrated)];
+        botsMigrated = true;
+      }
+    }
+    // Recover only app-issued provider-tool grants into bot defaults, never task/session grants such as shell commands.
+    for (const b of this.bots) {
+      const taskProviderGrants = (b.tasks ?? []).flatMap((task) =>
+        (task.alwaysAllow ?? []).filter((key) => key.startsWith("provider-tool:")),
+      );
+      if (!taskProviderGrants.length) continue;
+      const migrated = [...new Set([...(b.alwaysAllow ?? []), ...taskProviderGrants])].slice(0, 200);
+      if (JSON.stringify(migrated) === JSON.stringify(b.alwaysAllow ?? [])) continue;
+      b.alwaysAllow = migrated;
+      botsMigrated = true;
+    }
+    const clearModelCopies = !existsSync(THREAD_MODEL_COPIES_CLEARED) && (botsLoaded || !existsSync(BOTS_FILE));
     const fillAskedAts = !existsSync(ASKED_AT_FILLED) && (botsLoaded || !existsSync(BOTS_FILE));
     for (const b of this.bots) {
+      if (b.projects?.some((project) => "modelSelection" in project)) {
+        b.projects = b.projects.map(({ id, name, emoji }) => ({ id, name, ...(isProjectEmoji(emoji) ? { emoji } : {}) }));
+        botsMigrated = true;
+      }
       if (!b.tasks?.length) {
         b.tasks = [{
           threadId: b.threadId,
@@ -274,6 +375,10 @@ export class Store {
         botsMigrated = true;
       }
       for (const task of b.tasks) {
+        if (clearModelCopies && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
+          delete task.modelSelection;
+          botsMigrated = true;
+        }
         if (!task.resumeCursors) {
           task.resumeCursors = task === active ? (b.resumeCursors ?? {}) : {};
           botsMigrated = true;
@@ -296,6 +401,10 @@ export class Store {
             botsMigrated = true;
           }
         }
+        if (task.approvalMode !== undefined && !isApprovalMode(task.approvalMode)) {
+          delete task.approvalMode;
+          botsMigrated = true;
+        }
         if (task.busy !== undefined || task.activity !== undefined || task.turnStartedAt !== undefined) botsMigrated = true;
         task.busy = false;
         task.activity = "idle";
@@ -305,6 +414,7 @@ export class Store {
       b.unread = b.tasks.some(taskCountsAsBotUnread);
     }
     if (botsMigrated) this.saveBots();
+    if (clearModelCopies) writeFileAtomic(THREAD_MODEL_COPIES_CLEARED, "Threads follow their bot's model; the copies older builds made are cleared.\n", { mode: 0o600 });
     const knownThreads = new Set(this.bots.flatMap((b) => [b.threadId, ...(b.tasks ?? []).map((task) => task.threadId)]));
     for (const threadId of knownThreads) {
       const legacyFile = messagesFile(threadId);
@@ -670,13 +780,6 @@ export class Store {
     return null;
   }
 
-  private pruneScreens(threadId: string, messages: Message[]): void {
-    for (const pruned of pruneScreenFrames(messages)) {
-      mdb.updateMessage(threadId, pruned);
-      this.emit({ type: "message.patch", threadId, message: pruned });
-    }
-  }
-
   appendMessage(threadId: string, message: Omit<Message, "id" | "at"> & { at?: number }, command?: Command): Message {
     const t = this.thread(threadId);
     const full: Message = withMediaSizes({ id: newId(), at: Date.now(), parentId: t.activeLeafId, ...redactBotAuthored(message) });
@@ -685,7 +788,12 @@ export class Store {
     if (committed.id !== full.id) return committed;
     t.messages.push(full);
     t.activeLeafId = full.id;
-    if (full.kind === "screen") this.pruneScreens(threadId, t.messages);
+    if (full.kind === "screen") {
+      for (const pruned of pruneScreenFrames(t.messages)) {
+        mdb.updateMessage(threadId, pruned);
+        this.emit({ type: "message.patch", threadId, message: pruned });
+      }
+    }
     this.noteThreadActivity(threadId, full.at, movesThreadToTop(full), full.turnCompletedAt ?? full.at);
     this.emit({ type: "message", threadId, message: full });
     if (full.role === "user" && full.kind === "text") this.dismissOnboardingCard(threadId);
@@ -825,6 +933,7 @@ export class Store {
   ): BotRecord {
     const toolScope = parseToolScope(profile.toolScope);
     if (!toolScope.ok) throw new Error(toolScope.error);
+    this.rememberSections([profile.section]);
     const name = profile.name?.trim() || pickBotName(this.bots.map((b) => b.name));
     const section = sectionKey(profile.section);
     const bot: BotRecord = {
@@ -984,7 +1093,7 @@ export class Store {
     } catch {}
     mdb.deleteBotMemoryFiles(id);
     deleteBotTrackedTasks(id);
-    deleteScope(botScope(id));
+    forgetLibrary(botScope(id));
     forgetBotMemoryJournal(id);
     try {
       rmSync(join(DATA_DIR, "skill-state", id), { recursive: true, force: true });
@@ -1201,6 +1310,7 @@ export class Store {
     const touches = (record?: Record<string, unknown>) => Boolean(record && Object.keys(record).some(key => ids.has(key)));
     const needsAsk = (target: Parameters<typeof approvalModeFor>[0]) =>
       modelSwitchNeedsAsk(approvalModeFor(target), REMOVED_COMPUTER_DRIVER, options.driverKind);
+    const askNow = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
     const changes: Array<{ bot: BotRecord; patch: Partial<BotRecord>; tasks: Partial<TaskRecord>[] }> = [];
     const moves: ComputerEngineMove[] = [];
     for (const bot of this.bots) {
@@ -1210,7 +1320,7 @@ export class Store {
       const keepsCloud = options.canWorkOnCloud && options.keepCloud(bot);
       let botAsk = false;
       if (botMoved) {
-        if (needsAsk(bot)) { Object.assign(patch, structuredClone(ASK_NOW)); botAsk = true; }
+        if (needsAsk(bot)) { Object.assign(patch, structuredClone(askNow)); botAsk = true; }
         patch.modelSelection = structuredClone(replacement);
         patch.modelChosen = undefined;
       }
@@ -1244,7 +1354,7 @@ export class Store {
             taskPatch.surfaceSource = undefined;
           }
           const ask = needsAsk(before);
-          if (ask) Object.assign(taskPatch, structuredClone(ASK_NOW));
+          if (ask) Object.assign(taskPatch, structuredClone(askNow));
           if (task.modelSelection) Object.assign(taskPatch, { modelSelection: structuredClone(replacement), modelChosen: undefined });
           const scope = botMoved && task.threadId === bot.threadId ? "bot" : "conversation";
           moves.push({ botId: bot.id, threadId: task.threadId, scope, ...cloudAfterMove(task.surface, task.surfaceSource),
@@ -1362,7 +1472,7 @@ export class Store {
       return null;
     }
     if (task.cwd !== undefined) return task.cwd;
-    const cwd = bot.cwd ?? fallbackCwd ?? null;
+    const cwd = Object.keys(task.resumeCursors).length === 0 ? (bot.cwd ?? fallbackCwd ?? null) : null;
     this.commitBotChange(bot, "the thread's folder", () => { task.cwd = cwd; });
     this.emit({ type: "bot", botId });
     return cwd;
@@ -1529,8 +1639,8 @@ export class Store {
     if (!bot || !task) return null;
     const approval = resetApprovalToAsk ? structuredClone(ASK_NOW) : {};
     const own = sameModelSelection(selection, updateBotDefault ? selection : bot.modelSelection) ? undefined : structuredClone(selection);
-    const nextTask = { ...task, ...taskPatch, modelSelection: own, modelChosen: own && taskPatch.modelChosen ? true as const : undefined, ...approval,
-      ...(typeof taskPatch.title === "string" ? { title: taskPatch.title.trim().slice(0, 80) || UNTITLED_THREAD } : {}) };
+    const nextTask = persistedPin({ ...task, ...taskPatch, modelSelection: own, modelChosen: own && taskPatch.modelChosen ? true as const : undefined, ...approval,
+      ...(typeof taskPatch.title === "string" ? { title: taskPatch.title.trim().slice(0, 80) || UNTITLED_THREAD } : {}) });
     const others = updateBotDefault ? this.withDefaultModel(bot, selection)! : bot.tasks!;
     const nextTasks = bot.tasks!.map((candidate, index) => candidate === task ? nextTask : others[index]!);
     const botPatch = updateBotDefault ? { modelSelection: structuredClone(selection), modelChosen: taskPatch.modelChosen, ...approval } : {};
@@ -1542,11 +1652,13 @@ export class Store {
     return task;
   }
 
-  followBotModel(botId: string, threadIds: readonly string[]): string[] {
+  followBotModel(botId: string, threadIds: readonly string[],
+    reset: (from: ModelSelection, to: ModelSelection) => Partial<TaskRecord> = () => ({})): string[] {
     const bot = this.bot(botId);
     if (!bot?.tasks) return [];
     const listed = new Set(threadIds);
     const patches = bot.tasks.map((task): Partial<TaskRecord> | null => !listed.has(task.threadId) || task.modelSelection === undefined ? null : {
+      ...reset(task.modelSelection, bot.modelSelection),
       modelSelection: undefined,
       modelChosen: undefined,
       ...(this.switchNeedsAsk(botId, task.threadId, task.modelSelection, bot.modelSelection) ? structuredClone(ASK_NOW) : {}),
@@ -1685,6 +1797,10 @@ export class Store {
     return bot;
   }
 
+  renameTask(botId: string, threadId: string, title: string): TaskRecord | null {
+    return this.patchTask(botId, threadId, { title });
+  }
+
   titleTaskFromFirstMessage(botId: string, text: string, threadId?: string): TaskRecord | null {
     const bot = this.bot(botId);
     const task = threadId ? this.taskByThread(botId, threadId) : this.activeTask(botId);
@@ -1700,7 +1816,7 @@ export class Store {
   retitleTask(botId: string, threadId: string, machineTitle: string, title: string): TaskRecord | null {
     const task = this.taskByThread(botId, threadId);
     if (!task || task.title !== machineTitle) return null;
-    return this.patchTask(botId, threadId, { title: threadTitleFrom(title) });
+    return this.renameTask(botId, threadId, threadTitleFrom(title));
   }
 
   deleteTask(botId: string, threadId: string): BotRecord | null {

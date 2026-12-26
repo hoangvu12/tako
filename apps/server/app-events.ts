@@ -7,7 +7,8 @@ export const BLOCK_OPEN = "[UNTRUSTED APP EVENT DATA]";
 const BLOCK_CLOSE = "[/UNTRUSTED APP EVENT DATA]";
 
 export function eventBlock(trigger: { appName: string; eventName: string; accountLabel?: string }, event: { id: string; receivedAt: number; test: boolean; data: Record<string, unknown> }): string {
-  let text = JSON.stringify(event.data, null, 2);
+  let text: string;
+  try { text = JSON.stringify(event.data, null, 2) ?? "{}"; } catch { text = String(event.data); }
   const room = MAX_EVENT_CHARS - 400;
   if (text.length > room) text = `${text.slice(0, room)}\n\n[Event truncated by Tako]`;
   const header = [
