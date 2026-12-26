@@ -413,7 +413,7 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
         {body}
       </div>
       {!renaming && iconOnly && unread && (
-        <span className="pointer-events-none absolute right-1 top-1 size-2 rounded-full border border-panel bg-accent" />
+        <span className="pointer-events-none absolute bottom-1 left-1 size-2 rounded-full border border-panel bg-accent" />
       )}
       {!renaming && !deleting && !iconOnly && <>
         <button type="button" data-bot-actions={bot.id} aria-label={t("sidebar.bot.actions", { name: bot.name })} title={t("sidebar.bot.actions", { name: bot.name })} aria-haspopup="menu" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); onMenu({ botId: bot.id, x: rect.left, y: rect.bottom }); }}
