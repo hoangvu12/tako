@@ -546,6 +546,7 @@ describe("resolveRequestAuth", () => {
     ["GET", "/api/usage.csv?from=2026-09-01&to=2026-09-30"],
     ["POST", "/api/keys/test"],
     ["POST", "/api/instances/antigravity/auth/complete"],
+    ["GET", "/api/computers/usage"],
     ["GET", "/api/storage"],
     ["POST", "/api/storage/clean"],
     ["GET", "/api/storage/bot-files"],

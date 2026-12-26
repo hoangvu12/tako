@@ -1,16 +1,21 @@
+import type { ComputerControl } from "../computer-control.ts";
 import { isValidSshAlias, type AppConfig } from "../config.ts";
 import type { BotRecord, Store } from "../store.ts";
 import * as vps from "../vps-computer.ts";
 import { vpsAliasesInPlay } from "../vps-hosts.ts";
 import type { RemoteComputerProvider } from "./config.ts";
+import { createComputerFramesRoutes } from "./computer-frames.ts";
+import { createComputerUsageRoutes } from "./computer-usage.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface ComputerRouteDeps {
   store: Pick<Store, "bot" | "bots">;
   cfg: AppConfig;
+  computerControl: Pick<ComputerControl, "snapshot">;
   computerProviderConfigTransitions: Pick<Set<RemoteComputerProvider>, "has">;
   managedVpsOwners(): vps.ManagedVpsOwner[];
   providerTransitionMessage(provider: RemoteComputerProvider): string;
+  botHasActiveTurn(botId: string): boolean;
   computerPreviewBot(botId: string, url: URL): BotRecord | null;
   computerPreviewSurface(bot: BotRecord, threadId?: string): Promise<string | undefined>;
   claimManagedVpsMutation(containerName: string): () => void;
@@ -23,7 +28,11 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
     store, cfg, computerProviderConfigTransitions, managedVpsOwners, providerTransitionMessage,
     claimManagedVpsMutation, restartManagedVpsComputer,
   } = deps;
+  const usage = createComputerUsageRoutes(deps);
+  const frames = createComputerFramesRoutes(deps);
   return async (context) => {
+    if (await usage(context) !== PASS) return;
+    if (await frames(context) !== PASS) return;
     const { req, res, path, method, json, readBody } = context;
     let m: RegExpMatchArray | null = null;
     if (method === "GET" && path === "/api/computers/vps") {
