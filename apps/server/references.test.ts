@@ -165,8 +165,10 @@ describe("who may point at files", () => {
   it("lets only the owner or an admin list or point at the bot's files", async () => {
     expect(references.listRoots(owner, bot.threadId, [bot.id])).toEqual([root]);
     expect(references.listRoots(member, bot.threadId, [bot.id])).toBeNull();
+    expect(references.listRoots(guest, bot.threadId, [bot.id])).toBeNull();
     expect(await checkRefs([file], references.forSend(owner, bot.threadId, [bot.id]))).toMatchObject({ ok: true });
     expect(await checkRefs([file], references.forSend(member, bot.threadId, [bot.id]))).toEqual({ ok: false, status: 403, error: FILE_REFUSED });
+    expect(await checkRefs([file], references.forSend(guest, bot.threadId, [bot.id]))).toEqual({ ok: false, status: 403, error: FILE_REFUSED });
   });
 });
 

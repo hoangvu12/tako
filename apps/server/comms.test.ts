@@ -107,7 +107,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       return Boolean(run?.threadId);
     }, 15_000, "routine execution thread was not created");
     expect((await api("POST", `/api/bots/${botId}/tasks/${run.threadId}`)).status).toBe(200);
-    return { body: { run } };
+    return { status: started.status, body: { run } };
   };
   const runState = async (id: string) => (await api("GET", "/api/routines")).body.runs.find((run: any) => run.id === id);
 
@@ -219,6 +219,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
             environment: {
               FAKE_ACP_MODE: "chief-delegate",
               FAKE_ACP_TASKID_FILE: join(home, "chief-task-id"),
+              FAKE_ACP_LOG_FILE: join(home, "chief-fake.log"),
             },
             config: { cli: FAKE_CLI, fullAuto: true },
           },
@@ -549,7 +550,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const chief = await named("Atlas", { section: "Operations", chiefOfStaff: true, modelSelection: { instanceId: "chiefAsync", model: "fake-model" } });
 
       try {
-        await startRoutine(chief.id, "ASSIGN_TO_PEER: have @LongWorker handle the long task.");
+        expect((await startRoutine(chief.id, "ASSIGN_TO_PEER: have @LongWorker handle the long task.")).status).toBe(201);
 
         let chiefBot: any;
         let helperBot: any;
@@ -619,7 +620,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       };
 
       try {
-        await startRoutine(chief.id, "ASSIGN_TO_PEER: have @Gatekeeper handle the guarded task.");
+        expect((await startRoutine(chief.id, "ASSIGN_TO_PEER: have @Gatekeeper handle the guarded task.")).status).toBe(201);
 
         let waitingThreadId = "";
         await waitUntil(async () => {
@@ -682,17 +683,25 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
     "keeps Tako tools authorized for Hermes after Stop issues a new bearer",
     async () => {
       // Stop issues a new bearer; a pooled Hermes keeps its first agents server, so the next turn must run on a fresh process.
-      await hideAll();
-      const asker = await named("PoolAsker", { modelSelection: { instanceId: "poolLister", model: "fake-model" } });
+      for (const existing of (await api("GET", "/api/bots")).body.bots) {
+        await api("PATCH", `/api/bots/${existing.id}`, { hidden: true });
+      }
+      const helper = (await api("POST", "/api/bots")).body.bot;
+      await api("PATCH", `/api/bots/${helper.id}`, { name: "PoolHelper", modelSelection: { instanceId: "grok", model: "fake-model" } });
+      const asker = (await api("POST", "/api/bots")).body.bot;
+      await api("PATCH", `/api/bots/${asker.id}`, { name: "PoolAsker", modelSelection: { instanceId: "poolLister", model: "fake-model" } });
 
       const replies = async (count: number) => {
-        let done: any[] = [];
-        await waitUntil(async () => {
-          const current = await bot(asker.id);
-          done = current.messages.filter((m: any) => m.kind === "text" && m.role === "bot" && m.text?.startsWith("peers"));
-          return done.length >= count && !current.busy;
-        }, 25_000, `turn ${count} never settled`);
-        return done;
+        const deadline = Date.now() + 25_000;
+        for (;;) {
+          const bot = (await api("GET", "/api/bots")).body.bots.find((b: any) => b.id === asker.id);
+          const done = bot.messages.filter((m: any) => m.kind === "text" && m.role === "bot" && m.text?.startsWith("peers"));
+          if (done.length >= count && !bot.busy) return done;
+          if (Date.now() > deadline) {
+            throw new Error(`turn ${count} never settled: ${JSON.stringify(bot.messages.slice(-4))}\nstderr: ${stderr.slice(-1500)}`);
+          }
+          await new Promise((r) => setTimeout(r, 250));
+        }
       };
       const send = async (text: string) =>
         expect((await api("POST", `/api/bots/${asker.id}/messages`, { text })).status).toBe(202);
@@ -823,7 +832,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("Helper", { modelSelection: { instanceId: "helperImage", model: "fake-model" } });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 
-      await startRoutine(asker.id, "hey @Helper please pick this up");
+      expect((await startRoutine(asker.id, "hey @Helper please pick this up")).status).toBe(201);
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
@@ -843,7 +852,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("Helper", { modelSelection: { instanceId: "helperCompat", model: "fake-model" } });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 
-      await startRoutine(asker.id, "hey @Helper please pick this up");
+      expect((await startRoutine(asker.id, "hey @Helper please pick this up")).status).toBe(201);
       await waitUntil(async () => {
         const helperBot = await bot(helper.id);
         return Boolean(helperBot.busy) && assignments(helper.id, asker.id)[0]?.status === "running";
@@ -897,7 +906,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         await hideAll();
         const helper = await named("CapHelper", { modelSelection: { instanceId: "helperCompat", model: "fake-model" } });
         const asker = await named("Asker", { modelSelection: DELEGATOR });
-        await startRoutine(asker.id, "hey @CapHelper please pick this up");
+        expect((await startRoutine(asker.id, "hey @CapHelper please pick this up")).status).toBe(201);
 
         await waitUntil(async () => (assignments(helper.id, asker.id)[0]?.executions ?? 0) >= 3, 90_000, "the helper stopped continuing");
         expect(assignments(helper.id, asker.id).map((a: any) => a.status)).not.toContain("failed");
@@ -921,7 +930,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
         await hideAll();
         const helper = await named("LimitHelper", { modelSelection: { instanceId: "helperCompat", model: "fake-model" } });
         const asker = await named("LimitAsker", { modelSelection: ASKER });
-        await startRoutine(asker.id, "ask @LimitHelper something");
+        expect((await startRoutine(asker.id, "ask @LimitHelper something")).status).toBe(201);
         let failed: any;
         await waitUntil(async () => {
           const current = await bot(asker.id);
@@ -944,7 +953,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("Helper", { modelSelection: { instanceId: "helperCrash", model: "fake-model" } });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 
-      await startRoutine(asker.id, "hey @Helper please pick this up");
+      expect((await startRoutine(asker.id, "hey @Helper please pick this up")).status).toBe(201);
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
@@ -965,7 +974,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       const helper = await named("Helper", { modelSelection: { instanceId: "missing-instance", model: "fake-model" }, fallback: [] });
       const asker = await named("Asker", { modelSelection: DELEGATOR });
 
-      await startRoutine(asker.id, "hey @Helper please pick this up");
+      expect((await startRoutine(asker.id, "hey @Helper please pick this up")).status).toBe(201);
       let askerBot: any;
       await waitUntil(async () => {
         askerBot = await bot(asker.id);
@@ -1029,7 +1038,7 @@ describe("routine comms e2e on the job runtime (fake ACP fleet)", () => {
       await hideAll();
       const helper = await named("Helper", { modelSelection: HELPER });
       const asker = await named("Asker", { modelSelection: ASKER, approvePeerComms: true, approvalMode: "full" });
-      await startRoutine(asker.id, "hey @Helper ask first even at full");
+      expect((await startRoutine(asker.id, "hey @Helper ask first even at full")).status).toBe(201);
       let card: any;
       await waitUntil(async () => {
         card = (await bot(asker.id)).messages.find((m: any) => m.kind === "options" && m.card?.requestId && m.card?.tool === "ask_bot");

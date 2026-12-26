@@ -7,11 +7,11 @@ import {
   cancelPeerApprovalsFor,
   cancelPeerApprovalsForThread,
   dismissStalePeerCards,
+  peerAllowKey,
   requestPeerApproval,
   resolvePeerComms,
   type ApprovalBus,
 } from "./peer-approval.ts";
-import { peerAllowKey } from "./peer-approval-key.ts";
 import { closeMessageDb } from "./message-db.ts";
 import type { Notification } from "./notify.ts";
 import { Store, type BotRecord } from "./store.ts";

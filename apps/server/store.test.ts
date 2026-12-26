@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { soulFile, soulHash } from "./bot-folder.ts";
 import { flushProfileHistory, readHistory, recordProfileChange } from "./profile-versions.ts";
+import { profileSnapshot } from "./profile-revision.ts";
 import { DATA_DIR } from "./config.ts";
 import { flushDeferredSaves } from "./save-batch.ts";
 import {
@@ -15,14 +16,26 @@ import {
   flushMemoryJournal,
   journalFile,
   journalMemoryWrite,
+  resetMemoryJournalState,
 } from "./memory-journal.ts";
 import type { ModelSelection } from "./contracts.ts";
 import * as mdb from "./message-db.ts";
+import { peerAllowKey } from "./peer-approval-key.ts";
 import { Store, toWireTask, type BotRecord } from "./store.ts";
 import { messagePages } from "./host/message-pages.ts";
 import { quotedAttachmentLines } from "./reply-attachments.ts";
 import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
+import { SECTION_CONTEXTS_FILE } from "./section-context.ts";
 
+// shared instructions an older version left in the sections file
+const legacyFile = () => existsSync(SECTION_CONTEXTS_FILE) ? JSON.parse(readFileSync(SECTION_CONTEXTS_FILE, "utf8")) : { version: 1, sections: [], contexts: {} };
+function writeSectionContext(section: string, text: string) {
+  const file = legacyFile();
+  file.contexts = { ...file.contexts, [section]: { text, updatedAt: 1 } };
+  if (section && !file.sections.includes(section)) file.sections.push(section);
+  writeFileSync(SECTION_CONTEXTS_FILE, JSON.stringify(file));
+}
+const readSectionContext = (section: string): { text: string } | null => legacyFile().contexts?.[section] ?? null;
 import { TeamComputers } from "./team-computers.ts";
 import { allowsTool } from "../../packages/shared/tool-scope.ts";
 
@@ -54,6 +67,14 @@ describe("Store", () => {
       .toContain(`<attached-image path="${image}" name="r.png" />`);
   });
 
+  it("keeps a bot saved wearing a dropped hat as it was across a restart, read as plain", () => {
+    const bot = new Store(selection).createBot({ name: "Hatted", color: "plum", look: "crown" });
+    flushDeferredSaves();
+    const restarted = new Store(selection).bot(bot.id)!;
+    expect(restarted).toMatchObject({ name: "Hatted", color: "plum", look: "crown" });
+    expect(profileSnapshot(restarted).look).toBe("plain");
+  });
+
   it("retains tool selection across restarts and distinguishes clearing from no tools", () => {
     const store = new Store(selection);
     const bot = store.createBot({ name: "Scoped drafter" });
@@ -64,12 +85,19 @@ describe("Store", () => {
     expect(new Store(selection).bot(bot.id)).not.toHaveProperty("toolScope");
   });
 
-  it("gives an app the bot's Apps switch turned on its tools, whenever the switch changes", () => {
+  it("gives an app the bot's Apps switch turned on its tools, on load and whenever the switch changes", () => {
     const store = new Store(selection);
     const bot = store.createBot({ name: "Mail reader" });
-    store.patchBot(bot.id, { connectorTools: { gmail: { tools: ["GMAIL_FETCH_EMAILS"] } } });
-    store.patchBot(bot.id, { connectorScopes: { apps: { gmail: "read", github: "write" } } });
-    expect(store.bot(bot.id)?.connectorTools, "a list already chosen for an app stays").toEqual({ gmail: { tools: ["GMAIL_FETCH_EMAILS"] }, github: { tools: "*" } });
+    const file = join(DATA_DIR, "bots.json");
+    const rows = JSON.parse(readFileSync(file, "utf8")) as BotRecord[];
+    Object.assign(rows.find((row) => row.id === bot.id)!, { composio: true, connectorTools: {}, connectorScopes: { apps: { gmail: "read", googlecalendar: "write" } } });
+    writeFileSync(file, JSON.stringify(rows));
+    const loaded = new Store(selection);
+    expect(loaded.bot(bot.id)?.connectorTools).toEqual({ gmail: { tools: "*" }, googlecalendar: { tools: "*" } });
+    expect((JSON.parse(readFileSync(file, "utf8")) as BotRecord[]).find((row) => row.id === bot.id)?.connectorTools, "saved").toEqual({ gmail: { tools: "*" }, googlecalendar: { tools: "*" } });
+    loaded.patchBot(bot.id, { connectorTools: { gmail: { tools: ["GMAIL_FETCH_EMAILS"] } } });
+    loaded.patchBot(bot.id, { connectorScopes: { apps: { gmail: "read", github: "write" } } });
+    expect(loaded.bot(bot.id)?.connectorTools, "a list already chosen for an app stays").toEqual({ gmail: { tools: ["GMAIL_FETCH_EMAILS"] }, github: { tools: "*" } });
   });
 
   it.each([undefined, { allow: ["native:read"] }, { deny: ["native:bash"] }])("does not activate a wider tool selection when saving %j fails", (toolScope) => {
@@ -135,6 +163,7 @@ describe("Store", () => {
     const archived = store.createBot({ section: "Delivery" });
     store.patchBot(archived.id, { hidden: true });
     const message = store.appendMessage(chief.threadId, { role: "user", kind: "text", text: "Keep this conversation" });
+    writeSectionContext("Delivery", "Shared team instructions");
     const computers = new TeamComputers(join(DATA_DIR, "team-computers.json"), "5c57ceec-f5aa-4d79-a9c7-0e1f93875e70");
     const computer = computers.create("Shared desktop");
     computers.assign(computer.id, "Delivery");
@@ -142,6 +171,8 @@ describe("Store", () => {
     expect(store.bot(chief.id)).toBe(chief);
     expect(chief).toMatchObject({ section: "Launch", chiefOfStaff: true });
     expect(archived).toMatchObject({ section: "Launch", hidden: true });
+    expect(readSectionContext("Launch")?.text).toBe("Shared team instructions");
+    expect(readSectionContext("Delivery")).toBeNull();
     expect(computers.forSection("Launch")?.id).toBe(computer.id);
     const restored = new Store(selection);
     expect(restored.bot(chief.id)?.section).toBe("Launch");
@@ -170,6 +201,8 @@ describe("Store", () => {
     const chief = store.createBot({ section: "Office" });
     store.setChiefOfStaff(chief.id);
     store.appendMessage(bot.threadId, { role: "user", kind: "text", text: "Keep private history" });
+    writeSectionContext("Studio", "Old brief");
+    writeSectionContext("", "General brief");
     const before = store.messagesFor(bot.threadId);
     expect(store.deleteSection("Studio")).toBeUndefined();
     const restored = new Store(selection);
@@ -180,6 +213,8 @@ describe("Store", () => {
     expect(restored.bot(archived.id)?.section).toBeUndefined();
     expect(restored.messagesFor(bot.threadId)).toEqual(before);
     expect(restored.bot(chief.id)?.chiefOfStaff).toBe(true);
+    expect(readSectionContext("Studio")).toBeNull();
+    expect(readSectionContext("")?.text).toBe("General brief");
   });
 
   it("refuses active work, and keeps the one Chief through a section's deletion", () => {
@@ -276,6 +311,7 @@ describe("Store", () => {
     const bot = store.createBot({}, { seedMessages: false });
     const autoMismatch = store.createTask(bot.id, "Auto mismatch", false)!;
     const personMismatch = store.createTask(bot.id, "Person mismatch", false)!;
+    const legacyMismatch = store.createTask(bot.id, "Legacy person mismatch", false)!;
     const autoMatch = store.createTask(bot.id, "Auto match", false)!;
     store.patchTask(bot.id, autoMismatch.threadId, { surface: "local", surfaceSource: "auto" });
     store.patchTask(bot.id, personMismatch.threadId, { surface: "local", surfaceSource: "user" });
@@ -1059,6 +1095,57 @@ describe("Store", () => {
     expect(reloadedAgain.bot(suffixed.id)?.browserProfile).toBe("work-2");
   });
 
+  it("migrates unambiguous legacy peer grants without guessing duplicate names", () => {
+    const store = new Store(selection);
+    const requester = store.createBot();
+    const helper = store.patchBot(store.createBot().id, { name: "Helper" })!;
+    store.patchBot(store.createBot().id, { name: "Twin" });
+    store.patchBot(store.createBot().id, { name: "Twin" });
+    store.patchBot(requester.id, {
+      alwaysAllow: ["ask_bot:@Helper", "delegate_bot:@Twin", "Bash:git status"],
+    });
+
+    const reloaded = new Store(selection);
+    expect(reloaded.bot(requester.id)?.alwaysAllow).toEqual([
+      peerAllowKey("ask_bot", helper.id),
+      "delegate_bot:@Twin",
+      "Bash:git status",
+    ]);
+
+    const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
+    expect(persisted.find((bot) => bot.id === requester.id)?.alwaysAllow).toEqual(
+      reloaded.bot(requester.id)?.alwaysAllow,
+    );
+  });
+
+  it("promotes task-only provider tool grants to the bot default", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    const first = store.activeTask(bot.id)!;
+    const second = store.createTask(bot.id)!;
+    store.patchTask(bot.id, first.threadId, {
+      alwaysAllow: ["provider-tool:claude:linear:list_issues:config-one", "Bash:git status"],
+    });
+    store.patchTask(bot.id, second.threadId, {
+      alwaysAllow: ["provider-tool:claude:linear:list_comments:config-one"],
+    });
+
+    const reloaded = new Store(selection);
+    expect(reloaded.bot(bot.id)?.alwaysAllow).toEqual([
+      "provider-tool:claude:linear:list_comments:config-one",
+      "provider-tool:claude:linear:list_issues:config-one",
+    ]);
+    expect(reloaded.createTask(bot.id)?.alwaysAllow).toEqual([
+      "provider-tool:claude:linear:list_comments:config-one",
+      "provider-tool:claude:linear:list_issues:config-one",
+    ]);
+
+    const persisted: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
+    expect(persisted.find((candidate) => candidate.id === bot.id)?.alwaysAllow).toEqual(
+      reloaded.bot(bot.id)?.alwaysAllow,
+    );
+  });
+
   it("persists a bot's effort level across a restart, defaulting to unset", () => {
     const store = new Store(selection);
     const bot = store.createBot();
@@ -1168,6 +1255,20 @@ describe("Store", () => {
     expect(reloaded.bots.filter((bot) => bot.chiefOfStaff).map((bot) => bot.id)).toEqual([second.id]);
     expect(reloaded.setChiefOfStaff(null)?.map((bot) => bot.id)).toEqual([second.id]);
     expect(reloaded.bot(second.id)?.chiefOfStaff).toBe(false);
+  });
+
+  it("drops the saved fields of removed features on load and never crashes on them", () => {
+    const store = new Store(selection);
+    const chief = store.createBot({ section: "Work" });
+    store.setChiefOfStaff(chief.id);
+    const file = join(DATA_DIR, "bots.json");
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    const list = Array.isArray(saved) ? saved : saved.bots;
+    Object.assign(list.find((bot: { id: string }) => bot.id === chief.id), { managedSections: ["Sales", 42], suggestions: false, memoryUpkeep: false });
+    writeFileSync(file, JSON.stringify(saved));
+    const reloaded = new Store(selection);
+    expect(reloaded.bot(chief.id)).toMatchObject({ chiefOfStaff: true });
+    for (const field of ["managedSections", "suggestions", "memoryUpkeep"]) expect(reloaded.bot(chief.id)).not.toHaveProperty(field);
   });
 
   it("adds and removes members together without replacing unrelated concurrent additions", () => {
@@ -1529,6 +1630,17 @@ describe("Store", () => {
     expect(reloaded.bots).toEqual([]);
   });
 
+  it("busy is wiped even when bots.json says otherwise", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    const raw: BotRecord[] = JSON.parse(readFileSync(join(DATA_DIR, "bots.json"), "utf8"));
+    raw.find((b) => b.id === bot.id)!.busy = true;
+    writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(raw));
+
+    const reloaded = new Store(selection);
+    expect(reloaded.bot(bot.id)?.busy).toBe(false);
+  });
+
   it("deleteBot removes the bot and its durable transcript", () => {
     const store = new Store(selection);
     const bot = store.createBot();
@@ -1733,6 +1845,20 @@ describe("Store change stream", () => {
     expect(reloaded.taskByThread(bot.id, own.threadId)).not.toHaveProperty("openedBy");
   });
 
+  it("first-message titling preserves peer provenance and a person's rename", () => {
+    const store = new Store(selection);
+    const recipient = store.createBot({ name: "Scout" });
+    const sender = store.createBot({ name: "Clive" });
+    const brief = "Verify the export";
+    const row = store.createTask(recipient.id, undefined, false, undefined, { botId: sender.id, name: sender.name, kind: "work", at: 10 })!;
+    store.appendMessage(row.threadId, { role: "bot", kind: "text", text: `@Scout ${brief}`, at: 1_000 });
+    const titled = store.titleTaskFromFirstMessage(recipient.id, `@Scout ${brief}`, row.threadId);
+    expect(titled?.title).toBe(`@Scout ${brief}`);
+    expect(titled?.openedBy?.botId).toBe(sender.id);
+    store.renameTask(recipient.id, row.threadId, "Export verification");
+    expect(store.retitleTask(recipient.id, row.threadId, `@Scout ${brief}`, "Late title")).toBeNull();
+  });
+
   it("marks what other bots opened as conversations between bots when it loads, and keeps every message in place", () => {
     const store = new Store(selection);
     const recipient = store.createBot({ name: "Scout" });
@@ -1814,7 +1940,7 @@ describe("Store change stream", () => {
     store.patchBot(bot.id, { name: "Zed" });
     store.createTask(bot.id, "t2");
     store.switchTask(bot.id, bot.threadId);
-    store.patchTask(bot.id, bot.threadId, { title: "renamed" });
+    store.renameTask(bot.id, bot.threadId, "renamed");
     store.setResumeCursor(bot.id, "claude", "s1", bot.threadId);
     store.pinTaskCwd(bot.id, bot.threadId, "/private/workspace");
     store.addTaskUsage(bot.id, bot.threadId, { input: 10, output: 5, costUsd: null });
@@ -1920,8 +2046,9 @@ describe("Store redacts bot-authored secrets on write", () => {
     const card = store.appendMessage(bot.threadId, {
       role: "bot",
       kind: "options",
-      card: { title: "Run this?", held: `Blocked ${key}`, options: [], requestId: "r1", tool: "Bash" } as never,
+      card: { title: "Run this?", summary: `curl -H "Authorization: Bearer ${key}"`, held: `Blocked ${key}`, options: [], requestId: "r1", tool: "Bash" } as never,
     });
+    expect((card.card as { summary?: string }).summary).not.toContain(key);
     expect(card.card?.held).not.toContain(key);
     const routineCard = store.appendMessage(bot.threadId, {
       role: "bot",
@@ -2206,6 +2333,14 @@ describe("Store task working folder", () => {
     expect(store.pinTaskCwd(bot.id, bot.threadId, "/private/bot-workspace")).toBe("/private/bot-workspace");
     expect(store.taskByThread(bot.id, bot.threadId)?.cwd).toBe("/private/bot-workspace");
   });
+
+  it("a legacy task that already has a session pins to the default, not the bot's new folder", () => {
+    const store = new Store(selection);
+    const bot = store.createBot();
+    store.setResumeCursor(bot.id, "claude", "sess-1", bot.threadId);
+    store.patchBot(bot.id, { cwd: "/tmp/project-a" });
+    expect(store.pinTaskCwd(bot.id, bot.threadId)).toBeNull();
+  });
 });
 
 describe("Store task working folder: cloud runs", () => {
@@ -2362,6 +2497,7 @@ describe("soul", () => {
   });
 
   it("deleteBot removes the memory journal, the memory index, and the in-memory baseline", async () => {
+    resetMemoryJournalState();
     const store = new Store(selection);
     const bot = store.createBot();
     const other = store.createBot();
@@ -2399,12 +2535,14 @@ describe("soul", () => {
     }
   });
 
-  it("reviewed setup freezes thread settings and persists its new section and its receipt on reload", () => {
+  it("reviewed setup freezes legacy thread settings and persists its new section and its receipt on reload", () => {
     const store = new Store(selection);
     const chief = store.createBot({ name: "Clive", section: "Operations" });
     const bot = store.createBot({ name: "Patch", section: "Operations" });
     store.patchBot(chief.id, { chiefOfStaff: true });
     store.patchBot(bot.id, { approvalMode: "edits", autoApprove: false, alwaysAllow: ["Read"] });
+    const task = bot.tasks![0];
+    delete task.modelSelection; delete task.approvalMode; delete task.autoApprove; delete task.alwaysAllow;
     const name = "T".repeat(60);
     const request: TeamSetupRequest = { version: 1, requestId: "setup-reload", botId: chief.id, threadId: chief.threadId,
       reason: "Requested", createdAt: 1, requesterRevision: "fixture", newTeams: [name], operations: [

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { TurnDigest } from "../../packages/shared/digest.ts";
-import { buildTurnDigest, digestPromptLine, renderDigest } from "./digest.ts";
+import { buildTurnDigest, digestPromptLine, renderDigest, type TurnDigest } from "./digest.ts";
 import type { MemoryJournalEntry } from "./memory-journal.ts";
 import type { Message } from "./store.ts";
 
@@ -16,7 +15,7 @@ const activity = (name: string, ok: boolean | undefined, summary?: string, turnI
 
 const journal = (path: string, kind: MemoryJournalEntry["kind"]): MemoryJournalEntry => ({
   id: "j1", at: 1, botId: "dev", path, actor: "bot", via: "turn", threadId: "t1", kind,
-  diff: "", added: 1, removed: 0,
+  beforeHash: null, afterHash: "x", before: null, diff: "", added: 1, removed: 0, canRevert: true,
 });
 
 const base = {

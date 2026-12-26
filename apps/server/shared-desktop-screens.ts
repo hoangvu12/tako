@@ -27,6 +27,7 @@ export interface IndependentScreenLease {
   readonly target: IndependentScreenTarget;
   live(): boolean;
   release(): void;
+  touch(): void;
 }
 
 const ID = /^[A-Za-z0-9_-]{1,160}$/;
@@ -45,7 +46,7 @@ export function independentScreenTarget(botId: string, display: IndependentDispl
 }
 
 export function independentScreenExecArgs(containerId: string, action: "version" | "reset" | "ensure" | "stop" | "browser-ensure" | "browser-close", target?: IndependentScreenTarget): string[] {
-  if (!CONTAINER.test(containerId)) throw failure("Invalid independent screen operation", 400);
+  if (!CONTAINER.test(containerId) || !["version", "reset", "ensure", "stop", "browser-ensure", "browser-close"].includes(action)) throw failure("Invalid independent screen operation", 400);
   const args = ["exec", "-u", "cua", containerId, "/usr/local/bin/tako-screen", action];
   if (action === "reset" || action === "version") {
     if (target) throw failure("This operation does not accept a screen target", 400);
@@ -168,6 +169,7 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
       target: Object.freeze({ ...target }),
       live: () => !state.closed && slot.target === target && slot.ready && slot.leases.has(token),
       release() { if (slot.leases.delete(token)) { slot.usedAt = now(); armIdle(state, slot); drain(state); } },
+      touch() { if (!state.closed && slot.target === target && slot.leases.has(token)) { slot.usedAt = now(); armIdle(state, slot); } },
     };
   }
   function prepare(state: ContainerState, slot: Slot, botId: string) {
@@ -212,6 +214,7 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     }
     const availableSlots = state.slots.filter(slot => slot.display < capacity() + 2);
     for (const request of state.queue.slice()) {
+      if (request.signal?.aborted) { finish(state, request, request.signal.reason ?? failure("Screen request cancelled", 499)); continue; }
       const bound = state.slots.find(slot => slot.target?.botId === request.botId || slot.cleanup?.botId === request.botId);
       if (bound?.pending) continue;
       const own = availableSlots.find(slot => slot.target?.botId === request.botId);
@@ -223,15 +226,6 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
         .sort((left, right) => left.usedAt - right.usedAt)[0];
       if (available) prepare(state, available, request.botId);
     }
-  }
-  function containerState(container: ScreenContainer, identity: string, initialized: boolean): ContainerState {
-    if ([...containers.values()].some(state => state.container.sshAlias === container.sshAlias && state.container.containerId === container.containerId && state.container.ownerId !== container.ownerId)) throw failure("This container belongs to a different computer owner", 403);
-    let state = containers.get(identity);
-    if (!state) {
-      state = { container: Object.freeze({ ...container }), slots: INDEPENDENT_DISPLAYS.map(display => ({ display, ready: false, leases: new Map(), usedAt: 0 })), queue: [], abort: new AbortController(), initialized, closed: false };
-      containers.set(identity, state);
-    }
-    return state;
   }
   async function closeContainer(container: ScreenContainer): Promise<void> {
     const identity = key(container);
@@ -263,7 +257,12 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
       const identity = key(container);
       capacity();
       if (closed) throw failure("Shared screen broker closed", 503);
-      const state = containerState(container, identity, true);
+      if ([...containers.values()].some(state => state.container.sshAlias === container.sshAlias && state.container.containerId === container.containerId && state.container.ownerId !== container.ownerId)) throw failure("This container belongs to a different computer owner", 403);
+      let state = containers.get(identity);
+      if (!state) {
+        state = { container: Object.freeze({ ...container }), slots: INDEPENDENT_DISPLAYS.map(display => ({ display, ready: false, leases: new Map(), usedAt: 0 })), queue: [], abort: new AbortController(), initialized: true, closed: false };
+        containers.set(identity, state);
+      }
       const slot = state.slots.find(slot => slot.display === target.display)!;
       if (state.closed || state.initialization || slot.pending || slot.cleanup || (slot.target && slot.target.generation !== target.generation)
         || state.slots.some(other => other !== slot && (other.target?.botId === target.botId || other.cleanup?.botId === target.botId))) throw failure("The verified screen conflicts with an active screen", 409);
@@ -274,19 +273,26 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
     },
     acquire(container: ScreenContainer, botId: string, options: { kind: ScreenLeaseKind; signal?: AbortSignal }): Promise<IndependentScreenLease> {
       if (closed) return Promise.reject(failure("Shared screen broker closed", 503));
-      if (!ID.test(botId)) return Promise.reject(failure("Invalid screen lease", 400));
-      let kept: ContainerState;
-      try {
-        const identity = key(container);
-        capacity();
-        kept = containerState(container, identity, false);
-      } catch (error) { return Promise.reject(error); }
+      if (!ID.test(botId) || !["turn", "hold", "watch"].includes(options.kind)) return Promise.reject(failure("Invalid screen lease", 400));
+      let identity: string;
+      try { identity = key(container); capacity(); }
+      catch (error) { return Promise.reject(error); }
+      if ([...containers.values()].some(state => state.container.sshAlias === container.sshAlias && state.container.containerId === container.containerId && state.container.ownerId !== container.ownerId)) {
+        return Promise.reject(failure("This container belongs to a different computer owner", 403));
+      }
+      let state = containers.get(identity);
+      if (!state) {
+        state = { container: Object.freeze({ ...container }), slots: INDEPENDENT_DISPLAYS.map(display => ({ display, ready: false, leases: new Map(), usedAt: 0 })),
+          queue: [], abort: new AbortController(), initialized: false, closed: false };
+        containers.set(identity, state);
+      }
+      const kept = state;
       if (kept.closed) return Promise.reject(failure("Shared screen broker closed", 503));
-      if (options.signal?.aborted) return Promise.reject(options.signal.reason);
+      if (options.signal?.aborted) return Promise.reject(options.signal.reason ?? failure("Screen request cancelled", 499));
       if (kept.queue.length >= QUEUE_LIMIT) return Promise.reject(failure("Too many pending screen requests", 429));
       return new Promise((resolve, reject) => {
         const request: Request = { botId, kind: options.kind, signal: options.signal, resolve, reject };
-        request.abort = () => { finish(kept, request, options.signal!.reason); drain(kept); };
+        request.abort = () => { finish(kept, request, options.signal?.reason ?? failure("Screen request cancelled", 499)); drain(kept); };
         kept.queue.push(request);
         options.signal?.addEventListener("abort", request.abort, { once: true });
         drain(kept);
@@ -296,6 +302,7 @@ export function createSharedScreenBroker(hooks: SharedScreenHooks) {
       const state = containers.get(key(container));
       if (!state) return false;
       if (state.closing) return true;
+      if (state.closed) return false;
       return Boolean(state.initialization || state.slots.some(slot => slot.pending || [...slot.leases.values()].some(kind => kind !== "watch")) || state.queue.some(request => request.kind !== "watch"));
     },
     screenBusy(container: ScreenContainer, target: IndependentScreenTarget): boolean {

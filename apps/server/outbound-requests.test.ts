@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { OutboundRequestService } from "./outbound-requests.ts";
 
 const open = (service: OutboundRequestService, timeoutMs = 60_000) =>
-  service.open({ threadId: "t1", timeoutMs });
+  service.open({ botId: "b1", threadId: "t1", tool: "GMAIL_SEND_EMAIL", timeoutMs });
 
 describe("OutboundRequestService", () => {
   it("settles the waiter with the person's answer, and claims the request exactly once", async () => {

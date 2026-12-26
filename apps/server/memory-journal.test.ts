@@ -2,10 +2,11 @@
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   appendDiff,
+  BEFORE_CAP,
   DIFF_CAP,
   JOURNAL_DIR,
   beginMemoryTurn,
@@ -16,6 +17,7 @@ import {
   journalMemoryWrite,
   readMemoryJournal,
   recordMemoryChange,
+  resetMemoryJournalState,
   unifiedDiff,
 } from "./memory-journal.ts";
 import { factsOf, syncWorkspaceFacts } from "./memory-facts.ts";
@@ -26,6 +28,8 @@ import * as workspace from "./workspace.ts";
 let counter = 0;
 const freshBot = () => `journal-bot-${process.pid}-${counter++}`;
 
+beforeEach(resetMemoryJournalState);
+afterEach(resetMemoryJournalState);
 
 describe("unifiedDiff", () => {
   it("diffs a shared prefix exactly as the full line table does", () => {
@@ -138,10 +142,11 @@ describe("journalMemoryWrite / readMemoryJournal", () => {
   it("appends one 0600 row outside the workspace, newest first", async () => {
     const bot = freshBot();
     const first = journalMemoryWrite(bot, "memory/a.md", "one\n", { actor: "person", via: "ui" });
-    expect(first.entry).toMatchObject({ path: "memory/a.md", kind: "created", actor: "person", via: "ui", added: 1, removed: 0 });
+    expect(first.entry).toMatchObject({ path: "memory/a.md", kind: "created", actor: "person", via: "ui", beforeHash: null, before: null, added: 1, removed: 0, canRevert: true });
+    expect(first.entry?.afterHash).toBe(hashMemoryText("one\n"));
     expect(first.doc.hash).toBe(hashMemoryText("one\n"));
     const second = journalMemoryWrite(bot, "memory/a.md", "one\ntwo\n", { actor: "person", via: "ui", threadId: "thread-1" });
-    expect(second.entry).toMatchObject({ kind: "edited", threadId: "thread-1", added: 1, removed: 0 });
+    expect(second.entry).toMatchObject({ kind: "edited", before: "one\n", threadId: "thread-1", added: 1, removed: 0 });
     await flushMemoryJournal(bot);
     const rows = readMemoryJournal(bot, 10);
     expect(rows.map((r) => r.id)).toEqual([second.entry?.id, first.entry?.id]);
@@ -166,7 +171,7 @@ describe("journalMemoryWrite / readMemoryJournal", () => {
     expect(() => journalMemoryWrite(bot, "../x.md", "", { actor: "person", via: "ui" })).toThrow(/not a memory file/);
   });
 
-  it("keeps secrets out of what it records", async () => {
+  it("caps what it keeps and marks what it could not keep as not revertible", async () => {
     const bot = freshBot();
     const huge = "x".repeat(BEFORE_CAP + 1);
     const row = recordMemoryChange(bot, { path: "memory/huge.md", actor: "bot", via: "turn", before: huge, after: "small" });
@@ -354,7 +359,7 @@ describe("turn boundary", () => {
     // a full copy per append would be about 12 MB here
     expect(statSync(journalFile(bot)).size).toBeLessThan(1_500_000);
     const latest = readMemoryJournal(bot, 100);
-    expect(latest.every((row) => JSON.stringify(row).length < 4_000)).toBe(true);
+    expect(latest.every((row) => row.before === null && row.canRevert && JSON.stringify(row).length < 4_000)).toBe(true);
   });
 
   it("never throws when a workspace vanished mid-turn", () => {
