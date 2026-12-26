@@ -4,9 +4,6 @@ import { ARRANGEMENTS, parseCrop } from "./layout.mjs";
 
 const RAW_NAME = /^(?<slug>[a-z0-9][a-z0-9-]*)\.(?<state>[a-z0-9][a-z0-9-]*)\.raw\.png$/;
 const FRAME_STATE = /^f(?<order>\d+)(?:-(?<label>[a-z0-9-]+))?$/;
-const PR_NAME = /^(?<slug>pr-\d+)-(?<state>before|after)(?:-(?<variant>[a-z0-9-]+))?\.png$/;
-const PR_FRAMED_VARIANT = /(?:^|-)framed$/;
-const PR_PAIR_VARIANT = /^after(?:-|$)/;
 
 /** The file a folder's framing options are read from. */
 export const OPTIONS_FILE = "frame.json";
@@ -20,31 +17,6 @@ export function parseRawName(name) {
   return frame
     ? { slug, state, frame: { order: Number(frame.groups.order), label: frame.groups.label?.replaceAll("-", " ") ?? "" } }
     : { slug, state, frame: null };
-}
-
-/**
- * `pr-<n>-before.png`, `pr-<n>-after.png` or either with a `-<variant>` (a
- * second case of the same pull request) split into its parts; null for any
- * other file name, the framed `pr-<n>-…-framed.png` and
- * `pr-<n>-before-after….png` this naming yields among them.
- */
-export function parsePrName(name) {
-  const match = PR_NAME.exec(name);
-  if (!match) return null;
-  const { slug, state, variant = "" } = match.groups;
-  if (PR_FRAMED_VARIANT.test(variant) || (state === "before" && PR_PAIR_VARIANT.test(variant))) return null;
-  return { slug, state, variant };
-}
-
-function readRaw(name) {
-  const raw = parseRawName(name);
-  if (raw) {
-    return { group: `${raw.slug}.`, state: raw.state, frame: raw.frame, still: `${raw.slug}.${raw.state}.png`, pair: `${raw.slug}.before-after.png`, gif: `${raw.slug}.gif` };
-  }
-  const pr = parsePrName(name);
-  if (!pr) return null;
-  const tail = pr.variant ? `-${pr.variant}` : "";
-  return { group: `${pr.slug}-${pr.variant}`, state: pr.state, frame: null, still: `${pr.slug}-${pr.state}${tail}-framed.png`, pair: `${pr.slug}-before-after${tail}.png`, gif: null };
 }
 
 function framing(out, shotCount, given = {}) {
@@ -91,12 +63,12 @@ function chosenFrames(out, frames, wanted) {
 export function planReframe(dir, names, options = {}) {
   const groups = new Map();
   for (const name of [...names].sort()) {
-    const raw = readRaw(name);
+    const raw = parseRawName(name);
     if (!raw) continue;
-    const entry = groups.get(raw.group) ?? { stills: new Map(), frames: [], pair: raw.pair, gif: raw.gif };
-    groups.set(raw.group, entry);
+    const entry = groups.get(raw.slug) ?? { stills: new Map(), frames: [] };
+    groups.set(raw.slug, entry);
     if (raw.frame) entry.frames.push({ ...raw.frame, name, file: join(dir, name) });
-    else entry.stills.set(raw.state, { file: join(dir, name), out: raw.still });
+    else entry.stills.set(raw.state, { file: join(dir, name), out: `${raw.slug}.${raw.state}.png` });
   }
   const jobs = [];
   const add = (kind, out, shots, labels) => {
@@ -107,13 +79,14 @@ export function planReframe(dir, names, options = {}) {
     const { frames: _frames, hold: _hold, fade: _fade, ...shared } = given;
     jobs.push({ kind, shots, labels, out: join(dir, out), ...framing(out, shots.length, shared), ...(animated ? timing(out, given) : {}) });
   };
-  for (const { stills, frames, pair, gif } of groups.values()) {
+  for (const [slug, { stills, frames }] of groups) {
     for (const still of stills.values()) add("still", still.out, [still.file], []);
     if (stills.has("before") && stills.has("after")) {
-      add("still", pair, [stills.get("before").file, stills.get("after").file], ["before", "after"]);
+      add("still", `${slug}.before-after.png`, [stills.get("before").file, stills.get("after").file], ["before", "after"]);
     }
     if (frames.length >= 2) {
       frames.sort((a, b) => a.order - b.order);
+      const gif = `${slug}.gif`;
       const shown = chosenFrames(gif, frames, options[gif]?.frames);
       add("animation", gif, shown.map((frame) => frame.file), shown.some((frame) => frame.label) ? shown.map((frame) => frame.label) : []);
     }

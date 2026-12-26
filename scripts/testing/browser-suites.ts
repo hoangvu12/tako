@@ -1,8 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { planShards } from "./duration-sequencer.ts";
-
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+import { endToEndTests, filesReachedFrom, sourceOf } from "./import-graph.ts";
 
 const RUN_BY_THEMSELVES = [
   "scripts/testing/dead-clicks.e2e.test.ts",
@@ -32,6 +29,7 @@ const SECONDS: Record<string, number> = {
 };
 
 const [part, parts] = process.argv[2]!.split("/").map(Number) as [number, number];
-const files = execFileSync("git", ["grep", "-l", "TAKO_UI_E2E", "--", "*.e2e.test.ts"], { cwd: ROOT, encoding: "utf8" }).trim().split("\n").filter((file) => !RUN_BY_THEMSELVES.includes(file));
+const readsTheSwitch = (file: string) => sourceOf(file).includes("process.env.TAKO_UI_E2E");
+const files = endToEndTests().filter((file) => !RUN_BY_THEMSELVES.includes(file) && [...filesReachedFrom(file)].some(readsTheSwitch));
 const { shardOf } = planShards(files, SECONDS, parts);
 console.log(files.filter((_, index) => shardOf[index] === part - 1).join("\n"));

@@ -1,14 +1,12 @@
 import type { BotMovedTo } from "../../packages/shared/wire.ts";
 import type { RoutineManager } from "./routines.ts";
 import type { BotRecord } from "./store.ts";
-import type { WaitManager } from "./waits.ts";
 import type { WebhookManager } from "./webhooks.ts";
 
 export interface BotMovesDeps {
   store: { bot(id: string): BotRecord | null | undefined; patchBot(id: string, patch: Partial<BotRecord>): BotRecord | null };
   routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "list" | "update"> | null;
-  waits(): Pick<WaitManager, "all" | "cancel"> | null;
   busy(botId: string): boolean;
   takoMoves?: true;
   now?: () => number;
@@ -54,10 +52,6 @@ export function createBotMoves(deps: BotMovesDeps) {
     else if (kind === "routine") deps.routines()?.update(id, { enabled: false });
     else if (kind === "webhook") deps.webhooks()?.update(id, { enabled: on });
   }
-  const cancelWaits = (botId: string) => {
-    const waits = deps.waits();
-    for (const wait of waits?.all() ?? []) if (wait.botId === botId) waits!.cancel(wait.id, botId);
-  };
 
   return {
     async hold(botId: string, team: Team): Promise<{ movedTo: Held } | { busy: string } | { refused: string }> {
@@ -78,7 +72,6 @@ export function createBotMoves(deps: BotMovesDeps) {
         deps.store.patchBot(botId, { movedTo });
         await switchTo(automation.key, false);
       }
-      cancelWaits(botId);
       return { movedTo };
     },
     async release(botId: string): Promise<{ released: true } | { refused: string }> {

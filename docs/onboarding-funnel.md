@@ -2,7 +2,7 @@
 
 What a brand-new person meets in the desktop app, where they hesitate, and how the run was reshaped (November 2026). The
 code lives in `apps/web/src/components/onboarding/` (`WelcomeFlow.tsx` orders it, `funnel.ts` decides the steps). The end-to-end
-check is `scripts/smoke/flows/onboarding.mjs --path mac|cloud|server`.
+check is `scripts/smoke/flows/onboarding.mjs`.
 
 ## The job
 

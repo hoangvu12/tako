@@ -8,7 +8,6 @@ import { performance, monitorEventLoopDelay } from "node:perf_hooks";
 import { setTimeout as delay, setImmediate } from "node:timers/promises";
 
 const directory = mkdtempSync(join(tmpdir(), "tako-maintenance-probe-"));
-const previousDataDir = process.env.TAKO_DATA_DIR;
 process.env.TAKO_DATA_DIR = directory;
 const db = await import("../apps/server/message-db.ts");
 const { Store } = await import("../apps/server/store.ts");
@@ -67,7 +66,5 @@ try {
   });
 } finally {
   db.closeMessageDb();
-  if (previousDataDir === undefined) delete process.env.TAKO_DATA_DIR;
-  else process.env.TAKO_DATA_DIR = previousDataDir;
   rmSync(directory, { recursive: true, force: true });
 }

@@ -11,12 +11,11 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 export const LINUX_LEFT_OUT = ["chrome_crashpad_handler", "libvk_swiftshader.so", "vk_swiftshader_icd.json", "libvulkan.so.1"];
 
-async function requireRealDirectory(directory, mode = 0o755) {
+async function requireRealDirectory(directory) {
   const details = await lstat(directory);
   if (!details.isDirectory() || details.isSymbolicLink()) {
     throw new Error(`Package resource must be a real directory: ${directory}`);
   }
-  if (mode !== undefined) await chmod(directory, mode);
 }
 
 async function validateBrowserPart(resources, target, required) {
@@ -39,7 +38,8 @@ async function validateNativeModules(resources, platform, arch, required) {
   // closed because electron-builder only warns about a missing `from`.
   if (!present && !required) return;
   if (!arch) throw new Error(`Unsupported native module architecture: ${arch}`);
-  await requireRealDirectory(nativeModules, platform === "win32" ? undefined : 0o755);
+  await requireRealDirectory(nativeModules);
+  if (platform !== "win32") await chmod(nativeModules, 0o755);
   await verifyNativeModules(nativeModules, platform, arch, pinnedResvgVersion(root), pinnedOnePasswordVersion(root));
 }
 
@@ -71,5 +71,8 @@ export default async function afterPack(context) {
   if (context.electronPlatformName !== "linux") return;
 
   for (const file of LINUX_LEFT_OUT) await rm(path.join(context.appOutDir, file));
-  for (const directory of [context.appOutDir, resources]) await requireRealDirectory(directory);
+  for (const directory of [context.appOutDir, resources]) {
+    await requireRealDirectory(directory);
+    await chmod(directory, 0o755);
+  }
 }

@@ -6,6 +6,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
+import { medianHigh, percentileAbove } from "./bench-common.ts";
 import { mountChatTools } from "../apps/server/drivers/chat-mcp-tools.ts";
 import { chatToolBatches } from "../apps/server/drivers/chat-tool-batches.ts";
 import { agentsToolList } from "../apps/server/drivers/agents-mcp.ts";
@@ -15,9 +16,7 @@ import type { ChatToolCall } from "../apps/server/drivers/openai-chat-protocol.t
 const RUNS = 10;
 const READ_MS = 300;
 
-const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
-const p90 = (values: number[]) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * 0.9))]!;
-const line = (label: string, values: number[]) => console.log(`${label.padEnd(54)} median ${median(values).toFixed(1).padStart(7)} ms  p90 ${p90(values).toFixed(1).padStart(7)} ms  (n=${values.length})`);
+const line = (label: string, values: number[]) => console.log(`${label.padEnd(54)} median ${medianHigh(values).toFixed(1).padStart(7)} ms  p90 ${percentileAbove(values, 90).toFixed(1).padStart(7)} ms  (n=${values.length})`);
 
 async function stubHarness(): Promise<{ url: string; requests: () => number; close(): Promise<void> }> {
   let count = 0;

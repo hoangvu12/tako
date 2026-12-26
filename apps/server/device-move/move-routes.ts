@@ -6,7 +6,7 @@ const ALLOWED: ReadonlyArray<{ methods: readonly string[]; path: RegExp }> = [
   { methods: ["GET", "POST"], path: /^\/api\/cloud-send\/files$/u },
   { methods: ["PUT"], path: /^\/api\/cloud-send\/kind$/u },
   { methods: ["GET", "POST"], path: /^\/api\/cloud-send\/chats$/u },
-  { methods: ["POST"], path: /^\/api\/cloud-send\/chats\/(?:attachments|settings|owner|verify)$/u },
+  { methods: ["POST"], path: /^\/api\/cloud-send\/chats\/(?:attachments|settings|verify)$/u },
   { methods: ["POST"], path: /^\/api\/cloud-send\/chats\/attachment\/[A-Za-z0-9-]{1,80}\.[A-Za-z0-9]{1,10}$/u },
   { methods: ["POST"], path: /^\/api\/attachments$/u },
   { methods: ["POST"], path: /^\/api\/bots$/u },

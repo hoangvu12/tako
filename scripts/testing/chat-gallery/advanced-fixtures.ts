@@ -1,5 +1,4 @@
-// Advanced mode's transcripts: tool-heavy turns as a Claude bot records them (input as the engine's JSON, output as the
-// tool returned it), so the gallery draws commands, edits, searches, browser steps, a failure, a long run and a live turn.
+import type { GalleryScenario } from "./fixtures.ts";
 import type { Message } from "../../../apps/web/src/state/store";
 import type { RuntimeEvent } from "../../../packages/shared/runtime-events";
 
@@ -172,7 +171,7 @@ export function liveEvents(threadId: string): RuntimeEvent[] {
   ] as unknown as RuntimeEvent[];
 }
 
-export interface AdvancedScenario { id: string; title: string; messages: () => Message[]; busy?: boolean; live?: true; stream?: true }
+export type AdvancedScenario = GalleryScenario & { messages: () => Message[] };
 
 export const ADVANCED_SCENARIOS: AdvancedScenario[] = [
   { id: "advanced-code", title: "Advanced mode: a context summary, then search, read, a failed test, an edit and a passing rerun", messages: codeRun },
