@@ -81,6 +81,9 @@ export interface ConfigStatus {
   apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;
   /** who's using the app, collected in onboarding, shown in the sidebar */
   profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string };
+  checkIn?: import("../../../../packages/shared/check-in").CheckInStatus;
+  /** The bot the person chose as the main one; null while the app picks it. */
+  mainBotId?: string | null;
   /** UI language override; "" (or absent) follows the system language. */
   language?: string;
   /** What a paired phone calls this computer; "" uses the default. */
@@ -147,6 +150,8 @@ export function configStatusFromFrame(frame: ConfigStatusFrame): ConfigStatus {
     voice: frame.voice, savedKeys: frame.savedKeys, apiKeys: frame.apiKeys,
     profile: frame.profile,
     language: frame.language,
+    checkIn: frame.checkIn,
+    mainBotId: frame.mainBotId,
     talkingStyle: frame.talkingStyle, spokenProgress: frame.spokenProgress, voiceInput: frame.voiceInput, newBots: frame.newBots,
     features: frame.features,
     onboarding: frame.onboarding,
