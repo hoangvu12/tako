@@ -12,6 +12,7 @@ const { BoxCallButton } = await import("../box/BoxCallButton");
 const { useOnCall } = await import("@/lib/call");
 const { currentLink } = await import("@/lib/call/link");
 const { openStandInCall } = await import("@/lib/call/stand-in");
+const { consumeVoiceServiceTarget, useVoiceServiceTarget } = await import("@/lib/open-settings");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
 const bot = (id: string, name: string): Bot => ({
@@ -27,6 +28,14 @@ let host: HTMLDivElement;
 let asked: Array<{ path: string; method: string; body: unknown }>;
 let answers: Record<string, () => Response | Promise<Response>>;
 const dispatch = vi.fn();
+function servicePageAskedFor(): string | null {
+  let service: string | null = null;
+  const probe = document.createElement("div"), reading = createRoot(probe);
+  flushSync(() => reading.render(createElement(function Reads() { service = useVoiceServiceTarget(); return null; })));
+  flushSync(() => reading.unmount());
+  consumeVoiceServiceTarget();
+  return service;
+}
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const sent = (path: string) => asked.filter((request) => request.path === path && request.method === "POST").map(({ body }) => body);
 const text = () => host.textContent ?? "";
@@ -147,6 +156,7 @@ describe("a call that cannot go on", () => {
     expect(named("Try again")).toBeUndefined();
     press("Change the model");
     expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+    expect(servicePageAskedFor()).toBe("deepgram");
   });
 
   it("closes by its own button and frees the line", async () => {
