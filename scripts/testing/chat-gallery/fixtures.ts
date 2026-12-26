@@ -9,6 +9,7 @@ import { UI_TAKO_CATALOG } from "../../../packages/shared/ui-card-functions";
 import { shopping } from "../../../packages/shared/cards/shopping";
 import { CARD_SAMPLES } from "./cards";
 import { ADVANCED_SCENARIOS } from "./advanced-fixtures";
+import { CONNECT_CARD_SCENARIOS } from "./connect-card-samples";
 import { tripsCard } from "./design-samples";
 import { DRAFT_SCENARIOS } from "./draft-samples";
 import { JOB_OFFER_SCENARIOS } from "./job-offer-samples";
@@ -415,4 +416,4 @@ const CARD_SCENARIOS = CARD_SAMPLES.map(({ kind, cards }): GalleryScenario => ({
   ],
 }));
 
-export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...DRAFT_SCENARIOS, ...JOB_OFFER_SCENARIOS, ...ADVANCED_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));
+export const SCENARIOS: GalleryScenario[] = [...RAW_SCENARIOS, ...CARD_SCENARIOS, ...DRAFT_SCENARIOS, ...JOB_OFFER_SCENARIOS, ...ADVANCED_SCENARIOS, ...CONNECT_CARD_SCENARIOS].map((scenario) => ({ ...scenario, messages: (botId, threadId) => chained(scenario.messages(botId, threadId)) }));

@@ -7,9 +7,8 @@ import {
   stripWorkspaceCredentialEnv, PROVIDER_CREDENTIAL_ENV, type AppConfig,
 } from "./config.ts";
 import type { InstanceConfig, ModelCatalog, ProviderSnapshot } from "./contracts.ts";
-import { acquireDataDirLease } from "./data-dir-lease.ts";
-import { augmentedPath, resetPathCache } from "./env-path.ts";
-import { resolveCli } from "./procs.ts";
+import { acquireDataDirLease } from "../desktop/data-dir-lease.mjs";
+import { augmentedPath, resetPathCache, resolveCliSpawn } from "./env-path.ts";
 import { ProviderRegistry } from "./harness/registry.ts";
 import { BUILT_IN_DRIVERS } from "./drivers/builtIn.ts";
 import { defaultSetupIo, SetupCancelled, type SetupIo } from "./cli-prompts.ts";
@@ -43,7 +42,7 @@ export async function runSetupCli(cli: string, args: string[], environment: Reco
   for (const key of PROVIDER_CREDENTIAL_ENV) delete env[key];
   delete env.CLAUDECODE;
   delete env.CLAUDE_CODE_ENTRYPOINT;
-  const command = resolveCli(cli, args);
+  const command = resolveCliSpawn(cli, args);
   await new Promise<void>((done, reject) => {
     const child = spawn(command.command, command.args, { env, stdio: "inherit" });
     child.once("error", () => reject(new Error(`Could not start ${cli}. Check that it is installed and on PATH.`)));

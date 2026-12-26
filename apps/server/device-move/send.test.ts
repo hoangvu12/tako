@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { ONE_SKILL_LIST } from "../device-bots/serve.ts";
 import { moveAbandon, moveBegin, moveFiles, moveRequest } from "./link-routes.ts";
 import { createDeviceMoveSender, type SendDeps } from "./send.ts";
 
@@ -43,7 +42,7 @@ function almostFullDevice(route: unknown, input: any) {
 async function sender(answer: (route: unknown, input: any) => unknown, files = () => [PHOTO]) {
   const dataDir = mkdtempSync(join(tmpdir(), "tako-move-send-"));
   cleanups.push(() => rmSync(dataDir, { recursive: true, force: true }));
-  const call = vi.fn(async (_to: string, route: { name: string }, input: unknown) => route.name === "app-features" ? { features: [ONE_SKILL_LIST] } : answer(route, input));
+  const call = vi.fn(async (_to: string, route: { name: string }, input: unknown) => answer(route, input));
   const { routes } = createDeviceMoveSender({
     dataDir, loopbackUrl: await thisDevice(files),
     link: { id: "here", devices: () => [{ id: "desk", name: "Desk", online: true }], call },

@@ -17,6 +17,7 @@ import { launchLinkedServers, type LinkedServer, type LinkedServers } from "../t
 import { askMountedComputer } from "../testing/mounted-computer.ts";
 import { agentsEnv, connectMcp } from "../testing/mounted-mcp.ts";
 import { soon } from "../testing/scripted-bots.ts";
+import { openSse } from "../testing/sse.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../testing/your-computer.ts";
 
 const TESTING = join(dirname(fileURLToPath(import.meta.url)), "..", "testing");
@@ -172,7 +173,7 @@ describe("a bot that chooses its computer", { timeout: 90_000 }, () => {
 
     await answerYourComputer(home.url, bot.threadId);
     await soon(() => answers()[3]).toEqual(done);
-    await soon(() => tools(desk).slice(-2)).toEqual(["desktop_click", "desktop_session_end"]);
+    await soon(() => tools(desk)).toEqual(["desktop_session_start", "desktop_click", "desktop_get", "desktop_session_end"]);
     await soon(() => isBusy(bot)).toEqual(false);
     expect([answers().length, tools(home)]).toEqual([4, []]);
   });
@@ -501,19 +502,37 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const color = MASCOT_INK[bot.color];
     expect(asked(desk)).toEqual([
       { tool: "desktop_session_start", arguments: { name: `tako-${desk.id}`, no_trace: true } },
-      { tool: "desktop_cursor_overlay_enable", arguments: { label: "Ada", accent: color } },
       { tool: "desktop_click", arguments: { ref_id: "@s1:e1" } },
+      { tool: "desktop_get", arguments: { ref_id: "@s1:e1", property: "bounds", timeout_ms: 500 } },
       { tool: "desktop_hover", arguments: { ref_id: "@s1:e2" } },
+      { tool: "desktop_get", arguments: { ref_id: "@s1:e2", property: "bounds", timeout_ms: 500 } },
     ]);
     expect(asked(home)).toEqual([]);
     const begin = { call: expect.any(String), chat: bot.threadId, turn: expect.any(String), bot: { id: bot.id, name: "Ada", color }, real: false, targets: [] };
-    expect(shown(desk)).toEqual([{ begin }, { end: { call: expect.any(String), stays: false } }, { begin }, { end: { call: expect.any(String), stays: true } }]);
+    const at = { call: expect.any(String), x: 120, y: 210 };
+    expect(shown(desk)).toEqual([
+      { begin }, { point: { ...at, phase: "click" } }, { end: { call: expect.any(String), stays: false } },
+      { begin }, { point: { ...at, phase: "move" } }, { end: { call: expect.any(String), stays: true } },
+    ]);
     expect(await using(bot)).toEqual({ deviceId: desk.id, name: "desktop-d", watch: "screen" });
 
     await endTurn(bot);
     await soon(() => shown(desk).at(-1)).toEqual({ done: { chat: bot.threadId } });
     await soon(() => keptSessions(desk)).toEqual([]);
     expect(await using(bot)).toBeNull();
+  });
+
+  it("shows the person at home where on that computer's screen it presses", async () => {
+    const bot = await botOn(desk, "Mai");
+    const computer = await turn(bot, "Press the button there");
+    const live = await openSse(`${home.url}/api/events`);
+    try {
+      const press = call(computer, { name: "desktop_act", arguments: { command: "mouse-click", window_id: "w-1", window_xy: "30,40" } });
+      await answerYourComputer(home.url, bot.threadId);
+      expect(await press).toEqual(done);
+      expect(await live.until((frame) => frame.kind === "computer-pointer")).toMatchObject({ botId: bot.id, threadId: bot.threadId, x: 30, y: 40, phase: "click", screen: { deviceId: desk.id, display: "1" } });
+    } finally { live.close(); }
+    await endTurn(bot);
   });
 
   it("stops at the person's Stop there, a script in its steps too, and asks again in the next turn", async () => {
@@ -529,7 +548,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const stopped = "The person stopped you on desktop-d. Nothing more runs there in this turn.";
     expect((await script).text).toContain(stopped);
     expect(await call(computer, CLICK)).toEqual(refused(stopped));
-    await soon(() => tools(desk)).toEqual(["desktop_session_start", "desktop_cursor_overlay_enable", "desktop_click", "desktop_wait", "cancelled desktop_wait", "desktop_session_end"]);
+    await soon(() => tools(desk)).toEqual(["desktop_session_start", "desktop_click", "desktop_get", "desktop_wait", "cancelled desktop_wait", "desktop_session_end"]);
 
     await endTurn(bot);
     const next = call(await turn(bot, "Carry on with the list"), CLICK);
@@ -551,7 +570,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
       try { await desktop("click", { ref_id: match.ref_id }); } catch {}
       await desktop("press", { combo: "tab" });` } });
     expect(script).toMatchObject({ failed: true, text: expect.stringContaining(COMPUTER_PURCHASE_REFUSAL) });
-    expect(tools(desk).slice(2)).toEqual(["desktop_find", "desktop_find"]);
+    expect(tools(desk).slice(1)).toEqual(["desktop_find", "desktop_find"]);
     await endTurn(bot);
   });
 
@@ -720,7 +739,7 @@ describe("a bot on one of the person's devices", { timeout: 90_000 }, () => {
     const click = call(await turn(bot, `Press the button here, ${name}`), CLICK);
     await answerYourComputer(home.url, bot.threadId);
     expect(await click).toEqual(done);
-    expect([tools(home).at(-1), tools(desk)]).toEqual(["desktop_click", []]);
+    expect([tools(home), tools(desk)]).toEqual([["desktop_session_start", "desktop_click", "desktop_get"], []]);
     await endTurn(bot);
   });
 

@@ -5,13 +5,14 @@ import { delimiter, join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type { EngineInstall, StandaloneRelease } from "./contracts.ts";
 import { DATA_DIR, stripWorkspaceCredentialEnv } from "./config.ts";
+import { folderBytes } from "./drivers/antigravity-temp.ts";
 import { npmEnginesPrefix } from "./engine-roots.ts";
 import { registerStandaloneBinDirs, standaloneAssetFor, standaloneRunEnv } from "./engine-standalone.ts";
 import { STANDALONE_RELEASES } from "./standalone-releases.ts";
 import { scriptInstallerOf } from "./engine-script-install.ts";
 import { augmentedPath, findCliCandidates, registerPathDir, resetPathCache } from "./env-path.ts";
 import { execCli, killCliTree, spawnCli } from "./procs.ts";
-import { emptyPrefix, parseDryRun, treeBytes, unpackedTotal, watchFolder, type FolderWatch, type ProgressSink } from "./install-progress.ts";
+import { emptyPrefix, parseDryRun, unpackedTotal, watchFolder, type FolderWatch, type ProgressSink } from "./install-progress.ts";
 
 const MAX_OUTPUT = 64 * 1024;
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
@@ -169,7 +170,7 @@ async function plannedBytes(pkg: string, env: NodeJS.ProcessEnv, timeoutMs: numb
 /** npm prints no byte counts, so the install folder's growth is measured against what the dry run says it will unpack. */
 async function measuredInstall(pkg: string, args: string[], env: NodeJS.ProcessEnv, prefix: string, timeoutMs: number, npm: NpmRunner, watched: Promise<ProgressSink>): Promise<void> {
   const folder = npmModulesDir(prefix);
-  const before = await treeBytes(folder);
+  const { bytes: before } = await folderBytes(folder);
   let watch: FolderWatch | undefined, over = false;
   void watched.then((sink) => { if (!over) watch = watchFolder(folder, before, plannedBytes(pkg, env, timeoutMs, npm), sink); });
   try {

@@ -25,17 +25,15 @@ describe("a move of one bot into a team", () => {
     const deps = kinds();
     const scout = bot("scout", { soul: "Plans trips.", chiefOfStaff: true });
     const sources: CloudSendSources = {
-      appVersion: "0.1.121", bots: () => [scout, bot("pip", { soul: "Pip." })], greetingOnly: () => true,
+      appVersion: "0.1.121", bots: () => [scout, bot("pip", { soul: "Pip." })],
       picture: () => null,
-      move: { items: (bots, only) => moveItems(deps, bots, only), botParts: () => ({ chief: "c", projects: "p" }) },
+      move: { items: ({ id }) => moveItems(deps, id), botParts: () => ({ chief: "c", projects: "p" }) },
     };
-    const items = cloudSendSummary(sources, { move: true, bot: "scout" }).items;
+    const items = cloudSendSummary(sources, "scout").items;
     expect(items.map((item) => item.key)).toEqual(["bot:scout", "routine:r-scout"]);
     expect(Object.keys(items[0]!.parts), "never someone's Chief of Staff in the team").not.toContain("chief");
     expect(Object.keys(items[0]!.parts)).toEqual(expect.arrayContaining(["projects", "soul"]));
-    const whole = cloudSendSummary(sources, { move: true }).items.map((item) => item.key);
-    expect(whole).toEqual(expect.arrayContaining(["webhook:w1"]));
-    expect(cloudSendSummary({ ...sources, bots: () => [bot("quiet")] }, { move: true, bot: "quiet" }).items.map((item) => item.key), "a bot chosen to move goes even if never used").toEqual(["bot:quiet"]);
-    expect(cloudSendSummary(sources, { move: true, bot: "nobody" }).items).toEqual([]);
+    expect(cloudSendSummary({ ...sources, bots: () => [bot("quiet")] }, "quiet").items.map((item) => item.key), "a bot chosen to move goes even if never used").toEqual(["bot:quiet"]);
+    expect(cloudSendSummary(sources, "nobody").items).toEqual([]);
   });
 });

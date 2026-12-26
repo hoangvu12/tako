@@ -1,4 +1,4 @@
-import { supportsWorkspaceFiles } from "./workspace.ts";
+import { supportsWorkspaceFiles } from "../../packages/shared/workspace-files.ts";
 
 export const runsCommands = (hasComputer: boolean, driverKind: string | undefined): boolean =>
   hasComputer || (driverKind !== undefined && supportsWorkspaceFiles(driverKind));

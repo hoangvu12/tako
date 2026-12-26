@@ -1,6 +1,5 @@
 // Settings > Voice, kept on this device: voice input runs where the person is, so a phone and a Mac can each hear
-// differently. Keys are never here (keys.ts keeps them in the device's secret storage). The page's storage is only a
-// copy: the desktop app keeps the choices whichever port or place its window shows, and the phone in its own
+// differently. Keys are never here. The page's storage is only a copy: the desktop app keeps the choices whichever port or place its window shows, and the phone in its own
 // preferences, which iOS never clears the way it can a web view's storage.
 import { useSyncExternalStore } from "react";
 import { isVoiceProvider, type VoiceProvider } from "../../../../desktop/voice-catalog.mjs";

@@ -24,7 +24,6 @@ export const WORKSPACE_CREDENTIAL_ENV = [
   "TAKO_TREG_KEY",
   "COMPOSIO_API_KEY",
   "TAKO_COMPOSIO_BROKER_TOKEN",
-  "TAKO_CLOUD_CONNECTED_APPS_GRANT",
   // Not credentials, but they point a shell-capable agent at app-owned state.
   "TAKO_BROWSER_CONNECTION", "TAKO_USER_DATA",
 ] as const;

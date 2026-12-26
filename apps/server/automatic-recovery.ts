@@ -1,5 +1,5 @@
 import type { ProviderAdapter } from "./contracts.ts";
-import { supportsWorkspaceFiles } from "./workspace.ts";
+import { supportsWorkspaceFiles } from "../../packages/shared/workspace-files.ts";
 import type { ModelSelection } from "../../packages/shared/wire.ts";
 import { backupOrder } from "../../packages/shared/ai-ranking.ts";
 import { accountsLike } from "../../packages/shared/engine-accounts.ts";

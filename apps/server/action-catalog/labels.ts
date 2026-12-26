@@ -81,6 +81,7 @@ export const ACTION_LABELS = {
   "bot.set-main-thread": ["sidebar.bot.simple.setMainThread"],
   "bot.pin-message": { noControl: "the app pins through thread.pin-message" },
   "bot.set-sidebar-hidden": ["defaultBot.hide", "defaultBot.show.title"],
+  "main-bot.set": ["mainBot.replace", "mainBot.choose"],
   "bot.delete": [["sidebar.bot.actions", "sidebar.grok.delete"], ["sidebar.archived.title", "sidebar.archived.deleteAll"]],
   "bot.set-name": ["sidebar.grok.renameBot", ["botPanel.ui.botSettingsSectionsIdentity", "botPanel.ui.botSettingsIdentityName"]],
   "bot.set-title": [["botPanel.ui.botSettingsSectionsIdentity", "botPanel.ui.botSettingsIdentityTitle"], "botPanel.sheet.blurb"],

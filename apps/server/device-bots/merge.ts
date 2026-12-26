@@ -15,7 +15,7 @@ const orNull = (a: number | null, b: number | null) => (a === null && b === null
 
 const together = (a: UsageGroup, b: UsageGroup): UsageGroup => ({
   ...a, turns: a.turns + b.turns, input: a.input + b.input, output: a.output + b.output, cachedInput: a.cachedInput + b.cachedInput, unpriced: a.unpriced + b.unpriced,
-  costUsd: orNull(a.costUsd, b.costUsd), estimatedUsd: orNull(a.estimatedUsd, b.estimatedUsd), billableUsd: orNull(a.billableUsd, b.billableUsd),
+  costUsd: orNull(a.costUsd, b.costUsd), estimatedUsd: orNull(a.estimatedUsd, b.estimatedUsd),
 });
 
 export function mergeUsage<T extends UsageSummary & { groupBy: string }>(all: Array<From<T>>) {

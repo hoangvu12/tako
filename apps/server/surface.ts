@@ -111,12 +111,12 @@ export function pinSource(pinned: Surface, task: { surfaceSource?: "user" | "aut
 
 export function cloudPlaceRefusal(engine: CloudEngine & { name: string }, source: PlaceSource, bot: string): PlaceUnavailableError | null {
   if (canWorkOnCloud(engine)) return null;
-  return placeUnavailable("cloud", { state: "cc-cannot", params: { bot, model: engine.name }, source });
+  return new PlaceUnavailableError("cloud", { state: "cc-cannot", params: { bot, model: engine.name }, source });
 }
 
 export function computerToolsRefusal(toolScope: unknown, source: PlaceSource, bot: string): PlaceUnavailableError | null {
   if (canUseMcpServer(toolScope, "computer")) return null;
-  return placeUnavailable("cloud", { state: "cc-tools-off", params: { bot }, source });
+  return new PlaceUnavailableError("cloud", { state: "cc-tools-off", params: { bot }, source });
 }
 
 export class PlaceUnavailableError extends Error {
@@ -128,10 +128,6 @@ export class PlaceUnavailableError extends Error {
     this.place = place;
     this.row = row;
   }
-}
-
-export function placeUnavailable(place: Surface, row: PlaceRow): PlaceUnavailableError {
-  return new PlaceUnavailableError(place, row);
 }
 
 export function surfaceLabel(surface: Surface): string {

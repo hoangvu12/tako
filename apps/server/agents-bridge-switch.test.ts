@@ -35,7 +35,6 @@ import { BRIDGE_HOT_TOOL_NAMES, FIND_TOOL, USE_TOOL, agentsToolBridged } from ".
 import { SPAWNED_PROXIES } from "./proxy-paths.ts";
 import { availableTools } from "./drivers/agents-catalog.ts";
 import { catalogProfileFromEnv } from "./drivers/agents-catalog-profile.ts";
-import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
 import { AGENTS_TOOL_BRIDGE_PROMPT, AGENTS_TOOL_SEARCH_PROMPT, agentsToolMap, buildSystemPrompt, type PromptPart } from "./system-prompt.ts";
 
 const ON = { features: { agentsToolBridge: true } };
@@ -669,7 +668,7 @@ describe("the name a bridged call is given", () => {
 
   it("is the tool it ran on a turn that was bridged, for any tool of today's catalog, and its own for anything else", () => {
     bridgedAgents("thread-bridged", agents(), ON, bot, CLAUDE, {}, HOST);
-    for (const tool of ["list_triggers", "vm_exec", "create_bot", "create_options_card", "confirm_purchase"]) {
+    for (const tool of ["list_triggers", "vm_exec", "create_bot", "confirm_purchase"]) {
       expect(bridgedToolTitle("thread-bridged", "mcp__agents__use_tool", JSON.stringify({ name: tool, arguments: {} }, null, 2)), tool).toBe(`mcp__agents__${tool}`);
       expect(bridgedToolTitle("thread-bridged", "agents_use_tool", { name: tool }), tool).toBe(`agents_${tool}`);
       expect(bridgedToolTitle("thread-bridged", "use_tool", { name: tool }), tool).toBe(tool);
@@ -814,7 +813,7 @@ describe("the prompt of a bridged turn", () => {
   });
 
   it("never names a tool the bridge may have hidden, so it cannot send a bot to call one directly", () => {
-    const everyTool = availableTools({ skillAuthoring: true, voiceNotes: true, chief: true, botId: WATCHER_OPTIONS_CARD_BOT_ID }).map((tool) => tool.name);
+    const everyTool = availableTools({ skillAuthoring: true, voiceNotes: true, chief: true, botId: "" }).map((tool) => tool.name);
     expect(everyTool.length).toBeGreaterThan(BRIDGE_HOT_TOOL_NAMES.size);
     for (const tool of everyTool) expect(AGENTS_TOOL_BRIDGE_PROMPT, tool).not.toContain(tool);
   });

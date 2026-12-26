@@ -5,7 +5,7 @@ import { BOT_PARTS, itemKey, parseSendSummary, planSend } from "./cloud-send-par
 import { botPatch, createCloudSend } from "./cloud-send.mjs";
 
 const CLOUD = "https://tako-u-1.fly.dev";
-const SUMMARY = "/api/cloud-send?move=1";
+const SUMMARY = "/api/cloud-send";
 const summary = (items) => ({ v: 1, appVersion: "0.1.117", items });
 const bot = (id, parts, extra = {}) => ({ key: itemKey.bot(id), kind: "bot", label: id, id, parts, ...extra });
 

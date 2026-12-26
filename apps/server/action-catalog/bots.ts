@@ -27,6 +27,8 @@ export const BOTS: readonly Action[] = [
   action("bot.set-main-thread", "PATCH /api/bots/:id", "Choose a bot's main conversation", { mainThreadChoice: z.unknown() }, { risk: "everyday" }),
   action("bot.pin-message", "PATCH /api/bots/:id", "Pin a message in a bot's chat", { pinnedMessageId: z.string() }, { risk: "everyday" }),
   action("bot.set-sidebar-hidden", "PATCH /api/bots/:id", "Show or hide the default bot in the sidebar", { sidebarHidden: z.boolean() }, { risk: "everyday" }),
+  action("main-bot.get", "GET /api/main-bot", "See which bot the person chose as the main bot", {}, { risk: "everyday" }),
+  action("main-bot.set", "PUT /api/main-bot", "Replace the main bot with a different bot; null goes back to the automatic one", { botId: z.string().nullable() }, { risk: "approval" }),
   action("bot.delete", "DELETE /api/bots/:id", "Delete a bot", {}, { risk: "approval" }),
   action("bot.set-name", "PATCH /api/bots/:id/profile", "Rename a bot", { name: z.string() }, { risk: "everyday" }),
   action("bot.set-title", "PATCH /api/bots/:id/profile", "Change a bot's role or description", { title: z.string().optional(), description: z.string().optional() }, { risk: "everyday" }),

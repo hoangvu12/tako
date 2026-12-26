@@ -49,6 +49,7 @@ function appThatShowsComputerUse(post) {
     if (locked()) return "locked";
     return targets.some((target) => OWN_WINDOW_TARGETS.includes(target)) ? "own-window" : "go";
   });
+  told("point", ({ x, y }) => ({ display: "1", x, y }));
   told("end", () => (keepsBotsOut() ? "own-window" : "ended"));
   told("done", ({ chat }) => { shown.delete(chat); });
   const stop = join(folder, "stop");

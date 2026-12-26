@@ -22,6 +22,7 @@ const PICTURE = "profile.avatarUrl";
 const FEATURES = ["skillAuthoring", "showToolCalls", "advancedMode", ...ADVANCED_FEATURE_KEYS, "browser", "llmThreadTitles", "quickUpdates", "compactIdleChats", "smartSetupChoices",
   "acpPlanLines", "threadSteps", "agentsToolBridge", "routineWakeAgain"] as const;
 export const SHARED_SETTINGS = [
+  "mainBotId",
   "language", "talkingStyle", "spokenProgress", "voiceInput", "newBots", "mcp", "context", "loopGuard", "safetyFloor",
   "profile.name", "profile.email", "profile.aboutMe", PICTURE,
   ...FEATURES.map((name) => `features.${name}`),
