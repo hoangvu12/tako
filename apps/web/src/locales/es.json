@@ -4512,7 +4512,6 @@
   "settings.voice.whisperModel": "Archivo de modelo de Whisper.cpp",
   "settings.voice.whisperHint": "Se ejecuta en este ordenador, así que nada de lo que dices sale de él.",
   "settings.voice.find": "Buscar",
-  "settings.voice.local.unavailable": "Este ordenador no puede ejecutar un modelo de voz. Elige otra opción.",
   "settings.voice.finding": "Buscando…",
   "settings.voice.findNone": "No se encontró ningún programa ni modelo de whisper.cpp en las ubicaciones habituales.",
   "settings.voice.findFailed": "No se pudo buscar whisper.cpp: {reason}",

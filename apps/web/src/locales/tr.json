@@ -2688,7 +2688,6 @@
   "storage.scratch.hint": "Bu bilgisayardaki sohbetlerin geçici dosyaları, sohbet bitince boşaltılır",
   "settings.voice.engine": "Dinleyen",
   "settings.voice.realtimeHint": "Kapalıyken, sen durunca gösterilir.",
-  "settings.voice.local.unavailable": "Bu bilgisayar bir konuşma modeli çalıştıramıyor. Başka bir şey seç.",
   "composer.failed.edit": "Düzenle",
   "composer.attach.photos": "Fotoğraf arşivi",
   "composer.attach.camera": "Fotoğraf çek",

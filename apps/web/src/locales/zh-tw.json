@@ -2949,7 +2949,6 @@
   "settings.voice.whisperModel": "Whisper.cpp 模型檔案",
   "settings.voice.whisperHint": "在這台電腦上執行，你說的內容不會離開它。",
   "settings.voice.find": "尋找",
-  "settings.voice.local.unavailable": "這台電腦無法執行語音模型，請選擇其他選項。",
   "settings.voice.finding": "正在尋找…",
   "settings.voice.findNone": "在常用位置沒有找到 whisper.cpp 程式或模型。",
   "settings.voice.findFailed": "無法尋找 whisper.cpp：{reason}",

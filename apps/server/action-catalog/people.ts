@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { VOICE_LANGUAGE_CODES } from "../../../packages/shared/voice-chat.ts";
 import { DICTATION_SERVICE_IDS, VOICE_SERVICE_IDS } from "../../../packages/shared/voice-services.ts";
-import { HEAR_MODELS } from "../local-voice/models.ts";
 import { action, type Action } from "./action.ts";
 export const PEOPLE: readonly Action[] = [
   action("notification.list", "GET /api/notifications", "See notifications", {}, { risk: "everyday" }),
@@ -30,9 +29,6 @@ export const PEOPLE: readonly Action[] = [
   action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", {}, { risk: "everyday" }),
   action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", {}, { risk: "everyday" }),
   action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", {}, { risk: "approval" }),
-  action("voice.hear", "GET /api/voice/local/hear", "See hearing models", {}, { risk: "everyday" }),
-  action("voice.hear-prepare", "POST /api/voice/local/hear/prepare", "Download a hearing model", { model: z.enum(HEAR_MODELS) }, { risk: "everyday" }),
-  action("voice.hear-remove", "DELETE /api/voice/local/hear/:model", "Remove a hearing model", {}, { risk: "approval" }),
   action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { risk: "everyday" }),
   action("live.call", "GET /api/voice/call", "See the live call", {}, { risk: "everyday" }),
   action("live.settings", "PATCH /api/voice/settings", "Choose which service calls and dictation use, the language spoken, and how calls behave", {
