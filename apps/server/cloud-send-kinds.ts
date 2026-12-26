@@ -6,7 +6,6 @@ import type { MoveKind } from "../desktop/cloud-send-parts.mjs";
 import { canonicalJson } from "../../packages/shared/package-format.ts";
 import type { InstalledPlaybook, InstalledPackageMetadata } from "../../packages/shared/wire.ts";
 import type { WebhookTrigger } from "../../packages/shared/webhooks.ts";
-import type { CloudOwner } from "./cloud-owner-lines.ts";
 import type { CloudSendItem } from "./cloud-send.ts";
 import { retireUnusedStarter, takeArrivingDefaultBot } from "./default-bot.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -35,11 +34,7 @@ export interface MoveKindsDeps {
   routines(): Pick<RoutineManager, "listRoutines" | "listRuns" | "adopt"> | null;
   webhooks(): Pick<WebhookManager, "list" | "adopt"> | null;
   instanceExists(id: string): boolean;
-  owner(auth: RequestAuth): CloudOwner | null;
-  /** A routine that arrived is the owner's, as one the owner made here. */
-  ownRoutine?(routine: Routine, person: string): void;
-  /** Routines arrived: whatever decided which conversations their reports make someone else's looks again. */
-  arrived?(): void;
+  owner(auth: RequestAuth): boolean;
 }
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -114,7 +109,7 @@ export function routineRunIds(deps: MoveKindsDeps, bot?: string): Array<{ id: st
 
 type Kind = MoveKind | "bot";
 function parseKey(key: string | null): { kind: Kind; id: string } | null {
-  const match = /^(bot|routine|call|webhook|tracked-tasks):([\w-]{1,128})$/u.exec(key ?? "");
+  const match = /^(bot|routine|webhook|tracked-tasks):([\w-]{1,128})$/u.exec(key ?? "");
   return match && { kind: match[1] as Kind, id: match[2]! };
 }
 
@@ -127,8 +122,6 @@ export function kindRecord(deps: MoveKindsDeps, kind: Kind, id: string): { recor
     const routine = routines?.listRoutines().find((candidate) => candidate.id === id);
     return routine ? { record: { id, ...pick(routine, ROUTINE_FIELDS), enabled: routine.enabled }, runs: finishedRuns(routines!, id), changedAt: routine.updatedAt } : null;
   }
-  // scheduled calls were removed; the kind stays readable for computers that still send it
-  if (kind === "call") return null;
   if (kind === "webhook") { const webhook = deps.webhooks()?.list().find((candidate) => candidate.id === id); return webhook ? { record: webhook } : null; }
   const ledger = exportBotLedger(id);
   return ledger ? { record: ledger } : null;
@@ -153,8 +146,6 @@ const botFieldsSchema = z.object({
   hidden: z.boolean().nullable().optional(),
   pinned: z.boolean().nullable().optional(),
   chiefOfStaff: z.boolean().nullable().optional(),
-  // an older desktop still sends the dropped departments list: accepted and ignored
-  managedSections: z.unknown().optional(),
   fallback: z.array(z.object({ instanceId: z.string().regex(/^[\w.-]{1,128}$/u), model: z.string().min(1).max(500) })).max(5).nullable().optional(),
   projects: z.array(z.object({ id: z.string().regex(/^[\w-]{1,128}$/u), name: z.string().min(1).max(80), emoji: z.string().max(16).optional() }).passthrough()).max(200).nullable().optional(),
   playbooks: z.array(playbookSchema).max(50).nullable().optional(),
@@ -190,7 +181,7 @@ function applyBotFields(deps: MoveKindsDeps, id: string, raw: unknown): void {
   retireUnusedStarter(deps.store, deps.dataDir);
 }
 
-function adoptRoutine(deps: MoveKindsDeps, raw: unknown, runs: unknown, from: string, owner: CloudOwner): void {
+function adoptRoutine(deps: MoveKindsDeps, raw: unknown, runs: unknown, from: string): void {
   const routines = deps.routines() ?? refuse(503, "The other computer's routines are not ready yet.");
   const parsed = routineSchema.safeParse(raw);
   if (!parsed.success) refuse(400, "send the routine as this computer holds it");
@@ -200,33 +191,28 @@ function adoptRoutine(deps: MoveKindsDeps, raw: unknown, runs: unknown, from: st
     const checked = runSchema.safeParse(run);
     return checked.success && checked.data.routineId === routine.id && FINISHED.has(checked.data.status) ? [rebased(checked.data, from, deps.dataDir) as unknown as RoutineRun] : [];
   });
-  let adopted: Routine | null = null;
   routines.adopt((held) => {
     const at = held.routines.findIndex((candidate) => candidate.id === routine.id);
     const kept = at < 0 ? null : held.routines[at]!;
-    adopted = { ...routine, enabled: kept?.enabled ?? false, nextRunAt: kept?.nextRunAt ?? null, updatedAt: Date.now() } as Routine;
+    const adopted = { ...routine, enabled: kept?.enabled ?? false, nextRunAt: kept?.nextRunAt ?? null, updatedAt: Date.now() } as Routine;
     if (kept) held.routines[at] = adopted; else held.routines.unshift(adopted);
     const have = new Set(held.runs.map((run) => run.id));
     held.runs.push(...arriving.filter((run) => !have.has(run.id)));
     return [adopted];
   });
-  if (adopted) deps.ownRoutine?.(adopted, owner.person);
-  deps.arrived?.();
 }
 
-async function adopt(deps: MoveKindsDeps, kind: Kind, id: string, raw: unknown, runs: unknown, from: string, owner: CloudOwner): Promise<void> {
+async function adopt(deps: MoveKindsDeps, kind: Kind, id: string, raw: unknown, runs: unknown, from: string): Promise<void> {
   if (!record(raw) && kind !== "bot") refuse(400, "send the item's record");
   const same = (value: unknown) => record(value) && (value.id === undefined || value.id === id);
   if (kind === "bot") return applyBotFields(deps, id, raw);
-  if (kind === "routine") return adoptRoutine(deps, raw, runs, from, owner);
+  if (kind === "routine") return adoptRoutine(deps, raw, runs, from);
   if (kind === "tracked-tasks") {
     if (!deps.store.bot(id)) refuse(409, "This bot is not on the other computer yet.");
     if (!mergeBotLedger(id, raw)) refuse(400, "send the bot's tasks as this computer holds them");
     return;
   }
   if (!same(raw)) refuse(400, "the record names another item");
-  // a scheduled call from a computer that still has them: nothing here runs it, so it arrives as nothing
-  if (kind === "call") return;
   const webhooks = deps.webhooks() ?? refuse(503, "The other computer's webhooks are not ready yet.");
   webhooks.adopt({ ...rebased(raw as unknown as WebhookTrigger, from, deps.dataDir), id });
 }
@@ -246,12 +232,11 @@ export async function moveKindsRoute(deps: MoveKindsDeps, { req, res, path, meth
       return true;
     }
     if (method === "PUT") {
-      const owner = deps.owner(auth);
-      if (!owner) { json(res, 403, { error: "Only the other computer's owner can move things into it." }); return true; }
+      if (!deps.owner(auth)) { json(res, 403, { error: "Only the other computer's owner can move things into it." }); return true; }
       const body = putSchema.safeParse(await readBody(req, KIND_BODY_MAX));
       const key = body.success ? parseKey(body.data.key) : null;
       if (!body.success || !key) { json(res, 400, { error: "send { v: 1, key, dataDir, record }" }); return true; }
-      await adopt(deps, key.kind, key.id, body.data.record, body.data.runs, body.data.dataDir, owner);
+      await adopt(deps, key.kind, key.id, body.data.record, body.data.runs, body.data.dataDir);
       json(res, 200, { v: 1, ok: true });
       return true;
     }

@@ -237,9 +237,8 @@ describe("Tako, the person's helper", () => {
   });
 
   describe("moves", () => {
-    const OWNER = { person: "p_owner0000000000000000", name: "Amit" };
-    const deps = (store: Store): MoveKindsDeps => ({ dataDir: DATA_DIR, store, routines: () => null, calls: () => null, webhooks: () => null,
-      instanceExists: () => true, owner: () => OWNER, ownRoutine: () => {} } as unknown as MoveKindsDeps);
+    const deps = (store: Store): MoveKindsDeps => ({ dataDir: DATA_DIR, store, routines: () => null, webhooks: () => null,
+      instanceExists: () => true, owner: () => true } as unknown as MoveKindsDeps);
     async function arrive(store: Store, id: string, record: Record<string, unknown>) {
       let status = 0;
       await moveKindsRoute(deps(store), { path: "/api/cloud-send/kind", method: "PUT", url: new URL("http://127.0.0.1/api/cloud-send/kind"), auth: {} as never, req: {} as never,

@@ -4,17 +4,13 @@ import { MAX_MCP_SERVERS, isRemoteMcpServer, parseStoredMcpServer, type McpRunsO
 import type { AppConfig } from "../config.ts";
 import type { ChatAppsMcp } from "../chat-apps-mcp.ts";
 import type { BusyFlag } from "../routes/config.ts";
-import type { SessionRegistry } from "../sessions.ts";
 
 export interface McpConfigDeps {
   cfg: Pick<AppConfig, "mcpServers">;
-  sessions: Pick<SessionRegistry, "isLive">;
   mcpOAuth: McpOAuthManager;
-  fallbackPublicUrl: string | null;
   mcpConfigBusy: BusyFlag;
   mcpServerResponse(): Record<string, unknown>;
   persistMcpServers(next: Record<string, unknown>): void;
-  savedCustomDomain(): string | null;
   appCatalog?: Pick<ChatAppsMcp, "probeOptions" | "serverChanged" | "forgetServer"> & Partial<Pick<ChatAppsMcp, "hasApps">>;
   health?: { changed(name: string): void };
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;

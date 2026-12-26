@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
+import { fixtureApi, mountPreview, parkUntilSignal, untilFixture, type MountedPreview } from "./testing/preview-fixture.ts";
 import { agentsEnv } from "../apps/server/testing/mounted-mcp.ts";
 
 const RUNS = 5;
@@ -19,15 +19,7 @@ const evidence: unknown[] = [];
 const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url }, observe: (call) => { if (call.method !== "GET") evidence.push(call); } });
 const control = (args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
 const say = (line: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
-async function until<T>(check: () => T | Promise<T>, timeoutMs = 120_000): Promise<NonNullable<T>> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const value = await check();
-    if (value) return value as NonNullable<T>;
-    if (Date.now() > deadline) throw new Error(`Fixture timed out; see ${fixture.info.logPath}`);
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-}
+const until = <T>(check: () => T | Promise<T>, timeoutMs = 120_000) => untilFixture(fixture, check, timeoutMs, 250);
 let botId = "";
 let main = "";
 let routineId = "";

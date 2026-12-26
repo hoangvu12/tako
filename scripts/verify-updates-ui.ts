@@ -56,8 +56,6 @@ async function shoot(page: HeadlessPage, url: string, shot: Shot, file: string, 
   if (shot.phone) {
     await page.until(`Boolean(document.querySelector('[aria-label^="you and settings" i]'))`, 60_000);
     await delay(1200);
-    await page.evaluate(`(() => { const b = [...document.querySelectorAll("button")].find((el) => el.textContent.trim().toLowerCase() === "allow"); b?.click(); })()`);
-    await delay(600);
   } else {
     await page.until(`Boolean(document.querySelector('[data-preview-ready]'))`, 60_000);
     await delay(1200);
@@ -72,7 +70,7 @@ const fixture = await launchVerificationServer();
 const closers: Array<() => Promise<void>> = [];
 try {
   const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
-  for (const name of ["Nova", "Quill", "Rivet"]) await api("POST", "/api/bots", { name }).catch(() => {});
+  for (const name of ["Nova", "Quill", "Rivet"]) await api("POST", "/api/bots", { name });
   const desk = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-preview.tsx", route: "/__updates.html", title: "Updates", logLevel: "warn" });
   closers.push(desk.close);
   const phone = await mountPreview(fixture, { entry: "/scripts/testing/updates-ui-phone.tsx", route: "/__updates-phone.html", title: "Tako", logLevel: "warn",

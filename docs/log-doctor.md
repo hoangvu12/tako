@@ -1,27 +1,22 @@
 # Log doctor
 
-`scripts/log-doctor.mjs` reads every log we have, groups the lines by what they say, and prints them ranked. Use it
-whenever you touch the app, the link, or the account service, and before you call a bug fixed. A line that keeps
+`scripts/log-doctor.mjs` reads the app's logs on this computer, groups the lines by what they say, and prints them ranked. Use it
+whenever you touch the app, and before you call a bug fixed. A line that keeps
 coming back is either a bug or a log line that is wrong. Fix whichever it is so the real problems stay visible.
 
 ```sh
 node scripts/log-doctor.mjs                         # this computer, last 2 days
-node scripts/log-doctor.mjs --remote --since 3d     # plus the Oracle server and Contabo, over ssh
-node scripts/log-doctor.mjs --grep "egress|two places" --samples 3
-node scripts/log-doctor.mjs --remote --json > /tmp/groups.json
+node scripts/log-doctor.mjs --grep "computer update|crash" --samples 3
+node scripts/log-doctor.mjs --json > /tmp/groups.json
 ```
 
 ## What it reads (all read only)
 
-| Source | What |
-|---|---|
-| this computer | `server.log`, `desktop-crashes.log` and the trail (`trail*.jsonl`) in the app's logs folder (`--dir` to point elsewhere) |
-| `--oracle` | `journalctl` for `tako`, `tako-link`, `tako-docker-gate`, `tako-link-node` (`ssh oracle`) |
-| `--contabo` | prozessor's logs for `tako-account`, `tako-account-prod`, `tako-link`, `tako-preview`, `tako-landing`, nginx `error.log`, and nginx's 5xx answers (`ssh contabo`) |
+It reads `server.log`, `desktop-crashes.log` and the trail (`trail*.jsonl`) in the app's logs folder (`--dir` to point
+elsewhere).
 
-From the trail, on this computer and in a service's own log (the account service prints its requests as trail lines), it keeps only what went wrong: answers of 400 and up, requests slower than 3 s (except streams and long
-polls), and retry, lost and failed events. Load-test traffic (`tako-loadtest`, `stress` user agents) is left out of
-nginx's 5xx. A source it cannot reach is named in the header and skipped.
+From the trail it keeps only what went wrong: answers of 400 and up, requests slower than 3 s (except streams and long
+polls), and retry, lost and failed events.
 
 ## Reading the list
 

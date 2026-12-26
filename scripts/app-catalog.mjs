@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 import { askPackage } from "../apps/server/app-actions/package-process.ts";
 import { createPackageStore } from "../apps/server/app-actions/packages.ts";
-import { writeEvents } from "./app-catalog-events.mjs";
+import { brief, each, writeEvents } from "./app-catalog-events.mjs";
 
 const run = promisify(execFile);
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "../apps/server/app-actions/catalog");
@@ -34,11 +34,6 @@ async function getJson(url) {
       await new Promise((resolve) => setTimeout(resolve, 1_000 * attempt));
     }
   }
-}
-
-async function each(list, atOnce, work) {
-  const queue = [...list];
-  await Promise.all(Array.from({ length: atOnce }, async () => { for (let item = queue.shift(); item; item = queue.shift()) await work(item); }));
 }
 
 async function dependencyFiles(name, record) {
@@ -76,7 +71,7 @@ function signInOf(auth) {
   const filled = (text) => text.replace(/\{(\w+)\}/gu, (whole, name) => defaults[name] ?? whole);
   const parameters = { access_type: "offline", prompt: "consent", ...auth.extra, ...(auth.prompt ? { prompt: auth.prompt } : {}) };
   if (parameters.prompt === "omit") delete parameters.prompt;
-  const fieldsToAsk = fields.filter((field) => field.required && !(field.name in defaults));
+  const fieldsToAsk = fields.filter((field) => field.required);
   return {
     way: { kind: "sign-in", fields: fieldsToAsk },
     signIn: {
@@ -112,8 +107,6 @@ function effectOf(id, action) {
   const reads = (action.mark === "READ" || action.mark === "SEARCH") && !CHANGES_THOUGH_MARKED_READ.test(action.label) && !CHANGES.has(`${id}/${action.name}`);
   return reads ? "read" : "write";
 }
-
-const brief = (text, most) => { const line = (text ?? "").replace(/\s+/gu, " ").trim(); return line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line; };
 
 function actionsOf(id, described, dropped) {
   const forAi = described.actions.some((action) => action.audience === "ai");

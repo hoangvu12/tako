@@ -34,12 +34,11 @@ describe("which bot files a move carries", () => {
 
 describe("My Cloud takes a file", () => {
   const data = mkdtempSync(join(tmpdir(), "tako-files-"));
-  const owner = { person: "p_owner", name: "Amit" };
-  const deps = (who: typeof owner | null = owner) => ({ dataDir: data, bots: () => [{ id: "b1" }], owner: () => who });
-  async function send(query: Record<string, string | number>, bytes: string, who: typeof owner | null = owner) {
+  const deps = (isOwner = true) => ({ dataDir: data, bots: () => [{ id: "b1" }], owner: () => isOwner });
+  async function send(query: Record<string, string | number>, bytes: string, isOwner = true) {
     let answered: { status: number; body: any } | undefined;
     const url = new URL(`http://127.0.0.1/api/cloud-send/files?${new URLSearchParams(Object.fromEntries(Object.entries(query).map(([k, v]) => [k, String(v)])))}`);
-    await moveFilesRoute(deps(who), { path: "/api/cloud-send/files", method: "POST", url, auth: {} as never, req: Readable.from([Buffer.from(bytes)]) as never,
+    await moveFilesRoute(deps(isOwner), { path: "/api/cloud-send/files", method: "POST", url, auth: {} as never, req: Readable.from([Buffer.from(bytes)]) as never,
       res: { setHeader() {} } as never, json: ((_res: unknown, status: number, value: unknown) => { answered = { status, body: value }; }) as never, readBody: (async () => null) as never });
     return answered!;
   }
@@ -92,7 +91,7 @@ describe("My Cloud takes a file", () => {
   });
 
   it("only from its owner, only for a bot it has, and only a bot file a move carries", async () => {
-    expect((await send({ ...file("workspaces/b1/x.md", "x"), offset: 0 }, "x", null)).status).toBe(403);
+    expect((await send({ ...file("workspaces/b1/x.md", "x"), offset: 0 }, "x", false)).status).toBe(403);
     expect((await send({ ...file("workspaces/b2/x.md", "x"), offset: 0 }, "x")).status).toBe(409);
     expect((await send({ ...file("workspaces/b1/MEMORY.md", "x"), offset: 0 }, "x")).status).toBe(400);
     expect((await send({ ...file("workspaces/b1/../../escape.md", "x"), offset: 0 }, "x")).status).toBe(400);

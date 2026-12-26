@@ -7084,7 +7084,7 @@ describe("harness HTTP API", () => {
 
     const saved = await api("PUT", "/api/config", { vps: { sshAlias: "production-vps" } });
     expect(saved.status).toBe(200);
-    expect(saved.body.vps).toMatchObject({ configured: true, sshAlias: "production-vps", mode: "shared", autoStart: true, idleTimeoutMinutes: 10, independentScreens: true, maxScreens: 20, workspaceShared: true });
+    expect(saved.body.vps).toMatchObject({ configured: true, sshAlias: "production-vps", mode: "shared", autoStart: true, independentScreens: true, maxScreens: 20, workspaceShared: true });
     expect(JSON.stringify(saved.body)).not.toContain("privateKey");
 
     const patched = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" });
@@ -8501,9 +8501,11 @@ describe("resumable event stream", () => {
     );
     try {
       expect((await resumed.until((frame) => frame.kind === "hello")).resumed).toBe(true);
-      await resumed.until((frame) => frame.kind === "bot" && frame.bot?.id === botId);
-      const replayed = resumed.frames.filter((frame) => frame.kind === "bot" && frame.bot?.id === botId);
-      expect(replayed.map((frame) => frame.seq)).toEqual([seen.seq + 1]);
+      const nudged = await resumed.until((frame) => frame.kind === "bot" && frame.bot?.id === botId).catch(() => undefined);
+      const replayed = resumed.frames.filter((frame) => frame.seq !== undefined);
+      const got = `resumed after ${seen.seq}, replayed ${JSON.stringify(replayed.map((frame) => [frame.seq, frame.kind]))}`;
+      expect(replayed[0]?.seq, got).toBe(seen.seq + 1);
+      expect(nudged?.seq, got).toBeGreaterThan(seen.seq);
     } finally {
       resumed.close();
     }

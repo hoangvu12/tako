@@ -28,11 +28,8 @@ try {
   await runControlTako(["set-model", "--bot", created.bot.id, "--instance", "codex", "--model", "gpt-fake-default", "--url", fixture.info.url]);
   ui = await mountPreview(fixture, {
     entry: "/scripts/testing/threads-preview.tsx", route: "/__codex-helpers.html", title: "Codex helper isolation — offline fixture",
-    extraRoutes: [{ path: "/favicon.ico", handler: (_req, res) => { res.writeHead(204); res.end(); } }],
   });
-  const info = { ...fixture.info, launcherPid: process.pid, previewUrl: ui.previewUrl };
-  console.log(JSON.stringify(info));
-  if (process.env.TAKO_HELPER_EVIDENCE) writeFileSync(process.env.TAKO_HELPER_EVIDENCE, JSON.stringify(info, null, 2));
+  console.log(JSON.stringify({ ...fixture.info, launcherPid: process.pid, previewUrl: ui.previewUrl }));
   await parkUntilSignal();
 } finally {
   await ui?.close();

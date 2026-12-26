@@ -1,4 +1,4 @@
-import { deflateSync, inflateSync } from "node:zlib";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 export interface DecodedPng {
   width: number;
@@ -59,8 +59,6 @@ export function decodePng(file: Buffer): DecodedPng {
   };
 }
 
-const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-const crc32 = (bytes: Buffer) => { let c = 0xffffffff; for (const byte of bytes) c = CRC[(c ^ byte) & 0xff]! ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const chunk = (type: string, data: Buffer) => {
   const out = Buffer.alloc(12 + data.length);
   out.writeUInt32BE(data.length, 0); out.write(type, 4, "latin1"); data.copy(out, 8);

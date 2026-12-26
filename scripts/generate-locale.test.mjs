@@ -129,12 +129,12 @@ describe("locale draft validation", () => {
     expect(validateTranslationHashes(source, null, {})).toEqual([]);
   });
 
-  it("replaces files atomically on the Windows code path", () => {
+  it("replaces a file and leaves no other file beside it", () => {
     const directory = temporaryDirectory();
     const path = join(directory, "catalog.json");
     writeFileSync(path, "before");
 
-    writeTextAtomically(path, "after", "win32");
+    writeTextAtomically(path, "after");
 
     expect(readFileSync(path, "utf8")).toBe("after");
     expect(readdirSync(directory)).toEqual(["catalog.json"]);

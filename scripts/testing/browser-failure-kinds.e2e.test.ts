@@ -9,6 +9,7 @@ import { promisify } from "node:util";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../control-tako.ts";
+import { fixtureApi } from "./preview-fixture.ts";
 
 const binaryPath = process.env.TAKO_VERIFY_BROWSER_BINARY;
 const executablePath = process.env.TAKO_VERIFY_BROWSER_CHROME;
@@ -70,11 +71,7 @@ it.skipIf(!binaryPath || !executablePath)("answers the browser calls that failed
     fixture = await launchVerificationServer({ TAKO_TEST_LOCAL_BROWSER_GUARD: "1" }, undefined, undefined,
       { binaryPath: binaryPath!, executablePath: executablePath! }, { scripted: true });
   } catch (error) { await new Promise<void>((resolve) => page.close(() => resolve())); throw error; }
-  const api = async (method: string, path: string, body?: unknown) => {
-    const response = await fetch(fixture.info.url + path, { method, headers: { "content-type": "application/json", origin: fixture.info.url },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15_000) });
-    return await response.json() as any;
-  };
+  const api = fixtureApi(fixture.info.url, { headers: { origin: fixture.info.url } });
   const planPath = join(fixture.info.dataDir, "room-plan.json");
   try {
     await api("PATCH", "/api/config", { features: { browser: true }, browserEngine: { egress: { allow: ["127.0.0.1"] } } });

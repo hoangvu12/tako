@@ -67,19 +67,18 @@ for (const stream of [child.stdout, child.stderr]) {
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const processRunning = (processHandle) =>
   processHandle.exitCode === null && processHandle.signalCode === null;
-async function until(probe, description) {
+async function rendererReady() {
   const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    const value = await probe().catch(() => null);
-    if (value) return value;
+  while (!smokeResult && Date.now() < deadline) {
     if (!processRunning(child)) {
       throw new Error(
-        `Electron exited ${child.exitCode ?? child.signalCode} while waiting for ${description}.\n${output}`,
+        `Electron exited ${child.exitCode ?? child.signalCode} while waiting for the packaged renderer smoke result.\n${output}`,
       );
     }
     await delay(100);
   }
-  throw new Error(`timed out waiting for ${description}.\n${output}`);
+  if (!smokeResult) throw new Error(`timed out waiting for the packaged renderer smoke result.\n${output}`);
+  return smokeResult;
 }
 
 async function waitForExit() {
@@ -103,7 +102,7 @@ async function stopDetached(processHandle) {
 }
 
 try {
-  const result = await until(async () => smokeResult, "the packaged renderer smoke result");
+  const result = await rendererReady();
   const { capabilities, health, location, title } = result;
   if (health?.app !== "tako" || health.static !== true) {
     throw new Error(`unexpected embedded health response: ${JSON.stringify(health)}`);

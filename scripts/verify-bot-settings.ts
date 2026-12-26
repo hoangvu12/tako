@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launchVerificationServer, runControlTako } from "./control-tako.ts";
-import { mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
+import { fixtureApi, mountPreview, parkUntilSignal, type MountedPreview } from "./testing/preview-fixture.ts";
 
 const fixture = await launchVerificationServer();
 let ui: MountedPreview | undefined;
@@ -9,21 +9,14 @@ try {
   for (const name of ["Settings Atlas", "Settings Juniper"]) {
     await runControlTako(["new-bot", "--name", name, "--url", fixture.info.url]);
   }
-  const { bots } = await fetch(`${fixture.info.url}/api/bots`).then((r) => r.json()) as { bots: Array<{ id: string; name: string }> };
+  const api = fixtureApi(fixture.info.url);
+  const { bots } = await api("GET", "/api/bots") as { bots: Array<{ id: string; name: string }> };
   const ids = new Set(bots.map((bot) => bot.id));
-  for (const bot of bots) {
-    await fetch(`${fixture.info.url}/api/bots/${bot.id}`, {
-      method: "PATCH", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ description: `${bot.name} fixture blurb.`, soul: `Original standing instructions for ${bot.name}.` }),
-    });
-  }
+  for (const bot of bots) await api("PATCH", `/api/bots/${bot.id}`, { description: `${bot.name} fixture blurb.`, soul: `Original standing instructions for ${bot.name}.` });
   const atlas = bots.find((bot) => bot.name === "Settings Atlas")!;
-  await fetch(`${fixture.info.url}/api/bots/${atlas.id}/skill-template`, {
-    method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      name: "fixture-check", description: "Check fixture settings reliably", warnings: [], source: "fixture:settings", enabled: true,
-      text: "---\nname: fixture-check\ndescription: Check fixture settings reliably\n---\nRead the fixture state and summarize it.\n",
-    }),
+  await api("POST", `/api/bots/${atlas.id}/skill-template`, {
+    name: "fixture-check", description: "Check fixture settings reliably", warnings: [], source: "fixture:settings", enabled: true,
+    text: "---\nname: fixture-check\ndescription: Check fixture settings reliably\n---\nRead the fixture state and summarize it.\n",
   });
 
   ui = await mountPreview(fixture, {

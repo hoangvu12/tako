@@ -10,14 +10,14 @@ export function uiCardRow(components: unknown[], state: Pick<UiCardPayload, "ver
   return { text: state.deleted ? "" : uiCardFallbackText(parsed.value), ui: { v: 1 as const, ...parsed.value, ...state, ...(state.deleted ? { components: [] } : {}) } };
 }
 
-const BOOKING_CARD = [
+export const BOOKING_AT_EIGHT = [
   { id: "root", component: "Card", child: "body" },
   { id: "body", component: "Column", children: ["title", "where", "slot", "actions"] },
   { id: "title", component: "Text", text: "#### Table for 2 at Osteria Lume" },
   { id: "where", component: "Text", text: "14 Calle Nueva. Tables free Friday from 18:00 to 21:30.", variant: "caption" },
   { id: "slot", component: "Card", child: "slot_text" },
   { id: "slot_text", component: "Column", children: ["when", "party"] },
-  { id: "when", component: "Text", text: "Friday 18 December at 19:30" },
+  { id: "when", component: "Text", text: "Friday 18 December at 20:00" },
   { id: "party", component: "Text", text: "Party of 2, window table if free", variant: "caption" },
   { id: "actions", component: "Row", justify: "end", children: ["skip", "book"] },
   { id: "skip_label", component: "Text", text: "Not now" },
@@ -26,7 +26,6 @@ const BOOKING_CARD = [
   { id: "book", component: "Button", child: "book_label", variant: "primary", action: { event: { name: "book_table" } } },
 ];
 
-export const BOOKING_AT_EIGHT = BOOKING_CARD.map((one) => (one.id === "when" ? { ...one, text: "Friday 18 December at 20:00" } : one));
 
 export const BOOKING_FORM = [
   { id: "root", component: "Card", child: "body" },

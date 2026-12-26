@@ -16,7 +16,7 @@ function kinds(): MoveKindsDeps {
     dataDir: "/tako", store: { bots: [], bot: () => undefined, group: () => undefined } as never,
     routines: () => ({ listRoutines: () => [routine("r-scout", "scout"), routine("r-goal", "scout", "room-goal"), routine("r-pip", "pip")], listRuns: () => [] }) as never,
     webhooks: () => list([{ id: "w1", name: "Hook", botId: "scout" }]) as never,
-    instanceExists: () => true, owner: () => null,
+    instanceExists: () => true, owner: () => false,
   };
 }
 

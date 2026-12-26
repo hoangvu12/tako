@@ -3,8 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import {
-  group, levelOf, parseBracketed, parseJournal, parseNginxAccess, parseNginxError, parseProzessor, rank, readContabo, readLocal, readOracle,
-  readSeen, signature, trailLine, writeSeen,
+  group, levelOf, parseBracketed, rank, readLocal, readSeen, signature, trailLine, writeSeen,
 } from "./log-doctor.mjs";
 
 describe("scripts/log-doctor.mjs", () => {
@@ -21,17 +20,6 @@ describe("scripts/log-doctor.mjs", () => {
     expect(signature("local ui: could not answer file (Invalid InterceptionId.)")).toBe("local ui: could not answer file (Invalid InterceptionId.)");
   });
 
-  it("the customer health watch's lines group by signal and event, whatever the cloud and the numbers", () => {
-    const same = (a, b) => expect(signature(a)).toBe(signature(b));
-    same("health: problem replies /clouds/c6b4a64262b15c15cc92cb100: 47 of 52 replies failed in the last 6 hours (90%), mostly rate limit on their AI account (47, http_429, on api). (their own AI account; not healed)",
-      "health: problem replies /clouds/ceead4ba35e89a0cfa224fb6f: 12 of 20 replies failed in the last 6 hours (60%), mostly rate limit on their AI account (12, http_429, on api). (their own AI account; not healed)");
-    same("health: heal_failed backups /clouds/c6b4a64262b15c15cc92cb100: backup could not run (unavailable)", "health: heal_failed backups /clouds/ceead4ba35e89a0cfa224fb6f: backup could not run (unavailable)");
-    same("health: recovered disk /clouds/c6b4a64262b15c15cc92cb100: disk 71% full (71 of 100 gb).", "health: recovered disk /clouds/ceead4ba35e89a0cfa224fb6f: disk 40% full (80 of 200 gb).");
-    expect(signature("health: problem backups /clouds/c1: x")).not.toBe(signature("health: problem disk /clouds/c1: x"));
-    expect(levelOf("health: heal_failed backups /clouds/c1: backup could not run (unavailable)")).toBe("error");
-    expect(levelOf("health: problem replies /clouds/c1: 47 of 52 replies failed in the last 6 hours")).toBe("error");
-  });
-
   it("errors, warnings and the rest, from the words a line uses", () => {
     expect(levelOf("two places: this computer was not told where the other bots live (fetch failed)")).toBe("error");
     expect(levelOf("vps link: tunnel retrying (the relay closed the stream)")).toBe("warn");
@@ -42,27 +30,8 @@ describe("scripts/log-doctor.mjs", () => {
     expect(levelOf("dashboard service listening", "error")).toBe("warn");
   });
 
-  it("reads each log's own format, with its time", () => {
+  it("reads a line of a plain log, with its time", () => {
     expect(parseBracketed("[2026-11-13T21:13:45.365Z] two places: x")).toEqual({ at: Date.parse("2026-11-13T21:13:45.365Z"), text: "two places: x" });
-    expect(parseProzessor("2026-11-12T04:03:22.644Z ERR persistence: waiting")).toMatchObject({ text: "persistence: waiting", hint: "error" });
-    const request = (fields) => `2026-12-11T15:07:00.125Z OUT ${JSON.stringify({ ts: "2026-12-11T15:07:00.124Z", ev: "cloud.req", src: "cloud", cid: "eb7829201d8dfc06", method: "POST", path: "/api/cloud/desktop/pairing", run: "5ad39baf", ...fields })}`;
-    expect(parseProzessor(request({ status: 200, ms: 520 }))).toBeNull();
-    expect(parseProzessor(request({ status: 503, ms: 12 }))).toMatchObject({ at: Date.parse("2026-12-11T15:07:00.125Z"), text: "trail cloud.req: POST /api/cloud/desktop/pairing answered 503", hint: "error" });
-    expect(parseProzessor(request({ status: 200, ms: 5200 })).text).toBe("trail cloud.req: slow POST /api/cloud/desktop/pairing (over 3 s, via ?)");
-    expect(parseProzessor('2026-12-11T15:07:00.125Z OUT {"ts":"cut off')).toMatchObject({ text: '{"ts":"cut off' });
-    const nginx = parseNginxError('2026/11/14 05:49:55 [error] 994496#994496: *376478 connect() failed (111: Connection refused) while connecting to upstream, client: 1.2.3.4, server: link.apps.siddz.com, request: "GET /v1/tunnels/wd7bya4ia4/to-app?x=1 HTTP/2.0", upstream: "http://127.0.0.1:3101/"');
-    expect(nginx.text).toBe("nginx error: connect() failed (111: Connection refused) while connecting to upstream, server: link.apps.siddz.com GET /v1/tunnels/wd7bya4ia4/to-app");
-    expect(nginx.at).toBe(Date.parse("2026-11-14T05:49:55Z"));
-    const access = parseNginxAccess('172.71.202.8 - - [13/Nov/2026:05:08:37 +0530] "GET /v1/health?x=1 HTTP/2.0" 502 166 "-" "tako-uptime/2"');
-    expect(access).toEqual({ at: Date.parse("2026-11-12T23:38:37Z"), text: "http 502 GET /v1/health (uptime check)", hint: "error" });
-    expect(parseNginxAccess('1.2.3.4 - - [13/Nov/2026:23:17:00 +0530] "GET / HTTP/2.0" 502 1 "-" "tako-loadtest/1 (qa)"')).toBeNull();
-    expect(parseNginxAccess('1.2.3.4 - - [13/Nov/2026:23:17:00 +0530] "GET / HTTP/2.0" 200 1 "-" "x"')).toBeNull();
-    // the box's access log is shared with other sites: their answers are not Tako's
-    expect(parseNginxAccess('1.2.3.4 - - [10/Dec/2026:00:21:53 +0530] "GET /api/generations/showcase-collection?tag=a HTTP/2.0" 500 21 "-" "node"')).toBeNull();
-    expect(parseNginxAccess('1.2.3.4 - - [11/Dec/2026:04:13:45 +0530] "POST /api/telemetry HTTP/2.0" 500 21 "https://make.design/signup" "Mozilla"')).toBeNull();
-    expect(parseNginxAccess('1.2.3.4 - - [11/Dec/2026:04:13:45 +0530] "GET /api/cloud/desktop/session HTTP/2.0" 502 21 "https://tako.example/app" "Mozilla"')).toMatchObject({ text: "http 502 GET /api/cloud/desktop/session" });
-    expect(parseJournal(JSON.stringify({ MESSAGE: "docker gate: refused", _SYSTEMD_UNIT: "tako-docker-gate.service", __REALTIME_TIMESTAMP: "1763000000000000" })))
-      .toEqual({ at: 1763000000000, text: "docker gate: refused", unit: "tako-docker-gate" });
   });
 
   it("the trail: failed answers, slow requests and drops, never a long poll or a stream that ran long", () => {
@@ -112,7 +81,7 @@ describe("scripts/log-doctor.mjs", () => {
     fs.rmSync(dir, { recursive: true });
   });
 
-  it("this computer's folder, Oracle's journal and Contabo's logs, each read by its own parser", async () => {
+  it("reads this computer's folder: the plain logs and the trail, only what is recent", async () => {
     const since = Date.parse("2026-11-12T00:00:00Z");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "log-doctor-"));
     fs.writeFileSync(path.join(dir, "server.log"), "[2026-11-11T00:00:00.000Z] too old\n[2026-11-13T00:00:00.000Z] one home: the top-up waits (fetch failed)\n");
@@ -120,37 +89,13 @@ describe("scripts/log-doctor.mjs", () => {
     const local = await readLocal([dir], since);
     expect(local.map((line) => [line.source, line.text])).toEqual([["mac:server.log", "one home: the top-up waits (fetch failed)"], ["mac:trail-renderer", "trail api.call: GET /api/x answered 500"]]);
     fs.rmSync(dir, { recursive: true });
-
-    const asked = [];
-    const oracle = await readOracle(since, async (host, command) => {
-      asked.push([host, command]);
-      return `${JSON.stringify({ MESSAGE: "link: tunnel retrying (x)", _SYSTEMD_UNIT: "tako-link.service", __REALTIME_TIMESTAMP: String(Date.parse("2026-11-13T00:00:00Z") * 1000) })}\n`;
-    });
-    expect(oracle).toMatchObject([{ source: "oracle:tako-link", text: "link: tunnel retrying (x)" }]);
-    expect(asked[0][1]).toMatch(/^journalctl -u tako -u tako-link -u tako-docker-gate -u tako-link-node --since @\d+ /);
-
-    const contabo = await readContabo(since, async () => [
-      "@@ tako-account", "2026-11-13T00:00:00.000Z ERR persistence: another account service holds the writer lease; waiting", "2026-11-13T00:00:00.000Z ERR     at x (y:1:2)",
-      "@@ nginx-error", "2026/11/13 00:00:00 [error] 1#1: *2 upstream timed out, client: 1.2.3.4, server: tako.example",
-      "@@ nginx-access", '1.2.3.4 - - [13/Nov/2026:05:30:00 +0530] "GET /v1/me HTTP/2.0" 502 1 "-" "Mozilla"', "",
-    ].join("\n"));
-    expect(contabo.map((line) => line.source)).toEqual(["contabo:tako-account", "contabo:tako-account", "contabo:nginx-error", "contabo:nginx-access"]);
-    expect(group(contabo)).toHaveLength(3);
-  });
-
-  it("reads every nginx rotation that reaches into the window, not only the last two files", async () => {
-    const since = Date.parse("2026-12-04T00:00:00Z");
-    let command = "";
-    await readContabo(since, async (_host, asked) => { command = asked; return ""; });
-    expect(command).toContain(`find /var/log/nginx -maxdepth 1 -name 'access.log*' -newermt @${since / 1000}`);
-    expect(command).toContain(`find /var/log/nginx -maxdepth 1 -name 'error.log*' -newermt @${since / 1000}`);
-    expect(command).toMatch(/nice -n 19 zcat -f/);
   });
 
   it("reads a log too long to spread into one push (two weeks of a busy service)", async () => {
     const since = Date.parse("2026-11-12T00:00:00Z");
-    const many = Array.from({ length: 200_000 }, (_, n) => `2026-11-13T00:00:00.000Z OUT line ${n}`);
-    const contabo = await readContabo(since, async () => ["@@ tako-account-prod", ...many, ""].join("\n"));
-    expect(contabo).toHaveLength(200_000);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "log-doctor-"));
+    fs.writeFileSync(path.join(dir, "server.log"), Array.from({ length: 200_000 }, (_, n) => `[2026-11-13T00:00:00.000Z] line ${n}`).join("\n"));
+    expect(await readLocal([dir], since)).toHaveLength(200_000);
+    fs.rmSync(dir, { recursive: true });
   });
 });
