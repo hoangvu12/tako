@@ -66,6 +66,10 @@ describe("buildBotOverview", () => {
     expect(buildBotOverview(baseFacts()).wont).toEqual(WONT_ORDER.slice(1, -1));
   });
 
+  it("drops only the first wont line at Auto", () => {
+    expect(buildBotOverview(baseFacts({ bot: { ...baseFacts().bot, approvalMode: "auto" } })).wont).toEqual(WONT_ORDER.slice(1));
+  });
+
   it("drops the first wont line at Full access", () => {
     const bot = { ...baseFacts().bot, approvalMode: "full" as const };
     expect(buildBotOverview(baseFacts({ bot })).wont).not.toContain(WONT_ORDER[0]);
