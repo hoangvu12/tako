@@ -48,7 +48,7 @@ function readProduct(value: unknown, index: number, cardSource: Source | undefin
 }
 
 export const shopping: CardShape<ShoppingCard> = {
-  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS} of {title, url, photo?, store?, note?, badge?, price?, old_price?, rating?, source?}. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: the page the price and rating were read on, ${SOURCE_FIELDS}; on the card it counts for every product without its own. badge: a few words shown on the photo, like "20% off", 40 characters at most. url and photo: https, from the page itself.`,
+  fieldsHelp: `shopping takes fields {products, verdict?, source?}. products: 1 to ${MAX_PRODUCTS}, each the https address of a product's page alone (its name, price, photo and rating are then read from that page), or {title, url, photo?, store?, note?, badge?, price?, old_price?, rating?, source?} for a page you read yourself. price and old_price: {amount, currency}, like {"amount": 59, "currency": "USD"}. rating: {value, count?}, value out of 5. source: the page the price and rating were read on, ${SOURCE_FIELDS}; on the card it counts for every product without its own. badge: a few words shown on the photo, like "20% off", 40 characters at most. url and photo: https, from the page itself.`,
   parse(value, now) {
     const fields = readFields(value, ["products", "verdict", "source"], "fields");
     const source = readSource(fields.source, "source", now);
