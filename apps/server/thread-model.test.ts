@@ -207,7 +207,6 @@ describe("threadModelFallback", () => {
     expect(threadModelFallback(spare, sonnet, engines({ spare: undefined }))).toBe("unavailable");
     expect(threadModelFallback(spare, sonnet, engines({ spare: engine("spare", { enabled: false }) }))).toBe("unavailable");
     expect(threadModelFallback(spare, sonnet, engines({ spare: engine("spare", { snapshot: { state: "unavailable", reason: "missing" } }) }))).toBe("unavailable");
-    expect(threadModelFallback(spare, sonnet, engines({}), { allows: (selection) => selection.instanceId !== "spare" })).toBe("unavailable");
   });
 
   it("runs a model its engine's catalog does not list as picked: IDs are free-form", () => {

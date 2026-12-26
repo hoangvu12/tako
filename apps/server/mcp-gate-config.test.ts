@@ -31,11 +31,9 @@ describe("result budget", () => {
   it("uses a server's own budget, else the environment's, else the default", () => {
     expect(resultBudget({})).toBe(SPILL_BYTES);
     expect(serverResultBudget("motion", { motion: 40_000 }, {})).toBe(40_000);
-    // 0 is a real setting (never trim), not a missing one
     expect(serverResultBudget("motion", { motion: 0 }, { TAKO_MCP_RESULT_BUDGET: "12000" })).toBe(0);
     expect(serverResultBudget("notes", { motion: 40_000 }, { TAKO_MCP_RESULT_BUDGET: "12000" })).toBe(12_000);
     expect(serverResultBudget("notes", undefined, {})).toBe(SPILL_BYTES);
-    // an inherited name is not a setting
     expect(serverResultBudget("toString", {}, {})).toBe(SPILL_BYTES);
   });
 

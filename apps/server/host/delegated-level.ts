@@ -1,5 +1,3 @@
-// A Chief of Staff's level flows down every hop of the work it hands out, a teammate's teammate too:
-// each hand-off resolves the nearest Chief conversation up its chain (docs/approval-levels.md).
 import { approvalModeWidens, narrowerApprovalMode, type ApprovalMode } from "../../../packages/shared/approval-mode.ts";
 import { delegatedApprovalMode } from "../auto-approve.ts";
 import { chiefLevel } from "../chief-level.ts";
@@ -12,12 +10,9 @@ export type Hop = Pick<HandoffView, "botId" | "threadId" | "parentId"> & Partial
 
 export interface DelegatedLevelDeps {
   store: Pick<Store, "bot" | "botByThread" | "projectBotForTask" | "taskByThread" | "appendMessage">;
-  // Read lazily: index.ts builds the coordinator after this module.
   node: (id: string) => Hop | undefined;
   active: () => HandoffView[];
-  /** The level a conversation hands work on from. */
   sourceLevel: (botId: string, threadId: string) => ApprovalMode;
-  /** The level a bot's turn in a thread runs at. */
   turnLevel: (bot: BotRecord, peerInitiated: boolean, threadId: string) => ApprovalMode;
   driverKind: (bot: BotRecord) => string | undefined;
   guestDriven: (threadId: string) => boolean;
@@ -31,7 +26,6 @@ const MAX_HOPS = 32;
 export function createDelegatedLevel(deps: DelegatedLevelDeps) {
   const { store } = deps;
 
-  /** The nearest Chief conversation at or above `from`: its own, or one that handed it the work, however deep. */
   function chiefAbove(from: Hop | undefined): { chief: BotRecord; threadId: string } | undefined {
     let hop = from;
     for (let steps = 0; hop && steps < MAX_HOPS; steps++) {
@@ -42,7 +36,6 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return undefined;
   }
 
-  /** The level work `from` hands `target` comes down with, or null to keep `own`. */
   function handedDown(from: Hop | undefined, target: BotRecord, own: ApprovalMode) {
     const above = chiefAbove(from);
     if (!from || !above || deps.handsNoLevel(from.threadId) || deps.handsNoLevel(above.threadId)) return null;
@@ -102,8 +95,6 @@ export function createDelegatedLevel(deps: DelegatedLevelDeps) {
     return askerCap(handedDown(from, bot, own)?.level ?? own, from?.level, deps.driverKind(bot));
   }
 
-  /** For the hand-off's record: the level its target really runs at and, when that is the level its chain brought down, the
-   * Chief conversation's, so the runtime's one level rule sees the same Chief (docs/runtime-contract.md §3). */
   function levelOf(target: ConversationAddress, source: Hop | undefined): { level: ApprovalMode; chief?: ApprovalMode; driverKind?: string } {
     const bot = store.bot(target.botId);
     if (!bot) return { level: "ask" };

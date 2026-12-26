@@ -78,7 +78,6 @@ describe("file and process probes", () => {
     expect(pageText("In stock<!-- never closed <p>Sold out</p>")).toBe("In stock");
   });
   it("reads a hostile 2 MB page in well under a second", () => {
-    // 64 KB first, so a reader that backtracks fails here in a second or two instead of running for minutes at 2 MB.
     for (const [size, budgetMs] of [[64 * 1024, 250], [PAGE_MAX_BYTES, 1000]] as const) {
       for (const unit of ["<", "<a ", "<!--", "<script>", "<style ", "<<>", "&lt;"]) {
         const page = unit.repeat(Math.ceil(size / unit.length)).slice(0, size);

@@ -11,7 +11,6 @@ import { openSse, type SseRecorder } from "./testing/sse.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(SERVER_DIR, "..", "..");
-/** Longer than one default page (50), so a page and the whole thread differ. */
 const LONG = 60;
 const longMessages = () => Array.from({ length: LONG }, (_, i) => ({
   id: `m${i}`, role: i % 2 ? "bot" : "user", text: `message ${i}`, at: 1_700_000_000_000 + i, parentId: i ? `m${i - 1}` : null,
@@ -34,7 +33,6 @@ describe("transcript pages on bot frames", () => {
     return { status: response.status, body: await response.json().catch(() => ({})) };
   };
 
-  /** Frames arrive in order, so once a later frame for another bot shows up, everything this request sent has arrived. */
   async function framesFor(id: string, act: () => Promise<unknown>): Promise<any[]> {
     return (await framesDuring(act)).filter((frame) => frame.kind === "bot" && frame.bot?.id === id).map((frame) => frame.bot);
   }
@@ -69,7 +67,6 @@ describe("transcript pages on bot frames", () => {
     home = mkdtempSync(join(tmpdir(), "tako-thread-page-frames-"));
     const data = join(home, ".tako");
     mkdirSync(data, { recursive: true });
-    // one deliberately unknown driver: no engine CLI runs, nothing answers
     writeFileSync(join(data, "config.json"), JSON.stringify({
       features: { browser: false },
       instances: { ghost: { driver: "not-a-real-driver", displayName: "Ghost" } },
@@ -118,14 +115,12 @@ describe("transcript pages on bot frames", () => {
     const opened = await framesFor(bot.id, async () => {
       created = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Short" })).body.task;
     });
-    // the new conversation takes the star: a frame without a page beside the one page
     const openedPages = opened.filter((frame) => "messages" in frame);
     expect(openedPages).toHaveLength(1);
     expect(opened).toHaveLength(2);
     expect(openedPages[0]).toMatchObject({ threadId: created!.threadId, messages: [], hasMore: false });
     expect(opened.at(-1)).toMatchObject({ mainThreadId: created!.threadId });
 
-    // leaving the empty side conversation archives it: a background frame beside the one page
     const back = await framesFor(bot.id, () => api("POST", `/api/bots/${bot.id}/tasks/${bot.threadId}?messages=5`));
     const pages = back.filter((frame) => "messages" in frame);
     expect(pages).toHaveLength(1);
@@ -141,7 +136,6 @@ describe("transcript pages on bot frames", () => {
   });
 
   it("unlocks another window whose open thread is deleted, with the newest page", async () => {
-    // The server suite cannot type-import the desktop app (separate tsconfig), so window B's reducer loads at run time.
     const desktop = await import(pathToFileURL(join(ROOT, "apps", "web", "src", "state", "store.tsx")).href);
     const bot = await longBot();
     const open = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Open in window B" })).body.task;
@@ -205,7 +199,6 @@ describe("transcript pages on bot frames", () => {
     expect(folder.status).toBe(201);
     expect(texts(folder.body.bot.messages)).toEqual(newestPage);
 
-    // Search results land through this switch and need the hit's row, which can be older than one page.
     expect((await api("POST", `/api/bots/${bot.id}/tasks`, {})).status).toBe(201);
     const whole = await api("POST", `/api/bots/${bot.id}/tasks/${bot.threadId}`);
     expect(whole.body.bot.messages).toHaveLength(LONG);

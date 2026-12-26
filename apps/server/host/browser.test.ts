@@ -123,7 +123,6 @@ describe("the bots' browser host", () => {
     const desktop = setup();
     desktop.cfg.browserEngine = { egress: { allow: ["10.0.0.5"] } };
     expect(desktop.host.engineSummary(unavailable).serverSites).toBeUndefined();
-    // The desktop's own default stays: its browsers reach the local network unless egress.localNetwork is false.
     expect(browserEgress.rules().localNetwork).toBe(true);
   });
 });
@@ -290,7 +289,6 @@ describe("a deleted bot's browser", () => {
     vi.unstubAllEnvs();
     for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
   });
-  /** agent-browser on PATH, as the Cloud image installs it; with `managed`, also the one Tako installed. */
   function engines({ managed = false }: { managed?: boolean } = {}) {
     vi.mocked(browserEngineStatus).mockImplementation((options) => (options?.managedOnly && !managed
       ? { kind: "unavailable", reason: "not installed", installable: true }

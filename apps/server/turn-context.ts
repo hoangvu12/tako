@@ -1,4 +1,3 @@
-// rewound and fresh coincide today but stay distinct: rewound also invalidates other instances' cursors.
 export interface TurnContextInput {
   text: string;
   transcript: Array<{ role: "user" | "assistant"; text: string }>;

@@ -1,7 +1,3 @@
-// The same call with the same arguments getting the same answer three times in one turn (OpenClaw's tool-repeat-guard,
-// Hermes Agent's tool_guardrails): the turn gets one note to change approach, never a stop. Only lookups through MCP,
-// connected apps and Tako's own search tools count: an engine's reads and edits, a browser's scrolls and clicks, and
-// waiting and status tools repeat for good reasons, and shell commands are the loop guard's own.
 import { createHash } from "node:crypto";
 
 export const SAME_ANSWER_AT = 3;
@@ -30,7 +26,6 @@ export class SameAnswers {
     turn.pending.set(itemId, digest(JSON.stringify([name, input.replace(/\s+/g, " ").trim()])));
   }
 
-  /** True once, the third time this call got this answer in a row. */
   completed(threadId: string, itemId: string | undefined, output: string | undefined): boolean {
     const turn = this.turns.get(threadId);
     const key = itemId === undefined ? undefined : turn?.pending.get(itemId);
@@ -51,7 +46,6 @@ export class SameAnswers {
   }
 }
 
-/** Opened as `[Tako …]`, which model-written text cannot open. */
 export function sameAnswerNote(tool: string): string {
   return `[Tako app: ${tool.replace(/[[\]\n]/g, " ").slice(0, 80)} got the same answer to the same call ${SAME_ANSWER_AT} times. Calling it again will not change that: change the query, use another source, or answer with what you have.]`;
 }

@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -55,7 +54,6 @@ describe("writeFileAtomic", () => {
     const s = JSON.stringify({ msg: "café — 日本語 — 🚀" });
     writeFileAtomic(p, s);
     expect(readFileSync(p, "utf8")).toBe(s);
-    expect(existsSync(p)).toBe(true);
   });
 
   it.skipIf(process.platform === "win32")("applies the requested mode when replacing a file", () => {
@@ -136,7 +134,6 @@ describe("writeFileAtomicIfChanged", () => {
     const p = join(dir, "x.json");
     writeFileAtomic(p, '{"unread":true}');
     clearSpies();
-    // Same length, different bytes: only the read can tell.
     expect(writeFileAtomicIfChanged(p, '{"unread":fals}')).toBe(true);
     expect(readFileSync(p, "utf8")).toBe('{"unread":fals}');
     expect(spied.fsyncSync).toHaveBeenCalledTimes(1);
@@ -236,8 +233,6 @@ describe("renameWithRetry", () => {
   });
 
   it("does not retry an error that will never clear", () => {
-    // Busy-waiting on a missing directory or a cross-device rename would hide
-    // a real bug behind a delay and still fail.
     for (const code of ["ENOENT", "EXDEV", "EISDIR"]) {
       const stub = failing(Number.MAX_SAFE_INTEGER, code);
       expect(() => renameWithRetry("a.tmp", "a", stub.rename)).toThrow(new RegExp(code));

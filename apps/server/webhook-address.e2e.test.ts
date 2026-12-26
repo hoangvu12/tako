@@ -25,7 +25,6 @@ it("gives the address to the owning bot and its Chief, never to a teammate or an
   };
   const cli = (...args: string[]) => runControlTako([...args, "--url", fixture.info.url]) as Promise<any>;
   const plans: Record<string, unknown> = {};
-  /** One turn of `bot` in its main conversation; resolves with that turn's tool results. */
   const turn = async (bot: { id: string; activeTaskId: string }, text: string, steps: unknown[], reply = "Done."): Promise<Entry[]> => {
     const before = turns().length;
     plans[bot.id] = { steps, reply };
@@ -43,11 +42,9 @@ it("gives the address to the owning bot and its Chief, never to a teammate or an
     const ledger = (await cli("new-bot", "--name", "Ledger", "--section", "Operations")).bot;
     const clive = (await cli("new-bot", "--name", "Clive", "--section", "Operations")).bot;
     await api("PATCH", `/api/bots/${clive.id}`, { chiefOfStaff: true });
-    // One Chief for the workspace: crowning Clive took the role from the fixture's starter.
     const roster = (await api("GET", "/api/bots")).bots as any[];
     expect(roster.filter((bot) => bot.chiefOfStaff).map((bot) => bot.name)).toEqual(["Clive"]);
 
-    // 1. Creating it hands the owner the address, which works; a careless reply repeating it is masked in the transcript.
     const created = await turn(courier, "Set up an address my WhatsApp watcher can send new messages to, and connect it yourself.", [
       { tool: "create_trigger", arguments: { when: "webhook", name: "WhatsApp watcher", instructions: "Summarize the new WhatsApp message for me." } },
     ]);
@@ -61,7 +58,6 @@ it("gives the address to the owning bot and its Chief, never to a teammate or an
     expect(transcript).toContain("Connected the watcher to");
     expect(transcript).not.toContain(secret);
 
-    // 2. A run the address itself starts never gets it: event data cannot fetch it and send it on.
     const before = turns().length;
     plans[courier.id] = { steps: [ask(webhookId)], reply: "Summarized the message." };
     writeFileSync(planPath, JSON.stringify(plans));
@@ -72,15 +68,12 @@ it("gives the address to the owning bot and its Chief, never to a teammate or an
     expect(outside).toContain("A run that an outside event started never gets an automation's address.");
     expect(outside).not.toContain(secret);
 
-    // 3. Asked again in the person's chat, the owner gets the same address: reading it never replaces it.
     expect(urlIn(said(await turn(courier, "What's the watcher's address again?", [ask(webhookId)]), "list_triggers"))).toBe(address);
 
-    // 4. A teammate in the same section can see the automation but not its address.
     const peer = said(await turn(ledger, "Get Courier's watcher address.", [ask(webhookId, courier.id)]), "list_triggers");
     expect(peer).toContain("Only Courier, which owns this automation, or a Chief of Staff gets its address.");
     expect(peer).not.toContain(secret);
 
-    // 5. The section's Chief gets it.
     const chief = said(await turn(clive, "Get Courier's watcher address.", [ask(webhookId, courier.id)]), "list_triggers");
     expect(urlIn(chief), chief).toBe(address);
 

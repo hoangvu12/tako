@@ -1,4 +1,3 @@
-// Fan-in event bus, port of upstream's ProviderService fan-in + EventNdjsonLogger tee, minus Effect.
 import { appendFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -38,7 +37,6 @@ function sameStream(a: TextDelta, b: TextDelta): boolean {
     a.itemId === b.itemId && a.streamKind === b.streamKind && a.synthetic === b.synthetic;
 }
 
-/** What changes the chat's status line, and so makes a waiting status report stale; a heartbeat or a token count does not. */
 const STATUS_LINE_EVENTS = new Set<RuntimeEvent["type"]>(["turn.started", "content.delta", "item.started", "item.completed", "request.opened"]);
 
 function isTerminalEvent(event: RuntimeEvent): boolean {
@@ -61,7 +59,6 @@ export class EventBus {
   private kickScheduled = false;
   private readonly drainWaiters: Array<() => void> = [];
   private readonly queuedLogWarnings = new Map<string, RuntimeEvent>();
-  // A status-line report is live only: delivered to listeners, never queued for the log.
   private readonly status: TurnStatus;
   private readonly progress = new ProgressGate((event) => {
     if (this.pendingText.has(event.threadId)) this.flushThread(event.threadId);
@@ -76,9 +73,6 @@ export class EventBus {
   private readonly gate?: (event: RuntimeEvent) => boolean;
   private readonly mark?: (instanceId: string, event: RuntimeEvent) => RuntimeEvent;
 
-  /** `gate` sees each adapter event first; true means it took the event and publishes what it chooses.
-   * `statusLanguage`: the language a thread's derived status labels are written in. `mark`: what an adapter event
-   * says once read for every engine alike (a rate limit's wait), before the gate and every listener see it. */
   constructor(appendLog: EventLogAppend = defaultAppend, gate?: (event: RuntimeEvent) => boolean,
     options: { statusLanguage?: (threadId: string) => string | undefined; mark?: (instanceId: string, event: RuntimeEvent) => RuntimeEvent } = {}) {
     this.appendLog = appendLog;
@@ -148,7 +142,6 @@ export class EventBus {
     this.steps.announce(event);
   }
 
-  /** How long since a running tool call of this thread last showed it is working (output, or busy processes); null when none has. */
   toolQuietMs(threadId: string): number | null {
     return this.steps.quietMs(threadId);
   }
@@ -162,7 +155,6 @@ export class EventBus {
   async flushWithin(ms: number): Promise<boolean> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<false>((resolve) => {
-      // Not unref'd: the caller is waiting on this answer before it exits.
       timer = setTimeout(() => resolve(false), ms);
     });
     try {
@@ -175,7 +167,6 @@ export class EventBus {
   private flushThread(threadId: string) {
     const pending = this.pendingText.get(threadId);
     if (!pending) return;
-    // Gone from the map before delivery: a listener may publish on this thread.
     this.pendingText.delete(threadId);
     clearTimeout(pending.timer);
     this.write(pending.event);
@@ -224,7 +215,6 @@ export class EventBus {
       if (!this.queuedLogWarnings.has(event.threadId)) {
         const warning = this.logWarning(event);
         this.queuedLogWarnings.set(event.threadId, warning);
-        // Queued before delivery: listeners may publish synchronously.
         this.push(warning);
         console.error("bus: canonical event log queue is full");
         this.deliver(warning);

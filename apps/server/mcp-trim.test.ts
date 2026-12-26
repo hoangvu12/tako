@@ -117,13 +117,10 @@ describe("trimResultText", () => {
         expect(out.text.endsWith("NOT shown. Narrow the call or page.") || out.text.includes("never assume you saw everything")).toBe(true);
       }
     }
-    // full banners while they leave the body at least half the budget
     expect(trimResultText({ text: "z".repeat(50_000), budget: 4_000 }).text).toContain("never assume you saw everything");
   });
 
   it("says it is incomplete at the very start and again at the end", () => {
-    // measured: a 110-layer composition cut to 5 layers with only a quiet note
-    // at the end, and the bot reported it had checked every layer
     const layers = Array.from({ length: 110 }, (_, i) => ({ id: `#${i + 1}`, name: `Layer ${i + 1}`, props: "p".repeat(500) }));
     const text = JSON.stringify({ comp: "Main", layers });
     const out = trimResultText({ text });

@@ -52,7 +52,6 @@ export type CatalogOrigin = "cache" | "opencode" | "snapshot" | "empty";
 
 export interface ModelCatalog {
   origin: CatalogOrigin;
-  /** When the data was last known to match models.dev (ISO 8601). */
   updatedAt: string;
   providers: CatalogProviders;
 }
@@ -66,14 +65,12 @@ export interface ModelCatalogOptions {
   fetch?: typeof fetch;
   now?: () => number;
   readSnapshot?: () => string | undefined;
-  /** Defaults to OpenCode's XDG cache path; null skips it. */
   openCodeCachePath?: string | null;
   timeoutMs?: number;
   maxBytes?: number;
   log?: (message: string) => void;
 }
 
-/** Our cache, under providers/ so backups and Move to Cloud leave it out. */
 export function modelCatalogCachePath(dataDir: string): string {
   return join(dataDir, "providers", "model-providers", "models-dev.json");
 }
@@ -128,12 +125,10 @@ export class ModelCatalogStore {
     return Boolean(this.options.fetchDisabled) || (this.options.env ?? process.env)[CATALOG_DISABLE_ENV] === "1";
   }
 
-  /** The newest usable catalog. Never throws; worst case an empty catalog. */
   get(): ModelCatalog {
     if (this.memo) return this.memo;
     const candidates = [this.ownCache(), this.openCodeCache(), this.snapshot()]
       .filter((candidate): candidate is Candidate => candidate !== undefined);
-    // Stable sort: on equal times the listed order (cache, OpenCode, snapshot) wins.
     candidates.sort((a, b) => b.updatedAt - a.updatedAt);
     for (const candidate of candidates) {
       let drops = 0;

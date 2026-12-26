@@ -53,14 +53,10 @@ export interface QuotaSwitchDeps {
   coordinator: Pick<Coordinator, "active" | "node">;
   registry: { instances(): QuotaSwitchEngine[] };
   turnStops: Pick<TurnStops, "failureCause"> & Partial<Pick<TurnStops, "read">>;
-  /** Which AIs carry on while one is limited or signed out, and the one notice for each stretch of either. */
   takeover?: Pick<LimitTakeover, "backups" | "tell" | "moved"> & Partial<Pick<LimitTakeover, "holdProvider" | "freeSelection">>;
-  /** What the bot does at a limit no backup takes: "wait" (the default), "ask" or "free". */
   limitMode?: (botId: string) => LimitMode;
-  /** Holds the person's turn until its AI's limit resets, then carries it on there; false when it cannot wait. */
   hold?: (input: { botId: string; threadId: string; from: ModelSelection; resetsAt?: number; request?: string }) => boolean;
   language?: (threadId: string) => string | undefined;
-  /** A custom endpoint brings its own credential, so its sign-in state does not count. */
   access?: (instanceId: string) => EngineAccess | undefined;
   gate: (thread: BotRecord, selection: ModelSelection) => { ok: true; selection: ModelSelection } | { ok: false; error: string };
   reset?: (from: ModelSelection, to: ModelSelection) => Partial<TaskRecord> | undefined;
@@ -68,18 +64,14 @@ export interface QuotaSwitchDeps {
   request: (threadId: string) => QuotaRequest | undefined;
   /** A line spoken on a Live call is resent as spoken, so its words stay out of the log. */
   resend: (botId: string, threadId: string, message: Message, replyTo: Message | undefined, spoken: { via?: LineVia; callId?: string }) => Promise<unknown>;
-  /** Carries a limited turn on with the backup it moved to, as the person's request, from where it was cut off. */
   carryOn?: (botId: string, threadId: string, note: string, request: string | undefined) => Promise<unknown>;
   enabled?: () => boolean;
   after?: (ms: number, run: () => void) => { cancel(): void };
 }
 
 export interface QuotaSwitch {
-  /** Never rejects. */
   turnFailed(bot: BotRecord, event: SettledTurn, internal: boolean): Promise<Message | null>;
-  /** Never throws. */
   turnSucceeded(bot: BotRecord, threadId: string): void;
-  /** Null when `requestId` is not an open quota card of this thread. "unavailable": refused, and the offer stays open. Never rejects. */
   answer(threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", message: unknown): Promise<QuotaAnswer> | null;
 }
 
@@ -87,16 +79,12 @@ export type QuotaAnswer = "answered" | "rejected" | "unavailable";
 
 export const NOT_NOW = "Not now";
 
-/** A limit that resets on a clock: an engine's window or one model's. Credits and sign-ins wait for the person. */
 const FAILURE_SCAN = 40;
 const RESETS: ReadonlySet<TakeoverScope> = new Set<TakeoverScope>(["engine", "model"]);
 const LIMITS: ReadonlySet<TakeoverScope> = new Set<TakeoverScope>(["engine", "model", "credits"]);
 
 const ENDED: ReadonlySet<string> = new Set(["completed", "failed", "cancelled"]);
 
-/** On unless TAKO_QUOTA_SWITCH=0: a limited AI's work carries on with another AI by itself. Off, only the backups
- * Automatic recovery names take over, as before. */
-/** The failed-reply row a turn left after the person's message `afterId`, while nothing newer has answered it. */
 export function turnFailureRow(messages: readonly Message[], afterId: string | undefined): Message | undefined {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i]!;
@@ -138,17 +126,11 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     timer.unref?.();
     return { cancel: () => clearTimeout(timer) };
   });
-  /** Until one of their turns completes: when a limit reopens is the provider's to say. */
   const limited = new Set<string>();
-  /** A turn that works while engines are probed makes the offer stale before it exists. */
   const building = new Set<{ threadId: string; stale: boolean }>();
-  /** A second press while the engine is read is the same answer, never another. */
   const answering = new Map<string, Promise<QuotaAnswer>>();
-  /** Each message sent again after a provider failure, with every AI it failed on: it goes on only to an AI it has not
-   * failed on yet, and once none is left the failure is reported, not rerun. */
   const rerun = new Map<string, Set<string>>();
   const aiKey = (selection: ModelSelection) => `${selection.instanceId}\n${selection.model}`;
-  /** Messages already sent once more on the same AI after it quit or failed unreadably. */
   const retried = new Set<string>();
 
   const notice = (threadId: string, { english, event }: AppLine, ok = true): void => {
@@ -165,7 +147,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
   const described = async (engine: QuotaSwitchEngine): Promise<SelectableInstance | null> => {
     const snapshot = await new Promise<ProviderSnapshot | null>((resolve) => {
       const wait = after(PROBE_TIMEOUT_MS, () => resolve(null));
-      // Wrapped so a probe that throws synchronously rejects.
       new Promise<ProviderSnapshot>((read) => read(engine.snapshot())).catch((): ProviderSnapshot => ({ state: "unavailable" }))
         .then((read) => { wait.cancel(); resolve(read); });
     });
@@ -178,9 +159,7 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     };
   };
 
-  /** One rule for the card and for the answer. */
   const takeover = async (engine: QuotaSwitchEngine, bot: BotRecord, current: QuotaSwitchEngine | undefined): Promise<ModelSelection | "timed-out" | null> => {
-    // No current engine: no backup check can be made, so none passes.
     if (!current || limited.has(engine.instanceId)) return null;
     if (recoveryCapabilityError(
       { driverKind: current.driverKind, capabilities: current.adapter.capabilities },
@@ -199,7 +178,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     .filter((node) => !node.job && node.threadId === threadId)
     .sort((a, b) => a.createdAt - b.createdAt).at(-1)?.id;
 
-  /** The backup picks the limited turn up where it was cut off: the conversation and the steps it ran stay its context. */
   const carryOnWith = async (botId: string, threadId: string, limited: QuotaSwitchEngine, name: string, line: AppLine, asked: string | undefined, messageId: string | undefined): Promise<void> => {
     notice(threadId, line);
     try {
@@ -209,9 +187,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
   };
 
-  /** Moves the thread to `selection` and sends the person's message that hit the limit (or met a signed-out AI) again
-   * there; false when that AI cannot take it now. No await from the readiness check to the resend: the gate, the switch
-   * and the resend see one state. */
   const continueOn = async (botId: string, threadId: string, selection: ModelSelection, request: QuotaRequest, build: { stale: boolean }, resetsAt?: number,
     scope: TakeoverScope = "engine", acted = false): Promise<boolean> => {
     const engines = deps.registry.instances();
@@ -247,7 +222,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     } else if (!original) {
       cannotContinue(threadId, `switched to ${name}, but your message could not be found to send again. Send it again.`);
     } else {
-      // a provider's failure moves one reply to the backup without a word in the chat: the model picker shows who answers
       if (scope === "provider") console.log(`quota switch: ${threadId}: ${line.english}`);
       else notice(threadId, line);
       try {
@@ -259,9 +233,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     return true;
   };
 
-  /** An engine that quit, or failed in words nobody could read, before it showed or did anything gets the person's
-   * message once more, on the same AI, with no card and no line; a second failure of the same message goes to the bot's
-   * backup, or fails as before. */
   const retriedCrash = async (bot: BotRecord, threadId: string, internal: boolean, request: QuotaRequest | undefined,
     stop: { acted?: boolean; flags?: { limit?: string; limitResetsAt?: number } } | undefined, cause: string | undefined, stopReason: string | null | undefined): Promise<boolean> => {
     if (!enabled() || internal || !stop || stop.acted || !request?.messageId || request.stopped || request.origin?.kind !== "user") return false;
@@ -284,23 +255,16 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
   };
 
-  /** A turn its AI's usage limit refused, or that met its AI signed out: the person's own message carries on with the
-   * first AI that can take it, the person hears once for this stretch what carries on meanwhile (a sign-out also in this
-   * conversation, where signing in fixes it), and the AI's later turns go there too until the limit resets or it is
-   * signed in again (the turn start's own check). */
   const turnFailed = async (bot: BotRecord, event: SettledTurn, internal: boolean): Promise<Message | null> => {
     const { threadId } = event;
     try {
-      // Read before any await: the record is this turn's only now.
       const request = deps.request(threadId);
       const stop = deps.turnStops.read?.(threadId, event.turnId);
       const flags = stop?.flags;
       const cause = deps.turnStops.failureCause(event);
       if (await retriedCrash(bot, threadId, internal, request, stop, cause, event.stopReason)) return null;
-      // A tool call's failure names the tool, never the engine's own limit, whatever its words.
       const scope: TakeoverScope | undefined = signedOutStop(event.stopReason, cause) ? "signed-out"
         : flags?.limit ?? (event.stopReason !== "tool_error" && classifyError({ text: cause ?? "" }).reason === "quota" ? "engine"
-        // Only a turn that showed and ran nothing: rerunning it elsewhere can repeat no words and no action.
         : stop && !stop.acted && providerFailure(cause, event.stopReason) ? "provider" : undefined);
       if (!scope) return null;
       const thread = store.projectBotForTask(bot.id, threadId) ?? bot;
@@ -309,12 +273,10 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       if (failedOn) failedOn.add(aiKey(from));
       if (scope === "engine") limited.add(from.instanceId);
       if (scope === "provider") deps.takeover?.holdProvider?.(from);
-      // TAKO_QUOTA_SWITCH=0: nothing carries on by itself; the person still hears once that the bot waits.
       const backups = (enabled() ? deps.takeover?.backups(bot.id, from, scope, approvalModeFor(thread), threadId) ?? [] : [])
         .filter((backup) => !failedOn?.has(aiKey(backup)));
       if (failedOn && !backups.length) return null;
       const resetsAt = scope === "signed-out" ? undefined : scope === "provider" ? undefined : flags?.limitResetsAt ?? (RESETS.has(scope) ? limitResetFromWords(cause ?? "") : undefined);
-      // A sign-out is told once, first and without a backup's name: what the person must do is sign in again.
       const told = scope === "signed-out" ? deps.takeover?.tell(thread, from, { scope }) : undefined;
       if (told) store.appendMessage(threadId, { role: "bot", kind: "activity", tool: { name: `notice: ${told}`, ok: true, setup: true } });
       const tell = (backup?: ModelSelection) => {
@@ -331,7 +293,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
       if (enabled()) {
         const build = { threadId, stale: false };
         building.add(build);
-        // the failure card stays down while a backup takes the turn, and comes back only if none could
         const failure = backups.length ? turnFailureRow(store.messagesTail(threadId, FAILURE_SCAN).messages, request.messageId) : undefined;
         if (failure) store.patchMessage(threadId, failure.id, { tool: { ...failure.tool!, resolvedAt: Date.now() } });
         let carried = false;
@@ -372,7 +333,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
   };
 
-  /** The bot is set to ask: one card offers the free model now or the wait for the reset. */
   const askFirst = (threadId: string, from: ModelSelection, free: ModelSelection, request: QuotaRequest, resetsAt?: number): boolean => {
     const engines = deps.registry.instances();
     const limited = engines.find((engine) => engine.instanceId === from.instanceId);
@@ -404,8 +364,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     }
   };
 
-  /** "question": a teammate's waiting question would take the resend as its answer. "busy": a thread already on the
-   * chosen engine never meets the switch gate, and its running turn may be the same message typed again. */
   const heldBy = (botId: string, threadId: string, rootId: string | undefined): "card" | "runtime" | "busy" | "question" | null => {
     const root = rootId ? coordinator.node(rootId) : undefined;
     if (root && !ENDED.has(root.status)) return root.cards?.length ? "card" : "runtime";
@@ -415,13 +373,11 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     return asked ? "question" : null;
   };
 
-  /** True once the thread runs on the engine; only then is the offer spent. */
   const decide = async (botId: string, threadId: string, cardId: string, chosen: QuotaSwitchCardData["engines"][number]): Promise<boolean> => {
     const offer = () => {
       const card = store.messagesFor(threadId).find((message) => message.id === cardId)?.card;
       return card?.quotaSwitch && !card.answered && !card.dismissed ? card : undefined;
     };
-    /** Rewrites the card even when unchanged: a client folds it on press and must show it open again. */
     const refuse = (why: string, left: (card: NonNullable<Message["card"]>) => Partial<NonNullable<Message["card"]>> = () => ({})): false => {
       const card = offer();
       if (!card) return false;
@@ -444,7 +400,6 @@ export function createQuotaSwitch(deps: QuotaSwitchDeps): QuotaSwitch {
     const current = engines.find((candidate) => candidate.instanceId === before.modelSelection.instanceId);
     if (!current) return refuse("this conversation's own AI is no longer configured here, so no other AI can be checked against it: nothing switched. Choose a model for this conversation instead.", closed);
     const selection = await takeover(engine, before, current);
-    // No await from here to the resend: the gate, the switch and the resend must see one state.
     const card = offer();
     const bot = store.projectBotForTask(botId, threadId);
     if (!card || !bot) return false;

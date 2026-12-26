@@ -42,11 +42,9 @@ function scrubbed(html: string, title: string): { html: string; title: string; m
   return { html: cleanHtml, title: cleanTitle, masked: cleanHtml !== html || cleanTitle !== title };
 }
 
-/** A folder page also carries the files beside its index.html and where they were read. */
 type PageText = { html: string; format?: "jsx"; files?: PageFile[]; folder?: string; videos?: AppDocData["videos"] };
 type MadePage = { ok: true; page: PageText; title: string; masked: boolean };
 
-/** The page's text, scrubbed; a jsx page is transpiled first, so one that cannot run is refused with where. */
 function pageText(value: { html?: string; jsx?: string }, title: string): MadePage | { ok: false; error: string } {
   if (value.jsx !== undefined) {
     const compiled = compileJsxPage(value.jsx);
@@ -56,7 +54,6 @@ function pageText(value: { html?: string; jsx?: string }, title: string): MadePa
   return { ok: true, page: { html: page.html, ...(value.jsx !== undefined ? { format: "jsx" as const } : {}) }, title: page.title, masked: page.masked };
 }
 
-/** A folder page from a bundle: its index.html is the page, scrubbed like any other, and the rest are its files. */
 export function bundlePage(bundle: PageBundle, title: string): MadePage | { ok: false; error: string } {
   const index = bundle.files.find((file) => file.path === "index.html");
   if (!index) return { ok: false, error: "path: needs an index.html at the top of the folder." };
@@ -137,7 +134,6 @@ function placePage(
       network: { connect: [...BOT_HTML_NETWORK.connect], resources: [...BOT_HTML_NETWORK.resources] },
       ...(stored.ok ? {} : { blocked: "too-large" as const }),
     };
-    // No `from`: in a direct thread a bot-authored row carrying one is replayed as another bot's line.
     const message = store.appendMessage(threadId, { role: "bot", kind: "app", text: pageFallback(made.title, page, value.fallbackText), app: payload });
     args.authored?.(message.id);
     return { ok: true, messageId: message.id, ...(made.masked ? { masked: true as const } : {}) };
@@ -151,7 +147,6 @@ function placePage(
   return { ok: true, messageId: patched.id, ...(made.masked ? { masked: true as const } : {}) };
 }
 
-/** The next version of a row's page; the row is unchanged when the page is the same document. */
 function replacePage(
   store: Pick<AgentCardStore, "patchMessage">, docs: AppDocs, threadId: string, existing: Message & { app: AppPayload }, made: MadePage,
   { frameless, fallbackText }: { frameless?: boolean; fallbackText?: string },
@@ -162,7 +157,6 @@ function replacePage(
   if (stored.ok && stored.doc === existing.app.doc && made.title === existing.app.title) {
     return border === existing.app.border ? existing : store.patchMessage(threadId, existing.id, { app: { ...existing.app, border } });
   }
-  // The page reloads: what the old one told the model about itself no longer holds.
   const { context: _context, blocked: _blocked, format: _format, history: earlier, ...kept } = existing.app;
   const history = [...(earlier ?? []), ...(existing.app.doc ? [existing.app.doc] : [])].slice(-(APP_PAGE_VERSIONS - 1));
   const payload: AppPayload = {
@@ -186,7 +180,6 @@ const MCP_READ_ONLY: McpAppAccess = (row) => ({
   blocked: { reason: "server-removed", text: appBlockedText("server-removed", row.app.mcp?.serverTitle ?? row.app.mcp?.server) },
 });
 
-/** The content id of version `rev` of a row's page: the current one, or one its history keeps; null when gone. */
 export function pageVersion(app: AppPayload, rev?: number): { doc: string; rev: number } | null {
   const current = app.rev ?? 0;
   if (rev === undefined || rev === current) return app.doc ? { doc: app.doc, rev: current } : null;
@@ -200,10 +193,8 @@ export function appDocument(args: {
   docs: AppDocs;
   threadId: string;
   messageId: string;
-  /** An earlier version of a bot's page; the current one when omitted. */
   rev?: number;
   mcpAccess?: McpAppAccess;
-  /** Where a folder page's files load from: the web origin the client reaches this app at, and the files route. */
   files?: { origin: string; folder(target: { threadId: string; messageId: string; doc: string }): string };
 }): AppDocument | null {
   const row = appRow(args.store, args.threadId, args.messageId);
@@ -277,8 +268,6 @@ function inContextFence(text: string): string {
   return out;
 }
 
-/** `deliver()` marks the blocks handed once the message is accepted; a newer update that arrived meanwhile
- * stays undelivered. */
 export function appContextBlock(
   store: Pick<AgentCardStore, "messagesFor" | "patchMessage">,
   threadId: string,
@@ -339,7 +328,6 @@ export class AppMessageRate {
     this.windowMs = windowMs;
   }
 
-  /** `release()` when the send is refused; null when the row is over its rate. */
   reserve(key: string, sendId: string | undefined, now = Date.now()): { release(): void } | null {
     const recent = (this.sent.get(key) ?? []).filter((entry) => now - entry.at < this.windowMs);
     if (sendId && recent.some((entry) => entry.sendId === sendId)) {
@@ -393,9 +381,7 @@ export interface ChatApps {
   createAppCard(args: {
     bot: { id: string; name: string }; threadId: string; input: Record<string, unknown>; authored?(messageId: string): void; folders?: BotFolders;
   }): AgentCardResult | Promise<AgentCardResult>;
-  /** `origin`: the web origin the client reaches this app at, which a folder page's files load from. */
   appDocument(threadId: string, messageId: string, rev?: number, origin?: string): AppDocument | null;
-  /** The folder pages' files route, ahead of the sign-in gate: true when the request was its own. */
   serveFile(req: IncomingMessage, res: ServerResponse, path: string, method: string): boolean;
   setAppContext(args: { threadId: string; messageId: string; content?: unknown; structuredContent?: unknown }): AppRouteResult;
   withAppContext(text: string, threadId: string): { text: string; deliver(): void };

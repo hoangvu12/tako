@@ -1,4 +1,3 @@
-// `pnpm dev:app`'s server takes changes only with the desktop owner header, so its test-bot seeding child must send it.
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { PassThrough } from "node:stream";

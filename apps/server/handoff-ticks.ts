@@ -1,7 +1,5 @@
 export type HandoffPace = "busy" | "parked" | "idle";
 
-/** Busy keeps the hand-off latency people see; parked work only needs its access and time limits rechecked; idle wakes
- * for the daily prune alone. */
 export const HANDOFF_TICK_MS: Record<HandoffPace, number> = { busy: 250, parked: 10_000, idle: 60 * 60_000 };
 
 export interface HandoffTicks {

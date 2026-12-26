@@ -45,7 +45,6 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
     await cli("send", "--bot", asker.id, "--task", askerChat, "--text", "HAND-JOB: have Books count the ledgers");
     await expect.poll(() => ran("HAND-DONE"), { timeout: 30_000 }).toBe(true);
 
-    // a wait and its follow-up
     await cli("send", "--bot", asker.id, "--task", askerChat, "--text", "WAIT-JOB: tell me when the build is done");
     await expect.poll(() => ran("WAIT"), { timeout: 20_000 }).toBe(true);
     await cli("wait", "--bot", asker.id, "--task", askerChat, "--timeout", "20");
@@ -53,13 +52,11 @@ it("makes no chat for a routine, a wait, a webhook or a teammate's work", async 
     await expect.poll(() => ran("WAIT-FOLLOW"), { timeout: 60_000 }).toBe(true);
     await expect.poll(async () => (await said(asker.id)).some((text) => text.includes("WAIT-FOLLOW: the build is done.")), { timeout: 20_000 }).toBe(true);
 
-    // a routine's Run now
     const { routine } = await api("/api/routines", { name: "Invoices", prompt: "ROUTINE-RUN: check the invoices", botId: books.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 } });
     await api(`/api/routines/${routine.id}/run`);
     await expect.poll(async () => (await said(books.id)).some((text) => text.includes("ROUTINE: all invoices paid.")), { timeout: 30_000 }).toBe(true);
 
-    // a webhook's run, and a webhook's post
     const hook = await api("/api/webhooks", { name: "Deploys", prompt: "HOOK-RUN: summarize the deploy", botId: books.id });
     const post = await api("/api/webhooks", { name: "Status", prompt: "", botId: books.id, delivery: "post" });
     for (const [credential, text] of [[hook.credential, "deploy 42"], [post.credential, "POST: status is green"]] as const) {

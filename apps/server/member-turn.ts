@@ -1,4 +1,3 @@
-// Without `model`, Hermes hits OpenRouter with HTTP 401, Qwen dies with Internal error and Grok silently runs its cloud default.
 import { isModelVariant, type ModelSelection } from "./contracts.ts";
 
 export function assertModelVariantSupported(

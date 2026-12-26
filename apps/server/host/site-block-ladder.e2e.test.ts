@@ -1,7 +1,3 @@
-// Tako's recovery from bot walls on real Chrome. Fixture pages mimic each kind of wall; every connection goes through
-// a SOCKS stand-in for the route a bot computer's browser takes, which sends a host to the "datacenter" listener or, once
-// that host is routed home (what computer-egress.ts routeSite does with the PAC), to the "home" listener. The bot's
-// request (request_sign_in with human_check) runs the real request flow and ladder against the real page.
 import { createServer as createHttpServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect, createServer, type AddressInfo, type Server as NetServer, type Socket } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
@@ -150,7 +146,6 @@ suite("bot walls on real Chrome", () => {
     expect(routedHome).toEqual(new Set(["blocked.test"]));
     expect(nova.cards()).toEqual([]);
     expect(await page.evaluate("document.title")).toBe("New paste");
-    // only that site took the home route
     await open("hold.test");
     expect(wallState((await read())!)).toBe("check");
   }, hostTimeout(120_000));

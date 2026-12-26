@@ -76,7 +76,6 @@ const APP = String.raw`
   render(false);
 })();`;
 
-/** The thread page with its composer in the page, in an open shadow root, or in a frame (`frameUrl` serves `threadPage("page")`). */
 export function threadPage(place: ComposerPlace, frameUrl?: string): string {
   const head = `<!doctype html><meta charset="utf-8"><title>Messages</title><style>body{margin:0;font:14px sans-serif}</style>`;
   if (place === "frame") {

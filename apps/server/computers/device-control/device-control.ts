@@ -77,22 +77,14 @@ const changeRoute = linkRoute("device-control-change", z.strictObject({ bot: wir
 
 type DeviceTurn = z.infer<typeof deviceTurn>;
 
-/** The bots' own tabs in the browser the person has open on this device. */
 export interface DeviceBrowser {
-  /** Puts Tako's extension in the person's browser when the call needs that: some twenty seconds in their window. The call
-   * itself then says why it failed. */
   setupFor(chat: string, tool: string, desktop: PersonsDesktop): Promise<((signal: AbortSignal) => Promise<void>) | null>;
   call(turn: Pick<DeviceCall, "bot" | "chat" | "turn">, tool: string, args: Record<string, unknown>, signal: AbortSignal): Promise<DesktopAnswer>;
-  /** The page the chat's bot is on, in base64. */
   picture(chat: string): Promise<string>;
-  /** The chat's use of this device is over. After a stop no script the bot started goes on in its tabs. Comes for a chat
-   * that never used the browser too. */
   done(chat: string, how: { stopped: boolean }): Promise<void>;
   showsSecret(): Promise<boolean>;
-  /** The person cancelled the debugging there: every chat that was working in that browser. */
   onStopped(listener: (chats: string[]) => void): void;
 }
-/** The call never ran. */
 type DeviceRefusal = z.infer<typeof refusal>;
 
 class StoppedHere {
@@ -357,7 +349,6 @@ export function startDeviceControl({ link, app, browser, dataDir, ...deps }: {
     return status === 503 ? "offline" : null;
   }
 
-  /** A silent device would keep the call open until its time limit. */
   async function goneOffline(deviceId: string, settled: AbortSignal): Promise<never> {
     const wasOnline = deviceAt(deviceId)?.online;
     for (;;) {

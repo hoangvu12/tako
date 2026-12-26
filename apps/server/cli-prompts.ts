@@ -40,7 +40,6 @@ function displayText(value: string, multiline = false): string {
     if (character === "\t" || character === "\r") return " ";
     return "";
   });
-  // Log lines must not end in trailing spaces; question prompts keep spacing like "Key: ".
   return multiline ? withoutControls.replace(/[ \t]+(?=\n|$)/g, "") : withoutControls;
 }
 

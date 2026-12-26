@@ -1,6 +1,3 @@
-// The bot's side of the trail, read off the runtime bus: turns, tool calls (name, what host or app they touched, how long,
-// how they ended; never their arguments or output), the cards that ask the person, waits for a computer, and engine
-// errors. A turn a person's send started carries that send's trail id (cid), so the app's trail and this one meet.
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import { toolName } from "../desktop/trail.mjs";
 import { trail, trailError } from "./trail.ts";
@@ -28,7 +25,6 @@ export function loggedToolName(title: string | undefined, summary: string | unde
   return name ?? toolName(activity) ?? "tool";
 }
 
-/** the computer or browser a wait was for, without its id: "computer", "browser" */
 const resourceKind = (resource: string) => resource.split(":")[0]?.slice(0, 20);
 
 export function traceRuntimeEvents(bus: { subscribe(listener: (event: RuntimeEvent) => void): unknown }, ownerOf: (threadId: string) => string | undefined): {

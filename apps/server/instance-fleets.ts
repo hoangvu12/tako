@@ -1,5 +1,3 @@
-// The engine instances a fresh install starts with, and the ones an existing product fleet gains.
-// instanceConfigs (config.ts) copies every entry before it changes one.
 import type { InstanceConfigMap } from "./contracts.ts";
 
 export const OPENAI_API_INSTANCE = "openai";

@@ -1,8 +1,3 @@
-// GET /api/workspace/banner serves this workspace's banner picture to anyone signed in here (a member included);
-// PUT (the picture's bytes) and DELETE change it, for whoever may change this workspace's settings (an admin
-// session: on a team's Cloud its Super admin and Admins; request-auth.ts keeps both admin-only). Nobody unpaired
-// or signed out reaches any of them: the auth gate runs first. The picture is kept with the workspace's other
-// images (the attachments folder), and which one is the banner in workspace-banner.json beside them.
 import { createHash } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { basename, join } from "node:path";
@@ -21,7 +16,6 @@ export const bannerVersion = (name: string): string => createHash("sha256").upda
 export const bannerSummary = (banner: StoredBanner | null): BannerSummary | null =>
   banner ? { version: bannerVersion(banner.name), width: banner.width, height: banner.height } : null;
 
-/** Where the banner is kept: which attachment it is, and the attachments themselves. */
 export interface BannerStore {
   current(): StoredBanner | null;
   set(next: StoredBanner | null): void;
@@ -31,7 +25,6 @@ export interface BannerStore {
 }
 
 const record = bannerRecord(join(DATA_DIR, "workspace-banner.json"));
-/** This workspace's own: workspace-banner.json beside its attachments, which keep the picture as they keep bots' avatars. */
 export const workspaceBannerStore: BannerStore = {
   current: () => record.current(),
   set: (next) => record.set(next),
@@ -39,7 +32,6 @@ export const workspaceBannerStore: BannerStore = {
   read: (name) => readAttachment(name),
   remove: (name) => { if (BANNER_NAME.test(name)) deleteAttachment(join(ATTACHMENTS_DIR, name)); },
 };
-/** For GET /api/config: this workspace's banner as a page may know it. */
 export const workspaceBannerSummary = (): BannerSummary | null => bannerSummary(workspaceBannerStore.current());
 
 const STATUS: Readonly<Record<BannerRefusal, number>> = { format: 415, size: 413, dimensions: 422, animated: 422, damaged: 422 };
@@ -63,7 +55,6 @@ function bodyBytes(req: IncomingMessage, limit: number): Promise<Buffer | null> 
   });
 }
 
-/** `changed()`: tell every open page (a config frame), after the banner changed. */
 export function createWorkspaceBannerRoutes({ changed, store = workspaceBannerStore }: { changed(): void; store?: BannerStore }): RouteHandler {
   const deps = { ...store, set: (next: StoredBanner | null) => { store.set(next); changed(); } };
   return async ({ req, res, method, path, json }) => {

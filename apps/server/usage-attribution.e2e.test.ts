@@ -54,7 +54,6 @@ posixOnly("usage attribution e2e", () => {
       await new Promise((r) => setTimeout(r, 100));
     }
   };
-  /** The turns booked for this bot; the short acknowledgement and quick replies written beside a turn are the bot's own, on turn-beat and side-reply threads. */
   const ledger = (botId: string) => {
     const file = join(home, ".tako", "usage", `${new Date().toISOString().slice(0, 7)}.jsonl`);
     if (!existsSync(file)) return [];
@@ -162,7 +161,6 @@ posixOnly("usage attribution e2e", () => {
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "owner's work" })).status).toBe(202);
     await waitFor(async () => (await getBot(bot.id)).busy === true, "the owner's turn to start");
     const asPaired = await asPerson();
-    // queued on purpose (Ctrl+Enter): a plain send while the bot works steers now
     const queued = await asPaired("POST", `/api/bots/${bot.id}/messages`, { text: "person's follow-up", followUp: "queue" });
     expect(queued.body.queued).toBe(true);
 

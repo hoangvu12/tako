@@ -48,7 +48,6 @@ const dump = () => until(() => {
   if (!existsSync(dumpFile)) return null;
   try { return JSON.parse(readFileSync(dumpFile, "utf8")); } catch { return null; }
 }, Boolean);
-// The seeded Chief answers a failed run with a Problems to look at turn on this same engine, and that turn writes the dump.
 async function stepDownSeededChief() {
   const seeded = (await api("GET", "/api/bots?messages=0")).bots.find((bot: any) => bot.chiefOfStaff);
   if (seeded) await api("PATCH", `/api/bots/${seeded.id}`, { chiefOfStaff: false });
@@ -119,7 +118,6 @@ describe("a bot's VPS computer on the real isolated server", () => {
     const bots: any[] = [];
     try {
       vmState(); vpsState(); rmSync(dumpFile, { force: true }); rmSync(finishFile, { force: true });
-      // one desktop for the whole team, as the isolated fixture has no per-bot screens to give out
       await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", independentScreens: false } });
       for (const name of ["Computer holder", "Computer waiter"]) {
         const { bot } = await api("POST", "/api/bots", { name, section, modelSelection: VPS_MODEL });
@@ -173,7 +171,6 @@ describe("a bot's VPS computer on the real isolated server", () => {
       expect(options.options.find((option: any) => option.surface === "cloud")).toMatchObject({ available: true, ready: false,
         canStart: state !== "missing-auto", canCreate: state === "missing-auto" });
       expect(readVpsState().actions ?? []).toEqual([]);
-      // removed after it was offered: the pick makes it again
       if (state === "removed") vpsState({ containers: {} });
       const result = await fetch(base + "/api/internal/computer/select", { method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ surface: state === "missing-auto" ? "auto" : "cloud" }) });

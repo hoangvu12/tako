@@ -1,6 +1,3 @@
-// When each engine's usage limit resets, from its plan usage and from the refusals its turns meet, so a limit-reset
-// automation knows when to run, the app can warn before a limit is reached, and every new turn of every bot goes
-// straight to another AI while one is held. The holds are saved: a restart or a sleep the Cloud was stopped for keeps them.
 import { readFileSync } from "node:fs";
 
 import { NEAR_LIMIT_PERCENT, type EngineLimit, type EngineLimitsReport, type LimitWindowName, type LimitWindowUsage, type ModelLimitUsage, type PlanDriver } from "../../packages/shared/limit-reset.ts";
@@ -111,7 +108,6 @@ export function aiProductName(instance: { displayName?: string; driverKind: stri
   return (instance && PRODUCT_NAMES[instance.driverKind]) || instance?.displayName?.trim() || engine;
 }
 
-/** "Claude", "Codex", or the name the person gave that engine. */
 export function engineLabel(engine: string, instance?: { displayName?: string; driverKind: string }): string {
   return instance?.displayName?.trim() || (instance ? PRODUCT_NAMES[instance.driverKind] ?? instance.driverKind : engine);
 }

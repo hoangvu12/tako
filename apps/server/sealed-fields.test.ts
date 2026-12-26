@@ -53,7 +53,6 @@ describe("a value sealed for its purpose and target", () => {
     expect(refused).toMatchObject({ ok: false, status: 400, body: { code: "seal_required", sealKey: { keyId: sealer.publicKey().keyId, signature: expect.any(String) } } });
     expect(JSON.stringify(refused)).not.toContain(PASSWORD);
     expect(await unsealFields({ password: PASSWORD }, { ...options, auth: loopback })).toEqual({ ok: true, body: { password: PASSWORD } });
-    // no secret at all, or a removal, needs no seal
     expect(await unsealFields({ bots: "all", totp: null }, { ...options, auth: forwarded })).toEqual({ ok: true, body: { bots: "all", totp: null } });
   });
 
@@ -122,7 +121,6 @@ describe("the server's identity", () => {
       const first = loadSealIdentity(dir);
       if (process.platform !== "win32") expect(statSync(join(dir, SEAL_IDENTITY_FILE)).mode & 0o777).toBe(0o600);
       expect(sealIdentityOf(loadSealIdentity(dir))).toBe(sealIdentityOf(first));
-      // a new start makes a new sealing key, signed by the same identity
       expect(createCardSealer({ identity: loadSealIdentity(dir) }).identity()).toBe(sealIdentityOf(first));
       expect(excludedWorkspaceAuthPath(SEAL_IDENTITY_FILE)).toBe(true);
     } finally {

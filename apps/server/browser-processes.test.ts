@@ -1,6 +1,3 @@
-// Real processes stand in for agent-browser's: node with Chrome's telltale
-// arguments, in a process group of its own, with the environment a daemon
-// hands its Chrome.
 import { execFile, execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -11,7 +8,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { browserProcessesRunning, browserProcessTree, orphanedBrowsers, releaseBrowserProfile, stopBrowserProcesses } from "./browser-processes.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 
-// The real tools, except where a test stands in for Windows' tasklist and taskkill.
 vi.mock("node:child_process", async (original) => {
   const actual = await original<typeof import("node:child_process")>();
   return { ...actual, execFile: vi.fn(actual.execFile) };
@@ -29,7 +25,6 @@ const IDLE = "setInterval(() => {}, 1000)";
 /** Chrome as agent-browser starts it: its own group, a temporary profile,
  * a DevTools port, and the daemon's environment. */
 const chromeArgs = (home: string, profile = join(home, "agent-browser-chrome-0000")) => ["-e", IDLE, "--", "--remote-debugging-port=0", `--user-data-dir=${profile}`];
-/** agent-browser's own temporary profile folder, with something in it. */
 function profileFolder(home: string, name = `agent-browser-chrome-${randomUUID()}`): string {
   const folder = join(home, name);
   mkdirSync(join(folder, "Default"), { recursive: true });
@@ -52,17 +47,12 @@ describe.skipIf(!posix)("browsers whose engine was killed under them", () => {
   it("finds a Chrome of a session whose daemon is gone, by the session its environment names, and stops its group", async () => {
     const home = mkdtempSync(join(tmpdir(), "tako-orphan-"));
     homes.push(home);
-    // Its parent is this test, not a daemon: as good as re-parented to init.
     const profile = profileFolder(home);
     const lookalikeProfile = profileFolder(home, "agent-browser-chrome-0000");
     const orphan = start(process.execPath, chromeArgs(home, profile), daemonEnv(home, "bot-orphan"));
-    // One still under its daemon (in a group of its own, as agent-browser
-    // starts Chrome) is not an orphan, nor is one of another HOME.
     const servedPid = join(home, "served.pid");
     const daemon = start(process.execPath, ["-e", `const served = require('node:child_process').spawn(process.execPath, ${JSON.stringify(chromeArgs(home))}, { stdio: 'ignore', detached: true }); require('node:fs').writeFileSync(${JSON.stringify(servedPid)}, String(served.pid)); ${IDLE}`], daemonEnv(home, "bot-served"));
     const elsewhere = start(process.execPath, chromeArgs(home), daemonEnv(join(home, "other"), "bot-elsewhere"));
-    // A process with the arguments and a session's name that no daemon
-    // started (no AGENT_BROWSER_DAEMON) is not one either.
     const lookalike = start(process.execPath, chromeArgs(home), { PATH: process.env.PATH, HOME: home, AGENT_BROWSER_SESSION: "bot-lookalike" });
     await vi.waitFor(() => expect(existsSync(servedPid) && readFileSync(servedPid, "utf8")).toBeTruthy());
     const served = Number(readFileSync(servedPid, "utf8"));
@@ -172,7 +162,6 @@ describe.skipIf(!posix)("a saved session's kept profile", () => {
     await releaseBrowserProfile(profile.dir);
     expect(profile.locked()).toBe(true);
     for (const pid of [daemon.pid!, served]) expect(gone(pid)).toBe(false);
-    // Its daemon killed, the same Chrome is now an orphan that would take the next launch.
     process.kill(daemon.pid!, "SIGKILL");
     await vi.waitFor(() => expect(gone(daemon.pid!)).toBe(true));
     await vi.waitFor(async () => {
@@ -208,7 +197,6 @@ describe("a browser on Windows", () => {
   });
 
   it("kills the daemon's tree while the daemon runs, and never a program that took its pid or one tasklist cannot vouch for", async () => {
-    // A live process answers for the pid, as whatever Windows gave it to would.
     const holder = spawn(process.execPath, ["-e", IDLE], { stdio: "ignore" });
     try {
       let image: string | null = "agent-browser.exe";
@@ -221,7 +209,6 @@ describe("a browser on Windows", () => {
         return {} as ChildProcess;
       }) as unknown as typeof execFile);
       Object.defineProperty(process, "platform", { value: "win32", configurable: true });
-      // A pid file naming another program gives no tree to stop.
       image = "notepad.exe";
       expect(await browserProcessTree("/engine/agent-browser.exe", holder.pid!, "bot-a")).toBeNull();
       image = "agent-browser.exe";
@@ -229,12 +216,9 @@ describe("a browser on Windows", () => {
       expect(tree).toMatchObject({ daemon: holder.pid, image: "agent-browser.exe" });
       expect(await browserProcessesRunning(tree)).toBe(true);
       const killed = () => commands.filter(([file]) => file === "taskkill");
-      // The daemon exited and Windows gave its pid to another program.
       image = "notepad.exe";
       expect(await browserProcessesRunning(tree)).toBe(false);
       expect(await stopBrowserProcesses(tree)).toBe(true);
-      // tasklist could not say what runs there: nothing is killed, and the
-      // browser is not reported stopped.
       image = null;
       expect(await stopBrowserProcesses(tree)).toBe(false);
       expect(killed()).toEqual([]);
@@ -269,7 +253,6 @@ describe("a browser on Windows", () => {
     }) as unknown as typeof execFile);
     Object.defineProperty(process, "platform", { value: "win32", configurable: true });
     const killed = () => commands.filter(([file]) => file === "taskkill");
-    // Without the configured Chrome, an image off the list is never stopped.
     await releaseBrowserProfile(dir, "C:\\Tools\\agent-browser.exe");
     expect(killed()).toEqual([]);
     await releaseBrowserProfile(dir, "C:\\Tools\\agent-browser.exe", "C:\\Chrome Dev\\Chrome-Dev.exe");
@@ -319,7 +302,6 @@ describe("a browser on Windows", () => {
     let parentStarted = "";
     let startedNow = "";
     const started = "2026-11-03T09:00:00.0000000Z";
-    // The browser is this test's own live pid, so a Chrome kept under its daemon can be seen still running.
     const browser = process.pid;
     const commands: string[][] = [];
     const chrome = (pid: number, args: string, Name = "chrome.exe") => ({
@@ -338,7 +320,6 @@ describe("a browser on Windows", () => {
           chrome(browser, `"--user-data-dir=${dir.toUpperCase()}" --remote-debugging-port=0`),
           chrome(4201, `--type=renderer "--user-data-dir=${dir}"`),
           chrome(4300, `"--user-data-dir=${dir} backup" --remote-debugging-port=0`),
-          // Another program naming the profile is never stopped.
           chrome(4400, `"--user-data-dir=${dir}"`, "python.exe"),
         ]);
       } else if (file === "tasklist") {
@@ -354,29 +335,23 @@ describe("a browser on Windows", () => {
     const killed = () => commands.filter(([file]) => file === "taskkill");
     const listed = () => commands.filter(([file, ...args]) => file === "powershell.exe" && args.at(-1)!.includes("TAKO_BROWSER_PROFILE")).length;
     try {
-      // No Chrome holds the profile: nothing is listed.
       await releaseBrowserProfile(dir);
       expect(commands).toEqual([]);
       hold();
-      // Its daemon still runs: the Chrome is kept.
       parentImage = "agent-browser-win32-x64.exe";
       parentStarted = "2026-11-03T08:59:59.0000000Z";
       await releaseBrowserProfile(dir);
       expect(killed()).toEqual([]);
-      // The next turn finds it under the same daemon without listing every process again.
       await releaseBrowserProfile(dir);
       expect(listed()).toBe(1);
       parentImage = "my-engine.exe";
       await releaseBrowserProfile(dir, "C:\\Tools\\My-Engine.exe");
       expect(killed()).toEqual([]);
-      // Its daemon is gone and Windows gave the pid to a newer agent-browser, but by now the browser's pid runs another
-      // program too: nothing is stopped.
       parentImage = "agent-browser-win32-x64.exe";
       parentStarted = "2026-11-03T09:00:05.0000000Z";
       startedNow = "2026-11-03T09:00:07.0000000Z";
       await releaseBrowserProfile(dir);
       expect(killed()).toEqual([]);
-      // The same Chrome still holds the profile: the browser process and its helpers go.
       startedNow = started;
       await releaseBrowserProfile(dir);
       expect(killed()).toEqual([["taskkill", "/PID", String(browser), "/T", "/F"]]);
@@ -436,7 +411,6 @@ describe("a browser on Windows", () => {
     await releaseBrowserProfile(dir, engine, launcher);
     expect(killed()).toHaveLength(2);
     expect(existsSync(join(dir, "lockfile"))).toBe(false);
-    // Windows gave the dead daemon's pid to a newer agent-browser, started after the shell: that one is not its daemon.
     mkdirSync(join(dir, "lockfile"));
     daemonRuns = true;
     daemonStarted = "2026-11-03T09:00:01.0000000Z";
@@ -451,7 +425,6 @@ describe("a browser on Windows", () => {
     const dir = join(root, "Kept Profile");
     mkdirSync(join(dir, "lockfile"), { recursive: true });
     const ready = join(root, "ready").replaceAll("\\", "/");
-    // This test's node is the daemon; the node under cmd.exe names the profile as the bot's Chrome does.
     const browser = `require('node:fs').writeFileSync('${ready}', ''); ${IDLE}`;
     const shell = spawn("cmd.exe", ["/d", "/s", "/c", `""${process.execPath}" -e "${browser}" -- "--user-data-dir=${dir}""`], { stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true });
     const exited = new Promise((resolve) => shell.once("exit", resolve));

@@ -14,7 +14,6 @@ describe("a source checkout's own OAuth clients", () => {
   ].join("\n");
   const names = ["TAKO_OAUTH_NOTION_CLIENT_ID", "TAKO_OAUTH_NOTION_CLIENT_SECRET", "TAKO_OAUTH_LINEAR_CLIENT_ID", "TAKO_OAUTH_TODOIST_CLIENT_ID"];
 
-  // regression: the dev server read only its own environment, so every one-click sign-in said it wasn't set up
   it("takes only the client names, unquoted, and skips empty values", () => {
     expect(nativeClientsFrom(file, {}, names)).toEqual({
       TAKO_OAUTH_NOTION_CLIENT_ID: "notion-id",

@@ -52,7 +52,6 @@ const liveToken = async (threadId: string): Promise<Record<string, string>> => {
   await expect.poll(() => agentsEnv(dumpOf(threadId)?.mcpConfig?.mcpServers?.agents)?.TAKO_COMMS_TOKEN, { timeout: 15_000 }).toBeTruthy();
   return { authorization: `Bearer ${agentsEnv(dumpOf(threadId)!.mcpConfig.mcpServers.agents).TAKO_COMMS_TOKEN}` };
 };
-/** A wake on that thread cannot start while this turn runs, so the token stays valid while the test holds the gate. */
 const heldTurn = async (bot: { id: string; threadId: string }, text: string): Promise<Record<string, string>> => {
   // idle first: an earlier turn still finishing must find its gate
   await expect.poll(async () => Boolean((await botState(bot.id))?.busy), { timeout: 15_000 }).toBe(false);

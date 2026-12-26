@@ -14,8 +14,6 @@ const personsLine = (message: Message) =>
   message.role === "user" && message.kind === "text" && !message.peerAsk && !message.peerResume && !message.reaction &&
   !message.automation && !message.webhookPost;
 
-/** Sets the bot's one reaction on a line the person wrote in its own chat. It patches the line and nothing else, so it
- * starts no turn, answers no card and never reaches a bot as the person's reply. */
 export function reactAsBot(store: BotReactionStore, input: { botId: string; threadId: string; emoji: unknown; messageId?: unknown }): Outcome {
   const emoji = normalizeReaction(input.emoji);
   if (!emoji || !(BOT_REACTIONS as readonly string[]).includes(emoji)) return { ok: false, error: `emoji must be one of ${BOT_REACTIONS.join(" ")}` };

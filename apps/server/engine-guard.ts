@@ -41,7 +41,6 @@ export function realEngine(command: unknown, args: readonly unknown[], fixtures:
   return null;
 }
 
-/** a read-only question to an engine's CLI: what version, what flags, signed in or not, which models it lists */
 function probe(args: readonly string[]): boolean {
   const rest = args.filter((one) => !one.endsWith(".js") && !one.endsWith(".mjs"));
   if (rest.length === CLAUDE_MODEL_PROBE_ARGS.length && rest.every((one, index) => one === CLAUDE_MODEL_PROBE_ARGS[index])) return true;
@@ -49,7 +48,6 @@ function probe(args: readonly string[]): boolean {
   return rest.length >= 2 && ["auth", "login"].includes(rest[0]!) && rest[1] === "status";
 }
 
-/** where a bare command name resolves on `path`, as the spawn would find it */
 function onPath(name: string, path: string): string | null {
   for (const folder of path.split(delimiter).filter(Boolean)) {
     const candidate = join(folder, name);
@@ -58,7 +56,6 @@ function onPath(name: string, path: string): string | null {
   return null;
 }
 
-/** whether this server runs as a test fixture: its data folder is a temporary one */
 export function fixtureServer(env: NodeJS.ProcessEnv = process.env): boolean {
   const dataDir = env.TAKO_DATA_DIR;
   return Boolean(dataDir) && env.TAKO_ALLOW_REAL_ENGINES !== "1" && within(real(dataDir!), temporaryRoots(env));

@@ -1,6 +1,3 @@
-// What the fake Claude CLI wrote about each launch (FAKE_CLAUDE_DUMP_DIR keeps one dump-<pid>.json per process). A test
-// that starts several bots at once reads its own bot's launch by what it holds (the bot's id in its computer link, a
-// marker in its prompt), never "the latest dump", which another launch may have just replaced.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 

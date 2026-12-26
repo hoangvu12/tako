@@ -88,7 +88,6 @@ export function engineStatusFile(file: string) {
     }
   };
   return {
-    /** The statuses the last run recorded, for the engines still configured with the same driver and CLI. */
     read(target: Target): Map<InstanceId, ProviderSnapshot> {
       const seeds = new Map<InstanceId, ProviderSnapshot>();
       let rows: unknown;

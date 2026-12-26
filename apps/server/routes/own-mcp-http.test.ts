@@ -19,7 +19,6 @@ const routes = createOwnMcpHttpRoutes((token, kind) => {
   return minted?.kind === kind ? { botId: minted.botId, threadId: minted.threadId } : null;
 });
 
-/** This server's own internal endpoints, as the stdio proxies reach them: the turn's capability is checked there. */
 const internalCalls: Array<{ path: string; authorization?: string; body?: unknown }> = [];
 let server: Server;
 let base: string;

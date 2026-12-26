@@ -25,7 +25,6 @@ const COMPUTER: Record<ComputerPromptKind, string> = {
   vps: "you have your own Linux desktop on the person's VPS",
 };
 
-/** Standing facts about the bot itself, so a question about its features is answered from here and never from the engine's vendor. */
 export function aboutYouPrompt(facts: AboutYouFacts): string {
   const lines = [
     `About you: you are ${facts.name}, a bot in the Tako app. Tako in these instructions is that app, even when a bot here is called Tako; you are not ChatGPT, Claude, Codex or any vendor's assistant, and the model that powers you is only your engine.`,

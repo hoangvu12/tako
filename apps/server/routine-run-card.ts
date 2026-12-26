@@ -1,4 +1,3 @@
-// A routine run as its source conversation shows it: the card, and the plain text clients without cards read.
 import type { Message } from "./store.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { RoutineRun } from "./routines.ts";
@@ -23,7 +22,6 @@ export function routineRunCard(run: RoutineRun): NonNullable<Message["routineRun
   return card;
 }
 
-/** The words for where the run stands; null for a status with none. */
 function stateKey(card: NonNullable<Message["routineRun"]>): ServerLineKey | null {
   switch (card.goalStatus) {
     case "needs-input": return "server.runs.state.needsInput";

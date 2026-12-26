@@ -12,7 +12,6 @@ export interface VpsLifecyclePolicy {
   screenIdleMinutes: number;
   computerIdleMinutes: number;
 }
-/** an idle desktop holds about 1.5 GB of the VPS: it sleeps soon, and wakes again on the bot's next computer call */
 export const DEFAULT_BROWSER_IDLE = 10, DEFAULT_SCREEN_IDLE = 10, DEFAULT_COMPUTER_IDLE = 15;
 const lifecycleMinutes = z.number().int().min(0).max(43_200);
 export const vpsLifecycleSchema = z.object({
@@ -23,7 +22,6 @@ export const vpsLifecycleSchema = z.object({
 export function vpsLifecyclePolicy(vps: Pick<VpsConfig, "idleTimeoutMinutes" | "lifecycle"> = {}): VpsLifecyclePolicy {
   // a legacy 0 came from older setups and migrations, not a choice anyone can see; only a nested 0 keeps a stage awake
   const legacy = vps.idleTimeoutMinutes || undefined;
-  // a stage left unset never ends before an earlier stage someone set longer
   let floor = 0;
   const stage = (explicit: number | undefined, fallback: number) => { const value = explicit ?? Math.max(legacy ?? fallback, floor); if (value > 0) floor = value; return value; };
   const policy = { browserIdleMinutes: stage(vps.lifecycle?.browserIdleMinutes, DEFAULT_BROWSER_IDLE), screenIdleMinutes: stage(vps.lifecycle?.screenIdleMinutes, DEFAULT_SCREEN_IDLE),

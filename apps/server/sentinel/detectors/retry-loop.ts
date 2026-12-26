@@ -1,4 +1,3 @@
-// Counted over the whole scan window, so a loop that spans two scans still adds up.
 import { capTitle, failureKey, signatureOf, toolOrigin } from "../normalize.ts";
 import type { Detector, Observation, SentinelRecord } from "../types.ts";
 

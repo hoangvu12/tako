@@ -1,5 +1,3 @@
-// A failed run is the person's to hear about: one notification, never a Chief's thread or turn. A run stopped to free
-// memory starts once more by itself first. A Chief's retry_thread resumes a teammate's stopped thread here too.
 import { betweenBots } from "../../../packages/shared/wire.ts";
 import { memoryStopped } from "../engine-memory.ts";
 import { IncidentLedger, incidentChip, RETRY_BLOCKED, RETRY_LEAD, type Incident, type IncidentKind } from "../incidents.ts";
@@ -17,22 +15,16 @@ export interface FailureNoticeDeps {
   notify(notification: Notification | null): void;
   threadBusy(botId: string, threadId: string): boolean;
   startTurn(botId: string, text: string, opts: { threadId: string; unattended?: boolean; peerAsk: PeerAsk }): Promise<unknown>;
-  /** The thread's last run has ended but is still shutting down. */
   threadSettling?(threadId: string): boolean;
-  /** The thread waits for a free slot and starts on its own. */
   threadQueued?(botId: string, threadId: string): boolean;
-  /** Starts this thread's request again where it stopped: a continuation of the request the harness recorded, never a line
-   * of the person's. Absent: a run stopped for memory is only reported. */
   continueRequest?(botId: string, threadId: string, text: string): Promise<unknown>;
   /** Runs a retry after a run stopped for memory, MEMORY_RETRY_MS later by default, so the machine settles first. */
   later?(run: () => void, ms: number): void;
   /** Security invariant: a read-and-draft run's prompt and reply carry mail and invite text, so its failures stay quiet. */
   quietThread?(botId: string, threadId: string): boolean;
-  /** The language a line about this conversation is written in for its person (apps/server/server-lines.ts). */
   threadLanguage?(threadId: string): string | undefined;
 }
 
-/** How long a run stopped for memory waits before it starts again; the memory gate then holds it until memory frees up. */
 export const MEMORY_RETRY_MS = 30_000;
 export const MEMORY_RETRY_TEXT = "[Tako app started this again by itself, once: the last run was stopped to free memory on this server. "
   + "Continue the request above from where it stopped and finish it. If the same problem comes back, say exactly what is blocking and stop.]";
@@ -41,11 +33,8 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
   const { store } = deps;
   const ledger = new IncidentLedger();
   const later = deps.later ?? ((run: () => void, ms: number) => { setTimeout(run, ms).unref?.(); });
-  /** Each thread's last request a run stopped for memory was started again for: once a request. */
   const memoryRetries = new Map<string, string>();
 
-  /** A run stopped for memory starts once more by itself; the person hears only if that one fails too, or can't start.
-   * Never a run whose thread someone wrote in since, or that is running or queued again. */
   function retryForMemory(bot: BotRecord, threadId: string, tell: () => void): boolean {
     const continueRequest = deps.continueRequest;
     if (!continueRequest) return false;
@@ -69,7 +58,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     const blocked = deps.threadBusy(botId, threadId) ? (deps.threadSettling?.(threadId) ? "settling" : "running")
       : deps.threadQueued?.(botId, threadId) ? "queued" : null;
     if (blocked) return RETRY_BLOCKED[blocked];
-    // A thread that finished a run since it last failed has nothing to resume: resuming would redo finished work.
     const failedAt = ledger.lastAt(threadId);
     if (failedAt !== undefined && store.activePath(threadId).some((line) => line.turnSucceeded === true && line.at > failedAt)) {
       return "that thread has finished a run since it failed, so there is nothing to retry; read what it did before deciding anything else";
@@ -77,8 +65,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     return null;
   }
 
-  /** A Chief's retry_thread: starts a teammate's stopped thread again after the refusal checks. Throws the refusal, or why
-   * the start failed. */
   async function retryThread(input: { chief: BotRecord; bot: BotRecord; threadId: string; unattended: boolean; note?: string }): Promise<void> {
     const refused = retryRefusal(input.bot.id, input.threadId);
     if (refused) throw new Error(refused);
@@ -88,7 +74,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
       { threadId: input.threadId, unattended: input.unattended, peerAsk: { botId: input.chief.id, name: input.chief.name, ...(input.unattended ? { unattended: true } : {}) } });
   }
 
-  /** `notified`: the person already heard of it another way (a usage limit's own notice), so nothing more is sent. */
   function reportIncident(input: { kind: IncidentKind; bot: BotRecord; threadId: string; detail: string; notified?: boolean }): void {
     const { bot, threadId } = input;
     if (deps.quietThread?.(bot.id, threadId)) return;

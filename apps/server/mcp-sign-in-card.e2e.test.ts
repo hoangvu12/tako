@@ -8,8 +8,6 @@ import { launchVerificationServer } from "../../scripts/control-tako.ts";
 import { startFakePostiz, type FakePostiz } from "./testing/fake-postiz.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
-/** A real server with the fake Claude engine held mid-turn until the gate opens, a stand-in OAuth provider, and Iris's
- * turn that has added the provider's server and called sign_in. */
 async function onSignInCard(run: (f: {
   api: (method: string, path: string, body?: unknown, expected?: number, token?: string) => Promise<any>;
   dump: () => any; provider: FakePostiz; url: string; serverUrl: string; iris: { id: string; threadId: string };

@@ -21,13 +21,10 @@ export function enginesPrefix(baseDir = DATA_DIR): string {
   return npmEnginesPrefix(baseDir);
 }
 
-/** Where that prefix puts executables: `bin/` on POSIX, the prefix itself on Windows. */
 export function enginesBinDir(baseDir = DATA_DIR, platform: NodeJS.Platform = process.platform): string {
   return platform === "win32" ? enginesPrefix(baseDir) : join(enginesPrefix(baseDir), "bin");
 }
 
-/** Called once at boot: engines npm installed here win over any other copy on PATH. A standalone build the app installed
- * goes last instead, so a copy the person installs themselves takes over. */
 export function registerEnginesBinDir(baseDir = DATA_DIR, releases: readonly StandaloneRelease[] = STANDALONE_RELEASES): void {
   registerPathDir(enginesBinDir(baseDir));
   registerStandaloneBinDirs(baseDir, releases);
@@ -47,8 +44,6 @@ export function standaloneLookupPath(baseDir = DATA_DIR, path: string = augmente
   return process.platform === "win32" ? path : standaloneEnginePath(path, baseDir);
 }
 
-/** A spawn environment for an engine with a standalone release: the npm folder last on its PATH, and the release's run
- * settings when its CLI is the app's own copy. */
 export function applyStandaloneSpawnEnv(release: StandaloneRelease, env: Record<string, string | undefined>, cli: string, baseDir = DATA_DIR): void {
   const path = env.PATH ?? augmentedPath();
   env.PATH = standaloneEnginePath(path, baseDir);
@@ -68,8 +63,6 @@ export function npmAvailable(): boolean {
 
 export type ServerInstall = NonNullable<EngineInstall["server"]>;
 
-/** The vendor's own pinned build when it has one for this platform (no Node.js needed), otherwise npm when npm is here,
- * otherwise the vendor's own installer script for this platform. */
 export function serverInstallFor(install: EngineInstall | undefined, npmPresent: boolean = npmAvailable(), platform: NodeJS.Platform = process.platform): ServerInstall | null {
   if (!install || install.managed) return null;
   const asset = standaloneAssetFor(install.standalone);
@@ -99,7 +92,6 @@ type NpmRunner = (args: string[], env: NodeJS.ProcessEnv, cwd: string, timeoutMs
 type ProgressStart = (sink: ProgressSink) => void;
 const running = new Map<string, { done: Promise<void>; watch: ProgressStart }>();
 
-/** Install or update one npm engine. Concurrent clicks share one npm run. */
 export function installNpmEngine(pkg: string, options: InstallOptions = {}): Promise<void> {
   const key = `${options.baseDir ?? DATA_DIR} ${pkg}`;
   const existing = running.get(key);
@@ -160,7 +152,6 @@ export function npmModulesDir(prefix: string, platform: NodeJS.Platform = proces
   return platform === "win32" ? join(prefix, "node_modules") : join(prefix, "lib", "node_modules");
 }
 
-/** The bytes npm would unpack for `pkg`, from a dry run into an empty prefix and the registry's sizes; null when unknown. */
 async function plannedBytes(pkg: string, env: NodeJS.ProcessEnv, timeoutMs: number, npm: NpmRunner): Promise<number | null> {
   const plan = await emptyPrefix().catch(() => null);
   if (!plan) return null;
