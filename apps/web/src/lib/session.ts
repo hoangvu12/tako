@@ -6,7 +6,7 @@ export interface EnvironmentDescriptor {
   label: string;
   platform: string;
   version: string;
-  capabilities: { api?: number; };
+  capabilities: { api?: number };
 }
 
 export type SessionState =

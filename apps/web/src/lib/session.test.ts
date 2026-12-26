@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  isConnected, isOwnerOrAdmin, profileForSession, readSessionState, reasonWorthShowing, SERVICE_TRUST_REASON,
+  isConnected, isOwnerOrAdmin, pairWithCode, profileForSession, readSessionState, reasonWorthShowing, SERVICE_TRUST_REASON,
   takePairingCodeFromLocation,
   type SessionState,
 } from "./session";
@@ -18,11 +18,38 @@ describe("what the pair page says about why it was shown", () => {
 });
 
 describe("the code in a pairing link", () => {
+  it("is read and taken off the address bar", () => {
+    const replaceState = vi.fn();
+    vi.stubGlobal("history", { replaceState });
+    vi.stubGlobal("location", { pathname: "/pair", search: "", hash: "#code=ABCD-EFGH-JKLM" });
+    expect(takePairingCodeFromLocation()).toBe("ABCD-EFGH-JKLM");
+    expect(replaceState).toHaveBeenCalledWith(null, "", "/pair");
+    vi.unstubAllGlobals();
+  });
+
   it("reads a damaged pairing link as the wrong code it is", () => {
     vi.stubGlobal("history", { replaceState: vi.fn() });
     vi.stubGlobal("location", { pathname: "/pair", search: "", hash: "#code=ABCD%E0%A4%A" });
     expect(takePairingCodeFromLocation()).toBe("ABCD%E0%A4%A");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("pairing with a code", () => {
+  const code = "ABCD-EFGH-JKLM";
+  it("is always redeemed into this browser's cookie, with the page's one attempt id", async () => {
+    const requests: Array<{ path: string; body: unknown }> = [];
+    const server = (async (path: string, init?: RequestInit) => {
+      requests.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return new Response(JSON.stringify({ session: {} }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const input = { code, label: "Chrome on Mac", attemptId: "attempt-page-0001" };
+    expect(await pairWithCode(input, server)).toEqual({ ok: true });
+    expect(await pairWithCode(input, server)).toEqual({ ok: true });
+    expect(requests.map((r) => r.path)).toEqual(["/api/auth/pair", "/api/auth/pair"]);
+    for (const request of requests) expect(request.body).toMatchObject({ code, cookie: true, attemptId: "attempt-page-0001" });
+    const spent = (async () => new Response(JSON.stringify({ error: "pairing code is wrong or has expired" }), { status: 401 })) as unknown as typeof fetch;
+    expect(await pairWithCode({ ...input, attemptId: "attempt-page-0002" }, spent)).toEqual({ ok: false, error: "pairing code is wrong or has expired" });
   });
 });
 
