@@ -27,9 +27,11 @@ export type AppToolResult = { content: { type: "text"; text: string }[]; isError
 type Args = Record<string, unknown>;
 const word = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 const oneLine = (text: string): string => text.replace(/\s+/g, " ");
-const EXTRA_WORDS = "…";
-const inWholeWords = (text: string, max: number): string =>
-  text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, "").slice(0, max - EXTRA_WORDS.length)}${EXTRA_WORDS}`;
+function inWholeWords(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return `${/\s/.test(text.charAt(max)) ? cut : cut.replace(/\s+\S*$/, "")}…`;
+}
 const said = (text: string): AppToolResult => ({ content: [{ type: "text", text }] });
 const refused = (text: string): AppToolResult => ({ content: [{ type: "text", text }], isError: true });
 

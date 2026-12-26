@@ -179,6 +179,9 @@ describe("connecting apps", () => {
       "So I can read every order in the shared sheet and tell you which ones still wait for a signature before the customer…",
       undefined,
     ]);
+    const endsOnTheLimit = `${"word ".repeat(23)}lasts`;
+    await call("connect_apps", { apps: [{ app: "slack", reason: `${endsOnTheLimit} and more` }] });
+    expect(cards().map((card) => card.reason)).toContain(`${endsOnTheLimit}…`);
   });
 
   it("another account's card waits for the account by that name, and a reconnect for the same account", async () => {
