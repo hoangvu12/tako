@@ -36,6 +36,7 @@ function setup({ busy = false, waits = null as WaitManager | null } = {}) {
     webhooks: () => ({ list: () => hooks as never, update: (id: string, patch: unknown) => Object.assign(hooks.find((hook) => hook.id === id)!, patch as object) as never }),
     waits: () => waits,
     busy: () => busy,
+    now: () => 1_000,
   });
   return { moves, bots, routines, hooks };
 }
@@ -44,7 +45,7 @@ const on = (list: Array<{ id: string; enabled: boolean }>) => Object.fromEntries
 describe("My Cloud holding a bot while it moves into a team", () => {
   it("takes no turns and switches off its automations, keeping which were on; holding it again changes nothing", async () => {
     const { moves, bots, routines, hooks } = setup();
-    expect(await moves.hold("scout", ACME)).toEqual({ movedTo: { team: ACME, state: "moving", at: expect.any(Number), held: ["routine:brief", "webhook:hook"] } });
+    expect(await moves.hold("scout", ACME)).toEqual({ movedTo: { team: ACME, state: "moving", at: 1_000, held: ["routine:brief", "webhook:hook"] } });
     expect([on(routines), on(hooks)]).toEqual([{ brief: false, weekly: false, pips: true }, { hook: false }]);
     expect(() => assertBotHere(bots.get("scout") as never)).toThrow("Scout is moving to Acme. It's ready there in a moment.");
     expect(() => assertBotHere(bots.get("pip") as never)).not.toThrow();

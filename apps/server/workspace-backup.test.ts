@@ -349,6 +349,7 @@ describe("encrypted full workspace backups", () => {
     const leftBehind = { bots: 1, paths: [site, "C:\\Users\\Ada\\.tako-old\\notes.md", "C:\\Users\\Ada\\Desktop\\x.docx"] };
     expect(result.leftBehind).toEqual(leftBehind);
     expect(readLastWorkspaceRestore(target)!.leftBehind).toEqual(leftBehind);
+    expect(readLastWorkspaceRestore(target)!.pathsRewritten).toBe(true);
   });
 
   it("lists nothing left behind, and keeps outside folders, when both computers write paths the same way", async () => {
@@ -602,6 +603,20 @@ describe("encrypted full workspace backups", () => {
     expect(readFileSync(join(target, "Sessions.json"), "utf8")).toBe("destination-session");
   });
 
+  it("starts over a finished restore's journal that names a folder a later release excludes", async () => {
+    const source = directory();
+    const exported = await createWorkspaceBackup(source, { password: PASSWORD });
+    const target = directory();
+    const staged = await stageWorkspaceBackup(target, exported.path, { password: PASSWORD });
+    commitPendingWorkspaceRestore(target, staged.id);
+    applyPendingWorkspaceRestore(target);
+    // written by a release before "models" was excluded from backups
+    json(join(target, ".backups", "restore-journal.json"), { id: staged.id, phase: "committed", existing: ["bots.json", "models"], incoming: ["bots.json", "models"] });
+    expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
+    json(join(target, ".backups", "restore-journal.json"), { id: staged.id, phase: "applying", existing: ["tools"], incoming: [] });
+    expect(() => applyPendingWorkspaceRestore(target)).toThrow(/recovery paths/);
+  });
+
   it("fails explicitly on noncanonical source auth paths rather than silently skipping them", async () => {
     const source = directory();
     mkdirSync(join(source, "vm-home", ".Browser-Profiles"), { recursive: true });
@@ -838,7 +853,7 @@ describe("encrypted full workspace backups", () => {
     expect(existsSync(join(target, ".backups", `safety-${staged.id}`, "data", "models"))).toBe(false);
   });
 
-  it("allows later restores after settled committed and rolled-back journals", async () => {
+  it("allows settled committed and rolled-back journals regardless of legacy paths and later restores", async () => {
     const source1 = directory();
     json(join(source1, "bots.json"), [{ id: "first" }]);
     const exported1 = await createWorkspaceBackup(source1, { password: PASSWORD });
@@ -851,6 +866,15 @@ describe("encrypted full workspace backups", () => {
     const root = join(target, ".backups");
     json(join(root, "restore-journal.json"), { id: staged1.id, phase: "committed" });
     expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
+
+    json(join(root, "restore-journal.json"), {
+      id: staged1.id,
+      phase: "committed",
+      existing: ["models", "../legacy"],
+      incoming: ["connected-apps-installation.json"],
+    });
+    expect(applyPendingWorkspaceRestore(target)).toEqual({ restored: false });
+    expect(readJson(join(target, "bots.json"))).toEqual([{ id: "first" }]);
 
     const source2 = directory();
     json(join(source2, "bots.json"), [{ id: "second" }]);
@@ -887,12 +911,14 @@ describe("encrypted full workspace backups", () => {
 
     const root = join(target, ".backups");
     const validReceipt = readJson(join(root, "last-restore.json"));
+    const { pathsRewritten: _omitted, ...withoutRewritten } = validReceipt;
     json(join(root, "restore-journal.json"), { id: staged.id, phase: "committed" });
 
     for (const brokenReceipt of [
       "{broken",
       JSON.stringify({ restored: true, id: staged.id }),
       JSON.stringify({ ...validReceipt, safetyCopyPath: join(root, "wrong-safety") }),
+      JSON.stringify(withoutRewritten),
       JSON.stringify({ ...validReceipt, summary: {} }),
       JSON.stringify({ ...validReceipt, clientState: { untrusted: "nope" } }),
     ]) {

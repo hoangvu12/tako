@@ -61,6 +61,12 @@ describe("a profile's signed-in sites, from its saved session", () => {
     });
   });
 
+  it("reads the spelling a profile used before its restore key while the current one is missing", async () => {
+    const { directory, target } = profile();
+    writeFileSync(join(directory, "work-work.json.enc"), SAVED_BY_ENGINE);
+    expect((await listSignedInSites(target, stopped)).sites.map((site) => site.site)).toEqual(["example.com", "wikipedia.org"]);
+  });
+
   it("groups hosts under the widest one the browser stores for, never under a public suffix", () => {
     const cookie = (domain: string) => ({ name: "sid", value: "1", domain, path: "/" });
     expect(signedInSites(
@@ -83,23 +89,28 @@ describe("a profile's signed-in sites, from its saved session", () => {
 
 describe("signing a stopped browser out", () => {
   it("removes one site's cookies and storage and leaves every other site", async () => {
-    const { current, target, saved } = profile();
+    const { current, directory, target, saved } = profile();
     writeFileSync(current, SAVED_BY_ENGINE);
+    writeFileSync(join(directory, "work-work.json.enc"), SAVED_BY_ENGINE);
     writeFileSync(`${current}.previous`, SAVED_BY_ENGINE);
     const result = await signOutOfSites(target, "wikipedia.org", stopped);
     expect(result).toEqual({ running: false, sites: [{ site: "example.com", cookies: 1, storage: 1 }] });
-    const state = saved();
-    expect(state.cookies.map((cookie: { domain: string }) => cookie.domain)).toEqual(["www.example.com"]);
-    expect(state.origins.map((origin: { origin: string }) => origin.origin)).toEqual(["https://example.com"]);
-    expect(state.cookies[0]).toMatchObject({ name: "sid", value: "s1", path: "/", httpOnly: true, secure: true });
+    for (const path of [current, join(directory, "work-work.json.enc")]) {
+      const state = saved(path);
+      expect(state.cookies.map((cookie: { domain: string }) => cookie.domain)).toEqual(["www.example.com"]);
+      expect(state.origins.map((origin: { origin: string }) => origin.origin)).toEqual(["https://example.com"]);
+      expect(state.cookies[0]).toMatchObject({ name: "sid", value: "s1", path: "/", httpOnly: true, secure: true });
+    }
     expect(existsSync(`${current}.previous`)).toBe(false);
   });
 
-  it("signs out of every site", async () => {
-    const { current, target, saved } = profile();
+  it("signs out of every site in every saved copy", async () => {
+    const { current, directory, target, saved } = profile();
     writeFileSync(current, SAVED_BY_ENGINE);
+    writeFileSync(join(directory, "work-work.json"), JSON.stringify({ cookies: [{ name: "old", value: "1", domain: "old.test", path: "/" }], origins: [] }));
     expect(await signOutOfSites(target, null, stopped)).toEqual({ running: false, sites: [] });
     expect(saved()).toEqual({ cookies: [], origins: [] });
+    expect(JSON.parse(readFileSync(join(directory, "work-work.json"), "utf8"))).toEqual({ cookies: [], origins: [] });
   });
 
   it("changes nothing for a site that is not listed, such as a whole top-level domain", async () => {

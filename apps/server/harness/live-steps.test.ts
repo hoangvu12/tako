@@ -41,6 +41,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  steps.stop();
   vi.useRealTimers();
 });
 

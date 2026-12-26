@@ -57,7 +57,7 @@ class SocketFixture extends EventTarget {
   receive(value: unknown) { this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(value) })); }
 }
 
-const frame = { type: "frame", seq: 1, data: "/9j/AAAA", metadata: { deviceWidth: 1280, deviceHeight: 720 } };
+const frame = { type: "frame", seq: 1, data: "/9j/AAAA", metadata: { deviceWidth: 1280, deviceHeight: 720, offsetTop: 0, pageScaleFactor: 1, timestamp: 123 } };
 const ready = { enabled: true, connected: true, port: 43210 };
 function output(data: unknown) { return { stdout: JSON.stringify({ success: true, data }), stderr: "" }; }
 let live: BrowserLive;
@@ -121,7 +121,7 @@ describe("browser viewer protocol boundary", () => {
     expect(normalizeBrowserLiveMessage({ type: "tabs", tabs: tabs.map((tab) => ({ ...tab, active: true })) })!.tabs).toHaveLength(101);
   });
   it("projects frames and tab/status fields, never engine extras or raw error messages", () => {
-    expect(normalizeBrowserLiveMessage({ ...frame, password: "secret" })).toEqual({ type: "frame", seq: 1, data: "/9j/AAAA", format: "jpeg", metadata: frame.metadata });
+    expect(normalizeBrowserLiveMessage({ ...frame, password: "secret" })).toEqual({ type: "frame", seq: 1, data: "/9j/AAAA", format: "jpeg", metadata: { ...frame.metadata, scrollOffsetX: 0, scrollOffsetY: 0 } });
     expect(normalizeBrowserLiveMessage({ type: "error", message: "secret arguments" })).toEqual({
       type: "error", retryable: true, message: "The browser stream was interrupted.",
     });
@@ -158,9 +158,6 @@ describe("browser viewer protocol boundary", () => {
 });
 
 describe("authenticated browser viewer relay", () => {
-  const openS = () => live.open({ botId: "a", session: "s", owner: "a", isCurrent: () => true,
-    res: new ResponseFixture() as unknown as ServerResponse, spec: { command: "/engine", env: { AGENT_BROWSER_SESSION: "s" } } });
-
   it("fences a late stream startup when that owner is closed during discovery", async () => {
     let finish!: (value: ReturnType<typeof output>) => void;
     execute.mockImplementationOnce(() => new Promise((resolve) => finish = resolve));
@@ -301,6 +298,8 @@ describe("authenticated browser viewer relay", () => {
     expect(nativeClose).toHaveBeenCalledTimes(2);
   });
   it("gates a reconnect on the pending session reset instead of racing the stuck daemon (#1383)", async () => {
+    const openS = () => live.open({ botId: "a", session: "s", owner: "a", isCurrent: () => true,
+      res: new ResponseFixture() as unknown as ServerResponse, spec: { command: "/engine", env: { AGENT_BROWSER_SESSION: "s" } } });
     let finishReset!: (closed: boolean) => void;
     nativeClose.mockImplementationOnce(() => new Promise((resolve) => { finishReset = resolve; }));
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), { stderr: "Missing X server or $DISPLAY" }));
@@ -319,6 +318,8 @@ describe("authenticated browser viewer relay", () => {
     expect(nativeClose).toHaveBeenCalledTimes(1);
   });
   it("starts a fresh reset when the reconnect probe finds the daemon still stuck (#1383)", async () => {
+    const openS = () => live.open({ botId: "a", session: "s", owner: "a", isCurrent: () => true,
+      res: new ResponseFixture() as unknown as ServerResponse, spec: { command: "/engine", env: { AGENT_BROWSER_SESSION: "s" } } });
     let finishReset!: (closed: boolean) => void;
     nativeClose.mockImplementationOnce(() => new Promise((resolve) => { finishReset = resolve; }));
     execute.mockRejectedValueOnce(Object.assign(new Error("Command failed"), { stderr: "Missing X server or $DISPLAY" }));
@@ -1018,10 +1019,9 @@ describe("authenticated browser viewer relay", () => {
   });
 });
 
-const bodies = () => nativeInput.mock.calls.map(([, init]) => JSON.parse(init.body));
-const botWorks = () => runtime.withAgentAction("profile-a", async () => true);
-
 describe("a person's view whose stream drops while they hold the browser", () => {
+  const bodies = () => nativeInput.mock.calls.map(([, init]) => JSON.parse(init.body));
+  const botWorks = () => runtime.withAgentAction("profile-a", async () => true);
   beforeEach(() => { runtime = new BrowserRuntime(); live = new BrowserLive({ runtime }); });
 
   it("keeps their control for the same panel's reconnect, takes its input there, and hands back afterwards", async () => {
@@ -1156,6 +1156,8 @@ describe("a person's view whose stream drops while they hold the browser", () =>
 });
 
 describe("one person's hold, across their views and devices", () => {
+  const bodies = () => nativeInput.mock.calls.map(([, init]) => JSON.parse(init.body));
+  const botWorks = () => runtime.withAgentAction("profile-a", async () => true);
   const control = (view: { res: ResponseFixture }) => view.res.events("control").at(-1);
   beforeEach(() => { runtime = new BrowserRuntime(); live = new BrowserLive({ runtime }); });
 

@@ -19,6 +19,7 @@ if (args === "--version") {
   process.stderr.write(signedIn ? "Logged in using ChatGPT\n" : "Not logged in\n");
   process.exitCode = signedIn ? 0 : 1;
 } else if (args === "login --device-auth") {
+  writeFileSync(join(home, ".tako-fake-codex-device.pid"), String(process.pid), { mode: 0o600 });
   process.stderr.write("Offline Tako verification fixture: do not enter this code at OpenAI.\n");
   process.stderr.write("https://auth.openai.com/codex/device\nTEST-12345\n");
   const timer = setInterval(() => {

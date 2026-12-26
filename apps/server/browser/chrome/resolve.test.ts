@@ -59,9 +59,11 @@ describe("which Chrome the bots' browser runs", () => {
     expect(installedGoogleChrome(perUser)).toMatch(/AppData.Local.Google.Chrome.Application.chrome\.exe$/u);
   });
 
-  it("parses reg.exe's default value", () => {
+  it("parses reg.exe's default value and named values", () => {
     const output = "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe\r\n    (Default)    REG_SZ    C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe\r\n    Path    REG_SZ    C:\\Program Files\\Google\\Chrome\\Application\r\n";
-    expect(registryData(output)).toBe("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
+    expect(registryData(output, undefined)).toBe("C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe");
+    expect(registryData(output, "Path")).toBe("C:\\Program Files\\Google\\Chrome\\Application");
+    expect(registryData(output, "Missing")).toBeNull();
   });
 
   it("on a Linux desktop uses whichever browser is installed: Google Chrome, then Edge, Chromium and Brave", () => {
@@ -122,9 +124,11 @@ describe("which Chrome the bots' browser runs", () => {
     expect(resolveChromePlan(named({ AGENT_BROWSER_EXECUTABLE_PATH: "/gone/chrome" }, []), managed)).toEqual({ kind: "legacy", reason: "/gone/chrome does not exist" });
   });
 
-  it("leaves the engine's own choice alone when agent-browser itself was named", () => {
+  it("leaves the engine's own choice alone when agent-browser itself was named, and on TAKO_BROWSER_LEGACY_SHELL=1", () => {
     expect(resolveChromePlan(host("darwin", [MAC_CHROME]), { managed: false })).toMatchObject({ kind: "legacy" });
     expect(resolveChromePlan(host("darwin", [MAC_CHROME]), null)).toMatchObject({ kind: "legacy" });
+    expect(resolveChromePlan(host("darwin", [MAC_CHROME, "/x/chrome"], { env: { TAKO_BROWSER_LEGACY_SHELL: "1", TAKO_CHROME_PATH: "/x/chrome" } }), managed))
+      .toEqual({ kind: "legacy", reason: "TAKO_BROWSER_LEGACY_SHELL=1" });
   });
 
   it("downloads only for a platform with a SHA-256 pin, and keeps the bundled shell where none is pinned yet", () => {

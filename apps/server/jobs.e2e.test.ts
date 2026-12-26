@@ -7,7 +7,10 @@ import { launchVerificationServer, runControlTako } from "../../scripts/control-
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
-function probe(fixture: Awaited<ReturnType<typeof launchVerificationServer>>) {
+it("a bot's background_job call starts a job that outlives its turn, and the job's notify wakes the bot in a run", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "tako-jobs-e2e-"));
+  const gate = join(folder, "finish");
+  const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(fixture.info.url + path, {
       method, headers: { "content-type": "application/json", origin: fixture.info.url, ...(token ? { authorization: `Bearer ${token}` } : {}) },
@@ -18,14 +21,6 @@ function probe(fixture: Awaited<ReturnType<typeof launchVerificationServer>>) {
     return result;
   };
   const dump = () => { try { return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")); } catch { return {}; } };
-  return { api, dump };
-}
-
-it("a bot's background_job call starts a job that outlives its turn, and the job's notify wakes the bot in a run", async () => {
-  const folder = mkdtempSync(join(tmpdir(), "tako-jobs-e2e-"));
-  const gate = join(folder, "finish");
-  const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
-  const { api, dump } = probe(fixture);
   const turnPrompt = (): string => {
     const content = dump().prompt?.message?.content;
     return Array.isArray(content) ? content.map((block: { text?: string }) => block.text ?? "").join("\n") : String(content ?? "");
@@ -65,7 +60,16 @@ it("at Ask before every action the start shows one card, and Allow starts the jo
   const folder = mkdtempSync(join(tmpdir(), "tako-jobs-e2e-ask-"));
   const gate = join(folder, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
-  const { api, dump } = probe(fixture);
+  const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
+    const response = await fetch(fixture.info.url + path, {
+      method, headers: { "content-type": "application/json", origin: fixture.info.url, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const result = await response.json() as any;
+    expect(response.status, JSON.stringify(result)).toBe(expected);
+    return result;
+  };
+  const dump = () => { try { return JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8")); } catch { return {}; } };
   try {
     const bot = (await api("POST", "/api/bots", { name: "Scout" }, 201)).bot;
     await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });

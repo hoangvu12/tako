@@ -57,8 +57,10 @@ describe("service units", () => {
     expect(unstableInstallWarning("/home/milo/.npm/_npx/abc123/node_modules/tako/cli.js")).toMatch(/npm install --global --prefix "\$HOME\/\.local" \.\/tako-private\.tgz/);
     expect(unstableInstallWarning("/usr/lib/node_modules/tako/cli.js")).toBeNull();
     const linux = servicePlan("linux", "/home/milo/.tako");
+    expect(linux?.installed).toBe("/etc/systemd/system/tako.service");
     expect(linux?.activate.join("\n")).toContain("systemctl enable --now tako");
     const mac = servicePlan("darwin", "/Users/milo/.tako", "/Users/milo");
+    expect(mac?.installed).toBe("/Users/milo/Library/LaunchAgents/io.github.hoangvu12.tako.serve.plist");
     expect(mac?.activate.join("\n")).toContain("launchctl bootstrap gui/$(id -u)");
     expect(servicePlan("win32", "C:\\x")).toBeNull();
   });

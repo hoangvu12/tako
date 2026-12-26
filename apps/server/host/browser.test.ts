@@ -35,10 +35,10 @@ afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(hosts.splice(0).ma
 
 const turn = { threadId: "thread-1", generation: "gen-1" };
 
-function setup({ server = false, holder, bots: botIds = ["scout"], turnResources, boxChrome = async () => null, generations, engineMemory }: {
+function setup({ server = false, holder, bots: botIds = ["scout"], turnResources, boxChrome, generations }: {
   server?: boolean; holder?: (resource: string) => TurnOwner | undefined;
   bots?: string[];
-  turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; generations?: Map<string, string>; engineMemory?: BrowserHostDeps["engineMemory"];
+  turnResources?: BrowserHostDeps["turnResources"]; boxChrome?: BrowserHostDeps["boxChrome"]; generations?: Map<string, string>;
 } = {}) {
   const cfg = {
     features: { browser: true },
@@ -56,7 +56,6 @@ function setup({ server = false, holder, bots: botIds = ["scout"], turnResources
     PORT: 4100,
     webAddresses: () => ({ ports: [], hosts: [] }),
     boxChrome,
-    engineMemory,
   });
   hosts.push(host);
   return { cfg, host, minted, bots };
@@ -74,7 +73,18 @@ function withAgentBrowser() {
 describe("the bots' browser host and the engine memory guard", () => {
   it("hands the guard the browsers each thread's turn starts or holds", () => {
     const told: unknown[] = [];
-    const { host } = setup({ engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } } });
+    const host = createBrowserHost({
+      cfg: { features: { browser: true } } as unknown as AppConfig,
+      store: () => ({ bots: [], bot: () => undefined, botByThread: () => undefined }) as unknown as Pick<Store, "bots" | "bot" | "botByThread">,
+      turnResources: { free: () => true, holder: () => undefined, onClaim: () => () => {}, onRelease: () => () => {} },
+      activeInternalGenerationByThread: new Map(),
+      mintInternalCapability: () => "capability-token",
+      rememberSecret: () => {}, DESKTOP_MANAGED: false,
+      PORT: 4100,
+      webAddresses: () => ({ ports: [], hosts: [] }),
+      engineMemory: { useBrowsers: (browsers) => { told.push(browsers); } },
+    });
+    hosts.push(host);
     expect(told).toEqual([host.engineBrowsers]);
   });
 });

@@ -92,6 +92,9 @@ async function fixture() {
     requestedTaskBot: (botId: string, rawThreadId: unknown) => store.projectBotForTask(botId, String(rawThreadId))!,
     startTurn: async () => { throw new Error("not reached"); },
     threadBusy: () => false,
+    botAtThreadCapacity: () => false,
+    parksBehindCoordination: () => false,
+    activeGroupTurnForBot: () => null,
     phoneSecretSubmissions: { hasThread: () => false },
   } as unknown as BotMessageRouteDeps;
   const routes = [createBotMessageRoutes(deps)];

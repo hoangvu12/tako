@@ -317,7 +317,7 @@ describe("the packaged app's browser part", () => {
     const userData = temp();
     const part = spec(zip, { target: `${process.platform}-${process.arch}` });
     writeFileSync(join(resources, "parts.json"), JSON.stringify({ v: 1, parts: [part] }));
-    return { part, env: { TAKO_RESOURCES_PATH: resources, TAKO_USER_DATA: userData, PATH: process.env.PATH, TAKO_CHROME_PATH: join(resources, "no-chrome") } as NodeJS.ProcessEnv };
+    return { part, env: { TAKO_RESOURCES_PATH: resources, TAKO_USER_DATA: userData, PATH: process.env.PATH, TAKO_BROWSER_LEGACY_SHELL: "1" } as NodeJS.ProcessEnv };
   }
 
   it("waits instead of falling back to another browser while it downloads", () => {
@@ -331,7 +331,7 @@ describe("the packaged app's browser part", () => {
     const { env } = app(new Uint8Array([1, 2, 3]));
     const chrome = join(temp(), "chrome");
     writeFileSync(chrome, "");
-    expect(browserPartPending({ ...env, TAKO_CHROME_PATH: chrome })).toBe(false);
+    expect(browserPartPending({ ...env, TAKO_BROWSER_LEGACY_SHELL: undefined, TAKO_CHROME_PATH: chrome })).toBe(false);
   });
 
   it("an app whose installer carries the browser declares no pending part", () => {

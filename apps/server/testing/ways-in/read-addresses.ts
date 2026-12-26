@@ -1,10 +1,11 @@
 import ts from "typescript";
 
-import { METHODS, ONLY_ALLOW_OR_REFUSE, routesIn, samplePath, serverSources, type Source, type SourceRoute } from "../server-routes.ts";
+import { METHODS, routesIn, samplePath, serverSources, type Source, type SourceRoute } from "../server-routes.ts";
 import { eachNode, sourcesUnder, unique, type Source as AnySource } from "./read-source.ts";
 
 export interface Doable { method: string; path: string }
 
+const LETS_THROUGH_OR_REFUSES = new Set(["device-bots/moving-bots.ts", "device-move/move-routes.ts", "request-auth.ts"]);
 const FOR_BOTS_AND_TESTS = /^\/api\/(?:internal|testing)\//;
 
 const takes = (route: SourceRoute, one: Doable) => route.matches.test(samplePath(one.path));
@@ -17,7 +18,7 @@ const eachWord = (shown: string): string[] => {
 const pattern = (shown: string) => new RegExp(`^${shown}$`);
 
 export function addressesIn<One extends Doable>(sources: readonly Source[], doable: readonly One[]): { counted: string[]; done: Map<string, One[]> } {
-  const every = routesIn(sources.filter(({ file }) => !ONLY_ALLOW_OR_REFUSE.has(file))).filter(({ shown }) => !FOR_BOTS_AND_TESTS.test(shown));
+  const every = routesIn(sources.filter(({ file }) => !LETS_THROUGH_OR_REFUSES.has(file))).filter(({ shown }) => !FOR_BOTS_AND_TESTS.test(shown));
   const written = every.filter(({ shown }) => !shown.includes("${"));
   const onlyNamesOne = ({ shown }: SourceRoute) => shown.includes("${") && written.some((route) => route.matches.test(shown.replace(/\$\{[^}]+\}/g, "x1")));
   const done = new Map<string, One[]>();

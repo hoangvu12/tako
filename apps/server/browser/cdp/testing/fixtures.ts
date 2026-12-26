@@ -17,6 +17,7 @@ type Route = FixtureResponse | ((request: IncomingMessage, url: URL) => FixtureR
 export class FixtureServer {
   readonly #routes = new Map<string, Route>();
   readonly #servers: Server[] = [];
+  readonly requests: string[] = [];
   port = 0;
 
   static async start(): Promise<FixtureServer> {
@@ -57,6 +58,7 @@ export class FixtureServer {
 
   #handle(request: IncomingMessage, response: ServerResponse): void {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "127.0.0.1"}`);
+    this.requests.push(`${request.method} ${url.host}${url.pathname}`);
     const route = this.#routes.get(url.pathname);
     if (!route) {
       response.writeHead(404, { "content-type": "text/plain" });
@@ -74,7 +76,7 @@ export class FixtureServer {
 
   async close(): Promise<void> {
     await Promise.all(this.#servers.map((server) => new Promise<void>((resolve) => {
-      server.closeAllConnections();
+      server.closeAllConnections?.();
       server.close(() => resolve());
     })));
   }

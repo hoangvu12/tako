@@ -2,7 +2,7 @@ import { expect, it } from "vite-plus/test";
 import { codex, withLimitFixture, messagesOf, recoveryLines, noticeLines } from "./testing/limit-reset-fixture.ts";
 
 it("with another AI signed in and no backup chosen, that AI carries the turn on by itself and the conversation goes back after the reset", async () => {
-  await withLimitFixture({}, async ({ api, control, limit, lift, claudePrompts }) => {
+  await withLimitFixture({}, async ({ api, control, limit, lift, claudePrompts, evidence }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 20;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Kai");
@@ -26,11 +26,12 @@ it("with another AI signed in and no backup chosen, that AI carries the turn on 
     expect((await task(threadId)).modelSelection).toEqual(claudeModel);
     expect(back.findLast((message) => message.role === "bot" && message.kind === "text")).toMatchObject({ text: "hello from fake claude" });
     expect(claudePrompts()).toHaveLength(2);
+    evidence.push({ moved, back });
   });
 }, 180_000);
 
 it("after a restart, a new conversation still starts on the backup that carries on, and the limited Claude is not asked again", async () => {
-  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, limit, claudePrompts, restart }) => {
+  await withLimitFixture({ recovery: { enabled: true, backup: codex } }, async ({ api, control, limit, claudePrompts, restart, evidence }) => {
     limit(Math.floor(Date.now() / 1000) + 11 * 86_400);
     const { bot } = await control("new-bot", "--name", "Kai");
     const threadId = bot.activeTaskId;
@@ -50,11 +51,12 @@ it("after a restart, a new conversation still starts on the backup that carries 
     expect(claudePrompts(), "no turn went to the limited Claude after the restart").toHaveLength(1);
     const notices = (await api("GET", "/api/notifications")).notifications.filter((entry: any) => entry.kind === "notice");
     expect(notices, "the person heard it once").toHaveLength(1);
+    evidence.push({ notices });
   });
 }, 180_000);
 
 it("a signed-out Claude with Automatic recovery on: its turns go to the chosen backup, and the way to sign in is said once", async () => {
-  await withLimitFixture({ signedOut: true, recovery: { enabled: true, backup: codex } }, async ({ api, control, claudePrompts }) => {
+  await withLimitFixture({ signedOut: true, recovery: { enabled: true, backup: codex } }, async ({ api, control, claudePrompts, evidence }) => {
     const { bot } = await control("new-bot", "--name", "Kai");
     const threadId = bot.activeTaskId;
     const reply = async (id: string) => (await messagesOf(api, id)).findLast((message) => message.role === "bot" && message.kind === "text")?.text;
@@ -80,5 +82,6 @@ it("a signed-out Claude with Automatic recovery on: its turns go to the chosen b
     expect(claudePrompts(), "the signed-out Claude is not asked again").toHaveLength(1);
     const notified = (await api("GET", "/api/notifications")).notifications as any[];
     expect(notified.filter((entry) => entry.kind === "notice").map((entry) => entry.body)).toEqual([told]);
+    evidence.push({ first, next, notified });
   });
 }, 180_000);

@@ -114,7 +114,7 @@ describe("the registry names models from models.dev", () => {
   }
 
   const store = () => new ModelCatalogStore({
-    dataDir: "/nonexistent", env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1" }, openCodeCachePath: null, log: () => {},
+    dataDir: "/nonexistent", env: {}, fetchDisabled: true, openCodeCachePath: null, log: () => {},
     readSnapshot: () => JSON.stringify({
       schema: MODEL_CATALOG_SCHEMA, updatedAt: "2026-12-01T00:00:00.000Z", source: { name: "models.dev", url: MODELS_DEV_URL },
       providers: packCatalog(trimModelsDevCatalog(RAW)),

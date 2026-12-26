@@ -15,6 +15,7 @@ import {
 } from "./profile-requests.ts";
 import type { BotRecord } from "./store.ts";
 import { appliesNow, type DirectApplyCheck } from "./direct-apply.ts";
+import type { ProfileRequestCardData } from "../../packages/shared/profile-request.ts";
 
 interface StoredMessage {
   id: string;
@@ -75,7 +76,7 @@ class MemoryStore implements ProfileRequestStore {
   }
 }
 
-function harness(options: { name: string }) {
+function harness(options: { name: string; chiefOfStaff?: boolean }) {
   const store = new MemoryStore();
   const service = new ProfileRequestService({ store });
 
@@ -265,6 +266,19 @@ describe("ProfileRequestService", () => {
     expect(store.bot(bot.id)!.mascotExpression).toBeNull();
   });
 
+  it("confirms a card stored before the hats were dropped, its hat applying as plain", () => {
+    const { service, store, bot } = harness({ name: "Scout" });
+    const requestId = "stored-before-avatar-fields";
+    const profileRequest: ProfileRequestCardData = {
+      version: 1, requestId, botId: bot.id, threadId: bot.threadId, targetBotId: bot.id, targetName: "Scout", createdAt: 1, reason: "r",
+      changes: { look: "crown" }, before: { look: "plain" },
+      expectedRevision: "3f184b91b56e39ca83d3515bdb941b18ce7c1f9eff33b87c2690a6d9177d9ee2",
+    };
+    store.appendMessage(bot.threadId, { role: "bot", kind: "options", card: { title: "t", subtitle: "s", options: ["Confirm", "Cancel"], requestId, tool: "update_profile", profileRequest } });
+    expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" })).toMatchObject({ state: "applied", fields: ["look"] });
+    expect(store.bot(bot.id)!.look).toBe("plain");
+  });
+
   it("describes a mixed folder-and-toggle card without the instruction line, and a text-plus-toggle card with it", () => {
     const { service, bot } = harness({ name: "Scout" });
     const dir = mkdtempSync(join(tmpdir(), "tako-cwd-"));
@@ -424,7 +438,7 @@ describe("ProfileRequestService", () => {
   });
 
   it("lets a validated target be another bot, re-checks it at confirm, and applies to the target", () => {
-    const { service, store, bot, addBot } = harness({ name: "Chief" });
+    const { service, store, bot, addBot } = harness({ name: "Chief", chiefOfStaff: true });
     const peer = addBot({ name: "Peer" });
     let refuse: string | null = null;
     service.validateTarget = () => refuse;
@@ -456,10 +470,22 @@ describe("ProfileRequestService", () => {
     const first = blank.service.propose({ botId: blank.bot.id, threadId: blank.bot.threadId, changes: { title: "Tracker" }, reason: "r" });
     expect(first.title).toBe("Set up Scout?");
 
-    const chief = harness({ name: "Chief" });
+    const chief = harness({ name: "Chief", chiefOfStaff: true });
     const peer = chief.addBot({ name: "Peer" });
     const cross = chief.service.propose({ botId: chief.bot.id, threadId: chief.bot.threadId, targetBotId: peer.id, changes: { name: "Peer2" }, reason: "r" });
     expect(cross.title).toBe("Update @Peer's profile?");
+  });
+
+  it("rejects a payload whose requestId no longer matches its card", () => {
+    const { service, store, bot } = harness({ name: "Scout" });
+    const { requestId, messageId } = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { title: "T" }, reason: "r" });
+    const message = store.messagesFor(bot.threadId).find((candidate) => candidate.id === messageId)!;
+    const card = message.card!;
+    store.patchMessage(bot.threadId, messageId, {
+      card: { ...card, profileRequest: { ...card.profileRequest!, requestId: "mismatched" } },
+    });
+    expect(service.resolve({ botId: bot.id, threadId: bot.threadId, requestId, behavior: "allow" }))
+      .toEqual({ claimed: true, state: "invalid", error: "This profile request does not match its card", status: 409 });
   });
 
   it("shows the complete proposed instructions when a detailed diff is too large", () => {

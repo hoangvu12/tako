@@ -46,7 +46,7 @@ describe("carrying an unfinished list on", () => {
     }
     expect(counts(h.get())).toMatchObject({ done: 94, open: 0 });
     expect(h.notes).toHaveLength(9);
-    expect(h.notes.map((note) => /\d+ of 94 sent/.exec(note)?.[0])).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => `${n} of 94 sent`));
+    expect(h.lines.map((line) => line.progress)).toEqual([10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => `${n} of 94 sent`));
     expect(h.notes[0]).toContain("10 of 94 sent, 84 still open");
     expect(h.notes[0]).not.toMatch(/@person(?:[1-9]|10);/);
     expect(h.notes[0]).toContain("Open: @person11; @person12");

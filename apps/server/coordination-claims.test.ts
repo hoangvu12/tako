@@ -43,6 +43,16 @@ const startTurn = async (botId: string, threadId: string): Promise<string> => {
   return (await minted.json() as { token: string }).token;
 };
 
+const internal = async (method: string, path: string, body?: unknown): Promise<ApiResult> => {
+  const url = new URL(path, BASE);
+  const claims = body && typeof body === "object" && !Array.isArray(body)
+    ? body as Record<string, unknown>
+    : {};
+  const botId = String(claims.fromBotId ?? claims.botId ?? url.searchParams.get("fromBotId") ?? url.searchParams.get("botId") ?? "");
+  const threadId = String(claims.fromThreadId ?? claims.threadId ?? url.searchParams.get("fromThreadId") ?? "");
+  return asTurn(await startTurn(botId, threadId), method, path, body);
+};
+
 const asTurn = async (token: string, method: string, path: string, body?: unknown): Promise<ApiResult> => {
   const res = await fetch(`${BASE}${path}`, {
     method,
@@ -67,10 +77,20 @@ const field = (body: Record<string, unknown>, ...path: string[]): unknown => {
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
 
-const messagesOf = async (threadId: string): Promise<{ role: string }[]> => {
+interface StoredMessage {
+  id: string;
+  role: string;
+  kind: string;
+  text?: string;
+  from?: { botId: string; name: string };
+  tool?: { name: string; ok?: boolean };
+  card?: { requestId?: string; tool?: string; title?: string };
+}
+
+const messagesOf = async (threadId: string): Promise<StoredMessage[]> => {
   const { body } = await api("GET", `/api/threads/${threadId}/messages`);
   const messages = field(body, "messages");
-  return Array.isArray(messages) ? (messages as { role: string }[]) : [];
+  return Array.isArray(messages) ? (messages as StoredMessage[]) : [];
 };
 
 const noBotBusy = async (): Promise<void> => {
@@ -84,6 +104,7 @@ const noBotBusy = async (): Promise<void> => {
 const makeBot = async (
   name: string,
   section: string,
+  instanceId = "claude",
 ): Promise<{ id: string; threadId: string }> => {
   await noBotBusy();
   const created = await api("POST", "/api/bots");
@@ -92,7 +113,7 @@ const makeBot = async (
   const patched = await api("PATCH", `/api/bots/${id}`, {
     name,
     section,
-    modelSelection: { instanceId: "claude", model: "claude-sonnet-5" },
+    modelSelection: { instanceId, model: "claude-sonnet-5" },
   });
   expect(patched.status, JSON.stringify(patched.body)).toBe(200);
   return { id, threadId: str(field(created.body, "bot", "threadId")) };
@@ -157,7 +178,7 @@ describe("a conversation another bot claims", () => {
     const insider = await makeBot("Insider", "Claims");
     const helper = await makeBot("Private Helper", "Claims");
 
-    const throughPeerTask = await asTurn(await startTurn(outsider.id, insider.threadId), "POST", "/api/internal/coordinate-bots", {
+    const throughPeerTask = await internal("POST", "/api/internal/coordinate-bots", {
       fromBotId: outsider.id,
       fromThreadId: insider.threadId,
       botIds: [helper.id],

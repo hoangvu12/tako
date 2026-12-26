@@ -5,10 +5,10 @@ import { dirname, join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, type VerificationServer } from "../../scripts/control-tako.ts";
-import { skillMd } from "./testing/app-skills.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 
+const SKILL = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\nDo it plainly.\n`;
 const OWN = "newsletter-format", EVERY_BOT = "house-style", OFFERED = "git-flow", PROJECT = "release-notes", PERSONS = "review-like-me";
 const PERSONS_RULE = "Always write tests in the imperative.";
 
@@ -84,11 +84,11 @@ beforeAll(async () => {
   globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": owner } });
   fixture = await launchVerificationServer({ ...process.env, TAKO_TEST_DESKTOP_OWNER_TOKEN: owner, FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_DUMP_DIR: gates });
 
-  plantInFixtureHome(`task-workspaces/.claude/skills/${PROJECT}/SKILL.md`, skillMd(PROJECT, "Writes release notes."));
-  plantInFixtureHome(`.claude/skills/${PERSONS}/SKILL.md`, skillMd(PERSONS, "Reviews the way the person does."));
+  plantInFixtureHome(`task-workspaces/.claude/skills/${PROJECT}/SKILL.md`, SKILL(PROJECT, "Writes release notes."));
+  plantInFixtureHome(`.claude/skills/${PERSONS}/SKILL.md`, SKILL(PERSONS, "Reviews the way the person does."));
   plantInFixtureHome(".claude/CLAUDE.md", PERSONS_RULE);
-  await api("POST", "/api/app-skills", { text: skillMd(OFFERED, "Branches, commits and merges with git.") }, 201);
-  const { skills: [house] } = await api("POST", "/api/app-skills", { text: skillMd(EVERY_BOT, "Writes in the house style.") }, 201);
+  await api("POST", "/api/app-skills", { text: SKILL(OFFERED, "Branches, commits and merges with git.") }, 201);
+  const { skills: [house] } = await api("POST", "/api/app-skills", { text: SKILL(EVERY_BOT, "Writes in the house style.") }, 201);
   await api("PATCH", `/api/app-skills/${house.id}`, { everyBot: true });
 
   const claude = (await api("GET", "/api/instances")).instances.find((item: any) => item.instanceId === "claude");
@@ -119,7 +119,7 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
     for (const line of [`${EVERY_BOT} (on for every bot)`, `${OFFERED} (off)`, `${PROJECT} (on)`]) expect(listed).toContain(line);
 
     await manage({ action: "disable", bots: [writer!.id], skills: [PROJECT] });
-    await manage({ action: "add", bots: [writer!.id], skillMd: skillMd(OWN, "Lays out the newsletter.") });
+    await manage({ action: "add", bots: [writer!.id], skillMd: SKILL(OWN, "Lays out the newsletter.") });
     expect((await manage({ action: "list" })).text).toContain(`${OWN} (on for Newsletter Writer)`);
   });
 
@@ -141,7 +141,7 @@ it("on the person's ask the Chief makes a bot that starts with the skills every 
 
 it("the Skills list switches a skill of each kind off, and back on, for one bot only", async () => {
   const names = ["own-notes", EVERY_BOT, OFFERED], all = [...names, PROJECT];
-  await api("POST", `/api/bots/${edited.id}/skill-template`, { name: "own-notes", description: "Takes notes.", source: "e2e", text: skillMd("own-notes", "Takes notes."), enabled: true }, 201);
+  await api("POST", `/api/bots/${edited.id}/skill-template`, { name: "own-notes", description: "Takes notes.", source: "e2e", text: SKILL("own-notes", "Takes notes."), enabled: true }, 201);
   await api("PATCH", `/api/bots/${edited.id}/skills/${OFFERED}`, { enabled: true });
   expect((await claudeTurnSkills(edited)).given(names)).toEqual(names);
 

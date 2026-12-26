@@ -153,8 +153,14 @@ describe("runtime store", () => {
       const store = openRuntimeStore(path);
       store.insert(assignment("ended", { status: "completed", outcome: "done", finishedAt: 2_000 }), { kind: "enqueued" });
       store.insert(assignment("live", { createdAt: 3_000 }), { kind: "enqueued" });
-      expect(store.all({ nonTerminal: true }).map(x => x.id)).toEqual(["live"]);
       store.close();
+      // A file from before the index: the next open adds it.
+      const earlier = new DatabaseSync(path);
+      earlier.exec("DROP INDEX assignments_live");
+      earlier.close();
+      const again = openRuntimeStore(path);
+      expect(again.all({ nonTerminal: true }).map(x => x.id)).toEqual(["live"]);
+      again.close();
       const probe = new DatabaseSync(path, { readOnly: true });
       const terminal = TERMINAL.map(s => `'${s}'`).join(", ");
       const plan = probe.prepare(`EXPLAIN QUERY PLAN SELECT id, json FROM assignments WHERE status NOT IN (${terminal}) ORDER BY created_at, rowid`).all() as Array<{ detail: string }>;

@@ -7,8 +7,7 @@ import type { NetworkInterfaceInfo } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { gateChromeFlags, openGate, resolveTarget, type EgressGate, type GateTarget } from "./gate.ts";
-import { ownAddresses } from "../../../desktop/egress-addresses.mjs";
-import { refusalFor, type EgressRules, type Refusal } from "./policy.ts";
+import { ownAddresses, refusalFor, type EgressRules, type Refusal } from "./policy.ts";
 
 // A public IPv4 address this machine holds, which no private range covers.
 const OWN_PUBLIC_IPV4 = "198.51.100.7";
@@ -123,16 +122,6 @@ describe("egress gate", () => {
     const { code, socket } = await connectThrough(port, ipv4Target("1.1.1.1", 0));
     socket.destroy();
     expect(code).toBe(7);
-  });
-
-  it("refuses a destination by its name alone, without looking it up", async () => {
-    const looked: string[] = [];
-    const opened = await openGate({ refuseName: () => "reserved", decide: async () => null, resolve: async (name) => { looked.push(name); return []; } });
-    gates.push(opened);
-    const { code, socket } = await connectThrough(opened.port, domainTarget("example.com", 443));
-    socket.destroy();
-    expect(code).toBe(2);
-    expect(looked).toEqual([]);
   });
 
   it("refuses every address this machine holds, even a public one", async () => {

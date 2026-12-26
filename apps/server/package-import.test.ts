@@ -119,6 +119,18 @@ describe("importing a whole team", () => {
     expect(result.bots.map((bot) => app.store.bot(bot.id)?.color)).toEqual(["chrome"]);
   });
 
+  it("brings a bot exported wearing a dropped hat back in plain, its file keeping the hat", async () => {
+    const app = await installation();
+    const hatted = app.store.createBot({ name: "Pebble", color: "plum", look: "crown" }, { seedMessages: false });
+    const { createBotPackageExport } = await import("./package-export.ts");
+    const exported = createBotPackageExport({ name: "Mine", routines: [], bots: [hatted] });
+    const document: PackageDocument = app.parsePackageDocument(JSON.parse(JSON.stringify(exported)));
+    expect(document.package.agents.map((agent) => agent.appearance?.look)).toEqual(["crown"]);
+    const result = app.importer.importPackageDocument(document, { trust: "file", mode: "add" }, app.deps);
+    if (result.alreadyAdded) throw new Error("unexpected");
+    expect(result.bots.map((bot) => app.store.bot(bot.id)).map((bot) => [bot?.color, bot?.look])).toEqual([["plum", "plain"]]);
+  });
+
   it("keeps a routine's run on startup, still arriving paused", async () => {
     const app = await installation();
     const document: PackageDocument = app.parsePackageDocument(fixture("full-team.v2.json"));

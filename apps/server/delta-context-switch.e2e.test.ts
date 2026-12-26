@@ -3,13 +3,15 @@ import { delimiter, dirname, join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { withoutTurnClock } from "./testing/turn-clock-text.ts";
-import { count, fixture, warmUp, leadRunning, sourceWaiting, buildAssigned } from "./testing/delta-context-fixture.ts";
+import { count, fixture, warmUp, leadRunning, sourceWaiting } from "./testing/delta-context-fixture.ts";
 
 it("offers the results again when the provider reports an API error instead of answering", () => fixture(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "API_ERROR_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Here is what Engineering found" }] };
-  await buildAssigned(f);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   await f.setMode("api-error");
   f.open(f.gate("lead"));
   await expect.poll(() => f.root()?.status, { timeout: 20_000 }).toBe("failed");
@@ -33,7 +35,7 @@ it("does not hand the model a queued follow-up that a restart recovered with an 
   f.open(f.gate("hold"));
   await expect.poll(() => f.consumed(), { timeout: 15_000 }).toBe(3);
   const interruptedPid = f.launches().at(-1).pid;
-  await f.restart("SIGKILL");
+  await f.restart(() => {}, "SIGKILL");
   await expect.poll(() => {
     try { process.kill(interruptedPid, 0); return true; } catch { return false; }
   }, { timeout: 5_000 }).toBe(false);
@@ -53,7 +55,9 @@ it("gives a delegated return the fresh session and replay it always had when the
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "SOUL_CHANGE_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed in German" }, { reply: "Still German" }] };
-  await buildAssigned(f);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   await f.api(`/api/bots/${f.chief.id}`, { soul: "NEW_SOUL_MARK Always answer in German." }, "PATCH");
   f.open(f.gate("lead"));
   await f.wait();
@@ -126,7 +130,9 @@ it("rebuilds a delegated return whose Codex thread is gone into a new thread wit
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "MISSING_THREAD_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Rebuilt on Codex" }, { reply: "Still on Codex" }] };
-  await buildAssigned(f);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   await f.setMode("happy", "codex");
   f.open(f.gate("lead"));
   await f.wait();
@@ -149,8 +155,11 @@ it("replays a result that reaches an engine switched in before it arrived with t
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "EARLY_SWITCH_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed on Codex" }] };
-  await buildAssigned(f);
-  await f.selectModel((await f.codexModels())[0]);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
+  const model = (await f.cli("models")).instances.find((item: any) => item.instanceId === "codex").models.options[0].id;
+  await f.api(`/api/bots/${f.chief.id}/tasks/${f.thread}`, { modelSelection: { instanceId: "codex", model }, requireAvailableModel: true }, "PATCH");
   f.open(f.gate("lead"));
   await f.wait();
   const returned = f.prompt(f.turns().at(-1));
@@ -185,11 +194,13 @@ it.skipIf(process.platform === "win32")("gives a delegated return today's fresh 
   await f.api(`/api/bots/${f.chief.id}`, { cwd: project }, "PATCH");
   const hold = join(f.dataDir, "git.hold");
   const held = join(f.dataDir, "git.held");
-  await f.restart("SIGTERM", { PATH: [holdingGit(f.dataDir, hold, held), dirname(process.execPath)].join(delimiter) });
+  await f.restart(() => {}, "SIGTERM", { PATH: [holdingGit(f.dataDir, hold, held), dirname(process.execPath)].join(delimiter) });
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "SETUP_SOUL_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed" }] };
-  await buildAssigned(f);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   writeFileSync(hold, "hold");
   f.open(f.gate("lead"));
   await expect.poll(() => existsSync(held), { timeout: 20_000 }).toBe(true);
@@ -219,7 +230,9 @@ it("gives a Codex return the model chosen while its teammate worked", () => fixt
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "CODEX_MODEL_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed on the new model" }] };
-  await buildAssigned(f);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   await sourceWaiting(f);
   const [, other] = await f.codexModels();
   await f.selectModel(other);
@@ -241,7 +254,9 @@ it("gives a Codex return today's fresh thread when explicit effort is cleared wh
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "CODEX_EFFORT_RESULT", gateFile: f.gate("lead") };
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "Reviewed on default effort" }] };
-  await buildAssigned(f);
+  await f.send("Please have Engineering build the export.");
+  await leadRunning(f);
+  await expect.poll(async () => (await f.messages()).some((m: any) => m.role === "bot" && m.text === "Assigned"), { timeout: 15_000 }).toBe(true);
   await sourceWaiting(f);
   await f.selectModel(model);
   f.open(f.gate("lead"));

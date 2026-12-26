@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { launchVerificationServer, runControlTako } from "../../../scripts/control-tako.ts";
 import { request } from "../../../scripts/mcp-server.ts";
 import { readHandoffs } from "./handoff-rows.ts";
@@ -28,12 +29,18 @@ export async function fixture(test: (f: any) => Promise<void>, fakeEnv: NodeJS.P
     };
     const save = () => writeFileSync(planPath, JSON.stringify(plan));
     const nodes = () => readHandoffs(session.info.dataDir);
+    const eventsOf = (id: string): string[] => {
+      const db = new DatabaseSync(join(session.info.dataDir, "runtime.db"), { readOnly: true });
+      try {
+        return (db.prepare("SELECT kind FROM assignment_events WHERE assignment_id = ? ORDER BY id").all(id) as Array<{ kind: string }>).map(row => row.kind);
+      } finally { db.close(); }
+    };
     const evidence = () => existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
     const messages = async (threadId: string) => (await api(`/api/threads/${threadId}/messages`)).messages;
     const jobState = async (threadId: string, botId: string) => (await messages(threadId)).findLast((message: any) => message.botJob?.side === "asked" && message.botJob.peer.botId === botId)?.botJob.state;
     const workOf = (botId: string) => nodes().find((node: any) => node.job && node.botId === botId)!.threadId;
     const start = async () => { save(); return cli("send", "--bot", chief.id, "--task", chief.activeTaskId, "--text", "Please have Engineering build and independently verify a CSV export. Own the result."); };
     const wait = () => cli("wait", "--bot", chief.id, "--task", chief.activeTaskId, "--timeout", "30");
-    await test({ session, cli, api, chief, lead, specialist, plan, save, start, wait, nodes, evidence, messages, jobState, workOf });
+    await test({ session, cli, api, chief, lead, specialist, plan, save, start, wait, nodes, eventsOf, evidence, messages, jobState, workOf });
   } finally { await session.close(); }
 }

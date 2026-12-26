@@ -80,7 +80,7 @@ describe("message-db", () => {
     expect(openRescueMessages().map((hit) => [hit.threadId, hit.message.id])).toEqual([["t1", "open"]]);
   });
 
-  it("finds what a restart cut off", () => {
+  it("finds what a restart cut off in a database an older version made", () => {
     const row = (id: string, extra: Partial<Message>) => insertMessage("t1", msg(id, "", { role: "bot", ...extra }));
     const rescue = { botId: "b", threadId: "t1", turnId: "turn", instanceId: "claude", ai: "Claude" };
     const goalRun = { runId: "run", goal: "Ship it", coordinatorBotId: "b", coordinatorName: "Scout", turnCount: 1, maxTurns: 12, startedAt: 1 };
@@ -89,6 +89,10 @@ describe("message-db", () => {
     row("goal", { kind: "goal.run", goalRun: { ...goalRun, status: "working" } });
     row("reached", { kind: "goal.run", goalRun: { ...goalRun, status: "completed" } });
     row("quiet", { kind: "activity", tool: { name: "notice: no reply yet", ok: true, rescue } });
+    closeMessageDb();
+    const old = new DatabaseSync(join(DATA_DIR, "messages.db"));
+    old.exec("DROP INDEX messages_start_sweep");
+    old.close();
 
     const ids = (hits: Array<{ message: Message }>) => hits.map((hit) => hit.message.id);
     expect([ids(runningCompactionMessages()), ids(workingGoalRunMessages()), ids(openRescueMessages())])
@@ -356,6 +360,19 @@ describe("message-db", () => {
     expect(indexedMemoryFiles("bot-a")).toEqual(expect.arrayContaining([{ path: "memory/deploys.md", mtimeMs: 5000, bytes: 21 }]));
     removeMemoryFile("bot-a", "memory/deploys.md");
     expect(indexedMemoryFiles("bot-a").map((file) => file.path).sort()).toEqual(["MEMORY.md", "memory/log/2026-09-01.md"]);
+  });
+
+  it("recall indexes rows that predate the index", () => {
+    // simulate a database written before messages_fts existed
+    insertMessage("t-old", msg("m1", "legacy row about the quarterly forecast"));
+    closeMessageDb();
+    const raw = new DatabaseSync(join(DATA_DIR, "messages.db"));
+    raw.exec("DROP TRIGGER messages_fts_ai; DROP TRIGGER messages_fts_ad; DROP TRIGGER messages_fts_au; DROP TABLE messages_fts");
+    raw.prepare("INSERT INTO messages (thread_id, id, at, role, kind, text, json) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run("t-old", "m2", Date.now(), "user", "text", "another legacy row about the forecast", JSON.stringify(msg("m2", "another legacy row about the forecast")));
+    raw.close();
+
+    expect(recallMessages("forecast", ["t-old"]).map((hit) => hit.messageId).sort()).toEqual(["m1", "m2"]);
   });
 
   it("search is case-insensitive, escapes LIKE wildcards, and snips long text", () => {

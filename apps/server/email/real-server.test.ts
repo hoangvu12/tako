@@ -141,15 +141,6 @@ describe.skipIf(!process.env.TAKO_EMAIL_REAL_TEST)("Email against a real mail se
     expect((await searchMessages(account(), guard, { mailbox: "INBOX", limit: 50, text: "parenthesis", unread: true })).found).toBe(1);
   }, 60_000);
 
-  async function delivered(subject: string) {
-    let found: Awaited<ReturnType<typeof searchMessages>> = { found: 0, messages: [] };
-    for (let tries = 0; tries < 30 && !found.messages.length; tries++) {
-      await new Promise((resolve) => setTimeout(resolve, 1_000));
-      found = await searchMessages(account(), guard, { mailbox: "INBOX", limit: 5, subject });
-    }
-    return found;
-  }
-
   async function arrive(subject: string, user = ADDRESS): Promise<number> {
     const client = admin(user);
     await client.connect();
@@ -214,7 +205,11 @@ describe.skipIf(!process.env.TAKO_EMAIL_REAL_TEST)("Email against a real mail se
     expect(sent.accepted).toEqual([ADDRESS]);
     expect(sent.rejected).toEqual([]);
     expect(sent.filed).toBe(true);
-    const arrived = await delivered(marker);
+    let arrived: Awaited<ReturnType<typeof searchMessages>> = { found: 0, messages: [] };
+    for (let tries = 0; tries < 30 && !arrived.messages.length; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      arrived = await searchMessages(account(), guard, { mailbox: "INBOX", limit: 5, subject: marker });
+    }
     expect(arrived.messages).toHaveLength(1);
     const read = await readMessage(account(), guard, { mailbox: "INBOX", uid: arrived.messages[0]!.uid });
     expect(read.subject).toBe(`Test ${marker}`);
@@ -228,7 +223,11 @@ describe.skipIf(!process.env.TAKO_EMAIL_REAL_TEST)("Email against a real mail se
     const marker = randomBytes(4).toString("hex");
     const sent = await sendMessage(account(), guard, { to: [ADDRESS], bcc: [COPY], subject: `Bcc ${marker}`, text: "x" });
     expect(sent.accepted.sort()).toEqual([ADDRESS, COPY].sort());
-    const arrived = await delivered(`Bcc ${marker}`);
+    let arrived: Awaited<ReturnType<typeof searchMessages>> = { found: 0, messages: [] };
+    for (let tries = 0; tries < 30 && !arrived.messages.length; tries++) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      arrived = await searchMessages(account(), guard, { mailbox: "INBOX", limit: 5, subject: `Bcc ${marker}` });
+    }
     const client = admin();
     await client.connect();
     const lock = await client.getMailboxLock("INBOX", { readOnly: true });

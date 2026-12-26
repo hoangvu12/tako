@@ -1,6 +1,6 @@
 // Real server, repository-owned fake engines only.
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
@@ -107,5 +107,6 @@ it("starts new bots and threads at Full access on each engine family, and keeps 
   } finally {
     if (server) await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
+    console.info(JSON.stringify({ logPath, fixtureRemoved: !existsSync(dataDir) }));
   }
 }, 120_000);

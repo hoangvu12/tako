@@ -324,10 +324,13 @@ describe("refresh", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("is switched off by the environment", async () => {
+  it("is switched off by the environment and on managed or hosted installs", async () => {
     const byEnv = harness({ env: { [CATALOG_DISABLE_ENV]: "1" } });
     await expect(byEnv.store.refresh({ maxAgeMs: 0 })).resolves.toBe("disabled");
     expect(byEnv.fetch).not.toHaveBeenCalled();
-    expect(byEnv.store.get().origin).toBe("snapshot");
+    const managed = harness({ fetchDisabled: true });
+    await expect(managed.store.refresh({ maxAgeMs: 0 })).resolves.toBe("disabled");
+    expect(managed.fetch).not.toHaveBeenCalled();
+    expect(managed.store.get().origin).toBe("snapshot");
   });
 });

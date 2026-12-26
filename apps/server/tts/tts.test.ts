@@ -1,6 +1,4 @@
-import { access, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
-import { dirname } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 import type { AppConfig } from "../config.ts";
@@ -54,7 +52,8 @@ beforeAll(async () => {
         res.end(JSON.stringify(payload));
       };
       if (refuse) return send(refuse.status, refuse.body);
-      const path = (req.url ?? "").split("?")[0];
+      // /relay plays Cloud Pro's voice relay: same routes, another base URL
+      const path = (req.url ?? "").split("?")[0].replace(/^\/relay\//, "/");
       // A restricted key (the common real case) has no user_read: verifying against /user would reject it.
       if (path === "/v1/user") return send(401, { detail: { status: "missing_permissions" } });
       if (path === "/v1/voices") {
@@ -535,6 +534,9 @@ describe("built-in macOS voices", () => {
     record.push(args);
     if (args[0] === "-v" && args[1] === "?") return { stdout: LISTING };
     const out = args[args.indexOf("-o") + 1];
+    const { writeFile, mkdir } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    await mkdir(dirname(out), { recursive: true });
     await writeFile(out, Buffer.from("RIFF....WAVEfmt "));
     return { stdout: "" };
   };
@@ -581,6 +583,9 @@ describe("built-in macOS voices", () => {
     expect(args).toContain("--data-format=LEI16@22050");
     expect(args[args.indexOf("-v") + 1]).toBe("Albert");
     expect(args.at(-1)).toBe("hello there");
+
+    const { access } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
     await expect(access(dirname(args[1]))).rejects.toThrow();
   });
 

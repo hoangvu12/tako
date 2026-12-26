@@ -10,7 +10,7 @@ import { startFakeE2b } from "./testing/fake-e2b.ts";
 
 const KEY = `e2b_${randomBytes(20).toString("hex")}`;
 const BOX_KEY = `-----BEGIN OPENSSH PRIVATE KEY-----\n${randomBytes(48).toString("base64")}\n-----END OPENSSH PRIVATE KEY-----`;
-const SETTLE = { timeout: 20_000, interval: 250 };
+const SETTLE_MS = 20_000;
 
 let fake: Awaited<ReturnType<typeof startFakeE2b>>;
 let linked: LinkedServers;
@@ -29,6 +29,15 @@ async function api<T = any>(server: LinkedServer, path: string, init: { method?:
   return { status: response.status, body: await response.json() as T };
 }
 
+async function within<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
+  const deadline = Date.now() + SETTLE_MS;
+  for (;;) {
+    const value = await read();
+    if (done(value) || Date.now() > deadline) return value;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
 async function sandboxFor(server: LinkedServer, computer: WireComputer, name: string): Promise<{ id: string }> {
   const bot = (await api<{ bot: { id: string } }>(server, "/api/bots", { method: "POST", body: { name } })).body.bot;
   expect((await api(server, `/api/bots/${bot.id}`, { method: "PATCH", body: { vpsAlias: computer.alias, browser: false } })).status).toBe(200);
@@ -44,7 +53,8 @@ const sandboxesOf = (botId: string) => [...fake.sandboxes.values()]
 
 async function moveTo(from: LinkedServer, to: LinkedServer, botId: string): Promise<void> {
   expect((await api(from, `/api/device-moves/${botId}`, { method: "POST", body: { deviceId: to.id } })).status).toBe(202);
-  await expect.poll(() => api<{ move: { state: string } | null }>(from, `/api/device-moves/${botId}`).then((answer) => answer.body.move), SETTLE).toMatchObject({ state: "moved" });
+  const moved = await within(() => api<{ move: { state: string } | null }>(from, `/api/device-moves/${botId}`).then((answer) => answer.body.move), (move) => move?.state !== "moving");
+  expect(moved).toMatchObject({ state: "moved" });
 }
 
 const sshDir = () =>dirname(execFileSync(process.platform === "win32" ? "where" : "which", ["ssh-keygen"], { encoding: "utf8" }).split(/\r?\n/)[0]!);
@@ -68,7 +78,7 @@ describe("removing E2B from Computers", () => {
     const added = await api<{ computer: WireComputer }>(desktopD, "/api/computers", { method: "POST", body: { kind: "e2b", name: "E2B", address: "", secret: KEY } });
     expect(added.status, JSON.stringify(added.body)).toBe(201);
     const computer = added.body.computer;
-    await expect.poll(() => api<{ computers: WireComputer[] }>(laptopC, "/api/computers").then((answer) => answer.body.computers), SETTLE).toEqual([computer]);
+    expect(await within(() => api<{ computers: WireComputer[] }>(laptopC, "/api/computers").then((answer) => answer.body.computers), (list) => list.length > 0)).toEqual([computer]);
 
     await sandboxFor(desktopD, computer, "On Desktop D");
     await sandboxFor(laptopC, computer, "On Laptop C");
@@ -84,13 +94,13 @@ describe("removing E2B from Computers", () => {
     const added = await api<{ computer: WireComputer }>(desktopD, "/api/computers", { method: "POST", body: { kind: "e2b", name: "E2B again", address: "", secret: KEY } });
     expect(added.status, JSON.stringify(added.body)).toBe(201);
     const computer = added.body.computer;
-    await expect.poll(() => api<{ computers: WireComputer[] }>(laptopC, "/api/computers").then((answer) => answer.body.computers), SETTLE).toEqual([computer]);
+    expect(await within(() => api<{ computers: WireComputer[] }>(laptopC, "/api/computers").then((answer) => answer.body.computers), (list) => list[0]?.id === computer.id)).toEqual([computer]);
     const bot = await sandboxFor(desktopD, computer, "Moves");
     const [sandbox] = [...fake.sandboxes.values()];
     const keyOnDesktopD = sandbox!.files.get("/home/user/.ssh/authorized_keys")?.content;
 
     await moveTo(desktopD, laptopC, bot.id);
-    await expect.poll(() => sandbox!.state, SETTLE).toBe("paused");
+    expect(await within(async () => sandbox!.state, (state) => state === "paused")).toBe("paused");
 
     expect(await botOn(laptopC, bot.id), "its computer setting went with it").toMatchObject({ vpsAlias: computer.alias });
     const connections = fake.sshdConnections();
@@ -116,7 +126,7 @@ describe("removing E2B from Computers", () => {
       const added = await api(laptopC, "/api/computers", { method: "POST", body: { name: "Studio box", address, secret: BOX_KEY } });
       expect(added.status, JSON.stringify(added.body)).toBe(201);
       await moveTo(desktopD, laptopC, bot.id);
-      await expect.poll(() => sandbox!.state, SETTLE).toBe("paused");
+      expect(await within(async () => sandbox!.state, (state) => state === "paused")).toBe("paused");
       expect(await botOn(laptopC, bot.id), "still on Auto").not.toHaveProperty("computer");
       await api(laptopC, `/api/bots/${bot.id}/computer/provision`, { method: "POST", body: {} });
       expect(sandboxesOf(bot.id), "the same sandbox").toEqual([sandbox]);

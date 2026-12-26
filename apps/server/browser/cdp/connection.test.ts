@@ -124,7 +124,7 @@ describe("CdpConnection", () => {
     const browser = fakeBrowser();
     const connection = new CdpConnection(browser.transport, { defaultTimeoutMs: 20 });
     await expect(connection.root.send("Target.getTargets")).rejects.toMatchObject({ code: "timeout" });
-    const waiting = connection.root.send("Target.getTargets", {}, { timeoutMs: 5_000 });
+    const waiting = connection.root.send("Target.getTargets", {}, { timeoutMs: 0 });
     const event = connection.root.waitFor("Target.targetCreated", { timeoutMs: 5_000 });
     browser.drop("the browser closed its pipe");
     await expect(waiting).rejects.toBeInstanceOf(DriverError);

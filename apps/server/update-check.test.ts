@@ -5,13 +5,12 @@ import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { signRelease } from "./release-signing.ts";
+import { PINNED_RELEASE_KEYS, signRelease } from "./release-signing.ts";
 import { releaseManifest, sha256sums } from "../../scripts/release-manifest.ts";
-import { createChangelogReader, createUpdateChecker, DESKTOP_DOWNLOAD_URL, installKind, newerVersion, verifiedDesktopRelease } from "./update-check.ts";
-import { LATEST_URL } from "../../packages/shared/release-notes.ts";
-import type { InstallKind } from "../../packages/shared/server-update.ts";
+import { createChangelogReader, createUpdateChecker, DESKTOP_DOWNLOAD_URL, DESKTOP_MANIFEST_URL, DESKTOP_RELEASE_KEYS, installKind, newerVersion,
+  resetDesktopUpdateCacheForTests, verifiedDesktopVersion, type InstallKind } from "./update-check.ts";
 
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); resetDesktopUpdateCacheForTests(); });
 
 const pair = generateKeyPairSync("ed25519");
 const testKey = { kid: "rel-test", x: pair.publicKey.export({ format: "jwk" }).x! };
@@ -48,11 +47,15 @@ describe("server update check", () => {
 });
 
 describe("desktop update check", () => {
+  it("pins the same release keys as the cloud service", () => {
+    expect(DESKTOP_RELEASE_KEYS).toEqual(PINNED_RELEASE_KEYS);
+  });
+
   it("offers a newer signed desktop release and points only at the download page", async () => {
     const fetchManifest = vi.fn(async () => new Response(JSON.stringify(sign("0.1.150"))));
     const check = createUpdateChecker({ current: "0.1.141", install: "desktop", fetch: fetchManifest, keys: [testKey] });
     expect(await check()).toEqual({ current: "0.1.141", install: "desktop", available: true, latest: "0.1.150", releaseUrl: DESKTOP_DOWNLOAD_URL });
-    expect(fetchManifest).toHaveBeenCalledWith(LATEST_URL, expect.objectContaining({ redirect: "follow" }));
+    expect(fetchManifest).toHaveBeenCalledWith(DESKTOP_MANIFEST_URL, expect.objectContaining({ redirect: "follow" }));
     expect(await check()).toMatchObject({ available: true });
     expect(fetchManifest).toHaveBeenCalledTimes(1);
   });
@@ -71,6 +74,7 @@ describe("desktop update check", () => {
 
   it("is quiet before the first release is published and says so when the site fails", async () => {
     expect(await createUpdateChecker({ current: "0.1.141", install: "desktop", fetch: async () => new Response("", { status: 404 }) })()).toMatchObject({ available: false });
+    resetDesktopUpdateCacheForTests();
     await expect(createUpdateChecker({ current: "0.1.141", install: "desktop", fetch: async () => new Response("", { status: 502 }) })()).rejects.toThrow("502");
   });
 
@@ -80,9 +84,10 @@ describe("desktop update check", () => {
       current: "0.2.31", install: "npm", latest: "0.2.33", available: true,
       releaseUrl: "https://github.com/hoangvu12/tako/releases/tag/v0.2.33", command: "tako update", restart: true,
     });
-    expect(fetchManifest).toHaveBeenCalledWith(LATEST_URL, expect.objectContaining({ redirect: "follow" }));
+    expect(fetchManifest).toHaveBeenCalledWith(DESKTOP_MANIFEST_URL, expect.objectContaining({ redirect: "follow" }));
     expect(await createUpdateChecker({ current: "0.2.33", install: "npm", fetch: fetchManifest, keys: [testKey] })())
       .toEqual({ current: "0.2.33", install: "npm", latest: "0.2.33", available: false });
+    resetDesktopUpdateCacheForTests();
     const forged = async () => new Response(JSON.stringify({ v: 1, version: "9.9.9", signature: sign("9.9.9").signature.replace("r1.rel-test.", "r1.rel-other.") }));
     expect(await createUpdateChecker({ current: "0.2.31", install: "npm", fetch: forged, keys: [testKey] })()).toEqual({ current: "0.2.31", install: "npm", available: false });
   });
@@ -92,7 +97,7 @@ describe("desktop update check", () => {
     expect(newerVersion("0.1.10", "0.1.9")).toBe(true);
     expect(newerVersion("0.1.9", "0.1.10")).toBe(false);
     expect(newerVersion("1.0.0-beta", "0.1.0")).toBe(false);
-    expect(verifiedDesktopRelease(null)).toBeNull();
+    expect(verifiedDesktopVersion(null)).toBeNull();
   });
 
   it("builds a manifest over the installers that the app accepts", () => {
@@ -107,7 +112,7 @@ describe("desktop update check", () => {
     vi.stubEnv("TAKO_RELEASE_PUBLIC_KEYS", `${testKey.kid}:${testKey.x}`);
     const manifest = releaseManifest(sums, "0.1.150", signingKey);
     vi.unstubAllEnvs();
-    expect(verifiedDesktopRelease(manifest, [testKey])?.version).toBe("0.1.150");
+    expect(verifiedDesktopVersion(manifest, [testKey])).toBe("0.1.150");
     expect(() => releaseManifest(sums, "0.1.150", signingKey)).toThrow();
   });
 });

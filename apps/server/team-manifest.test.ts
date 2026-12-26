@@ -62,6 +62,43 @@ describe("team manifests", () => {
     expect(JSON.stringify(manifest)).not.toMatch(/bot-a|bot-b|thread|model|permission|message/i);
   });
 
+  it("parses a file made with a room, dropping the room and unrelated settings", () => {
+    const manifest = parseTeamManifest({
+      format: "tako.team",
+      version: 1,
+      team: {
+        name: "  Research Lab  ",
+        members: [
+          {
+            key: "analyst",
+            name: " Ada ",
+            title: " Analyst ",
+            description: " Checks the evidence ",
+            appearance: { color: "green" },
+            modelSelection: { instanceId: "private-machine" },
+            alwaysAllow: ["everything"],
+          },
+        ],
+        room: {
+          name: " Research Room ",
+          bulletin: " Compare sources ",
+          defaultResponder: { kind: "member", member: "analyst" },
+          computer: "local",
+        },
+      },
+    });
+
+    expect(manifest.team.name).toBe("Research Lab");
+    expect(manifest.team.members[0]).toEqual({
+      key: "analyst",
+      name: "Ada",
+      title: "Analyst",
+      description: "Checks the evidence",
+      appearance: { color: "green" },
+    });
+    expect(manifest.team).not.toHaveProperty("room");
+  });
+
   it("rejects unsupported versions", () => {
     expect(() => parseTeamManifest({ format: "tako.team", version: 99 })).toThrow("not supported");
   });
@@ -72,20 +109,26 @@ describe("team manifests", () => {
       name: "Ada",
       appearance: { color: "green" },
     };
+    const room = {
+      name: "Research",
+      bulletin: "",
+      defaultResponder: { kind: "everyone" },
+    };
     expect(() =>
       parseTeamManifest({
         format: "tako.team",
-        version: 2,
-        team: { name: "Research", members: [member, member] },
+        version: 1,
+        team: { name: "Research", members: [member, member], room },
       }),
     ).toThrow("Duplicate member key");
     expect(() =>
       parseTeamManifest({
         format: "tako.team",
-        version: 2,
+        version: 1,
         team: {
           name: "Research",
           members: [{ ...member, appearance: { color: 42 } }],
+          room,
         },
       }),
     ).toThrow("appearance.color");
@@ -100,7 +143,7 @@ describe("team manifests", () => {
         members: [
           {
             key: "mole",
-            name: " Mole ",
+            name: "Mole",
             appearance: { color: "red" },
             id: "bot-1",
             threadId: "thread-1",

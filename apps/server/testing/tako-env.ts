@@ -1,7 +1,9 @@
-// A shell exporting TAKO_* leaks them into every child and import-time env snapshot.
+// A shell exporting TAKO_* / TAKO_* leaks them into every child and import-time env snapshot.
+
+const AMBIENT_PREFIXES = ["TAKO_", "TAKO_"] as const;
 
 export function isAmbientTakoKey(key: string): boolean {
-  return key.startsWith("TAKO_");
+  return AMBIENT_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
 export function stripTakoEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

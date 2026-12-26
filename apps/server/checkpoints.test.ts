@@ -269,7 +269,9 @@ describe("snapshot", () => {
     await snapshot(bot, cwd, "before cache tag");
     writeFileSync(join(cache, "CACHEDIR.TAG"), "Signature: 8a477f597d28d172789f06886806bc55\n");
     const latest = await snapshot(bot, cwd, "tagged cache");
-    expect(userGit(shadowOf(bot, cwd), "ls-tree", "-r", "--name-only", latest!).trim()).toBe("a.txt");
+    const shadow = join(CHECKPOINTS_DIR, bot,
+      createHash("sha256").update(realpathSync(cwd)).digest("hex").slice(0, 16));
+    expect(userGit(shadow, "ls-tree", "-r", "--name-only", latest!).trim()).toBe("a.txt");
   });
 
   it("never snapshots excluded or gitignored files", async () => {

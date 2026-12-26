@@ -5,8 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { approvalModeFor } from "../../packages/shared/approval-mode.ts";
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection } from "./contracts.ts";
-import { Store, type BotRecord, type TaskPatch } from "./store.ts";
-import { isProjectEmoji } from "./project-emoji.ts";
+import { isProjectEmoji, Store, type BotRecord, type TaskPatch } from "./store.ts";
 import { ensureTaskWorkspace } from "./workspace.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "default" });
@@ -511,6 +510,9 @@ describe("independent bot task state", () => {
     expect(store.patchTask(sibling.id, sibling.threadId, { projectId: project.id })).toBeNull();
     expect(store.deleteProject(sibling.id, project.id)).toBeNull();
     expect(store.patchProject(sibling.id, project.id, { name: "Wrong owner" })).toBeNull();
+    const saved = savedBots();
+    Object.assign(saved.find((entry) => entry.id === bot.id)!.projects![0], { modelSelection: { instanceId: "codex", model: "removed-folder-default" } });
+    writeFileSync(join(DATA_DIR, "bots.json"), JSON.stringify(saved));
     const reloaded = new Store(selection);
     expect(reloaded.project(bot.id, project.id)).toEqual({ id: project.id, name: "General", emoji: "⭐" });
     expect(reloaded.taskByThread(bot.id, bot.threadId)?.modelSelection).toEqual({ instanceId: "codex", model: "existing-thread" });

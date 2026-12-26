@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { configureTrail } from "../desktop/trail.mjs";
-import { loggedToolName, toolTarget, traceRuntimeEvents } from "./trail-events.ts";
+import { toolTarget } from "./trail-events.ts";
 
 describe("bot trail", () => {
   it("keeps a tool's host, never a path or free text", () => {
@@ -15,6 +14,8 @@ describe("bot trail", () => {
 
 describe("runtime events in the trail", () => {
   it("a person's named send carries its id to the turn, and a tool keeps only its name, host and outcome", async () => {
+    const { configureTrail } = await import("../desktop/trail.mjs");
+    const { traceRuntimeEvents } = await import("./trail-events.ts");
     const written: Array<Record<string, unknown>> = [];
     configureTrail({ src: "server", writer: { write: (event) => written.push(event), flush: async () => {}, flushSync() {}, close() {} } });
     let listener: (event: never) => void = () => {};
@@ -36,6 +37,8 @@ describe("runtime events in the trail", () => {
 
 describe("a tool's name in the trail", () => {
   it("is the engine's tool name, never a command, script or file name its title carried", async () => {
+    const { configureTrail } = await import("../desktop/trail.mjs");
+    const { traceRuntimeEvents, loggedToolName } = await import("./trail-events.ts");
     expect(loggedToolName("Bash", "echo hi", "command")).toBe("Bash");
     expect(loggedToolName("gws sheets get 1AbCdEfGhIjKlMn", "gws sheets get 1AbCdEfGhIjKlMn", "command")).toBe("shell");
     expect(loggedToolName("ls", "ls -la", "command")).toBe("shell");

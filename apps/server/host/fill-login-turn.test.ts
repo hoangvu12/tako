@@ -26,7 +26,6 @@ function harness(over: Partial<FillLoginTurnDeps> & { at?: Surface | null } = {}
     loginInput: () => ({ engine: async () => null, insertText: async () => {}, press: async () => {}, click: async () => {}, reloadIfBotsScriptRan: async () => false }),
     remember: () => {},
     stepContext: () => ({ botId: "b1", botName: "Statements", threadId: "t1", generation: "g1", turnId: () => null, record: false }),
-    desktop: async () => null,
     theirComputer: async () => ({ refusal: "This turn has no computer, so nothing ran." }),
     requireActive: () => {},
     ...over,

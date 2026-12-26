@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
@@ -81,14 +81,28 @@ describe("appendDecision / readDecisions", () => {
     expect(existsSync(join(dir, "decisions.ndjson"))).toBe(false);
   });
 
+  it("still reads an older server's decisions.ndjson and .1, oldest first, before the month files", async () => {
+    const legacy = (id: string) => JSON.stringify({ at: "2026-01-02T00:00:00.000Z", threadId: "t0", requestId: id, decision: "user-approved", source: "user" }) + "\n";
+    writeFileSync(join(dir, "decisions.ndjson.1"), legacy("old-1"));
+    writeFileSync(join(dir, "decisions.ndjson"), legacy("old-2"));
+    appendDecision(dir, row({ requestId: "new-1" }));
+    await flushDecisionLog(dir);
+    expect(readDecisions(dir, 10).map((r) => r.requestId)).toEqual(["old-1", "old-2", "new-1"]);
+    expect(readDecisions(dir, 1).map((r) => r.requestId)).toEqual(["new-1"]);
+    expect(readFileSync(join(dir, "decisions.ndjson"), "utf8")).toBe(legacy("old-2"));
+  });
+
   it("deletes a month only once the whole month is older than the window, so at least that much is kept", async () => {
     const month = (key: string) => join(dir, "decisions", `${key}.ndjson`);
     mkdirSync(join(dir, "decisions"));
     for (const key of ["2026-01", "2026-02", "2026-03"]) writeFileSync(month(key), JSON.stringify({ at: `${key}-15T00:00:00.000Z`, threadId: "t", decision: "card-shown", source: "no-grant" }) + "\n");
+    writeFileSync(join(dir, "decisions.ndjson"), "{}\n");
+    const oldTime = new Date("2026-01-20T00:00:00Z");
+    utimesSync(join(dir, "decisions.ndjson"), oldTime, oldTime);
     writeFileSync(join(dir, "decisions", "notes.txt"), "not ours");
     // 30 days before 2026-03-31 is 2026-03-01: January and February have ended by then, March has not.
     const removed = await pruneDecisions(dir, 30, new Date("2026-03-31T00:00:00Z"));
-    expect(removed.sort()).toEqual(["2026-01.ndjson", "2026-02.ndjson"]);
+    expect(removed.sort()).toEqual(["2026-01.ndjson", "2026-02.ndjson", "decisions.ndjson"]);
     expect(existsSync(month("2026-03"))).toBe(true);
     expect(existsSync(join(dir, "decisions", "notes.txt"))).toBe(true);
     // one day earlier February's last day is still inside the window

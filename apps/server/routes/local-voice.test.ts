@@ -166,14 +166,14 @@ describe("built-in voice routes", () => {
     finish();
   });
 
-  it("hears with the model named in the query", async () => {
+  it("hears with the model named in the query, ignoring the language hint", async () => {
     const { base, state } = await fixture();
     state.parakeet = { phase: "ready" };
     const wav = encodeWav(new Float32Array(16_000).fill(0.1), 16_000);
-    const res = await fetch(`${base}/api/voice/local/transcribe?model=moonshine-base`, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav });
+    const res = await fetch(`${base}/api/voice/local/transcribe?model=moonshine-base&language=pt-BR`, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav });
     expect(res.status).toBe(200);
     expect(state.heard).toEqual([[16_000, "moonshine-base"]]);
-    await fetch(`${base}/api/voice/local/transcribe?model=parakeet-v3`, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav });
+    await fetch(`${base}/api/voice/local/transcribe?model=parakeet-v3&language=zz-not-a-language`, { method: "POST", headers: { "content-type": "audio/wav" }, body: wav });
     expect(state.heard.at(-1)).toEqual([16_000, "parakeet-v3"]);
   });
 

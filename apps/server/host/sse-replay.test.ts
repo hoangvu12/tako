@@ -56,4 +56,14 @@ describe("ReplayBuffer", () => {
     expect(seqs(buffer)[0]).toBe(1);
     expect(replayed(buffer, 0)).toEqual([1]);
   });
+
+  it("keeps a power frame's slot, never the frame: a stream resuming from before it gets the rest, with no gap", () => {
+    const buffer = new ReplayBuffer();
+    buffer.push(frame(1));
+    buffer.push(frame(2, 10, "power"));
+    buffer.push(frame(3));
+    expect(replayed(buffer, 1)).toEqual([3]);
+    expect(buffer.covers(1, 3)).toBe(true);
+    expect(seqs(buffer)).toEqual([1, 2, 3]);
+  });
 });

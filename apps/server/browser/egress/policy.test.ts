@@ -1,8 +1,7 @@
 import { BlockList } from "node:net";
 import { describe, expect, it } from "vite-plus/test";
 
-import { addressClass } from "../../../desktop/egress-addresses.mjs";
-import { allowList, browserEgressConfigSchema, namesThisMachine, parseAllowEntry, refusalFor, type EgressHost, type EgressRules } from "./policy.ts";
+import { addressClass, allowList, browserEgressConfigSchema, namesThisMachine, parseAllowEntry, refusalFor, type EgressHost, type EgressRules } from "./policy.ts";
 
 // A public address this machine holds, and its LAN address.
 const own = new BlockList();

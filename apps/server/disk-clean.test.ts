@@ -40,7 +40,7 @@ function cloud() {
     oldFolderFreshFile: oldFolder(join(dataDir, "tmp", "tako-long-turn"), ["a.bin"], 8 * HOUR)[0]!,
     freshInside: "",
     movePart: oldFolder(join(dataDir, "tmp", "move-files"), ["upload.part"], 20 * HOUR)[0]!,
-    agy: oldFolder(join(dataDir, "tmp", "agy"), ["runtime", "bin"], 20 * HOUR)[0]!,
+    agy: oldFolder(join(dataDir, "tmp", "agy"), ["runtime", "bin"].map((n) => n), 20 * HOUR)[0]!,
     idleCache: bytes(join(browsers, "idle", "Default", "Cache", "Cache_Data", "data_0")),
     idleProfile2: bytes(join(browsers, "idle", "Profile 2", "Code Cache", "js", "x")),
     idleShader: bytes(join(browsers, "idle", "GrShaderCache", "data_0")),

@@ -39,7 +39,8 @@ function fixture(threadIds = ["first"]) {
   const autoVmClaims = new Map<string, { owner: { threadId: string; generation: string } }>();
   const yourComputerAsks = new Map<string, string>();
   const started = new Map<string, ReturnType<typeof deferred>>(), interrupted = new Map<string, ReturnType<typeof deferred>>();
-  const interruptCalls: string[] = [], cancelled: string[] = [], revoked: string[] = [], messages: string[] = [], settled: string[] = [];
+  const interruptCalls: string[] = [], cancelled: string[] = [], revoked: string[] = [], messages: string[] = [], settled: string[] = [], detached: string[] = [];
+  const causes: Array<{ threadId: string; cause: string; interrupted: boolean }> = [];
   const directRequestOwners = new Map<string, { messageId?: string; stopped: boolean; generations: Set<string> }>();
   const stopAwaiting: string[] = [], patched: Array<[string, string, object]> = [];
   const stoppedCards: string[] = [];
@@ -56,9 +57,9 @@ function fixture(threadIds = ["first"]) {
   }
   const context = vm.createContext({
     companyShutdown: false, providerInstancesChanging: new Set(),
-    providerAuthSessions: { clearInstance() {} }, bus: { detach() {} },
+    providerAuthSessions: { clearInstance() {} }, bus: { detach: (id: string) => detached.push(id) },
     liveTurnByThread: new Map(), stoppedTurnText: (_threadId: string, _turnId: string | undefined, cause: string) => cause,
-    turnStops: { stopping() {} },
+    turnStops: { stopping: (threadId: string, _turnId: string | undefined, cause: string) => causes.push({ threadId, cause, interrupted: interruptCalls.includes(threadId) }) },
     stoppedTurnOutcome: ({ reason }: { reason: string }) => reason,
     store: {
       get bots() { return [...bots.values()]; },
@@ -99,9 +100,9 @@ function fixture(threadIds = ["first"]) {
   context.runningTurnInstance = (bot: Bot) => context.registry.get(bot.modelSelection.instanceId);
   vm.runInContext(code, context, { filename: "index.ts (turn cleanup fixture)" });
   return {
-    owners, vmLeases, approvals, screens, watched,
-    autoVmClaims,
-    interruptCalls, cancelled, revoked, messages, settled,
+    bots, tasks, owners, directBots, vmLeases, approvals, screens, watched,
+    autoVmClaims, yourComputerAsks,
+    interruptCalls, cancelled, revoked, messages, settled, detached, causes,
     directRequestOwners, stopAwaiting, patched,
     context,
     interrupt: (threadId: string) => context.interruptDirectThread(threadId, threadId) as Promise<void>,

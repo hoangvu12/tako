@@ -45,7 +45,7 @@ describe("arguments as agent-browser 0.45.1 takes them", () => {
 
 describe("selectors agent-browser cannot read", () => {
   it.each(["text=Download CSV", "role=button[name=\"Save\"]", "label=Email", "[role=row]:has-text('Priya') button", "button:text-is('Save')", "a >> text=Next",
-    "getByRole('button', { name: 'Save' })", "Download CSV", "Sign in"])("%s is found in the page", (selector) => {
+    "getByRole('button', { name: 'Save' })", "//a[@id='x']", "Download CSV", "Sign in"])("%s is found in the page", (selector) => {
     expect(needsPageSelector(selector)).toBe(true);
   });
 

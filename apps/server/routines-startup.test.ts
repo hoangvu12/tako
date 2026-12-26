@@ -1,10 +1,10 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
-import { launchVerificationServer, runControlTako, verificationServerEnvironment } from "../../scripts/control-tako.ts";
+import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { RoutineManager, type RoutineRun } from "./routines.ts";
 import { waitForExit } from "./testing/cleanup.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
@@ -104,7 +104,20 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
       }],
     }));
 
-    const env = { ...verificationServerEnvironment(process.env, dataDir, Number(new URL(url).port)), TAKO_DESKTOP_LAUNCH_ID: "previous-desktop-launch" };
+    const env: NodeJS.ProcessEnv = {};
+    for (const key of ["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]) {
+      if (process.env[key]) env[key] = process.env[key];
+    }
+    Object.assign(env, {
+      HOME: dataDir, USERPROFILE: dataDir, TAKO_DATA_DIR: dataDir,
+      APPDATA: join(dataDir, "AppData", "Roaming"), LOCALAPPDATA: join(dataDir, "AppData", "Local"),
+      XDG_CONFIG_HOME: join(dataDir, ".config"), XDG_CACHE_HOME: join(dataDir, ".cache"),
+      XDG_DATA_HOME: join(dataDir, ".local", "share"), HERMES_HOME: join(dataDir, ".hermes"),
+      TEMP: join(dataDir, "tmp"), TMP: join(dataDir, "tmp"), TMPDIR: join(dataDir, "tmp"),
+      TAKO_PORT: new URL(url).port, TAKO_WEBHOOK_PORT: String(Number(new URL(url).port) + 1),
+      PATH: dirname(process.execPath), FAKE_CLAUDE_MODE: "happy",
+      TAKO_DESKTOP_LAUNCH_ID: "previous-desktop-launch",
+    });
     const log = openSync(logPath, "a", 0o600);
     restarted = spawn(process.execPath, ["--experimental-strip-types", fileURLToPath(new URL("./index.ts", import.meta.url))], {
       cwd: fileURLToPath(new URL("../..", import.meta.url)), env, stdio: ["ignore", log, log],
@@ -155,7 +168,11 @@ it("recovers queued/due work and a waiting routine's imported hand-off after res
     await expect.poll(() => readHandoffs(dataDir).find((node) => node.id === `legacy-${reusedBot.threadId}`)?.status, { timeout: 15_000 }).toBe("completed");
     const scheduledRun = runs.find((run) => run.routineId === scheduled.id)!;
     const wait = await runControlTako(["wait", "--bot", scheduledBot.id, "--task", scheduledRun.threadId!, "--url", url]);
+    const messages = await runControlTako(["messages", "--bot", scheduledBot.id, "--task", scheduledRun.threadId!, "--url", url]);
     expect(wait).toMatchObject({ status: "settled" });
+    const evidence = { fixture: fixture.info, restartPid: restarted.pid, runs, wait, messages };
+    writeFileSync(`${logPath}.routines-restart.json`, JSON.stringify(evidence, null, 2));
+    console.log(JSON.stringify({ logPath, evidencePath: `${logPath}.routines-restart.json` }));
   } catch (error) {
     try { console.error(`Routine startup fixture ${logPath}\n${readFileSync(logPath, "utf8").slice(-8_000)}`); }
     catch {}

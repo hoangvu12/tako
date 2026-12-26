@@ -50,7 +50,13 @@ describe("killCliTree", () => {
     );
     let grandchild = 0;
     try {
-      grandchild = await reportedPid(parent.stdout!);
+      grandchild = await new Promise<number>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("helper did not report its pid")), 5_000);
+        parent.stdout!.once("data", (chunk) => {
+          clearTimeout(timer);
+          resolve(Number(String(chunk).trim()));
+        });
+      });
       expect(grandchild).toBeGreaterThan(0);
       expect(alive(grandchild)).toBe(true);
 

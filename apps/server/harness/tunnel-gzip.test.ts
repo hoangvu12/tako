@@ -15,11 +15,11 @@ const SMALL = { ok: true };
 describe("acceptsGzip", () => {
   it.each([
     ["gzip", true], ["gzip, deflate, br", true], ["br;q=1.0, GZIP;q=0.5", true], ["x-gzip", true], ["*", true],
-    ["*;q=0, gzip", true],
+    ["*;q=0, gzip", true], [["br", "gzip"], true],
     ["gzip;q=0", false], ["gzip; q=0.0", false], ["gzip;q=0, *", false], ["*;q=0", false], ["br, deflate", false],
     ["identity", false], ["", false], [undefined, false],
   ] as const)("%j → %s", (header, expected) => {
-    expect(acceptsGzip(header)).toBe(expected);
+    expect(acceptsGzip(header as string | string[] | undefined)).toBe(expected);
   });
 });
 

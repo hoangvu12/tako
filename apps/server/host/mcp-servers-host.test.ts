@@ -47,11 +47,11 @@ function setup(options: { data?: string; bots?: Array<{ id: string; name: string
     startsServers: (botId) => botId !== NO_SERVERS.id,
     tell: (text, about) => told.push({ text, about: about.id }),
     own: () => options.own ?? NONE, authState: (name) => (waiting.has(name) ? "needs-sign-in" : options.signedIn?.includes(name) ? "signed-in" : "none"), signInRefused: (name) => void waiting.add(name),
-    checksUrl: (name: string) => options.checksUrl?.(name) ?? false,
-    start: async (name, _server, botId) => {
+    ...(options.checksUrl ? { checksUrl: (name: string) => options.checksUrl!(name) } : {}),
+    start: async (name, server, botId) => {
       started.push(`${name}:${botId}`);
       if (name === "broken" || name === "down") return { ok: false, error: "The server stopped before the MCP handshake finished." };
-      return { ok: true };
+      return "command" in server && server.command === "/usr/bin/python3" && botId !== "iris" ? { ok: false, error: "No module named 'mcp'" } : { ok: true };
     },
   });
   return { cfg, host, told, started, data };

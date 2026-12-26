@@ -66,6 +66,7 @@ export async function startFakeDiscord(options: { token: string; bot?: { id: str
 
   return {
     origin, bot, calls, identifies,
+    connected: () => sockets.size > 0,
     message(input: { author: { id: string; username: string }; channelId: string; guildId?: string; content: string; mentionsBot?: boolean; attachments?: Array<{ filename: string; content_type: string; size: number }> }) {
       const id = String(nextId++);
       if (!input.guildId) directChats.set(input.author.id, input.channelId);

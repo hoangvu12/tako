@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { json, readBody } from "../harness/http.ts";
 import { requiredScope } from "../request-auth.ts";
-import type { UpdateCheck } from "../../../packages/shared/server-update.ts";
+import type { UpdateCheck } from "../update-check.ts";
 import { dispatchRoutes } from "./table.ts";
 import { createUpdateCheckRoutes } from "./update-check.ts";
 import type { Release } from "../../../packages/shared/release-notes.ts";

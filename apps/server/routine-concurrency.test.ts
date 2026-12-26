@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -96,6 +96,21 @@ describe("routine approvals during parallel tool calls", () => {
     h.at(4); await rebooted.tick(); await rebooted.tick();
     expect(h.starts).toEqual(["thread-1", "thread-1"]);
     expect(rebooted.listRuns()).toHaveLength(1);
+    rebooted.close();
+  });
+
+  it("keeps legacy requests without native IDs compatible and ignores malformed persisted pending lists", async () => {
+    const h = fixture(); await h.start();
+    h.at(1); h.open(undefined);
+    h.at(3); h.resolve("native-answer-id");
+    expect(h.manager.listRuns()[0]).toMatchObject({ status: "running", waitedMs: 2 * MINUTE });
+    h.open("next");
+    const disk = JSON.parse(readFileSync(h.options.file!, "utf8"));
+    disk.runs[0].asked.pending = { malformed: true };
+    writeFileSync(h.options.file!, JSON.stringify(disk));
+    const rebooted = new RoutineManager(h.options);
+    expect(rebooted.listRuns()[0]).toMatchObject({ status: "queued", retried: "restarted" });
+    expect(rebooted.listRuns()[0]).not.toHaveProperty("asked");
     rebooted.close();
   });
 

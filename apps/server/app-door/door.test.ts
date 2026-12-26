@@ -123,6 +123,14 @@ describe("a bot's own limits", () => {
     expect(ran()).toEqual(["notes/addNote"]);
   });
 
+  it("closes an app whose list was saved with other names, and opens nothing for it", async () => {
+    const { call, ran } = world({ bot: { connectorTools: { gmail: { tools: ["GMAIL_SEND_EMAIL", "GMAIL_FETCH_EMAILS"] } } }, full: true });
+    expect(await call("gmail", "gmail_search_email")).toMatchObject({ ok: false });
+    expect(await call("gmail", "gmail_send_email")).toMatchObject({ ok: false });
+    expect(await call("notes", "find_note")).toMatchObject({ ok: false });
+    expect(ran()).toEqual([]);
+  });
+
   it("refuses an app or action that isn't in the list", async () => {
     const { call, ran } = world({ full: true });
     expect(text(await call("nothing", "here"))).toContain('no app "nothing"');

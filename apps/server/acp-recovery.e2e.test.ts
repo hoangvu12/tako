@@ -13,6 +13,7 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
   const failureFile = join(dataDir, "rpc-failure.json");
   const rpcFile = join(dataDir, "rpc.jsonl");
   const dumpFile = join(dataDir, "acp-dump.json");
+  const evidence: unknown[] = [{ url, dataDir, afterOutput }];
   const api = async (method: string, path: string, body?: unknown, status = 200) => {
     const response = await fetch(url + path, {
       method, headers: { "content-type": "application/json", origin: url },
@@ -22,7 +23,11 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
     expect(response.status, `${method} ${path}: ${JSON.stringify(value)}`).toBe(status);
     return value;
   };
-  const control = async (...args: string[]) => await runControlTako([...args, "--url", url]) as any;
+  const control = async (...args: string[]) => {
+    const result = await runControlTako([...args, "--url", url]) as any;
+    evidence.push({ command: args, result });
+    return result;
+  };
   const calls = () => existsSync(rpcFile)
     ? readFileSync(rpcFile, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { pid: number; method: string }) : [];
   const prompts = () => calls().filter((call) => call.method === "session/prompt");
@@ -78,6 +83,7 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
     expect(prompts()).toHaveLength(2);
     expect(prompts()[1].pid).toBe(firstProcess);
     expect(calls().filter((call) => call.method === "session/prompt.error")).toHaveLength(1);
+    evidence.push({ failedTask: await task(), promptCallsBeforeRetry: prompts() });
 
     // The fake keeps the error cached in its process even after removal.
     // Only a replacement process can answer this explicit next user message.
@@ -97,9 +103,12 @@ it.each([false, true])("recovers the same conversation after an ACP internal err
     }
     expect(finalMessages.findLast((message) => message.role === "bot" && message.kind === "text")?.turnSucceeded).toBe(true);
     expect((await task()).busy).toBe(false);
+    evidence.push({ task: await task(), calls: calls(), messages: finalMessages, prompt });
   } finally {
+    const evidencePath = `${logPath}.acp-recovery.json`;
+    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
     await waitForExit(server, { signal: "SIGTERM" });
     await fixture.close();
-    console.info(JSON.stringify({ logPath, fixtureRemoved: !existsSync(dataDir) }));
+    console.info(JSON.stringify({ logPath, evidencePath, fixtureRemoved: !existsSync(dataDir) }));
   }
 }, 90_000);

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
@@ -9,8 +9,10 @@ import { AGENTS_ENV_HEADER } from "./routes/own-mcp-http-path.ts";
 it("saves a real skill read to the chat's folder, reads every line back, isolates owners and deletes it with the chat", async () => {
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "hang" });
   const connections: McpConnection[] = [];
+  const evidence: unknown[] = [];
   const cli = async (...args: string[]) => {
     const result = await runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as any;
+    evidence.push({ args: args.map(arg => arg.length > 200 ? `${arg.slice(0, 200)}…` : arg), result });
     return result;
   };
   const api = async (path: string, body?: unknown, token?: string, method = body === undefined ? "GET" : "POST") => {
@@ -65,6 +67,7 @@ it("saves a real skill read to the chat's folder, reads every line back, isolate
       offset = Number(next);
     }
     for (let i = 0; i < 70; i++) expect(all).toContain(`Step-${String(i).padStart(2, "0")}`);
+    evidence.push({ preview: preview.slice(0, 400), last });
     expect((await api(`/api/internal/read-file?path=${encodeURIComponent(path!)}`)).status).toBe(401);
     const sibling = (await api(`/api/bots/${bot.id}/tasks`, { title: "Sibling scope" })).body.task;
     const second = await held(bot, sibling.threadId);
@@ -94,9 +97,14 @@ it("saves a real skill read to the chat's folder, reads every line back, isolate
     await stop();
     expect((await api(`/api/bots/${bot.id}/tasks/${bot.threadId}`, undefined, undefined, "DELETE")).status).toBeLessThan(300);
     await expect.poll(() => existsSync(path!)).toBe(false);
+    evidence.push({ checks: ["real skill read saved to the chat's agent-tools file", "every line readable with read_file", "unauthenticated refused",
+      "sibling thread refused", "other bot refused", "other paths refused", "next turn reads its own file", "write_to_file saves even a small result", "$file hands a saved file's text to the next tool, only in its own chat", "deleting the chat deletes the file"] });
   } finally {
     try {
       await Promise.all(connections.map((connection) => connection.close()));
+      const path = `${fixture.info.logPath}.tool-output.json`;
+      writeFileSync(path, JSON.stringify({ url: fixture.info.url, log: fixture.info.logPath, evidence }, null, 2), { mode: 0o600 });
+      console.info(`Tool-output fixture evidence: ${path}`);
     } finally { await fixture.close(); }
   }
 }, 90_000);

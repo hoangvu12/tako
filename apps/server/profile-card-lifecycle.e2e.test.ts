@@ -10,6 +10,7 @@ it("applies the bot's own alert and voice changes at once, refuses a stale Undo,
   const gates = mkdtempSync(join(tmpdir(), "tako-profile-cards-"));
   const gate = join(gates, "finish");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate });
+  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(fixture.info.url + path, {
       method, headers: { "content-type": "application/json", origin: fixture.info.url,
@@ -17,10 +18,15 @@ it("applies the bot's own alert and voice changes at once, refuses a stale Undo,
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = await response.json() as any;
+    evidence.push({ method, path, body, status: response.status, result });
     expect(response.status, JSON.stringify(result)).toBe(expected);
     return result;
   };
-  const control = async (...args: string[]) => await runControlTako([...args, "--url", fixture.info.url]) as any;
+  const control = async (...args: string[]) => {
+    const result = await runControlTako([...args, "--url", fixture.info.url]) as any;
+    evidence.push({ command: args, result });
+    return result;
+  };
   try {
     const bot = (await api("POST", "/api/bots", { name: "Profile fixture" }, 201)).bot;
     await control("send", "--bot", bot.id, "--task", bot.threadId, "--text", "Review my profile preferences.");
@@ -78,7 +84,11 @@ it("applies the bot's own alert and voice changes at once, refuses a stale Undo,
     }
     await api("POST", `/api/bots/${bot.id}/secret-cards/${fresh.messageId}/dismiss`, { threadId: bot.threadId });
     expect((await control("wait", "--bot", bot.id, "--task", bot.threadId, "--timeout", "20")).status).toBe("settled");
+    await control("messages", "--bot", bot.id, "--task", bot.threadId, "--limit", "30");
   } finally {
+    const evidencePath = `${fixture.info.logPath}.profile-cards.json`;
+    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
+    console.info(JSON.stringify({ evidencePath, logPath: fixture.info.logPath }));
     await fixture.close();
     await removeTempDir(gates);
   }

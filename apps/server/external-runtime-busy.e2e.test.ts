@@ -16,6 +16,7 @@ it.each(["already busy", "became busy during approval"])(
     const gate = join(scratch, "finish-peer");
     const prompts = join(scratch, "prompts.jsonl");
     let fixture: VerificationServer | undefined;
+    const evidence: unknown[] = [];
     try {
       fixture = await launchVerificationServer({ ...process.env, FAKE_CLAUDE_MODE: "slow",
         FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_PROMPTS: prompts });
@@ -78,6 +79,7 @@ it.each(["already busy", "became busy during approval"])(
       expect(queued).toMatchObject({ rootId: expect.any(String), receipts: [{ botId: peer.id, outcome: "queued", requestId: expect.any(String) }] });
       expect(queued.text).toBeUndefined();
       const id: string = queued.receipts[0].requestId;
+      evidence.push({ scenario, queued, sourceThread, peerThread });
       await expect.poll(() => row(id)?.status, { timeout: 5_000 }).toBe("queued");
       expect(row(id)).toMatchObject({ botId: peer.id, mode: "consult", reply: "poll", approvalGranted: true });
       const workThread = row(id)!.threadId;
@@ -87,6 +89,7 @@ it.each(["already busy", "became busy during approval"])(
       expect((await messages(sourceThread)).filter(message => message.role === "user")).toHaveLength(0);
       const early = await receipt(id);
       expect(early.assignment).toMatchObject({ id, botId: peer.id, status: "queued", mode: "consult", reply: "poll" });
+      evidence.push({ scenario, queued, early, beforeRelease: await sourceCards() });
 
       writeFileSync(gate, "release only the isolated provider");
       await expect.poll(async () => (await receipt(id)).assignment.status, { timeout: 20_000 }).toBe("completed");
@@ -102,9 +105,19 @@ it.each(["already busy", "became busy during approval"])(
       await expect.poll(() => row(queued.rootId)?.status, { timeout: 10_000 }).toBe("completed");
       expect(row(queued.rootId)).toMatchObject({ reply: "poll", threadId: sourceThread });
       await withholdAfterRevocation(id);
+      evidence.push({ receipt: await receipt(id), sourceMessages: await messages(sourceThread), peerMessages: await messages(workThread) });
     } finally {
-      try { await fixture?.close(); }
-      finally { await removeTempDir(scratch); }
+      try {
+        if (fixture) {
+          const bots = await fetch(`${fixture.info.url}/api/bots?messages=0`).then(response => response.json()).catch(() => null);
+          evidence.push({ finalBots: bots });
+          writeFileSync(`${fixture.info.logPath}.external-busy.json`, JSON.stringify(evidence, null, 2));
+          console.info("External runtime busy evidence saved.");
+        }
+      } finally {
+        try { await fixture?.close(); }
+        finally { await removeTempDir(scratch); }
+      }
     }
   },
   60_000,

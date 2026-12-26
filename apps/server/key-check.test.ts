@@ -135,7 +135,7 @@ describe("a pasted key, checked with one provider call", () => {
 
   describe("POST /api/keys/test", () => {
     const route = (options: { auth?: "loopback" | "session"; sealer?: CardSealer } = {}) => {
-      const routes = [createStatusRoutes({ cfg: { groq: { url: base } }, store: { bots: [] }, sealer: options.sealer ?? createCardSealer() } as unknown as StatusRouteDeps)];
+      const routes = [createStatusRoutes({ cfg: { groq: { url: base } }, store: { bots: [] }, sealer: options.sealer } as unknown as StatusRouteDeps)];
       const api = createServer(async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
         const auth = { kind: options.auth ?? "loopback", scopes: ["admin"] } as unknown as RequestAuth;

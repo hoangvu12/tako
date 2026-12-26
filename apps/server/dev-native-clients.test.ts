@@ -12,9 +12,10 @@ describe("a source checkout's own OAuth clients", () => {
     "TAKO_BREVO_API_KEY=not-a-client",
     "MONGODB_URI_PREVIEW=mongodb://x",
   ].join("\n");
+  const names = ["TAKO_OAUTH_NOTION_CLIENT_ID", "TAKO_OAUTH_NOTION_CLIENT_SECRET", "TAKO_OAUTH_LINEAR_CLIENT_ID", "TAKO_OAUTH_TODOIST_CLIENT_ID"];
 
   it("takes only the client names, unquoted, and skips empty values", () => {
-    expect(nativeClientsFrom(file, {})).toEqual({
+    expect(nativeClientsFrom(file, {}, names)).toEqual({
       TAKO_OAUTH_NOTION_CLIENT_ID: "notion-id",
       TAKO_OAUTH_NOTION_CLIENT_SECRET: "notion-secret",
       TAKO_OAUTH_LINEAR_CLIENT_ID: "linear-id",
@@ -22,7 +23,7 @@ describe("a source checkout's own OAuth clients", () => {
   });
 
   it("never overrides a value the environment already has", () => {
-    expect(nativeClientsFrom(file, { TAKO_OAUTH_NOTION_CLIENT_ID: "mine" })).not.toHaveProperty("TAKO_OAUTH_NOTION_CLIENT_ID");
+    expect(nativeClientsFrom(file, { TAKO_OAUTH_NOTION_CLIENT_ID: "mine" }, names)).not.toHaveProperty("TAKO_OAUTH_NOTION_CLIENT_ID");
   });
 
   it("lists every name the release bakes in", async () => {

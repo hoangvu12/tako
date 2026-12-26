@@ -15,7 +15,7 @@ it("keeps a teammate stopped with its source stopped across a restart: nothing r
   await f.api(`/api/bots/${f.chief.id}/interrupt`, { threadId: f.thread });
   await f.wait();
   await expect.poll(() => f.nodes().find((node: any) => node.botId === f.lead.id)?.status, { timeout: 15_000 }).toBe("cancelled");
-  await f.restart("SIGTERM");
+  await f.restart(() => {}, "SIGTERM");
   f.open(f.gate("after-restart"));
   f.plan[f.chief.id] = { reply: "Engineering was stopped" };
   await f.send("What happened to the Engineering work?");
@@ -58,7 +58,7 @@ it.each(["SIGTERM", "SIGKILL"] as const)("runs each teammate turn a restart cut 
     const leadSession = f.nativeSession(f.lead.id);
     const chiefTurns = f.turns().length;
 
-    await f.restart(signal);
+    await f.restart(() => {}, signal);
     const stream = await openSse(`${f.session.info.url}/api/events`);
     try {
       f.open(f.gate("lead"));
@@ -115,7 +115,7 @@ it.each(["SIGTERM", "SIGKILL"] as const)("resumes a Chief whose own turn a resta
   await expect.poll(() => f.nodes().find((node: any) => node.parentId)?.status, { timeout: 15_000 }).toBe("completed");
   expect(f.root()?.status).toBe("source");
   const chiefTurns = f.turns().length;
-  await f.restart(signal);
+  await f.restart(() => {}, signal);
   f.open(f.gate("chief"));
   await expect.poll(async () => (await f.messages()).some((m: any) => m.text === "CUT_REVIEWED"), { timeout: 30_000 }).toBe(true);
   expect(f.turns()).toHaveLength(chiefTurns + 1);
@@ -141,7 +141,7 @@ it("tells the requester when a teammate's review a restart cut runs again", () =
   await expect.poll(() => f.nodes().find((node: any) => node.botId === f.qa.id)?.status, { timeout: 20_000 }).toBe("completed");
   await expect.poll(() => existsSync(f.gate("lead-review-ready")), { timeout: 20_000 }).toBe(true);
   expect(leadNode()?.status).toBe("running");
-  await f.restart("SIGKILL");
+  await f.restart(() => {}, "SIGKILL");
   f.open(f.gate("lead-review"));
   await expect.poll(async () => (await f.messages()).some((m: any) => m.text === "CHIEF_DONE"), { timeout: 30_000 }).toBe(true);
   expect(f.turns(f.qa.id)).toHaveLength(1);
@@ -157,7 +157,7 @@ it("runs a Chief's review a restart cut again once, without notifying again", ()
   await expect.poll(() => f.root()?.status, { timeout: 15_000 }).toBe("running");
   await expect.poll(() => existsSync(f.gate("review-ready")), { timeout: 20_000 }).toBe(true);
   const chiefTurns = f.turns().length;
-  await f.restart("SIGKILL");
+  await f.restart(() => {}, "SIGKILL");
   const stream = await openSse(`${f.session.info.url}/api/events`);
   try {
     f.open(f.gate("review"));
@@ -181,10 +181,10 @@ it("ends a Chief's review a second restart cuts, and says so in its conversation
   await f.send("Please have Engineering build the export.");
   await expect.poll(() => f.root()?.status, { timeout: 20_000 }).toBe("running");
   await expect.poll(() => existsSync(f.gate("review-ready")), { timeout: 20_000 }).toBe(true);
-  await f.restart("SIGKILL");
+  await f.restart(() => {}, "SIGKILL");
   await expect.poll(() => f.root(), { timeout: 20_000 }).toMatchObject({ status: "running", restart: "rerun" });
   await expect.poll(() => f.consumed(), { timeout: 20_000 }).toBe(4);
-  await f.restart("SIGKILL");
+  await f.restart(() => {}, "SIGKILL");
   const ended = "error: Interrupted by another Tako restart after resuming once; not resumed again. Some of its steps may already have taken effect.";
   await expect.poll(async () => (await f.messages()).filter((m: any) => m.tool?.name === ended).length, { timeout: 20_000 }).toBe(1);
   expect(f.root()).toMatchObject({ status: "failed", reported: true });

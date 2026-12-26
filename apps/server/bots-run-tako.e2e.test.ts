@@ -1,12 +1,13 @@
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako } from "../../scripts/control-tako.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
-import { jsonl } from "./testing/delta-context-fixture.ts";
 
 type Row = Record<string, any>;
+const jsonl = (path: string): any[] => existsSync(path)
+  ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 
 async function scenario(test: (f: Row) => Promise<void>) {
   const session = await launchVerificationServer({ ...process.env }, undefined, undefined, undefined, { scripted: true });

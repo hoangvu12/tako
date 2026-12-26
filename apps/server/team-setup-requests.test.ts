@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TeamSetupError, TeamSetupRequestService } from "./team-setup-requests.ts";
-import type { BotRecord } from "./store.ts";
-import type { OptionCardData } from "../../packages/shared/wire.ts";
+import type { BotRecord, OptionCardData } from "./store.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../../packages/shared/team-setup.ts";
 import type { DirectApply } from "./direct-apply.ts";
 
@@ -33,6 +32,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
     appendMessage: (_thread: string, input: { card: OptionCardData }) => { const message = { id: `message-${messages.length}`, card: input.card }; messages.push(message); return message; },
     patchMessage: (_thread: string, id: string, patch: { card: OptionCardData }) => { const message = messages.find((item) => item.id === id); if (!message) return null; Object.assign(message, patch); return message; },
     applyTeamSetup: apply,
+    patchBot: (id: string, patch: Partial<BotRecord>) => Object.assign(bots.find((item) => item.id === id)!, patch),
   };
   let sourceExists = true;
   const deleteBot = vi.fn(async (id: string, revalidate: () => void, request?: TeamSetupRequest) => {
@@ -45,7 +45,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   const autoApply = vi.fn((): DirectApply | null => null);
   const targetBusy = vi.fn((id: string, _sourceThreadId?: string) => Boolean(store.bot(id)?.busy));
   const validateChange = vi.fn();
-  const canPersist = (): { ok: true } => ({ ok: true });
+  const canPersist = vi.fn((): { ok: true } | { ok: false; status: number; error: string } => ({ ok: true }));
   const service = new TeamSetupRequestService({ store, teams: () => teams, maxBots: 100,
     canPersist, ownsThread: () => sourceExists, targetBusy, deleteBot, autoApply, validateChange, newBotDefaults: () => ({}),
     validateModel: (selection, current) => {
@@ -57,7 +57,7 @@ function harness(caps?: Record<string, { driverKind: string; agentsMcp: boolean 
   const propose = (operations: unknown[], newTeams: string[] = []) => service.propose({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams } });
   const submit = (operations: unknown[], newTeams: string[] = []) => service.submit({ botId: chief.id, threadId: chief.threadId, plan: { reason: "Requested specialist setup", operations, newTeams } });
   const resolve = (requestId: string, behavior = "allow") => service.resolve({ botId: chief.id, threadId: chief.threadId, requestId, behavior });
-  return { service, store, chief, peer, bot, teams, propose, submit, resolve, apply, deleteBot, messages, autoApply, targetBusy, validateChange, removeSource: () => { sourceExists = false; } };
+  return { service, store, chief, peer, bot, teams, propose, submit, resolve, apply, deleteBot, messages, autoApply, targetBusy, validateChange, canPersist, removeSource: () => { sourceExists = false; } };
 }
 const specialist = (key: string, section: string, modelSelection = { instanceId: "claude", model: "sonnet" }) => ({ action: "create", key,
   fields: { name: key, title: "Specialist", soul: "Finish the assigned work.", section, modelSelection } });
@@ -99,6 +99,14 @@ describe("reviewed Chief team setup", () => {
     expect(() => h.propose([{ action: "create", key: "Hatted", fields: { ...specialist("Hatted", "Work").fields, look: "beret" } }])).toThrow(/look must be plain/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { color: "red" } }])).toThrow(/only be chosen when creating/);
     expect(() => h.propose([{ action: "update", botId: h.peer.id, fields: { look: "crown" } }])).toThrow(/only be chosen when creating/);
+  });
+
+  it("confirms a card stored before the hats were dropped, its new bot's hat applying as plain", async () => {
+    const h = harness();
+    const request = h.propose([{ ...specialist("Scout", "Work"), fields: { ...specialist("Scout", "Work").fields, look: "cape" } }]);
+    h.messages[0]!.card!.teamSetupRequest!.operations[0]!.fields.look = "wizard";
+    expect((await h.resolve(request.requestId))?.result.state).toBe("applied");
+    expect(h.store.bots.find((bot) => bot.name === "Scout")?.look).toBe("plain");
   });
 
   it("takes the MCP servers a new bot's role needs, and never changes an existing bot's", () => {

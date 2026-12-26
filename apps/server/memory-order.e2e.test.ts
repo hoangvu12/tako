@@ -19,7 +19,7 @@ async function fixture(test: (f: any) => Promise<void>) {
   const ended = (): string[] => existsSync(`${planPath}.evidence.jsonl`) ? readFileSync(`${planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line).botId) : [];
   const bot = async (name: string) => (await cli("new-bot", "--name", name, "--section", "Team")).bot;
   const messages = async (threadId: string) => (await api(`/api/threads/${threadId}/messages`)).messages as any[];
-  try { await test({ dataDir, cli, api, planPath, ended, bot, messages }); }
+  try { await test({ session, dataDir, cli, api, planPath, ended, bot, messages, free }); }
   finally { await session.close(); }
 }
 

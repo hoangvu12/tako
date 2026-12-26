@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { connectorCardDescription, connectorCardText } from "./connector-card-text.ts";
-import { serverLine } from "./server-lines.ts";
+import { connectorCardDescription, connectorCardText, signInCardText } from "./connector-card-text.ts";
 import "./server-line-packs.ts";
 
 describe("connectorCardText", () => {
@@ -24,8 +23,8 @@ describe("connectorCardText", () => {
     expect(connectorCardText("   ", undefined, "de")).toBe("Verbinde diese App, um fortzufahren.");
     expect(connectorCardDescription("Notion", undefined, "de")).toBe("Verbinde Notion, damit der Bot weitermachen kann");
     expect(connectorCardDescription("Notion", undefined, undefined)).toBe("Connect Notion so the bot can continue");
-    expect(serverLine("de", "server.connect.signInCard", { bot: "Biber", site: "github.com" }))
+    expect(signInCardText("Biber", "github.com", "de"))
       .toBe("Biber braucht deine Anmeldung bei github.com. Öffne diese Unterhaltung in Tako, melde dich an und drücke dann auf „fertig“.");
-    expect(serverLine(undefined, "server.connect.signInCard", { bot: "Biber", site: "github.com" })).toBe("Biber needs you to sign in to github.com. Open this conversation in Tako to sign in, then press done.");
+    expect(signInCardText("Biber", "github.com")).toBe("Biber needs you to sign in to github.com. Open this conversation in Tako to sign in, then press done.");
   });
 });

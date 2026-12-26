@@ -12,8 +12,6 @@ import { workerPort } from "./testing/worker-port.ts";
 import { agentsEnv } from "./testing/mounted-mcp.ts";
 import { sseText, startFakeOpenAIProvider, type FakeOpenAIProvider } from "./testing/fake-openai-provider.ts";
 
-const WHATSAPP = "Linh: the call is at 8:00 AM Paris time on Friday.";
-
 const asSent = (text: string) => withoutTurnClock(text).replace(/^(reply to: )<system-reminder>\n[\s\S]*?\n<\/system-reminder>\n\n/, "$1");
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
@@ -24,6 +22,7 @@ const PORT = workerPort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const QUICK_ACK = "On it.";
+const WHATSAPP = "Linh: the call is at 8:00 AM Paris time on Friday.";
 const TOOL_FREE_CLAUDE = "2.1.353";
 const QUICK_REPLY = "Yes, I'm doing it myself.";
 const QUICK_SCRIPT = JSON.stringify([{ text: QUICK_ACK }, { untilRelease: true }, { ifSteered: "Taking your message in." }, { text: "All done." }]);
@@ -42,6 +41,7 @@ posixOnly("mid-turn steering e2e", () => {
   let lateSteerFinishGate: string;
   let lateSteerContinuationGate: string;
   let lateSteerDump: string;
+  let codexSteerGate: string;
   let quickFinishGate: string;
   let acpToolGate: string;
   let acpDump: string;
@@ -103,6 +103,8 @@ posixOnly("mid-turn steering e2e", () => {
     lateSteerFinishGate = join(home, "finish-late-steered-turn.gate");
     lateSteerContinuationGate = join(home, "finish-late-steer-continuation.gate");
     lateSteerDump = join(home, "late-steer-dump.json");
+    codexSteerGate = join(home, "codex-steer-refused.gate");
+    writeFileSync(codexSteerGate, "refuse live steers until the queue test clears this gate");
     quickFinishGate = join(home, "finish-quick-turn.gate");
     acpToolGate = join(home, "acp-tool.gate");
     acpDump = join(home, "acp-long.json");
@@ -114,6 +116,20 @@ posixOnly("mid-turn steering e2e", () => {
     provider = await startFakeOpenAIProvider((request) => JSON.stringify(request.body.messages ?? []).includes("<aside_instructions>")
       ? { stream: sseText("Yes, comparing fares now."), delayMs: 1_500 }
       : { hang: true });
+    const quickRoutes = join(home, "quick-routes.json");
+    writeFileSync(quickRoutes, JSON.stringify({
+      "<<<\nok please stop now, I'll book it myself": "Okay, I'll leave the booking to you.",
+      "<<<\nonly direct flights please": "Got it, direct flights only.",
+      "<<<\nare you doing this yourself?": "Yes, I'm doing this myself, comparing fares now.",
+      "<<<\nalso find me a hotel in Panjim for those dates": "Sure, I'll find a hotel in Panjim too while the flights search runs.",
+      "<<<\nand make me a packing list for the trip": "I'll put a packing list together alongside the rest.",
+      "<<<\nhow is it going?": "Flights, the hotel and the packing list are all still running.",
+      "<<<\nmake the flights one-way": "Got it, one-way flights.",
+      "<<<\nfrom my phone: and the return train too": "Sure, I'll look at the return train as well.",
+      "<<<\nhow's it going?": "Going well, still running the tests.",
+      "<<<\nalso make the hero button green": "Sure, right after the tests.",
+      "<<<\nwhat is 8am there in Vietnam time?": "It's 1 PM in Vietnam.",
+    }));
     writeFileSync(
       join(home, ".tako", "config.json"),
       JSON.stringify({
@@ -143,7 +159,7 @@ posixOnly("mid-turn steering e2e", () => {
           },
           claudeQuick: {
             driver: "claudeAgent",
-            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: quickFinishGate, FAKE_CLAUDE_SLOW_ACK: QUICK_ACK, FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE },
+            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: quickFinishGate, FAKE_CLAUDE_TEXT_ROUTES: quickRoutes, FAKE_CLAUDE_SLOW_ACK: QUICK_ACK, FAKE_CLAUDE_VERSION: TOOL_FREE_CLAUDE },
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           claudeQuickReply: {
@@ -168,10 +184,18 @@ posixOnly("mid-turn steering e2e", () => {
             config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
           },
           acp: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "hang" }, config: { cli: FAKE_ACP, fullAuto: true } },
-          acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1" }, config: { cli: FAKE_ACP, fullAuto: true } },
+          acpLong: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "slow-tool", FAKE_ACP_TOOL_GATE: acpToolGate, FAKE_ACP_DUMP: acpDump, FAKE_ACP_DUMP_PROMPT: "1", FAKE_ACP_TEXT_ROUTES: quickRoutes, FAKE_ACP_READ_FIRST: WHATSAPP }, config: { cli: FAKE_ACP, fullAuto: true } },
           // codex parks its turn on an unanswered question; turn/steer folds new input into that live turn without ending it.
           codex: { driver: "codex", environment: { FAKE_CODEX_MODE: "question", FAKE_CODEX_ASK_HOLD: "1" }, config: { cli: FAKE_CODEX } },
           codexBusy: { driver: "codex", environment: { FAKE_CODEX_MODE: "approval" }, config: { cli: FAKE_CODEX } },
+          codexRace: {
+            driver: "codex",
+            environment: {
+              FAKE_CODEX_MODE: "approval",
+              FAKE_CODEX_STEER_ERROR_FILE: codexSteerGate,
+            },
+            config: { cli: FAKE_CODEX },
+          },
         },
       }),
     );
@@ -679,11 +703,17 @@ posixOnly("mid-turn steering e2e", () => {
   }, 60_000);
 
   it("a long message sent right after one waiting for Claude to say it writes quick replies reaches the turn after it, never before", async () => {
-    const { created, person, steers } = await slowInitTurn();
+    for (const file of [quickRelease, quickSteers]) rmSync(file, { force: true });
+    const created = (await api("POST", "/api/bots")).body.bot;
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "claudeQuickReplySlowInit", model: "claude-fake" } });
+    const person = await asPairedPerson();
+    expect((await person("POST", `/api/bots/${created.id}/messages`, { text: "find me cheap flights to Goa" })).status).toBe(202);
+    await waitFor(async () => (await getBot(created.id)).messages.some((m: any) => m.text === QUICK_ACK), "the turn's ack");
     const first = "only direct flights, please", second = `and here are my dates: ${"7 to 14 June, ".repeat(300)}`;
     try {
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: first })).body.steered).toBe(true);
       expect((await person("POST", `/api/bots/${created.id}/messages`, { text: second })).status).toBe(202);
+      const steers = () => (existsSync(quickSteers) ? readFileSync(quickSteers, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as string) : []);
       await waitFor(async () => steers().length === 2, "both messages to reach the running turn", 15_000);
       expect(steers().map((text) => (text.includes(first) ? "first" : "second"))).toEqual(["first", "second"]);
     } finally {
@@ -968,8 +998,8 @@ posixOnly("mid-turn steering e2e", () => {
   it("the queue steer endpoint pulls a codex queue into the running turn once the engine can steer", async () => {
     const created = (await api("POST", "/api/bots")).body.bot;
     const instances = (await api("GET", "/api/instances")).body.instances;
-    const model = instances.find((i: any) => i.instanceId === "codexBusy").models.default;
-    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codexBusy", model }, approvalMode: "ask" });
+    const model = instances.find((i: any) => i.instanceId === "codexRace").models.default;
+    await api("PATCH", `/api/bots/${created.id}`, { modelSelection: { instanceId: "codexRace", model }, approvalMode: "ask" });
 
     expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "first gated turn" })).status).toBe(202);
     await waitFor(async () => (await getBot(created.id)).busy === true, "the gated turn to start");
@@ -983,6 +1013,7 @@ posixOnly("mid-turn steering e2e", () => {
     expect(queued.body).toMatchObject({ ok: true, queued: true });
     expect((await getBot(created.id)).messages.some((m: any) => m.text === "steer these queued words")).toBe(false);
 
+    rmSync(codexSteerGate, { force: true });
     const steered = await api("POST", `/api/bots/${created.id}/queue/${queued.body.queueId}/steer`, {
       threadId: created.threadId,
     });

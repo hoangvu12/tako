@@ -1,14 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { ENVELOPE_MARK } from "./runtime/envelope.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { jsonl } from "./testing/delta-context-fixture.ts";
-import { readRuntimeDb } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
 
@@ -17,6 +16,32 @@ const SETTLED = ". Read it with assignment_status";
 const REPORT_FROM_MIRA = "[From @Mira (bot) · report on job";
 const RERUN_NOTE = "Tako restarted while your previous turn here was running";
 const TEAMMATES_CUT = "A restart cut these bots' turns";
+
+const jsonl = (path: string): any[] => existsSync(path)
+  ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+
+type Row = Record<string, any>;
+interface RuntimeDb {
+  assignments: Row[];
+  events: Array<{ assignmentId: string; kind: string; detail?: string }>;
+}
+
+function readRuntimeDb(dataDir: string): RuntimeDb {
+  const path = join(dataDir, "runtime.db");
+  if (!existsSync(path)) return { assignments: [], events: [] };
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const assignments = (db.prepare("SELECT json FROM assignments ORDER BY created_at, id").all() as Array<{ json: string }>)
+      .map((row) => JSON.parse(row.json) as Row);
+    const events = (db.prepare("SELECT assignment_id, kind, detail FROM assignment_events ORDER BY id").all() as Array<{ assignment_id: string; kind: string; detail: string | null }>)
+      .map((row) => ({ assignmentId: row.assignment_id, kind: row.kind, ...(row.detail == null ? {} : { detail: row.detail }) }));
+    return { assignments, events };
+  } finally {
+    db.close();
+  }
+}
+
+const chipText = (message: any): string => [message.tool?.name, message.tool?.output, message.text].filter(Boolean).join("\n");
 
 async function scenario(test: (f: any) => Promise<void>) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env };
@@ -63,6 +88,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     const told = (record: any): string => `${record?.system ?? ""}\n${JSON.stringify(record?.prompt ?? "")}`;
     const read = (record: any): string => (record?.reads ?? []).join("\n");
     const messages = async (threadId: string): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=300`)).body.messages ?? [];
+    const chips = async (threadId: string, text: string) => (await messages(threadId)).filter((message) => chipText(message).includes(text));
     const said = async (threadId: string, text: string) => (await messages(threadId))
       .filter((message) => message.role === "bot" && message.kind === "text" && String(message.text).includes(text)).length;
     const jobStates = async (threadId: string) => (await messages(threadId)).filter((message) => message.botJob?.side === "asked").map((message) => message.botJob.state);
@@ -88,7 +114,7 @@ async function scenario(test: (f: any) => Promise<void>) {
       }, { timeout: 30_000 }).toBe(true);
     };
     try {
-      await test({ api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, jobStates, said, final,
+      await test({ api, clive, mira, dataDir, script, say, db, roots, children, eventsOf, turns, turn, own, body, told, read, messages, chips, jobStates, said, final,
         gate, open, ready, settle, restart });
     } catch (error) {
       const names: Record<string, string> = { [clive.id]: "Clive", [mira.id]: "Mira" };

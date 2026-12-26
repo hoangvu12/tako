@@ -70,16 +70,13 @@ it("persists one visible review timeout while reply completes", async () => {
   expect((await api("PATCH", `/api/bots/${created.id}/tasks/${created.threadId}`, { approvalMode: "auto" })).status).toBe(200);
   expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "check status" })).status).toBe(202);
   const read = async () => (await api("GET", "/api/bots")).body.bots.find((bot: any) => bot.id === created.id);
+  const deadline = Date.now() + 20_000;
   let bot: any;
-  const settled = async (done: () => unknown) => {
-    const deadline = Date.now() + 20_000;
-    while (Date.now() <= deadline) {
-      bot = await read();
-      if (!bot.busy && done()) return;
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    }
-  };
-  await settled(() => bot.messages.some((message: any) => message.kind === "text" && message.role === "bot"));
+  while (Date.now() <= deadline) {
+    bot = await read();
+    if (!bot.busy && bot.messages.some((message: any) => message.kind === "text" && message.role === "bot")) break;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
   if (bot.busy) throw new Error(`turn did not settle: ${stderr.slice(-2000)}`);
   const notices = bot.messages.filter((message: any) => message.tool?.name?.startsWith("error: Codex automatic review"));
   expect(notices).toHaveLength(1);
@@ -93,7 +90,12 @@ it("persists one visible review timeout while reply completes", async () => {
   expect((await read()).messages.filter((message: any) => message.tool?.name?.startsWith("error: Codex automatic review"))).toHaveLength(1);
   expect((await api("PATCH", `/api/bots/${created.id}/tasks/${created.threadId}`, { approvalMode: "ask" })).status).toBe(200);
   expect((await api("POST", `/api/bots/${created.id}/messages`, { text: "try with Ask" })).status).toBe(202);
-  await settled(() => bot.messages.filter((message: any) => message.kind === "text" && message.text === "done from fake codex").length === 2);
+  const retryDeadline = Date.now() + 20_000;
+  while (Date.now() <= retryDeadline) {
+    bot = await read();
+    if (!bot.busy && bot.messages.filter((message: any) => message.kind === "text" && message.text === "done from fake codex").length === 2) break;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
   expect(bot.messages.filter((message: any) => message.kind === "text" && message.text === "done from fake codex")).toHaveLength(2);
   expect(bot.messages.filter((message: any) => message.tool?.name?.startsWith("error: Codex automatic review"))).toHaveLength(1);
   expect(nativeTurn().params.approvalsReviewer).toBe("user");

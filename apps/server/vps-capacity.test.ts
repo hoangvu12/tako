@@ -2,7 +2,7 @@ import { DOCKER_NAMES } from "../desktop/app-names.mjs";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   admitVpsDesktop, createVpsCapacityHost, desktopCapacity, desktopLimitArgs, desktopLimits, desktopUpdateArgs, knownScreenCapacity,
-  setVpsCapacityHost, swapIsZram, type VpsDocker,
+  resetVpsCapacityForTests, setVpsCapacityHost, swapIsZram, type VpsDocker,
 } from "./vps-capacity.ts";
 import { vpsTurnStartPlan } from "./vps-turn-start.ts";
 
@@ -24,7 +24,7 @@ function fakeHost(memory: number, running: Array<{ name: string; environment?: s
   return { docker, calls, awake };
 }
 
-afterEach(() => { setVpsCapacityHost(null); delete process.env.TAKO_VPS_MAX_DESKTOPS; });
+afterEach(() => { resetVpsCapacityForTests(); delete process.env.TAKO_VPS_MAX_DESKTOPS; });
 
 describe("desktops a VPS keeps awake", () => {
   it("leaves room for the system and about 1.5 GB per desktop: six on a 12 GB host", () => {

@@ -8,7 +8,6 @@ import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { ENVELOPE_MARK } from "./runtime/envelope.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { jsonl } from "./testing/delta-context-fixture.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
@@ -20,6 +19,9 @@ const REPORT_FROM_PEER = "[From @Peer (bot) · report on job";
 const ROUTINE_TURN = "Execute this routine now";
 const TEAMMATES_CUT = "A restart cut these bots' turns";
 const TOKEN = "runtime-paths-external-fixture-token-0123456789abcdef";
+
+const jsonl = (path: string): any[] => existsSync(path)
+  ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 
 async function scenario(test: (f: any) => Promise<void>) {
   const parentEnv: NodeJS.ProcessEnv = { ...process.env };

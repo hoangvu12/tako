@@ -381,6 +381,36 @@ describe("when the helper is not used", () => {
     }
   });
 
+  it("reads a helper that cannot even be looked up as no helper: nothing is thrown at the job, and it is said once", () => {
+    const broken = (deps: Partial<SideJobsDeps>) => {
+      const logs: string[] = [];
+      const claude = textEngine("claude", "claudeAgent");
+      const engines: Record<string, SideJobInstance> = { claude: claude.instance, pi: turnsOnly("pi", "piAgent") };
+      const jobs = createSideJobs({
+        bot: (id) => bot(id, id),
+        instance: (id) => engines[id] ?? null,
+        helper: () => ({ instanceId: "claude" }),
+        smallModels: { refused: () => new Set(), remember: () => {} },
+        book: () => {},
+        log: (line) => logs.push(line),
+        ...deps,
+      });
+      return { jobs, logs, claude };
+    };
+    const lookups = {
+      "the setting": broken({ helper: () => { throw new Error("config.json could not be read"); } }),
+      "the instance": broken({ instance: (id) => { if (id === "claude") throw new Error("the registry is reloading"); return turnsOnly("pi", "piAgent"); } }),
+    };
+    for (const [what, { jobs, logs, claude }] of Object.entries(lookups)) {
+      for (let i = 0; i < 3; i += 1) {
+        for (const job of ["compaction", "turn-beat", "setup-suggestions"] as const) expect(jobs.text(job, "pi"), `${what} ${job}`).toBeNull();
+      }
+      expect(logs, what).toHaveLength(1);
+      expect(logs[0], what).toContain("could not be looked up");
+      expect(claude.calls, what).toEqual([]);
+    }
+  });
+
   it("says where the text goes, or why it does not, once per change rather than on every call", () => {
     const { jobs, state } = setup({ helper: { instanceId: "gone" } });
     for (let i = 0; i < 5; i += 1) jobs.text("turn-beat", "pi");

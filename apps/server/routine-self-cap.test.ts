@@ -8,11 +8,11 @@ const run = (extra: Partial<RoutineRun> = {}): RoutineRun => ({ id: "run-1", rou
   scheduledFor: 0, status: "running", manual: false, createdAt: 0, threadId: "t1", ...extra });
 
 function harness(current: RoutineRun | null, usual: number | null, perToken = 0.001) {
-  const stops: string[] = [];
+  const stops: Array<{ reason: string; spent: number; usual: number }> = [];
   const cap = createRoutineSelfCap({
     run: () => current, usual: () => usual,
     estimate: (_thread, usage) => (perToken === 0 ? null : (usage.input + usage.output) * perToken),
-    stop: (_run, reason) => { stops.push(reason); current!.status = "cancelled"; },
+    stop: (_run, reason, spent, usualUsd) => stops.push({ reason, spent, usual: usualUsd }),
   });
   return { cap, stops };
 }
@@ -24,7 +24,7 @@ describe("a routine's self-cap", () => {
     expect(h.stops).toEqual([]);
     h.cap.usage("t1", { input: 160, output: 50 });
     expect(h.stops).toHaveLength(1);
-    expect(h.stops[0]!.startsWith(SELF_CAP_STOP)).toBe(true);
+    expect(h.stops[0]!.reason.startsWith(SELF_CAP_STOP)).toBe(true);
     h.cap.usage("t1", { input: 400, output: 50 });
     expect(h.stops).toHaveLength(1);
   });

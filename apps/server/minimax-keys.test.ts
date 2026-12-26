@@ -61,7 +61,7 @@ afterEach(async () => {
 
 async function serve(fetchImpl: typeof fetch) {
   const saved: InstanceConfigMap = {};
-  const catalog = new ModelCatalogStore({ dataDir: "/nonexistent", env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1" }, openCodeCachePath: null, log: () => {} });
+  const catalog = new ModelCatalogStore({ dataDir: "/nonexistent", fetchDisabled: true, openCodeCachePath: null, log: () => {} });
   const providerRoutes = createModelProviderRoutes({
     catalog, place: "server", sealer: createCardSealer(),
     describeInstances: async () => Object.entries(saved).map(([instanceId, entry]) => ({

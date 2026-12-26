@@ -18,6 +18,7 @@ const TOKEN = "external-runtime-fixture-token-0123456789abcdef";
 let fixture: VerificationServer;
 let data = "";
 let base = "";
+const evidence: Array<{ method: string; path: string; status: number }> = [];
 
 const api = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
   const response = await fetch(`${base}${path}`, {
@@ -25,6 +26,7 @@ const api = async (method: string, path: string, body?: unknown, headers: Record
     headers: { ...(body ? { "content-type": "application/json" } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   });
+  evidence.push({ method, path, status: response.status });
   return { status: response.status, body: await response.json() as any };
 };
 const asRuntime = (method: string, path: string, body?: unknown, token = TOKEN) =>
@@ -51,6 +53,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!fixture) return;
+  writeFileSync(`${fixture.info.logPath}.external-runtime.json`, JSON.stringify(evidence, null, 2));
+  console.log(`External runtime fixture evidence: ${fixture.info.logPath}.external-runtime.json`);
   await fixture.close();
 });
 
@@ -291,6 +295,7 @@ describe("a bot's external runtime", () => {
       const pinned = (await api("GET", `/api/threads/${runtime.threadId}/messages?limit=100`)).body.messages;
       expect(pinned.filter((message: { role: string; turnId?: string; from?: unknown }) =>
         message.role === "bot" && message.turnId && !message.from)).toEqual([]);
+      evidence.push({ method: "MCP", path: "coordinate_bots → assignment_status (same process)", status: 200 });
     } finally {
       await client.close();
       for (const bot of [runtime, peer]) {

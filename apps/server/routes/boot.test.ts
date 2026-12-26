@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import type { BootReply } from "../../../packages/shared/boot.ts";
@@ -11,8 +14,10 @@ import { createNotificationRoutes } from "./notifications.ts";
 import { PASS, dispatchRoutes, type RouteHandler } from "./table.ts";
 
 const servers: Server[] = [];
+const cleanups: Array<() => void> = [];
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((done) => server.close(done))));
+  for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
 const OWNER: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
@@ -38,6 +43,8 @@ const oldRoutes: RouteHandler = async ({ res, url, path, method, auth, json }) =
 };
 
 async function serve() {
+  const dataDir = mkdtempSync(join(tmpdir(), "tako-boot-"));
+  cleanups.push(() => { rmSync(dataDir, { recursive: true, force: true }); });
   const routes = [
     createBootRoutes((req, res) => handle(req, res)),
     createNotificationRoutes({ recent: () => notifications, markRead: () => [] }),

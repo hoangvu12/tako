@@ -22,12 +22,14 @@
 //     | echo-gated (echo the whole prompt; hold until FAKE_ACP_GATE_FILE exists; FAKE_ACP_ECHO_QUOTED=1 quotes each echoed
 //       line with "> ", so the host reads the echoed instructions as a quote, not as the bot saying it did them) | safe-agent-reads
 //     | stall-after-text | stall-after-tool (then silent forever) | slow-tool (silent for FAKE_ACP_TOOL_MS, or until
-//       FAKE_ACP_TOOL_GATE exists when set; FAKE_ACP_TOOL_OUTPUT is the text its running call shows meanwhile)
+//       FAKE_ACP_TOOL_GATE exists when set; FAKE_ACP_TOOL_OUTPUT is the text its running call shows meanwhile;
+//       FAKE_ACP_READ_FIRST: a finished read of notes.txt returning this text comes first)
 //     | quiet-then-answer (silent for FAKE_ACP_QUIET_MS; with QWEN_HOME, append FAKE_ACP_QWEN_LOG lines to
 //       Qwen's debug log every FAKE_ACP_LOG_EVERY_MS; with XDG_DATA_HOME, append FAKE_ACP_OPENCODE_LOG lines once to
 //       OpenCode's shared log, {session} replaced by the session id) | mcp-tools (list each mcpServers entry's tools with
-//       grok 1.0.25's initialize; FAKE_ACP_MCP_SCHEMA_BYTES=1 adds each schema's length)
+//       grok 1.0.25's initialize, or FAKE_ACP_MCP_HANDSHAKE; FAKE_ACP_MCP_SCHEMA_BYTES=1 adds each schema's length)
 //     | list-peers (list_bots through the agents MCP; keeps the first agents server it is offered, like Hermes)
+//   FAKE_ACP_TEXT_ROUTES  path of {"marker": "reply"}: a prompt containing a marker gets that reply at once
 //   FAKE_ACP_MCP_TRANSPORTS  remote MCP transports advertised in initialize, e.g. "http,sse"
 //   FAKE_ACP_PERMISSION_OPTIONS  JSON options override in permission mode
 //   FAKE_ACP_PERMISSION_TOOL_CALL  JSON tool call to ask for in permission mode, or a list with one for each prompt; a
@@ -85,7 +87,8 @@
 //   FAKE_ACP_HOLD_FILE  while this file exists, a session/prompt waits before it is answered
 //   FAKE_ACP_REPLAY  a recorded exchange ({t, dir, msg} lines from the recorded session/prompt on): a prompt plays the agent's
 //     frames at their recorded times divided by FAKE_ACP_REPLAY_SPEED (default 1), including any after the prompt result;
-//     frames recorded after a session/cancel play only once the client cancels
+//     frames recorded after a session/cancel play only once the client cancels; with FAKE_ACP_REPLAY_REST, every later
+//     prompt answers only that text
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -121,10 +124,12 @@ const modelsText = process.env.FAKE_ACP_MODELS_FILE && existsSync(process.env.FA
   : process.env.FAKE_ACP_MODELS ?? "";
 // One id per line when the list holds a newline (DeepSeek's wire values are JSON pairs with commas); else comma-separated.
 const models = modelsText.split(modelsText.includes("\n") ? "\n" : ",").map((id) => id.trim()).filter(Boolean);
-const declared = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}")?.provider ?? {};
-for (const [provider, entry] of Object.entries<any>(declared)) {
-  for (const id of Object.keys(entry?.models ?? {})) if (models.length && !models.includes(`${provider}/${id}`)) models.push(`${provider}/${id}`);
-}
+try {
+  const declared = JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}")?.provider ?? {};
+  for (const [provider, entry] of Object.entries<any>(declared)) {
+    for (const id of Object.keys(entry?.models ?? {})) if (models.length && !models.includes(`${provider}/${id}`)) models.push(`${provider}/${id}`);
+  }
+} catch {}
 const defaultModelEnv = process.env.AGY_ACP_DEFAULT_MODEL;
 const retiredModels = (process.env.FAKE_ACP_RETIRED_MODELS ?? "").split(",").map((id) => id.trim()).filter(Boolean);
 if (models.length && defaultModelEnv && !models.includes(defaultModelEnv) && !retiredModels.includes(defaultModelEnv)) models.push(defaultModelEnv);
@@ -146,12 +151,35 @@ function handoffCall(message: string, options: { consult?: boolean; reason?: str
   return { name: "coordinate_bots", args: (list) => ({ bot_ids: [peerIdOf(list)], title: message.split("\n")[0]!.slice(0, 80), message, ...(options.consult ? { consult: true } : {}), ...reason, ...doneWhen }) };
 }
 const handoffIdOf = (reply: string): string => /"requestId":"([\w-]+)"/.exec(reply)?.[1] ?? "";
+const statusCall = (id: string): { name: string; args: () => object } => ({ name: "assignment_status", args: () => ({ id }) });
+const logFile = process.env.FAKE_ACP_LOG_FILE ?? "";
 const rejectLiveLoadFile = process.env.FAKE_ACP_REJECT_LIVE_LOAD_FILE ?? "";
 const liveLoadError = (sessionId: string) => process.env.FAKE_ACP_REJECT_LIVE_LOAD_DSH === "1"
   ? { code: -32602, message: `Invalid params: session is already active: ${sessionId}` }
   : { code: -32000, message: "session already active in this agent" };
+function fakeLog(line: string): void {
+  if (!logFile) return;
+  try {
+    appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`);
+  } catch {}
+}
+let chiefDelegatedTaskId = "";
 function rememberDelegatedTaskId(id: string): void {
-  if (taskIdFile) writeFileSync(taskIdFile, id);
+  chiefDelegatedTaskId = id;
+  if (taskIdFile) {
+    try {
+      writeFileSync(taskIdFile, id);
+    } catch {}
+  }
+}
+function savedDelegatedTaskId(): string {
+  if (chiefDelegatedTaskId) return chiefDelegatedTaskId;
+  if (taskIdFile && existsSync(taskIdFile)) {
+    try {
+      chiefDelegatedTaskId = readFileSync(taskIdFile, "utf8").trim();
+    } catch {}
+  }
+  return chiefDelegatedTaskId;
 }
 const configOptions = () => {
   const variant = variantConfigs[currentModel ?? ""];
@@ -326,7 +354,7 @@ if (argv.includes("--login")) {
     const nl = input.indexOf("\n");
     if (nl === -1) return;
     const answer = input.slice(0, nl).trim();
-    if (!answer) {
+    if (!answer || (process.env.FAKE_ACP_LOGIN_REJECT && answer === process.env.FAKE_ACP_LOGIN_REJECT)) {
       process.stderr.write("Invalid authorization code\n");
       process.exit(1);
     }
@@ -424,7 +452,7 @@ const out = (obj: any) => {
   if ((obj?.method === "session/update" || obj?.method === "session/request_permission") && obj.params && obj.params.sessionId === undefined) {
     obj = { ...obj, params: { sessionId: answering.getStore() ?? liveSession ?? "fake-acp-session", ...obj.params } };
   }
-  if (!speaksBySend) return writeFrame(obj);
+  if (!speaksBySend || process.env.FAKE_ACP_PLAIN_TEXT === "1") return writeFrame(obj);
   const chunk = obj?.method === "session/update" && obj.params.update?.sessionUpdate === "agent_message_chunk" ? obj.params.update.content?.text : undefined;
   if (typeof chunk === "string") {
     unsent = { sessionId: obj.params.sessionId, text: (unsent?.text ?? "") + chunk };
@@ -444,16 +472,26 @@ const result = (id: unknown, res: unknown) => out({ jsonrpc: "2.0", id, result: 
 const configUpdates = JSON.parse(process.env.FAKE_ACP_CONFIG_UPDATES ?? "[]") as Array<{
   after: string; sessionId?: string; configOptions: unknown[]; replay?: boolean;
 }>;
-const configUpdateFrames = (after: string, sessionId: string) => configUpdates.filter((entry) => entry.after === after).map((update) => ({
-  jsonrpc: "2.0", method: "session/update", params: {
-    sessionId: update.sessionId ?? sessionId,
-    ...(update.replay ? { _meta: { isReplay: true } } : {}),
-    update: { sessionUpdate: "config_option_update", configOptions: update.configOptions },
-  },
-}));
-const emitConfigUpdates = (after: string, sessionId: string) => configUpdateFrames(after, sessionId).forEach(out);
+const emitConfigUpdates = (after: string, sessionId: string) => {
+  for (const update of configUpdates.filter((entry) => entry.after === after)) {
+    out({
+      jsonrpc: "2.0", method: "session/update", params: {
+        sessionId: update.sessionId ?? sessionId,
+        ...(update.replay ? { _meta: { isReplay: true } } : {}),
+        update: { sessionUpdate: "config_option_update", configOptions: update.configOptions },
+      },
+    });
+  }
+};
 const resultAndConfigUpdates = (id: unknown, res: unknown, after: string, sessionId: string) => {
-  process.stdout.write([{ jsonrpc: "2.0", id, result: res }, ...configUpdateFrames(after, sessionId)].map((message) => JSON.stringify(message)).join("\n") + "\n");
+  const updates = configUpdates.filter((entry) => entry.after === after).map((update) => ({
+    jsonrpc: "2.0", method: "session/update", params: {
+      sessionId: update.sessionId ?? sessionId,
+      ...(update.replay ? { _meta: { isReplay: true } } : {}),
+      update: { sessionUpdate: "config_option_update", configOptions: update.configOptions },
+    },
+  }));
+  process.stdout.write([{ jsonrpc: "2.0", id, result: res }, ...updates].map((message) => JSON.stringify(message)).join("\n") + "\n");
 };
 const rpcMethods: string[] = [];
 const recordMethod = (method: string, sessionId?: unknown) => {
@@ -467,12 +505,6 @@ const recordMethod = (method: string, sessionId?: unknown) => {
 };
 
 const configCalls: Array<{ method: string; params: unknown }> = [];
-const recordConfigCall = (msg: { method: string; params: unknown }) => {
-  configCalls.push({ method: msg.method, params: msg.params });
-  if (process.env.FAKE_ACP_DUMP) {
-    writeFileSync(`${process.env.FAKE_ACP_DUMP}.config.json`, JSON.stringify(configCalls, null, 2));
-  }
-};
 
 let pendingPermissionId: number | null = null;
 let onPermissionAnswered: ((allowed: boolean, optionId?: string) => void) | null = null;
@@ -486,6 +518,7 @@ let onAskQuestionAnswered: (() => void) | null = null;
 let hangingPromptId: unknown = null;
 let replayTimers: ReturnType<typeof setTimeout>[] = [];
 let replayAfterCancel: any[] = [];
+let replayed = false;
 const replayFrame = (msg: any, promptId: unknown, recordedPromptId: unknown, sessionId: unknown) => {
   const frame = JSON.parse(JSON.stringify(msg).replaceAll("<session>", String(sessionId)));
   out(frame.method === undefined && frame.id === recordedPromptId ? { ...frame, id: promptId } : frame);
@@ -572,27 +605,26 @@ async function listMcpTools(entry: AnyMcpEntry, handshake: unknown): Promise<str
   });
 }
 let liveSession: string | null = null;
-const announceCommands = () => {
-  const availableCommands = process.env.FAKE_ACP_AVAILABLE_COMMANDS!.split(",").map((name) => name.trim()).filter(Boolean)
-    .map((name) => ({ name, description: `Fake ${name}` }));
-  out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: liveSession, update: { sessionUpdate: "available_commands_update", availableCommands } } });
-};
 let sessionsOpened = 0;
 let rpcFailure: unknown = null;
 function emitSessionReports(): void {
   const updatesFile = process.env.FAKE_ACP_UPDATES_FILE;
   if (updatesFile && existsSync(updatesFile)) {
-    for (const params of JSON.parse(readFileSync(updatesFile, "utf8")) as unknown[]) {
-      if (params && typeof params === "object") out({ jsonrpc: "2.0", method: "session/update", params });
-    }
+    try {
+      for (const params of JSON.parse(readFileSync(updatesFile, "utf8")) as unknown[]) {
+        if (params && typeof params === "object") out({ jsonrpc: "2.0", method: "session/update", params });
+      }
+    } catch {}
   }
   const usageFile = process.env.FAKE_ACP_USAGE_UPDATES_FILE;
   if (usageFile && existsSync(usageFile)) {
-    for (const used of JSON.parse(readFileSync(usageFile, "utf8")) as unknown[]) {
-      if (typeof used === "number") {
-        out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "usage_update", used, size: 200000 } } });
+    try {
+      for (const used of JSON.parse(readFileSync(usageFile, "utf8")) as unknown[]) {
+        if (typeof used === "number") {
+          out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "usage_update", used, size: 200000 } } });
+        }
       }
-    }
+    } catch {}
   }
 }
 function failOnceSpent(): boolean {
@@ -637,7 +669,7 @@ async function readAssignments(entry: McpEntry, ids: readonly string[]): Promise
   return [...seen, last].join("\n");
 }
 
-function driveMcp(entry: McpEntry, calls: Array<{ name: string; args: (prev: string) => object }>, strict = false): Promise<string> {
+function driveMcp(entry: McpEntry, calls: Array<{ name: string | (() => string); args: (prev: string) => object }>, strict = false): Promise<string> {
   return new Promise((resolve, reject) => {
     const env = { ...process.env };
     for (const { name, value } of entry.env ?? []) env[name] = value;
@@ -656,7 +688,7 @@ function driveMcp(entry: McpEntry, calls: Array<{ name: string; args: (prev: str
       }
       const call = calls[step];
       const args = call.args(last);
-      write({ jsonrpc: "2.0", id: step + 2, method: "tools/call", params: { name: call.name, arguments: args } });
+      write({ jsonrpc: "2.0", id: step + 2, method: "tools/call", params: { name: typeof call.name === "function" ? call.name() : call.name, arguments: args } });
     };
     let buf = "";
     child.stdout.on("data", (c) => {
@@ -887,7 +919,9 @@ function handle(msg: any) {
       liveSession = sessionsOpened === 1 ? "fake-acp-session" : `fake-acp-session-${sessionsOpened}`;
       sessionAgents.set(liveSession, offered);
       if (process.env.FAKE_ACP_AVAILABLE_COMMANDS) {
-        announceCommands();
+        const availableCommands = process.env.FAKE_ACP_AVAILABLE_COMMANDS.split(",").map((name) => name.trim()).filter(Boolean)
+          .map((name) => ({ name, description: `Fake ${name}` }));
+        out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: liveSession, update: { sessionUpdate: "available_commands_update", availableCommands } } });
       }
       resultAndConfigUpdates(msg.id, {
         sessionId: liveSession,
@@ -952,7 +986,9 @@ function handle(msg: any) {
       const mdls = sessionModels();
       liveSession = typeof msg.params?.sessionId === "string" ? msg.params.sessionId : liveSession;
       if (process.env.FAKE_ACP_AVAILABLE_COMMANDS && process.env.FAKE_ACP_AVAILABLE_COMMANDS_ONCE !== "1") {
-        announceCommands();
+        const availableCommands = process.env.FAKE_ACP_AVAILABLE_COMMANDS.split(",").map((name) => name.trim()).filter(Boolean)
+          .map((name) => ({ name, description: `Fake ${name}` }));
+        out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: liveSession, update: { sessionUpdate: "available_commands_update", availableCommands } } });
       }
       result(msg.id, { ...(opts ? { configOptions: opts } : {}), ...(mdls ? { models: mdls } : {}) });
       break;
@@ -977,7 +1013,10 @@ function handle(msg: any) {
         });
         break;
       }
-      recordConfigCall(msg);
+      configCalls.push({ method: msg.method, params: msg.params });
+      if (process.env.FAKE_ACP_DUMP) {
+        writeFileSync(`${process.env.FAKE_ACP_DUMP}.config.json`, JSON.stringify(configCalls, null, 2));
+      }
       result(msg.id, {});
       break;
     }
@@ -986,13 +1025,19 @@ function handle(msg: any) {
       const variant = variantConfigs[currentModel ?? ""];
       if (variant && configId === (variant.id ?? "effort") && variantValues(variant.options).includes(value)) {
         if (!process.env.FAKE_ACP_VARIANT_STICKS) currentVariant = value;
-        recordConfigCall(msg);
+        configCalls.push({ method: msg.method, params: msg.params });
+        if (process.env.FAKE_ACP_DUMP) {
+          writeFileSync(`${process.env.FAKE_ACP_DUMP}.config.json`, JSON.stringify(configCalls, null, 2));
+        }
         resultAndConfigUpdates(msg.id, process.env.FAKE_ACP_EMPTY_VARIANT_ACK ? {} : { configOptions: configOptions() }, "effort", msg.params.sessionId);
         break;
       }
       if (configId === "fast" && currentFast && (value === "true" || value === "false")) {
         if (process.env.FAKE_ACP_CURSOR_FAST !== "stuck") currentFast = value;
-        recordConfigCall(msg);
+        configCalls.push({ method: msg.method, params: msg.params });
+        if (process.env.FAKE_ACP_DUMP) {
+          writeFileSync(`${process.env.FAKE_ACP_DUMP}.config.json`, JSON.stringify(configCalls, null, 2));
+        }
         result(msg.id, { configOptions: configOptions() });
         break;
       }
@@ -1008,7 +1053,10 @@ function handle(msg: any) {
           break;
         }
         currentMode = value;
-        recordConfigCall(msg);
+        configCalls.push({ method: msg.method, params: msg.params });
+        if (process.env.FAKE_ACP_DUMP) {
+          writeFileSync(`${process.env.FAKE_ACP_DUMP}.config.json`, JSON.stringify(configCalls, null, 2));
+        }
         result(msg.id, process.env.FAKE_ACP_EMPTY_MODE_ACK ? {} : { configOptions: configOptions() });
         break;
       }
@@ -1025,7 +1073,10 @@ function handle(msg: any) {
         currentModel = value;
         currentVariant = variantConfigs[value]?.currentValue;
       }
-      recordConfigCall(msg);
+      configCalls.push({ method: msg.method, params: msg.params });
+      if (process.env.FAKE_ACP_DUMP) {
+        writeFileSync(`${process.env.FAKE_ACP_DUMP}.config.json`, JSON.stringify(configCalls, null, 2));
+      }
       resultAndConfigUpdates(msg.id, { configOptions: configOptions() }, "model", msg.params.sessionId);
       break;
     }
@@ -1062,11 +1113,7 @@ function handle(msg: any) {
         out({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: rejected } });
         return;
       }
-      // opencode 1.18 on Zen's free limit: one ERROR row in its shared log, then a prompt that never answers
-      const loggedError = errorModels[String(currentModel)]
-        ?? (hangModels.includes(String(currentModel)) && process.env.FAKE_ACP_FREE_LIMIT === "1"
-          ? "Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going: https://opencode.ai/go"
-          : undefined);
+      const loggedError = errorModels[String(currentModel)];
       if (loggedError && process.env.XDG_DATA_HOME) {
         const logDir = join(process.env.XDG_DATA_HOME, "opencode", "log");
         mkdirSync(logDir, { recursive: true });
@@ -1091,7 +1138,8 @@ function handle(msg: any) {
       }
       if (process.env.FAKE_ACP_TOOL_LIMIT) {
         const limit = Number(process.env.FAKE_ACP_TOOL_LIMIT);
-        void Promise.all(sessionMcp.map((entry) => listMcpTools(entry, GROK_MCP_HANDSHAKE).then((tools) => `${entry.name}=${tools.length}`))).then((counts) => {
+        const handshake = process.env.FAKE_ACP_MCP_HANDSHAKE ? JSON.parse(process.env.FAKE_ACP_MCP_HANDSHAKE) : GROK_MCP_HANDSHAKE;
+        void Promise.all(sessionMcp.map((entry) => listMcpTools(entry, handshake).then((tools) => `${entry.name}=${tools.length}`))).then((counts) => {
           const total = counts.reduce((sum, entry) => sum + Number(entry.split("=")[1]), Number(process.env.FAKE_ACP_ENGINE_TOOLS ?? 0));
           if (total > limit) {
             recordMethod("session/prompt.tool-limit");
@@ -1114,8 +1162,14 @@ function handle(msg: any) {
         else reply();
         return;
       }
-      if (process.env.FAKE_ACP_REPLAY) {
+      if (process.env.FAKE_ACP_REPLAY && !(replayed && process.env.FAKE_ACP_REPLAY_REST !== undefined)) {
+        replayed = true;
         playReplay(msg);
+        return;
+      }
+      if (process.env.FAKE_ACP_REPLAY) {
+        out({ jsonrpc: "2.0", method: "session/update", params: { sessionId: msg.params?.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: process.env.FAKE_ACP_REPLAY_REST } } } });
+        result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 12, outputTokens: 4 } });
         return;
       }
       const fullPrompt = (Array.isArray(msg.params?.prompt) ? msg.params.prompt : []).map((block: any) => block?.text ?? "").join("");
@@ -1155,13 +1209,14 @@ function handle(msg: any) {
         recordMethod("session/prompt.result");
         result(msg.id, { stopReason: "end_turn", _meta: { inputTokens: 10, outputTokens: 5 } });
       };
-      const say = (text: string) => {
-        out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text } } } });
+      const routes = process.env.FAKE_ACP_TEXT_ROUTES && existsSync(process.env.FAKE_ACP_TEXT_ROUTES)
+        ? JSON.parse(readFileSync(process.env.FAKE_ACP_TEXT_ROUTES, "utf8")) as Record<string, string> : {};
+      const routed = Object.entries(routes).find(([marker]) => fullPrompt.includes(marker));
+      if (routed) {
+        out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: routed[1] } } } });
         complete();
-      };
-      const relay = (run: Promise<string>, said: string, failed: string) => void run
-        .then((reply) => say(`${said}: ${reply}`))
-        .catch((e) => say(`${failed}: ${e instanceof Error ? e.message : String(e)}`));
+        return;
+      }
       if (mode === "quiet-then-answer") {
         const lines: string[] = process.env.FAKE_ACP_QWEN_LOG ? JSON.parse(process.env.FAKE_ACP_QWEN_LOG) : [];
         let logTimer: ReturnType<typeof setInterval> | null = null;
@@ -1192,6 +1247,11 @@ function handle(msg: any) {
       if (mode === "slow-tool" || mode === "stall-after-tool") {
         const tool = (update: Record<string, unknown>) =>
           out({ jsonrpc: "2.0", method: "session/update", params: { update: { toolCallId: "tc-slow", ...update } } });
+        const read = process.env.FAKE_ACP_READ_FIRST;
+        if (read) {
+          out({ jsonrpc: "2.0", method: "session/update", params: { update: { toolCallId: "tc-read", sessionUpdate: "tool_call", title: "Read notes.txt", kind: "read", rawInput: { path: "notes.txt" } } } });
+          out({ jsonrpc: "2.0", method: "session/update", params: { update: { toolCallId: "tc-read", sessionUpdate: "tool_call_update", status: "completed", rawOutput: { output: read } } } });
+        }
         // ACP's default status is pending: this tool_call carries none.
         tool({ sessionUpdate: "tool_call", title: "sleep", kind: "execute", rawInput: { command: "sleep 45 && echo done" } });
         const printed = process.env.FAKE_ACP_TOOL_OUTPUT;
@@ -1250,19 +1310,32 @@ function handle(msg: any) {
       const promptText = String(msg.params?.prompt?.[0]?.text ?? "").replace(/^- [^\n]* · they said: [^\n]*$/gm, "");
       // A hand-off result wake is synthesized: the mode's usual flow would loop on an unprompted turn.
       const pointers = [...promptText.matchAll(/ (finished|failed|stopped) job ([\w-]+)\. Read it with assignment_status/g)];
-      if (pointers.length > 0) {
+      const wokeFromDelegation = promptText.includes("[A delegated task just completed]")
+        || promptText.includes("[A delegated task failed]")
+        || pointers.length > 0;
+      if (wokeFromDelegation) {
+        fakeLog("branch: wokeFromDelegation");
         const respond = (reports: string) => {
           const outcome = /report on job [^\]\n·]*?: ([a-z_]+)/.exec(reports)?.[1];
-          const failed = pointers.some((m) => m[1] !== "finished")
+          const failed = promptText.includes("[A delegated task failed]")
+            || pointers.some((m) => m[1] !== "finished")
             || (outcome !== undefined && outcome !== "done" && outcome !== "completed");
-          const sawResult = /\nWhat @\S+ said: "/.test(reports);
+          const sawResult = promptText.includes("replied to the delegated task") || /\nWhat @\S+ said: "/.test(reports);
           const redelegateFile = process.env.FAKE_ACP_REDELEGATE_FILE;
           if (mode === "delegate-peer" && agentsMcp && sawResult && redelegateFile && !existsSync(redelegateFile)) {
             writeFileSync(redelegateFile, "1");
-            relay(driveMcp(agentsMcp, [
+            void driveMcp(agentsMcp, [
               { name: "list_bots", args: () => ({}) },
               handoffCall("second delegated task"),
-            ]), "delegated again", "delegate error");
+            ])
+              .then((reply) => {
+                out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegated again: ${reply}` } } } });
+                complete();
+              })
+              .catch((e) => {
+                out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegate error: ${(e as Error).message}` } } } });
+                complete();
+              });
             return;
           }
           out({
@@ -1287,24 +1360,83 @@ function handle(msg: any) {
         else respond("");
         return;
       }
+      if (mode === "chief-delegate" && agentsMcp && promptText.includes("CHECK_STATUS")) {
+        fakeLog(`branch: CHECK_STATUS savedTaskId=${JSON.stringify(savedDelegatedTaskId())}`);
+        const savedTaskId = savedDelegatedTaskId();
+        if (!savedTaskId) {
+          out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: "status check skipped: no delegated task id" } } } });
+          complete();
+          return;
+        }
+        void driveMcp(agentsMcp, [statusCall(savedTaskId)])
+          .then((reply) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `status: ${reply}` } } } });
+            complete();
+          })
+          .catch((e) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `status error: ${(e as Error).message}` } } } });
+            complete();
+          });
+        return;
+      }
+      if (mode === "chief-delegate" && promptText.includes("CHIEF_RESULT_CONTEXT")) {
+        const sawDelegatedResult =
+          promptText.includes("@LongWorker replied to the delegated task")
+          && promptText.includes("long delegated task");
+        out({
+          jsonrpc: "2.0",
+          method: "session/update",
+          params: {
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: {
+                text: sawDelegatedResult
+                  ? "chief saw delegated result: long delegated task"
+                  : "chief did not see delegated result",
+              },
+            },
+          },
+        });
+        complete();
+        return;
+      }
       if (
         mode === "chief-delegate"
         && agentsMcp
         && promptText.includes("ASSIGN_TO_PEER")
         && !promptText.includes("CHIEF_FOLLOW_UP")
       ) {
-        relay(driveMcp(agentsMcp, [
+        void driveMcp(agentsMcp, [
           { name: "list_bots", args: () => ({}) },
           handoffCall("long delegated task", { reason: "background assignment" }),
-        ]).then((reply) => (rememberDelegatedTaskId(handoffIdOf(reply)), reply)), "assigned", "delegate error");
+        ])
+          .then((reply) => {
+            rememberDelegatedTaskId(handoffIdOf(reply));
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `assigned: ${reply}` } } } });
+            complete();
+          })
+          .catch((e) => {
+            const message = e instanceof Error ? e.message : String(e);
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegate error: ${message}` } } } });
+            complete();
+          });
         return;
       }
       if (mode === "list-peers" && agentsMcp) {
-        relay(driveMcp(agentsMcp, [{ name: "list_bots", args: () => ({}) }]), "peers", "peers error");
+        void driveMcp(agentsMcp, [{ name: "list_bots", args: () => ({}) }])
+          .then((list) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `peers: ${list}` } } } });
+            complete();
+          })
+          .catch((e) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `peers error: ${(e as Error).message}` } } } });
+            complete();
+          });
         return;
       }
       if (mode === "mcp-tools") {
-        void Promise.all(sessionMcp.map((entry) => listMcpTools(entry, GROK_MCP_HANDSHAKE).then(
+        const handshake = process.env.FAKE_ACP_MCP_HANDSHAKE ? JSON.parse(process.env.FAKE_ACP_MCP_HANDSHAKE) : GROK_MCP_HANDSHAKE;
+        void Promise.all(sessionMcp.map((entry) => listMcpTools(entry, handshake).then(
           (tools) => `${entry.name}: ${tools.join(",")}`,
           (error: Error) => `${entry.name} failed: ${error.message}`,
         ))).then((lines) => {
@@ -1330,15 +1462,23 @@ function handle(msg: any) {
         return;
       }
       if (mode === "ask-peer" && agentsMcp) {
-        relay(driveMcp(agentsMcp, [
+        void driveMcp(agentsMcp, [
           { name: "list_bots", args: () => ({}) },
           handoffCall("ping from fake", { consult: true }),
-        ]), "peer says", "peer error");
+        ])
+          .then((reply) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `peer says: ${reply}` } } } });
+            complete();
+          })
+          .catch((e) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `peer error: ${(e as Error).message}` } } } });
+            complete();
+          });
         return;
       }
       if (mode === "create-peer" && agentsMcp) {
         let listed = "";
-        relay(driveMcp(agentsMcp, [
+        void driveMcp(agentsMcp, [
           { name: "list_bots", args: () => ({}) },
           {
             name: "create_bot",
@@ -1358,7 +1498,16 @@ function handle(msg: any) {
               return handoffCall("Review the new onboarding flow.", { reason: "design review" }).args(`id: ${id}`);
             },
           },
-        ]), "team created", "create error");
+        ])
+          .then((reply) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `team created: ${reply}` } } } });
+            complete();
+          })
+          .catch((e) => {
+            const message = e instanceof Error ? e.message : String(e);
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `create error: ${message}` } } } });
+            complete();
+          });
         return;
       }
       if (mode === "echo-gated") {
@@ -1366,7 +1515,7 @@ function handle(msg: any) {
           const echoed = process.env.FAKE_ACP_ECHO_QUOTED === "1" ? promptText.split("\n").map((line) => `> ${line}`).join("\n") : promptText;
           const text = `echo: ${echoed}`;
           const agents = sessionAgents.get(msg.params?.sessionId);
-          if (speaksBySend && agents) {
+          if (speaksBySend && agents && process.env.FAKE_ACP_PLAIN_TEXT !== "1") {
             const env = new Map((agents.env ?? []).map(({ name, value }) => [name, value]));
             const failed = (error: unknown) => out({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: String(error) } });
             const toolCallId = `send-${++sendCount}`;
@@ -1400,10 +1549,18 @@ function handle(msg: any) {
         return;
       }
       if (mode === "delegate-peer" && agentsMcp) {
-        relay(driveMcp(agentsMcp, [
+        void driveMcp(agentsMcp, [
           { name: "list_bots", args: () => ({}) },
           handoffCall("delegated task", { reason: "followup", doneWhen: "the export opens in Numbers" }),
-        ]), "delegated", "delegate error");
+        ])
+          .then((reply) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegated: ${reply}` } } } });
+            complete();
+          })
+          .catch((e) => {
+            out({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { text: `delegate error: ${(e as Error).message}` } } } });
+            complete();
+          });
         return;
       }
       if (mode === "image") {

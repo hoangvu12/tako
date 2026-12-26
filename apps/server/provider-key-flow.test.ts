@@ -149,6 +149,7 @@ it("switching the workspace endpoint moves discovery and existing chats without 
       openaiCompat: { url: urls[0], key: "fixture-first-key" },
       instances: {
         ...initialConfig.instances,
+        // Older config writes could persist the inherited workspace URL here.
         openaiCompat: { driver: "openai-compat", config: { url: urls[0] } },
         privateApi: privateConnection,
       },

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { dirname, join, posix } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vite-plus/test";
@@ -201,6 +201,18 @@ describe("the Chrome launcher", () => {
     await expect(runsLauncher(failing, process.env, 5_000)).rejects.toThrow(/the browser launcher does not run here/);
     chmodSync(slow, 0o644);
     await expect(runsLauncher(slow, process.env, 5_000)).rejects.toThrow(/the browser launcher does not run here/);
+  });
+
+  it("changes nothing on TAKO_BROWSER_LEGACY_SHELL=1", async () => {
+    const machine = mac({ env: { TAKO_BROWSER_LEGACY_SHELL: "1", TAKO_RESOURCES_PATH: "/Applications/Tako.app/Contents/Resources" } });
+    const calibrate = vi.fn();
+    const chrome = launcher(machine, { calibrate });
+    expect(chrome.env()).toEqual({});
+    await chrome.ready(headless("/bundle/chrome-headless-shell"));
+    await chrome.prepare();
+    expect(calibrate).not.toHaveBeenCalled();
+    expect(chrome.describe()).toBe("the bundled Chromium headless shell (TAKO_BROWSER_LEGACY_SHELL=1)");
+    expect(readdirSync(machine.root)).not.toContain("data");
   });
 
   it("gives a started browser its identity, with the person's languages as a list, only when it is this launcher's headless Chrome", async () => {

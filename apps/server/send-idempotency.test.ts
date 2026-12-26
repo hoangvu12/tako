@@ -48,6 +48,15 @@ describe("send idempotency", () => {
     expect(acceptedSendMatch([message], sendId, "ship it", undefined, "chat")).toEqual({ kind: "conflict" });
   });
 
+  it("treats a legacy missing channel mode as ordinary chat", () => {
+    const sendId = "send_1234567890123456";
+    const message = userMessage();
+    expect(acceptedSendMatch([message], sendId, "ship it", undefined, "chat")).toEqual({
+      kind: "match",
+      message,
+    });
+  });
+
   it("coalesces simultaneous retries onto one operation", async () => {
     const sequencer = new SendSequencer();
     let releaseFirst = () => {};

@@ -31,7 +31,7 @@ afterAll(async () => {
   await fixture?.close();
 });
 
-it("shows a jsx page, takes what the person pointed at to the bot as records, replaces the page", async () => {
+it("shows a jsx page, takes what the person pointed at to the bot as records, replaces the page, ", async () => {
   const cli = (...args: string[]) => runControlTako(args, { env: { TAKO_URL: fixture.info.url } }) as Promise<any>;
   const api = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${fixture.info.url}${path}`, { ...init, headers: { "content-type": "application/json" } });

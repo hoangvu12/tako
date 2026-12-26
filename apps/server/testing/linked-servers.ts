@@ -52,12 +52,6 @@ export interface LinkedServers {
   close(): Promise<void>;
 }
 
-export async function bytesAt(server: LinkedServer, path: string): Promise<Buffer> {
-  const response = await fetch(server.url + path);
-  if (response.status !== 200) throw new Error(`${path} answered ${response.status}`);
-  return Buffer.from(await response.arrayBuffer());
-}
-
 async function devices(server: RestartableServer): Promise<DevicesView> {
   return await (await fetch(`${server.url}/api/devices`)).json() as DevicesView;
 }

@@ -45,6 +45,7 @@ async function serve(extra: Partial<InstanceRouteDeps> = {}) {
     describeInstances: () => registry.describe({ reuse: { ms: ENGINE_LIST_REUSE_MS, changed: () => {} } }),
     threadBusy: () => false,
     botForThread: () => null,
+    activeGroupTurnForBot: () => null,
     ...extra,
   } as unknown as InstanceRouteDeps;
   const routes = [createInstanceRoutes(deps)];
@@ -70,10 +71,7 @@ async function serve(extra: Partial<InstanceRouteDeps> = {}) {
     await call("GET", "/api/instances");
     return fake.probes.length;
   };
-  const status = async (id: string, body: unknown) => (await fetch(`${base}/api/instances/${id}`, {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  })).status;
-  return { sign, call, probesAfterList, base, fake, other, registry, status };
+  return { sign, call, probesAfterList, base, fake, other, registry };
 }
 
 describe("engine sign-in routes", () => {
@@ -141,7 +139,8 @@ describe("an engine's check", () => {
 describe("installing an engine's own build from Settings", () => {
   async function serveInstall(options: { useCli?: string; busy?: boolean }) {
     const persisted: Array<{ instanceId: string; instances: unknown }> = [];
-    const { call } = await serve({
+    const deps = {
+      store: { bots: [], tasks: () => [] },
       cfg: { instances: { opencode: { driver: "opencodeGo" } } } as unknown as AppConfig,
       registry: {
         installRuntime: async () => options.useCli ? { useCli: options.useCli } : true,
@@ -149,17 +148,35 @@ describe("installing an engine's own build from Settings", () => {
         forgetSnapshots: () => {},
         refreshModels: async () => true,
         cliTarget: () => null,
-      } as never,
+      },
+      sessions: { isLive: () => true },
+      providerAuthSessions: new ProviderAuthSessions(),
+
       providerConfigBusy: { get: () => options.busy === true, set: () => {} },
+      providerInstancesChanging: new Set<string>(),
       describeInstances: async () => [],
       persistProviderInstance: async (instanceId: string, instances: unknown) => { persisted.push({ instanceId, instances }); },
+      threadBusy: () => false,
+      botForThread: () => null,
+      activeGroupTurnForBot: () => null,
+    } as unknown as InstanceRouteDeps;
+    const routes = [createInstanceRoutes(deps)];
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://localhost");
+      await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth: { kind: "loopback", scopes: ["admin"] }, json, readBody });
     });
-    return { body: await call("POST", "/api/instances/opencode/install", {}), persisted };
+    servers.push(server);
+    await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/instances/opencode/install`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+    });
+    return { status: response.status, body: await response.json() as Record<string, unknown>, persisted };
   }
 
   it("points the engine at the app's own copy, as Set CLI would, and says so", async () => {
     const appCopy = "/data/tools/standalone/opencode/bin/opencode";
-    const { body, persisted } = await serveInstall({ useCli: appCopy });
+    const { status, body, persisted } = await serveInstall({ useCli: appCopy });
+    expect(status).toBe(200);
     expect(body.usingAppCopy).toBe(true);
     expect(persisted).toEqual([{ instanceId: "opencode", instances: { opencode: { driver: "opencodeGo", config: { cli: appCopy } } } }]);
   });
@@ -181,7 +198,7 @@ describe("a server's reply wait", () => {
   it("saves minutes for an OpenAI-compatible server, clears them with null, and refuses other engines or bad values", async () => {
     const persisted: Array<Record<string, { driver: string; config?: Record<string, unknown> }>> = [];
     const cfg = { instances: { a: { driver: "fake" }, "openai-compat-1": { driver: "openai-compat", config: { url: "http://127.0.0.1:11434/v1", key: "k" } } } };
-    const { call, status } = await serve({
+    const { call, base } = await serve({
       cfg: cfg as unknown as AppConfig,
       persistProviderInstance: async (_id: string, instances: typeof persisted[number]) => {
         persisted.push(structuredClone(instances));
@@ -192,6 +209,9 @@ describe("a server's reply wait", () => {
     expect(persisted.at(-1)!["openai-compat-1"]!.config).toEqual({ url: "http://127.0.0.1:11434/v1", key: "k", replyWaitMinutes: 20 });
     await call("PATCH", "/api/instances/openai-compat-1", { replyWaitMinutes: null });
     expect(persisted.at(-1)!["openai-compat-1"]!.config).toEqual({ url: "http://127.0.0.1:11434/v1", key: "k" });
+    const status = async (id: string, body: unknown) => (await fetch(`${base}/api/instances/${id}`, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    })).status;
     expect(await status("a", { replyWaitMinutes: 20 })).toBe(400);
     for (const bad of [0, 61, 2.5, "10"]) expect(await status("openai-compat-1", { replyWaitMinutes: bad })).toBe(400);
     expect(persisted).toHaveLength(2);
@@ -214,11 +234,11 @@ describe("a server's reply wait", () => {
 });
 
 describe("hiding a provider", () => {
-  it("hides a built-in provider, lists it apart, and unhides", async () => {
+  it("hides a built-in provider, lists it apart, refuses while a bot uses it, and unhides", async () => {
     const persisted: Array<Record<string, { driver: string; hidden?: boolean }>> = [];
     const cfg = { instances: { a: { driver: "fake" }, hermes: { driver: "fake", displayName: "Hermes" } } };
     const bots = [{ id: "pen", modelSelection: { instanceId: "a", model: "m" } }];
-    const { call } = await serve({
+    const { call, base } = await serve({
       cfg: cfg as unknown as AppConfig,
       store: { bots, tasks: () => [] } as never,
       persistProviderInstance: async (_id: string, instances: typeof persisted[number]) => {
@@ -226,6 +246,10 @@ describe("hiding a provider", () => {
         (cfg as { instances: unknown }).instances = instances;
       },
     });
+    const status = async (id: string, body: unknown) => (await fetch(`${base}/api/instances/${id}`, {
+      method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    })).status;
+    expect(await status("a", { hidden: true })).toBe(409);
     await call("PATCH", "/api/instances/hermes", { hidden: true });
     expect(persisted.at(-1)!.hermes).toMatchObject({ driver: "fake", hidden: true });
     expect((await call("GET", "/api/instances/hidden")).instances).toEqual([{ instanceId: "hermes", driverKind: "fake", displayName: "Hermes" }]);

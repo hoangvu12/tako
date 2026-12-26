@@ -57,10 +57,8 @@ describe("durable browser lifecycle cleanup", () => {
     const prepared = coordinator.prepare("profile", "work");
     expect(coordinator.hasPendingProfile("work")).toBe(true);
     const request = coordinator.commit(prepared);
-    expect(coordinator.committedProfileIds()).toEqual(["work"]);
 
     await expect(coordinator.ensure(request)).resolves.toBe(true);
-    expect(coordinator.committedProfileIds()).toEqual([]);
     expect(coordinator.pending()).toEqual([]);
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual([]);
   });
@@ -89,6 +87,35 @@ describe("durable browser lifecycle cleanup", () => {
     });
     expect(afterRestart.hasPendingProfile("client_1")).toBe(true);
     expect(afterRestart.pending()).toEqual([request]);
+  });
+
+  it("locks the canonical profile id while wiping its exact legacy partition", async () => {
+    const file = journal();
+    let sentProfileId = "";
+    let coordinator!: BrowserCleanupCoordinator;
+    coordinator = new BrowserCleanupCoordinator({
+      file,
+      timeoutMs: 50,
+      retryMs: [60_000],
+      send(message) {
+        sentProfileId = message.partitionId ?? "";
+        queueMicrotask(() => coordinator.receive({
+          type: "tako:browser-lifecycle-result",
+          requestId: message.requestId,
+          ok: true,
+        }));
+        return true;
+      },
+    });
+    const request = coordinator.commit(coordinator.prepare("profile", "work-2", "Work"));
+    expect(coordinator.hasPendingProfile("work-2")).toBe(true);
+    expect(coordinator.hasPendingProfile("different-id", "work")).toBe(true);
+    expect(coordinator.committedProfileIds()).toEqual(["work-2"]);
+
+    await expect(coordinator.ensure(request)).resolves.toBe(true);
+    expect(sentProfileId).toBe("Work");
+    expect(coordinator.hasPendingProfile("work-2")).toBe(false);
+    expect(coordinator.committedProfileIds()).toEqual([]);
   });
 
   it("does not dispatch an ambiguous prepared intent after a crash", async () => {

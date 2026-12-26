@@ -22,6 +22,7 @@ function feed(opts: { sums?: string; cli?: object | null; tamperSums?: boolean; 
   const manifest = {
     v: 1, version: "0.2.33", sha256sums: sha(sums),
     signature: signRelease({ kind: "desktop", name: "Tako", version: "0.2.33", sha256: sha(sums), signedAt: 1 }, key),
+    ...(opts.cli === null ? {} : { cli: opts.cli ?? { version: "0.2.33", url: `${FEED}/v0.2.33/tako-0.2.33.tgz`, sha256: sha(tgz) } }),
   };
   const files: Record<string, string | Buffer> = {
     [`${FEED}/feed/latest.json`]: JSON.stringify(manifest),
@@ -217,20 +218,23 @@ describe("tako update for each install", () => {
     expect(JSON.parse(readFileSync(join(root.packageDir, "package.json"), "utf8")).version).toBe("0.2.31");
   });
 
-  it("npm: refuses checksums the signature does not vouch for", async () => {
+  it("npm: refuses checksums the signature does not vouch for, and a listed hash that disagrees with them", async () => {
     const root = npmRoot();
     const tampered = probes({ serverRoot: root.serverRoot, fetch: feed({ tamperSums: true }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), tampered.value)).toBe(1);
     expect(tampered.err).toEqual(["The release checksums don't match the signed release, so nothing was installed."]);
-    expect(tampered.run).not.toHaveBeenCalled();
+    const listed = probes({ serverRoot: root.serverRoot, fetch: feed({ cli: { version: "0.2.33", url: `${FEED}/v0.2.33/tako-0.2.33.tgz`, sha256: "b".repeat(64) } }) as unknown as typeof fetch });
+    expect(await runUpdate(args({ yes: true }), listed.value)).toBe(1);
+    expect(listed.err).toEqual(["The release names a server package that doesn't match its checksums, so nothing was installed."]);
+    for (const p of [tampered, listed]) expect(p.run).not.toHaveBeenCalled();
   });
 
-  it("npm: downloads the versioned file in the feed, and says plainly when there is none", async () => {
+  it("npm: an older release without a cli entry uses the versioned file in the feed, and says plainly when there is none", async () => {
     const root = npmRoot();
-    const fallback = probes({ serverRoot: root.serverRoot, fetch: feed() as unknown as typeof fetch });
+    const fallback = probes({ serverRoot: root.serverRoot, fetch: feed({ cli: null }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), fallback.value)).toBe(0);
     expect((fallback.value.fetch as ReturnType<typeof vi.fn>).mock.calls.map(call => String(call[0]))).toContain(`${FEED}/v0.2.33/tako-0.2.33.tgz`);
-    const missing = probes({ serverRoot: npmRoot().serverRoot, fetch: feed({ sums: `${sha("dmg")}  Tako-0.2.33-arm64.dmg\n` }) as unknown as typeof fetch });
+    const missing = probes({ serverRoot: npmRoot().serverRoot, fetch: feed({ cli: null, sums: `${sha("dmg")}  Tako-0.2.33-arm64.dmg\n` }) as unknown as typeof fetch });
     expect(await runUpdate(args({ yes: true }), missing.value)).toBe(1);
     expect(missing.err).toEqual(["The server package for 0.2.33 isn't published, so nothing was installed. See https://github.com/hoangvu12/tako/blob/main/docs/self-hosting.md"]);
   });

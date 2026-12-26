@@ -109,8 +109,10 @@ describe("the zone a server tells time in", () => {
     expect(s.zone.zone()).toBe(AWAY);
   });
 
-  it("starts from none when the file can't be read", () => {
+  it("starts from a zone an older version saved, and from none when the file can't be read", () => {
     const dataDir = tempDir();
+    writeFileSync(join(dataDir, TIME_ZONE_FILE), JSON.stringify({ version: 1, timeZone: HOME }));
+    expect(server("2026-12-24T00:30:00Z", { dataDir }).zone.zone()).toBe(HOME);
     vi.stubEnv("TZ", "UTC");
     writeFileSync(join(dataDir, TIME_ZONE_FILE), JSON.stringify({ timeZone: "Mars/Olympus_Mons" }));
     expect(server("2026-12-24T00:30:00Z", { dataDir }).zone.zone()).toBe("UTC");

@@ -13,11 +13,13 @@ import { freePortBlock } from "./testing/ports.ts";
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 let child: ChildProcess | undefined;
 let home: string, base: string, cli: string, logPath: string;
+const evidence: unknown[] = [];
 function cliTokenPath(id: string) { return join(home, "providers", "antigravity", createHash("sha256").update(id).digest("hex"), "antigravity-acp", "antigravity-oauth-token"); }
 function tokenPath(id: string) { return join(home, "providers", "antigravity", createHash("sha256").update(id).digest("hex"), "antigravity-acp", "acp_token.json"); }
 async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const response = await fetch(`${base}${path}`, { method, headers: { "content-type": "application/json", ...headers },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15_000) });
+  evidence.push({ method, path, status: response.status });
   return { status: response.status, body: await response.json() as Record<string, any> };
 }
 async function launch(port: number) {
@@ -55,6 +57,10 @@ await import(${JSON.stringify(pathToFileURL(join(ROOT, "apps/server/testing/fake
 }, 30_000);
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });
+  if (logPath) {
+    writeFileSync(`${logPath}.requests.json`, JSON.stringify(evidence, null, 2));
+    console.info(JSON.stringify({ url: base, logPath, evidencePath: `${logPath}.requests.json` }));
+  }
   if (home) await removeTempDir(home);
 });
 

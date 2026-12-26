@@ -29,6 +29,7 @@ type ChatRequest = { messages: Array<{ role: string; content?: unknown }>; tools
 
 it("a saved note with a failed look-up after it settles without the tool-failure stop", async () => {
   let scenario: "lookup" | "write" = "lookup";
+  const turns: ChatRequest[] = [];
   const upstream = createServer(async (req, res) => {
     if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ data: [{ id: "fixture-model" }] })); return; }
     let body = "";
@@ -38,6 +39,7 @@ it("a saved note with a failed look-up after it settles without the tool-failure
     res.writeHead(200, { "content-type": "text/event-stream" });
     const first = request.messages[0]?.content;
     if (typeof first === "string" && first.startsWith("You write one short chat message for")) { res.end(frame({ content: "SKIP" }, "stop") + "data: [DONE]\n\n"); return; }
+    turns.push(request);
     const tool = (suffix: string) => request.tools?.find((entry) => entry.function.name.endsWith(suffix))?.function.name;
     const results = request.messages.filter((message) => message.role === "tool").length;
     const call = (id: string, name: string | undefined, args: unknown) => frame({ tool_calls: [{ index: 0, id, type: "function", function: { name, arguments: JSON.stringify(args) } }] }, "tool_calls");
@@ -61,6 +63,7 @@ it("a saved note with a failed look-up after it settles without the tool-failure
     await api("POST", "/api/instances/openaiCompat/refresh-models", {});
     const script = join(fixture.info.dataDir, "notes-mcp.mjs");
     writeFileSync(script, MCP_FIXTURE);
+    for (const starter of (await api("GET", "/api/bots")).bots) await api("PATCH", `/api/bots/${starter.id}`, { mcpServers: [] });
     const outcome: Record<string, unknown> = {};
     for (const mode of ["lookup", "write"] as const) {
       scenario = mode;
@@ -78,6 +81,7 @@ it("a saved note with a failed look-up after it settles without the tool-failure
       outcome[mode] = { status: settled.status, stopCard: text.includes("Stopped because the tool call") };
       expect(readFileSync(artifact, "utf8")).toBe("dentist friday 3pm");
     }
+    console.info(JSON.stringify({ outcome, providerTurns: turns.length }));
     // the look-up failed after the save went through: settled, no stop card
     expect(outcome.lookup).toEqual({ status: "settled", stopCard: false });
     // a second save that failed is work the reply cannot prove: the stop card stays

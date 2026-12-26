@@ -21,12 +21,13 @@ describe("goal runs", () => {
   it("strips and validates a coordinator decision", () => {
     const parsed = parseGroupGoalDecision(
       `I am asking Scout to verify it.\n${GROUP_GOAL_CONTROL_OPEN}`
-      + `{"status":"continue","instruction":"Verify the release","detail":"Draft ready"}`
+      + `{"status":"continue","next":"@Scout","instruction":"Verify the release","detail":"Draft ready"}`
       + GROUP_GOAL_CONTROL_CLOSE,
     );
     expect(parsed.visibleText).toBe("I am asking Scout to verify it.");
     expect(parsed.decision).toEqual({
       status: "continue",
+      next: "@Scout",
       instruction: "Verify the release",
       detail: "Draft ready",
     });
@@ -170,5 +171,12 @@ describe("the goal-run loop", () => {
     await goal.done;
     expect(goal.calls).toHaveLength(1);
     expect(goal.finished).toEqual([]);
+  });
+
+  it("blocks a run whose next step names somebody else", async () => {
+    const goal = goalRun({ steps: [settled(envelope({ status: "continue", next: "Scout", instruction: "Verify the draft", detail: "Drafted" }))] });
+    await goal.done;
+    expect(goal.calls).toHaveLength(1);
+    expect(goal.finished[0]?.status).toBe("blocked");
   });
 });

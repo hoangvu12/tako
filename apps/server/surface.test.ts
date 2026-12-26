@@ -286,7 +286,8 @@ describe("surface parsing", () => {
     expect(parseSurface(undefined)).toBeUndefined();
   });
 
-  it("reads a VPS as the cloud surface", () => {
+  it("folds both cloud backends into one surface", () => {
+    expect(surfaceOfComputerKind("box")).toBe("cloud");
     expect(surfaceOfComputerKind("vps")).toBe("cloud");
     expect(surfaceOfComputerKind("vm")).toBe("vm");
     expect(surfaceOfComputerKind("local")).toBe("local");

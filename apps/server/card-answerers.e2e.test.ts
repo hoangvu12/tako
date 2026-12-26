@@ -1,28 +1,33 @@
-import { chmodSync, readFileSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import type { DecisionRow } from "./decision-log.ts";
 import { SessionRegistry } from "./sessions.ts";
-import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
+import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLI = join(SERVER_DIR, "testing", "fake-acp-cli.ts");
+const PORT = workerPort();
+const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const BOSS = "boss";
 const ADA = "ada";
 const BOB = "bob";
 const CAPABILITY_KEY = "card-answerers-fixture-capability";
 
-let server: RestartableServer;
-const env: NodeJS.ProcessEnv = { TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY };
-const log = () => readFileSync(server.logPath, "utf8");
+let child: ChildProcess;
+let home: string;
+let log = "";
 const tokens: Record<string, string> = {};
 const laptop = (name: string) => `${name}'s laptop`;
 
 const api = async (method: string, path: string, body?: unknown, as?: string): Promise<{ status: number; body: any }> => {
-  const res = await fetch(`${server.url}${path}`, {
+  const res = await fetch(`${BASE}${path}`, {
     method,
     headers: {
       ...(body ? { "content-type": "application/json" } : {}),
@@ -32,6 +37,31 @@ const api = async (method: string, path: string, body?: unknown, as?: string): P
   });
   return { status: res.status, body: await res.json().catch(() => ({})) };
 };
+
+async function start(env: NodeJS.ProcessEnv = {}) {
+  child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
+    cwd: join(SERVER_DIR, "..", ".."),
+    env: {
+      TAKO_DISABLE_MODEL_CATALOG_FETCH: "1",
+      ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
+      ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}),
+      HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT), TAKO_WEBHOOK_PORT: String(PORT + 1),
+      TAKO_TEST_INTERNAL_CAPABILITY_KEY: CAPABILITY_KEY, ...env,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  child.stdout!.on("data", (c) => (log += c));
+  child.stderr!.on("data", (c) => (log += c));
+  const deadline = Date.now() + 20_000;
+  for (;;) {
+    try {
+      if ((await fetch(`${BASE}/api/health`)).ok) return;
+    } catch {
+    }
+    if (Date.now() > deadline) throw new Error(`server never came up:\n${log}`);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+}
 
 async function waitFor<T>(read: () => Promise<T | null | undefined>, ms = 30_000): Promise<T | null> {
   const deadline = Date.now() + ms;
@@ -68,26 +98,28 @@ async function cardFrom(bot: { id: string }, threadId: string, sender?: string) 
   const sent = await api("POST", `/api/bots/${bot.id}/messages`, { text: "run it", threadId }, sender);
   expect(sent.status, JSON.stringify(sent.body)).toBe(202);
   const card = await openCard(threadId);
-  expect(card, `no approval card appeared:\n${log().slice(-2_000)}`).not.toBeNull();
+  expect(card, `no approval card appeared:\n${log.slice(-2_000)}`).not.toBeNull();
   return card.card.requestId as string;
 }
 
 posixOnly("who may answer a card", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLI, 0o755);
-    server = await launchRestartableServer({
+    home = mkdtempSync(join(tmpdir(), "tako-card-answerers-"));
+    const data = join(home, ".tako");
+    mkdirSync(data, { recursive: true });
+    writeFileSync(join(data, "config.json"), JSON.stringify({
       instances: { grok: { driver: "grokAgent", environment: { FAKE_ACP_MODE: "permission" }, config: { cli: FAKE_CLI, fullAuto: false } } },
-      env,
-    });
-    await server.stop();
-    const registry = new SessionRegistry({ file: join(server.dataDir, "sessions.json") });
+    }));
+    const registry = new SessionRegistry({ file: join(data, "sessions.json") });
     for (const name of [BOSS, ADA, BOB]) tokens[name] = registry.issue({ label: laptop(name), scopes: name === BOSS ? ["admin", "client"] : ["client"] }).token;
     registry.close();
-    await server.start();
+    await start();
   }, 40_000);
 
   afterAll(async () => {
-    await server?.close();
+    await waitForExit(child, { signal: "SIGTERM" });
+    await removeTempDir(home);
   });
 
   it("lets a chat-only device answer a card another device's message brought up", async () => {
@@ -124,10 +156,9 @@ posixOnly("who may answer a card", () => {
 
   it("lets a session-less local service decline but never approve under service trust", async () => {
     const bot = await makeBot("Serviced");
-    await server.stop();
-    env.TAKO_LOOPBACK_TRUST = "service";
-    await server.start();
-    expect(log()).toContain("local requests: service trust (TAKO_LOOPBACK_TRUST)");
+    await waitForExit(child, { signal: "SIGTERM" });
+    await start({ TAKO_LOOPBACK_TRUST: "service" });
+    expect(log).toContain("local requests: service trust (TAKO_LOOPBACK_TRUST)");
     const requestId = await cardFrom(bot, bot.threadId, ADA);
 
     const approve = await api("POST", `/api/threads/${bot.threadId}/respond`, { requestId, behavior: "allow" });

@@ -8,7 +8,7 @@ import { openSse, type SseRecorder } from "./testing/sse.ts";
 
 it("serves the engine list while new engines are probing, publishes progress and lets a ready bot answer", async () => {
   const fixture = await launchRestartableServer();
-  const { url, dataDir } = fixture;
+  const { url, dataDir, logPath } = fixture;
   let events: SseRecorder | undefined;
   const api = async (path: string, timeoutMs = 10_000): Promise<any> => {
     const response = await fetch(url + path, { headers: { origin: url }, signal: AbortSignal.timeout(timeoutMs) });
@@ -33,10 +33,14 @@ it("serves the engine list while new engines are probing, publishes progress and
       return { id, probes, release };
     });
     writeFileSync(configPath, JSON.stringify(config));
+    const restarted = performance.now();
     await fixture.start();
+    const startupMs = performance.now() - restarted;
     await expect.poll(() => existsSync(gates[0].probes), { timeout: 10_000 }).toBe(true);
     events = await openSse(url + "/api/events", { origin: url });
+    const requested = performance.now();
     const initial = (await api("/api/instances", 3_000)).instances;
+    const engineListMs = performance.now() - requested;
     for (const { id } of gates) expect(initial.find((engine: any) => engine.instanceId === id).snapshot)
       .toEqual({ state: "unavailable", reason: "Checking engine status" });
 
@@ -56,6 +60,7 @@ it("serves the engine list while new engines are probing, publishes progress and
     writeFileSync(gates[1].release, "ready");
     await expect.poll(async () => (await api("/api/instances", 3_000)).instances.find((engine: any) =>
       engine.instanceId === "tail").snapshot.state, { timeout: 10_000 }).toBe("available");
+    console.info(JSON.stringify({ startupMs: Math.round(startupMs), engineListMs: Math.round(engineListMs), logPath }));
   } finally {
     events?.close();
     for (const id of ["slow", "tail"]) writeFileSync(join(dataDir, `${id}-release`), "cleanup");

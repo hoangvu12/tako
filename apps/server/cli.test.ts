@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -342,6 +342,9 @@ describe("saved startup access", () => {
     expect(applyStartupPreferences(options(), { access: "local" })).toMatchObject({ tailscale: false, publicUrl: undefined });
     expect(applyStartupPreferences({ ...options(), local: true }, { access: "tailscale", phone: "ios" })).toMatchObject({ tailscale: false, phone: undefined });
   });
+  it("starts a saved hosted-tunnel choice on this computer only", () => {
+    expect(applyStartupPreferences(options(), { access: "tunnel", phone: "ios" })).toMatchObject({ tailscale: false, publicUrl: undefined });
+  });
   it("explicit route flags take priority over saved settings", () => {
     expect(applyStartupPreferences({ ...options(), publicUrl: "https://milo.example" }, { access: "tailscale" })).toMatchObject({ publicUrl: "https://milo.example", tailscale: false });
   });
@@ -350,6 +353,8 @@ describe("saved startup access", () => {
       expect(() => applyStartupPreferences(options(), { access: "public-url", publicUrl })).toThrow("not a valid HTTPS origin");
   });
 });
+
+const exited = (child: ChildProcess) => (child.exitCode !== null ? Promise.resolve(child.exitCode) : new Promise<number | null>((done) => child.once("exit", (code) => done(code))));
 
 describe.skipIf(process.platform === "win32")("serve --domain", () => {
   it("runs a managed Caddy for the domain and serves the pairing link there", async () => {
@@ -382,7 +387,7 @@ describe.skipIf(process.platform === "win32")("serve --domain", () => {
     } finally {
       const caddyPid = existsSync(join(home, "caddy.pid")) ? Number(readFileSync(join(home, "caddy.pid"), "utf8").trim() || "0") : 0;
       child.kill("SIGTERM");
-      await waitForExit(child, { graceMs: 30_000 });
+      await exited(child);
       if (caddyPid) expect(() => process.kill(caddyPid, 0)).toThrow();
       await removeTempDir(home);
     }

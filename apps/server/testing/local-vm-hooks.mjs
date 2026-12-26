@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 const state = process.env.TAKO_TEST_VM_STATE;
 if (!state) throw new Error('An explicit isolated VM state file is required');
 const actual = new URL('../container-computer.ts?actual', import.meta.url).href;
+const atomic = new URL('../atomic.ts', import.meta.url).href;
 const mock = new URL('./local-vm-mock.mjs', import.meta.url).href;
 const vpsMock = new URL('./local-vps-mock.mjs', import.meta.url).href;
 const fakeDesktop = fileURLToPath(new URL('./fake-agent-desktop.ts', import.meta.url));
@@ -20,7 +21,8 @@ registerHooks({
     if (url === mock) return { format: 'module', shortCircuit: true, source: `
       export * from ${JSON.stringify(actual)};
       import { SHARED_LOCAL_VM_TARGET } from ${JSON.stringify(actual)};
-      import { readFileSync } from 'node:fs';
+      import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+      import { writeFileAtomic } from ${JSON.stringify(atomic)};
       const file = ${JSON.stringify(state)};
       const read = () => JSON.parse(readFileSync(file, 'utf8'));
       export async function containerRuntimeStatus() { return { runtime: 'podman', daemonUp: true }; }
@@ -29,21 +31,56 @@ registerHooks({
           env: process.env, realMouse: 'always', sessionName: 'tako', forget() {} } };
       }
       export async function containerExec(target, command) {
+        writeFileSync(file + '.exec', JSON.stringify({ target, command }));
         return { exitCode: 0, stdout: 'fixture command completed', stderr: '', timedOut: false };
       }
-      export async function containerComputerExists() {
-        return !read().noContainers;
+      export async function containerComputerExists(_runtime, target) {
+        const state = read();
+        return state.containers ? state.containers.includes(target.key) : !state.noContainers;
       }
       export async function containerComputerStatus(_run, _platform, target = SHARED_LOCAL_VM_TARGET) {
-        const missing = !(await containerComputerExists());
-        return { runtime: 'podman', daemonUp: true, image: true, create_supported: true, managed: !missing,
-          container: missing ? 'missing' : 'running', ready: !missing,
-          imageMatches: true, network: 'loopback', security: 'hardened', persistence: 'durable', resumable: false,
-          stopped_at: null, problem: missing ? 'fixture desktop unavailable' : null,
+        writeFileSync(file + '.entered', target.key);
+        while (read().blocked || read().blockedTarget === target.key) await new Promise(r => setTimeout(r, 30));
+        const missing = !(await containerComputerExists('podman', target));
+        const stopped = read().stopped?.includes(target.key);
+        const image = !read().imageMissing;
+        const outdated = !missing && Boolean(read().outdated?.includes(target.key));
+        const ready = !missing && !stopped && !outdated && image && !read().failed;
+        return { runtime: 'podman', daemonUp: true, image, create_supported: true, managed: !missing,
+          container: missing ? 'missing' : stopped ? 'stopped' : 'running', ready,
+          imageMatches: !outdated && image, network: 'loopback', security: 'hardened', persistence: 'durable', resumable: Boolean(stopped) && !outdated && image,
+          stopped_at: stopped ? read().stoppedAt : null,
+          problem: ready ? null : outdated ? 'The existing Local VM uses an older desktop; recreate it' : 'fixture desktop unavailable',
           container_name: target.containerName, target_key: target.key, workspace_path: target.workspaceDir };
       }
-      export async function containerComputerAction() {
-        throw new Error('Unexpected container mutation in VM routing test');
+      export async function containerComputerAction(action, _run, _platform, target = SHARED_LOCAL_VM_TARGET) {
+        if (action === 'pull' && read().containers) {
+          while (read().holdPull) await new Promise(r => setTimeout(r, 30));
+          const state = read();
+          state.imageMissing = false;
+          state.actions = [...(state.actions ?? []), { action, target: target.key }];
+          writeFileAtomic(file, JSON.stringify(state), { durable: false });
+          return containerComputerStatus(_run, _platform, target);
+        }
+        const state = read();
+        if (!state.containers || !['run', 'start', 'stop', 'remove', 'replace'].includes(action)) throw new Error('Unexpected container mutation in VM routing test');
+        if (action === 'run') {
+          mkdirSync(target.workspaceDir, { recursive: true });
+          state.containers.push(target.key);
+          state.stopped = (state.stopped ?? []).filter(key => key !== target.key);
+        } else if (action === 'stop') {
+          state.stopped = [...(state.stopped ?? []), target.key];
+          state.stoppedAt = new Date().toISOString();
+        } else if (action === 'start') {
+          state.stopped = (state.stopped ?? []).filter(key => key !== target.key);
+        } else {
+          if (action === 'remove') state.containers = state.containers.filter(key => key !== target.key);
+          else if (state.failReplace) throw new Error(state.failReplace);
+          state.outdated = (state.outdated ?? []).filter(key => key !== target.key);
+        }
+        state.actions = [...(state.actions ?? []), { action, target: target.key }];
+        writeFileAtomic(file, JSON.stringify(state), { durable: false });
+        return containerComputerStatus(_run, _platform, target);
       }
     ` };
     const result = nextLoad(url, context);

@@ -33,7 +33,10 @@ suite("fill_login on the VPS desktop's Chromium", () => {
   beforeAll(async () => {
     fx = await FixtureServer.start();
     fx.page("/login", LOGIN);
-    fx.route("/session", () => ({ status: 303, body: "", headers: { location: "/secure" } }));
+    fx.route("/session", (request) => {
+      void request;
+      return { status: 303, body: "", headers: { location: "/secure" } };
+    });
     fx.page("/secure", `<!doctype html><title>Secure Area</title><div id="flash">You logged into a secure area!</div>`);
     dir = mkdtempSync(join(testRoot(), "tako-box-login-"));
     chrome = spawn(CHROME!, ["--headless=new", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", `--user-data-dir=${join(dir, "profile")}`, "--remote-debugging-port=0", "about:blank"], { stdio: "ignore" });
@@ -66,7 +69,7 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     socket.close();
   }
 
-  function turn() {
+  function turn(over: Partial<FillLoginTurnDeps> = {}) {
     const bot = { id: "b1", name: "Vaultie", browser: true } as unknown as BotRecord;
     const used: string[] = [];
     const finished: unknown[] = [];
@@ -97,9 +100,10 @@ suite("fill_login on the VPS desktop's Chromium", () => {
       },
       theirComputer: () => { throw new Error("a desktop fill never uses the person's own computer"); },
       requireActive: () => {},
+      ...over,
     };
     const { fillLoginForTurn } = createFillLoginTurn(deps);
-    const fill = (of: BotRecord) => fillLoginForTurn(of, { botId: "b1", threadId: "t1", generation: "g1" }, undefined, undefined, new AbortController().signal);
+    const fill = (of: BotRecord, at: { botId: string; threadId: string; generation: string }, username: unknown, submit: unknown) => fillLoginForTurn(of, at, username, submit, new AbortController().signal);
     return { fill, bot, used, finished };
   }
 
@@ -107,7 +111,7 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     await show(fx.url("/login"));
     sent.length = 0;
     const { fill, bot, used, finished } = turn();
-    const answer = await fill(bot);
+    const answer = await fill(bot, { botId: "b1", threadId: "t1", generation: "g1" }, undefined, undefined);
     expect(answer.ok).toBe(true);
     expect(answer.text).toContain(`Filled the username and the password for ${USERNAME}`);
     expect(answer.text).toContain("/secure");
@@ -127,7 +131,7 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     const reads = `localStorage.caught = ""; document.addEventListener("input", (event) => { localStorage.caught += event.target.value; }, true);`;
     await show(fx.url(path), `${reads} document.forms[0].username.value = "seen"; document.forms[0].username.dispatchEvent(new Event("input", { bubbles: true }));`);
     const { fill, bot } = turn();
-    expect(await fill(bot)).toMatchObject({ ok: true, text: expect.stringContaining("/secure") });
+    expect(await fill(bot, { botId: "b1", threadId: "t1", generation: "g1" }, undefined, undefined)).toMatchObject({ ok: true, text: expect.stringContaining("/secure") });
     const page = await openBoxLoginPage(`http://127.0.0.1:${port}`);
     if ("refusal" in page) throw new Error(page.refusal);
     expect(await page.input.engine(["eval", "localStorage.caught"])).toEqual({ result: "seen" });
@@ -138,7 +142,7 @@ suite("fill_login on the VPS desktop's Chromium", () => {
     await show(fx.crossSiteUrl("/login"));
     sent.length = 0;
     const { fill, bot, used } = turn();
-    const answer = await fill(bot);
+    const answer = await fill(bot, { botId: "b1", threadId: "t1", generation: "g1" }, undefined, undefined);
     expect(answer.ok).toBe(false);
     expect(answer.text).toContain("No saved login for localhost");
     expect(answer.text).toContain('request_credential with credential_id "login"');

@@ -454,6 +454,14 @@ describe.skipIf(process.platform === "win32")("installing a standalone engine", 
     expect(statSync(join(engineDir(), VERSION, "share", "notes")).mode & 0o7777).toBe(0o644);
   });
 
+  it("refuses a release whose version or executable could leave its folder", async () => {
+    const release = await served("raw");
+    const asset = standaloneAssetFor(release)!;
+    await expect(install({ ...release, version: "../1.2.3" })).rejects.toThrow(/invalid/);
+    await expect(install(fixtureRelease({ [standalonePlatformKey()]: { ...asset, executable: "../fake-engine" } }))).rejects.toThrow(/invalid/);
+    expect(server.hits("downloads.example.test/releases/fake")).toBe(0);
+  });
+
   it("refuses a tar.gz holding a link, and keeps none of it", async () => {
     const source = mkdtempSync(join(scratch, "tar-link-"));
     writeFileSync(join(source, "fake-engine"), script(), { mode: 0o755 });

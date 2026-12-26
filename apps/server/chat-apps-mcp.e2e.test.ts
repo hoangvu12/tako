@@ -22,6 +22,7 @@ it("learns a server's apps, observes its tool call into an app row, and runs its
   const gate = join(scratch, "finish");
   const frames = join(scratch, "frames.jsonl");
   const fixture = await launchVerificationServer({ FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: gate, FAKE_CLAUDE_VERSION: "2.1.270" });
+  const evidence: unknown[] = [];
   let engineSide: ChildProcessWithoutNullStreams | undefined;
   const api = async (method: string, path: string, body?: unknown, expected = 200, token?: string) => {
     const response = await fetch(fixture.info.url + path, {
@@ -29,6 +30,7 @@ it("learns a server's apps, observes its tool call into an app row, and runs its
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = await response.json() as any;
+    evidence.push({ method, path, status: response.status, result: path.endsWith("/app") ? { ...result, srcdoc: `${String(result.srcdoc).slice(0, 200)}…` } : result });
     expect(response.status, JSON.stringify(result).slice(0, 400)).toBe(expected);
     return result;
   };
@@ -40,7 +42,7 @@ it("learns a server's apps, observes its tool call into an app row, and runs its
     expect(await api("POST", "/api/mcp/servers/board/test")).toMatchObject({ ok: true });
     expect(logged().filter((frame) => frame.method === "initialize").some((frame) => Object.hasOwn(frame.params.capabilities.extensions ?? {}, APP_EXTENSION_KEY))).toBe(true);
     const catalog = JSON.parse(readFileSync(join(fixture.info.dataDir, "mcp-app-catalog.json"), "utf8"));
-    expect(catalog.servers.board).toMatchObject({ apps: true, uiExtension: "ok" });
+    expect(catalog.servers.board).toMatchObject({ apps: true, uiExtension: "ok", tools: { show_board: { resourceUri: BOARD_URI } } });
     expect((await api("GET", "/api/mcp/servers")).servers.find((server: any) => server.name === "board")).toMatchObject({ enabled: true, apps: true });
 
     const bot = (await api("POST", "/api/bots", { name: "Scout" }, 201)).bot;
@@ -104,6 +106,9 @@ it("learns a server's apps, observes its tool call into an app row, and runs its
     expect(await api("GET", `/api/threads/${bot.threadId}/messages/${row.id}/app`)).toMatchObject({ can: { serverTools: false }, blocked: { reason: "apps-off" } });
   } finally {
     if (engineSide && engineSide.exitCode === null) { const closed = once(engineSide, "close"); engineSide.kill(); await closed; }
+    const evidencePath = `${fixture.info.logPath}.chat-apps-mcp.json`;
+    writeFileSync(evidencePath, JSON.stringify(evidence, null, 2));
+    console.info(JSON.stringify({ evidencePath, logPath: fixture.info.logPath }));
     await fixture.close();
     await removeTempDir(scratch);
   }

@@ -1,5 +1,5 @@
 import { createServer, request, type IncomingMessage, type ServerResponse } from "node:http";
-import { buffer } from "node:stream/consumers";
+import { buffer, json } from "node:stream/consumers";
 
 export interface LinkRequest { route: string; from?: string; method?: string; path?: string; ended?: true }
 export interface Answer { status: number; error: string }
@@ -10,6 +10,7 @@ interface Rule { matches: Matches; apply: "hold" | { slowMs: number } | { answer
 export interface LinkWire {
   address: string;
   leadTo(server: string): void;
+  actAsCurrentRelease(on: boolean): void;
   passed: LinkRequest[];
   open(): number;
   hold(matches: Matches): () => void;
@@ -32,6 +33,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   const passed: LinkRequest[] = [];
   let open = 0;
   let server = options.server;
+  let currentRelease = false;
   const add = (matches: Matches, apply: Rule["apply"]) => {
     let release = () => {};
     const rule: Rule = { matches, apply, released: new Promise<void>((resolve) => { release = resolve; }) };
@@ -60,8 +62,13 @@ export async function startLinkWire(options: { listenOn: string; server: string;
     const instead = rule && typeof rule.apply === "object" && "answerAfterwards" in rule.apply ? rule.apply.answerAfterwards : null;
     const passedOn = rule && typeof rule.apply === "object" && "sendInstead" in rule.apply ? Buffer.from(JSON.stringify(rule.apply.sendInstead(JSON.parse(body.toString("utf8"))))) : body;
     const headers: IncomingMessage["headers"] = { ...req.headers, "content-length": String(passedOn.length) };
+    if (currentRelease) delete headers["x-tako-for-device"];
     const out = request({ host: server, port: options.port, path: req.url, method: req.method, headers, localAddress: req.socket.remoteAddress }, (answer) => {
       if (instead) return void answer.resume().on("end", () => reply(res, sent, instead));
+      if (currentRelease && sent.route === "identity") return void json(answer).then((body) => {
+        const { checksRecipient: _, ...identity } = body as { checksRecipient?: boolean };
+        res.writeHead(answer.statusCode!, { "content-type": "application/json" }).end(JSON.stringify(identity));
+      });
       res.writeHead(answer.statusCode!, answer.headers);
       answer.pipe(res);
     });
@@ -73,6 +80,7 @@ export async function startLinkWire(options: { listenOn: string; server: string;
   return {
     address: options.listenOn,
     leadTo: (next) => { server = next; },
+    actAsCurrentRelease: (on) => { currentRelease = on; },
     passed,
     open: () => open,
     hold: (matches) => add(matches, "hold"),

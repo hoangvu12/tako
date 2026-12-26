@@ -8,7 +8,7 @@ it.each([
   ["as Automatic recovery stops its turns before they start, with no other AI to take them", true],
 ])("a signed-out Claude with nothing to carry on: every refused turn fails, but the way to sign in is said once (%s)", async (_how, recovering) => {
 
-  await withLimitFixture({ signedOut: true, codex: false }, async ({ api, control, claudePrompts }) => {
+  await withLimitFixture({ signedOut: true, codex: false }, async ({ api, control, claudePrompts, evidence }) => {
     const { bot } = await control("new-bot", "--name", "Kai");
     const threadId = bot.activeTaskId;
     if (recovering) await api("PUT", "/api/config", { automaticRecovery: { enabled: true, backup: bot.modelSelection } });
@@ -30,11 +30,12 @@ it.each([
     const notified = (await api("GET", "/api/notifications")).notifications as any[];
     expect(notified.filter((entry) => entry.kind === "notice").map((entry) => entry.body)).toEqual([told]);
     expect(notified.filter((entry) => entry.kind !== "notice"), "no notice a turn").toEqual([]);
+    evidence.push({ messages, notified });
   });
 }, 180_000);
 
 it("with no other AI and the default wait, holds the turn with one calm line, keeps it across a restart and carries on after the reset", async () => {
-  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts, restart, dataDir }) => {
+  await withLimitFixture({ codex: false }, async ({ api, control, limit, lift, claudePrompts, restart, evidence, dataDir }) => {
     const resetsAt = Math.floor(Date.now() / 1000) + 20;
     limit(resetsAt);
     const { bot } = await control("new-bot", "--name", "Scout");
@@ -62,6 +63,7 @@ it("with no other AI and the default wait, holds the turn with one calm line, ke
     expect(noticeLines(after)).toEqual([]);
     expect(after.find((message) => message.tool?.name?.startsWith("error:")).tool.limitHold).toBeUndefined();
     await expect.poll(() => JSON.parse(readFileSync(join(dataDir, "limit-held-turns.json"), "utf8")), { timeout: 10_000 }).toEqual([]);
+    evidence.push({ held, after });
   });
 }, 180_000);
 

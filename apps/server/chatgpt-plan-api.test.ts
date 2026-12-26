@@ -17,6 +17,7 @@ let child: ChildProcess | undefined;
 let home: string;
 let base: string;
 let logPath: string;
+const evidence: Array<{ method: string; path: string; status: number }> = [];
 
 async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const response = await fetch(`${base}${path}`, {
@@ -24,6 +25,7 @@ async function api(method: string, path: string, body?: unknown, headers: Record
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(10_000),
   });
+  evidence.push({ method, path: path.split("?")[0], status: response.status });
   return { status: response.status, body: await response.json() as Record<string, any>, headers: response.headers };
 }
 
@@ -72,6 +74,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await waitForExit(child, { signal: "SIGTERM" });
+  if (logPath) {
+    writeFileSync(`${logPath}.requests.json`, JSON.stringify(evidence, null, 2));
+    console.info(JSON.stringify({ url: base, logPath, evidencePath: `${logPath}.requests.json` }));
+  }
   if (home) await removeTempDir(home);
 });
 

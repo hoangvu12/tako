@@ -12,7 +12,7 @@ const input = { engine: async () => null, insertText: async () => {}, press: asy
 function desktop(over: Partial<DesktopLoginDeps<typeof turn>> = {}) {
   let guard: BoxLoginOptions["guard"];
   const close = vi.fn();
-  const open = vi.fn(async (_url: string, options: BoxLoginOptions = {}) => { guard = options.guard; return { input, close }; });
+  const open = vi.fn(async (_url: string, options: BoxLoginOptions = {}) => { guard = options.guard; return { input, url: "https://example.com/login", close }; });
   let holds = false;
   const deps: DesktopLoginDeps<typeof turn> = {
     mounted: () => ({ generation: "g1", botId: "b1" }),

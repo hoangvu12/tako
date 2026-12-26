@@ -91,17 +91,22 @@ beforeAll(async () => {
     return { id: input.draft_id, message: { payload: { mimeType: "text/plain", headers: [{ name: "To", value: String(draft.receiver) }, { name: "Subject", value: draft.subject }], body: { data: Buffer.from(String(draft.body)).toString("base64url") } } } };
   };
   fixture = await launchVerificationServer();
-  const newBot = async (name: string) => {
-    const response = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
-    expect(response.status).toBe(201);
-    return (await response.json() as any).bot;
-  };
   // Seed an already-granted Full task here only: the public API refuses operator grants outside the desktop channel.
-  fullBot = await newBot("Existing Full grant");
-  draftBot = await newBot("Full Gmail draft fixture");
-  draftHelper = await newBot("Full Gmail delegate fixture");
-  outboundPolicyBot = await newBot("Full outbound policy fixture");
-  capBot = await newBot("Full default cap fixture");
+  const created = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Existing Full grant" }) });
+  expect(created.status).toBe(201);
+  fullBot = (await created.json() as any).bot;
+  const draftCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full Gmail draft fixture" }) });
+  expect(draftCreated.status).toBe(201);
+  draftBot = (await draftCreated.json() as any).bot;
+  const helperCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full Gmail delegate fixture" }) });
+  expect(helperCreated.status).toBe(201);
+  draftHelper = (await helperCreated.json() as any).bot;
+  const policyCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full outbound policy fixture" }) });
+  expect(policyCreated.status).toBe(201);
+  outboundPolicyBot = (await policyCreated.json() as any).bot;
+  const capCreated = await fetch(fixture.info.url + "/api/bots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Full default cap fixture" }) });
+  expect(capCreated.status).toBe(201);
+  capBot = (await capCreated.json() as any).bot;
   await waitForExit(fixture.child, { signal: "SIGTERM" });
   const botsFile = join(fixture.info.dataDir, "bots.json");
   const bots = JSON.parse(readFileSync(botsFile, "utf8"));

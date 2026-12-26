@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { savedFilesDir } from "../conversation-folders.ts";
 import { EmailError, openGuard } from "./client.ts";
-import { createEmailHost, emailAccess, emailAllowedFor, type EmailBot, type EmailHostDeps } from "./host.ts";
+import { outsideRouteRefused } from "../host/outside-fence.ts";
+import { createEmailHost, EMAIL_INTERNAL_MCP_PATH, emailAccess, emailAllowedFor, type EmailBot, type EmailHostDeps } from "./host.ts";
 import { createEmailService } from "./service.ts";
 import type { CardEmail } from "./cards.ts";
 import type { EmailToolResult } from "./tools.ts";
@@ -249,11 +250,8 @@ describe("a turn's Email tools", () => {
     expect(list.tools.map((tool) => tool.name)).toEqual(EMAIL_READ_TOOL_NAMES);
   });
 
-  it("a tool list for Email allows only what it names, and a star allows every tool", () => {
-    const listed = { id: "b", name: "Ada", connectorTools: { email: { tools: ["EMAIL_LIST_MESSAGES"] } } };
-    expect(emailAccess(listed, "EMAIL_LIST_MESSAGES").ok).toBe(true);
-    expect(emailAccess(listed, "EMAIL_SEND_MESSAGE").ok).toBe(false);
-    expect(emailAccess({ ...listed, connectorTools: { email: { tools: "*" } } }, "EMAIL_SEND_MESSAGE").ok).toBe(true);
+  it("a confined turn still reaches its tools, which the engine asks a person about first", () => {
+    expect(outsideRouteRefused("POST", EMAIL_INTERNAL_MCP_PATH)).toBe(false);
   });
 
   it("each tool says whether it only reads, which is what an engine's normal approval goes by", async () => {

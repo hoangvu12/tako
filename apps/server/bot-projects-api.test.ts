@@ -8,6 +8,7 @@ import { launchVerificationServer, type VerificationServer } from "../../scripts
 describe("organizational folders through an isolated HTTP fixture", () => {
   let fixture: VerificationServer;
   let models: string[];
+  const evidence: unknown[] = [];
   const api = async (method: string, path: string, body?: unknown) => {
     const response = await fetch(`${fixture.info.url}${path}`, {
       method,
@@ -15,6 +16,7 @@ describe("organizational folders through an isolated HTTP fixture", () => {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const result = { status: response.status, body: await response.json() as any };
+    evidence.push({ method, path, body, result });
     return result;
   };
   const selection = (model: string) => ({ instanceId: "claude", model });
@@ -37,6 +39,9 @@ describe("organizational folders through an isolated HTTP fixture", () => {
 
   afterAll(async () => {
     if (!fixture) return;
+    const evidencePath = `${fixture.info.logPath}.projects.json`;
+    writeFileSync(evidencePath, JSON.stringify({ fixture: fixture.info, requests: evidence }, null, 2));
+    console.info(JSON.stringify({ ...fixture.info, evidencePath }));
     await fixture.close();
   });
 

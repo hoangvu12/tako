@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { APP_LIMITS, APP_PAGE_VERSIONS, type AppPayload } from "../../packages/shared/app.ts";
-import { BOT_HTML_CSP, BOT_HTML_NETWORK, folderPageCsp } from "../../packages/shared/app-frame/csp.ts";
+import { BOT_HTML_CSP, BOT_HTML_NETWORK } from "../../packages/shared/app-frame/csp.ts";
 import { APP_RTC_GUARD_LABEL, CSP_META_PREFIX } from "../../packages/shared/app-frame/document.ts";
 import { APP_HELPER_SOURCE } from "../../packages/shared/app-frame/helper.ts";
 import { rtcGuardScript } from "../../packages/shared/app-frame/rtc-guard.ts";
@@ -13,6 +13,8 @@ import {
   appContextBlock, appDocument, AppMessageRate, createAppCard, createChatApps, pageVersion, prepareAppMessage, rowRate, setAppContext,
   withAppContext, type ChatApps,
 } from "./chat-apps.ts";
+import { folderPageCsp } from "../../packages/shared/app-frame/csp.ts";
+import { readPageBundle } from "./pages/bundle.ts";
 import { createAgentCard, type AgentCardStore } from "./chat-widgets.ts";
 import type { Message, StoreChange } from "./store.ts";
 
@@ -260,6 +262,9 @@ describe("a folder page", () => {
     expect(row("m1").app!.bytes).toBe(58 + 6 * 1024 * 1024 * 1024);
     expect(docs.usage()).toBeLessThan(2_000);
     expect(docs.readFile(doc, "clip.mp4")).toBeNull();
+    const published = await readPageBundle("dash", [where.mine]);
+    expect(published.skipped.sort()).toEqual(["clip.mp4", "notes.mkv"]);
+    expect(published.videos).toBeUndefined();
   });
 
   it("will not record a video reached by a link out of the bot's folders", async () => {

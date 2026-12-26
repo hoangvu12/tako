@@ -5,7 +5,8 @@
 //   FAKE_LOGIN_OUTCOME   never (default) | approve | deny
 //   FAKE_LOGIN_MS        how long before approve or deny (default 200)
 //   FAKE_LOGIN_DUMP      path: {argv, NO_OPEN_BROWSER} of the login run is written here
-import { writeFileSync } from "node:fs";
+//   FAKE_LOGIN_SIGNED_IN path: once it exists, `status` reports a sign-in (cursor-agent status)
+import { existsSync, writeFileSync } from "node:fs";
 
 const argv = process.argv.slice(2);
 const provider = process.env.FAKE_LOGIN_PROVIDER ?? "copilot";
@@ -15,7 +16,8 @@ if (argv.includes("--version")) {
   process.exit(0);
 }
 if (argv[0] === "status" || argv[0] === "whoami") {
-  console.log(JSON.stringify({ isAuthenticated: false }));
+  const signedIn = Boolean(process.env.FAKE_LOGIN_SIGNED_IN && existsSync(process.env.FAKE_LOGIN_SIGNED_IN));
+  console.log(JSON.stringify({ isAuthenticated: signedIn }));
   process.exit(0);
 }
 if (argv[0] === "models") {
@@ -42,6 +44,7 @@ const outcome = process.env.FAKE_LOGIN_OUTCOME ?? "never";
 const after = Number(process.env.FAKE_LOGIN_MS ?? 200);
 if (outcome === "approve") {
   setTimeout(() => {
+    if (process.env.FAKE_LOGIN_SIGNED_IN) writeFileSync(process.env.FAKE_LOGIN_SIGNED_IN, "1");
     console.log("Signed in.");
     process.exit(0);
   }, after);

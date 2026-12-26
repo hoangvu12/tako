@@ -15,15 +15,15 @@ describe("a new bot's intro words", () => {
   });
 
   it("reads the person's local time and day", () => {
-    expect(introMoment(Date.parse("2026-11-16T09:05:00Z"), "Europe/Lisbon")).toMatchObject({ weekday: "Monday", partOfDay: "morning" });
-    expect(introMoment(Date.parse("2026-11-14T02:10:00Z"), "Europe/Lisbon")).toMatchObject({ weekday: "Saturday", partOfDay: "night" });
-    expect(introMoment(Date.parse("2026-11-16T09:05:00Z"), "Asia/Kolkata")).toMatchObject({ weekday: "Monday", partOfDay: "afternoon" });
+    expect(introMoment(Date.parse("2026-11-16T09:05:00Z"), "Europe/Lisbon")).toMatchObject({ weekday: "Monday", partOfDay: "morning", hour: 9 });
+    expect(introMoment(Date.parse("2026-11-14T02:10:00Z"), "Europe/Lisbon")).toMatchObject({ weekday: "Saturday", partOfDay: "night", hour: 2 });
+    expect(introMoment(Date.parse("2026-11-16T09:05:00Z"), "Asia/Kolkata")).toMatchObject({ weekday: "Monday", partOfDay: "afternoon", hour: 14 });
   });
 
   it("keeps three short lines of the person's own for their tone", () => {
-    const line = (text: string) => ({ text });
-    expect(toneSamples(["hey can u check this", "/compact", "", "ok", "thx", "later"].map(line)).map((sample) => sample.text)).toEqual(["hey can u check this", "ok", "thx"]);
-    expect(toneSamples([line("x".repeat(400))])[0]!.text).toHaveLength(161);
+    const to = (text: string) => ({ to: "Penny", text });
+    expect(toneSamples(["hey can u check this", "/compact", "", "ok", "thx", "later"].map(to)).map((line) => line.text)).toEqual(["hey can u check this", "ok", "thx"]);
+    expect(toneSamples([to("x".repeat(400))])[0]!.text).toHaveLength(161);
   });
 
   it("reads how the person writes, for the hello to mirror", () => {
@@ -36,7 +36,7 @@ describe("a new bot's intro words", () => {
     const prompt = introPrompt(base({
       template: { category: "writing", title: "Writer and editor", tryAsking: ["Tighten this email"], apps: ["gmail"], routines: [] },
       origin: { kind: "template" }, person: "Sam", teammates: [{ name: "Ledger", title: "Bookkeeper" }],
-      lastSeen: { bot: "Ledger", minutesAgo: 3 }, samples: [{ text: "can u check the vat thing" }], style: "casual",
+      lastSeen: { bot: "Ledger", minutesAgo: 3 }, samples: [{ to: "Ledger", text: "can u check the vat thing" }], style: "casual",
     }));
     expect(prompt).toContain("Your name, as you write it: Edie.");
     expect(prompt).toContain('A plain "yes" should answer every offer');

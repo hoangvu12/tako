@@ -61,14 +61,15 @@ it("counts the facts it kept from both the profile library and About me", async 
 });
 
 describe("a bot's journal", () => {
-  it("journal rows arrive by id, in time order among this server's own", async () => {
+  it("journal rows arrive by id, in time order among this server's own, and none of them can be reverted here", async () => {
     const own = recordMemoryChange("b9", { path: "MEMORY.md", actor: "person", via: "ui", before: "a\n", after: "b\n" })!;
     await flushMemoryJournal("b9");
-    const older: MemoryJournalEntry = { ...own, id: randomUUID(), at: own.at - 10_000 };
+    const older: MemoryJournalEntry = { ...own, id: randomUUID(), at: own.at - 10_000, before: "secret before", canRevert: true };
     expect(await adoptMemoryJournal("b9", [older, { ...own }])).toBe(1);
     expect(await adoptMemoryJournal("b9", [older])).toBe(0);
     const rows = readFileSync(journalFile("b9"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as MemoryJournalEntry);
     expect(rows.map((row) => row.id)).toEqual([older.id, own.id]);
+    expect(rows[0]).toMatchObject({ before: null, canRevert: false });
     expect(readMemoryJournal("b9", 10).map((row) => row.id)).toEqual([own.id, older.id]);
   });
 });

@@ -1,24 +1,28 @@
 // POSIX only: the fake engines are shebang scripts.
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, type ChildProcess } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-import { removeTempDir } from "./testing/cleanup.ts";
-import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
+import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
+import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const FAKE_CLAUDE = join(SERVER_DIR, "testing", "fake-claude-cli.ts");
+const PORT = workerPort();
+const BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 
 posixOnly("bulk delete tasks e2e", () => {
-  let server: RestartableServer;
+  let child: ChildProcess;
   let home: string;
+  let stderr = "";
   let finishGate: string;
 
   const api = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: any }> => {
-    const res = await fetch(`${server.url}${path}`, {
+    const res = await fetch(`${BASE}${path}`, {
       method,
       headers: body !== undefined ? { "content-type": "application/json" } : undefined,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -37,7 +41,7 @@ posixOnly("bulk delete tasks e2e", () => {
     const deadline = Date.now() + timeout;
     for (;;) {
       if (await predicate()) return;
-      if (Date.now() > deadline) throw new Error(`${what}. server log: ${server.logPath}`);
+      if (Date.now() > deadline) throw new Error(`${what}. stderr: ${stderr.slice(-2000)}`);
       await new Promise((r) => setTimeout(r, 200));
     }
   };
@@ -45,21 +49,42 @@ posixOnly("bulk delete tasks e2e", () => {
   beforeAll(async () => {
     chmodSync(FAKE_CLAUDE, 0o755);
     home = mkdtempSync(join(tmpdir(), "tako-bulk-delete-"));
+    mkdirSync(join(home, ".tako"), { recursive: true });
     finishGate = join(home, "finish-turn.gate");
-    server = await launchRestartableServer({
-      instances: {
-        claudeSlow: {
-          driver: "claudeAgent",
-          environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate },
-          config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
+    writeFileSync(
+      join(home, ".tako", "config.json"),
+      JSON.stringify({
+        instances: {
+          claudeSlow: {
+            driver: "claudeAgent",
+            environment: { FAKE_CLAUDE_MODE: "slow", FAKE_CLAUDE_SLOW_FINISH_GATE: finishGate },
+            config: { cli: FAKE_CLAUDE, permissionMode: "bypassPermissions" },
+          },
         },
-      },
+      }),
+    );
+    child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
+      cwd: join(SERVER_DIR, "..", ".."),
+      env: { TAKO_DISABLE_MODEL_CATALOG_FETCH: "1", ...(process.env.PATH ? { PATH: process.env.PATH } : {}), HOME: home, USERPROFILE: home, TAKO_PORT: String(PORT) },
+      stdio: ["ignore", "pipe", "pipe"],
     });
+    child.stderr!.on("data", (c) => (stderr += c));
+    const deadline = Date.now() + 20_000;
+    for (;;) {
+      try {
+        if ((await fetch(`${BASE}/api/health`)).ok) break;
+      } catch {
+        /* not up yet */
+      }
+      if (Date.now() > deadline) throw new Error(`server never came up. stderr:\n${stderr}`);
+      if (child.exitCode !== null) throw new Error(`server exited ${child.exitCode}. stderr:\n${stderr}`);
+      await new Promise((r) => setTimeout(r, 150));
+    }
   }, 30_000);
 
   afterAll(async () => {
     writeFileSync(finishGate, "go");
-    await server.close();
+    await waitForExit(child, { signal: "SIGTERM" });
     await removeTempDir(home);
   });
 

@@ -9,6 +9,8 @@ import { OFFLINE_WITHIN_MS } from "./device-link/link.ts";
 import { removeTempDir } from "./testing/cleanup.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
+const ENV_KEYS = ["FAKE_CLAUDE_MCP_TOOLS_FILE", "FAKE_CLAUDE_REPLIES"] as const;
+const before = ENV_KEYS.map((key) => process.env[key]);
 const scratch = mkdtempSync(join(tmpdir(), "tako-list-devices-"));
 const toolsFile = join(scratch, "tools.json");
 const PLATFORM = ({ darwin: "macOS", win32: "Windows", linux: "Linux" } as Record<string, string>)[process.platform] ?? process.platform;
@@ -42,12 +44,15 @@ async function callTool(bot: { id: string; threadId: string }, tool: string, arg
 
 beforeAll(async () => {
   writeFileSync(toolsFile, "[]");
-  linked = await launchLinkedServers(["desktop-d", "server-a", "laptop-c"], { env: { FAKE_CLAUDE_MCP_TOOLS_FILE: toolsFile, FAKE_CLAUDE_REPLIES: JSON.stringify(["Here is what it said."]) } });
+  process.env.FAKE_CLAUDE_MCP_TOOLS_FILE = toolsFile;
+  process.env.FAKE_CLAUDE_REPLIES = JSON.stringify(["Here is what it said."]);
+  linked = await launchLinkedServers(["desktop-d", "server-a", "laptop-c"]);
   [desktopD, serverA, laptopC] = linked.servers as [LinkedServer, LinkedServer, LinkedServer];
 }, 120_000);
 
 afterAll(async () => {
   await linked?.close();
+  ENV_KEYS.forEach((key, index) => { if (before[index] === undefined) delete process.env[key]; else process.env[key] = before[index]; });
   await removeTempDir(scratch);
 }, 60_000);
 

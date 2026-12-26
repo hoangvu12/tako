@@ -17,11 +17,11 @@ import { agentsEnv, connectMcp, type McpMount } from "../../testing/mounted-mcp.
 import { soon } from "../../testing/scripted-bots.ts";
 import { answerYourComputer, openYourComputerCard, signInAsPerson } from "../../testing/your-computer.ts";
 import { openBrowsers } from "./address.ts";
-import { extensionId, RELAY_NAME } from "../extension-setup/extension-folder.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TESTING = join(HERE, "..", "..", "testing");
-const EXTENSION = extensionId(join(HERE, "extension"));
+const RELAY_NAME = "com.tako.browser_relay";
+const EXTENSION = "jgbjfehgebkpdhkhddhflpoikfkeanfh";
 
 const chromeProgram = findChrome();
 const engine = browserEngineStatus();

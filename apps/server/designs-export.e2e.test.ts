@@ -8,7 +8,6 @@ import type { DesignExport, DesignExportRequest } from "../../packages/shared/de
 import { designExportFilePath, designExportPath, designExportsPath, designPath, designsPath } from "../../packages/shared/design/routes.ts";
 import { CHROME_PATH } from "../../scripts/testing/headless-chrome.ts";
 import { decodePng } from "../../scripts/testing/png.ts";
-import { jsonl } from "./testing/delta-context-fixture.ts";
 import { launchRestartableServer, type RestartableServer } from "./testing/restartable-server.ts";
 import { extractZip } from "./zip-archive.ts";
 
@@ -40,7 +39,8 @@ async function drawn(who: Bot, name: string, code: string, ...then: object[]): P
   const key = `turn-${turns += 1}`;
   writeFileSync(server.planPath, JSON.stringify({ [who.id]: { script: [{ key, match: [`Draw ${name}.`], steps: [{ tool: "draw_design", arguments: { name, code } }, ...then], reply: "Done." }] } }));
   await api("POST", `/api/bots/${who.id}/messages`, { text: `Draw ${name}.`, threadId: who.threadId }, 202);
-  const turn = () => jsonl(`${server.planPath}.evidence.jsonl`).find(({ planKey }) => planKey === key);
+  const evidence = `${server.planPath}.evidence.jsonl`;
+  const turn = () => (existsSync(evidence) ? readFileSync(evidence, "utf8").trim().split("\n") : []).map((line) => JSON.parse(line)).find(({ planKey }) => planKey === key);
   await expect.poll(() => Boolean(turn()), POLL).toBe(true);
   const { designs } = await api("GET", designsPath(who.id));
   const [answer, ...after] = turn().evidence.filter((entry: any) => entry.step).map((entry: any) => entry.response.result.content[0].text);

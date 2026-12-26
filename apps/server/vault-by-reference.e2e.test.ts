@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { runControlTako } from "../../scripts/control-tako.ts";
 import type { HomeView } from "../../packages/shared/home.ts";
-import { jsonl } from "./testing/delta-context-fixture.ts";
 import { fakeAgentBrowser } from "./testing/fake-agent-browser.ts";
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -16,6 +15,7 @@ let browser: Awaited<ReturnType<typeof fakeAgentBrowser>>;
 let linked: LinkedServers;
 let home: LinkedServer;
 let laptopC: LinkedServer;
+const homeOutsideBefore = process.env.TAKO_VERIFY_HOME_OUTSIDE;
 
 async function api<T = any>(server: LinkedServer, path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; body: T }> {
   const response = await fetch(`${server.url}${path}`, {
@@ -44,7 +44,8 @@ function textUnlessRemovedSince(path: string): string {
   }
 }
 
-const evidence = (server: LinkedServer) => jsonl(`${server.planPath}.evidence.jsonl`);
+const evidence = (server: LinkedServer) => existsSync(`${server.planPath}.evidence.jsonl`)
+  ? readFileSync(`${server.planPath}.evidence.jsonl`, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 
 describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
   beforeAll(async () => {
@@ -59,6 +60,8 @@ describe.skipIf(process.platform === "win32")("The Vault by reference", () => {
   afterAll(async () => {
     await linked?.close();
     await browser?.close();
+    if (homeOutsideBefore === undefined) delete process.env.TAKO_VERIFY_HOME_OUTSIDE;
+    else process.env.TAKO_VERIFY_HOME_OUTSIDE = homeOutsideBefore;
   }, 60_000);
 
   it("fills a login saved on Home from a bot on another Device, which keeps no copy of it", async () => {

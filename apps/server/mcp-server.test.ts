@@ -5,6 +5,7 @@ import "./testing/scrub-ambient-tako-env.ts";
 
 import {
   handleToolCall,
+  TakoApiError,
   probeBaseUrls,
   processMcpMessage,
   request,
@@ -604,6 +605,17 @@ describe("waiting on a conversation's job", () => {
     expect(result).toMatchObject({ status: "settled", taskId: "task-a", messages: [{ text: "A done" }], bot: { activeTaskId: "task-b", busy: true } });
     await expect(handleToolCall("wait_for_conversation", { bot_id: "bot-1", task_id: "not-owned" }, wrapped))
       .rejects.toThrow("does not belong");
+  });
+
+  it("names an older server that cannot report a job, and a conversation that is gone as gone", async () => {
+    const answering = (body: string) => vi.fn(async (path: string) => {
+      if (path === "/api/bots?messages=0") return bot();
+      throw new TakoApiError(404, `Tako API error (404): ${body}`);
+    });
+    await expect(handleToolCall("wait_for_conversation", { bot_id: "bot-1" }, answering("not found")))
+      .rejects.toThrow("cannot report a conversation's job");
+    await expect(handleToolCall("wait_for_conversation", { bot_id: "bot-1" }, answering('{"error":"no such conversation"}')))
+      .rejects.toThrow('Tako API error (404): {"error":"no such conversation"}');
   });
 
   it("sends with the caller's send id, returns the receipt, and refuses a malformed id before sending", async () => {

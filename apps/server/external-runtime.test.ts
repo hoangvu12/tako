@@ -44,6 +44,7 @@ describe("standing external-runtime authorization", () => {
   });
 
   it("keeps an explicit conversation binding across selection, task creation and list order", () => {
+    save({ gateway: { token: TOKEN, threadId: "original" } });
     const grant = authorize()!;
     bot.tasks.unshift(task("newer"));
     bot.threadId = "newer";
@@ -63,6 +64,7 @@ describe("standing external-runtime authorization", () => {
   });
 
   it("does not adopt another task after the bound conversation is deleted", () => {
+    save({ gateway: { token: TOKEN, threadId: "original" } });
     const grant = authorize()!;
     bot.tasks = [task("replacement")]; bot.threadId = "replacement";
     expect(authorize()).toBeNull();
@@ -70,6 +72,7 @@ describe("standing external-runtime authorization", () => {
   });
 
   it("revokes a captured grant when the same token is explicitly rebound", () => {
+    save({ gateway: { token: TOKEN, threadId: "original" } });
     const grant = authorize()!;
     bot.tasks.push(task("other"));
     save({ gateway: { token: TOKEN, threadId: "other" } });

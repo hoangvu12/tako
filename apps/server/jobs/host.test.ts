@@ -28,6 +28,7 @@ describe.skipIf(process.platform === "win32")("background jobs host", () => {
     expect(String(logs.body.text)).toContain("token is [secret]");
     expect(String((await fixture.call({ action: "list" })).body.text)).toContain("Deal watch");
     expect((await fixture.call({ action: "stop", id: started.body.id })).status).toBe(200);
+    expect(fixture.host.busy()).toBe(false);
   }, 30_000);
 
   it("posts a --tell line once the chat is free, also after hours of work", async () => {

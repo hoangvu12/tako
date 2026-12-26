@@ -1,13 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, existsSync, openSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { jsonl } from "./testing/delta-context-fixture.ts";
-import { readRuntimeDb } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { ownTurnText } from "./testing/room-handoff-agent.ts";
 
@@ -15,19 +14,44 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const RERUN_CHIP = "Resuming after a restart";
 const GOAL_RUN_ENDED = "The goal run this step belonged to ended with the restart.";
 
+const jsonl = (path: string): any[] => existsSync(path)
+  ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
+
+type Row = Record<string, any>;
+interface RuntimeDb {
+  assignments: Row[];
+  events: Array<{ assignmentId: string; kind: string; detail?: string }>;
+}
+
+function readRuntimeDb(dataDir: string): RuntimeDb {
+  const path = join(dataDir, "runtime.db");
+  if (!existsSync(path)) return { assignments: [], events: [] };
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const assignments = (db.prepare("SELECT json FROM assignments ORDER BY created_at, id").all() as Array<{ json: string }>)
+      .map((row) => JSON.parse(row.json) as Row);
+    const events = (db.prepare("SELECT assignment_id, kind, detail FROM assignment_events ORDER BY id").all() as Array<{ assignment_id: string; kind: string; detail: string | null }>)
+      .map((row) => ({ assignmentId: row.assignment_id, kind: row.kind, ...(row.detail == null ? {} : { detail: row.detail }) }));
+    return { assignments, events };
+  } finally {
+    db.close();
+  }
+}
+
 const chipText = (message: any): string => [message.tool?.name, message.tool?.output, message.text].filter(Boolean).join("\n");
 
 
-async function scenario(test: (f: any) => Promise<void>) {
-  const parentEnv: NodeJS.ProcessEnv = { ...process.env };
-  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, { scripted: true });
+async function scenario(test: (f: any) => Promise<void>, options: { fake?: Record<string, string>; scripted?: boolean } = {}) {
+  const parentEnv: NodeJS.ProcessEnv = { ...process.env, ...options.fake };
+  const session = await launchVerificationServer(parentEnv, undefined, undefined, undefined, { scripted: options.scripted !== false });
   const url = session.info.url;
   const dataDir = session.info.dataDir;
   let server: ChildProcess = session.child;
   let restarted = false;
-  const restart = async (signal: NodeJS.Signals) => {
+  const restart = async (signal: NodeJS.Signals, extraEnv: Record<string, string> = {}, before?: () => void) => {
     await waitForExit(server, { signal });
-    const env = verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port));
+    before?.();
+    const env = { ...verificationServerEnvironment(parentEnv, dataDir, Number(new URL(url).port)), ...extraEnv };
     const log = openSync(session.info.logPath, "a", 0o600);
     server = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", log, log] });
     restarted = true;
@@ -59,7 +83,9 @@ async function scenario(test: (f: any) => Promise<void>) {
     const bots = async () => (await api("GET", "/api/bots?messages=0")).body.bots as any[];
     const db = () => readRuntimeDb(dataDir);
     const roots = () => db().assignments.filter((row) => !row.parentId);
+    const eventsOf = (id: string) => db().events.filter((event) => event.assignmentId === id).map((event) => event.kind);
     const turns = (botId?: string): any[] => jsonl(`${planPath}.evidence.jsonl`).filter((turn) => !botId || turn.botId === botId);
+    const turn = (key: string) => turns().find((candidate) => candidate.planKey === key);
     const own = (record: any): string => ownTurnText(record?.prompt);
     const messages = async (threadId: string): Promise<any[]> => (await api("GET", `/api/threads/${threadId}/messages?limit=300`)).body.messages ?? [];
     const chips = async (threadId: string, text: string) => (await messages(threadId)).filter((message) => chipText(message).includes(text));
@@ -76,7 +102,7 @@ async function scenario(test: (f: any) => Promise<void>) {
     const ready = (name: string) => join(dataDir, `${name}.ready`);
     const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     try {
-      await test({ api, bot, clive, script, bots, db, roots, turns, own, messages, chips, said, final,
+      await test({ api, cli, bot, clive, dataDir, script, bots, db, roots, eventsOf, turns, turn, own, messages, chips, said, final,
         gate, open, ready, settle, restart });
     } catch (error) {
       const summary = {

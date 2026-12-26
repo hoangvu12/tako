@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { closeSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -9,13 +9,15 @@ import { expect, it } from "vite-plus/test";
 
 import { launchVerificationServer, runControlTako, verificationServerArgs, verificationServerEnvironment } from "../../scripts/control-tako.ts";
 import { waitForExit } from "./testing/cleanup.ts";
-import { jsonl, personLineage } from "./testing/delta-context-fixture.ts";
+import { personLineage } from "./testing/delta-context-fixture.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { hostTimeout } from "./testing/host-timeout.ts";
 import { openSse, type SseRecorder } from "./testing/sse.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const SETTLED = ". Read it with assignment_status";
+const jsonl = (path: string) => existsSync(path)
+  ? readFileSync(path, "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line)) : [];
 const terminal = (status: string | undefined) => status === "completed" || status === "failed" || status === "cancelled";
 
 type ModelAnswer = { say: string } | { call: true } | { hold: Promise<void>; after: ModelAnswer };
@@ -419,10 +421,13 @@ it("holds a second job for the same bot behind a card the first one waits on, an
   f.script(f.clive.id,
     { key: "G0", match: ["PHASE-G-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "SHIP-CHECK: run the test suite and say whether the export can ship." } }], reply: "G0: Mira is checking." },
     { key: "G1", match: [SETTLED, "SHIP-RESULT"], reply: "G-FINAL: the export can ship." },
+    { key: "H0", match: ["PHASE-H-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "RELEASE-NOTES: draft the release notes." } }], reply: "H0: Mira is drafting." },
+    { key: "H1", match: [SETTLED, "NOTES-RESULT"], reply: "H-FINAL: release notes drafted." },
     { key: "K0", match: ["PHASE-K-JOB"], steps: [{ arguments: { title: "Work", bot_ids: [f.mira.id], message: "CHANGELOG: update the changelog." } }], reply: "K0: Mira will update it." },
     { key: "K1", match: [SETTLED, "CHANGELOG-RESULT"], reply: "K-FINAL: changelog updated." });
   f.script(f.mira.id,
     { key: "MG", match: ["SHIP-CHECK"], approve: { tool_name: "Bash", input: { command: "pnpm test" } }, reply: "SHIP-RESULT: tests pass.", replyIfDenied: "SHIP-RESULT: not run." },
+    { key: "MH", match: ["RELEASE-NOTES"], reply: "NOTES-RESULT: drafted." },
     { key: "MK", match: ["CHANGELOG"], reply: "CHANGELOG-RESULT: updated." });
   const jobG = await f.newJob("Ship check");
   await f.say(jobG, "PHASE-G-JOB: ask Mira whether the export can ship.");

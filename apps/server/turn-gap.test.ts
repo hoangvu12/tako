@@ -49,6 +49,7 @@ describe("quietGapNote", () => {
 
 describe("personClock", () => {
   const now = Date.parse("2026-11-18T09:30:00Z");
+  const HOUR = 60 * 60_000;
   const greets = (clock: string) => clock.includes("Wednesday afternoon, 2026-11-18 15:00") && !clock.includes(MID_CHAT_NOTE);
   const quiet = (clock: string) => !/morning|afternoon|evening|night/.test(clock) && clock.includes(MID_CHAT_NOTE);
 

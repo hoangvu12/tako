@@ -13,7 +13,7 @@ const routine = (id: string, botId: string, target = "bot") => ({ id, name: id, 
 
 function kinds(): MoveKindsDeps {
   return {
-    dataDir: "/tako", store: { bots: [], bot: () => undefined } as never,
+    dataDir: "/tako", store: { bots: [], bot: () => undefined, group: () => undefined } as never,
     routines: () => ({ listRoutines: () => [routine("r-scout", "scout"), routine("r-goal", "scout", "room-goal"), routine("r-pip", "pip")], listRuns: () => [] }) as never,
     webhooks: () => list([{ id: "w1", name: "Hook", botId: "scout" }]) as never,
     instanceExists: () => true, owner: () => null,

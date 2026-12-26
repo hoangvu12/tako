@@ -49,13 +49,13 @@ describe("keeping rows in step with the files", () => {
     const before = factsOf([BOT]);
     expect(before.map((f) => f.text).sort()).toEqual(["Atlas deploys to Railway", "Sister Ana lives in Porto"]);
     const ana = before.find((f) => f.text.includes("Ana"))!;
-    annotateFact(BOT, "MEMORY.md", ana.text, { source: "person-said" });
+    annotateFact(BOT, "MEMORY.md", ana.text, { source: "person-said", quote: "my sister Ana moved to Porto" });
 
     writeMemoryFile(BOT, "- 2026-03-01 · Atlas deploys to Railway\n");
     writeMemoryTopic(BOT, "family.md", "- 2026-03-02 · Sister Ana lives in Porto\n");
     syncWorkspaceFacts(BOT);
     const moved = factsOf([BOT]).find((f) => f.text.includes("Ana"))!;
-    expect(moved).toMatchObject({ id: ana.id, file: "memory/family.md", source: "person-said", trust: "high" });
+    expect(moved).toMatchObject({ id: ana.id, file: "memory/family.md", source: "person-said", trust: "high", quote: "my sister Ana moved to Porto" });
 
     writeMemoryTopic(BOT, "family.md", "");
     syncWorkspaceFacts(BOT);

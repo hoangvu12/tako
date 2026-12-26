@@ -779,6 +779,23 @@ describe("quota switch", () => {
       expect(cardNow(card)).toMatchObject({ answered: "unavailable", dismissed: true });
     });
 
+    it("takes a removed engine off the card instead of refusing it on every press", async () => {
+      const card = (await failed(QUOTA, { messageId: said("hi") }))!;
+      engines = engines.filter((candidate) => candidate.instanceId !== "codex");
+
+      expect(await answer(card, "Codex")).toBe("unavailable");
+
+      expect(thread().modelSelection.instanceId).toBe("claude");
+      expect(resend).not.toHaveBeenCalled();
+      expect(notices()).toEqual([{ name: "notice: Codex is no longer configured: nothing switched.", ok: false }]);
+      // Gone for good, so it leaves the card; what is left can still be chosen.
+      expect(pending()?.id).toBe(card.id);
+      expect(cardNow(card)).toMatchObject({ options: ["Cursor", NOT_NOW], quotaSwitch: { engines: [{ instanceId: "cursor", name: "Cursor" }] } });
+      expect(await answer(card, "Cursor")).toBe("answered");
+      expect(thread().modelSelection.instanceId).toBe("cursor");
+      expect(resend).toHaveBeenCalledTimes(1);
+    });
+
     it("closes the card when the only engine on it was removed", async () => {
       engines = [engines[0]!, engines[1]!];
       const card = (await failed(QUOTA, { messageId: said("hi") }))!;

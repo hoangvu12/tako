@@ -28,7 +28,8 @@ const tgz = Buffer.from("the 0.2.47 package");
 const sums = `${sha(tgz)}  tako-0.2.47.tgz\n`;
 const files: Record<string, string | Buffer> = {
   [`${FEED}/feed/latest.json`]: JSON.stringify({ v: 1, version: "0.2.47", sha256sums: sha(sums),
-    signature: signRelease({ kind: "desktop", name: "Tako", version: "0.2.47", sha256: sha(sums), signedAt: 1 }, signingKey) }),
+    signature: signRelease({ kind: "desktop", name: "Tako", version: "0.2.47", sha256: sha(sums), signedAt: 1 }, signingKey),
+    cli: { version: "0.2.47", url: `${FEED}/v0.2.47/tako-0.2.47.tgz`, sha256: sha(tgz) } }),
   [`${FEED}/v0.2.47/SHA256SUMS`]: sums,
   [`${FEED}/v0.2.47/tako-0.2.47.tgz`]: tgz,
 };
@@ -207,11 +208,11 @@ describe("the server updating itself", () => {
     const t = setup();
     await createSelfUpdater(t.deps).tick();
     const lines: string[] = [];
-    expect(rollBackUnsettled(t.at.dataDir, t.at.serverRoot, "linux", (line) => lines.push(line))).toBe(true);
+    expect(rollBackUnsettled(t.at.dataDir, t.at.serverRoot, "linux", installedVersion, (line) => lines.push(line))).toBe(true);
     expect(installedVersion(t.at.packageDir)).toBe("0.2.46");
     expect(readSelfUpdate(t.at.dataDir)).toMatchObject({ pending: null, refused: ["0.2.47"] });
     expect(lines.join("\n")).toContain("going back to 0.2.46");
-    expect(rollBackUnsettled(t.at.dataDir, t.at.serverRoot, "linux", () => {})).toBe(false);
+    expect(rollBackUnsettled(t.at.dataDir, t.at.serverRoot, "linux", installedVersion, () => {})).toBe(false);
     expect(JSON.parse(readFileSync(join(t.at.packageDir, "package.json"), "utf8")).version).toBe("0.2.46");
   });
 });

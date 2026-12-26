@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vite-plus/test";
@@ -12,8 +12,11 @@ it("records independent turns through the shared control fixture", async () => {
     FAKE_CLAUDE_HOOKS: "1",
     FAKE_CLAUDE_TOOL_CALLS: JSON.stringify([{ name: "Bash", id: "reused-tool-id", input: { command: "echo receipt" }, output: "receipt", ok: true }]),
   });
+  const evidence: unknown[] = [{ fixture: fixture.info }];
   const control = async (args: string[]) => {
-    return await runControlTako([...args, "--url", fixture.info.url]) as any;
+    const result = await runControlTako([...args, "--url", fixture.info.url]);
+    evidence.push({ command: args, result });
+    return result as any;
   };
   const messages = async (threadId: string) => {
     const response = await fetch(`${fixture.info.url}/api/threads/${threadId}/messages?limit=50`);
@@ -49,7 +52,11 @@ it("records independent turns through the shared control fixture", async () => {
       expect(db.prepare("SELECT COUNT(*) AS count FROM command_receipts WHERE kind = 'digest.append' AND key LIKE ?").get(`${first.activeTaskId}:%`)?.count).toBe(2);
     } finally { db.close(); }
   } finally {
-    await fixture.close();
+    try {
+      const path = `${fixture.info.logPath}.digests.json`;
+      writeFileSync(path, JSON.stringify(evidence, null, 2));
+      console.log("Digest control evidence saved.");
+    } finally { await fixture.close(); }
     expect(existsSync(fixture.info.dataDir)).toBe(false);
   }
 }, 90_000);

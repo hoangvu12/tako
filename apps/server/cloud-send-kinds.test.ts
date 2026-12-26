@@ -30,7 +30,7 @@ function deps(dataDir: string, over: Partial<MoveKindsDeps> = {}): MoveKindsDeps
   const owned: Array<[string, string]> = [], patched: Array<[string, unknown]> = [], chief: string[] = [];
   return {
     dataDir, owned, patched, chief,
-    store: { bots: [...bots.values()] as never, bot: (id: string) => bots.get(id) as never,
+    store: { bots: [...bots.values()] as never, bot: (id: string) => bots.get(id) as never, group: () => undefined,
       patchBot: (id: string, patch: object) => { patched.push([id, patch]); Object.assign(bots.get(id)!, patch); return bots.get(id) as never; },
       setChiefOfStaff: (id: string | null) => { chief.push(String(id)); return []; } } as never,
     routines: () => null, webhooks: () => null,

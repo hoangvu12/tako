@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
@@ -39,14 +39,18 @@ it.each(["codex", "claude"] as const)("a first send with no AI chosen starts on 
     const t0 = Date.now();
     const res = await fetch(`${url}/api/bots/${bot.id}/messages`, { method: "POST", headers: { "content-type": "application/json", origin: url },
       body: JSON.stringify({ text: "hi", threadId: bot.threadId, sendId: randomUUID() }), signal: AbortSignal.timeout(30_000) });
+    const postMs = Date.now() - t0;
+    let replyMs = -1;
     await expect.poll(async () => {
       const page = await (await fetch(`${url}/api/threads/${bot.threadId}/messages?limit=20`, { headers: { origin: url } })).json() as { messages?: Array<{ role: string; kind: string; at: number }> };
       const reply = page.messages?.findLast((m) => m.role === "bot" && m.kind === "text" && m.at >= t0);
+      if (reply && replyMs < 0) replyMs = Date.now() - t0;
       return Boolean(reply);
     }, { timeout: 30_000, interval: 25 }).toBe(true);
     const chosenNow = async () => (await (await fetch(`${url}/api/bots`, { headers: { origin: url } })).json() as { bots: Array<{ id: string; modelSelection: { instanceId: string } }> })
       .bots.find((b) => b.id === bot.id)?.modelSelection.instanceId;
     const chosen = await chosenNow();
+    if (process.env.MEASURE_OUT) appendFileSync(process.env.MEASURE_OUT, JSON.stringify({ slow: SLOW, status: res.status, postMs, firstReplyMs: replyMs, chosen }) + "\n");
     expect(res.status).toBe(202);
     if (SLOW === "codex") {
       expect(chosen).toBe("claude");

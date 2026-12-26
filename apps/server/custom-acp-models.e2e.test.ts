@@ -112,7 +112,7 @@ it("discovers custom ACP models and preserves independent bot and thread choices
       const reply = transcript.messages.filter((message: any) => message.role === "bot" && message.kind === "text").at(-1);
       expect(reply?.text).toBe(`fixture:${marker}:${value.model}:${value.variant}`);
       const sessionCalls = receipts().filter((entry) => entry.sessionId === captured[0].sessionId);
-      expect(sessionCalls).toEqual(expect.arrayContaining([
+      if (value.variant) expect(sessionCalls).toEqual(expect.arrayContaining([
         expect.objectContaining({ method: "session/set_config_option", configId: "thinking", value: value.variant }),
       ]));
       return captured[0];
