@@ -81,6 +81,14 @@ run also checks that the service was sent them:
   passes when the refusal names that model, and prints what the person is told, what the server
   answered and, for a refusal over the call's own connection, the service's own words.
 
+`--probe` holds one short call with every answering model the service's list offers, one
+after another and without a page: the person says one line that asks for work, and the call
+ends three seconds after it reached the bot, or when the service refused. It prints one line
+for each model: `worked`, `refused` with the service's code and words, or `no hand-over` when
+the bot was asked for nothing within 20 seconds. The stand-in refuses the last model of its
+list, so both can be seen. A model that a real service refuses goes, with the date and the
+code, into `REFUSE_CALLS` in `apps/server/voice/<service>-models.ts` and is offered no more.
+
 ```sh
 node --experimental-strip-types scripts/voice-sound-check.ts
 ```

@@ -14,20 +14,23 @@ import { findChrome, launchPipeChrome } from "../apps/server/testing/chrome-pipe
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
 import { AGENT_NAME } from "../apps/server/voice/elevenlabs-agents.ts";
-import { STAND_IN_KEYS, VOICE_RATE, type Reaction, type ScriptedTurn, type StandIn } from "../apps/server/voice/stand-in/call.ts";
+import { createResampler } from "../apps/server/voice/resample.ts";
+import { MIC_RATE, STAND_IN_KEYS, VOICE_RATE, type Reaction, type ScriptedTurn, type StandIn } from "../apps/server/voice/stand-in/call.ts";
 import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
 import { startElevenLabsStandIn } from "../apps/server/voice/stand-in/elevenlabs.ts";
 import { startGeminiStandIn } from "../apps/server/voice/stand-in/gemini.ts";
 import { SETTINGS_SENT } from "../apps/server/voice/stand-in/settings-sent.ts";
 import type { ElevenLabsAgent, ElevenLabsAgentState, ModelUse, RefusedModel, VoiceModels, VoiceServiceId, VoiceServiceStatus } from "../packages/shared/voice-services.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
+import { probeModel } from "./testing/voice-model-probe.ts";
 import { callTap, type CallMark, type TurnSound, type VoiceSound } from "./testing/voice-call-tap.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const { values: opts } = parseArgs({ options: { service: { type: "string", default: "deepgram" }, real: { type: "boolean", default: false }, recording: { type: "string" }, "natural-voice": { type: "string" }, ui: { type: "string" }, chrome: { type: "string" },
-  "answering-model": { type: "string" }, "voice-model": { type: "string" }, pause: { type: "string" }, words: { type: "string" }, refused: { type: "boolean", default: false } } });
+  "answering-model": { type: "string" }, "voice-model": { type: "string" }, pause: { type: "string" }, words: { type: "string" }, refused: { type: "boolean", default: false }, probe: { type: "boolean", default: false } } });
 const picks = Object.entries({ answering: opts["answering-model"], voice: opts["voice-model"] }).filter((pick): pick is [ModelUse, string] => pick[1] !== undefined);
 const words = opts.words?.split(",").map((word) => word.trim()).filter(Boolean);
+if (opts.probe && (picks.length || opts.refused)) throw new Error("--probe takes its models from the service's list");
 if (opts.refused && !picks.length) throw new Error("--refused needs --answering-model or --voice-model");
 
 const SERVICES: Partial<Record<VoiceServiceId, { keySetting: string; startStandIn(script: readonly ScriptedTurn[]): Promise<StandIn> }>> = {
@@ -42,6 +45,7 @@ const LINES: Array<{ at: number; words: string; reaction: Reaction }> = [
   { at: 19, words: "What's eighteen percent of two hundred and forty?", reaction: { say: "Forty-three point two.", seconds: 4.1 } },
   { at: 27, words: "Tell me a long story about the sea.", reaction: { say: "Once upon a time there was a sea.", seconds: 25 } },
 ];
+const PROBE_LINE = LINES[1]!;
 const TALK_OVER = { words: "Okay, that's enough, thank you.", reaction: { say: "All right." } };
 const COMPARISON = "The Falcon weighs nine hundred and eighty grams and costs one thousand four hundred dollars at two of the shops that I looked at today. The Heron weighs a little more than that and lasts for nineteen hours on one charge according to every review. The Wren is the cheapest one.";
 const SHORT_COMPARISON = "The Falcon is the lightest and the Wren the cheapest.";
@@ -55,7 +59,7 @@ const serviceId = opts.service as VoiceServiceId, service = SERVICES[serviceId];
 if (!service) throw new Error(`--service takes ${Object.keys(SERVICES).join(", ")}`);
 if (!opts.real) process.env.TAKO_TEST_SERVER_ENTRY = join(ROOT, "scripts/testing/server-on-this-computer-only.ts");
 const chromePath = opts.chrome ?? findChrome();
-if (!chromePath) throw new Error("no Chrome found: pass --chrome PATH");
+if (!chromePath && !opts.probe) throw new Error("no Chrome found: pass --chrome PATH");
 
 const printed: string[] = [];
 for (const stream of [process.stdout, process.stderr]) {
@@ -322,18 +326,23 @@ function talkedOver(marks: CallMark[], talkOverAt: number | null): [string, Outc
   return [what, "FAIL"];
 }
 
-let failed = false;
-try {
-  const voice = opts["natural-voice"] ? await naturalVoice(opts["natural-voice"]) : robotVoice;
-  if (!opts.recording) writeFileSync(recording, await spokenWav(voice, LINES));
-  const talkOver = await spokenWav(voice, [{ at: 0, words: TALK_OVER.words }]);
-  const page = opts.ui ?? await buildPage(join(work, "ui"));
-  const standIn = opts.real ? null : await service.startStandIn([...LINES, TALK_OVER]);
-  if (standIn) cleanups.unshift(() => standIn.stop());
-  if (opts.refused) for (const [, id] of picks) standIn?.listedButRefused.add(id);
-  const url = await startServer(page, standIn?.env ?? {});
-  if (opts.service === "elevenlabs") await turnElevenLabsCallsOn(url);
-  const expected = await chooseSettings(url);
+async function everyModelWorks(url: string, person: PersonVoice, standIn: StandIn | null): Promise<boolean> {
+  const list = await askServer<VoiceModels>(url, "GET", `services/${serviceId}/models/answering`);
+  if (!("models" in list) || list.trouble) throw new Error(`${serviceId} gave no list of its models`);
+  const refusing = standIn && list.models.at(-1)!.id;
+  if (refusing) standIn.listedButRefused.add(refusing);
+  const { rate, samples } = pcmOf(await person(PROBE_LINE.words)), line = createResampler(rate, MIC_RATE)(samples);
+  let asExpected = true;
+  for (const { id } of list.models) {
+    const { outcome: came, detail } = await probeModel({ url, service: serviceId, model: id, line, trace });
+    console.log(`${came.padEnd(12)} ${id}  ${detail}`);
+    asExpected &&= came === (id === refusing ? "refused" : "worked");
+  }
+  if (refusing) console.log(`The stand-in was told to refuse ${refusing}, and nothing else`);
+  return asExpected;
+}
+
+async function callWorks(url: string, standIn: StandIn | null, talkOver: Buffer, expected: Expected): Promise<boolean> {
   const { marks, sound, talkOverAt, answerDueAt, chat } = await holdCall(url, talkOver);
   marks.sort((a, b) => a.at - b.at);
   const opened = (marks.find(({ what }) => what === "microphone-open") ?? marks[0])!.at;
@@ -361,20 +370,35 @@ try {
   console.log("\nChecks");
   for (const [what, result] of checks) console.log(`${result.padEnd(4)} ${what}`);
   if (!opts.refused) console.log(`Every check of the sound applies to ${opts.service}: each is taken at the page, after the service's own messages.`);
-  failed = checks.some(([, result]) => result === "FAIL");
+  return !checks.some(([, result]) => result === "FAIL");
+}
+
+let failed = false;
+try {
+  const voice = opts["natural-voice"] ? await naturalVoice(opts["natural-voice"]) : robotVoice;
+  if (!opts.recording && !opts.probe) writeFileSync(recording, await spokenWav(voice, LINES));
+  const talkOver = await spokenWav(voice, [{ at: 0, words: TALK_OVER.words }]);
+  const page = opts.ui ?? (opts.probe ? join(work, "no-page") : await buildPage(join(work, "ui")));
+  const standIn = opts.real ? null : await service.startStandIn(opts.probe ? [PROBE_LINE] : [...LINES, TALK_OVER]);
+  if (standIn) cleanups.unshift(() => standIn.stop());
+  if (opts.refused) for (const [, id] of picks) standIn?.listedButRefused.add(id);
+  const url = await startServer(page, standIn?.env ?? {});
+  if (opts.service === "elevenlabs") await turnElevenLabsCallsOn(url);
+  const expected = await chooseSettings(url);
+  failed = !await (opts.probe ? everyModelWorks(url, voice, standIn) : callWorks(url, standIn, talkOver, expected));
 } catch (error) {
   console.error(String(error));
   failed = true;
 }
-if (existsSync(trace)) console.log(`\nThe service's messages\n${readFileSync(trace, "utf8")}`);
+if (existsSync(trace) && !opts.probe) console.log(`\nThe service's messages\n${readFileSync(trace, "utf8")}`);
 for (const cleanup of cleanups) {
   await cleanup().catch((error: unknown) => {
     console.error(String(error));
     failed = true;
   });
 }
-const connected = existsSync(serverLog) && /\[call\] ended .* seconds=(\d+)/.exec(readFileSync(serverLog, "utf8"))?.[1];
-console.log(connected ? `The call was connected for ${connected} s` : "The server recorded no call");
+const calls = existsSync(serverLog) ? [...readFileSync(serverLog, "utf8").matchAll(/\[call\] ended .* seconds=(\d+)/g)].map(([, seconds]) => Number(seconds)) : [];
+console.log(calls.length ? `Calls: ${calls.length}, connected for ${calls.reduce((sum, seconds) => sum + seconds, 0)} s` : "The server recorded no call");
 const keyWritten = timesKeyWasWritten();
 console.log(`The key's text is in the printout and the files of this run ${keyWritten} times`);
 await removeTempDir(work);
