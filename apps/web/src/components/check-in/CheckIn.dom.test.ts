@@ -268,14 +268,14 @@ describe("What to tell me about", () => {
   };
   const NOTHING: ProactivePrefs = { tell: [], never: [], quiet: null };
 
-  it("opens beside the chat from the check-in, saying what is empty and that messages wait overnight", async () => {
+  it("opens beside the chat from the check-in, saying what is empty and that no quiet hours are set", async () => {
     await openTellMe(NOTHING);
     expect(frontTab(state.rightSide!, "tako")?.kind).toBe("tellMe");
     expect(state.appSettingsOpen).toBe(false);
     expect(part("Tell me about")).toContain("Nothing here yet.");
     expect(part("Never tell me about")).toContain("Nothing here yet.");
-    expect(part("Quiet hours")).toContain("None set, so messages wait overnight");
-    expect([field("From").value, field("To").value]).toEqual(["11:00 PM", "7:00 AM"]);
+    expect(part("Quiet hours")).toContain("None set");
+    expect([field("From").value, field("To").value]).toEqual(["", ""]);
     expect((named("Clear") as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -305,17 +305,25 @@ describe("What to tell me about", () => {
     expect(part("Tell me about")).toContain("Emails from Dana");
   });
 
-  it("saves quiet hours when a time is changed, and clears them", async () => {
+  it("sets quiet hours once both times are typed, changes one of them, and clears them to none", async () => {
     await openTellMe(NOTHING);
+    const leave = async (one: HTMLElement) => { await act(async () => one.blur()); await settle(); };
+    await leave(await type("From", ""));
+    expect(field("From").getAttribute("aria-invalid")).toBeNull();
+    await leave(await type("From", "9:30pm"));
+    expect(writes).toEqual([]);
+    expect(part("Quiet hours")).toContain("Fill in both times to set them");
     answer = { ...NOTHING, quiet: { from: "21:30", to: "07:00" } };
-    const from = await type("From", "9:30pm");
-    await act(async () => from.blur());
-    await settle();
+    await leave(await type("To", "7"));
     expect(writes).toEqual([["POST /api/check-in/tell-me", { rule: "quiet", text: "21:30 to 07:00" }]]);
-    expect(field("From").value).toBe("9:30 PM");
+    expect([field("From").value, field("To").value]).toEqual(["9:30 PM", "7:00 AM"]);
+    answer = { ...NOTHING, quiet: { from: "21:30", to: "08:00" } };
+    await leave(await type("To", "8"));
+    expect(writes.at(-1)).toEqual(["POST /api/check-in/tell-me", { rule: "quiet", text: "21:30 to 08:00" }]);
     answer = NOTHING;
     await press("Clear");
     expect(writes.at(-1)).toEqual(["DELETE /api/check-in/tell-me", { rule: "quiet" }]);
-    expect(field("From").value).toBe("11:00 PM");
+    expect([field("From").value, field("To").value]).toEqual(["", ""]);
+    expect(part("Quiet hours")).toContain("None set");
   });
 });

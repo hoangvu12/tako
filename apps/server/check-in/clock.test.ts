@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { nextLookAt } from "./clock.ts";
+import type { QuietHours } from "../../../packages/shared/check-in.ts";
+import { afterQuiet, nextLookAt } from "./clock.ts";
 
 const HANOI = "Asia/Ho_Chi_Minh";
 const at = (local: string) => Date.parse(`${local}:00+07:00`);
 const threeTimes = { looksPerDay: 3, timeZone: HANOI, quiet: null } as const;
 const next = (clocked: string, now: string, settings: Partial<Parameters<typeof nextLookAt>[2]> = {}) =>
   new Date(nextLookAt(at(clocked), at(now), { ...threeTimes, ...settings }) + 7 * 3_600_000).toISOString().slice(0, 16);
+
+describe("when a message may go out", () => {
+  const goes = (now: string, quiet: QuietHours | null) => afterQuiet(at(now), { quiet, timeZone: HANOI });
+
+  it("is at once at any hour of the night while no quiet hours are set", () => {
+    for (const hour of ["23:30", "03:00", "06:59"]) expect(goes(`2026-12-26T${hour}`, null)).toBe(at(`2026-12-26T${hour}`));
+  });
+
+  it("is when the person's quiet hours end", () => {
+    expect(goes("2026-12-26T23:30", { from: "23:00", to: "07:00" })).toBe(at("2026-12-27T07:00"));
+  });
+});
 
 describe("when the next look runs", () => {
   it("is at 8, 13 and 17 in the person's time zone, or only at 8", () => {

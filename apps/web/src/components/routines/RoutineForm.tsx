@@ -26,8 +26,8 @@ const shownTime = (time: string) => {
   return new Date(2026, 0, 1, h ?? 0, m ?? 0).toLocaleTimeString(activeLocale(), { hour: "numeric", minute: "2-digit", hourCycle: deviceHourCycle() });
 };
 
-export function TimeField({ value, onChange, label = t("routines.inline.time") }: { value: string; onChange: (time: string | null) => void; label?: string }) {
-  const [text, setText] = useState(() => shownTime(value));
+export function TimeField({ value, onChange, label = t("routines.inline.time"), mayBeEmpty = false }: { value: string; onChange: (time: string | null) => void; label?: string; mayBeEmpty?: boolean }) {
+  const [text, setText] = useState(() => value && shownTime(value));
   const [bad, setBad] = useState(false);
   if (phoneApp()) {
     return (
@@ -42,6 +42,7 @@ export function TimeField({ value, onChange, label = t("routines.inline.time") }
     );
   }
   const commit = () => {
+    if (mayBeEmpty && !text.trim()) return;
     const time = parseTypedTime(text);
     if (!time) return setBad(true);
     setBad(false);

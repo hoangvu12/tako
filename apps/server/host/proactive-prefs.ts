@@ -1,4 +1,4 @@
-import { NIGHT, PROACTIVE_LINE_CHARS, type ProactivePrefs, type ProactiveRule, type QuietHours, type TellMeRemoval } from "../../../packages/shared/check-in.ts";
+import { PROACTIVE_LINE_CHARS, type ProactivePrefs, type ProactiveRule, type QuietHours, type TellMeRemoval } from "../../../packages/shared/check-in.ts";
 import { validZone } from "./check-plan.ts";
 
 export const PROACTIVE_TOPIC = "proactive.md";
@@ -141,8 +141,6 @@ export function createProactivePrefs(deps: ProactivePrefsDeps) {
 
 export type ProactivePrefsStore = ReturnType<typeof createProactivePrefs>;
 
-/** A routine's plain report waits in its chat, unread, while the person's quiet hours last (the night when they set
- * none); a question, a failure or an approval still notifies at once. */
 export function routineNewsHeld(kind: string, quiet: QuietHours | null, minute: number): boolean {
-  return kind === "done" && isQuiet(quiet ?? NIGHT, minute);
+  return kind === "done" && isQuiet(quiet, minute);
 }

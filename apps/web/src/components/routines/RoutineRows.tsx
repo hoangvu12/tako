@@ -72,16 +72,16 @@ export function SavedField({ value, onSave, className, ...rest }: Omit<Component
   );
 }
 
-export function SavedTime({ value, onSave, label }: { value: string; onSave: (time: string | null) => void; label?: string }) {
+export function SavedTime({ value, onSave, ...field }: { value: string; onSave: (time: string | null) => void; label?: string; mayBeEmpty?: boolean }) {
   const typed = useRef<string | null>(value);
-  if (phoneApp()) return <TimeField value={value} onChange={onSave} label={label} />;
+  if (phoneApp()) return <TimeField value={value} onChange={onSave} {...field} />;
   return (
     <span
       className="contents"
       onBlur={() => { if (typed.current !== value) onSave(typed.current); }}
       onKeyDown={(event) => { if (event.key === "Enter" && !imeComposing(event.nativeEvent)) (event.target as HTMLElement).blur(); }}
     >
-      <TimeField value={value} onChange={(time) => { typed.current = time; }} label={label} />
+      <TimeField value={value} onChange={(time) => { typed.current = time; }} {...field} />
     </span>
   );
 }

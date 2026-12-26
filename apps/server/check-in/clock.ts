@@ -1,4 +1,4 @@
-import { LOOK_HOURS, type LooksPerDay, NIGHT, type QuietHours } from "../../../packages/shared/check-in.ts";
+import { LOOK_HOURS, type LooksPerDay, type QuietHours } from "../../../packages/shared/check-in.ts";
 import { localDate } from "../host/check-plan.ts";
 import { isQuiet, localMinute } from "../host/proactive-prefs.ts";
 import { nextOccurrence } from "../routine-schedules.ts";
@@ -15,8 +15,8 @@ export interface ClockSettings {
 const minuteOf = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 
 export function afterQuiet(at: number, { quiet, timeZone }: Pick<ClockSettings, "quiet" | "timeZone">): number {
-  const hours = quiet ?? NIGHT, minute = localMinute(at, timeZone);
-  return isQuiet(hours, minute) ? at + ((minuteOf(hours.to) - minute + 1440) % 1440) * MINUTE : at;
+  const minute = localMinute(at, timeZone);
+  return quiet && isQuiet(quiet, minute) ? at + ((minuteOf(quiet.to) - minute + 1440) % 1440) * MINUTE : at;
 }
 
 export function nextLookAt(slotsHandledUntil: number, now: number, settings: ClockSettings): number {

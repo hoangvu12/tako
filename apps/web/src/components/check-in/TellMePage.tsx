@@ -3,7 +3,7 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
-import { NIGHT, PROACTIVE_LINE_CHARS, type ProactivePrefs, type QuietHours } from "../../../../../packages/shared/check-in";
+import { PROACTIVE_LINE_CHARS, type ProactivePrefs, type QuietHours } from "../../../../../packages/shared/check-in";
 import { fieldCls, MemoryReadError, rowCls, TrashButton } from "../bot-panel/rows";
 import { pillCls, Row, SavedTime, Surface } from "../routines/RoutineRows";
 import { Heading } from "./Heading";
@@ -36,21 +36,24 @@ function Lines({ rule, lines, change }: { rule: "tell" | "never"; lines: string[
 }
 
 function Quiet({ quiet, change }: { quiet: QuietHours | null; change: Change }) {
-  const hours = quiet ?? NIGHT;
+  const [typed, setTyped] = useState<QuietHours>({ from: "", to: "" });
+  const hours = quiet ?? typed;
   const save = (next: Partial<QuietHours>) => {
     const { from, to } = { ...hours, ...next };
-    void change.add({ rule: "quiet", text: `${from} to ${to}` });
+    if (!quiet) setTyped({ from, to });
+    if (from && to) void change.add({ rule: "quiet", text: `${from} to ${to}` });
   };
+  const hint = quiet ? "tellMe.quiet.hint" : !typed.from === !typed.to ? "tellMe.quiet.none" : "tellMe.quiet.oneTime";
   return (
     <section aria-labelledby="tell-me-quiet">
       <Heading id="tell-me-quiet">{t("tellMe.quiet")}</Heading>
       <Surface className="mt-0">
-        <Row name="from" label={t("tellMe.quiet.from")} hint={quiet ? t("tellMe.quiet.hint") : t("tellMe.quiet.none")}>
-          <SavedTime key={hours.from} value={hours.from} label={t("tellMe.quiet.from")} onSave={(from) => { if (from) save({ from }); }} />
+        <Row name="from" label={t("tellMe.quiet.from")} hint={t(hint)}>
+          <SavedTime key={quiet?.from} value={hours.from} mayBeEmpty={!quiet} label={t("tellMe.quiet.from")} onSave={(from) => save({ from: from ?? "" })} />
         </Row>
         <Row name="to" label={t("tellMe.quiet.to")}>
           <button type="button" disabled={!quiet || change.busy} onClick={() => void change.remove({ rule: "quiet" })} className={pillCls}>{t("tellMe.quiet.clear")}</button>
-          <SavedTime key={hours.to} value={hours.to} label={t("tellMe.quiet.to")} onSave={(to) => { if (to) save({ to }); }} />
+          <SavedTime key={quiet?.to} value={hours.to} mayBeEmpty={!quiet} label={t("tellMe.quiet.to")} onSave={(to) => save({ to: to ?? "" })} />
         </Row>
       </Surface>
     </section>
@@ -62,7 +65,7 @@ function Parts({ prefs, change }: { prefs: ProactivePrefs; change: Change }) {
     <>
       <Lines rule="tell" lines={prefs.tell} change={change} />
       <Lines rule="never" lines={prefs.never} change={change} />
-      <Quiet quiet={prefs.quiet} change={change} />
+      <Quiet key={prefs.quiet ? "set" : "none"} quiet={prefs.quiet} change={change} />
     </>
   );
 }
