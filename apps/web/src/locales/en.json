@@ -4266,7 +4266,7 @@
   "deviceScreen.altTab": "Alt+Tab",
   "deviceScreen.windowsKey": "Windows key",
   "deviceScreen.giveBack": "Give back",
-  "deviceScreen.stop": "Stop",
+  "deviceScreen.stop": "Stop watching",
   "deviceScreen.screens": "Screens",
   "deviceScreen.screenNumber": "Screen {number}",
   "deviceScreen.offline": "{name} is off or asleep.",

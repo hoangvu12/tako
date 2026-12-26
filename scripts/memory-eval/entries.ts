@@ -1,4 +1,5 @@
-import type { LibraryFactView } from "../../packages/shared/memory-library.ts";
+import type { LibraryFactView, LibraryView } from "../../packages/shared/memory-library.ts";
+import type { Api } from "./client.ts";
 import type { VaultContact } from "../../packages/shared/vault-contacts.ts";
 
 export interface Entry {
@@ -11,6 +12,13 @@ export function aboutMeEntries(text: string): Entry[] {
 }
 
 export const uniqueFacts = (facts: readonly LibraryFactView[]): LibraryFactView[] => [...new Map(facts.map((fact) => [fact.id, fact])).values()];
+
+export async function readLibraries<Name extends string>(api: Api, bots: Record<Name, { id: string }>): Promise<{ byBot: Record<Name, LibraryView>; shared: LibraryFactView[]; review: LibraryFactView[] }> {
+  const byBot = {} as Record<Name, LibraryView>;
+  for (const name of Object.keys(bots) as Name[]) byBot[name] = await api.library(bots[name].id);
+  const views = Object.values<LibraryView>(byBot);
+  return { byBot, shared: views.at(-1)?.shared ?? [], review: uniqueFacts(views.flatMap((view) => view.review)) };
+}
 
 export const factEntries = (facts: readonly LibraryFactView[], source: string): Entry[] => facts.map((fact) => ({ source: `${source}:${fact.path}`, text: fact.text }));
 

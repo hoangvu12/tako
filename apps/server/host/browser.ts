@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { hasOwnBrowser } from "../../../packages/shared/computers.ts";
+import type { ServerFrame } from "../../../packages/shared/wire.ts";
 import type { AppConfig } from "../config.ts";
 import { browserProfilePartitionId, browserProfilePartitionTarget, browserToolsEnabled, builtInBrowserEnabled, DATA_DIR } from "../config.ts";
 import { BrowserRuntime, attachesToChrome, browserRuntimeEnv, formatBrowserTiming } from "../browser-runtime.ts";
@@ -71,6 +72,7 @@ export interface BrowserHostDeps {
   webAddresses(): WebAddresses;
   rememberSecret: FillLoginDeps["remember"];
   onDevice?(turn: BrowserTurn): boolean;
+  broadcast(frame: Extract<ServerFrame, { kind: "computer-pointer" }>): void;
 }
 
 type Spec = { command: string; args?: readonly string[]; env: Record<string, string> };
@@ -123,6 +125,7 @@ export function createBrowserHost(deps: BrowserHostDeps) {
 
   const signingIn = (session: string) => Boolean(deps.signingIn) && store.bots.some((bot) => deps.signingIn!(bot.id) && browserSessionsOf(bot.id, bot.browserProfile).includes(session));
   const idleClosing = new Set<string>();
+  browserSteps.pointed = ({ botId, threadId }, pointer) => deps.broadcast({ kind: "computer-pointer", surface: "browser", botId, threadId, ...pointer });
   const browserRuntime = new BrowserRuntime({
     closeBrowser: async (session, spec) => {
       if (idleClosing.delete(session)) recentTabs.record(session, await agentBrowserTabs(session, spec));

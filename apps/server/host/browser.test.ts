@@ -52,7 +52,7 @@ function setup({ server = false, holder, bots: botIds = ["scout"], turnResources
     turnResources: turnResources ?? { free: () => true, holder: holder ?? (() => undefined), onClaim: () => () => {}, onRelease: () => () => {} },
     activeInternalGenerationByThread: generations ?? new Map([turn.threadId, "side-chat"].map((threadId) => [threadId, turn.generation])),
     mintInternalCapability: (capability) => { minted.push(capability); return "capability-token"; },
-    rememberSecret: () => {}, DESKTOP_MANAGED: !server,
+    rememberSecret: () => {}, DESKTOP_MANAGED: !server, broadcast: () => {},
     PORT: 4100,
     webAddresses: () => ({ ports: [], hosts: [] }),
     boxChrome,
