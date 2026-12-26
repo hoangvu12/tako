@@ -327,7 +327,7 @@ function secret(name: string, value: string): PastedSecret {
   return gap ? { name, value: "", gap } : { name, value };
 }
 
-const VARIABLE = /\$\{([^}]*)\}|\$\(([^)]*)\)|\$([A-Za-z_][A-Za-z0-9_]*)/g;
+const VARIABLE = /\$\{([^}]*)\}|\$\(([^)]*)\)|(?<![^\s=:/.,;?&@"'-])\$(?:env:)?([A-Z_][A-Z0-9_]*)(?![^\s=:/.,;?&@"'-])/g;
 const PLACEHOLDER = /<([^<>\s][^<>]{0,63})>|\b(YOUR[_-][A-Za-z0-9_-]+|your[_-][a-z0-9_-]+)\b/g;
 
 /** A shell variable (`$CF_ID`, `${CF_ID}`, `$(…)`), a config variable (`${env:X}`, `${input:x}`), or a placeholder

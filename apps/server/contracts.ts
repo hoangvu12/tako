@@ -323,8 +323,10 @@ export interface ProviderAdapter {
    * - "steered": accepted into the live turn.
    * - "refused": provably not delivered; the caller may queue it.
    * - "indeterminate": maybe delivered; the caller must NOT re-queue, or it could run twice.
-   * A driver that cannot read an attached image refuses the whole steer. */
-  steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[], aside?: SteerAside): Promise<SteerOutcome>;
+   * A driver that cannot read an attached image refuses the whole steer.
+   * `unread` is called at most once, just before the turn ends, when the engine took a "steered" message but never read
+   * it: it will not run it any more, so the caller queues it. Not called when the turn was stopped, unless the stop was "reply-sent". */
+  steer?(threadId: ThreadId, text: string, images?: readonly TurnImageInput[], aside?: SteerAside, unread?: () => void): Promise<SteerOutcome>;
   /** Whether this thread's live engine writes a quick reply itself to a message steered in with `aside.quickReply`;
    * settles once the engine has said, or false when it never does. */
   quickReplies?(threadId: ThreadId): Promise<boolean>;

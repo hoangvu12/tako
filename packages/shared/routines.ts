@@ -137,11 +137,6 @@ export interface RoutineChain {
   handTo?: { botId: string };
 }
 
-/** `around`: the run may move up to ROUTINE_AROUND_MS either way, so a Cloud home can fold it into a wake it has
- * anyway. Missing means its exact time. */
-export type RoutineTiming = "around";
-export const ROUTINE_AROUND_MS = 30 * 60_000;
-
 /** One of a routine's last runs as its strip shows them: `ok` did something, `quiet` fired and found nothing new,
  * `failed` went wrong, `missed` never fired. Oldest first. */
 export interface RoutineStripEntry {
@@ -157,10 +152,9 @@ export interface RoutineCheckTick { at: number; outcome: "quiet" | "failed" }
 /** `minute-or-now` would be right away with instant events on; `waits` can't start at all without it. */
 export type RoutineStarts = "now" | "minute" | "minute-or-now" | "waits";
 
-/** The fields a routine carries for quiet checks and flexible timing. */
+/** The fields a routine carries for quiet checks. */
 export interface RoutineQuietFields {
   probe?: RoutineProbe;
-  timing?: RoutineTiming;
   /** How soon an app event starts it, built for the client. */
   starts?: RoutineStarts;
   scriptRemoved?: true;
@@ -173,7 +167,6 @@ export interface RoutineQuietFields {
 /** The same, as a create or update asks for them: `null` removes one on updates; omission preserves it. */
 export interface RoutineQuietInput {
   probe?: RoutineProbe | null;
-  timing?: RoutineTiming | null;
 }
 
 /** What a routine's runs may do. `read-and-draft`: read Gmail and Google Calendar and write reply drafts; every other
@@ -322,6 +315,8 @@ export interface RoutineRun {
   finishedAt?: number;
   output?: string;
   error?: string;
+  /** On a missed run: the account's weekly limit skipped it. */
+  weeklyLimit?: true;
   /** A failed run whose reply still came back: only a step it ran failed or wasn't allowed. */
   partial?: boolean;
   /** Set when the run used its one automatic second start, and why. */

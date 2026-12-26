@@ -21,9 +21,9 @@ export interface ResultWakesDeps {
   chatToWake(parentThreadId: string, result: ThreadResult): string | undefined;
   busy(botId: string, threadId: string): boolean;
   moreToCome(botId: string, threadId: string): boolean;
-  steer(threadId: string, prompt: string): Promise<boolean>;
-  steered(threadId: string, result: ThreadResult): void;
-  queue(botId: string, threadId: string, result: ThreadResult): void;
+  steer(threadId: string, prompt: string, unread: () => void): Promise<boolean>;
+  steered(threadId: string, result: ThreadResult): string;
+  queue(botId: string, threadId: string, result: ThreadResult, rowId?: string): void;
   startQueuedTurns(): void;
 }
 
@@ -32,7 +32,8 @@ export function createResultWakes(deps: ResultWakesDeps) {
 
   async function hand(botId: string, threadId: string, results: ThreadResult[]): Promise<void> {
     for (const result of results) {
-      if (deps.busy(botId, threadId) && await deps.steer(threadId, result.prompt).catch(() => false)) deps.steered(threadId, result);
+      let rowId: string | undefined;
+      if (deps.busy(botId, threadId) && await deps.steer(threadId, result.prompt, () => deps.queue(botId, threadId, result, rowId)).catch(() => false)) rowId = deps.steered(threadId, result);
       else deps.queue(botId, threadId, result);
       result.accepted();
     }

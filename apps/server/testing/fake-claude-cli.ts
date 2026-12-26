@@ -106,6 +106,9 @@
 //   FAKE_CLAUDE_AUTO_UNAVAILABLE_MODELS  --model values where `--permission-mode auto` runs "default" (2.1.266)
 //   FAKE_CLAUDE_LATE_STEER_GATE  path: a late steer runs as the next native turn (2.1.282), replying once it exists
 //   FAKE_CLAUDE_LATE_STEER_INIT_GATE  path: that late turn's `init` also waits for it
+//   FAKE_CLAUDE_LATE_STEER_ON_STOP  1: SIGTERM starts that late turn whatever the init gate says, and the CLI exits once it ends
+//   FAKE_CLAUDE_LATE_STEER_DIES  1: the CLI dies instead of starting that late turn
+//   FAKE_CLAUDE_STEER_CRASH  path: the first message sent mid-turn, across launches, ends the CLI with a 503; the file marks it done
 //   FAKE_CLAUDE_LATE_STEER_SILENT  1: the late turn prints `init` and nothing else
 //   FAKE_CLAUDE_SLOW_FINISH_GATE  path: `slow` replies once it exists; a body of "fail" ends as is_error
 //   FAKE_CLAUDE_SLOW_ACK  text `slow` says as soon as its turn starts, before it waits
@@ -668,15 +671,25 @@ const steeredText = (prompt: JsonValue): string => {
     .join(" ");
 };
 
+let stopping = false;
+if (process.env.FAKE_CLAUDE_LATE_STEER_ON_STOP) process.on("SIGTERM", () => {
+  stopping = true;
+  if (!lateTurnWaiting) finishIfDone();
+});
+
 const startLateTurn = (): boolean => {
   if (lateTurnWaiting) return true;
   const late = lateSteers[0];
   if (late === undefined) return false;
+  if (process.env.FAKE_CLAUDE_LATE_STEER_DIES) {
+    process.stdout.write("", () => process.exit(1));
+    return true;
+  }
   const initGate = process.env.FAKE_CLAUDE_LATE_STEER_INIT_GATE;
-  if (initGate && !existsSync(initGate)) {
+  if (initGate && !stopping && !existsSync(initGate)) {
     lateTurnWaiting = true;
     const poll = setInterval(() => {
-      if (!existsSync(initGate)) return;
+      if (!stopping && !existsSync(initGate)) return;
       clearInterval(poll);
       lateTurnWaiting = false;
       finishIfDone();
@@ -691,7 +704,7 @@ const startLateTurn = (): boolean => {
 const finishIfDone = () => {
   if (turnRunning) return;
   if (startLateTurn()) return;
-  if (stdinEnded) process.exit(0);
+  if (stdinEnded || stopping) process.exit(0);
   if (process.env.FAKE_CLAUDE_EXIT_AFTER_TURN === "1") process.stdout.write("", () => process.exit(0));
   const gone = process.env.FAKE_CLAUDE_GONE_AFTER_TURN;
   if (gone) process.stdout.write("", () => {
@@ -1650,6 +1663,12 @@ process.stdin.on("data", (c) => {
       continue;
     }
     if (turnRunning || lateTurnWaiting) {
+      const crashed = process.env.FAKE_CLAUDE_STEER_CRASH;
+      if (crashed && !existsSync(crashed)) {
+        writeFileSync(crashed, "crashed");
+        process.stderr.write("claude: API error (503): service temporarily unavailable\n");
+        process.exit(5);
+      }
       const marked = prompt as { quick_reply?: unknown; uuid?: unknown };
       const quickReply = process.env.FAKE_CLAUDE_QUICK_REPLY;
       if (quickReply && marked.quick_reply === true && typeof marked.uuid === "string") {

@@ -31,7 +31,7 @@ import { fromBrowser, madeByPerson, type RequestAuth } from "../request-auth.ts"
 import type { RoutineManager } from "../routines.ts";
 import { acceptedSendMatch, parseSendId } from "../send-idempotency.ts";
 import type { DirectSendInput, DirectSendReceipt } from "../direct-send.ts";
-import { cancelSteeredMessage, holdSteeredQueue, queuedSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
+import { cancelSteeredMessage, holdSteeredQueue, queuedSteeredMessage, queueSteeredMessage, restoreHeldSteeredQueue, settleHeldSteeredQueue } from "../steer-queue.ts";
 import type { BotRecord, Message, Store } from "../store.ts";
 import { extractSteerImages } from "../turn-images.ts";
 import { followupFacts, helperFollowup, helperFollowupBody } from "../helper-followup.ts";
@@ -335,10 +335,9 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const images = steerInput?.images ?? [];
       const steerTarget = handoffs.current(bot.threadId);
       let steered: SteerOutcome = "refused";
+      let queueUnread = () => {};
       if (steerAdmission.action === "steer" && instance?.adapter.steer) {
-        steered = await (images.length > 0
-          ? instance.adapter.steer(bot.threadId, prompt, images)
-          : instance.adapter.steer(bot.threadId, prompt))
+        steered = await instance.adapter.steer(bot.threadId, prompt, images.length > 0 ? images : undefined, undefined, () => queueUnread())
           .catch((): SteerOutcome => "indeterminate");
       }
       // The steer awaited adapter work: re-read every ownership invariant before writing anything.
@@ -369,6 +368,9 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
         const asked = messages.filter((_, index) => !held.items[index]?.unattended && !held.items[index]?.peerAsk).at(-1);
         if (asked) store.setTaskAskedAt(bot.id, bot.threadId, asked.at);
         for (const message of messages) handoffs.steered(bot.threadId, steerTarget, instance?.instanceId, message.id);
+        queueUnread = () => {
+          held.items.forEach((item, index) => queueSteeredMessage(bot.id, bot.threadId, item.text, { ...item, rowId: messages[index]!.id, first: !item.peerAsk && !item.unattended }));
+        };
         const queueIds = held.items.map((item) => item.messageId);
         settleHeldSteeredQueue(held);
         return json(res, 200, { ok: true, steered: true, threadId: bot.threadId, messages, queueIds });

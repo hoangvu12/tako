@@ -733,6 +733,17 @@ describe("steer-queue module", () => {
     expect(_queuedCount("thread-d")).toBe(0);
   });
 
+  it("drops the queue of a bot that lives on another device now, without running it", () => {
+    const bot: BotRecord = { ...fakeBot("bot-m", "thread-m", false), movedTo: { team: { id: "laptop", name: "Laptop" }, state: "moved", at: 0 } };
+    queueSteeredMessage(bot.id, bot.threadId, "sent just before it moved");
+    const store = fakeStore([bot]);
+    const run = vi.fn();
+    drainSteeredMessages(store, run);
+    expect(run).not.toHaveBeenCalled();
+    expect(store.messages).toEqual([]);
+    expect(_queuedCount("thread-m")).toBe(0);
+  });
+
   it("drains an idle task B while the same bot's task A stays busy", () => {
     const bot = fakeBot("bot-independent", "thread-independent-a", true);
     const taskA = { ...bot };

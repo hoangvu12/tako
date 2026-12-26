@@ -182,7 +182,7 @@ describe("a Chief's answer, for the person, to a question a teammate asks them",
 describe("what the asking bot sends to a job whose turn runs", () => {
   const FROM = { botId: "fuchs", name: "Fuchs" };
   const send = (w: ReturnType<typeof world>, job = w.node({ status: "running" })) =>
-    w.routing.intoTurn(job, FROM, "Excel, please", (asked) => (asked ? `Fuchs on "${asked}": Excel, please` : "Fuchs adds: Excel, please"));
+    w.routing.intoTurn(job, FROM, "Excel, please", (asked) => (asked ? `Fuchs on "${asked}": Excel, please` : "Fuchs adds: Excel, please"), () => {});
   const asks = (w: ReturnType<typeof world>, question: string) =>
     w.store.appendMessage("work", { role: "bot", kind: "options", text: question, card: { title: "Dachs has a question", subtitle: question, options: ["CSV", "Excel"], requestId: "req-1", requestType: "question" } });
 
