@@ -176,7 +176,10 @@ it("stops a look at once when it is switched off, and starts no other", async ()
   expect(await said()).not.toContain("Too late.");
   expect(await threadsOfMain()).toEqual(before);
   const looks = (await view()).looks;
+  inALook([]);
+  rmSync(dump, { force: true });
   await restart();
-  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  await new Promise((resolve) => setTimeout(resolve, 4_000));
+  expect(existsSync(dump)).toBe(false);
   expect((await view()).looks).toEqual(looks);
 }, 90_000);

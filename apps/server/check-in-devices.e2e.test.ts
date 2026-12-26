@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
 import { launchLinkedServers, type LinkedServer, type LinkedServers } from "./testing/linked-servers.ts";
 
@@ -13,7 +13,7 @@ beforeAll(async () => {
   linked = await launchLinkedServers(["home-a", "laptop-c"]);
   [home, laptop] = linked.servers as [LinkedServer, LinkedServer];
   expect((await ask(home, "PUT", "/api/home", { home: home.id })).status).toBe(200);
-  await expect.poll(async () => (await ask(laptop, "GET", "/api/home")).body.home, { timeout: 30_000 }).toBe(home.id);
+  await vi.waitFor(async () => expect((await ask(laptop, "GET", "/api/home")).body.home).toBe(home.id), { timeout: 30_000, interval: 250 });
 }, 120_000);
 afterAll(async () => { await linked?.close(); });
 
