@@ -3,11 +3,10 @@ import { WebSocket } from "ws";
 import type { DictationFrame, DictationPageFrame } from "../../../../packages/shared/voice-dictation.ts";
 import { PASS, type RouteHandler } from "../../routes/table.ts";
 import type { Upgrades } from "../../routes/upgrades.ts";
-import { CallRefused } from "../contract.ts";
 import { bytesOf, createPageSockets, mayCarrySound } from "../page-socket.ts";
 import { jsonIn } from "../service-socket.ts";
 import type { DictationEvent, DictationLine, DictationService, OpenDictation } from "./contract.ts";
-import { joined, troubleOf } from "./live-line.ts";
+import { failureIn, joined } from "./live-line.ts";
 
 const DICTATION = "/api/voice/dictation";
 const LONGEST_TAKE_MS = 5 * 60_000;
@@ -65,7 +64,7 @@ function startTake(ws: WebSocket, { service, ...input }: { service: DictationSer
     tell({ type: "open" });
     for (const pcm of early) line.sound(pcm);
     if (finishing) line.finish();
-  }, (error) => end({ type: "failed", why: error instanceof CallRefused ? troubleOf(error.why) : "service" }));
+  }, (error) => end(failureIn(error)));
 }
 
 export function createDictationRoute({ upgrades, now }: DictationRouteDeps): RouteHandler {

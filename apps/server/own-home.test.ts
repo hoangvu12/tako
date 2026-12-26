@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { ownHome } from "./own-home.ts";
+import { isHomeOwner } from "./own-home.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { SessionRecord } from "./sessions.ts";
 
@@ -10,7 +10,7 @@ const session = (scopes: Array<"admin" | "client">): RequestAuth => ({
 });
 
 it("answers a device with full access as the owner, never a chat-only one or a program on the server itself", () => {
-  expect(ownHome.owner(session(["admin", "client"]))).toBe(true);
-  expect(ownHome.owner(session(["client"]))).toBe(false);
-  expect(ownHome.owner({ kind: "loopback", scopes: ["admin", "client"] } as RequestAuth)).toBe(false);
+  expect(isHomeOwner(session(["admin", "client"]))).toBe(true);
+  expect(isHomeOwner(session(["client"]))).toBe(false);
+  expect(isHomeOwner({ kind: "loopback", scopes: ["admin", "client"] } as RequestAuth)).toBe(false);
 });

@@ -39,7 +39,7 @@ afterEach(async () => {
 });
 
 async function serve(auth: RequestAuth) {
-  const routes = [createNotificationRoutes()];
+  const routes = [createNotificationRoutes(() => {})];
   server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     if (!await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth, json, readBody })) {

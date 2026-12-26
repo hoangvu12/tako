@@ -161,6 +161,7 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/api\/voice\/call$/ },
   { method: "GET", path: /^\/api\/voice\/services$/ },
   { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/voices$/ },
+  { method: "GET", path: /^\/api\/voice\/services\/[a-z-]+\/models\/[a-z]+$/ },
   { method: "PATCH", path: /^\/api\/voice\/settings$/ },
 
   // The phone's own apps as bot tools: it registers, long-polls for jobs, leases and answers them.

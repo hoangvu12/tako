@@ -1,12 +1,15 @@
 import { WebSocket } from "ws";
 
-import type { CallRefused } from "../contract.ts";
+import { CallRefused, ModelRefused } from "../contract.ts";
 import { closeSocket, jsonIn } from "../service-socket.ts";
 import type { DictationEvent, DictationLine } from "./contract.ts";
 
 export type Trouble = Exclude<CallRefused["why"], "expired">;
 
-export const troubleOf = (why: CallRefused["why"]): Trouble => why === "expired" ? "service" : why;
+export function failureIn(error: unknown): Extract<DictationEvent, { type: "failed" }> {
+  const why = error instanceof CallRefused && error.why !== "expired" ? error.why : "service";
+  return { type: "failed", why, ...(error instanceof ModelRefused ? { refusedModel: error.model } : {}) };
+}
 
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\u3001\u3002\uff01\uff0c\uff1f]$/u;
 

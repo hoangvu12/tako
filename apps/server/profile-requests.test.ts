@@ -67,13 +67,6 @@ class MemoryStore implements ProfileRequestStore {
   patchBotProfile(id: string, patch: Parameters<ProfileRequestStore["patchBotProfile"]>[1]): BotRecord | null {
     return this.patchBot(id, patch);
   }
-
-  setSoul(id: string, soul: string): BotRecord | null {
-    const bot = this.bots.get(id);
-    if (!bot) return null;
-    bot.soul = soul;
-    return bot;
-  }
 }
 
 function harness(options: { name: string; chiefOfStaff?: boolean }) {
@@ -319,7 +312,7 @@ describe("ProfileRequestService", () => {
       .toThrow("standing instructions must be at most 24000 bytes");
   });
 
-  it("applies only on confirm, through patchBot and setSoul, records history, and settles the card", async () => {
+  it("applies only on confirm, records history, and settles the card", async () => {
     const { service, store, bot } = harness({ name: "Scout" });
     const { requestId } = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { name: "Kiwi", soul: "Be brief." }, reason: "r" });
     expect(store.bot(bot.id)!.name).toBe("Scout");
@@ -383,7 +376,7 @@ describe("ProfileRequestService", () => {
   it("scrubs existing profile secrets in the returned tool result as well as the card", () => {
     const { service, store, bot } = harness({ name: "Scout" });
     const secret = "sk-ant-api03-SECRETSECRETSECRETSECRETSECRET";
-    store.setSoul(bot.id, `Keep ${secret} private.`);
+    store.patchBotProfile(bot.id, { soul: `Keep ${secret} private.` });
     const result = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { soul: "Be brief." }, reason: "r" });
     expect(JSON.stringify(result)).not.toContain(secret);
     expect(JSON.stringify(store.messagesFor(bot.threadId))).not.toContain(secret);
@@ -493,7 +486,7 @@ describe("ProfileRequestService", () => {
     const before = Array.from({ length: 500 }, (_, i) => `line ${i}`).join("\n");
     const after = Array.from({ length: 500 }, (_, i) => `changed ${i}`).join("\n");
     store.patchBot(bot.id, { title: "already set" });
-    store.setSoul(bot.id, before);
+    store.patchBotProfile(bot.id, { soul: before });
     const { detail } = service.propose({ botId: bot.id, threadId: bot.threadId, changes: { soul: after }, reason: "r" });
     expect(detail).toContain("complete proposed instructions");
     expect(detail).toContain(after);

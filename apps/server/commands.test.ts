@@ -1,9 +1,9 @@
 import { mkdirSync, rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
-import { runCommand, commandReceipt } from "./commands.ts";
+import { runCommand } from "./commands.ts";
 import { DATA_DIR } from "./config.ts";
-import { closeMessageDb, insertMessage, readThread } from "./message-db.ts";
+import { closeMessageDb, insertMessage, readCommandReceipt, readThread } from "./message-db.ts";
 import type { Message } from "./store.ts";
 
 const msg = (id: string, text: string): Message => ({ id, role: "bot", kind: "text", text, at: 1 });
@@ -41,7 +41,7 @@ describe("runCommand", () => {
       }),
     ).toThrow("boom");
     expect(readThread("t1", "/nonexistent").messages).toEqual([]);
-    expect(commandReceipt("digest.append", "t1:turn-2")).toBeNull();
+    expect(readCommandReceipt("digest.append", "t1:turn-2")).toBeNull();
     const retried = runCommand({ kind: "digest.append", key: "t1:turn-2" }, () => {
       insertMessage("t1", msg("m1", "done"));
       return "ok";
@@ -60,7 +60,7 @@ describe("runCommand", () => {
     });
     expect(again).toEqual({ slot: 3 });
     expect(applied).toBe(0);
-    expect(commandReceipt("launch.acquire", "ticket-9")).toMatchObject({ kind: "launch.acquire", key: "ticket-9", result: { slot: 3 } });
+    expect(readCommandReceipt("launch.acquire", "ticket-9")).toMatchObject({ kind: "launch.acquire", key: "ticket-9", result: JSON.stringify({ slot: 3 }) });
   });
 });
 
@@ -83,8 +83,8 @@ describe("runCommand nesting", () => {
       return "outer completed";
     });
     expect(readThread("nested", "/nonexistent").messages.map(message => message.id)).toEqual(["complete"]);
-    expect(commandReceipt("inner", "one")).toBeNull();
-    expect(commandReceipt("outer", "one")?.result).toBe("outer completed");
+    expect(readCommandReceipt("inner", "one")).toBeNull();
+    expect(readCommandReceipt("outer", "one")?.result).toBe(JSON.stringify("outer completed"));
   });
 
   it("lets apply use the store's own transactional writes and keeps them atomic with the receipt", async () => {
@@ -96,7 +96,7 @@ describe("runCommand nesting", () => {
       return "ok";
     });
     expect(readThread("t9", "/nonexistent").messages.map((m) => m.text)).toEqual(["[digest] one"]);
-    expect(commandReceipt("digest.append", "t9:turn-1")).not.toBeNull();
+    expect(readCommandReceipt("digest.append", "t9:turn-1")).not.toBeNull();
     expect(() =>
       runCommand({ kind: "digest.append", key: "t9:turn-2" }, () => {
         appendMessage("t9", msg("d2", "[digest] two"));
@@ -104,6 +104,6 @@ describe("runCommand nesting", () => {
       }),
     ).toThrow("late failure");
     expect(readThread("t9", "/nonexistent").messages.map((m) => m.text)).toEqual(["[digest] one"]);
-    expect(commandReceipt("digest.append", "t9:turn-2")).toBeNull();
+    expect(readCommandReceipt("digest.append", "t9:turn-2")).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ export interface ConnectRequest {
   app: AppListing;
   name?: string;
   account?: ConnectedAccount;
+  reason?: string;
 }
 
 export interface ConnectCardDeps {
@@ -39,18 +40,18 @@ export function createConnectCards({ store, accounts, language, waitingThreads, 
     show(threadId: string, requests: readonly ConnectRequest[]): string[] {
       const resumeKey = randomUUID();
       const spoken = language(threadId);
-      return requests.map(({ app, name, account }) => {
+      return requests.map(({ app, name, account, reason }) => {
         const open = store.messagesFor(threadId).find((message) => isWaiting(message) && !message.connector.stopped
           && message.connector.slug === app.id && same(message.connector.alias, name) && message.connector.account === account?.id);
         if (open?.connector) {
-          store.patchMessage(threadId, open.id, { connector: { ...open.connector, resumeKey } });
+          store.patchMessage(threadId, open.id, { connector: { ...open.connector, resumeKey, ...(reason ? { reason } : {}) } });
           return open.id;
         }
         return store.appendMessage(threadId, {
           role: "bot", kind: "connector", text: connectorCardText(app.label, name ?? account?.label, spoken),
           connector: {
             slug: app.id, label: app.label, description: connectorCardDescription(app.label, name ?? account?.label, spoken), status: "required", resumeKey,
-            ...(name ? { alias: name } : {}), ...(account ? { account: account.id } : {}),
+            ...(name ? { alias: name } : {}), ...(account ? { account: account.id } : {}), ...(reason ? { reason } : {}),
           },
         }).id;
       });

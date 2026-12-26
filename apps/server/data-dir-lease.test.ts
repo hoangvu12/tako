@@ -9,9 +9,9 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { acquireDataDirLease } from "./data-dir-lease.ts";
+import { acquireDataDirLease } from "../desktop/data-dir-lease.mjs";
 
-const MODULE_URL = pathToFileURL(join(process.cwd(), "apps", "server", "data-dir-lease.ts")).href;
+const MODULE_URL = pathToFileURL(join(process.cwd(), "apps", "desktop", "data-dir-lease.mjs")).href;
 const dirs: string[] = [];
 
 function tempDataDir(): string {

@@ -932,9 +932,9 @@ describe("Runtime: a root's later executions (every turn a root)", () => {
 
   it("keeps continuing a turn that makes no progress and hits the same error: no strike stops it", async () => {
     const w = world((_a, input) => (input.continuation?.note ?? "").length < 8
-      ? { kind: "continue", text: "still stuck", note: `${input.continuation?.note ?? "Cap"}.`, evidence: { okToolCalls: 0, errors: ["E"] } } : undefined);
+      ? { kind: "continue", text: "still stuck", note: `${input.continuation?.note ?? "Cap"}.`, evidence: { toolCalls: 2 } } : undefined);
     const root = w.runtime.begin(beginReq());
-    w.runtime.end(root.id, { ok: true, text: "stuck", continue: { note: "Cap" }, evidence: { okToolCalls: 0, errors: ["E"] } });
+    w.runtime.end(root.id, { ok: true, text: "stuck", continue: { note: "Cap" }, evidence: { toolCalls: 2 } });
     for (let i = 0; i < 8; i++) { w.runtime.tick(); await flush(); }
     expect(w.store.get(root.id)).toMatchObject({ status: "completed", outcome: "done" });
     expect(w.store.events(root.id).filter(e => e.kind === "continued").length).toBeGreaterThan(3);

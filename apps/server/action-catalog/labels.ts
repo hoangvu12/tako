@@ -47,6 +47,27 @@ const FEATURES = {
   "features.advancedTurnTiming": ["settings.advancedTab.timing"],
 } as const satisfies Record<`features.${Feature}`, Control<AppText>>;
 
+const ONE_MODEL = [["voice.services.calls", "voice.models.whole"]] as const;
+
+const VOICE_SETTINGS = {
+  "callService": [["voice.use.title", "voice.use.calls"]],
+  "dictationService": [["voice.use.title", "voice.use.dictation"]],
+  "language": ["voice.use.language"],
+  "readTypedReplies": ["call.live.readTyped"],
+  "idleMinutes": ["call.live.idle"],
+  "pause": ["voice.every.pause"],
+  "words": ["voice.every.words"],
+  "models.deepgram.answering": ["voice.models.answering"],
+  "models.deepgram.hearing": ["voice.models.hearing"],
+  "models.gemini.answering": ONE_MODEL,
+  "models.elevenlabs.answering": ["voice.models.answering"],
+  "models.elevenlabs.voice": ["voice.models.voice"],
+  "models.elevenlabs.hearing": ["voice.models.hearing"],
+  "models.openai.answering": ONE_MODEL,
+  "models.openai.hearing": ["voice.models.hearing"],
+  "models.xai.answering": ONE_MODEL,
+} as const satisfies Record<string, Control<AppText>>;
+
 export const ACTION_LABELS = {
   "bot.create": ["createBot.title", "sidebar.newBotSimple"],
   "preset.delete": { noControl: "no screen lists file presets" },
@@ -316,7 +337,7 @@ export const ACTION_LABELS = {
   "app-token.remove": [["connectApps.title", "tokenApps.disconnect"]],
   "email.connect": ["email.addAnother"],
   "email.disconnect": ["email.disconnect"],
-  "messenger.connect-token": [["chatApps.title", "placeSetup.connect"]],
+  "messenger.connect-token": [["chatApps.title", "placeSetup.connect"], ["botPanel.section.channels", "placeSetup.connect"]],
   "messenger.allow": [["chatApps.title", "chatApps.letIn"]],
   "messenger.remove-access": [["chatApps.title", "chatApps.remove"]],
   "messenger.disconnect": [["chatApps.title", "chatApps.disconnect"]],
@@ -346,7 +367,7 @@ export const ACTION_LABELS = {
   "voice.local-cancel": [["voice.local.name", "voice.key.cancel"]],
   "voice.local-remove": [["voice.local.name", "voice.local.remove"]],
   "live.end": ["call.live.hangUp"],
-  "live.settings": [["voice.use.title", "voice.use.calls"], ["voice.use.title", "voice.use.dictation"], "voice.use.language", "call.live.readTyped", "call.live.idle"],
+  "live.settings": { choices: VOICE_SETTINGS },
   "workspace.set-banner": { noControl: "the card with the banner is no longer opened" },
   "workspace.remove-banner": { noControl: "the card with the banner is no longer opened" },
   "desktop.set-open-at-login": ["settings.openAtLogin.title"],
