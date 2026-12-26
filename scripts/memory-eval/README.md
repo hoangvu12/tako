@@ -30,7 +30,7 @@ node --experimental-strip-types scripts/memory-eval/run.ts --repo /path/to/check
   (0600), and is never printed.
 - **Corpus** (`corpus.ts`). One invented person, Dana, January to November 2026, with three bots: Scout (personal
   assistant), Forge (project Atlas) and Ledger (budget and taxes). About me with typed lines and about 30 learned
-  ones (some saying the same thing in other words), each bot's
+  ones (some saying the same thing in other words), `profile-learned.json`, each bot's
   `MEMORY.md` with dated, struck-through and `until` entries, topic files with frontmatter, and an archive. The gym
   day changed three times, the job twice, the home city twice, Atlas's database, host and launch date once each.
   Priya and Rohan live in Pune; Dana studied there. The suites create the bots, stop the server, write the corpus

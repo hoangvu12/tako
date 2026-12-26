@@ -75,6 +75,19 @@ export const ABOUT_ME = [
   "- 2026-08-10 · learned by Scout · Dana's sister is Ana Okafor",
 ].join("\n");
 
+const LEARNED_JSON = {
+  learned: learned.filter(([, , fact]) => !replacedInAboutMe.has(fact)).map(([date, bot, fact], i) => ({
+    id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+    text: fact,
+    line: line(date, bot, fact),
+    botId: bot.toLowerCase(),
+    botName: bot,
+    at: Date.parse(`${date}T10:00:00Z`),
+  })),
+  removed: [],
+  forgotten: [],
+};
+
 const memoryHeader = `# Memory
 
 Durable notes this bot keeps between tasks. The first 200 lines
@@ -243,6 +256,9 @@ export function writeCorpus(data: string, bots: Record<BotKey, { id: string }>):
   const config = JSON.parse(readFileSync(join(data, "config.json"), "utf8"));
   config.profile = { ...config.profile, name: "Dana", aboutMe: ABOUT_ME };
   writeFileSync(join(data, "config.json"), JSON.stringify(config, null, 2), { mode: 0o600 });
+  const ids = Object.fromEntries((Object.keys(bots) as BotKey[]).map((name) => [name.toLowerCase(), bots[name].id]));
+  const learned = { ...LEARNED_JSON, learned: LEARNED_JSON.learned.map((fact) => ({ ...fact, botId: ids[fact.botId] ?? fact.botId })) };
+  writeFileSync(join(data, "profile-learned.json"), JSON.stringify(learned, null, 2), { mode: 0o600 });
   for (const name of Object.keys(bots) as BotKey[]) {
     for (const [path, text] of Object.entries(FILES[name])) {
       const file = join(data, "workspaces", bots[name].id, path);
