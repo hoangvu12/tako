@@ -23,6 +23,7 @@ import { recordProfileChange } from "../profile-versions.ts";
 import { SETTINGS_ALLOW_KEY } from "../../../packages/shared/settings-change.ts";
 import { ONLY_PERSON_ALWAYS_ALLOWS_SETTINGS } from "./bot-settings.ts";
 import { fromBrowser, madeByPerson, pressedByPerson, clientBotPatchViolation } from "../request-auth.ts"; import { defaultBotPatchRefusal } from "../default-bot.ts";
+import { mainBotRefusal } from "./main-bot.ts";
 import type { SessionRegistry } from "../sessions.ts";
 import { parseConnectorTools } from "../connector-tools.ts";
 import type { StopOnDevices } from "../host/stop-on-devices.ts";
@@ -107,6 +108,8 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       const existingBot = store.bot(m[1]); const defaultBotRefused = defaultBotPatchRefusal(existingBot, body, store.bots);
       if (defaultBotRefused) return json(res, 400, { error: defaultBotRefused });
+      const mainBotRefused = body.hidden === true ? mainBotRefusal(store, m[1], "archive") : null;
+      if (mainBotRefused) return json(res, 400, { error: mainBotRefused });
       const rawSelection = (body as Record<string, unknown>).modelSelection;
       if (body.threadId !== undefined && rawSelection === undefined) {
         return json(res, 400, { error: "threadId goes with modelSelection" });

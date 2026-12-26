@@ -45,12 +45,15 @@ it("makes the chosen bot the main one, with the person's promises and wishes joi
   expect(() => wishes(planner)).toThrow(/ENOENT/);
 }, 60_000);
 
-it("keeps the main bot from being deleted until another one took its place", async () => {
+it("keeps the main bot from being deleted or archived until another one took its place", async () => {
   const scout = await made("Scout"), planner = await made("Planner");
   await send("PUT", "/api/main-bot", { botId: scout });
   const refused = await send("DELETE", `/api/bots/${scout}`);
   expect(refused.status).toBe(409);
   expect(await refused.json()).toEqual({ error: "Scout is your main bot. Replace it with a different bot first, then delete it." });
+  const kept = await send("PATCH", `/api/bots/${scout}`, { hidden: true });
+  expect(kept.status).toBe(400);
+  expect(await kept.json()).toEqual({ error: "Scout is your main bot. Replace it with a different bot first, then archive it." });
   await send("PUT", "/api/main-bot", { botId: planner });
   expect((await send("DELETE", `/api/bots/${scout}`)).status).toBe(200);
 }, 60_000);

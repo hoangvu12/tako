@@ -424,7 +424,7 @@ import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
 import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
-import { createMainBotRoutes, mainBotDeleteRefusal } from "./routes/main-bot.ts";
+import { createMainBotRoutes, mainBotRefusal } from "./routes/main-bot.ts";
 import { followMainBotChoice } from "./host/proactive-owner.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
 import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createApiKeys, type ApiKeysSealed } from "./host/api-keys.ts"; import { onAccountChoice, readAccountChoices, accountChoicesOrThrow, createAccountChoiceRoutes, forgetAccount } from "./connector-account-choice.ts"; import { changeDefaultKeepingBots } from "./app-default-account.ts";
@@ -463,6 +463,7 @@ import { findAntigravityLeftovers, removeAntigravityLeftovers } from "./drivers/
 import { createVoiceCallRoutes } from "./routes/voice-calls.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
 import { createTodayRoutes } from "./routes/today.ts"; import { createInboxRoutes } from "./routes/inbox.ts"; import { createSidebarSectionRoutes } from "./routes/sidebar-sections.ts";
+import { createJobOffers } from "./check-in/offers/index.ts"; import { createJobOfferRoutes } from "./routes/job-offers.ts";
 import { createTrackedTaskRoute } from "./routes/tracked-tasks.ts"; import { WORKER_WRITE_REFUSAL, workerWriteRefused } from "./agent-tool-policy.ts"; import { createTrackedTaskViewRoutes } from "./routes/tracked-task-view.ts"; import { TRACKED_TASKS_FRAME } from "../../packages/shared/tracked-task-view.ts"; import { createTrackedTaskLifecycle } from "./host/tracked-task-lifecycle.ts"; import type { LedgerContext } from "./tracked-tasks.ts";
 import { createToolTimingRoute, createUsageRoutes } from "./routes/usage.ts"; import { createSpendRoutes } from "./routes/spend.ts"; import { createSpend } from "./spend.ts"; import { createRoutineGuard } from "./host/routine-guard.ts"; import { testRunMounts } from "./dry-run-mounts.ts"; import { createRoutineHost } from "./host/routine-quiet-host.ts"; import { reconnectCard, signedOutApps } from "./host/routine-auth.ts";
 import { createReconnectResume } from "./host/reconnect-resume.ts"; import { createSilenceRestart } from "./host/silence-restart.ts"; import { mcpServerLabel } from "./remote-mcp-label.ts"; import { tokenApp as tokenAppSpec } from "../../packages/shared/app-tokens.ts";
@@ -5731,6 +5732,10 @@ const checklistRoutes = createChecklistRoutes({ taskDir: (botId, threadId) => ch
 
 const toolsFirst = createToolFirst(); const turnWorkers = createTurnWorkers({ generations: (threadId) => directRequestOwners.get(threadId)?.generations, stopThread: async (worker) => { if (worker.queuedId) cancelSteeredMessage(worker.botId, worker.queuedId, worker.threadId); if (threadBusy(worker.botId, worker.threadId)) await stopThreadForPerson(worker.botId, worker.threadId); }, stopJob: (worker) => { jobs.supervisor.stop(worker.jobId, worker.botId, "stopped with the chat that started it"); } }); store.onChange((change) => { if (change.type === "thread.deleted" && change.threadId) turnWorkers.forget(change.threadId); });
 const cutOffContinue = createCutOffContinue({ botOf: (threadId) => (batchContinue.active(threadId) ? null : oneOnOne(threadId)), cannotStartNow: (threadId) => { const botId = oneOnOne(threadId); return !botId || personStops.holds(threadId) || watchdog.waiting(threadId) || threadBusy(botId, threadId) || hasQueuedPersonMessage(botId, threadId) || threadsAwaitingTeammates().has(threadId); }, carryOn: (botId, threadId, note) => startTurn(botId, note, { threadId, unattended: true, cardContinuation: true }), carryOnSettled: () => { drainQueuedSends(); threadResults.settleSoon(); remoteThreads.settleSoon(); } });
+const jobOffers = createJobOffers({ file: join(DATA_DIR, "job-offers.json"), store, chatFree: (botId, threadId) => !threadBusy(botId, threadId), onAnswered: () => {},
+  startJob: (botId, threadId, job, engineRefused) => { clearUnattended(threadId); turnWordsFrom.set(threadId, "person"); return startTurn(botId, job.note, { threadId, cardContinuation: true, origin: { kind: "user", request: job.title }, onDispatchError: engineRefused }); } });
+bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) jobOffers.onEvent(event); });
+ROUTES.push(createJobOfferRoutes({ offers: jobOffers, refusal: (auth, threadId, press) => cardAnswerRefusal(auth, threadId, "", press === "start" ? "allow" : "deny") }));
 const browserLoops = createBrowserLoops({ stop: ({ threadId, blocker, cause }) => { const bot = store.botByThread(threadId); if (!bot) return; turnStops.stopping(threadId, liveTurnByThread.get(threadId), cause); routines?.failThread(threadId, `Stopped: ${cause}`, { cause: "cap" }); store.appendMessage(threadId, { role: "bot", kind: "activity", tool: failedTurnRow(`stopped: ${cause}`, { blocker }) }); void interruptDirectThread(bot.id, threadId, cause).catch(() => undefined); } });
 bus.subscribe((event: RuntimeEvent) => { if (!shouldIgnoreProviderEvent(event)) { batchContinue.onEvent(event); cutOffContinue.onEvent(event); } });
 const reconnectResume = createReconnectResume({ botOf: oneOnOne, needing: (botId) => appsToReconnect(botId),
@@ -7833,7 +7838,7 @@ const teamSetupRequests = new TeamSetupRequestService({
   validateModel: validateModelProposal,
   driverCapabilities: driverCapabilitiesFor,
   deleteBot: async (botId, revalidate, request) => {
-    const refused = request && mainBotDeleteRefusal(store, botId);
+    const refused = request && mainBotRefusal(store, botId, "delete");
     if (refused) throw new TeamSetupError(refused, 409);
     const result = await deleteBotWithLifecycle(botId, revalidate, request);
     if (result.status >= 400) throw new TeamSetupError(result.body.error ?? "The bot could not be deleted", result.status);
@@ -9151,7 +9156,7 @@ ROUTES.push(createMainBotRoutes({
   store, chosen: chosenMainBotId, choose: chooseMainBot, homeIsElsewhere: () => homeElsewhere(home?.home() ?? null, deviceLink.id),
 }));
 ROUTES.push(createBotLifecycleRoutes({
-  mainBotDeleteRefusal: (botId) => mainBotDeleteRefusal(store, botId),
+  mainBotDeleteRefusal: (botId) => mainBotRefusal(store, botId, "delete"),
   stopOnThisDevice: () => stopOnDevices(({ deviceId }) => deviceId === deviceLink.id), deleteBotWithLifecycle,
 }));
 const skillImport = createSkillImport({ link: deviceLink }); const skillsChanged = () => broadcast({ kind: SKILLS_FRAME }); onAppSkillsChange(skillsChanged); startSkillFiles(deviceLink, skillsChanged); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, imports: skillImport, shared: () => Boolean(home?.home()), stagedSkillListing }));

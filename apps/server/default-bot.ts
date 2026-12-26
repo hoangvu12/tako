@@ -17,11 +17,9 @@ const STARTER_COLOR = "silver";
 
 export const HELPER_ASKS = ["Help me plan my week", "Watch a price for me", "Research something for me"];
 
-/** Why this helper may not be deleted or archived yet, or null: it stays while it is the Chief of Staff or its
- * place's only bot. */
-export function defaultBotRefusal(bot: Pick<BotRecord, "id" | "name" | "defaultBot" | "chiefOfStaff">, bots: readonly Pick<BotRecord, "id" | "hidden" | "movedTo">[]): string | null {
+/** Why this helper may not be deleted or archived yet, or null: it stays while it is its place's only bot. */
+export function defaultBotRefusal(bot: Pick<BotRecord, "id" | "name" | "defaultBot">, bots: readonly Pick<BotRecord, "id" | "hidden" | "movedTo">[]): string | null {
   if (!bot.defaultBot) return null;
-  if (bot.chiefOfStaff) return `${bot.name} is your Chief of Staff. Make another bot the Chief of Staff first.`;
   if (!bots.some((other) => other.id !== bot.id && !other.hidden && !other.movedTo)) return `${bot.name} is your only bot. Make another bot first, or choose Hide in its menu to take it off the sidebar.`;
   return null;
 }
@@ -31,7 +29,7 @@ export function defaultBotPatchRefusal(bot: BotRecord | null, body: Record<strin
   for (const key of ["sidebarHidden", "welcomed"]) if (body[key] !== undefined && typeof body[key] !== "boolean") return `${key} must be true or false`;
   if ((body.sidebarHidden !== undefined || body.welcomed !== undefined) && !bot?.defaultBot) return "Only your helper is hidden this way; archive or delete other bots.";
   if (body.hidden !== true || !bot?.defaultBot) return null;
-  return defaultBotRefusal(body.chiefOfStaff === false ? { ...bot, chiefOfStaff: false } : bot, bots);
+  return defaultBotRefusal(bot, bots);
 }
 
 /** The English intro: who Tako is, what it does here, and what to start with, its options the first jobs. Clients that
