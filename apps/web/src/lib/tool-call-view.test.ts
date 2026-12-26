@@ -120,6 +120,8 @@ describe("formatting", () => {
   it("says durations and token counts briefly", () => {
     expect([formatDuration(840), formatDuration(4_230), formatDuration(11_200), formatDuration(65_000), formatDuration(undefined)]).toEqual(["840ms", "4.2s", "11s", "1m 05s", undefined]);
     expect([formatTokens(840), formatTokens(84_300), formatTokens(1_250_000)]).toEqual(["840", "84K", "1.3M"]);
+    expect([999.7, 9_970, 59_600, 3_900_000].map(formatDuration)).toEqual(["1.0s", "10s", "1m 00s", "1h 05m"]);
+    expect([999.7, 999_600].map(formatTokens)).toEqual(["1K", "1.0M"]);
   });
 });
 

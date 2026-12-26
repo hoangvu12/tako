@@ -1,16 +1,12 @@
-import { EMPTY } from "./cloud-send-parts.mjs";
+import { EMPTY, list, record } from "./cloud-send-parts.mjs";
 import { fileArrived } from "./cloud-send-kinds.mjs";
 
-const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-const list = (value) => (Array.isArray(value) ? value : []);
 const IDS = 5_000;
 const ATTACHMENT_NAMES = 2_000;
 const THREAD = /^[\w-]{1,200}$/u;
 
-const JOURNAL_ROWS = 500;
-
 export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip = new Set() } = {}) {
-  const gaps = { items: [], parts: [], memory: [], conversations: [], files: [], runs: [], journal: [], learned: [], teams: [], settings: [] };
+  const gaps = { items: [], parts: [], conversations: [], files: [], runs: [], settings: [] };
   if (!record(here) || !record(there)) return null;
   const theirs = new Map(list(there.items).map((item) => [item.key, item]));
   const bots = new Set();
@@ -27,27 +23,6 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
       return hash !== cloud && !(Array.isArray(pair) && (pair[0] === hash || pair[1] !== cloud));
     }).map(([part]) => part);
     if (differs.length) gaps.parts.push({ key: item.key, label: item.label, parts: differs });
-  }
-  const notes = new Map(list(there.memory).map((note) => [`${note.bot}/${note.path}`, note]));
-  for (const note of list(here.memory)) {
-    if (!bots.has(note.bot)) continue;
-    const held = notes.get(`${note.bot}/${note.path}`);
-    const lines = new Set(list(held?.lines));
-    if (!held || (Array.isArray(note.lines) ? note.lines.some((line) => !lines.has(line)) : held.hash !== note.hash)) gaps.memory.push({ bot: note.bot, path: note.path });
-  }
-  const journals = new Map(list(there.journal).map((entry) => [entry.bot, list(entry.ids)]));
-  for (const entry of list(here.journal)) {
-    const held = journals.get(entry.bot) ?? [];
-    const ids = new Set(held);
-    if (bots.has(entry.bot) && held.length < JOURNAL_ROWS && list(entry.ids).some((id) => !ids.has(id))) gaps.journal.push(entry.bot);
-  }
-  const known = new Set([...list(there.learned), ...list(there.forgotten)]);
-  for (const fact of list(here.learned)) if (!known.has(fact)) gaps.learned.push(fact);
-  const teams = new Map(list(there.teams).map((team) => [team.section, team]));
-  for (const team of list(here.teams)) {
-    const held = teams.get(team.section);
-    const context = new Set(list(held?.context)), memory = new Set(list(held?.memory));
-    if (list(team.context).some((line) => !context.has(line)) || list(team.memory).some((key) => !memory.has(key))) gaps.teams.push(team.section);
   }
   const conversations = new Map(list(there.conversations).map((head) => [head.threadId, head]));
   for (const head of list(here.conversations)) {

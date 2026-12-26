@@ -96,6 +96,31 @@ describe("SettingsSelect", () => {
   });
 });
 
+describe("a list near the window's edge", () => {
+  const LANGUAGES = Array.from({ length: 30 }, (_, at) => ({ value: `l${at}`, label: `Language ${at}` }));
+  const openAt = async (top: number, windowHeight: number) => {
+    vi.stubGlobal("innerHeight", windowHeight);
+    await act(async () => { root.render(createElement(SettingsSelect, { value: "l0", "aria-label": "Language", options: LANGUAGES, onChange: () => {} })); });
+    vi.spyOn(trigger(), "getBoundingClientRect").mockReturnValue(new DOMRect(600, top, 120, 28));
+    await act(async () => { trigger().click(); });
+    const { top: from, bottom, maxHeight } = listbox()!.style;
+    const height = parseFloat(maxHeight);
+    return from ? { top: parseFloat(from), bottom: parseFloat(from) + height } : { top: windowHeight - parseFloat(bottom) - height, bottom: windowHeight - parseFloat(bottom) };
+  };
+
+  it.each([
+    ["low in a tall window", 822, 1000],
+    ["high in a tall window", 40, 1000],
+    ["in the middle of a short window", 190, 400],
+    ["at the foot of a short window", 360, 400],
+  ])("stays inside the window with a trigger %s", async (_where, top, windowHeight) => {
+    const list = await openAt(top, windowHeight);
+    expect(list.top).toBeGreaterThanOrEqual(8);
+    expect(list.bottom).toBeLessThanOrEqual(windowHeight - 8);
+    expect(list.bottom - list.top).toBeGreaterThan(100);
+  });
+});
+
 describe("pressing the pill", () => {
   const press = () => act(async () => { trigger().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", button: 0 })); });
 

@@ -36,7 +36,9 @@ function optionsFrom(children: ReactNode): SettingsSelectOption[] {
 
 const MORE = "more-options";
 const GAP = 4;
+const WINDOW_EDGE = 8;
 const MENU_MIN = 200;
+const MENU_TALLEST = 360;
 
 export function SettingsSelect({ variant = "menu", ...props }: Props) {
   if (variant === "segmented") {
@@ -65,7 +67,7 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
   const listed = unfolded || !options.some(tuckedAway) ? options : [...options.filter((option) => !tuckedAway(option)), { value: MORE, label: t("settings.rows.more") }];
   const firstUnderMore = options.findIndex((option) => option.underMore);
   const [active, setActive] = useState(-1);
-  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; up: boolean } | null>(null);
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; up: boolean; maxHeight: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -136,9 +138,10 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
     if (!open) { if (!motion.shown) setPlace(null); return; }
     if (!trigger.current) return;
     const box = trigger.current.getBoundingClientRect();
-    const height = options.length * 32 + 10;
-    const up = box.bottom + GAP + height > window.innerHeight - 8 && box.top - GAP - height > 8;
-    setPlace({ right: window.innerWidth - box.right, up, ...(up ? { bottom: window.innerHeight - box.top + GAP } : { top: box.bottom + GAP }) });
+    const height = Math.min(MENU_TALLEST, options.length * 32 + 10);
+    const below = window.innerHeight - WINDOW_EDGE - box.bottom - GAP, above = box.top - GAP - WINDOW_EDGE;
+    const up = below < height && above > below;
+    setPlace({ right: window.innerWidth - box.right, up, maxHeight: Math.min(MENU_TALLEST, up ? above : below), ...(up ? { bottom: window.innerHeight - box.top + GAP } : { top: box.bottom + GAP }) });
   }, [open, options.length, motion.shown]);
 
   const placed = place !== null;
@@ -236,8 +239,8 @@ function SelectMenu({ value, onChange, options: given, children, disabled, class
             else if (event.key === "End") { event.preventDefault(); setActive(step(listed.length, -1)); }
             else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(listed[active]); }
           }}
-          style={{ top: place.top, bottom: place.bottom, right: place.right, minWidth: MENU_MIN, transformOrigin: place.up ? "right bottom" : "right top" }}
-          className={cn(motion.className, "fixed z-[2147482000] flex max-h-[min(360px,calc(100vh-16px))] max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
+          style={{ top: place.top, bottom: place.bottom, right: place.right, minWidth: MENU_MIN, maxHeight: place.maxHeight, transformOrigin: place.up ? "right bottom" : "right top" }}
+          className={cn(motion.className, "fixed z-[2147482000] flex max-w-[320px] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-menu py-1.5 text-[13px] leading-[18px] tracking-[-0.08px] text-ink shadow-(--shadow-popover) outline-none [scrollbar-width:none]")}
         >
           {listed.map((option, index) => (
             <div

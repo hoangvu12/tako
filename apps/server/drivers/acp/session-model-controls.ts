@@ -102,7 +102,7 @@ export class SessionModelControls {
     if (!this.confirms(wanted)) {
       throw new Error(`${this.input.displayName} did not switch to ${wanted} (still ${selected ?? "unknown"})`);
     }
-    return selected ?? wanted ?? null;
+    return selected ?? wanted;
   }
 }
 
@@ -119,10 +119,8 @@ export interface SessionModelPick {
   notice: string | null;
 }
 
-/** The model this turn asks the live session for, before the setter runs: a legacy id the driver maps
- * onto the session's catalog, or the driver's fallback for a model the session no longer offers. */
 export function pickSessionModel(
-  support: Pick<AcpSupport, "displayName" | "normalizeSessionSelection" | "fallbackModel" | "sessionModelEnv">,
+  support: Pick<AcpSupport, "displayName" | "fallbackModel" | "sessionModelEnv">,
   input: {
     configId: string;
     session: Pick<AcpSession, "sessionConfigResult" | "launchModel" | "fallbackNotice">;
@@ -141,11 +139,6 @@ export function pickSessionModel(
   const { session, requested, catalog } = input;
   let { turn, variant, reportedModel } = input;
   const offered = offeredModels(session.sessionConfigResult, input.configId);
-  const normalized = support.normalizeSessionSelection?.(turn, offered) ?? turn;
-  if (normalized !== turn) {
-    turn = normalized;
-    variant = turn.variant;
-  }
   const wanted = turn.model;
   // Only a process started for this turn lists the account's models as they are now; one started on a default it took
   // unchecked may list that default too, unless the default is plainly missing.
