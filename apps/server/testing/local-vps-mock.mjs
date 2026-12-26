@@ -2,7 +2,6 @@ export {
   VPS_MANAGED_LABEL, VPS_CONTAINER_LABEL, VPS_ENVIRONMENT_LABEL, VPS_VIEWER_LABEL, VPS_CONTAINER_PREFIX,
   vpsLifecycleBusy, vpsComputerPreparing, vpsStartsForTurn, vpsUnavailableHint, vpsContainerName,
   vpsDockerArgs, vpsSshTunnelArgs,
-  closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, closeVpsScreenConnections, vpsDesktopConnection,
 } from '../vps-computer.ts?actual';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -23,7 +22,7 @@ export async function vpsComputerStatus(cfg, ownerId) {
   const reachable = Boolean(alias) && !state.unreachable;
   const ready = reachable && container === 'running';
   return {
-    configured: Boolean(alias), sshAlias: alias, keepsFiles: true, daemonUp: reachable, image: true, imageMatches: true,
+    configured: Boolean(alias), sshAlias: alias, daemonUp: reachable, image: true, imageMatches: true,
     managed: container !== 'missing', container, network: 'private', mounts: 'none', security: 'hardened',
     desktopReady: ready, desktop_error: null, ready, problem: ready ? null : state.unreachable || 'Fixture VPS computer is not running',
     container_name: vpsContainerName(ownerId), container_id: container === 'missing' ? null : containerIdOf(ownerId),

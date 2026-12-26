@@ -170,6 +170,12 @@ describe("connecting apps", () => {
     expect(resumed).toHaveLength(1);
   });
 
+  it("puts the bot's reason on the card as one line, cut to what the card can hold", async () => {
+    const { call, cards } = world();
+    await call("connect_apps", { apps: [{ app: "gmail", reason: "So I can watch\nfor the invoice." }, { app: "slack", reason: "x".repeat(300) }, { app: "notes" }] });
+    expect(cards().map((card) => card.reason)).toEqual(["So I can watch for the invoice.", "x".repeat(120), undefined]);
+  });
+
   it("another account's card waits for the account by that name, and a reconnect for the same account", async () => {
     const old = account("g1", "gmail", { label: "Home" });
     const { call, cards, home } = world({ accounts: [old] });

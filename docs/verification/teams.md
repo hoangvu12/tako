@@ -56,10 +56,10 @@ Both fixtures own their fake engine, temporary home and data directory. Cleanup
 stops only their own child processes. Never run these requests against the live
 app or copy live data into a fixture.
 
-## Shared VPS computer and retired provider settings
+## Shared VPS computer
 
 ```sh
-pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts apps/server/legacy-cloud-migration.e2e.test.ts
+pnpm exec vp test run apps/server/shared-computer.test.ts scripts/testing/shared-computer-fixture.test.ts
 pnpm exec vp test run apps/server/vps-routing.test.ts -t 'shares one VPS desktop and lock'
 ```
 
@@ -69,9 +69,4 @@ Auto members, explicit destination overrides, no outsider access, distinct
 turn capabilities, one screen lock, safe alias snapshots and private human
 control leases. See [the shared-computer recipe](computer-wait.md) for limits.
 
-The migration fixture plants a synthetic old provider token in its temporary
-config. The token stays private and is retained on disk during unrelated
-settings writes; new paid-provider settings are refused. Legacy client
-backend values are normalized to VPS through create and patch requests.
-This checks compatibility without reading or operating any old provider
-account. It does not qualify a real remote server or browser UI.
+This does not qualify a real remote server or browser UI.

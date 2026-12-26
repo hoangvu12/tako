@@ -5,7 +5,7 @@ import { isModelVariant } from "./contracts.ts";
 import { normalizeCronSchedule } from "../../packages/shared/routine-schedule.ts";
 import { parseToolScope, type ToolScope } from "../../packages/shared/tool-scope.ts";
 import type { TeamSetupFields } from "../../packages/shared/team-setup.ts";
-import { RELEASED_TAKO_LOOK_IDS, takoLookId } from "../../packages/shared/tako-looks.ts";
+import { takoLookId } from "../../packages/shared/tako-looks.ts";
 import type { AppConfig } from "./config.ts";
 import { allowsMoreComputers, onlyComputer } from "../../packages/shared/computers.ts";
 
@@ -32,7 +32,7 @@ const strictBotDefaultsProfileSchema = profilePatchSchema.extend({
   mascotExpression: z.string().max(60).nullable().optional(),
   modelSelection: botDefaultModelSchema.optional(),
   computer: z.string().refine(isComputerSetting, "computer must be off or a computer's id").nullable().optional(),
-  cloudBackend: z.enum(["box", "vps"]).transform(() => "vps" as const).optional(),
+  cloudBackend: z.literal("vps").optional(),
   autoStartVps: z.boolean().optional(),
   cwd: z.string().max(4096).nullable().optional(),
   approvalMode: z.enum(["ask", "auto", "full", "custom"]).optional(),
@@ -125,12 +125,6 @@ function withoutOldPlace(value: unknown) {
 export const savedNewBotDefaultsSchema = z.preprocess(withoutOldPlace, newBotDefaultsSchema);
 
 export type NewBotDefaults = z.infer<typeof newBotDefaultsSchema>;
-
-export function storedNewBotDefaults(defaults: NewBotDefaults): NewBotDefaults {
-  const { takoBody: _picked, look, ...profile } = defaults.profile;
-  const released = look !== undefined && RELEASED_TAKO_LOOK_IDS.includes(look);
-  return { ...defaults, profile: released ? { ...profile, look } : profile };
-}
 
 const ONE_COMPUTER_FIELDS: readonly string[] = ["modelSelection", "cwd", "browserProfile"];
 const profileFields = (profile: NewBotDefaults["profile"] | undefined, oneComputer: boolean) =>

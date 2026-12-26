@@ -4,16 +4,16 @@ import type { DictationService } from "./dictation/contract.ts";
 import { refusedBy } from "./service-socket.ts";
 
 /** Models that a service lists and that failed a call Tako held with them: when that was seen, and what the service said or did. */
-export type SeenFailing = Readonly<Record<string, { seen: string; what: string }>>;
+export type ListedButFailsCalls = Readonly<Record<string, { seenOn: string; whatHappened: string }>>;
 
 const LIST_ANSWER_MS = 10_000;
 
 export function datedShelf(recommended: VoiceModel, ...others: readonly VoiceModel[]): ModelShelf {
   const models = [recommended, ...others];
-  return { recommended, read: async () => models, find: (id) => models.find((model) => model.id === id) };
+  return { recommended, read: async () => models, lastReadOrAsIs: (id) => models.find((model) => model.id === id) };
 }
 
-export function liveShelf(recommended: ListedModel, list: (key: string, signal: AbortSignal) => Promise<readonly ListedModel[]>, failing: SeenFailing = {}): ModelShelf {
+export function liveShelf(recommended: ListedModel, list: (key: string, signal: AbortSignal) => Promise<readonly ListedModel[]>, failing: ListedButFailsCalls = {}): ModelShelf {
   let last: { key: string; models: readonly ListedModel[] } | null = null;
   return {
     recommended,
@@ -22,7 +22,7 @@ export function liveShelf(recommended: ListedModel, list: (key: string, signal: 
       last = { key, models };
       return models;
     },
-    find: (id, key) => {
+    lastReadOrAsIs: (id, key) => {
       if (Object.hasOwn(failing, id)) return undefined;
       return last?.key === key ? last.models.find((model) => model.id === id) : { id, name: id };
     },
@@ -32,7 +32,7 @@ export function liveShelf(recommended: ListedModel, list: (key: string, signal: 
 const readBeside = (shelf: ModelShelf, key: string): void => void shelf.read(key, AbortSignal.timeout(LIST_ANSWER_MS)).catch(() => {});
 
 const found = (shelf: ModelShelf, picked: string | undefined, key: string): ListedModel =>
-  (picked && picked !== shelf.recommended.id && shelf.find(picked, key)) || shelf.recommended;
+  (picked && picked !== shelf.recommended.id && shelf.lastReadOrAsIs(picked, key)) || shelf.recommended;
 
 export function modelToUse(shelf: ModelShelf, picked: string | undefined, key: string): ListedModel {
   if (picked) readBeside(shelf, key);

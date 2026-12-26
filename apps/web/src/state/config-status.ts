@@ -80,7 +80,7 @@ export interface ConfigStatus {
   savedKeys?: Partial<Record<NestedKeyName, SavedKey>>;
   apiKeys?: import("../../../../packages/shared/api-keys").ApiKeysStatus;
   /** who's using the app, collected in onboarding, shown in the sidebar */
-  profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string; accountFace?: import("../../../../packages/shared/user-avatar").SyncedAccountFace };
+  profile?: { name: string; email: string; aboutMe?: string; avatarUrl?: string; accountName?: string };
   /** UI language override; "" (or absent) follows the system language. */
   language?: string;
   /** What a paired phone calls this computer; "" uses the default. */

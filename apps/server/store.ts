@@ -3,7 +3,7 @@ import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { chmodSync, existsSync, mkdirSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 
-import { OwnedFile } from "./atomic.ts"; import { readRegistryFile } from "./registry-file.ts"; import { saveDeferred, saveSoon } from "./save-batch.ts"; import { backupsWithout } from "./own-models.ts"; import { discardNativeLog } from "./drivers/native.ts";
+import { OwnedFile } from "./atomic.ts"; import { readRegistryFile } from "./registry-file.ts"; import { saveDeferred, saveSoon } from "./save-batch.ts"; import { discardNativeLog } from "./drivers/native.ts";
 import { commitRegistryChange, keptRevocation, saveRegistryFor, touchesPermissions } from "./registry-save.ts";
 import { parseToolScope, toolScopeWidens } from "../../packages/shared/tool-scope.ts"; import { grantScopedApps } from "../../packages/shared/connector-scopes.ts";
 import { reorderStable } from "../../packages/shared/bot-order.ts"; 
@@ -13,8 +13,7 @@ import { deleteBotTrackedTasks } from "./tracked-tasks.ts";
 import type { BotProfilePatch } from "./bot-profile.ts";
 import { peerAllowKey, type PeerAction } from "./peer-approval-key.ts";
 import { rebaseStoredFolders } from "./own-folders.ts";
-import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, loadBrowserProfileIdAliases } from "./config.ts";
-import { moveToTheOpenBrowser } from "./own-chrome-removal.ts";
+import { DATA_DIR, EVENTS_DIR, NATIVE_DIR } from "./config.ts";
 import * as mdb from "./message-db.ts";
 import { pruneScreenFrames } from "./screen-frames.ts";
 import { truncateLeaf } from "./truncate-branch.ts";
@@ -30,7 +29,6 @@ import { redactBotAuthored } from "./message-redaction.ts"; import { missingMedi
 import { AVATAR_FOCUS_CENTER, AVATAR_ZOOM_MIN, botAvatarProfile, clampAvatarFocus, clampAvatarZoom } from "../../packages/shared/bot-avatar.ts";
 import { approvalModeFor, isApprovalMode, modelSwitchNeedsAsk, threadApproval, type ApprovalMode } from "../../packages/shared/approval-mode.ts";
 import { lastChangeRequestUrl } from "../../packages/shared/thread-link.ts";
-import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-engine-removal.ts";
 import type { TeamSetupRequest, TeamSetupResult } from "../../packages/shared/team-setup.ts";
 import type { GroupGoalRunCardData } from "../../packages/shared/group-goal-run.ts";
 import type { HandedState } from "./delta-context.ts";
@@ -203,8 +201,6 @@ export class Store {
     this.rememberSections(this.bots.map((bot) => bot.section));
     const isBot = (id: string) => this.bots.some((bot) => bot.id === id);
     let botsMigrated = rebaseStoredFolders(this.bots, DATA_DIR, isBot);
-    const browserProfileAliases = loadBrowserProfileIdAliases();
-    if (moveToTheOpenBrowser(this.bots)) botsMigrated = true;
     let chiefSeen = false;
     for (const b of this.bots) {
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
@@ -222,11 +218,6 @@ export class Store {
         try { writeSoulMirror(b.id, b.soul); } catch (e) {
           console.warn(`[bot-folder] could not create SOUL.md for ${b.id}: ${(e as Error).message}`);
         }
-      }
-      const browserProfile = b.browserProfile && browserProfileAliases.get(b.browserProfile);
-      if (browserProfile && browserProfile !== b.browserProfile) {
-        b.browserProfile = browserProfile;
-        botsMigrated = true;
       }
       if (b.cloudBackend !== "vps") {
         b.cloudBackend = "vps";
@@ -1146,10 +1137,6 @@ export class Store {
     return bot;
   }
 
-  setSoul(id: string, soul: string): BotRecord | null {
-    return this.patchBotProfile(id, { soul });
-  }
-
   setBotsSection(
     botIds: string[],
     section: string,
@@ -1255,87 +1242,6 @@ export class Store {
     if (changed.length) this.saveBots();
     for (const bot of changed) this.emit({ type: "bot", botId: bot.id });
     return changed;
-  }
-
-  retireInstances(ids: ReadonlySet<string>, replacement: ModelSelection, options: {
-    driverKind?: string;
-    canWorkOnCloud: boolean;
-    keepCloud: (bot: BotRecord) => boolean;
-  }): ComputerEngineMove[] {
-    const retired = (selection?: { instanceId: string }) => Boolean(selection && ids.has(selection.instanceId));
-    const without = <T>(record: Record<string, T>): Record<string, T> =>
-      Object.fromEntries(Object.entries(record).filter(([key]) => !ids.has(key)));
-    const touches = (record?: Record<string, unknown>) => Boolean(record && Object.keys(record).some(key => ids.has(key)));
-    const needsAsk = (target: Parameters<typeof approvalModeFor>[0]) =>
-      modelSwitchNeedsAsk(approvalModeFor(target), REMOVED_COMPUTER_DRIVER, options.driverKind);
-    const askNow = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
-    const changes: Array<{ bot: BotRecord; patch: Partial<BotRecord>; tasks: Partial<TaskRecord>[] }> = [];
-    const moves: ComputerEngineMove[] = [];
-    for (const bot of this.bots) {
-      const patch: Partial<BotRecord> = {};
-      const tasks = (bot.tasks ?? []).map((): Partial<TaskRecord> => ({}));
-      const botMoved = retired(bot.modelSelection);
-      const keepsCloud = options.canWorkOnCloud && options.keepCloud(bot);
-      let botAsk = false;
-      if (botMoved) {
-        if (needsAsk(bot)) { Object.assign(patch, structuredClone(askNow)); botAsk = true; }
-        patch.modelSelection = structuredClone(replacement);
-        patch.modelChosen = undefined;
-      }
-      if (bot.fallback?.some(retired)) {
-        const kept = bot.fallback.filter(candidate => !retired(candidate));
-        patch.fallback = kept.length ? kept : undefined;
-      }
-      if (touches(bot.resumeCursors)) patch.resumeCursors = without(bot.resumeCursors);
-      const cloudAfterMove = (pin: TaskRecord["surface"], pinSource: TaskRecord["surfaceSource"]): Pick<ComputerEngineMove, "cloud" | "noComputer"> => {
-        const wasCloud = pin === "cloud" || ((pin ?? bot.computer) === undefined && options.keepCloud(bot));
-        if (!wasCloud || options.canWorkOnCloud) return { cloud: wasCloud, noComputer: false };
-        return { cloud: false, noComputer: pin !== undefined && pinSource !== "auto" ? "pinned-to-cloud" : "goes-on-without" };
-      };
-      (bot.tasks ?? []).forEach((task, index) => {
-        const taskPatch = tasks[index]!;
-        const before = this.projectBotForTask(bot.id, task.threadId)!;
-        if (botAsk) {
-          Object.assign(taskPatch, {
-            approvalMode: before.approvalMode, autoApprove: before.autoApprove, alwaysAllow: structuredClone(before.alwaysAllow ?? []),
-          });
-        }
-        const moved = task.modelSelection ? retired(task.modelSelection) : botMoved;
-        for (const [, kept] of backupsWithout([task], retired)) taskPatch.fallback = kept;
-        if (moved) {
-          if (bot.computer === undefined && task.surface === undefined && keepsCloud) {
-            taskPatch.surface = "cloud";
-            taskPatch.surfaceSource = "auto";
-          }
-          if (!options.canWorkOnCloud && task.surface === "cloud" && task.surfaceSource === "auto") {
-            taskPatch.surface = undefined;
-            taskPatch.surfaceSource = undefined;
-          }
-          const ask = needsAsk(before);
-          if (ask) Object.assign(taskPatch, structuredClone(askNow));
-          if (task.modelSelection) Object.assign(taskPatch, { modelSelection: structuredClone(replacement), modelChosen: undefined });
-          const scope = botMoved && task.threadId === bot.threadId ? "bot" : "conversation";
-          moves.push({ botId: bot.id, threadId: task.threadId, scope, ...cloudAfterMove(task.surface, task.surfaceSource),
-            askNow: ask || (scope === "bot" && botAsk) });
-        } else if (botMoved && task.threadId === bot.threadId) {
-          moves.push({ botId: bot.id, threadId: task.threadId, scope: "bot-only", ...cloudAfterMove(undefined, undefined), askNow: botAsk });
-        }
-        if (touches(task.resumeCursors)) taskPatch.resumeCursors = without(task.resumeCursors);
-        if (task.handedMessages && touches(task.handedMessages)) taskPatch.handedMessages = without(task.handedMessages);
-      });
-      if (Object.keys(patch).length || tasks.some(taskPatch => Object.keys(taskPatch).length)) changes.push({ bot, patch, tasks });
-    }
-    if (!changes.length) return moves;
-    const next = new Map(changes.map(({ bot, patch, tasks }) => [bot, {
-      ...bot, ...patch, tasks: bot.tasks?.map((task, index) => ({ ...task, ...tasks[index] })),
-    }]));
-    this.saveBots(this.bots.map(bot => next.get(bot) ?? bot));
-    for (const { bot, patch, tasks } of changes) {
-      bot.tasks?.forEach((task, index) => Object.assign(task, tasks[index]));
-      Object.assign(bot, patch);
-      this.emit({ type: "bot", botId: bot.id });
-    }
-    return moves;
   }
 
   setResumeCursor(botId: string, instanceId: string, cursor: unknown, threadId?: string) {

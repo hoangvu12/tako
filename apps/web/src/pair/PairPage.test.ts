@@ -51,7 +51,7 @@ it("a browser keeps the code in the form for the person to confirm", () => {
 });
 
 it("is titled with the server's own name once it answered", () => {
-  const environment = { environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: { remoteSessions: true as const, selfUpdate: "operator" as const } };
+  const environment = { environmentId: "e", label: "Acme Labs", platform: "linux", version: "1", capabilities: {} };
   expect(pairTitle(environment)).toBe("Connect to Acme Labs");
   expect(pairTitle(null)).toBe("Connect to this Tako");
 });

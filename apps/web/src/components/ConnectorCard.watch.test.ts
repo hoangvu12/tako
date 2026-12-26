@@ -65,9 +65,10 @@ it("stops checking once the account is connected", async () => {
   expect(statusChecks()).toBe(1);
 });
 
-it("does not spin Open again while it is only waiting for the sign-in", async () => {
+it("says which app's sign-in it waits for, with Reopen in the button's place", async () => {
   await render({});
-  expect(host.textContent).toContain(t("connectors.card.waiting"));
+  expect(host.textContent).toContain(t("connectors.card.waitingFor", { name: "WhatsApp" }));
+  expect(Array.from(host.querySelectorAll("button"), (one) => one.textContent)).toEqual([t("connectors.card.reopen")]);
 });
 
 it("does not watch a card that is not waiting for a sign-in", async () => {

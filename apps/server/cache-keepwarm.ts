@@ -24,19 +24,15 @@ export interface KeepWarmTarget {
   instanceId: string;
 }
 
-export type KeepWarmPingResult = CacheWarmPingResult;
-
-export type KeepWarmStatus = CacheKeepWarmStatus;
-
 export interface KeepWarmDeps {
   now: () => number;
   after: (ms: number, fn: () => void) => { cancel: () => void };
   windowMs: (botId: string) => number | null;
   ineligible: (target: KeepWarmTarget) => string | null;
   busy: (target: KeepWarmTarget) => boolean;
-  ping: (target: KeepWarmTarget, signal: AbortSignal) => Promise<KeepWarmPingResult>;
+  ping: (target: KeepWarmTarget, signal: AbortSignal) => Promise<CacheWarmPingResult>;
   hold: (target: KeepWarmTarget, until: number | null) => void;
-  book: (target: KeepWarmTarget, result: Extract<KeepWarmPingResult, { ok: true }>) => void;
+  book: (target: KeepWarmTarget, result: Extract<CacheWarmPingResult, { ok: true }>) => void;
   changed: (target: KeepWarmTarget) => void;
 }
 
@@ -60,7 +56,7 @@ export function pingWasWarm(read: number, write: number): boolean {
 
 export function createCacheKeepWarm(deps: KeepWarmDeps) {
   const windows = new Map<string, Window>();
-  const lastPing = new Map<string, NonNullable<KeepWarmStatus["last"]>>();
+  const lastPing = new Map<string, NonNullable<CacheKeepWarmStatus["last"]>>();
   const stoppedWhy = new Map<string, string>();
   let disposed = false;
 
@@ -105,7 +101,7 @@ export function createCacheKeepWarm(deps: KeepWarmDeps) {
     if (deps.busy(w.target)) return retryLater(w, now);
     const controller = new AbortController();
     w.inflight = controller;
-    let result: KeepWarmPingResult;
+    let result: CacheWarmPingResult;
     try {
       result = await deps.ping(w.target, controller.signal);
     } catch (error) {
@@ -188,7 +184,7 @@ export function createCacheKeepWarm(deps: KeepWarmDeps) {
       for (const w of windows.values()) if (deps.windowMs(w.target.botId) === null) end(w, null);
     },
 
-    status(threadId: string): KeepWarmStatus | undefined {
+    status(threadId: string): CacheKeepWarmStatus | undefined {
       const w = windows.get(threadId);
       const last = lastPing.get(threadId);
       if (w) {

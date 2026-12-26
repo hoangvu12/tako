@@ -7,7 +7,7 @@ import {
   stripWorkspaceCredentialEnv, PROVIDER_CREDENTIAL_ENV, type AppConfig,
 } from "./config.ts";
 import type { InstanceConfig, ModelCatalog, ProviderSnapshot } from "./contracts.ts";
-import { acquireDataDirLease } from "./data-dir-lease.ts";
+import { acquireDataDirLease } from "../desktop/data-dir-lease.mjs";
 import { augmentedPath, resetPathCache } from "./env-path.ts";
 import { resolveCli } from "./procs.ts";
 import { ProviderRegistry } from "./harness/registry.ts";

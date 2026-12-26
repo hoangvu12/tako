@@ -29,7 +29,6 @@ import { friendlyError } from "@/lib/plain-error";
 interface VpsComputerStatus {
   configured: boolean;
   daemonUp?: boolean;
-  keepsFiles?: boolean;
   imageMatches: boolean;
   managed: boolean;
   container: "running" | "stopped" | "missing";
@@ -509,9 +508,8 @@ export function ComputerPanel({
       });
   };
 
-  const replaceComputer = async (keepsFiles: boolean) => {
+  const replaceComputer = async () => {
     if (computerAction.current) return;
-    if (!keepsFiles && !window.confirm(t("computer.problem.replaceLoses", { name: bot.name }))) return;
     const controller = new AbortController();
     computerAction.current = controller;
     setPending("replace");
@@ -582,9 +580,9 @@ export function ComputerPanel({
   const waking = pending === "provision" || pending === "replace" || phase === "starting" || wakeQueued;
   const problem = phase === "vps-stopped" || phase === "vps-unconfigured" || waking ? null
     : computerProblem({ phase, failed: Boolean(errorText), vps: vpsStatus })
-      ?? (errorText ? { line: "computer.problem.failed" as const, fix: "retry" as const, keepsFiles: true } : null);
-  const fix = (kind: ComputerFix, keepsFiles: boolean) => {
-    if (kind === "replace") void replaceComputer(keepsFiles);
+      ?? (errorText ? { line: "computer.problem.failed" as const, fix: "retry" as const } : null);
+  const fix = (kind: ComputerFix) => {
+    if (kind === "replace") void replaceComputer();
     else if (kind === "settings") openConnectionSettings();
     else if (wakeCloud) wakeCloudComputer();
     else { setError(null); setRetry(value => value + 1); }
@@ -597,7 +595,7 @@ export function ComputerPanel({
   const wake = () => {
     if (checking) setQueuedWake(wakeKey);
     else if (wakeCloud) wakeCloudComputer();
-    else if (phase === "vps-incompatible" && problem) fix(problem.fix, problem.keepsFiles);
+    else if (phase === "vps-incompatible" && problem) fix(problem.fix);
     else if (phase === "vps-unconfigured") openConnectionSettings();
     else setRetry(value => value + 1);
   };
@@ -624,7 +622,7 @@ export function ComputerPanel({
         )}
         {wakingShown ? wakingView() : null}
       </div>
-      {problem && <ProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix, problem.keepsFiles)} />}
+      {problem && <ProblemLine problem={problem} name={bot.name} lineShown={phase === "vps-incompatible" && !frame} disabled={needsAdmin} onFix={() => fix(problem.fix)} />}
       {onReport && <InlineReporter stage={stage} detail={phase === "vps-incompatible" ? null : errorText || null} noComputer={false} onReport={onReport} />}
     </div>
   );
@@ -645,7 +643,7 @@ function ProblemLine({ problem, name, lineShown, disabled, onFix }: {
   return (
     <div role="alert" data-panel-problem={problem.fix} className="mt-1.5 flex min-h-7 items-center gap-2 px-1">
       <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink/[0.68]">
-        {lineShown ? problem.fix === "replace" && !problem.keepsFiles && t("computer.problem.losesFiles") : t(problem.line, { name })}
+        {lineShown ? null : t(problem.line, { name })}
       </span>
       <button type="button" data-panel-action="fix" disabled={disabled} onClick={onFix} className={rowButtonCls}>{t(FIX_LABEL[problem.fix])}</button>
     </div>

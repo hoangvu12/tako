@@ -31,6 +31,7 @@ name the app or service a person connects.
 - `shopify-merchant.tile.svg`: simple-icons 16.37.0 `shopify` (Shopify), #7AB55C
 - `stripe.tile.svg`: simple-icons 16.37.0 `stripe` (Stripe), #635BFF
 - `supabase.tile.svg`: simple-icons 16.37.0 `supabase` (Supabase), #3FCF8E
+- `telegram.tile.svg`: simple-icons 16.37.0 `telegram` (Telegram), #26A5E4
 - `vercel.tile.svg`: simple-icons 16.37.0 `vercel` (Vercel), #000000
 - `x.tile.svg`: simple-icons 16.37.0 `x` (X), #000000
 - `deepgram.svg`: simple-icons 16.41.0 `deepgram` (Deepgram), #13EF93

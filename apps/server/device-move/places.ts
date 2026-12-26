@@ -37,7 +37,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "waits.json": "goes along in the parcel",
   "limit-held-turns.json": "goes along in the parcel",
   "skill-curator.json": "goes along in the parcel",
-  "messages.db memory_facts": "goes along in the parcel",
   "messages.db standing_rules": "goes along in the parcel",
   "messages.db library_files": "goes along in the parcel",
   "messages.db library_facts": "goes along in the parcel",
@@ -53,7 +52,6 @@ export const BOT_PLACES: Readonly<Record<string, Where>> = {
   "routines.json": "goes along by cloud send",
 
   "messages.db memory_files": "worked out again",
-  "messages.db memory_fact_files": "worked out again",
 
   "webhooks.json": "named beforehand",
   "jobs.json": "named beforehand",

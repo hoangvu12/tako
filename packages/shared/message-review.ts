@@ -8,6 +8,8 @@ export interface MessageReview {
   /** Where it goes as the app's arguments name it: a channel, a chat, a handle or a number; empty for a public post. */
   to: string;
   text: string;
+  /** The connected account it goes out from, as the app names it: a workspace, a handle or an address. */
+  account?: string;
   /** What it goes out as, where the app has several: a number or a Page. */
   from?: string;
   subject?: string;
@@ -129,8 +131,9 @@ export function messageReviewOf(calls: readonly ConnectorCall[]): MessageReview 
     return sum + (Array.isArray(value) ? value.length : present(value) ? 1 : 0);
   }, 0);
   const [from, subject] = [fields.from, fields.subject].map((name) => name ? scalar(args[name]) : "");
+  const account = calls[0]!.app?.from;
   return {
-    app: fields.app, to, text, ...(from ? { from } : {}), ...(subject ? { subject } : {}),
+    app: fields.app, to, text, ...(account ? { account } : {}), ...(from ? { from } : {}), ...(subject ? { subject } : {}),
     ...(fields.post ? { post: true as const } : {}),
     ...(fields.reply?.some((name) => present(args[name])) ? { reply: true as const } : {}),
     ...(attachments ? { attachments } : {}),
