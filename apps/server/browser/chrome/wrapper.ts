@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 
 import { writeFileAtomic } from "../../atomic.ts";
 import { credentialStoreFlags } from "../egress/gate.ts";
-import { shellQuote } from "../../vps-ssh.ts";
 
 export interface Screen { width: number; height: number }
 
@@ -36,8 +35,22 @@ export function launcherPath(dataDir: string, platform: NodeJS.Platform = proces
   return join(dataDir, "browser", platform === "win32" ? "chrome-launcher.cmd" : "chrome-launcher.sh");
 }
 
+export function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/** Within double quotes cmd.exe still expands %…% (a batch file writes a literal % as %%); with delayed expansion off, which
+ * Rust's Command sets, nothing else there is special. A quote or a line break cannot be passed at all. */
+export function batchQuote(value: string): string {
+  if (/["\r\n\0]/u.test(value)) throw new Error("A browser launcher argument cannot hold a quote or a line break.");
+  return `"${value.replaceAll("%", "%%")}"`;
+}
+
 export function launcherScript(settings: LauncherSettings, platform: NodeJS.Platform = process.platform): string {
   const flags = launcherFlags(settings, platform);
+  if (platform === "win32") {
+    return ["@echo off", `${batchQuote(settings.chrome)} %* ${flags.map(batchQuote).join(" ")}`, ""].join("\r\n");
+  }
   const chrome = `${shellQuote(settings.chrome)} "$@" ${flags.map(shellQuote).join(" ")}`;
   return [
     "#!/bin/sh",
@@ -49,10 +62,9 @@ export function launcherScript(settings: LauncherSettings, platform: NodeJS.Plat
 }
 
 export function writeLauncher(path: string, settings: LauncherSettings, platform: NodeJS.Platform = process.platform): void {
-  if (platform === "win32") return;
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   writeFileAtomic(path, launcherScript(settings, platform), { mode: 0o700 });
-  chmodSync(path, 0o700);
+  if (platform !== "win32") chmodSync(path, 0o700);
 }
 
 type Run = (file: string, args: string[], timeoutMs: number) => Promise<string>;
