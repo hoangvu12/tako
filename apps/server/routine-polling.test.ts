@@ -133,7 +133,7 @@ describe("check parts", () => {
   });
 
   it("lets only the owner's own request set a script check, applying a fenced one even after outside content, through a card at an ask-first level or for an unfenced one", () => {
-    const turn = { owned: true, room: false, guest: false, depth: 0, handedOff: false, outsideDriven: false, routineRun: false, personStarted: true, asksFirst: false };
+    const turn = { owned: true, room: false, depth: 0, handedOff: false, outsideDriven: false, routineRun: false, personStarted: true, asksFirst: false };
     const clean = { unfenced: false };
     expect(scriptCheckGate(turn, clean)).toEqual({ apply: true });
     expect(scriptCheckGate({ ...turn, routineRun: true }, clean)).toEqual({ refused: expect.stringMatching(/Only the person/) });

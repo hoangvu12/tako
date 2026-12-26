@@ -65,7 +65,6 @@ export interface BotJobsDeps {
   approval(from: BotRecord, threadId: string, botIds: readonly string[], message: string, files: readonly string[], consult: boolean): Promise<Approval | { refused: JobAnswer }>;
   outside(threadId: string): boolean;
   inReach(threadId: string, job: HandoffView): boolean;
-  mayReach(fromThreadId: string, toThreadId: string): boolean;
   answersForPerson(turn: JobTurn, botId: string, threadId: string): boolean;
   ownFolder(cwd: string | null | undefined): string | undefined;
   startedFor(half: TaskRecord, askingThreadId: string): void;
@@ -134,7 +133,6 @@ export function createBotJobs(deps: BotJobsDeps) {
 
   function answer(turn: JobTurn, job: HandoffView, text: string, attached: BotAttachment[]): JobAnswer {
     if (turn.handoffId === job.id) return refuse(400, "This turn is that job: your reply when you finish is its answer.");
-    if (!deps.mayReach(turn.threadId, job.threadId)) return refuse(403, OUTSIDE_STAYS_HERE);
     const asker = nameOf(job.requester.botId!);
     if (ended(job)) return refuse(409, `Job ${job.id} has ended already, so ${asker} gets nothing more from it. If there is something new, send ${asker} a request of your own.`);
     lines.postAnswer(job, text, attached);

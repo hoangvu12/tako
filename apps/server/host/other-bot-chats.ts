@@ -28,14 +28,13 @@ export function createOtherBotChats(deps: {
   link: Pick<DeviceLink, "id" | "name" | "devices" | "call" | "handle">;
   bot(id: string): BotRecord | undefined;
   recallThreads(bot: BotRecord): string[];
-  guestDriven(threadId: string): boolean;
   store: Pick<Store, "taskByThread">;
   pastChats: ReturnType<typeof createPastChats>;
 }) {
   const { link, pastChats } = deps;
 
   function answerHere(bot: BotRecord, asked: Recall): Reply {
-    const threads = deps.recallThreads(bot).filter((threadId) => !deps.guestDriven(threadId)), other = { bot, threads }, unused = { botId: bot.id, fromThreadId: "", recall: () => threads };
+    const threads = deps.recallThreads(bot), other = { bot, threads }, unused = { botId: bot.id, fromThreadId: "", recall: () => threads };
     const title = (threadId: string) => deps.store.taskByThread(bot.id, threadId)?.title;
     switch (asked.kind) {
       case "chats": return pastChats.list({ ...unused, other, q: asked.q, range: asked.range, limit: asked.limit ?? 0 });

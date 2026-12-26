@@ -26,21 +26,18 @@ export { JOB_NOTIFY_PATH };
 export const JOB_MESSAGES = {
   notYours: "This conversation is not yours.",
   notPerson: "Only the person can have you start or stop a background job, in their own chat with you; work from a routine, an outside event or another bot cannot.",
-  guest: "Background jobs run on the owner's computer, so only the owner can have you start one.",
   asked: "A card now asks the person to keep it running in the background; it starts the moment they allow it, and they see that in this chat. Tell them in one sentence what it will watch, then end your turn. Do not start it again.",
   none: "You have no background jobs.",
   noJob: "None of your background jobs has that id. Use action list.",
 } as const;
 
 export interface JobTurn {
-  owned: boolean; guest: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean;
+  owned: boolean; depth: number; handedOff: boolean; routineRun: boolean; outsideDriven: boolean; personStarted: boolean;
   asksFirst: boolean;
 }
 
 export function jobTurnRefusal(turn: JobTurn, action: "start" | "stop" | "read"): string | null {
   if (!turn.owned) return JOB_MESSAGES.notYours;
-  // Security: a job's log holds what it read (a Telegram group's messages), the owner's alone.
-  if (turn.guest) return JOB_MESSAGES.guest;
   if (action === "read") return null;
   if (turn.depth > 0 || turn.handedOff || turn.outsideDriven || (!turn.personStarted && !(action === "stop" && turn.routineRun))) return JOB_MESSAGES.notPerson;
   return null;

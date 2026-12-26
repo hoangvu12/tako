@@ -29,7 +29,7 @@ export function createEventWorld(app: StandInApp, bot: Partial<DoorBot> = {}, in
   const door = createAppDoor({
     actions, accounts: { ...home.accounts, access: async () => ({ access: actions.accessFor("stand-in", { way: "key", values: { ...app.key } }), connectedAt: 1 }) },
     bot: (id) => ({ id, name: "Scout", color: "green", ...bot }) as DoorBot, choices: () => ({ defaults: {}, bots: {} }),
-    fullAccess: () => true, testRun: () => false, outsideDriven: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false },
+    fullAccess: () => true, testRun: () => false, unattended: { refusesAppCall: () => false, claimDraft: () => true, confines: () => false },
     hold: { hold: unused, reserve: unused, showSendResult: unused }, askForChange: unused, decide: () => {}, files: { read: unused },
   });
   let now = START, thread = 0;
