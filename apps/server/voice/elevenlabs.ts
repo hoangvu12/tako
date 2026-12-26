@@ -5,7 +5,7 @@ import { listVoices } from "../tts/elevenlabs.ts";
 import { CallRefused, ModelRefused, type CallService, type CloseReason, type KeyVerdict, type ListedModel, type OpenCall, type Voice } from "./contract.ts";
 import { AgentTrouble, factsOf, renewJobTool, setUpTakoAgent, signedAddress, type AgentFacts, type AgentInUse } from "./elevenlabs-agents.ts";
 import { ELEVENLABS_VOICE, elevenLabsAnswering } from "./elevenlabs-models.ts";
-import { briefOf, END_CALL, ENDING, RECEIPT, requestIn, wasSent } from "./job-tools.ts";
+import { briefOf, END_CALL, ENDING, RECEIPT, requestIn, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { codeForCall, ELEVENLABS_LANGUAGES, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { RelayLine, type LineEars } from "./relay-line.ts";
@@ -155,7 +155,7 @@ class ElevenLabsLine extends RelayLine {
       case "user_transcript": {
         const text = message.user_transcription_event?.user_transcript ?? "";
         this.log("in user_transcript");
-        if (wasSent(text)) return;
+        if (isOurOwnMessageEchoed(text)) return;
         const turn = this.quiet ? this.personInterrupts() : this.personTurn?.answered === false ? this.personTurn : this.newPersonTurn();
         this.personSays(text, { turn, final: true });
         return this.personStops();

@@ -44,15 +44,13 @@ const REPORT_KIND: Readonly<Record<SayUpdate["kind"], string>> = {
 export const reportOf = ({ kind, full }: Pick<SayUpdate, "kind" | "full">): string => `${REPORT} ${REPORT_KIND[kind]} ${full}`;
 export const noteOf = (text: string): string => `[Note to yourself, not the user talking: do not answer it] ${text}`;
 
-const TYPED_CHARS = 1_500;
+const MAX_TYPED_CHARS_FOR_VOICE = 1_500;
 const ATTACHMENT = /<attached-(file|image|zip)\b[^>]*\/>/g;
-/** What the voice gets of a typed message: it cannot open a file, and a service takes only so much text at once. */
 export const typedForVoice = (text: string): string => text
   .replace(ATTACHMENT, (_tag, kind) => kind === "image" ? "(a picture that only your work can see)" : "(a file that only your work can open)")
-  .slice(0, TYPED_CHARS);
+  .slice(0, MAX_TYPED_CHARS_FOR_VOICE);
 export const typedOf = (text: string): string => `${TYPED} ${text}`;
-/** A service may give back what it was sent as if the person had said it. */
-export const wasSent = (text: string): boolean => [REPORT, TYPED].some((mark) => text.trimStart().startsWith(mark));
+export const isOurOwnMessageEchoed = (text: string): boolean => [REPORT, TYPED].some((mark) => text.trimStart().startsWith(mark));
 
 const PACE = { slower: "Speak slowly.", normal: "", faster: "Speak fast." } as const;
 

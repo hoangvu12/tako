@@ -4,9 +4,8 @@ const WRITE_MS = 8_000;
 const TURNS = 16;
 const CHARS = 6_000;
 
-/** For a voice that starts work without writing the task: the bot's own AI writes it from what was said. */
-export async function taskFromCall(said: OpenCall["history"], write: ((prompt: string, options: { timeoutMs: number }) => Promise<string>) | null): Promise<string> {
-  if (!write) return "";
+export async function writeMissingTask(said: OpenCall["history"], write: ((prompt: string, options: { timeoutMs: number }) => Promise<string>) | null): Promise<string | null> {
+  if (!write) return null;
   const conversation = said.slice(-TURNS).map(({ who, text }) => `${who === "person" ? "User" : "Assistant"}: ${text}`).join("\n").slice(-CHARS);
   const task = await write([
     "Below is the end of a voice call between a user and their assistant. Write down the task the user gives at its very end, for someone who did not hear the call: what to do, with every name, number and detail from earlier that it needs, in the language the user speaks.",
@@ -15,7 +14,7 @@ export async function taskFromCall(said: OpenCall["history"], write: ((prompt: s
     "",
     conversation,
   ].join("\n"), { timeoutMs: WRITE_MS }).catch(() => "");
-  return task.trim();
+  return task.trim() || null;
 }
 
 export function withLastWords(said: OpenCall["history"], words: string): OpenCall["history"] {

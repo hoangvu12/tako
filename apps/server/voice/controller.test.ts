@@ -64,7 +64,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   const send = vi.fn<CallDeps["send"]>(async () => ({ kind: "started", messageId: `m${++messages}` }));
   const respond = vi.fn<CallDeps["respond"]>(async () => ({ ok: true }));
   const recordCall = vi.fn<CallDeps["recordCall"]>();
-  const typedStays = vi.fn<CallDeps["typedStays"]>();
+  const leaveTypedForNextTurn = vi.fn<CallDeps["leaveTypedForNextTurn"]>();
   const deps: CallDeps = {
     store: { onChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
     send, respond,
@@ -80,8 +80,8 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
     language: () => "en",
     speakable: (text) => text.split(/(?<=[.!?])\s+/).filter(Boolean),
     gist: async (_bot, answer) => `In short: ${answer.split(". ")[0]}.`,
-    writeTask: async () => "",
-    typedStays,
+    writeTask: async () => null,
+    leaveTypedForNextTurn,
     words: { put: (_call, turn) => { kept.push({ who: turn.who, text: turn.text }); } },
     recordCall,
     log: (line) => { logs.push(line); },
@@ -93,7 +93,7 @@ function setup(overrides: Partial<CallDeps> = {}, kind: Partial<CallService> = {
   let turns = 0;
   const line = () => lines.at(-1)!;
   return {
-    controller, send, respond, recordCall, typedStays, lines, states, logs, queue, settings, choice, kept, emit, settle, line,
+    controller, send, respond, recordCall, leaveTypedForNextTurn, lines, states, logs, queue, settings, choice, kept, emit, settle, line,
     message: (m: Partial<Message> & { id: string }) => emit({ type: "message", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     patch: (m: Partial<Message> & { id: string }) => emit({ type: "message.patch", threadId: "t1", message: { role: "bot", kind: "text", ...m } as Message }),
     setActivity: async (next: CallActivity) => { activity = next; emit({ type: "bot", botId: "bot1" }); await settle(); },
@@ -635,7 +635,7 @@ describe("work handed to the bot", () => {
     t.hear("which one is lighter");
     await t.ask("j1");
     expect(writeTask).toHaveBeenCalledWith("bot1", [{ who: "person", text: "I am looking at the Falcon and the Heron" }, { who: "person", text: "which one is lighter" }]);
-    writeTask.mockResolvedValue("");
+    writeTask.mockResolvedValue(null);
     t.hear("and the cheapest");
     await t.ask("j2");
     expect(t.sent()).toEqual(["Compare the weight of the Falcon and the Heron.", "and the cheapest"]);
@@ -847,7 +847,7 @@ describe("a message typed during the call", () => {
     t.controller.end(t.controller.current()!.callId);
     await t.settle();
     expect(t.sent()).toEqual([`Do this: check how this link looks\n\n${LINK}`]);
-    expect(t.typedStays).not.toHaveBeenCalled();
+    expect(t.leaveTypedForNextTurn).not.toHaveBeenCalled();
   });
 
   it("starts nothing after the call when the voice had answered it, and stays for the bot to read", async () => {
@@ -857,7 +857,7 @@ describe("a message typed during the call", () => {
     t.controller.end(t.controller.current()!.callId);
     await t.settle();
     expect(t.send).not.toHaveBeenCalled();
-    expect(t.typedStays.mock.calls).toEqual([["bot1", "t1"]]);
+    expect(t.leaveTypedForNextTurn.mock.calls).toEqual([["bot1", "t1"]]);
   });
 });
 

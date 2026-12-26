@@ -3,7 +3,7 @@ import { WebSocket, type RawData } from "ws";
 import { CallRefused, ModelRefused, type CallLine, type CallService, type CloseReason, type ListedModel, type OpenCall, type PauseStep, type ServiceEvent, type Speed, type Voice } from "./contract.ts";
 import { companyOf, DEEPGRAM_ANSWERS_WITH, deepgramAnswering, reasoningFor } from "./deepgram-models.ts";
 import { DEEPGRAM_VOICES } from "./deepgram-voices.ts";
-import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn, typedOf, wasSent } from "./job-tools.ts";
+import { DELEGATE, END_CALL, ENDING, HOW_TO_DELEGATE, RECEIPT, requestIn, typedOf, isOurOwnMessageEchoed } from "./job-tools.ts";
 import { baseLanguage, codeForCall, FLUX_LANGUAGES, languageBrief, publishedCode, publishedCodes } from "./languages.ts";
 import { modelToUse } from "./models.ts";
 import { askWithKey, closeSocket, jsonIn, openSocket, traceSince, withoutSecrets } from "./service-socket.ts";
@@ -245,7 +245,7 @@ class DeepgramLine implements CallLine {
     const text = content?.trim();
     if (!text) return;
     if (role === "user") {
-      if (wasSent(text)) return this.sayTaken();
+      if (isOurOwnMessageEchoed(text)) return this.sayTaken();
       this.on({ type: "person-stopped" });
       this.on({ type: "person-words", turnId: `person-${++this.turns}`, text, final: true });
       if (this.input.language === "auto" && languages?.[0]) this.followLanguage(languages[0], text);

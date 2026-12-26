@@ -58,10 +58,8 @@ export interface CallDeps {
   language(threadId: string, choice: string): string | undefined;
   speakable(text: string): string[];
   gist(botId: string, answer: string): Promise<string>;
-  /** "" when nothing could write it. */
-  writeTask(botId: string, said: OpenCall["history"]): Promise<string>;
-  /** Typed during the call, answered by the voice and never handed over: the bot reads it with its next turn. */
-  typedStays(botId: string, threadId: string): void;
+  writeTask(botId: string, said: OpenCall["history"]): Promise<string | null>;
+  leaveTypedForNextTurn(botId: string, threadId: string): void;
   words: Pick<CallWords, "put">;
   recordCall(input: { threadId: string; botName: string; record: LiveCallRecord }): void;
   log(line: string): void;
@@ -410,7 +408,7 @@ export class CallController {
 
   private settleTyped(call: Call, reason: LiveEndReason): void {
     if (!call.typed.length) return;
-    if (reason === "shutdown" || reason === "signed-out" || call.typed.every(({ answered }) => answered)) this.deps.typedStays(call.state.botId, call.state.threadId);
+    if (reason === "shutdown" || reason === "signed-out" || call.typed.every(({ answered }) => answered)) this.deps.leaveTypedForNextTurn(call.state.botId, call.state.threadId);
     else void this.handOver(call, {});
   }
 
@@ -642,7 +640,7 @@ export class CallController {
     const typed = onlyStops ? [] : call.typed.splice(0);
     call.stats.sentToBot += 1;
     try {
-      const task = request ?? (onlyStops ? said : await this.deps.writeTask(botId, withLastWords(call.said, said)) || said);
+      const task = request ?? (onlyStops ? said : await this.deps.writeTask(botId, withLastWords(call.said, said)) ?? said);
       const text = [task, ...typed.map(({ text }) => text)].filter(Boolean).join("\n\n");
       const result = await this.deps.send({ auth: call.auth, botId, threadId, text, callId });
       if (result.kind === "queued") call.queuedIds.add(result.queueId);
@@ -650,7 +648,7 @@ export class CallController {
       if (result.kind === "steered") call.claimNextTerminal = true;
     } catch (error) {
       call.typed.unshift(...typed);
-      if (call.state.status === "ended" && typed.length) this.deps.typedStays(botId, threadId);
+      if (call.state.status === "ended" && typed.length) this.deps.leaveTypedForNextTurn(botId, threadId);
       if (error instanceof CallSignedOutError) return this.endSignedOut(call);
       this.recordError(call, "send-failed");
       if (!call.goodbye) this.say(call, "line", call.say.sendFailed(error instanceof Error ? error.message.trim().slice(0, 200) : ""), jobId);
