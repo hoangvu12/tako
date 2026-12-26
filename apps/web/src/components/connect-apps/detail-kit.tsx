@@ -3,10 +3,8 @@ import { useId, useRef, useState, type InputHTMLAttributes, type ReactNode } fro
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import { phoneApp } from "@/lib/store-app";
-import { systemDialogs } from "@/lib/system-dialog";
 import { ConfirmPage } from "@/mobile/sheets/ConfirmPage";
 import { NamePage } from "@/mobile/sheets/NamePage";
-import { askConfirm } from "../ConfirmDialog";
 import { Icon } from "../Icon";
 import { Pill, RowWords, type HintTone } from "./AppRow";
 import "./connect-apps.css";
@@ -42,21 +40,16 @@ export function AccountRow({ name, hint, tone, leaving, tip = "", disconnectLabe
   const [problem, setProblem] = useState<string | null>(null);
   const out = useRef<HTMLButtonElement>(null);
   const phone = phoneApp();
-  const inSheet = phone && !systemDialogs();
   const asking = !phone && step !== "rest";
   const said = asking && leaving;
   const wholeQuestion = [leaving, tip].filter(Boolean).join(" ");
   const disconnect = () => {
     setStep("leaving");
     return onDisconnect().then(() => true, (cause: unknown) => {
-      setStep(inSheet ? "asking" : "rest");
+      setStep(phone ? "asking" : "rest");
       setProblem(friendlyError(cause));
       return false;
     });
-  };
-  const ask = () => {
-    if (!phone || inSheet) { setStep("asking"); return; }
-    void askConfirm({ title: disconnectLabel, body: wholeQuestion, confirmLabel: t("connectors.disconnect") }).then((sure) => { if (sure) void disconnect(); });
   };
   const stay = () => { setStep("rest"); setProblem(null); };
   const row = (
@@ -66,14 +59,14 @@ export function AccountRow({ name, hint, tone, leaving, tip = "", disconnectLabe
       <button ref={out} type="button" className="ca-pill" data-tone={asking ? "danger" : "quiet"} disabled={busy || step === "leaving"} aria-busy={step === "leaving" || undefined} aria-label={disconnectLabel}
         onClick={(event) => {
           setProblem(null);
-          if (!asking) ask();
+          if (!asking) setStep("asking");
           else if (event.detail < 2) void disconnect();
         }}>
         <span>{t("connectors.disconnect")}</span>
       </button>
     </ActionRow>
   );
-  if (!inSheet) return row;
+  if (!phone) return row;
   return (
     <>
       {row}
@@ -89,15 +82,7 @@ export function AddRow({ name, hint, inputLabel, maxLength = 60, busy = false, o
   const input = useRef<HTMLInputElement>(null);
   const phone = phoneApp();
   const placeholder = t("connectApps.addAccount.name");
-  const start = () => {
-    const dialogs = phone && systemDialogs();
-    if (!inputLabel) onAdd("");
-    else if (!dialogs) setNaming(true);
-    else {
-      void dialogs.form({ title: name, saveLabel: t("connectors.action.continue"), cancelLabel: t("common.cancel"), fields: [{ id: "name", label: inputLabel, value: "", placeholder, required: true, maxLength, autoFocus: true }] })
-        .then((answer) => { if (answer.saved && answer.values.name?.trim()) onAdd(answer.values.name.trim()); });
-    }
-  };
+  const start = () => { if (inputLabel) setNaming(true); else onAdd(""); };
   if (!naming || phone) {
     return (
       <>

@@ -38,7 +38,7 @@ describe("the connection pill's status", () => {
   });
 
   it("goes at once when it has already been up its minimum", () => {
-    show("waking");
+    show("reconnecting");
     wait(NOTICE_SHOW_AFTER_MS + NOTICE_KEEP_MS);
     show(null);
     wait(0);
@@ -48,13 +48,13 @@ describe("the connection pill's status", () => {
   it("shows a link flapping between two statuses once the trouble has lasted, not after the last flap", () => {
     show("offline");
     wait(250);
-    show("waking");
+    show("reconnecting");
     wait(NOTICE_SHOW_AFTER_MS - 250);
-    expect(shown).toBe("waking");
+    expect(shown).toBe("reconnecting");
   });
 
   it("switches straight from one status to the next", () => {
-    show("waking");
+    show("reconnecting");
     wait(NOTICE_SHOW_AFTER_MS);
     show("stuck");
     expect(shown).toBe("stuck");

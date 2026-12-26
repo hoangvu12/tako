@@ -3,8 +3,6 @@ import { chatInFront } from "@/lib/chat-in-front";
 import { shownChatIsUnread } from "@/lib/shown-chat-unread";
 import { useStore } from "@/state/store";
 
-/** Replies that reached the shown chat while the window was in the background stay unread; once the window has focus
- * again, that chat is read through `select`, which also puts the "New" divider above them. */
 export function useReadShownChatOnFocus(): void {
   const { state, dispatch } = useStore();
   const latest = useRef(state);

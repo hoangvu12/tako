@@ -1,11 +1,10 @@
 import { ENVIRONMENT_PATH, takeBootRead } from "./boot-reads";
 import { notePageServer } from "@/lib/page-server";
 import { savedDatabases, type SavedDatabases } from "@/lib/saved-databases";
-import { optimisticMessageId } from "./optimistic-send";
+import { optimisticMessageId } from "./optimistic-id";
 import { isSavedChatList, type SavedChatList } from "./saved-chat-list";
 import type { Message } from "./store";
 
-/** A conversation's messages as this device last saw them. */
 export interface CachedTranscript {
   threadId: string;
   messages: Message[];
@@ -15,17 +14,15 @@ export interface CachedTranscript {
 }
 
 export const CACHED_THREADS = 200;
-export const CACHED_BYTES = 32 * 1024 * 1024;
+const CACHED_BYTES = 32 * 1024 * 1024;
 export const CACHED_THREAD_BYTES = 512 * 1024;
-export const CACHED_MESSAGES = 200;
+const CACHED_MESSAGES = 200;
 export const SAVED_LIST_BYTES = 2 * 1024 * 1024;
-/** Conversations held only because a notification read them ahead, never opened since. */
 export const PREFETCHED_KEPT = 50;
 const CACHED_TOOL_OUTPUT = 1_000;
 
 const sameMessage = (a: Message, b: Message) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-/** `incoming`, holding on to each message of `current` it did not change, so rows keyed on them do not draw again. */
 export function reuseMessages(current: readonly Message[], incoming: readonly Message[]): Message[] {
   if (!current.length) return incoming as Message[];
   const held = new Map(current.map((message) => [message.id, message]));
@@ -39,9 +36,6 @@ export function reuseMessages(current: readonly Message[], incoming: readonly Me
   return changed ? merged : (current as Message[]);
 }
 
-/** A cached transcript brought up to date by the newest page: messages the page covers come from it (or from what
- * streamed in while it was on its way), older cached history it does not reach stays above it, and every message
- * that did not change keeps its object. */
 export function reconcileTranscript(
   current: readonly Message[],
   heldAtStart: ReadonlySet<Message>,
@@ -59,7 +53,6 @@ export function reconcileTranscript(
   };
 }
 
-/** A message as the shelf keeps it: long tool output clipped. */
 export function foldSnapshotOntoStreamed(
   current: readonly Message[],
   heldAtStart: ReadonlySet<Message>,
@@ -79,11 +72,10 @@ export function foldSnapshotOntoStreamed(
 
 export function storableMessage(message: Message): Message {
   const output = message.tool?.output;
-  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.roomRequest || message.threadRef) return message;
+  if (message.kind !== "activity" || output === undefined || output.length <= CACHED_TOOL_OUTPUT || message.threadRef) return message;
   return { ...message, tool: { ...message.tool!, output: output.slice(0, CACHED_TOOL_OUTPUT), clipped: true } };
 }
 
-/** What of a transcript is worth keeping on disk: its newest messages, within a size budget. */
 export function cacheEntry(threadId: string, messages: readonly Message[], hasMore: boolean | undefined, activeLeafId: string | null | undefined, savedAt: number): CachedTranscript & { bytes: number } {
   let kept = messages.slice(-CACHED_MESSAGES).filter((message) => !message.id.startsWith("optimistic-")).map(storableMessage);
   let bytes = JSON.stringify(kept).length;
@@ -94,21 +86,16 @@ export function cacheEntry(threadId: string, messages: readonly Message[], hasMo
   return { threadId, messages: kept, hasMore: Boolean(hasMore) || kept.length < messages.length, activeLeafId: activeLeafId ?? null, savedAt, bytes };
 }
 
-/** Where cached transcripts and the saved chat list live between launches. */
 export interface TranscriptShelf {
   read(): Promise<Array<CachedTranscript & { bytes: number }>>;
   readList(): Promise<unknown>;
   readOne(threadId: string): Promise<unknown>;
-  /** Closes the connection to the device's storage. */
   close?(): void;
-  /** `list`: saved in place of the last one; null removes it; undefined leaves it as it is. */
   write(put: ReadonlyArray<CachedTranscript & { bytes: number }>, remove: readonly string[], list?: SavedChatList | null): Promise<void>;
 }
 
-/** The saved list and the transcript of the chat it opens on, read alone so the first draw waits on nothing else. */
 export interface SavedStart {
   list: SavedChatList;
-  /** the chat it opens on */
   selectedId: string;
   transcript?: CachedTranscript;
 }
@@ -122,13 +109,10 @@ function isCachedTranscript(entry: unknown): entry is CachedTranscript {
   return typeof entry === "object" && entry !== null && typeof (entry as CachedTranscript).threadId === "string" && Array.isArray((entry as CachedTranscript).messages);
 }
 
-/** One shelf per workspace connection on a device that holds several (the phone app); `null` is the page's own
- * workspace. */
 export function transcriptShelfName(scope: string | null) {
   return scope === null ? "tako-transcripts" : `tako-transcripts.${scope}` as const;
 }
 
-/** Drops a workspace's saved transcripts from this device, once it is unlinked or replaced. */
 export function forgetTranscriptShelf(scope: string | null, factory: SavedDatabases | undefined = savedDatabases()): Promise<void> {
   if (!factory) return Promise.resolve();
   return new Promise<void>((resolve) => {
@@ -152,17 +136,14 @@ function committed(tx: IDBTransaction): Promise<void> {
   });
 }
 
-/** The id of the server this page talks to, or null when it does not say. */
-export async function pageServerId(fetchImpl: typeof fetch = fetch): Promise<string | null> {
-  const early = fetchImpl === fetch ? takeBootRead(ENVIRONMENT_PATH) : undefined;
-  const answer: unknown = await (early ?? fetchImpl(ENVIRONMENT_PATH, { cache: "no-store" })).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+export async function pageServerId(): Promise<string | null> {
+  const answer: unknown = await (takeBootRead(ENVIRONMENT_PATH) ?? fetch(ENVIRONMENT_PATH, { cache: "no-store" })).then((res) => (res.ok ? res.json() : null)).catch(() => null);
   const id = typeof answer === "object" && answer !== null ? (answer as { environmentId?: unknown }).environmentId : undefined;
   const known = typeof id === "string" && id ? id : null;
-  if (fetchImpl === fetch) notePageServer(known);
+  notePageServer(known);
   return known;
 }
 
-/** Keeps the shelf to one server: what another server left on it goes before anything is read. */
 async function claim(db: IDBDatabase, server: string): Promise<void> {
   const tx = db.transaction([STORE, START], "readwrite");
   const start = tx.objectStore(START);
@@ -182,7 +163,7 @@ async function claim(db: IDBDatabase, server: string): Promise<void> {
 export function indexedDbShelf(
   factory: SavedDatabases | undefined = savedDatabases(),
   scope: string | null = null,
-  serverId: (() => Promise<string | null>) | null = scope === null ? () => pageServerId() : null,
+  serverId: (() => Promise<string | null>) | null = scope === null ? pageServerId : null,
 ): TranscriptShelf | null {
   if (!factory) return null;
   let opened: Promise<IDBDatabase> | null = null;
@@ -244,18 +225,14 @@ async function readStart(shelf: TranscriptShelf, opensOn: (list: SavedChatList) 
   return isCachedTranscript(transcript) ? { list, selectedId, transcript } : { list, selectedId };
 }
 
-/** A saved start read before the store mounts, with its answer once there is one. */
 export interface SavedStartRead {
   shelf: TranscriptShelf;
   started: Promise<SavedStart | null>;
-  /** undefined until the read settles */
   value?: SavedStart | null;
 }
 
 const startReads = new Map<string, SavedStartRead>();
 
-/** Starts reading a connection's saved list and the transcript of the chat it opens on, before the app that draws them
- * has mounted, so the first frame can already hold them. Taken once by {@link takeSavedStart}. */
 export function preloadSavedStart(scope: string | null, opensOn: (list: SavedChatList) => string, shelf: TranscriptShelf | null = indexedDbShelf(undefined, scope)): SavedStartRead | null {
   const key = scope ?? "";
   const held = startReads.get(key);
@@ -267,8 +244,6 @@ export function preloadSavedStart(scope: string | null, opensOn: (list: SavedCha
   return read;
 }
 
-/** Lets go of an early read nobody took (a place that refused the phone, or one the app moved on from), closing its
- * connection to the shelf. */
 export function dropSavedStart(scope: string | null): void {
   const read = startReads.get(scope ?? "");
   startReads.delete(scope ?? "");
@@ -282,8 +257,6 @@ export function takeSavedStart(scope: string | null): SavedStartRead | undefined
   return read;
 }
 
-/** Waits for an early saved-start read, never longer than `capMs`: the first frame draws from the device or does not
- * wait on it. */
 export function settledOrLate(read: SavedStartRead | null, capMs: number): Promise<void> {
   if (!read || read.value !== undefined) return Promise.resolve();
   return new Promise((resolve) => {
@@ -298,38 +271,27 @@ const whenIdle = (): Promise<void> => new Promise((resolve) => {
   else setTimeout(resolve, 0);
 });
 
-/** The device's transcript cache: what each conversation last showed, kept current by the store, and the newest
- * {@link CACHED_THREADS} of them saved to the shelf a moment after they change, with the chat list. Saving starts once
- * {@link setEnabled} says the workspace is this person's own. `opensOn` picks the chat a saved list opens on: that
- * list and that chat's transcript are read first, the rest of the shelf after them. */
 export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs = 1_500, frameDelayMs = 150, now = Date.now, opensOn, started: preread, idle = whenIdle }: {
   delayMs?: number;
-  /** how soon a new message is saved: a reply that lands just before the app is closed is there on the next launch */
   frameDelayMs?: number;
   now?: () => number;
   opensOn?: (list: SavedChatList) => string;
-  /** the saved start, already being read (`preloadSavedStart`) */
   started?: Promise<SavedStart | null>;
-  /** waits for a quiet moment before the whole shelf is read: the first frames draw from the saved start alone */
   idle?: () => Promise<void>;
 } = {}) {
   const memory = new Map<string, CachedTranscript>();
-  // conversations this device has followed since the server last confirmed them: what is here is what the server has
   const fresh = new Set<string>();
-  // read ahead and not opened since, least recently read first
   const prefetchedOnly = new Set<string>();
   const saved = new Map<string, CachedTranscript>();
   const sized = new WeakMap<CachedTranscript, CachedTranscript & { bytes: number }>();
   const dirty = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let writing: Promise<void> = Promise.resolve();
-  let saving: "unknown" | "on" | "off" = "unknown";
+  let saving = false;
   let listDue: (() => SavedChatList) | undefined;
   let listBytes = 0;
-  // the first list of a run is saved at once: an app closed a moment after it opens still starts from it next time
   let listSavedThisRun = false;
 
-  // a shelf that held a saved list was this person's own last time: it keeps saving until the workspace says otherwise
   let keptBefore = false;
   const started: Promise<SavedStart | null> = preread ?? (shelf && opensOn ? readStart(shelf, opensOn).catch(() => null) : Promise.resolve(null));
   void started.then((start) => {
@@ -348,7 +310,7 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
       }
     }, () => undefined).finally(() => { shelfRead = true; })
     : Promise.resolve();
-  const savingOn = () => saving === "on" || (saving === "unknown" && keptBefore);
+  const savingOn = () => saving || keptBefore;
 
   const flush = (): Promise<void> => {
     clearTimeout(timer);
@@ -413,14 +375,11 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
   };
 
   return {
-    /** The saved list and the transcript of the chat it opens on, or null when none is saved. */
     started,
-    /** Resolves once the shelf has been read; what it held is then in {@link get}. */
     loaded,
     get(threadId: string): CachedTranscript | undefined {
       return memory.get(threadId);
     },
-    /** A conversation as this device holds it, read from the shelf alone when the rest of it is not read yet. */
     async read(threadId: string): Promise<CachedTranscript | undefined> {
       const held = memory.get(threadId);
       if (held || !shelf || shelfRead) return held;
@@ -431,14 +390,10 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
       memory.set(threadId, entry);
       return entry;
     },
-    /** A conversation as the server has it right now, or undefined when this device may have missed some of it. */
     current(threadId: string): CachedTranscript | undefined {
       return fresh.has(threadId) ? memory.get(threadId) : undefined;
     },
-    /** The newest page of a conversation, straight from the server. */
     confirm,
-    /** A page read ahead for a notification. What came in only this way is held for the newest {@link PREFETCHED_KEPT}
-     * of them; `keep` names those that stay past that (the open chat, one with a turn running). */
     prefetched(threadId: string, page: { messages: Message[]; hasMore?: boolean; activeLeafId?: string | null }, heldAtStart: readonly Message[], keep: (threadId: string) => boolean) {
       if (!memory.has(threadId) || prefetchedOnly.has(threadId)) {
         prefetchedOnly.delete(threadId);
@@ -454,12 +409,9 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
         dirty.delete(old);
       }
     },
-    /** What a conversation switched to shows at once: the server's copy, or before the server has answered (`savedOnly`)
-     * this device's saved one, for the switch's own page to confirm. */
     shown(threadId: string, savedOnly: boolean): CachedTranscript | undefined {
       return fresh.has(threadId) || savedOnly ? memory.get(threadId) : undefined;
     },
-    /** A live frame: every conversation held here follows it, the one on screen or not. */
     follow(frame: { kind: string; threadId?: string; message?: unknown; activeLeafId?: string | null }) {
       const entry = frame.threadId ? memory.get(frame.threadId) : undefined;
       if (!entry) return;
@@ -472,17 +424,14 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
         put(entry.threadId, [...entry.messages.filter((held) => !message.sendId || held.id !== optimisticMessageId(message.sendId)), message], entry.hasMore, adoptsLeaf ? message.id : entry.activeLeafId, frameDelayMs);
       } else if (index >= 0) put(entry.threadId, entry.messages.map((held, at) => (at === index ? message : held)), entry.hasMore, entry.activeLeafId);
     },
-    /** The live stream restarted without replaying what it missed: nothing here is known current until confirmed again. */
     forgetConfirmed() {
       fresh.clear();
     },
-    /** A conversation's current messages. The same array again changes nothing. */
     remember(threadId: string, messages: Message[], hasMore: boolean | undefined, activeLeafId: string | null | undefined) {
       prefetchedOnly.delete(threadId);
       fresh.add(threadId);
       put(threadId, messages, hasMore, activeLeafId);
     },
-    /** Marks a conversation as just opened, so it is among the last to leave the shelf. */
     touch(threadId: string) {
       prefetchedOnly.delete(threadId);
       const entry = memory.get(threadId);
@@ -491,32 +440,14 @@ export function createTranscriptCache(shelf: TranscriptShelf | null, { delayMs =
       dirty.add(threadId);
       schedule();
     },
-    /** The chat list as the server last sent it, built and saved with the next write. */
     keepChatList(build: () => SavedChatList) {
       listDue = build;
       schedule();
     },
-    /** Off on a shared workspace, where what one person was shown must never wait on disk for the next: that also
-     * empties the shelf. */
-    setEnabled(next: boolean) {
-      const to = next ? "on" : "off";
-      if (to === saving) return;
-      saving = to;
-      if (next) {
-        schedule();
-        return;
-      }
-      clearTimeout(timer);
-      timer = undefined;
-      due = Infinity;
-      listDue = undefined;
-      listBytes = 0;
-      if (!shelf) return;
-      writing = writing.then(() => loaded).then(() => {
-        const remove = [...saved.keys()];
-        saved.clear();
-        return shelf.write([], remove, null);
-      }).catch(() => {});
+    enable() {
+      if (saving) return;
+      saving = true;
+      schedule();
     },
     flush,
   };

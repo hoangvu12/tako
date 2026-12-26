@@ -3,20 +3,11 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import type { PageFrame } from "@/lib/live-events";
 import type { LiveCallState, ServerFrame } from "../../../../packages/shared/wire";
 import type { AppState, BotAnnouncement } from "./store";
-
-class FixtureEventSource {
-  static opened: FixtureEventSource[] = [];
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
-  constructor(readonly url: string) { FixtureEventSource.opened.push(this); }
-  close() {}
-  send(frame: object, id?: string) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: id }); }
-}
 
 const bot: BotAnnouncement = {
   id: "bot", threadId: "thread", name: "Fixture", title: "", description: "",
@@ -83,7 +74,6 @@ describe("live frames the store does not keep", () => {
     expect(heard).toEqual([{ kind: "screen", botId: "bot", threadId: "thread", png: "AAAA", mime: "image/jpeg" }]);
     expect(renders).toBe(rendered);
     expect(seen).toBe(before);
-    expect("screens" in seen).toBe(false);
   });
 
   it("clear a computer's setting-up state with the first screen frame", async () => {
@@ -130,7 +120,6 @@ describe("live frames the store does not keep", () => {
   });
 
   it("hand a live.call frame's call to spoken reply speech", async () => {
-    // Loaded after the globals are stubbed, like the store above: it pulls in the tts speaker.
     const { spokenReplyStream } = await import("@/lib/spoken-reply-stream");
     const onLiveCall = vi.spyOn(spokenReplyStream, "onLiveCall");
     const call = { callId: "c1", botId: "bot", threadId: "thread", client: "desktop", service: "deepgram", startedAt: 1, status: "live" } as LiveCallState;

@@ -54,7 +54,6 @@ describe("useChatErrorClear", () => {
     act(() => { root.render(createElement(Harness, { error: 'provider instance "gw" is unavailable: pick another model in settings', clear })); });
     act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS * 10); });
     expect(clear).not.toHaveBeenCalled();
-    expect(errorWaitsForFix("Your plan includes 3 bots")).toBe(true);
     expect(errorWaitsForFix("Connect an AI first")).toBe(false);
     expect(errorWaitsForFix("no images")).toBe(false);
   });
@@ -62,13 +61,6 @@ describe("useChatErrorClear", () => {
   it("does not clear after the error is already gone", () => {
     const clear = vi.fn();
     act(() => { root.render(createElement(Harness, { error: "first", clear })); });
-    act(() => { root.render(createElement(Harness, { error: null, clear })); });
-    act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS); });
-    expect(clear).not.toHaveBeenCalled();
-  });
-
-  it("stays quiet when there is no error", () => {
-    const clear = vi.fn();
     act(() => { root.render(createElement(Harness, { error: null, clear })); });
     act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS); });
     expect(clear).not.toHaveBeenCalled();

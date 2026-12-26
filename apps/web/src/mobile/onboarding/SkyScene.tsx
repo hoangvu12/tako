@@ -29,12 +29,10 @@ function TrioMascot({ color, size, raise, delay }: { color: TakoColor; size: num
   );
 }
 
-/** The dashboard Home card's three mascots, the same colours, bodies and composition, scaled for the phone: orange, a
- * raised blue, green. Onboarding's only art; it floats gently and a tap pokes one. */
-export function MascotTrio({ scale = 1.6, className }: { scale?: number; className?: string }) {
+export function MascotTrio({ scale }: { scale: number }) {
   const reduced = useReducedMotion();
   return (
-    <motion.div aria-hidden className={`flex items-end justify-center ${className ?? ""}`} style={{ gap: 4 * scale }}
+    <motion.div aria-hidden className="flex items-end justify-center" style={{ gap: 4 * scale }}
       initial={reduced ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.settle, opacity: { duration: 0.22 } }}>
       <TrioMascot color="orange" size={36 * scale} raise={0} delay={0} />
       <TrioMascot color="blue" size={48 * scale} raise={12 * scale} delay={-2.1} />

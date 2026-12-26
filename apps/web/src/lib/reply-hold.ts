@@ -15,11 +15,10 @@ const px = (style: CSSStyleDeclaration, name: string) => {
   return Number.isFinite(value) ? value : 0;
 };
 
-/** How much of the transcript's top the person does not see: the header the glass skins draw over it, and on the
- * iPhone with the keyboard up, the part of the page the native side lifts above the screen (`--m-lift`). */
+/** How much of the transcript's top the person does not see: the header the glass skins draw over it. */
 export function readingInset(scroller: HTMLElement): number {
   const style = getComputedStyle(scroller);
-  return px(style, "--glass-top") + px(style, "--m-lift");
+  return px(style, "--glass-top");
 }
 
 export function contentTop(scroller: HTMLElement, row: Element, drawnAt = 0): number {

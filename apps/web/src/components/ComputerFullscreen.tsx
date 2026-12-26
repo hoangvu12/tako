@@ -63,7 +63,7 @@ export function ComputerFullscreen({
   trackpadMode?: boolean;
   onToggleTrackpad?: () => void;
   onRecenterPointer?: () => void;
-  onPasteFromPhone?: (text?: string) => void;
+  onPasteFromPhone?: () => void;
   onCopyToPhone?: () => void;
   expanded?: boolean;
 }) {
@@ -179,12 +179,12 @@ export function ComputerFullscreen({
 }
 
 const landscapeQuery = () => typeof matchMedia === "function" ? matchMedia("(orientation: landscape)") : null;
-const subscribeLandscape = (listener: () => void) => {
+export const subscribeLandscape = (listener: () => void) => {
   const query = landscapeQuery();
   query?.addEventListener("change", listener);
   return () => query?.removeEventListener("change", listener);
 };
-const isLandscape = () => landscapeQuery()?.matches ?? false;
+export const isLandscape = () => landscapeQuery()?.matches ?? false;
 
 export const SCREEN_GROW_MS = 240;
 

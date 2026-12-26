@@ -4,14 +4,12 @@ import { REST } from "./rest.ts";
 
 export const INK = { line: "#2a1116", gold: "#f3cf8f", blush: "#f6a9bd", mouth: "#7c2b3f", tear: "#9bd8ff" } as const;
 
-/** The outline's width; the half outside the body shows. */
 export const STROKE = 7.711801242236025;
 export const EYE_WIDTH = 4.47;
 export const BLUSH = { rx: 2.65, ry: 4.1 } as const;
 export const RING_LINE = 5.61;
 export const RING_GOLD = 3.61;
 
-/** Each body's width and height against the regular body's. */
 export const BODY_SCALES: Record<TakoBodyId, readonly [width: number, height: number]> = {
   regular: [1, 1],
   tall: [0.8737, 1.3029],
@@ -21,20 +19,13 @@ export const BODY_SCALES: Record<TakoBodyId, readonly [width: number, height: nu
   big: [1.2084, 1.2338],
 };
 
-/** How much finer a narrow body draws its face lines, 1 for the regular body. */
 export const faceLineScale = (body: TakoBodyId) => Math.min(1, BODY_SCALES[body][0] + 0.12);
 
 const xs = REST.outline.map((p) => p[0]);
-/** The middle of the standing drawing's floor: bodies stretch about it. */
 export const FLOOR: Point = [(Math.min(...xs) + Math.max(...xs)) / 2, Math.max(...REST.outline.map((p) => p[1]))];
 
 let lastOnBody: { key: TakoKey; body: TakoBodyId; on: TakoKey } | null = null;
 
-/**
- * A key on another body: stretched by the body's width and height scale along the key's own up (so a tipped or lying tall body stays
- * tall along itself), about the middle of the standing drawing's floor, then moved so its lowest point lands where a stretch along the
- * screen's up puts it. For an upright key this is the plain screen stretch.
- */
 export function onBody(key: TakoKey, body: TakoBodyId): TakoKey {
   const [sx, sy] = BODY_SCALES[body];
   if (sx === 1 && sy === 1) return key;
@@ -57,10 +48,6 @@ export function onBody(key: TakoKey, body: TakoBodyId): TakoKey {
   return on;
 }
 
-/**
- * `ink` mixed toward `to` by t. A hex ink is mixed here, as the drawing's own colours are; any other CSS colour (a theme variable)
- * is left to the browser.
- */
 export function mixInk(ink: string, to: string, t: number): string {
   if (!/^#[0-9a-f]{6}$/i.test(ink)) return `color-mix(in srgb, ${ink} ${Math.round((1 - t) * 100)}%, ${to})`;
   const p = (h: string) => [0, 2, 4].map((i) => parseInt(h.slice(1 + i, 3 + i), 16)), a = p(ink), b = p(to);

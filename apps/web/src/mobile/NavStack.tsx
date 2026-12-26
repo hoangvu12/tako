@@ -1,17 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { motion, useMotionValue, useTransform, type MotionValue } from "motion/react";
 import { TranscriptStaging } from "@/components/transcript-staging";
-import { wakeSystemControls } from "@/lib/system-control";
 import { canScroll, ownsDrag, useDrag } from "./gesture";
 import { replyRowAt } from "./swipe-reply";
 import { prefersReducedMotion, settleTo, sheetNav, springPath, system } from "./motion";
 import { PlatformContext } from "./platform";
-
-const NavLeavingContext = createContext(false);
-
-export function useNavLeaving(): boolean {
-  return useContext(NavLeavingContext);
-}
 
 function readSafeTop(el: HTMLElement): number {
   const probe = document.createElement("div");
@@ -32,10 +25,8 @@ export function finishesBack(position: number, velocity: number, width: number):
 }
 const NAV = { stiffness: system.stiffness, damping: system.damping };
 const SNAPPY_NAV = { stiffness: sheetNav.stiffness, damping: sheetNav.damping };
-/** A chat still loading its transcript slides in once it has it, or after this long with its loading rows. */
 const LOAD_WAIT_MS = 150;
 
-/** `stop` leaves the page where it is and says how fast it was moving there, in px/s, so what follows carries on. */
 type Run = { stop: () => number };
 /** A page slide as the compositor plays it: positions in px, one per 60 Hz frame, linear between them. */
 export type SlidePath = { duration: number; points: number[] };
@@ -44,7 +35,6 @@ function transcriptLoading(el: HTMLElement): boolean {
   return el.querySelector("[role='log'][aria-busy='true']") !== null;
 }
 
-/** Resolves once a freshly mounted page has painted, and its transcript has loaded or `LOAD_WAIT_MS` has passed. */
 function whenPainted(el: HTMLElement, signal: { cancelled: boolean }): Promise<void> {
   return new Promise((resolve) => {
     const started = performance.now();
@@ -58,14 +48,14 @@ function whenPainted(el: HTMLElement, signal: { cancelled: boolean }): Promise<v
 }
 
 function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 390 : window.innerWidth));
+  const [width, setWidth] = useState(() => window.innerWidth);
   useLayoutEffect(() => {
     const measure = () => setWidth(ref.current?.clientWidth || window.innerWidth);
     measure();
     window.addEventListener("resize", measure);
-    const observer = typeof ResizeObserver === "function" && ref.current ? new ResizeObserver(measure) : null;
-    if (observer && ref.current) observer.observe(ref.current);
-    return () => { window.removeEventListener("resize", measure); observer?.disconnect(); };
+    const observer = new ResizeObserver(measure);
+    observer.observe(ref.current!);
+    return () => { window.removeEventListener("resize", measure); observer.disconnect(); };
   }, [ref]);
   return width;
 }
@@ -102,27 +92,17 @@ function slideLayers(layers: { page: HTMLElement; base: HTMLElement | null; dim:
   };
 }
 
-/** Two layers: the list, and a page pushed over it. The page follows the finger back to the list from anywhere on it
- * (a horizontal scroller inside keeps its own drag), and a release finishes or returns by where the flick would land. */
 export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKeep, onSettled, onSlide, onLeave, snappy = false, ignoresBackGesture = false }: {
   base: ReactNode;
-  /** The pushed page, or null for the list alone. */
   page: ReactNode | null;
   pageKey: string | null;
-  /** How a page that opens now comes in. "instant" shows it in its final place at once, with no slide and no wait for its
-   * transcript: for a chat a notification tap opened or the app restored. Read when `pageKey` changes. */
   entrance?: "slide" | "instant";
   onBack: () => void;
-  /** A finger took hold of a page on its way back to the list: the app shows that page again, so a later back leaves. */
   onKeep?: (key: string) => void;
-  /** The pushed page is fully in (true) or gone (false). */
   onSettled?: (shown: boolean) => void;
-  /** Each slide the page starts, with the path it plays, so native layers riding on the page play the same one in the
-   * same frame; null when a slide stops short (a finger took the page). */
   onSlide?: (path: SlidePath | null) => void;
-  /** The page starts back to the list (a back tap, or a finger taking it), before the slide's first frame. */
   onLeave?: () => void;
-  /** Use UIKit's unscaled navigation push spring (for sheet sub-pages on non-native platforms). */
+  /** Use UIKit's unscaled navigation push spring (for sheet sub-pages). */
   snappy?: boolean;
   ignoresBackGesture?: boolean;
 }) {
@@ -152,7 +132,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
   shownNow.current = shownKey;
   if (page) lastPage.current = page;
 
-  // the page's older rows wait while it moves: they mount once it lands, and never for a page on its way out
   const sliding = useRef(false);
   const waiting = useRef(new Set<() => void>());
   // the list under a page is inert from the page's landing until it has fully left: toggling inert restyles the whole
@@ -178,10 +157,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     waiting.current.clear();
     for (const step of steps) step();
   }, [unlockSafeTop]);
-  const gone = useCallback(() => {
-    sliding.current = false;
-    waiting.current.clear();
-  }, []);
   const staging = useMemo<TranscriptStaging>(() => ({
     afterSlide: (step) => {
       if (!sliding.current) { step(); return () => {}; }
@@ -190,28 +165,21 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     },
   }), []);
 
-  /** `velocity` null: a tap, which pushes and pops at the system's speed, or carries on at the speed of a slide it interrupts. */
   const go = useCallback((target: number, velocity: number | null, done?: () => void) => {
     const carried = run.current?.stop() ?? 0;
     setMoving(true);
-    wakeSystemControls();
-    const finish = () => { setMoving(false); wakeSystemControls(); done?.(); };
+    const finish = () => { setMoving(false); done?.(); };
     if (prefersReducedMotion()) {
       x.set(0);
       const fade = settleTo(pageOpacity, target === 0 ? 1 : 0, 0, () => { x.set(target); finish(); });
       run.current = { stop: () => { fade.stop(); return 0; } };
       return;
     }
-    const page = pageRef.current;
+    const page = pageRef.current!;
     const springConfig = snappy ? SNAPPY_NAV : NAV;
     const pushSpeed = snappy ? sheetNav.push : system.push;
     const toward = Math.sign(target - x.get());
     const speed = velocity ?? (carried !== 0 ? carried : toward * width * pushSpeed);
-    if (!page || typeof page.animate !== "function") {
-      run.current = { stop: () => { controls.stop(); return 0; } };
-      const controls = settleTo(x, target, speed, finish, springConfig);
-      return;
-    }
     const path = springPath(x.get(), target, speed, springConfig);
     run.current = slideLayers({ page, base: baseRef.current, dim: dimRef.current }, x, width, path, finish, () => slid.current?.(null));
     slid.current?.(path);
@@ -265,9 +233,10 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     setCovered(false);
     setShownKey(null);
     lastPage.current = null;
-    gone();
+    sliding.current = false;
+    waiting.current.clear();
     settled.current?.(false);
-  }, [gone, unlockSafeTop]);
+  }, [unlockSafeTop]);
   const pop = useCallback(() => {
     if (preparing.current) preparing.current.cancelled = true;
     preparing.current = null;
@@ -297,10 +266,8 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
 
   useLayoutEffect(() => {
     if (pageKey && page) {
-      // opened again while it leaves (the same chat or another): the leaving page turns around with what is asked for
       if (popping.current) { setShownKey(pageKey); if (entrance === "instant") pushInstantly(); else unpop(); return; }
       if (shownKey === pageKey) return;
-      // a page swapped for another (a notification opening a different chat) cuts over; only list to page slides
       if (shownKey && x.get() < width / 2) { setShownKey(pageKey); return; }
       setShownKey(pageKey);
       if (entrance === "instant") pushInstantly(); else push();
@@ -318,11 +285,9 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
     popping.current = false;
     setLeavingPage(false);
     lockSafeTop();
-    // a slide that already landed is over for the chrome too: from here it follows the finger
     slid.current?.(null);
     sliding.current = true;
     setMoving(true);
-    wakeSystemControls();
     leaving.current?.();
     const active = document.activeElement;
     if (active instanceof HTMLElement && pageRef.current?.contains(active)) active.blur();
@@ -369,7 +334,6 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
       const pos = Math.max(0, s.dx);
       x.set(pos);
       slid.current?.({ duration: 0, points: [pos] });
-      wakeSystemControls();
     },
     onEnd: (s) => {
       if (finishesBack(x.get(), s.vx, width)) {
@@ -407,9 +371,7 @@ export function NavStack({ base, page, pageKey, entrance = "slide", onBack, onKe
           data-leaving={leavingPage ? "" : undefined}
           style={{ x, opacity: pageOpacity, willChange: moving ? "transform" : undefined }}
         >
-          <NavLeavingContext.Provider value={leavingPage}>
-            <TranscriptStaging value={staging}>{page ?? lastPage.current}</TranscriptStaging>
-          </NavLeavingContext.Provider>
+          <TranscriptStaging value={staging}>{page ?? lastPage.current}</TranscriptStaging>
         </motion.div>
       )}
     </div>

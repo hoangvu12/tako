@@ -1,6 +1,3 @@
-// What each thread's running turn is doing right now, read from the live runtime frames: the engine's own report of a
-// tool call (turn.progress), reasoning or reply text streaming, and the turn's end. Held per thread outside the app
-// reducer, so a frame re-renders only the chat that shows that thread, and only when what it shows changes.
 import { useSyncExternalStore } from "react";
 
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
@@ -13,10 +10,8 @@ export type LiveStatus =
 
 export interface TurnLive {
   turnId?: string;
-  /** The newest turn this thread showed has completed, failed or stopped. */
   ended: boolean;
   status: LiveStatus | null;
-  /** The bot's own words for this turn's current phase (set_status), kept until it sets another or the turn ends. */
   label?: string;
   lastSurface?: "browser" | "computer";
 }
@@ -43,8 +38,6 @@ function put(threadId: string, next: TurnLive): void {
   for (const listener of Array.from(anyListeners)) listener();
 }
 
-/** One live runtime frame. A row in the chat supersedes the status it came from, except the row of the very tool call
- * the status describes: "Writing index.html · 14 KB" outlasts the call's own chip until the call finishes. */
 export function noteTurnEvent(event: RuntimeEvent): void {
   noteTurnStatus(event);
   const tool = event.type === "turn.progress" ? event.tool : event.type === "item.started" && event.itemType === "tool" ? event.title : undefined;
@@ -110,8 +103,6 @@ export function useTurnLive(threadId: string | null | undefined): TurnLive {
   );
 }
 
-/** The live stream restarted without the frames it missed: a turn's end may be among them, so no status it showed
- * stands. The next frame of a still running turn puts one back. */
 export function forgetTurnStatuses(): void {
   const shown = Array.from(threads.keys());
   threads.clear();
@@ -119,13 +110,7 @@ export function forgetTurnStatuses(): void {
   for (const listener of Array.from(anyListeners)) listener();
 }
 
-/** Any thread's status changed: for a summary across every chat (the notch island). */
 export function onAnyTurnLive(listener: () => void): () => void {
   anyListeners.add(listener);
   return () => { anyListeners.delete(listener); };
-}
-
-/** Tests only. */
-export function resetTurnLive(): void {
-  threads.clear();
 }

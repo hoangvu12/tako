@@ -64,7 +64,7 @@ it("saves nothing until the workspace is known to be the person's own, then only
   for (let index = 0; index < CACHED_THREADS + 5; index += 1) cache.remember(`t${index}`, [line(`m${index}`)], false, null);
   await cache.flush();
   expect(stored.size).toBe(0);
-  cache.setEnabled(true);
+  cache.enable();
   await cache.flush();
   expect(stored.size).toBe(CACHED_THREADS);
   expect(stored.has(`t${CACHED_THREADS + 4}`)).toBe(true);
@@ -75,24 +75,11 @@ it("saves nothing until the workspace is known to be the person's own, then only
   expect(stored.size).toBe(CACHED_THREADS);
 });
 
-it("reads the shelf back on the next launch, and empties it on a shared workspace", async () => {
-  const { stored, shelf } = memoryShelf([cacheEntry("kept", [line("a"), line("b")], true, "b", 5)]);
+it("reads the shelf back on the next launch", async () => {
+  const { shelf } = memoryShelf([cacheEntry("kept", [line("a"), line("b")], true, "b", 5)]);
   const cache = createTranscriptCache(shelf, { delayMs: 0 });
   await cache.loaded;
   expect(cache.get("kept")?.messages.map((message) => message.id)).toEqual(["a", "b"]);
-  cache.setEnabled(true);
-  cache.setEnabled(false);
-  await cache.flush();
-  expect(stored.size).toBe(0);
-});
-
-it("empties the shelf the first time the workspace turns out to be shared", async () => {
-  const { stored, box, shelf } = memoryShelf([cacheEntry("kept", [line("a")], false, "a", 5)], listOf("kept"));
-  const cache = createTranscriptCache(shelf, { delayMs: 0 });
-  cache.setEnabled(false);
-  await cache.flush();
-  expect(stored.size).toBe(0);
-  expect(box.list).toBeUndefined();
 });
 
 it("keeps a transcript's newest messages within a size budget and clips long tool output", () => {
@@ -137,7 +124,7 @@ it("takes a sent message in place of its optimistic copy, and keeps unchanged ob
 
 const listOf = (...threads: string[]): SavedChatList => ({
   bots: threads.map((threadId) => ({ id: threadId, threadId, name: threadId, title: "", description: "", color: "green", notifications: true, unread: false,
-    modelSelection: { instanceId: "fake", model: "fake" }, messages: [], transcriptLoaded: false })), sections: [], savedAt: 1,
+    modelSelection: { instanceId: "fake", model: "fake" }, messages: [], transcriptLoaded: false })), sections: [],
 });
 
 it("reads the saved list and only the open chat's transcript first, the rest of the shelf after them", async () => {
@@ -155,24 +142,21 @@ it("reads the saved list and only the open chat's transcript first, the rest of 
 it("saves the first chat list of a run at once and later ones after the usual pause", async () => {
   const { shelf, box } = memoryShelf();
   const cache = createTranscriptCache(shelf, { delayMs: 60_000 });
-  cache.setEnabled(true);
+  cache.enable();
   cache.keepChatList(() => listOf("a"));
-  await new Promise((done) => setTimeout(done, 5));
-  await cache.flush();
-  expect(box.list?.bots.map((bot) => bot.id)).toEqual(["a"]);
+  await vi.waitFor(() => expect(box.list?.bots.map((bot) => bot.id)).toEqual(["a"]));
   cache.keepChatList(() => listOf("b"));
   await new Promise((done) => setTimeout(done, 5));
   expect(box.list?.bots.map((bot) => bot.id)).toEqual(["a"]);
-  cache.setEnabled(false);
 });
 
-it("saves the chat list only on the person's own workspace, within the shelf's budget, and drops it on a shared one", async () => {
+it("saves the chat list only on the person's own workspace, within the shelf's budget", async () => {
   const { shelf, box } = memoryShelf();
   const cache = createTranscriptCache(shelf, { delayMs: 0 });
   cache.keepChatList(() => listOf("a"));
   await cache.flush();
   expect(box.list).toBeUndefined();
-  cache.setEnabled(true);
+  cache.enable();
   cache.keepChatList(() => listOf("a"));
   await cache.flush();
   expect(box.list?.bots.map((bot) => bot.id)).toEqual(["a"]);
@@ -181,11 +165,6 @@ it("saves the chat list only on the person's own workspace, within the shelf's b
   cache.keepChatList(() => huge);
   await cache.flush();
   expect(box.list, "a list over its budget is not kept, old or new").toBeUndefined();
-  cache.keepChatList(() => listOf("a"));
-  await cache.flush();
-  cache.setEnabled(false);
-  await cache.flush();
-  expect(box.list).toBeUndefined();
 });
 
 it("keeps saving before the workspace is known when the shelf held this person's chats last time", async () => {
@@ -195,15 +174,12 @@ it("keeps saving before the workspace is known when the shelf held this person's
   cache.follow({ kind: "message", threadId: "a", message: line("a2") });
   await cache.flush();
   expect(stored.get("a")?.messages.map((message) => message.id), "a reply that lands before the settings read is kept").toEqual(["a1", "a2"]);
-  cache.setEnabled(false);
-  await cache.flush();
-  expect(stored.size, "a workspace that turned out shared still empties it").toBe(0);
 });
 
 it("saves a new message within a moment, while a streaming patch waits for the usual pause", async () => {
   const { stored, shelf } = memoryShelf();
   const cache = createTranscriptCache(shelf, { delayMs: 60_000, frameDelayMs: 1 });
-  cache.setEnabled(true);
+  cache.enable();
   cache.remember("t", [line("m1")], false, "m1");
   await cache.flush();
   cache.follow({ kind: "message.patch", threadId: "t", message: line("m1", "edited") });
@@ -212,7 +188,6 @@ it("saves a new message within a moment, while a streaming patch waits for the u
   cache.follow({ kind: "message", threadId: "t", message: line("m2") });
   await new Promise((done) => setTimeout(done, 20));
   expect(stored.get("t")?.messages.map((message) => message.id)).toEqual(["m1", "m2"]);
-  cache.setEnabled(false);
 });
 
 it("reads one chat from the shelf on its own while the rest of the shelf waits for a quiet moment", async () => {
@@ -275,26 +250,10 @@ it("lets go of an early read nobody took, closing its connection, so the next la
   dropSavedStart("refused");
 });
 
-it("chats kept before the settings said shared, with the app closed before they came, leave on the next start once they do", async () => {
-  const { stored, box, shelf } = memoryShelf([cacheEntry("a", [line("a1")], false, "a1", 1)], listOf("a"));
-  const first = createTranscriptCache(shelf, { delayMs: 0, opensOn: () => "a" });
-  await first.started;
-  first.follow({ kind: "message", threadId: "a", message: line("a2") });
-  await first.flush();
-  expect(stored.get("a")?.messages).toHaveLength(2);
-  const next = createTranscriptCache(shelf, { delayMs: 0, opensOn: () => "a" });
-  await next.started;
-  next.setEnabled(false);
-  await next.flush();
-  expect(stored.size).toBe(0);
-  expect(box.list).toBeUndefined();
-});
-
 it("holds only the newest chats a notification read ahead and nobody opened, never the open one or one mid-turn", () => {
   const cache = createTranscriptCache(null);
-  const text = (id: string): Message => ({ id, role: "bot", kind: "text", text: id, at: 1 });
-  const page = (id: string) => ({ messages: [text(`${id}-m`)], hasMore: false, activeLeafId: `${id}-m` });
-  cache.remember("opened", [text("opened-m")], false, "opened-m");
+  const page = (id: string) => ({ messages: [line(`${id}-m`)], hasMore: false, activeLeafId: `${id}-m` });
+  cache.remember("opened", [line("opened-m")], false, "opened-m");
   cache.prefetched("opened", page("opened"), [], () => false);
   const kept = (id: string) => id === "p-0";
   for (let index = 0; index < PREFETCHED_KEPT + 10; index += 1) cache.prefetched(`p-${index}`, page(`p-${index}`), [], kept);
@@ -305,7 +264,6 @@ it("holds only the newest chats a notification read ahead and nobody opened, nev
   expect(Array.from({ length: PREFETCHED_KEPT - 1 }, (_, index) => held(`p-${index + 11}`))).toEqual(Array(PREFETCHED_KEPT - 1).fill(true));
   expect(held("opened"), "a chat that was opened is never one of them").toBe(true);
 
-  // opening one takes it out of the read-ahead set (freeing its place); past the cap again the oldest left goes
   cache.touch("p-11");
   cache.prefetched("p-new", page("p-new"), [], kept);
   expect(held("p-12")).toBe(true);

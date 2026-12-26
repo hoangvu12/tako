@@ -1,6 +1,6 @@
 // Development only: the notch island and the bot dock on a pretend desktop, each in a frame of its own as in the app,
 // fed fixture bots (apps/web/src/windows/previews/ambient-fixture.html). ?display=external draws a display without a notch, ?island=0 leaves
-// the island off as a new install does, ?showcase=1 draws the setup's IslandShowcase. The page takes
+// the island off as a new install does. The page takes
 // { type: "scene", scene } messages.
 import { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -8,8 +8,6 @@ import { MotionConfig } from "motion/react";
 import { DOCK, dockLayout, islandLayout } from "../../../desktop/ambient-geometry.mjs";
 import { Dock } from "./Dock";
 import { Island } from "./Island";
-import { IslandShowcase } from "./IslandShowcase";
-import { BotMark } from "./shared";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientBridge, AmbientMessage, AmbientSnapshot, AmbientStatus, DockLayout, IslandLayout } from "./types";
 import type { TakoLookId } from "../../../../packages/shared/tako-looks";
@@ -79,7 +77,6 @@ const SCENES: Record<string, AmbientBot[]> = {
   done: mood("done"),
   error: mood("error"),
   busy,
-  // a bot's intro is not an ask: it rests, unread
   intro: base.map(set("nova", { status: "done", unread: true, line: "Hey! I'm Nova. I'm new here.", at: now - 3 * 24 * 60 * min })),
 };
 const snapshot = (scene: string): AmbientSnapshot => ({ bots: SCENES[scene] ?? busy, labels: ambientLabels(), lang: "en" });
@@ -92,7 +89,6 @@ const dockLayoutMessage: DockLayout = { surface: "dock", width: dock.window.widt
 function fakeBridge(surface: "island" | "dock", scene: string): AmbientBridge {
   const states = new Set<(value: AmbientSnapshot) => void>(), layouts = new Set<(value: IslandLayout | DockLayout) => void>();
   let current = snapshot(scene);
-  // { type: "scene" } picks a made-up scene; { type: "snapshot" } shows a summary the real app's page published
   window.addEventListener("message", (event) => {
     if (event.data?.type === "scene") current = snapshot(String(event.data.scene));
     else if (event.data?.type === "snapshot" && event.data.snapshot) current = event.data.snapshot as AmbientSnapshot;
@@ -100,7 +96,6 @@ function fakeBridge(surface: "island" | "dock", scene: string): AmbientBridge {
     for (const cb of states) cb(current);
   });
   const log = (...args: unknown[]) => console.info("[ambient]", ...args);
-  // ?seen=1 starts with every reply and failure already seen
   const seenKeys = new Set(params.get("seen") === "1" ? current.bots.map((bot) => `${bot.id}:${bot.status}:${bot.at}`) : []);
   const seenListeners = new Set<(keys: string[]) => void>();
   return {
@@ -151,33 +146,6 @@ function Desktop() {
   );
 }
 
-function Showcase() {
-  return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", gap: 24, background: "#f3f2ef", fontFamily: "-apple-system, system-ui, sans-serif" }}>
-      <div style={{ display: "flex", gap: 24, flexWrap: "wrap", justifyContent: "center" }}>
-        <IslandShowcase className="fixture-frame" width={480} height={300} />
-        <IslandShowcase className="fixture-frame" width={480} height={300} kind="pill" open />
-      </div>
-    </div>
-  );
-}
-
-const POSES = ["idle", "working", "coding", "reading", "searching", "running", "computing", "thinking", "streaming", "writing", "waiting", "blocked", "alerting", "notifying", "curious", "surprised", "confused", "finished", "happy", "approving", "proud", "excited", "celebrate", "failed", "sad", "sleeping", "drowsy", "humming"] as const;
-
-/** Every pose a dock mascot could take, to pick the ones that keep the bot itself on screen. */
-function Poses() {
-  return (
-    <div className="amb-root" style={{ display: "grid", gridTemplateColumns: "repeat(7, 120px)", gap: 8, padding: 16, background: "#0c0c0c", color: "#f5f5f5", fontSize: 12 }}>
-      {POSES.map((pose) => (
-        <div key={pose} style={{ display: "grid", placeItems: "center", gap: 6, height: 96 }}>
-          <BotMark bot={base[2]!} size={40} state={pose} animated awake={false} />
-          <span>{pose}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const frame = params.get("frame");
 const root = createRoot(document.getElementById("root")!);
 if (frame === "island" || frame === "dock") {
@@ -186,16 +154,6 @@ if (frame === "island" || frame === "dock") {
   document.documentElement.classList.add("amb-root");
   const bridge = fakeBridge(frame, params.get("scene") ?? "busy");
   root.render(<StrictMode><MotionConfig reducedMotion="user">{frame === "island" ? <Island bridge={bridge} /> : <Dock bridge={bridge} />}</MotionConfig></StrictMode>);
-} else if (params.get("poses") === "1") {
-  await import("./ambient.css");
-  document.body.style.margin = "0";
-  root.render(<StrictMode><Poses /></StrictMode>);
-} else if (params.get("showcase") === "1") {
-  document.body.style.margin = "0";
-  const style = document.createElement("style");
-  style.textContent = ".fixture-frame { border-radius: 14px; background: linear-gradient(180deg, #2a2b31, #1b1c21); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }";
-  document.head.append(style);
-  root.render(<StrictMode><Showcase /></StrictMode>);
 } else {
   document.body.style.margin = "0";
   root.render(<StrictMode><Desktop /></StrictMode>);

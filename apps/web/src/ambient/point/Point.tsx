@@ -51,7 +51,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
   const work = edgesOf(place.work), area = put ? work : insetOf(work);
   const seat = put ? bringInto(work, put) : seatBeside(place.anchor && edgesOf(place.anchor), work, barHeight);
   const { size, measure } = useBarSize(isChat ? "" : text, !picks.length, area.right - seat.left);
-  const { sent: answered, markSent } = useRowMoments(bots);
+  const { sent: answered, act } = useRowMoments(bots, bridge);
   const canSend = Boolean(text.trim() || picks.length);
   const message = say(labels, "pointMessage", { name: bot.name });
 
@@ -166,7 +166,7 @@ function Opened({ bridge, snapshot, state, place, bot }: { bridge: PointBarBridg
             talk={talks[bot.id] ?? { newestAtFirstSend: Infinity, sent: [] }}
             takeFlightStart={takeFlightStart}
             wasJustAnswered={answered.has(bot.id)}
-            onAct={(act) => { if (act.kind === "allow" || act.kind === "deny" || act.kind === "answer") markSent(bot); bridge.act(act); }}
+            onAct={(next) => act(bot, next)}
             onOpen={() => bridge.openChat()}
             onLink={bridge.openLink}
           />

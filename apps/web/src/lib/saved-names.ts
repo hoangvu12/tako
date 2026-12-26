@@ -32,7 +32,6 @@ export const SAVED_NAMES = {
   "tako.frameMeter": "the person's choice",
   "tako.mobile.textSize": "the person's choice",
   "tako.mobile.haptics": "the person's choice",
-  "tako.mobile.liveActivity": "the person's choice",
   "tako.mobile.home.collapsedFolders": "the person's choice",
   "tako.mobile.connections.v1": "the person's choice",
   "tako.mobile.active.v1": "the person's choice",
@@ -58,8 +57,6 @@ export const SAVED_NAMES = {
   "tako.aiConnectedBefore.v1": { own: "AIs seen connected here, to say when one drops" },
   "tako-pull-requests-answered": { own: "whether this server answers about pull requests" },
   "tako.rendered-sizes": { own: "picture sizes, so rows keep their height" },
-  "tako.sendRestGapBelow": { own: "a measured gap for the send animation" },
-  "tako.sendRestGapBelow.keyboard": { own: "the same gap with the phone's keyboard up" },
   "tako.loading.colour": { own: "the loading mascot's last colour, so the next one differs" },
   "tako-storage-order": { own: "the storage list's last order, to draw it at once" },
   "tako-storage-rows": { own: "how many rows the storage list had" },
@@ -97,7 +94,6 @@ export const SAVED_NAMES = {
   "tako.screenReload": { own: "when a page last reloaded itself, against a loop" },
   "tako.staleChunkReloadAt": { own: "when the app last reloaded itself, against a loop" },
   "tako.session-ended": { own: "the session ended before a reload" },
-  "tako.mobile.shortcut.held": { own: "a Siri or share request held over a reload" },
   "tako.mobile.phoneAction.held": { own: "a notification's tap held over a reload" },
 
   "tako.seal.identity": { own: "the identity of the server this page is signed in to" },
@@ -106,12 +102,10 @@ export const SAVED_NAMES = {
   "tako.mobile.attempt.<id>": { own: "the id of one pairing try" },
   "tako.mobile.pairAttempt.<id>": { own: "the id of one pairing try" },
   "tako.mobile.push.<id>": { own: "what a place was last told about notifications" },
-  "tako.mobile.secretsAfterFirstUnlock": { own: "which keychain items were rewritten" },
   "token.<id>": { own: "the phone's sign-in to a place, written when it is linked" },
 
   "tako.slowFrames": { own: "slow frames the frame meter recorded" },
   "tako-dev-tools": { own: "set in the browser's console by a developer" },
-  "tako.kbtrace": { own: "set in the browser's console by a developer" },
 
   "tako.pinnedCircles": { own: "an older sidebar's switch, only read since no page offers it" },
   "tako.universalPins": { own: "an older sidebar's switch, only read since no page offers it" },

@@ -73,7 +73,6 @@ describe("closing a sheet", () => {
     expect(close).not.toBe(rise);
     expect(lastY(close, 0)).toBe(0);
     expect(lastY(close, -1)).toBe(HEIGHT + 24);
-    // it leaves at the speed it arrived: the first step of each covers the same ground
     expect((lastY(close, 1) - lastY(close, 0)) / (lastY(rise, 0) - lastY(rise, 1))).toBeCloseTo(1, 1);
     expect(mounted()).toBe(true);
     land();

@@ -26,8 +26,7 @@ export function appAway(): boolean {
 
 let appSaysAway = false;
 
-/** The app reports its own pauses through `setAppAway`. On iOS a native text field holding the keyboard (the glass
- * composer) takes focus from the web view while the chat stays on screen, so the page's focus says nothing there. */
+/** The app reports its own pauses through `setAppAway`. */
 export function setAppSaysAway(value: boolean): void {
   appSaysAway = value;
   noteChatInFront();

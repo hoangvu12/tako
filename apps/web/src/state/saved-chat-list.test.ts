@@ -2,8 +2,9 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { backgroundSyncing, initialState, reducer, StoreProvider, useStore, type AppState, type Bot, type Message } from "./store";
-import { canMove, dataShown, savedChatListOf, SOURCE_MOVES, type DataSource, type SavedChatList } from "./saved-chat-list";
+import { dataShown, savedChatListOf, type SavedChatList } from "./saved-chat-list";
 import { cacheEntry, createTranscriptCache, forgetTranscriptShelf, indexedDbShelf, transcriptShelfName, type SavedStart } from "./transcript-cache";
 import { TranscriptShelfScope } from "./transcript-scope";
 import { forgetChatsInFront } from "../lib/chat-in-front";
@@ -13,8 +14,6 @@ import { LAST_CONVERSATION_KEY } from "../lib/last-conversation";
 
 type Rows = Map<IDBValidKey, unknown>;
 
-/** Just enough of IndexedDB for the shelf: databases of key-value stores, every request answered on a later tick, a
- * transaction done after its requests. An open of a name in `blocked` waits on an older tab and never succeeds. */
 function memoryIndexedDb(blocked = new Set<string>()) {
   const databases = new Map<string, Map<string, { keyPath?: string; rows: Rows }>>();
   const opened: Array<{ onversionchange: null | (() => void); closed: boolean }> = [];
@@ -71,16 +70,10 @@ const bot = (id: string, name = id): Bot => ({
   id, threadId: `${id}-thread`, name, title: "", description: "", color: "green", notifications: true, unread: false,
   modelSelection: { instanceId: "fake", model: "fake" }, messages: [line(`${id}-preview`)], activeLeafId: `${id}-preview`,
 });
-const savedList = (): SavedChatList => savedChatListOf({ bots: [bot("one"), bot("two")], sections: [] }, 1);
+const savedList = (): SavedChatList => savedChatListOf({ bots: [bot("one"), bot("two")], sections: [] });
 const start = (): SavedStart => ({ list: savedList(), selectedId: "one" });
 
 it("moves from nothing to saved to fresh, or straight to fresh, and never back", () => {
-  const moves: Array<[DataSource, DataSource]> = [];
-  for (const from of Object.keys(SOURCE_MOVES) as DataSource[]) {
-    for (const to of Object.keys(SOURCE_MOVES) as DataSource[]) if (canMove(from, to)) moves.push([from, to]);
-  }
-  expect(moves).toEqual([["none", "saved"], ["none", "fresh"], ["saved", "fresh"], ["fresh", "fresh"]]);
-
   const saved = reducer(initialState, { type: "savedChatList", start: start() });
   expect(saved).toMatchObject({ source: "saved", selectedId: "one" });
   expect(saved.hydrated).toBeUndefined();
@@ -94,7 +87,7 @@ it("moves from nothing to saved to fresh, or straight to fresh, and never back",
 
 it("saves each row without its transcript, with the newest lines its preview needs", () => {
   const long = { ...bot("one"), messages: Array.from({ length: 9 }, (_, index) => ({ ...line(`m${index}`), at: index })), transcriptLoaded: true };
-  const [row] = savedChatListOf({ bots: [long], sections: ["Work"] }, 1).bots;
+  const [row] = savedChatListOf({ bots: [long], sections: ["Work"] }).bots;
   expect(row).toMatchObject({ messages: [], transcriptLoaded: false });
   expect(row!.previewMessages!.map((message) => message.id)).toEqual(["m5", "m6", "m7", "m8"]);
 });
@@ -125,7 +118,7 @@ it("turns the shelf off when an older tab holds it open, and closes for a newer 
   const cache = createTranscriptCache(indexedDbShelf(memoryIndexedDb(new Set([transcriptShelfName("place-a")])), "place-a"), { delayMs: 0, opensOn: () => "one" });
   expect(await cache.started).toBeNull();
   await cache.loaded;
-  cache.setEnabled(true);
+  cache.enable();
   cache.remember("one-thread", [line("one-old")], false, null);
   await cache.flush();
 
@@ -134,16 +127,6 @@ it("turns the shelf off when an older tab holds it open, and closes for a newer 
   factory.opened[0]!.onversionchange?.();
   expect(factory.opened[0]!.closed).toBe(true);
 });
-
-class FixtureEventSource {
-  static opened: FixtureEventSource[] = [];
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
-  constructor(readonly url: string) { FixtureEventSource.opened.push(this); }
-  close() {}
-  send(frame: object) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: "fixture:1" }); }
-}
 
 let root: Root | undefined;
 afterEach(() => {
@@ -154,8 +137,6 @@ afterEach(() => {
   forgetChatsInFront();
 });
 
-/** A store over a device that saved `place`'s list and the open chat, with a server whose boot read answers only when
- * told and whose other reads fail. */
 async function savedDevice(place: string | null, { scope = place, server = "env-a" }: { scope?: string | null; server?: string } = {}) {
   const factory = memoryIndexedDb();
   const saved = new Map<string, string>([[LAST_CONVERSATION_KEY, "one"]]);

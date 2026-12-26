@@ -37,7 +37,6 @@ function lastFrameOf(frame: HTMLElement): HTMLCanvasElement | null {
   return canvas;
 }
 
-/** The card's picture grows into the right side's screen, and that screen's last frame shrinks back into the card. */
 export function usePictureFlight(picture: string | null, liveIsShown: boolean) {
   const slot = useRef<HTMLButtonElement>(null);
   const closing = useRef<{ flyer: HTMLCanvasElement; from: DOMRect } | null>(null);
