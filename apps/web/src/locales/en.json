@@ -1495,7 +1495,7 @@
   "checkIn.looks.3": "3 times a day",
   "checkIn.looks.1": "Once a day",
   "checkIn.tell": "What to tell me about",
-  "checkIn.tell.value": "Tell me about, Never tell me about, Quiet hours",
+  "checkIn.tell.value": "Tell me about, never tell me about, quiet hours",
   "checkIn.messages": "Messages a day",
   "checkIn.messages.hint": "The second only after you answer the first",
   "checkIn.messages.atMost": "At most {count}",
