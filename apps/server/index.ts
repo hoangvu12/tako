@@ -74,7 +74,7 @@ import { keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { createAppAccounts } from "./app-accounts/service.ts"; import { createAppActions } from "./app-actions/service.ts"; import { APP_TOKENS_MCP_PREFIX, createTokenApps } from "./app-tokens/service.ts"; import { groupPrompt } from "./messengers/channel-prompt.ts"; import { appActionCard, McpToolHints, toolCallFactsFromSummary } from "./mcp-tool-hints.ts"; import { tokenApp } from "../../packages/shared/app-tokens.ts"; import { remoteMcpAppFor } from "./remote-mcp-label.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createMessengerHost } from "./messengers/host.ts"; import { lastWroteFrom } from "./messengers/bridge.ts"; import { createMessengerChats } from "./host/messenger-chats.ts"; import { readMessengerAttachment, saveMessengerAttachment } from "./messengers/attachments.ts";
 import { SharedComputers, sharedComputerOwner, type SharedComputer } from "./shared-computer.ts";
 import { sharedComputerVpsTarget } from "./shared-computer-vps.ts";
-import { initialVpsMode, sharedVpsDefaults } from "./shared-vps-defaults.ts";
+import { sharedVpsDefaults } from "./shared-vps-defaults.ts";
 import type { BotDesktopProgress } from "./bot-desktop.ts";
 import { createVpsLifecycleHost } from "./vps-lifecycle-host.ts";
 import { createVpsCapacityHost, knownScreenCapacity, setVpsCapacityHost } from "./vps-capacity.ts";
@@ -2215,13 +2215,6 @@ const { listBotSkills } = skillsHost; const cloudConnections = createCloudConnec
 const movedOut = movedOutEntries(DATA_DIR); const emailHost = createEmailHost({ reviewSend: ({ botId, ...send }) => holdOwnEmail(outboundHold, { ...send, bot: store.bot(botId), fullAccess: sourceApprovalMode(botId, send.threadId) === "full" }), attachableRoots: (botId) => [join(workspaceDir(botId), "files")], service: emailService, dataDir: DATA_DIR, bot: (id, threadId) => botWithLimitsHere(id, threadId), appendMessage: (threadId, message) => { store.appendMessage(threadId, message as Parameters<typeof store.appendMessage>[1]); }, onChange: (listener) => store.onChange(listener as never), markOutside: (threadId) => outsideLineage.mark(threadId) }); const messengerHost = createMessengerHost({ dataDir: DATA_DIR, key:savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), bot: (id) => { const bot = store.ownBot(id); return bot ? { id: bot.id, name: bot.name, moved: Boolean(bot.movedTo) } : movedOut.bot(id); }, onStoreChange: (listener) => store.onChange(listener), ...createMessengerChats({ store, mainThread: botMainThread, threadBusy, accept: acceptDirectSend, typedAnswer: (...line) => askCards.typed(...line), typedOverHeldCards, emailCards: () => emailCards, respond: respondToCard }), saveAttachment: saveMessengerAttachment, readAttachment: readMessengerAttachment, clear: clearConversation, toolRefusal: (botId, threadId) => cloudGuestDriven(threadId) || lockedThread(threadId) ? "Only the bot's owner connects its chat apps, and this conversation is not theirs." : routines?.isActiveThread(threadId) || isUnattended(botId, threadId) ? "An automation run can't change the bot's chat apps; only a conversation with the person can." : null, sendRefusal: (_botId, threadId) => cloudGuestDriven(threadId) || lockedThread(threadId) ? "Only the bot's owner's own conversations message them on chat apps, and this conversation is not theirs." : null }); addHeldSecretScrubber((text) => messengerHost.scrub(text));
 let updateState: UpdateState | null = null;
 const sharedComputers = new SharedComputers(join(DATA_DIR, "team-computers.json"), ENVIRONMENT_ID);
-{
-  let workspaceComputerInUse = false;
-  try { workspaceComputerInUse = sharedComputers.list().length > 0; } catch { workspaceComputerInUse = false; }
-  const mode = initialVpsMode(cfg, { vpsConfigured: Boolean(vpsSshAlias(cfg)), workspaceComputerInUse,
-    botsOnOwnComputers: store.bots.some(bot => sharedComputers.wouldJoin(bot)) });
-  if (mode) { saveConfig({ vps: { mode } }); cfg.vps = mergeVpsConfig(cfg.vps, { mode }); }
-}
 let followupsReady = false;
 const sendSequencer = new SendSequencer();
 // Before the new-bot default is read: a saved default may name the engine.
