@@ -240,6 +240,7 @@ export const ACTION_LABELS = {
   "device.set-always-on": ["settings.devices.alwaysOn"],
   "home.set": ["settings.home.device"],
   "events.set-instant": ["settings.instant.title"],
+  "check-in.set": ["server.checkIn.title", "server.checkIn.looksPerDay"],
   "bot.create-on-device": { noControl: "the app does it when a bot is duplicated to another device" },
   "session.revoke": [["remote.serverPairing.signedInDevices", "remote.serverPairing.signOut"]],
   "updates.digest-seen": { noControl: "the app does it when the updated line has been shown" },

@@ -27,6 +27,8 @@ import { callResearchTool, RESEARCH_TOOL_NAMES } from "./agents-research-tools.t
 import { callReadPages, READ_PAGES_TOOL } from "./agents-read-pages.ts";
 import { ASSIGNMENT_CONTROL_TOOL, callAssignmentControl } from "./agents-assignments.ts";
 import { callDeviceTool, DEVICE_TOOL_NAMES } from "./agents-device-tools.ts";
+import { CHECK_IN_MESSAGE_TOOL } from "../../../packages/shared/check-in.ts";
+import { callCheckInMessage } from "./agents-check-in-tool.ts";
 import { callUsageLimitsTool, USAGE_LIMITS_TOOL } from "./agents-usage-tool.ts";
 import { callTakoScript, TAKO_SCRIPT_TOOL } from "./agents-script-tool.ts";
 import { callChecklistTool, CHECKLIST_TOOL } from "./agents-checklist-tool.ts";
@@ -286,6 +288,7 @@ export async function callTool(called: string, typed: Json, context: ToolCallCon
   if (DEVICE_TOOL_NAMES.has(name)) return callDeviceTool(name, args, context);
   if (TAKO_TOOL_NAMES.has(name)) return callTakoTool(name, args, context);
   if (name === PERSON_TOOL) return callPersonTool(args, context);
+  if (name === CHECK_IN_MESSAGE_TOOL) return callCheckInMessage(args, context);
   if (PROACTIVE_TOOL_NAMES.has(name)) return callProactiveTool(name, args, context);
   if (name === APP_SETTINGS_TOOL) return callAppSettingsTool(args, context);
   if (name === BOT_SETUP_TOOL) return callBotSetupTool(args, context);

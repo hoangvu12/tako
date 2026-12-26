@@ -25,6 +25,7 @@ import { JOB_TOOL_DEFINITION } from "./agents-job-tools.ts";
 import { TAKO_TOOL_DEFINITIONS } from "./agents-tako-tools.ts";
 import { PERSON_TOOL_DEFINITIONS } from "./agents-person-tools.ts";
 import { MEMORY_READ_DEFINITIONS, MEMORY_UPDATE_DEFINITION } from "./agents-memory-tools.ts";
+import { CHECK_IN_MESSAGE_DEFINITION, CHECK_IN_TOOL_NAMES } from "./agents-check-in-tool.ts";
 import { PROACTIVE_TOOL_DEFINITIONS } from "./agents-proactive-tools.ts";
 import { RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./agents-research-tools.ts";
 import { READ_PAGES_DEFINITION, READ_PAGES_TOOL } from "./agents-read-pages.ts";
@@ -513,6 +514,7 @@ const TOOL_DEFINITIONS = [
   },
   ...RESEARCH_TOOL_DEFINITIONS, READ_PAGES_DEFINITION, ...PERSON_TOOL_DEFINITIONS, ...PROACTIVE_TOOL_DEFINITIONS, ...APP_SETTINGS_TOOL_DEFINITIONS, ...MANAGE_TOOL_DEFINITIONS, ...BOT_SETUP_TOOL_DEFINITIONS, ...AI_KEY_TOOL_DEFINITIONS, MESSENGER_TOOL_DEFINITION, ...DEVICE_TOOL_DEFINITIONS,
   MEMORY_UPDATE_DEFINITION,
+  CHECK_IN_MESSAGE_DEFINITION,
   {
     name: "retry_thread",
     description:
@@ -862,6 +864,7 @@ function catalogTools(profile: CatalogProfile) {
     (profile.workerThread !== true || !OPENER_ONLY_AGENT_TOOL_NAMES.has(tool.name)) &&
     (profile.scripts === true || tool.name !== TAKO_SCRIPT_TOOL) &&
     (profile.pageReader === true || tool.name !== READ_PAGES_TOOL) &&
+    (profile.checkIn === true ? CHECK_IN_TOOL_NAMES.has(tool.name) : tool.name !== CHECK_IN_MESSAGE_DEFINITION.name) &&
     (profile.nativeWeb !== true || tool.name !== "web_search_many"));
   const AUTHORING_TOOLS = profile.skillAuthoring
     ? BOT_SCOPED_TOOLS
@@ -879,5 +882,5 @@ function catalogTools(profile: CatalogProfile) {
       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
     });
   const READ_TOOLS = profile.readsOtherChats === true ? ROLE_TOOLS : ROLE_TOOLS.map((tool) => tool.name === "session_search" ? withoutOtherChats(tool) : tool);
-  return [...READ_TOOLS, ...(profile.tako === true ? TAKO_TOOL_DEFINITIONS : [])];
+  return [...READ_TOOLS, ...(profile.tako === true && profile.checkIn !== true ? TAKO_TOOL_DEFINITIONS : [])];
 }

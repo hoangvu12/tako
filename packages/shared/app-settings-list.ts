@@ -1,4 +1,5 @@
 import type { SETTINGS_PANES } from "./app-places.ts";
+import type { CheckInChange } from "./check-in.ts";
 import type { SyncedUiPref } from "./synced-prefs.ts";
 import type { WireBot } from "./wire.ts";
 
@@ -267,6 +268,10 @@ export const DESKTOP_SETTINGS = {
 
 export const HOME_SETTING = { label: "settings.home.device", settingsPage: COMPUTER, shows: "named" } as const satisfies AppSetting;
 export const INSTANT_EVENTS_SETTING = { label: "settings.instant.title", settingsPage: COMPUTER, shows: "switch" } as const satisfies AppSetting;
+export const CHECK_IN_SETTINGS = {
+  enabled: { label: "server.checkIn.title", shows: "switch" },
+  looksPerDay: { label: "server.checkIn.looksPerDay", shows: { 3: "server.checkIn.looksPerDay.three", 1: "server.checkIn.looksPerDay.one" } },
+} as const satisfies Record<keyof CheckInChange, AppSetting>;
 export const BOT_DEVICE_SETTING = { label: "deviceMenu.device", shows: "named" } as const satisfies AppSetting;
 
 type Labels<T> = T extends { label: infer Label extends string; shows: infer Shows }
@@ -275,7 +280,7 @@ type Labels<T> = T extends { label: infer Label extends string; shows: infer Sho
     : T extends object ? { [Key in keyof T]: Labels<T[Key]> }[keyof T] : never;
 
 type EveryList = typeof BOT_SETTINGS | typeof CONFIG_SETTINGS | typeof SCREEN_SETTINGS | typeof DEVICE_SETTINGS | typeof DESKTOP_SETTINGS
-  | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING;
+  | typeof HOME_SETTING | typeof INSTANT_EVENTS_SETTING | typeof BOT_DEVICE_SETTING | typeof CHECK_IN_SETTINGS;
 export type SettingLabel = Labels<EveryList> | "botPanel.sheet.on" | "botPanel.sheet.off" | "botPanel.none" | "vpsLink.device.computer" | "settingsCard.everyChat" | "botPanel.useComputer.removed";
 
 const isGroup = (entry: object): entry is Record<string, object> => !("label" in entry) && !("notOnCard" in entry);
@@ -289,6 +294,7 @@ export function flat(prefix: string, list: object): Array<[string, ListedSetting
 
 const EVERY = new Map<string, ListedSetting>([
   ...flat("bot", BOT_SETTINGS), ...flat("config", CONFIG_SETTINGS), ...flat("screen", SCREEN_SETTINGS), ...flat("device", DEVICE_SETTINGS), ...flat("desktop", DESKTOP_SETTINGS),
+  ...flat("check-in", CHECK_IN_SETTINGS),
   ["home.home", HOME_SETTING], ["instant-events.on", INSTANT_EVENTS_SETTING], ["bot-device.deviceId", BOT_DEVICE_SETTING],
 ]);
 

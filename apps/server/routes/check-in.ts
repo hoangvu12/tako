@@ -1,0 +1,21 @@
+import { z } from "zod";
+
+import { LOOKS_PER_DAY, type CheckInChange, type LooksPerDay } from "../../../packages/shared/check-in.ts";
+import type { CheckIn } from "../check-in/check-in.ts";
+import type { RequestAuth } from "../request-auth.ts";
+import { PASS, type RouteHandler } from "./table.ts";
+
+const looksPerDay = z.union(LOOKS_PER_DAY.map((count) => z.literal(count))) as z.ZodType<LooksPerDay>;
+const changeSchema: z.ZodType<CheckInChange> = z.strictObject({ enabled: z.boolean().optional(), looksPerDay: looksPerDay.optional() })
+  .refine((change) => Object.keys(change).length > 0);
+
+export function createCheckInRoutes(deps: { checkIn: CheckIn; mayChange(auth: RequestAuth): boolean }): RouteHandler {
+  return async ({ req, res, path, method, auth, json, readBody }) => {
+    if (path !== "/api/check-in" || (method !== "GET" && method !== "PATCH")) return PASS;
+    if (!deps.mayChange(auth)) return json(res, 403, { error: "forbidden" });
+    if (method === "GET") return json(res, 200, deps.checkIn.view());
+    const change = changeSchema.safeParse(await readBody(req, 4_096));
+    if (!change.success) return json(res, 400, { error: "send enabled, looksPerDay (3 or 1), or both" });
+    return json(res, 200, deps.checkIn.change(change.data));
+  };
+}

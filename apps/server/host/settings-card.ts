@@ -106,6 +106,7 @@ export function createSettingsCards(deps: SettingsCardsDeps) {
       if (store === "device") return at(await rowOf("/api/devices", "devices", row.owner!.id, row.otherDevice?.id), path);
       if (store === "home") return at(await read("/api/home", row.otherDevice?.id), path);
       if (store === "instant-events") return at(await read("/api/instant-events", row.otherDevice?.id), path);
+      if (store === "check-in") return at(await read("/api/check-in", row.otherDevice?.id), ["status", ...path]);
       if (store === "screen") return at(await read(SCREEN_PATH, row.otherDevice?.id), ["prefs", path[0]!, "value"]);
       if (row.setting === "config.newBotDefaults") return at(await read("/api/bot-defaults", row.otherDevice?.id), ["defaults"]);
       const advanced = ADVANCED_FEATURES.find(({ key }) => row.setting === `config.features.${key}`);
