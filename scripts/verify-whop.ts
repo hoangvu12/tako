@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { launchVerificationServer } from "./control-tako.ts";
+import { launchPlaywright, openPairedPage } from "./testing/paired-page.ts";
 import { fixtureApi, mountPreview, type MountedPreview } from "./testing/preview-fixture.ts";
 import { startFakeOAuth } from "../apps/server/testing/fake-oauth-server.ts";
 import { startFakeHttpMcp } from "../apps/server/testing/fake-http-mcp-server.ts";
@@ -17,7 +18,6 @@ let browser: { close(): Promise<void> } | undefined;
 try {
   const api = fixtureApi(fixture.info.url);
   await api("POST", "/api/mcp/servers", { name: "whop", command: "node", args: ["unrelated-fixture.mjs"], enabled: false });
-  const pairing = await api("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
   let authorizationUrl = "";
   let failCreate = true;
   let failTest = false;
@@ -52,17 +52,8 @@ try {
       res.writeHead(response.status, { "content-type": "application/json" }).end(JSON.stringify(body));
     } }],
   });
-  const { chromium } = await import(process.env.TAKO_VERIFY_PLAYWRIGHT || "playwright");
-  browser = await chromium.launch({ headless: true, executablePath: process.env.TAKO_VERIFY_BROWSER_CHROME || undefined, args: ["--use-mock-keychain", "--password-store=basic"] });
-  const context = await (browser as any).newContext({ viewport: { width: 1100, height: 1000 } });
-  const page = await context.newPage();
-  const errors: string[] = [];
-  // The preview's Vite client throws when its hot-reload socket drops across a page reload.
-  page.on("pageerror", (error: Error) => { if (!error.stack?.includes("/@vite/client")) errors.push(error.message); });
-  await page.addInitScript(() => { window.open = () => null; });
-  await page.goto(ui.previewUrl);
-  assert.equal(await page.evaluate(async (code: string) => (await fetch("/api/auth/pair", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, cookie: true, label: "Whop fixture" }) })).status, pairing.code), 200);
-  await page.reload();
+  browser = await launchPlaywright();
+  const { page, errors } = await openPairedPage(browser, api, ui.previewUrl, 1000);
   const row = page.locator('[data-app-tile="whop"]');
   const connected = (card: typeof row, name: string) => card.getByRole("button", { name: `Disconnect ${name}`, exact: true });
   const search = page.getByRole("searchbox");
