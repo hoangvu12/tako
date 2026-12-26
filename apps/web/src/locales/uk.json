@@ -2920,5 +2920,6 @@
   "call.resume": "Продовжити дзвінок",
   "call.trouble.allowMicrophone": "Дозволити мікрофон",
   "call.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером. Дзвінок на утриманні.",
-  "settings.voice.progressShort": "Говориться, поки бот працює"
+  "settings.voice.progressShort": "Говориться, поки бот працює",
+  "voice.bot.ownVoice": "Власний голос {name} у дзвінках, на будь-якому пристрої."
 }

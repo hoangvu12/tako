@@ -16,6 +16,7 @@ import { BackupPill } from "./OwnModelPills";
 import { UsageMeterRow } from "../native/UsageMeter";
 import { answeringModel, ownModel, useThreadBackup } from "@/lib/thread-backup";
 import { cn } from "@/lib/cn";
+import { phoneApp } from "@/lib/store-app";
 import { BotSpeed, BotVoicePicker, languageOptions, useBotVoice } from "../voice/choose/BotVoice";
 import { serviceName } from "../voice/choose/services";
 
@@ -66,7 +67,7 @@ export function VoiceChatCard({ bot, patch }: { bot: Bot; patch: Derived["patch"
   const voice = useBotVoice(bot);
   const own = voice?.own;
   return (
-    <Card label={t("botPanel.section.voiceChat")} anchor="call">
+    <Card label={t("botPanel.section.voiceChat")} anchor="call" footnote={phoneApp() && t("voice.bot.ownVoice", { name: bot.name })}>
       {own && (
         <div data-panel-row="voice" className={cn(rowCls, "gap-1.5")}>
           <RowText title={t("voice.bot.voice")} hint={t(own.inUse.sampleUrl ? "voice.bot.voiceHint" : "voice.settings.bot.noSample", { service: serviceName(voice.service) })} />

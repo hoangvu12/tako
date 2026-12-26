@@ -5183,5 +5183,6 @@
   "call.resume": "继续通话",
   "call.trouble.allowMicrophone": "允许使用麦克风",
   "call.trouble.homeComputer": "无法连接到你家里的电脑。通话已保留。",
-  "settings.voice.progressShort": "机器人工作时说的话"
+  "settings.voice.progressShort": "机器人工作时说的话",
+  "voice.bot.ownVoice": "{name} 在通话中的专属声音，所有设备都适用。"
 }

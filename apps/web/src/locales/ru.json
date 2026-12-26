@@ -4303,5 +4303,6 @@
   "call.resume": "Продолжить звонок",
   "call.trouble.allowMicrophone": "Разрешить микрофон",
   "call.trouble.homeComputer": "Нет связи с домашним компьютером. Звонок на удержании.",
-  "settings.voice.progressShort": "Говорится, пока бот работает"
+  "settings.voice.progressShort": "Говорится, пока бот работает",
+  "voice.bot.ownVoice": "Собственный голос {name} в звонках, на любом устройстве."
 }

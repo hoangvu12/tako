@@ -4317,5 +4317,6 @@
   "call.resume": "通話を再開",
   "call.trouble.allowMicrophone": "マイクを許可",
   "call.trouble.homeComputer": "自宅のコンピューターに接続できません。通話は保留中です。",
-  "settings.voice.progressShort": "ボットの作業中に話す内容"
+  "settings.voice.progressShort": "ボットの作業中に話す内容",
+  "voice.bot.ownVoice": "通話での{name}専用の声。どのデバイスからでも同じです。"
 }

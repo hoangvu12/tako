@@ -6818,5 +6818,6 @@
   "call.resume": "Anruf fortsetzen",
   "call.trouble.allowMicrophone": "Mikrofon erlauben",
   "call.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar. Der Anruf wird gehalten.",
-  "settings.voice.progressShort": "Gesprochen, während ein Bot arbeitet"
+  "settings.voice.progressShort": "Gesprochen, während ein Bot arbeitet",
+  "voice.bot.ownVoice": "{name}s eigene Stimme bei Anrufen, auf jedem Gerät."
 }

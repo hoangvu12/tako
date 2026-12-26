@@ -2694,5 +2694,6 @@
   "call.resume": "Reprendre l'appel",
   "call.trouble.allowMicrophone": "Autoriser le micro",
   "call.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison. L'appel est en attente.",
-  "settings.voice.progressShort": "Dit pendant qu'un bot travaille"
+  "settings.voice.progressShort": "Dit pendant qu'un bot travaille",
+  "voice.bot.ownVoice": "La voix propre à {name} pour les appels, depuis chaque appareil."
 }

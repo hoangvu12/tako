@@ -4575,5 +4575,6 @@
   "call.resume": "통화 다시 시작",
   "call.trouble.allowMicrophone": "마이크 허용",
   "call.trouble.homeComputer": "집 컴퓨터에 연결할 수 없습니다. 통화가 대기 중입니다.",
-  "settings.voice.progressShort": "봇이 작업하는 동안 말하는 내용"
+  "settings.voice.progressShort": "봇이 작업하는 동안 말하는 내용",
+  "voice.bot.ownVoice": "통화에서 쓰는 {name}만의 목소리입니다. 모든 기기에서 같습니다."
 }

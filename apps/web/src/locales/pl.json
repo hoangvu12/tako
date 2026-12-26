@@ -4307,5 +4307,6 @@
   "call.resume": "Wznów rozmowę",
   "call.trouble.allowMicrophone": "Zezwól na mikrofon",
   "call.trouble.homeComputer": "Nie można połączyć się z komputerem w domu. Rozmowa jest wstrzymana.",
-  "settings.voice.progressShort": "Mówione, gdy bot pracuje"
+  "settings.voice.progressShort": "Mówione, gdy bot pracuje",
+  "voice.bot.ownVoice": "Własny głos bota {name} w rozmowach, na każdym urządzeniu."
 }

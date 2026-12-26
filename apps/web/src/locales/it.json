@@ -4195,5 +4195,6 @@
   "call.resume": "Riprendi la chiamata",
   "call.trouble.allowMicrophone": "Consenti il microfono",
   "call.trouble.homeComputer": "Impossibile raggiungere il computer di casa. La chiamata è in attesa.",
-  "settings.voice.progressShort": "Detto mentre un bot lavora"
+  "settings.voice.progressShort": "Detto mentre un bot lavora",
+  "voice.bot.ownVoice": "La voce propria di {name} nelle chiamate, da ogni dispositivo."
 }
