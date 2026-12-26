@@ -1,12 +1,13 @@
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BotLifecycleRouteDeps {
+  mainBotDeleteRefusal(botId: string): string | null;
   stopOnThisDevice(): Promise<void>;
   deleteBotWithLifecycle(botId: string): Promise<{ status: number; body: unknown }>;
 }
 
 export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHandler {
-  const { stopOnThisDevice, deleteBotWithLifecycle } = deps;
+  const { stopOnThisDevice, deleteBotWithLifecycle, mainBotDeleteRefusal } = deps;
   return async ({ req, res, path, method, json }) => {
     let m: RegExpMatchArray | null = null;
     if (method === "POST" && path === "/api/local-computer/interrupt") {
@@ -18,6 +19,8 @@ export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHand
     }
     m = path.match(/^\/api\/bots\/([\w-]+)$/);
     if (m && method === "DELETE") {
+      const refused = mainBotDeleteRefusal(m[1]);
+      if (refused) return json(res, 409, { error: refused });
       const result = await deleteBotWithLifecycle(m[1]);
       return json(res, result.status, result.body);
     }

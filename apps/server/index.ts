@@ -424,6 +424,8 @@ import { createBotSettingsRoutes } from "./routes/bot-settings.ts";
 import { createBotPatchRoutes } from "./routes/bot-patch.ts";
 import { createBotOrderRoutes } from "./routes/bot-order.ts";
 import { createBotLifecycleRoutes } from "./routes/bot-lifecycle.ts";
+import { createMainBotRoutes, mainBotDeleteRefusal } from "./routes/main-bot.ts";
+import { followMainBotChoice } from "./host/proactive-owner.ts";
 import { createBotSkillsRoutes } from "./routes/bot-skills.ts";
 import { createCloudSendRoutes } from "./routes/cloud-send.ts"; import { createCloudConnectionsHost } from "./cloud-connections-host.ts"; import { createConnectorSync, createConnectorSyncRoutes, type ConnectorSync } from "./connector-sync.ts"; import { createApiKeys, type ApiKeysSealed } from "./host/api-keys.ts"; import { onAccountChoice, readAccountChoices, accountChoicesOrThrow, createAccountChoiceRoutes, forgetAccount } from "./connector-account-choice.ts"; import { changeDefaultKeepingBots } from "./app-default-account.ts";
 import { serverUpdatesFor } from "./routes/update-check.ts"; import { createTimeZoneRoutes } from "./routes/time-zone.ts"; import { createPersonZone } from "./time-zone.ts";
@@ -569,6 +571,8 @@ const linkPersonToken = randomBytes(32).toString("base64url");
 let companionMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
 const FALLBACK_PUBLIC_URL = process.env.TAKO_PUBLIC_URL?.trim().replace(/\/+$/, "") || null;
 const cfg = loadConfig();
+const chosenMainBotId = (): string | null => cfg.mainBotId || null;
+followMainBotChoice(chosenMainBotId);
 let home: ReturnType<typeof startHome> | undefined;
 const apiKeys = createApiKeys({ dataDir: DATA_DIR, sealingKey: savedSecretsKey ?? fileSavedSecretsKey(DATA_DIR), vault: homeVaults, cfg, self: () => thisDevice(),
   home: () => ({ home: home?.home() ?? savedHome(DATA_DIR), isHome: home ? home.state().isHome : savedHome(DATA_DIR) === ENVIRONMENT_ID, reachable: home?.reachable() ?? false, version: home?.versionOnHome("apiKeys") }),
@@ -7797,6 +7801,8 @@ const teamSetupRequests = new TeamSetupRequestService({
   validateModel: validateModelProposal,
   driverCapabilities: driverCapabilitiesFor,
   deleteBot: async (botId, revalidate, request) => {
+    const refused = request && mainBotDeleteRefusal(store, botId);
+    if (refused) throw new TeamSetupError(refused, 409);
     const result = await deleteBotWithLifecycle(botId, revalidate, request);
     if (result.status >= 400) throw new TeamSetupError(result.body.error ?? "The bot could not be deleted", result.status);
   },
@@ -8691,6 +8697,13 @@ const { fillLoginForTurn } = createFillLoginTurn({
   requireActive: requireActiveCapability,
 });
 
+function chooseMainBot(botId: string | null): void {
+  saveConfig({ mainBotId: botId ?? "" });
+  Object.assign(cfg, loadConfig());
+  broadcast({ kind: "config", ...configStatus() });
+}
+store.onChange((change) => { if (change.type === "bot.left" && change.botId === chosenMainBotId()) chooseMainBot(null); });
+
 function configStatus() {
   // Keys stay write-only: only settings and configured-or-not flags go out.
   const eventLogMaxBytes = cfg.threads?.eventLogMaxBytes;
@@ -8741,7 +8754,7 @@ function configStatus() {
     browserEngine: { ...browserEngineSummary(), offered: builtInBrowserOffered() },
     // partitionId is read-only routing metadata: config PATCH rejects callers that try to choose it.
     browserProfiles: cfg.browserProfiles ?? [],
-    mainBotId: null as string | null,
+    mainBotId: chosenMainBotId(),
     membership: { authority: "local", pairingCodes: true }, workspaceBanner: workspaceBannerSummary(), references: { files: true },
   };
 }
@@ -9102,7 +9115,11 @@ ROUTES.push(createBotPatchRoutes({
   checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, stopOnDevices, nameOfComputer: (id) => computers.computerName(id),
   assertComputerChangeIdle: prepareComputerChange, forgetTemporaryBrowser, mainThreadTasks, desktopManaged: DESKTOP_MANAGED,
 }));
+ROUTES.push(createMainBotRoutes({
+  store, chosen: chosenMainBotId, choose: chooseMainBot, homeIsElsewhere: () => homeElsewhere(home?.home() ?? null, deviceLink.id),
+}));
 ROUTES.push(createBotLifecycleRoutes({
+  mainBotDeleteRefusal: (botId) => mainBotDeleteRefusal(store, botId),
   stopOnThisDevice: () => stopOnDevices(({ deviceId }) => deviceId === deviceLink.id), deleteBotWithLifecycle,
 }));
 const skillImport = createSkillImport({ link: deviceLink }); const skillsChanged = () => broadcast({ kind: SKILLS_FRAME }); onAppSkillsChange(skillsChanged); startSkillFiles(deviceLink, skillsChanged); ROUTES.push(createBotSkillsRoutes({ store, skills: skillsHost, imports: skillImport, shared: () => Boolean(home?.home()), stagedSkillListing }));
