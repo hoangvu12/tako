@@ -33,9 +33,6 @@ export function outboundSendKey(tool: string, args: unknown): string | undefined
   return isOutboundTool(sent.tool) || isOutboundTool(tool) || sent.tool === "message_person" ? sendKey([{ slug: sent.tool, arguments: sent.args }]) : undefined;
 }
 
-const ASKS_TO_SEND = /\b(?:send|post|publish|reply|forward|tweet|dm|message|email|mail|text|share|go ahead|do it)\b/i;
-const HOLDS_BACK = /\b(?:don['’]?t|do not|never|not|no|stop|cancel|wait)\b/i;
-
 export interface SendRow {
   role: string;
   kind: string;
@@ -43,20 +40,28 @@ export interface SendRow {
   card?: { send?: { key: string; declined?: true } };
   peerAsk?: unknown;
   fromApp?: unknown;
+  relayed?: unknown;
+  aside?: unknown;
+  reaction?: unknown;
+  routineStart?: unknown;
 }
 
-/** Whether the person declined this exact send in this chat and has not asked for a send since. */
-export function declinedBefore(rows: readonly SendRow[], key: string): boolean {
-  let declined = false;
+const writtenByPerson = (row: SendRow): boolean =>
+  row.role === "user" && !row.peerAsk && !row.fromApp && !row.relayed && !row.aside && !row.reaction && !row.routineStart;
+
+export type SendDecline = "refused-until-person-writes" | "needs-new-card";
+
+export function sendDecline(rows: readonly SendRow[], key: string): SendDecline | undefined {
+  let decline: SendDecline | undefined;
   for (const row of rows) {
-    if (row.kind === "options" && row.card?.send?.declined && row.card.send.key === key) declined = true;
-    else if (declined && row.role === "user" && !row.peerAsk && !row.fromApp && ASKS_TO_SEND.test(row.text ?? "") && !HOLDS_BACK.test(row.text ?? "")) declined = false;
+    if (row.kind === "options" && row.card?.send?.declined && row.card.send.key === key) decline = "refused-until-person-writes";
+    else if (decline && writtenByPerson(row)) decline = "needs-new-card";
   }
-  return declined;
+  return decline;
 }
 
 /** The refusal for a send of `tool` with `args` in a chat with these rows, or null when it may go on. */
 export function declinedSendRefusal(rows: readonly SendRow[], tool: string, args: unknown): string | null {
   const key = outboundSendKey(tool, args);
-  return key && declinedBefore(rows, key) ? DECLINED_BEFORE : null;
+  return key && sendDecline(rows, key) === "refused-until-person-writes" ? DECLINED_BEFORE : null;
 }

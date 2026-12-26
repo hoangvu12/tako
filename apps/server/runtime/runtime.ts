@@ -506,6 +506,13 @@ export class Runtime {
     return true;
   }
 
+  changeNotRead(id: string, changeId: string): void {
+    const n = this.store.get(id), change = n?.changes?.find(c => c.id === changeId);
+    if (!n || !change) return;
+    delete change.inTurn;
+    this.store.update(n);
+  }
+
   worksIn(id: string, cwd: string): void {
     const n = this.store.get(id);
     if (!n) return;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const fixture = vi.hoisted(() => ({ requests: [] as string[], failImport: "" }));
+const fixture = vi.hoisted(() => ({ requests: [] as string[], notes: [] as string[], failImport: "", failNotes: "" }));
 
 vi.mock("@/state/store", () => ({
   api: vi.fn(async (path: string, init: { method?: string; body?: string } = {}) => {
@@ -10,6 +10,8 @@ vi.mock("@/state/store", () => ({
       if (fixture.failImport && body.package.name === fixture.failImport) throw new Error("no room");
       return { bots: [{ id: `id-${body.package.name}`, name: body.package.name, section: body.package.name }], routines: [], connections: [] };
     }
+    if (path === `/api/bots/id-${fixture.failNotes}/library/notes`) throw new Error("busy");
+    if (path.endsWith("/library/notes")) fixture.notes.push(body.text);
     if (path === "/api/sidebar-sections") return { bots: body.botIds.map((id: string) => ({ id, section: body.name })) };
     if (path.startsWith("/api/sidebar-sections?")) return { sections: [] };
     return {};
@@ -18,7 +20,7 @@ vi.mock("@/state/store", () => ({
 
 import type { GrokBot } from "../../../../packages/shared/grok-import";
 import { GROK_EXPORT_FORMAT } from "../../../../packages/shared/grok-import";
-import { planBotMove, runBotMove, type BotMoveLook } from "./bot-move";
+import { factsBrought, planBotMove, runBotMove, type BotMoveLook } from "./bot-move";
 
 const bot = (name: string, over: Partial<GrokBot> = {}): GrokBot => ({
   name, title: "", description: "", instructions: `You are ${name}.`, memories: ["a fact"], userFacts: [],
@@ -39,7 +41,9 @@ const facts: Parameters<typeof planBotMove>[1] = { bots: [], servers: new Set<st
 
 beforeEach(() => {
   fixture.requests = [];
+  fixture.notes = [];
   fixture.failImport = "";
+  fixture.failNotes = "";
 });
 
 describe("the same bot kept in two apps", () => {
@@ -85,6 +89,25 @@ describe("planning a move", () => {
 });
 
 describe("moving", () => {
+  it("counts only the facts about the person that were saved, each once", async () => {
+    fixture.failNotes = "Molty";
+    const plan = planBotMove({ bots: { apps: [{ source: "openclaw", app: "OpenClaw", where: "~/.openclaw", channels: [], unreadable: [], bots: [
+      bot("Molty", { userFacts: ["Lives in Pune with a sister", "Allergic to hazelnuts and walnuts"] }),
+      bot("Scout", { userFacts: ["Lives in Pune with a sister", "Works nights at the bakery"] }),
+    ] }] }, grok: { files: [], bots: [] } }, facts);
+    expect(factsBrought(await runBotMove(plan, vi.fn()))).toBe(2);
+  });
+
+  it("leaves with the bot only the facts About me had no room for", async () => {
+    const plan = planBotMove({ bots: { apps: [{ source: "openclaw", app: "OpenClaw", where: "~/.openclaw", channels: [], unreadable: [], bots: [
+      bot("Molty", { userFacts: ["Lives in Pune with a sister", "Allergic to hazelnuts and walnuts"] }),
+    ] }] }, grok: { files: [], bots: [] } }, facts);
+    const reports = await runBotMove(plan, vi.fn(), undefined, async (all) => ({ noRoomFor: all.slice(1) }));
+    expect(fixture.notes).toEqual([expect.stringContaining("Allergic to hazelnuts and walnuts")]);
+    expect(fixture.notes[0]).not.toContain("Lives in Pune");
+    expect(factsBrought(reports)).toBe(2);
+  });
+
   it("moves bot by bot with progress, and one that fails costs the others nothing", async () => {
     fixture.failImport = "Scout";
     const steps: Array<[number, string]> = [];

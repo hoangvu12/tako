@@ -1,5 +1,19 @@
 # Dictation
 
+## Through a service, on the home server
+
+```sh
+pnpm exec vp test run apps/server/voice/dictation/dictation.test.ts
+```
+
+Opens the page's socket and sends it a tone for speech and silence for pauses. All nine
+services run against `apps/server/voice/stand-in/dictation.ts`, or a pretend engine for
+the models on this computer: words while speaking, words at pauses, the last words after
+stop, a refused key, a used-up allowance and a dropped line. The phone page's own
+sign-in is in `apps/server/voice/services.e2e.test.ts`. No real service was asked.
+
+## In the message box
+
 The message box's microphone writes what a dictation service hears straight into the draft. The checks below use a
 stand-in for the service (`apps/web/src/lib/dictation/stand-in.ts`): no microphone is opened and no service is called.
 

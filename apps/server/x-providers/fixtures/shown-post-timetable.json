@@ -1,0 +1,63 @@
+{
+ "__typename": "Tweet",
+ "id_str": "2136000000000000002",
+ "created_at": "2026-12-25T18:05:00.000Z",
+ "text": "New evening timetable: https://t.co/card1",
+ "user": {
+  "id_str": "7001",
+  "name": "Harrow Bay Ferry",
+  "screen_name": "harrowbayferry",
+  "description": "Boats, tides and timetables. https://t.co/bio1",
+  "location": "Harrow Bay",
+  "created_at": "Thu May 12 09:00:00 +0000 2016",
+  "followers_count": 48200,
+  "friends_count": 112,
+  "statuses_count": 9031,
+  "is_blue_verified": true,
+  "profile_image_url_https": "https://pbs.twimg.com/profile_images/7001/ferry_normal.jpg",
+  "profile_banner_url": "https://pbs.twimg.com/profile_banners/7001/1700000000",
+  "entities": {
+   "description": {
+    "urls": [
+     {
+      "url": "https://t.co/bio1",
+      "expanded_url": "https://harrowbay.example",
+      "display_url": "harrowbay.example"
+     }
+    ]
+   }
+  }
+ },
+ "entities": {
+  "urls": [
+   {
+    "url": "https://t.co/card1",
+    "expanded_url": "https://harrowbay.example/timetable"
+   }
+  ]
+ },
+ "card": {
+  "url": "https://t.co/card1",
+  "name": "summary_large_image",
+  "binding_values": {
+   "title": {
+    "string_value": "Evening timetable, from Friday",
+    "type": "STRING"
+   },
+   "domain": {
+    "string_value": "harrowbay.example",
+    "type": "STRING"
+   },
+   "thumbnail_image_large": {
+    "image_value": {
+     "url": "https://pbs.twimg.com/card_img/7001/timetable?format=jpg&name=800x419",
+     "width": 800,
+     "height": 419
+    },
+    "type": "IMAGE"
+   }
+  }
+ },
+ "favorite_count": 7,
+ "conversation_count": 2
+}

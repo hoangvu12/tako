@@ -89,13 +89,12 @@ export interface GrokMovedBot {
   notes: number;
   memories: number;
   apps: number;
-  /** Facts about the person it knew: in About me, or its own memory when About me couldn't take them. */
-  facts: number;
+  /** Facts about the person that were saved: in About me, or its own memory when About me couldn't take them. */
+  facts: string[];
   memoryLost?: true;
 }
 
-/** Adds facts about the person to About me, each once; resolves false when it couldn't. */
-export type SaveFacts = (facts: readonly string[], from: string) => Promise<boolean>;
+export type SaveFacts = (facts: readonly string[], from: string) => Promise<{ noRoomFor: readonly string[] }>;
 
 export interface GrokReport {
   bots: GrokMovedBot[];
@@ -126,15 +125,19 @@ export async function runGrokMove(preview: GrokPreview, dispatch: (action: Actio
       const from = plan.document.package.author.name;
       let memoryLost = false;
       const loseMemory = () => { memoryLost = true; };
-      if (plan.facts.length && !(saveFacts && await saveFacts(plan.facts, from).catch(() => false))) {
-        // About me couldn't take them: the bot keeps them, so nothing it knew is lost
-        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(plan.facts, { name: from, key: "" }) }) }).catch(loseMemory);
+      let facts = plan.facts;
+      const unsaved = facts.length && saveFacts ? await saveFacts(facts, from).then(({ noRoomFor }) => noRoomFor, () => facts) : facts;
+      if (unsaved.length) {
+        await api(`/api/bots/${encodeURIComponent(bot.id)}/library/notes`, { method: "POST", body: JSON.stringify({ path: "memory/about-you.md", text: factsTopic(unsaved, { name: from, key: "" }) }) }).catch(() => {
+          facts = plan.facts.filter((fact) => !unsaved.includes(fact));
+          loseMemory();
+        });
       }
       await holdMemory(bot.id, from, plan.distill).catch(loseMemory);
       if (plan.channelRef) {
         await api("/api/setup-import/channels", { method: "POST", body: JSON.stringify({ ref: plan.channelRef, botId: bot.id }) }).catch(() => {});
       }
-      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts: plan.facts.length, ...(memoryLost ? { memoryLost: true as const } : {}) });
+      report.bots.push({ id: bot.id, name: bot.name, ...(bot.section ? { section: bot.section } : {}), skills: plan.skills.length, skillsOff, routines: plan.routines, notes: plan.notes, memories: plan.memories, apps: plan.apps, facts, ...(memoryLost ? { memoryLost: true as const } : {}) });
     } catch {
       report.failed.push(plan.name);
     }

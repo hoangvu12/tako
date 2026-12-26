@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 
 import { LINK_PREVIEW_IMAGE_PATH, type LinkPreview } from "../../../packages/shared/link-preview.ts";
 import { writeFileAtomic } from "../atomic.ts";
-import { MAX_IMAGE_BYTES, sniffImage } from "./image.ts";
+import { MAX_IMAGE_BYTES, sniffImage, type SniffedImage } from "./image.ts";
 import { cleanText, declaredCharset, EMPTY_META, isThin, LIMITS, mergeMeta, parseOembed, parsePageMeta, tidyTitle, type PageMeta } from "./meta.ts";
 import { fetchableUrl, guardedGet, type GuardedGetDeps } from "./net.ts";
 import { sitePlan, UNFURL_USER_AGENT } from "./sites.ts";
@@ -78,6 +78,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
   const running = new Map<string, Promise<LinkPreview>>();
   const imageSources = new Map<string, string>();
   const imagesRunning = new Map<string, Promise<{ type: string; body: Buffer } | null>>();
+  type Picture = { sniffed: SniffedImage; body: Buffer };
   const pagesDir = join(dir, "pages"), imagesDir = join(dir, "images");
   let lastPrune = 0;
   const MAX_BUILDING = 6;
@@ -165,15 +166,18 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     }
     meta = plan.finish(meta);
     const host = finalUrl.hostname.replace(/^www\./, "");
-    const title = tidyTitle(meta.title, host);
+    const title = tidyTitle(meta.title, host, meta.siteName);
     const image = meta.image && fetchableUrl(new URL(meta.image.url)) ? meta.image : null;
+    const imageId = image && registerImage(image.url);
+    const picture = imageId ? await loadImage(imageId).catch(() => null) : null;
     const preview: LinkPreview = {
       url: finalUrl.href,
       title,
       description: meta.description && meta.description !== title ? meta.description : null,
       siteName: meta.siteName,
-      image: image ? { src: `${LINK_PREVIEW_IMAGE_PATH}${registerImage(image.url)}`, width: image.width, height: image.height } : null,
+      image: image ? { src: `${LINK_PREVIEW_IMAGE_PATH}${imageId}`, width: image.width, height: image.height, ...(picture?.sniffed.topLeftClear ? { logo: true as const } : {}) } : null,
       video: meta.video,
+      ...(meta.product ? { product: meta.product } : {}),
     };
     return { at: now(), ok: Boolean(preview.title || preview.image || preview.description), preview };
   }
@@ -205,18 +209,16 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     remember(key, entry);
     write(file, JSON.stringify(entry));
     void prune();
-    const imageId = entry.preview.image?.src.slice(LINK_PREVIEW_IMAGE_PATH.length);
-    if (imageId) void image(imageId).catch(() => null);
     return entry.preview;
   }
 
-  async function loadImage(id: string): Promise<{ type: string; body: Buffer } | null> {
+  async function loadImage(id: string): Promise<Picture | null> {
     const bodyFile = join(imagesDir, `${id}.img`);
     const kept = await stat(bodyFile).catch(() => null);
     if (kept && now() - kept.mtimeMs < IMAGE_TTL_MS) {
       const body = await readFile(bodyFile).catch(() => null);
       const sniffed = body ? sniffImage(body) : null;
-      if (body && sniffed) return { type: sniffed.type, body };
+      if (body && sniffed) return { sniffed, body };
     }
     const source = imageSources.get(id) ?? await readFile(join(imagesDir, `${id}.src`), "utf8").catch(() => null);
     if (!source || hash(`image:${source}`) !== id) return null;
@@ -228,14 +230,17 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     const sniffed = got?.ok ? sniffImage(got.body) : null;
     if (!got?.ok || !sniffed) return null;
     write(bodyFile, got.body);
-    return { type: sniffed.type, body: got.body };
+    return { sniffed, body: got.body };
   }
 
   function image(id: string) {
     if (!IMAGE_ID.test(id)) return Promise.resolve(null);
     let pending = imagesRunning.get(id);
     if (!pending) {
-      pending = gated(() => loadImage(id)).finally(() => imagesRunning.delete(id));
+      pending = gated(async () => {
+        const picture = await loadImage(id);
+        return picture && { type: picture.sniffed.type, body: picture.body };
+      }).finally(() => imagesRunning.delete(id));
       imagesRunning.set(id, pending);
     }
     return pending;
