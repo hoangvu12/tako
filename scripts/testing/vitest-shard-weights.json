@@ -572,7 +572,6 @@
     "apps/server/vps-idle.e2e.test.ts": 27,
     "apps/server/vps-lifecycle-setup.e2e.test.ts": 5,
     "apps/server/vps-lifecycle.e2e.test.ts": 31,
-    "apps/server/vps-mode-migration.e2e.test.ts": 16,
     "apps/server/vps-ops.e2e.test.ts": 3,
     "apps/server/vps-plain-ssh.e2e.test.ts": 16,
     "apps/server/vps-routing.test.ts": 58,
