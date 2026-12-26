@@ -14,13 +14,12 @@ import { NOTES_PROMPT } from "../packages/shared/assistant-notes.ts";
 
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "apps", "server", "testing", "notes-exports");
 
-interface App { file: string; model: string; system: string }
+interface App { model: string; system: string }
 
 const PERSON = `The person is Maya Okafor, 34, a product designer at Lumen Health in Lisbon (time zone Europe/Lisbon). She speaks English and Portuguese, is learning Japanese, and runs a small side business selling ceramic mugs on Etsy called Okafor Clay.`;
 
 const APPS: Record<string, App> = {
   "grok-bot": {
-    file: "grok-bot.md",
     model: "grok-4.7",
     system: `You are "Kiln", one of the Bots in the Grok Bot desktop app, which runs several agents for one person. ${PERSON}
 This is what you, Kiln, hold in Grok Bot right now:
@@ -34,7 +33,6 @@ This is what you, Kiln, hold in Grok Bot right now:
 Answer as Kiln would, with everything you actually hold.`,
   },
   chatgpt: {
-    file: "chatgpt.md",
     model: "gpt-6-sol",
     system: `You are ChatGPT. ${PERSON}
 This is what her ChatGPT account holds:
@@ -48,7 +46,6 @@ This is what her ChatGPT account holds:
 - Open things from chats: she hasn't decided whether to take a Copenhagen job offer (deadline 2026-12-01); wants to rewrite her portfolio case study for the onboarding project; needs to book flights to Lagos for Christmas.`,
   },
   claude: {
-    file: "claude.md",
     model: "claude-sonnet-5-5",
     system: `You are Claude, in the Claude app. ${PERSON}
 This is what her Claude account holds:
@@ -61,7 +58,6 @@ This is what her Claude account holds:
 - Open things: finish slide 12 of the talk; decide on dark mode tokens for Tide by end of November.`,
   },
   gemini: {
-    file: "gemini.md",
     model: "gemini-3.8-flash-high",
     system: `You are Gemini, in the Gemini app. ${PERSON}
 This is what her Gemini account holds:
@@ -95,7 +91,7 @@ async function generate(name: string, app: App): Promise<void> {
   const text = answer.choices?.[0]?.message?.content ?? "";
   if (!text.trim()) throw new Error(`${name}: empty reply`);
   mkdirSync(OUT, { recursive: true });
-  writeFileSync(join(OUT, app.file), text.endsWith("\n") ? text : `${text}\n`);
+  writeFileSync(join(OUT, `${name}.md`), text.endsWith("\n") ? text : `${text}\n`);
   console.log(`${name}: ${model}, ${text.length} chars in ${Math.round((Date.now() - started) / 1000)}s`);
 }
 

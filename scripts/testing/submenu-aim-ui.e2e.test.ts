@@ -31,22 +31,28 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
         await delay(pause);
       }
     };
-    const openSupport = async () => {
+    const press = async (at: { x: number; y: number }) => {
+      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: at.x, y: at.y, button: "left", clickCount: 1 });
+      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: at.x, y: at.y, button: "left", clickCount: 1 });
+    };
+    const reopen = async (menu: string, trigger: string, shown: string) => {
       await mouse(5, 5);
-      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 5, button: "left", clickCount: 1 });
-      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 5, button: "left", clickCount: 1 });
-      await until(`!document.querySelector('[data-sidebar-popover-menu]')`);
-      const trigger = await box('button[aria-haspopup="menu"]');
-      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: trigger.x, y: trigger.y, button: "left", clickCount: 1 });
-      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: trigger.x, y: trigger.y, button: "left", clickCount: 1 });
-      await until(`document.querySelector('${row("support")}')`);
+      await press({ x: 5, y: 5 });
+      await until(`!document.querySelector(${JSON.stringify(menu)})`);
+      await press(await box(trigger));
+      await until(`document.querySelector(${JSON.stringify(shown)})`);
       await delay(300);
-      const support = await box(row("support"));
-      await walk({ x: support.left - 40, y: support.y }, { x: support.left + 30, y: support.y }, 4);
+      return box(shown);
+    };
+    const enterSupport = async (trigger: string, side: "left" | "right") => {
+      const support = await reopen("[data-sidebar-popover-menu]", trigger, row("support"));
+      const from = { x: side === "left" ? support.left + 30 : support.right - 30, y: support.y };
+      await walk({ x: side === "left" ? support.left - 40 : support.right + 20, y: support.y }, from, 4);
       await until(`document.querySelector('[data-sidebar-popover-submenu]')`);
       await delay(250);
-      return { support, from: { x: support.left + 30, y: support.y } };
+      return { from };
     };
+    const openSupport = () => enterSupport('button[aria-haspopup="menu"]', "left");
 
     let { from } = await openSupport();
     const sub = await box("[data-sidebar-popover-submenu]");
@@ -74,23 +80,7 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
     await delay(500);
     expect(await subOpen(), "a straight path down closes it").toBe(false);
 
-    const openRightSupport = async () => {
-      await mouse(5, 5);
-      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 5, button: "left", clickCount: 1 });
-      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 5, button: "left", clickCount: 1 });
-      await until(`!document.querySelector('[data-sidebar-popover-menu]')`);
-      const trigger = await box('[data-right-popover] button[aria-haspopup="menu"]');
-      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: trigger.x, y: trigger.y, button: "left", clickCount: 1 });
-      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: trigger.x, y: trigger.y, button: "left", clickCount: 1 });
-      await until(`document.querySelector('${row("support")}')`);
-      await delay(250);
-      const support = await box(row("support"));
-      const start = { x: support.right - 30, y: support.y };
-      await walk({ x: support.right + 20, y: support.y }, start, 4);
-      await until(`document.querySelector('[data-sidebar-popover-submenu]')`);
-      await delay(200);
-      return { support, from: start };
-    };
+    const openRightSupport = () => enterSupport('[data-right-popover] button[aria-haspopup="menu"]', "right");
     const rightStart = (await openRightSupport()).from;
     const rightMenu = await box("[data-sidebar-popover-menu]");
     const leftSub = await box("[data-sidebar-popover-submenu]");
@@ -117,21 +107,11 @@ if (!enabled) console.info("skipping submenu aim UI e2e: no Chrome at TAKO_CDP_C
       return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, x: b.left + b.width / 2, y: b.top + b.height / 2 };
     })()`) as Promise<{ left: number; right: number; top: number; bottom: number; x: number; y: number }>;
     const openMove = async (byClick = false) => {
-      await mouse(5, 5);
-      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: 5, y: 5, button: "left", clickCount: 1 });
-      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 5, y: 5, button: "left", clickCount: 1 });
-      await until(`!document.querySelector(${JSON.stringify(botMenu())})`);
-      const trigger = await box("[data-open-bot-menu]");
-      await send("Input.dispatchMouseEvent", { type: "mousePressed", x: trigger.x, y: trigger.y, button: "left", clickCount: 1 });
-      await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: trigger.x, y: trigger.y, button: "left", clickCount: 1 });
-      await until(`document.querySelector('[data-bot-menu-move]')`);
-      await delay(200);
-      const move = await box("[data-bot-menu-move]");
+      const move = await reopen(botMenu(), "[data-open-bot-menu]", "[data-bot-menu-move]");
       const start = { x: move.left + 40, y: move.y };
       if (byClick) {
         await mouse(start.x, start.y);
-        await send("Input.dispatchMouseEvent", { type: "mousePressed", x: start.x, y: start.y, button: "left", clickCount: 1 });
-        await send("Input.dispatchMouseEvent", { type: "mouseReleased", x: start.x, y: start.y, button: "left", clickCount: 1 });
+        await press(start);
       } else {
         await walk({ x: move.left - 30, y: move.y }, start, 4);
       }

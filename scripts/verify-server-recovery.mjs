@@ -5,17 +5,17 @@ import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { freePort } from "../apps/desktop/server-port.mjs";
 import { createServerSupervisor } from "../apps/desktop/server-supervisor.mjs";
 import { pollServerIdentity } from "../apps/desktop/server-boot-probe.mjs";
 import { acquireDataDirLease } from "../apps/desktop/data-dir-lease.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const flag = "--tako-server-recovery-fixture";
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(check, label) {
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -23,13 +23,6 @@ async function until(check, label) {
     await sleep(20);
   }
   throw new Error(`Timed out: ${label}`);
-}
-async function freePort() {
-  const listener = createServer();
-  await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
-  const port = listener.address().port;
-  await new Promise((resolve) => listener.close(resolve));
-  return port;
 }
 
 if (process.versions.electron && process.argv.includes(flag)) {

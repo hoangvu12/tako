@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vite-plus/
 import { DESIGN_ID, tripsCard } from "./chat-gallery/design-samples.ts";
 import { startJob } from "./design-job-player.ts";
 import { changeJob, ferryJob, sharedPartsJob } from "./design-jobs.ts";
-import { CANVAS, CARD, openDesignsApp, SURFACE, type DesignsApp, type Frame } from "./designs-app.ts";
+import { CANVAS, CARD, openDesignsApp, SCREEN_W, SURFACE, TODAY_TO_TRIP, type DesignsApp, type Frame } from "./designs-app.ts";
 import { designId } from "./kept-designs.ts";
 
 const enabled = process.env.TAKO_UI_E2E === "1";
@@ -11,7 +11,6 @@ if (!enabled) console.log("skipping the live Design card: set TAKO_UI_E2E=1 to r
 const DRAWING_FILES = /\.wasm$/;
 const ASKED = "message Can you design it? Somet";
 const SLOW = 0.1;
-const [TODAY_TO_TRIP, SCREEN_W] = [470, 390];
 const range = (values: number[]) => Math.max(...values) - Math.min(...values);
 
 describe.skipIf(!enabled)("the card of a Design a bot works on", () => {

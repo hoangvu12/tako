@@ -15,6 +15,7 @@ import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
 import { loginInput } from "../../apps/server/host/browser.ts";
 import { fillLogin } from "../../apps/server/login-fill.ts";
+import { imageDimensions } from "../../apps/server/media-size.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { loginPlace } from "../../packages/shared/logins.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
@@ -44,16 +45,6 @@ async function until<T>(read: () => Promise<T> | T, check: (value: T) => boolean
     if (Date.now() > deadline) throw new Error(`still ${JSON.stringify(value)} after ${timeoutMs} ms`);
     await sleep(100);
   }
-}
-
-function jpegSize(bytes: Buffer): PageSize | null {
-  for (let at = 2; at + 9 < bytes.length;) {
-    if (bytes[at] !== 0xff) return null;
-    const marker = bytes[at + 1]!;
-    if (marker >= 0xc0 && marker <= 0xc2) return { height: bytes.readUInt16BE(at + 5), width: bytes.readUInt16BE(at + 7) };
-    at += 2 + bytes.readUInt16BE(at + 2);
-  }
-  return null;
 }
 
 class SseRecorder extends EventEmitter {
@@ -165,10 +156,8 @@ describe("an agent-browser page a person watches in a narrow panel", () => {
     const shot = await call("screenshot");
     const image = shot.content.find((part) => part.type === "image");
     expect(image?.mimeType).toBe("image/jpeg");
-    expect(jpegSize(Buffer.from(image!.data!, "base64"))).toEqual({ width: 1280, height: 2400 });
+    expect(imageDimensions(Buffer.from(image!.data!, "base64"))).toEqual({ w: 1280, h: 2400 });
 
-    // The bot's call holds the browser: the person's resize lands only after it. A page script that runs 1.5 s is a
-    // command the engine runs; wait_ms is answered beside the browser, so it holds nothing.
     const waited = call("eval", { script: "(() => { const end = Date.now() + 1500; while (Date.now() < end); return 1; })()" }).then((result) => {
       expect(result.isError, text(result)).not.toBe(true);
       return Date.now();

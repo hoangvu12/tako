@@ -1,22 +1,16 @@
-// Renders the talk box (apps/desktop/talk-panel.mjs) in headless Chrome for every state, light and dark, into
-// TAKO_UI_EVIDENCE_DIR or a new temporary folder it prints. The viewport is the box's own window: 400 px wide and as tall as the card,
-// 56 to 240 px, at 2x. Each skin is rendered with macOS's appearance emulated the other way round, so the pictures show
-// the box following the app's skin. Reduced motion is on, so the listening ring is still.
-//
-//   node scripts/talk-box-evidence.mjs [path to Chrome]
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { replyPreview, TALK_PANEL, talkPanelHtml } from "../apps/desktop/talk-panel.mjs";
+import { CHROME_PATH, openHeadlessChrome } from "./testing/headless-chrome.ts";
 import { TALK_TEXT } from "../apps/desktop/talk-session.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const out = process.env.TAKO_UI_EVIDENCE_DIR ?? mkdtempSync(join(tmpdir(), "talk-shortcut-"));
 mkdirSync(out, { recursive: true });
 console.log(`pictures in ${out}`);
-const chrome = process.argv[2] ?? process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const asked = "what's on my calendar today";
 const STATES = [
   ["listening", { state: "listening", text: "" }],
@@ -44,75 +38,29 @@ function mascot() {
   }
 }
 
-async function devtools(profile) {
-  for (let i = 0; i < 200; i += 1) {
-    try {
-      const [port] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n");
-      const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const page = pages.find((target) => target.type === "page");
-      if (page) return page.webSocketDebuggerUrl;
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 150));
-  }
-  throw new Error("Chrome did not open its DevTools port");
-}
-
-function session(url) {
-  const socket = new WebSocket(url);
-  const waiting = new Map(), events = new Map();
-  let next = 0;
-  socket.addEventListener("message", ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.id && waiting.has(message.id)) {
-      const { resolve, reject } = waiting.get(message.id);
-      waiting.delete(message.id);
-      if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
-    } else events.get(message.method)?.();
-  });
-  return {
-    opened: new Promise((resolve, reject) => { socket.addEventListener("open", resolve); socket.addEventListener("error", reject); }),
-    send: (method, params = {}) => new Promise((resolve, reject) => {
-      const id = ++next;
-      waiting.set(id, { resolve, reject });
-      socket.send(JSON.stringify({ id, method, params }));
-    }),
-    once: (method) => new Promise((resolve) => events.set(method, () => { events.delete(method); resolve(); })),
-    close: () => socket.close(),
-  };
-}
-
-const profile = join(scratch, "profile");
-const browser = spawn(chrome, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic", "--hide-scrollbars", "about:blank"], { stdio: "ignore" });
+const page = await openHeadlessChrome(join(scratch, "profile"), [], { chromePath: process.argv[2] ?? process.env.CHROME ?? CHROME_PATH, gpu: true, lcdText: true, startMs: 30_000 });
 try {
-  const cdp = session(await devtools(profile));
-  await cdp.opened;
-  await cdp.send("Page.enable");
-  const page = `data:text/html;charset=utf-8,${encodeURIComponent(talkPanelHtml(mascot()))}`;
+  await page.send("Page.enable");
+  const url = `data:text/html;charset=utf-8,${encodeURIComponent(talkPanelHtml(mascot()))}`;
   for (const theme of ["light", "dark"]) {
-    await cdp.send("Emulation.setEmulatedMedia", { features: [
+    await page.send("Emulation.setEmulatedMedia", { features: [
       { name: "prefers-color-scheme", value: theme === "light" ? "dark" : "light" },
       { name: "prefers-reduced-motion", value: "reduce" },
     ] });
-    await cdp.send("Emulation.setDefaultBackgroundColorOverride", { color: BACKDROP[theme] });
+    await page.send("Emulation.setDefaultBackgroundColorOverride", { color: BACKDROP[theme] });
     for (const [name, view] of STATES) {
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width: TALK_PANEL.width, height: TALK_PANEL.maxHeight, deviceScaleFactor: 2, mobile: false });
-      const loaded = cdp.once("Page.loadEventFired");
-      await cdp.send("Page.navigate", { url: page });
+      await page.send("Emulation.setDeviceMetricsOverride", { width: TALK_PANEL.width, height: TALK_PANEL.maxHeight, deviceScaleFactor: 2, mobile: false });
+      const loaded = new Promise((resolve) => { const off = page.on("Page.loadEventFired", () => { off(); resolve(); }); });
+      await page.send("Page.navigate", { url });
       await loaded;
-      const { result } = await cdp.send("Runtime.evaluate", { expression: `render(${JSON.stringify({ ...view, text: replyPreview(view.text), theme })})`, returnByValue: true });
-      const height = Math.min(TALK_PANEL.maxHeight, Math.max(TALK_PANEL.minHeight, result.value));
-      await cdp.send("Emulation.setDeviceMetricsOverride", { width: TALK_PANEL.width, height, deviceScaleFactor: 2, mobile: false });
-      const { data } = await cdp.send("Page.captureScreenshot", { format: "png" });
-      writeFileSync(join(out, `${theme}-${name}.png`), Buffer.from(data, "base64"));
-      console.log(`${theme}-${name}.png  card ${result.value} px, box ${height} px`);
+      const card = await page.evaluate(`render(${JSON.stringify({ ...view, text: replyPreview(view.text), theme })})`);
+      const height = Math.min(TALK_PANEL.maxHeight, Math.max(TALK_PANEL.minHeight, card));
+      await page.send("Emulation.setDeviceMetricsOverride", { width: TALK_PANEL.width, height, deviceScaleFactor: 2, mobile: false });
+      writeFileSync(join(out, `${theme}-${name}.png`), await page.capture());
+      console.log(`${theme}-${name}.png  card ${card} px, box ${height} px`);
     }
   }
-  cdp.close();
 } finally {
-  if (browser.exitCode === null) {
-    const exited = new Promise((resolve) => browser.once("exit", resolve));
-    browser.kill();
-    await exited;
-  }
+  await page.close();
   rmSync(scratch, { recursive: true, force: true });
 }

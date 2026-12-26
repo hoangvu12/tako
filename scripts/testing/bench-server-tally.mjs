@@ -10,7 +10,6 @@ const out = process.env.TAKO_BENCH_TALLY;
 delete process.env.TAKO_BENCH_TALLY;
 
 const fired = new Map();
-const intervals = new Map();
 const writes = new Map();
 const fdPaths = new Map();
 let fsyncs = 0;
@@ -46,7 +45,6 @@ const wrapTimer = (original, kind) => function (callback, delay, ...args) {
   if (typeof callback !== "function") return original.call(this, callback, delay, ...args);
   const ms = Math.round(Number(delay) || 0);
   const key = kind === "interval" ? `interval:${ms}:${siteOf()}` : ms < 1000 ? `timeout:${ms}` : `timeout:${Math.round(ms / 1000)}s:${siteOf()}`;
-  if (kind === "interval") intervals.set(key, (intervals.get(key) ?? 0) + 1);
   return original.call(this, function (...inner) { countFire(key); return callback.apply(this, inner); }, delay, ...args);
 };
 globalThis.setTimeout = timers.setTimeout = wrapTimer(timers.setTimeout, "timeout");
@@ -99,9 +97,7 @@ if (out) {
     writeFileSync(out, JSON.stringify({
       cpu: process.cpuUsage(),
       memory: process.memoryUsage(),
-      uptimeMs: Math.round(process.uptime() * 1000),
       fired: Object.fromEntries(fired),
-      intervals: Object.fromEntries(intervals),
       writes: Object.fromEntries(writes),
       fsyncs,
       renames,

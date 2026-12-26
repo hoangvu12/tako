@@ -1,34 +1,14 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 import { openTemplatesWhenFree } from "./grok-templates.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const enabled = Boolean(binary) || process.env.TAKO_UI_E2E === "1";
-if (!enabled) console.log("skipping the ready-made bot UI: set TAKO_UI_E2E=1 to install the pinned browser");
+if (!UI_E2E_ENABLED) console.log("skipping the ready-made bot UI: set TAKO_UI_E2E=1 to install the pinned browser");
 
-(enabled ? it : it.skip)("adds a ready-made bot from Templates in one press, as exactly one bot, with no review step", async () => {
-  let child: ChildProcess | undefined;
+(UI_E2E_ENABLED ? it : it.skip)("adds a ready-made bot from Templates in one press, as exactly one bot, with no review step", async () => {
+  let launched: LaunchedUi | undefined;
   try {
-    let stdout = "", stderr = "";
-    let info: { ui: string; url: string };
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout!.on("data", chunk => { stdout += String(chunk); });
-    child.stderr!.on("data", chunk => { stderr += String(chunk); });
-    await expect.poll(() => {
-      if (child!.exitCode !== null) throw new Error(stderr);
-      try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: binary ? 180_000 : 600_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
+    launched = await startUi();
+    const { info, ui, snapshot } = launched;
     const bots = async () => (await fetch(`${info.url}/api/bots?messages=0`).then(response => response.json())).bots as Array<{ id: string; name: string }>;
     const before = await bots();
     await openTemplatesWhenFree(ui);
@@ -39,5 +19,5 @@ if (!enabled) console.log("skipping the ready-made bot UI: set TAKO_UI_E2E=1 to 
     const created = (await bots()).filter(bot => !before.some(old => old.id === bot.id));
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ name: "Quinn" });
-  } finally { await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 }); }
+  } finally { await launched?.close(); }
 }, 720_000);
