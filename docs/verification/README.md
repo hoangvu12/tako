@@ -26,7 +26,9 @@ environment into that child, so a recipe can script the fake engine's mode,
 replies and tool calls without writing a wrapper CLI. Voice service calls add one
 exception: `TAKO_DEEPGRAM_AGENT_URL` and `TAKO_DEEPGRAM_API` cross when both name
 a stand-in on 127.0.0.1, and `TAKO_DEEPGRAM_API_KEY` crosses only with them, so
-that key can only ever reach the stand-in. The chat-app fakes' `TAKO_TELEGRAM_API_URL` and `TAKO_DISCORD_API_URL`
+that key can only ever reach the stand-in. The other voice services' addresses
+(`TAKO_GEMINI_*`, `TAKO_ELEVENLABS_CALLS_API`, `TAKO_OPENAI_LIVE_URL`, `TAKO_XAI_*`)
+and dictation's (`TAKO_DICTATION_API`) cross only when they name 127.0.0.1. The chat-app fakes' `TAKO_TELEGRAM_API_URL` and `TAKO_DISCORD_API_URL`
 cross the same way, loopback only.
 
 Pass the printed URL explicitly from a second terminal:

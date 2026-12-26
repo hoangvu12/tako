@@ -191,6 +191,7 @@ export const CONFIG_SETTINGS = {
     ownServerUrl: NO_ROW,
     ownServerModel: NO_ROW,
     sarvamKey: KEY, sonioxKey: KEY, ownServerKey: KEY,
+    elevenLabsUses: NO_ROW, elevenLabsTako: NO_ROW, elevenLabsOwn: NO_ROW,
   } },
   mcpServers: OWN_ACTIONS,
   onboarding: { notOnCard: "how far the first run got" },

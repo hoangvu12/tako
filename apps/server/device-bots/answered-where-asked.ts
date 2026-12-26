@@ -237,6 +237,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/voice/call/start", "GET /api/voice/call", "POST /api/voice/call/end", "GET /api/voice/call/([\\w-]{1,120})/sound", "GET /api/voice/call/([\\w-]{1,120})/words", "POST /api/voice/device-revoked",
       "GET /api/voice/services", "GET /api/voice/services/([\\w-]+)/voices", "POST /api/voice/services/([\\w-]+)/check", "PATCH /api/voice/settings",
       "GET /api/voice/dictation",
+      "GET /api/voice/elevenlabs/agents", "GET /api/voice/elevenlabs/agent", "PUT /api/voice/elevenlabs/agent", "DELETE /api/voice/elevenlabs/agent", "DELETE /api/voice/elevenlabs/tako-agent",
     ],
   },
   {

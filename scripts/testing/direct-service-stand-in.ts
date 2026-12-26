@@ -1,6 +1,7 @@
 export interface DirectStandIn {
   asked: Array<{ path: string; offer: boolean }>;
   told: string[];
+  pagesOnCall(): number;
   heard(): Promise<{ packets: number; loudnessSum: number }>;
   say(who: "person" | "bot", words: string): void;
   speak(on: boolean): void;
@@ -51,6 +52,16 @@ function selfContainedPageScript(): void {
     return far.localDescription!.sdp;
   }
 
+  const onCall = new Set<object>();
+  class CallSocket {
+    onopen?: () => void;
+    constructor() { onCall.add(this); setTimeout(() => this.onopen?.()); }
+    close() { onCall.delete(this); }
+  }
+  window.WebSocket = new Proxy(window.WebSocket, {
+    construct: (ServerSocket, [url, ...rest]) => new URL(url, location.href).pathname === `/api/voice/call/${call.callId}/sound` ? new CallSocket() : new ServerSocket(url, ...rest),
+  });
+
   window.fetch = async (input, init) => {
     const { pathname } = new URL(input instanceof Request ? input.url : String(input), location.href);
     if (!pathname.startsWith("/api/voice/call")) return serverFetch(input, init);
@@ -61,6 +72,7 @@ function selfContainedPageScript(): void {
   };
   const service: DirectStandIn = {
     asked, told,
+    pagesOnCall: () => onCall.size,
     heard: async () => {
       const stats = [...(await far.getStats()).values()].find(({ type }) => type === "inbound-rtp");
       return { packets: stats.packetsReceived, loudnessSum };

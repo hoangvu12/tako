@@ -66,6 +66,12 @@ export const API_ANSWERS = answers(
   ]],
   [person({ spot: "message-box" }, "dictation needs the person's voice"), ["GET /api/voice/dictation"]],
   [person({ place: "voice" }, "a key the person types"), [String.raw`POST /api/voice/services/([\w-]+)/check`]],
+  [person({ place: "voice" }, "it makes, picks or removes an agent in the person's own ElevenLabs account"), each(`
+    GET /api/voice/elevenlabs/agents
+    GET /api/voice/elevenlabs/agent
+    PUT /api/voice/elevenlabs/agent
+    DELETE /api/voice/elevenlabs/agent
+    DELETE /api/voice/elevenlabs/tako-agent`)],
   [person({ spot: "call-button" }, "what was said on a call is for people only, never for a bot"), [String.raw`GET /api/voice/call/([\w-]{1,120})/words`]],
   [person({ spot: "computer-live-desktop" }, "live screen control is the person's"), each(String.raw`
     GET /api/desktop-viewer/vps/[\w-]+/websockify

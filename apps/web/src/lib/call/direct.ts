@@ -1,6 +1,7 @@
 import { api } from "@/state/api";
 import { crestOf, levelDb, Vad } from "../voice-call/vad";
 import { FRAME_MS } from "../voice-call/capture";
+import { openCallSocket, keepCallSocketOpen } from "./call-socket";
 import { callChat, watchCallChat } from "./chat";
 import { CallFailed, type CallHost, type OpenSound } from "./link";
 import { openMicrophone } from "./microphone";
@@ -126,6 +127,7 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
   const ear = openEar(peer);
   let person = 0;
   let callId: string | null = null;
+  let onCall: ReturnType<typeof keepCallSocketOpen> | undefined;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
   const mic = await openMicrophone(host, muted, (frame) => {
     person = loudness(frame);
@@ -149,6 +151,7 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
   };
   const close = () => {
     clearTimeout(endTimer);
+    onCall?.leave();
     stopWatching();
     events.onmessage = null;
     if (events.readyState === "open") events.send(JSON.stringify({ type: "session.close" }));
@@ -162,7 +165,8 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
     await gathered(peer);
     const answer = await host.start(peer.localDescription!.sdp);
     if (!("sound" in answer) || answer.sound.kind !== "direct") throw new CallFailed("service");
-    callId = answer.call.callId;
+    const joinedCall = callId = answer.call.callId;
+    onCall = keepCallSocketOpen(() => openCallSocket(joinedCall));
     await peer.setRemoteDescription({ type: "answer", sdp: answer.sound.answer });
     await connected(peer);
   } catch (error) {
