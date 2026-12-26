@@ -17,11 +17,7 @@ function fitOf(host: HTMLElement, pageWidth: number | undefined): Fit | null {
   return { left: inner.left - outer.left + shown.left, top: inner.top - outer.top + shown.top, scale: shown.width / pageWidth };
 }
 
-export function BotPointer({ host, botId, pageWidth }: {
-  host: RefObject<HTMLElement | null>; botId: string;
-  /** The picture is a browser page this many CSS pixels wide, fitted inside its canvas. */
-  pageWidth?: number;
-}) {
+export function BotPointer({ host, botId, pageWidth }: { host: RefObject<HTMLElement | null>; botId: string; pageWidth?: number }) {
   const pointer = useBotPointer(botId, pageWidth === undefined ? "desktop" : "browser");
   const [fit, setFit] = useState<Fit | null>(null);
   const [idleSequence, setIdleSequence] = useState<number | null>(null);
@@ -48,16 +44,17 @@ export function BotPointer({ host, botId, pageWidth }: {
   if (!pointer || !fit) return null;
   const x = fit.left + pointer.x * fit.scale;
   const y = fit.top + pointer.y * fit.scale;
+  const isIdle = idleSequence === pointer.sequence;
   const size = Math.min(1, Math.max(0.5, fit.scale * 1.15));
   return (
     <div className="pointer-events-none absolute inset-0 z-[1] overflow-hidden" aria-hidden="true">
-      {pointer.phase === "click" && (
+      {pointer.phase === "click" && !isIdle && (
         <span key={pointer.sequence} className="absolute left-0 top-0" style={{ transform: `translate3d(${x}px, ${y}px, 0)` }}>
           <span className="bot-pointer-press -ml-5 -mt-5 block size-10 rounded-full border-2 border-[rgb(20_20_20/0.55)] shadow-[0_0_0_1px_rgb(250_250_250/0.5)]" />
         </span>
       )}
       <div data-bot-pointer={pointer.phase} className="bot-pointer absolute left-0 top-0"
-        style={{ transform: `translate3d(${x}px, ${y}px, 0)`, opacity: idleSequence === pointer.sequence ? 0 : 1 }}>
+        style={{ transform: `translate3d(${x}px, ${y}px, 0)`, opacity: isIdle ? 0 : 1 }}>
         <svg width={14 * size} height={21 * size} viewBox="0 0 14 21" className="absolute -left-px -top-px drop-shadow-[0_1px_1.5px_rgb(0_0_0/0.35)]">
           <path d="M1 1v15.5l3.7-3.5 2.6 6 2.3-1-2.6-5.8H12z" fill="#141414" stroke="#fafafa" strokeWidth="1.6" strokeLinejoin="round" style={{ paintOrder: "stroke" }} />
         </svg>
