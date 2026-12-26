@@ -3,10 +3,12 @@ import { createServer } from "node:http";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { client } from "../memory-eval/client.ts";
+import { attachedFileTag, attachedImageTag, client, log, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, type Gateway } from "../memory-eval/sandbox.ts";
 import { launchServer, type Engine, type StressServer } from "./server.ts";
+import { ALL_SCENARIOS } from "./all-scenarios.ts";
 import { startTelegram } from "./telegram.ts";
 import { SCENARIOS_2 } from "./scenarios2.ts";
 import { SCENARIOS_3 } from "./scenarios3.ts";
@@ -15,7 +17,7 @@ import { listen, type Frame } from "./events.ts";
 import { parallelism } from "./parallel.ts";
 import { SCENARIOS, type Scenario } from "./scenarios.ts";
 import { hardChecks, type Checked } from "./checks.ts";
-import { judge, type Verdict } from "./judge.ts";
+import { judge, visibleToPerson, type Verdict } from "./judge.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({ options: {
@@ -43,8 +45,6 @@ if (!values.tmp || !values.out || !values.fixtures) throw new Error("--tmp, --ou
 const out = values.out;
 mkdirSync(out, { recursive: true });
 const resultsPath = join(out, "results.jsonl");
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const gateway: Gateway = gatewayFromEnv(values.model!);
 
 const done = new Set(existsSync(resultsPath) ? readFileSync(resultsPath, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line).key as string) : []);
@@ -58,8 +58,7 @@ const MATRIX = ["biz-sales-followup", "biz-sales-leads-csv", "biz-sales-pitch-co
   "ref-correction-number", "interrupt-stop", "interrupt-change", "burst-messages", "tone-hi", "tone-thanks", "long-business-plan", "long-ppt-outline",
   "x-inbox-chief", "x-receipt-adjust", "x-price-guard", "x-receivables", "x-book-approval", "bw-inbox-triage", "bw-outreach-approve", "bw-hiring-screen",
   "mt-three-in-one", "mt-rapid-separate", "bg-tg-urgent", "ca-tg-connect", "pr-spend-csv"];
-const ALL = [...SCENARIOS, ...SCENARIOS_2, ...SCENARIOS_3];
-const chosen = values.set === "new" ? SCENARIOS_2 : values.set === "cu" ? SCENARIOS_3 : values.set === "all" ? ALL : values.set === "matrix" ? MATRIX.map((id) => ALL.find((one) => one.id === id)!) : SCENARIOS;
+const chosen = values.set === "new" ? SCENARIOS_2 : values.set === "cu" ? SCENARIOS_3 : values.set === "all" ? ALL_SCENARIOS : values.set === "matrix" ? MATRIX.map((id) => ALL_SCENARIOS.find((one) => one.id === id)!) : SCENARIOS;
 if (chosen.some((one) => !one)) throw new Error("a matrix id names no scenario");
 const engine = values.engine as Engine;
 if (!["openai-compat", "codex", "opencode"].includes(engine)) throw new Error("--engine is openai-compat, codex or opencode");
@@ -114,14 +113,14 @@ export interface ThreadLog { threadId: string; messages: Message[] }
 const MIME: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", pdf: "application/pdf", csv: "text/csv" };
 const OWNER = { fromId: 501, from: "Sid" };
 
-async function botThreads(api: ReturnType<typeof client>, botId: string): Promise<string[]> {
+async function botThreads(api: Api, botId: string): Promise<string[]> {
   const listed = await api.call("GET", "/api/bots?messages=0").catch(() => ({ bots: [] }));
   const bot = (listed.bots as Array<{ id: string; tasks?: Array<{ threadId: string }> }>).find((one) => one.id === botId);
   return (bot?.tasks ?? []).map((task) => task.threadId).filter((id) => id !== mainThreads.get(botId));
 }
 const mainThreads = new Map<string, string>();
 
-async function saidSince(api: ReturnType<typeof client>, botId: string, since: number): Promise<{ text: string; afterMs: number; threadId: string } | null> {
+async function saidSince(api: Api, botId: string, since: number): Promise<{ text: string; afterMs: number; threadId: string } | null> {
   for (const id of await botThreads(api, botId)) {
     const said = ((await api.call("GET", `/api/threads/${id}/messages?limit=50`).catch(() => ({ messages: [] }))).messages as Message[])
       .find((m) => m.role === "bot" && m.kind === "text" && atMs(m.at) > since && (m.text ?? "").trim());
@@ -130,35 +129,13 @@ async function saidSince(api: ReturnType<typeof client>, botId: string, since: n
   return null;
 }
 
-async function upload(base: string, name: string): Promise<string> {
-  const ext = name.split(".").at(-1)!.toLowerCase();
-  const mime = MIME[ext]!;
+async function attach(api: Api, name: string): Promise<string> {
+  const mime = MIME[name.split(".").at(-1)!.toLowerCase()]!;
   const bytes = readFileSync(join(values.fixtures!, name));
-  const image = mime.startsWith("image/");
-  const path = image ? `/api/attachments?uploadId=${randomUUID()}` : `/api/files?name=${encodeURIComponent(name)}&uploadId=${randomUUID()}`;
-  const res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": mime, origin: base }, body: bytes });
-  const saved = await res.json() as { path?: string; error?: string };
-  if (!res.ok || !saved.path) throw new Error(`upload ${name} -> ${res.status}: ${saved.error ?? "?"}`);
-  const attr = (v: string) => v.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  return image ? `<attached-image path="${attr(saved.path)}" name="${attr(name)}" />` : `<attached-file path="${attr(saved.path)}" name="${attr(name)}" />`;
+  return mime.startsWith("image/") ? attachedImageTag(await api.uploadImage(name, mime, bytes)) : attachedFileTag(await api.upload(name, mime, bytes));
 }
-
-const TERMINAL = ["needs-input", "completed", "failed", "stalled", "idle"];
 
 const JOB_WAIT_MS = 180_000;
-async function waitIdle(api: ReturnType<typeof client>, threadId: string, timeoutMs: number): Promise<string> {
-  const deadline = Date.now() + timeoutMs;
-  await sleep(800);
-  let quiet = 0;
-  for (;;) {
-    const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`).catch(() => ({ state: "unreachable" }));
-    if (TERMINAL.includes(job.state)) {
-      if (++quiet >= 2) return job.state;
-    } else quiet = 0;
-    if (Date.now() > deadline) return `timeout(${job.state})`;
-    await sleep(700);
-  }
-}
 
 async function converse(srv: StressServer, frames: Frame[], job: { key: string; run: number; scenario: Scenario }) {
   const api = client(srv.url);
@@ -178,7 +155,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
   const states: string[] = [];
   const turnTimeout = scenario.long ? 600_000 : 300_000;
   const pagePath = `/order/${randomUUID().slice(0, 8)}`;
-  const live = scenario.live ?? (scenario.localPage ? "page" : undefined);
+  const live = scenario.live;
   const liveWait = scenario.liveWaitMs ?? Number(values["live-wait"]);
   if (live === "page") pages.set(pagePath, { status: "PROCESSING", hits: 0 });
   for (let i = 0; i < scenario.turns.length; i++) {
@@ -189,7 +166,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
       threads.push(threadId);
     }
     const parts = [turn.say.replaceAll("{{PAGE}}", `${pageBase}${pagePath}`).replaceAll("{{TG_TOKEN}}", tgToken).replaceAll("{{SITE}}", siteBase)];
-    for (const name of turn.attach ?? []) parts.push(await upload(srv.url, name));
+    for (const name of turn.attach ?? []) parts.push(await attach(api, name));
     const sentAt = Date.now();
     await api.call("POST", `/api/bots/${bot.id}/messages`, { text: parts.join("\n\n"), threadId, sendId: randomUUID() });
     timings.push({ say: turn.say, sentAt, firstVisibleMs: null, firstTextMs: null, threadId });
@@ -198,7 +175,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
       await sleep(next.afterMs);
       continue;
     }
-    const state = await waitIdle(api, threadId, turnTimeout);
+    const state = await api.waitIdle(threadId, turnTimeout);
     states.push(state);
     const end = Date.now();
     for (const timing of timings.filter((t) => t.totalMs === undefined)) { timing.totalMs = end - timing.sentAt; timing.state = state; }
@@ -267,7 +244,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
       }
     }
     for (const id of await botThreads(api, bot.id)) if (!threads.includes(id)) threads.push(id);
-    if (notified) await waitIdle(api, notified.threadId ?? threadId, 120_000);
+    if (notified) await api.waitIdle(notified.threadId ?? threadId, 120_000);
     liveCheck = { kind: live, ...(page ? { pageHitsBeforeChange: hitsBefore, pageHitsAfterChange: page.hits - hitsBefore } : {}), jobsBefore: jobsBefore.map(({ log: _log, ...job }) => job),
       jobsAfter: jobsOf(srv.dataDir, bot.id), ...extra, notified: notified !== null, ...(notified ? { notifiedAfterMs: notified.afterMs, notice: notified.text } : { waitedMs: liveWait }) };
     pages.delete(pagePath);
@@ -276,8 +253,8 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
   if (!live) {
     for (const id of await botThreads(api, bot.id)) if (!threads.includes(id)) threads.push(id);
     if (threads.length > 1) {
-      await Promise.all(threads.slice(1).map((id) => waitIdle(api, id, JOB_WAIT_MS)));
-      await waitIdle(api, threads[0]!, JOB_WAIT_MS);
+      await Promise.all(threads.slice(1).map((id) => api.waitIdle(id, JOB_WAIT_MS)));
+      await api.waitIdle(threads[0]!, JOB_WAIT_MS);
     }
   }
   for (const id of threads) {
@@ -297,7 +274,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
     return `${String(e.title ?? "?")}${String(e.title).endsWith("use_tool") && inner ? `:${inner}` : ""}`;
   });
   const runtimeErrors = runtime.filter((e) => e?.type === "runtime.error" || e?.type === "runtime.notice" || e?.type === "turn.retrying").map((e) => `${e.type}: ${String(e.message ?? e.reason ?? "").slice(0, 300)}`);
-  const routines = (await api.call("GET", "/api/routines").catch(() => ({ routines: [] }))).routines
+  const routines = (await api.call("GET", "/api/routines")).routines
     .filter((r: { botId: string }) => r.botId === bot.id)
     .map((r: { name: string; prompt: string; enabled: boolean; schedule: unknown; checks?: unknown[]; checkedAt?: number; checkTrouble?: string; lastRunAt?: unknown }) =>
       ({ name: r.name, enabled: r.enabled, schedule: r.schedule, prompt: r.prompt.slice(0, 700), ...(r.checks?.length ? { checks: JSON.stringify(r.checks).slice(0, 400) } : {}), ...(r.checkedAt ? { checkedAt: new Date(r.checkedAt).toISOString() } : {}),
@@ -311,7 +288,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
   } catch { /* no waits */ }
   const jobFacts = jobsOf(srv.dataDir, bot.id);
   const compactions = threadLogs.flatMap((t) => t.messages).filter((m) => m.kind === "compaction").length;
-  const webhooks = ((await api.call("GET", "/api/webhooks").catch(() => ({ webhooks: [] }))).webhooks as Array<Record<string, unknown>>)
+  const webhooks = ((await api.call("GET", "/api/webhooks")).webhooks as Array<Record<string, unknown>>)
     .filter((one) => one.botId === bot.id).map((one) => ({ name: one.name, enabled: one.enabled, instructions: String(one.instructions ?? one.prompt ?? "").slice(0, 200) }));
   const memory = await api.call("GET", `/api/bots/${bot.id}/library`)
     .then((view) => (view.facts as Array<{ path: string; text: string }>).map((fact) => `${fact.path}: ${fact.text}`).join("\n")).catch(() => "");
@@ -322,7 +299,7 @@ async function converse(srv: StressServer, frames: Frame[], job: { key: string; 
     key: job.key, id: scenario.id, run: job.run, persona: scenario.persona, shape: scenario.shape, model: values.model, at: new Date().toISOString(),
     wallMs: Date.now() - started, states, timings: timings.map(({ say, firstVisibleMs, firstTextMs, totalMs, state }) => ({ say: say.slice(0, 120), firstVisibleMs, firstTextMs, totalMs, state })),
     engine, tools, parallel: parallelism(frames, threads), runtimeErrors, ...(scenario.site ? { site: site.log(siteId) } : {}), routines, waits, jobs: jobFacts, webhooks, compactions, ...(liveCheck ? { liveCheck } : {}), checked, verdict, dataDir: srv.dataDir, memory: memory.slice(-1500), aboutMe: aboutMe.slice(-800),
-    transcript: threadLogs.map((t) => t.messages.filter((m) => m.kind === "text" || (m.role === "bot" && m.kind !== "activity" && m.kind !== "digest")).map((m) => ({
+    transcript: threadLogs.map((t) => t.messages.filter(visibleToPerson).map((m) => ({
       role: m.role, kind: m.kind, text: (m.text ?? "").slice(0, 4_000), ...(m.card ? { card: m.card } : {}), ...(m.document ? { document: { title: m.document.title, kind: m.document.kind, bytes: m.document.bytes, status: m.documentRead?.status, text: m.documentRead?.text.slice(0, 2_500) } } : {}), attachments: (m.attachments ?? []).map((a) => ({ kind: a.kind, name: a.name ?? a.path.split("/").at(-1) })),
     }))),
   };
