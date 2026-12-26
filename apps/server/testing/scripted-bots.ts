@@ -80,6 +80,7 @@ export async function launchScriptedBots(hosts: string[], options: { wires?: boo
       expect((await fetch(credential.url, { method: "POST", headers: { authorization: `Bearer ${credential.secret}`, "content-type": "application/json" }, body: JSON.stringify({ text: "one table" }) })).status).toBe(202);
     },
     settled: async (bot: ScriptedBot) => soon(async () => (await tasks(bot)).some((task) => task.busy || task.waitingForTeammates)).toEqual(false),
+    settledThread: async (bot: ScriptedBot, threadId: string) => soon(async () => Boolean((await tasks(bot)).find((task) => task.threadId === threadId)?.busy)).toEqual(false),
     half: async (bot: ScriptedBot, other: ScriptedBot) => (await tasks(bot)).filter((task) => task.openedBy?.kind === "pair" && task.openedBy.botId === other.id),
     file(bot: ScriptedBot, name: string, content: string): string {
       const folder = join(bot.server.dataDir, "workspaces", bot.id), path = join(folder, name);

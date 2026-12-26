@@ -64,6 +64,12 @@ describe("widgetChartSpec", () => {
     expect(svg).toContain('aria-label="Wed · Alpha: 9"');
   });
 
+  it("draws a column that stands far to the right in a wide table", async () => {
+    const wide = [1, 2].map((day) => ({ day: `Day ${day}`, ...Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`c${i}`, i])), total: day * 10 }));
+    const { bars } = await draw(chart({ data: wide, series: [{ type: "bar", dataKey: "total", label: "Total" }] }));
+    expect(bars.map((bar) => bar.tip)).toEqual(["Day 1 · Total: 10", "Day 2 · Total: 20"]);
+  });
+
   it("puts bars that share a stack in one column, the first series at the foot, and the others side by side", async () => {
     const mon = (drawn: Drawn) => ["Mon · Alpha: 4", "Mon · Beta: 1"].map((tip) => drawn.bars.find((bar) => bar.tip === tip)!);
     const [alpha, beta] = mon(await draw(two("bar")));

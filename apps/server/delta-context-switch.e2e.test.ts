@@ -85,7 +85,7 @@ it("keeps resuming an ordinary turn after a soul change, as before", () => fixtu
   expect(withoutTurnClock(f.prompt(f.turns().at(-1)))).toBe("Second message.");
 }), hostTimeout(60_000));
 
-it("offers a steer written into a resume the provider then rejected on the next turn", () => fixture(async (f) => {
+it("runs a steer written into a resume the provider then rejected as the next turn, once", () => fixture(async (f) => {
   await warmUp(f);
   await f.setMode("resume=dead-session,holdresume=1");
   f.plan[f.chief.id] = { reply: "Four." };
@@ -93,15 +93,17 @@ it("offers a steer written into a resume the provider then rejected on the next 
   await expect.poll(() => f.launches().length, { timeout: 15_000 }).toBe(2);
   expect((await f.send("LOST_STEER_MARK and also mention the backups")).steered).toBe(true);
   f.open(f.gate("resume-hold"));
+  const asked = (words: string) => f.turns().filter((turn: any) => f.prompt(turn).includes(words)).map((turn: any) => [count(f.prompt(turn), "QUESTION_ONE"), count(f.prompt(turn), "LOST_STEER_MARK")]);
+  await expect.poll(() => asked("LOST_STEER_MARK"), { timeout: 20_000 }).toEqual([[0, 1]]);
   await f.wait();
   await f.setMode();
-  expect(count(f.prompt(f.turns().at(-1)), "LOST_STEER_MARK")).toBe(0);
+  expect(asked("QUESTION_ONE")).toEqual([[1, 0]]);
 
   f.plan[f.chief.id] = { reply: "Nothing else." };
   await f.send("NEXT_Q anything else?");
   await f.wait();
-  expect(f.launches().at(-1).resume).not.toBeNull();
-  expect(count(f.prompt(f.turns().at(-1)), "LOST_STEER_MARK")).toBe(1);
+  expect(asked("NEXT_Q")).toEqual([[0, 0]]);
+  expect(asked("LOST_STEER_MARK")).toHaveLength(1);
 }), hostTimeout(90_000));
 
 it("offers a steered message again when only output of the model call already running follows it before the turn fails", () => fixture(async (f) => {
