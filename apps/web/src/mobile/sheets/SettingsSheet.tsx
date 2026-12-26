@@ -242,10 +242,12 @@ function SettingsList({ onClose, push, placesState }: { onClose: () => void; pus
 
 function VoicePage({ onClose }: { onClose: () => void }) {
   const [pages, setPages] = useState<SubPage[]>([]);
-  const back = () => setPages(pages.slice(0, -1));
+  const back = useCallback(() => setPages((opened) => opened.slice(0, -1)), []);
+  const onSubPage = pages.length > 0;
+  useEffect(() => (onSubPage ? closesOnBack(back) : undefined), [onSubPage, back]);
   const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string) => setPages([...pages.filter((page) => page.id !== id), { id, title }]) };
   return (
-    <Sheet open onClose={pages.length ? back : onClose} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
+    <Sheet open onClose={onClose} back={onSubPage ? back : undefined} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
       <div data-settings-look="simple" data-phone-voice-page="" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
         <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
       </div>

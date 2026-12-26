@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { modelsPageHere, openSettings } from "@/lib/open-settings";
 import { putConfig } from "@/lib/sealed-send";
 import { serverListeningReady } from "@/lib/speech";
-import { dictationError } from "@/lib/voice-input/dictation-error";
+import { voiceTestFailure } from "@/lib/voice-input/voice-test-failure";
 import { currentVoiceDevice, onPhoneVoice, phoneVoice } from "@/lib/voice-input/device";
 import { resolveEngine, systemEngineWhere, type KeyState, type VoiceDevice } from "@/lib/voice-input/engines";
 import { useVoiceKeys } from "@/lib/voice-input/keys";
@@ -111,7 +111,7 @@ function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; ke
     const where = systemEngineWhere(device);
     const bridge = voiceBridgeFor(engine, prefs);
     if (!bridge) {
-      setResult({ ok: false, text: dictationError({ code: 2, reason: "recognizer-unavailable" }, engine, where) });
+      setResult({ ok: false, text: voiceTestFailure({ code: 2, reason: "recognizer-unavailable" }, engine, where) });
       return;
     }
     const controller = new AbortController();
@@ -123,7 +123,7 @@ function TestRow({ prefs, keys, device, serverListens }: { prefs: VoicePrefs; ke
     if (controller.signal.aborted) return;
     setListening(false);
     if (heard.ok) setResult({ ok: true, text: t("settings.voice.testHeard", { text: heard.text }) });
-    else setResult({ ok: false, text: heard.end.reason === "no-words" ? t("settings.voice.testNothing") : dictationError(heard.end, engine, where) });
+    else setResult({ ok: false, text: heard.end.reason === "no-words" ? t("settings.voice.testNothing") : voiceTestFailure(heard.end, engine, where) });
   };
 
   return (

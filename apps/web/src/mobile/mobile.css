@@ -137,7 +137,7 @@ html[data-mobile-app] [data-selectable] :is(button, [role="button"]) { -webkit-u
 .tako-mobile [data-mobile-chat] form button { min-width: 44px; min-height: 44px; }
 .tako-mobile [data-mobile-chat] :is([data-computer-pill], [data-started-pill]) { height: 44px; padding: 0 6px; }
 /* small dismiss buttons inside composer strips keep their compact size and answer 44 through the coarse-pointer rule below */
-.tako-mobile [data-mobile-chat] [data-grok-inset] :is([data-composer-attachment], [data-composer-reply], [data-composer-selection-quote]) button:not([role="menuitem"]) { min-width: 0; min-height: 0; }
+.tako-mobile [data-mobile-chat] [data-grok-inset] :is([data-composer-attachment], [data-composer-reply], [data-composer-selection-quote], [data-dictation-trouble]) button:not([role="menuitem"]) { min-width: 0; min-height: 0; }
 
 /* the rest (a code block's copy, a message's actions, a panel switch, an inline link) answer a 44px square around
    their centre without changing how they look; in the base layer, so a control placed with a position utility keeps it */
@@ -223,7 +223,7 @@ html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-
 
 
 /* the page's stand-in for the native glass (the chat's header pills and composer, Home's top buttons): blur and a hairline, no highlight or glow */
-.tako-mobile :is([data-mobile-chat], [data-home-bar]) {
+.tako-mobile :is([data-mobile-chat], [data-home-bar], [data-phone-call]) {
   --g-tint: rgb(255 255 255 / .55);
   --g-tint-quiet: rgb(24 24 32 / .055);
   --g-solid: rgb(250 250 252 / .97);
@@ -231,7 +231,7 @@ html[data-native-menu] .tako-mobile [data-mobile-chat] [data-message-row] [data-
   --g-rim: rgb(20 20 28 / .08);
   --g-shadow: 0 8px 24px -12px rgb(30 32 40 / .25);
 }
-[data-skin="grok-dark"] .tako-mobile :is([data-mobile-chat], [data-home-bar]), .tako-mobile[data-scheme="dark"] :is([data-mobile-chat], [data-home-bar]) {
+[data-skin="grok-dark"] .tako-mobile :is([data-mobile-chat], [data-home-bar], [data-phone-call]), .tako-mobile[data-scheme="dark"] :is([data-mobile-chat], [data-home-bar], [data-phone-call]) {
   --g-tint: rgb(48 48 52 / .55);
   --g-tint-quiet: rgb(255 255 255 / .07);
   --g-solid: rgb(38 38 42 / .97);
@@ -374,7 +374,7 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-sh
 @media (prefers-reduced-transparency: reduce) {
   .tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child, [data-call-words] > div) { background-color: var(--g-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-.tako-mobile [data-phone-call] :is([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child) {
+.tako-mobile [data-phone-call] :where([data-call-shape]:not([role="region"]), [data-call-shape][role="region"] > :last-child) {
   width: 100%;
   height: 48px;
   gap: 8px;
@@ -565,11 +565,13 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] :is([data-call-sh
   color: var(--color-ink-tertiary);
 }
 .tako-mobile [data-mobile-chat] [data-composer-actions] [data-voice-mic]:disabled { opacity: .4; }
+.tako-mobile [data-mobile-chat] [data-composer-actions] [data-composer-send]:disabled { background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); color: var(--color-ink-tertiary); }
 .tako-mobile [data-mobile-chat] [data-composer-actions] :is([data-voice-mic="start"], [data-call-button="composer"]) svg { width: 22px; height: 22px; }
 .tako-mobile [data-mobile-chat] [data-voice-mic="busy"] svg { width: 20px; height: 20px; }
 .tako-mobile [data-mobile-chat] [data-dictation-cancel] svg { animation: composer-glyph-in 200ms var(--composer-glyph-ease); }
-.tako-mobile [data-mobile-chat] .dictation-pill { font-size: 16px; }
-.tako-mobile [data-mobile-chat] [data-dictation-trouble] { flex-wrap: wrap; padding: 0 10px 8px; font-size: 14px; }
+.tako-mobile [data-mobile-chat] .dictation-pill { gap: 9px; padding-inline: 11px; font-size: 16px; }
+.tako-mobile [data-mobile-chat] .dictation-pill > :first-child { width: 12px; height: 12px; border-radius: 3px; }
+.tako-mobile [data-mobile-chat] [data-dictation-trouble] { flex-wrap: wrap; row-gap: 6px; padding: 0 10px 8px; font-size: 14px; }
 .tako-mobile [data-mobile-chat] [data-dictation-trouble] button { font-size: 14px; }
 /* a press scales; the narrow layout's dim on top of it read as the button flashing lighter */
 .tako-mobile [data-mobile-chat] [data-composer-actions] button:active { opacity: 1; }

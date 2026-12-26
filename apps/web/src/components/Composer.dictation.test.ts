@@ -181,7 +181,7 @@ describe("dictation in the phone app's message box", () => {
     await listening();
     expect(phone.asked).toEqual(["start"]);
     expect(trouble()).toBeNull();
-    expect(voicePrefs().dictateThrough).toBe("");
+    expect(voicePrefs().dictateThrough).toBe("service");
   });
 
   it("with the home computer out of reach tries the service again on Try again", () => {

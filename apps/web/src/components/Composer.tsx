@@ -69,6 +69,7 @@ import { ComposerResizeEdge } from "./ComposerResizeEdge"; import { fieldHeightS
 import { ApprovalDock, useShownApproval } from "./ApprovalPager";
 import { approvalsByPlace } from "./PendingApproval";
 import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
+import { X } from "../icons";
 import { PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
 import { useTypedYes } from "./use-typed-yes";
@@ -840,7 +841,7 @@ export const Composer = memo(function Composer({
         <div data-composer-row data-glyph-swap={glyphs.swapped ? "" : undefined} data-glyph-from-held={glyphs.swapped && glyphs.fromHeld ? "" : undefined} style={simpleDock ? slot.vars : undefined} className={cn("flex items-end", simpleDock ? "gap-2" : "gap-1", stacked && "gap-y-2", !singleRow && !simpleDock && "@max-[30rem]/composer:flex-wrap", stacked && "flex-wrap")}>
           {pickers.inputs}
           {singleRow && !locked && (phone && hearing
-            ? <button type="button" data-dictation-cancel="" onClick={take.cancel} aria-label={t("composer.dictation.discard")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary"><Icon name="close" size={22} /></button>
+            ? <button type="button" data-dictation-cancel="" onClick={take.cancel} aria-label={t("composer.dictation.discard")} className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink"><X size={22} aria-hidden="true" /></button>
             : <PhonePlus onAttach={pickers.files} attachChoices={pickers.choices} />)}
           {!locked && !singleRow && (
             <div className={cn("flex items-center gap-1", simpleDock ? "shrink-0" : "flex-wrap")}>
