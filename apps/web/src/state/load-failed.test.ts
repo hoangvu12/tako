@@ -55,6 +55,13 @@ it("says the first chat load failed instead of loading for ever, and loads when 
   expect(app.state().bots.map((one) => one.name)).toEqual(["Fixture"]);
 });
 
+it("says at once that the load failed when a proxy cannot reach the server", async () => {
+  const app = await mount(() => json({ error: "bad gateway" }, 502));
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  expect(app.state().loadFailed).toBe(true);
+  expect(app.state().loadWaking).toBeUndefined();
+});
+
 const waited = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 
 it("waits out a cloud that takes 3 minutes to wake without ever saying the load failed, then shows the chats", async () => {
