@@ -6425,6 +6425,7 @@ describe("harness HTTP API", () => {
       })).status).toBe(200);
       const sibling = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Unrelated selected thread" });
       expect(sibling.status).toBe(201);
+      expect((await api("PATCH", `/api/bots/${bot.id}`, { mainThreadChoice: bot.threadId })).status).toBe(200);
       expect((await api("POST", `/api/bots/${bot.id}/read`, { threadId: bot.threadId })).status).toBe(200);
 
       const routineEvents = await openSse(`${BASE}/api/events`);
