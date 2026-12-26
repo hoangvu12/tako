@@ -11,6 +11,7 @@ import { useVoiceKeys } from "@/lib/voice-input/keys";
 import { listenOnce } from "@/lib/voice-input/listen-once";
 import { setVoicePrefs, useVoicePrefs, type VoicePrefs } from "@/lib/voice-input/prefs";
 import { voiceBridgeFor } from "@/lib/voice-input/select";
+import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot, type InstanceInfo } from "@/state/store";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { SwitchRow, useSubPage } from "./ListRows";
@@ -230,17 +231,21 @@ function VoiceMainPage() {
   const serverListens = serverListeningReady(useStore().state.config);
   return (
     <VoiceHome>
-      <SettingsGroup label={t("settings.voice.mic")} block="voice-microphone">
-        <SettingsRows>
-          <MicrophoneRow device={device} />
-          <TestRow prefs={prefs} keys={keys} device={device} serverListens={serverListens} />
-        </SettingsRows>
-      </SettingsGroup>
-      <SettingsGroup label={t("voice.services.dictation")} block="voice-cleanup">
-        <SettingsRows>
-          <CleanupRows prefs={prefs} />
-        </SettingsRows>
-      </SettingsGroup>
+      {!phoneApp() && (
+        <>
+          <SettingsGroup label={t("settings.voice.mic")} block="voice-microphone">
+            <SettingsRows>
+              <MicrophoneRow device={device} />
+              <TestRow prefs={prefs} keys={keys} device={device} serverListens={serverListens} />
+            </SettingsRows>
+          </SettingsGroup>
+          <SettingsGroup label={t("voice.services.dictation")} block="voice-cleanup">
+            <SettingsRows>
+              <CleanupRows prefs={prefs} />
+            </SettingsRows>
+          </SettingsGroup>
+        </>
+      )}
       <SettingsGroup label={t("settings.voice.group.calls")} block="voice-calls">
         <SettingsRows>
           <SpokenProgressRow />

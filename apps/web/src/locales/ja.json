@@ -4350,5 +4350,6 @@
   "voice.call.noLanguage": "{service} は {language} を話せません。",
   "call.paused": "Tako が画面から離れている間、通話は一時停止しました。",
   "call.resume": "通話を再開",
-  "call.trouble.allowMicrophone": "マイクを許可"
+  "call.trouble.allowMicrophone": "マイクを許可",
+  "call.trouble.homeComputer": "自宅のコンピューターに接続できません。通話は保留中です。"
 }

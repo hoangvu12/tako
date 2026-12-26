@@ -6577,5 +6577,6 @@
   "voice.call.noLanguage": "{service} no habla {language}.",
   "call.paused": "La llamada se pausó mientras Tako no estaba en pantalla.",
   "call.resume": "Reanudar la llamada",
-  "call.trouble.allowMicrophone": "Permitir el micrófono"
+  "call.trouble.allowMicrophone": "Permitir el micrófono",
+  "call.trouble.homeComputer": "No se puede conectar con tu ordenador de casa. La llamada está en espera."
 }

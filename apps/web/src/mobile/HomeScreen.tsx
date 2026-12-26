@@ -29,7 +29,7 @@ import { RoundButton } from "./RoundButton";
 import { PhoneCallOnHome } from "./call/PhoneCall";
 import { botColorOf } from "@/components/voice/call/CallBar";
 import { useBotOnCall } from "@/components/voice/call/places";
-import { useShownCall } from "@/components/voice/call/shown-call";
+import { useCallClock, useShownCall } from "@/components/voice/call/shown-call";
 import { Icon } from "@/components/Icon";
 import { ContextMenu, useLongPress, type ContextAction, type NativePress } from "./ContextMenu";
 import { useNativeHold, type HeldMenu } from "./native-menu";
@@ -465,13 +465,15 @@ function RowFace({ entry }: { entry: Entry }) {
   const { deviceOffline: offline, device } = bot;
   const working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
   const onCall = useBotOnCall(bot.id, null);
+  const callStartedAt = useShownCall()?.call.startedAt;
+  const callClock = useCallClock(onCall ? callStartedAt : undefined);
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
       <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>
-          {entry.at > 0 && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{listTime(entry.at)}</span>}
+          {(callClock || entry.at > 0) && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{callClock ?? listTime(entry.at)}</span>}
           {(waiting || entry.unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("size-2.5 shrink-0 self-center rounded-full", waiting ? WAITING_TONE : "bg-ink")} />}
         </span>
         <span className="mt-0.5 flex items-center gap-2">

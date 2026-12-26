@@ -3822,5 +3822,6 @@
   "voice.call.noLanguage": "{service}, {language} dilinde konuşamıyor.",
   "call.paused": "Tako ekranda değilken arama duraklatıldı.",
   "call.resume": "Aramaya devam et",
-  "call.trouble.allowMicrophone": "Mikrofona izin ver"
+  "call.trouble.allowMicrophone": "Mikrofona izin ver",
+  "call.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor. Arama beklemede."
 }

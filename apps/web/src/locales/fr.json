@@ -2723,5 +2723,6 @@
   "voice.call.noLanguage": "{service} ne parle pas {language}.",
   "call.paused": "L'appel s'est mis en pause pendant que Tako n'était plus à l'écran.",
   "call.resume": "Reprendre l'appel",
-  "call.trouble.allowMicrophone": "Autoriser le micro"
+  "call.trouble.allowMicrophone": "Autoriser le micro",
+  "call.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison. L'appel est en attente."
 }

@@ -4340,5 +4340,6 @@
   "voice.call.noLanguage": "{service} nie mówi w języku {language}.",
   "call.paused": "Rozmowa została wstrzymana, gdy Tako nie było na ekranie.",
   "call.resume": "Wznów rozmowę",
-  "call.trouble.allowMicrophone": "Zezwól na mikrofon"
+  "call.trouble.allowMicrophone": "Zezwól na mikrofon",
+  "call.trouble.homeComputer": "Nie można połączyć się z komputerem w domu. Rozmowa jest wstrzymana."
 }

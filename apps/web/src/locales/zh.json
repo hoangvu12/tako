@@ -5216,5 +5216,6 @@
   "voice.call.noLanguage": "{service} 无法使用 {language} 通话。",
   "call.paused": "Tako 不在屏幕上时，通话已暂停。",
   "call.resume": "继续通话",
-  "call.trouble.allowMicrophone": "允许使用麦克风"
+  "call.trouble.allowMicrophone": "允许使用麦克风",
+  "call.trouble.homeComputer": "无法连接到你家里的电脑。通话已保留。"
 }

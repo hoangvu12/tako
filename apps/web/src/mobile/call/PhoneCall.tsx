@@ -24,7 +24,7 @@ function PhoneCallCard({ bot, foldingAway, text, fix, last, ...state }: {
   fix: { label: string; icon?: ReactNode; run(): void };
   last: ReactNode;
   "data-call-phase"?: "paused";
-  "data-call-trouble"?: "mic-refused";
+  "data-call-trouble"?: "mic-refused" | "network";
 }) {
   return (
     <CallShape seat="top" foldingAway={foldingAway} role="status" {...state}>
@@ -40,13 +40,15 @@ function CallInThisChat({ bot, shown: { call, foldingAway } }: { bot: Bot; shown
   if (call.phase === "paused") {
     return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-phase="paused" text={t("call.paused")} fix={{ label: t("call.resume"), run: () => currentLink()?.resume() }} last={hangUpButton()} />;
   }
-  const openPhoneSettings = phoneVoice()?.openSettings;
+  const tryAgain = { label: t("call.trouble.tryAgain"), icon: <RotateCw size={15} aria-hidden="true" />, run: () => currentLink()?.retry() };
+  const close = <RoundButton label={t("call.trouble.close")} onClick={hangUp}><X size={18} /></RoundButton>;
   if (call.trouble === "mic-refused") {
-    const fix = openPhoneSettings
-      ? { label: t("call.trouble.allowMicrophone"), run: () => void openPhoneSettings().catch(() => {}) }
-      : { label: t("call.trouble.tryAgain"), icon: <RotateCw size={15} aria-hidden="true" />, run: () => currentLink()?.retry() };
-    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="mic-refused" text={t("call.trouble.micRefused")} fix={fix}
-      last={<RoundButton label={t("call.trouble.close")} onClick={hangUp}><X size={18} /></RoundButton>} />;
+    const openPhoneSettings = phoneVoice()?.openSettings;
+    const fix = openPhoneSettings ? { label: t("call.trouble.allowMicrophone"), run: () => void openPhoneSettings().catch(() => {}) } : tryAgain;
+    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="mic-refused" text={t("call.trouble.micRefused")} fix={fix} last={close} />;
+  }
+  if (call.trouble === "network") {
+    return <PhoneCallCard bot={bot} foldingAway={foldingAway} data-call-trouble="network" text={t("call.trouble.homeComputer")} fix={tryAgain} last={close} />;
   }
   if (call.trouble) return <TroubleNotice bot={bot} call={call} trouble={call.trouble} seat="top" foldingAway={foldingAway} />;
   return <CallBar bot={bot} call={call} seat="top" foldingAway={foldingAway} />;

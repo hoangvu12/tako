@@ -481,6 +481,18 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] [data-call-shape]
   padding: 0 4px 0 0;
   border-radius: 20px;
 }
+.tako-mobile [data-phone-call] [data-call-shape] > button[data-call-back] {
+  width: auto;
+  height: 40px;
+}
+.tako-mobile [data-mobile-chat] [data-chat-bubble]:has(> .call-card) {
+  width: 100%;
+  border-radius: 24px;
+}
+.tako-mobile [data-mobile-chat] [data-call-turns] {
+  max-height: 338px;
+  font-size: 15px;
+}
 /* with nothing working, the working line's slot gives its room back, and the 12px the transcript keeps over the dock
    with it, so the last message ends as far above the composer as messages sit apart (16px); it opens and closes as a
    card resizes while the chat follows its end */

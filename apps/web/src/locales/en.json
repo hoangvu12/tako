@@ -7742,5 +7742,6 @@
   "voice.call.noLanguage": "{service} can't speak {language}.",
   "call.paused": "The call paused while Tako was off the screen.",
   "call.resume": "Resume the call",
-  "call.trouble.allowMicrophone": "Allow the microphone"
+  "call.trouble.allowMicrophone": "Allow the microphone",
+  "call.trouble.homeComputer": "Can't reach your home computer. The call is on hold."
 }

@@ -6,6 +6,7 @@ import type { SpeedChoice, Voice } from "../../../../../../packages/shared/voice
 import { ChevronDown, Pause, Play } from "../../../icons";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { phoneApp } from "@/lib/store-app";
 import { useStore, type Bot } from "@/state/store";
 import { speaks, useLocalVoice, useServiceVoices, useVoiceServices, type CallChoice } from "./services";
 import { SpeedSlider } from "./SpeedSlider";
@@ -70,11 +71,12 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
   const { inUse, offered } = own;
   const sounding = playing === inUse.id;
   const open = place !== null;
+  const columns = phoneApp() ? 2 : 3;
   const layOverRowsBelow = () => {
     const card = opener.current!.closest("[data-panel-card-surface]")!.getBoundingClientRect();
     const top = opener.current!.closest("[data-panel-row]")!.getBoundingClientRect().bottom + LIST_GAP;
     const roomBelow = window.innerHeight - top - WINDOW_EDGE - 2 * LIST_PADDING;
-    setPlace({ top, left: card.left, width: card.width, gridHeight: Math.min(gridHeight(offered.length, 3, 10), Math.max(gridHeight(offered.length, 3, FEWEST_ROWS_SHOWN), roomBelow)) });
+    setPlace({ top, left: card.left, width: card.width, gridHeight: Math.min(gridHeight(offered.length, columns, 10), Math.max(gridHeight(offered.length, columns, FEWEST_ROWS_SHOWN), roomBelow)) });
   };
   useEffect(() => {
     if (!open) return;
@@ -117,7 +119,7 @@ export function BotVoicePicker({ own, onPick }: { own: OwnVoice; onPick: (voice:
       {place && createPortal(
         <div ref={list} data-voice-panel="" style={{ top: place.top, left: place.left, width: place.width, padding: LIST_PADDING }}
           className="fixed z-[2147482000] rounded-2xl border-[0.5px] border-edge bg-menu shadow-(--shadow-popover)">
-          <VoiceGrid voices={offered} value={inUse.id} columns={3} height={place.gridHeight} onPick={(next) => { onPick(next); setPlace(null); }} />
+          <VoiceGrid voices={offered} value={inUse.id} columns={columns} height={place.gridHeight} onPick={(next) => { onPick(next); setPlace(null); }} />
         </div>,
         document.body,
       )}
