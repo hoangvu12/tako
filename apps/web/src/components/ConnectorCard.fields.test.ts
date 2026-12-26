@@ -82,6 +82,23 @@ it("says what connecting Gmail means in a small window first, and starts the sig
   expect(host.textContent).toContain("Waiting for Gmail authorization…");
 });
 
+it("says where connections are managed on the device it is on: the sidebar's button, or the phone's own page", async () => {
+  await show("gmail", "Gmail");
+  await press("Connect");
+  expect(openWindow()?.textContent).toContain("Manage connections anytime from “Connect apps” in the sidebar");
+  await act(async () => { root.unmount(); });
+  document.documentElement.dataset.mobileApp = "ios";
+  try {
+    root = createRoot(host);
+    await show("gmail", "Gmail");
+    await press("Connect");
+    expect(document.body.textContent).toContain("Manage connections anytime in You and settings › Connected apps");
+    expect(document.body.textContent).not.toContain("sidebar");
+  } finally {
+    delete document.documentElement.dataset.mobileApp;
+  }
+});
+
 it("closes the small window without starting anything", async () => {
   await show("gmail", "Gmail");
   await press("Connect");
