@@ -193,12 +193,6 @@ export const newTrailId = (bytes = 8) => randomBytes(bytes).toString("hex");
 export const validTrailId = (value) => typeof value === "string" && TRAIL_ID.test(value);
 export const RUN_ID = newTrailId(4);
 
-/**
- * an append-only, rotated, capped JSONL file set: <prefix>.jsonl is written, rotated to <prefix>.<ms>.jsonl past a
- * fifth of the cap; past the cap the oldest rotated file first loses its verbose events, then goes; nothing older
- * than TRAIL_DAYS stays.
- * @param {{ dir: string, prefix?: string, capBytes?: number, now?: () => number, flushMs?: number }} options
- */
 export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_BYTES.packaged / 2, now = Date.now, flushMs = FLUSH_MS }) {
   const file = path.join(dir, `${prefix}.jsonl`);
   const fileCap = Math.max(256 * 1024, Math.floor(capBytes / 5));
@@ -230,6 +224,16 @@ export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_
     return out.sort((a, b) => a.at - b.at);
   }
 
+  async function dropUiEvents(rotated) {
+    const from = path.join(dir, rotated.name);
+    const text = await fs.promises.readFile(from, "utf8").catch(() => "");
+    const keep = text.split("\n").filter((line) => line && !/^\{"ts":"[^"]*","ev":"ui\./.test(line)).map((line) => `${line}\n`).join("");
+    const name = `${prefix}.${rotated.at}.c.jsonl`;
+    await fs.promises.writeFile(path.join(dir, name), keep).catch(() => {});
+    await fs.promises.unlink(from).catch(() => {});
+    return { name, compacted: true, size: Buffer.byteLength(keep) };
+  }
+
   async function prune() {
     const files = await ownFiles();
     const cutoff = now() - TRAIL_DAYS * DAY_MS;
@@ -242,16 +246,10 @@ export function createTrailWriter({ dir, prefix = "trail", capBytes = TRAIL_CAP_
     for (let guard = 0; total > capBytes && kept.length && guard < 64; guard++) {
       const oldest = kept[0];
       if (!oldest.compacted) {
-        const from = path.join(dir, oldest.name);
-        const text = await fs.promises.readFile(from, "utf8").catch(() => "");
-        const keep = text.split("\n").filter((line) => line && !/^\{"ts":"[^"]*","ev":"ui\./.test(line)).join("\n");
-        const to = path.join(dir, `${prefix}.${oldest.at}.c.jsonl`);
-        await fs.promises.writeFile(to, keep ? `${keep}\n` : "").catch(() => {});
-        await fs.promises.unlink(from).catch(() => {});
-        const next = Buffer.byteLength(keep ? `${keep}\n` : "");
-        total -= oldest.size - next;
-        Object.assign(oldest, { name: path.basename(to), compacted: true, size: next });
-        if (next > 0) continue;
+        const next = await dropUiEvents(oldest);
+        total -= oldest.size - next.size;
+        Object.assign(oldest, next);
+        if (next.size > 0) continue;
       }
       await fs.promises.unlink(path.join(dir, oldest.name)).catch(() => {});
       total -= oldest.size;

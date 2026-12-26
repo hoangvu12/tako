@@ -112,6 +112,7 @@ test("the writer batches, rotates past a fifth of the cap and keeps the total un
   assert.ok(total <= 2 * 1024 * 1024 + 512 * 1024, `total ${total}`);
   // past the cap the oldest kept file lost its clicks first
   const compacted = files.filter((name) => name.endsWith(".c.jsonl"));
+  assert.ok(compacted.length > 0);
   for (const name of compacted) assert.ok(!fs.readFileSync(path.join(dir, name), "utf8").includes("\"ev\":\"ui."));
   fs.rmSync(dir, { recursive: true, force: true });
 });
