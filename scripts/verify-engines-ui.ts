@@ -1,21 +1,9 @@
-import { fileURLToPath } from "node:url";
-import { createServer as createHttpServer, type IncomingMessage } from "node:http";
-import { createServer } from "vite";
+import type { ServerResponse } from "node:http";
+import { json as readJson } from "node:stream/consumers";
 import type { InstanceInfo } from "../apps/web/src/state/store.tsx";
 import { launchVerificationServer } from "./control-tako.ts";
+import { mountPreview, parkUntilSignal, type MountedPreview, type PreviewRoute } from "./testing/preview-fixture.ts";
 import { providerIconError, type ProviderIcon } from "../packages/shared/provider-icon.ts";
-
-async function requestJson(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  for await (const chunk of req) {
-    const value = Buffer.from(chunk);
-    bytes += value.length;
-    if (bytes > 192 * 1024) throw new Error("Preview request is too large.");
-    chunks.push(value);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
 
 const instances: InstanceInfo[] = [
   ["claude", "claudeAgent", "Claude", true, "2.1.8"],
@@ -61,111 +49,51 @@ instances.push({
   install: { command: { darwin: "echo 'Preview only'", linux: "echo 'Preview only'", win32: "echo Preview only" },
     needsNode: true, signInCommand: "echo 'Preview only'", docsUrl: "https://docs.cline.bot/usage/acp" },
 });
-const controller = new AbortController();
-const cancel = () => controller.abort();
-process.once("SIGINT", cancel);
-process.once("SIGTERM", cancel);
-let fixture: Awaited<ReturnType<typeof launchVerificationServer>> | undefined;
-let ui: Awaited<ReturnType<typeof createServer>> | undefined;
-const httpServer = createHttpServer();
-try {
-  fixture = await launchVerificationServer(process.env, controller.signal);
-  controller.signal.throwIfAborted();
-  ui = await createServer({
-    root: fileURLToPath(new URL("..", import.meta.url)),
-    cacheDir: fileURLToPath(new URL("../.tako-scratch/engine-preview-vite", import.meta.url)),
-    // Own the HTTP listener so Vite never installs a process-exit handler.
-    server: { middlewareMode: { server: httpServer }, hmr: { server: httpServer }, proxy: { "/api": { target: fixture.info.url } } },
-    plugins: [{ name: "isolated-engines", configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const path = req.url?.split("?")[0];
-        const json = (value: unknown, status = 200) => { res.statusCode = status; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(value)); };
-        if (path === "/api/instances" && req.method === "GET") return json({ instances });
-        const iconPatch = /^\/api\/instances\/([\w.-]+)\/icon$/.exec(path ?? "");
-        if (iconPatch && req.method === "PATCH") {
-          void requestJson(req).then((value) => {
-            const icon = (value as { icon?: unknown } | null)?.icon;
-            const validShape = icon === null || (typeof icon === "object" && icon !== null &&
-              ((icon as ProviderIcon).kind === "preset" || (icon as ProviderIcon).kind === "custom"));
-            if (!validShape) return json({ error: "Invalid provider icon." }, 400);
-            if (icon) {
-              const error = providerIconError(icon as ProviderIcon);
-              if (error) return json({ error }, 400);
-            }
-            const instance = instances.find((candidate) => candidate.instanceId === iconPatch[1]);
-            if (!instance) return json({ error: "Unknown preview instance." }, 404);
-            if (icon) instance.icon = icon as ProviderIcon;
-            else delete instance.icon;
-            return json({ instances });
-          }).catch((error) => json({ error: error instanceof Error ? error.message : String(error) }, 400));
-          return;
-        }
-        if (path === "/__fixture/connect" && req.method === "POST") {
-          instances[4].snapshot.authenticated = !instances[4].snapshot.authenticated;
-          instances[4].snapshot.account = instances[4].snapshot.authenticated ? { email: "google@example.test", method: "login" } : undefined;
-          return json({ ok: true });
-        }
-        if (path === "/__fixture/chatgpt" && req.method === "POST") {
-          const connected = !chatgptPlan.snapshot.authenticated;
-          chatgptPlan.snapshot.authenticated = connected;
-          chatgptPlan.snapshot.account = connected ? { email: "preview@example.test", method: "login" } : undefined;
-          chatgptPlan.models = connected ? { default: "gpt-6.1-sol", options: [{ id: "gpt-6.1-sol", label: "GPT-6.1 Sol" }] } : { default: "", options: [] };
-          return json({ ok: true });
-        }
-        if (path === "/api/instances/refresh-models" && req.method === "POST") {
-          for (const [instanceId, id, label] of [["claude", "claude-opus-6", "Claude Opus 6"], ["codex", "gpt-6.2", "GPT-6.2"]]) {
-            const models = instances.find((instance) => instance.instanceId === instanceId)!.models;
-            if (!models.options.some((option) => option.id === id)) models.options = [{ id, label }, ...models.options];
-          }
-          return json({ instances, failed: [] });
-        }
-        if (path === "/api/cli-candidates") return json({ candidates: ["/preview/bin/claude"] });
-        if (path?.startsWith("/api/instances/") || path === "/api/cli-test") {
-          return json({ error: "Preview only: no real account or installation is changed." }, 400);
-        }
-        if (path !== "/__engines.html") return next();
-        void server.transformIndexHtml(req.url!, '<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tako · Engine preview</title></head><body><div id="root"></div><script type="module" src="/scripts/testing/engines-preview.tsx"></script></body></html>')
-          .then((html) => { res.setHeader("content-type", "text/html"); res.end(html); }).catch(next);
-      });
-    } }],
-  });
-  controller.signal.throwIfAborted();
-  httpServer.on("request", ui.middlewares);
-  await new Promise<void>((resolve, reject) => {
-    httpServer.once("error", reject);
-    httpServer.listen(0, "127.0.0.1", () => {
-      httpServer.removeListener("error", reject);
-      resolve();
-    });
-  });
-  const address = httpServer.address();
-  if (!address || typeof address === "string") throw new Error("Preview server has no TCP address");
-  console.log(JSON.stringify({ ...fixture.info, previewUrl: `http://127.0.0.1:${address.port}/__engines.html` }));
-  await new Promise<void>((resolve) => {
-    if (controller.signal.aborted) return resolve();
-    controller.signal.addEventListener("abort", () => resolve(), { once: true });
-  });
-} finally {
-  const httpClosed = new Promise<void>((resolve) => {
-    // Closing an unstarted listener is harmless; active preview requests
-    // must not hold shutdown open. Vite closes its own upgraded HMR sockets.
-    httpServer.close(() => resolve());
-    httpServer.closeAllConnections();
-  });
-  try {
-    // Stop the app before waiting on Vite: unfinished import transforms can
-    // delay Vite shutdown, but its cache no longer lives in fixture data.
-    await fixture?.close();
-  } finally {
-    try {
-      await ui?.close();
-    } finally {
-      try {
-        await httpClosed;
-      } finally {
-        process.removeListener("SIGINT", cancel);
-        process.removeListener("SIGTERM", cancel);
-      }
+
+const json = (res: ServerResponse, value: unknown, status = 200) => { res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value)); };
+const routes: PreviewRoute[] = [
+  { path: "/api/instances", method: "GET", handler: (_req, res) => json(res, { instances }) },
+  { path: /^\/api\/instances\/([\w.-]+)\/icon$/, method: "PATCH", async handler(req, res, match) {
+    const { icon } = await readJson(req) as { icon?: ProviderIcon | null };
+    if (icon === undefined || (icon && icon.kind !== "preset" && icon.kind !== "custom")) return json(res, { error: "Invalid provider icon." }, 400);
+    const error = icon && providerIconError(icon);
+    if (error) return json(res, { error }, 400);
+    const instance = instances.find((candidate) => candidate.instanceId === match![1]);
+    if (!instance) return json(res, { error: "Unknown preview instance." }, 404);
+    if (icon) instance.icon = icon;
+    else delete instance.icon;
+    json(res, { instances });
+  } },
+  { path: "/__fixture/connect", method: "POST", handler(_req, res) {
+    instances[4].snapshot.authenticated = !instances[4].snapshot.authenticated;
+    instances[4].snapshot.account = instances[4].snapshot.authenticated ? { email: "google@example.test", method: "login" } : undefined;
+    json(res, { ok: true });
+  } },
+  { path: "/__fixture/chatgpt", method: "POST", handler(_req, res) {
+    const connected = !chatgptPlan.snapshot.authenticated;
+    chatgptPlan.snapshot.authenticated = connected;
+    chatgptPlan.snapshot.account = connected ? { email: "preview@example.test", method: "login" } : undefined;
+    chatgptPlan.models = connected ? { default: "gpt-6.1-sol", options: [{ id: "gpt-6.1-sol", label: "GPT-6.1 Sol" }] } : { default: "", options: [] };
+    json(res, { ok: true });
+  } },
+  { path: "/api/instances/refresh-models", method: "POST", handler(_req, res) {
+    for (const [instanceId, id, label] of [["claude", "claude-opus-6", "Claude Opus 6"], ["codex", "gpt-6.2", "GPT-6.2"]]) {
+      const models = instances.find((instance) => instance.instanceId === instanceId)!.models;
+      if (!models.options.some((option) => option.id === id)) models.options = [{ id, label }, ...models.options];
     }
-  }
+    json(res, { instances, failed: [] });
+  } },
+  { path: "/api/cli-candidates", handler: (_req, res) => json(res, { candidates: ["/preview/bin/claude"] }) },
+  { path: /^\/api\/(instances\/.*|cli-test)$/, handler: (_req, res) => json(res, { error: "Preview only: no real account or installation is changed." }, 400) },
+];
+
+const fixture = await launchVerificationServer(process.env);
+let ui: MountedPreview | undefined;
+try {
+  ui = await mountPreview(fixture, { entry: "/scripts/testing/engines-preview.tsx", route: "/__engines.html", title: "Tako · Engine preview", logLevel: "warn", extraRoutes: routes });
+  console.log(JSON.stringify({ ...fixture.info, previewUrl: ui.previewUrl }));
+  await parkUntilSignal();
+} finally {
+  await ui?.close();
+  await fixture.close();
 }

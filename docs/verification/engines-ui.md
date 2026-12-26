@@ -18,7 +18,7 @@ synthetic instances for the lifetime of the preview process.
 **Toggle sample ChatGPT plan** changes only the synthetic account state; it
 does not sign in or contact OpenAI.
 Vite's generated source cache stays in the checkout's ignored
-`.tako-scratch/engine-preview-vite` directory; fixture accounts, home, and app data
+`.tako-scratch/vite-previews` directory; fixture accounts, home, and app data
 remain disposable. Keeping these separate prevents late cache writes from
 recreating a removed fixture directory.
 
@@ -87,7 +87,6 @@ pnpm exec vp test run apps/web/src/state/engine-refresh.test.ts apps/web/src/com
 ```
 
 ```sh
-pnpm exec vp test run scripts/verify-engines-ui.test.mjs
 pnpm exec vp test run apps/server/antigravity-account-api.test.ts apps/server/drivers/antigravity-account.test.ts apps/web/src/components/ChatGptPlanSignIn.interaction.test.ts
 pnpm exec vp test run apps/web/src/components/EngineLibrary.test.ts apps/web/src/components/EnginesSettings.test.ts apps/web/src/components/EngineSetup.test.ts apps/web/src/components/ClaudeSignIn.test.ts apps/web/src/components/ClaudeSignIn.interaction.test.ts apps/web/src/components/ChatGptPlanSignIn.interaction.test.ts apps/web/src/components/DeviceSignIn.test.ts apps/web/src/components/GrokSignIn.interaction.test.ts apps/web/src/components/EngineSetup.grok.test.ts apps/web/src/components/SettingsModal.appearance.test.ts apps/web/src/components/ModelPicker.test.ts
 pnpm typecheck

@@ -12,7 +12,6 @@
   "scripts/testing/mobile-code-blocks-ui.e2e.test.ts": {"markup": 1},
   "scripts/testing/surface-gallery.e2e.test.ts": {"markup": 2},
   "scripts/testing/verification-docs.test.ts": {"source": 1},
-  "scripts/verify-engines-ui.test.mjs": {"fake": 1},
   "apps/server/action-catalog/catalog.test.ts": {"source": 1},
   "apps/server/bot-desktop.test.ts": {"spy": 1},
   "apps/server/browser-codex-path.integration.test.ts": {"source": 1},
