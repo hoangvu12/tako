@@ -23,8 +23,7 @@ function oldFolder(folder: string, files: string[], ageMs: number): string[] {
   for (const file of made) for (let dir = dirname(file); dir.startsWith(folder); dir = dirname(dir)) age(dir, ageMs);
   return made;
 }
-/** A home with the app's data folder in it, and everything a full disk held. */
-function machine() {
+function homeWithFullDisk() {
   const home = mkdtempSync(join(tmpdir(), "tako-disk-clean-"));
   roots.push(home);
   const dataDir = join(home, ".tako"), browsers = join(dataDir, "agent-browser-profiles");
@@ -62,7 +61,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 
 describe("cleanRegenerable", () => {
   it("deletes only the app's own caches and old temporary files, and never a running browser's cache, the reserve or anything in the home around it", async () => {
-    const { dataDir, files } = machine();
+    const { dataDir, files } = homeWithFullDisk();
     const result = await cleanRegenerable(dataDir);
     const gone = (path: string) => !existsSync(path);
     expect([files.appCache, files.oldTemp, files.idleCache, files.idleProfile2, files.idleShader].filter(existsSync)).toEqual([]);
@@ -74,7 +73,7 @@ describe("cleanRegenerable", () => {
 
 describe("storageReport", () => {
   it("names what is using the disk, biggest first, and how much a clean would free", async () => {
-    const { dataDir } = machine();
+    const { dataDir } = homeWithFullDisk();
     const report = await storageReport(dataDir);
     expect(report.items.filter((item) => !item.cleanable).map((item) => item.kind)).toEqual(["app"]);
     expect(report.items.filter((item) => item.cleanable).map((item) => item.kind).sort()).toEqual(["browserCache", "cache", "temp"]);

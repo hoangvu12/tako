@@ -68,7 +68,6 @@ export function manifestGaps(here, there, { sent = {}, removed = new Set(), skip
 
 export const noGaps = (gaps) => Boolean(gaps) && Object.values(gaps).every((entries) => entries.length === 0);
 
-/** A conversation's row ids on this computer, and its visible path's, a chunk at a time. */
 async function* rowIdChunks(localJson, threadId) {
   for (let from = 0, more = true; more; from += IDS) {
     const page = await localJson(`/api/cloud-send/chats/ids?thread=${threadId}&from=${from}`);

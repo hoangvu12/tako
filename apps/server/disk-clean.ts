@@ -1,6 +1,6 @@
-// Security invariant: only what its owner fetches or makes again is ever deleted here: the app's own temporary
-// and cache folders, and the caches inside a browser profile that is not running (never its cookies or storage). People's files, bots, chats and memory are only measured. Links are never followed and a root that is itself
-// a link is skipped.
+// Security invariant: only what its owner fetches or makes again is ever deleted here: the app's own temporary and
+// cache folders, and the caches inside a browser profile that is not running (never its cookies or storage). People's
+// files, bots, chats and memory are only measured. Links are never followed and a root that is itself a link is skipped.
 import { lstat, opendir, rm, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import type { DiskNumbers, StorageItem, StorageReport } from "../../packages/shared/storage-api.ts";

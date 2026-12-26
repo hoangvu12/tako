@@ -32,8 +32,7 @@ export interface EnvironmentDescriptor {
     /** Pairing and sessions are available (this build). */
     remoteSessions: true;
     /** A Cloud home, or a server one person owns, that takes the one-time move from that person's computer: by-row chats,
-     * the manifest, and the chats and credentials checks. Whether a
-     * session is that person, /api/auth/session says (`own`). */
+     * the manifest, and the chats check. Whether a session is that person, /api/auth/session says (`own`). */
     move?: 1;
     /** Who can update the server: the desktop app that runs it, or the operator. */
     selfUpdate: "desktop-managed" | "operator";

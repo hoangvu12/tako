@@ -2,7 +2,7 @@ import type { DeviceName, MissingDevices } from "./device-link.ts";
 
 /** One thing using the app's disk, biggest first in a report. */
 export interface StorageItem {
-  /** cache: package managers' and the app's caches; browserCache: a browser profile's caches; temp: old temporary files;
+  /** cache: the app's own caches; browserCache: a browser profile's caches; temp: old temporary files;
    *  app: chats, bots and memory */
   kind: "cache" | "browserCache" | "temp" | "app";
   bytes: number;

@@ -59,7 +59,6 @@ export const ECHOED_PROMPT = "[…]";
  * KeyError's repr, a validator's "'<value>' is too long"), never a cause; the quote may be cut off at the end. */
 const LONG_QUOTED = /(?<!\w)'(?:[^'\\]|\\.){300,}(?:'|$)|(?<!\w)"(?:[^"\\]|\\.){300,}(?:"|$)/gs;
 const SEVERAL_LINES = /\n|\\n/;
-/** The opening line of every bot's system prompt (apps/server/system-prompt.ts), wherever an echo of it starts. */
 const SYSTEM_PROMPT_OPENING = /\bYou are [^\n]{1,120}?, a personal bot in the Tako app\.|\bAbout you: you are [^\n]{1,120}?, a bot in the Tako app\./;
 
 /** Security invariant: an error must never carry the bot's system prompt, its memory or its file paths. An engine that

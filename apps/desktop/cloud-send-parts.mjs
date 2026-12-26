@@ -25,7 +25,6 @@ export const MOVE_BOT_PARTS = Object.freeze({
 });
 /** Each server stores a picture under its own name, so the picture is compared by its bytes. */
 export const PICTURE_PART = "picture";
-/** What only a move carries, each by its own id: automations go last, after the chats, and arrive switched off. */
 export const AUTOMATION_KINDS = Object.freeze(["routine", "webhook", "app-event"]);
 export const MOVE_KINDS = Object.freeze([...AUTOMATION_KINDS, "tracked-tasks"]);
 export const KINDS = Object.freeze(["bot", ...MOVE_KINDS]);

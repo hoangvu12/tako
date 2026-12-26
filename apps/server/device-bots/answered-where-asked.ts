@@ -103,7 +103,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "GET /api/cloud-send",
       "GET /api/cloud-send/chats", "POST /api/cloud-send/chats",
       "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
-      "POST /api/cloud-send/chats/(?:attachments|settings|owner|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
+      "POST /api/cloud-send/chats/(?:attachments|settings|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
       "GET /api/cloud-send/chats/attachment/", "POST /api/cloud-send/chats/attachment/", "PUT /api/cloud-send/chats/attachment/", "PATCH /api/cloud-send/chats/attachment/", "DELETE /api/cloud-send/chats/attachment/",
       "POST /api/cloud-send/chats/attachment/[A-Za-z0-9-]{1,80}\\.[A-Za-z0-9]{1,10}", "POST /api/cloud-send/chats/attachments", "GET /api/cloud-send/chats/ids",
       "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
@@ -126,7 +126,7 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "the list is shared by its own module, frames and use are this device's",
+    because: "the list is shared by its own module, the previews are this device's",
     routes: [
       "GET /api/computers", "POST /api/computers", "DELETE /api/computers/([a-f0-9]{12})",
     ],

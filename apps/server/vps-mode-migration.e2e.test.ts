@@ -60,10 +60,9 @@ describe.skipIf(process.platform === "win32")("the VPS computer mode on the firs
       expect(savedVps(configFile)).toEqual({ mode: "shared" });
     } finally { await waitForExit(child, { signal: "SIGTERM" }); }
 
-    // a config written by a version without shared mode
-    const legacy = JSON.parse(readFileSync(configFile, "utf8"));
-    legacy.vps = { sshAlias: "existing-vps", autoStart: false };
-    writeFileSync(configFile, JSON.stringify(legacy));
+    const configWithoutMode = JSON.parse(readFileSync(configFile, "utf8"));
+    configWithoutMode.vps = { sshAlias: "existing-vps", autoStart: false };
+    writeFileSync(configFile, JSON.stringify(configWithoutMode));
     child = await boot(home);
     try {
       expect(savedVps(configFile)).toEqual({ sshAlias: "existing-vps", autoStart: false, mode: "per-bot" });
