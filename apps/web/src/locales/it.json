@@ -4157,5 +4157,6 @@
   "kept.key": "Un'altra chiave da {device}, salvata il {date}",
   "kept.key.undated": "Un'altra chiave da {device}",
   "voice.call.switch": "Terminare la chiamata con {from} e chiamare {to}?",
-  "voice.call.wordsFailed": "Impossibile caricare ciò che è stato detto."
+  "voice.call.wordsFailed": "Impossibile caricare ciò che è stato detto.",
+  "voice.call.noLanguage": "{service} non parla {language}."
 }

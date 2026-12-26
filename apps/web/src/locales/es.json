@@ -6504,5 +6504,6 @@
   "kept.key": "Otra clave de {device}, guardada el {date}",
   "kept.key.undated": "Otra clave de {device}",
   "voice.call.switch": "¿Terminar la llamada con {from} y llamar a {to}?",
-  "voice.call.wordsFailed": "No se pudo cargar lo que se dijo."
+  "voice.call.wordsFailed": "No se pudo cargar lo que se dijo.",
+  "voice.call.noLanguage": "{service} no habla {language}."
 }

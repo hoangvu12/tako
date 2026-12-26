@@ -3751,5 +3751,6 @@
   "kept.key": "Khóa khác từ {device}, lưu {date}",
   "kept.key.undated": "Khóa khác từ {device}",
   "voice.call.switch": "Kết thúc cuộc gọi với {from} và gọi {to}?",
-  "voice.call.wordsFailed": "Không tải được những gì đã nói."
+  "voice.call.wordsFailed": "Không tải được những gì đã nói.",
+  "voice.call.noLanguage": "{service} không nói được {language}."
 }

@@ -7669,5 +7669,6 @@
   "kept.key": "Another key from {device}, saved {date}",
   "kept.key.undated": "Another key from {device}",
   "voice.call.switch": "End the call with {from} and call {to}?",
-  "voice.call.wordsFailed": "Couldn't load what was said."
+  "voice.call.wordsFailed": "Couldn't load what was said.",
+  "voice.call.noLanguage": "{service} can't speak {language}."
 }

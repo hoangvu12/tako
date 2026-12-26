@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { openSettings } from "@/lib/open-settings";
 import type { LocaleKey } from "@/locales";
 import { api, liveCallFromFrame, nextLiveCallLookup, useStore, type Action, type Bot } from "@/state/store";
+import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
 import { VOICE_COMPANIES } from "../../../../../../packages/shared/voice-services";
 import type { LiveCallState, LiveClient } from "../../../../../../packages/shared/wire";
 import { useDesktopCapabilities } from "../../DesktopCapabilities";
@@ -62,13 +63,16 @@ const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: Lo
   service: { text: "call.trouble.service", remedy: "again", label: "call.trouble.tryAgain" },
   busy: { text: "call.trouble.busy", remedy: "again", label: "call.trouble.tryAgain" },
 };
+const NO_LANGUAGE: (typeof TROUBLES)[CallTrouble] = { text: "voice.call.noLanguage", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" };
 const KEY_OF = { deepgram: "deepgram", gemini: "geminiTts", elevenlabs: "elevenlabs", openai: "openai", xai: "xai" } as const;
 const SYSTEM_SETTINGS: Partial<Record<string, LocaleKey>> = { win32: "call.trouble.openWindowsSettings", darwin: "permissions.openSystemSettings" };
 
 export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: CallView; trouble: CallTrouble }) {
   const { dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
-  const { text, remedy, label } = TROUBLES[trouble];
+  const refused = call.refusedLanguage;
+  const { text, remedy, label } = refused ? NO_LANGUAGE : TROUBLES[trouble];
+  const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const service = call.service ? VOICE_COMPANIES[call.service].name : t("call.trouble.theService");
   const openSystem = window.takoDesktop?.permOpenSettings;
   const systemLabel = remedy === "microphone" && openSystem ? SYSTEM_SETTINGS[capabilities.host?.platform ?? ""] : undefined;
@@ -81,7 +85,7 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
     : remedy === "voice-settings" ? { label: t(label), run: () => leaveFor(openSettings("voice")) }
     : remedy === "key" ? { label: t(label), run: () => leaveFor(call.service ? openKeySettings(KEY_OF[call.service]) : openSettings("voice")) }
     : { label: t(label), icon: <RotateCw size={13} aria-hidden="true" />, run: () => currentLink()?.retry() };
-  return <Notice {...placed} warns data-call-trouble={trouble} text={t(text, { service, name: placed.bot.name })} fix={fix} last={closeButton(() => currentLink()?.hangUp())} />;
+  return <Notice {...placed} warns data-call-trouble={trouble} text={t(text, { service, name: placed.bot.name, language })} fix={fix} last={closeButton(() => currentLink()?.hangUp())} />;
 }
 
 export function SwitchNotice({ from, ...placed }: Placed & { from: string }) {

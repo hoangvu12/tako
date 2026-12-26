@@ -4279,5 +4279,6 @@
   "kept.key": "{device} の別のキー（{date} に保存）",
   "kept.key.undated": "{device} の別のキー",
   "voice.call.switch": "{from}との通話を終了して、{to}に電話しますか?",
-  "voice.call.wordsFailed": "話した内容を読み込めませんでした。"
+  "voice.call.wordsFailed": "話した内容を読み込めませんでした。",
+  "voice.call.noLanguage": "{service} は {language} を話せません。"
 }

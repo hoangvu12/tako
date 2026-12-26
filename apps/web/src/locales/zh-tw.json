@@ -4276,5 +4276,6 @@
   "kept.key": "{device} 上的另一個金鑰，儲存於 {date}",
   "kept.key.undated": "{device} 上的另一個金鑰",
   "voice.call.switch": "要結束與 {from} 的通話並撥給 {to} 嗎?",
-  "voice.call.wordsFailed": "無法載入通話內容。"
+  "voice.call.wordsFailed": "無法載入通話內容。",
+  "voice.call.noLanguage": "{service} 無法使用 {language} 通話。"
 }

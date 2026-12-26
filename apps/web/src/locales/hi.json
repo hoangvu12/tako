@@ -2651,5 +2651,6 @@
   "server.call.secret": "कृपया {name} चैट में डालें. इसे बोलकर न बताएँ.",
   "server.call.signIn": "कृपया चैट में {name} में साइन इन करें, फिर मैं आगे बढ़ सकता हूँ.",
   "voice.call.switch": "{from} के साथ कॉल खत्म करके {to} को कॉल करें?",
-  "voice.call.wordsFailed": "जो कहा गया था, वह लोड नहीं हो सका।"
+  "voice.call.wordsFailed": "जो कहा गया था, वह लोड नहीं हो सका।",
+  "voice.call.noLanguage": "{service} {language} नहीं बोल सकता."
 }

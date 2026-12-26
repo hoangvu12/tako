@@ -2878,5 +2878,6 @@
   "server.call.secret": "Введи {name} у чаті. Не кажи цього вголос.",
   "server.call.signIn": "Увійди в {name} у чаті, і я зможу продовжити.",
   "voice.call.switch": "Завершити дзвінок із {from} і зателефонувати {to}?",
-  "voice.call.wordsFailed": "Не вдалося завантажити сказане."
+  "voice.call.wordsFailed": "Не вдалося завантажити сказане.",
+  "voice.call.noLanguage": "{service} не розмовляє мовою {language}."
 }

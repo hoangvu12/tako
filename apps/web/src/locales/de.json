@@ -6620,5 +6620,6 @@
   "kept.key": "Anderer Schlüssel von {device}, gespeichert {date}",
   "kept.key.undated": "Anderer Schlüssel von {device}",
   "voice.call.switch": "Den Anruf mit {from} beenden und {to} anrufen?",
-  "voice.call.wordsFailed": "Das Gesagte konnte nicht geladen werden."
+  "voice.call.wordsFailed": "Das Gesagte konnte nicht geladen werden.",
+  "voice.call.noLanguage": "{service} spricht kein {language}."
 }

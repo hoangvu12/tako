@@ -91,6 +91,17 @@ describe("a call that cannot go on", () => {
     else expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true }));
   });
 
+  it("names the service and the language when the service holds no call in the chosen language, and leads to where both are chosen", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", service: "deepgram", language: "ar-EG" }, 409);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Open Voice settings")).toBeDefined());
+    expect(said().textContent).toContain("Deepgram can't speak Arabic (Egypt).");
+    expect(named("Try again")).toBeUndefined();
+    press("Open Voice settings");
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  });
+
   it("closes back to the bot's name", async () => {
     answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "nothing-set-up" }, 409);
     chat(ada);
