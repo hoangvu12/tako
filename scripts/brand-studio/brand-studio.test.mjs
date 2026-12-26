@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { changedRect, encodeGif } from "./gif.mjs";
-import { parsePrName, parseRawName, planReframe } from "./jobs.mjs";
+import { parseRawName, planReframe } from "./jobs.mjs";
 import { BACKGROUNDS, cropPixels, parseCrop, planLayout, planTimeline } from "./layout.mjs";
 
 /** A plain GIF89a reader: every frame composited onto the canvas, as palette colours. */
@@ -197,11 +197,11 @@ describe("the layout", () => {
   });
 
   it("loops an animation back into its first frame", () => {
-    const frames = planTimeline({ count: 3, holdMs: 1000, fadeMs: 300, fadeSteps: 3 });
-    expect(frames).toHaveLength(12);
+    const frames = planTimeline({ count: 3, holdMs: 1000, fadeMs: 400 });
+    expect(frames).toHaveLength(15);
     expect(frames[0]).toEqual({ from: 0, to: 1, mix: 0, delayMs: 1000 });
     expect(frames.at(-1)).toMatchObject({ from: 2, to: 0, delayMs: 100 });
-    expect(planTimeline({ count: 2, fadeMs: 0 })).toHaveLength(2);
+    expect(planTimeline({ count: 2, holdMs: 1000, fadeMs: 0 })).toHaveLength(2);
   });
 
   it("ships its three backgrounds", () => {
@@ -233,32 +233,6 @@ describe("the naming convention", () => {
     ]);
     expect(jobs[0].shots.map((shot) => basename(shot))).toEqual(["demo.f01-open.raw.png", "demo.f02-ask.raw.png", "demo.f10-reply.raw.png"]);
     expect(jobs[3].shots.map((shot) => basename(shot))).toEqual(["stop.before.raw.png", "stop.after.raw.png"]);
-  });
-
-  it("reads the pr-<n> naming and leaves the framed files it yields alone", () => {
-    expect(parsePrName("pr-12-before.png")).toEqual({ slug: "pr-12", state: "before", variant: "" });
-    expect(parsePrName("pr-13-after-2599.png")).toEqual({ slug: "pr-13", state: "after", variant: "2599" });
-    expect(parsePrName("pr-11-after-two-bots.png")).toEqual({ slug: "pr-11", state: "after", variant: "two-bots" });
-    for (const framed of ["pr-12-before-framed.png", "pr-13-after-2599-framed.png", "pr-12-before-after.png", "pr-13-before-after-2599.png", "pr-12.gif", "pr-12-before.gif", "before-after.png"]) {
-      expect(parsePrName(framed)).toBeNull();
-    }
-  });
-
-  it("reframes a pr-<n> folder into the names its pull request already links", () => {
-    const jobs = planReframe("/a", [
-      "pr-13-before.png", "pr-13-after.png", "pr-13-before-2599.png", "pr-13-after-2599.png", "pr-13-after-phone.png",
-      "pr-13-before-framed.png", "pr-13-before-after.png", "pr-13-before-after-2599.png", "pr-13.gif", "before-after.png",
-    ]);
-    const made = Object.fromEntries(jobs.map((job) => [basename(job.out), [job.shots.map((shot) => basename(shot)), job.labels]]));
-    expect(made).toEqual({
-      "pr-13-after-framed.png": [["pr-13-after.png"], []],
-      "pr-13-before-framed.png": [["pr-13-before.png"], []],
-      "pr-13-before-after.png": [["pr-13-before.png", "pr-13-after.png"], ["before", "after"]],
-      "pr-13-after-2599-framed.png": [["pr-13-after-2599.png"], []],
-      "pr-13-before-2599-framed.png": [["pr-13-before-2599.png"], []],
-      "pr-13-before-after-2599.png": [["pr-13-before-2599.png", "pr-13-after-2599.png"], ["before", "after"]],
-      "pr-13-after-phone-framed.png": [["pr-13-after-phone.png"], []],
-    });
   });
 
   it("gives each framed file the crop, arrangement and labels frame.json names for it", () => {

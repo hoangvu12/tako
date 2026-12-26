@@ -47,13 +47,15 @@ export interface CaptureRecipe extends CaptureView {
   scale?: number;
 }
 
+/** The least and the most each may be. */
+export const SIZE_LIMITS = { width: [320, 3840], height: [320, 2400], scale: [1, 3] } as const;
+
 export const WORD = /^[a-z0-9][a-z0-9-]*$/;
 
-const ACTIONS = ["click", "type", "press", "settle", "waitMs", "waitFor", "eval", "reload", "appendRows", "shot"] as const;
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const isCount = (value: unknown, min: number, max: number) => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 
-const VALID: Record<(typeof ACTIONS)[number], (value: unknown) => boolean> = {
+const VALID = {
   click: isText,
   type: (value) => !!value && typeof value === "object" && isText((value as { name?: unknown }).name) && typeof (value as { text?: unknown }).text === "string",
   press: isText,
@@ -64,7 +66,8 @@ const VALID: Record<(typeof ACTIONS)[number], (value: unknown) => boolean> = {
   reload: (value) => value === true,
   appendRows: (value) => !!value && typeof value === "object" && isText((value as { file?: unknown }).file) && Array.isArray((value as { rows?: unknown }).rows),
   shot: (value) => value === true || (typeof value === "string" && WORD.test(value)),
-};
+} satisfies Record<string, (value: unknown) => boolean>;
+const ACTIONS = Object.keys(VALID);
 
 /** The steps of a recipe or a `--steps` file, checked; throws naming the first step that is wrong. */
 export function readSteps(value: unknown): CaptureStep[] {
@@ -94,9 +97,10 @@ export function readRecipe(value: unknown): CaptureRecipe {
   if (toolCalls !== undefined && !Array.isArray(toolCalls)) throw new Error("toolCalls must be a JSON array");
   if (color !== undefined && !isText(color)) throw new Error("color must be a colour's name");
   if (reducedMotion !== undefined && typeof reducedMotion !== "boolean") throw new Error("reducedMotion must be true or false");
-  if (width !== undefined && !isCount(width, 320, 3840)) throw new Error("width must be a whole number from 320 to 3840");
-  if (height !== undefined && !isCount(height, 320, 2400)) throw new Error("height must be a whole number from 320 to 2400");
-  if (scale !== undefined && !isCount(scale, 1, 3)) throw new Error("scale must be a whole number from 1 to 3");
+  for (const [name, size] of Object.entries({ width, height, scale })) {
+    const [min, max] = SIZE_LIMITS[name as keyof typeof SIZE_LIMITS];
+    if (size !== undefined && !isCount(size, min, max)) throw new Error(`${name} must be a whole number from ${min} to ${max}`);
+  }
   return {
     entry: entry as CaptureView["entry"], steps: readSteps(steps),
     ...(about === undefined ? {} : { about }), ...(script ? { script } : {}), ...(toolCalls ? { toolCalls } : {}),

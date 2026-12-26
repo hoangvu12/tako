@@ -32,8 +32,8 @@ const HELP = `brand screen studio: a raw app screenshot on a Tako brand backgrou
   --hold MS        how long a GIF rests on each frame (default 1400)
   --fade MS        cross-fade between GIF frames; 0 cuts (default 320)
   --gif-width PX   widest a GIF may be; larger canvases are scaled down (default 1280)
-  --reframe DIR    frame every <slug>.<state>.raw.png and pr-<n>-before|after.png in DIR by the naming convention
-                   in docs/brand-studio.md, with the crops and arrangements in its frame.json, if it has one
+  --reframe DIR    frame every <slug>.<state>.raw.png in DIR by the naming convention in docs/brand-studio.md,
+                   with the crops and arrangements in its frame.json, if it has one
 `;
 
 class UsageError extends Error {}
@@ -95,7 +95,7 @@ function readJobs(argv) {
     const dir = resolve(values.reframe);
     if (!existsSync(dir)) throw new UsageError(`no such folder: ${dir}`);
     const planned = planFolder(dir);
-    if (!planned.length) throw new UsageError(`no <slug>.<state>.raw.png or pr-<n>-before|after.png files in ${dir}`);
+    if (!planned.length) throw new UsageError(`no <slug>.<state>.raw.png files in ${dir}`);
     return planned.map((job) => ({ ...shared, ...job }));
   }
 
