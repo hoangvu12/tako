@@ -7,6 +7,7 @@ import { DesktopCapabilitiesProvider } from "../../apps/web/src/components/Deskt
 import { StoreProvider, useStore, type Bot } from "../../apps/web/src/state/store";
 import { applySkin, SKINS } from "../../apps/web/src/lib/skins";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
+import { cancelAppSignIn } from "../../apps/web/src/lib/app-sign-in";
 import { SCENARIOS } from "./chat-gallery/fixtures";
 import { liveEvents } from "./chat-gallery/advanced-fixtures";
 import { noteTurnEvent } from "../../apps/web/src/state/turn-status";
@@ -20,6 +21,7 @@ const params = new URLSearchParams(location.search);
 const scenario = SCENARIOS.find((one) => one.id === params.get("scenario")) ?? SCENARIOS[0]!;
 const skin = SKINS.find((one) => one.id === params.get("skin"))?.id ?? "grok";
 setEmailGateDone("skipped");
+cancelAppSignIn();
 applySkin(skin);
 Object.assign(window, { __galleryAudit: auditLayout });
 

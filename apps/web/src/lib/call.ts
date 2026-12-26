@@ -35,15 +35,13 @@ export function endCall(targetId?: string): boolean {
   return true;
 }
 
+function watch(fn: () => void) {
+  watchers.add(fn);
+  return () => watchers.delete(fn);
+}
+
 export function useOnCall(): string | null {
-  return useSyncExternalStore(
-    (fn) => {
-      watchers.add(fn);
-      return () => watchers.delete(fn);
-    },
-    () => current,
-    () => current,
-  );
+  return useSyncExternalStore(watch, () => current, () => current);
 }
 
 let asked: string | null = null;
@@ -66,12 +64,5 @@ export function takeCallAsk(targetId: string, now = Date.now()): boolean {
 }
 
 export function useCallAsk(): string | null {
-  return useSyncExternalStore(
-    (fn) => {
-      watchers.add(fn);
-      return () => watchers.delete(fn);
-    },
-    () => asked,
-    () => asked,
-  );
+  return useSyncExternalStore(watch, () => asked, () => asked);
 }

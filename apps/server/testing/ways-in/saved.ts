@@ -40,7 +40,6 @@ const PERSONS: Readonly<Record<string, Answer>> = {
 const CHOICES: Partial<Record<SavedChoice, Answer>> = {
   ...Object.fromEntries(SYNCED_UI_PREFS.map((name) => [name, { action: "ui.set" }])),
   "tako.mobile.connections.v1": { person: { place: "workspaces" }, why: "linking the phone to a place is a sign-in done on the phone" },
-  "voice.<id>": { person: { place: "voice-engine" }, why: "the key of a voice company, which never leaves the phone's keychain" },
 };
 
 export const SAVED_ANSWERS: Readonly<Record<string, Answer>> = {
