@@ -11,15 +11,16 @@ export interface FillHelp {
 export type Fill<Card, Asked> = (asked: Asked, help: FillHelp) => Promise<Card>;
 
 export type MadeCard<Card> = { ok: true; card: Card; text: string } | { ok: false; error: string };
-export type CardMaker<Card> = (fields: unknown) => Promise<MadeCard<Card>>;
+export type Reach = (url: URL, options: RequestOptions) => Promise<Fetched>;
+export type CardMaker<Card> = (fields: unknown, reach?: Reach) => Promise<MadeCard<Card>>;
 
 export function cardFilledByApp<Card extends CardBase<CardKind>, Asked>(shape: CardShape<Card, Asked>, fill: Fill<Card, Asked>): CardMaker<Card> {
-  return async (fields) => {
+  return async (fields, reach = guardedGet) => {
     if (fields === undefined || fields === null) return { ok: false, error: shape.fieldsHelp };
     try {
       const asked = shape.parse(fields, Date.now());
       const signal = AbortSignal.timeout(FILL_LIMIT_MS);
-      const card = await fill(asked, { signal, get: (url, options) => guardedGet(url, { ...options, signal }) });
+      const card = await fill(asked, { signal, get: (url, options) => reach(url, { ...options, signal }) });
       return { ok: true, card, text: shape.text(card) };
     } catch (error) {
       if (!(error instanceof CardRefusal)) throw error;
