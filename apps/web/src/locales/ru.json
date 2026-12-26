@@ -3753,7 +3753,7 @@
   "call.trouble.micRefused": "Доступ к микрофону для Tako выключен.",
   "call.trouble.openWindowsSettings": "Открыть настройки Windows",
   "call.trouble.micMissing": "Микрофон не найден. Подключи его, чтобы продолжить разговор.",
-  "call.trouble.allowance": "Бесплатный баланс {service} закончился.",
+  "call.trouble.allowance": "Баланс {service} исчерпан.",
   "call.trouble.pickAnother": "Выбрать другой сервис",
   "call.trouble.service": "{service}: возникла проблема. Попробуй позвонить ещё раз.",
   "call.trouble.theService": "Голосовой сервис",
