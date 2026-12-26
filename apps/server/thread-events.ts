@@ -1,49 +1,26 @@
 import { isRecord } from "../../packages/shared/json.ts";
-import { closeSync, fstatSync, openSync, readSync, type Stats } from "node:fs";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 import type { RuntimeEvent } from "./contracts.ts";
 import type { InspectorEntry, InspectorPage, NativeRecord } from "../../packages/shared/inspector.ts";
 
-export type { InspectorEntry, InspectorPage, NativeRecord } from "../../packages/shared/inspector.ts";
 
 const DEFAULT_LIMIT = 300;
 const MAX_LIMIT = 2000;
 const READ_CHUNK = 64 * 1024;
 const MAX_TAIL_BYTES = 8 * 1024 * 1024;
 
-interface LineCount {
-  dev: number;
-  ino: number;
-  size: number;
-  mtimeMs: number;
-  complete: number;
-  trailing: boolean;
-}
-type FileStat = Pick<Stats, "dev" | "ino" | "size" | "mtimeMs">;
-
-const lineCounts = new Map<string, LineCount>();
-const LINE_COUNT_CACHE_MAX = 256;
-
 /** Only harness-minted uuids: anything else is not a file to read. */
 function assertThreadId(threadId: string) {
   if (!/^[\w-]+$/.test(threadId)) throw new Error("invalid thread id");
 }
 
-function countLines(fd: number, file: string, stat: FileStat): number {
-  const previous = lineCounts.get(file);
-  const appended =
-    previous &&
-    previous.dev === stat.dev &&
-    previous.ino === stat.ino &&
-    stat.size >= previous.size &&
-    (stat.size > previous.size || stat.mtimeMs === previous.mtimeMs);
-  if (appended && stat.size === previous.size) return previous.complete + Number(previous.trailing);
-
-  let offset = appended ? previous.size : 0;
-  let complete = appended ? previous.complete : 0;
-  let trailing = appended ? previous.trailing : false;
-  while (offset < stat.size) {
-    const length = Math.min(READ_CHUNK, stat.size - offset);
+function countLines(fd: number, size: number): number {
+  let offset = 0;
+  let complete = 0;
+  let trailing = false;
+  while (offset < size) {
+    const length = Math.min(READ_CHUNK, size - offset);
     const chunk = Buffer.allocUnsafe(length);
     const read = readSync(fd, chunk, 0, length, offset);
     if (read <= 0) break;
@@ -57,10 +34,6 @@ function countLines(fd: number, file: string, stat: FileStat): number {
     }
     offset += read;
   }
-  const next = { dev: stat.dev, ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs, complete, trailing };
-  lineCounts.delete(file);
-  lineCounts.set(file, next);
-  while (lineCounts.size > LINE_COUNT_CACHE_MAX) lineCounts.delete(lineCounts.keys().next().value!);
   return complete + Number(trailing);
 }
 
@@ -90,7 +63,7 @@ function readRecentLines<T>(file: string, limit: number, valid: RecordGuard<T>):
   }
   try {
     const stat = fstatSync(fd);
-    const total = countLines(fd, file, stat);
+    const total = countLines(fd, stat.size);
     let position = stat.size;
     let bytes = Buffer.alloc(0);
     let lines: T[] = [];
@@ -184,7 +157,7 @@ function isRuntimeEvent(value: unknown): value is RuntimeEvent {
         typeof value.waitedMs === "number" &&
         Number.isFinite(value.waitedMs) &&
         value.waitedMs >= 0 &&
-        (value.outcome === "acquired" || value.outcome === "gave_up" || value.outcome === "parked" || value.outcome === "stopped")
+        (value.outcome === "acquired" || value.outcome === "parked" || value.outcome === "stopped")
       );
     case "item.started":
       return (value.itemType === "tool" || value.itemType === "reasoning") && stringOrMissing(value.title);
@@ -244,8 +217,7 @@ export function readThreadEvents(input: {
 }): InspectorPage {
   const { eventsDir, nativeDir, threadId } = input;
   assertThreadId(threadId);
-  const requested = input.limit ?? DEFAULT_LIMIT;
-  const limit = Number.isFinite(requested) ? Math.max(1, Math.min(Math.trunc(requested), MAX_LIMIT)) : DEFAULT_LIMIT;
+  const limit = Math.min(input.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
 
   const runtime = readRecentLines(join(eventsDir, `${threadId}.ndjson`), limit, isRuntimeEvent);
   const native = readRecentLines(join(nativeDir, `${threadId}.ndjson`), limit, isNativeRecord);

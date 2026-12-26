@@ -10,7 +10,7 @@ export function createNewChat(deps: {
   writer(botId: string): ((prompt: string, options: { signal: AbortSignal; timeoutMs: number }) => Promise<string>) | null;
   fallback(threadId: string): string;
   post(threadId: string, text: string): void;
-  log?(line: string): void;
+  log(line: string): void;
 }) {
   const greeting = new Set<string>();
   function facts(botId: string, threadId: string): GreetingFacts | null {
@@ -28,13 +28,13 @@ export function createNewChat(deps: {
       fallback: deps.fallback(threadId),
       stillEmpty: () => Boolean(deps.store().taskByThread(botId, threadId)) && deps.store().activePath(threadId).length === 0,
       post: (text) => deps.post(threadId, text),
-      ...(deps.log ? { log: deps.log } : {}),
+      log: deps.log,
     }).catch(() => undefined).finally(() => greeting.delete(threadId));
   }
   function leftForNewChat(botId: string, fromThreadId: string, newThreadId: string): void {
     const store = deps.store();
     if (fromThreadId === newThreadId || !store.taskByThread(botId, fromThreadId)) return;
-    if (newThreadId) greetNewChat(botId, newThreadId);
+    greetNewChat(botId, newThreadId);
   }
   return { leftForNewChat, greetNewChat };
 }

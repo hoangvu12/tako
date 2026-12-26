@@ -27,7 +27,6 @@ export interface RunHealthOptions {
   log(line: string): void;
   now?: () => number;
   bootedAt?: () => number;
-  heartbeatMs?: number;
   stallCheckMs?: number;
 }
 
@@ -98,7 +97,7 @@ export function startRunHealth(options: RunHealthOptions): RunHealth {
     }
   };
   write();
-  const heartbeat = setInterval(write, options.heartbeatMs ?? RUN_HEARTBEAT_MS);
+  const heartbeat = setInterval(write, RUN_HEARTBEAT_MS);
   heartbeat.unref();
 
   const delay: IntervalHistogram = monitorEventLoopDelay({ resolution: 200 });

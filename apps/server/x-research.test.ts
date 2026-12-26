@@ -219,6 +219,7 @@ describe("search", () => {
     expect(calls[0]!.url.href).toBe(`${TREG}/call/anyapi.x.search.posts`);
     expect(calls[0]!.body).toEqual({ query: "tako", queryType: "Latest", limit: 20 });
     expect(calls[0]!.headers.get("x-treg-token")).toBe("treg_test");
+    expect(calls[0]!.headers.get("x-treg-route-max-cost")).toBeNull();
     expect(result.posts.map((post) => post.id)).toEqual(["12", "11"]);
     expect(result.newestId).toBe("12");
     expect(result.more).toBe(false);

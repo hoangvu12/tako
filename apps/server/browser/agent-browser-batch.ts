@@ -62,7 +62,6 @@ const issues = (error: z.ZodError) => error.issues.slice(0, 3).map((issue) => `$
 
 export function agentBrowserStep(step: BatchStepOf, tools: unknown): { ok: true; call: AgentBrowserCall } | { ok: false; error: string } {
   const { do: action, ...given } = step;
-  if (!(AGENT_BROWSER_BATCH_ACTIONS as readonly string[]).includes(action)) return { ok: false, error: `${action} cannot run in a batch` };
   const name = `agent_browser_${action}`;
   const tool = listedTool(tools, name);
   if (!tool) return { ok: false, error: `${action} is not a tool this browser offers` };

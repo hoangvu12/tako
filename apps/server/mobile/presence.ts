@@ -11,8 +11,8 @@ interface Phone {
   reportedAt: number;
 }
 
-export function createPhonePresence(deps: { now?: () => number } = {}) {
-  const now = deps.now ?? Date.now;
+export function createPhonePresence(deps: { now: () => number }) {
+  const now = deps.now;
   const phones = new Map<string, Phone>();
 
   const open = (deviceId: string) => {
@@ -37,8 +37,8 @@ export function createPhonePresence(deps: { now?: () => number } = {}) {
 const MAX_DESKTOPS = 64;
 const MAX_SEEN = 1_000;
 
-export function createDesktopPresence(deps: { now?: () => number } = {}) {
-  const now = deps.now ?? Date.now;
+export function createDesktopPresence(deps: { now: () => number }) {
+  const now = deps.now;
   const leases = new Map<string, { person: string; until: number }>();
   const seen = new Map<string, Set<string>>();
   const here = (client: string, person: string) => {

@@ -1,7 +1,6 @@
 // Security: the password never reaches a bot: it asks for a message and gets its text. One connection per call, closed
 // after it, so nothing stays signed in between turns.
-// Security: only over TLS with a certificate valid for the host, so a wrong guess at a host never gets the password; on
-// a Cloud home only to public addresses, and to the address the check saw.
+// Security: only over TLS with a certificate valid for the host, so a wrong guess at a host never gets the password.
 import { constants, mkdirSync, openSync, closeSync, writeSync } from "node:fs";
 import { basename, join } from "node:path";
 
@@ -277,19 +276,15 @@ export async function markMessages(account: EmailAccount, guard: EmailGuard, inp
 }
 
 export interface SendInput {
-  to: string[]; cc?: string[]; bcc?: string[]; subject: string; text: string; inReplyTo?: string; references?: string; attachments?: Array<{ name: string; bytes: Uint8Array }>;
-  /** A Message-ID chosen ahead, so the caller can record it before the send. */
-  messageId?: string;
-  headers?: Record<string, string>;
+  to: string[]; cc?: string[]; bcc?: string[]; subject: string; text: string; inReplyTo?: string; attachments?: Array<{ name: string; bytes: Uint8Array }>;
 }
 
 export async function composeMail(from: string, input: SendInput) {
   const { default: MailComposer } = await import("nodemailer/lib/mail-composer");
   const composed = new MailComposer({
     from, to: input.to, ...(input.cc?.length ? { cc: input.cc } : {}), ...(input.bcc?.length ? { bcc: input.bcc } : {}),
-    subject: input.subject, text: input.text, ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.references ?? input.inReplyTo } : {}),
+    subject: input.subject, text: input.text, ...(input.inReplyTo ? { inReplyTo: input.inReplyTo, references: input.inReplyTo } : {}),
     ...(input.attachments?.length ? { attachments: input.attachments.map(({ name, bytes }) => ({ filename: name, content: Buffer.from(bytes) })) } : {}),
-    ...(input.messageId ? { messageId: input.messageId } : {}), ...(input.headers ? { headers: input.headers } : {}),
   }).compile();
   return { composed, envelope: composed.getEnvelope(), raw: await composed.build() };
 }

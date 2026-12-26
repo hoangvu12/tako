@@ -58,7 +58,6 @@ export type AppRunResult =
 export interface AppEventRun extends EventStep {
   app: string;
   signal?: AbortSignal;
-  beforeStart?: () => void;
 }
 
 export type AppEventResult =

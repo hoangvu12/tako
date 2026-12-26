@@ -24,10 +24,6 @@ export function createTurnWorkers(deps: TurnWorkersDeps) {
       byChat.set(threadId, [...kept, { generation, worker }].slice(-KEPT_PER_CHAT));
     },
 
-    threads(threadId: string): Array<Extract<TurnWorker, { kind: "thread" }>> {
-      return current(threadId).flatMap(({ worker }) => (worker.kind === "thread" ? [worker] : []));
-    },
-
     async stop(threadId: string): Promise<number> {
       const workers = current(threadId).map((entry) => entry.worker);
       byChat.delete(threadId);
@@ -43,5 +39,3 @@ export function createTurnWorkers(deps: TurnWorkersDeps) {
     },
   };
 }
-
-export type TurnWorkers = ReturnType<typeof createTurnWorkers>;

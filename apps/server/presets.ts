@@ -9,7 +9,8 @@ import { DATA_DIR } from "./config.ts";
 import type { OrgImportContext } from "./package-import.ts";
 import { pair } from "./package-parts.ts";
 import type { AppSkillsHost } from "./host/app-skills.ts";
-import type { BotRecord, InstalledPackageMetadata, Store } from "./store.ts";
+import type { BotRecord, Store } from "./store.ts";
+import type { InstalledPackageMetadata } from "../../packages/shared/wire.ts";
 import {
   canonicalJson,
   PACKAGE_FORMAT,
@@ -21,9 +22,9 @@ import {
   type PackageSkill,
 } from "../../packages/shared/package-format.ts";
 
-export const PRESETS_FILE = join(DATA_DIR, "org-library", "presets.json");
+const PRESETS_FILE = join(DATA_DIR, "org-library", "presets.json");
 
-export const MAX_STORED_PRESETS = 200;
+const MAX_STORED_PRESETS = 200;
 export const PRESET_UNAVAILABLE_MESSAGE = "That preset is no longer available. Choose another starting role.";
 export const ORG_PRESET_REMOVE_MESSAGE = "Presets from your organization are managed in Admin.";
 
@@ -83,10 +84,7 @@ export interface ResolvedPreset {
 }
 
 function resolveRow(row: StoredPreset, content: InstallContent | undefined): ResolvedPreset | null {
-  const wantedSkills = new Set(row.skills ?? []);
-  const wantedPlaybooks = new Set(row.playbooks ?? []);
-  const skills = (content?.skills ?? []).filter((skill) => wantedSkills.has(skill.name));
-  const playbooks = (content?.playbooks ?? []).filter((playbook) => wantedPlaybooks.has(playbook.key));
+  const { skills, playbooks } = usedContent(row, content);
   let document: PackageDocument;
   try {
     document = parsePackageDocument({

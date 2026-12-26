@@ -1,20 +1,14 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 
-import { writeFileAtomic } from "./atomic.ts";
+import { readSavedStateOrEmpty, writeFileAtomic } from "./atomic.ts";
 import { DATA_DIR } from "./config.ts";
 
 const schema = z.record(z.string(), z.array(z.string()));
 
 function threadLists(path: (botId: string) => string) {
-  const read = (botId: string): Record<string, string[]> => {
-    try {
-      const parsed = schema.safeParse(JSON.parse(readFileSync(path(botId), "utf8")));
-      if (parsed.success) return parsed.data;
-    } catch {}
-    return {};
-  };
+  const read = (botId: string) => readSavedStateOrEmpty(path(botId), schema, {});
   return {
     of: (botId: string, threadId: string): string[] => read(botId)[threadId] ?? [],
     set(botId: string, threadId: string, names: readonly string[]): void {

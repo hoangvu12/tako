@@ -1,21 +1,9 @@
 import { parseBotPackage, type BotPackageDefinition, type BotPackagePlaybook, type BotPackageSkill, type ParsedBotPackage } from "./bot-package.ts";
 import type { Routine } from "./routines.ts";
-import type { BotRecord, InstalledPlaybook } from "./store.ts";
+import type { BotRecord } from "./store.ts";
+import type { InstalledPlaybook } from "../../packages/shared/wire.ts";
 import type { PackageRoutineSchedule } from "../../packages/shared/package-format.ts";
-
-function portableKey(value: string, fallback: string, used: Set<string>): string {
-  const stem = value
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 48) || fallback;
-  let key = stem;
-  for (let suffix = 2; used.has(key); suffix++) key = `${stem}-${suffix}`;
-  used.add(key);
-  return key;
-}
+import { portableKey } from "./team-manifest.ts";
 
 function samePlaybook(a: InstalledPlaybook, b: BotPackagePlaybook): boolean {
   return a.name === b.name && a.summary === b.summary && a.instructions === b.instructions &&
@@ -49,7 +37,7 @@ function assignPlaybooks(bots: readonly BotRecord[], idToKey: ReadonlyMap<string
       let key = playbook.key;
       if (existing) key = `${agentKey}-${playbook.key}`;
       key = portableKey(key, `${agentKey}-playbook`, playbookKeys);
-      if (!playbooks.some((candidate) => candidate.key === key)) playbooks.push({ ...playbook, key });
+      playbooks.push({ ...playbook, key });
       assigned.push(key);
     }
     agentPlaybooks.set(bot.id, assigned);
@@ -116,8 +104,7 @@ export function createBotPackageExport(input: {
   routines: Routine[];
   skillsByBot?: ReadonlyMap<string, readonly ExportablePackageSkill[]>;
 }): ParsedBotPackage {
-  const bots = input.bots.filter((bot) => !bot.hidden);
-  if (!bots.length) throw new Error("Create a bot before exporting your package");
+  const { bots } = input;
 
   const packageKeys = new Set<string>();
   const idToKey = new Map<string, string>();

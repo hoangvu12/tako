@@ -20,11 +20,10 @@ export function harnessCapabilityLines(from: DriverCapabilities | undefined, to:
   const lines: string[] = [];
   if (from.agentsMcp !== to.agentsMcp) {
     const names = availableTools(ENVELOPE).map((tool) => tool.name);
-    const coordination = ["coordinate_bots", "assignment_status"].filter((name) => names.includes(name));
     lines.push(
       to.agentsMcp
-        ? "Gains peer coordination and the other team tools: " + names.length + " tools including " + coordination.join(", ") + "."
-        : "Loses peer coordination and every team tool: " + names.length + " tools including " + coordination.join(", ") + " go away.",
+        ? "Gains peer coordination and the other team tools: " + names.length + " tools including coordinate_bots, assignment_status."
+        : "Loses peer coordination and every team tool: " + names.length + " tools including coordinate_bots, assignment_status go away.",
     );
   }
   if (from.driverKind !== to.driverKind) {

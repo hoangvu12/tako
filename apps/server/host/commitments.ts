@@ -119,7 +119,6 @@ export function createCommitments(deps: CommitmentsDeps) {
     return owner ? parseCommitments(deps.read(owner.id)) : { open: [], done: [] };
   };
   return {
-    get,
     commit(input: { text: string; who?: string; due?: string; done?: boolean }, actor: "bot" | "person" = "bot"): CommitResult | null {
       const owner = deps.owner();
       if (!owner) return null;
@@ -131,5 +130,3 @@ export function createCommitments(deps: CommitmentsDeps) {
     block: (): string => commitmentsBlock(get(), deps.today()),
   };
 }
-
-export type CommitmentsStore = ReturnType<typeof createCommitments>;

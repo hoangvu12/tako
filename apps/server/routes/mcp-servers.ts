@@ -6,6 +6,7 @@ import { isLoopbackHost, isProxied, provesSameOrigin, requestOrigin } from "../r
 import { PASS, type RouteHandler } from "./table.ts";
 import type { json } from "../harness/http.ts";
 import type { OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
+import { isJson } from "./logins.ts";
 
 type ListedMcpServer = { name: string; enabled: boolean; bot?: string; offFor?: readonly string[] };
 
@@ -51,7 +52,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
   } = deps;
   const answer = (res: Parameters<typeof json>[0], send: typeof json, result: McpConfigResult) => "body" in result
     ? send(res, result.status, withServerDetails(result.body))
-    : send(res, result.status, { error: result.error, ...(result.code ? { code: result.code } : {}) });
+    : send(res, result.status, { error: result.error });
   return async ({ req, res, path, method, auth, json, readBody }) => {
     if (method === "GET" && path === "/api/mcp/servers") {
       return json(res, 200, withServerDetails(mcpServerResponse()));
@@ -79,9 +80,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       res.once("close", disconnect);
       try {
         const name = mcpTest[1]!;
-        const result = await config.test(name, {
-          signal: controller.signal,
-        });
+        const result = await config.test(name, { signal: controller.signal });
         return answer(res, json, result);
       } finally {
         res.off("close", disconnect);
@@ -114,7 +113,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
           return json(res, 200, { ok: true });
         }
         if (action === "sign-in" && method === "POST" && flowId) {
-          if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+          if (!isJson(req)) {
             return json(res, 415, { error: "content-type must be application/json" });
           }
           const body = await readBody(req, 20_480);
@@ -145,7 +144,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
     }
 
     if (method === "POST" && path === "/api/mcp/servers") {
-      if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      if (!isJson(req)) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       const body = await readBody(req);
@@ -159,7 +158,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
 
     // The {"mcpServers": {...}} block other agent tools write; imported servers stay disabled until enabled.
     if (method === "POST" && path === "/api/mcp/servers/import") {
-      if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      if (!isJson(req)) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       return answer(res, json, await config.addMany(async () => {
@@ -176,7 +175,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
 
     const mcpServerRoute = /^\/api\/mcp\/servers\/([a-z][a-z0-9_-]{0,31})$/.exec(path);
     if (mcpServerRoute && ["PUT", "PATCH", "DELETE"].includes(method)) {
-      if (method !== "DELETE" && !String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      if (method !== "DELETE" && !isJson(req)) {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       const name = mcpServerRoute[1]!;

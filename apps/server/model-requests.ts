@@ -33,7 +33,6 @@ export interface ModelRequestStore {
       role: "bot";
       kind: "options";
       card: OptionCardLike;
-      from?: { botId: string; name: string; color: string };
     },
   ): { id: string };
   patchMessage(threadId: string, messageId: string, patch: { card: OptionCardLike }): { id: string } | null;
@@ -42,7 +41,6 @@ export interface ModelRequestStore {
 
 export interface ModelRequestServiceOptions {
   store: ModelRequestStore;
-  now?: () => number;
   /** Server-owned, never request input. */
   autoApply?: DirectApplyCheck;
   canPersist?: (botId: string, threadId: string, opensCard: boolean) => { ok: true } | { ok: false; status: number; error: string };
@@ -133,7 +131,6 @@ export function modelCardCopy(args: {
 
 export class ModelRequestService {
   private readonly store: ModelRequestStore;
-  private readonly now: () => number;
   private readonly canPersist?: ModelRequestServiceOptions["canPersist"];
   private readonly autoApply?: ModelRequestServiceOptions["autoApply"];
   private readonly validateTarget?: ModelRequestServiceOptions["validateTarget"];
@@ -143,7 +140,6 @@ export class ModelRequestService {
 
   constructor(options: ModelRequestServiceOptions) {
     this.store = options.store;
-    this.now = options.now ?? Date.now;
     this.canPersist = options.canPersist;
     this.autoApply = options.autoApply;
     this.validateTarget = options.validateTarget;
@@ -204,7 +200,7 @@ export class ModelRequestService {
       threadId: args.threadId,
       targetBotId,
       targetName,
-      createdAt: this.now(),
+      createdAt: Date.now(),
       reason,
       selection,
       before,
@@ -227,7 +223,6 @@ export class ModelRequestService {
         modelRequest: payload,
       },
     };
-    if (args.from) messageInput.from = args.from;
     const message = this.store.appendMessage(args.threadId, messageInput);
     const proposal = { requestId, messageId: message.id, title: copy.title, summary: copy.summary, detail: copy.detail };
     if (!automatic) return proposal;
@@ -285,9 +280,6 @@ export class ModelRequestService {
     const card = message?.card;
     const payload = card?.modelRequest;
     if (!message || !card || !payload) return { claimed: false, state: "not_found" };
-    if (payload.requestId !== card.requestId) {
-      return { claimed: true, state: "invalid", error: "This model request does not match its card", status: 409 };
-    }
     if (args.behavior !== "allow" && args.behavior !== "deny") {
       return { claimed: true, state: "invalid", error: "Model confirmations must be confirmed or cancelled", status: 400 };
     }
@@ -310,7 +302,7 @@ export class ModelRequestService {
       }
       if (sameSelection(payload.selection, target.modelSelection)) {
         const settled = this.store.patchMessage(args.threadId, message.id, {
-          card: { ...card, answered: "allow", held: undefined, modelRequest: { ...payload, appliedAt: payload.appliedAt ?? this.now() } },
+          card: { ...card, answered: "allow", held: undefined, modelRequest: { ...payload, appliedAt: payload.appliedAt ?? Date.now() } },
         });
         if (!settled) throw new ModelRequestError("This model confirmation card is no longer available", 409);
         return { claimed: true, state: "already_settled", behavior: "allow" };
@@ -324,7 +316,7 @@ export class ModelRequestService {
       }
       if (!this.store.applyModelDefault(target.id, payload.selection)) throw new ModelRequestError(NO_SUCH_BOT, 404);
 
-      const appliedAt = this.now();
+      const appliedAt = Date.now();
       const settled = this.store.patchMessage(args.threadId, message.id, {
         card: { ...card, answered: "allow", held: undefined, modelRequest: { ...payload, appliedAt } },
       });

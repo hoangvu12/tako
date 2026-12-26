@@ -39,7 +39,7 @@ export const EMAIL_TOOLS = [
 ] as const;
 
 export type EmailTool = (typeof EMAIL_TOOLS)[number];
-export type EmailToolResult = { content: Array<{ type: "text"; text: string }>; isError?: true; structuredContent?: Record<string, unknown> };
+export type EmailToolResult = { content: Array<{ type: "text"; text: string }>; isError?: true };
 
 export function isEmailToolName(name: unknown): name is EmailToolName {
   return typeof name === "string" && (EMAIL_TOOL_NAMES as readonly string[]).includes(name);

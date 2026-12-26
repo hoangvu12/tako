@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Download, Mail, Smartphone, Sparkles, type GlyphIcon } from "../icons";
+import { Download, Mail, Mic, Smartphone, Sparkles, type GlyphIcon } from "../icons";
 
 import { INTRO_CHIPS, type IntroChip } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
+import { openSettings } from "@/lib/open-settings";
 import { phonePairingSettingsAction } from "@/lib/phone-pairing";
 import type { LocaleKey } from "@/locales";
 import { useStore, type Action } from "@/state/store";
@@ -11,15 +12,24 @@ import { useWelcomeAi } from "./onboarding/welcome-ai";
 
 const CHIP = "inline-flex h-8 items-center gap-2 rounded-full border-[0.5px] border-transparent bg-card px-3 text-[14px] leading-5 text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--color-ink)_4%,var(--color-card))]";
 
-const CHIPS: Record<IntroChip, { label: LocaleKey; icon: GlyphIcon }> = {
+export type SetupChip = IntroChip | "voice";
+
+export function withVoiceChipShown(chips: readonly IntroChip[], voiceMissing: boolean): SetupChip[] {
+  if (!voiceMissing) return [...chips];
+  return [...chips.slice(0, INTRO_CHIPS - 1), "voice", ...chips.slice(INTRO_CHIPS - 1)];
+}
+
+const CHIPS: Record<SetupChip, { label: LocaleKey; icon: GlyphIcon }> = {
   ai: { label: "helperIntro.chip.ai", icon: Sparkles },
+  voice: { label: "voice.setup.chip", icon: Mic },
   apps: { label: "helperIntro.chip.mail", icon: Mail },
   import: { label: "settings.import.rowTitle", icon: Download },
   phone: { label: "helperIntro.chip.phone", icon: Smartphone },
 };
 
-export function chipAction(chip: Exclude<IntroChip, "ai">): Action {
+export function chipAction(chip: Exclude<SetupChip, "ai">): Action {
   switch (chip) {
+    case "voice": return openSettings("voice");
     case "apps": return { type: "togglePlugins", open: true, surface: "apps" };
     case "import": return { type: "toggleAppSettings", open: true, section: "import" };
     case "phone": return phonePairingSettingsAction();
@@ -31,11 +41,11 @@ function IntroConnectAi({ onClose }: { onClose: () => void }) {
   return <ConnectAiDialog tested={useWelcomeAi(state.instances)} onClose={onClose} />;
 }
 
-export function IntroChips({ chips }: { chips: readonly IntroChip[] }) {
+export function IntroChips({ chips }: { chips: readonly SetupChip[] }) {
   const { dispatch } = useStore();
   const [connecting, setConnecting] = useState(false);
   const shown = chips.slice(0, INTRO_CHIPS);
-  const tap = (chip: IntroChip) => {
+  const tap = (chip: SetupChip) => {
     if (chip === "ai") return setConnecting(true);
     dispatch(chipAction(chip));
   };

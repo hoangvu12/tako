@@ -8,7 +8,7 @@ import {
   type TeamManifestMember,
   type TeamManifestV2,
 } from "./team-manifest.ts";
-import type { TakoColor } from "./store.ts";
+import type { TakoColor } from "../../packages/shared/wire.ts";
 
 export type ScoutRole =
   | "frontend"
