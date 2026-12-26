@@ -55,7 +55,7 @@ const KINDS: Record<string, Kind> = {
   "a key": { ask: { secret } as never, path: /secret-cards\/.*\/save$/, answer: async () => { await type(TYPED); await submit(); } },
   "a sign-in": { ask: { signIn } as never, path: /sign-in-cards\/.*\/done$/, answer: () => press("I'm done") },
   "a saved login": { ask: { signIn } as never, path: /seal-key$/, answer: async () => { await press("Save a login"); await type("sam"); await type(TYPED, 1); await submit(); } },
-  "an app to connect": { ask: { connector } as never, path: /apps\/gmail\/sign-in$/, answer: () => press("Connect") },
+  "an app to connect": { ask: { connector } as never, path: /apps\/gmail\/sign-in$/, answer: async () => { await press("Connect"); await press("Continue"); } },
   "a server to sign in to": { ask: { connector: { ...connector, source: "mcp", slug: "linear", label: "Linear" } } as never, path: /authorize$/, answer: () => press("Sign in") },
   "a form": { ask: { card: form } as never, path: /respond$/, answer: async () => {
     await type(TYPED); await press("Day"); await type("Monday"); await submit();
