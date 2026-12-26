@@ -497,9 +497,8 @@ describe("the Details tab", () => {
     expect(rendered.html).toContain(">Every weekday at 9 AM<");
   });
 
-  it("offers Grok's speeds and languages on the Advanced tab, kept per bot", () => {
+  it("offers the languages of a call on the Advanced tab, kept per bot", () => {
     const html = capture(() => AdvancedTab({ bot: makeBot(), derived: derived(), onOpen })).html;
-    expect(html).toMatch(/data-panel-select="speed"[^>]*>.*?>1x</);
     expect(html).toMatch(/data-panel-select="language"[^>]*>.*?>Auto-detect</);
   });
 

@@ -14,7 +14,7 @@ import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX } from "./chat-bubb
 import { loadAppCards } from "./bot-settings/useBotApps";
 import { engineReady } from "./EngineLibrary";
 import { AskCard, AskChoices, AskReply, choiceLetter, returnFocusToComposer } from "./AskCard";
-import { IntroChips } from "./HelperSetup";
+import { IntroChips, withVoiceChipShown } from "./HelperSetup";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { connectedAppIds, preloadConnectedApps } from "@/lib/connected-apps";
 
@@ -155,13 +155,15 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
   // the card and chips belong under the message: none while the app connects, reconnects or the transcript is still loading
   const onScreen = state.connected && bot?.transcriptLoaded !== false && bubbles.length > 0;
   const open = !answered && onScreen && shown >= ALL && look.settled;
-  const chips = !open ? [] : introChips({
+  const ownBots = state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length;
+  const voice = state.config?.voice;
+  const chips = !open ? [] : withVoiceChipShown(introChips({
     aiReady: ai === "own",
-    ownBots: state.bots.filter((candidate) => !candidate.hidden && !candidate.defaultBot).length,
+    ownBots,
     appsConnected: Boolean(look.apps?.length),
     phoneApp: phoneAppPrompted(),
     importFound: look.importFound,
-  });
+  }), ownBots === 0 && voice !== undefined && !voice.callService && !voice.dictationService);
   const send = (text: string) => {
     dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: text });
     returnFocusToComposer();

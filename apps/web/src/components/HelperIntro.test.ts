@@ -31,7 +31,7 @@ vi.mock("@/lib/setup-import", () => ({
   detectSetupWithin: () => { f.detect(); return { found: Promise.resolve(f.found), cancel: () => {} }; },
 }));
 const { followupLine, INTRO_TIMING, introLine, introLines, SimpleHelperIntro } = await import("./SimpleHelperIntro");
-const { chipAction } = await import("./HelperSetup");
+const { chipAction, withVoiceChipShown } = await import("./HelperSetup");
 const { SIMPLE_BOT_BUBBLE } = await import("./chat-bubble");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -207,6 +207,14 @@ describe("in the chat (Simple mode)", () => {
   it("opens the app's own flow for each chip", () => {
     expect(chipAction("apps")).toEqual({ type: "togglePlugins", open: true, surface: "apps" });
     expect(chipAction("phone")).toMatchObject({ type: "toggleAppSettings", section: "companion" });
+    expect(chipAction("voice")).toEqual({ type: "toggleAppSettings", open: true, section: "voice" });
+  });
+
+  it("offers a voice as the last chip that shows while none is set up, and not once one is", () => {
+    expect(withVoiceChipShown(["apps", "phone"], true)).toEqual(["apps", "phone", "voice"]);
+    expect(withVoiceChipShown(["ai", "apps", "import", "phone"], true).slice(0, 3)).toEqual(["ai", "apps", "voice"]);
+    expect(withVoiceChipShown([], true)).toEqual(["voice"]);
+    expect(withVoiceChipShown(["ai", "apps"], false)).toEqual(["ai", "apps"]);
   });
 });
 

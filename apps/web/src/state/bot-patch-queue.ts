@@ -25,6 +25,7 @@ export type BotUpdatePatch = Partial<
     | "speakReplies"
     | "replyStyle"
     | "voice"
+    | "voices"
     | "voiceNotes"
     | "voiceSpeed"
     | "voiceLanguage"
