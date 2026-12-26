@@ -24,8 +24,6 @@ export const COMPUTERS: readonly Action[] = [
   action("computer-host.add-e2b", "POST /api/computers", "Add an E2B account", { kind: z.literal("e2b"), name: z.string(), secret: z.string() }, { risk: "approval", personOnly: { place: "add-e2b" } }),
   action("computer-host.remove", "DELETE /api/computers/:computerId", "Remove an added computer", {}, { risk: "approval" }),
   action("computer-host.list", "GET /api/computers", "See the added computers", {}, { risk: "everyday" }),
-  action("egress", "GET /api/computer/egress", "See whether traffic goes through this computer", {}, { risk: "everyday" }),
-  action("egress.set", "PUT /api/computer/egress", "Route bots' traffic through this computer", { enabled: z.boolean().optional(), blockedSitesEnabled: z.boolean().optional() }, { risk: "approval" }),
   action("computer.frames", "GET /api/computers/frames", "See computers with live thumbnails", { have: z.string().optional() }, { risk: "everyday" }),
   action("computer.usage", "GET /api/computers/usage", "Count cloud computers", {}, { risk: "everyday" }),
   action("config.set-browser-feature", "PATCH /api/config", "Turn the built-in browser on or off for everyone", { features: z.strictObject({ browser: z.boolean() }) }, { risk: "approval", asksOnlyWhen: (input) => (input.features as { browser?: boolean } | undefined)?.browser === true }),

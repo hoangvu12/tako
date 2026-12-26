@@ -3357,7 +3357,6 @@
   "seal.untrusted": "這台伺服器無法證明它就是此 App 連結的那台，所以沒有傳送任何內容。如果你重新安裝了它，請再連結一次。",
   "linkDirect.title": "快速直連",
   "linkDirect.off": "所有流量都走中繼。開啟後透過 SSH 連接埠直接連線到伺服器，中繼作為備用。",
-  "routeTraffic.notice": "你的電腦已離線，機器人電腦暫時使用伺服器的網路。電腦上線後會自動切回。",
   "settings.mobile.title": "行動應用程式",
   "settings.mobile.hint": "在家或外出時，都能用手機使用你的機器人。",
   "settings.mobile.pair": "配對手機",

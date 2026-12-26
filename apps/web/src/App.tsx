@@ -32,7 +32,6 @@ import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/compone
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
-import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useInboxLoader } from "@/state/inbox";
 import { needsYouVersion } from "@/lib/needs-you-version";
@@ -239,7 +238,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const strips = <>
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-    <EgressFallbackNotice />
   </>;
   return (
     <div className="flex h-full flex-col">

@@ -1781,7 +1781,6 @@
   "signIn.status.saved": "Identifiants enregistrés",
   "linkDirect.title": "Connexion directe rapide",
   "linkDirect.off": "Tout passe par le relais. Active-la pour joindre ton serveur directement par son port SSH, avec le relais en secours.",
-  "routeTraffic.notice": "Ton ordinateur est hors ligne, donc tes ordinateurs de bots utilisent le réseau du serveur pour l'instant. Ils reviendront dès qu'il sera en ligne.",
   "routines.inline.when": "Quand",
   "routines.cost.term": "Coût",
   "routines.cost.frequent": "S’exécute plus de 12 fois par jour. Une fréquence plus faible coûte moins cher.",

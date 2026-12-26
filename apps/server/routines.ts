@@ -17,7 +17,6 @@ import {
   isRoutineProblemRun, type RoutineQuietFields, type RoutineQuietInput, type RoutineAccess, type RoutineChain, type RoutineCheck, type RoutineContextAttachment, type RoutineIntervalWindow, type RoutineRetryCause,
   type RoutinePause, type RoutineRunReport, type RoutineRunStatus, type RoutineRunTrigger,
 } from "../../packages/shared/routines.ts";
-import type { PartPair, RoutinePart } from "./package-parts.ts";
 import {
   composeExecutionPrompt, continuityCarry, routineMemory, ROUTINE_NOTES_MAX, ROUTINE_DEFERRAL_NOTICE_MS, ROUTINE_DELETED, ROUTINE_SKIPPED_WHILE_WAITING, ROUTINE_SUPERSEDED,
   routineFailure, routineHostWarning, skipNeedsNotice, supersededBy,
@@ -29,7 +28,7 @@ import { answeredInChat, matchesAsk, openAsk, settleAsk, stopDue, waitingFor, ty
 import { failsLikeLastOutcome, outcomesNewestFirst, type RunHold } from "./routine-outcomes.ts"; import { againRefusal, type AgainOutcome } from "./routine-again.ts";
 import { EVENT_RETRY_WINDOW_MS, loadEventReceipts, MAX_EVENT_RECEIPTS, type EventRunReceipt } from "./routine-event-receipts.ts";
 import { attachmentPathsOf, attachmentsMalformed } from "./routine-attachments.ts";
-import { loadInstalledPackage, loadRequestReceipts, loadRoutine, loadRun, isRetiredDayWatch, type RoutineFile } from "./routine-load.ts";
+import { loadRequestReceipts, loadRoutine, loadRun, isRetiredDayWatch, type RoutineFile } from "./routine-load.ts";
 import { endAway, pauseRoutines } from "./routine-away.ts"; import { sanitizeInput } from "./routine-input.ts"; import { dropOwnModels, ownModelsPatch, type OwnModels, type OwnModelsInput } from "./own-models.ts";
 import { carryOn, chainReads, checksAfterChainPatch, type ChainHost } from "./routine-chain.ts"; import { routineRunContext } from "./routine-chat-since.ts"; import type { Message } from "./store.ts";
 import { matchingReceipt, type RoutineRequestCommit, type RoutineChangeSource, type RoutineRequestCommitFor, type RoutineRequestReceipt } from "./routine-request-receipt.ts";
@@ -77,16 +76,9 @@ export interface Routine extends RoutineQuietFields, OwnModels {
   pausedAway?: true; pausedFor?: RoutinePause; changedFromOutside?: true;
   sourceThreadId?: string;
   resultsThreadId?: string;
-  installedPackage?: RoutinePackageStamp;
   nextRunAt: number | null;
   createdAt: number;
   updatedAt: number;
-}
-
-export interface RoutinePackageStamp {
-  installId: string;
-  key: string;
-  parts: Record<RoutinePart, PartPair>;
 }
 
 export interface RoutineRun {
@@ -362,26 +354,8 @@ export class RoutineManager {
     const outcomes = outcomesNewestFirst(this.runs, routine.id);
     const success = outcomes.findIndex(run => run.status === "completed");
     const failures = success < 0 ? outcomes.length : success;
-    const { installedPackage: _installedPackage, ...visible } = cloneRoutine(routine);
     const warning = routineHostWarning(routine), week = weekRuns(this.runs, routine.id, this.now());
-    return { ...visible, ...(failures ? { failureStreak: failures } : {}), ...(week ? { weekRuns: week } : {}), ...(warning ? { warning } : {}), strip: stripOf(this.runs, routine), ...this.options.decorate?.(routine) };
-  }
-
-  packageStamps(): Array<{ routineId: string; botId: string; enabled: boolean; stamp: RoutinePackageStamp }> {
-    return this.routines.flatMap((routine) => routine.installedPackage
-      ? [{ routineId: routine.id, botId: routine.botId, enabled: routine.enabled, stamp: structuredClone(routine.installedPackage) }]
-      : []);
-  }
-
-  stampInstalledPackage(id: string, stamp: RoutinePackageStamp): boolean {
-    const clean = loadInstalledPackage(stamp);
-    if (!clean) throw new Error("Invalid routine package stamp");
-    if (!this.routines.some((routine) => routine.id === id)) return false;
-    this.commitMutation(() => {
-      const routine = this.routines.find((candidate) => candidate.id === id)!;
-      routine.installedPackage = clean;
-    });
-    return true;
+    return { ...cloneRoutine(routine), ...(failures ? { failureStreak: failures } : {}), ...(week ? { weekRuns: week } : {}), ...(warning ? { warning } : {}), strip: stripOf(this.runs, routine), ...this.options.decorate?.(routine) };
   }
 
   wakeHold(horizonMs = WAKE_HORIZON_MS) { return wakeHoldOf(this.routines, this.runs, this.now(), horizonMs); } enabledHere(): number { return enabledHereOf(this.routines); }

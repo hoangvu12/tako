@@ -17,23 +17,7 @@
         "connections:crm",
         "playbooks:qualify"
       ],
-      "secretFindings": [],
-      "downgrade": {
-        "dropped": [
-          "package.notes",
-          "team.brief",
-          "skills[objection-handling]",
-          "presets[support]",
-          "connections[crm]",
-          "agents[lead].appearance.avatar",
-          "agents[lead].approval",
-          "agents[lead].connections",
-          "agents[lead].seed",
-          "agents[scout].connections",
-          "agents[writer].approval",
-          "routines[daily-digest].continuity"
-        ]
-      }
+      "secretFindings": []
     },
     "library-only.v2.json": {
       "sha256": "2997224cee986a51adc1a25088e7ee4ae805db07067534f4275b2aec010d6939",
@@ -42,10 +26,7 @@
         "skills:follow-up",
         "presets:support"
       ],
-      "secretFindings": [],
-      "downgrade": {
-        "error": "Packages without bots cannot be opened by older versions of Tako."
-      }
+      "secretFindings": []
     },
     "legacy-team.v1.json": {
       "sha256": "839602114166f5d76f312af74afc8fd7c544185f90fd68e2656708dd8e8d10ed",
@@ -56,10 +37,7 @@
         "skills:source-check",
         "playbooks:signal-check"
       ],
-      "secretFindings": [],
-      "downgrade": {
-        "dropped": []
-      }
+      "secretFindings": []
     },
     "legacy-botmrr.v1.md": {
       "sha256": "839602114166f5d76f312af74afc8fd7c544185f90fd68e2656708dd8e8d10ed",
@@ -70,10 +48,7 @@
         "skills:source-check",
         "playbooks:signal-check"
       ],
-      "secretFindings": [],
-      "downgrade": {
-        "dropped": []
-      }
+      "secretFindings": []
     },
     "secret-in-soul.v2.json": {
       "sha256": "48b2d1f8159b1d7eff1102acd21094d16fcd1fa12961045107460e9b1e3e959b",
@@ -82,10 +57,7 @@
       ],
       "secretFindings": [
         "agents[scout].soul"
-      ],
-      "downgrade": {
-        "dropped": []
-      }
+      ]
     },
     "newer.v3.json": {
       "error": {
