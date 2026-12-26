@@ -11,23 +11,23 @@ import {
   PING_AFTER_MS,
   pingWasWarm,
   type KeepWarmDeps,
-  type KeepWarmPingResult,
   type KeepWarmTarget,
 } from "./cache-keepwarm.ts";
+import type { CacheWarmPingResult } from "./contracts.ts";
 
 const MIN = 60_000;
 const T: KeepWarmTarget = { threadId: "t1", botId: "b1", instanceId: "claude" };
-const WARM: KeepWarmPingResult = { ok: true, input: 4, cacheRead: 154_000, cacheWrite: 30, output: 2, costUsd: 0.05, model: "claude-opus-5-5" };
+const WARM: CacheWarmPingResult = { ok: true, input: 4, cacheRead: 154_000, cacheWrite: 30, output: 2, costUsd: 0.05, model: "claude-opus-5-5" };
 const BIG = { ok: true, contextTokens: 200_000 };
 
 function harness(overrides: Partial<KeepWarmDeps> = {}) {
   let now = 1_000_000;
   let timers: Array<{ at: number; fn: () => void; live: boolean }> = [];
   const pings: KeepWarmTarget[] = [];
-  const booked: KeepWarmPingResult[] = [];
+  const booked: CacheWarmPingResult[] = [];
   const holds: Array<number | null> = [];
-  let replies: KeepWarmPingResult[] = [];
-  let pending: { resolve: (r: KeepWarmPingResult) => void; signal: AbortSignal } | null = null;
+  let replies: CacheWarmPingResult[] = [];
+  let pending: { resolve: (r: CacheWarmPingResult) => void; signal: AbortSignal } | null = null;
   const state = { windowMs: 3 * 60 * MIN as number | null, ineligible: null as string | null, busy: false, manual: false };
   const deps: KeepWarmDeps = {
     now: () => now,
@@ -66,8 +66,8 @@ function harness(overrides: Partial<KeepWarmDeps> = {}) {
   };
   return {
     keepWarm, state, pings, booked, holds, advance, flush,
-    reply: (...results: KeepWarmPingResult[]) => { replies = results; },
-    settle: async (result: KeepWarmPingResult) => { pending?.resolve(result); pending = null; await flush(); },
+    reply: (...results: CacheWarmPingResult[]) => { replies = results; },
+    settle: async (result: CacheWarmPingResult) => { pending?.resolve(result); pending = null; await flush(); },
     aborted: () => pending?.signal.aborted ?? true,
     liveTimers: () => timers.filter((timer) => timer.live).length,
   };
@@ -98,7 +98,7 @@ describe("cache keep-warm", () => {
     expect(pingWasWarm(0, 0)).toBe(false);
     for (const cold of [{ ...WARM, cacheRead: 0, cacheWrite: 0 }, { ...WARM, cacheRead: 100_000, cacheWrite: 10_000 }]) {
       const h = harness();
-      h.reply(cold as KeepWarmPingResult);
+      h.reply(cold as CacheWarmPingResult);
       h.keepWarm.noteTurnCompleted(T, BIG);
       await h.advance(3 * 60 * MIN);
       expect(h.pings).toHaveLength(1);

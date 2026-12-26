@@ -33,11 +33,27 @@ A server without the app has no screen a bot could use: nobody could see or stop
 - The server never controls a screen without the app's yes to each call (`computer-use/begin`), so an app without these
   commands counts as `unsupported`.
 
+## The bot's mouse on the screen
+
+- The app draws the bot's own arrow, in the bot's colour, where the bot acts, for apps and for web pages. It hops there in
+  90 ms, lands as a dot and sends out a ring at a press. Its name shows only while several bots use the computer.
+  It goes some seconds after the last action. The person's own mouse stays theirs, and clicks go through the drawing.
+- It stands right above the window the bot acts in, so a window covering that one covers it too. It moves with that window
+  and goes when the window is minimized.
+- For an element from a snapshot it sets off to where the snapshot saw it, so it is there before the press. agent-desktop
+  looks the place up again beside the press, and the ring comes with that answer. An element from `find` has only that
+  second look, which comes just after the press.
+- No capture contains it: a bot's screenshots don't, and Screens and the live view draw it themselves from the place the
+  computer sends (`computer-pointer`), so it is there once.
+- On a web page it shows only while the bot's tab is the one in front. Tabs of a bot open behind the person's.
+- The server asks the app for the place on the screen (`computer-use/point`); `stop-guard.cs` works it out from the window
+  or from the page's area in the browser's window.
+
 ## Where the code is
 
 | Part | Folder |
 | --- | --- |
-| Bar, Stop, Esc, waiting for a quiet moment | `apps/desktop/computer-use/` |
+| Bar, Stop, Esc, waiting for a quiet moment, the bot's mouse | `apps/desktop/computer-use/` |
 | Permission file, agent-desktop's sessions, tool list | `apps/server/computers/device-control/` |
 | Choosing a computer, reaching it, what the bot reads | `apps/server/computers/` |
 | Types both sides share | `packages/shared/computer-use.ts` |

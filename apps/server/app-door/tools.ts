@@ -26,6 +26,7 @@ export type AppToolResult = { content: { type: "text"; text: string }[]; isError
 
 type Args = Record<string, unknown>;
 const word = (value: unknown): string => typeof value === "string" ? value.trim() : "";
+const oneLine = (text: string): string => text.replace(/\s+/g, " ");
 const said = (text: string): AppToolResult => ({ content: [{ type: "text", text }] });
 const refused = (text: string): AppToolResult => ({ content: [{ type: "text", text }], isError: true });
 
@@ -36,7 +37,7 @@ const TOLD: Record<AppEventWay, string> = {
   owner: "not possible here",
 };
 
-const FOUND_MAX = 20, NAME_MAX = 64, CARDS_MAX = 12, ACCOUNTS_WAIT_MS = 3_000;
+const FOUND_MAX = 20, NAME_MAX = 64, REASON_MAX = 120, CARDS_MAX = 12, ACCOUNTS_WAIT_MS = 3_000;
 const APP = { type: "string", description: "The app's id, as find_app_actions gives it." };
 const ACTION = { type: "string", description: "The action's exact name." };
 const INPUT = { type: "object", description: "The action's own fields.", additionalProperties: true };
@@ -50,8 +51,8 @@ export const APP_TOOLS = [
     { app: APP, action: ACTION, event: { type: "string", description: "Instead of action: an event's exact name." }, field: { type: "string" }, search: { type: "string", description: "Narrows the field's choices." }, account: ACCOUNT, input: { ...INPUT, description: "Fields already set, when the choices depend on them." } }, ["app"], true),
   entry("run_app_action", 'Run one action. For a file field give {"$file": "<path of one of your files>"}. Tako asks the person first where that is needed, so just make the call.',
     { app: APP, action: ACTION, account: ACCOUNT, input: INPUT }, ["app", "action", "input"], false),
-  entry("connect_apps", "Show the person a card to connect apps you need. Your work goes on by itself once they did. To add another account of a connected app, give it a name.",
-    { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
+  entry("connect_apps", "Show the person a card to connect apps you need. Your work goes on by itself once they did. To add another account of a connected app, give it a name. Give each a reason: one short line the card shows under the app, in the person's language, such as \"So I can watch for the invoice.\"",
+    { apps: { type: "array", minItems: 1, maxItems: CARDS_MAX, items: { type: "object", properties: { app: APP, name: { type: "string", maxLength: NAME_MAX }, reason: { type: "string", maxLength: REASON_MAX } }, required: ["app"], additionalProperties: false } } }, ["apps"], false),
 ];
 
 const BAD_INPUT = "Nothing ran: input is not a valid JSON object. Give it again as an object with the action's fields.";
@@ -163,11 +164,11 @@ export function createAppTools(deps: AppToolsDeps) {
 
   async function connect(turn: DoorTurn, bot: DoorBot, args: Args): Promise<AppToolResult> {
     if (deps.unattended.refusesConnecting(bot, turn.threadId)) return refused(READ_AND_DRAFT_REFUSAL);
-    const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name) } : { id: word(item), name: "" });
+    const asked = (Array.isArray(args.apps) ? args.apps : []).map((item) => isRecord(item) ? { id: word(item.app), name: word(item.name), reason: oneLine(word(item.reason)).slice(0, REASON_MAX) } : { id: word(item), name: "", reason: "" });
     if (!asked.length || asked.length > CARDS_MAX) return refused(`Give apps: one to ${CARDS_MAX} of {"app": "<id>"}.`);
     let accounts: ConnectedAccount[] | undefined;
     const requests: ConnectRequest[] = [], already: AppListing[] = [], ready: AppListing[] = [];
-    for (const { id, name } of asked) {
+    for (const { id, name, reason } of asked) {
       const app = door.listingOf(id);
       if (!app) return refused(`Tako has no app "${id}". Look for its id with find_app_actions.`);
       const closed = appRefusal(bot, app);
@@ -181,8 +182,8 @@ export function createAppTools(deps: AppToolsDeps) {
       const own = accounts.filter((account) => account.app === id);
       if (!name && own.some((account) => !account.needsReconnect)) already.push(app);
       else if (REPLACED_BY_EMAIL.has(id)) return refused(USE_EMAIL);
-      else if (name) requests.push({ app, name });
-      else requests.push({ app, ...(own[0] ? { account: own[0] } : {}) });
+      else if (name) requests.push({ app, name, ...(reason ? { reason } : {}) });
+      else requests.push({ app, ...(own[0] ? { account: own[0] } : {}), ...(reason ? { reason } : {}) });
     }
     if (!turn.active()) return refused("The turn that asked for this has ended.");
     if (requests.length) deps.cards.show(turn.threadId, requests);

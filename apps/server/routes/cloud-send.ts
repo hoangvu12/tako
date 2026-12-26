@@ -1,10 +1,9 @@
 import { botAvatarUrlSchema } from "../../../packages/shared/bot-avatar.ts";
 import { readAttachment } from "../attachments.ts";
 import { moveFilesRoute } from "../cloud-send-files.ts";
-import { botHasRoutine, moveBotParts, moveItems, moveKindsRoute, type MoveKindsDeps } from "../cloud-send-kinds.ts";
+import { moveBotParts, moveItems, moveKindsRoute, type MoveKindsDeps } from "../cloud-send-kinds.ts";
 import { cloudSendManifest } from "../cloud-send-manifest.ts";
-import { libraryRows, memoryFiles, moveMemoryRoute, type MoveMemoryDeps } from "../cloud-send-memory.ts";
-import { botScope } from "../memory-library.ts";
+import { moveMemoryRoute, type MoveMemoryDeps } from "../cloud-send-memory.ts";
 import { cloudSendSummary, partHash, type CloudSendSources } from "../cloud-send.ts";
 import { cloudSendChatsRoute, type CloudSendChatsDeps } from "../cloud-send-chats.ts";
 import { threadHeads } from "../message-db.ts";
@@ -12,8 +11,9 @@ import type { RequestAuth } from "../request-auth.ts";
 import type { BotRecord } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
+const NAME_THE_BOT = "Name the bot to move with ?bot=.";
+
 export interface CloudSendRouteDeps extends Pick<CloudSendSources, "appVersion" | "bots"> {
-  messagesTail(threadId: string, limit: number): { messages: ReadonlyArray<{ role: string; text?: string }>; hasMore: boolean };
   chats?: CloudSendChatsDeps;
   move?: MoveKindsDeps & Omit<MoveMemoryDeps, "bot" | "owner">;
   /** A team's server: nothing of one person's computer moves in, and every send or move route answers this but to a
@@ -27,14 +27,8 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
   const sources: CloudSendSources = {
     appVersion: deps.appVersion,
     bots: deps.bots,
-    greetingOnly: (threadId, name) => {
-      const tail = deps.messagesTail(threadId, 2);
-      return !tail.hasMore && tail.messages.length === 1 && tail.messages[0]!.role === "bot" && Boolean(tail.messages[0]!.text?.includes(name));
-    },
-    automated: (botId) => Boolean(deps.move && botHasRoutine(deps.move, botId)),
-    remembers: (botId) => memoryFiles(botId).length > 0 || libraryRows(botScope(botId)).length > 0,
     picture: (avatarUrl) => botAvatarUrlSchema.safeParse(avatarUrl).success ? readAttachment(avatarUrl.slice("/api/attachments/".length))?.bytes ?? null : null,
-    ...(deps.move ? { move: { items: (bots: ReadonlySet<string>, only?: BotRecord) => moveItems(deps.move!, bots, only), botParts: (bot: BotRecord) => moveBotParts(bot, partHash) } } : {}),
+    ...(deps.move ? { move: { items: (bot: BotRecord) => moveItems(deps.move!, bot.id), botParts: (bot: BotRecord) => moveBotParts(bot, partHash) } } : {}),
   };
   const move = deps.move;
   return async (ctx) => {
@@ -51,14 +45,16 @@ export function createCloudSendRoutes(deps: CloudSendRouteDeps): RouteHandler {
     if (path === "/api/cloud-send/manifest") {
       if (method !== "GET") return json(res, 405, { error: "method not allowed" });
       if (!deps.chats) return json(res, 404, { error: "not found" });
+      if (!bot) return json(res, 400, { error: NAME_THE_BOT });
       res.setHeader("cache-control", "no-store");
-      return json(res, 200, await cloudSendManifest({ summary: () => cloudSendSummary(sources, { move: true, ...(bot ? { bot } : {}) }), store: deps.chats.store, dataDir: deps.chats.dataDir,
-        heads: threadHeads, ...(move ? { kinds: move, profile: move.profileScope() } : {}), ...(bot ? { bot } : {}) }));
+      return json(res, 200, await cloudSendManifest({ summary: () => cloudSendSummary(sources, bot), store: deps.chats.store, dataDir: deps.chats.dataDir,
+        heads: threadHeads, ...(move ? { kinds: move } : {}), bot }));
     }
     if (path !== "/api/cloud-send") return PASS;
     if (method !== "GET") return json(res, 405, { error: "method not allowed" });
+    if (!bot) return json(res, 400, { error: NAME_THE_BOT });
     res.setHeader("cache-control", "no-store");
-    const summary = cloudSendSummary(sources, { move: url.searchParams.get("move") === "1", ...(bot ? { bot } : {}) });
+    const summary = cloudSendSummary(sources, bot);
     const item = url.searchParams.get("item");
     const items = item === null ? summary.items : summary.items.filter((entry) => entry.key === item);
     // `chats: 1`: this server takes chats by row.

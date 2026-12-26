@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
 import { ROUTINE_CHECKS, type RoutineCheck } from "../../packages/shared/routines.ts";
 import { loadProbe, loadTicks } from "./routine-quiet.ts";
-import { loadAttachments, loadCatchUpMinutes, loadTimeoutMinutes } from "./routine-attachments.ts";
+import { cleanAttachments, cleanCatchUpMinutes, cleanTimeoutMinutes, orElse } from "./routine-attachments.ts";
 import { MAX_DATE_MS } from "./routine-intervals.ts";
 import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
 import { loadSchedule } from "./routine-schedules.ts";
@@ -35,7 +35,6 @@ const ROUTINE_GOAL_STATUSES = new Set<RoutineGoalStatus>([
   "needs-input",
   "blocked",
   "limit-reached",
-  "paused",
   "stopped",
   "failed",
 ]);
@@ -85,9 +84,9 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     schedule,
     target,
     runOn: routine.runOn ?? "here",
-    timeoutMinutes: loadTimeoutMinutes(routine.timeoutMinutes),
-    catchUpMinutes: loadCatchUpMinutes(routine.catchUpMinutes),
-    attachments: loadAttachments(routine.attachments),
+    timeoutMinutes: orElse(cleanTimeoutMinutes, routine.timeoutMinutes, undefined),
+    catchUpMinutes: orElse(cleanCatchUpMinutes, routine.catchUpMinutes, undefined),
+    attachments: orElse(cleanAttachments, routine.attachments, []),
     sourceThreadId: persistedSourceThreadId.parse(routine.sourceThreadId),
     resultsThreadId: persistedSourceThreadId.parse(routine.resultsThreadId),
     overlap: routine.overlap === "queue" ? "queue" : undefined,
@@ -115,8 +114,8 @@ export function loadRun(run: RoutineRun): RoutineRun {
     target,
     goalStatus: loadGoalStatus(run.goalStatus, target),
     runOn: run.runOn ?? "here",
-    timeoutMinutes: loadTimeoutMinutes(run.timeoutMinutes),
-    attachments: loadAttachments(run.attachments),
+    timeoutMinutes: orElse(cleanTimeoutMinutes, run.timeoutMinutes, undefined),
+    attachments: orElse(cleanAttachments, run.attachments, []),
     sourceThreadId: persistedSourceThreadId.parse(run.sourceThreadId),
     resultsThreadId: persistedSourceThreadId.parse(run.resultsThreadId),
     access: run.access === "read-and-draft" ? "read-and-draft" : undefined,

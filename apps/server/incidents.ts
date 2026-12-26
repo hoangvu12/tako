@@ -1,6 +1,7 @@
 import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
-export type IncidentKind = "failed" | "stalled" | "could-not-start" | "routine-failed";
+type ToldKind = "failed" | "stalled";
+export type IncidentKind = ToldKind | "could-not-start" | "routine-failed";
 
 export interface IncidentBot {
   id: string;
@@ -8,7 +9,7 @@ export interface IncidentBot {
 }
 
 export interface Incident {
-  kind: IncidentKind;
+  kind: ToldKind;
   bot: IncidentBot;
   threadId: string;
   title?: string | null;
@@ -61,17 +62,15 @@ const fold = (text: string, max: number): string => {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 };
 
-const CHIP: Record<IncidentKind, readonly [plain: ServerLineKey, why: ServerLineKey]> = {
+const CHIP: Record<ToldKind, readonly [plain: ServerLineKey, why: ServerLineKey]> = {
   failed: ["server.problem.failed", "server.problem.failedWhy"],
   stalled: ["server.problem.stalled", "server.problem.stalledWhy"],
-  "could-not-start": ["server.problem.couldNotStart", "server.problem.couldNotStartWhy"],
-  "routine-failed": ["server.problem.routineFailed", "server.problem.routineFailedWhy"],
 };
 
 export function incidentChip(incident: Incident, language?: string): string {
   const where = incident.title ? serverLine(language, "server.incidents.where.thread", { title: fold(incident.title, 60) })
     : serverLine(language, "server.incidents.where.main");
-  const [plain, why] = CHIP[incident.kind] ?? CHIP.failed;
+  const [plain, why] = CHIP[incident.kind];
   return incident.detail ? serverLine(language, why, { bot: incident.bot.name, where, detail: fold(incident.detail, 240) })
     : serverLine(language, plain, { bot: incident.bot.name, where });
 }

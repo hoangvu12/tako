@@ -11,7 +11,7 @@ const context = (answer: { ok: boolean; body: Record<string, unknown> }) => ({ c
 describe("the usage_limits tool", () => {
   it("is read-only and listed to every bot, Chief or not, in every conversation", () => {
     expect(isReadOnlyAgentTool(USAGE_LIMITS_TOOL)).toBe(true);
-    for (const env of [{}, { TAKO_CHIEF_OF_STAFF: "1" }, { TAKO_TEAM_PEOPLE: "1" }]) {
+    for (const env of [{}, { TAKO_CHIEF_OF_STAFF: "1" }]) {
       const tools = availableTools(catalogProfileFromEnv({ TAKO_BOT_ID: "bot", ...env })).map((tool) => tool.name);
       expect(tools).toContain(USAGE_LIMITS_TOOL);
     }

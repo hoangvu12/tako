@@ -281,6 +281,18 @@ it("asks before it switches the check-in on, and Undo switches it off again", as
   expect(await api("GET", "/api/check-in")).toMatchObject({ status: { enabled: false, looksPerDay: 3 } });
 }, 60_000);
 
+it("asks before it replaces the main bot, and Undo goes back to the automatic one", async () => {
+  const replacing = act({ action: "main-bot.set", input: { botId: bot.id } });
+  const card = await asked();
+  expect(rowsOf(card)).toEqual([["main-bot.botId", null, bot.id]]);
+  expect(card.subtitle).toContain("Scout");
+  await answer(card, "allow");
+  await replacing;
+  expect(await api("GET", "/api/main-bot")).toEqual({ botId: bot.id });
+  await undo(card);
+  expect(await api("GET", "/api/main-bot")).toEqual({ botId: null });
+}, 60_000);
+
 it("does not undo over a later change", async () => {
   await act({ action: "bot.set-title", input: { id: bot.id, title: "Writer" } });
   const titled = (await cards()).at(-1)!;

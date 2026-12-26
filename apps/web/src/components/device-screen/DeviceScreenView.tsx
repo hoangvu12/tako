@@ -2,9 +2,12 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 
 import type { WireDevice } from "../../../../../packages/shared/device-link";
 import { cn } from "@/lib/cn";
+import { screenSurface } from "@/lib/bot-pointer";
 import { t } from "@/lib/i18n";
 import { usePageVisible } from "@/lib/page-visible";
+import type { Bot } from "@/state/store";
 import { Keyboard, Play } from "../../icons";
+import { BotPointer } from "../BotPointer";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
 import { mdPrimaryCls, rowButtonCls } from "../ui/GrokDialog";
 import { SegmentedTabs } from "../ui/SegmentedTabs";
@@ -51,7 +54,7 @@ function whyAtRest(state: DeviceScreenState, { name, online, unreachablePort }: 
   return { closed: null, ended: state.ended ? t(ENDED[state.ended], { name }) : null };
 }
 
-export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice; botAtWork?: { name: string } }) {
+export function DeviceScreenView({ device, bots, botAtWork }: { device: WatchedDevice; bots: readonly Pick<Bot, "id" | "color">[]; botAtWork?: { name: string } }) {
   const screen = useMemo(() => deviceScreen(device.id), [device.id]);
   const state = useSyncExternalStore(screen.subscribe, screen.read, screen.read);
   const visible = usePageVisible();
@@ -59,6 +62,7 @@ export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice;
   const [playing, setPlaying] = useState<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   const typing = useRef<HTMLTextAreaElement>(null);
+  const picture = useRef<HTMLDivElement>(null);
 
   const shown = visible && (device.online || live);
   useEffect(() => (shown ? screen.retain() : undefined), [screen, shown]);
@@ -128,7 +132,7 @@ export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice;
       <p role="status" className="sr-only">{live ? refusal ?? status : atRest.closed ?? atRest.ended}</p>
       {live && !botAtWork && bar}
       <div className={cn("flex min-h-0 flex-1 items-center [container-type:size]", botAtWork ? "flex-col gap-1.5" : "justify-center")}>
-        <div data-device-screen-picture="" className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
+        <div ref={picture} data-device-screen-picture="" className={cn("relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--color-composer),var(--color-ink)_6%)]", still && "bg-black")}
           style={{ aspectRatio: String(ratio), width: `min(100cqw, ${botAtWork ? "(100cqh - 3rem)" : "100cqh"} * ${ratio})` }}>
           {still && !pictureShows && <img src={still} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-[.45]" />}
           {live && (
@@ -137,6 +141,7 @@ export function DeviceScreenView({ device, botAtWork }: { device: WatchedDevice;
               onPointerDown={() => { if (state.control === "no" && pictureShows) screen.control(true); }}
               className={cn("absolute inset-0 size-full object-contain", controlling ? "cursor-none touch-none" : "cursor-pointer", !pictureShows && "opacity-0")} />
           )}
+          {pictureShows && chosen && !controlling && bots.map(({ id, color }) => <BotPointer key={id} host={picture} botId={id} color={color} surface={screenSurface(device.id, chosen.id)} surfaceWidth={chosen.width} />)}
           {refusal && <p className="pointer-events-none absolute inset-x-0 bottom-0 m-0 text-pretty bg-black/80 px-3 py-2 text-center text-[13px] leading-[18px] text-white">{refusal}</p>}
           {live && !pictureShows && <Over onImage={Boolean(still)}><Spinner /></Over>}
           {!live && <AtRest name={device.name} {...atRest} ready={state.access === "ready"} onWatch={screen.watch} onImage={Boolean(still)} />}

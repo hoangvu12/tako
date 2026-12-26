@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { factIdentity, parseMemoryEntries } from "./memory-entries.ts";
@@ -41,11 +40,6 @@ function blocks(text: string): Array<{ text: string; identity: string; dated: bo
   return out;
 }
 
-export function memoryLines(text: string): string[] {
-  const body = text.replace(FRONTMATTER, "");
-  return [...new Set(blocks(body).map((block) => createHash("sha256").update(block.identity).digest("hex").slice(0, 12)))];
-}
-
 export function mergeMemoryText(theirs: string, mine: string): string {
   if (!theirs.trim()) return mine;
   const front = FRONTMATTER.exec(mine)?.[0] ?? "";
@@ -83,10 +77,6 @@ export function libraryRows(scope: Scope): CarriedFact[] {
 
 export function adoptLibrary(scope: Scope, rows: readonly CarriedFact[]): number {
   return rows.reduce((added, row) => added + Number(restoreFact({ ...row, id: "", path: "", scope }).status === "saved"), 0);
-}
-
-export function journalIds(botId: string): string[] {
-  return readMemoryJournal(botId, JOURNAL_ROWS).map((entry) => entry.id);
 }
 
 const fileSchema = z.object({ path: z.string().max(300), text: z.string().max(512 * 1024) });

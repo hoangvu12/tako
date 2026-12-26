@@ -9,7 +9,7 @@ export interface CatalogProfile {
   readsOtherChats?: boolean;
   /** The section's Chief of Staff; the server refuses Chief-only tools to every other bot. */
   chief: boolean;
-  /** Only for Watcher's own tool. Never written into a schema: a list that names its bot can't share a prompt cache with other bots. */
+  /** Never written into a schema: a list that names its bot can't share a prompt cache with other bots. */
   botId: string;
   tako?: boolean;
   computerSelection?: boolean;

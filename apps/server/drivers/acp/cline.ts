@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { writeFileAtomicIfChanged } from "../../atomic.ts";
-import { resolveCli } from "../../procs.ts";
+import { resolveCliSpawn } from "../../env-path.ts";
 import { createAcpDriver, type AcpConfig, type AcpSupport } from "./core.ts";
 import type { ModelCatalog } from "../../contracts.ts";
 
@@ -16,7 +16,7 @@ type ClineSettings = { provider: string; model?: string; apiKey?: string; auth?:
 
 function savedProvider(env: Record<string, string | undefined>, config: AcpConfig): { settings: ClineSettings; fingerprint: string } | null {
   try {
-    const args = resolveCli(config.cli, [], env).args;
+    const args = resolveCliSpawn(config.cli, [], env).args;
     const flag = (name: string) => {
       const index = args.lastIndexOf(name);
       return index >= 0 ? args[index + 1] : args.find((arg) => arg.startsWith(`${name}=`))?.slice(name.length + 1);

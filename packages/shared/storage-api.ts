@@ -15,8 +15,6 @@ export interface StorageReport {
   disk: DiskNumbers;
   /** a Tako cloud's system disk, where its bot computers live, when it is not the app's disk */
   system: DiskNumbers | null;
-  /** 90% used or under 1 GiB free, on either disk */
-  almostFull: boolean;
   items: StorageItem[];
   cleanableBytes: number;
 }

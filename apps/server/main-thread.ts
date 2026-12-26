@@ -7,7 +7,6 @@ interface MainThreadCandidate {
   archivedAt?: number;
   routineRunId?: string;
   background?: true;
-  chatApp?: boolean;
   openedBy?: Partial<TaskOpenedBy>;
   parent?: unknown;
   side?: boolean;
@@ -28,9 +27,8 @@ export function staysLastAsked<T extends Pick<MainThreadCandidate, "askedAt">>(t
 export function mainThread(tasks: readonly MainThreadCandidate[], selectedId?: string, chosenId?: string): string | undefined {
   const open = tasks.filter((task) => !apartThread(task) && task.archivedAt === undefined);
   if (chosenId && open.some((task) => task.threadId === chosenId)) return chosenId;
-  const own = open.filter((task) => !task.chatApp && !task.openedBy && !task.parent && !task.side);
-  const notChatApp = open.filter((task) => !task.chatApp);
-  const pool = own.length ? own : notChatApp.length ? notChatApp : open;
+  const own = open.filter((task) => !task.openedBy && !task.parent && !task.side);
+  const pool = own.length ? own : open;
   const asked = pool.reduce<MainThreadCandidate | undefined>(
     (latest, task) => ((task.askedAt ?? -1) > (latest?.askedAt ?? -1) ? task : latest), undefined,
   );

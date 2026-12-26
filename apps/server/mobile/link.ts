@@ -31,10 +31,9 @@ import { createDesktopHolds, type HeldPush } from "./desktop-holds.ts";
 import { createDesktopPresence, createPhonePresence } from "./presence.ts";
 import { createPushSender, READ_KIND, TEST_KIND, type PushMessage, type PushOutcome, type PushSender } from "./push.ts";
 import { pushDigest, reportPushedTo, type NotifyPhonesOptions } from "./pushed-to.ts";
-import { createTurnActivities, sealToPhone } from "./turn-activity.ts";
+import { B64URL_KEY, createTurnActivities, sealToPhone } from "./turn-activity.ts";
 import { PUSH_PREVIEW_SEAL, type TurnActivityAttributes, type TurnActivityEvent } from "../../../packages/shared/phone-activity.ts";
 
-const B64URL_KEY = /^[A-Za-z0-9_-]{43}$/;
 const ORIGIN_CHECK_MS = 4_000;
 const MAX_DEVICES = 24;
 /** a push the service could not take is tried again after these */
@@ -479,16 +478,12 @@ export function createMobileLink(deps: MobileLinkDeps) {
     return true;
   }
 
-  /** Only a session's own native bearer sign-in may make itself a phone: never a browser's cookie, or a person's email
-   * sign-in, whose notifications are not the workspace's to fan out. */
+  /** Only a session's own native bearer sign-in may make itself a phone: never a browser's cookie. */
   function adoptSelf(auth: RequestAuth, body: Record<string, unknown>): { status: number; body: unknown } {
     const own = deviceOf(auth);
     if (own) return { status: 200, body: { device: publicDevice(own) } };
     if (auth.kind !== "session" || auth.via !== "bearer") return { status: 403, body: { error: "Only the phone app's own sign-in can become a paired phone.", code: "not_adoptable" } };
     const session = auth.session;
-    if (!deps.adoptSessions && (session.owner || session.cookieOnly)) {
-      return { status: 403, body: { error: "This sign-in cannot become a paired phone. Pair the phone from the computer instead.", code: "not_adoptable" } };
-    }
     prune();
     if (devices.length >= MAX_DEVICES) return { status: 409, body: { error: `This workspace already has ${MAX_DEVICES} phones. Remove one first.` } };
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 80) : session.label.slice(0, 80);

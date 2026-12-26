@@ -494,7 +494,6 @@ export function createMessengerHost(deps: MessengerHostDeps) {
   return {
     routes,
     internal,
-    isEarlierThread: (threadId: string) => state.ready() && state.isEarlierThread(threadId),
     connect,
     allow,
     disconnect,

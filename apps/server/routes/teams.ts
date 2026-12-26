@@ -1,8 +1,8 @@
 import type { WireBot } from "../../../packages/shared/wire.ts";
 import { validateBotCwd } from "../bot-cwd.ts";
 import { fetchBotDirectory, matchDirectoryBots, type MatchedDirectoryBot } from "../bot-directory.ts";
-import { MAX_TEAM_FILE_BYTES } from "../../../packages/shared/package-format.ts";
-import { isBotPackage, parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
+import { isPackageDocument, MAX_TEAM_FILE_BYTES } from "../../../packages/shared/package-format.ts";
+import { parsePackageDocument, renderBotPackageMarkdown, type PackageDocument } from "../bot-package.ts";
 import type { ModelSelection } from "../contracts.ts";
 import {
   createBotPackageExport,
@@ -174,7 +174,7 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       let packageDocument: PackageDocument | null = null;
       let manifest: ReturnType<typeof parseTeamManifest> | null = null;
       try {
-        if (isBotPackage(body)) packageDocument = parsePackageDocument(body);
+        if (isPackageDocument(body)) packageDocument = parsePackageDocument(body);
         else manifest = parseTeamManifest(body);
       } catch (error) {
         return json(res, 400, { error: error instanceof Error ? error.message : "Invalid bot package" });

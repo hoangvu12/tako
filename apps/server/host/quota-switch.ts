@@ -1,7 +1,7 @@
 import type { LineVia, ResolvedSender } from "../../../packages/shared/wire.ts";
 import type { InstanceConfigMap } from "../contracts.ts";
 import type { ProviderRegistry } from "../harness/registry.ts";
-import { resolvePeerComms, type ApprovalBus } from "../peer-approval.ts";
+import { resolvePeerComms } from "../peer-approval.ts";
 import { connectedOnly } from "../default-model-selection.ts";
 import { createQuotaSwitch, type QuotaRequest, type QuotaSwitchDeps } from "../quota-switch.ts";
 import type { BotRecord, Message } from "../store.ts";
@@ -10,7 +10,6 @@ import { resolveYourComputerAsk } from "../your-computer-consent.ts";
 
 export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "coordinator" | "turnStops" | "takeover" | "limitMode" | "hold" | "carryOn" | "language"> {
   registry: Pick<ProviderRegistry, "instances" | "access">;
-  approvalBus: ApprovalBus;
   providerConfigs(): InstanceConfigMap;
   checkedTaskModelSwitch(
     current: BotRecord, raw: unknown, updateBotDefault: boolean, resetApprovalToAsk: boolean, requireAvailableModel?: boolean,
@@ -27,7 +26,7 @@ export interface QuotaSwitchHostDeps extends Pick<QuotaSwitchDeps, "store" | "co
 
 export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
   const {
-    store, coordinator, registry, turnStops, approvalBus, providerConfigs,
+    store, coordinator, registry, turnStops, providerConfigs,
     checkedTaskModelSwitch, threadBusy, directRequestOwners, startOrQueueDirectMessage, takeover, limitMode, hold, carryOn, language,
   } = deps;
 
@@ -43,7 +42,7 @@ export function createQuotaSwitchHost(deps: QuotaSwitchHostDeps) {
 
   async function harnessCardOutcome(threadId: string, requestId: string, behavior: "allow" | "deny" | "answer", message: unknown, always = false): Promise<string | undefined> {
     if (!store.messagesFor(threadId).some(candidate => candidate.card?.requestId === requestId)) return undefined;
-    if (resolvePeerComms(approvalBus, requestId, behavior) || resolveYourComputerAsk(requestId, behavior, always) || deps.ownCards(requestId, behavior)) return behavior === "allow" ? "allowed-once" : "rejected";
+    if (resolvePeerComms(requestId, behavior) || resolveYourComputerAsk(requestId, behavior, always) || deps.ownCards(requestId, behavior)) return behavior === "allow" ? "allowed-once" : "rejected";
     return await quotaSwitch.answer(threadId, requestId, behavior, message) ?? undefined;
   }
 

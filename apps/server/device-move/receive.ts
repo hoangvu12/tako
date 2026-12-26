@@ -14,7 +14,7 @@ import type { Store } from "../store.ts";
 import type { WebhookManager } from "../webhooks.ts";
 import { moveInRefusal } from "./move-routes.ts";
 import { workspaceDir } from "../workspace.ts";
-import { carriedComputer, moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS, updateFirst } from "./link-routes.ts";
+import { carriedComputer, moveAbandon, moveBegin, moveChats, moveDone, moveFiles, moveJoin, moveLive, movePart, moveRequest, nameHere, PARCEL_UPLOAD, UNANSWERED_MS } from "./link-routes.ts";
 import type { MovedOutEntries } from "./moved-out.ts";
 import { attachmentsMissing, carriedChatsSchema, chatsThatDiffer, placeChats, placeTranscript } from "./chats.ts";
 import { checkRoutines, joinMemory, OWN_FILES, takeInFiles, takeInRoutine, unusedFolder } from "./join-main-bot.ts";
@@ -151,8 +151,7 @@ export function createDeviceMoveReceiver(deps: ReceiveDeps): { start(): void } {
 
   const nameOf = (deviceId: string) => deps.link.devices().find((device) => device.id === deviceId)?.name ?? deviceId;
 
-  deps.link.handle(moveBegin, async ({ bot, into, carriesSkills }, caller) => {
-    if (!carriesSkills) throw new DeviceLinkError(409, updateFirst(nameOf(caller.id)));
+  deps.link.handle(moveBegin, async ({ bot, into }, caller) => {
     await underWay.get(`arrive ${bot}`)?.catch(() => {});
     if (arrivals.has(bot) && arrivals.get(bot)!.state !== "done") await remove(bot);
     if (deps.store.ownBot(bot)) throw new DeviceLinkError(409, `${nameHere(deps.link)} already has this bot.`);

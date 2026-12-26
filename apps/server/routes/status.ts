@@ -1,8 +1,7 @@
 import { DEFAULT_OUTBOUND_POLICY } from "../../../packages/shared/outbound.ts";
 import { browserEngineStatus, ensureChrome, installAgentBrowserBinary, resolveAgentBrowserBinary } from "../browser-engine.ts";
-import { DATA_DIR, EVENTS_DIR, NATIVE_DIR, instanceConfigs, type AppConfig } from "../config.ts";
+import { DATA_DIR, instanceConfigs, type AppConfig } from "../config.ts";
 import { readDecisions } from "../decision-log.ts";
-import { flushNativeLog } from "../drivers/native.ts";
 import { noteKeyAccepted, noteKeyRejected } from "../key-rejections.ts";
 import type { OutboundCounts } from "../outbound-counts.ts";
 import { loadPlanUsage, planAccountsFromInstances } from "../plan-usage.ts";
@@ -11,14 +10,13 @@ import { PROVIDER_KEY_KINDS, providerBaseUrl, type ProviderKeyKind } from "../pr
 import { verifyProviderKey } from "../key-check.ts";
 import { checkTregKey } from "../research.ts";
 import type { Store } from "../store.ts";
-import { readThreadEvents } from "../thread-events.ts";
 import type { ConfigStatus } from "./config.ts";
 import type { CardSealer } from "../card-seal.ts";
 import { unsealFields } from "../sealed-fields.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface StatusRouteDeps {
-  store: Pick<Store, "bot" | "bots" | "tasks">;
+  store: Pick<Store, "bot">;
   cfg: AppConfig;
   outboundCounts: Pick<OutboundCounts, "today">;
   staticDir: string | null;
@@ -89,20 +87,6 @@ export function createStatusRoutes(deps: StatusRouteDeps): RouteHandler {
         startBrowserEngineInstall(deps);
       }
       return json(res, 202, { installing: true });
-    }
-    m = path.match(/^\/api\/threads\/([\w-]+)\/events$/);
-    if (m && method === "GET") {
-      const threadId = m[1];
-      const known = store.bots.some((b) => store.tasks(b.id).some((t) => t.threadId === threadId));
-      if (!known) return json(res, 404, { error: "no such thread" });
-      const rawLimit = url.searchParams.get("limit");
-      const parsedLimit = rawLimit === null ? undefined : Number(rawLimit);
-      if (parsedLimit !== undefined && (!Number.isInteger(parsedLimit) || parsedLimit <= 0)) {
-        return json(res, 400, { error: "limit must be a positive whole number" });
-      }
-      const limit = parsedLimit;
-      flushNativeLog(threadId);
-      return json(res, 200, readThreadEvents({ eventsDir: EVENTS_DIR, nativeDir: NATIVE_DIR, threadId, limit }));
     }
 
     // Subscription windows (5-hour and weekly). Unlisted, so it stays admin.

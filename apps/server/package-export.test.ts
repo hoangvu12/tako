@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { createBotPackageExport } from "./package-export.ts";
-import { parseBotPackage, renderBotPackageMarkdown } from "./bot-package.ts";
+import { parsePackageV1 } from "../../packages/shared/package-format.ts";
+import { renderBotPackageMarkdown } from "./bot-package.ts";
 import type { BotRecord } from "./store.ts";
 
 describe("package export", () => {
@@ -15,8 +16,8 @@ describe("package export", () => {
         overlap: "queue", skippedRuns: 4, lastSkippedAt: 1, failureStreak: 2 }],
     });
     expect(exported.package.routines?.[0]).toMatchObject({ schedule, enabledAfterInstall: false });
-    expect(parseBotPackage(renderBotPackageMarkdown(exported)).package.routines?.[0]?.schedule).toEqual(schedule);
-    const imported = parseBotPackage(renderBotPackageMarkdown(exported)).package.routines?.[0];
+    expect(parsePackageV1(renderBotPackageMarkdown(exported)).package.routines?.[0]?.schedule).toEqual(schedule);
+    const imported = parsePackageV1(renderBotPackageMarkdown(exported)).package.routines?.[0];
     expect(imported?.overlap).toBe("queue");
     expect(imported).not.toHaveProperty("skippedRuns");
     expect(imported).not.toHaveProperty("lastSkippedAt");

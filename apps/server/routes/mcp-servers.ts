@@ -45,8 +45,7 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       ...body,
       servers: servers.map((server: { name?: unknown }) => {
         const known = typeof server?.name === "string" ? hasApps?.(server.name) : undefined;
-        return { ...server, scope: "team",
-          ...(known === undefined ? {} : { hasApps: known }) };
+        return { ...server, ...(known === undefined ? {} : { hasApps: known }) };
       }),
     };
   };

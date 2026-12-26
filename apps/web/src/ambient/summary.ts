@@ -15,9 +15,9 @@ import { isQuestionCard } from "@/lib/question-card";
 import { ambientLabels } from "./labels";
 import type { AmbientBot, AmbientMessage, AmbientSnapshot, AmbientStatus, AmbientViewing, AmbientWait } from "./types";
 import { liveReply, shownReplyText } from "@/state/live-reply";
-import { chiefFor, myDefaultBot } from "@/lib/default-bot";
 import { isReceipt } from "@/lib/receipts";
 import { splitTranscriptAttachments } from "@/lib/composer-attachments";
+import { mainBotOf } from "../../../../packages/shared/check-in";
 import { isClientCancellation } from "../../../../packages/shared/client-cancel";
 
 export function answerableInPlace(pending: Pending): boolean {
@@ -150,12 +150,11 @@ function watching(key: string, ambient: AmbientBot, watch: Watch, viewed: boolea
   return watch.watched.get(id) === key ? { ...ambient, quiet: true } : ambient;
 }
 
-export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null): AmbientSnapshot {
+export function ambientSnapshot(bots: Bot[], instances: InstanceInfo[], turnLive: (threadId: string) => TurnLive, lang: string, watch?: Watch, viewing?: AmbientViewing | null, chosenMainBot?: string | null): AmbientSnapshot {
   const shown = bots.filter((bot) => !bot.hidden && !bot.movedTo);
   const viewedOf = (id: string) => (viewing?.botId === id ? viewing.limit : 0);
   const listed = shown.filter((bot) => !bot.sidebarHidden);
-  const own = myDefaultBot(listed);
-  const main = chiefFor(listed) ?? own ?? listed[0];
+  const main = mainBotOf(listed, chosenMainBot) ?? listed[0];
   return {
     bots: shown.map((bot) => {
       const ambient = { ...ambientBot(bot, instances, turnLive, viewedOf(bot.id), viewing?.written), ...(listed.includes(bot) && { inSidebar: true }) };

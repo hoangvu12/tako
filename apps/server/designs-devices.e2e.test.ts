@@ -16,7 +16,6 @@ import { openSse } from "./testing/sse.ts";
 
 const POLL = { timeout: 60_000, interval: 250 };
 const LONGER_THAN_HELPERS_ARE_ASKED_MS = 4_000;
-const NOT_FOUND = { status: 404, error: "not found" };
 
 type Bot = { id: string; threadId: string };
 type Step = { tool: string; arguments: Record<string, unknown>; expectError?: boolean; capture?: Record<string, string> };
@@ -306,43 +305,31 @@ it("asks the person in the helper's own chat before it deletes a Design on anoth
   expect(deleted![0]!.text).toBe('"Old" is deleted. Its cards in the chat keep their pictures.');
 }, 180_000);
 
-it("says why when the Device with the Designs is offline or too old for them, to the app and to a helper", async () => {
+it("says why when the Device with the Designs is offline, to the app and to a helper", async () => {
   const bot = await newBot(laptop, "Eve");
   script(laptop, bot, [
-    { key: "job", match: ["Draw the shop."], steps: [newDesign("Shop app"), start("Cart", home)], reply: "A helper is on it." },
-    { key: "back", match: ["#Cart"], reply: "It couldn't." },
-    { key: "again", match: ["Try again."], steps: [start("Bag", home)], reply: "Another helper is on it." },
-    { key: "bag-back", match: ["#Bag"], reply: "It couldn't either." },
+    { key: "job", match: ["Draw the shop."], steps: [newDesign("Shop app")], reply: "Drawn." },
+    { key: "again", match: ["Try again."], steps: [start("Bag", home)], reply: "A helper is on it." },
+    { key: "bag-back", match: ["#Bag"], reply: "It couldn't." },
   ]);
   const refusedRead: Step = { tool: "read_design", arguments: {}, expectError: true };
   script(home, bot, [
-    { key: "cart", match: ["Do Cart."], steps: [refusedRead], reply: "Couldn't draw." },
     { key: "bag", match: ["Do Bag."], steps: [refusedRead, refusedRead], reply: "Couldn't draw." },
   ]);
   const toLaptop = linked.wires[1]!;
-  const older = [
-    toLaptop.answerInstead(({ route }) => route === "app-features" || route === "design-call", { status: 404, error: "No such device link route." }),
-    toLaptop.answerInstead(({ route, path }) => route === "app-stream" && Boolean(path?.includes("/designs")), NOT_FOUND),
-  ];
   await say(bot, "Draw the shop.");
-  await expect.poll(() => toolAnswers(home, bot.id), POLL).toEqual(["Not done: your Designs are on laptop-c. laptop-c runs an older version of Tako that has no Designs. It has to be updated there first. Put what you have in your result instead."]);
+  await turnOf(laptop, bot, "job");
   const [{ id }] = await listed(laptop, bot) as [DesignSummary];
   const paths = [designsPath(bot.id), designPath(bot.id, id)];
-  for (const path of paths) {
-    expect(await ask(home, "GET", path)).toEqual({ status: 409, body: { error: "laptop-c runs an older version of Tako that has no Designs. Update it there, then open them again." } });
-  }
-  older.forEach((release) => release());
-
   const letCallsGo = toLaptop.hold(({ route }) => route === "design-call");
   const openCall = () => toLaptop.passed.some(({ route, ended }) => route === "design-call" && !ended);
-  await turnOf(laptop, bot, "back");
   await say(bot, "Try again.");
   await expect.poll(openCall, POLL).toBe(true);
   await laptop.stop();
   try {
     letCallsGo();
-    await expect.poll(() => toolAnswers(home, bot.id).length, POLL).toBe(3);
-    const [, cutOff, offline] = toolAnswers(home, bot.id);
+    await expect.poll(() => toolAnswers(home, bot.id).length, POLL).toBe(2);
+    const [cutOff, offline] = toolAnswers(home, bot.id);
     expect(cutOff).toMatch(/^Your Designs are on laptop-c\. laptop-c is offline .*It may have done this all the same, so look with read_design before you try again\.$/);
     expect(offline).toMatch(/^Not done: your Designs are on laptop-c\. laptop-c is offline .*Put what you have in your result instead\.$/);
     for (const path of paths) {
