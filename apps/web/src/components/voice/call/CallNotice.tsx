@@ -40,8 +40,7 @@ function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ..
     <CallShape seat="dock" foldingAway={foldingAway} className={className} style={style} role="status" shapeClassName="h-[52px] w-full gap-1.5 p-1.5" {...marks}>
       <CallFace bot={bot} size={40} />
       {warns && <TriangleAlert size={16} fill="currentColor" className="ml-1 shrink-0 text-warning" />}
-      <span ref={(el) => { if (el) setCut(el.scrollWidth > el.clientWidth); }} title={cut ? text : undefined} className={cn("min-w-0 shrink-[999] truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
-      <span className="min-w-0 flex-1" />
+      <span ref={(el) => { if (el) setCut(el.scrollWidth > el.clientWidth); }} title={cut ? text : undefined} className={cn("min-w-0 flex-1 truncate pl-1 pr-1.5 text-[13px] leading-[18px] text-ink", !warns && "relative top-[0.5px]")}>{text}</span>
       {fix && <button type="button" className={FIX} onClick={fix.run}>{fix.icon}<span className="truncate">{fix.label}</span></button>}
       {last}
     </CallShape>
