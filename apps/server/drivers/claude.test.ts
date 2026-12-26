@@ -1646,6 +1646,20 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     },
   );
 
+  it("leaves the CLI's own automatic compaction on", async () => {
+    await create();
+    await instance.snapshot();
+    const dump = join(scratch, "compact.json");
+    process.env.FAKE_CLAUDE_DUMP = dump;
+
+    await instance.adapter.sendTurn({ threadId: "t-compact", text: "hi" });
+    await recorder.until((e) => e.type === "turn.completed");
+
+    const seen = JSON.parse(readFileSync(dump, "utf8"));
+    expect(seen.env).not.toHaveProperty("DISABLE_AUTO_COMPACT");
+    expect(seen.argv).not.toContain("--autocompact");
+  });
+
   describe("reads outside the bot's own folders", () => {
     const rule = (tool: "Read" | "Edit", path: string, below = false) => `${tool}(${claudeRulePath(path)}${below ? "/**" : ""})`;
     const folders = (bot: string, thread: string) => {
@@ -2215,6 +2229,19 @@ describe("ClaudeDriver turns (fake CLI)", () => {
       version: "2.1.100 (Claude Code)",
       update: { title: "Update Claude Code", command: expect.stringContaining("update") },
     });
+  });
+
+  it("keeps only the isolation flag a very old CLI accepts", async () => {
+    // 1.0.100: --strict-mcp-config exists (1.0.60), --setting-sources not yet (1.0.122).
+    const dump = join(scratch, "very-old-cli.json");
+    await create(undefined, { FAKE_CLAUDE_DUMP: dump, FAKE_CLAUDE_VERSION: "1.0.100" });
+    await instance.snapshot();
+    await instance.adapter.sendTurn({ threadId: "t-very-old-cli", text: "hi" });
+    await recorder.until((e) => e.type === "turn.completed");
+
+    const seen = JSON.parse(readFileSync(dump, "utf8"));
+    expect(seen.argv).toContain("--strict-mcp-config");
+    expect(seen.argv).not.toContain("--setting-sources");
   });
 
   it("raises no update notice for a current CLI", async () => {

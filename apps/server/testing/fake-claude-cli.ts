@@ -113,7 +113,7 @@
 //   FAKE_CLAUDE_SLOW_FINISH_GATE  path: `slow` replies once it exists; a body of "fail" ends as is_error
 //   FAKE_CLAUDE_SLOW_ACK  text `slow` says as soon as its turn starts, before it waits
 //   FAKE_CLAUDE_SLOW_TAIL_TOOL  1: `slow` makes one more tool call right before its reply
-//   FAKE_CLAUDE_QUEUED_TURN_COUNT  unset | zero (what 2.1.282 reports for stdin words) | count
+//   FAKE_CLAUDE_QUEUED_TURN_COUNT  unset | zero (what 2.1.282 reports for stdin words)
 //   FAKE_CLAUDE_COST_STATE  dir of each session's running cost, restored on --resume as 2.1.282 does
 //   FAKE_CLAUDE_ROUTER_PING  1: POST $ANTHROPIC_BASE_URL/v1/messages with the CLI's auth headers before each reply
 //   FAKE_CLAUDE_RESUMED_API_ERROR  1: a --resume launch's first turn plays `api-error`
@@ -1425,7 +1425,6 @@ const playTurn = (prompt: JsonValue, late = false) => {
     counted.costUSD = Number((counted.costUSD + 0.01).toFixed(2));
     if (process.env.FAKE_CLAUDE_CONTEXT_WINDOW) counted.contextWindow = Number(process.env.FAKE_CLAUDE_CONTEXT_WINDOW);
     if (costStateFile) writeFileSync(costStateFile, JSON.stringify(runningCost));
-    const queued = process.env.FAKE_CLAUDE_QUEUED_TURN_COUNT;
     out({
       type: "result",
       is_error: false,
@@ -1433,7 +1432,7 @@ const playTurn = (prompt: JsonValue, late = false) => {
       total_cost_usd: runningCost.total,
       ...(process.env.FAKE_CLAUDE_RESULT_USAGE === "none" ? {} : { usage: { input_tokens: 10, cache_read_input_tokens: 2, output_tokens: 5 } }),
       modelUsage: runningCost.modelUsage,
-      ...(queued === "zero" ? { queued_turn_count: 0 } : queued === "count" ? { queued_turn_count: lateSteers.length } : {}),
+      ...(process.env.FAKE_CLAUDE_QUEUED_TURN_COUNT === "zero" ? { queued_turn_count: 0 } : {}),
     });
     turnRunning = false;
     finishIfDone();
