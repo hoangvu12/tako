@@ -2,6 +2,7 @@
 import { act, createElement, useReducer } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { noteDevices } from "@/lib/devices";
 import { NEW_PAGE, emptyRightSide } from "@/state/right-side";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
 import { RightSide } from "./RightSide";
@@ -9,8 +10,11 @@ import { useSideKeys } from "./use-side-keys";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const noDevices = { tailnet: false, devices: [] };
+
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
+  noteDevices(noDevices);
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
 });
@@ -40,7 +44,7 @@ const tabs = () => [...host.querySelectorAll<HTMLElement>("[role=tab]")];
 const isOpen = () => tabs().map((tab) => tab.getAttribute("aria-selected"));
 
 async function open() {
-  vi.stubGlobal("fetch", async () => new Response("{}", { headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => Response.json(String(input) === "/api/devices" ? noDevices : {}));
   window.takoDesktop = {} as typeof window.takoDesktop;
   await act(async () => root.render(createElement(App)));
   expect(isOpen()).toEqual(["false", "false"]);
