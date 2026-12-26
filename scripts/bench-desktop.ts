@@ -74,7 +74,7 @@ const STREAM_ENV = {
   FAKE_CLAUDE_TOOL_CALLS: JSON.stringify(TOOL_CALLS),
 };
 
-interface Tally { cpu: { user: number; system: number }; memory: { rss: number; heapUsed: number }; fired: Record<string, number>; intervals: Record<string, number>; writes: Record<string, { bytes: number; calls: number }>; fsyncs: number; renames: number; spawns: number; spawned?: Record<string, number> }
+interface Tally { cpu: { user: number; system: number }; memory: { rss: number; heapUsed: number }; fired: Record<string, number>; writes: Record<string, { bytes: number; calls: number }>; fsyncs: number; renames: number; spawns: number; spawned?: Record<string, number> }
 interface Fixture {
   url: string; dataDir: string; readyMs: number;
   api(method: string, path: string, body?: unknown): Promise<{ status: number; ms: number; bytes: number; body: any }>;

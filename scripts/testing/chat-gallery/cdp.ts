@@ -3,30 +3,37 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { waitForExit } from "../../../apps/server/testing/cleanup.ts";
 
-export async function connect(url: string) {
+export type Cdp = Awaited<ReturnType<typeof connect>>;
+type Listener = (method: string, params: any, sessionId?: string) => void;
+
+export async function connect(url: string, answerMs = 60_000) {
   const socket = new WebSocket(url);
   const pending = new Map<number, { resolve(value: any): void; reject(error: Error): void }>();
-  const listeners = new Set<(method: string, params: any) => void>();
+  const listeners = new Set<Listener>();
   let next = 0;
   socket.addEventListener("message", (event) => {
     const value = JSON.parse(String(event.data));
-    if (value.method) for (const listener of listeners) listener(value.method, value.params);
+    if (value.method) for (const listener of listeners) listener(value.method, value.params, value.sessionId);
     const waiting = pending.get(value.id);
     if (!waiting) return;
     pending.delete(value.id);
     if (value.error) waiting.reject(new Error(value.error.message)); else waiting.resolve(value.result);
+  });
+  socket.addEventListener("close", () => {
+    for (const waiting of pending.values()) waiting.reject(new Error("Chrome closed the connection"));
+    pending.clear();
   });
   await new Promise<void>((resolve, reject) => {
     socket.addEventListener("open", () => resolve(), { once: true });
     socket.addEventListener("error", () => reject(new Error("Chrome connection failed")), { once: true });
   });
   return {
-    on(listener: (method: string, params: any) => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    on(listener: Listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     close() { socket.close(); },
     request(method: string, params: unknown = {}, sessionId?: string): Promise<any> {
       const id = ++next;
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Chrome ${method} timed out`)); }, 60_000);
+        const timer = setTimeout(() => { pending.delete(id); reject(new Error(`Chrome ${method} timed out`)); }, answerMs);
         pending.set(id, { resolve(value) { clearTimeout(timer); resolve(value); }, reject(error) { clearTimeout(timer); reject(error); } });
         socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
       });

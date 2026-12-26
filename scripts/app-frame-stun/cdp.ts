@@ -1,10 +1,10 @@
-// A headless Chromium driven over the DevTools protocol with Node's own WebSocket, so the attack suite needs no
-// browser package. It never opens the person's own browser: CHROMIUM_PATH, or Chrome for Testing from the
+// A headless Chromium driven over the DevTools protocol for the attack suite. It never opens the person's own browser: CHROMIUM_PATH, or Chrome for Testing from the
 // Playwright cache, with a throwaway profile.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { connect, type Cdp } from "../testing/chat-gallery/cdp.ts";
 
 export interface CdpEvent { method: string; params: Record<string, unknown>; sessionId?: string }
 
@@ -29,10 +29,7 @@ function findChromium(): string {
 
 export class Browser {
   readonly events: CdpEvent[] = [];
-  private socket!: WebSocket;
-  private seq = 0;
-  private pending = new Map<number, { resolve: (value: Record<string, unknown>) => void; reject: (error: Error) => void }>();
-  private listeners = new Set<(event: CdpEvent) => void>();
+  private cdp!: Cdp;
   private child!: ChildProcess;
   private profile = "";
 
@@ -54,37 +51,17 @@ export class Browser {
       });
       browser.child.on("exit", (code) => { clearTimeout(timer); reject(new Error(`Chromium exited ${code}: ${text.slice(-500)}`)); });
     });
-    browser.socket = new WebSocket(url);
-    await new Promise<void>((resolve, reject) => {
-      browser.socket.onopen = () => resolve();
-      browser.socket.onerror = () => reject(new Error("DevTools socket failed"));
-    });
-    browser.socket.onmessage = (message) => {
-      const data = JSON.parse(String(message.data)) as { id?: number; result?: Record<string, unknown>; error?: { message: string }; method?: string; params?: Record<string, unknown>; sessionId?: string };
-      if (typeof data.id === "number") {
-        const waiter = browser.pending.get(data.id);
-        browser.pending.delete(data.id);
-        if (data.error) waiter?.reject(new Error(data.error.message));
-        else waiter?.resolve(data.result ?? {});
-        return;
-      }
-      if (data.method) {
-        const event: CdpEvent = { method: data.method, params: data.params ?? {}, ...(data.sessionId ? { sessionId: data.sessionId } : {}) };
-        browser.events.push(event);
-        for (const listener of browser.listeners) listener(event);
-      }
-    };
+    browser.cdp = await connect(url);
+    browser.on((event) => { browser.events.push(event); });
     return browser;
   }
 
   send(method: string, params: Record<string, unknown> = {}, sessionId?: string): Promise<Record<string, unknown>> {
-    const id = ++this.seq;
-    this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
-    return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject }));
+    return this.cdp.request(method, params, sessionId);
   }
 
   on(listener: (event: CdpEvent) => void): void {
-    this.listeners.add(listener);
+    this.cdp.on((method, params, sessionId) => listener({ method, params, sessionId }));
   }
 
   async newPage(): Promise<Page> {

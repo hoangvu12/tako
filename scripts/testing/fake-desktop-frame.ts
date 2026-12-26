@@ -1,6 +1,6 @@
 // A small fake desktop screenshot (PNG) for fixtures: a wallpaper, a browser-like window whose page and pointer move
 // with `tick`, and a taskbar. Each `seed` gets its own colors and layout, so a wall of them reads as different machines.
-import { crc32, deflateSync } from "node:zlib";
+import { encodePng } from "./png.ts";
 
 const HUES = [210, 150, 28, 280, 340, 190, 95, 45, 260, 0, 170, 230];
 
@@ -11,15 +11,6 @@ function hsl(h: number, s: number, l: number): [number, number, number] {
     return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
   };
   return [f(0), f(8), f(4)];
-}
-
-function chunk(type: string, data: Buffer): Buffer {
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([length, body, crc]);
 }
 
 export function fakeDesktopFrame(seed: number, tick: number, width = 480, height = 300): Buffer {
@@ -75,17 +66,8 @@ export function fakeDesktopFrame(seed: number, tick: number, width = 480, height
   fill(0, height - 22, width, 22, [24, 26, 32]);
   for (let icon = 0; icon < 6; icon++) fill(12 + icon * 24, height - 17, 14, 12, icon === seed % 6 ? accent : [90, 96, 110]);
 
-  const raw = Buffer.alloc((width * 3 + 1) * height);
-  for (let y = 0; y < height; y++) pixels.copy(raw, y * (width * 3 + 1) + 1, y * width * 3, (y + 1) * width * 3);
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 2;
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk("IHDR", header),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
+  return encodePng(width, height, (x, y) => {
+    const at = (y * width + x) * 3;
+    return [pixels[at]!, pixels[at + 1]!, pixels[at + 2]!];
+  });
 }

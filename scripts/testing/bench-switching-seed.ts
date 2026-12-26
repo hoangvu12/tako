@@ -4,7 +4,8 @@
 //   TAKO_DATA_DIR=... node --experimental-strip-types scripts/testing/bench-switching-seed.ts MESSAGES
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deflateSync } from "node:zlib";
+import { messageLog } from "./bench-seed-log.ts";
+import { encodePng } from "./png.ts";
 
 const dataDir = process.env.TAKO_DATA_DIR;
 if (!dataDir || !dataDir.includes("tako-bench-")) throw new Error("bench-switching-seed runs only on a bench fixture folder");
@@ -12,60 +13,21 @@ const [messages = 80] = process.argv.slice(2).map(Number);
 
 const { Store } = await import("../../apps/server/store.ts");
 const { ATTACHMENTS_DIR } = await import("../../apps/server/attachments.ts");
-type Message = import("../../apps/server/store.ts").Message;
 
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = (bytes: Buffer) => {
-  let c = 0xffffffff;
-  for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff]! ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
-const chunk = (type: string, data: Buffer) => {
-  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(data.length);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([length, body, crc]);
-};
-/** A banded RGB picture, so it has real bytes to fetch and decode. */
-function png(width: number, height: number, hue: number): Buffer {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header[8] = 8;
-  header[9] = 2;
-  const rows = Buffer.alloc((width * 3 + 1) * height);
-  for (let y = 0; y < height; y++) {
-    const at = y * (width * 3 + 1);
-    for (let x = 0; x < width; x++) {
-      const p = at + 1 + x * 3;
-      rows[p] = (hue + x * 7 + y) & 0xff;
-      rows[p + 1] = (hue * 3 + y * 5) & 0xff;
-      rows[p + 2] = (x ^ y) & 0xff;
-    }
-  }
-  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
-}
+/** A banded picture, so it has real bytes to fetch and decode. */
+const banded = (width: number, height: number, hue: number) =>
+  encodePng(width, height, (x, y) => [(hue + x * 7 + y) & 0xff, (hue * 3 + y * 5) & 0xff, (x ^ y) & 0xff]);
 
 mkdirSync(ATTACHMENTS_DIR, { recursive: true, mode: 0o700 });
 const SHAPES: Array<[number, number]> = [[1200, 800], [640, 960], [1600, 420], [320, 200], [900, 900]];
 const pictures = SHAPES.map(([width, height], index) => {
   const path = join(ATTACHMENTS_DIR, `bench-switch-${index}.png`);
-  writeFileSync(path, png(width, height, index * 40));
+  writeFileSync(path, banded(width, height, index * 40));
   return { path, width, height };
 });
 
 const store = new Store(() => ({ instanceId: "claude", model: "claude-sonnet-5" }));
-const start = Date.now() - 3 * 24 * 3600_000;
-let clock = start;
-const tick = (ms = 45_000) => (clock += ms);
-let serial = 0;
-const id = (prefix: string) => `${prefix}-${(serial += 1).toString(36).padStart(6, "0")}`;
+const log = messageLog(3);
 
 function botText(name: string, turn: number): string {
   const parts = [
@@ -77,26 +39,20 @@ function botText(name: string, turn: number): string {
   return parts.join("\n\n");
 }
 
-function conversation(name: string, count: number, offset: number): Message[] {
-  const rows: Message[] = [];
-  let parentId: string | null = null;
-  const push = (message: Omit<Message, "id" | "at" | "parentId">) => {
-    const row = { ...message, id: id("m"), at: tick(), parentId } as Message;
-    rows.push(row);
-    parentId = row.id;
-  };
+function conversation(name: string, count: number, offset: number) {
+  const { rows, push } = log.conversation();
   for (let turn = 1; rows.length < count; turn += 1) {
-    const turnId = id("turn");
+    const turnId = log.id("turn");
     const picture = pictures[(turn + offset) % pictures.length]!;
     push({ role: "user", kind: "text", text: turn % 7 === 3
       ? `What is in this one?\n<attached-image path="${picture.path}" name="photo-${turn}.png" />`
       : `Item ${turn} please, ${name}` });
-    if (rows.length < count - 1) push({ role: "bot", kind: "activity", turnId, tool: { name: "Read", ok: true, summary: `Read item-${turn}`, input: `{"path":"item-${turn}"}`, output: "ok" } } as Omit<Message, "id" | "at" | "parentId">);
+    if (rows.length < count - 1) push({ role: "bot", kind: "activity", turnId, tool: { name: "Read", ok: true, summary: `Read item-${turn}`, input: `{"path":"item-${turn}"}`, output: "ok" } });
     if (rows.length >= count) break;
     push({
-      role: "bot", kind: "text", turnId, text: botText(name, turn), turnTerminal: true, turnCompletedAt: clock,
+      role: "bot", kind: "text", turnId, text: botText(name, turn), turnTerminal: true, turnCompletedAt: log.now(),
       ...(turn % 3 === 0 ? { attachments: [{ kind: "image" as const, path: picture.path, mime: "image/png", name: `chart-${turn}.png` }] } : {}),
-    } as Omit<Message, "id" | "at" | "parentId">);
+    });
   }
   // the newest reply always carries a picture, so the bottom of every chat has one to load
   const last = rows.at(-1)!;
