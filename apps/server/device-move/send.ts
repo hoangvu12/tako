@@ -31,7 +31,7 @@ import { asideFolder, asideName, asideNotNeeded, removeOldAsides, setFoldersAsid
 import { bytesOf, wholeFolder } from "./whole-folder.ts";
 import { designsFolder, documentsFolder, foldersBesideChats, foldersOf, singleFilesOf } from "./places.ts";
 
-export interface SendDeps extends Omit<BotMovesDeps, "now" | "store" | "waits"> {
+export interface SendDeps extends Omit<BotMovesDeps, "now" | "store"> {
   store: BotMovesDeps["store"] & LeaveDeps["store"] & Pick<Store, "messagesFor" | "activeLeaf">;
   movedOut: MovedOutEntries;
   link: Pick<DeviceLink, "id" | "devices" | "call">;
@@ -80,7 +80,7 @@ export function createDeviceMoveSender(deps: SendDeps): { routes: RouteHandler; 
   const outcomes = new Map<string, MoveView>();
   const running = new Map<string, Promise<void>>();
   const takoStopped = new Map<string, { deviceId: string; approvedAt: number; until: number }>();
-  const moves = createBotMoves({ ...deps, waits: () => null, takoMoves: true });
+  const moves = createBotMoves({ ...deps, takoMoves: true });
 
   const whileThere: typeof deps.link.call = async (to, route, input, options) => {
     let watch: ReturnType<typeof setInterval> | undefined;

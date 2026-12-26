@@ -1,5 +1,5 @@
 import { statfsSync } from "node:fs";
-import { cleanRegenerable, diskNumbers, FULL_FREE_BYTES, storageReport, type CleanPlan } from "../disk-clean.ts";
+import { cleanRegenerable, diskNumbers, FULL_FREE_BYTES, storageReport } from "../disk-clean.ts";
 import type { DiskNumbers, StorageReport } from "../../../packages/shared/storage-api.ts";
 import { refillReserve, reserveStatus } from "../disk-room.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
@@ -10,7 +10,7 @@ const AUTO_CLEAN_EVERY_MS = 10 * 60_000;
 const REPORT_FRESH_MS = 5 * 60_000;
 
 export interface StorageHostDeps {
-  plan: CleanPlan;
+  dataDir: string;
   cleanComputers: () => Promise<void>;
   disk?: () => DiskNumbers;
   now?: () => number;
@@ -26,7 +26,7 @@ export function createStorageHost(deps: StorageHostDeps) {
 
   function clean(reason: "pressure" | "almostFull" | "person"): Promise<Cleaned> {
     running ??= (async () => {
-      const result = await cleanRegenerable(deps.plan);
+      const result = await cleanRegenerable(deps.dataDir);
       cleanedAt = now(); cached = null;
       if (result.freedBytes > 0 || reason !== "almostFull") {
         const kinds = result.kinds.map((k) => `${k.kind} ${Math.round(k.bytes / MIB)} MiB`).join(", ") || "nothing to clear";
@@ -39,7 +39,7 @@ export function createStorageHost(deps: StorageHostDeps) {
   }
   const report = (): Promise<StorageReport> => {
     if (!cached || now() - cached.at > REPORT_FRESH_MS) {
-      const fresh = { at: now(), report: storageReport(deps.plan) };
+      const fresh = { at: now(), report: storageReport(deps.dataDir) };
       fresh.report.catch(() => { if (cached === fresh) cached = null; });
       cached = fresh;
     }
@@ -50,7 +50,7 @@ export function createStorageHost(deps: StorageHostDeps) {
   async function watch(): Promise<void> {
     await refillReserve();
     const reserve = reserveStatus();
-    const short = (deps.disk ?? (() => diskNumbers(statfsSync(deps.plan.dataDir))))().freeBytes < FULL_FREE_BYTES || (reserve !== null && reserve.reserveBytes < reserve.targetBytes);
+    const short = (deps.disk ?? (() => diskNumbers(statfsSync(deps.dataDir))))().freeBytes < FULL_FREE_BYTES || (reserve !== null && reserve.reserveBytes < reserve.targetBytes);
     if (short && now() - cleanedAt > AUTO_CLEAN_EVERY_MS) await clean("almostFull");
   }
 
