@@ -83,21 +83,3 @@ it("a server from an AI app that asks for a sign-in is left out until the person
   expect((await writerTurn()).mounted).toContain("calendar");
 }, 180_000);
 
-it("a Claude bot that had every Claude Code server off under the old switch still has them off after the update, and one switched on later stays on", async () => {
-  const journal = async () => (await api(`/api/bots/${writer.id}/mcp-servers`)).body.own.find((server: { name: string }) => server.name === "journal");
-  const restart = async () => { await laptop.stop(); await laptop.start(); };
-  expect((await api(`/api/bots/${writer.id}`, "PATCH", { mcpServers: [], mcpServersOff: null })).status).toBe(200);
-  await laptop.stop();
-  writeFileSync(join(laptop.dataDir, "app-settings.json"), JSON.stringify({ claudeUserMcp: true, claudeUserSetup: false }));
-  await laptop.start();
-  expect(await journal()).toMatchObject({ on: false });
-  await expect.poll(async () => (await writerTurn()).mounted, { timeout: 60_000 }).toContain("old-key");
-  expect((await writerTurn()).mounted).not.toContain("journal");
-
-  await restart();
-  expect(await journal()).toMatchObject({ on: false });
-  expect((await api(`/api/bots/${writer.id}`, "PATCH", { mcpServersOff: null })).status).toBe(200);
-  await restart();
-  expect(await journal()).toMatchObject({ on: true });
-  await expect.poll(async () => (await writerTurn()).mounted, { timeout: 60_000 }).toContain("journal");
-}, 240_000);

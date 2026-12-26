@@ -71,13 +71,6 @@ export class McpOAuthStore {
     this.write(data);
   }
 
-  deleteWhere(matches: (url: string) => boolean): void {
-    const data = this.read();
-    const kept = Object.entries(data.servers).filter(([, record]) => !matches(record.url));
-    if (kept.length === Object.keys(data.servers).length) return;
-    this.write({ ...data, servers: Object.fromEntries(kept) });
-  }
-
   private key(create: boolean): string | null {
     try {
       const existing = readFileSync(`${this.file}.key`, "utf8").trim();

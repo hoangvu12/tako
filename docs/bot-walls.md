@@ -20,9 +20,6 @@ interstitial still working by itself), `check` (a person must answer it), `block
    itself. The server takes over (`requestCheck` in `apps/server/host/sign-in-requests.ts`):
    - **Wait it out.** An interstitial is polled for up to 45 s, with one reload at 20 s. A hard block gets one reload
      and a short look (8 s). If it clears, the bot hears "carry on" and nothing reaches the person.
-   - **The person's own connection.** On a cloud computer of a linked VPS, the blocked site (only that site and its
-     subdomains) is sent out through the person's own computer while it is online and the setting is on
-     (`routeSite` in `apps/server/computer-egress.ts`). It stays on that route for the session (12 h), then reloads.
    - **Another route.** If the wall is still there, the bot gets other ways to the same goal: the site's API, a
      connected app (a GitHub gist for a paste) or another site
      (`otherRoutesHint`, with a short hint list of common sites). No card yet.
@@ -34,18 +31,6 @@ interstitial still working by itself), `check` (a person must answer it), `block
    site while the card is open gets the same card back (no message, no plea). After the person already did the check in
    this task, the bot is told not to ask again and to use another route or say in one line that the site keeps checking.
    A hard block (nothing a person can tick) never gets a card.
-
-## Home route for blocked sites
-
-A blocked site's connections go out through the person's own computer, carried by their app:
-
-- The PAC in each bot computer's Chromium policy lists the blocked sites (plus the sites that always go home while the
-  whole route is on). Everything else stays on the server's network.
-- Setting: Settings > Computer > Your computer, "let your bot browse through this computer's connection when a site
-  blocks the cloud", saved as `vps.routeBlockedSites`, on unless turned off (`PUT /api/computer/egress
-  {blockedSitesEnabled}`).
-- Offline: the policy is removed and the site is back on the server's network by itself; it returns when the app says
-  hello again.
 
 ## One ask on screen
 

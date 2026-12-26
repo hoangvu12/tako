@@ -218,6 +218,11 @@ describe("parseMcpServersImport", () => {
 });
 
 describe("remote (url) MCP servers", () => {
+  it("refuses Composio's server and points to Connect apps", () => {
+    expect(parseMcpServerMutation("composio-connect", { type: "http", url: "https://connect.composio.dev/mcp" })).toMatchObject({ ok: false, error: expect.stringContaining("Connect apps") });
+    expect(parseMcpServerMutation("linear", { type: "http", url: "https://mcp.linear.app/mcp" })).toMatchObject({ ok: true });
+  });
+
   it("parses a url entry, defaulting to streamable HTTP; a new one starts off", () => {
     expect(parseMcpServerMutation("docs", { url: "https://docs.example/mcp", headers: { Authorization: "Bearer t" } })).toEqual({
       ok: true,

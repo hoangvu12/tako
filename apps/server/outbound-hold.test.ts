@@ -52,10 +52,6 @@ function setup(bot: HoldBot) {
       Object.assign(appended.find((entry) => entry.message.id === messageId)!.message, patch);
       return null;
     },
-    setActivity: (_botId: string, value: string) => {
-      activity.push(`bot:${value}`);
-      return null;
-    },
     setTaskActivity: (_botId: string, _threadId: string, value: string) => {
       activity.push(`task:${value}`);
       return null;

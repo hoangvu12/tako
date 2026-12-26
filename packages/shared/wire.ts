@@ -20,7 +20,7 @@ import type { ProfileRequestCardData } from "./profile-request.ts";
 import type { PlaceRow } from "./place-view.ts";
 import type { ModelRequestCardData } from "./model-request.ts";
 import type { ConnectorCardData } from "./connector-card.ts"; import type { McpChangeRequest } from "./mcp-request.ts";
-import type { SkillRequestCardData } from "./skill-request.ts"; import type { OutsideWriteCardField } from "./outside-write.ts";
+import type { SkillRequestCardData } from "./skill-request.ts";
 import type { SkillsChange } from "./skills-change.ts";
 import type { SettingsChange } from "./settings-change.ts";
 import type { QuestionRequestCardData } from "./ask-question.ts";
@@ -241,9 +241,8 @@ export interface InstalledPackageMetadata {
   name: string;
   release: string;
   requiredApps: Array<{ slug: string; label: string; reason: string; optional?: boolean }>;
-  /** Absent means "file". */
-  source?: "file" | "org";
-  /** file: a random id per import; org: derived from the organization and package. */
+  source?: "file";
+  /** A random id per import. */
   installId?: string;
   /** This bot's key in the package, so a re-export keeps its identity. */
   agentKey?: string;
@@ -251,12 +250,6 @@ export interface InstalledPackageMetadata {
   presetKey?: string;
   /** What the package suggested. Never applied: imported bots start at the default level. */
   suggestedApproval?: "ask" | "auto";
-  /** org only */
-  publisher?: { organizationId: string; slug: string; name: string };
-  /** org only: "<publisher slug>/<package id>" */
-  ref?: string;
-  /** org only: the release bytes that were applied */
-  sha256?: string;
 }
 
 /** One service's connector tool grant: `"*"` widens to every tool on the
@@ -691,7 +684,7 @@ export function nextOpenThread<T extends OpenThreadCandidate>(tasks: readonly T[
   return [listed, open, own].map((candidates) => orderedThreadList(candidates)[0]).find((task) => task !== undefined);
 }
 
-export interface OptionCardData extends WaitCardField, OutsideWriteCardField, PurchaseCardField, EmailCardField, MessageCardField {
+export interface OptionCardData extends WaitCardField, PurchaseCardField, EmailCardField, MessageCardField {
   /** calls: one per outbound call the card covers, in subtitle order. purchase: it buys, books, subscribes or moves money. */
   outboundRequest?: { tool: string; app: string | null; calls?: Array<{ app: string | null; label: string }>; purchase?: true }; /** A card asking to send: `key` hashes exactly what would go out (packages/shared/declined-sends.ts), never the content; `declined`: the person said no, so the same send is refused in this chat until they ask again. */ send?: { key: string; declined?: true };
   /** @deprecated team memory is retired; only older messages carry this. */

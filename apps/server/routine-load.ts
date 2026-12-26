@@ -5,19 +5,17 @@ import { z } from "zod";
 import type { RoutineRequestOperation } from "../../packages/shared/routine-request.ts";
 import { ROUTINE_CHECKS, type RoutineCheck } from "../../packages/shared/routines.ts";
 import { loadProbe, loadTicks } from "./routine-quiet.ts";
-import { ROUTINE_PARTS, type PartPair, type RoutinePart } from "./package-parts.ts";
 import { loadAttachments, loadCatchUpMinutes, loadTimeoutMinutes } from "./routine-attachments.ts";
 import { MAX_DATE_MS } from "./routine-intervals.ts";
 import { ROUTINE_NOTES_MAX } from "./routine-execution.ts";
 import { loadSchedule } from "./routine-schedules.ts";
 import { loadAsk } from "./routine-waits.ts";
-import type { Routine, RoutineGoalStatus, RoutinePackageStamp, RoutineRequestReceipt, RoutineRun, RoutineTarget } from "./routines.ts";
+import type { Routine, RoutineGoalStatus, RoutineRequestReceipt, RoutineRun, RoutineTarget } from "./routines.ts";
 import type { EventRunReceipt } from "./routine-event-receipts.ts";
 import type { RoutineOwnerNotice } from "./routine-recovery.ts";
 
 export interface RoutineFile {
   version: 1;
-  frozenResultsCleared?: true;
   routines: Routine[];
   runs: RoutineRun[];
   routineRequestReceipts?: RoutineRequestReceipt[];
@@ -27,20 +25,6 @@ export interface RoutineFile {
 }
 
 const persistedSourceThreadId = z.string().trim().min(1).optional().catch(undefined);
-
-const HASH = /^[a-f0-9]{64}$/;
-export function loadInstalledPackage(value: unknown): RoutinePackageStamp | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const stamp = value as Partial<RoutinePackageStamp>;
-  if (typeof stamp.installId !== "string" || !/^[a-f0-9]{32}$/.test(stamp.installId) || typeof stamp.key !== "string" || !stamp.key || stamp.key.length > 80) return undefined;
-  const parts = stamp.parts as Record<string, Partial<PartPair>> | undefined;
-  if (!parts || typeof parts !== "object" || !ROUTINE_PARTS.every((part) => HASH.test(String(parts[part]?.r)) && HASH.test(String(parts[part]?.w)))) return undefined;
-  return {
-    installId: stamp.installId,
-    key: stamp.key,
-    parts: Object.fromEntries(ROUTINE_PARTS.map((part) => [part, { r: parts[part]!.r!, w: parts[part]!.w! }])) as Record<RoutinePart, PartPair>,
-  };
-}
 
 function loadTarget(value: unknown): RoutineTarget {
   return value === "room-goal" ? "room-goal" : "bot";
@@ -111,7 +95,6 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
     watch: routine.watch === "once" || routine.watch === "repeating" ? routine.watch : undefined,
     skippedRuns: Number.isSafeInteger(routine.skippedRuns) && routine.skippedRuns! > 0 ? routine.skippedRuns : undefined,
     lastSkippedAt: Number.isSafeInteger(routine.lastSkippedAt) && routine.lastSkippedAt! >= 0 && routine.lastSkippedAt! <= MAX_DATE_MS ? routine.lastSkippedAt : undefined,
-    installedPackage: loadInstalledPackage(routine.installedPackage),
     checkedAt: instant(routine.checkedAt),
     checkTrouble: typeof routine.checkTrouble === "string" && routine.checkTrouble ? routine.checkTrouble.slice(0, 300) : undefined,
     wakeAt: instant(routine.wakeAt),
@@ -122,7 +105,7 @@ export function loadRoutine(routine: Routine, now: number): Routine | null {
   };
   delete loaded.failureStreak;
   delete (loaded as { deliver?: unknown }).deliver;
-  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "watch", "installedPackage", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
+  return withCheckFields(withoutUndefined(loaded, ["timeoutMinutes", "catchUpMinutes", "runOnStartup", "watch", "checkedAt", "checkTrouble", "wakeAt", "scriptRemoved", "changedFromOutside", "pausedAway", "notes"]));
 }
 
 export function loadRun(run: RoutineRun): RoutineRun {

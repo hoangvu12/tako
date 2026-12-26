@@ -67,7 +67,7 @@ function workspace(seed: { bots?: Rec[]; sections?: string[]; config?: Rec; defa
     throw new Error(`no route for ${method} ${path}`);
   };
   const client: HeadlessClient = {
-    baseUrl: "http://tako", explicit: true, json, raw: async () => { throw new Error("no raw reads here"); },
+    baseUrl: "http://tako", json, raw: async () => { throw new Error("no raw reads here"); },
     tool: async (name) => {
       writes.push(`tool ${name}`);
       return {};

@@ -1,7 +1,7 @@
 # Preset bots
 
 What it covers: adding a preset file through **Templates → Import**, and
-making bots from file and organization presets over the API. The product
+making bots from its presets over the API. The product
 behaviour is described in [../presets.md](../presets.md).
 
 ## HTTP round trip
@@ -15,19 +15,15 @@ This launches and cleans its own fake-engine fixture through
 it saves New bot defaults, then checks:
 
 - sharing a section answers `410`;
-- importing the preset file (the body claims organization trust) adds a
-  file preset and no bot or team, and `GET /api/bot-presets` lists it with
+- importing the preset file (its body also claims a higher trust, which
+  the server ignores) adds a file preset and no bot or team, and `GET /api/bot-presets` lists it with
   `skillsEnabled: false`;
 - `POST /api/bots` with that `preset` adds its skill switched off, its
   starter notes and the `installedPackage.presetKey` stamp, at the default
   Full access level; with the
   saved defaults applied too, the preset's skill wins over the defaults';
-- an organization preset (written into `org-library/presets.json` as the
-  organization library stores one) is listed first under its publisher and
-  its skill is added switched on under the organization's own source;
 - an unknown or malformed preset, and a file with skills but no presets, are
-  refused without creating anything; an imported preset can be removed, an
-  organization's cannot (`409`).
+  refused without creating anything; an imported preset can be removed.
 
 The printed JSON line names the fixture's data directory and server log.
 
@@ -39,14 +35,10 @@ pnpm exec vp test run apps/server/presets.test.ts apps/server/routes/bot-presets
 
 - `apps/server/presets.test.ts` imports into a real store, skill store and memory
   in a throwaway home: team and library files store their presets (once per
-  identical file), a failure after the presets were stored removes them, an
-  organization library is added once and keeps its provenance, organization
-  presets come first and withdrawn or removed installs are hidden, a
-  hand-edited row cannot add an approval level or model and a row with a
-  daily log is refused; bots made from file and organization presets get
-  their skills off and on respectively, and only the organization preset's
-  skill carries the install's stamp (release, `r` and `w` hashes of the
-  stored `SKILL.md`, `via: "preset"`).
+  identical file), a failure after the presets were stored removes them,
+  the newest preset comes first, a hand-edited row cannot add an approval level or model and a row with a
+  daily log is refused; bots made from a preset get its skills
+  switched off.
 - `apps/server/routes/bot-presets.test.ts` drives the two routes through the
   route table.
 

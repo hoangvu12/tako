@@ -44,11 +44,6 @@ const MAX_ROWS = 500;
 const LCS_CELL_CAP = 4_000_000;
 const CONTEXT = 2;
 
-/** Rotated journal rows: concatenated gzip members of ndjson, readable with any gunzip. */
-export function rotatedJournalFile(botId: string): string {
-  return join(JOURNAL_DIR, `${botId}.rotated.ndjson.gz`);
-}
-
 export function journalFile(botId: string): string {
   return join(JOURNAL_DIR, `${botId}.ndjson`);
 }

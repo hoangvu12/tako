@@ -181,7 +181,7 @@ export function describePageChange(before: PageState, after: PageState): string 
   ].filter(Boolean).join(" ") + title;
 }
 
-export function shapeBrowserToolResult(result: unknown, options: { toolName?: string; budget?: number; save?: (text: string) => string } = {}): unknown {
+export function shapeBrowserToolResult(result: unknown, options: { budget?: number; save?: (text: string) => string } = {}): unknown {
   if (!isRecord(result) || !Array.isArray(result.content)) return result;
   const budget = options.budget ?? DEFAULT_BROWSER_RESULT_BUDGET;
   let textParts = 0;
@@ -190,7 +190,7 @@ export function shapeBrowserToolResult(result: unknown, options: { toolName?: st
     textParts++;
     const whole = withDialogTool(withoutLifecycle(part.text));
     if (options.save) return { ...part, text: options.save(asPageRecords(part, whole)) };
-    const outcome = trimResultText({ text: whole, budget, toolName: options.toolName });
+    const outcome = trimResultText({ text: whole, budget });
     const text = asPageRecords(part, outcome.text);
     return { ...part, text: outcome.trimmed ? text + BROWSER_NARROWING_HINT : text };
   });

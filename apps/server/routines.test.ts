@@ -1306,32 +1306,6 @@ describe("persistent routine results destinations", () => {
     expect(h.created()).toBe(0);
   });
 
-  it("clears the default v0.1.98 to v0.1.107 saved as a destination once, and keeps a later pick of that thread", () => {
-    const h = resultsHarness();
-    h.visible.set("first-chat", "milo-1");
-    h.options.frozenResultsThread = (botId, threadId) => botId === "milo-1" && threadId === "first-chat";
-    const frozen = h.manager.create({ ...input(), resultsThreadId: "first-chat" });
-    const chosen = h.manager.create({ ...input(), name: "Chosen report", resultsThreadId: "chosen" });
-    const saved = JSON.parse(readFileSync(h.options.file!, "utf8"));
-    expect(saved.frozenResultsCleared).toBe(true);
-    delete saved.frozenResultsCleared;
-    writeFileSync(h.options.file!, JSON.stringify(saved));
-    const destination = (manager: RoutineManager, id: string) => manager.listRoutines().find((routine) => routine.id === id)?.resultsThreadId;
-    const booting = new RoutineManager(h.options);
-    expect(destination(booting, frozen.id)).toBe("first-chat");
-    booting.update(chosen.id, { name: "Chosen report, renamed" });
-    expect(JSON.parse(readFileSync(h.options.file!, "utf8"))).not.toHaveProperty("frozenResultsCleared");
-    const upgraded = new RoutineManager(h.options);
-    upgraded.clearFrozenResultsThreads();
-    expect(destination(upgraded, frozen.id)).toBeUndefined();
-    expect(destination(upgraded, chosen.id)).toBe("chosen");
-    expect(JSON.parse(readFileSync(h.options.file!, "utf8")).frozenResultsCleared).toBe(true);
-    upgraded.update(frozen.id, { resultsThreadId: "first-chat" });
-    const later = new RoutineManager(h.options);
-    later.clearFrozenResultsThreads();
-    expect(destination(later, frozen.id)).toBe("first-chat");
-  });
-
   it("replaces a deleted destination only for future runs without rewriting active snapshots", async () => {
     const h = resultsHarness();
     const routine = h.manager.create({ ...input(), resultsThreadId: "chosen" });

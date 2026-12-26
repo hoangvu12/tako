@@ -120,12 +120,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "this device's connection",
-    routes: [
-      "GET /api/computer/egress", "PUT /api/computer/egress", "POST /api/computer/egress/agent",
-    ],
-  },
-  {
     because: "the list is shared by its own module, frames and use are this device's",
     routes: [
       "GET /api/computers", "POST /api/computers", "DELETE /api/computers/([a-f0-9]{12})", "GET /api/computers/frames", "GET /api/computers/usage",
@@ -356,12 +350,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "it only reads the words sent to it",
-    routes: [
-      "POST /api/stop-line",
-    ],
-  },
-  {
     because: "this device's shared folders",
     routes: [
       "GET /api/sync/changes", "POST /api/sync/changes",
@@ -371,12 +359,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "public setups from the internet",
     routes: [
       "POST /api/team-library/github", "POST /api/team-library/grok",
-    ],
-  },
-  {
-    because: "this device's own history, which no screen shows",
-    routes: [
-      "GET /api/team-map",
     ],
   },
   {

@@ -3,7 +3,7 @@ import { routineStartOf } from "../../packages/shared/routine-run.ts";
 import { chmodSync, existsSync, mkdirSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path"; import { isDeepStrictEqual } from "node:util";
 
-import { OwnedFile, writeFileAtomic } from "./atomic.ts"; import { readRegistryFile } from "./registry-file.ts"; import { saveDeferred, saveSoon } from "./save-batch.ts"; import { backupsWithout } from "./own-models.ts"; import { discardNativeLog } from "./drivers/native.ts";
+import { OwnedFile } from "./atomic.ts"; import { readRegistryFile } from "./registry-file.ts"; import { saveDeferred, saveSoon } from "./save-batch.ts"; import { backupsWithout } from "./own-models.ts"; import { discardNativeLog } from "./drivers/native.ts";
 import { commitRegistryChange, keptRevocation, saveRegistryFor, touchesPermissions } from "./registry-save.ts";
 import { parseToolScope, toolScopeWidens } from "../../packages/shared/tool-scope.ts"; import { grantScopedApps } from "../../packages/shared/connector-scopes.ts";
 import { reorderStable } from "../../packages/shared/bot-order.ts"; 
@@ -18,7 +18,7 @@ import { moveToTheOpenBrowser } from "./own-chrome-removal.ts";
 import * as mdb from "./message-db.ts";
 import { pruneScreenFrames } from "./screen-frames.ts";
 import { truncateLeaf } from "./truncate-branch.ts";
-import { forgetBotMemoryJournal, journalFile, rotatedJournalFile } from "./memory-journal.ts";
+import { forgetBotMemoryJournal, journalFile } from "./memory-journal.ts";
 import { botScope, forgetLibrary } from "./memory-library.ts";
 import { runCommand, type Command } from "./commands.ts";
 import { workspaceDir } from "./workspace.ts";
@@ -34,7 +34,6 @@ import { REMOVED_COMPUTER_DRIVER, type ComputerEngineMove } from "./computer-eng
 import type { TeamSetupRequest, TeamSetupResult } from "../../packages/shared/team-setup.ts";
 import type { GroupGoalRunCardData } from "../../packages/shared/group-goal-run.ts";
 import type { HandedState } from "./delta-context.ts";
-import type { AgentPart, PartPair } from "./package-parts.ts";
 import type {
   BotActivity, TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot,
   WireMessage, WireTask, BotProject as BotProjectRecord,
@@ -135,12 +134,11 @@ export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
   };
   lastProfileRequestId?: string;
   lastTeamSetupReceipt?: { requestId: string; result: TeamSetupResult };
-  packageBase?: Partial<Record<AgentPart, PartPair>>;
   /** The person picked this bot's AI: the app's own moves (off the free backup) leave it. */
   modelChosen?: true;
 }
 
-export type BotWirePrivateKeys = "resumeCursors" | "mainThreadChoice" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "modelChosen";
+export type BotWirePrivateKeys = "resumeCursors" | "mainThreadChoice" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "modelChosen";
 export type BotWireProjection = Pick<BotRecord, Exclude<keyof BotRecord, BotWirePrivateKeys>>;
 export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection>;
 export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
@@ -155,8 +153,6 @@ export interface HostedThreads {
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
-const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
-const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
 /** Owner-only (0600): the registries hold souls, project paths and per-bot settings. Best effort; Windows has no POSIX mode bits. */
 function tightenRegistryFile(file: string): void {
@@ -182,8 +178,6 @@ export class Store {
   private listeners = new Set<(change: StoreChange) => void>();
   private registeringInitialSections = true;
   private readonly botsFile = new OwnedFile(BOTS_FILE, { mode: 0o600 });
-  /** Clearing this slot must not clear a concurrently running task's activity. */
-  private legacyActivities = new Map<string, BotActivity>();
   private hosted?: HostedThreads;
 
   constructor(
@@ -206,7 +200,6 @@ export class Store {
     const botsRead = readRegistryFile<BotRecord>(BOTS_FILE);
     this.bots = botsRead.records;
     if (botsRead.state === "loaded") this.botsFile.loaded(botsRead.text);
-    const botsLoaded = botsRead.state === "loaded" || botsRead.state === "recovered";
     this.rememberSections(this.bots.map((bot) => bot.section));
     const isBot = (id: string) => this.bots.some((bot) => bot.id === id);
     let botsMigrated = rebaseStoredFolders(this.bots, DATA_DIR, isBot);
@@ -344,8 +337,6 @@ export class Store {
       b.alwaysAllow = migrated;
       botsMigrated = true;
     }
-    const clearModelCopies = !existsSync(THREAD_MODEL_COPIES_CLEARED) && (botsLoaded || !existsSync(BOTS_FILE));
-    const fillAskedAts = !existsSync(ASKED_AT_FILLED) && (botsLoaded || !existsSync(BOTS_FILE));
     for (const b of this.bots) {
       if (b.projects?.some((project) => "modelSelection" in project)) {
         b.projects = b.projects.map(({ id, name, emoji }) => ({ id, name, ...(isProjectEmoji(emoji) ? { emoji } : {}) }));
@@ -374,10 +365,6 @@ export class Store {
         botsMigrated = true;
       }
       for (const task of b.tasks) {
-        if (clearModelCopies && task.modelSelection !== undefined && sameModelSelection(task.modelSelection, b.modelSelection)) {
-          delete task.modelSelection;
-          botsMigrated = true;
-        }
         if (!task.resumeCursors) {
           task.resumeCursors = task === active ? (b.resumeCursors ?? {}) : {};
           botsMigrated = true;
@@ -413,14 +400,12 @@ export class Store {
       b.unread = b.tasks.some(taskCountsAsBotUnread);
     }
     if (botsMigrated) this.saveBots();
-    if (clearModelCopies) writeFileAtomic(THREAD_MODEL_COPIES_CLEARED, "Threads follow their bot's model; the copies older builds made are cleared.\n", { mode: 0o600 });
     const knownThreads = new Set(this.bots.flatMap((b) => [b.threadId, ...(b.tasks ?? []).map((task) => task.threadId)]));
     for (const threadId of knownThreads) {
       const legacyFile = messagesFile(threadId);
       if (existsSync(legacyFile)) mdb.readThread(threadId, legacyFile);
     }
     this.repairThreadUpdatedAts();
-    if (fillAskedAts) this.fillTaskAskedAts();
     this.markThreadsBetweenBots();
     this.registeringInitialSections = false;
   }
@@ -453,17 +438,6 @@ export class Store {
     };
     for (const task of botTasks) if (repair(task)) botsDirty = true;
     if (botsDirty) this.saveBots();
-  }
-
-  private fillTaskAskedAts(): void {
-    const tasks = this.bots.flatMap((bot) => bot.tasks ?? []).filter((task) => task.askedAt === undefined && !task.routineRunId);
-    const asked = mdb.latestPersonLineAts(tasks.map((task) => task.threadId));
-    for (const task of tasks) {
-      const at = asked.get(task.threadId);
-      if (at !== undefined) task.askedAt = at;
-    }
-    if (asked.size) this.saveBots();
-    writeFileAtomic(ASKED_AT_FILLED, "Threads from before askedAt have it from the lines people wrote there.\n", { mode: 0o600 });
   }
 
   private markThreadsBetweenBots(): void {
@@ -1076,7 +1050,6 @@ export class Store {
     // Persist removal before deleting data: a failed save must leave the bot recoverable.
     this.saveBots(nextBots);
     this.bots = nextBots;
-    this.legacyActivities.delete(id);
     for (const threadId of new Set([bot.threadId, ...(bot.tasks ?? []).map((t) => t.threadId)])) {
       this.deleteThreadRecord(threadId);
     }
@@ -1085,7 +1058,6 @@ export class Store {
     } catch {}
     try {
       rmSync(journalFile(id), { force: true });
-      rmSync(rotatedJournalFile(id), { force: true });
     } catch {}
     mdb.deleteBotMemoryFiles(id);
     deleteBotTrackedTasks(id);
@@ -1238,16 +1210,6 @@ export class Store {
     return { ok: true, bots: this.bots.filter(bot => ids.has(bot.id)) };
   }
 
-  setActivity(botId: string, activity: BotActivity): BotRecord | null {
-    const bot = this.bot(botId);
-    if (!bot) return null;
-    if ((this.legacyActivities.get(botId) ?? "idle") === activity) return bot;
-    this.legacyActivities.set(botId, activity);
-    this.refreshBotActivity(bot);
-    this.emit({ type: "bot", botId });
-    return bot;
-  }
-
   setTaskActivity(botId: string, threadId: string, activity: BotActivity, noTurnRunning = false): BotRecord | null {
     const bot = this.bot(botId);
     const task = this.taskByThread(botId, threadId);
@@ -1269,10 +1231,10 @@ export class Store {
   }
 
   private refreshBotActivity(bot: BotRecord) {
-    const activities = [this.legacyActivities.get(bot.id), ...(bot.tasks ?? []).map((task) => task.activity)];
+    const activities = (bot.tasks ?? []).map((task) => task.activity);
     bot.activity = (["waiting-on-you", "no-signal", "working", "dead"] as const)
       .find((activity) => activities.includes(activity)) ?? "idle";
-    bot.busy = ACTIVITY_BUSY.has(this.legacyActivities.get(bot.id) ?? "idle") || (bot.tasks ?? []).some((task) => task.busy);
+    bot.busy = (bot.tasks ?? []).some((task) => task.busy);
   }
 
   /** Makes `id` the workspace's one Chief, or with no `id` leaves it without one. */

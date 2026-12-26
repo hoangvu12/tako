@@ -92,19 +92,18 @@ describe("bot wire privacy against the real server", () => {
     const botId = created.body.bot.id as string;
     await stop();
 
-    const packageBase = { name: { r: "package name", w: "written name" } };
     const bots = JSON.parse(readFileSync(join(data, "bots.json"), "utf8")) as any[];
-    bots.find((bot) => bot.id === botId)!.packageBase = packageBase;
+    bots.find((bot) => bot.id === botId)!.modelChosen = true;
     writeFileSync(join(data, "bots.json"), JSON.stringify(bots, null, 2));
 
     await start();
     const listed = await api("GET", "/api/bots?messages=0");
     expect(listed.status, JSON.stringify(listed.body)).toBe(200);
     expect(listed.body.bots.some((bot: any) => bot.id === botId)).toBe(true);
-    expect(JSON.stringify(listed.body)).not.toContain("packageBase");
+    expect(JSON.stringify(listed.body)).not.toContain("modelChosen");
     await stop();
 
     const stored = (JSON.parse(readFileSync(join(data, "bots.json"), "utf8")) as any[]).find((bot) => bot.id === botId)!;
-    expect(stored.packageBase).toEqual(packageBase);
+    expect(stored.modelChosen).toBe(true);
   });
 });

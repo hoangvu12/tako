@@ -2934,7 +2934,6 @@
   "seal.untrusted": "Bu sunucu, bu uygulamanın bağladığı sunucu olduğunu kanıtlayamadı, bu yüzden hiçbir şey gönderilmedi. Yeniden kurduysan tekrar bağla.",
   "linkDirect.title": "Hızlı doğrudan bağlantı",
   "linkDirect.off": "Her şey aktarıcıdan geçiyor. Sunucuna SSH portu üzerinden doğrudan ulaşmak için aç, aktarıcı yedekte kalır.",
-  "routeTraffic.notice": "Bilgisayarın çevrimdışı, bu yüzden bot bilgisayarların şimdilik sunucunun ağını kullanıyor. Çevrimiçi olunca geri dönerler.",
   "settings.mobile.title": "Mobil uygulama",
   "settings.mobile.hint": "Botlarını evde ya da dışarıda telefonundan kullan.",
   "settings.mobile.pair": "Telefon eşleştir",

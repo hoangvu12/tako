@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
-import { keepImported, keepLegacyWaitingImports } from "./import-distill.ts";
+import { keepImported } from "./import-distill.ts";
 import { botScope, factsIn } from "./memory-library.ts";
 import { closeMessageDb } from "./message-db.ts";
 import { WORKSPACES_DIR } from "./workspace.ts";
@@ -28,15 +27,5 @@ describe("an import's set-aside notes", () => {
     expect(held(BOT).filter((text) => text.includes("Ships the Atlas app on Fridays"))).toHaveLength(1);
     expect(held(BOT)).toHaveLength(3);
     expect(factsIn([botScope(BOT)])).toEqual([]);
-  });
-
-  it("an earlier version left waiting for a model are held the same way, once, and a deleted bot's are dropped", () => {
-    const file = join(DATA_DIR, "import-distill.json");
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(file, JSON.stringify({ [BOT]: { from: "Claude", chunks: ["- Left from before"], queuedAt: 5, done: [] }, gone: { from: "Claude", chunks: ["- Lost bot"], queuedAt: 5 } }));
-    keepLegacyWaitingImports(DATA_DIR, (id) => id === BOT);
-    expect(held(BOT)).toEqual([expect.stringContaining("Left from before")]);
-    expect(existsSync(file)).toBe(false);
-    expect(held("gone")).toEqual([]);
   });
 });
