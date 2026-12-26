@@ -14,8 +14,6 @@ export interface AutoVmClaimSlot {
   claimed?: boolean;
   lazy?: boolean;
   label?: string;
-  pendingReason?: string;
-  boxId?: string;
   startsComputer?: true;
   onRejected?: (failure: string, error?: unknown) => void;
 }

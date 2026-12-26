@@ -32,7 +32,6 @@ export function peerApprovalFailure(outcome: PeerApprovalFailure): {
 
 export interface ApprovalBus {
   store: Store;
-  broadcast: (payload: Record<string, unknown>) => void;
   notify?: (notification: Notification | null) => void;
   autoApply?: (botId: string, threadId: string) => boolean;
 }

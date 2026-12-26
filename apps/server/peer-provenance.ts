@@ -7,10 +7,9 @@ import { AUTHORITY, botWho, fromNoteWith, informationOnly, lineNote, type LineLa
 
 const REQUEST_QUOTE_MAX = 400;
 
-/** From the harness's records, never from model text; work handed on keeps the origin it came from. `person`: on work
- * handed on, whom it acts for (apps/server/host/acting-person.ts), so it may use that person's own apps. */
+/** From the harness's records, never from model text; work handed on keeps the origin it came from. */
 export const workOriginSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("user"), request: z.string().min(1).max(REQUEST_QUOTE_MAX), person: z.string().regex(/^p_[\w-]{22}$/).optional() }),
+  z.object({ kind: z.literal("user"), request: z.string().min(1).max(REQUEST_QUOTE_MAX) }),
   z.object({ kind: z.literal("outside") }),
 ]);
 export type WorkOrigin = z.infer<typeof workOriginSchema>;
