@@ -35,9 +35,13 @@ A server without the app has no screen a bot could use: nobody could see or stop
 
 ## The bot's mouse on the screen
 
-- The app draws the bot's own arrow, with its name, where the bot acts, and a ring at a press, for apps and for web pages.
+- The app draws the bot's own arrow, in the bot's colour, where the bot acts, for apps and for web pages. It hops there in
+  90 ms, lands as a dot and sends out a ring at a press. Its name shows only while several bots use the computer.
   It goes some seconds after the last action. The person's own mouse stays theirs, and clicks go through the drawing.
-- It stands right above the window the bot acts in, so a window covering that one covers it too.
+- It stands right above the window the bot acts in, so a window covering that one covers it too. It moves with that window
+  and goes when the window is minimized.
+- For an element it sets off to where the bot last saw it, so it is there before the press; agent-desktop looks the place up
+  again beside the press, and the ring comes with that answer.
 - No capture contains it: a bot's screenshots don't, and Screens and the live view draw it themselves from the place the
   computer sends (`computer-pointer`), so it is there once.
 - On a web page it shows only while the bot's tab is the one in front. Tabs of a bot open behind the person's.
