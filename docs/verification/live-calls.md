@@ -69,6 +69,18 @@ line in a natural voice, Tako's own on this computer, whose files (about 205 MB)
 downloaded to DIR when they are not there yet. Use it to check a talk-over against
 a real service, which may not take the robot voice for a person speaking.
 
+The settings of the call, each saved as the page would save it. Against the stand-in the
+run also checks that the service was sent them:
+
+- `--answering-model ID`: the answering model. The printout says which one the call asks for,
+  and the service's list when the picked one is not in it.
+- `--voice-model ID`: the voice model (ElevenLabs only).
+- `--pause patient|normal|eager`: the pause before it answers.
+- `--words "Nguyễn, Tako"`: the words to know, with commas between them.
+- `--refused`: the picked model is expected to be refused, and the stand-in refuses it. The run
+  passes when the refusal names that model, and prints what the person is told, what the server
+  answered and, for a refusal over the call's own connection, the service's own words.
+
 ```sh
 node --experimental-strip-types scripts/voice-sound-check.ts
 ```

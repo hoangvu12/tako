@@ -65,8 +65,8 @@ apps/web/src/lib/call/                 apps/server/voice/
   and hearing models and ElevenLabs' answering models are read from the service with the
   saved key, and only those Tako's kind of call or dictation works with are offered. For
   the rest Tako keeps a dated list in the service's `*-models.ts` file (Grok's is in
-  `xai.ts`), where a new model is one more line, and so are Deepgram's two price groups. Nothing picked means the recommended
-  model. A picked model that left the list gives way to the recommended one and the
+  `xai.ts`), where a new model is one more line. Deepgram's two price groups are written
+  by hand too. Nothing picked means the recommended model. A picked model that left the list gives way to the recommended one and the
   answer says `dropped`; one that is listed and still refused ends the call or the
   dictation with `refusedModel`. The pick stays saved in both cases.
 - **The pause before an answer and the words to know** are set once for all services.

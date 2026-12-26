@@ -285,7 +285,12 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
         answering: await modelToUse(answering, input.picks.answering, input.key, signal),
         voice: await modelToUse(ELEVENLABS_VOICE, input.picks.voice, input.key, signal),
       };
-      const fromAgent = <Answer>(asked: Promise<Answer>): Promise<Answer> => asked.catch((error) => { throw error instanceof AgentTrouble ? refusalOf(error, models) : error; });
+      const fromAgent = <Answer>(asked: Promise<Answer>): Promise<Answer> => asked.catch((error) => {
+        if (!(error instanceof AgentTrouble)) throw error;
+        const refusal = refusalOf(error, models);
+        log(`refused ${refusal.why} ${refusal.message}`);
+        throw refusal;
+      });
       const [address, facts] = await fromAgent(Promise.all([signedAddress(apiUrl, input.key, used.id, signal), factsOf(apiUrl, input.key, used.id, signal)]));
       if (facts.needs.length) throw new CallRefused("service", `agent lacks ${facts.needs.join(", ")}`);
       const first = JSON.stringify(firstMessage(input, facts));

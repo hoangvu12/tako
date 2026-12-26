@@ -9,12 +9,7 @@ const MODELS = [
   [["gemini-4-live", "Gemini 4 Live", CALL], ["gemini-3.8-flash", "Gemini 3.8 Flash", ["generateContent"]], ["gemini-live-duplex-1", "Gemini Live Duplex 1", CALL], ["gemini-live-1", "Gemini Live 1", CALL]],
   [["gemini-3.8-live", "Gemini 3.8 Live", CALL], ["gemini-4-live-translate", "Gemini 4 Live Translate", CALL], ["gemini-3.1-flash-live-preview", "Gemini 3.1 Flash Live Preview", CALL]],
 ] as const;
-const LARGER = ["models/gemini-live-1", "models/gemini-4-live"];
-const VOICES = [
-  [{ type: "prebuilt", id: "Puck", display_name: "Puck", language_code: "en-US" }, { type: "prebuilt", id: "Fola", display_name: "Fola", language_code: "en-NG", persona: "Warm, Friendly" }],
-  [{ type: "prebuilt", id: "Linh", display_name: "Linh", language_code: "vi" }],
-];
-const pageOf = <Item>(pages: readonly Item[], token: string | null) => ({ page: pages[Number(token ?? 0)] ?? [], next: Number(token ?? 0) + 1 < pages.length ? String(Number(token ?? 0) + 1) : "" });
+const TAKE_WORDS = ["models/gemini-live-1", "models/gemini-4-live"];
 
 /** Speaks the messages of Gemini's BidiGenerateContent (https://ai.google.dev/api/live, read 2026-12-25), each in a binary frame. */
 export class GeminiStandInCall extends StandInCall {
@@ -71,7 +66,7 @@ export class GeminiStandInCall extends StandInCall {
       if (!listed) return this.ws.close(1008, `${setup.model} is not found for API version v1beta, or is not supported for bidiGenerateContent.`);
       // Seen on 2026-12-26 for gemini-live-duplex-1.
       if (id === "gemini-live-duplex-1" || this.listedButRefused.has(id)) return this.ws.close(1007, "This model only supports Interactions API.");
-      if (setup.inputAudioTranscription.customVocabulary && !LARGER.includes(setup.model)) return this.ws.close(1007, "Request contains an invalid argument.");
+      if (setup.inputAudioTranscription.customVocabulary && !TAKE_WORDS.includes(setup.model)) return this.ws.close(1007, "Request contains an invalid argument.");
       const roles = new Set((clientContent?.turns ?? []).map(({ role }: Message) => role));
       if (this.setup || setup.historyConfig || roles.has("model") || setup.generationConfig?.responseModalities?.[0] !== "AUDIO" || !GEMINI_LANGUAGES.includes(setup.generationConfig.speechConfig?.languageCode ?? "en")) return this.ws.close(1007, "Request contains an invalid argument.");
       this.setup = setup;
@@ -111,12 +106,8 @@ export const startGeminiStandIn = (script: readonly ScriptedTurn[] = [], listedB
   keyIn: (request, url) => url.searchParams.get("key") ?? (request.headers["x-goog-api-key"] as string | undefined),
   http: (_request, response, url) => {
     if (url.pathname === "/v1beta/models") {
-      const { page, next } = pageOf(MODELS, url.searchParams.get("pageToken"));
-      return answer(response, 200, { models: page.map(([id, displayName, supportedGenerationMethods]) => ({ name: `models/${id}`, displayName, supportedGenerationMethods })), ...(next ? { nextPageToken: next } : {}) });
-    }
-    if (url.pathname === "/v1beta/voices") {
-      const { page, next } = pageOf(VOICES, url.searchParams.get("page_token"));
-      return answer(response, 200, { voices: page, next_page_token: next });
+      const at = Number(url.searchParams.get("pageToken") ?? 0);
+      return answer(response, 200, { models: MODELS[at]!.map(([id, displayName, supportedGenerationMethods]) => ({ name: `models/${id}`, displayName, supportedGenerationMethods })), ...(at + 1 < MODELS.length ? { nextPageToken: String(at + 1) } : {}) });
     }
     answer(response, MODELS.flat().some(([id]) => url.pathname === `/v1beta/models/${id}`) ? 200 : 404);
   },

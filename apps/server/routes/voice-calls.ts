@@ -73,8 +73,8 @@ async function bodyOf(req: IncomingMessage, readBody: RouteContext["readBody"]):
   catch { return undefined; }
 }
 
-async function voicesOf(service: CallService, key: string, picks: Picks): Promise<{ voices: readonly Voice[] } | { trouble: "key" | "network" | "service" }> {
-  try { return { voices: await service.voices(key, AbortSignal.timeout(SERVICE_ANSWER_MS), picks) }; }
+async function voicesOf(service: CallService, key: string): Promise<{ voices: readonly Voice[] } | { trouble: "key" | "network" | "service" }> {
+  try { return { voices: await service.voices(key, AbortSignal.timeout(SERVICE_ANSWER_MS)) }; }
   catch (error) { return { trouble: troubleIn(error) }; }
 }
 
@@ -141,7 +141,7 @@ export function createVoiceCallRoutes(deps: VoiceCallRouteDeps): RouteHandler {
       const service = serviceNamed(voicesFor);
       if (!service) return json(res, 404, { error: "There is no such call service." });
       const key = deps.key(service.id);
-      return key ? json(res, 200, await voicesOf(service, key, deps.picks(service.id))) : json(res, 409, { error: "No key is saved for this service.", trouble: "nothing-set-up" });
+      return key ? json(res, 200, await voicesOf(service, key)) : json(res, 409, { error: "No key is saved for this service.", trouble: "nothing-set-up" });
     }
     const [, modelsFor, useNamed] = method === "GET" ? MODELS.exec(path) ?? [] : [];
     if (modelsFor) {

@@ -25,7 +25,7 @@ export interface CallService {
   acts(picks: Picks): { pause: boolean; words: boolean };
   languages(): readonly string[] | "auto";
   speeds(choice: { language: string; voice: string }): SpeedChoice;
-  voices(key: string, signal: AbortSignal, picks: Picks): Promise<readonly Voice[]>;
+  voices(key: string, signal: AbortSignal): Promise<readonly Voice[]>;
   checkKey(key: string, signal: AbortSignal): Promise<KeyVerdict>;
   /** Resolves once the service takes sound. A refusal rejects with a `CallRefused`. */
   open(input: OpenCall, on: (event: ServiceEvent) => void, signal: AbortSignal): Promise<CallLine>;
