@@ -52,7 +52,7 @@ describe("the tako colours", () => {
 });
 
 describe("silver", () => {
-  it("is a colour every picker offers, drawn at #a3aab3 and named Silver", () => {
+  it("is a colour a bot can wear, drawn at #a3aab3 and named Silver", () => {
     expect(TAKO_COLOR_NAMES).toContain("silver");
     expect(TAKO_COLORS.silver).toBe("#a3aab3");
     expect(TAKO_COLORS).toEqual(MASCOT_INK);
@@ -61,7 +61,7 @@ describe("silver", () => {
 });
 
 describe("chrome", () => {
-  it("is a colour every picker offers, named Chrome, whose swatch is smooth polished steel", () => {
+  it("is a colour a bot can wear, named Chrome, whose swatch is smooth polished steel", () => {
     expect(TAKO_COLOR_NAMES).toContain("chrome");
     expect(t(TAKO_COLOR_LABEL.chrome)).toBe("Chrome");
     const swatch = colorSwatch("chrome");

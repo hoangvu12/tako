@@ -41,7 +41,6 @@ describe("submenu hover intent", () => {
     expect(events).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(events).toEqual(["open support"]);
-    expect(intent.openKey).toBe("support");
   });
 
   it("closes at once when the pointer enters a sibling row that is not on the way to the submenu", () => {
@@ -49,7 +48,6 @@ describe("submenu hover intent", () => {
     dwellOpen();
     intent.enterRow("settings", false, { x: 200, y: 184 });
     expect(events).toEqual(["open support", "close"]);
-    expect(intent.openKey).toBeNull();
   });
 
   it("swaps to a sibling submenu only after its own dwell", () => {

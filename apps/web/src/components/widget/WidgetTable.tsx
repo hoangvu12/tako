@@ -1,11 +1,10 @@
 import { useMemo, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
-import { widgetNumber, widgetString, type WidgetNode } from "../../../../../packages/shared/widget";
+import { WIDGET_LIMITS, widgetNumber, widgetString, type WidgetNode } from "../../../../../packages/shared/widget";
 import { RichTable, type TableAlign, type TableCell, type TableColumn } from "../RichTable";
 import { useWidgetForm } from "./WidgetControls";
 import { COL_SIZE, kids } from "./widget-style";
 
-const MAX_COLUMNS = 8;
 const ALIGN: Record<string, TableAlign> = { start: "start", center: "center", end: "end" };
 const V_ALIGN: Record<string, TableCell["vAlign"]> = { start: "top", center: "middle", end: "bottom" };
 const COLUMN_PADDING = 24;
@@ -29,7 +28,7 @@ export function widgetCellText(node: WidgetNode): string {
 }
 
 function spread(row: WidgetNode): Array<WidgetNode | null> {
-  return kids(row).flatMap((cell) => [cell, ...Array<null>(Math.max(0, (widgetNumber(cell, "colSpan") ?? 1) - 1)).fill(null)]).slice(0, MAX_COLUMNS);
+  return kids(row).flatMap((cell) => [cell, ...Array<null>(Math.max(0, (widgetNumber(cell, "colSpan") ?? 1) - 1)).fill(null)]).slice(0, WIDGET_LIMITS.tableCols);
 }
 
 function columnWidth(cell: WidgetNode | null | undefined): number | undefined {

@@ -1,10 +1,8 @@
 import { cloneElement, type ReactElement, type ReactNode, type SVGProps } from "react";
 import { cn } from "../lib/cn";
 
-/** One of our 16-unit drawings in Gravity UI's style. */
 export type Svg = (props: SVGProps<SVGSVGElement>) => ReactElement;
 
-/** A Gravity UI icon's filled paths, each with whether it fills even-odd, on its square grid (16 unless said). */
 export type Art = { readonly paths: ReadonlyArray<readonly [d: string, evenOdd: 0 | 1]>; readonly box?: number };
 
 function paint(art: Art): Svg {

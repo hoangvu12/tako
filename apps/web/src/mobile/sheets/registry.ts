@@ -1,4 +1,4 @@
-import { createElement, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { lazyScreen } from "@/components/lazy-screen";
 import type { MobileSheet, OpenSheet } from "../sheets";
 
@@ -12,17 +12,11 @@ export interface SheetPageProps<K extends MobileSheet["kind"] = MobileSheet["kin
 }
 
 /** A page's code is fetched the first time its sheet opens. */
-const lazySheet = <P extends object>(name: string, load: () => Promise<ComponentType<P>>) =>
-  lazyScreen<P>(name, async () => {
-    const Page = await load();
-    return (props) => createElement(Page, props);
-  });
-
-export const SHEET_PAGES: Partial<{ [K in MobileSheet["kind"]]: ComponentType<SheetPageProps<K>> }> = {
-  settings: lazySheet("SettingsSheet", async () => (await import("./SettingsSheet")).SettingsSheet),
-  notifications: lazySheet("NotificationsSheet", async () => (await import("./NotificationsSheet")).NotificationsSheet),
-  search: lazySheet("SearchSheet", async () => (await import("./SearchSheet")).SearchSheet),
-  create: lazySheet("CreateBotSheet", async () => (await import("./CreateBotSheet")).CreateBotSheet),
-  routines: lazySheet("RoutinesSheet", async () => (await import("./RoutinesSheet")).RoutinesSheet),
-  vault: lazySheet("VaultSheet", async () => (await import("./VaultSheet")).VaultSheet),
+export const SHEET_PAGES: { [K in Exclude<MobileSheet["kind"], "profile" | "computer">]: ComponentType<SheetPageProps<K>> } = {
+  settings: lazyScreen("SettingsSheet", async () => (await import("./SettingsSheet")).SettingsSheet),
+  notifications: lazyScreen("NotificationsSheet", async () => (await import("./NotificationsSheet")).NotificationsSheet),
+  search: lazyScreen("SearchSheet", async () => (await import("./SearchSheet")).SearchSheet),
+  create: lazyScreen("CreateBotSheet", async () => (await import("./CreateBotSheet")).CreateBotSheet),
+  routines: lazyScreen("RoutinesSheet", async () => (await import("./RoutinesSheet")).RoutinesSheet),
+  vault: lazyScreen("VaultSheet", async () => (await import("./VaultSheet")).VaultSheet),
 };

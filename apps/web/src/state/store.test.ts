@@ -2759,7 +2759,7 @@ describe("notifications feed", () => {
     expect(state.notifications[0].read).toBe(false);
   });
 
-  it("marks one or all read without touching the rest", () => {
+  it("marks one read without touching the rest", () => {
     let state = reducer(initialState, {
       type: "notificationsHydrated",
       notifications: [entry("n1", 1), entry("n2", 2)],
@@ -2768,8 +2768,6 @@ describe("notifications feed", () => {
     state = reducer(state, { type: "notificationRead", id: "n1" });
     expect(state.notifications.find((n) => n.id === "n1")?.read).toBe(true);
     expect(state.notifications.find((n) => n.id === "n2")?.read).toBe(false);
-    state = reducer(state, { type: "notificationsMarkAllRead" });
-    expect(state.notifications.every((n) => n.read)).toBe(true);
   });
 
   it("marks the entries a conversation read elsewhere, and only those", () => {

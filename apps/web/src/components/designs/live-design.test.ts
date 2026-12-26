@@ -132,8 +132,6 @@ it("says that a Design was deleted", async () => {
 });
 
 it("takes a new name at once, and keeps it once the Design is gone", async () => {
-  await show(false);
-  await show(true);
   onServer = { ...first.design, name: "Island hopper" };
   await send({ kind: "design.changed", botId: "bot", design: summaryOf(onServer), change: { nodes: {} } });
   expect(shown.name).toBe("Island hopper");

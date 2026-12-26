@@ -203,7 +203,6 @@ describe("system-control occlusion detection", () => {
     expect(places.at(-1)?.hidden).toBe(false);
     expect(places.at(-1)?.maskRight).toBe(220);
 
-    // While the foreign mobile-page still covers the probe point, the control stays hidden
     pageLeft = 0;
     hitTarget = () => host.querySelector(".mobile-page");
     await act(async () => {

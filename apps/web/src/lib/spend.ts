@@ -22,12 +22,6 @@ export function sharePercent(share: number): string {
   return new Intl.NumberFormat(activeLocale(), { style: "percent", maximumFractionDigits: share > 0 && share < 0.01 ? 1 : 0 }).format(share);
 }
 
-/** Loads again whenever `version` changes; null until the first answer, and on a failure. */
-export function useLoaded<T>(load: () => Promise<T>, version: unknown): T | null {
-  return useLoadedState(load, version).value;
-}
-
-/** `useLoaded` that also says when the load failed, so a card can offer try again instead of checking forever */
 export function useLoadedState<T>(load: () => Promise<T>, version: unknown): { value: T | null; failed: boolean; retry: () => void } {
   const [value, setValue] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);

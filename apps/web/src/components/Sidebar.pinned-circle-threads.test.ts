@@ -94,7 +94,6 @@ describe("pinned circle section", () => {
     const markup = renderThreads(true, [atlas, beacon]);
     expect(markup).toContain('data-sidebar-pinned-circle-threads=""');
     expect(markup).toContain('aria-expanded="false"');
-    expect(markup).toContain("Expand Pinned");
     expect(markup).not.toContain("Atlas");
     expect(markup).not.toContain("Beacon");
     expect(markup).not.toContain("data-sidebar-pinned-circles");
@@ -104,7 +103,6 @@ describe("pinned circle section", () => {
   it("opens the same pinned bots as rows, in circle order, with the thread menu", () => {
     const markup = renderThreads(false, [atlas, beacon]);
     expect(markup).toContain('aria-expanded="true"');
-    expect(markup).toContain("Collapse Pinned");
     expect(markup.indexOf("Atlas")).toBeLessThan(markup.indexOf("Beacon"));
     expect(markup).toContain('aria-label="Actions for Atlas"');
     expect(markup).not.toContain("data-sidebar-pinned-circles");

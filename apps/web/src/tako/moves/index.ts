@@ -7,26 +7,16 @@ import { sparklePainter, type SparkleSets } from "./sparkles.ts";
 export const MOVE_NAMES = ["jump-flip", "head-bob", "hop", "fast-bounce", "sway", "jelly", "looks-behind", "flops-over"] as const;
 export type MoveName = (typeof MOVE_NAMES)[number];
 
-/** One of the eight moves, ready to play: it starts and ends on the standing drawing, held. */
 export interface Move {
   name: MoveName;
   seconds: number;
   keyAt(t: number): TakoKey;
-  /** A span that repeats with no seam; a move without one repeats whole. */
   loop?: readonly [from: number, to: number];
-  /** A span where the tako lies still, skipped when the move is asked to end early. */
   still?: readonly [from: number, to: number];
-  /** On a move that turns the tako away, the times it stands, held: played over and over, it gives way only at one of these. */
   standsAt?: readonly number[];
-  /** What the move draws around the tako at time t, in the key's frame pixels. */
   around?(t: number, body: TakoBodyId): string;
 }
 
-/**
- * A move as stored: its keys, each a list of whole steps away from the standing drawing (STEPS: a twentieth of a pixel, finer for
- * directions and opacities), every number taken twice as the difference from the number two before it (an outline's x and y follow
- * their neighbours, so the differences stay small).
- */
 export interface MoveData {
   stops: [t: number, key: string, hold?: 1][];
   loop?: [number, number];
@@ -77,7 +67,6 @@ const loading = new Map<MoveName, Promise<Move>>();
 
 export const loadedMove = (name: MoveName): Move | undefined => loaded.get(name);
 
-/** Each move's keys load the first time a tako plays it; a load that fails is tried again the next time. */
 export function loadMove(name: MoveName): Promise<Move> {
   let pending = loading.get(name);
   if (!pending) {

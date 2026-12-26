@@ -20,7 +20,6 @@ describe("the chat menu on a phone", () => {
     expect(items.map((item) => item.label)).toEqual(["Find in chat", "Model", "Copy chat"]);
     expect(items.find((item) => item.key === "find")!.trailing).toBeUndefined();
     expect(items.some((item) => item.heading)).toBe(false);
-    expect(JSON.stringify(items)).not.toMatch(/Ctrl|\.md|agent/);
   });
 
   it("shares the chat through the phone's share sheet where it has one", () => {

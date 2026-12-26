@@ -7,7 +7,6 @@ import { createAppPool, useAppPoolSlot, type AppPool, type AppPoolMember } from 
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** A member whose teardown finishes when the test says so. */
 function member(log: string[], key: string) {
   let finish: () => void = () => {};
   const evict = vi.fn(() => new Promise<void>((resolve) => {
@@ -42,7 +41,6 @@ describe("the pool", () => {
       await pool.acquire(key, members[key]!.member);
       clock += 10;
     }
-    // b left the view first, then a; c is still in view
     pool.seen("b", false); clock += 10;
     pool.seen("a", false); clock += 10;
     let fourth = false;
@@ -50,7 +48,6 @@ describe("the pool", () => {
     const asked = pool.acquire("d", members.d!.member).then((granted) => { fourth = granted; });
     await Promise.resolve();
     expect(log).toEqual(["teardown b"]);
-    // still three: b holds its slot until its teardown is done
     expect(pool.live()).toEqual(["a", "b", "c"]);
     expect(fourth).toBe(false);
     members.b!.finish();

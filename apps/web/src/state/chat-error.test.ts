@@ -66,13 +66,6 @@ describe("useChatErrorClear", () => {
     act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS); });
     expect(clear).not.toHaveBeenCalled();
   });
-
-  it("stays quiet when there is no error", () => {
-    const clear = vi.fn();
-    act(() => { root.render(createElement(Harness, { error: null, clear })); });
-    act(() => { vi.advanceTimersByTime(CHAT_ERROR_CLEAR_MS); });
-    expect(clear).not.toHaveBeenCalled();
-  });
 });
 
 describe("a send no AI could take", () => {

@@ -10,19 +10,7 @@ const IMAGE_EXTENSION_BY_MIME: Readonly<Record<string, string>> = {
   "image/webp": "webp",
 };
 
-const IMAGE_EXTENSIONS = new Set([
-  "avif",
-  "bmp",
-  "gif",
-  "heic",
-  "heif",
-  "jpeg",
-  "jpg",
-  "png",
-  "tif",
-  "tiff",
-  "webp",
-]);
+const IMAGE_EXTENSIONS = new Set([...Object.values(IMAGE_EXTENSION_BY_MIME), "jpeg", "tif"]);
 
 export function safeDownloadFilename(value: string | null | undefined): string {
   const basename = (value ?? "").split(/[\\/]/).at(-1) ?? "";

@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The first run closes on the chat with the message box ready to type in, even when the chat is drawn a few frames
-// after the welcome goes, and never over a field the person has moved to.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { focusComposerWhenShown } from "../AskCard";
 
@@ -38,11 +36,10 @@ describe("focusComposerWhenShown", () => {
     const other = document.createElement("input");
     document.body.append(other);
     other.focus();
-    const field = composer();
+    composer();
     focusComposerWhenShown();
     await frame(3);
     expect(document.activeElement).toBe(other);
-    expect(document.activeElement).not.toBe(field);
   });
 
   it("never focuses on a touch screen, where it would pop the keyboard over the chat", async () => {

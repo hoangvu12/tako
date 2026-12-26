@@ -73,7 +73,7 @@ describe("clip", () => {
 
 describe("encodeWav", () => {
   it("writes 16-bit mono PCM at the given rate, clamped", () => {
-    const wav = encodeWav([new Float32Array([0, 1, -1, 2])], 16_000);
+    const wav = encodeWav([new Float32Array([0, 1, -1, 2])]);
     const view = new DataView(wav.buffer);
     const text = (at: number) => String.fromCharCode(...wav.slice(at, at + 4));
     expect([text(0), text(8), text(36)]).toEqual(["RIFF", "WAVE", "data"]);

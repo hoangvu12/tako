@@ -22,7 +22,6 @@ describe("the skin as MCP Apps variables", () => {
     expect(variables["--color-border-primary"]).toBe("color-mix(in srgb, #0f1a13 20%, #ffffff)");
     expect(variables["--font-sans"]).toBe("\"Inter\", system-ui, sans-serif");
     expect(variables["--border-radius-xl"]).toBe("24px");
-    // nothing left that only this page could resolve
     expect(Object.values(variables).some((value) => value.includes("var("))).toBe(false);
   });
 

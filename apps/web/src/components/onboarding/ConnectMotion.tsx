@@ -1,14 +1,9 @@
-// The Connect an AI flow's motion: a panel that grows in under the grid and folds away on Cancel (Reveal), and a box that
-// eases its height while one stage crossfades into the next (StageSwap). Reduced motion keeps the fades only.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import "../../styles/connect.css";
 
-/** How long a folding panel or a fading stage stays before it leaves; the css runs a little shorter. */
 export const CONNECT_LEAVE_MS = 260;
 
-/** Grows its content in (height and opacity) when it gets some, and folds it away when it loses it, keeping the last
- * content on screen, inert, until the fold ends. */
 export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   const shown = Boolean(children);
   const [kept, setKept] = useState<ReactNode>(children);
@@ -27,7 +22,6 @@ export function Reveal({ children, className }: { children: ReactNode; className
   );
 }
 
-/** A picture of what was there, held still: no ids or data attributes, so nothing finds it as the live stage. */
 function stillCopy(node: HTMLElement | null): Node | null {
   if (!node) return null;
   const copy = node.cloneNode(true) as HTMLElement;
@@ -39,8 +33,6 @@ function stillCopy(node: HTMLElement | null): Node | null {
   return copy;
 }
 
-/** One stage at a time, by `stage`: a new one fades and rises in over a still copy of the old one fading out, while the
- * box eases from the old height to the new, so nothing under it jumps. The copy is plain DOM, so nothing in it runs again. */
 export function StageSwap({ stage, children, className }: { stage: string; children: ReactNode; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLDivElement>(null);
@@ -49,7 +41,6 @@ export function StageSwap({ stage, children, className }: { stage: string; child
     setSwap({ stage, from: stillCopy(current.current), fromHeight: box.current?.offsetHeight ?? null, swaps: swap.swaps + 1 });
   }
   const { from, fromHeight, swaps } = swap;
-  // only a swap eases the height, from the old one to the new; between swaps it is auto, so a box inside can grow freely
   useLayoutEffect(() => {
     const element = box.current;
     if (!swaps || fromHeight === null || !element || !current.current) return;

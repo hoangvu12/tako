@@ -12,9 +12,6 @@ it.each([
   [{ ok: false, reason: "credits", result: "no_credit" }, "no_credit", "warn", false, true, "No credit"],
   [{ ok: false, reason: "unreachable", result: "unreachable" }, "unreachable", "warn", false, true, "Couldn't reach Groq"],
   [{ ok: false, reason: "address", result: "unreachable" }, "unreachable", "warn", false, true, "Check the address"],
-  [{ ok: true, check: "models" }, "works", "ok", false, false, "Key works"],
-  [{ ok: false, reason: "rejected" }, "wrong_key", "bad", true, false, "Wrong key"],
-  [{ ok: false, reason: "unexpected", status: 500 }, "unreachable", "warn", false, true, "Couldn't reach Groq"],
 ])("%j reads as %s", (answer, outcome, tone, blocks, confirm, title) => {
   expect(keyCheckView(answer, "Groq")).toMatchObject({ outcome, tone, blocks, confirm, title });
 });

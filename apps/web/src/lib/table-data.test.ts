@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
-import { parseTableFile, tableCsv, tableDelimiter, tableRowOrder } from "./table-data";
+import { setPhoneBridge } from "./phone-bridge";
+import { downloadTableCsv, parseTableFile, tableCsv, tableDelimiter, tableRowOrder } from "./table-data";
 
 describe("table data", () => {
+  it("hands a download to the phone's share sheet", async () => {
+    const shared: File[] = [];
+    const release = setPhoneBridge({ haptic: () => {}, openLink: () => {}, view: () => {}, shareFile: async (file) => { shared.push(file); } });
+    downloadTableCsv("prices.tsv", "a,b");
+    release();
+    expect(shared.map((file) => file.name)).toEqual(["prices.csv"]);
+    expect(await shared[0]!.text()).toBe("a,b");
+  });
   it("parses quoted CSV, embedded newlines, escaped quotes, BOM, CRLF and leading zeroes", () => {
     expect(parseTableFile('\uFEFFID,Notes\r\n001,"line one\nline two, ""quoted"""\r\n', ",")).toEqual({ headers: ["ID", "Notes"], rows: [["001", 'line one\nline two, "quoted"']] });
     expect(parseTableFile("name\tvalue\nA\t0002", "\t").rows).toEqual([["A", "0002"]]);

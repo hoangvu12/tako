@@ -3,15 +3,15 @@ import { createElement, useRef } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { useLongPress, type NativePress } from "./ContextMenu";
+import { useLongPress } from "./ContextMenu";
 
 let root: Root | null = null;
 afterEach(() => { if (root) flushSync(() => root!.unmount()); root = null; document.body.innerHTML = ""; });
 
-function mountRow(native: NativePress, onOpen: () => void) {
+function mountRow(onOpen: () => void) {
   function Row() {
     const ref = useRef<HTMLButtonElement>(null);
-    useLongPress(ref, () => {}, true, native);
+    useLongPress(ref, () => {});
     return createElement("button", { ref, type: "button", onClick: onOpen }, "Nova");
   }
   const host = document.body.appendChild(document.createElement("div"));
@@ -26,23 +26,10 @@ const touch = (el: Element, type: string) => {
   el.dispatchEvent(event);
 };
 
-describe("a hold handed to the system menu", () => {
-  it("does not also open the chat with the tap that ends it", () => {
-    let opened: (() => void) | null = null;
-    const native: NativePress = { press: (_el, done) => { opened = done; }, cancel: vi.fn() };
+describe("a row that can be held", () => {
+  it("still opens the chat on a plain tap", () => {
     const open = vi.fn();
-    const row = mountRow(native, open);
-    touch(row, "touchstart");
-    opened!();
-    touch(row, "touchcancel");
-    row.click();
-    expect(open).not.toHaveBeenCalled();
-  });
-
-  it("still opens the chat on a plain tap when no menu showed", () => {
-    const native: NativePress = { press: () => {}, cancel: vi.fn() };
-    const open = vi.fn();
-    const row = mountRow(native, open);
+    const row = mountRow(open);
     touch(row, "touchstart");
     touch(row, "touchend");
     row.click();

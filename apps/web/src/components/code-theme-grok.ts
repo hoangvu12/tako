@@ -1,6 +1,5 @@
 import type { ThemeRegistration } from "shiki/core";
 
-// grok's light syntax palette (its editor theme: keyword, string, function, constant, comment over a 92% ink)
 const FG = "#141414eb";
 const KEYWORD = "#b3003f";
 const STRING = "#9e94d5";

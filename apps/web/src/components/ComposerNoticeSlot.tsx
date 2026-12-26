@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 import { cssBezier, MOTION, pacedMs } from "@/lib/motion-speed";
 
 export const NOTICE_MOTION = {
@@ -26,7 +26,7 @@ export function ComposerNoticeSlot({ children }: { children: ReactNode }) {
     const follow = () => {
       const was = height.current, now = rows.offsetHeight;
       height.current = now;
-      if (was === null || was === now || reducedMotion() || !canAnimate(box)) return;
+      if (was === null || was === now || motionReduced() || !canAnimate(box)) return;
       box.style.overflow = "hidden";
       const run = box.animate([{ height: `${was}px` }, { height: `${now}px` }], now > was
         ? { duration: NOTICE_MOTION.enterMs, easing: NOTICE_MOTION.ease }
@@ -34,7 +34,7 @@ export function ComposerNoticeSlot({ children }: { children: ReactNode }) {
       run.onfinish = run.oncancel = () => { box.style.overflow = ""; };
     };
     const observer = new MutationObserver((records) => {
-      const reduced = reducedMotion();
+      const reduced = motionReduced();
       for (const record of records) {
         if (!(record.target instanceof HTMLElement) || record.target.parentElement !== rows) continue;
         const swapped = [...record.addedNodes].some((node) => node instanceof HTMLElement);

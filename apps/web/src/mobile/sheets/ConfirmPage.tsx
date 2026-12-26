@@ -12,7 +12,6 @@ export function ConfirmPage({ open = true, title, heading, body, action, errorMe
   body: string;
   action: string;
   errorMessage?: string;
-  /** the app opens again on what is left once this resolves; return false to stay and show `errorMessage` */
   onConfirm: () => Promise<boolean | void>;
   onCancel: () => void;
 }) {

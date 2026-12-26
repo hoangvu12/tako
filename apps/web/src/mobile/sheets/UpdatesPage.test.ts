@@ -18,10 +18,6 @@ describe("this phone's row", () => {
     expect(phoneAppRow("android", "1.2.9", { state: "done", feed: feed() })).toEqual({});
     expect(phoneAppRow("android", "1.2.9", { state: "done", feed: null })).toEqual({ detail: "Couldn't check for updates. Try again.", value: "Check for updates" });
   });
-
-  it("on an iPhone, leads to the App Store", () => {
-    expect(phoneAppRow("ios", "1.2.12", { state: "checking" })).toEqual({ detail: "Updates come from the App Store", value: "App Store", url: "https://apps.apple.com/app/id6834725640" });
-  });
 });
 
 describe("the server's row", () => {

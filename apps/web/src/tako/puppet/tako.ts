@@ -15,17 +15,12 @@ export function blinkShows(look: TakoLookId, face: TakoFace): boolean {
 }
 
 export interface TakoDress {
-  /** The body's colour: any CSS colour. */
   ink: string;
   faceInk: string;
   body: TakoBodyId;
   look: TakoLookId;
 }
 
-/**
- * One key of a move drawn for one bot as SVG markup in the key's frame pixels: stretched onto the bot's body, wearing its look and
- * showing the face its state asks for. `key` is as the move gives it, before any body's stretch. `id` makes the clip ids unique on the page.
- */
 export function drawTako(key: TakoKey, dress: TakoDress, face: FaceLook, id: string): string {
   const { look } = dress, stretched = onBody(key, dress.body);
   const onKey = HANDS_FULL_OR_WRAPPED.has(look) ? { ...stretched, hands: stretched.hands.map((h) => ({ ...h, r: 0 })) } : stretched;

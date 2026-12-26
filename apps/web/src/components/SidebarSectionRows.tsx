@@ -5,7 +5,6 @@ import { DURATION } from "@/lib/motion-presets";
 
 const COLLAPSE_MS = Math.round(DURATION.base * 1000);
 
-/** A section's rows, folding shut and open under its header; while shutting it keeps the rows it last had. */
 export const SectionRows = memo(function SectionRows({ open, animate, children }: { open: boolean; animate: boolean; children: ReactNode }) {
   const [rendered, setRendered] = useState(open);
   const [expanded, setExpanded] = useState(open);

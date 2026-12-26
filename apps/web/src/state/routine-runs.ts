@@ -19,8 +19,6 @@ export function trimRoutineRuns(runs: readonly RoutineRun[]): RoutineRun[] {
   });
 }
 
-/** The app starts with the runs of the last two weeks (the server adds older ones each automation's status needs); a
- * view that shows older dates loads them. */
 export const ROUTINE_RUNS_WINDOW_MS = 14 * 24 * 60 * 60_000;
 
 /** Runs a view loaded on top of those the app holds; what it holds is newer, so it wins. */
