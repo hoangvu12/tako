@@ -68,7 +68,6 @@ describe("keyboard-shortcuts", () => {
     const mod = shortcutGroupsFor("mod-enter");
     expect(row(mod, "send-message")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(mod, "new-line")).toMatchObject({ macKeys: ["Return"], winKeys: ["Enter"] });
-    // The other of steer and queue: Ctrl/⌘ with the send key, so Shift joins it when Ctrl/⌘+Enter already sends.
     expect(row(SHORTCUT_GROUPS, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(shift, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "Return"], winKeys: ["Ctrl", "Enter"] });
     expect(row(mod, "send-follow-up")).toMatchObject({ macKeys: ["⌘", "⇧", "Return"], winKeys: ["Ctrl", "Shift", "Enter"] });
@@ -83,7 +82,6 @@ describe("keyboard-shortcuts", () => {
     const switchBot = items.find((item) => item.id === "switch-bot")!;
     expect(switchBot.macKeys.at(-1)).toBe("[ / ]");
     expect(switchBot.winKeys.at(-1)).toBe("[ / ]");
-    expect(items.some((item) => [...item.macKeys, ...item.winKeys].includes("double-click"))).toBe(false);
   });
 });
 

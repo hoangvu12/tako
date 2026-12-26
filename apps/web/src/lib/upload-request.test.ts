@@ -16,7 +16,6 @@ class FakeXhr {
   onload: Listener = null;
   onerror: Listener = null;
   onabort: Listener = null;
-  ontimeout: Listener = null;
   constructor() { FakeXhr.last = this; }
   open(method: string, url: string) { this.opened = [method, url]; }
   setRequestHeader(name: string, value: string) { this.headers[name] = value; }

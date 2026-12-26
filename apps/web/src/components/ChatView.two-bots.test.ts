@@ -30,9 +30,8 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: (_props: ComponentProps<typeof Mo
 vi.mock("./ApprovalModeSelector", () => ({ ApprovalModeSelector: (_props: ComponentProps<typeof ApprovalModeSelector>) => createElement("span") }));
 
 const { ChatView } = await import("./ChatView");
-const { noteTurnEvent, resetTurnLive } = await import("@/state/turn-status");
+const { forgetTurnStatuses, noteTurnEvent } = await import("@/state/turn-status");
 const { resetLandedReplies } = await import("@/hooks/use-landed-reply");
-const { resetSentTurns } = await import("@/state/sent-turn");
 
 const started = Date.UTC(2026, 10, 20, 12, 0, 0);
 const botAt = (id: string, name: string, color: Bot["color"], startedAt: number, busy = true): Bot => {
@@ -65,9 +64,8 @@ const everyWord = () => host.querySelector(".turn-presence")?.textContent ?? "";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: started + 60_000 });
-  resetTurnLive();
+  forgetTurnStatuses();
   resetLandedReplies();
-  resetSentTurns();
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
   host = document.createElement("div");
   document.body.append(host);

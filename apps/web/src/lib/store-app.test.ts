@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { panelTabs, screenViewAllowed } from "./store-app";
+import { panelTabs } from "./store-app";
 
 afterEach(() => { delete document.documentElement.dataset.mobileApp; });
 
@@ -18,7 +18,6 @@ describe("store app", () => {
     expect(panelTabs()).not.toContain("computer");
     for (const kind of ["web", "android", "ios"]) {
       document.documentElement.dataset.mobileApp = kind;
-      expect(screenViewAllowed()).toBe(true);
       expect(panelTabs()).toContain("computer");
     }
   });

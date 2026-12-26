@@ -2,21 +2,18 @@ import { useSyncExternalStore } from "react";
 import { savedHere } from "@/lib/saved";
 
 export interface ElsewherePlace { id: string; name: string }
-/** `chosen`: the person picked where this app opens at least once (a place or this computer), so the page no longer offers
- * the places by itself. */
 export interface ElsewhereView { places: ElsewherePlace[]; chosen?: boolean }
 export interface ElsewhereBridge {
   state(): Promise<ElsewhereView>;
   open(id: string): Promise<boolean>;
-  /** This computer, picked on the page: it stays here and the places stop being offered. Absent from an older app. */
-  stay?(): Promise<boolean>;
-  /** Each saved place's own bots by its id, where main could ask it; absent from an older app. */
-  counts?(): Promise<Record<string, number>>;
+  /** This computer, picked on the page: it stays here and the places stop being offered. */
+  stay(): Promise<boolean>;
+  /** Each saved place's own bots by its id, where main could ask it. */
+  counts(): Promise<Record<string, number>>;
 }
 
 export interface ElsewhereScreen { place: ElsewherePlace; others: ElsewherePlace[] }
 
-/** main's answer, checked: anything else is no place. */
 export function parseElsewhereView(raw: unknown): ElsewhereView {
   const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const places = (Array.isArray(value.places) ? value.places : []).flatMap((entry): ElsewherePlace[] => {
@@ -27,44 +24,30 @@ export function parseElsewhereView(raw: unknown): ElsewhereView {
   return { places, chosen: value.chosen === true };
 }
 
-/** main's bot counts, checked: whole numbers only, anything else left out. */
 export function parseBotCounts(raw: unknown): Record<string, number> {
   if (!raw || typeof raw !== "object") return {};
   return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1]) && (entry[1] as number) >= 0));
 }
 
-/** No bots of the person's own here: Tako, the helper every place gets, and bots taken off the sidebar don't count. */
 export function emptyHere(bots: readonly { defaultBot?: unknown; hidden?: boolean }[]): boolean {
   return !bots.some((bot) => !bot.defaultBot && !bot.hidden);
 }
 
-export function nothingElsewhere(view: ElsewhereView | null, counts: Record<string, number> | undefined): boolean {
-  return Boolean(view?.places.length && counts) && view!.places.every((place) => counts![place.id] === 0);
+export function nothingElsewhere(view: ElsewhereView | null, counts: Record<string, number> | null): boolean {
+  return Boolean(view?.places.length && counts && view.places.every((place) => counts[place.id] === 0));
 }
 
-export function elsewhereScreen({ view, empty, dismissed, counts }: { view: ElsewhereView | null; empty: boolean; dismissed: readonly string[];
-  counts?: Record<string, number> | null }): ElsewhereScreen | null {
-  if (!view || !empty || view.chosen || counts === null || placesChosenHere()) return null;
+export function elsewhereScreen({ view, empty, counts }: { view: ElsewhereView | null; empty: boolean; counts: Record<string, number> | null }): ElsewhereScreen | null {
+  if (!view || !empty || view.chosen || counts === null) return null;
   if (nothingElsewhere(view, counts)) return null;
   const [place, ...others] = view.places;
-  return place && !dismissed.includes(dismissKey({ place, others })) ? { place, others } : null;
+  return place ? { place, others } : null;
 }
 
-/** This computer's empty page once the person chose to be on it while their bots live elsewhere: the place to bring them
- * back from, or null when the page is not empty or nothing lives elsewhere. */
 export function macEmptyFrom({ view, empty, screen, counts }: { view: ElsewhereView | null; empty: boolean; screen: ElsewhereScreen | null;
-  counts?: Record<string, number> | null }): ElsewherePlace | null {
-  if (!view || !empty || screen || nothingElsewhere(view, counts ?? undefined)) return null;
+  counts: Record<string, number> | null }): ElsewherePlace | null {
+  if (!view || !empty || screen || nothingElsewhere(view, counts)) return null;
   return view.places[0] ?? null;
-}
-
-const CHOSEN = "tako-places-chosen";
-/** The same choice kept on this page, for an app whose main does not keep it yet. */
-export function placesChosenHere(): boolean {
-  try { return savedHere().getItem(CHOSEN) === "1"; } catch { return false; }
-}
-export function choosePlacesHere(): void {
-  try { savedHere().setItem(CHOSEN, "1"); } catch {}
 }
 
 let macEmpty: ElsewherePlace | null = null;
@@ -74,32 +57,10 @@ export function setMacEmpty(place: ElsewherePlace | null): void {
   macEmpty = place;
   for (const watch of macWatchers) watch();
 }
-/** Where this computer's bots live while its page is empty by choice (macEmptyFrom), shared with the main area. */
 export function useMacEmpty(): ElsewherePlace | null {
   return useSyncExternalStore((watch) => { macWatchers.add(watch); return () => { macWatchers.delete(watch); }; }, () => macEmpty, () => null);
 }
 
-export function elsewhereCovered({ settings, placeSetup = false }: { settings: boolean; placeSetup?: boolean }): boolean {
-  return settings || placeSetup;
-}
-
-export function dismissKey(screen: ElsewhereScreen): string {
-  return `place:${screen.place.id}`;
-}
-
-const DISMISSED = "tako-elsewhere-dismissed";
-export function dismissedPlaces(): string[] {
-  try {
-    const kept: unknown = JSON.parse(savedHere().getItem(DISMISSED) ?? "[]");
-    return Array.isArray(kept) ? kept.filter((entry): entry is string => typeof entry === "string") : [];
-  } catch { return []; }
-}
-export function dismissPlace(key: string): void {
-  try { savedHere().setItem(DISMISSED, JSON.stringify([...dismissedPlaces().filter((entry) => entry !== key), key].slice(-20))); } catch {}
-}
-
-/** Dev builds, or any build with localStorage "tako-dev-tools" set to "1"; never a test preview, which renders the app as it
- * ships (VITE_TAKO_DEV_TOOLS=0, scripts/testing/preview-fixture.ts). */
 export function devToolsShown(): boolean {
   if (import.meta.env.VITE_TAKO_DEV_TOOLS === "0") return false;
   if (import.meta.env.DEV) return true;

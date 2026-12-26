@@ -7,9 +7,7 @@ export interface AddedTemplate {
   connections?: unknown[];
   renamedSkills?: Record<string, string>;
   presets?: unknown[];
-  /** The first visible bot, now selected. */
   first?: Bot;
-  /** A bot moved in from another app that is here already: nothing was added. */
   alreadyAdded?: boolean;
 }
 
@@ -26,8 +24,6 @@ async function openChat(botId: string, renamed: Record<string, string> = {}, ope
   await api(`/api/bots/${botId}/intro`, { method: "POST", body: JSON.stringify({ origin: "import", ...(skill ? { skill } : {}) }) }).catch(() => {});
 }
 
-/** Adds a previewed template alongside everything already here, and selects its first bot. The server keeps the rules:
- * new records only, skills off, routines paused. */
 export async function addTemplate(manifest: unknown, dispatch: (action: Action) => void, opening?: TemplateOpening): Promise<AddedTemplate> {
   // SAFETY: this endpoint is owned by the app and returns the imported records.
   const response = (await api("/api/teams/import?mode=add", { method: "POST", body: JSON.stringify(manifest) })) as AddedTemplate;

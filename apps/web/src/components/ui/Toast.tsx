@@ -12,14 +12,10 @@ import { PlatformContext } from "@/mobile/platform";
 import { Icon } from "../Icon";
 import { rowButtonCls } from "./GrokDialog";
 
-/** Grok's bot-action toast timing: a plain line passes in 5s, one carrying Undo stays 12s. */
 export const TOAST_MS = 5_000;
 export const UNDO_TOAST_MS = 12_000;
-/** An Undo for something deleted: shorter, and held while the pointer or focus is on it. */
 export const DELETE_UNDO_MS = 8_000;
 
-/** The one passing line, as Grok's bot-action toast: a 13px glyph (a check, or a red exclamation for an error), the words,
- * an optional small Undo, and an 18px close. Bottom centre, above the message box, there at once and gone at once. */
 export function Toast({ text, tone = "done", action, onDone, timeoutMs, className, ...rest }: {
   text: ReactNode;
   tone?: "done" | "error";
@@ -39,7 +35,6 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
   actionRef.current = action;
   const [held, setHeld] = useState(false);
   const left = useRef(ms);
-  // the clock restarts only when the words change, not on every render of a caller's inline onDone
   useEffect(() => { left.current = ms; }, [ms, text]);
   useEffect(() => {
     if (held) return;
@@ -67,7 +62,6 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
       setOffset(Math.round(safeInsetPx("bottom") + 28));
     }
   }, [glass, text]);
-  // on a desktop the toast sits over the chat column, so a sidebar beside it in a narrow window never runs under it
   const [column, setColumn] = useState<{ center: number; width: number } | null>(null);
   useLayoutEffect(() => {
     if (glass?.pill) return;
@@ -122,8 +116,6 @@ export function Toast({ text, tone = "done", action, onDone, timeoutMs, classNam
   return typeof document === "undefined" || !document.body ? toast : createPortal(toast, document.body);
 }
 
-/** The toast leaves the way it came, from wherever it is, as it unmounts: on the desktop at a pick with a toast motion,
- * on the phone as its feel has toasts leave. */
 function useToastLeave(node: RefObject<HTMLDivElement | null>, skip = false) {
   const held = useRef<HTMLDivElement | null>(null);
   const skipRef = useRef(skip);

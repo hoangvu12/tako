@@ -34,13 +34,13 @@ export function WindowedRows<T extends { id: string }>({ items, pitch, scroller,
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
     measure();
     element.addEventListener("scroll", schedule, { passive: true });
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
-    observer?.observe(element);
-    observer?.observe(own);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(element);
+    observer.observe(own);
     return () => {
       cancelAnimationFrame(frame);
       element.removeEventListener("scroll", schedule);
-      observer?.disconnect();
+      observer.disconnect();
     };
   }, [scroller, count, pitch]);
 

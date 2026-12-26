@@ -9,7 +9,7 @@ describe("useSidebarSections", () => {
   it("counts both clicks of a fast double click on a section heading", () => {
     let sections: ReturnType<typeof useSidebarSections> | null = null;
     const Probe = () => {
-      sections = useSidebarSections({ simple: false, rail: false, density: "comfortable", query: "", label: (id) => id, sidebarRef: { current: null } });
+      sections = useSidebarSections({ simple: true, rail: false, density: "comfortable", query: "", label: (id) => id, sidebarRef: { current: null } });
       return null;
     };
     const root = createRoot(document.body.appendChild(document.createElement("div")));

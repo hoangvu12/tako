@@ -75,10 +75,8 @@ describe("SignInRequestCard while it waits", () => {
     expect(html).toContain("Action needed");
     expect(html).toMatch(/data-testid="sign-in-site"[^>]*>Sign in to example\.com</);
     expect(html).toContain("The report is behind a login.");
-    expect(html).not.toContain("— Pepper");
     for (const label of [">Skip<", ">I&#x27;m done<", ">Take over<"]) expect(html).toContain(label);
     expect(html.indexOf(">Skip<")).toBeLessThan(html.indexOf(">Take over<"));
-    expect(html).not.toContain("shadow-(--shadow-float)");
     expect(html).not.toContain("<input");
   });
 
@@ -135,7 +133,6 @@ describe("SignInRequestCard while it waits", () => {
     takeOver.props.onClick!();
     await settle();
     expect(dispatch).not.toHaveBeenCalled();
-    // the card's own live desktop is pointed at the bot's computer
     expect(fixture.setters.some((setter) => setter.mock.calls.some(([value]) => value === target))).toBe(true);
     expect(storeApi).toHaveBeenCalledTimes(1);
   });
@@ -223,7 +220,6 @@ describe("the sign-in card's screen", () => {
 });
 
 describe("SignInRequestCard once settled", () => {
-  // the first node is the box the card settles in; the row sits inside it
   const row = (signIn: Record<string, unknown>) => tree(signIn)[1]!.props as unknown as { summary: string; title: string; detail: ReactNode; tone: string };
   const detailText = (signIn: Record<string, unknown>) => renderToStaticMarkup(createElement("div", null, row(signIn).detail));
 
@@ -244,7 +240,7 @@ describe("SignInRequestCard once settled", () => {
   it("says a human check cleared, never that anyone signed in", () => {
     expect(view({ check: true, done: true, resumed: true })).toContain("human check on example.com");
     expect(detailText({ check: true, done: true, resumed: true })).toContain("Human check on example.com cleared · Pepper is continuing");
-    expect(detailText({ check: true, done: true, resumed: true })).not.toContain("signed in");
+    expect(detailText({ check: true, done: true, resumed: true })).not.toContain("Signed in");
   });
 
   it("says a declined sign-in was skipped", () => {

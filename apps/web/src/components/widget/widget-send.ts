@@ -1,6 +1,5 @@
 import { api } from "@/state/store";
 import type { WidgetOther, WidgetValues } from "../../../../../packages/shared/widget";
-import { randomUuid } from "@/lib/random-uuid";
 import { friendlyError } from "@/lib/plain-error";
 
 export interface WidgetPress {
@@ -18,8 +17,6 @@ export type WidgetSendResult =
   | { ok: true }
   /** `refused`: the server said no, in `error`. Otherwise no answer came, and the same sendId may be sent again. */
   | { ok: false; refused: boolean; error?: string };
-
-export const newWidgetSendId = (): string => randomUuid();
 
 export async function sendWidgetAction(press: WidgetPress): Promise<WidgetSendResult> {
   try {

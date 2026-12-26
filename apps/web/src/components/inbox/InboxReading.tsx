@@ -24,8 +24,6 @@ function settledLabel(row: InboxRow): string {
   return card?.answered === "answer" && !card.dismissed ? t("question.status.answered") : t("question.status.closed");
 }
 
-/** What the line itself says, drawn after the bot's words before it: a question's question, news as it came. An approval,
- * a password or a sign-in says it on its own card. */
 function ownWords(row: InboxRow): string | null {
   if (row.secret || row.signIn || row.connector) return null;
   if (row.kind !== "ask") return row.text;
@@ -37,7 +35,6 @@ function ownWords(row: InboxRow): string | null {
 export function InboxReading({ row, now, position, onStep }: {
   row: InboxRow;
   now: number;
-  /** Where the line is in the list the person came from; null when it has left it. */
   position: { index: number; count: number } | null;
   onStep(by: -1 | 1): void;
 }) {

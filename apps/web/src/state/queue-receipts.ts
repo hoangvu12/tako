@@ -1,5 +1,3 @@
-// Queued-message chips and their receipts: a queued send shows as a chip until
-// its message lands, and a consumed id keeps a slower POST from adding it back.
 import type { AppState, Message } from "./store";
 
 const MAX_CONSUMED_QUEUE_IDS = 64;
@@ -20,7 +18,6 @@ interface QueueReceiptSnapshot {
   messages?: Message[];
 }
 
-/** Leaves a tombstone so a slower POST continuation cannot add a drained chip back. */
 export function reconcileSnapshotQueues(
   state: AppState,
   conversations: QueueReceiptSnapshot[],
@@ -45,7 +42,6 @@ export function reconcileSnapshotQueues(
   for (const entry of landed) {
     consumedQueueIds = rememberConsumedQueueId(consumedQueueIds, entry.queueId);
   }
-  // Live receipts are newer than any loaded history; never evict them for a late POST.
   for (const queueId of Object.keys(state.consumedQueueIds)) {
     consumedQueueIds = rememberConsumedQueueId(consumedQueueIds, queueId);
   }

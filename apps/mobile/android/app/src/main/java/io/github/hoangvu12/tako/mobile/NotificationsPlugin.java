@@ -16,10 +16,6 @@ import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/**
- * The notifications the app draws itself (PhoneNotifications): the chat on screen, the ones shown, the preview key,
- * bot avatars, and taps. A tap that cold-starts the app waits for takeOpened(); later ones fire "action".
- */
 @CapacitorPlugin(name = "TakoNotifications")
 public class NotificationsPlugin extends Plugin {
 
@@ -91,13 +87,11 @@ public class NotificationsPlugin extends Plugin {
     public void delivered(PluginCall call) {
         JSArray list = new JSArray();
         NotificationManager manager = getContext().getSystemService(NotificationManager.class);
-        if (manager != null) {
-            for (StatusBarNotification item : PhoneNotifications.ours(manager)) {
-                JSObject entry = new JSObject().put("id", item.getTag()).put("threadId", item.getTag());
-                String id = PhoneNotifications.latestId(item);
-                if (id != null) entry.put("notificationId", id);
-                list.put(entry);
-            }
+        for (StatusBarNotification item : PhoneNotifications.ours(manager)) {
+            JSObject entry = new JSObject().put("id", item.getTag()).put("threadId", item.getTag());
+            String id = PhoneNotifications.latestId(item);
+            if (id != null) entry.put("notificationId", id);
+            list.put(entry);
         }
         call.resolve(new JSObject().put("notifications", list));
     }
@@ -106,13 +100,11 @@ public class NotificationsPlugin extends Plugin {
     public void remove(PluginCall call) {
         JSArray ids = call.getArray("ids", new JSArray());
         NotificationManager manager = getContext().getSystemService(NotificationManager.class);
-        if (manager != null) {
-            for (int at = 0; at < ids.length(); at++) {
-                String id = ids.optString(at, "");
-                if (!id.isEmpty()) manager.cancel(id, PhoneNotifications.MESSAGE_ID);
-            }
-            PhoneNotifications.summarize(getContext(), manager);
+        for (int at = 0; at < ids.length(); at++) {
+            String id = ids.optString(at, "");
+            if (!id.isEmpty()) manager.cancel(id, PhoneNotifications.MESSAGE_ID);
         }
+        PhoneNotifications.summarize(getContext(), manager);
         call.resolve();
     }
 

@@ -58,11 +58,9 @@ public class InsetsPlugin extends Plugin {
             getActivity().getOnBackPressedDispatcher().addCallback(getActivity(), backGesture);
         });
         WebView web = getBridge().getWebView();
-        if (web != null) {
-            web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-            WebSettings settings = web.getSettings();
-            settings.setOffscreenPreRaster(true);
-        }
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings settings = web.getSettings();
+        settings.setOffscreenPreRaster(true);
         getBridge().addWebViewListener(new WebViewListener() {
             @Override
             public void onPageCommitVisible(WebView view, String url) {
@@ -148,8 +146,7 @@ public class InsetsPlugin extends Plugin {
             } else if (color != null) {
                 controller.setAppearanceLightNavigationBars(luminance(color) > 0.5);
                 window.getDecorView().setBackgroundColor(color);
-                WebView web = getBridge().getWebView();
-                if (web != null) web.setBackgroundColor(color);
+                getBridge().getWebView().setBackgroundColor(color);
             }
             call.resolve();
         });
@@ -234,7 +231,6 @@ public class InsetsPlugin extends Plugin {
     /** the window already ends at the keyboard in "resize", which covers the navigation bar */
     private void inject() {
         WebView web = getBridge().getWebView();
-        if (web == null) return;
         float bottom = !ride && padding > 0 ? 0 : css(bars.bottom);
         String script = String.format(
             Locale.US,

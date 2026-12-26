@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { valueStore } from "./value-store";
+
 /** Security: never holds what was typed, which may be a key or a password. */
 export interface FailedAnswer {
   botId?: string;
@@ -9,12 +11,8 @@ export interface FailedAnswer {
   inInbox: boolean;
 }
 
-let failed: readonly FailedAnswer[] = [];
-const listeners = new Set<() => void>();
-const set = (next: readonly FailedAnswer[]) => { failed = next; for (const listener of listeners) listener(); };
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-const read = () => failed;
+const failed = valueStore<readonly FailedAnswer[]>([]);
 
-export const useFailedAnswers = () => useSyncExternalStore(subscribe, read, read);
-export const reportFailedAnswer = (answer: FailedAnswer): void => set([...failed.filter((one) => one.messageId !== answer.messageId), answer]);
-export const dismissFailedAnswer = (answer: FailedAnswer): void => set(failed.filter((one) => one !== answer));
+export const useFailedAnswers = () => useSyncExternalStore(failed.subscribe, failed.get, failed.get);
+export const reportFailedAnswer = (answer: FailedAnswer): void => failed.set([...failed.get().filter((one) => one.messageId !== answer.messageId), answer]);
+export const dismissFailedAnswer = (answer: FailedAnswer): void => failed.set(failed.get().filter((one) => one !== answer));

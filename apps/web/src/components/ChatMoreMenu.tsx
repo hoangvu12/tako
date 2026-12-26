@@ -4,13 +4,12 @@ import { currentTaskBot, useStore, visibleMessages, type Bot } from "@/state/sto
 import { requestChatFind, useChatFindOpen } from "@/lib/chat-find";
 import { usageSummary } from "@/lib/chat-usage-summary";
 import {
-  copyTranscriptToClipboard,
   downloadMarkdownTranscript,
   formatTranscriptMarkdown,
   transcriptFilename,
 } from "@/lib/export-transcript";
 import { cn } from "@/lib/cn";
-import { COPY_FEEDBACK_MS } from "@/lib/copy-text";
+import { COPY_FEEDBACK_MS, copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { answeringModelName } from "@/lib/simple-model-menu";
 import { answeringModel } from "@/lib/thread-backup";
@@ -81,7 +80,7 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
       disabled: !hasMessages,
       keepOpen: true,
       trailing: copyStatus && <span role="status" className="text-[11px] text-ink-secondary">{t(copyStatus === "copied" ? "chat.export.copied" : "chat.export.copyFailed")}</span>,
-      onSelect: () => { void copyTranscriptToClipboard(transcript()).then((ok) => setCopyStatus(ok ? "copied" : "failed")); },
+      onSelect: () => { void copyText(transcript()).then((result) => setCopyStatus(result === "copied" ? "copied" : "failed")); },
     },
     {
       key: "download",

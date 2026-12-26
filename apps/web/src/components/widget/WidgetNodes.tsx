@@ -119,9 +119,7 @@ function Layout({ node, where }: { node: WidgetNode; where: WidgetWhere }) {
   const isForm = node.type === "Form";
   const shown = stacked ? kids(node).filter((child) => child.type !== "Spacer") : kids(node);
   const pieces = widgetPieces(shown, form);
-  // a row of nothing but a pick-one's Buttons is that list, top to bottom
   if (pieces.length === 1 && pieces[0]!.run?.length === shown.length) return <WidgetChoices run={pieces[0]!.run} />;
-  // buttons stacked in a column keep the row's 8px apart, never touching
   const gap = stacked ? 6 : widgetNumber(node, "gap") ?? (axis === "row" ? 8 : isForm ? 12 : flows(shown) ? 8 : 0);
   const className = cn(
     "flex min-w-0",

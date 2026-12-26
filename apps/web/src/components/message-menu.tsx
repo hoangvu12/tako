@@ -8,7 +8,6 @@ import { useAskOnBotDevice } from "./AskConfirm";
 
 export type PinAction = { pinned: boolean; onToggle: () => void; hint?: string };
 
-/** A message keeps its Copy in its "…" menu, after the reaction and Reply buttons. */
 export function copyItem(text: string): MessageMenuItem[] {
   return text.trim() ? [{ key: "copy", icon: <Copy {...ACTION_ICON} />, label: t("chat.copyMessage"), onSelect: () => { void copyMessage(text); } }] : [];
 }
@@ -68,7 +67,6 @@ export function useBotMessageMenu({
   onRegenerate?: () => void;
   onTruncate?: () => void;
   pin?: PinAction;
-  /** A message an automation sent unasked: pause it and remember not to send these. */
   onStopSending?: () => void;
 }): MessageMenuItem[] {
   const speak = useSpeakAction({ text, botId, messageId, voiceId, tts, localVoice });

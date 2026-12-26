@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import {
   PINNED_CIRCLE_ORDER_KEY,
   SIDEBAR_COLLAPSED_SECTIONS_KEY,
-  SIDEBAR_DENSITY_KEY,
   SIDEBAR_WIDTH_KEY,
   SIDEBAR_SECTION_ORDER_KEY,
   SIMPLE_SIDEBAR_WIDTH_KEY,
@@ -15,7 +14,6 @@ import {
   loadUniversalPins,
   loadCollapsedSections,
   loadSectionOrder,
-  loadSidebarDensity,
   loadSidebarWidth,
   parsePinnedCircles,
   parseUniversalPins,
@@ -23,7 +21,6 @@ import {
   saveCollapsedSections,
   setPinnedCircleOrder,
   saveSectionOrder,
-  saveSidebarDensity,
   saveSidebarWidth,
   toggleCollapsedSection,
   usePinnedCircleOrder,
@@ -39,16 +36,6 @@ describe("sidebar density preferences", () => {
     expect(parseSidebarDensity(null)).toBe("comfortable");
   });
 
-  it("loads and saves without making storage availability a launch dependency", () => {
-    const setItem = vi.fn();
-    saveSidebarDensity("icons", { setItem });
-    expect(setItem).toHaveBeenCalledWith(SIDEBAR_DENSITY_KEY, "avatars");
-    saveSidebarDensity("comfortable", { setItem });
-    expect(setItem).toHaveBeenLastCalledWith(SIDEBAR_DENSITY_KEY, "comfortable");
-    expect(loadSidebarDensity({ getItem: () => "avatars" })).toBe("icons");
-    expect(loadSidebarDensity({ getItem: () => "compact" })).toBe("comfortable");
-    expect(loadSidebarDensity({ getItem: () => { throw new Error("blocked"); } })).toBe("comfortable");
-  });
 });
 
 describe("sidebar width preference", () => {

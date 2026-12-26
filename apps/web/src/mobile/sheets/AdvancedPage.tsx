@@ -11,7 +11,6 @@ const ICONS: Partial<Record<AdvancedFeatureKey, ReactNode>> = {
   advancedStopStep: <Square />, advancedStopInComposer: <Hourglass />, advancedTrace: <Bug />, acpPlanLines: <ListChecks />,
 };
 
-/** The phone's Settings > Advanced: the desktop tab's switches, which follow the person to every place of theirs. */
 export function AdvancedPage({ onClose }: { onClose: () => void }) {
   const { error, master, toggleMaster, groups } = useAdvancedSwitches();
   const [developerOpen, setDeveloperOpen] = useState(false);

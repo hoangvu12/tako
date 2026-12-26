@@ -14,8 +14,10 @@ function mount(request: typeof fetch) {
   let dispatch!: Dispatch<Action>;
   function Capture() { dispatch = useStore().dispatch; return null; }
   renderToStaticMarkup(createElement(StoreProvider, null, createElement(Capture)));
-  return (onError: () => void) => dispatch({ type: "send", botId: "bot", threadId: "thread", text: "say ok6", sendId: "send-0123456789abcdef", onError });
+  return dispatch;
 }
+const send = (request: typeof fetch, onError: () => void) =>
+  mount(request)({ type: "send", botId: "bot", threadId: "thread", text: "say ok6", sendId: "send-0123456789abcdef", onError });
 afterEach(() => { initialState.bots = []; vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 it("asks again with the same sendId when a send's answer is lost, and never gives a delivered message back", async () => {
@@ -27,7 +29,7 @@ it("asks again with the same sendId when a send's answer is lost, and never give
     return response({ ok: true, threadId: "thread", message: { id: "m1", role: "user", kind: "text", text: "say ok6", at: 1, sendId: "send-0123456789abcdef" } }, 202);
   });
   const onError = vi.fn();
-  mount(requests)(onError);
+  send(requests, onError);
   await flush();
   await vi.advanceTimersByTimeAsync(5_000);
   await flush();
@@ -42,13 +44,12 @@ it("keeps a slow send pending until the server's steered receipt answers", async
     setTimeout(() => resolve(response({ ok: true, steered: true, threadId: "thread", message: { id: "m1", role: "user", kind: "text", text: "say ok6", at: 1, sendId: "send-0123456789abcdef", steered: true } }, 202)), 90_000);
   }));
   const onError = vi.fn();
-  const send = mount(requests);
   vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms);
     return controller.signal;
   });
-  send(onError);
+  send(requests, onError);
   await flush();
   await vi.advanceTimersByTimeAsync(90_000);
   await flush();
@@ -59,7 +60,7 @@ it("keeps a slow send pending until the server's steered receipt answers", async
 it("still gives the draft back when the server refuses the send", async () => {
   const requests = vi.fn<typeof fetch>(async (path) => path === SEND ? response({ error: "no" }, 409) : response({}));
   const onError = vi.fn();
-  mount(requests)(onError);
+  send(requests, onError);
   await flush();
   expect(requests.mock.calls.filter(([path]) => path === SEND)).toHaveLength(1);
   expect(onError).toHaveBeenCalledOnce();
@@ -74,13 +75,7 @@ it("asks again with the same sendId when an edit's answer timed out at the gatew
     if (bodies.length === 1) return response({ error: "The server took too long to answer." }, 504);
     return response({ ok: true, message: { id: "m2", role: "user", kind: "text", text: "again", at: 1, sendId: "edit-0123456789abcdef" } }, 202);
   });
-  vi.useFakeTimers();
-  vi.stubGlobal("fetch", requests);
-  vi.stubGlobal("window", new EventTarget());
-  let dispatch!: Dispatch<Action>;
-  function Capture() { dispatch = useStore().dispatch; return null; }
-  renderToStaticMarkup(createElement(StoreProvider, null, createElement(Capture)));
-  dispatch({ type: "editMessage", botId: "bot", threadId: "thread", messageId: "m0", text: "again", sendId: "edit-0123456789abcdef" });
+  mount(requests)({ type: "editMessage", botId: "bot", threadId: "thread", messageId: "m0", text: "again", sendId: "edit-0123456789abcdef" });
   await flush();
   await vi.advanceTimersByTimeAsync(5_000);
   await flush();
@@ -97,7 +92,7 @@ it.each([502, 503, 504])("asks again with the same sendId when a gateway answers
     return response({ ok: true, threadId: "thread", message: { id: "m1", role: "user", kind: "text", text: "say ok6", at: 1, sendId: "send-0123456789abcdef" } }, 202);
   });
   const onError = vi.fn();
-  mount(requests)(onError);
+  send(requests, onError);
   await flush();
   await vi.advanceTimersByTimeAsync(5_000);
   await flush();
@@ -119,7 +114,7 @@ it("holds a send to a waking Cloud past the lost-answer window, says the Cloud i
     return response({ ok: true, threadId: "thread", message: { id: "m1", role: "user", kind: "text", text: "say ok6", at: 1, sendId: "send-0123456789abcdef" } }, 202);
   });
   const onError = vi.fn();
-  mount(requests)(onError);
+  send(requests, onError);
   await flush();
   await vi.advanceTimersByTimeAsync(90_000);
   expect(cloudSendWaiting()).toBe(true);
@@ -139,7 +134,7 @@ it("gives a send up after three minutes of a Cloud that does not wake, with a me
   const requests = vi.fn<typeof fetch>(async (path) => path !== SEND ? response({})
     : new Response("waking", { status: 503, headers: { "retry-after": "5", "x-tako-cloud-power": "waking" } }));
   const onError = vi.fn();
-  mount(requests)(onError);
+  send(requests, onError);
   await flush();
   await vi.advanceTimersByTimeAsync(170_000);
   expect(onError).not.toHaveBeenCalled();

@@ -1,7 +1,7 @@
 // An engine whose CLI runs the copy Tako installed: the person's terminal does not reach it, so it is
 import { Check, KeyRound, X } from "../icons";
 import { useStore, type InstanceInfo } from "@/state/store";
-import { dismissAppCopySwitch, useAppCopySwitch } from "@/state/engine-install";
+import { noteAppCopySwitch, useAppCopySwitch } from "@/state/engine-install";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { RefreshEngines } from "./EngineLibrary";
@@ -19,7 +19,7 @@ export function AppCopyNotice({ instance, className }: { instance: InstanceInfo;
       <button
         type="button"
         aria-label={t("engineSetup.usingAppCopyDismiss")}
-        onClick={() => dismissAppCopySwitch(instance.instanceId)}
+        onClick={() => noteAppCopySwitch(instance.instanceId, false)}
         className="shrink-0 rounded-md p-1 text-ink-tertiary hover:bg-control hover:text-ink"
       >
         <X size={12} aria-hidden="true" />

@@ -5,7 +5,6 @@ import type { KeyCheckView } from "./key-check-view";
 
 const ACTION = "inline-flex cursor-pointer items-center gap-1 rounded-sm text-ink-secondary transition-colors hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-50";
 
-/** What one provider call said about a pasted key, under its field: a title, one sentence and the fix it needs. */
 export function KeyCheckNote({ view, keyHref, creditHref, onSaveAnyway, onUseModel, saveAnywayLabel, busy = false }: {
   view: KeyCheckView;
   keyHref?: string;

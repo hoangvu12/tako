@@ -1,6 +1,3 @@
-// After the phone app updated to or past a release that is a multiple of WHATS_NEW_EVERY, What's new opens once as a
-// sheet, when the changelog has lines for the phone. The app's own version (1.2.x) is not a release's (0.2.x), so the notes
-// are the releases since the last ones this phone showed.
 import { useEffect, useState } from "react";
 import { PHONE_AREAS, loadReleases, notesForUpdate, updateToTell, updateTold, updatedThisLaunch, type Release } from "@/lib/release-notes";
 import { usePlatform } from "./platform";

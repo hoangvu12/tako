@@ -14,7 +14,7 @@ import { keyedInApiKeys } from "../keys/key-catalog";
 import { FormDialog, FormField } from "../ListRows";
 import { DisconnectProvider } from "../EnginesSettings";
 import { engineReady } from "../EngineLibrary";
-import { connectsInApp, type ConnectInstance } from "../onboarding/connect-flow";
+import { connectsInApp } from "../onboarding/connect-flow";
 import { aiTiles, type AiTileId } from "../onboarding/funnel";
 import { ConnectPanel, useConnectFlow } from "../onboarding/SignInPill";
 import { textFieldCls } from "../ui/GrokDialog";
@@ -22,29 +22,23 @@ import { textFieldCls } from "../ui/GrokDialog";
 
 const SIGN_IN_TILE: Partial<Record<string, AiTileId>> = { anthropic: "claude", openai: "chatgpt", google: "antigravity", xai: "grok" };
 
-/** How one of the provider's engines is connected, in the words the sheet shows. */
 function connectedVia(instance: InstanceInfo): string {
   const email = instance.snapshot.account?.email;
   if (instance.access === "api" || instance.snapshot.account?.method === "api-key") return t("models.connect.viaKey", { name: instance.displayName });
   return email ? t("models.connect.viaSignInAs", { name: instance.displayName, email }) : t("models.connect.viaSignIn", { name: instance.displayName });
 }
 
-/** The short sheet that connects one provider on the server the bots run on: a sign-in where the provider has one, else
- * its details and key, an optional check that lists its models, and Connect. A provider already connected opens on how
- * it is connected, with Disconnect, and the form only on asking to connect it another way. */
-export function ConnectProviderDialog({ provider, place, model, onClose, onConnected }: {
+export function ConnectProviderDialog({ provider, place, model, onClose }: {
   provider: ProviderInfo;
   place: Place;
-  /** A model the person picked from the search, kept as the connection's model for a custom endpoint. */
   model?: string;
   onClose: () => void;
-  onConnected?: (instanceId: string, instances: InstanceInfo[]) => void;
 }) {
-  const { state, dispatch, refreshInstances } = useStore();
+  const { state, dispatch } = useStore();
   const request = useDeviceApi();
   const flow = useConnectFlow();
   const signInTile = provider.signIn && SIGN_IN_TILE[provider.id]
-    ? aiTiles(state.instances, engineReady, (instance) => connectsInApp(instance as unknown as ConnectInstance)).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
+    ? aiTiles(state.instances, engineReady, connectsInApp).find((tile) => tile.id === SIGN_IN_TILE[provider.id])
     : undefined;
   const [fields, setFields] = useState<ProviderFields>(model && provider.section === "custom" ? { model } : {});
   const [key, setKey] = useState("");
@@ -57,7 +51,6 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
   const connected = provider.connected.flatMap((id) => state.instances.filter((instance) => instance.instanceId === id));
   const keyInApiKeys = needsKey && !connected.length && keyedInApiKeys(provider.id, state.config);
   const [another, setAnother] = useState(false);
-  // a second key of the same provider is its own connection, so it gets a name a bot's Key row can show
   const keyed = connected.filter((instance) => instance.access === "api");
   const [name, setName] = useState("");
   const nameHint = keyed.length ? t("models.connect.keyNameHint", { name: provider.label, n: keyed.length + 1 }) : "";
@@ -70,7 +63,6 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
     dropCheck();
   };
 
-  /** One provider call with the key as typed, before anything is saved. */
   const verify = async (withFields = fields, withKey = key): Promise<KeyCheckView | null> => {
     if (!readyWith(withFields, withKey)) return null;
     const mine = ++checkRun.current;
@@ -99,9 +91,7 @@ export function ConnectProviderDialog({ provider, place, model, onClose, onConne
     setError(null);
     try {
       const answer = await connectProvider(request, provider.id, fields, key, [], name.trim() || undefined);
-      if (Array.isArray(answer.instances)) dispatch({ type: "instances", instances: answer.instances as InstanceInfo[] });
-      else await refreshInstances({ reportErrors: true });
-      onConnected?.(answer.instanceId, Array.isArray(answer.instances) ? answer.instances as InstanceInfo[] : []);
+      dispatch({ type: "instances", instances: answer.instances as InstanceInfo[] });
       onClose();
     } catch (cause) {
       setError(friendlyError(cause, t("models.connect.failed")));

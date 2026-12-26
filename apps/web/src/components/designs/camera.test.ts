@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { changeJob, ferryJob, sharedPartsJob, stepsOf, teamJob } from "../../../../../scripts/testing/design-jobs";
-import { around, cameraOn, follow, showsAll, type Camera } from "./camera";
+import { cameraOn, follow, showsAll, type Camera } from "./camera";
+import { around } from "./canvas-view";
 import type { DesignBox } from "./renderer";
 import { momentsOf } from "./testing/played-job";
 

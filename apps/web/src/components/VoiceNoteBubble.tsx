@@ -13,7 +13,6 @@ export interface VoiceNoteAttachment {
   path: string;
   mime: string;
   durationMs?: number;
-  /** The words the note speaks; shown behind a collapsed Transcript, never as message body. */
   text?: string;
 }
 
@@ -46,13 +45,7 @@ export function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-export function VoiceNoteBubble({
-  attachment,
-  className,
-}: {
-  attachment: VoiceNoteAttachment;
-  className?: string;
-}) {
+export function VoiceNoteBubble({ attachment }: { attachment: VoiceNoteAttachment }) {
   const url = attachmentAudioUrl(attachment.path);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const releaseRef = useRef<(() => void) | null>(null);
@@ -89,7 +82,6 @@ export function VoiceNoteBubble({
       return;
     }
     if (onLiveCall) return;
-    // Claim before play: the Speaker's stop() silences call mode and any other note first.
     releaseRef.current?.();
     const release = speaker.claimExternalVoice(() => audio.pause());
     releaseRef.current = release;
@@ -114,7 +106,7 @@ export function VoiceNoteBubble({
 
   return (
     <div
-      className={cn("flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]", className)}
+      className="flex w-[400px] max-w-full flex-col overflow-hidden rounded-[26px] bg-ink/[0.06]"
       data-test-voice-note=""
     >
       <div className="flex h-12 w-full items-center gap-3 px-2">

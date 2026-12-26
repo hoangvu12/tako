@@ -6,28 +6,19 @@ import { bezierOf, cssBezier, pacedSpring } from "@/lib/motion-speed";
 import { PHONE_CHAT_MOTION } from "@/lib/phone-chat-motion";
 import { phoneApp } from "@/lib/store-app";
 import { holdUpdatesFor } from "@/state/send-hold";
-import { flyWebFlight, launchWebFlight } from "./web-send-flight";
+import { flyWebFlight, isClear, launchWebFlight } from "./web-send-flight";
 
-/** The person's bubble forms out of the composer's field around their words and settles into its place on
- * SEND_MOTION, while the column follows on PHONE_SEND_FLOW from the same press. */
 export const SEND_ENTER = PHONE_SEND_FLOW;
-/** A bubble taller than this rises whole from under the composer: a ground scaled from one line to many reads as a
- * stretch, not a morph. */
 const MORPH_MAX_HEIGHT = 160;
-/** On a computer the bubble fades in, grows from 0.9 and rises 16px from its bottom end corner, on the column's follow. */
 export const SEND_ENTER_FROM = 0.9;
 export const SEND_ENTER_RISE_PX = 16;
-/** A reply grows out of its top corner, by the mascot, its words with it. */
 const REPLY_SPRING = pacedSpring({ stiffness: 420, damping: 32 });
 export const REPLY_GROW = springTiming(REPLY_SPRING.stiffness, REPLY_SPRING.damping);
 export const REPLY_GROW_FROM = 0.94;
 
 const STALE_MS = 2_000;
-/** Updates arriving while a phone send moves wait this much past its glide: one frame for the commit that starts it. */
 const HOLD_PAST_MS = 32;
-/** Updates wait for the words to reach their place (the list has glided home by then), not for the spring's last couple of
- * points past it and back. */
-export const SEND_HOLD_MS = SEND_LANDED_MS + HOLD_PAST_MS;
+const SEND_HOLD_MS = SEND_LANDED_MS + HOLD_PAST_MS;
 /** Where the person's words sat as they sent: the field's text box, its text size and ink, and the composer's bottom. */
 type Field = { text: Box; fontSize: number; ink: string; bottom: number };
 let launch: { sendId: string; at: number; field: Field | null } | null = null;
@@ -55,14 +46,11 @@ const html = () => globalThis.document?.documentElement;
 /** The words' ink in the field: a field drawn natively over a hidden one leaves the page's colour clear, so the page's
  * own ink stands in for it. */
 function inkOf(color: string): string {
-  const alpha = /rgba\([^)]*,\s*([\d.]+)\)/.exec(color);
-  return alpha && Number(alpha[1]) < 0.5 ? getComputedStyle(document.body).color : color;
+  return isClear(color) ? getComputedStyle(document.body).color : color;
 }
 
-/** A send from this window's composer, noted as it goes, so only its own bubble plays the entrance. */
 export function noteSendLaunch(sendId: string): void {
   launch = { sendId, at: Date.now(), field: phoneApp() ? sentFrom() : null };
-  // the phone's page-drawn field: its words are lifted above the composer before it empties
   if (phoneApp() && html()?.dataset.nativeGlassComposer === undefined) {
     const field = document.querySelector<HTMLTextAreaElement>("[data-tour=composer] textarea");
     if (field) launchWebFlight(field);
@@ -75,8 +63,6 @@ export function hasSendLaunch(sendId: string | undefined): boolean {
   return Boolean(sendId && launch?.sendId === sendId && Date.now() - launch.at < STALE_MS);
 }
 
-/** This send draws no bubble of its own entrance (it carries attachments): its words in flight go. Always null, the
- * entrance it has instead. */
 export function dropSendLaunch(sendId: string | undefined): null {
   if (!hasSendLaunch(sendId)) return null;
   launch = null;
@@ -84,7 +70,6 @@ export function dropSendLaunch(sendId: string | undefined): null {
   return null;
 }
 
-/** The glide the column runs now, the newest one when several add up; FOLLOW's own when none runs. */
 function currentGlide(column: HTMLElement | null): FlightGlide {
   const anims = column && typeof column.getAnimations === "function" ? column.getAnimations() : [];
   const glide = anims[anims.length - 1];
@@ -94,7 +79,6 @@ function currentGlide(column: HTMLElement | null): FlightGlide {
   return { duration: Number(timing?.duration) || FOLLOW.duration, curve: curve?.length === 4 ? curve : [0.25, 0.46, 0.45, 0.94], at: Date.now() - elapsed };
 }
 
-/** Resolves once the column's glides have run out, or after `cap` ms if new ones keep it moving. */
 function glidesDone(column: HTMLElement | null, cap: number): Promise<void> {
   const anims = column && typeof column.getAnimations === "function" ? column.getAnimations() : [];
   if (!anims.length) return Promise.resolve();
@@ -112,8 +96,6 @@ function rightToLeft(el: Element): boolean {
   try { return el.matches(":dir(rtl)"); } catch { return el.closest("[dir]")?.getAttribute("dir") === "rtl"; }
 }
 
-/** The person's bubble forms out of the composer's field around their words; under reduced motion it fades in where it
- * rests. Transform, ground colour and corners on the bubble, transform and ink on its words: no frame swaps them. */
 export function enterFromComposer(bubble: HTMLElement, sendId: string | undefined, reduced: boolean): void {
   if (!hasSendLaunch(sendId) || !canAnimate(bubble)) return;
   const field = launch?.field ?? null;
@@ -122,8 +104,6 @@ export function enterFromComposer(bubble: HTMLElement, sendId: string | undefine
   const flyer = html()?.dataset.nativeGlassComposer !== undefined ? sendFlyer() : null;
   if (flyer) { flyFromNativeField(bubble, flyer, reduced); return; }
   if (flyWebFlight(bubble, reduced)) {
-    // the words fly from the frame this commit draws, which a slow phone reaches well after the press: what waits on
-    // the send waits on that clock, or the working line lands under a bubble still in flight
     if (!reduced) holdUpdatesFor(SEND_HOLD_MS);
     return;
   }
@@ -179,8 +159,6 @@ function morphOut(bubble: HTMLElement, field: Field): void {
   played.addEventListener("cancel", restore);
 }
 
-/** The native composer carries the words over its glass to where this bubble rests, so the bubble waits unseen until
- * they land, shows, and a committed frame later the native copy goes. */
 function flyFromNativeField(bubble: HTMLElement, flyer: SendFlyer, reduced: boolean): void {
   if (reduced) bubble.animate([{ opacity: 0 }, { opacity: 1 }], SEND_ENTER);
   else bubble.style.opacity = "0";
@@ -191,7 +169,6 @@ function flyFromNativeField(bubble: HTMLElement, flyer: SendFlyer, reduced: bool
   let scrolledUp = false;
   const rest = () => {
     const box = bubble.getBoundingClientRect();
-    // a list scrolled up goes to its end with the send: the bubble rests where that leaves it
     const ahead = column && scrolledUp ? distanceToEnd(column) : 0;
     return { x: box.left, y: box.top - (column ? glideOffset(column) : 0) - ahead, box };
   };
@@ -214,7 +191,6 @@ function flyFromNativeField(bubble: HTMLElement, flyer: SendFlyer, reduced: bool
       duration: SEND_FLIGHT_MS, spring: SEND_MOTION.rise, across: SEND_MOTION.across, reduced,
     }).then((id) => {
       if (id === null) { clearTimeout(safety); show(); return; }
-      // a row arriving under the bubble mid-flight (the bot's working line) moves where it rests: the words follow
       let sent = { x: 0, y: 0 };
       const follow = () => {
         if (shown || !bubble.isConnected) return;
@@ -224,7 +200,6 @@ function flyFromNativeField(bubble: HTMLElement, flyer: SendFlyer, reduced: bool
         requestAnimationFrame(follow);
       };
       follow();
-      // the words may come home before the list has risen under them: the bubble shows once both rest
       onFlightLanded(id, () => void glidesDone(column, FOLLOW.duration).then(() => {
         clearTimeout(safety);
         show();
@@ -241,12 +216,8 @@ function riseFromBelow(bubble: HTMLElement, start: number, top: number): void {
   bubble.animate([{ transform: `translateY(${below}px)` }, { transform: "translateY(0px)" }], SEND_ENTER);
 }
 
-/** The reply grows out of its top start corner, the mascot's side, so its top edge moves only with the conversation;
- * its words come with it, so no frame shows an empty bubble where the working line just was. Under reduced motion it
- * only fades. */
 export function growFromMascot(bubble: HTMLElement, reduced: boolean): void {
   if (!canAnimate(bubble)) return;
-  // on the phone a reply fades in where it rests, on the measured word fade
   if (phoneApp()) {
     const { ms, curve } = PHONE_CHAT_MOTION.words;
     bubble.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: cssBezier(curve) });

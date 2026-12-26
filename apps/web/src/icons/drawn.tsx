@@ -8,11 +8,7 @@ const SPARKLE = "M7 1.5C6.45 4.8 4.8 6.45 1.5 7c3.3.55 4.95 2.2 5.5 5.5.55-3.3 2
 const SPARKLE_SOLID = "M7 0a1 1 0 0 1 .986.836c.279 1.67.815 2.8 1.596 3.582.781.781 1.912 1.317 3.582 1.596a1 1 0 0 1 0 1.972c-1.67.279-2.8.815-3.582 1.596-.781.781-1.317 1.912-1.596 3.582a1 1 0 0 1-1.972 0c-.279-1.67-.815-2.8-1.596-3.582-.781-.781-1.912-1.317-3.582-1.596a1 1 0 0 1 0-1.972c1.67-.279 2.8-.815 3.582-1.596.781-.781 1.317-1.912 1.596-3.582l.018-.089A1 1 0 0 1 7 0";
 
 function draw(art: ReactNode): Svg {
-  return (props: SVGProps<SVGSVGElement>) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width={16} height={16} viewBox="0 0 16 16" fill="none" {...props}>
-      <g stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">{art}</g>
-    </svg>
-  );
+  return shape(<g stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">{art}</g>);
 }
 
 function shape(art: ReactNode): Svg {

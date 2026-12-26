@@ -44,11 +44,7 @@ export const BADGE_SIZE: Record<string, string> = {
   sm: "h-5 px-2 text-[11px] leading-5", md: "h-[22px] px-[9px] text-[12px] leading-[22px]", lg: "h-[26px] px-[11px] text-[13px] leading-[26px]",
 };
 
-export function fourSides(value: unknown): [number, number, number, number] | undefined {
-  return Array.isArray(value) && value.length === 4 && value.every((side) => typeof side === "number" && Number.isFinite(side))
-    ? value as [number, number, number, number]
-    : undefined;
-}
+export const fourSides = (value: unknown) => (Array.isArray(value) ? value as [number, number, number, number] : undefined);
 
 const LENGTHS = ["width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight"] as const;
 
@@ -77,8 +73,4 @@ export function widthStyle(node: WidgetNode): CSSProperties {
   return node.width === "full" ? { width: "100%" } : {};
 }
 
-export function kids(node: WidgetNode): WidgetNode[] {
-  return Array.isArray(node.children)
-    ? node.children.filter((child): child is WidgetNode => Boolean(child) && typeof child === "object" && typeof child.type === "string")
-    : [];
-}
+export const kids = (node: WidgetNode): WidgetNode[] => node.children ?? [];

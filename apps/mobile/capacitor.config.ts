@@ -9,7 +9,6 @@ const config: CapacitorConfig = {
   loggingBehavior: "none",
   // dev only: live reload from the local vite server
   ...(process.env.TAKO_MOBILE_DEV_URL ? { server: { url: process.env.TAKO_MOBILE_DEV_URL, cleartext: true } } : {}),
-  ios: { contentInset: "never", scrollEnabled: false, backgroundColor: "#fcfcfc", allowsLinkPreview: false },
   android: { backgroundColor: "#fcfcfc", allowMixedContent: false },
   plugins: {
     Keyboard: { resize: "none" as KeyboardResize, resizeOnFullScreen: false },

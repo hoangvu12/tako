@@ -118,8 +118,7 @@ export function AddSkillLink({ request, onClose }: { request: typeof api; onClos
 
   return (
     <FormDialog data-panel-modal="skill-link" title={t("appSkills.link.title")} saveLabel={adding ? t("appSkills.link.adding") : t("common.add")} canSave={Boolean(source.trim())} busy={adding}
-      error={error} onSave={save} onClose={onClose}
-      nativeForm={{ fields: [{ id: "source", label: t("appSkills.link.label"), value: source, placeholder: t("appSkills.link.placeholder"), kind: "url", required: true, autoFocus: true }], onSubmit: (values) => add(values.source ?? "") }}>
+      error={error} onSave={save} onClose={onClose}>
       <FormField label={t("appSkills.link.label")}>
         <input data-autofocus value={source} placeholder={t("appSkills.link.placeholder")} onChange={(event) => { setSource(event.target.value); setError(null); }} className={textFieldCls} />
       </FormField>

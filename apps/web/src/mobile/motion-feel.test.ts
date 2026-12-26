@@ -122,11 +122,9 @@ describe("press", () => {
       vi.advanceTimersByTime(100);
       expect(row.hasAttribute("data-row-highlighted")).toBe(true);
 
-      // dragging/scrolling while holding clears the highlight at once
       window.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 100, clientY: 220 }));
       expect(row.hasAttribute("data-row-highlighted")).toBe(false);
 
-      // quick tap flashes briefly then fades back out
       row.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: 100, clientY: 200 }));
       window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 100, clientY: 200 }));
       expect(row.hasAttribute("data-row-highlighted")).toBe(true);
