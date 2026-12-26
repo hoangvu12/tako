@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --experimental-strip-types
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -10,19 +10,29 @@ import { parseArgs } from "node:util";
 import { findChrome, launchPipeChrome } from "../apps/server/testing/chrome-pipe.ts";
 import { removeTempDir, waitForExit } from "../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../apps/server/testing/ports.ts";
-import { STAND_IN_KEYS, type Reaction } from "../apps/server/voice/stand-in/call.ts";
+import { AGENT_NAME } from "../apps/server/voice/elevenlabs-agents.ts";
+import { STAND_IN_KEYS, type Reaction, type ScriptedTurn, type StandIn } from "../apps/server/voice/stand-in/call.ts";
 import { startDeepgramStandIn } from "../apps/server/voice/stand-in/deepgram.ts";
+import { startElevenLabsStandIn } from "../apps/server/voice/stand-in/elevenlabs.ts";
+import { startGeminiStandIn } from "../apps/server/voice/stand-in/gemini.ts";
+import type { ElevenLabsAgent, ElevenLabsAgentState } from "../packages/shared/voice-services.ts";
 import { verificationServerArgs, verificationServerEnvironment } from "./control-tako.ts";
 import { callTap, type CallMark } from "./testing/voice-call-tap.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const { values: opts } = parseArgs({ options: { real: { type: "boolean", default: false }, recording: { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
+const { values: opts } = parseArgs({ options: { service: { type: "string", default: "deepgram" }, real: { type: "boolean", default: false }, recording: { type: "string" }, ui: { type: "string" }, chrome: { type: "string" } } });
+
+const SERVICES: Record<string, { keySetting: string; startStandIn(script: readonly ScriptedTurn[]): Promise<StandIn> }> = {
+  deepgram: { keySetting: "TAKO_DEEPGRAM_API_KEY", startStandIn: startDeepgramStandIn },
+  gemini: { keySetting: "TAKO_GEMINI_API_KEY", startStandIn: startGeminiStandIn },
+  elevenlabs: { keySetting: "TAKO_TTS_KEY", startStandIn: startElevenLabsStandIn },
+};
 
 const LINES: Array<{ at: number; words: string; reaction: Reaction }> = [
   { at: 3, words: "Hi, can you hear me?", reaction: { say: "Yes, I can hear you." } },
   { at: 9, words: "Find three laptops under one kilo and write me a short comparison.", reaction: { delegate: "Find three laptops under one kilo and compare them" } },
   { at: 19, words: "What's eighteen percent of two hundred and forty?", reaction: { say: "Forty-three point two.", seconds: 4.1 } },
-  { at: 27, words: "Tell me a long story about the sea.", reaction: { say: "Once upon a time there was a sea.", seconds: 25 } },
+  { at: 27, words: "Tell me a long story about the sea.", reaction: { say: "Once upon a time there was a sea.", seconds: 40 } },
   { at: 37, words: "Okay, that's enough, thank you.", reaction: { say: "All right." } },
 ];
 const COMPARISON = "The Falcon weighs nine hundred and eighty grams and costs one thousand four hundred dollars at two of the shops that I looked at today. The Heron weighs a little more than that and lasts for nineteen hours on one charge according to every review. The Wren is the cheapest one.";
@@ -30,11 +40,23 @@ const SHORT_COMPARISON = "The Falcon is the lightest and the Wren the cheapest."
 const PAUSE_BEFORE_RESULT_S = 5, RESULT_S = 10;
 const MAX_SILENCE_MS = 200, MAX_HEARD_ERROR_MS = 100;
 
-const key = opts.real ? process.env.TAKO_DEEPGRAM_API_KEY : STAND_IN_KEYS.good;
-delete process.env.TAKO_DEEPGRAM_API_KEY;
-if (!key) throw new Error("--real needs a key in TAKO_DEEPGRAM_API_KEY");
+const key = opts.real ? process.env.TAKO_VOICE_REAL_KEY : STAND_IN_KEYS.good;
+delete process.env.TAKO_VOICE_REAL_KEY;
+if (!key) throw new Error("--real needs a key in TAKO_VOICE_REAL_KEY");
+const service = SERVICES[opts.service];
+if (!service) throw new Error(`--service takes ${Object.keys(SERVICES).join(", ")}`);
+if (!opts.real) process.env.TAKO_TEST_SERVER_ENTRY = join(ROOT, "scripts/testing/server-on-this-computer-only.ts");
 const chromePath = opts.chrome ?? findChrome();
 if (!chromePath) throw new Error("no Chrome found: pass --chrome PATH");
+
+const printed: string[] = [];
+for (const stream of [process.stdout, process.stderr]) {
+  const write = stream.write;
+  stream.write = function (this: typeof stream, ...args: unknown[]) {
+    printed.push(String(args[0]));
+    return Reflect.apply(write, this, args);
+  } as typeof write;
+}
 
 function pcmOf(wav: Buffer): { rate: number; samples: Buffer } {
   const data = wav.indexOf("data");
@@ -74,7 +96,7 @@ async function buildPage(outDir: string): Promise<string> {
 }
 
 const work = mkdtempSync(join(tmpdir(), "tako-voice-call-"));
-const cleanups: Array<() => Promise<unknown>> = [() => removeTempDir(work)];
+const cleanups: Array<() => Promise<unknown>> = [];
 const recording = opts.recording ?? join(work, "person.wav");
 const release = join(work, "job.done"), trace = join(work, "service.log"), serverLog = join(work, "server.log"), dataDir = join(work, "data");
 
@@ -95,7 +117,7 @@ async function startServer(staticDir: string, addresses: NodeJS.ProcessEnv): Pro
   const port = await freePortBlock([0, 1]), url = `http://127.0.0.1:${port}`;
   const env = {
     ...verificationServerEnvironment(process.env, dataDir, port), ...addresses,
-    TAKO_STATIC_DIR: staticDir, TAKO_NO_TEST_BOTS: "1", TAKO_VOICE_TRACE: trace, TAKO_DEEPGRAM_API_KEY: key,
+    TAKO_STATIC_DIR: staticDir, TAKO_NO_TEST_BOTS: "1", TAKO_VOICE_TRACE: trace, [service!.keySetting]: key,
   };
   const log = openSync(serverLog, "a", 0o600);
   const child = spawn(process.execPath, verificationServerArgs(env), { cwd: ROOT, env, stdio: ["ignore", log, log] });
@@ -107,9 +129,47 @@ async function startServer(staticDir: string, addresses: NodeJS.ProcessEnv): Pro
   }
 }
 
+async function askServer<Answer>(url: string, method: string, path: string, body?: object): Promise<Answer> {
+  const response = await fetch(`${url}/api/voice/elevenlabs/${path}`, { method, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  if (!response.ok) throw new Error(`the server answered ${response.status} to ${method} ${path}`);
+  return await response.json() as Answer;
+}
+
+async function takoAgentsListed(url: string): Promise<string[]> {
+  const { agents, trouble } = await askServer<{ agents?: ElevenLabsAgent[]; trouble?: string }>(url, "GET", "agents");
+  if (!agents) throw new Error(`ElevenLabs did not list the account's agents: ${trouble}`);
+  return agents.filter(({ name }) => name === AGENT_NAME).map(({ id }) => id);
+}
+
+async function turnElevenLabsCallsOn(url: string): Promise<void> {
+  if ((await takoAgentsListed(url)).length) throw new Error("this ElevenLabs account already has an agent named Tako, so nothing was made and no call was held");
+  let made: string | undefined;
+  cleanups.unshift(async () => {
+    const removed = await askServer<ElevenLabsAgentState>(url, "DELETE", "tako-agent").then(({ refused }) => refused?.reason, String);
+    let listed = [""];
+    for (let look = 0; listed.length && look < 5; look += 1) {
+      if (look) await sleep(2_000);
+      listed = await takoAgentsListed(url).catch((error: unknown) => [String(error)]);
+    }
+    if (removed || listed.length) throw new Error(`NOT EVERYTHING WAS REMOVED FROM THE ELEVENLABS ACCOUNT (${removed ?? "still listed"}). Remove by hand the agent ${[made, ...listed].filter(Boolean).join(", ")} and its tools delegate and end_call`);
+    if (made) console.log(`${new Date().toISOString()} agent removed ${made}`);
+  });
+  const { agent, refused } = await askServer<ElevenLabsAgentState>(url, "PUT", "agent", { whose: "tako" });
+  if (!agent) throw new Error(`ElevenLabs made no agent: ${refused?.reason}`);
+  made = agent.id;
+  console.log(`${new Date().toISOString()} agent made ${made}`);
+}
+
+function timesKeyWasWritten(): number {
+  const files = readdirSync(work, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  return [printed.join(""), ...files.map(({ parentPath, name }) => readFileSync(join(parentPath, name), "latin1"))].reduce((times, text) => times + text.split(key!).length - 1, 0);
+}
+
 const PRESET = { "tako-analytics-opt-out": "1", "tako-email-gate": "skipped", "tako-simple-mode-prompt": "1", "grok-move-2026-11": "1", "tako-advanced-mode": "0" };
 
-async function holdCall(url: string): Promise<{ marks: CallMark[]; chat: Array<{ kind: string; via?: string; role: string; call?: unknown }> }> {
+interface ChatMessage { kind: string; role: string; at: number; via?: string; call?: unknown }
+
+async function holdCall(url: string): Promise<{ marks: CallMark[]; answerDueAt: number; chat: ChatMessage[] }> {
   const chrome = await launchPipeChrome(chromePath!, [
     "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${recording}%noloop`,
     "--autoplay-policy=no-user-gesture-required", "--window-size=1280,800",
@@ -127,6 +187,7 @@ async function holdCall(url: string): Promise<{ marks: CallMark[]; chat: Array<{
   await page.evaluate(`${button("Call ")}.click()`);
   await until("an open microphone", `callMarks.some(({ what }) => what === "microphone-open")`, 20);
   await sleep((secondsOf(recording) + PAUSE_BEFORE_RESULT_S) * 1000);
+  const answerDueAt = Date.now();
   writeFileSync(release, "");
   await sleep(RESULT_S * 1000);
   const trouble = await page.evaluate<string | null>(`document.querySelector("[data-call-trouble]")?.dataset.callTrouble ?? null`);
@@ -134,8 +195,8 @@ async function holdCall(url: string): Promise<{ marks: CallMark[]; chat: Array<{
   else await page.evaluate(`${button("Hang up")}.click()`);
   await sleep(1_500);
   const { bots: [bot] } = await (await fetch(`${url}/api/bots?messages=0`)).json() as { bots: Array<{ threadId: string }> };
-  const { messages } = await (await fetch(`${url}/api/threads/${bot!.threadId}/messages`)).json() as { messages: Array<{ kind: string; via?: string; role: string }> };
-  return { marks: await page.evaluate<CallMark[]>("callMarks"), chat: messages };
+  const { messages } = await (await fetch(`${url}/api/threads/${bot!.threadId}/messages`)).json() as { messages: ChatMessage[] };
+  return { marks: await page.evaluate<CallMark[]>("callMarks"), answerDueAt, chat: messages };
 }
 
 function describe(mark: CallMark): string {
@@ -164,14 +225,20 @@ function heardTurns(marks: CallMark[]) {
   });
 }
 
+function answeredWhileWorking(marks: CallMark[], workFrom: number, workUntil: number): boolean {
+  const spoke = marks.find((mark) => mark.what === "person" && mark.loud && mark.at > workFrom);
+  return Boolean(spoke && marks.some((mark) => mark.what === "voice" && mark.at > spoke.at && mark.at < workUntil));
+}
+
 let failed = false;
 try {
   if (!opts.recording) speakLines(recording);
   const page = opts.ui ?? await buildPage(join(work, "ui"));
-  const standIn = opts.real ? null : await startDeepgramStandIn(LINES);
+  const standIn = opts.real ? null : await service.startStandIn(LINES);
   if (standIn) cleanups.unshift(() => standIn.stop());
   const url = await startServer(page, standIn?.env ?? {});
-  const { marks, chat } = await holdCall(url);
+  if (opts.service === "elevenlabs") await turnElevenLabsCallsOn(url);
+  const { marks, answerDueAt, chat } = await holdCall(url);
   marks.sort((a, b) => a.at - b.at);
   const opened = marks.find(({ what }) => what === "microphone-open")!.at;
   console.log("\nThe page, from the microphone opening");
@@ -182,6 +249,7 @@ try {
     ["the request is in the chat", chat.some(({ via }) => via === "call")],
     ["the bot's answer is in the chat", chat.some(({ role, kind }) => role === "bot" && kind === "text")],
     ["the call left its line in the chat", chat.some(({ call }) => call)],
+    ["the voice answered the person while the bot worked", answeredWhileWorking(marks, chat.find(({ via }) => via === "call")?.at ?? Infinity, answerDueAt)],
     ["the voice was talked over", heard.some(({ cut }) => cut)],
     ["no voice was stopped after its end", !heard.some(({ stoppedAfterItsEnd }) => stoppedAfterItsEnd)],
     ...heard.flatMap(({ cut, told, audible }): Array<[string, boolean]> => [
@@ -191,9 +259,23 @@ try {
   ];
   console.log("\nChecks");
   for (const [what, ok] of checks) console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  console.log(`Every check applies to ${opts.service}: each is taken at the page, after the service's own messages.`);
   failed = checks.some(([, ok]) => !ok);
-} finally {
-  if (existsSync(trace)) console.log(`\nThe service's messages\n${readFileSync(trace, "utf8")}`);
-  for (const cleanup of cleanups) await cleanup().catch((error: unknown) => console.error(String(error)));
+} catch (error) {
+  console.error(String(error));
+  failed = true;
 }
+if (existsSync(trace)) console.log(`\nThe service's messages\n${readFileSync(trace, "utf8")}`);
+for (const cleanup of cleanups) {
+  await cleanup().catch((error: unknown) => {
+    console.error(String(error));
+    failed = true;
+  });
+}
+const connected = existsSync(serverLog) && /\[call\] ended .* seconds=(\d+)/.exec(readFileSync(serverLog, "utf8"))?.[1];
+console.log(connected ? `The call was connected for ${connected} s` : "The server recorded no call");
+const keyWritten = timesKeyWasWritten();
+console.log(`The key's text is in the printout and the files of this run ${keyWritten} times`);
+await removeTempDir(work);
+if (keyWritten) failed = true;
 process.exit(failed ? 1 : 0);

@@ -3,7 +3,7 @@ import type { VoiceConfig } from "./config.ts";
 import { DELEGATE, END_CALL } from "./job-tools.ts";
 import { ELEVENLABS_LANGUAGES } from "./languages.ts";
 
-const AGENT_NAME = "Tako";
+export const AGENT_NAME = "Tako";
 const TAKES_SPEED = /^eleven_flash_/;
 export const MODEL_WITH_SPEED = "eleven_flash_v2_5";
 const ANSWER_MS = 10_000;

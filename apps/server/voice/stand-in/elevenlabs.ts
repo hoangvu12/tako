@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 
-import { answer, bodyOf, SOUND_SENT_BEFORE_CUT, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type StandIn } from "./call.ts";
+import { answer, bodyOf, SOUND_SENT_BEFORE_CUT, ON_IT, serveCalls, STAND_IN_KEYS, StandInCall, wireOf, type Message, type ScriptedTurn, type StandIn } from "./call.ts";
 
 export interface StandInAccount {
   agents: Map<string, Message>;
@@ -17,8 +17,8 @@ export class ElevenLabsStandInCall extends StandInCall {
   private events = 0;
   private spoken = "";
 
-  constructor(ws: WebSocket, agentId: string, agent: Message) {
-    super(wireOf(ws));
+  constructor(ws: WebSocket, agentId: string, agent: Message, script: readonly ScriptedTurn[]) {
+    super(wireOf(ws), script);
     this.ws = ws;
     this.agentId = agentId;
     this.agent = agent;
@@ -98,7 +98,7 @@ export class ElevenLabsStandInCall extends StandInCall {
 
 const QUOTA_SPENT = "This request exceeds your quota limit.";
 
-export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandInCall> & { account: StandInAccount }> {
+export async function startElevenLabsStandIn(script: readonly ScriptedTurn[] = []): Promise<StandIn<ElevenLabsStandInCall> & { account: StandInAccount }> {
   const account: StandInAccount = { agents: new Map(), tools: new Map() };
   const signed = new Map<string, { agentId: string; key: string }>();
   let origin = "";
@@ -144,7 +144,7 @@ export async function startElevenLabsStandIn(): Promise<StandIn<ElevenLabsStandI
     refuseAfterOpening: (ws) => ws.close(1002, QUOTA_SPENT),
     call: (ws, url) => {
       const { agentId } = signedIn(url)!;
-      return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!);
+      return new ElevenLabsStandInCall(ws, agentId, account.agents.get(agentId)!, script);
     },
     env: ({ http, ws }) => {
       origin = ws;
