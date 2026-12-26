@@ -62,7 +62,7 @@ const SWITCH = (botId: string, lastId: string, name: string, timeoutMs: number) 
     const rows = [...log.querySelectorAll("[data-mid]")].filter((element) => inView(element, box));
     const visible = rows.map((element) => element.getAttribute("data-mid"));
     // what each row in view says, so a row redrawn with new words counts as much as a row that came or went
-    const content = rows.map((element) => element.getAttribute("data-mid") + ":" + element.textContent).join("\n");
+    const content = rows.map((element) => element.getAttribute("data-mid") + ":" + element.textContent).join("\\n");
     // the conversation's own pictures; a link's site icon comes from the internet and says nothing about switching
     const pictures = [...log.querySelectorAll('img[src^="/api/attachments/"], img[src^="blob:"]')].filter((image) => inView(image, box));
     const placeholders = [...log.querySelectorAll("[role=status]")].filter((element) => inView(element, box)).length;
