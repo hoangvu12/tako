@@ -3205,7 +3205,6 @@
   "storage.scratch.hint": "このコンピューターのチャットの一時ファイル。チャットが終わると空になります",
   "settings.voice.engine": "聞き取りに使うもの",
   "settings.voice.realtimeHint": "オフにすると、話すのを止めたあとに表示します。",
-  "settings.voice.local.unavailable": "このコンピューターでは音声モデルを動かせません。別のものを選んでください。",
   "composer.failed.edit": "編集",
   "composer.attach.photos": "フォトライブラリ",
   "composer.attach.camera": "写真を撮る",

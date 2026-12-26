@@ -3081,7 +3081,6 @@
   "storage.scratch.hint": "File usa e getta delle chat su questo computer, svuotati quando una chat è finita",
   "settings.voice.engine": "Cosa ascolta",
   "settings.voice.realtimeHint": "Se disattivato, compaiono quando fai una pausa.",
-  "settings.voice.local.unavailable": "Questo computer non può eseguire un modello vocale. Scegli altro.",
   "composer.failed.edit": "Modifica",
   "composer.attach.photos": "Libreria foto",
   "composer.attach.camera": "Scatta foto",

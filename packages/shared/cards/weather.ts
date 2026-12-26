@@ -1,7 +1,7 @@
 import { CardRefusal, type CardBase, type CardShape } from "./card.ts";
 import { needed, readFields, readNumber, readText, withoutUndefined } from "./read.ts";
 
-export const SKIES = ["clear", "fair", "partlyCloudy", "cloudy", "fog", "lightRain", "rain", "heavyRain", "sleet", "snow", "thunder"] as const;
+const SKIES = ["clear", "fair", "partlyCloudy", "cloudy", "fog", "lightRain", "rain", "heavyRain", "sleet", "snow", "thunder"] as const;
 export type Sky = (typeof SKIES)[number];
 
 /** One stretch of the forecast, an hour long near now and six hours long further out. */
@@ -30,8 +30,10 @@ export interface WeatherDay {
 }
 
 export interface WeatherCard extends CardBase<"weather"> {
-  /** The place as the bot named it. */
+  /** The name and country the place search found; the bot's words where it gave no name. */
   place: string;
+  /** The bot's words for the place, where they differ from `place`. */
+  askedFor?: string;
   /** The IANA zone every time on the card is shown in. */
   timeZone: string;
   /** How many day rows show before "Show more". */
@@ -100,10 +102,10 @@ export const weather: CardShape<WeatherCard, WeatherAsked> = {
       sentAt: now,
     });
   },
-  text({ place, now, days }) {
+  text({ place, askedFor, now, days }) {
     const weekday = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
     const lines = days.map(({ date, sky, low, high, rain }, index) =>
       `- ${index === 0 ? "Today" : weekday.format(Date.parse(date))}: ${SKY_WORDS[sky]}, ${degrees(low)} to ${degrees(high)}${rain >= 0.5 ? `, ${Math.round(rain)} mm` : ""}`);
-    return [`${place}: ${degrees(now.temperature)}, ${SKY_WORDS[now.sky]}.`, ...lines, "Data from MET Norway."].join("\n");
+    return [`${place}${askedFor ? ` (asked for "${askedFor}")` : ""}: ${degrees(now.temperature)}, ${SKY_WORDS[now.sky]}.`, ...lines, "Data from MET Norway."].join("\n");
   },
 };

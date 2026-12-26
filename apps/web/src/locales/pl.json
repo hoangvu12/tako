@@ -3193,7 +3193,6 @@
   "storage.scratch.hint": "Pliki tymczasowe z czatów na tym komputerze, usuwane po zakończeniu czatu",
   "settings.voice.engine": "Co słucha",
   "settings.voice.realtimeHint": "Gdy wyłączone, pojawiają się po pauzie.",
-  "settings.voice.local.unavailable": "Ten komputer nie uruchomi modelu mowy. Wybierz coś innego.",
   "composer.failed.edit": "Edytuj",
   "composer.attach.photos": "Biblioteka zdjęć",
   "composer.attach.camera": "Zrób zdjęcie",

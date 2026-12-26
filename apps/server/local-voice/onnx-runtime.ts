@@ -7,7 +7,6 @@ interface NativeSession {
   readonly outputMetadata: ReadonlyArray<{ name: string }>;
   loadModel(file: string, options: SessionOptions): Promise<void>;
   run(feeds: Record<string, Tensor>, fetches: Record<string, null>, options: object): Record<string, Tensor>;
-  dispose(): void;
 }
 
 interface Addon {
@@ -22,7 +21,6 @@ interface SessionOptions {
 export interface Session {
   readonly inputNames: readonly string[];
   run(feeds: Record<string, Tensor>): Promise<Record<string, Tensor>>;
-  release(): void;
 }
 
 export interface OnnxRuntime {
@@ -45,7 +43,6 @@ export function loadOnnxRuntime(addonFile: string): OnnxRuntime {
       return {
         inputNames: native.inputMetadata.map(({ name }) => name),
         run: async (feeds) => native.run(feeds, everyOutput, {}),
-        release: () => native.dispose(),
       };
     },
   };

@@ -3480,7 +3480,6 @@
   "storage.scratch.hint": "이 컴퓨터에 있는 채팅의 임시 파일이에요. 채팅이 끝나면 비워져요",
   "settings.voice.engine": "듣는 도구",
   "settings.voice.realtimeHint": "끄면 말을 멈춘 뒤에 표시됩니다.",
-  "settings.voice.local.unavailable": "이 컴퓨터에서는 음성 모델을 실행할 수 없습니다. 다른 것을 선택하세요.",
   "composer.failed.edit": "수정",
   "composer.attach.photos": "사진 보관함",
   "composer.attach.camera": "사진 찍기",
