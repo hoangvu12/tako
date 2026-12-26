@@ -10,7 +10,7 @@ import { SourceLine } from "../frame/SourceLine";
 import { Strip } from "../frame/Strip";
 import { Tile, TileOpener } from "../frame/Tile";
 import type { CardItem, CardProps, DetailProps } from "../view";
-import { lineText, priceText, sellerOf, type EventsLayout } from "./size";
+import { lineText, priceText, sellerOf, whenText, type EventsLayout } from "./size";
 
 const ICONS: Record<EventCategory, GlyphIcon> = { film: Film, music: Music, sports: Award, stage: Star, other: Calendar };
 
@@ -74,7 +74,12 @@ export function Card({ card: { events }, openItem, layout }: CardProps<"events",
   );
 }
 
-function EventPage({ listing }: { listing: EventListing }) {
+function ticketsMessage(listing: EventListing): string {
+  const subject = [listing.name, whenText(listing), listing.venue].filter(Boolean).join(", ");
+  return t("cards.events.ticketsMessage", { event: subject, seller: sellerOf(listing) });
+}
+
+function EventPage({ listing, sendAsPerson }: { listing: EventListing; sendAsPerson?(text: string): void }) {
   const { name, url, photo, note, price, category } = listing;
   const line = lineText(listing);
   return (
@@ -88,13 +93,16 @@ function EventPage({ listing }: { listing: EventListing }) {
         {price && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(listing)}</p>}
       </div>
       {note && <p dir="auto" className="rounded-[16px] bg-ink/[0.06] px-4 py-3.5 text-[14px] leading-5">{note}</p>}
-      <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5 self-start">{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
+      <div className="flex flex-wrap gap-2">
+        {sendAsPerson && <button type="button" onClick={() => sendAsPerson(ticketsMessage(listing))} className="ui-button ui-button-primary ui-button-pill ui-button-lg font-medium">{t("cards.events.getTickets")}</button>}
+        <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
+      </div>
       {price && <SourceLine source={price.source} />}
     </article>
   );
 }
 
-export function Detail({ card, itemId }: DetailProps<"events">) {
+export function Detail({ card, itemId, sendAsPerson }: DetailProps<"events">) {
   const listing = card.events.find(({ id }) => id === itemId);
-  return <CardRoot kind="events">{listing && <EventPage listing={listing} />}</CardRoot>;
+  return <CardRoot kind="events">{listing && <EventPage listing={listing} sendAsPerson={sendAsPerson} />}</CardRoot>;
 }

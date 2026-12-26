@@ -19,7 +19,7 @@ function web(answers: { place?: unknown; forecast?: unknown; sun?: Record<string
       const answer = url.hostname === "photon.komoot.io" ? answers.place
         : url.pathname.includes("/sunrise/") ? answers.sun?.[url.searchParams.get("date")!]
           : url.hostname === "api.met.no" ? answers.forecast : undefined;
-      return answer === undefined ? { ok: false, reason: "network" } : { ok: true, url, type: "application/json", body: Buffer.from(JSON.stringify(answer)), truncated: false };
+      return answer === undefined ? { ok: false, reason: "network" } : { ok: true, url, type: "application/json", body: Buffer.from(JSON.stringify(answer)) };
     },
   };
   return { asked, help };
@@ -31,7 +31,7 @@ describe("a weather card", () => {
   it("is filled from the place search and the weather office, for the place and zone the bot named", async () => {
     const card = await fill(FIELDS, web().help);
     expect(card).toMatchObject({
-      kind: "weather", place: "Lisbon, Portugal", timeZone: "Europe/Lisbon", daysShown: 3, sentAt: NOW,
+      kind: "weather", place: "Lisboa, Portugal", askedFor: "Lisbon, Portugal", timeZone: "Europe/Lisbon", daysShown: 3, sentAt: NOW,
       now: { sky: "clear", night: true, temperature: 10.6, feelsLike: 9.9, wind: 7.6, humidity: 89.5 },
       sun: [{ at: Date.UTC(2026, 11, 26, 7, 53), rise: true }, { at: Date.UTC(2026, 11, 26, 17, 21), rise: false }],
     });
@@ -47,7 +47,7 @@ describe("a weather card", () => {
 
   it("gives the chat a text with today and the coming days, and the credit", async () => {
     const text = weather.text(await fill(FIELDS, web().help));
-    expect(text.split("\n").slice(0, 3)).toEqual(["Lisbon, Portugal: 11°C, clear.", "- Today: mostly clear, 8°C to 17°C", "- Sun: partly cloudy, 13°C to 16°C"]);
+    expect(text.split("\n").slice(0, 3)).toEqual(['Lisboa, Portugal (asked for "Lisbon, Portugal"): 11°C, clear.', "- Today: mostly clear, 8°C to 17°C", "- Sun: partly cloudy, 13°C to 16°C"]);
     expect(text).toMatch(/- Sun: light rain, 15°C to 17°C, 1 mm\nData from MET Norway\.$/);
   });
 
@@ -65,11 +65,17 @@ describe("a weather card", () => {
 
   it("takes a town named without its country to be the one where the zone's clock fits", async () => {
     const { asked, help } = web({ ...recorded, place: recorded.placeByTownAlone });
-    expect(await fill({ place: "Lisbon", time_zone: "Europe/Lisbon" }, help)).toMatchObject({ place: "Lisbon", now: { temperature: 10.6 } });
+    expect(await fill({ place: "Lisbon", time_zone: "Europe/Lisbon" }, help)).toMatchObject({ place: "Lisboa, Portugal", askedFor: "Lisbon", now: { temperature: 10.6 } });
     expect(asked.slice(0, 2).map(({ address }) => address)).toEqual([
       "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-52.5,-90,52.5,90",
       "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=38.7078&lon=-9.1366",
     ]);
+  });
+
+  it("leaves the bot's words out where the place search found the same name", async () => {
+    const card = await fill({ place: "lisboa, portugal", time_zone: "Europe/Lisbon" }, web().help);
+    expect(card.place).toBe("Lisboa, Portugal");
+    expect(card).not.toHaveProperty("askedFor");
   });
 
   it("refuses a name whose every match lies where the zone's clock does not fit, and asks the weather office nothing", async () => {

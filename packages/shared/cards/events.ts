@@ -1,7 +1,7 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Source, type Sourced } from "./card.ts";
 import { moneyText, needed, readFields, readHttps, readList, readMoney, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
 
-export const EVENT_CATEGORIES = ["film", "music", "sports", "stage", "other"] as const;
+const EVENT_CATEGORIES = ["film", "music", "sports", "stage", "other"] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
 
 export interface EventListing {

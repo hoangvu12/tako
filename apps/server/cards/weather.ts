@@ -113,17 +113,19 @@ function hoursFromUtc(offset: string): number {
 const metPosition = ({ lat, lon }: Position): string[][] => [["lat", lat.toFixed(4)], ["lon", lon.toFixed(4)]];
 
 export async function fillWeather(asked: WeatherAsked, help: FillHelp): Promise<WeatherCard> {
-  const { place, timeZone, sentAt } = asked;
-  const found = await findPlace(help, place, hoursFromUtc(offsetIn(timeZone, sentAt)));
-  if (!found) throw new CardRefusal(`place: "${place}" was not found where the clock runs on ${timeZone}. Name the town with its country and give that town's own time_zone, or answer in text.`);
+  const { place: askedFor, timeZone, sentAt } = asked;
+  const found = await findPlace(help, askedFor, hoursFromUtc(offsetIn(timeZone, sentAt)));
+  if (!found) throw new CardRefusal(`place: "${askedFor}" was not found where the clock runs on ${timeZone}. Name the town with its country and give that town's own time_zone, or answer in text.`);
   const position = metPosition(found.position);
   const url = new URL(FORECAST);
   for (const [name, value] of position) url.searchParams.set(name!, value!);
   const [answer, ...sun] = await Promise.all([getJson(help, url, FORECAST_WITHIN_MS), sunOn(help, position, timeZone, sentAt), sunOn(help, position, timeZone, sentAt + DAY_MS)]);
   const forecast = readForecast(answer, sentAt);
   if (!forecast) throw new CardRefusal("The weather service gave no forecast for this place just now. Say so in text and make up no numbers.");
+  const place = found.name ? [found.name, found.country].filter(Boolean).join(", ") : askedFor;
   return {
-    kind: "weather", v: 1, ...asked,
+    kind: "weather", v: 1, ...asked, place,
+    ...(place.toLowerCase() === askedFor.toLowerCase() ? {} : { askedFor }),
     now: forecast.now,
     steps: forecast.readings.map(({ at, hours, sky, night, temperature, rain }) => ({ at, hours, sky, ...(night ? { night } : {}), temperature, rain })),
     days: daysOf(forecast.readings, timeZone),

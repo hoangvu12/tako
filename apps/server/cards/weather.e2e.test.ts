@@ -42,8 +42,8 @@ it("posts the weather of the town the bot named as a card, and refuses a town th
     expect(refused).toMatchObject({ ok: false, output: expect.stringContaining("was not found where the clock runs on Europe/Lisbon. Name the town with its country and give that town's own time_zone, or answer in text. weather takes fields {place, time_zone") });
     const withCards = (await lines()).filter((line) => line.cards);
     expect(withCards).toMatchObject([{
-      text: expect.stringMatching(/^Lisbon: -?\d+°C, [a-z ]+\.\n- Today: [\s\S]*\nData from MET Norway\.$/u),
-      cards: { kind: "weather", place: "Lisbon", timeZone: "Europe/Lisbon", daysShown: 3, now: { temperature: expect.any(Number), wind: expect.any(Number) }, sun: [] },
+      text: expect.stringMatching(/^Lisboa, Portugal \(asked for "Lisbon"\): -?\d+°C, [a-z ]+\.\n- Today: [\s\S]*\nData from MET Norway\.$/u),
+      cards: { kind: "weather", place: "Lisboa, Portugal", askedFor: "Lisbon", timeZone: "Europe/Lisbon", daysShown: 3, now: { temperature: expect.any(Number), wind: expect.any(Number) }, sun: [] },
     }]);
     expect((withCards[0]!.cards as { days: unknown[] }).days.length).toBeGreaterThanOrEqual(8);
   } finally {
