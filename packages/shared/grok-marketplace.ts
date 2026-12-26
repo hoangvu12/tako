@@ -212,7 +212,7 @@ export function grokMarketplacePackage(
       ...(routines.length ? { routines } : {}),
       ...(skills.length ? { skills: { version: 1, entries: skills } } : {}),
     },
-  }, { trust: "file" });
+  });
 
   const startingSkill = recipe.gettingStarted ? skillSlugs.get(recipe.gettingStarted.skill) : undefined;
   return {
