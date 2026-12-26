@@ -52,7 +52,6 @@ it("confirms a send through SSE while its relay response is held, without stoppi
     const endpoint = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}/api/bots/${bot.id}/messages`;
     const sendId = randomUUID();
     const text = "Confirm this fixture send while its HTTP receipt is unavailable";
-    const started = performance.now();
     const observed = stream.until((frame) => frame.kind === "message" && frame.threadId === bot.threadId && frame.message?.sendId === sendId)
       .then((frame) => { publishLiveFrame(frame); return frame; });
     const result = await sendReconciled(async (signal) => {
