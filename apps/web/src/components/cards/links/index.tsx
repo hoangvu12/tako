@@ -31,9 +31,7 @@ function usePageFromCardOrPreview({ url, page }: Link): LinkPage | undefined {
 function Picture({ page, site, icon, className }: { page: LinkPage | undefined; site: string; icon: { size: number; missingSize: number; className: string }; className: string }) {
   const logo = page?.picture?.logo === true;
   return (
-    <Photo src={page?.picture?.src} fit={logo ? "padded" : "cover"} className={cn(logo ? "p-0" : "bg-app", className)}>
-      <SiteIcon site={site} {...icon} />
-    </Photo>
+    <Photo src={page?.picture?.src} fit={logo ? "padded" : "cover"} className={cn(logo ? "p-0" : "bg-app", className)} fallback={<SiteIcon site={site} {...icon} />} />
   );
 }
 

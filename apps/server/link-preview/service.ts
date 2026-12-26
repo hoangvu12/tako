@@ -26,14 +26,13 @@ const IMAGE_ID = /^[a-f0-9]{32}$/;
 export interface LinkPreviews {
   /** Null only for something that is not an http(s) address; anything else gets a preview, at worst an empty one. */
   get(raw: unknown): Promise<LinkPreview | null>;
-  /** As `get`, with when the page was read (milliseconds since 1970): earlier than now for a page still kept. */
   read(raw: unknown): Promise<ReadPreview | null>;
   image(id: string): Promise<{ type: string; body: Buffer } | null>;
 }
 
-export interface ReadPreview { preview: LinkPreview; at: number }
+export interface ReadPreview { preview: LinkPreview; readAt: number }
 
-interface Entry extends ReadPreview { ok: boolean }
+interface Entry { at: number; ok: boolean; preview: LinkPreview }
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
 
@@ -79,7 +78,7 @@ function fileTitle(url: URL): string | null {
 
 export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: string; net?: GuardedGetDeps; now?: () => number }): LinkPreviews {
   const memory = new Map<string, Entry>();
-  const running = new Map<string, Promise<ReadPreview>>();
+  const running = new Map<string, Promise<Entry>>();
   const imageSources = new Map<string, string>();
   const imagesRunning = new Map<string, Promise<{ type: string; body: Buffer } | null>>();
   type Picture = { sniffed: SniffedImage; body: Buffer };
@@ -199,7 +198,7 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
     }
   }
 
-  async function load(url: URL): Promise<ReadPreview> {
+  async function load(url: URL): Promise<Entry> {
     const key = hash(url.href);
     const kept = memory.get(key);
     if (kept && fresh(kept)) return kept;
@@ -253,13 +252,13 @@ export function createLinkPreviews({ dir, net = {}, now = Date.now }: { dir: str
   function read(raw: unknown): Promise<ReadPreview | null> {
     const url = normalizeLinkUrl(raw);
     if (!url) return Promise.resolve(null);
-    if (!fetchableUrl(url)) return Promise.resolve({ preview: emptyPreview(url), at: now() });
+    if (!fetchableUrl(url)) return Promise.resolve({ preview: emptyPreview(url), readAt: now() });
     let pending = running.get(url.href);
     if (!pending) {
       pending = gated(() => load(url)).finally(() => running.delete(url.href));
       running.set(url.href, pending);
     }
-    return pending;
+    return pending.then(({ preview, at }) => ({ preview, readAt: at }));
   }
 
   return { read, get: async (raw) => (await read(raw))?.preview ?? null, image };

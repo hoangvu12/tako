@@ -14,7 +14,6 @@ export interface Product {
   /** Higher than `price` and in its currency. */
   oldPrice?: Sourced<Money>;
   rating?: Sourced<Rating>;
-  /** It cannot be bought now; the card offers to say when it is back. */
   soldOut?: true;
 }
 

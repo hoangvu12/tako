@@ -26,7 +26,7 @@ async function readFromPage(url: string, index: number, previews: LinkPreviews):
     price: read.price,
     ...(read.rating ? { rating: { value: read.rating.value, ...(read.rating.count === null ? {} : { count: read.rating.count }) } } : {}),
     ...(read.soldOut ? { sold_out: true } : {}),
-    source: { name: siteOf(url), url, read_at: new Date(page.at).toISOString() },
+    source: { name: siteOf(url), url, read_at: new Date(page.readAt).toISOString() },
   };
 }
 
