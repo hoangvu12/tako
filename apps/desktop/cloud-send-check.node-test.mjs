@@ -10,7 +10,6 @@ const manifest = (extra = {}) => ({
     { key: "webhook:w1", kind: "webhook", label: "Digest", id: "w1", bot: "ember", parts: { def: "d1" } },
     { key: "bot:juno", kind: "bot", label: "Juno", id: "juno", parts: { soul: "j1" } },
   ],
-  memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1" }],
   conversations: [{ threadId: "t-ember", bot: "ember", rows: 4, newest: "e4" }, { threadId: "t-juno", bot: "juno", rows: 1, newest: "j1" }],
   attachments: [],
   ...extra,
@@ -33,16 +32,15 @@ test("a part changed on both sides since it last went keeps the other computer's
     "changed only here, and not on the other computer: it should have gone");
 });
 
-test("a move's check names what the other computer lacks: items, parts, memory and conversations, leaving out what was removed there", () => {
+test("a move's check names what the other computer lacks: items, parts and conversations, leaving out what was removed there", () => {
   const here = manifest();
   const there = manifest({ items: here.items.filter((item) => item.key !== "webhook:w1" && item.key !== "bot:juno").map((item) => item.key === "bot:ember" ? { ...item, parts: { soul: "s2", team: "t1" } } : item),
-    memory: [], conversations: [] });
+    conversations: [] });
   assert.deepEqual(manifestGaps(here, there), {
     items: [{ key: "webhook:w1", kind: "webhook", label: "Digest" }, { key: "bot:juno", kind: "bot", label: "Juno" }],
     parts: [{ key: "bot:ember", label: "Ember", parts: ["soul"] }],
-    memory: [{ bot: "ember", path: "MEMORY.md" }],
     conversations: ["t-ember", "t-juno"],
-    files: [], runs: [], journal: [], learned: [], teams: [], settings: [],
+    files: [], runs: [], settings: [],
   });
   const removed = new Set(["bot:juno"]);
   const gaps = manifestGaps(here, there, { removed, skip: new Set(["webhook:w1"]) });
@@ -89,12 +87,12 @@ test("each conversation's check says the rows the other computer lacks and wheth
 });
 
 test("a move's check passes only when nothing is missing, every path holds, and every line of the owner's carries them", () => {
-  const passing = { gaps: { items: [], parts: [], memory: [], conversations: [] },
+  const passing = { gaps: { items: [], parts: [], conversations: [] },
     chats: [{ threadId: "t-a", missing: 0, unstamped: 0, path: "equal" }, { threadId: "t-b", missing: 0, unstamped: 0, path: "inside" }],
     attachments: [] };
   assert.equal(checkPassed(passing), true);
   for (const [why, failing] of [
-    ["a gap", { ...passing, gaps: { ...passing.gaps, memory: [{ bot: "ember", path: "MEMORY.md" }] } }],
+    ["a gap", { ...passing, gaps: { ...passing.gaps, conversations: ["t-a"] } }],
     ["a missing row", { ...passing, chats: [{ ...passing.chats[0], missing: 1 }] }],
     ["a line of the owner's that does not carry them", { ...passing, chats: [{ ...passing.chats[0], unstamped: 1 }] }],
     ["a path that does not hold", { ...passing, chats: [{ ...passing.chats[0], path: "broken" }] }],
@@ -115,36 +113,24 @@ test("the attachments the other computer lacks are named", async () => {
   assert.deepEqual(checked, [2_000, 500]);
 });
 
-test("a move's check finds what only a move carries: memory pieces, journal rows, learned facts, teams, files kept beside, finished runs and conversations' settings", () => {
+test("a move's check finds files kept beside, finished runs and conversations' settings", () => {
   const here = manifest({
     items: [...manifest().items, { key: "routine:r1", kind: "routine", label: "Morning", id: "r1", bot: "ember", parts: { def: "d" } }],
-    memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1", lines: ["a", "b"] }],
-    journal: [{ bot: "ember", ids: ["j1", "j2"] }],
-    learned: ["Lives in Pune", "Hates spam"],
-    teams: [{ section: "Ops", context: ["c1"], memory: ["person:dana"] }],
     files: [{ path: "workspaces/ember/notes.md", size: 4, sha256: "f1" }, { path: "workspaces/juno/x.md", size: 1, sha256: "f2" }],
     runs: [{ id: "run-1", routine: "r1" }, { id: "run-9", routine: "r-starter" }],
     conversations: manifest().conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 5, projectId: "p1" } } : head),
   });
   const there = {
     ...here,
-    memory: [{ bot: "ember", path: "MEMORY.md", hash: "other", lines: ["c", "b", "a"] }],
-    journal: [{ bot: "ember", ids: ["j9", "j2", "j1"] }],
-    learned: ["Lives in Pune"], forgotten: ["Hates spam"],
-    teams: [{ section: "Ops", context: ["c0", "c1"], memory: ["person:dana", "term:po"] }],
     files: [{ path: "workspaces/ember/notes.md", size: 5, sha256: "theirs" }, { path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "f1" }],
     runs: [{ id: "run-1", routine: "r1" }],
     conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { snoozedUntil: 1, projectId: "p1", approvalMode: "ask" } } : head),
   };
   const removed = new Set(["bot:juno", "t-juno"]);
-  assert.equal(noGaps(manifestGaps(here, there, { removed })), true, "merged, kept beside, removed there, or of a routine a move never carried: nothing is missing");
-  const gaps = manifestGaps(here, { ...there, memory: [{ bot: "ember", path: "MEMORY.md", hash: "m1", lines: ["a"] }], journal: [{ bot: "ember", ids: ["j1"] }], learned: [], forgotten: [],
-    teams: [{ section: "Ops", context: [], memory: [] }], files: [{ path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "other" }], runs: [],
+  assert.equal(noGaps(manifestGaps(here, there, { removed })), true, "kept beside, removed there, or of a routine a move never carried: nothing is missing");
+  const gaps = manifestGaps(here, { ...there, files: [{ path: "workspaces/ember/notes (Mac).md", size: 4, sha256: "other" }], runs: [],
     conversations: here.conversations.map((head) => head.threadId === "t-ember" ? { ...head, settings: { projectId: "p1" } } : head) }, { removed });
-  assert.deepEqual({ memory: gaps.memory, journal: gaps.journal, learned: gaps.learned, teams: gaps.teams, files: gaps.files, runs: gaps.runs, settings: gaps.settings }, {
-    memory: [{ bot: "ember", path: "MEMORY.md" }], journal: ["ember"], learned: ["Lives in Pune", "Hates spam"], teams: ["Ops"], files: ["workspaces/ember/notes.md"],
-    runs: ["run-1"], settings: ["t-ember"],
+  assert.deepEqual({ files: gaps.files, runs: gaps.runs, settings: gaps.settings }, {
+    files: ["workspaces/ember/notes.md"], runs: ["run-1"], settings: ["t-ember"],
   });
-  const full = { bot: "ember", ids: Array.from({ length: 500 }, (_, i) => `mine-${i}`) };
-  assert.deepEqual(manifestGaps(here, { ...there, journal: [full] }, { removed }).journal, [], "a journal showing its latest 500 rows of the other computer's own may no longer show older ones");
 });
