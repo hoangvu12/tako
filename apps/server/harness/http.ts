@@ -7,7 +7,6 @@ export { gzipTunnelReplies } from "./tunnel-gzip.ts";
 const jsonHooks = new WeakMap<ServerResponse, (body: unknown) => unknown>();
 const parsedBodies = new WeakMap<IncomingMessage, unknown>();
 
-/** Every JSON body sent on this response passes through `hook` (it may return a narrowed copy); later hooks run after earlier ones. */
 export function onJsonBody(res: ServerResponse, hook: (body: unknown) => unknown): void {
   const previous = jsonHooks.get(res);
   jsonHooks.set(res, previous ? (body) => hook(previous(body)) : hook);
@@ -19,8 +18,6 @@ export function parsedBodyOf(req: IncomingMessage): unknown {
 
 const bodyChecks = new WeakMap<IncomingMessage, (body: unknown) => { status: number; error: string } | null>();
 
-/** Every JSON body read from this request passes `check` first: a refusal fails the read with its status, so the route
- * answers it as it answers a body it cannot read. Earlier checks run first. */
 export function onParsedBody(req: IncomingMessage, check: (body: unknown) => { status: number; error: string } | null): void {
   const previous = bodyChecks.get(req);
   bodyChecks.set(req, previous ? (body) => previous(body) ?? check(body) : check);

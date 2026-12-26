@@ -37,7 +37,6 @@ export function withoutCheckAsk(text: string): string {
   return kept.join("\n\n").trim();
 }
 
-/** The human-check card still waiting in the current task (after the person's latest message), or null. */
 export function pendingCheckCard(path: readonly Message[], botId?: string): Message | null {
   for (let index = path.length - 1; index >= 0; index--) {
     const message = path[index]!;

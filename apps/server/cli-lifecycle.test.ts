@@ -57,8 +57,6 @@ function childProcess(): ChildProcess {
   return child;
 }
 
-// Invoke only the handler installed by runServe, never signal the test runner
-// or another process. The child is an EventEmitter, not a real subprocess.
 function interrupt(): void {
   const handlers = process.listeners("SIGINT").filter((handler) => !signalListeners.get("SIGINT")?.has(handler));
   expect(handlers).toHaveLength(1);
@@ -182,8 +180,6 @@ describe("CLI startup lifecycle", () => {
     expect(output.includes("pairing code:")).toBe(!guided);
   });
 
-  // the phone step pairs the phone app (POST /api/mobile/pairing), never a browser sign-in, and the server checks the
-  // address before it makes a pairing secret for it
   it.each(["mismatched", "unreachable"])("never mints a phone code for a %s public endpoint", async () => {
     let healthRequests = 0;
     const requests: Array<{ url: string; body?: unknown }> = [];

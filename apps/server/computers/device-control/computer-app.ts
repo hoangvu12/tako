@@ -18,7 +18,6 @@ export interface AppCall {
   chat: string;
   turn: string;
   bot: { id: string; name: string; color: string };
-  /** The real mouse and keyboard, not only messages to a window. */
   real: boolean;
   targets: InputTarget[];
 }
@@ -50,11 +49,9 @@ export function computerApp(app: Pick<DesktopApp, "ask" | "offers" | "onComputer
     async unavailable(): Promise<z.infer<typeof appState>["unavailable"] | Missing> {
       return missing() ?? (await ask("state", {}, appState)).unavailable;
     },
-    /** A PNG or JPEG in base64, as a JPEG of the size the chat's card shows. */
     async smallPicture(picture: string): Promise<string> {
       return (await ask("small-picture", { picture }, smallPicture)).jpeg;
     },
-    /** The program Windows opens links with. */
     async defaultBrowser(): Promise<string | null> {
       return missing() ? null : (await ask("default-browser", {}, defaultBrowser)).program;
     },

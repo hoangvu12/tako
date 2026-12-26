@@ -31,7 +31,6 @@ export function createDoneNotice(deps: DoneNoticeDeps) {
       owed.delete(turn.threadId);
       return "notify";
     },
-    /** A new person turn replaces whatever the last job owed: a hand-off that was stopped never pings later. */
     personTurnStarted(threadId: string): void {
       owed.delete(threadId);
     },

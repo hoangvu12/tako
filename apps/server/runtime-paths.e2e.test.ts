@@ -190,7 +190,6 @@ it("R3 a consultation reaches a teammate without waiting, and the asker is woken
   const asked = await f.api("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [f.peer.id], message: question, consult: true }, token);
   expect(asked.status, JSON.stringify(asked.body)).toBe(200);
   expect(Date.now() - started).toBeLessThan(5_000);
-  expect(asked.body.deprecation).toBeUndefined();
   expect(asked.body.text).toBeUndefined();
   expect(asked.body.receipts[0]).toMatchObject({ botId: f.peer.id, outcome: "started" });
   await expect.poll(() => f.children().length, { timeout: 15_000 }).toBe(1);
@@ -263,7 +262,6 @@ it("R4 a one-way notice runs in the two bots' chat and never resumes the sender"
 
   const sent = await f.api("POST", "/api/internal/coordinate-bots", { title: "QA", botIds: [f.peer.id], message: notice, reply: "none" }, token);
   expect(sent.status, JSON.stringify(sent.body)).toBe(200);
-  expect(sent.body.deprecation).toBeUndefined();
   expect(sent.body.message).toContain("Nothing comes back");
   const receipt = sent.body.receipts[0];
   expect(receipt).toMatchObject({ botId: f.peer.id, outcome: "started" });

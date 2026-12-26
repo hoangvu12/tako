@@ -72,7 +72,6 @@ describe("AppDocs", () => {
     expect(docs.read(alone.doc)).toBeNull();
     expect(files(dir, "html")).toHaveLength(1);
     expect(docs.usage()).toBeLessThan(before);
-    // Storing an old blob again refreshes it, so a sweep between the put and its row cannot take it.
     age(dir, APP_DOCS_SWEEP_GRACE_MS + 1_000);
     const reput = docs.put({ source: "mcp", html: "<p>shared</p>", data: { tool: { name: "dropped" } } });
     if (!reput.ok) throw new Error("not stored");

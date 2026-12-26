@@ -1,4 +1,3 @@
-// POST and DELETE /api/bots/:id/setup-request: a pick or Something else on the setup card, and the x on the card or chip.
 import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 

@@ -18,7 +18,6 @@ export function mcpOwner(server: StoredMcpServer, botId: string): McpOwner {
   return "shared";
 }
 
-/** `server` supplies the computer's name for the "elsewhere" refusal. */
 export function botMayChange(owner: McpOwner, server?: StoredMcpServer): { ok: true } | { ok: false; error: string } {
   switch (owner) {
     case "theirs": return { ok: false, error: "That server belongs to another bot." };
@@ -42,7 +41,6 @@ function sameList(a: readonly string[], b: unknown): boolean {
   return Array.isArray(b) && a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
-/** A saved secret keeps (`true`) unless `drop`. Any value the patch supplies replaces the saved one, so it is never dropped. */
 function mergeSecrets(
   saved: Record<string, string>,
   patched: Record<string, unknown>,
@@ -64,7 +62,6 @@ function mergeSecrets(
 export function mergeBotUpdate(existing: StoredMcpServer, patch: Record<string, unknown>): { body: Record<string, unknown>; dropped: string[] } {
   const dropped: string[] = [];
   if (isRemoteMcpServer(existing)) {
-    // The address as `list` showed it, sent back unchanged, is the saved one: a bot never sees the masked parts to resend.
     const url = typeof patch.url === "string" && patch.url !== botAddress(existing.url) ? patch.url : existing.url;
     const moved = url !== existing.url;
     const headers = mergeSecrets(existing.headers ?? {}, record(patch.headers), moved, "header", dropped);
@@ -106,7 +103,6 @@ export function mergeBotUpdate(existing: StoredMcpServer, patch: Record<string, 
   return { body, dropped };
 }
 
-/** One run of 16+ key characters (base64, dotted, percent-encoded) with a letter and a digit: an opaque key, never a word like `mcp-server-production`. */
 const KEY_SEGMENT = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9_\-+=.~%]{16,}$/;
 
 /** A remote server's address as a bot or a card shows it: scheme, host, port and path, with every key-shaped path
@@ -125,7 +121,6 @@ function redactArg(arg: string, previous: string | undefined): string {
 
 const redactedArgs = (args: readonly string[]) => args.map((arg, i) => redactArg(arg, args[i - 1]));
 
-/** Where a server reaches, as a person reads it: its address as `botAddress` shows it, or its command line with secrets hidden. */
 export function botServerTarget(server: StoredMcpServer): string {
   if (isRemoteMcpServer(server)) return botAddress(server.url);
   return [redactSecretsInText(server.command), ...redactedArgs(server.args)].join(" ");

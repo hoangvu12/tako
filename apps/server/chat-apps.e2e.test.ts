@@ -82,7 +82,6 @@ it("shows, replaces and serves a bot's page, and carries its context and its mes
     writeFileSync(gate, "finish");
     await settledTurn();
 
-    // The context was handed over once: the next message carries none.
     await api("POST", `/api/bots/${bot.id}/messages`, { threadId: bot.threadId, sendId: "apps-e2e-send-000000003", text: "Thanks" }, 202);
     await expect.poll(turnPrompt, { timeout: 15_000 }).toContain("Thanks");
     expect(turnPrompt()).not.toContain("--- app context ---");

@@ -28,6 +28,7 @@ import { asksPerson, OffWhileOffline } from "./OfflineDevice"; import { useOther
 import { grokAccentText, userBubbleStyle } from "@/lib/user-bubble-tone";
 import { ToolActivity } from "./ToolActivity";
 import { DocumentCard } from "./documents/DocumentCard";
+import { LinkAlone, linkAlone, LINK_ALONE_WIDTH } from "./cards/links/alone";
 import { withRefPeers } from "@/lib/mention-picks";
 import { ThreadRefText } from "./ThreadRefs";
 import { optionsCardRow, settledCardGoes } from "./OptionsCardRow";
@@ -188,8 +189,9 @@ const Bubble = memo(function Bubble({
   const visibleText = webhookView?.task ?? attachments?.display ?? text;
   const hasAttachments = Boolean(attachments && (attachments.images.length || attachments.files.length));
   const imagesAbove = attachments && (attachments.images.length > 0 || attachments.files.length > 0) && visibleText.trim() ? attachments : null;
-  const attachmentsOnly = !webhookView && !replyTarget && !visibleText.trim() &&
-    (user ? hasAttachments : generatedPaths.length + linkedFiles.length > 0);
+  const alone = linkAlone(message);
+  const attachmentsOnly = Boolean(alone) || (!webhookView && !replyTarget && !visibleText.trim() &&
+    (user ? hasAttachments : generatedPaths.length + linkedFiles.length > 0));
   const collapsible =
     user && !webhookView && !expanded && (visibleText.length > USER_COLLAPSE_CHARS || visibleText.split("\n").length > USER_COLLAPSE_LINES);
   useEffect(() => {
@@ -266,6 +268,7 @@ const Bubble = memo(function Bubble({
             lifted || cards.size > 0 ? "w-full" : "w-fit",
             !lifted && SIMPLE_BUBBLE_MAX,
             emerging && "turn-answer",
+            alone && LINK_ALONE_WIDTH,
             bigEmoji
               ? EMOJI_ONLY_TEXT
               : user && webhookView
@@ -351,7 +354,7 @@ const Bubble = memo(function Bubble({
                   render={drawBlock} />
               ) : text && mediaSplit ? (
                 <div data-chat-bubble="simple" className={cn("w-fit max-w-full", SIMPLE_BOT_BUBBLE, joinedCorners("start", join))}>{prose}</div>
-              ) : text ? prose : null}
+              ) : alone ? <LinkAlone url={alone} sentAt={message.at} /> : text ? prose : null}
               {group && (mediaChips
                 ? <div data-media-reactions="" className="relative mt-[26px] max-w-full">{mediaChips}<AttachmentGallery media={message.media} images={group.pictures} files={group.files} message={{ threadId, messageId: message.id }} eager={eagerAttachments} /></div>
                 : <AttachmentGallery media={message.media} images={group.pictures} files={group.files} message={{ threadId, messageId: message.id }} eager={eagerAttachments} />)}

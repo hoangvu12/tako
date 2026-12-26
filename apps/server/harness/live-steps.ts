@@ -1,5 +1,3 @@
-// The status line's words for each running tool call, whatever the engine: what the call works on (its step), how a
-// long one is doing (its last output, or what its processes show), and a running command's last lines of output.
 import { stripVTControlCharacters } from "node:util";
 
 import { classifyQuiet, quietNoticeMs, quietTickMs, sampleProcessTree, type ProcessSample } from "../drivers/acp/quiet-status.ts";
@@ -11,7 +9,6 @@ import type { ProgressEvent } from "./progress-gate.ts";
 
 type OutputEvent = Extract<RuntimeEvent, { type: "item.output" }>;
 
-/** The least time between two frames that change only a call's output. */
 export const TAIL_FRAME_MS = 1_000;
 const TAIL_LINES = 2;
 const TAIL_LINE_MAX = 160;
@@ -22,7 +19,6 @@ interface Call {
   startedAt: number;
   output: string;
   outputAt: number | null;
-  /** The last time the call showed it is working: any output, or its processes using the CPU. */
   signAt: number | null;
   quiet?: StepQuiet;
   tail?: string[];
@@ -35,7 +31,6 @@ interface Call {
 
 export interface LiveStepsOptions {
   offer(event: ProgressEvent): void;
-  /** The local process running the engine of this event's turn, when the engine has one. */
   enginePid(event: Pick<RuntimeEvent, "threadId" | "providerInstanceId">): number | undefined;
   sample?: (pid: number, since: number) => Promise<ProcessSample>;
   now?: () => number;
@@ -89,7 +84,6 @@ export class LiveSteps {
     return this.opts.now?.() ?? Date.now();
   }
 
-  /** A tool call starting gets its step, if it has one; a call's end, or its turn's, forgets it. */
   observe(event: RuntimeEvent, terminal: boolean): RuntimeEvent {
     if (terminal) {
       for (const call of this.threads.get(event.threadId)?.values() ?? []) this.drop(call);
@@ -125,13 +119,11 @@ export class LiveSteps {
     return { ...event, step };
   }
 
-  /** The status-line frame of a call that just started, sent after the call's own start event. */
   announce(event: RuntimeEvent): void {
     const call = event.itemId ? this.threads.get(event.threadId)?.get(event.itemId) : undefined;
     if (call && event.type === "item.started") this.send(call);
   }
 
-  /** An engine's own report about a call carries the call's step, how it is doing and its output too. */
   progress(event: ProgressEvent): ProgressEvent {
     const call = event.itemId ? this.threads.get(event.threadId)?.get(event.itemId) : undefined;
     if (!call) return event;
@@ -195,7 +187,6 @@ export class LiveSteps {
     this.timer = null;
   }
 
-  /** How long since a running call of this thread last showed it is working; null when none has. */
   quietMs(threadId: string): number | null {
     let latest: number | null = null;
     for (const call of this.threads.get(threadId)?.values() ?? []) {
@@ -204,7 +195,6 @@ export class LiveSteps {
     return latest === null ? null : Math.max(0, this.now() - latest);
   }
 
-  /** Each call that has run past the quiet notice gets its sign of life: its last output, else its processes' state. */
   async tick(): Promise<void> {
     const now = this.now();
     const noticeMs = this.opts.noticeMs?.() ?? quietNoticeMs();

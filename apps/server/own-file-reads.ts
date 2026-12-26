@@ -42,7 +42,6 @@ function words(command: string): string[] | null {
   return out.length ? out : null;
 }
 
-/** The paths a shell command reads when it is one of the plain readers, or null when it might do anything else. */
 export function readOnlyPaths(command: string): string[] | null {
   const parts = words(command);
   if (!parts) return null;
@@ -79,7 +78,6 @@ export function readToolPaths(tool: unknown, input: unknown): string[] | undefin
   return typeof path === "string" && isAbsolute(path) ? [path] : undefined;
 }
 
-/** The files an ACP read call names: its locations and the usual path fields of its input. */
 export function acpReadPaths(toolCall: { kind?: unknown; locations?: unknown; rawInput?: unknown }): string[] | undefined {
   if (toolCall.kind !== "read") return undefined;
   const input = toolCall.rawInput && typeof toolCall.rawInput === "object" && !Array.isArray(toolCall.rawInput) ? toolCall.rawInput as Record<string, unknown> : {};
@@ -113,7 +111,6 @@ export function readsOnly(paths: readonly string[], cwd: string, roots: readonly
   });
 }
 
-/** Whether this ask only reads the bot's own files: a plain reading command in its shell, or a read tool's paths. */
 export function readsOwnFiles(dataDir: string, botId: string, ask: { command?: { command: string; cwd: string }; reads?: readonly string[] }): boolean {
   const roots = ownReadRoots(dataDir, botId);
   if (ask.reads?.length) return readsOnly(ask.reads, "/", roots);

@@ -5,7 +5,6 @@ const MESSAGE_LIMIT = 1 << 20;
 const ENVELOPE_BYTES = 64;
 const CHUNK_CHARACTERS = 128 << 10;
 
-/** The extension's service worker at the other end of this process's stdin and stdout. */
 export class NativeMessages {
   readonly #output: Writable;
 

@@ -6,7 +6,6 @@ import {
 
 export type LocalVmUpdateNeed = "image" | "recreate";
 
-/** A desktop Tako made, or a durable folder left by one, that this release cannot run without updating. */
 export function localVmUpdateNeed(status: ContainerComputerStatus, workspaceExists: boolean): LocalVmUpdateNeed | null {
   if (!status.runtime || !status.daemonUp) return null;
   if (status.container === "missing") return workspaceExists && !status.image && status.create_supported ? "image" : null;
@@ -14,15 +13,12 @@ export function localVmUpdateNeed(status: ContainerComputerStatus, workspaceExis
   return status.image ? "recreate" : "image";
 }
 
-/** A VPS desktop Tako made whose image this release no longer runs, whether or not it updates by itself. */
 export function vpsDesktopOutdated(status: {
   configured?: boolean; daemonUp?: boolean; container?: string; managed?: boolean; imageMatches?: boolean;
 } | null | undefined): boolean {
   return Boolean(status?.configured && status.daemonUp && status.container !== "missing" && status.managed && !status.imageMatches);
 }
 
-/** An outdated bot desktop that is replaced on its home volume by itself (apps/server/vps-computer.ts vpsDesktopReplaceable):
- * the next wake updates it, so a turn treats it as asleep rather than broken. */
 export function vpsDesktopSelfUpdates(status: { daemonUp?: boolean; outdated?: boolean } | null | undefined): boolean {
   return Boolean(status?.daemonUp && status.outdated);
 }
@@ -30,12 +26,10 @@ export function vpsDesktopSelfUpdates(status: { daemonUp?: boolean; outdated?: b
 export const VPS_OUTDATED_HINT =
   "Its computer is on an older version that can't update by itself: the person can tap update on this bot's computer screen.";
 
-/** A failed background update is tried again after this long; a turn that needs the computer tries at once. */
 export const VPS_UPDATE_RETRY_MS = 30 * 60_000;
 
 export type VpsUpdateDecision = "update" | "busy" | "retry-later" | "none";
 
-/** Whether the background update replaces this computer now: only an outdated one, only while nothing uses it. */
 export function vpsUpdateDecision(input: {
   status: { daemonUp?: boolean; outdated?: boolean; updating?: boolean } | null | undefined;
   inUse: boolean;
@@ -50,11 +44,6 @@ export function vpsUpdateDecision(input: {
 
 export interface VpsUpdateTarget { ownerId: string; label: string }
 
-/**
- * Keeps every bot desktop on a VPS (or a Tako cloud home) on the current image: after a server update, and every so often,
- * each outdated desktop that nothing uses is replaced on its home volume, one at a time. A desktop in use waits for the
- * next pass, or is updated by the turn that wakes it. A failure leaves the old desktop as it was and is tried again later.
- */
 export function createVpsDesktopUpdater<T extends VpsUpdateTarget>(deps: {
   targets(): T[];
   status(target: T): Promise<{ daemonUp?: boolean; outdated?: boolean; updating?: boolean } | null>;
@@ -85,7 +74,6 @@ export function createVpsDesktopUpdater<T extends VpsUpdateTarget>(deps: {
   }
 
   return {
-    /** one pass at a time; a call while one runs joins it */
     sweep(): Promise<void> {
       running ??= pass().finally(() => { running = null; });
       return running;
@@ -113,7 +101,6 @@ export interface LocalVmUpdaterDeps {
   imageBusy: BusyFlag;
   provisionBusy: BusyFlag;
   lifecycleBusy: Set<string>;
-  /** A turn, a person's lifecycle action or a mode change holds it; the update waits rather than pull it away. */
   inUse(target: LocalVmTarget): boolean;
   updated(target: LocalVmTarget, status: ContainerComputerStatus): void;
   workspaceExists?(target: LocalVmTarget): boolean;
@@ -131,7 +118,6 @@ interface Entry {
   run: Promise<void> | null;
 }
 
-/** A failed update is retried by a turn that waits for it at once, and by anything else after this long. */
 const RETRY_AFTER_MS = 5 * 60_000;
 
 export interface WaitHooks {
@@ -149,7 +135,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
   let image: Promise<void> | null = null;
   const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-  /** Records what a status probe saw; true while the desktop waits for, or is in the middle of, its update. */
   function observe(target: LocalVmTarget, status: ContainerComputerStatus | null | undefined): boolean {
     const entry = entries.get(target.key);
     if (!status) return Boolean(entry);
@@ -158,7 +143,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
       if (!entry) entries.set(target.key, { target, status, failure: null, failedAt: 0, run: null });
       return true;
     }
-    // Between the old desktop's removal and the new one's start a probe sees nothing to update: the entry stays until it ends.
     if (entry?.run) return true;
     entries.delete(target.key);
     fine.add(target.key);
@@ -191,7 +175,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     }
     if (status.container === "missing") return;
     const perBot = target.key.startsWith("bot:");
-    // Checked and claimed with no await between, so no turn or lifecycle action can start on it mid-update.
     while (deps.inUse(target) || deps.lifecycleBusy.has(target.key) || (perBot && deps.provisionBusy.get())) await sleep(pollMs);
     deps.lifecycleBusy.add(target.key);
     if (perBot) deps.provisionBusy.set(true);
@@ -206,7 +189,6 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
     deps.updated(target, status);
   }
 
-  /** Starts the update, or joins the one running. A failed update is kept as such: the desktop is never deleted on a failure. */
   function update(target: LocalVmTarget): Promise<void> {
     let entry = entries.get(target.key);
     if (!entry) {
@@ -234,20 +216,17 @@ export function createLocalVmUpdater(deps: LocalVmUpdaterDeps) {
   return {
     observe,
     pending: (target: LocalVmTarget) => entries.has(target.key),
-    /** For a turn that will not wait: starts the update in the background and returns what to tell the bot. */
     kick(target: LocalVmTarget): string {
       const entry = entries.get(target.key);
       if (due(entry)) void update(target);
       return localVmUpdateNote(entry?.failure ?? null);
     },
-    /** Settings shows the update, which is then under way, rather than the old desktop's problem. */
     describe(target: LocalVmTarget, status: ContainerComputerStatus): ContainerComputerStatus {
       if (!observe(target, status)) return status;
       const entry = entries.get(target.key);
       if (due(entry)) void update(target);
       return { ...status, problem: entry?.failure ? `This desktop could not be updated automatically: ${entry.failure}` : localVmUpdatingProblem(status) };
     },
-    /** A turn that needs this desktop waits out its update, with one plain line in its thread. Throws when it cannot. */
     async waitFor(target: LocalVmTarget, hooks: WaitHooks): Promise<void> {
       if (!entries.has(target.key) && !fine.has(target.key)) observe(target, await deps.status(target).catch(() => null));
       if (!entries.has(target.key)) return;

@@ -1,7 +1,3 @@
-// Whether a person's first line asks for something, or only says hello. Deterministic and cheap: a line is a job unless,
-// once greetings, pleasantries, emoji and punctuation are taken off, nothing much is left. Used to skip Tako's
-// follow-up when the person already gave it work (helper-followup.ts).
-
 /** greetings and pleasantries, in the languages the app speaks most; a line made only of these is not a job */
 const SMALL_TALK = [
   "hi", "hii", "hiya", "hello", "hey", "heya", "yo", "sup", "howdy", "greetings", "hallo", "ciao", "salut", "bonjour",

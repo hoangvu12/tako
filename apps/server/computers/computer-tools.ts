@@ -1,7 +1,6 @@
 import { callRunScript, RUN_SCRIPT_DEFINITION, RUN_SCRIPT_TOOL, type OfferedTool, type ToolResult } from "./code-mode/script-tool.ts";
 import { windowRecords } from "./window-lines.ts";
 
-/** What the home server knows of a computer: one call goes there, one answer comes back. */
 export interface ComputerTarget {
   call(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult>;
 }
@@ -13,7 +12,6 @@ export interface ComputerToolsDeps<Turn extends ComputerTurn> {
   target(turn: Turn): ComputerTarget | null;
   whyNoTarget(turn: Turn): string;
   browser(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<ToolResult>;
-  /** Waits its share for the person or another turn, then says why this call must not run, or null. */
   refusal(turn: Turn, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<string | null>;
   withSecrets(turn: Turn, args: Record<string, unknown>): Promise<Record<string, unknown>>;
   masked<T>(value: T): T;

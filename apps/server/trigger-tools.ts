@@ -144,7 +144,6 @@ export interface TriggerListing {
   error?: string;
 }
 
-/** One bot's triggers of every kind, or one trigger with its recent fires. Runs are listed newest first. */
 export function listTriggers(input: {
   botId: string;
   triggerId?: string;
@@ -156,7 +155,6 @@ export function listTriggers(input: {
 }): TriggerListing {
   const routines = input.routines.filter((routine) => routine.botId === input.botId);
   const linked = new Map(input.webhooks.filter((webhook) => webhook.routineId && routines.some((routine) => routine.id === webhook.routineId)).map((webhook) => [webhook.id, webhook.routineId!]));
-  // a routine's own address runs that routine: its fires are the routine's
   const ownerOf = (run: RoutineRun) => linked.get(run.routineId) ?? run.routineId;
   const latest = new Map<string, RoutineRun>();
   for (const run of input.runs) {

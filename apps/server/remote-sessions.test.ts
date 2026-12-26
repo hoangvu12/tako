@@ -359,7 +359,6 @@ describe("pairing", () => {
       body: JSON.stringify({ credential: opened.credential, deviceName: "Pixel 9", pairRequestId: "11111111-2222-4333-8444-555555555555" }),
     });
     expect(paired.status).toBe(200);
-    // Exactly the fields android/core's PairResponseSerializer requires.
     expect(typeof paired.body.token).toBe("string");
     expect(paired.body.token.startsWith("tako_sess_")).toBe(true);
     expect(paired.body.serverName).toBe(opened.serverName);
@@ -391,7 +390,6 @@ describe("pairing", () => {
     const opened = await pairingCode(["client"]);
     expect(opened.inviteUrl).not.toBeNull();
     const invite = new URL(opened.inviteUrl!);
-    // Android's PairingInvite.parse accepts only this exact scheme and host (android/core Connection.kt).
     expect(invite.protocol).toBe("tako:");
     expect(invite.host).toBe("pair");
     expect(invite.searchParams.get("address")).toBe(PUBLIC_URL);

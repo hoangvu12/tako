@@ -27,7 +27,6 @@ lines.on('line', (line) => {
 
 type ChatRequest = { messages: Array<{ role: string; content?: unknown }>; tools?: Array<{ function: { name: string } }> };
 
-// a turn whose note was saved and whose follow-up look-up failed: the reply is true, so no tool-failure stop card
 it("a saved note with a failed look-up after it settles without the tool-failure stop", async () => {
   let scenario: "lookup" | "write" = "lookup";
   const turns: ChatRequest[] = [];

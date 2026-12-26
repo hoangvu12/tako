@@ -129,7 +129,6 @@ await import(${JSON.stringify(pathToFileURL(join(SERVER_DIR, "testing", "fake-cl
     expect(await prompt()).toContain(ADDRESS);
     expect((await tools.call("request_credential", { credential_id: "email", address: ADDRESS })).text, "not asked twice").toContain("already connected");
 
-    // A new conversation's turn gets the tools, through the same proxy every engine starts.
     const { task } = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Mail" })).body as { task: { threadId: string } };
     expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "Und jetzt?", threadId: task.threadId })).status).toBe(202);
     await expect.poll(() => Boolean(dump().mcpConfig.mcpServers.email), { timeout: 20_000, interval: 200 }).toBe(true);

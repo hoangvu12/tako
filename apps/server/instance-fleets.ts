@@ -1,4 +1,3 @@
-// instanceConfigs (config.ts) copies every entry before it changes one.
 import type { InstanceConfigMap } from "./contracts.ts";
 
 export const OPENAI_API_INSTANCE = "openai";

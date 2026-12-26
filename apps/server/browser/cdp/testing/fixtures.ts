@@ -39,12 +39,10 @@ export class FixtureServer {
     if (second.listening) this.#servers.push(second);
   }
 
-  /** http://127.0.0.1:<port><path> */
   url(path: string): string {
     return `http://127.0.0.1:${this.port}${path}`;
   }
 
-  /** The same path on the other site. */
   crossSiteUrl(path: string): string {
     return `http://localhost:${this.port}${path}`;
   }

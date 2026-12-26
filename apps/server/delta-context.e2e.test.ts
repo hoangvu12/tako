@@ -79,7 +79,6 @@ it("offers a message steered into a running turn to the next turn once, marked a
   const next = f.prompt(f.turns().at(-1));
   expect(count(next, "STEERED_MID_TURN")).toBe(1);
   expect(next).toMatch(/User \(sent while an earlier turn was running; you may already have it\): STEERED_MID_TURN/);
-  // The block ends before the person's new message, so it never reads as one more line of it.
   expect(next.indexOf("also cover costs")).toBeLessThan(next.indexOf(UNSEEN_END));
   expect(next.slice(next.indexOf(UNSEEN_END))).toContain("Is it done?");
 
@@ -108,7 +107,6 @@ it("offers the results again when the return turn fails before the provider acts
 it("offers the results again when the person stops the return turn before the provider acts on it", () => fixture(async (f) => {
   await warmUp(f);
   f.plan[f.lead.id] = { reply: "STOPPED_RETURN_RESULT" };
-  // The return turn holds on a gate that never opens: only the person's Stop ends it.
   f.plan[f.chief.id] = { turns: [{}, f.delegate("build", [f.lead], "Build the export"), { reply: "never sent", gateFile: f.gate("return") }] };
   await f.send("Please have Engineering build the export.");
   await expect.poll(() => f.nodes().find((node: any) => node.botId === f.lead.id)?.status, { timeout: 20_000 }).toBe("completed");
@@ -243,7 +241,6 @@ it("keeps the person's request on work handed on after a card answer, on the roo
   const afterCard = await briefed("CARD_ONE_BRIEF");
   expect(afterCard).toMatch(assignedBy(f.chief.name));
   expect(afterCard).toMatch(personLineage("PERSON_CARD_ONE please tidy the team"));
-  // Round one settles first: a line sent into that owed resume would be folded into it.
   await f.wait();
 
   f.plan[f.chief.id] = ask("late-card", "CARD_TWO_BRIEF check the team", "ttsKey");

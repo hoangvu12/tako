@@ -185,7 +185,6 @@ describe("message-db", () => {
       insertMessage(id, msg("m1", `text of ${id}`));
       setActiveLeaf(id, "m1");
     }
-    // A second connection makes the last statement for r2 fail, after r1 was fully deleted.
     const breaker = new DatabaseSync(join(DATA_DIR, "messages.db"));
     breaker.exec(`CREATE TRIGGER boom BEFORE DELETE ON thread_state WHEN old.thread_id = 'r2'
       BEGIN SELECT RAISE(ABORT, 'boom'); END`);

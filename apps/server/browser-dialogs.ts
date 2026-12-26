@@ -49,7 +49,6 @@ export class PageWatch {
 
   get dialog(): PageDialog | null { return this.#open?.dialog ?? null; }
   get closed(): boolean { return this.#closed; }
-  /** How many dialogs have opened since the watch began. */
   get opened(): number { return this.#opened; }
 
   async start(url: string, connect: (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp> = connectCdp): Promise<void> {
@@ -127,7 +126,6 @@ export class PageWatch {
     if (cdp) await Promise.all([...this.#pages.keys()].map((session) => cdp.send("Page.stopLoading", {}, session).catch(() => undefined)));
   }
 
-  /** False when there was no dialog to answer, or the browser did not take the answer. */
   async answer(accept: boolean, promptText?: string): Promise<boolean> {
     const open = this.#open;
     if (!open || !this.#cdp) return false;
@@ -138,7 +136,6 @@ export class PageWatch {
     return true;
   }
 
-  /** Resolves once no dialog is open, the watch stops, or `signal` aborts. */
   settled(signal?: AbortSignal): Promise<void> {
     if (!this.#open || this.#closed || signal?.aborted) return Promise.resolve();
     return new Promise((resolve) => {
@@ -176,7 +173,6 @@ export function withoutInlineDialogAnswer(params: unknown): unknown {
   return { ...record, arguments: rest };
 }
 
-/** What the bot is told after its call brought up a page question that Tako answered for it. */
 export function dialogNote(dialog: PageDialog, answer: DialogAnswer): string {
   const asked = `The page asked ${JSON.stringify(dialog.message)} (a ${dialog.type} dialog)`;
   if (answer.accept) return `${asked} and Tako answered OK${dialog.type === "prompt" ? ` with ${JSON.stringify(answer.promptText ?? dialog.defaultValue)}` : ""}, as this call asked.`;
@@ -199,12 +195,10 @@ export function withoutDialogWarning(result: unknown): unknown {
   }) };
 }
 
-/** The DevTools address of a session's running browser, or null when it has none to watch. */
 export type DevToolsOf = () => Promise<string | null>;
 type Watched = { watch: PageWatch; call: (DialogAnswer & { asked: PageDialog[] }) | null };
 type Connect = (url: string, timeoutMs: number, listeners: CdpListeners) => Promise<Cdp>;
 const RETRY_MS = 15_000;
-/** How long a back, forward or reload waits for a site before Tako stops loading it. */
 const SITE_ANSWER_MS = 30_000;
 /** agent-browser 0.45.1 gives an address 25 s to answer, but leaves Chrome loading it, and until that is stopped the page
  * answers no other call. */
@@ -213,7 +207,6 @@ const NAVIGATIONS: ReadonlySet<string> = new Set(["open", "back", "forward", "re
 
 export const siteDidNotAnswer = (ms: number) =>
   `The site did not answer within ${Math.round(ms / 1_000)} s, so Tako stopped loading it; the browser is free for your next call. The site may be down or very slow: check it once more in a while, or use another source.`;
-/** A navigation Tako stopped because its site never answered. */
 export const stoppedLoad = (result: unknown): boolean =>
   (result as { isError?: unknown } | null)?.isError === true && String((result as { content?: Array<{ text?: unknown }> }).content?.[0]?.text ?? "").startsWith("The site did not answer within");
 
@@ -258,7 +251,6 @@ export class BotDialogs {
     return entry.watch.closed ? null : entry;
   }
 
-  /** Runs one bot call with its page questions answered as `params` asks, and a navigation stopped after `stopAfterMs`. */
   async during(session: string, params: unknown, devTools: DevToolsOf | null, run: () => Promise<unknown>, stopAfterMs = SITE_ANSWER_MS): Promise<unknown> {
     const name = (params as { name?: unknown } | null)?.name;
     const watched = devTools ? await this.#watch(session, devTools) : null;

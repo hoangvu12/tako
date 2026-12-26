@@ -29,7 +29,6 @@ export interface LocalVmInventoryEntry {
   inUse: boolean;
 }
 
-/** Bot destination is deliberately irrelevant: a VM stays visible after its bot moves elsewhere. */
 export async function discoverExistingPerBotLocalVms(
   bots: LocalVmInventoryBot[],
   runtime: Runtime,

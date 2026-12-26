@@ -10,7 +10,6 @@ import type { AutoVerdictSource } from "./auto-approve.ts";
 import { redactSecrets } from "./redact.ts";
 import { monthKey } from "./usage-ledger.ts";
 
-/** auto-* rows came from a policy with no card in front of a person; user-* rows record what a person answered. */
 export type DecisionKind =
   | "auto-approved"
   | "auto-denied"
@@ -21,9 +20,6 @@ export type DecisionKind =
   | "review-would-approve"
   | "review-would-deny";
 
-/** `level`: a bot's change applied below Full access with no card; `self`: a bot's own routine applied that way (older rows
- * use it for every own change); `question`: cards a rule may never answer; `auto-fallback`: a card shown after delivery
- * failed; connector-scope: the person pre-decided it by editing a bot's connectorTools. */
 export type DecisionSource =
   | AutoVerdictSource
   | "level"
@@ -42,7 +38,6 @@ export type DecisionSource =
   | "auto-review"
   | "auto-review-shadow";
 
-/** Who answered a card: a signed-in session, `loopback`, or `worker`. */
 export type DecisionActor =
   | { kind: "session"; sessionId: string; label: string }
   | { kind: "loopback" }
@@ -58,12 +53,9 @@ export interface DecisionRow {
   summary?: string;
   decision: DecisionKind;
   source: DecisionSource;
-  /** which rule decided: a guard's regex source, or the granted key */
   rule?: string;
-  /** the turn ran with nobody at the keyboard when this was decided */
   unattended?: boolean;
   actor?: DecisionActor;
-  /** How that person answered when it was not a tap: by voice on a Live call, or a 👍 or 👎 on the card */
   via?: DecisionVia;
   origin?: "output";
 }
@@ -112,15 +104,12 @@ async function writeDecision(dataDir: string, record: DecisionRow): Promise<void
   }
 }
 
-/** A full disk must not turn into denied tools. */
 export function appendDecision(dataDir: string, row: Omit<DecisionRow, "at">): void {
   const scope = row.source === "user" ? actorScope.getStore() : undefined;
   const actor = row.actor ?? scope?.actor;
   const via = row.via ?? scope?.via;
-  // Redact now: the row records what was true at the moment of the decision.
   const record = redactSecrets({ at: new Date().toISOString(), ...row, ...(actor ? { actor } : {}), ...(via ? { via } : {}) }) as DecisionRow;
   const previous = writeQueues.get(dataDir) ?? Promise.resolve();
-  // Appends serialize per directory, so simultaneous approvals keep their order.
   const queued = previous
     .then(() => writeDecision(dataDir, record))
     .catch(() => {

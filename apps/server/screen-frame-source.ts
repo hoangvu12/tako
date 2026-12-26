@@ -6,8 +6,6 @@ type Surface = "browser" | "computer";
 const TURN_FRAME_LIMIT = 64;
 const turnFrames = new Map<string, { frame: PrivateScreenFrame; at: number }>();
 
-/** The newest desktop frame a turn captured, keyed by the computer resource it held (`computer:box:<id>`), so viewers
- * outside the turn, such as the Team map, reuse it instead of asking the machine again. */
 export function rememberTurnFrame(resource: string | undefined, frame: PrivateScreenFrame, at = Date.now()): void {
   if (!resource) return;
   turnFrames.delete(resource);
@@ -19,7 +17,6 @@ export function latestTurnFrame(resource: string): { frame: PrivateScreenFrame; 
   return turnFrames.get(resource);
 }
 
-/** A cached or in-flight desktop frame must never become the browser's settled picture after a surface switch. */
 export function createScreenFrameSource(input: {
   captures: { computer?: ScreenCapture; browser?: ScreenCapture };
   control: () => { held: boolean; revision: number };

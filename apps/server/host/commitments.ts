@@ -1,8 +1,3 @@
-// What the person promised and what they are waiting on, kept as one memory topic of the proactive bot
-// (memory/commitments.md under What it remembers) so they can read and edit it. Inspired by the action-items ledger of
-// OpenAI Dots: only explicit promises with someone on the other end, never inferred from a vague "should".
-//   ## Open  - "- Send Asha the Q4 deck · who: Asha is waiting · due 2026-11-28 · since 2026-11-21"
-//   ## Done  - "- Book the dentist · done 2026-11-20", dropped a week later
 import { foldForMatch } from "../memory-entries.ts";
 
 export const COMMITMENTS_TOPIC = "commitments.md";
@@ -80,7 +75,6 @@ function findByWords(list: Commitments, text: string): number {
 
 export type CommitResult = "saved" | "known" | "closed" | "unknown";
 
-/** Adds or updates one open item, or closes it when `done`; done items older than a week leave. */
 export function withCommitment(list: Commitments, input: { text: string; who?: string; due?: string; done?: boolean }, today: string): { list: Commitments; result: CommitResult } {
   const kept = list.done.filter((item) => !item.done || days(item.done, today) <= DONE_KEPT_DAYS);
   const at = input.done ? findByWords(list, input.text) : findExact(list, input.text);
@@ -100,8 +94,6 @@ export function withCommitment(list: Commitments, input: { text: string; who?: s
   return { list: { open: [...list.open, item].slice(-MAX_OPEN), done: kept }, result: "saved" };
 }
 
-/** What a run that may message the person unasked reads: overdue items, those due within a week, and recent undated
- * ones, soonest first. "" when nothing is open. */
 export function commitmentsBlock(list: Commitments, today: string): string {
   const shown = list.open
     .filter((item) => (item.due ? days(today, item.due) <= SOON_DAYS : !item.since || days(item.since, today) <= UNDATED_SHOWN_DAYS))

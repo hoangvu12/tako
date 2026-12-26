@@ -1,6 +1,3 @@
-// fill_login on a bot's VPS desktop: the front page of the desktop's Chromium, once the turn may use the screen like any
-// screen call (a person's hold is waited out), with that desktop's screen calls held back until the fill answers. Also
-// starts that Chromium as soon as a turn takes the desktop, so a page, the browser tools and fill_login never race its launch.
 import type { ControlState } from "../control-client.ts";
 import { boxChromeSocket, openBoxLoginPage } from "../box-login-page.ts";
 import type { SecretHold } from "../browser-secret-hold.ts";
@@ -14,11 +11,8 @@ export const DESKTOP_FILL_BUSY = "Tako is typing a saved login on this computer,
 export const DESKTOP_SHOWS_SECRET = "A filled password or one-time code stands on this computer's screen, so this call, which could show it, was not performed. Send the form with your browser tools (agent_browser_press with Enter, or agent_browser_click). What was not sent is cleared a minute after it was filled.";
 
 export interface DesktopLoginDeps<T extends Turn> {
-  /** The VPS desktop this turn mounted, if it is this bot's turn's. */
   mounted(threadId: string): { generation: string; botId: string } | undefined;
-  /** The same wait and claim every screen call passes. */
   gate(turn: T): Promise<ControlState>;
-  /** The relay address of the Chromium on the turn's desktop; null or false when there is none. */
   boxChrome(botId: string, turn: { threadId: string; generation: string }): Promise<string | false | null>;
   personHolds(botId: string, teamComputerId?: string): boolean;
   active(turn: T): boolean;
@@ -75,7 +69,6 @@ export function createDesktopLogin<T extends Turn>(deps: DesktopLoginDeps<T>) {
     };
   }
 
-  /** Starts the desktop's Chromium ahead of use, waiting out a slow first start. */
   function prewarm(botId: string, chrome: () => Promise<string | null>): void {
     void chrome()
       .then((url) => (url ? boxChromeSocket(url) : null))

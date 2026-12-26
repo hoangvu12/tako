@@ -5,7 +5,6 @@ import { serverLine } from "./server-lines.ts";
 const CRON_DAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 const CRON_DAY_NAMES = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
-/** A daily, weekday or weekly cron at one time in plain words ("Weekdays at 10:00, London time"); null for any other rule. */
 export function plainCronWhen(schedule: Extract<RoutineRequestSchedule, { type: "cron" }>): string | null {
   const [minute, hour, day, month, rawWeekday, extra] = schedule.expression.trim().split(/\s+/);
   if (extra !== undefined || day !== "*" || month !== "*" || !/^\d{1,2}$/.test(minute ?? "") || !/^\d{1,2}$/.test(hour ?? "")) return null;

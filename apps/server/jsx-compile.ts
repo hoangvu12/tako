@@ -4,7 +4,6 @@ import { JSX_PAGE_MODULES, JSX_TRANSFORM_OPTIONS } from "../../packages/shared/a
 
 export type JsxCompiled = { ok: true; code: string } | { ok: false; error: string };
 
-/** The frame's own transform, run here so a page that cannot work is refused to the bot at once, with where. */
 export function compileJsxPage(source: string): JsxCompiled {
   let code: string;
   try {

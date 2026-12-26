@@ -1,4 +1,3 @@
-// What a routine's schedule is and when it next runs: parsed from input, loaded from disk, cloned and merged on edits.
 import { AFTER_RESET_MS, type LimitResetSchedule, type LimitResetScheduleInput } from "../../packages/shared/limit-reset.ts";
 import { normalizeCronSchedule, nextCronRuns, type RoutineCronSchedule } from "../../packages/shared/routine-schedule.ts";
 import type { RoutineIntervalWindow } from "../../packages/shared/routines.ts";

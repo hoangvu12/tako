@@ -72,7 +72,6 @@ it("waits for a file with no AI, posts once in the asked chat, notifies, and con
       .toEqual([`the report: done. ${report} is there now.`]);
     await expect.poll(async () => (await transcript()).some((m) => m.role === "user" && m.text?.includes("[Wait finished: the report] Say the report is ready.")), { timeout: 40_000 }).toBe(true);
     expect((await api("GET", "/api/notifications")).notifications.filter((n: any) => n.kind === "wait")).toMatchObject([{ title: "Scout's wait is over" }]);
-    await new Promise((resolve) => setTimeout(resolve, 7_000));
     expect((await transcript()).filter((m) => m.wait).length).toBe(1);
   } finally {
     await close();

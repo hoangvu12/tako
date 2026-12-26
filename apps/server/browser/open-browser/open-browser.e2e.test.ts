@@ -136,7 +136,6 @@ async function botOnDesk(name: string): Promise<Bot> {
   return bot;
 }
 
-/** Starts a turn and gives the browser tools it has. */
 async function startTurn(bot: Bot, text: string) {
   expect((await api("POST", `bots/${bot.id}/messages`, { threadId: bot.threadId, text })).status).toBe(202);
   const mounted = () => launchDumps(scratch).find((dump) => JSON.stringify(dump.prompt).includes(text) && dump.mcpConfig?.mcpServers.agents)?.mcpConfig!.mcpServers as Record<string, McpMount> | undefined;
@@ -189,7 +188,6 @@ const tabs = async () => ((await chrome.send("Target.getTargets")).targetInfos a
 const ticksIn = async (ms: number) => { const before = ticks; await sleep(ms); return ticks - before; };
 const pressStop = () => writeFileSync(join(desk.dataDir, "stand-in-app", "stop"), "pressed");
 
-/** What a live view of the chat's tab shows until `enough`. */
 async function watch(bot: Bot, enough: (seen: Array<{ event: string; data: any }>) => boolean) {
   const leave = new AbortController();
   const response = await fetch(`${home.url}/api/bots/${bot.id}/browser/live?threadId=${bot.threadId}`, { headers: await signInAsPerson(home.url), signal: leave.signal });

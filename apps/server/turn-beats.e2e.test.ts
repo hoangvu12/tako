@@ -1,4 +1,3 @@
-// Real server, the repository's fake Claude: the harness's quick ack and derived status label end to end.
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

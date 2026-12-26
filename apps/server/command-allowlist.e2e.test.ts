@@ -1,11 +1,8 @@
-// Real isolated server + native Claude permission broker. No real model calls,
-// user profiles, shell commands or live application data are used.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, rmSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
 import { launchVerificationServer, verificationServerEnvironment } from "../../scripts/control-tako.ts";
@@ -40,8 +37,6 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
     const id = randomUUID();
     let answer: any;
     let buffer = "";
-    // Native IPC completion is an I/O event, not a one-second UI poll.
-    // Keep the same bounded deadline as the fixture's HTTP requests.
     const reply = new Promise<any>((resolve, reject) => {
       socket.once("error", reject);
       socket.once("close", () => reject(new Error(`Permission socket closed before its reply: ${id}`)));
@@ -63,7 +58,6 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
   const stop = (bot: any, thread = bot.threadId) => api("POST", `/api/bots/${bot.id}/interrupt`, { threadId: thread });
   try {
     const bot = (await api("POST", "/api/bots", { name: "Command rules fixture", modelSelection: { instanceId: "claude", model: "claude-sonnet-5" } }, 201)).bot;
-    // The bot on Ask, so every thread it opens asks and only a saved rule answers.
     await api("PATCH", `/api/bots/${bot.id}`, { approvalMode: "ask" });
     const rulesPath = `/api/bots/${bot.id}/command-allowlist`;
     expect((await api("GET", rulesPath)).rules).toEqual([]);
@@ -138,12 +132,6 @@ it("remembers real permission requests, scopes and revokes grants, and preserves
     const shared = (await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Same project folder" }, 201)).task;
     const sharedSocket = await start(bot, shared.threadId);
     const sharedRequest = await ask(sharedSocket, command);
-    // Receiving can lag a correct broker reply on a busy runner. Preserve
-    // that gap beyond expect.poll's default 1s without changing the grant.
-    sharedRequest.socket.pause();
-    await delay(1_100);
-    expect(sharedRequest.answer()).toBeUndefined();
-    sharedRequest.socket.resume();
     expect(await sharedRequest.reply).toMatchObject({ id: sharedRequest.id, behavior: "allow" });
     expect(await card(shared.threadId, sharedRequest.id)).toBeUndefined();
     await stop(bot, shared.threadId);

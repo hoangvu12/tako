@@ -16,7 +16,6 @@ export function serverNamesByApp(servers: Readonly<Record<string, unknown>>): Ma
   return groups;
 }
 
-/** The entry of an app's accounts this bot uses. */
 export function chosenAppAccount(appId: string, names: readonly string[], botId: string, choices: Choices): string {
   const slug = appAccountSlug(appId);
   const own = choices.bots[botId]?.[slug];
@@ -25,7 +24,6 @@ export function chosenAppAccount(appId: string, names: readonly string[], botId:
   return usual && names.includes(usual) ? usual : names[0]!;
 }
 
-/** The servers a bot mounts: of an app with several accounts, only the one it uses. */
 export function withChosenAppAccounts<T>(servers: Readonly<Record<string, T>>, botId: string, choices: Choices): Record<string, T> {
   const left = new Set<string>();
   for (const [appId, names] of serverNamesByApp(servers)) for (const name of names) if (name !== chosenAppAccount(appId, names, botId, choices)) left.add(name);

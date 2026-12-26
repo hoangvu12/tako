@@ -33,7 +33,6 @@ export async function startStoppedPodmanMachine<S extends RuntimeStatus>(
 ): Promise<S> {
   if (platform !== "darwin" || status.runtime !== "podman" || status.daemonUp) return status;
   if (lastFailure && now() - lastFailure.at < FAILED_START_BACKOFF_MS) return { ...status, problem: lastFailure.problem };
-  // Turns that arrive together share one start.
   starting ??= startMachine(runner, onStart).finally(() => { starting = null; });
   try {
     if (!(await starting)) return status;
@@ -46,7 +45,6 @@ export async function startStoppedPodmanMachine<S extends RuntimeStatus>(
     await pause(1_000);
     fresh = await recheck();
   }
-  // Not "Start podman first": it was just started, so say so.
   return fresh.daemonUp || fresh.runtime !== "podman" ? fresh : { ...fresh, problem: NOT_ANSWERING_YET };
 }
 

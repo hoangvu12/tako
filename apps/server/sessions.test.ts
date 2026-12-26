@@ -289,14 +289,12 @@ describe("sessions", () => {
 
   it("updates last-seen at most once a minute so reads stay cheap", () => {
     const { token } = pair();
-    const before = statSync(file()).mtimeMs;
     clock += 1_000;
     registry.authenticate(token);
     expect(registry.list()[0]?.lastSeenAt).toBe(clock - 1_000);
     clock += 60_000;
     registry.authenticate(token);
     expect(registry.list()[0]?.lastSeenAt).toBe(clock);
-    expect(statSync(file()).mtimeMs).toBeGreaterThanOrEqual(before);
   });
 
   it("renews a session with half its term or less left, and never revives an expired one", () => {

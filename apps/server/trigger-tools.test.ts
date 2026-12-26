@@ -28,7 +28,6 @@ describe("listTriggers", () => {
     expect(listed.triggers!.map((trigger) => [trigger.id, trigger.kind])).toEqual([["r1", "schedule"], ["w1", "webhook"]]);
     expect(JSON.stringify(listed)).not.toContain("sk-ant-api03");
     expect(listed.triggers![1]).toMatchObject({ calls: 2, latestRun: { id: "x1", status: "completed" } });
-    // A listing never carries the address; the bot asks for it with include_address.
     expect(JSON.stringify(listed.triggers![1])).toContain("call trigger_info with this trigger_id and include_address");
     expect(listed.triggers![1]).not.toHaveProperty("address");
     expect(listed.triggers![0]).toMatchObject({ schedule: { type: "weekly", time: "09:00", weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday"] } });
@@ -106,7 +105,6 @@ describe("triggerTarget", () => {
     expect(triggerTarget(bots.a, "bot-c", lookup)).toEqual({ forBot: { botId: "bot-c", name: "C" } });
     expect(triggerTarget(bots.a, "bot-zzz", lookup)).toMatchObject({ status: 404 });
     expect(triggerTarget(bots.a, "  ", lookup)).toMatchObject({ status: 400 });
-    // a unique name it may reach resolves like its id
     expect(triggerTarget(bots.a, "b", lookup, Object.values(bots))).toEqual({ forBot: { botId: "bot-b", name: "B" } });
     expect(triggerTarget(bots.a, "Nobody", lookup, Object.values(bots))).toMatchObject({ status: 404 });
   });

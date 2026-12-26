@@ -34,7 +34,6 @@ describe.skipIf(!chrome)("S6: a hostile page in a bot's browser", () => {
   let site: ChildProcess;
   let sitePort = 0;
 
-  /** Stands in for Tako at 127.0.0.1 and [::1] on one port; records anything that reaches it. */
   async function standIn(host: string, port: number): Promise<Server> {
     const server = createServer((req, res) => { hits.push(`${host} ${req.method} ${req.url}`); res.end("owner data"); });
     server.on("upgrade", (req, socket) => { hits.push(`${host} upgrade ${req.url}`); socket.destroy(); });
@@ -60,7 +59,6 @@ describe.skipIf(!chrome)("S6: a hostile page in a bot's browser", () => {
     for (const server of tako) await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  /** Every request a page can make without help, against every target, plus the agent's own navigation. */
   async function attack(page: ChromePage, targets: string[]) {
     const results = await page.evaluate<Record<string, Record<string, string>>>(`(async () => {
       const targets = ${JSON.stringify(targets)};
@@ -214,7 +212,6 @@ describe.skipIf(!chrome)("S6: a hostile page in a bot's browser", () => {
       const notice = egress.takeNotice("s6-reddit");
       expect(notice).toContain('"www.reddit.com:443" (blocked: Reddit)');
       expect(notice!.endsWith(` ${REDDIT_REFUSAL}`)).toBe(true);
-      // A link the bot clicks.
       await page.navigate(home);
       await page.loaded(home);
       await page.evaluate(`(() => { const link = document.createElement("a"); link.href = "https://np.reddit.com/r/test/"; document.body.append(link); link.click(); return true; })()`);

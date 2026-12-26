@@ -17,13 +17,10 @@ interface Bots {
 function removeFor(botId: string, automations: Automations, livesElsewhere: boolean): void {
   const webhooks = livesElsewhere ? [] : [() => automations.webhooks.removeForBot(botId)];
   for (const remove of [() => automations.routines.removeForBot(botId), ...webhooks, () => automations.waits?.removeForBot(botId)]) {
-    // A save that fails here leaves an orphan that never runs; the next start removes it.
     try { remove(); } catch (error) { console.error(`automations: could not remove deleted bot ${botId}'s automations yet`, error); }
   }
 }
 
-/** Removes automations whose bot is already gone, then each deleted bot's from now on. With no bot loaded at all nothing
- * is removed at start, so an unreadable bots.json never reads as "every bot was deleted". */
 export function tieAutomationsToBots(store: Bots, automations: Automations, movedOut: (botId: string) => boolean): void {
   if (store.bots.length) {
     const owners = [...automations.routines.listRoutines(), ...automations.routines.listRuns(), ...automations.webhooks.list()];

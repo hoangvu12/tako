@@ -1,4 +1,3 @@
-// The Local VM's settings, read from the config the server loaded.
 import type { AppConfig } from "./config.ts";
 
 export const DEFAULT_LOCAL_VM_MODE = "shared" as const;

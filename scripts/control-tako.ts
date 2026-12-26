@@ -130,6 +130,8 @@ export interface VerificationServer {
 /** A temporary home in `dataDir` (beside it, as on a person's computer, with TAKO_VERIFY_HOME_OUTSIDE=1: a workspace
  * backup refuses a home inside the folder it backs up), the fake engine's knobs from `parentEnv`, node on PATH, and
  * nothing else from the parent shell or this machine's CLIs. */
+const isInTempFolder = (path: string | undefined): boolean => isAbsolute(path ?? "") && !relative(tmpdir(), path!).startsWith("..");
+
 export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, dataDir: string, port: number): NodeJS.ProcessEnv {
   const childEnv: NodeJS.ProcessEnv = {};
   const platformKeys = new Set(["SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "LANG", "LC_ALL", "TZ"]);
@@ -193,8 +195,9 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (/^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.invalid$/.test(parentEnv.TAKO_WEBHOOK_PUBLIC_URL?.trim() ?? "")) childEnv.TAKO_WEBHOOK_PUBLIC_URL = parentEnv.TAKO_WEBHOOK_PUBLIC_URL!.trim();
   if (/^\d{1,2}$/.test(parentEnv.TAKO_TELEGRAM_POLL_SECONDS ?? "")) childEnv.TAKO_TELEGRAM_POLL_SECONDS = parentEnv.TAKO_TELEGRAM_POLL_SECONDS!;
   // A Tailscale CLI in the temp folder only (a fake): a fixture never joins this machine's tailnet.
-  if (isAbsolute(parentEnv.TAKO_TAILSCALE_CLI ?? "") && !relative(tmpdir(), parentEnv.TAKO_TAILSCALE_CLI!).startsWith("..")) childEnv.TAKO_TAILSCALE_CLI = parentEnv.TAKO_TAILSCALE_CLI;
+  if (isInTempFolder(parentEnv.TAKO_TAILSCALE_CLI)) childEnv.TAKO_TAILSCALE_CLI = parentEnv.TAKO_TAILSCALE_CLI;
   if (/^\d{1,5}$/.test(parentEnv.TAKO_LINK_PORT ?? "")) childEnv.TAKO_LINK_PORT = parentEnv.TAKO_LINK_PORT;
+  if (isInTempFolder(parentEnv.TAKO_TEST_RECORDED_PAGES)) childEnv.TAKO_TEST_RECORDED_PAGES = parentEnv.TAKO_TEST_RECORDED_PAGES;
   if (parentEnv.TAKO_APP_CATALOG_DIR) childEnv.TAKO_APP_CATALOG_DIR = parentEnv.TAKO_APP_CATALOG_DIR;
   childEnv.TAKO_SAVED_SECRETS_KEY_FILE = fixtureSealingKeyFile(dataDir);
   const keyFile = parentEnv.TAKO_SAVED_SECRETS_KEY_FILE?.trim() ?? "";
@@ -263,6 +266,7 @@ export function verificationServerArgs(childEnv: NodeJS.ProcessEnv): string[] {
     ...(childEnv.TAKO_TEST_VPS_IDLE_CLOCK === "1" ? hook("vps-idle-clock-hooks.mjs") : []),
     ...(childEnv.TAKO_TEST_LOCAL_BROWSER_GUARD === "1" ? hook("local-browser-guard.mjs") : []),
     ...(childEnv.TAKO_E2B_API_URL ? hook("e2b-endpoint-hooks.mjs") : []),
+    ...(childEnv.TAKO_TEST_RECORDED_PAGES ? hook("recorded-pages-hooks.mjs") : []),
     ...(childEnv.TAKO_SERVER_COMPILE_CACHE ? ["--import", new URL("./desktop-server-entry.mjs?preload", import.meta.url).href] : []),
     process.env.TAKO_TEST_SERVER_ENTRY ?? join(ROOT, "apps", "server", "index.ts"),
   ];

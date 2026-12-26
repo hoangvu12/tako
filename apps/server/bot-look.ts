@@ -5,7 +5,6 @@ import { TAKO_COLOR_NAMES, type TakoColor } from "../../packages/shared/wire.ts"
 export const STARTER_COLORS: readonly TakoColor[] = TAKO_COLOR_NAMES.filter((color) => color !== "silver" && color !== "chrome");
 const ROTATION: readonly TakoColor[] = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral"];
 
-/** The colour of the bot made `index`-th when nothing else picks one. */
 export const rotationColor = (index: number): TakoColor => ROTATION[index % ROTATION.length]!;
 
 const pick = <T>(pool: readonly T[], random: () => number): T => pool[Math.min(pool.length - 1, Math.floor(random() * pool.length))]!;

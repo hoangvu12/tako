@@ -6,7 +6,6 @@ import { join } from "node:path";
 export type CheckResult = "ok" | "failed" | "skipped";
 export interface SelfTestResult { ok: boolean; at: number; checks: Record<string, CheckResult> }
 export interface SelfTestChecks {
-  /** the server's own state answers (its store reads) */
   health(): boolean | Promise<boolean>;
   /** a page opens in the bot's browser; null when this install has no browser to open */
   browser?(): Promise<boolean | null>;
@@ -17,7 +16,6 @@ export interface SelfTestChecks {
 const within = <T>(work: Promise<T>, ms: number, fallback: T) =>
   Promise.race([work.catch(() => fallback), new Promise<T>(resolve => { const t = setTimeout(() => resolve(fallback), ms); t.unref?.(); })]);
 
-/** runs every check, at most `timeoutMs` each; `before` is the last result on the version before (null: none) */
 export async function runSelfTest(checks: SelfTestChecks, before: SelfTestResult | null, options: { now?: () => number; timeoutMs?: number } = {}): Promise<SelfTestResult> {
   const timeoutMs = options.timeoutMs ?? 45_000, now = options.now ?? Date.now;
   const [health, browser, connectors] = await Promise.all([
@@ -39,10 +37,6 @@ function regressedSince(before: SelfTestResult | null, name: string, result: Che
 
 export const SELFTEST_MARK = "tako-selftest-page";
 
-/**
- * Opens one page in the browser binary headless, in a throwaway profile (never the bot's own), and reads it back.
- * `binary` resolves the bot's browser, or null when there is none.
- */
 export function browserPageCheck(binary: () => Promise<string | null>, options: { args?: string[]; timeoutMs?: number } = {}): () => Promise<boolean | null> {
   return async () => {
     const path = await binary().catch(() => null);

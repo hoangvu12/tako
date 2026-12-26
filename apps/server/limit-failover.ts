@@ -42,7 +42,6 @@ export function resetClock(at: number, timeZone = hostTimeZone(), now = Date.now
   }
 }
 
-/** "Claude hit its limit until 3:40 PM, Codex is answering." */
 export function failoverLine(from: string, to: string, resetsAt: number | undefined, language?: string): string {
   return resetsAt ? serverLine(language, "server.limitHold.carriedOn", { engine: from, backup: to, time: resetClock(resetsAt, undefined, undefined, language) })
     : serverLine(language, "server.limitHold.carriedOnNoTime", { engine: from, backup: to });
@@ -53,7 +52,6 @@ export function backLine(engine: string, why?: "signed-out"): AppLine {
     : `${engine}'s limit has reset, so this conversation is back on ${engine}.`);
 }
 
-/** "Claude is signed out, so Codex took over." */
 export function signedOutLine(from: string, to: string): string {
   return `${from} is signed out, so ${to} took over.`;
 }
@@ -85,7 +83,6 @@ export interface LimitFailoverDeps {
   threadModel: (botId: string, threadId: string) => ModelSelection | null;
   /** Switches the thread back; false when that is not allowed now (a busy thread, a permission change). */
   switchBack: (failover: LimitFailover) => boolean;
-  /** One plain line in the conversation. */
   note: (threadId: string, line: AppLine) => void;
   engineName: (engine: string) => string;
 }

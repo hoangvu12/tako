@@ -24,7 +24,6 @@ export const againPerDay = (cfg: Pick<AppConfig, "features">): number => cfg.fea
 
 export type AgainOutcome = { kind: "set" | "already"; run: RoutineRun } | { kind: "refused"; status: number; error: string };
 
-/** Null when `run` may set its routine to run once more; otherwise the one it already set, or why not. */
 export function againRefusal(run: RoutineRun | undefined, routine: Routine | undefined, runs: readonly RoutineRun[], perDay: number, now: number): AgainOutcome | null {
   const refused = (status: number, error: string): AgainOutcome => ({ kind: "refused", status, error });
   if (!run || !routine || routine.target !== "bot" || !["running", "waiting"].includes(run.status)) return refused(403, ROUTINE_AGAIN_MESSAGES.notInRun);

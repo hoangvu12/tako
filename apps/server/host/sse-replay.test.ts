@@ -7,7 +7,6 @@ const frame = (seq: number, chars = 10, kind = "message"): ReplayFrame => {
   return { seq, kind, frame: text, clientFrame: text, payload: { kind } };
 };
 const seqs = (buffer: ReplayBuffer) => [...buffer].map((entry) => entry.seq);
-/** What a stream resuming after `since` is sent: a slot with no frame is skipped. */
 const replayed = (buffer: ReplayBuffer, since: number) =>
   [...buffer].filter((entry) => entry.seq > since && (entry.frame !== null || entry.clientFrame !== null || entry.payload !== null)).map((entry) => entry.seq);
 

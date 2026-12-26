@@ -1,5 +1,3 @@
-// Unattended routine runs that recover by themselves: the real server and Claude driver, with the fake engine's mode
-// read from a file at each launch, and the stall watchdog's twenty minutes brought forward by a marker file.
 import { type ChildProcess, spawn } from "node:child_process";
 import { closeSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -46,8 +44,6 @@ async function server(env: NodeJS.ProcessEnv = {}) {
   ].join("\n"), { mode: 0o700 });
   engine("happy");
   await api("PATCH", "/api/instances/claude", { cli: wrapper });
-  // Chief first makes the starter its team's Chief, which answers a teammate's failed run with a Problems to look at turn of
-  // its own on the same engine. Stepped down, what these runs tell the owner is theirs alone.
   const starter = (await api("GET", "/api/bots")).bots.find((candidate: any) => candidate.chiefOfStaff);
   await api("PATCH", `/api/bots/${starter.id}`, { chiefOfStaff: false });
   const bot = (await runControlTako(["new-bot", "--name", "Inbox bot", "--url", url]) as any).bot;
@@ -61,12 +57,9 @@ async function server(env: NodeJS.ProcessEnv = {}) {
   const run = async (id: string) => (await runs()).find((candidate) => candidate.id === id);
   const runNow = async (routineId: string) => (await api("POST", `/api/routines/${routineId}/run`)).run;
   const notified = () => events!.frames.filter((frame) => frame.kind === "notify").map((frame) => frame.notification as { kind: string; title: string; body: string });
-  /** The engine has the turn, so the stall marker can find it watched; with `text`, the turn whose prompt says it. */
   const engineHas = (text = "Summarise my inbox.") => expect.poll(() => {
     try { return JSON.stringify(JSON.parse(readFileSync(dump, "utf8")).prompt).includes(text); } catch { return false; }
   }, { timeout: hostTimeout(30_000) }).toBe(true);
-  /** The server has read the engine's announcement of its `turns`th turn in this thread: a hanging turn sends nothing
-   * after it, and a frame read once the stall marker exists starts that turn's stall window over. */
   const engineAnnounced = (threadId: string, turns: number) => expect.poll(() => {
     try {
       return readFileSync(join(dataDir, "native", `${threadId}.ndjson`), "utf8").split("\n")
@@ -84,7 +77,6 @@ it("starts a routine the turn watchdog stopped as stalled once more, quietly, an
   const { id } = await s.runNow((await s.routine()).id);
   await s.engineHas();
   const { threadId } = await s.run(id);
-  // The marker stalls only the turns already watched, and quiet, when it is written.
   await s.engineAnnounced(threadId, 1);
   writeFileSync(join(s.dataDir, "stall-turns"), "");
 
@@ -135,7 +127,6 @@ it("picks a run that a restart cut off up again once on the next start, and neve
   expect(sent.filter((text) => text.includes(ROUTINE_HEADER))).toHaveLength(2);
   expect(sent.join("\n")).not.toContain("restarted while your previous turn here was running");
   expect(await s.runs()).toHaveLength(1);
-  // The cut turn's own job is closed, so nothing can take it up again beside the second start.
   const roots = readHandoffs(s.dataDir).filter((node) => node.threadId === threadId && !node.parentId);
   expect(roots.map((node) => node.status)).toEqual(["cancelled", "completed"]);
 }, hostTimeout(120_000));

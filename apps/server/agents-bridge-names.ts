@@ -1,11 +1,9 @@
-// The name a call made through the agents tool bridge is read as. Imports no engine driver.
 import { AGENTS_TOOL_ALIASES } from "../../packages/shared/agents-tool-names.ts";
 import { WATCHER_OPTIONS_CARD_BOT_ID } from "../../packages/shared/options-card.ts";
 
 import { bridgedCallTitle } from "./drivers/agents-bridge.ts";
 import { availableTools } from "./drivers/agents-catalog.ts";
 
-/** Every catalog tool's name, whoever may call it, and every alias a call may still use. */
 export const CATALOG_TOOL_NAMES: ReadonlySet<string> = new Set([...availableTools({
   skillAuthoring: true, voiceNotes: true, xResearch: true, research: true,
   computerSelection: true, chief: true, tako: true, botId: WATCHER_OPTIONS_CARD_BOT_ID,

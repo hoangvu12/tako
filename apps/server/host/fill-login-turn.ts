@@ -21,39 +21,29 @@ type Turn = { botId: string; threadId: string; generation: string };
 type Answer = { ok: boolean; text: string };
 type LoginInput = Pick<FillLoginDeps, "engine" | "insertText" | "press" | "click" | "reloadIfBotsScriptRan" | "inEveryTab">;
 
-/** The page in front of the bot's own desktop Chromium, held for one fill: `finish` lets the computer go again and clears
- * what a fill left on the page once its hold ends. */
 export interface DesktopLogin {
   input: LoginInput;
   finish(held?: SecretHold): void;
 }
 
-/** Thrown by a desktop fill's input when the person took control of the computer mid-fill. */
 export const DESKTOP_TAKEN = "the person took control of the computer";
 
 export interface FillLoginTurnDeps<T extends Turn = Turn> {
   place(bot: BotRecord, threadId: string): Surface | null;
   current(bot: BotRecord, threadId: string): BotRecord;
   builtInBrowserOn(): boolean;
-  /** The bot's own browser can be this conversation's place on its next turn. */
   browserSelectable(bot: BotRecord): boolean;
-  /** Continues this request in the bot's own browser once the turn ends; false when this turn cannot move. */
   moveToBrowser(turn: Turn): boolean;
-  /** The bot's browser profile is the person's own Chrome. */
   /** Null while the browser engine is not installed. */
   target(bot: BotRecord, threadId: string): Promise<{ session: string; spec: Spec; env: NodeJS.ProcessEnv } | null>;
   claim(turn: Turn, resource: string): boolean;
   withSecretInput(session: string, spec: Spec, fill: () => Promise<FillLoginOutcome>, ctx: StepContext): Promise<FillLoginOutcome>;
   logins: Pick<BotLogins, "candidates" | "sitesFor" | "markUsed"> & Partial<Pick<BotLogins, "rejected">>;
-  /** A saved login the site refused was removed or marked: the person is told once, and what the bot is told is returned. */
   loginRejected?(botId: string, threadId: string, rejection: LoginRejection | null): string | null;
-  /** Why 1Password's logins may be missing just now. */
   onePasswordTrouble(): Promise<string | undefined>;
   loginInput(session: string, spec: Spec, env: NodeJS.ProcessEnv): LoginInput;
   remember: FillLoginDeps["remember"];
   stepContext(bot: BotRecord, turn: Turn): StepContext;
-  /** The bot's own VPS desktop: its Chromium's front page once this turn may use the screen, a refusal in words, or null
-   * when that desktop has no Chromium the server can reach. */
   desktop?(bot: BotRecord, turn: T): Promise<DesktopLogin | { refusal: string } | null>;
   theirComputer(turn: T): Promise<ComputerTarget | { refusal: string }>;
   requireActive(turn: T): void;
@@ -90,7 +80,6 @@ export function createFillLoginTurn<T extends Turn = Turn>(deps: FillLoginTurnDe
     return { ok: false, text: `${ONLY_IN_BROWSER}${notHere}. Tako is moving this conversation to your own browser. End this turn now without using the screen tools: the request continues there with your browser tools. Open the site's sign-in page in that browser, then call fill_login.` };
   }
 
-  // a clear "wrong password" or refused code removes a saved login; an unclear refusal marks it once; a temporary one does nothing
   async function answer(bot: BotRecord, threadId: string, outcome: FillLoginOutcome): Promise<Answer> {
     if (outcome.ok && outcome.loginId) await deps.logins.markUsed(outcome.loginId).catch(() => {});
     if (outcome.ok || !outcome.rejected || !outcome.loginId) return { ok: outcome.ok, text: outcome.text };

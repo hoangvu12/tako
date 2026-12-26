@@ -1,7 +1,3 @@
-// What Tako's MCP plumbing sees of an MCP App. Only the innermost Tako component on a server's path (the gate,
-// the remote proxy or the Chat Completions client) observes it, so a call is reported once. A report never
-// delays or alters what is relayed to the engine. This module runs inside spawned proxies: it imports
-// nothing heavy.
 import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 
@@ -29,7 +25,6 @@ function isRecord(value: unknown): value is Json {
 
 const SERVER_NAME = /^[a-z][a-z0-9_-]{0,31}$/;
 
-/** Present but unreadable throws: a mount told to observe never silently stops observing. */
 export function parseAppMount(raw: string | undefined): AppMount | undefined {
   if (raw === undefined) return undefined;
   let value: unknown;
@@ -94,7 +89,6 @@ export interface McpAppReport {
   definition: AppToolDefinitionReport;
   call: { arguments: Record<string, unknown>; toolUseId?: string };
   result: { content: unknown[]; structuredContent?: unknown; _meta?: Record<string, unknown>; isError?: boolean };
-  /** set when structuredContent was dropped to fit */
   oversized?: true;
 }
 
@@ -202,7 +196,6 @@ export class AppObserver {
     return tool !== undefined && !modelVisible(tool);
   }
 
-  /** Built now, from the result as the server sent it, before anything trims it. */
   returned(params: unknown, result: unknown): void {
     try {
       if (!isRecord(params) || typeof params.name !== "string" || !isRecord(result) || !Array.isArray(result.content)) return;
@@ -229,7 +222,6 @@ export class AppObserver {
       this.inFlight.add(sent);
       void sent.finally(() => this.inFlight.delete(sent));
     } catch (error) {
-      // An observer never breaks the relay.
       this.log(`could not report a call: ${String(error)}`);
     }
   }

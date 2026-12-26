@@ -112,7 +112,6 @@ export const extractZip: Extract = (archive, directory) => new Promise((resolve,
 
 const installs = new Map<string, Promise<string>>();
 
-/** One download per folder at a time; resolves to the browser executable. */
 export function installChromeForTesting(options: {
   dataDir: string;
   pin: ChromeForTestingPin;

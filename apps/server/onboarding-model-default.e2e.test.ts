@@ -130,7 +130,6 @@ it("connecting a provider selects a blank starter and future bot defaults withou
     expect((await fixture.control("new-bot", "--name", "New default")).bot.modelSelection).toEqual(DEFAULT);
     await send(fixture, starter.id, starter.threadId, "AUTOMATIC_FIRST_CHAT_8P");
 
-    // Restart without altering the persisted bot choices.
     fixture.makeCliAvailable();
     await fixture.restart();
     const reloaded = (await fixture.api("GET", "/api/bots")).bots;
@@ -147,7 +146,6 @@ it("first send discovers a provider installed after startup without requiring th
     await fixture.restart({ clearStarter: true });
     expect((await fixture.api("GET", "/api/bots")).bots[0].modelSelection).toEqual(EMPTY);
     fixture.makeCliAvailable();
-    // No inventory refresh or provider-setting write between availability and send.
     await send(fixture, starter.id, starter.threadId, "LATE_PROVIDER_FIRST_CHAT_9Q");
     expect((await fixture.api("GET", "/api/bots")).bots[0].modelSelection).toEqual(DEFAULT);
     expect(fixture.saved()[0].modelSelection).toEqual(DEFAULT);
@@ -159,7 +157,6 @@ it.each(["signed-out", "disabled"] as const)("does not select a %s provider for 
     fixture.makeCliAvailable();
     await fixture.restart({ clearStarter: true, signedOut: state === "signed-out", enabled: state !== "disabled" });
     const claude = async () => (await fixture.api("GET", "/api/instances")).instances.find((instance: any) => instance.instanceId === "claude");
-    // the engine's status check finishes after the restart answers
     if (state === "signed-out") await expect.poll(async () => (await claude()).snapshot.authenticated, { timeout: 30_000 }).toBe(false);
     else expect((await claude()).enabled).toBe(false);
     expect((await fixture.api("GET", "/api/bots")).bots[0].modelSelection).toEqual(EMPTY);

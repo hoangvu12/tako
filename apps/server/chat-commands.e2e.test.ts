@@ -53,13 +53,10 @@ it("New chat from /new in the app opens with the bot's greeting and keeps a chat
   try {
     const thread = f.bot.activeTaskId;
     await f.send(thread, "First thing: my locker code is 4471");
-    // the app's /new: a new chat made from this one
     const made = await f.api(`/api/bots/${f.bot.id}/tasks`, { from: thread });
     await expect.poll(async () => (await f.messages(made.task.threadId)).map((m) => [m.role, m.kind]), { timeout: 15_000 }).toEqual([["bot", "text"]]);
-    // a bot with no notes about the person greets with the plain line; nothing from the chat it left comes along
     const firstGreeting = (await f.messages(made.task.threadId))[0];
     expect(firstGreeting).toMatchObject({ newChatGreeting: true, text: "Fresh start. What are we working on?" });
-    // /new again from that empty chat keeps it rather than opening and archiving another
     const kept = await f.api(`/api/bots/${f.bot.id}/tasks`, { from: made.task.threadId });
     expect(kept).toMatchObject({ kept: true, task: { threadId: made.task.threadId } });
     expect(kept.bot.threadId).toBe(made.task.threadId);
@@ -71,7 +68,6 @@ it("New chat from /new in the app opens with the bot's greeting and keeps a chat
       { newChatGreeting: true, text: "Fresh start. What are we working on?" },
     ]);
     expect(readFileSync(textLog, "utf8")).not.toContain("opened a fresh chat with you");
-    // New chat from the switcher greets too; an API caller that does not ask gets none
     expect(await f.messages((await f.api(`/api/bots/${f.bot.id}/tasks`, { title: "From Slack" })).task.threadId)).toEqual([]);
     const plain = await f.api(`/api/bots/${f.bot.id}/tasks`, { greet: true });
     await expect.poll(async () => (await f.messages(plain.task.threadId)).length, { timeout: 15_000 }).toBe(1);

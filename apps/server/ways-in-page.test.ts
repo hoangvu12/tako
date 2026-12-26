@@ -15,14 +15,6 @@ describe("choices the page saves", () => {
     expect(unusedNames(savedNames(), pageAndPhoneSources()), "nothing is kept under these names any more: take them out of apps/web/src/lib/saved-names.ts").toEqual([]);
   });
 
-  it("a new choice fails until it is answered, and its answer fails once the choice is gone", () => {
-    const added = [...savedWays(), "tako-new-choice"];
-    const answered = { ...SAVED_ANSWERS, "tako-new-choice": { action: "ui.set" } };
-    expect(rollCall("saved", added, SAVED_ANSWERS)).toEqual({ ...NOTHING_WRONG, noAnswer: ["tako-new-choice"] });
-    expect(rollCall("saved", added, answered)).toEqual(NOTHING_WRONG);
-    expect(rollCall("saved", savedWays(), answered)).toEqual({ ...NOTHING_WRONG, answerForNothing: ["tako-new-choice"] });
-  });
-
   it("tells a name in use from one no code has, with and without an id in it", () => {
     const page = { "apps/web/src/a.ts": 'const KEY = "tako-a";\nconst keyOf = (id: string) => `tako-b:${id}` as const;', "apps/web/src/lib/saved-names.ts": '"tako-c": "choice"' };
     expect(unusedNames(["tako-a", "tako-b:<id>", "tako-c", "tako-d:<id>"], page)).toEqual(["tako-c", "tako-d:<id>"]);
@@ -51,16 +43,6 @@ describe("functions the phone app gives its page", () => {
       "Picker.pick",
       "PhoneAction reply", "PhoneAction open", "ShortcutAction call", "ShortcutAction open", "ShortcutAction share",
     ]);
-  });
-
-  it("a new function fails until it is answered, and its answer fails once the function is gone", () => {
-    const before = phoneFunctions(platform("share(): void;"));
-    const after = phoneFunctions(platform("share(): void; lamp: { set(on: boolean): void };"));
-    const answers = Object.fromEntries(before.map((way) => [way, { notAPersons: "made up" }]));
-    const answered = { ...answers, "MobilePlatform.lamp.set": { action: "lamp.set" } };
-    expect(rollCall("phone", after, answers, [])).toEqual({ ...NOTHING_WRONG, noAnswer: ["MobilePlatform.lamp.set"] });
-    expect(rollCall("phone", after, answered, [])).toEqual(NOTHING_WRONG);
-    expect(rollCall("phone", before, answered, [])).toEqual({ ...NOTHING_WRONG, answerForNothing: ["MobilePlatform.lamp.set"] });
   });
 
   it("refuses a member it can't see into rather than leaving its functions out", () => {

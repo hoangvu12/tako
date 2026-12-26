@@ -1,6 +1,3 @@
-// `tako-notify [--tell] <text>` inside a background job: wakes the bot with the text (it decides what to tell the
-// person), or with --tell posts the text in the chat as is. The text may also come on stdin. Exits 0 once Tako
-// took it, 1 with the reason on stderr otherwise.
 import { request } from "node:http";
 
 export async function sendJobNote(text: string, tell: boolean, env: NodeJS.ProcessEnv = process.env): Promise<{ ok: boolean; status: number; body: string }> {

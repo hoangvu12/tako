@@ -45,7 +45,6 @@ export interface DeviceLink {
   readonly id: string;
   readonly name: string;
   devices(): WireDevice[];
-  /** Of Tako on this device and on every other one of the person, away or not. */
   webAddresses(): WebAddresses;
   hasLeft(deviceId: string): boolean;
   onLeftChanged(listener: () => void): void;

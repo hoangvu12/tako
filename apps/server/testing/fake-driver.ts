@@ -21,7 +21,6 @@ export interface FakeDriverOptions {
   holdSnapshot?: Promise<unknown>;
   /** What snapshot() answers instead of an available engine. */
   answer?: ProviderSnapshot;
-  /** effort levels this fake driver declares, forwarded onto capabilities. */
   effortLevels?: readonly EffortLevel[];
 }
 

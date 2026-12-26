@@ -483,7 +483,6 @@ const emitConfigUpdates = (after: string, sessionId: string) => {
     });
   }
 };
-// Response and updates go in one chunk to exercise wire ordering.
 const resultAndConfigUpdates = (id: unknown, res: unknown, after: string, sessionId: string) => {
   const updates = configUpdates.filter((entry) => entry.after === after).map((update) => ({
     jsonrpc: "2.0", method: "session/update", params: {
@@ -778,7 +777,6 @@ function heldByHoldFile(msg: any): boolean {
   return true;
 }
 
-/** Applies one ACP message while preserving the fake CLI's launcher-owned MCP behavior. */
 function handle(msg: any) {
   if (msg.id !== undefined && (msg.result !== undefined || msg.error !== undefined) && msg.id === pendingAskQuestionId) {
     pendingAskQuestionId = null;

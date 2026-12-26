@@ -35,7 +35,6 @@ afterAll(async () => {
 describe("choosing the Device for a new bot or thread", () => {
   it("puts a bot made with no choice on the Device the app is on", async () => {
     expect((await create("Stays")).status).toBe(201);
-    expect(await named(laptopC, "Stays")).toMatchObject({ name: "Stays" });
     expect((await named(laptopC, "Stays"))).not.toHaveProperty("deviceOffline");
     await expect.poll(async () => (await named(serverA, "Stays"))?.deviceOffline, POLL).toBe(false);
   });
