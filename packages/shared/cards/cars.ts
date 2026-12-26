@@ -1,6 +1,6 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Rating, type Source, type Sourced } from "./card.ts";
-import { moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
-import { inOrder, isGiven, readOneOf, readPlaceTime } from "./travel.ts";
+import { isGiven, moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readOneOf, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { inOrder, readPlaceTime } from "./travel.ts";
 
 export const GEARBOXES = ["automatic", "manual"] as const;
 

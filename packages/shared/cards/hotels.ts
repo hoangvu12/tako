@@ -1,6 +1,6 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Rating, type Source, type Sourced } from "./card.ts";
-import { moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
-import { inOrder, isGiven, readDay } from "./travel.ts";
+import { isGiven, moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readRating, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { inOrder, readDay } from "./travel.ts";
 
 export interface Hotel {
   /** Names the hotel within its card, for the detail tab. */

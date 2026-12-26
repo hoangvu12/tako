@@ -1,7 +1,7 @@
 import { isRecord } from "../json.ts";
 import { CardRefusal, type CardBase, type CardShape, type Money, type Source, type Sourced } from "./card.ts";
-import { moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
-import { isGiven, readDay, readPlaceTime } from "./travel.ts";
+import { isGiven, moneyText, needed, readFields, readHttps, readList, readMoney, readNumber, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { readDay, readPlaceTime } from "./travel.ts";
 
 export interface Airport { /** As the airline writes it, like "LIS". */ code: string; name?: string }
 

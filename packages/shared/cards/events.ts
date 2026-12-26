@@ -1,5 +1,5 @@
 import { CardRefusal, type CardBase, type CardShape, type Money, type Source, type Sourced } from "./card.ts";
-import { moneyText, needed, readFields, readHttps, readList, readMoney, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
+import { moneyText, needed, readFields, readHttps, readList, readMoney, readOneOf, readSource, readText, SOURCE_FIELDS, withoutUndefined, withSource } from "./read.ts";
 
 export const EVENT_CATEGORIES = ["film", "music", "sports", "stage", "other"] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
@@ -30,12 +30,6 @@ export interface EventsCard extends CardBase<"events"> {
 
 const MAX_EVENTS = 8;
 
-function readCategory(value: unknown, at: string): EventCategory | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (!(EVENT_CATEGORIES as readonly unknown[]).includes(value)) throw new CardRefusal(`${at}: must be one of ${EVENT_CATEGORIES.join(", ")}.`);
-  return value as EventCategory;
-}
-
 function readDate(value: unknown, at: string): string | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(value) || Number.isNaN(Date.parse(value))) throw new CardRefusal(`${at}: must be a date like "2027-01-26".`);
@@ -61,7 +55,7 @@ function readEvent(value: unknown, index: number, cardSource: Source | undefined
     id: String(index),
     name: needed(readText(fields.name, `${at}.name`, 160), `${at}.name`),
     url: needed(readHttps(fields.url, `${at}.url`), `${at}.url`),
-    category: readCategory(fields.category, `${at}.category`),
+    category: readOneOf(fields.category, `${at}.category`, EVENT_CATEGORIES),
     date, endDate: endDate === date ? undefined : endDate, time,
     venue: readText(fields.venue, `${at}.venue`, 80),
     photo: readHttps(fields.photo, `${at}.photo`),

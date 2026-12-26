@@ -27,6 +27,7 @@ describe("parsePageMeta", () => {
       photo: "https://trailhead.example/img/pack.jpg",
       price: { amount: 59, currency: "USD" },
       rating: { value: 4.6, count: 128 },
+      soldOut: false,
     });
   });
 
@@ -36,11 +37,20 @@ describe("parsePageMeta", () => {
       photo: "https://lamps.example/lamp.png",
       price: { amount: 120, currency: "EUR" },
       rating: { value: 4.2, count: 31 },
+      soldOut: false,
     });
   });
 
   it("reads a price from a page's price tags when it publishes no product data", () => {
-    expect(page("product-tags.html").product).toEqual({ name: "Tide Clock Kit", photo: null, price: { amount: 42.5, currency: "GBP" }, rating: null });
+    expect(page("product-tags.html").product).toEqual({ name: "Tide Clock Kit", photo: null, price: { amount: 42.5, currency: "GBP" }, rating: null, soldOut: false });
+  });
+
+  it("prices a product by an offer that can be bought, and says sold out only when none can", () => {
+    const selling = (...offers: object[]) => parsePageMeta(`<script type="application/ld+json">${JSON.stringify({ "@type": "Product", name: "Harbour Lamp", offers })}</script>`, new URL("https://lamps.example/lamp")).product;
+    const gone = { price: 80, priceCurrency: "EUR", availability: "https://schema.org/OutOfStock" };
+    const here = { price: 120, priceCurrency: "EUR", availability: "https://schema.org/InStock" };
+    expect(selling(gone, here)).toMatchObject({ price: { amount: 120, currency: "EUR" }, soldOut: false });
+    expect(selling(gone)).toMatchObject({ price: { amount: 80, currency: "EUR" }, soldOut: true });
   });
 
   it("copes with reversed, single-quoted, unquoted and upper-case attributes, entities and a <base>", () => {

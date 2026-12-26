@@ -1,5 +1,5 @@
 import { isRecord } from "../../../packages/shared/json.ts";
-import { siteOf } from "../../../packages/shared/cards/links.ts";
+import { siteOf } from "../../../packages/shared/cards/card.ts";
 import { shopping, type ShoppingCard } from "../../../packages/shared/cards/shopping.ts";
 import type { LinkPreviews } from "../link-preview/service.ts";
 import { linkPreviews } from "../routes/link-preview.ts";
@@ -11,10 +11,11 @@ class PageWithoutProduct extends Error {}
 
 async function readFromPage(url: string, index: number, previews: LinkPreviews): Promise<unknown> {
   let giveUp: ReturnType<typeof setTimeout> | undefined;
-  const preview = await Promise.race([previews.get(url), new Promise<null>((resolve) => { giveUp = setTimeout(resolve, PAGE_WAIT_MS, null); })]);
+  const page = await Promise.race([previews.read(url), new Promise<null>((resolve) => { giveUp = setTimeout(resolve, PAGE_WAIT_MS, null); })]);
   clearTimeout(giveUp);
+  const preview = page?.preview;
   const read = preview?.product;
-  if (!preview || !read?.name || !read.price) {
+  if (!page || !preview || !read?.name || !read.price) {
     throw new PageWithoutProduct(`products[${index}]: ${url} did not give ${read?.name ? "a price" : "a product name and price"}. Read the page yourself and give its title, price and source, or leave it out.`);
   }
   return {
@@ -24,7 +25,8 @@ async function readFromPage(url: string, index: number, previews: LinkPreviews):
     ...(preview.siteName ? { store: preview.siteName } : {}),
     price: read.price,
     ...(read.rating ? { rating: { value: read.rating.value, ...(read.rating.count === null ? {} : { count: read.rating.count }) } } : {}),
-    source: { name: siteOf(url), url, read_at: new Date().toISOString() },
+    ...(read.soldOut ? { sold_out: true } : {}),
+    source: { name: siteOf(url), url, read_at: new Date(page.readAt).toISOString() },
   };
 }
 
