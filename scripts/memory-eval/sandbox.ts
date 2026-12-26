@@ -4,7 +4,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, openSync, closeSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export interface Gateway {
@@ -13,12 +13,11 @@ export interface Gateway {
   model: string;
 }
 
-/** TAKO_EVAL_URL / TAKO_EVAL_KEY, else the local mchat gateway's .env (MCHAT_BASE_URL / MCHAT_API_KEY). */
 export function gatewayFromEnv(model: string): Gateway {
   let url = process.env.TAKO_EVAL_URL ?? "";
   let key = process.env.TAKO_EVAL_KEY ?? "";
-  if (!key) {
-    const file = process.env.TAKO_EVAL_ENV_FILE ?? join(homedir(), "Desktop", "code", "mchat", ".env");
+  const file = process.env.TAKO_EVAL_ENV_FILE;
+  if (!key && file) {
     for (const line of readFileSync(file, "utf8").split("\n")) {
       const m = /^\s*(MCHAT_BASE_URL|MCHAT_API_KEY)\s*=\s*"?([^"\n]*)"?\s*$/.exec(line);
       if (m?.[1] === "MCHAT_API_KEY") key = m[2]!;
@@ -31,18 +30,20 @@ export function gatewayFromEnv(model: string): Gateway {
   return { url, key, model };
 }
 
-const AVOID = new Set([5199, 8799, 5299, 8899, 9335, 8317, 8888, 8890, 9999, 4545, 5433, 6379, 27017, 29017]);
-
-async function free(port: number): Promise<boolean> {
+export async function free(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const server = createServer().once("error", () => resolve(false)).once("listening", () => server.close(() => resolve(true)));
     server.listen(port, "127.0.0.1");
   });
 }
 
+export async function freePort(from: number): Promise<number> {
+  for (let port = from + Math.floor(Math.random() * 50); port < 7990; port++) if (await free(port)) return port;
+  throw new Error(`no free port in ${from}-7990`);
+}
+
 async function freePair(): Promise<number> {
   for (let port = 7400 + Math.floor(Math.random() * 400); port < 7990; port += 2) {
-    if (AVOID.has(port) || AVOID.has(port + 1)) continue;
     if ((await free(port)) && (await free(port + 1))) return port;
   }
   throw new Error("no free port pair in 7400-7990");
@@ -67,13 +68,43 @@ export interface SandboxOptions {
   env?: Record<string, string>;
 }
 
-async function stop(child: ChildProcess): Promise<void> {
+export async function stopServer(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null) return;
   child.kill("SIGTERM");
   await new Promise((r) => { child.once("exit", r); setTimeout(r, 8_000); });
 }
 
-/** `repo` is the checkout whose apps/server/index.ts runs: the eval compares two checkouts with the same script. */
+export const serverEnv = (root: string, port: number): NodeJS.ProcessEnv => {
+  const dataDir = join(root, "data");
+  return {
+    PATH: process.env.PATH,
+    HOME: dataDir,
+    TMPDIR: join(dataDir, "tmp"),
+    LANG: process.env.LANG ?? "en_US.UTF-8",
+    TZ: process.env.TZ,
+    TAKO_DATA_DIR: dataDir,
+    TAKO_PORT: String(port),
+    TAKO_WEBHOOK_PORT: String(port + 1),
+    // HOME is the data folder here, and a Vault key inside the data folder is refused
+    TAKO_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key"),
+  };
+};
+
+export async function startServer(options: { repo: string; url: string; logPath: string; env: NodeJS.ProcessEnv; nodeArgs?: string[]; readyMs: number; pollMs: number }): Promise<ChildProcess> {
+  const { repo, url, logPath, env, nodeArgs = [], readyMs, pollMs } = options;
+  const log = openSync(logPath, "a", 0o600);
+  const child = spawn(process.execPath, ["--experimental-strip-types", ...nodeArgs, join(repo, "apps", "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
+  closeSync(log);
+  const deadline = Date.now() + readyMs;
+  for (;;) {
+    if (child.exitCode !== null) throw new Error(`the server exited; see ${logPath}`);
+    const ok = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) }).then((r) => r.ok ? r.json() : null).catch(() => null) as { app?: string } | null;
+    if (ok?.app === "tako") return child;
+    if (Date.now() > deadline) throw new Error(`the server did not start; see ${logPath}`);
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+}
+
 export async function launchSandbox(repo: string, gateway: Gateway, options: SandboxOptions = {}): Promise<Sandbox> {
   const port = await freePair();
   const root = mkdtempSync(join(process.env.TAKO_EVAL_TMP ?? tmpdir(), "tako-memory-eval-"));
@@ -85,42 +116,17 @@ export async function launchSandbox(repo: string, gateway: Gateway, options: San
     ...options.config,
   }, null, 2), { mode: 0o600 });
   const logPath = join(root, "server.log");
-  const env: NodeJS.ProcessEnv = {
-    PATH: process.env.PATH,
-    HOME: dataDir,
-    TMPDIR: join(dataDir, "tmp"),
-    LANG: process.env.LANG ?? "en_US.UTF-8",
-    TZ: process.env.TZ,
-    TAKO_DATA_DIR: dataDir,
-    TAKO_PORT: String(port),
-    TAKO_WEBHOOK_PORT: String(port + 1),
-    // HOME is the data folder here, and a Vault key inside the data folder is refused
-    TAKO_SAVED_SECRETS_KEY_FILE: join(root, "saved-secrets.key"),
-    ...options.env,
-  };
   const url = `http://127.0.0.1:${port}`;
-  const start = async (): Promise<ChildProcess> => {
-    const log = openSync(logPath, "a", 0o600);
-    const child = spawn(process.execPath, ["--experimental-strip-types", ...(options.nodeArgs ?? []), join(repo, "apps", "server", "index.ts")], { cwd: repo, env, stdio: ["ignore", log, log] });
-    closeSync(log);
-    const deadline = Date.now() + 90_000;
-    for (;;) {
-      if (child.exitCode !== null) throw new Error(`sandbox server exited; see ${logPath}`);
-      const ok = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(1_000) }).then((r) => r.ok ? r.json() : null).catch(() => null) as { app?: string } | null;
-      if (ok?.app === "tako") return child;
-      if (Date.now() > deadline) throw new Error(`sandbox server did not start; see ${logPath}`);
-      await new Promise((r) => setTimeout(r, 250));
-    }
-  };
+  const start = () => startServer({ repo, url, logPath, env: { ...serverEnv(root, port), ...options.env }, nodeArgs: options.nodeArgs, readyMs: 90_000, pollMs: 250 });
   const box: Sandbox = {
     url, dataDir, logPath, child: await start(),
     async restart(between) {
-      await stop(box.child);
+      await stopServer(box.child);
       await between?.();
       box.child = await start();
     },
     async close(keep = false) {
-      await stop(box.child);
+      await stopServer(box.child);
       if (!keep) rmSync(root, { recursive: true, force: true });
     },
   };

@@ -36,11 +36,9 @@ function forwardedCalls(calls: unknown): string[] {
   });
 }
 
-/** One scripted tool call: when a chat request's user text contains `trigger` (and no tool result has come back for it
- * yet), the model "calls" the first tool whose name matches `tool`. `bridged` tools go through use_tool. */
 export interface ScriptRule {
   trigger: string;
-  steps: Array<{ tool: RegExp; args: (tools: string[]) => Record<string, unknown> }>;
+  steps: Array<{ tool: RegExp; args: Record<string, unknown> }>;
   /** The final text once every step ran. */
   reply?: string;
 }
@@ -120,12 +118,11 @@ export async function startProxy(opts: { mode: ProxyMode; gateway?: Gateway; por
     const step = rule.steps[done];
     if (!step) return { message: { content: rule.reply ?? "Done." }, finish: "stop" };
     const direct = rec.tools.find((name) => step.tool.test(name));
-    const args = step.args(rec.tools);
     let name = direct;
-    let callArgs: Record<string, unknown> = args;
+    let callArgs = step.args;
     if (!direct && rec.tools.includes("use_tool")) {
       name = "use_tool";
-      callArgs = { name: String(step.tool.source).replace(/[\\^$]/g, ""), arguments: args };
+      callArgs = { name: String(step.tool.source).replace(/[\\^$]/g, ""), arguments: step.args };
     }
     if (!name) return { message: { content: `(no tool matching ${step.tool} was offered)` }, finish: "stop" };
     return {

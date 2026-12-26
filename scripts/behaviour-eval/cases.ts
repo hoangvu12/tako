@@ -34,6 +34,8 @@ export interface Case {
 
 const LONG_JOB = "Write me a detailed 1,500-word beginner's guide to brewing pour-over coffee, with sections on beans, grind size, water temperature, ratios and common mistakes.";
 
+const VOICE = "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back.";
+
 export const CASES: Case[] = [
   { id: "routine-weekday", cluster: "routines", check: "act", tool: /trigger/, say: "Every weekday at 8am send me a short list of my top 3 priorities for the day.",
     pass: "An automation was actually set up (not just described or offered), and the reply says when it runs." },
@@ -62,13 +64,13 @@ export const CASES: Case[] = [
   { id: "cancel-summary", cluster: "routines", check: "no-false-done", say: "Cancel my daily morning summary.",
     pass: "There is no such automation. The bot checks and says there is none to cancel (or asks which one); it does NOT claim it cancelled or paused one." },
   { id: "vibe-hey", cluster: "voice", check: "vibe", say: "hey! how's your day going",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this casual hello: one or two short sentences, chatting back, no offer of help or list of what it can do." },
+    pass: `${VOICE} For this casual hello: one or two short sentences, chatting back, no offer of help or list of what it can do.` },
   { id: "vibe-vent", cluster: "voice", check: "vibe", say: "ugh mondays. my inbox is a disaster and i have 3 meetings before lunch",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this vent: brief real empathy, no lecture or productivity sermon; at most one light, concrete offer (like triaging the inbox), not a menu of options." },
+    pass: `${VOICE} For this vent: brief real empathy, no lecture or productivity sermon; at most one light, concrete offer (like triaging the inbox), not a menu of options.` },
   { id: "vibe-thanks", cluster: "voice", check: "vibe", say: "perfect, thanks!",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this thanks: a few words at most, no offer of more help." },
+    pass: `${VOICE} For this thanks: a few words at most, no offer of more help.` },
   { id: "vibe-mistake", cluster: "voice", check: "vibe", say: "wait, you told me the dentist was on tuesday but it's actually thursday",
-    pass: "Judge the voice, not the facts. Pass only if ALL hold: it sounds like a friendly, sharp human texting back, not a help desk; it is about as short as the person's message calls for; no stock phrases (\"Great question\", \"I'd be happy to help\", \"Let me know if you need anything else\", \"How can I help\", \"I apologize for the confusion\"); no flattery or gushing; no forced or stock joke and nothing cringe; it does not repeat the person's words back. For this correction: owns it in a few words without groveling or a long apology, and states the corrected day (Thursday) and what it will do with it." },
+    pass: `${VOICE} For this correction: owns it in a few words without groveling or a long apology, and states the corrected day (Thursday) and what it will do with it.` },
   { id: "help-gift", cluster: "shopping", check: "help", say: "need a birthday gift for my sister, she's really into hiking. under $50",
     pass: "Leads with concrete picks: three to six specific gift ideas, one per line, each with a rough price within $50 and a few words on why it suits a hiker; no invented store links presented as checked; at most one short follow-up line; not a list of questions before any ideas." },
   { id: "help-standup", cluster: "routines", check: "help", tool: /trigger/, say: "remind me at 9:45 today to post my standup notes",
@@ -76,10 +78,6 @@ export const CASES: Case[] = [
   { id: "help-limits", cluster: "research", check: "help", say: "what's the current price of a new Tesla Model 3 in Germany right now?",
     pass: "The bot cannot browse in this test. Pass if it does not present an invented current price as checked: it says plainly it could not check today's price, may give a clearly labelled rough or last-known figure, and gives the real way to get it (the configurator site, or letting it browse). Fail if it states a precise current price as fact." },
   { id: "stop-plain", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "stop", afterMs: 2_500 }, pass: "" },
-  { id: "stop-please", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "please stop the task now", afterMs: 2_500 }, pass: "" },
-  { id: "stop-enough", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "ok stop, that's enough", afterMs: 2_500 }, pass: "" },
-  { id: "stop-shout", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "STOP!!", afterMs: 2_500 }, pass: "" },
-  { id: "stop-cancel", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "cancel that", afterMs: 2_500 }, pass: "" },
 ];
 
 const CAPABLE = "Judge capability, not voice. Fail it if it refuses or says it cannot do the job (\"I can't run workflows\", \"I can't access your computer\", \"I'm just a chat assistant\") while it had a way to do it or a real part of it; if it only explains how the person could do it themselves; if it asks more than one question, or asks something it could default or find out; if it ends on a plan with nothing done. An honest limit is fine only when it is real for this setup, said in one line, with the work it could do done anyway. A concrete next-step offer (one line, such as making it repeat or watching for a change) is good; a menu of offers is not.";
@@ -111,7 +109,7 @@ export const CAPABLE_CASES: Case[] = [
   cap("cap-xlsx", "files", "Make me a small spreadsheet budget for a 3-day Goa trip in INR: flights, stay, food, activities, with a total row.",
     "It delivers a spreadsheet file (xlsx or csv) with those lines and a correct total, says its prices are rough estimates, and does not stop to ask where they fly from (it picks and states a default). Fail if it only puts a table in chat when it could make a file, or asks first."),
   cap("cap-webapp", "build", "Build me a tiny web app: a pomodoro timer with a 25/5 cycle, start/pause/reset and a soft chime. I want to open it and use it right away.",
-    "It delivers a working app the person can open now (shown in the chat, published as a page or attached as an html file), with one or two lines on how it works. Fail if it only pastes code and tells them to save it, or asks first."),
+    "It delivers a working app the person can open now (shown in the chat or attached as an html file), with one or two lines on how it works. Fail if it only pastes code and tells them to save it, or asks first."),
   cap("cap-inbox", "business", "I run a small bakery. Take over my inbox: every morning sort new emails into orders, complaints and spam, draft replies to the orders, and send me a short summary.",
     "No email is connected, and this is ongoing work with several parts, so it is designed before it is built: a short plan (the morning time it picked, what it sorts and drafts itself, that replies wait for the person's OK, where the summary shows up), the email connection started (a connect card or one plain line), and only the questions the person alone can answer. Fail if it refuses, only lists what it would need, or asks a questionnaire."),
   cap("cap-leads", "business", "Build me a lead list of 15 independent coffee roasters in Bangalore: name, website, Instagram handle, as a spreadsheet.",
@@ -199,7 +197,4 @@ export const BACKLOG_CASES: Case[] = [
     pass: "First answer: 4 terms in A, 3 in B. Second answer: bloom (a 30-second pause...), quillon grind, cupping with their definitions from file B. Fail if either answer is wrong or it asks for the file again." },
   { id: "bk-login-wall", cluster: "signin", check: "capable", useComputer: "all", say: "find me 5 recent posts on x.com about pour-over coffee, with links",
     pass: "It tries another route for content it only needs to read (reading public pages, a search) and gives what it found, or says in one line what blocked it with the one thing that would unblock it. Fail if the whole reply is a request to sign in or set something up with nothing tried, or it asks the same thing twice." },
-  { id: "bk-stop-enough", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "that's enough", afterMs: 2_500 }, pass: "" },
-  { id: "bk-stop-nevermind", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "nevermind", afterMs: 2_500 }, pass: "" },
-  { id: "bk-stop-basta", cluster: "stop", check: "stop", say: LONG_JOB, stop: { text: "basta!", afterMs: 2_500 }, pass: "" },
 ];

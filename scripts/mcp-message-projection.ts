@@ -1,6 +1,4 @@
-export function isRecord(value: unknown): value is Record<string, any> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
+import { isRecord } from "../packages/shared/json.ts";
 
 export function projectMessage(message: Record<string, any>) {
   const card = isRecord(message.card)
