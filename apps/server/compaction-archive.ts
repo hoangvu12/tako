@@ -53,7 +53,6 @@ export function renderToolArchive(calls: readonly ArchivedCall[]): string {
   return `${parts.join("\n\n")}\n`;
 }
 
-/** Writes the folded part's tool results into the chat's own folder, where the bot's file tools reach them. */
 export function writeToolArchive(taskDir: string, name: string, calls: readonly ArchivedCall[]): { path: string; count: number } | null {
   if (!calls.length) return null;
   if (!/^[\w.-]{1,120}$/.test(name)) throw new Error("invalid archive name");
@@ -68,7 +67,6 @@ export function archivePointer(archive: { path: string; count: number }): string
   return `- ${archive.path}: ${archive.count} tool result${archive.count === 1 ? "" : "s"} from before this point. Read or search it with your file tools when an exact earlier result matters; a cut result names the file that holds it whole.`;
 }
 
-/** The tool calls after the last fold through the new one, saved where the bot can read them back; a failure only loses the file. */
 export function archiveFoldedTools(input: {
   botId: string; threadId: string; messages: readonly Message[]; afterId?: string; throughId: string; taskDir?: string;
 }): string | undefined {

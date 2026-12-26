@@ -53,7 +53,6 @@ function schemaFor(action: string, padding: number): Record<string, unknown> {
 /** `count` tools (at most 432); `padding` adds characters to each schema to reach a given catalog size. */
 export function whopLikeCatalog(count = 300, padding = 0): FakeHttpMcpTool[] {
   const tools: FakeHttpMcpTool[] = [
-    // distractors that mention payments and lists without being the list
     { name: "stats_get", description: "Get statistics for a company, such as payments listed by day.", inputSchema: schemaFor("get", padding), annotations: { readOnlyHint: true } },
     { name: "payments_list_refunded", description: "List payments that were refunded, with their refund details, for a company across every product and plan it sells.", inputSchema: schemaFor("list", padding), annotations: { readOnlyHint: true } },
   ];

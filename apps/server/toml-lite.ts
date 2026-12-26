@@ -35,7 +35,6 @@ export function parseToml(source: string): Table {
     else return false;
     return true;
   };
-  /** Spaces, comments and line breaks: between statements, and inside arrays and inline tables. */
   const blank = () => {
     for (;;) {
       spaces();

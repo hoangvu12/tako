@@ -12,8 +12,6 @@ const isFree = (port: number): Promise<boolean> =>
     probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
   });
 
-// two suites (or two fixtures of one suite) probing at once in this process could both find the same block free before
-// either binds it; a port handed out here is not offered again until its server has had time to bind
 const HANDED_OUT_MS = 120_000;
 const handedOut = new Map<number, number>();
 

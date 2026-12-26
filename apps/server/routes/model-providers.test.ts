@@ -169,7 +169,6 @@ describe("model provider routes", () => {
     probe = { status: 200, body: {} };
     expect(await call("POST", "/api/model-providers/connect", { provider: "groq", key: "gsk_other", models: ["llama-3.3-70b-versatile"] })).toMatchObject({ status: 201, body: { check: "works" } });
     expect(persisted).toHaveLength(2);
-    // the same key again is the connection it already is, not a look-alike copy
     const again = await call("POST", "/api/model-providers/connect", { provider: "groq", key: "gsk_other" });
     expect(again).toMatchObject({ status: 201, body: { instanceId: persisted[1] } });
     expect(persisted).toHaveLength(2);

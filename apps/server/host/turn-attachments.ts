@@ -1,10 +1,7 @@
-// The files a turn parked while it ran (generated images, recorded voice notes), and what becomes of them when it settles.
 import type { Message } from "../store.ts";
 
 export type ParkedTurnAttachment = NonNullable<Message["attachments"]>[number];
 
-/** A turn the person stopped loses the voice notes it recorded; every other turn, a failed one included, keeps all its
- * files. A note's words stay on it as its transcript, redacted. */
 export function settleParkedFiles(
   parked: readonly ParkedTurnAttachment[],
   stopped: boolean,

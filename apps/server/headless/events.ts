@@ -1,5 +1,3 @@
-// Resumes from its cursor after a drop: the server's hello line says whether it could (resumed: false means "read the
-// state again"). --until-settled ends when the job does, with the job's exit code.
 import { EXIT, flag, usageError } from "./args.ts";
 import { readJob } from "./client.ts";
 import type { VerbContext, VerbOutcome } from "./context.ts";
@@ -76,7 +74,6 @@ export async function eventsVerb(ctx: VerbContext): Promise<VerbOutcome> {
     }
   };
   if (job) await refresh();
-  // The last change of a job can land without a frame of its own, or while a read is already under way.
   const schedule = () => {
     if (refreshing) { again = true; return; }
     refreshing = new Promise<void>((done) => setTimeout(done, 300)).then(refresh).catch(() => undefined).finally(() => {
@@ -90,7 +87,6 @@ export async function eventsVerb(ctx: VerbContext): Promise<VerbOutcome> {
     try {
       const query = new URLSearchParams({ screens: screens ? "on" : "off", ...(cursor ? { since: cursor } : {}) });
       response = await client.raw(`/api/events?${query.toString()}`, { stream: true, headers: { accept: "text/event-stream" }, signal });
-      // A refusal (an expired token, a missing scope) does not go away by asking again.
       if (response.status >= 400 && response.status < 500) {
         const said = ((await response.json().catch(() => ({}))) as Frame).error;
         throw Object.assign(new Error(`the event stream was refused${typeof said === "string" ? `: ${said}` : ` (${response.status})`}`), { status: response.status });

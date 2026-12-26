@@ -1,11 +1,3 @@
-// Test before trusting: a new bot's default is an AI that answered one tiny test message whenever any AI did.
-//
-// Nothing waits for a test. The default is chosen by ranking at once (packages/shared/ai-ranking.ts); the person's own AIs are
-// tested in the background in the order the default takes them, one at a time, stopping at the first that answers. One
-// miss demotes nothing: that AI is tried again in two minutes, and only two misses in a row count as "didn't answer"
-// (selectDefaultModelSelection's `answered`), when the default moves to the best AI that did; a failed AI is tried once
-// more ten minutes later. Results are kept for a day per instance and sign-in, so a start or a settings save doesn't send
-// another test message.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -110,8 +102,6 @@ export function createTestedAi(deps: TestedAiDeps) {
   let settledRead = 0;
   let lastSelection: ModelSelection | null = null;
   let lastInstances: readonly SelectableInstance[] = [];
-  /** A result landed before any read of the engines settled (a later start reads them one at a time): the first bot
-   * moves on it once one does, never on the last run's status. */
   let followOwed = false;
   let unsubscribe: (() => void) | null = null;
 
@@ -332,7 +322,6 @@ export function createTestedAi(deps: TestedAiDeps) {
       const error = result === "failed" ? resultOf(instance)?.error : undefined;
       return result ? { aiTest: result, ...(error ? { aiTestError: error } : {}) } : {};
     },
-    /** POST /api/instances/:id/check: live, as setup's check always was, sharing only a test already under way. */
     async check(instance: CheckableEngine & { snapshot(): Promise<ProviderSnapshot> }): Promise<EngineCheck> {
       return test({ instanceId: instance.instanceId, snapshot: await instance.snapshot() });
     },

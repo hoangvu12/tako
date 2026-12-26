@@ -8,7 +8,6 @@ export interface ChromeFlagsInput {
   userDataDir: string;
   host: HostKind;
   platform?: NodeJS.Platform;
-  /** The port of this browser's egress gate on 127.0.0.1. */
   egressPort?: number;
   /** Chrome's headless shell (seen in 153) otherwise rounds letter widths to a screen's pixels, which moves words and line breaks on paper. */
   forPaper?: boolean;

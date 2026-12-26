@@ -1,5 +1,3 @@
-// Which run each outside event (a webhook delivery or a connected-app event) went to, kept 7 days so a retry of the
-// same event is answered with the same run instead of starting another.
 import { z } from "zod";
 
 const receiptSchema = z.object({
@@ -12,7 +10,6 @@ export type EventRunReceipt = z.infer<typeof receiptSchema>;
 export const EVENT_RETRY_WINDOW_MS = 7 * 24 * 60 * 60_000;
 export const MAX_EVENT_RECEIPTS = 20_000;
 
-/** The saved receipts, plus one for each recent run that names its event but lost its receipt. */
 export function loadEventReceipts(
   saved: unknown,
   runs: ReadonlyArray<{ id: string; webhookId?: string; deliveryId?: string; createdAt: number }>,

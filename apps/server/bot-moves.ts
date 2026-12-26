@@ -9,7 +9,6 @@ export interface BotMovesDeps {
   routines(): Pick<RoutineManager, "listRoutines" | "update"> | null;
   webhooks(): Pick<WebhookManager, "list" | "update"> | null;
   waits(): Pick<WaitManager, "all" | "cancel"> | null;
-  /** A turn or a routine run of this bot is going. */
   busy(botId: string): boolean;
   takoMoves?: true;
   now?: () => number;
@@ -18,14 +17,12 @@ export interface BotMovesDeps {
 type Team = BotMovedTo["team"];
 type Held = NonNullable<BotRecord["movedTo"]>;
 
-/** Why this bot takes no turn here, or null. */
 export function botMoveRefusal(bot: Pick<BotRecord, "name" | "movedTo"> | null | undefined): string | null {
   const moved = bot?.movedTo;
   if (!moved) return null;
   return moved.state === "moved" ? `${bot!.name} lives in ${moved.team.name} now.` : `${bot!.name} is moving to ${moved.team.name}. It's ready there in a moment.`;
 }
 
-/** A turn of this bot starts here only while it is not moving or moved. */
 export function assertBotHere(bot: Pick<BotRecord, "name" | "movedTo"> | null | undefined): void {
   const said = botMoveRefusal(bot);
   if (said) throw Object.assign(new Error(said), { status: 409, code: "moved" });
@@ -63,8 +60,6 @@ export function createBotMoves(deps: BotMovesDeps) {
   };
 
   return {
-    /** The bot stops here for the move: no turns, its automations off and its waits cancelled. Busy while it answers; a
-     * bot already moved stays moved. Holding it again keeps what the first hold switched off. */
     async hold(botId: string, team: Team): Promise<{ movedTo: Held } | { busy: string } | { refused: string }> {
       const bot = deps.store.bot(botId);
       if (!bot) return { refused: "This bot is no longer here." };
@@ -78,7 +73,6 @@ export function createBotMoves(deps: BotMovesDeps) {
       deps.store.patchBot(botId, { movedTo });
       for (const automation of automations(botId)) {
         if (!automation.on) continue;
-        // Kept before it is switched off, so a stop half-way still switches it back on.
         if (!off.includes(automation.key)) off.push(automation.key);
         movedTo = { ...movedTo, held: [...off] };
         deps.store.patchBot(botId, { movedTo });
@@ -87,7 +81,6 @@ export function createBotMoves(deps: BotMovesDeps) {
       cancelWaits(botId);
       return { movedTo };
     },
-    /** The move stopped before the bot arrived: it is here again as it was, its automations back on. */
     async release(botId: string): Promise<{ released: true } | { refused: string }> {
       const bot = deps.store.bot(botId);
       const held = bot?.movedTo;

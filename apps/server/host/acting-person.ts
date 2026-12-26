@@ -16,7 +16,6 @@ export const HANDED_PEOPLE_FILE = "handed-people.json";
 
 const PERSON = /^p_[\w-]{22}$/;
 const WORK = /^[\w-]{1,128}$/;
-/** As long as the coordinator keeps finished work, and no more entries than a busy team hands on in that time. */
 const KEEP_MS = 30 * 24 * 60 * 60_000;
 const MAX_ENTRIES = 20_000;
 
@@ -24,7 +23,6 @@ type Card = { answered?: string; answeredText?: string; dismissed?: boolean; aut
 export type ActingLine = {
   id: string; at: number; role: string; peerAsk?: unknown; steered?: boolean; relayed?: boolean; queueId?: string; sender?: { id?: string }; card?: Card;
 };
-/** A one-on-one conversation's latest request (index.ts directRequestOwners). */
 export type DirectRequest = {
   generation: string; generations: ReadonlySet<string>; messageId?: string; stopped?: boolean; automation?: unknown; origin?: WorkOrigin;
 };
@@ -97,7 +95,6 @@ export interface ActingPeopleDeps {
 }
 
 export function createActingPeople(deps: ActingPeopleDeps) {
-  /** The person this turn generation acts for (the conversation's latest when none is named), or null. */
   const requester = (threadId: string, generation?: string): string | null => {
     const thread = deps.store.messagesFor(threadId);
     const request = deps.direct(threadId);
@@ -114,14 +111,11 @@ export function createActingPeople(deps: ActingPeopleDeps) {
   };
   return {
     requester,
-    /** Work this turn hands on now acts for whoever this turn acts for; the first hand-on of a turn that started its
-     * work is kept for that turn too, so it still acts for them if a restart runs it again. */
     handOn(turn: { threadId: string; generation: string }, work: { id: string; rootId: string }): void {
       const person = requester(turn.threadId, turn.generation);
       deps.handed.record(work.id, person);
       if (work.rootId === turn.generation) deps.handed.record(work.rootId, person);
     },
-    /** A handed-on origin with the person its work was handed on for, if any. */
     handedOrigin(origin: WorkOrigin, workId: string): WorkOrigin {
       return withPerson(origin, deps.handed.get(workId)?.person);
     },

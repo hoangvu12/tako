@@ -1,11 +1,8 @@
-// Coalesces turn.progress for the bus. An engine can report a tool call's input dozens of times a second; the chat's
-// status line needs a frame only when what it shows changes, and never more than a few a second.
 import { progressKey, STATUS_TOOL } from "../../../packages/shared/turn-progress.ts";
 import type { RuntimeEvent } from "../contracts.ts";
 
 export type ProgressEvent = Extract<RuntimeEvent, { type: "turn.progress" }>;
 
-/** The least time between two frames for one thread. */
 export const PROGRESS_FRAME_MS = 400;
 
 interface ThreadGate {
@@ -28,8 +25,6 @@ export class ProgressGate {
     this.frameMs = options.frameMs ?? PROGRESS_FRAME_MS;
   }
 
-  /** A report that reads like the last one sent is dropped; a new one goes now, or when the thread's frame window ends.
-   * The bot's own label goes at once, outside the frame window: nothing newer may drop it, and it delays no report. */
   offer(event: ProgressEvent): void {
     if (event.tool === STATUS_TOOL) {
       this.send(event);
@@ -62,7 +57,6 @@ export class ProgressGate {
     held.timer.unref?.();
   }
 
-  /** Anything else the thread says is newer than a waiting report, which is dropped; the turn's end forgets the thread. */
   supersede(threadId: string, ended: boolean): void {
     const gate = this.threads.get(threadId);
     if (!gate) return;

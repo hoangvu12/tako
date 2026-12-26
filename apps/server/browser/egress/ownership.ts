@@ -1,5 +1,3 @@
-// Which processes hold the loopback listeners on a Linux machine, so a server lets a bot's browser reach only the
-// dev servers a bot's own processes opened. Other platforms answer "not a bot's".
 //
 // Listener discovery and the socket-owner walk are adapted from pingdotgg/t3code@00cdceb1
 // apps/server/src/preview/PortScanner.ts (procLocalAddress, parseProcNetTcp, findSocketOwners), MIT License,
@@ -9,12 +7,9 @@ import { readdir, readFile, readlink } from "node:fs/promises";
 
 /** `/proc/net/tcp` state for a listening socket. */
 const PROC_TCP_LISTEN = "0A";
-/** File descriptors one walk may read before it stops looking for socket owners. */
 const PROC_FD_WALK_LIMIT = 50_000;
-/** Walks that may miss a socket's owner (another user's process, or one that exited) before it stays unknown. */
 const SOCKET_OWNER_ATTEMPTS = 3;
 const LISTENERS_TTL_MS = 5_000;
-/** A port that is not a bot's in the snapshot is looked up again sooner: the bot may have just started or restarted its server. */
 const MISS_RETRY_MS = 1_000;
 
 /**
@@ -29,7 +24,6 @@ export function procLocalAddress(hex: string): boolean {
   return hex.startsWith(`${"0".repeat(16)}FFFF0000`) && procLocalAddress(hex.slice(24));
 }
 
-/** Listening loopback ports in `/proc/net/tcp{,6}` content, with their socket inodes. */
 export function parseProcNetTcp(raw: string): Array<{ port: number; inode: string }> {
   const listeners: Array<{ port: number; inode: string }> = [];
   for (const line of raw.split("\n").slice(1)) {
@@ -52,8 +46,6 @@ export function sessionOfStat(stat: string): number | null {
   return Number.isInteger(session) && session > 0 ? session : null;
 }
 
-/** Engine processes start their own sessions; `ended` ones still name the servers their processes left running. `mark`
- * is the `NAME=value` every bot's process has in its environment. */
 export interface EngineSessions {
   live: ReadonlySet<number>;
   ended: ReadonlySet<number>;
@@ -88,7 +80,6 @@ export class ListenerOwnership {
     this.now = options.now ?? Date.now;
   }
 
-  /** Whether every listener on this loopback port belongs to a bot's process. */
   async botOwned(port: number): Promise<boolean> {
     if (this.platform !== "linux") return false;
     return await this.ownedIn(await this.snapshot(LISTENERS_TTL_MS), port) || await this.ownedIn(await this.snapshot(MISS_RETRY_MS), port);
@@ -133,7 +124,6 @@ export class ListenerOwnership {
     return byPort;
   }
 
-  /** Maps socket inodes to the processes holding them, by `/proc/<pid>/fd`. */
   private async findOwners(wanted: string[]): Promise<void> {
     const unknown = new Set(wanted.filter((inode) => (this.misses.get(inode) ?? 0) < SOCKET_OWNER_ATTEMPTS));
     if (!unknown.size) return;

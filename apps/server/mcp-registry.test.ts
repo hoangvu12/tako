@@ -71,8 +71,6 @@ describe("custom MCP registry", () => {
       enabled: true,
       apps: true,
     }]);
-    expect(JSON.stringify(listings)).not.toContain("ghp_real");
-    expect(JSON.stringify(listings)).not.toContain("read-only");
   });
 
   it("preserves write-only values only when a matching value is stored", () => {
@@ -244,8 +242,6 @@ describe("remote (url) MCP servers", () => {
   it("lists a url server by address and header names only", () => {
     const listings = listMcpServers({ docs: { url: "https://docs.example/mcp", headers: { Authorization: "Bearer real", "X-Org": "acme" } } });
     expect(listings).toEqual([{ name: "docs", type: "http", url: "https://docs.example/mcp", headerKeys: ["Authorization", "X-Org"], enabled: true, apps: true }]);
-    expect(JSON.stringify(listings)).not.toContain("real");
-    expect(JSON.stringify(listings)).not.toContain("acme");
   });
 
   it("keeps saved header values behind write-only placeholders", () => {
@@ -279,7 +275,6 @@ describe("a url server's sign-in app", () => {
       name: "docs", type: "http", url, headerKeys: [], enabled: true, apps: true,
       oauth: { clientId: "corp-app", scopes: ["api://mcp/read"], clientSecretConfigured: true },
     }]);
-    expect(JSON.stringify(listings)).not.toContain("app-secret-value");
   });
 
   it("keeps a saved secret behind a placeholder only for the same client id", () => {

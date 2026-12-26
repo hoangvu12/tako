@@ -7,7 +7,6 @@ import { chromeArgs, chromeEnv, type ChromeFlagsInput } from "./flags.ts";
 import { diagnoseLaunchFailure } from "./host-setup.ts";
 
 export interface LaunchOptions extends ChromeFlagsInput {
-  /** A resolved Chrome or Chrome for Testing executable. */
   executablePath: string;
   env?: NodeJS.ProcessEnv;
   /** A first launch on a fresh machine can take half a minute (font caches, a virus scan of the binary). */
@@ -30,7 +29,6 @@ export interface ChromeProcess {
   /** The pipe; nothing else can reach this Chrome's DevTools. */
   readonly transport: CdpTransport;
   readonly version: BrowserVersion;
-  /** Waits for Chrome to exit (after Browser.close), then terminates and finally kills it. */
   close(graceMs: number): Promise<ChromeExit>;
 }
 

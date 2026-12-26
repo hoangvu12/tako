@@ -52,14 +52,12 @@ function displayNameFor(requested: string | undefined, fallback: string): string
 export interface SaveBotAttachmentInput {
   path: string;
   name?: string;
-  /** Host directories the bot may read from (its working folder, workspace). */
   roots: readonly string[];
   guest?: { root: string; host: string };
   /** A file this turn saved outside the roots, at a place the person named: one copied file, never a folder or a link grant. */
   savedThisTurn?: { since: number; refuse: readonly string[] };
 }
 
-/** Only the roots' outside_workspace refusal falls through, so a missing or oversized file in the folder says exactly that. */
 async function openSource(path: string, roots: readonly string[], savedThisTurn: SaveBotAttachmentInput["savedThisTurn"]): Promise<OpenedMessageFile> {
   try {
     return await openMessageFile(path, roots);
@@ -78,7 +76,6 @@ export async function saveBotAttachment(input: SaveBotAttachmentInput): Promise<
   const requested = input.path.trim();
   if (!requested) throw statusError(400, "path is required");
   const guestHost = input.guest ? guestWorkspaceToHost(requested, input.guest.root, input.guest.host) : null;
-  // A bot with a VM works in it: a relative path means its VM workspace first.
   const roots = input.guest ? [input.guest.host, ...input.roots] : input.roots;
   // A VM turn's tools never wrote to the host, so it gets roots only.
   const file = await openSource(guestHost ?? requested, roots, input.guest ? undefined : input.savedThisTurn);
@@ -110,8 +107,6 @@ export async function saveBotAttachment(input: SaveBotAttachmentInput): Promise<
   }
 }
 
-/** The chat's link rule: search from the reply back to the last non-bot message; only the reply's author counts, and a
- * name delivered twice matches neither. */
 export function deliveredCopy(messages: readonly Message[], reply: Message, name: string): Exclude<BotAttachment, { kind: "audio" }> | null {
   const byId = new Map(messages.map((message) => [message.id, message]));
   const author = reply.from?.botId;
@@ -163,7 +158,6 @@ export async function attachForTurn<S>(
   }
 }
 
-/** A picture of the screen the bot posts on purpose (attach_file with screen): an image in the chat like any it attaches. */
 export function savedScreenAttachment(frame: { png: string }): { attachment: BotAttachment; bytes: number } {
   const decoded = decodeGeneratedImage(frame.png);
   const saved = saveImage(decoded.bytes, decoded.mime);

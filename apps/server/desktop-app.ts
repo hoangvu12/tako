@@ -108,7 +108,6 @@ export function createDesktopApp(deps: { port: ParentPort | undefined; deviceNam
     routes,
     ask,
     running: (): boolean => offered !== null,
-    /** null while no app runs here. */
     offers: (name: string): boolean | null => offered && offered.has(name),
     onComputerUseStopped(listener: typeof computerUseStopped): void { computerUseStopped = listener; },
   };

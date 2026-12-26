@@ -1,7 +1,3 @@
-// Bring newer chats: adds to this server what a copy of another computer's workspace has and it lacks, a whole
-// conversation or the messages (by id) of one both have. Invariant: nothing here deletes a row, writes a bot's settings,
-// a routine, a memory or a credential, or changes a message this server already has, except the parentId
-// that orders it after an added message.
 import { resolve } from "node:path";
 import { splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
 import { movesThreadToTop } from "../../packages/shared/wire.ts";
@@ -56,7 +52,6 @@ function withoutSummaries(thread: ThreadRows, have: ReadonlySet<string>): Thread
   };
 }
 
-/** A turn is a line a person (or a teammate) wrote and what answered it; a turn is never split. */
 function turns(rows: readonly Message[]): Message[][] {
   const out: Message[][] = [];
   for (const row of rows) if (!out.length || row.role === "user") out.push([row]); else out.at(-1)!.push(row);
@@ -73,7 +68,6 @@ function interleave(here: Message[][], added: Message[][]): Message[] {
 /** `keepSummaries`: `from` is this conversation's own rows as another computer sends them, its context summaries too. */
 export interface MergeOptions { keepSummaries?: boolean }
 
-/** Adds `from`'s rows `to` lacks; the ones on `from`'s visible path are placed among `to`'s by time, turn by turn. */
 export function mergeThread(from: ThreadRows, to: ThreadRows, { keepSummaries = false }: MergeOptions = {}): { added: Message[]; relinked: Link[]; leaf: string | null; synced: number } {
   const have = new Set(to.rows.map((row) => row.id));
   const synced = newest(from.rows.filter((row) => have.has(row.id)).map((row) => row.at));
@@ -85,7 +79,6 @@ export function mergeThread(from: ThreadRows, to: ThreadRows, { keepSummaries = 
   const fresh = first < 0 ? [] : path.slice(first);
   const fork = fresh[0]?.parentId ?? null, visible = activePath(to.rows, to.leaf);
   const after = fork === null ? 0 : visible.findIndex((row) => row.id === fork) + 1;
-  // A path that continues a branch this server is not showing (or runs through rows it has again) stays that branch.
   if (!fresh.length || fresh.some((row) => have.has(row.id)) || (fork !== null && after === 0)) return unchanged;
   const placed = new Map<string, string | null>(), relinked: Link[] = [];
   let parent: string | null = fork;
@@ -146,7 +139,6 @@ export function liveChats(store: ChatStore, leaf: (threadId: string) => string |
   return { bots: store.bots, thread: (threadId) => ({ rows: store.messagesFor(threadId), leaf: leaf(threadId) }) };
 }
 
-/** The attachments in this computer's folder a row names, by file name. */
 export function attachmentNames(message: Message, source: string): string[] {
   const root = `${source.replaceAll("\\", "/").replace(/\/$/, "")}/attachments/`;
   const fold = (value: string) => /^(?:[A-Za-z]:\/|\/\/)/.test(root) ? value.toLowerCase() : value;
@@ -162,7 +154,6 @@ export function attachmentNames(message: Message, source: string): string[] {
   });
 }
 
-/** Owners first, so a conversation's rows never exist without its entry in the list. */
 export function applyChatMerge(store: ChatStore, plan: ChatMergePlan): void {
   const tasks = new Map<string, Array<TaskRecord>>();
   for (const thread of plan.threads) if (thread.task) tasks.set(thread.botId, [...tasks.get(thread.botId) ?? [], thread.task]);
@@ -176,18 +167,15 @@ export function applyChatMerge(store: ChatStore, plan: ChatMergePlan): void {
     if (!thread.task) touched.add(thread.botId);
     if (thread.outside) { const task = store.bot(thread.botId)?.tasks?.find((one) => one.threadId === thread.threadId); if (task) task.outside = true; }
   }
-  // Saves the conversations' new activity times and tells open apps about them; no message frame, so nothing is read aloud or notified.
   for (const botId of touched) store.patchBot(botId, {});
 }
 
-/** Rebases the added rows' paths from the other computer's folder to this one's, then adds them. */
 function applyFrom(store: ChatStore, dataDir: string, plan: ChatMergePlan, sourceDataDir: string): void {
   const destination = resolve(dataDir), paths = restorePaths(sourceDataDir, destination);
   if (sourceDataDir !== destination) for (const thread of plan.threads) for (const message of thread.added) paths.message(message);
   applyChatMerge(store, plan);
 }
 
-/** One conversation's rows another computer stored since it last sent it (apps/server/cloud-send-chats.ts). */
 export interface SentConversation {
   bot: string;
   threadId: string;
@@ -211,7 +199,6 @@ export interface SentChatsResult {
 
 const listedIn = (owner: { threadId: string; tasks?: ReadonlyArray<{ threadId: string }> }, threadId: string) =>
   owner.threadId === threadId || (owner.tasks ?? []).some((task) => task.threadId === threadId);
-/** Only the sender knows what it sent before, so only its `sent` makes a conversation this server lacks one removed here. */
 const removedHere = (store: ChatStore, conversation: SentConversation, listed: boolean) =>
   conversation.sent && !listed && !store.messagesFor(conversation.threadId).length;
 const sentThread = (conversation: SentConversation): ChatsSide["thread"] => (threadId) =>
@@ -225,13 +212,6 @@ function botSide(store: ChatStore, conversation: SentConversation): ChatsSide | 
   return { bots: [{ id: bot.id, threadId: conversation.task ? bot.threadId : conversation.threadId, tasks }], thread: sentThread(conversation) };
 }
 
-/**
- * Adds each sent conversation's rows the way a copy's are added (planChatMerge), one conversation at a time, so rows
- * one conversation shares never make another look deleted. Attachments arrived before, under their own names. Only the
- * sender knows what it sent before, so only its `sent` makes a conversation this server lacks one removed here. `owner`:
- * the owner's own session sent them, so the lines and answers its owner wrote, arrive as
- * the owner's.
- */
 export function addSentChats(store: ChatStore, dataDir: string, sourceDataDir: string, sent: readonly SentConversation[],
   { busy, owner = null }: { busy(threadId: string): boolean; owner?: CloudOwner | null }): SentChatsResult {
   const result: SentChatsResult = { conversations: 0, messages: 0, accepted: [], waiting: [], removed: [] };

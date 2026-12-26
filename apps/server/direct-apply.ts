@@ -4,8 +4,6 @@
 // that turn runs at Ask and nothing in it may reach the owner's turns, so its changes wait for the owner.
 // Trigger (routine) changes apply in every turn, a guest's included, where they run confined; directApply only names why.
 
-/** Why a change applied without a person: the conversation's Full access, any other level, or (routines only) the bot's
- * own routine. Also the decision log's source. */
 export type DirectApply = "full-access" | "level" | "self";
 
 /** Server-owned and decided per request, never from request input. Null: the owner confirms on a card. */

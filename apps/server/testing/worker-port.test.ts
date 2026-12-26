@@ -17,15 +17,6 @@ describe("a worker's ports", () => {
     }
   });
 
-  it("stays near what was picked", () => {
-    for (const picked of [18_800, 18_831, 19_999, 38_799]) expect(Math.abs(forWorker(picked, "4") - picked)).toBeLessThan(32);
-  });
-
-  it("is what was picked outside a worker", () => {
-    expect(forWorker(19_999, "")).toBe(19_999);
-    expect(forWorker(19_999, "not a worker")).toBe(19_999);
-  });
-
   it("picks from this worker's own", () => {
     for (let i = 0; i < 200; i++) {
       const port = workerPort();

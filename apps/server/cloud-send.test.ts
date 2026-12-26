@@ -29,7 +29,6 @@ describe("what a server reports for Send to My Cloud", () => {
     expect(partHash(undefined)).toBe(EMPTY);
     expect(partHash({ a: null, b: [] })).toBe(EMPTY);
     expect(partHash({ b: 1, a: 2 })).toBe(partHash({ a: 2, b: 1 }));
-    // A working folder is this computer's: it is not part of what is compared.
     expect(botParts(bot({ cwd: "/Users/amit/work" }), () => null)).toEqual(parts);
   });
 

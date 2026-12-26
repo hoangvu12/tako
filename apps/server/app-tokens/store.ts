@@ -16,13 +16,10 @@ const accountSchema = z.object({
   label: z.string().min(1).max(120),
   server: z.string().min(1).max(32),
   fields: z.record(z.string(), z.string().max(4_096)),
-  /** api apps: the bearer Tako's own MCP endpoint asks of the server entry. */
   mcpKey: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
-  /** Unix ms when `fields.token` stops working; a device sign-in refreshes it before then. */
   expiresAt: z.number().optional(),
   via: z.enum(["token", "device"]),
   connectedAt: z.number(),
-  /** The app refused this sign-in (expired, revoked or a dead refresh token); only a reconnect helps. */
   needsReconnect: z.literal(true).optional(),
 });
 const fileSchema = z.object({ version: z.literal(1), accounts: z.array(accountSchema).max(MAX_TOKEN_ACCOUNTS) });
@@ -71,7 +68,6 @@ export class TokenStore {
     return gone;
   }
 
-  /** Every saved secret, for the transcript scrubber. */
   secretValues(): string[] {
     return this.list().flatMap((account) => [account.fields.token, account.fields.refresh, account.mcpKey]).filter((value): value is string => Boolean(value));
   }

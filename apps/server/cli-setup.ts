@@ -1,5 +1,3 @@
-// Guided setup stays outside apps/server/index: no server, store, or bot is started
-// until the user has saved a connection and explicitly starts the application.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -64,7 +62,6 @@ function assertDataDir(dataDir: string): void {
   if (resolve(dataDir) !== resolve(DATA_DIR)) throw new Error("Setup data directory mismatch. Restart the CLI with --data-dir.");
 }
 
-// loadConfig tolerates a broken file at boot; an onboarding write must refuse one rather than replace its contents.
 function checkStoredConfig(dataDir: string): void {
   try {
     parseStoredConfig(JSON.parse(readFileSync(join(dataDir, "config.json"), "utf8")));
@@ -196,7 +193,6 @@ export async function runSetup(
       const native = pick < 2 ? NATIVE[pick] : NATIVE.find((n) => n.driver === prior?.[1].driver);
       try {
         if (native) {
-          // Reuse native provider settings; an ID the user repurposed keeps its connection.
           id = prior?.[0] ?? native.id;
           if (!prior && runtime[id] && runtime[id]!.driver !== native.driver) id = `${native.id}-${randomUUID().slice(0, 8)}`;
           entry = { ...(cfg.instances?.[id] ?? { driver: native.driver }), enabled: true };
@@ -255,7 +251,6 @@ export async function runSetup(
           if (routingProvider) await deps.verify(url, key, model, routingProvider);
           else await deps.verify(url, key, model);
           io.log("Test reply received.");
-          // API additions never change the URL or key behind an existing bot, and a new instance inherits no global overrides.
           id = reuse && prior ? prior[0] : `api-${randomUUID().slice(0, 8)}`;
           entry = reuse && prior
             ? { ...cfg.instances![id]!, config: { ...rawObject(cfg.instances![id]!.config), model } }

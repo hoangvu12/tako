@@ -15,9 +15,7 @@ export const STATE_VERSION = 3;
 export interface SentinelState {
   version: typeof STATE_VERSION;
   lastScanAt: number | null;
-  /** What the sources looked like at the last scan; equal means nothing to do until queueDueAt. */
   fingerprint: string | null;
-  /** When the earliest wait still pending at the last scan crosses the queue-wait threshold, with no file changing. */
   queueDueAt: number | null;
   logs: Record<string, LogOffset>;
   /** Tool calls without an outcome at the last scan, looked up again however long they take. */
@@ -80,7 +78,6 @@ export function markCounted(state: SentinelState, observations: readonly Observa
   for (const observation of observations) recordSeen(state, observation);
 }
 
-/** Idempotent: running the same observations twice changes nothing the second time. */
 export function upsertIssues(issues: Map<string, Issue>, state: SentinelState, observations: readonly Observation[]): { touched: Set<string>; added: number } {
   const touched = new Set<string>();
   let added = 0;

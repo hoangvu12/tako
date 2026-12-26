@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { adoptConversationSettings, conversationSettings } from "./cloud-send-chats.ts";
 
-/** A bot with one conversation, as My Cloud holds it; each change is recorded. */
 function held(task: Record<string, unknown> = {}) {
   const bot = { id: "b1", threadId: "t-main", modelSelection: { instanceId: "claude", model: "s" }, projects: [{ id: "p1", name: "Launch" }], tasks: [{ threadId: "t1", ...task }] };
   const changes: unknown[] = [];

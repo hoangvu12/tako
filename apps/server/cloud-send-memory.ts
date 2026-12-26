@@ -1,4 +1,3 @@
-// Admin scope.
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -26,7 +25,6 @@ export interface MoveMemoryDeps {
   profileScope(): Scope | null;
 }
 
-/** One piece of a memory file as a merge compares it: a dated entry with the lines it runs over, or any other line. */
 function blocks(text: string): Array<{ text: string; identity: string; dated: boolean }> {
   const lines = text.split("\n");
   const entries = new Map(parseMemoryEntries(text).map((entry) => [entry.line, entry]));
@@ -44,7 +42,6 @@ function blocks(text: string): Array<{ text: string; identity: string; dated: bo
   return out;
 }
 
-/** The identities of a memory file's pieces, in short hashes: what a move's check compares. */
 export function memoryLines(text: string): string[] {
   const body = text.replace(FRONTMATTER, "");
   return [...new Set(blocks(body).map((block) => createHash("sha256").update(block.identity).digest("hex").slice(0, 12)))];
@@ -69,7 +66,6 @@ export function addsOnlyDatedEntriesWithinBudget(theirs: string, mine: string): 
   return blocks(mine.replace(FRONTMATTER, "")).every(({ identity, dated }) => dated || known.has(identity)) && !memoryOverBudget(mergeMemoryText(theirs, mine));
 }
 
-/** A bot's memory files with words in them, its index unless it is only the starter text. */
 export function memoryFiles(botId: string): Array<{ path: string; text: string }> {
   const files: Array<{ path: string; text: string }> = [];
   const index = readMemoryFile(botId).text;
@@ -135,7 +131,6 @@ async function merge(deps: MoveMemoryDeps, body: z.infer<typeof mergeSchema>) {
   return out;
 }
 
-/** False when the path is not this route. */
 export async function moveMemoryRoute(deps: MoveMemoryDeps, { req, res, path, method, url, auth, json, readBody }: RouteContext): Promise<boolean> {
   if (path !== "/api/cloud-send/memory") return false;
   res.setHeader("cache-control", "no-store");

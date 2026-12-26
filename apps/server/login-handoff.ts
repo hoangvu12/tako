@@ -14,14 +14,12 @@ export const LOGIN_HANDOFF_RESULT = "tako:login-handoff-result";
 export type LoginHandoffWhat = { kind: "1password" } | { kind: "login"; id: string };
 export type ConnectionHandoffWhat =
   | { kind: "vault" }
-  /** Connector sync (connector-sync.ts): a sign-in lent, a server's definition, a sign-in taken or let go of. */
   | ConnectorHandoffWhat;
 export type ConnectionHandoffAnswer =
   | { ok: true; connector: Record<string, unknown> }
   | { ok: true; vault: { secrets: HandedVaultSecret[] } }
   | { ok: false; error: string };
 
-/** A saved login as the Cloud's own POST /api/logins takes it: one sign-in address, the 2FA key as an otpauth:// address. */
 export interface HandedLogin {
   site: string;
   exactHost: boolean;
@@ -61,7 +59,6 @@ function parse(raw: unknown): { requestId: string; what: Ask } | null {
 }
 
 type HandoffStore = Pick<LoginStore, "changes" | "get" | "onePasswordToken" | "onePasswordGrants">;
-/** This computer's own 1Password problem, from its last read of the vaults (OnePasswordLogins.status().error). */
 type OnePasswordProblem = () => string | undefined;
 
 export const ONE_PASSWORD_DEAD_HERE = "1Password did not accept this computer's token, so it did not move. Connect 1Password again in Settings → Vault with a new service account token, and it moves by itself.";
@@ -80,8 +77,6 @@ export function answerLoginHandoff(store: HandoffStore, what: LoginHandoffWhat, 
     totp: login.totp ? totpAddress(login.totp) : null, bots: login.bots } };
 }
 
-/** True when the message was a handoff ask, answered or refused; anything else is left for the next handler. A
- * connection's ask is answered by `connections`, once its answer is ready. */
 export function receiveLoginHandoff(raw: unknown, store: HandoffStore, post: (message: LoginHandoffResult) => boolean, onePasswordProblem?: OnePasswordProblem,
   connections?: (what: ConnectionHandoffWhat) => Promise<ConnectionHandoffAnswer>): boolean {
   if ((raw as { type?: unknown } | null)?.type !== LOGIN_HANDOFF_REQUEST) return false;

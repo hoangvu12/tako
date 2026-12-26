@@ -1,6 +1,3 @@
-// Real server, two fake Claude accounts: the first one's test message fails. One miss moves nothing; a second (here
-// the person's own Check again) moves the new-bot default and the first bot to the one that answered, and a restart
-// keeps what was learned. A saved default is never tested or moved.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,7 +19,6 @@ afterEach(async () => {
   for (const home of homes.splice(0)) await removeTempDir(home);
 });
 
-/** `claude`'s connection check fails; `spare`'s answers. */
 function freshHome(extra: Record<string, unknown> = {}): string {
   const home = mkdtempSync(join(tmpdir(), "tako-tested-ai-"));
   homes.push(home);
@@ -45,7 +41,6 @@ async function boot(home: string) {
   const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "apps/server/index.ts")], {
     cwd: ROOT,
-    // Background test messages are off in test fixtures unless asked for.
     env: { ...verificationServerEnvironment(process.env, home, port), TAKO_AI_CHECKS: "1" },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -83,13 +78,11 @@ it("moves nothing on one miss, then the default and the untouched first bot to t
   const failed = (await server.api("GET", "/api/instances")).instances.find((instance: { instanceId: string }) => instance.instanceId === "claude");
   expect(failed.aiTestError).toEqual(expect.any(String));
   expect((await server.starter()).modelSelection.instanceId).toBe("claude");
-  // The person's Check again misses too: twice in a row, so Claude didn't answer.
   expect(await server.api("POST", "/api/instances/claude/check", {})).toMatchObject({ ok: false });
   await expect.poll(server.tests, { timeout: 30_000, interval: 250 }).toEqual({ claude: "failed", spare: "passed" });
   await expect.poll(async () => (await server.starter()).modelSelection.instanceId, { timeout: 10_000 }).toBe("spare");
   const made = await server.api("POST", "/api/bots", { name: "Made after the test" });
   expect(made.bot.modelSelection.instanceId).toBe("spare");
-  // A restart sends no new test message: the results are kept for a day.
   await server.stop();
   const again = await boot(home);
   await new Promise((resolve) => setTimeout(resolve, 3_000));

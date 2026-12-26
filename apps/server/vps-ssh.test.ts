@@ -48,7 +48,6 @@ describe("VPS SSH connection sharing supplied by the app", () => {
   });
 });
 
-// The sharing is POSIX (control paths, PATH, file modes); Windows never installs it.
 describe.skipIf(process.platform === "win32")("VPS SSH connection sharing on POSIX", () => {
   it("writes a config that includes the person's own file first and fills in sharing and timeouts", () => {
     const home = scratch();

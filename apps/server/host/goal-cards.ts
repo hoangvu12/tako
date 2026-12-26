@@ -1,4 +1,3 @@
-// The goal run card: one receipt per run in the chat it runs in.
 import type { GroupGoalRunCardData, GroupGoalRunStatus } from "../../../packages/shared/group-goal-run.ts";
 import { redactSecretsInText } from "../../../packages/shared/redact.ts";
 import { GROUP_GOAL_MAX_TURNS } from "../group-goal-run.ts";
@@ -27,7 +26,6 @@ export interface GoalCardDeps {
   routineSourceThread(run: RoutineRun): string | null;
 }
 
-/** A goal card's text for clients that show no cards, by how the goal stands. */
 const GOAL_STATE: Record<GroupGoalRunStatus, ServerLineKey> = {
   working: "server.teammates.goal.working",
   completed: "server.teammates.goal.completed",
@@ -75,7 +73,6 @@ export function createGoalCards(deps: GoalCardDeps) {
     };
   }
 
-  /** `stillHere` is false once the conversation is gone: the routine still settles, the card is not touched. */
   function finish(
     threadId: string,
     run: LiveGoalRun | undefined,
@@ -100,7 +97,6 @@ export function createGoalCards(deps: GoalCardDeps) {
       finishedAt,
     };
     const routineRun = deps.routines()?.finishGoalRun(run.runId, status, safeDetail);
-    // A scheduled team goal that stops to ask must never be filed as a quiet completion.
     if (routineRun?.status === "waiting") {
       const coordinator = store.bot(routineRun.botId);
       if (coordinator) {

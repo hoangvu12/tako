@@ -1,8 +1,6 @@
 // The engines' own prompts stay the only gates: nothing here answers, holds or grants anything.
 import { redactSecretsInText } from "./redact.ts";
 
-/** A running turn waited on the person; once they answer it works again. A conversation resting on a card runs no turn
- * and keeps waiting. */
 export const turnWaitedOnPerson = <T extends { activity?: string; busy?: boolean }>(waiting: T | null | undefined): waiting is T =>
   waiting?.activity === "waiting-on-you" && waiting.busy === true;
 

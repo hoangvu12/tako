@@ -48,7 +48,6 @@ describe("bot-check interstitials", () => {
   });
 });
 
-/** A page whose probe answers come from `script`, one per read, the last repeated. */
 function fakePage(script: Array<PageProbe | "between">, frames: string[] = []): PageReader & { reads: number } {
   let reads = 0;
   return {

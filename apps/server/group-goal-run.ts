@@ -41,7 +41,6 @@ function visibleCoordinatorText(text: string): string {
     }
     visible = `${visible.slice(0, openAt)}${visible.slice(closeAt + GROUP_GOAL_CONTROL_CLOSE.length)}`;
   }
-  // Never expose a half-written control marker or JSON fragment.
   const danglingOpen = visible.indexOf(GROUP_GOAL_CONTROL_OPEN);
   if (danglingOpen >= 0) visible = visible.slice(0, danglingOpen);
   return visible.replaceAll(GROUP_GOAL_CONTROL_CLOSE, "").trim();

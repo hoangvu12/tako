@@ -1,5 +1,3 @@
-// POST /api/bots/:id/threads/follow-model, body {} for every thread with its own model, or { threadIds } for exactly
-// those. A thread with a turn running keeps its model until it settles; the reply counts it.
 import type { ModelSelection } from "../contracts.ts";
 import { sameModelSelection } from "../../../packages/shared/thread-model.ts";
 import { PASS, type RouteHandler } from "./table.ts";
