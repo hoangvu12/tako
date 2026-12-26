@@ -81,7 +81,6 @@ export function createUsageRoutes(deps: UsageRouteDeps): RouteHandler {
       to: range.to.toISOString(),
       groupBy,
       ...summarizeUsage(rows, groupBy, prices),
-      budget: null,
       billing: prices ? { currency: deps.currency() } : null,
     });
   };

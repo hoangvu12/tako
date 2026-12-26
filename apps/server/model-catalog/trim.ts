@@ -1,6 +1,7 @@
 // OpenCode expands `{env:NAME}` and `{file:path}` anywhere in its config text, and escaping the brace in JSON does not
 // stop it (verified on OpenCode 1.18.27): any provider or model with a brace in any string or key is dropped here.
 // The trimmed shape keeps models.dev's field names, so trimming is idempotent.
+import { isRecord } from "../../../packages/shared/json.ts";
 import { normalizeApiUrl } from "../cli-api-setup.ts";
 
 export const MODEL_CATALOG_SCHEMA = 1;
@@ -75,7 +76,7 @@ const MAX_DEPTH = 8;
 const PROVIDER_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const ENV_NAME = /^[A-Za-z0-9_]{1,128}$/;
 // eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f]/u;
+export const CONTROL = /[\u0000-\u001f\u007f]/u;
 const RELEASE_DATE = /^\d{4}-\d{2}(?:-\d{2})?$/;
 
 export function hasBrace(value: string): boolean {
@@ -89,9 +90,6 @@ export function containsBrace(value: unknown, depth = 0): boolean {
   if (Array.isArray(value)) return value.some((item) => containsBrace(item, depth + 1));
   return Object.entries(value).some(([key, item]) => hasBrace(key) || containsBrace(item, depth + 1));
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** No prototype: an id like `constructor` finds nothing, and `__proto__` cannot replace it (it is also rejected). */
 const idMap = <T>(): Record<string, T> => Object.create(null) as Record<string, T>;
@@ -129,7 +127,7 @@ function apiUrl(value: unknown): string | undefined {
 function trimModel(key: string, raw: unknown): CatalogModel | "skip" | "invalid" {
   if (!isRecord(raw)) return "invalid";
   if (raw.id !== undefined && raw.id !== key) return "invalid";
-  if (!key || key.length > 256 || key === RESERVED_KEY || hasBrace(key) || CONTROL.test(key) || /\s/u.test(key)) return "invalid";
+  if (!key || key.length > 256 || key === RESERVED_KEY || CONTROL.test(key) || /\s/u.test(key)) return "invalid";
   if (raw.status === "deprecated" || raw.tool_call !== true) return "skip";
   const modalities = isRecord(raw.modalities) ? raw.modalities : undefined;
   const input = Array.isArray(modalities?.input)

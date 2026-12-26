@@ -5,7 +5,7 @@ import type { WebhookManager } from "./webhooks.ts";
 interface Automations {
   routines: Pick<RoutineManager, "removeForBot" | "listRoutines" | "listRuns">;
   webhooks: Pick<WebhookManager, "removeForBot" | "list">;
-  waits?: Pick<WaitManager, "removeForBot" | "owners">;
+  waits: Pick<WaitManager, "removeForBot" | "owners">;
 }
 
 interface Bots {
@@ -16,7 +16,7 @@ interface Bots {
 
 function removeFor(botId: string, automations: Automations, livesElsewhere: boolean): void {
   const webhooks = livesElsewhere ? [] : [() => automations.webhooks.removeForBot(botId)];
-  for (const remove of [() => automations.routines.removeForBot(botId), ...webhooks, () => automations.waits?.removeForBot(botId)]) {
+  for (const remove of [() => automations.routines.removeForBot(botId), ...webhooks, () => automations.waits.removeForBot(botId)]) {
     try { remove(); } catch (error) { console.error(`automations: could not remove deleted bot ${botId}'s automations yet`, error); }
   }
 }
@@ -24,7 +24,7 @@ function removeFor(botId: string, automations: Automations, livesElsewhere: bool
 export function tieAutomationsToBots(store: Bots, automations: Automations, movedOut: (botId: string) => boolean): void {
   if (store.bots.length) {
     const owners = [...automations.routines.listRoutines(), ...automations.routines.listRuns(), ...automations.webhooks.list()];
-    for (const botId of new Set([...owners.map((owner) => owner.botId), ...automations.waits?.owners() ?? []])) if (!store.bot(botId)) removeFor(botId, automations, movedOut(botId));
+    for (const botId of new Set([...owners.map((owner) => owner.botId), ...automations.waits.owners()])) if (!store.bot(botId)) removeFor(botId, automations, movedOut(botId));
   }
   store.onChange((change) => {
     if ((change.type === "bot.deleted" || change.type === "bot.left") && change.botId) removeFor(change.botId, automations, change.type === "bot.left");

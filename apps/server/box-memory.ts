@@ -12,7 +12,7 @@ export function boxMemoryFrom(constrained: number, total: number): BoxMemory {
 
 let box: BoxMemory | undefined;
 export function boxMemory(): BoxMemory {
-  box ??= boxMemoryFrom(process.constrainedMemory?.() ?? 0, totalmem());
+  box ??= boxMemoryFrom(process.constrainedMemory(), totalmem());
   return box;
 }
 

@@ -37,7 +37,7 @@ export class BrowserLanes {
       if (!ready) {
         release();
         void tail.then(leave);
-        try { this.onGaveUp?.({ session, call, waitedMs: this.now() - started, holder: this.holder(session) }); } catch { /* reporting never fails the call */ }
+        this.onGaveUp?.({ session, call, waitedMs: this.now() - started, holder: this.holder(session) });
         return null;
       }
     }

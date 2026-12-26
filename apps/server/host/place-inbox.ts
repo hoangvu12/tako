@@ -21,8 +21,8 @@ const ROW_TEXT_MAX = 4_000;
 const NOTICE_TEXT_MAX = 2_000;
 const HOUR_MS = 60 * 60_000;
 export const PLACE_MESSAGES_HOURLY = 10;
-const ASK_NOTIFICATIONS: ReadonlySet<Notification["kind"]> = new Set([
-  "approval", "question", "sign-in", "secret", "routine-failed", "routine-deferred", "turn-failed", "incident",
+const NOTICE_NOTIFICATIONS: ReadonlySet<Notification["kind"]> = new Set([
+  "sign-in", "secret", "routine-failed", "routine-deferred", "turn-failed", "incident",
 ]);
 
 const id = z.string().min(1).max(512);
@@ -139,10 +139,9 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     return { rows };
   }
 
-  function addLine(line: Line): Line {
+  function addLine(line: Line): void {
     lines.push(line);
     save();
-    return line;
   }
 
   const sent = new Map<string, number[]>();
@@ -170,7 +169,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
   function route(notification: Notification, how: { routine?: boolean } = {}): Notification {
     const { kind, botId, threadId } = notification;
     const result = kind === "done" && how.routine === true;
-    const notice = ASK_NOTIFICATIONS.has(kind) && kind !== "approval" && kind !== "question" && (how.routine === true || deps.handedBy(threadId) !== null);
+    const notice = NOTICE_NOTIFICATIONS.has(kind) && (how.routine === true || deps.handedBy(threadId) !== null);
     const bot = result || notice ? store.bot(botId) : undefined;
     if (bot) {
       const handed = workingFor(threadId);
@@ -180,7 +179,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     return notification;
   }
 
-  const unsubscribe = store.onChange((change: StoreChange) => {
+  store.onChange((change: StoreChange) => {
     if (change.type !== "thread.deleted") return;
     const before = lines.length;
     lines = lines.filter((line) => line.threadId !== change.threadId);
@@ -218,7 +217,6 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
       for (const line of lines) if (line.threadId === threadId && !line.seen) { line.seen = true; changed = true; }
       if (changed) save();
     },
-    stop: unsubscribe,
   };
 }
 

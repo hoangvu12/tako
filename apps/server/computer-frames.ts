@@ -89,14 +89,12 @@ export function createComputerFrames(options: ComputerFramesOptions) {
   const mapFrames = new Map<string, MapFrame>();
   const failures = new Map<string, { count: number; until: number }>();
   const inFlight = new Set<string>();
-  const closing = new AbortController();
   let machines = new Map<string, FrameMachine>();
   let listedAt = -Infinity;
   let listing: Promise<void> | null = null;
   let available = false;
   let watchedAt = -Infinity;
   let timer: ReturnType<typeof setInterval> | null = null;
-  let captures = 0;
 
   function refresh(): Promise<void> {
     if (listing) return listing;
@@ -144,9 +142,8 @@ export function createComputerFrames(options: ComputerFramesOptions) {
 
   async function capture(machine: FrameMachine): Promise<void> {
     inFlight.add(machine.boxId);
-    captures += 1;
     try {
-      const shot = await options.capture(machine.boxId, AbortSignal.any([closing.signal, AbortSignal.timeout(captureTimeoutMs)]));
+      const shot = await options.capture(machine.boxId, AbortSignal.timeout(captureTimeoutMs));
       // The person may have taken control while the frame was on its way.
       if (options.held(machine.owner)) return;
       const at = now();
@@ -162,7 +159,7 @@ export function createComputerFrames(options: ComputerFramesOptions) {
 
   function tick(): void {
     const at = now();
-    if (at - watchedAt > watchMs || closing.signal.aborted) {
+    if (at - watchedAt > watchMs) {
       stop();
       return;
     }
@@ -187,7 +184,7 @@ export function createComputerFrames(options: ComputerFramesOptions) {
     /** A map client is looking: keep capturing for a while. Resolves once the machines have been listed at least once. */
     async watch(): Promise<void> {
       watchedAt = now();
-      if (!timer && !closing.signal.aborted) {
+      if (!timer) {
         timer = setInterval(tick, tickMs);
         timer.unref?.();
       }
@@ -201,13 +198,8 @@ export function createComputerFrames(options: ComputerFramesOptions) {
     },
     available: () => available,
     watching: () => timer !== null,
-    captures: () => captures,
     tick,
     refresh,
-    close(): void {
-      closing.abort();
-      stop();
-    },
   };
 }
 

@@ -2,7 +2,6 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 type RuntimeBot = { id: string; hidden?: boolean; tasks?: Array<{ threadId: string; archivedAt?: number }> };
 type BotLookup = (id: string) => RuntimeBot | null | undefined;
-type Registration = { botId: string; tokenHash: string; threadId: string };
 export type ExternalRuntimeGrant = { botId: string; threadId: string; tokenHash: string };
 const MAX_FILE_BYTES = 1_048_576;
 const ID = /^[\w-]{1,128}$/;
@@ -14,7 +13,7 @@ const sameFingerprint = (left: string, right: string) => {
 };
 
 /** Read through the descriptor whose permissions were checked: a pipe must not block, nor a path swap replace the file before the read. */
-function registrations(file: string): Registration[] {
+function registrations(file: string): ExternalRuntimeGrant[] {
   let fd: number | undefined;
   try {
     fd = openSync(file, constants.O_RDONLY | (process.platform === "win32" ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK));

@@ -141,7 +141,6 @@ export async function startCaddy(options: {
   domain: string;
   appPort: number;
   webhookPort: number;
-  env?: NodeJS.ProcessEnv;
   log?: (line: string) => void;
   settleMs?: number;
 }): Promise<RunningCaddy> {
@@ -151,7 +150,7 @@ export async function startCaddy(options: {
   const configFile = join(home, "Caddyfile");
   writeFileSync(configFile, caddyfileFor(options), { mode: 0o600 });
   const child: ChildProcess = spawn(options.binary, ["run", "--config", configFile, "--adapter", "caddyfile"], {
-    env: { ...(options.env ?? process.env), XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config") },
+    env: { ...process.env, XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";

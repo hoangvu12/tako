@@ -1,6 +1,7 @@
 import { isAbsolute, join } from "node:path";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { escapeAttribute, splitTranscriptAttachments } from "../web/src/lib/composer-attachments.ts";
+import { isRecord } from "../../packages/shared/json.ts";
 import type { WorkspaceLeftBehind } from "../../packages/shared/workspace-backup.ts";
 
 const PATH_KEYS = new Set(["cwd", "workspace", "configDir", "profileDirectory", "agentDir", "dataDir", "home", "cli", "path", "filePath", "localPath"]);
@@ -16,9 +17,6 @@ export function validRelative(path: string): boolean {
   return !!path && path.length <= 4096 && !isAbsolute(path) && !/[\\\0:]/.test(path) &&
     path.split("/").every((part) => !!part && part !== "." && part !== ".." && !/[. ]$/.test(part) &&
       !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part));
-}
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 const windowsPath = (path: string) => WINDOWS_ROOT.test(path);
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -54,7 +52,7 @@ export function restorePaths(source: string, destination: string) {
   };
   const fields = (value: unknown, definitions: boolean, bot?: string): void => {
     if (Array.isArray(value)) { for (const item of value) fields(item, definitions, bot); return; }
-    if (!record(value)) return;
+    if (!isRecord(value)) return;
     for (const [key, item] of Object.entries(value)) {
       if (typeof item === "object") fields(item, definitions, bot);
       else if (typeof item !== "string" || !PATH_KEYS.has(key)) continue;
@@ -64,7 +62,7 @@ export function restorePaths(source: string, destination: string) {
         leave(item);
         delete value[key];
         // Engine sessions are tied to the folder they started in, and their files stayed there too.
-        if (record(value.resumeCursors)) value.resumeCursors = {};
+        if (isRecord(value.resumeCursors)) value.resumeCursors = {};
         if (bot !== undefined) bots.add(bot);
       }
     }
@@ -81,7 +79,7 @@ export function restorePaths(source: string, destination: string) {
     return next;
   };
   const message = (value: unknown): void => {
-    if (!record(value)) return;
+    if (!isRecord(value)) return;
     for (const field of ["attachments", "images", "fileAttachments", "file", "card"]) fields(value[field], false);
     if (typeof value.text !== "string") return;
     const body = value.text;

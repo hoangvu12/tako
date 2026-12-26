@@ -88,13 +88,10 @@ export function toolCountLimitFromError(error: unknown): number | undefined {
   return limit >= 1 && limit <= 10_000 ? limit : undefined;
 }
 
-const LEARNED_MAX = 500;
 const learned = new Map<string, { limit: number; budget?: number }>();
 
 function remember(key: string, entry: { limit: number; budget?: number }): void {
-  learned.delete(key);
   learned.set(key, entry);
-  if (learned.size > LEARNED_MAX) learned.delete(learned.keys().next().value!);
 }
 
 /** Remembers a model's limit until the server restarts; the oldest entry goes first past LEARNED_MAX. */

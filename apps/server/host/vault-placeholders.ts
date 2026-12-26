@@ -5,7 +5,8 @@ import type { BotLogins } from "../bot-logins.ts";
 import { HomeOffline, type Vault } from "../home/vault.ts";
 import { secretForms } from "../login-store.ts";
 import { scrubHeldSecrets } from "../redact.ts";
-import { mapStrings, placeholdersIn, SecretPlaceholders, type PlaceholderOwner, type Resolved, type SecretUse, type VaultSecret } from "../secret-placeholders.ts";
+import { mapStrings, placeholdersIn, SecretPlaceholders, type Resolved, type SecretUse, type VaultSecret } from "../secret-placeholders.ts";
+import type { SecretOwner } from "../secret-vault.ts";
 import { SECRET_RUN_COMMAND } from "../secret-run-command.ts";
 import type { VaultOps } from "../vault-ops.ts";
 import { sameSecretName } from "./pasted-secret.ts";
@@ -26,7 +27,7 @@ export function createVaultPlaceholders(deps: {
   vault: Pick<Vault<VaultOps>, "secretLabels" | "secretFind" | "secretUsed">;
   logins: Pick<BotLogins, "sitesFor" | "candidates">;
   maskEverywhere(value: string): void;
-  postUsedLines(owner: PlaceholderOwner, names: string[]): void;
+  postUsedLines(owner: SecretOwner, names: string[]): void;
 }) {
   const placeholders = new SecretPlaceholders(async ({ botId }, secret) => {
     if (secret.kind === "secret") {
@@ -40,7 +41,7 @@ export function createVaultPlaceholders(deps: {
     return (await login.secrets()).password;
   });
 
-  async function swap<T>(owner: PlaceholderOwner, input: T, allowed?: (path: readonly string[]) => boolean): Promise<Resolved<T>> {
+  async function swap<T>(owner: SecretOwner, input: T, allowed?: (path: readonly string[]) => boolean): Promise<Resolved<T>> {
     const resolved = await placeholders.resolve(input, owner, allowed);
     if (resolved.ok && resolved.used.length) {
       for (const one of resolved.used) if (one.hidden) deps.maskEverywhere(one.value);
@@ -66,7 +67,7 @@ export function createVaultPlaceholders(deps: {
     return { secret: { kind: "login", host: login.hosts[0] ?? login.site, username: login.username, field }, name: `${login.site} login` };
   }
 
-  async function use(owner: PlaceholderOwner, raw: unknown): Promise<Answer> {
+  async function use(owner: SecretOwner, raw: unknown): Promise<Answer> {
     const parsed = useSchema.safeParse(raw);
     if (!parsed.success) return { status: 400, body: { error: "use_secret needs name: a saved secret's or login's name, and field for a login." } };
     let found: Awaited<ReturnType<typeof find>>;
@@ -81,7 +82,7 @@ export function createVaultPlaceholders(deps: {
     return { status: 200, body: { placeholder, text: useText(placeholder, found.name) } };
   }
 
-  async function run(owner: PlaceholderOwner, raw: unknown): Promise<Answer> {
+  async function run(owner: SecretOwner, raw: unknown): Promise<Answer> {
     const parsed = secretRunRequest.safeParse(raw);
     if (!parsed.success) return { status: 400, body: { error: "tako-secret sent a command Tako can't read." } };
     const resolved = await swap(owner, parsed.data);
@@ -89,14 +90,14 @@ export function createVaultPlaceholders(deps: {
     return { status: 200, body: { argv: resolved.value.argv, env: resolved.value.env, mask: hiddenForms(resolved.used) } };
   }
 
-  async function forCommand(owner: PlaceholderOwner, command: string): Promise<{ error: string } | { secrets: CommandSecrets }> {
+  async function forCommand(owner: SecretOwner, command: string): Promise<{ error: string } | { secrets: CommandSecrets }> {
     const shapes = placeholdersIn(command);
     const resolved = await swap(owner, shapes);
     if (!resolved.ok) return { error: resolved.error };
     return { secrets: Object.fromEntries(shapes.map((shape, index) => [shape, { value: resolved.value[index]!, mask: hiddenForms(resolved.used.slice(index, index + 1)) }])) };
   }
 
-  async function swappedOrRefused<T>(owner: PlaceholderOwner, input: T, allowed: (path: readonly string[]) => boolean): Promise<T> {
+  async function swappedOrRefused<T>(owner: SecretOwner, input: T, allowed: (path: readonly string[]) => boolean): Promise<T> {
     const resolved = await swap(owner, input, allowed);
     if (!resolved.ok) throw Object.assign(new Error(resolved.error), { status: 400 });
     return resolved.value;

@@ -1,4 +1,5 @@
 import { importNoteSchema, type ImportNoteFacts } from "../../packages/shared/import-note.ts";
+import { intlLocale } from "./language.ts";
 import { serverLine, type ServerLineKey } from "./server-lines.ts";
 
 const MAX_NAMED = 8;
@@ -9,13 +10,8 @@ export function importNoteText(input: ImportNoteFacts, language?: string): strin
   if (facts.start) return say("server.importNote.start");
   const cut = facts.partial ? [say("server.importNote.partial")] : [];
   const counted = (n: number, one: ServerLineKey, many: ServerLineKey) => (n === 1 ? say(one) : say(many, { count: n }));
-  let and: (items: string[]) => string;
-  try {
-    const format = new Intl.ListFormat(language ?? "en", { style: "long", type: "conjunction" });
-    and = (items) => format.format(items);
-  } catch {
-    and = (items) => items.join(", ");
-  }
+  const list = new Intl.ListFormat(intlLocale(language), { style: "long", type: "conjunction" });
+  const and = (items: string[]) => list.format(items);
   const lines: string[] = [];
   if (facts.bots.length) {
     const named = facts.bots.slice(0, MAX_NAMED);

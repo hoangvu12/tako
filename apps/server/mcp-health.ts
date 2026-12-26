@@ -34,7 +34,7 @@ export function startKey(server: McpServerSpec): string {
   return createHash("sha256").update(JSON.stringify([server.command, server.args, Object.entries(server.env).sort(), files])).digest("hex").slice(0, 32);
 }
 
-export const toolLabel = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+const toolLabel = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 export const nameList = (names: readonly string[]) => names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
 export function offNotice(name: string, owner: Bot | null): string {

@@ -6,7 +6,7 @@ import { ATTACHMENTS_DIR, SCRIPT_EXTENSIONS } from "./attachments.ts";
 import type { TurnImageInput } from "./contracts.ts";
 import { DOCUMENT_EXTENSIONS, DOCUMENT_TEXT_MAX_BYTES, documentText, DocumentTextError, pdfPagePictures, refuseLargeDocument } from "./document-text.ts";
 import { headOf, outlineOf } from "./document-excerpts.ts";
-import { decodeAttachmentAttribute } from "./message-file.ts";
+import { decodeAttachmentAttribute } from "../web/src/lib/composer-attachments.ts";
 import { unpackAttachedZip, zipBlock, ZipUnpackError } from "./attached-zip.ts";
 import { HEIF_EXTENSIONS, heifAsJpeg, VIDEO_EXTENSIONS, videoNote } from "./attached-media.ts";
 
@@ -40,7 +40,7 @@ async function ownedDocument(path: string, attachmentsDir: string): Promise<stri
   if (!OWNED_NAME.test(name) || !readable(extname(name)) || resolve(path) !== resolve(attachmentsDir, name)) return null;
   try {
     const entry = await lstat(resolve(attachmentsDir, name));
-    if (!entry.isFile() || entry.isSymbolicLink()) return null;
+    if (!entry.isFile()) return null;
     return dirname(await realpath(resolve(attachmentsDir, name))) === await realpath(attachmentsDir) ? resolve(attachmentsDir, name) : null;
   } catch {
     return null;

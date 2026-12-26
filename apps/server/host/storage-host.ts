@@ -1,5 +1,6 @@
 import { statfsSync } from "node:fs";
-import { cleanRegenerable, diskNumbers, FULL_FREE_BYTES, storageReport, type CleanPlan, type DiskNumbers, type StorageReport } from "../disk-clean.ts";
+import { cleanRegenerable, diskNumbers, FULL_FREE_BYTES, storageReport, type CleanPlan } from "../disk-clean.ts";
+import type { DiskNumbers, StorageReport } from "../../../packages/shared/storage-api.ts";
 import { refillReserve, reserveStatus } from "../disk-room.ts";
 import { PASS, type RouteContext, type RouteHandler } from "../routes/table.ts";
 

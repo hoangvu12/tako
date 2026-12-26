@@ -10,7 +10,6 @@ export interface PersonWaitsDeps {
   notify(notification: Notification | null): void;
   threadsWithCards(since: number): readonly string[];
   settle?(threadId: string): void;
-  now?: () => number;
 }
 
 const NOTIFIED_ELSEWHERE: ReadonlySet<PersonWait["kind"]> = new Set(["question", "approval"]);
@@ -18,13 +17,12 @@ export const CARD_ROWS: ReadonlySet<Message["kind"]> = new Set(["secret", "signi
 
 export function createPersonWaits(deps: PersonWaitsDeps) {
   const { store } = deps;
-  const now = deps.now ?? Date.now;
   const resting = new Map<string, PersonWait>();
   const withCards = new Set<string>();
 
   const restsOn = (threadId: string, turnStartedAt?: number): PersonWait | undefined => {
     const wait = restingOnPerson(store.activePath(threadId), turnStartedAt);
-    return wait && now() - wait.at < NEEDS_YOU_WINDOW_MS ? wait : undefined;
+    return wait && Date.now() - wait.at < NEEDS_YOU_WINDOW_MS ? wait : undefined;
   };
 
   function show(threadId: string, wait: PersonWait | undefined): void {
@@ -63,7 +61,6 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
       case "password": return buildNotification("secret", target, threadId, detail, { ...extra, label: wait.label });
       case "sign-in": return buildNotification("sign-in", target, threadId, detail, { ...extra, site: wait.label, ...(check ? { check } : {}) });
       case "connect": return buildNotification("sign-in", target, threadId, detail, { ...extra, app: wait.label });
-      case "question": return buildNotification("question", target, threadId, detail, extra);
       default: return buildNotification("approval", target, threadId, detail, extra);
     }
   }
@@ -89,7 +86,7 @@ export function createPersonWaits(deps: PersonWaitsDeps) {
 
   return {
     boot(): void {
-      for (const threadId of deps.threadsWithCards(now() - NEEDS_YOU_WINDOW_MS)) {
+      for (const threadId of deps.threadsWithCards(Date.now() - NEEDS_YOU_WINDOW_MS)) {
         withCards.add(threadId);
         refresh(threadId);
       }

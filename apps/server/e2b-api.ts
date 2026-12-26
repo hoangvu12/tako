@@ -73,7 +73,10 @@ export function createE2bApi(endpoints: E2bEndpoints, apiKey: string) {
       return { sandbox: result.body, resumed: result.status === 201 };
     },
     pause: async (sandboxId: string) => { await call("POST", `/sandboxes/${encodeURIComponent(sandboxId)}/pause`, {}); },
-    kill: async (sandboxId: string) => { await call("DELETE", `/sandboxes/${encodeURIComponent(sandboxId)}`); },
+    kill: async (sandboxId: string) => {
+      await call("DELETE", `/sandboxes/${encodeURIComponent(sandboxId)}`)
+        .catch((error: unknown) => { if (!(error instanceof E2bApiError && error.status === 404)) throw error; });
+    },
     async list(tags: Record<string, string>): Promise<string[]> {
       const ids: string[] = [];
       let nextToken: string | null = null;

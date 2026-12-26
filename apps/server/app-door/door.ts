@@ -18,7 +18,8 @@ import type { OutboundHold, OutboundHoldBot } from "../outbound-hold.ts";
 import { READ_AND_DRAFT_REFUSAL } from "../read-and-draft.ts";
 import { needsNoAccount, pickAccount } from "./account.ts";
 import type { AskForChange } from "./change-card.ts";
-import { appCallRefusal, appEventRefusal, appRefusal, type AppBot, type AppRefusal } from "./rules.ts";
+import { isRecord } from "../../../packages/shared/json.ts";
+import { appCallRefusal, appEventRefusal, type AppBot, type AppRefusal } from "./rules.ts";
 
 export type DoorBot = AppBot & OutboundHoldBot;
 
@@ -95,8 +96,6 @@ export class AppReadError extends Error {
     this.name = "AppReadError";
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 export function filePaths(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(filePaths);
@@ -329,9 +328,7 @@ export function createAppDoor(deps: AppDoorDeps) {
       if (result.ok) return result.output;
       throw new AppReadError(result.why === "signed-out" ? "signed-out" : "failed", result.message, result.status);
     } catch (error) {
-      if (error instanceof AppReadError) throw error;
-      const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : error instanceof Refused || error instanceof Changed ? "refused" : "failed";
-      throw new AppReadError(why, error instanceof Error ? error.message : String(error));
+      throw eventFailure(error);
     }
   }
 
@@ -356,7 +353,7 @@ export function createAppDoor(deps: AppDoorDeps) {
 
   function eventFailure(error: unknown): AppReadError {
     if (error instanceof AppReadError) return error;
-    const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : "failed";
+    const why = error instanceof AppAccountError ? "signed-out" : error instanceof HomeOffline ? "home-offline" : error instanceof Refused || error instanceof Changed ? "refused" : "failed";
     return new AppReadError(why, error instanceof Error ? error.message : String(error));
   }
 
@@ -402,11 +399,7 @@ export function createAppDoor(deps: AppDoorDeps) {
   }
 
   function open(bot: DoorBot, app: AppListing): (action: AppActionListing) => boolean {
-    if (appRefusal(bot, app)) return () => false;
-    return (action) => {
-      const refusal = limitOn(bot, callOf(app, action, action.raw ? { method: "GET", path: "/" } : {}), app);
-      return refusal === null;
-    };
+    return (action) => limitOn(bot, callOf(app, action, action.raw ? { method: "GET", path: "/" } : {}), app) === null;
   }
 
   function mayRead(botId: string, appId: string, actionName: string): boolean {
