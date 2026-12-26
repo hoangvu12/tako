@@ -17,6 +17,7 @@ import { RIGHT_SIDE_ID } from "../bot-panel/side-panel";
 import { BotSettingsDialog } from "../lazy-screens";
 import { roundButtonCls } from "../ListRows";
 import { OnBotDevice } from "../OnBotDevice";
+import { LiveViewStop } from "./LiveViewStop";
 import { NewPage } from "./NewPage";
 import { kindOf, tabId, type SideTab } from "./tab-kinds";
 import { useCloseTab } from "./use-close-tab";
@@ -96,6 +97,7 @@ function Strip({ tabs, front, bot, loading, chatId, expanded }: { tabs: SideTab[
       </div>
       {bot && <PlusButton isFront={!front} />}
       <div style={noDragStyle} className="ms-auto flex shrink-0 items-center gap-2">
+        {(front?.kind === "browser" || front?.kind === "computer") && <LiveViewStop botId={front.botId} shows={front.kind} coversChat={expanded} />}
         <div className="flex w-9">
           {front?.kind === "bot" && bot && !bot.fromIndex && <OnBotDevice of={bot}><PanelShareMenu bot={bot} /></OnBotDevice>}
           {front && kindOf(front).expands(front) && (
