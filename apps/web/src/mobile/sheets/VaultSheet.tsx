@@ -4,7 +4,6 @@ import { ChevronRight, KeyRound, Plus } from "../../icons";
 import { useRereadOn } from "@/lib/list-changes";
 import { t } from "@/lib/i18n";
 import { deleteLogin, listLogins } from "@/lib/logins";
-import { systemDialogs } from "@/lib/system-dialog";
 import { api, useStore } from "@/state/store";
 import type { LoginBots, LoginSummary } from "../../../../../packages/shared/logins";
 import type { SavedSecretSummary } from "../../../../../packages/shared/saved-secrets";
@@ -33,7 +32,7 @@ function VaultTile() {
 
 function VaultContactsSection({ active }: { active: boolean }) {
   const { contacts, state, load, edit, dialog } = useVaultContacts(active);
-  if (state === "absent" || state === "loading") return null;
+  if (state === "loading") return null;
   return (
     <div data-vault-contacts="" className="pt-6">
       <SettingsSection card title={t("settings.vault.contacts.title")} hint={t("settings.vault.contacts.footnote")}>
@@ -96,20 +95,7 @@ export function VaultSheet({ open, onClose }: SheetPageProps<"vault">) {
   const back = () => { setSelected(null); setConfirming(false); setError(null); };
   const remove = async () => {
     if (!selected || deleting.current || selected.kind === "login" && selected.value.source === "1password") return;
-    const dialogs = systemDialogs();
-    if (dialogs) {
-      const outcome = await dialogs.alert({
-        title: t("mobile.vault.delete"),
-        message: title(selected),
-        confirmLabel: t("mobile.vault.delete"),
-        cancelLabel: t("common.cancel"),
-        tone: "danger",
-      });
-      if (outcome !== "confirm") return;
-    } else if (!confirming) {
-      setConfirming(true);
-      return;
-    }
+    if (!confirming) { setConfirming(true); return; }
     deleting.current = true;
     setBusy(true);
     setError(null);

@@ -19,10 +19,9 @@ export const START_FRESH_PHRASE = "start fresh";
 export const startFreshTyped = (typed: string) => typed.trim().toLowerCase() === START_FRESH_PHRASE;
 
 type Bridge = NonNullable<NonNullable<Window["takoDesktop"]>["startFresh"]>;
-const bridge = (): Bridge | null => (typeof window === "undefined" ? null : window.takoDesktop?.startFresh ?? null);
+const bridge = (): Bridge | null => window.takoDesktop?.startFresh ?? null;
 
 const OPEN_EVENT = "tako:start-fresh";
-/** Support's dev row opens the reset; the host lives in the sidebar so it opens from any page */
 export const openStartFresh = () => window.dispatchEvent(new Event(OPEN_EVENT));
 
 export function StartFreshHost() {
@@ -75,7 +74,6 @@ function Steps({ steps }: { steps: StartFreshStep[] }) {
   );
 }
 
-/** Start fresh's confirm, then its progress: one row per thing being removed, what failed listed with a retry. */
 export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose: () => void }) {
   const [view, setView] = useState<StartFreshView | null>(null);
   const [typed, setTyped] = useState("");
@@ -83,7 +81,6 @@ export function StartFreshDialog({ bridge, onClose }: { bridge: Bridge; onClose:
   const [asking, setAsking] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
   const phase = view?.phase ?? "idle";
-  // once anything is deleted the dialog stays until the app restarts: a half-done reset is never just closed
   const closable = phase === "idle" && !asking;
   useDialogKeys(sheet, () => { if (closable) onClose(); });
 

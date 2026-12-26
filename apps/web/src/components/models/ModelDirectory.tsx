@@ -15,7 +15,6 @@ import { ModelBadges } from "./ModelBadges";
 
 const STATUS = "shrink-0 text-[12px] leading-4";
 
-/** A catalog provider that is not one of ours, connected the same way with its own address. */
 const moreProvider = (entry: ProvidersAnswer["more"][number]): ProviderInfo => ({
   id: entry.id, label: entry.label, section: "more", wire: "openai", baseUrl: "", listModels: "openai", offered: true, modelCount: entry.modelCount, connected: [],
 });
@@ -67,7 +66,7 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
           : (
             <>
               {PROVIDER_SECTIONS.filter((section) => section !== "more").map((section) => (
-                <ProviderSectionRows key={section} section={section} providers={offered.filter((provider) => provider.section === section)} onOpen={open} />
+                <ProviderRows key={section} heading={t(`models.section.${section}`)} data-provider-section={section} providers={offered.filter((provider) => provider.section === section)} onOpen={open} />
               ))}
               {answer.more.length > 0 && (
                 <NavRow title={showMore ? t("models.directory.fewer") : t("models.directory.more", { count: answer.more.length })} drill={false}
@@ -87,11 +86,11 @@ export function ModelDirectory({ ownServers = true }: { ownServers?: boolean }) 
   );
 }
 
-function ProviderSectionRows({ section, providers, onOpen }: { section: ProviderSection; providers: ProviderInfo[]; onOpen: (id: string) => void }) {
+function ProviderRows({ heading, providers, onOpen, ...marks }: { heading: string; "data-provider-section"?: ProviderSection; "data-model-directory-providers"?: ""; providers: ProviderInfo[]; onOpen: (id: string) => void }) {
   if (!providers.length) return null;
   return (
-    <div role="group" aria-label={t(`models.section.${section}`)} data-provider-section={section} className="mt-1 flex flex-col gap-0.5">
-      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{t(`models.section.${section}`)}</div>
+    <div role="group" aria-label={heading} {...marks} className="mt-1 flex flex-col gap-0.5">
+      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{heading}</div>
       {providers.map((provider) => {
         const status = providerStatus(provider);
         return (
@@ -105,8 +104,6 @@ function ProviderSectionRows({ section, providers, onOpen }: { section: Provider
   );
 }
 
-/** Providers whose name or id has every word of the search, connected first: "minimax" finds MiniMax itself, not only
- *  its models through a router. */
 export function matchingProviders(providers: readonly ProviderInfo[], query: string): ProviderInfo[] {
   const tokens = searchTokens(query);
   if (!tokens.length) return [];
@@ -115,7 +112,6 @@ export function matchingProviders(providers: readonly ProviderInfo[], query: str
     .filter((provider) => {
       if (seen.has(provider.id)) return false;
       seen.add(provider.id);
-      // a word has to start with each search word: "llama" is a model family, not Ollama
       const words = `${provider.label} ${provider.id}`.toLowerCase().replace(/[-_./:()[\]]+/gu, " ").split(/\s+/u);
       return tokens.every((token) => words.some((word) => word.startsWith(token)));
     })
@@ -124,20 +120,7 @@ export function matchingProviders(providers: readonly ProviderInfo[], query: str
 }
 
 function SearchResults({ hits, query, onConnect, providers }: { hits: SearchHit[] | null; query: string; onConnect: (providerId: string, model?: string) => void; providers: ProviderInfo[] }) {
-  const providerRows = providers.length > 0 && (
-    <div role="group" aria-label={t("models.directory.providers")} data-model-directory-providers className="mt-1 flex flex-col gap-0.5">
-      <div data-settings-heading="" className="px-[var(--row-x,8px)] pb-1 pt-2 text-ink-secondary">{t("models.directory.providers")}</div>
-      {providers.map((provider) => {
-        const status = providerStatus(provider);
-        return (
-          <NavRow key={provider.id} data-provider-row={provider.id} title={provider.label}
-            hint={provider.note ?? (provider.modelCount ? t("models.directory.modelCount", { count: provider.modelCount }) : undefined)}
-            value={<span className={cn(status.tone === "warn" && "text-warning")}>{status.text}</span>}
-            onClick={() => onConnect(provider.id)} />
-        );
-      })}
-    </div>
-  );
+  const providerRows = providers.length > 0 && <ProviderRows heading={t("models.directory.providers")} data-model-directory-providers="" providers={providers} onOpen={onConnect} />;
   if (hits === null) {
     return (
       <div role="status" className="flex items-center gap-2 px-[var(--row-x,8px)] py-2 text-[13px] text-ink-tertiary">

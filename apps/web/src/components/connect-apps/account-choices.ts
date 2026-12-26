@@ -6,7 +6,6 @@ import { THIS_DEVICE } from "@/lib/device-facts";
 import { useOtherDevice } from "@/lib/other-device";
 import type { MissingDevices } from "../../../../../packages/shared/device-link";
 
-/** Which account each app uses: a default per app, and a bot's own pick over it (apps/server/connector-account-choice.ts). */
 export interface AccountChoices extends MissingDevices { defaults: Record<string, string>; bots: Record<string, Record<string, string>> }
 
 const EMPTY: AccountChoices = { defaults: {}, bots: {} };
@@ -18,8 +17,8 @@ const subscribe = (watch: () => void) => {
   watchers.add(watch);
   return () => { watchers.delete(watch); };
 };
-const publish = (device: string, answer: Partial<AccountChoices> | null | undefined) => {
-  known.set(device, { defaults: answer?.defaults ?? {}, bots: answer?.bots ?? {}, missingDevices: answer?.missingDevices });
+const publish = (device: string, answer: AccountChoices) => {
+  known.set(device, answer);
   for (const watch of watchers) watch();
 };
 const withoutPicksOf = ({ bots, ...choices }: AccountChoices, slug: string, accountId: string): AccountChoices =>
@@ -38,8 +37,7 @@ export function useAccountChoices() {
   const choices = useSyncExternalStore(subscribe, now, now);
   useEffect(() => read(device), [device]);
   useRereadOn(["connected-apps"], () => read(device));
-  /** Resolves false when it could not be saved. null clears the default, or the bot's pick. */
-  const choose = (slug: string, accountId: string | null, botId?: string): Promise<boolean> =>
+  const choose = (slug: string, accountId: string, botId?: string): Promise<boolean> =>
     (apiOf(device)<AccountChoices>(`/api/connectors/${encodeURIComponent(slug)}/account-choice`, { method: "PUT", body: JSON.stringify({ accountId, ...(botId ? { botId } : {}) }) }))
       .then((answer) => { changes += 1; publish(device, answer); return true; }, () => false);
   const forgetPicksHere = (slug: string, accountId: string): void => { changes += 1; publish(device, withoutPicksOf(now(), slug, accountId)); };

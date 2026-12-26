@@ -19,16 +19,21 @@ const push = vi.hoisted(() => {
 vi.mock("../../../mobile/node_modules/@capacitor/push-notifications", () => ({ PushNotifications: push.plugin }));
 vi.mock("../../../mobile/node_modules/@capacitor/core", async (actual) => {
   const real = await actual<typeof import("../../../mobile/node_modules/@capacitor/core")>();
-  return { ...real, Capacitor: { ...real.Capacitor, getPlatform: () => "ios", isPluginAvailable: () => false, isNativePlatform: () => true } };
+  return {
+    ...real,
+    registerPlugin: (name: string) => name === "TakoPushSetup" ? { configured: async () => ({ configured: true }) } : real.registerPlugin(name),
+    Capacitor: { ...real.Capacitor, getPlatform: () => "android", isPluginAvailable: (name: string) => name === "TakoPushSetup", isNativePlatform: () => true },
+  };
 });
 vi.mock("../../../mobile/node_modules/@capacitor/app", () => ({ App: {
   getInfo: vi.fn(async () => ({ version: "9.9.9" })), getLaunchUrl: vi.fn(async () => ({ url: "" })), addListener: vi.fn(async () => ({ remove: async () => {} })),
 } }));
 
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 it("adds one native listener per subscriber, hands it the chat a push names, and removes it when asked", async () => {
   const { nativePlatform } = await import("../../../mobile/src/native-platform");
+  vi.stubGlobal("window", { fetch: vi.fn() });
   const platform = await nativePlatform();
   const before = push.plugin.addListener.mock.calls.filter(([event]) => event === "pushNotificationReceived").length;
   const heard: unknown[] = [];

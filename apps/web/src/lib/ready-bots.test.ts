@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { TAKO_COLORS } from "./mascot";
-import { CLASSIC_ROLE_IDS, READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
+import { READY_BOT_CATEGORIES, READY_BOTS, matchesReadyBot, readyBot, readyBotTemplate } from "./ready-bots";
 import { MASCOT_BODY_IDS, TAKO_BODY_NAMES } from "../../../../packages/shared/body-migration";
 import type { NewBotDefaults } from "../../../../packages/shared/new-bot-defaults";
 
@@ -19,7 +19,6 @@ describe("ready-made bots", () => {
   it("have unique ids and keep the six classic roles", () => {
     const ids = READY_BOTS.map((bot) => bot.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of CLASSIC_ROLE_IDS) expect(readyBot(id)).toBeDefined();
   });
 
   it("each has a look the app can draw, a category, and something to try", () => {

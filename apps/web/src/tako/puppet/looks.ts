@@ -2,12 +2,11 @@ import type { TakoLookId } from "../../../../../packages/shared/tako-looks.ts";
 import { SHUT_LIMIT, faceMarkup } from "./face.ts";
 import type { Point, TakoKey } from "./key.ts";
 import { facePaint, type PuppetPaint, type PuppetParts } from "./paint.ts";
-import { placements } from "./places.ts";
+import { n, placements } from "./places.ts";
 import { REST } from "./rest.ts";
 import { BLUSH, EYE_WIDTH, INK, STROKE, mixInk } from "./style.ts";
 
 const DARK = INK.line, GOLD = INK.gold, PINK = INK.blush, MOUTH_RED = INK.mouth, CREAM = "#fff6ea", TONGUE = "#f58aa5";
-const n = (v: number) => (Math.round(v * 100) / 100).toString();
 
 interface FaceSpot {
   eyeHalfSpan: number;
@@ -174,7 +173,6 @@ function bodyOf(id: TakoLookId, make: (ink: string) => LookBody, ink: string): L
   return body;
 }
 
-/** A look's own parts drawn on one key (already on its body), for `drawKey`. */
 export function lookParts(id: TakoLookId, key: TakoKey, paint: PuppetPaint, uid: string): PuppetParts {
   const look = LOOKS[id];
   if (!look) return {};

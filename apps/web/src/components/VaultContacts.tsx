@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { friendlyError } from "@/lib/plain-error";
 import type { LocaleKey } from "@/locales";
-import { api, ApiError } from "@/state/store";
+import { api } from "@/state/store";
 import {
   CONTACT_NAME_MAX, CONTACT_VALUE_MAX, CONTACT_VALUES_MAX, type ContactField, type ContactInput, type VaultContact,
 } from "../../../../packages/shared/vault-contacts";
@@ -132,7 +132,7 @@ function ContactDialog({ contact, onSaved, onClose }: { contact: VaultContact | 
   );
 }
 
-type ContactsState = "loading" | "ready" | "absent" | "failed";
+type ContactsState = "loading" | "ready" | "failed";
 
 export function useVaultContacts(active = true): {
   contacts: VaultContact[];
@@ -150,8 +150,8 @@ export function useVaultContacts(active = true): {
       const answer = await api<{ contacts: VaultContact[] }>(CONTACTS);
       setContacts(answer.contacts);
       setState("ready");
-    } catch (cause) {
-      setState(cause instanceof ApiError && cause.status === 404 ? "absent" : "failed");
+    } catch {
+      setState("failed");
     }
   }, []);
   useEffect(() => { if (active) void load(); }, [active, load]);
@@ -173,7 +173,7 @@ export function useVaultContacts(active = true): {
 export function VaultContacts() {
   const { contacts, state, load, edit, dialog } = useVaultContacts();
 
-  if (state === "absent" || state === "loading") return null;
+  if (state === "loading") return null;
   return (
     <>
       <Card data-settings-block="vault-contacts" label={t("settings.vault.contacts.title")}

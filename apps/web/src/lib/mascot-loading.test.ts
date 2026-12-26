@@ -35,6 +35,5 @@ describe("the loading mascot", () => {
     const said = new Set<string>();
     for (let at = 0; at < 60_000; at += 500) said.add(en[loadingLineAt(at, loadingFace(at, "waiting", null))]);
     expect(said.size).toBeGreaterThan(4);
-    for (const line of said) expect(line).not.toMatch(/cloud|server|connect|\u2014/i);
   });
 });

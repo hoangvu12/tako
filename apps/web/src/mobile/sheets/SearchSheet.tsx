@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search, X } from "../../icons";
 import { BotAvatar, TakoAvatar } from "@/components/Avatar";
 import { botPreview, lastPreviewable, sidebarPreviewMessages } from "@/components/sidebar-preview";
@@ -11,7 +11,6 @@ import { t } from "@/lib/i18n";
 import type { SearchHit } from "@/lib/search-hit";
 import { api, useStore, type Bot } from "@/state/store";
 import { haptic } from "../haptics";
-import { useChrome } from "../chrome";
 import { Sheet } from "../Sheet";
 import { listTime } from "../time";
 import { SettingsSection } from "./SettingsRow";
@@ -52,30 +51,20 @@ export function searchSnippetParts(text: string, query: string): Array<{ text: s
   return parts;
 }
 
-/** A message as a search result shows it: one plain line, the markdown marks gone. */
-export function searchSnippetText(snippet: string): string {
-  return plainPreviewText(snippet).replace(/\s+/g, " ").trim();
-}
-
 function activity(bot: Bot): number {
   return Math.max(lastPreviewable(sidebarPreviewMessages(bot))?.at ?? 0, ...(bot.tasks ?? []).map((task) => task.updatedAt ?? task.createdAt ?? 0));
 }
 
 type Results = { query: string; status: "loading" | "ready" | "error"; hits: SearchHit[] } & MissingDevices;
 
-export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onClose, onOpenChat }) => {
+export const SearchSheet = ({ open, onClose, onOpenChat }: SheetPageProps<"search">) => {
   const { state, dispatch } = useStore();
-  const chrome = useChrome();
-  const nativeSearch = Boolean(chrome?.onSearchChange && chrome.onSearchCancel);
   const [query, setQuery] = useState("");
-  const [searchSession, setSearchSession] = useState(0);
   const [retry, setRetry] = useState(0);
   const [results, setResults] = useState<Results>({ query: "", status: "ready", hits: [] });
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const q = query.trim();
   const normalized = normalizeSearch(q);
   const bots = state.bots.filter((bot) => !bot.hidden && normalizeSearch(bot.name).includes(normalized));
@@ -86,21 +75,9 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
 
   useEffect(() => {
     if (!open) return;
-    if (nativeSearch) {
-      setQuery("");
-      setSearchSession((value) => value + 1);
-      return;
-    }
     const frame = requestAnimationFrame(() => input.current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [open, nativeSearch]);
-
-  useEffect(() => {
-    if (!open || !nativeSearch || !chrome?.onSearchChange || !chrome.onSearchCancel) return;
-    const stopChange = chrome.onSearchChange((text) => setQuery(text));
-    const stopCancel = chrome.onSearchCancel(() => closeRef.current());
-    return () => { stopChange(); stopCancel(); };
-  }, [open, nativeSearch, chrome]);
+  }, [open]);
 
   useEffect(() => {
     setOpenError(false);
@@ -141,20 +118,17 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
       onClose={onClose}
       title={t("mobile.search.title")}
       full
-      flush={!nativeSearch}
-      search={nativeSearch ? { key: `search:${searchSession}`, placeholder: t("mobile.search.placeholder"), autoFocus: true } : undefined}
+      flush
     >
-      {!nativeSearch && (
-        <div className="sticky top-0 z-10 flex items-center gap-1 bg-(--m-sheet-page) px-4 pb-3 pt-6">
-          <div className="flex h-11 min-w-0 flex-1 items-center rounded-full bg-menu pl-3">
-            <Search aria-hidden size={19} className="shrink-0 text-ink-secondary" />
-            <label className="sr-only" htmlFor="mobile-search-input">{t("mobile.search.title")}</label>
-            <input ref={input} id="mobile-search-input" autoFocus type="search" enterKeyHint="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mobile.search.placeholder")} className="h-11 min-w-0 flex-1 appearance-none rounded-full bg-transparent px-2 text-[16px] text-ink placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:appearance-none" />
-            {query && <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }} aria-label={t("mobile.search.clear")} className="mobile-press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><X aria-hidden size={18} /></button>}
-          </div>
-          <button type="button" onClick={onClose} className="mobile-press min-h-11 rounded-full px-2 text-[15px] font-semibold text-ink">{t("mobile.search.cancel")}</button>
+      <div className="sticky top-0 z-10 flex items-center gap-1 bg-(--m-sheet-page) px-4 pb-3 pt-6">
+        <div className="flex h-11 min-w-0 flex-1 items-center rounded-full bg-menu pl-3">
+          <Search aria-hidden size={19} className="shrink-0 text-ink-secondary" />
+          <label className="sr-only" htmlFor="mobile-search-input">{t("mobile.search.title")}</label>
+          <input ref={input} id="mobile-search-input" autoFocus type="search" enterKeyHint="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("mobile.search.placeholder")} className="h-11 min-w-0 flex-1 appearance-none rounded-full bg-transparent px-2 text-[16px] text-ink placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:appearance-none" />
+          {query && <button type="button" onClick={() => { setQuery(""); input.current?.focus(); }} aria-label={t("mobile.search.clear")} className="mobile-press flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary"><X aria-hidden size={18} /></button>}
         </div>
-      )}
+        <button type="button" onClick={onClose} className="mobile-press min-h-11 rounded-full px-2 text-[15px] font-semibold text-ink">{t("mobile.search.cancel")}</button>
+      </div>
       {openError && <p role="alert" className="px-6 py-3 text-[14px] text-danger">{t("mobile.search.openError")}</p>}
       {!q ? (
         <div className="px-2">
@@ -192,7 +166,7 @@ export const SearchSheet: ComponentType<SheetPageProps<"search">> = ({ open, onC
                 <span className="shrink-0">{bot ? <BotAvatar bot={bot} size={40} animated={false} label="" /> : <TakoAvatar color="blue" size={40} animated={false} label="" />}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2"><span className="min-w-0 flex-1 truncate text-[16px] font-semibold text-ink">{hit.name}</span><time dateTime={new Date(hit.at).toISOString()} className="shrink-0 text-[14px] font-medium tabular-nums text-ink-secondary">{listTime(hit.at)}</time></span>
-                  <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(searchSnippetText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
+                  <span className="mt-1 line-clamp-2 text-[15px] leading-5 text-ink-secondary">{searchSnippetParts(plainPreviewText(hit.snippet), q).map((part, index) => <span key={index} className={part.matched ? "font-semibold text-ink" : undefined}>{part.text}</span>)}</span>
                 </span>
               </button></li>;
             })}

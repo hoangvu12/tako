@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { runtimeFrameAction } from "@/state/store";
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
 import { forgetStopPress, forgetStops, isLateRow, noteLateRow, sendStop, STOP_REPEAT_MS, stopPress } from "./stop-turn";
-import { liveReply, noteReplyEvent, resetLiveReplies } from "@/state/live-reply";
+import { liveReply, forgetLiveReplies, noteReplyEvent } from "@/state/live-reply";
 
 const frame = (type: string, turnId: string, threadId = "thread-1") =>
   ({ eventId: `e-${Math.random()}`, provider: "fake", threadId, turnId, createdAt: "", type, ok: true }) as unknown as RuntimeEvent;
@@ -13,7 +13,7 @@ const bodies = (api: ReturnType<typeof vi.fn>) => api.mock.calls.map(([path, ini
 beforeEach(() => {
   vi.useFakeTimers();
   forgetStops();
-  resetLiveReplies();
+  forgetLiveReplies();
 });
 
 afterEach(() => {

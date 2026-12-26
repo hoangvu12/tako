@@ -3,8 +3,10 @@ import type { ServerResponse } from "node:http";
 import { z } from "zod";
 
 import { TAKO_ACTION_CARD } from "../../../packages/shared/ask-first.ts";
+import { liveCardKind } from "../../../packages/shared/live-approval.ts";
+import { normalizeReaction, reactionAnswer } from "../../../packages/shared/reactions.ts";
 import type { DeviceMovePlan } from "../../../packages/shared/device-move.ts";
-import type { OptionCardData, WireBot } from "../../../packages/shared/wire.ts";
+import type { OptionCardData, WireBot, WireMessage } from "../../../packages/shared/wire.ts";
 import { SETTINGS_ALLOW_KEY, type SettingChange, type SettingsChange } from "../../../packages/shared/settings-change.ts";
 import { describeAction, routeCall, searchActions } from "../action-catalog/call.ts";
 import { findAction } from "../action-catalog/index.ts";
@@ -45,6 +47,7 @@ const bodySchema = z.union([
 ]);
 const CHANGED_WHILE_ASKING = "It was changed while the card waited for an answer, so it was left as it is now.";
 const OWN_PERMISSION = "A bot never switches on \"Always allow settings\" itself: change a setting, and the person can press it on that card.";
+const ANSWERS_A_CARD = "A 👍 or 👎 on a card is the person's answer to it, never a bot's.";
 
 interface PreparedCall extends SettingStep { staysBehind: DeviceMovePlan["staysBehind"]; confirm?: string; title: string }
 type Prepared = PreparedCall | { status: number; error: string };
@@ -112,11 +115,18 @@ export function createTakoActions(deps: TakoActionsDeps) {
         return { status, error: `${action.id}: ${message}` };
       }
     }
+    if (action.id === "msg.react" && reactionAnswer(normalizeReaction(input.data.emoji)) && await mayBeCard(acting.auth, input.data, device?.id)) return { status: 403, error: ANSWERS_A_CARD };
     const planAction = findAction(PLAN_SHOWN_FIRST[action.id] ?? "");
     const plan = planAction ? await deps.answer(acting.auth, routeCall(planAction, input.data, device?.id)) : null;
     if (plan && plan.status !== 200) return { status: plan.status, error: `${action.title}: ${errorOf(plan)}` };
     const { staysBehind, confirm } = (plan?.body ?? { staysBehind: [] }) as Partial<DeviceMovePlan> & Pick<DeviceMovePlan, "staysBehind">;
     return { action, input: { ...input.data, ...(IN_THE_ASKING_CHAT.has(action.id) ? { botId: ctx.bot.id, threadId: ctx.threadId } : {}) }, title: action.title, staysBehind, ...(confirm ? { confirm } : {}), ...(device ? { device } : {}) };
+  }
+
+  async function mayBeCard(auth: RequestAuth, { id, messageId }: Record<string, unknown>, device?: string): Promise<boolean> {
+    const { body } = await deps.answer(auth, routeCall(findAction("thread.messages")!, { id, around: messageId, limit: 1 }, device));
+    const target = (body as { messages?: WireMessage[] } | null)?.messages?.find((message) => message.id === messageId);
+    return !target || liveCardKind(target.card) !== null;
   }
 
   const run = (auth: RequestAuth, { action, input, device, confirm }: PreparedCall) => deps.answer(auth, routeCall(action, { ...input, ...(confirm ? { confirm } : {}) }, device?.id));

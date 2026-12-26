@@ -66,7 +66,6 @@ describe("sidebar virtual sections", () => {
   });
 
   it("lists every bucket in the order the bots arrive, never by name", () => {
-    // The server owns this order (PUT /api/bots/order); a reorder made on a phone must show up here unchanged.
     const parts = partitionSidebarBots([
       { id: "zed", name: "Zed", pinned: true },
       { id: "yak", name: "Yak", section: "Work" },

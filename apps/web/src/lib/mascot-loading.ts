@@ -3,13 +3,11 @@ import { HANDED_KEY } from "./switch-hold-key";
 import { MASCOT_INK, PICKER_COLORS, type TakoColor } from "./mascot";
 import { savedHere } from "@/lib/saved";
 
-/** How the loading mascot carries itself through one launch: looking about, hopping in place, mulling, all ears. */
 export const LOADING_MOODS = ["searching", "waiting", "thinking", "listening"] as const;
 export type LoadingMood = (typeof LOADING_MOODS)[number];
 export type LoadingFace = LoadingMood | "sleeping" | "waking" | "happy";
 
 const LAST_COLOUR = "tako.loading.colour";
-// white eyes on a yellow body read too faintly at loading size
 const PALE = new Set<TakoColor>(["yellow"]);
 
 export function pickLoadingLook(last: string | null, random: () => number = Math.random): { color: TakoColor; mood: LoadingMood } {
@@ -22,11 +20,8 @@ export function pickLoadingLook(last: string | null, random: () => number = Math
 
 let launch: { start: number; color: TakoColor; mood: LoadingMood; seen: boolean } | null = null;
 
-/** The mascot a page hands on to the page a switch of place opens: who it is, how long it has been on screen, and the
- * ink it is drawn in and the ground under it, for the next page to paint before its own code has loaded. */
 export type HandedLook = { color: TakoColor; mood: LoadingMood; elapsed: number; ink?: string; ground?: string };
 
-/** Only after this long on screen has the mascot appeared (MascotLoader waits as long before it shows). */
 export const APPEAR_AFTER_MS = 220;
 
 const handedOf = (value: unknown): HandedLook | null => {
@@ -37,8 +32,6 @@ const handedOf = (value: unknown): HandedLook | null => {
   return { color: color as TakoColor, mood: mood as LoadingMood, elapsed };
 };
 
-/** One loading look and clock for the whole launch, so every screen that waits shows the same mascot, mid-story. A page
- * that a switch of place opened goes on with the mascot the page before `handed` on, where it was. */
 export function loadingLaunch(now = performance.now(), handed: () => unknown = handedByDesktop) {
   if (launch) return launch;
   const came = handedOf(handed());
@@ -60,7 +53,6 @@ function handedByDesktop(): unknown {
   try { return window.takoDesktop?.workspaces?.takeLook?.() ?? null; } catch { return null; }
 }
 
-/** A switch of place began: the same mascot waits again from the start, hopping in as on launch. */
 export function restartLoadingLaunch(now = performance.now()) {
   const look = loadingLaunch(now);
   look.start = now;
@@ -68,7 +60,6 @@ export function restartLoadingLaunch(now = performance.now()) {
   return look;
 }
 
-/** The mascot as it is now, to hand on to the page a switch of place opens. */
 export function handLoadingLook(now = performance.now(), ground?: string): HandedLook {
   const look = loadingLaunch(now);
   return { color: look.color, mood: look.mood, elapsed: Math.max(0, now - look.start), ink: MASCOT_INK[look.color], ...(ground ? { ground } : {}) };
@@ -81,8 +72,6 @@ const STRETCH_MS = 1700;
 const DOZE_AFTER_MS = 9000;
 const DOZE_EVERY_MS = 20000;
 
-/** The face at `elapsed` ms into the wait: its mood, and once the wait runs long (or the computer is still starting),
- * a short nap and a wake-up, again every so often. */
 export function loadingFace(elapsed: number, mood: LoadingMood, dozeFrom: number | null): LoadingFace {
   const from = dozeFrom ?? DOZE_AFTER_MS;
   if (elapsed < from) return mood;
@@ -101,7 +90,6 @@ const LATER: LocaleKey[] = ["loading.line.stillOnIt", "loading.line.anyMoment", 
 const LATER_FROM = 14500;
 const LATER_EVERY = 3600;
 
-/** The short line under the mascot at `elapsed` ms; a nap and its wake-up read as a stretch. */
 export function loadingLineAt(elapsed: number, face: LoadingFace): LocaleKey {
   if (face === "sleeping" || face === "waking") return "loading.line.stretching";
   if (elapsed >= LATER_FROM) return LATER[Math.floor((elapsed - LATER_FROM) / LATER_EVERY) % LATER.length]!;

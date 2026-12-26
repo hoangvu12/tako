@@ -7,7 +7,6 @@ import { prefetchChat } from "./push-prefetch";
 import { threadInView } from "./thread-in-view";
 import { openThread } from "./thread-navigation";
 
-/** `dispatch`: the wrapped one, the only one that PATCHes unread:false back to the server. */
 export function receiveNotification(
   notification: NotificationLogEntry,
   phones: Readonly<Record<string, NotifyPhoneState>> | undefined,

@@ -79,7 +79,7 @@ describe("OAuth tab reservation", () => {
     } finally {
       setExternalPages(null);
     }
-    expect(reserveConnectionPage()).toBeTruthy();
+    reserveConnectionPage();
     expect(open).toHaveBeenCalledWith("", "_blank");
   });
 

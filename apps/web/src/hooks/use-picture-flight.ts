@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { RIGHT_SIDE_ID } from "@/components/bot-panel/side-panel";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 
 const FLIGHT_MS = 300;
 const LIVE_LIMIT_MS = 5_000;
@@ -37,12 +37,11 @@ function lastFrameOf(frame: HTMLElement): HTMLCanvasElement | null {
   return canvas;
 }
 
-/** The card's picture grows into the right side's screen, and that screen's last frame shrinks back into the card. */
 export function usePictureFlight(picture: string | null, liveIsShown: boolean) {
   const slot = useRef<HTMLButtonElement>(null);
   const closing = useRef<{ flyer: HTMLCanvasElement; from: DOMRect } | null>(null);
   useEffect(() => {
-    if (!liveIsShown || reducedMotion()) return;
+    if (!liveIsShown || motionReduced()) return;
     const keep = ({ target }: PointerEvent) => {
       if (!(target as Element).closest("[data-side-hide], [data-side-close]")) return;
       const frame = panelFrame(), flyer = frame && lastFrameOf(frame);
@@ -58,7 +57,7 @@ export function usePictureFlight(picture: string | null, liveIsShown: boolean) {
     fly(flyer, from, () => slot.current, () => true);
   }, [liveIsShown]);
   const grow = () => {
-    if (!picture || !slot.current || reducedMotion()) return;
+    if (!picture || !slot.current || motionReduced()) return;
     const flyer = document.createElement("img");
     flyer.src = picture;
     fly(flyer, slot.current.getBoundingClientRect(), panelFrame, () => Boolean(panelFrame()?.querySelector(LIVE)));

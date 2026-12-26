@@ -18,7 +18,6 @@ import { botAccentScope } from "@/lib/bot-accent";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useOtherDevice } from "@/lib/other-device";
-import { systemMenu } from "@/lib/system-menu";
 import { useStore, type Bot } from "@/state/store";
 import { botOpensTo } from "@/state/thread-navigation";
 import { MessageSquare, MoreHorizontal } from "../icons";
@@ -61,11 +60,6 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
     ...(closeSheetForChat ? [{ key: "chat", label: t("mobile.routines.results"), icon: <MessageSquare size={16} aria-hidden="true" />, onSelect: openChat }] : []),
     ...routineMenu(shown, actions, onOpenCopy, () => void askDelete()),
   ];
-  const openSystemMenu = async () => {
-    const corner = new DOMRect(window.innerWidth - 60, 0, 44, 60);
-    const key = await systemMenu()?.(corner, items.map((item) => ({ key: item.key, label: item.label, disabled: item.disabled, danger: item.key === "delete", separated: item.separatorBefore })));
-    items.find((item) => item.key === key)?.onSelect();
-  };
   const error = actions.addressError ? undefined : actions.error;
   return (
     <SheetPush
@@ -75,7 +69,6 @@ function Page({ open, shown, bot, onClose, onOpenCopy, closeSheetForChat }: Page
       pageId="routine"
       flush
       childrenHandleOffline
-      actions={[{ key: "menu", symbol: "ellipsis", label: t("mobile.routines.actions"), disabled: offline, onPress: () => void openSystemMenu() }]}
       webBarActions={!offline && (
         <SidebarPopoverMenu
           items={items}

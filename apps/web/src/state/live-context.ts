@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { RuntimeEvent } from "../../../../packages/shared/runtime-events";
+import { listenTo } from "./live-reply";
 import type { TaskUsage } from "./store";
 
 type Context = NonNullable<TaskUsage["context"]>;
@@ -60,16 +61,7 @@ export function forgetLiveContexts(): void {
   threadIds.forEach(show);
 }
 
-function subscribe(threadId: string, listener: () => void): () => void {
-  const set = listeners.get(threadId) ?? new Set();
-  listeners.set(threadId, set.add(listener));
-  return () => {
-    set.delete(listener);
-    if (!set.size) listeners.delete(threadId);
-  };
-}
-
 export function useLiveContext(threadId: string): Context | undefined {
   const read = () => shown.get(threadId);
-  return useSyncExternalStore((listener) => subscribe(threadId, listener), read, read);
+  return useSyncExternalStore((listener) => listenTo(listeners, threadId, listener), read, read);
 }

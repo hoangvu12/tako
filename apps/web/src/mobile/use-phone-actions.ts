@@ -48,19 +48,16 @@ function takeHeld(): PhoneAction | null {
 
 type Ready = { opens: boolean; acts: boolean; listed: ((action: PhoneAction) => boolean) | null };
 
-/** A plain tap only opens a chat, so the saved list is enough when it has that chat; what changes something waits for
- * the live stream. */
 function due(ready: Ready, action: PhoneAction): boolean {
   if (action.kind !== "open") return ready.acts;
   return ready.opens || Boolean(ready.listed?.(action));
 }
 
-/** The saved list on screen holds the chat a tap opens, on this place. */
 function savedListHas(state: Pick<AppState, "bots">, action: PhoneAction, here: boolean): boolean {
   return here && state.bots.some((bot) => bot.id === action.target.botId);
 }
 
-/** Approve, Deny, Reply and Answer from a notification or a Live Activity: the app opens on the exact chat and does what
+/** Approve, Deny, Reply and Answer from a notification: the app opens on the exact chat and does what
  * was pressed once the workspace is connected. A plain tap opens its chat as soon as the saved list or the first snapshot
  * is in; one that comes before the first snapshot is read makes its chat the one the snapshot carries. The chat on screen is the one pressed
  * last: an action that waited for the stream still does what was pressed, but never opens its chat over a later tap. */

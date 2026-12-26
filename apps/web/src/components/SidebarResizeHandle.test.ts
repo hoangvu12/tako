@@ -9,7 +9,6 @@ import { AVATARS_BELOW, nextEdgeDrag, SidebarResizeHandle, useSidebarWidth } fro
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The sidebar starts this far from the window's left edge, beside the window's rail. */
 const LEFT = 36;
 let host: HTMLDivElement, root: Root | null = null;
 let seen: boolean[];

@@ -3,13 +3,12 @@ export const PINNED_CIRCLE_DRAG_TYPE = "application/x-tako-pinned-circle";
 export type PinnedCircleDropPlace = "before" | "after";
 export type PinnedCircleDrop = { id: string; place: PinnedCircleDropPlace; axis: "x" | "y" };
 
-export function placePinnedCircle(
+function placePinnedCircle(
   ids: readonly string[],
   from: string,
   target: string,
   place: PinnedCircleDropPlace,
 ): string[] {
-  if (from === target || !ids.includes(from) || !ids.includes(target)) return [...ids];
   const next = ids.filter((id) => id !== from);
   next.splice(next.indexOf(target) + (place === "after" ? 1 : 0), 0, from);
   return next;

@@ -88,7 +88,7 @@ function partsOf(raw: unknown, knownHandle?: string) {
 
 const onX = (url: string, readAt: number): Source => ({ name: "X", url, readAt });
 
-export function shownPost(raw: unknown, readAt: number, knownHandle?: string): XPost | null {
+function shownPost(raw: unknown, readAt: number, knownHandle?: string): XPost | null {
   const parts = partsOf(raw, knownHandle);
   if (!parts) return null;
   const { post, row } = parts;
@@ -107,7 +107,7 @@ export function shownPost(raw: unknown, readAt: number, knownHandle?: string): X
   });
 }
 
-export function shownProfile(user: unknown, readAt: number): XProfile | null {
+function shownProfile(user: unknown, readAt: number): XProfile | null {
   const profile = toProfile(isRow(user) && typeof user.screen_name === "string" ? { legacy: user } : user);
   if (!profile) return null;
   const bioLinks = firstRows(at(user, "profile_bio", "entities", "description", "urls"), at(user, "entities", "description", "urls"));
@@ -133,7 +133,7 @@ function json(text: string | null): unknown {
 
 const NEXT_DATA = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/;
 
-export function timelineRows(html: string | null): Row[] {
+function timelineRows(html: string | null): Row[] {
   const entries = at(json(html === null ? null : NEXT_DATA.exec(html)?.[1] ?? null), "props", "pageProps", "timeline", "entries");
   return Array.isArray(entries) ? entries.map((entry) => at(entry, "content", "tweet")).filter(isRow) : [];
 }

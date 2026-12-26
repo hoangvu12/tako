@@ -20,8 +20,6 @@ function withCode(origin: string, code: string): { link: string } | { error: "co
   return parts ? { link: `${origin}/pair#code=${parts[1]}-${parts[2]}-${parts[3]}` } : { error: "code" };
 }
 
-/** The pairing link in what `tako pair` printed, pasted whole or as one line: its public https link before the
- * loopback one it also prints, which on this computer would name this app's own server. */
 export function pastedPairingLink(text: string): string | null {
   const found = Array.from(text.matchAll(/https?:\/\/[^\s"'<>`]+?\/pair\/?#code=([A-Za-z0-9]{4}-?[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})/g), (match) => {
     const url = serverOrigin(match[0].slice(0, match[0].indexOf("/pair")));
@@ -31,15 +29,11 @@ export function pastedPairingLink(text: string): string | null {
   return (found.find((one) => !one.loopback) ?? found[0])?.link ?? null;
 }
 
-/** What `tako pair` printed on a server with no address of its own: only its "this computer:" link, which names the
- * server's own loopback. Opened here it would reach this app's own server, never that one. */
 export function onlyServerLocalLink(text: string): boolean {
   return /this computer:\s*https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])/i.test(text)
     && Array.from(text.matchAll(/https?:\/\/([^\s/:"'<>`]+)[^\s"'<>`]*\/pair\/?#code=/g)).every((match) => LOOPBACK.has(match[1]!.toLowerCase()));
 }
 
-/** The pairing link main opens, from what the person typed: a pairing link (or the lines `tako pair` printed around
- * it), or an address (https, or plain http on this computer for an SSH tunnel) and an optional code. */
 export function pairingLink(address: string, code: string): { link: string } | { error: "address" | "code" | "serverLocal" } {
   const typed = address.trim();
   if (!typed) return { error: "address" };

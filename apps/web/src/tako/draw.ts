@@ -48,7 +48,6 @@ function keptSteadyStandingDrawing(dress: TakoDress, face: TakoFace, id: string)
   return kept;
 }
 
-/** One frame of a bot's tako as SVG markup in TAKO_VIEWBOX, moved by `shift` view units. */
 export function takoMarkup({ key, face, around }: TakoFrame, paint: TakoPaint, id: string, shift: Point = [0, 0]): string {
   const dress = dressOf(paint);
   if (key !== REST) return `<g transform="translate(${shift[0].toFixed(2)} ${shift[1].toFixed(2)}) ${PLACED}">${drawTako(key, dress, face, id)}${around?.(dress.body) ?? ""}</g>`;

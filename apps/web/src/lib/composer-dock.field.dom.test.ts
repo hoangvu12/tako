@@ -44,7 +44,6 @@ describe("how tall the message field may be dragged", () => {
   });
 });
 
-/** A fresh start of the app: the module reads what was kept, and a component sees it. */
 async function started() {
   vi.resetModules();
   const dock = await import("./composer-dock");

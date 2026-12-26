@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import recorded from "../fixtures/weather-lisbon.json" with { type: "json" };
 import { CardRefusal } from "../../../packages/shared/cards/card.ts";
 import { weather } from "../../../packages/shared/cards/weather.ts";
+import { findPlace } from "../open-data/find-place.ts";
 import type { FillHelp } from "./maker.ts";
 import { fillWeather } from "./weather.ts";
 
@@ -18,7 +19,7 @@ function web(answers: { place?: unknown; forecast?: unknown; sun?: Record<string
       const answer = url.hostname === "photon.komoot.io" ? answers.place
         : url.pathname.includes("/sunrise/") ? answers.sun?.[url.searchParams.get("date")!]
           : url.hostname === "api.met.no" ? answers.forecast : undefined;
-      return answer === undefined ? { ok: false, reason: "network" } : { ok: true, url, type: "application/json", body: Buffer.from(JSON.stringify(answer)), truncated: false };
+      return answer === undefined ? { ok: false, reason: "network" } : { ok: true, url, type: "application/json", body: Buffer.from(JSON.stringify(answer)) };
     },
   };
   return { asked, help };
@@ -54,7 +55,7 @@ describe("a weather card", () => {
     const { asked, help } = web();
     await fill(FIELDS, help);
     expect(asked.map(({ address }) => address)).toEqual([
-      "https://photon.komoot.io/api/?q=Lisbon,+Portugal&limit=5&bbox=-52.5,-90,52.5,90",
+      "https://photon.komoot.io/api/?q=Lisbon,+Portugal&limit=5&bbox=-52.5,-90,52.5,90&lang=en",
       "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=38.7078&lon=-9.1366",
       "https://api.met.no/weatherapi/sunrise/3.0/sun?lat=38.7078&lon=-9.1366&date=2026-12-26&offset=+00:00",
       "https://api.met.no/weatherapi/sunrise/3.0/sun?lat=38.7078&lon=-9.1366&date=2026-12-27&offset=+00:00",
@@ -62,19 +63,31 @@ describe("a weather card", () => {
     expect(new Set(asked.map(({ client }) => client))).toEqual(new Set(["chat-cards/1.0"]));
   });
 
+  it("gives the places card the area's position from a search that asks for no language", async () => {
+    const { asked, help } = web();
+    expect(await findPlace(help, "Lisbon, Portugal")).toMatchObject({ position: { lat: 38.7077507, lon: -9.1365919 } });
+    expect(asked.map(({ address }) => address)).toEqual(["https://photon.komoot.io/api/?q=Lisbon,+Portugal&limit=1"]);
+  });
+
   it("takes a town named without its country to be the one where the zone's clock fits", async () => {
     const { asked, help } = web({ ...recorded, place: recorded.placeByTownAlone });
-    expect(await fill({ place: "Lisbon", time_zone: "Europe/Lisbon" }, help)).toMatchObject({ place: "Lisbon", now: { temperature: 10.6 } });
+    expect(await fill({ place: "Lisbon", time_zone: "Europe/Lisbon" }, help)).toMatchObject({ place: "Lisbon, Portugal", askedFor: "Lisbon", now: { temperature: 10.6 } });
     expect(asked.slice(0, 2).map(({ address }) => address)).toEqual([
-      "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-52.5,-90,52.5,90",
+      "https://photon.komoot.io/api/?q=Lisbon&limit=5&bbox=-52.5,-90,52.5,90&lang=en",
       "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=38.7078&lon=-9.1366",
     ]);
+  });
+
+  it("leaves the bot's words out where the place search found the same name", async () => {
+    const card = await fill({ place: "lisbon, portugal", time_zone: "Europe/Lisbon" }, web().help);
+    expect(card.place).toBe("Lisbon, Portugal");
+    expect(card).not.toHaveProperty("askedFor");
   });
 
   it("refuses a name whose every match lies where the zone's clock does not fit, and asks the weather office nothing", async () => {
     const { asked, help } = web({ ...recorded, place: recorded.placeByTownAloneAnywhere });
     await expect(fill({ place: "Lisbon", time_zone: "Pacific/Auckland" }, help)).rejects.toThrow(notFound("Lisbon", "Pacific/Auckland"));
-    expect(asked.map(({ address }) => address)).toEqual(["https://photon.komoot.io/api/?q=Lisbon&limit=5"]);
+    expect(asked.map(({ address }) => address)).toEqual(["https://photon.komoot.io/api/?q=Lisbon&limit=5&lang=en"]);
   });
 
   it("counts the days in the place's own zone", async () => {

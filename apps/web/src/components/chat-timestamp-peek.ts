@@ -1,8 +1,5 @@
-// grok's timestamp peek: a sideways trackpad swipe over the transcript slides your bubbles up to 82px over and draws
-// every row's time in from the edge; letting go springs it back after a 90ms pause. chat.css draws it from two
-// variables on the scroller.
 import { useEffect, type RefObject } from "react";
-import { reducedMotion } from "@/lib/onboarding";
+import { motionReduced } from "@/lib/ghost-exit";
 
 export const PEEK_MAX = 82;
 const PEEK_SLOP = 6;
@@ -12,7 +9,6 @@ const PEEK_BACK_EASE = "linear(0, 0.03866 4%, 0.133 8%, 0.2566 12%, 0.3901 15%, 
 
 const clamp = (value: number) => (value < 0 ? 0 : value > PEEK_MAX ? PEEK_MAX : value);
 
-/** Whether something between the target and the scroller scrolls sideways itself: a code block or a table keeps the swipe. */
 function scrollsSideways(target: EventTarget | null, root: HTMLElement): boolean {
   let node = target instanceof Element ? target : null;
   while (node && node !== root) {
@@ -59,7 +55,7 @@ export function useTimestampPeek(ref: RefObject<HTMLElement | null>): void {
       mode = "idle";
       if (!peeking) return;
       el.style.removeProperty("overflow-y");
-      if (peek === 0 || reducedMotion() || typeof el.animate !== "function") {
+      if (peek === 0 || motionReduced() || typeof el.animate !== "function") {
         set(0);
         done();
         return;

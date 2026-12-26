@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { setLocale } from "@/lib/i18n";
-import type { XCard, XPost, XProfile } from "../../../../../../packages/shared/cards/x";
+import { x, type XCard, type XPost, type XProfile } from "../../../../../../packages/shared/cards/x";
 import { ageText, Card } from ".";
 import { size } from "./size";
 
@@ -18,6 +18,7 @@ const FERRY = { handle: "harrowbayferry", name: "Harrow Bay Ferry" };
 let root: Root;
 let opened: string[];
 let copied: string[];
+let notLoadedYet: string | undefined;
 
 const post = (more: Partial<XPost> = {}): XCard => ({ kind: "x", v: 1, sentAt: NOW, post: { url, author: FERRY, text: "Evening boats are back.", ...more } });
 const profile = (more: Partial<XProfile> = {}): XCard => ({ kind: "x", v: 1, sentAt: NOW, profile: { url: "https://x.com/harrowbayferry", person: FERRY, ...more } });
@@ -34,6 +35,8 @@ beforeEach(() => {
   setLocale("en");
   opened = [];
   copied = [];
+  notLoadedYet = undefined;
+  Object.defineProperty(document, "fonts", { configurable: true, value: { check: (font: string) => notLoadedYet === undefined || !font.includes(notLoadedYet) } });
   vi.useFakeTimers({ now: NOW });
   vi.stubGlobal("open", (address: string) => { opened.push(address); return null; });
   vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (text: string) => { copied.push(text); } } });
@@ -42,6 +45,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
+  document.body.style.fontFamily = "";
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -106,6 +110,18 @@ it("puts the photo's description where a photo failed to load", () => {
   expect(document.body.textContent).toContain("A ferry at sunset");
 });
 
+it("draws a card in the fonts that were loaded when it was measured, so a font arriving later moves no line", () => {
+  document.body.style.fontFamily = '"Late Face", sans-serif';
+  notLoadedYet = "Late Face";
+  show(post());
+  expect(getComputedStyle(document.querySelector("p")!).fontFamily).toBe("sans-serif");
+});
+
+it("says one reply, one like and one follower in the plain text", () => {
+  expect(x.text(post({ counts: { replies: 1, reposts: 2, likes: 1, views: 1, source } }))).toContain("1 reply, 2 reposts, 1 like, 1 view");
+  expect(x.text(profile({ counts: { followers: 1, source } }))).toContain("on X, 1 follower\n");
+});
+
 it("draws the account's first letter where it has no face", () => {
   show(profile({ person: { handle: "harrowbayferry", name: "harrow bay ferry" } }));
   expect(document.querySelector("img")).toBeNull();
@@ -118,5 +134,6 @@ it("opens the account on x.com, and its about page from the joining date", async
   expect(document.body.textContent).toContain("48.2K followers");
   await press(button("Go to profile"));
   await press(button("Joined May 2016"));
-  expect(opened).toEqual(["https://x.com/harrowbayferry", "https://x.com/harrowbayferry/about"]);
+  await press(button("Follow"));
+  expect(opened).toEqual(["https://x.com/harrowbayferry", "https://x.com/harrowbayferry/about", "https://x.com/intent/follow?screen_name=harrowbayferry"]);
 });

@@ -55,7 +55,7 @@ const TABS = [{ label: "Best", offerIds: ["0", "1", "2", "3", "4", "5", "6"] }, 
 export const flights: FlightsCard[] = [
   { ...TRIP, offers: offers(SEVEN), tabs: TABS },
   { ...TRIP, offers: offers([BRITISH, TAP, DELTA]), tabs: [{ label: "Best", offerIds: ["0", "1", "2"] }, { label: "Cheapest", offerIds: ["0", "1", "2"] }] },
-  { ...TRIP, adults: 2, returnDate: "2027-01-17", offers: offers([TAP, DELTA]), returns: [BACK_TAP, BACK_DELTA].map((listing, index, all) => priced(justNow)(listing, index, all, "back-")), tabs: [{ label: "Best", offerIds: ["0", "1"] }, { label: "Cheapest", offerIds: ["0", "1"] }] },
+  { ...TRIP, adults: 2, returnDate: "2027-01-17", offers: offers([{ ...TAP, amount: 798 }, { ...DELTA, amount: 822 }]), returns: [BACK_TAP, BACK_DELTA].map((listing, index, all) => priced(justNow)(listing, index, all, "back-")), tabs: [{ label: "Best", offerIds: ["0", "1"] }, { label: "Cheapest", offerIds: ["0", "1"] }] },
   { ...TRIP, offers: offers([TAP]), single: true },
   { ...TRIP, offers: offers([{ ...TAP, amount: 436 }]), single: true, previousTotal: { amount: 412, currency: "USD" } },
   { ...TRIP, offers: offers([OVERNIGHT, IBERIA]) },

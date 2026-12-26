@@ -3,8 +3,6 @@ import { t } from "@/lib/i18n";
 import { useSavedListWaking } from "@/lib/app-loading";
 import { backgroundSyncing, type AppState } from "@/state/store";
 
-/** The top's quiet sync mark; while the saved list waits for its first answer it says the bots are waking up, whole or
- * not at all: too narrow a row wraps the words out of sight and keeps the mark. */
 export function SidebarSyncing({ state }: { state: Pick<AppState, "hydrated" | "sync" | "source"> }) {
   const waking = useSavedListWaking(state.source === "saved");
   const syncing = backgroundSyncing(state);

@@ -60,19 +60,6 @@ const DOT: Partial<Record<Shown, string>> = { "needs-you": "#4d9bff", done: "#00
 const emojiOf = (status: Shown) => MOOD_EMOJI[status];
 const faceOf = (status: Shown) => (status === "celebrate" ? "celebrate" : markState(status));
 
-/** The island's own prefs, read once; null until known, false where there is no island (not a Mac, not the desktop app). */
-export function useIslandAvailable(): boolean | null {
-  const bridge = window.takoDesktop?.ambient as AmbientAppBridge | undefined;
-  const [available, setAvailable] = useState<boolean | null>(bridge ? null : false);
-  useEffect(() => {
-    if (!bridge) return;
-    let live = true;
-    void bridge.prefs().then((prefs) => { if (live) setAvailable(prefs.available === true); }, () => { if (live) setAvailable(false); });
-    return () => { live = false; };
-  }, [bridge]);
-  return available;
-}
-
 /** Turns the real island on once `armed`, and back off if the step closes with no choice made. */
 function useLiveIsland(armed: boolean) {
   const bridge = window.takoDesktop?.ambient as AmbientAppBridge | undefined;
@@ -105,15 +92,10 @@ function useLiveIsland(armed: boolean) {
   return { live, choose };
 }
 
-function useReduced(): boolean {
-  const prefers = usePrefersReducedMotion();
-  return prefers || (typeof document !== "undefined" && document.documentElement.dataset.reducedMotion === "true");
-}
-
 type Phase = "dark" | "notch" | "bloom" | "hero" | "home" | "live";
 
 export function IslandIntro({ onDone, titleId = "welcome-title" }: { onDone: (choice: IslandChoice) => void; titleId?: string }) {
-  const reduced = useReduced();
+  const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>(reduced ? "live" : "dark");
   useEffect(() => {
     if (reduced) { setPhase("live"); return; }

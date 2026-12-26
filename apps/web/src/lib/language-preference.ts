@@ -5,7 +5,6 @@ import { savedHereIfAllowed } from "@/lib/saved";
 export const LANGUAGE_KEY = "tako-language";
 
 let sessionChoice: string | null | undefined;
-let storedChoiceOffered = false;
 const listeners = new Set<() => void>();
 
 // Storage is per origin: this computer's page on each of its ports, My Cloud, a team and a saved server each have
@@ -20,20 +19,10 @@ function storedChoice(): string | null {
   }
 }
 
-/** A pick saved in this page's storage before the app kept one becomes the app's pick. */
-function desktopChoice(bridge: NonNullable<ReturnType<typeof desktop>>): string | null {
-  const saved = bridge.choice();
-  if (saved !== null || storedChoiceOffered) return saved;
-  storedChoiceOffered = true;
-  const earlier = storedChoice();
-  if (earlier !== null) void bridge.set(earlier).catch(() => undefined);
-  return earlier;
-}
-
 export function languageChoice(): string | null {
   if (sessionChoice !== undefined) return sessionChoice;
   const bridge = desktop();
-  return bridge ? desktopChoice(bridge) : storedChoice();
+  return bridge ? bridge.choice() : storedChoice();
 }
 
 export function effectiveLanguage(choice: string | null, serverDefault: string | undefined): string {
@@ -94,12 +83,10 @@ export function useLanguageChoice(): string | null {
   return useSyncExternalStore(subscribe, languageChoice, () => null);
 }
 
-/** The person's own language, loaded before a page first draws, so they never see another one first. */
 export function loadPageLanguage(): Promise<string> {
   return loadLocale(effectiveLanguage(languageChoice(), undefined) || globalThis.navigator?.language);
 }
 
-/** Shows `language` (the system's when empty) once its pack has loaded, and draws the caller again then. */
 export function usePageLanguage(language: string): void {
   const [, setShown] = useState(0);
   const drawn = useRef("");

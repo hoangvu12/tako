@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-/** The part of a message a person asked about, held per draft until it is sent or removed. */
 const quotes = new Map<string, string>();
 const listeners = new Set<() => void>();
 
@@ -32,7 +31,6 @@ export function cleanSelectionText(raw: string): string {
     .trim();
 }
 
-/** The quote as a Markdown block quote ahead of what the person wrote, so the bot reads which words they mean. */
 export function withSelectionQuote(quote: string | null, body: string): string {
   const clean = quote ? cleanSelectionText(quote) : "";
   if (!clean) return body;
@@ -40,7 +38,6 @@ export function withSelectionQuote(quote: string | null, body: string): string {
   return body ? `${block}\n\n${body}` : block;
 }
 
-/** A sent message that opens with a block quote: the quoted words and the rest, to show the quote as its own block. */
 export function splitSelectionQuote(text: string): { quote: string; rest: string } | null {
   const match = /^((?:>[^\n]*(?:\n|$))+)(?:\n+)?([\s\S]*)$/.exec(text);
   if (!match) return null;

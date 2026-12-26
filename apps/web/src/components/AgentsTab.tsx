@@ -8,7 +8,6 @@ import { formatElapsed } from "@/lib/working-time";
 import { stopBotJob } from "@/state/bot-work-actions";
 import { useStore, type Task } from "@/state/store";
 import { FoldTree, type TreeBranch } from "./FoldTree";
-import { useOpenDm } from "./right-side/use-open-dm";
 import { useOpenHelper } from "./right-side/use-open-helper";
 import { ICON, ICON_SLOT, LINE, QUIET_BUTTON, ROW, StopButton, STRIP_NAMES_AT, StripRows, TIME, TRAILING_SLOT, useStripMotion, WORK_STATE } from "./strip-rows";
 
@@ -23,7 +22,7 @@ const JOB_STATE = {
 } satisfies Record<OpenBotJob["state"], unknown>;
 
 function BotJobRow({ job, botId, now }: { job: OpenBotJob; botId: string; now: number }) {
-  const openDm = useOpenDm();
+  const { dispatch } = useStore();
   const [stopping, setStopping] = useState(false);
   const { Icon, iconClass, label } = JOB_STATE[job.state];
   const needsYou = job.state === "needs-answer" || job.state === "needs-ok";
@@ -33,7 +32,7 @@ function BotJobRow({ job, botId, now }: { job: OpenBotJob; botId: string; now: n
   };
   return (
     <div data-bot-job={job.id} data-state={job.state} className={cn(ROW, "hover:bg-ink/[0.04]")}>
-      <button type="button" title={t("chat.openThread", { title: job.title })} onClick={() => openDm({ botId, withBotId: job.peer.botId, at: { jobId: job.id } })} className={cn(LINE, "flex-1 text-ink")}>
+      <button type="button" title={t("chat.openThread", { title: job.title })} onClick={() => dispatch({ type: "openDm", botId, withBotId: job.peer.botId, at: { jobId: job.id } })} className={cn(LINE, "flex-1 text-ink")}>
         <span className={ICON_SLOT}><Icon size={ICON} aria-label={label()} className={iconClass} /></span>
         <span dir="auto" className="min-w-0 truncate">{job.title}</span>
         <span className="max-w-[40%] shrink-0 truncate text-ink-tertiary">{job.peer.name}</span>

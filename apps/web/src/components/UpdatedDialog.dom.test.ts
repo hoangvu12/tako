@@ -14,7 +14,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 
 import { ROUTINE_SLEEP_NOTICE, WHATS_NEW_NOTICE, launchNotice, markLaunchNotice } from "@/lib/notices";
 import { resetLaunchesForTests, resetReleasesForTests } from "@/lib/release-notes";
-import { UpdatedDialog, resetUpdatedDialogForTests } from "./UpdatedDialog";
+import { UpdatedDialog } from "./UpdatedDialog";
 import { WhatsNewRow } from "./SettingsPanes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +41,6 @@ const seen = vi.fn();
 function launch(version: string) {
   resetLaunchesForTests();
   resetReleasesForTests();
-  resetUpdatedDialogForTests();
   sessionStorage.clear();
   (window as unknown as { takoDesktop: unknown }).takoDesktop = { app: { version } };
 }

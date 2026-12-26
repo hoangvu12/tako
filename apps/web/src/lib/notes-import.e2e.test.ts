@@ -1,23 +1,15 @@
-// Bringing everything in, end to end, on a real server: the exports four AI apps wrote when they were sent the copy prompt
-// (apps/server/testing/notes-exports, made by scripts/notes-exports.ts through real models), and the OpenClaw and Hermes Agent
-// folders a Mac holds. The app's own import code runs as it does in the renderer, its requests sent to a fixture server
-// whose HOME is a throwaway folder; then what the server holds is checked: bots with their instructions, About me, each
-// bot's memory, routines and skills, and the first bot's summary.
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 
 
-// the fixture server and the agent-app folders come from the server side, loaded at run time so the app's type check
-// never reaches into server code
 interface VerificationServer { info: { url: string; dataDir: string }; close(): Promise<void> }
 const serverSide = async <T,>(path: string): Promise<T> => await import(/* @vite-ignore */ new URL(path, import.meta.url).href) as T;
 const launcher = () => serverSide<{ launchVerificationServer(env: NodeJS.ProcessEnv): Promise<VerificationServer> }>("../../../../scripts/control-tako.ts");
 const planters = () => serverSide<{ plantHermes(home: string): string[]; plantOpenClawList(home: string): string[] }>("../../../server/testing/agent-app-fixtures.ts");
 
 const server = vi.hoisted(() => ({ url: "", owner: "", answers: [] as Array<{ path: string; status: number; body: Record<string, unknown> }> }));
-// the renderer's request helper, pointed at the fixture: same paths, same bodies, errors thrown the same way
 vi.mock("@/state/store", async (original) => {
   const real = await original<typeof import("@/state/store")>();
   const api = async (path: string, init: RequestInit & { timeoutMs?: number } = {}) => {
@@ -81,7 +73,6 @@ describe("bringing in what other AIs and agent apps hold, on a real server", () 
     const store = new Map<string, string>();
     vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
     server.owner = randomBytes(32).toString("base64url");
-    // as the desktop app runs it: every request carries the app's owner capability, the launcher's own included
     globalThis.fetch = (input, init = {}) => realFetch(input, { ...init, headers: { ...Object.fromEntries(new Headers(init.headers)), "x-tako-desktop-owner": server.owner } });
     fixture = await (await launcher()).launchVerificationServer({ ...process.env, TAKO_TEST_DESKTOP_OWNER_TOKEN: server.owner });
     server.url = fixture.info.url;
@@ -119,7 +110,6 @@ describe("bringing in what other AIs and agent apps hold, on a real server", () 
     expect(digest).toMatchObject({ botId: first.id, enabled: false, prompt: expect.stringContaining("three notable product design articles"), schedule: { type: "cron", expression: "0 9 * * 1", timeZone: "Europe/Lisbon" } });
     expect((await routines()).find((one) => one.name === "Japanese streak")?.schedule).toMatchObject({ expression: "0 20 * * *" });
     expect(notesOutcomeLine(outcome)).toMatch(/^Brought in from ChatGPT: .*2 bots.*2 paused routines/);
-    // one summary in the first bot's chat, written by the server
     await vi.waitFor(() => expect(server.answers.some((one) => one.path === `/api/bots/${first.id}/import-note`)).toBe(true));
     const notes = server.answers.filter((one) => one.path === `/api/bots/${first.id}/import-note`);
     expect(notes.map((one) => one.status)).toEqual([201, 201]);
@@ -178,7 +168,6 @@ describe("bringing in what other AIs and agent apps hold, on a real server", () 
     expect(outcome!.botNames).toEqual(["Kiln"]);
     const kiln = await bot("Kiln");
     expect(await persona(kiln.id)).toContain("Never promise a ship date sooner than 5 business days");
-    // a model may file a shop fact under the bot or under the person: either way it came in
     expect(`${await persona(kiln.id)}\n${await persona(first.id)}`).toMatch(/Tidepool/);
     const own = (await routines()).filter((one) => one.botId === kiln.id);
     expect(own.map((one) => one.schedule.expression).sort()).toEqual(["0 10 * * 0", "0 9 1 1,4,7,10 *", "30 8 * * *"]);

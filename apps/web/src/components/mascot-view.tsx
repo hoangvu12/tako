@@ -10,8 +10,6 @@ import type { MarkGaze, MarkReaction } from "./mascot-engine";
 import { usePrefersReducedMotion } from "./mascot-clock";
 import { onMascotCue } from "./mascot-events";
 
-const useClientLayoutEffect = typeof document === "undefined" ? useEffect : useLayoutEffect;
-
 const WATCH_MS = 1400;
 const COMPOSER_GAZE = { x: 0.15, y: 0.75 };
 const REACTION: Record<MarkReaction, MoveName> = {
@@ -26,7 +24,6 @@ export interface TakoMarkProps {
   state?: string;
   size?: number;
   animated?: boolean;
-  /** Where the mark looks, -1..1 on each axis with y down; null looks about on its own. */
   gaze?: MarkGaze | null;
   label?: string | null;
   hovered?: boolean;
@@ -69,7 +66,7 @@ export const TakoMark = forwardRef<TakoMarkHandle, TakoMarkProps>(function TakoM
     hold.current?.setGaze(to ? [to.x, -to.y] : null);
   };
 
-  useClientLayoutEffect(() => {
+  useLayoutEffect(() => {
     if (!live) return;
     const p = latest.current;
     const surface = svg.current;

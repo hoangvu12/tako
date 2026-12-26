@@ -15,7 +15,6 @@ function watch(element: Element, onChange: (onScreen: boolean) => void): () => v
   };
 }
 
-/** Whether the element is on screen: false until the browser says so, true where it cannot tell. */
 export function useOnScreen(ref: RefObject<Element | null>): boolean {
   const [onScreen, setOnScreen] = useState(false);
   useEffect(() => {

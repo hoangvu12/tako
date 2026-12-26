@@ -5,7 +5,6 @@ import {
   FILE_MAX_BYTES,
   uploadTurnedAway,
   attachmentsFromDroppedFiles,
-  fileAttachmentFromFile,
   fitImagesToSlots,
   IMAGE_MAX_BYTES,
   imageSentAsFile,
@@ -20,7 +19,6 @@ import {
 const MB = 1024 * 1024;
 const ARCHIVE_NAME = /\.(?:rar|7z|tar|gz|tgz|bz2|xz)$/i;
 
-/** What an attach left out or changed: a problem (warning) the person can fix by picking again, or only news (info). */
 export interface AttachNotice { text: string; tone: "warning" | "info" }
 
 export function attachNotice(problems: readonly string[], info: readonly string[] = []): AttachNotice | null {
@@ -40,7 +38,6 @@ export function imagesAsFilesNotice(names: readonly string[]): string {
   });
 }
 
-/** The images that fit the slots and bytes left; the rest are named in one notice. */
 export function imagesThatFit<T extends { name: string; size: number }>(images: readonly T[], slots: number, onNotice: (notice: string) => void, bytes = Infinity): T[] {
   const { kept, leftOut } = fitImagesToSlots(images, slots, bytes);
   if (leftOut.length) onNotice(imageLimitNotice(leftOut.map((image) => image.name)));
@@ -62,24 +59,17 @@ export async function intakeFiles<T extends DroppedFile & { type: string }>(
     allowImages: boolean;
     getPath: (file: T) => string;
     uploadImage: (file: T) => Promise<Attachment | null>;
-    /** "placed" when the uploader put its own tile in the draft; null when the file is not one it uploads. */
-    uploadFile?: (file: T) => Promise<FileAttachment | "placed" | null>;
-    /** Images the message can still take; the rest are left out and named in the notice. */
+    uploadFile: (file: T) => Promise<FileAttachment | "placed" | null>;
     imageSlots?: number;
-    /** Image bytes the message can still take; images past it are left out the same way. */
     imageBytes?: number;
   },
 ): Promise<{ attachments: Attachment[]; notice: AttachNotice | null }> {
-  const { allowImages, getPath, uploadImage } = _opts;
+  const { allowImages, getPath, uploadImage, uploadFile } = _opts;
   const asImage = (file: T) => allowImages && isImageFile(file) && !imageSentAsFile(file);
   const images = _files.filter(asImage);
   const overflow = new Set(fitImagesToSlots(images, _opts.imageSlots ?? Infinity, _opts.imageBytes).leftOut);
   const leftOut = [...overflow].map((file) => file.name);
   const files = _files.filter((file) => !overflow.has(file));
-  const uploadFile = _opts.uploadFile ?? (async (file: T) => {
-    if (!file.arrayBuffer) return null;
-    return fileAttachmentFromFile(file as unknown as File);
-  });
   const results = await Promise.all(files.map(async (file): Promise<{
     attachments: Attachment[];
     rejectedNames: string[];

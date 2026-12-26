@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { NotificationLogEntry } from "../../../../../packages/shared/notification";
 import { stackByOwner } from "./NotificationsSheet";
-import { searchSnippetText } from "./SearchSheet";
+import { plainPreviewText } from "@/lib/plain-preview";
 import { readableWorkspace, settingsIdentity } from "./SettingsSheet";
 import { vaultView } from "./VaultSheet";
 import { recedeStyle } from "../Sheet";
@@ -36,14 +36,14 @@ describe("notifications", () => {
   const note = (id: string, botId: string, at: number, read = true): NotificationLogEntry => ({ id, botId, threadId: `t-${botId}`, title: `${botId} finished`, body: "", at, read } as NotificationLogEntry);
 
   it("stacks a bot's notes into one row, newest on top, unread if any is", () => {
-    const stacks = stackByOwner([note("a", "tally", 1), note("b", "tally", 3, false), note("c", "rivet", 2)]);
+    const stacks = stackByOwner([note("b", "tally", 3, false), note("c", "rivet", 2), note("a", "tally", 1)]);
     expect(stacks.map((stack) => [stack.latest.id, stack.entries.length, stack.unread])).toEqual([["b", 2, true], ["c", 1, false]]);
   });
 });
 
 describe("search snippets", () => {
   it("drops markdown marks, including unbalanced ones", () => {
-    expect(searchSnippetText("the **launch** note**")).toBe("the launch note");
+    expect(plainPreviewText("the **launch** note**")).toBe("the launch note");
   });
 });
 

@@ -28,7 +28,6 @@ beforeEach(() => {
   answers = [];
   vi.stubGlobal("localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key), clear: () => stored.clear() });
   vi.stubGlobal("EventSource", QuietEventSource);
-  // every request waits: what is drawn comes from the device alone
   vi.stubGlobal("fetch", vi.fn((path: string) => new Promise<Response>((done) => { if (String(path).startsWith("/api/boot?")) answers.push(done); })));
   host = document.createElement("div");
   document.body.append(host);
@@ -36,11 +35,10 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-/** A launch on `id`, whose device holds Nova and Moss, the chat `kept` left open. */
 async function launch(id: string, kept: string | null, platform: Partial<MobilePlatform> = {}) {
   if (kept) rememberOpenChat(kept, id);
   await preloadSavedStart(id, (list) => (kept && list.bots.some((bot) => bot.id === kept) ? kept : list.bots[0]!.id), {
-    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], sections: [], savedAt: 2 }),
+    read: async () => Object.values(transcripts), readList: async () => ({ bots: [nova, moss], sections: [] }),
     readOne: async (threadId) => transcripts[threadId], write: async () => {},
   })!.started;
   await act(async () => {
@@ -75,7 +73,6 @@ it("closes a chat it reopened from the device once the server says it is gone", 
   const sent = { ...nova, transcriptLoaded: undefined, messages: [line("n1", "user", "hi Nova", 1), line("n2", "bot", "Nova's last reply", 2)] };
   await act(async () => { for (const answer of answers) answer(new Response(JSON.stringify({ chat: { bots: [sent], loadedThreads: [nova.threadId], cursor: "c-1" }, instances: { instances: [] }, config: {}, routines: { routines: [], runs: [] }, notifications: { notifications: [] }, webhooks: { webhooks: [] } }))); });
   expect(stored.get("tako.mobile.openChat") ?? null, "the chat is no longer kept").toBeNull();
-  // the page slides back to the list
   await vi.waitFor(() => expect(shown()).not.toContain("m2"), { timeout: 3_000 });
   expect(stored.get("tako.mobile.openChat") ?? null).toBeNull();
 });

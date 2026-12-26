@@ -22,7 +22,6 @@ export function linkTarget(data: Record<string, unknown>): MobileOpenTarget {
 
 const NOT_A_CHAT = new Set(["read", "badge"]);
 
-/** The chat a push that reached the running app is about, or null for one that only clears or counts. */
 export function pushedChat(data: Record<string, unknown>): MobileOpenTarget | null {
   if (!fromBotHost(data)) return null;
   const block = data.tako && typeof data.tako === "object" ? data.tako as Record<string, unknown> : undefined;
@@ -59,7 +58,6 @@ export function createNotificationTaps() {
       for (const action of actions.splice(0)) listener(action);
       return () => { actionListeners.delete(listener); };
     },
-    /** A tap or a press no listener has taken yet. */
     waiting(): boolean {
       return actions.length > 0 || opens.length > 0;
     },

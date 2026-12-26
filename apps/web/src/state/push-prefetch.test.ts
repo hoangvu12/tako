@@ -2,6 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
+import { FixtureEventSource } from "@/testing/fixture-event-source";
 import { StoreProvider, useStore, type Action, type AppState, type Bot, type Message } from "./store";
 import { openThread } from "./thread-navigation";
 import { forgetChatsInFront } from "../lib/chat-in-front";
@@ -10,22 +11,11 @@ import { pushedChat } from "../mobile/notification-taps";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-class FixtureEventSource {
-  static opened: FixtureEventSource[] = [];
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
-  constructor(readonly url: string) { FixtureEventSource.opened.push(this); }
-  close() {}
-  send(frame: object) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: "fixture:1" }); }
-}
-
 const line = (id: string): Message => ({ id, role: "bot", kind: "text", text: id, at: 1 });
 const bot = (id: string, tasks: Bot["tasks"] = [{ threadId: `${id}-thread`, title: id, createdAt: 1 }]): Bot => ({
   id, threadId: `${id}-thread`, name: id, title: "", description: "", color: "green", notifications: true, unread: false,
   modelSelection: { instanceId: "fake", model: "fake" }, messages: [line(`${id}-preview`)], activeLeafId: `${id}-preview`, tasks,
 });
-// "two" has a second conversation, unread, that a routine just answered in
 const twoTasks = (extra: Bot["tasks"] = []) => [{ threadId: "two-thread", title: "two", createdAt: 1 }, { threadId: "two-task", title: "Report", createdAt: 2, updatedAt: 5, unread: true }, ...(extra ?? [])];
 const two = (extra: Bot["tasks"] = []) => ({ ...bot("two", twoTasks(extra)), unread: true });
 const notify = (threadId: string, botId = "two") => ({ kind: "notify", notification: { id: `n-${threadId}`, at: 5, read: false, kind: "done", botId, botName: botId, threadId, title: botId, body: "New message" } });
@@ -40,7 +30,6 @@ afterEach(() => {
   forgetChatsInFront();
 });
 
-/** A running app on "one", whose other chats are all current but for "two"'s report. */
 async function fixture({ failThreads = false, holdBulk = false, extraTasks = [] as NonNullable<Bot["tasks"]> } = {}) {
   const saved = new Map<string, string>([[LAST_CONVERSATION_KEY, "one"]]);
   vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) });
@@ -92,7 +81,6 @@ it("reads a notified chat into the cache, so opening it from the notification sh
   expect(app.marksRead()).toHaveLength(0);
 
   await app.open("two-task");
-  // the switch's own answer has not come back: what shows is the cache
   expect(app.calls((path, init) => init?.method === "POST" && path.startsWith("/api/bots/two/tasks/two-task"))).toHaveLength(1);
   const shown = app.state().bots.find((owner) => owner.id === "two")!;
   expect(shown.threadId).toBe("two-task");
@@ -141,7 +129,6 @@ it("drops a read that lands after the person opened the chat, and stays quiet wh
   await act(async () => { await new Promise((done) => setTimeout(done, 10)); });
   expect(offline.state().error).toBeFalsy();
   await offline.open("two-task");
-  // opened the usual way: the switch reads it, nothing was shown from a cache
   expect(offline.calls((path, init) => init?.method === "POST" && path.startsWith("/api/bots/two/tasks/two-task"))).toHaveLength(1);
   expect(offline.state().bots.find((owner) => owner.id === "two")!.switchingTo).toBe("two-task");
   expect(reportTask(offline.state()).unread).toBe(true);
@@ -168,7 +155,6 @@ it("never lets a slow read land over a chat that was opened and moved on while i
   await app.send({ kind: "message", threadId: "two-task", message: { ...line("report-newest"), parentId: "report-newer" } });
   await app.open("two-thread");
   await app.answer(SWITCH("two-thread"), on("two-thread", [line("two-preview")]));
-  // the read the notification started finally answers, with the chat as it was before any of that
   await app.answer(REPORT, { messages: [line("report-ask"), line("report-reply")], hasMore: false, activeLeafId: "report-reply" });
   await app.open("two-task");
   const reopened = shownTwo(app.state());
@@ -183,7 +169,6 @@ it("does not hold a chat current while its turn is still running, so its open re
   await app.send({ ...notify("busy-task"), notification: { ...notify("busy-task").notification, kind: "approval" } });
   expect(app.calls((path) => path.startsWith("/api/threads/busy-task")), "a turn mid-way is not read ahead").toHaveLength(0);
 
-  // a turn that starts while the read is out
   await app.send(notify("two-task"));
   await app.send({ kind: "bot", bot: { ...two([busy]), tasks: twoTasks([busy]).map((task) => task.threadId === "two-task" ? { ...task, busy: true } : task) } });
   await app.answer(REPORT, { messages: [line("report-ask"), line("report-half")], hasMore: false, activeLeafId: "report-half" });

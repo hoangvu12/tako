@@ -1,45 +1,16 @@
-import { useSyncExternalStore } from "react";
-import { parseStarred } from "./starred-models";
-import { savedHere } from "@/lib/saved";
+import { parseStarred, savedList } from "./starred-models";
 
-/** The models picked last on this device, newest first, as starKeys. */
 export const RECENT_MODELS_KEY = "tako.recentModels.v1";
 export const RECENT_MODELS_KEPT = 6;
-const CHANGED = "tako-recent-models";
-const NONE: readonly string[] = Object.freeze([]);
 
 export function withRecent(list: readonly string[], key: string): string[] {
   return [key, ...list.filter((item) => item !== key)].slice(0, RECENT_MODELS_KEPT);
 }
 
-let cache: { raw: string | null; list: readonly string[] } = { raw: null, list: NONE };
+const recent = savedList(RECENT_MODELS_KEY, "tako-recent-models", parseStarred);
 
-function snapshot(): readonly string[] {
-  let raw: string | null = null;
-  try { raw = savedHere().getItem(RECENT_MODELS_KEY); } catch {}
-  if (raw !== cache.raw) cache = { raw, list: parseStarred(raw) };
-  return cache.list;
-}
-
-function subscribe(onChange: () => void): () => void {
-  const onStorage = (event: StorageEvent) => { if (event.key === RECENT_MODELS_KEY || event.key === null) onChange(); };
-  window.addEventListener("storage", onStorage);
-  window.addEventListener(CHANGED, onChange);
-  return () => {
-    window.removeEventListener("storage", onStorage);
-    window.removeEventListener(CHANGED, onChange);
-  };
-}
-
-/** Notes picks in order, so the last one given is the newest. */
 export function noteRecentModels(...keys: string[]): void {
-  const next = keys.reduce<readonly string[]>((list, key) => withRecent(list, key), snapshot());
-  try {
-    savedHere().setItem(RECENT_MODELS_KEY, JSON.stringify(next));
-    window.dispatchEvent(new Event(CHANGED));
-  } catch { /* storage blocked */ }
+  recent.save(keys.reduce<readonly string[]>((list, key) => withRecent(list, key), recent.snapshot()));
 }
 
-export function useRecentModels(): readonly string[] {
-  return useSyncExternalStore(subscribe, snapshot, () => NONE);
-}
+export const useRecentModels = recent.useList;

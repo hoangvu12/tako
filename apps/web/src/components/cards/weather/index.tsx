@@ -142,7 +142,7 @@ function DayRow({ day, first, picked, rainShown, span, unit, onPick }: { day: We
   const across = Math.max(span.high - span.low, 1);
   return (
     <button type="button" aria-pressed={picked} onClick={onPick}
-      className={cn("col-span-5 grid h-10 cursor-pointer grid-cols-subgrid items-center rounded-[8px] text-start text-[13px] leading-[18px] outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06]", picked && "bg-ink/[0.08] hover:bg-ink/[0.08]")}>
+      className={cn("col-span-5 grid h-10 cursor-pointer grid-cols-subgrid items-center rounded-[8px] text-start text-[13px] leading-[18px] outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-px", picked && "bg-ink/[0.08] hover:bg-ink/[0.08]")}>
       <span className="truncate ps-2 font-medium">{first ? t("cards.weather.today") : weekdayOf(day.date, "short")}</span>
       <span className="flex flex-col items-center">
         <SkyPicture sky={day.sky} size={20} />
@@ -165,7 +165,7 @@ export function Card({ card, layout: { width, sidePadding, tight }, unfold }: Ca
   const today = days[0];
   const picked = days.find(({ date }, index) => index > 0 && date === pickedDate);
   const pickedAt = picked ? days.indexOf(picked) : 0;
-  const rows = days.slice(0, every ? days.length : Math.max(Math.min(daysShown, days.length), pickedAt + 1));
+  const rows = days.slice(0, every ? days.length : Math.max(daysShown, pickedAt + 1));
   const span = { low: Math.min(...days.map(({ low }) => low)), high: Math.max(...days.map(({ high }) => high)) };
   const inner = width - 2 * sidePadding;
   const words = skyWords();
@@ -219,9 +219,9 @@ export function Card({ card, layout: { width, sidePadding, tight }, unfold }: Ca
                 rainShown={card.rain === true || (WET.includes(day.sky) && day.rain >= 0.5)} onPick={() => setPickedDate(index === pickedAt ? undefined : day.date)} />
             ))}
           </div>
-          {days.length > Math.min(daysShown, days.length) && (
+          {days.length > daysShown && (
             <button type="button" aria-expanded={every} onClick={() => showAll(!every)}
-              className="-ms-2 flex h-7 cursor-pointer items-center gap-1 self-start rounded-full px-2 text-[12px] font-medium leading-4 text-ink-secondary outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06]">
+              className="-ms-2 flex h-7 cursor-pointer items-center gap-1 self-start rounded-full px-2 text-[12px] font-medium leading-4 text-ink-secondary outline-none transition-colors duration-[120ms] hover:bg-ink/[0.06] touch:relative touch:after:absolute touch:after:inset-x-0 touch:after:-top-[5px] touch:after:-bottom-[11px]">
               {t(every ? "cards.fold" : "cards.unfold")}<ChevronDown size={14} aria-hidden="true" className={cn(every && "rotate-180")} />
             </button>
           )}
