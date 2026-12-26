@@ -14,7 +14,7 @@ import { raisePidsLimit } from "./container-limits.ts";
 import { forceStopContainer, type DockerCall } from "./vps-container-health.ts";
 import { admitVpsDesktop, desktopUpdateArgs, type VpsDesktopLimits } from "./vps-capacity.ts";
 import {
-  BOT_DESKTOP_IMAGE, BOT_DESKTOP_LABEL, botDesktopIsHardened, botDesktopLabelsMatch, botDesktopMountsAreSafe, botDesktopNetworkIsPrivate,
+  BOT_DESKTOP_IMAGE, botDesktopIsHardened, botDesktopLabelsMatch, botDesktopMountsAreSafe, botDesktopNetworkIsPrivate,
   containerBotDesktopMode, fetchBotDesktopImage, provisionBotDesktop, type BotDesktopProgress, type DockerHostConfig,
 } from "./bot-desktop.ts";
 import { DATA_DIR, isValidSshAlias, vpsSshAlias, type AppConfig } from "./config.ts";
