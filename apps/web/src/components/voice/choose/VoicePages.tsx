@@ -241,7 +241,7 @@ function KeyGroup({ service, agentStays }: { service: VoiceServiceStatus & { id:
 
 function TwoLines({ text }: { text: string }) {
   const [cut, setCut] = useState(false);
-  return <span ref={(el) => { if (el) setCut(el.scrollHeight > el.clientHeight); }} title={cut ? text : undefined} className="line-clamp-2 min-w-0">{text}</span>;
+  return <span ref={(el) => { if (el) setCut(el.scrollHeight > el.clientHeight); }} title={cut ? text : undefined} className="line-clamp-2 min-w-0 max-sm:line-clamp-none">{text}</span>;
 }
 
 function UseGroup({ kind, inUse, action, actions, busy, onAct, onStop, rows = [], footnote }: {
@@ -378,14 +378,14 @@ function ElevenLabsCalls({ state, own, modelRows, dictationGroup, fallback }: {
   const radio = (agent: AgentChoice, title: string, sub?: string, end?: ReactNode) => {
     const on = agentKey(agent) === agentKey(picked);
     return (
-      <div key={agentKey(agent)} data-voice-agent={agentKey(agent)} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035]")}>
+      <div key={agentKey(agent)} data-voice-agent={agentKey(agent)} className={cn(rowCls, "relative min-h-[40px] gap-x-3 hover:bg-ink/[0.035] max-sm:flex-wrap")}>
         <span aria-hidden="true" className={cn("size-4 shrink-0 rounded-full", on ? "shadow-[inset_0_0_0_5px_var(--color-ink)]" : "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-ink)_40%,transparent)]")} />
         <button type="button" role="radio" aria-checked={on} disabled={busy} onClick={() => pick(agent)}
           className="min-w-0 flex-1 cursor-pointer text-start outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus">
           <span className="block text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</span>
           {sub && <span className={cn("block", QUIET_NOTE)}>{sub}</span>}
         </button>
-        {end && <span className="relative shrink-0">{end}</span>}
+        {end && <span className="relative shrink-0 max-sm:basis-full max-sm:ps-7">{end}</span>}
       </div>
     );
   };

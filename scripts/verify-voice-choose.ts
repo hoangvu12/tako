@@ -171,7 +171,7 @@ try {
   };
   const wanted = (name: string) => !only || only.test(name);
   const withMyAnswers = ["setup", "settings", "bot", "gear"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
-  const withTheServersAnswers = ["elevenlabs", "gone", "microphone", "options"].some(wanted) ? await mount("/__voice-real.html", []) : "";
+  const withTheServersAnswers = ["elevenlabs", "gone", "microphone", "options", "elevenlabs-narrow"].some(wanted) ? await mount("/__voice-real.html", []) : "";
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-voice-choose-chrome-"));
   // Chrome 131 on Linux refuses to start as root with its sandbox on
@@ -823,6 +823,67 @@ try {
       await staged("staged, the words have no effect on either", "options-13d-staged-words-one-note-for-both", "openai", "groq", { openai: { wordsInCalls: false }, groq: { wordsInDictation: false } });
       await staged("staged, calls with the voice on this computer", "options-13e-staged-this-computer-calls", "local", "deepgram");
       await staged("staged, calls and dictation on this computer", "options-13f-staged-this-computer-both", "local", "local");
+    }
+
+    if (narrow && wanted("elevenlabs-narrow")) {
+      const { account } = elevenLabs;
+      const widths: Record<string, unknown> = {};
+      report.elevenLabsRowWidths = widths;
+      const WIDTHS = `(() => {
+        const wide = (el) => Math.round(el.getBoundingClientRect().width * 10) / 10;
+        const lines = (el) => { const range = document.createRange(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size; };
+        const key = document.querySelector("[data-voice-key-saved]"), last = key.querySelector("[data-voice-key-last4]"), keyRow = key.parentElement.getBoundingClientRect();
+        const note = document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]');
+        const sentence = note.querySelector('[role="alert"] span:last-child') ?? note.firstElementChild;
+        return {
+          window: innerWidth,
+          key: { row: wide(key.parentElement), lastFour: last.textContent, lastFourInsideTheRow: last.getBoundingClientRect().width > 0 && last.getBoundingClientRect().right <= key.getBoundingClientRect().right + 0.5 && key.getBoundingClientRect().right <= keyRow.right },
+          underCalls: { card: wide(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-rows]')), sentence: wide(sentence), lines: lines(sentence), says: note.textContent, cut: sentence.scrollHeight > sentence.clientHeight + 1 },
+          modelRows: [...document.querySelectorAll('[data-settings-block^="voice-use"] [data-setting-row]')].map((row) => ({ row: row.querySelector("[data-row-title]").textContent, width: wide(row), text: wide(row.querySelector("[data-row-title]").parentElement) })),
+          agents: [...document.querySelectorAll("[data-voice-agent]")].map((row) => { const text = row.querySelector("[role=radio]"), button = row.querySelector(".ui-button");
+            return { agent: text.firstElementChild.textContent, row: wide(row), text: wide(text), lines: Math.round(text.getBoundingClientRect().height / 18), ...(button ? { button: button.textContent.trim(), buttonUnderTheText: button.getBoundingClientRect().top >= text.getBoundingClientRect().bottom } : {}) }; }),
+          sideways: document.documentElement.scrollWidth > innerWidth,
+        }; })()`;
+      const toElevenLabs = async () => {
+        await open("settings", '[data-settings-select="voice-pause"]', "server");
+        await point('[data-voice-service="elevenlabs"]');
+        await page.until(`Boolean(document.querySelector("[data-voice-agent]"))`, 30_000);
+        await delay(1200);
+      };
+      const look = async (state: string) => {
+        widths[state] = await measure(WIDTHS);
+        await save(`phone-${flags.width}-elevenlabs-${state}`);
+        await page.evaluate(`document.querySelector("[data-settings-scroll], .settings-pane")?.scrollTo?.(0, 99999); window.scrollTo(0, 99999); for (const el of document.querySelectorAll("*")) if (el.scrollHeight > el.clientHeight + 40 && getComputedStyle(el).overflowY !== "visible") el.scrollTop = 99999;`);
+        await delay(400);
+        await save(`phone-${flags.width}-elevenlabs-${state}-lower-part`);
+      };
+      const faulty = addOwnAgent(account, "Old line");
+      const old = account.agents.get(faulty)!, mayBeSet = old.platform_settings.overrides.conversation_config_override;
+      old.platform_settings.auth.enable_auth = false;
+      mayBeSet.tts.voice_id = false;
+      mayBeSet.agent.prompt.prompt = false;
+      account.tools.set(old.conversation_config.agent.prompt.tool_ids[0], { tool_config: { type: "client", name: "look_up", expects_response: true } });
+      old.conversation_config.tts.agent_output_audio_format = "ulaw_8000";
+      const frontDesk = addOwnAgent(account, "Front desk");
+      await api("PUT", "/api/config", { tts: { key: STAND_IN_KEYS.good } });
+      await toElevenLabs();
+      await look("1-not-used");
+      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await page.until(`document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`, 30_000);
+      await delay(800);
+      await look("2-used");
+      account.agents.delete([...account.agents].find(([, agent]) => agent.name === "Tako")![0]);
+      await toElevenLabs();
+      await look("3-agent-gone");
+      const pickAgent = async (id: string, shows: string) => {
+        await point(`[data-voice-agent="${id}"] [role="radio"]`);
+        await page.until(`(document.querySelector('[data-settings-block="voice-use-calls"] [data-settings-footnote]')?.textContent ?? "").includes(${JSON.stringify(shows)})`, 30_000);
+        await delay(800);
+      };
+      await pickAgent(frontDesk, "Front desk");
+      await look("4-own-agent");
+      await pickAgent(faulty, "Old line");
+      await look("5-own-agent-with-five-faults");
     }
 
     if (wanted("microphone")) {
