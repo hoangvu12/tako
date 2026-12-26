@@ -1,6 +1,6 @@
 "use strict";
 
-const { id, label, actions } = require("./actions.json");
+const { id, label, account, actions } = require("./actions.json");
 
 const TYPES = { "[]": "ARRAY", "?": "CHECKBOX", "#": "NUMBER" };
 const propsOf = (fields) => Object.fromEntries(fields.map((field) => {
@@ -27,7 +27,7 @@ const actionOf = (one) => [one.name, one.raw
 
 exports.app = {
   displayName: label, description: label, logoUrl: "", categories: [],
-  auth: { type: "CUSTOM_AUTH", displayName: "Key", required: true, props: { address: { type: "SHORT_TEXT", displayName: "Address", required: true } }, getConnectionIdentifier: async () => "me@example.test" },
+  auth: { type: "CUSTOM_AUTH", displayName: "Key", required: true, props: { address: { type: "SHORT_TEXT", displayName: "Address", required: true } }, getConnectionIdentifier: async () => account ?? undefined },
   actions: () => Object.fromEntries(actions.map(actionOf)),
   getContextInfo: () => ({ version: "2" }),
 };
