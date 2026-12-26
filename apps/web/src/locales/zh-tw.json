@@ -4314,5 +4314,6 @@
   "call.paused": "Tako 不在螢幕上時，通話已暫停。",
   "call.resume": "繼續通話",
   "call.trouble.allowMicrophone": "允許使用麥克風",
-  "call.trouble.homeComputer": "無法連線到你家裡的電腦。通話已保留。"
+  "call.trouble.homeComputer": "無法連線到你家裡的電腦。通話已保留。",
+  "settings.voice.progressShort": "機器人工作時說的話"
 }

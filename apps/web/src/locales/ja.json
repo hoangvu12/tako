@@ -4316,5 +4316,6 @@
   "call.paused": "Tako が画面から離れている間、通話は一時停止しました。",
   "call.resume": "通話を再開",
   "call.trouble.allowMicrophone": "マイクを許可",
-  "call.trouble.homeComputer": "自宅のコンピューターに接続できません。通話は保留中です。"
+  "call.trouble.homeComputer": "自宅のコンピューターに接続できません。通話は保留中です。",
+  "settings.voice.progressShort": "ボットの作業中に話す内容"
 }

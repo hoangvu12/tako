@@ -737,3 +737,15 @@ html[data-mobile-glass] .tako-mobile [data-phone-bot-page="routine"] [data-routi
   font-size: 15px;
   font-weight: 500;
 }
+
+.tako-mobile [data-phone-voice-page] :is([data-settings-block="voice"], [data-settings-block="voice-services"], [data-settings-block="voice-calls"], [data-settings-block="voice-read-aloud"]) [data-row-hint]:not([data-voice-add] *) {
+  display: none;
+}
+.tako-mobile [data-phone-voice-page] [data-settings-select] > [data-select-preview] { display: none; }
+.tako-mobile [data-phone-voice-page] [data-settings-select] > svg {
+  width: 18px;
+  height: 18px;
+  rotate: -90deg;
+  color: var(--color-ink-tertiary);
+}
+.tako-mobile [data-phone-bot-page] [data-panel-row="voice"] { flex-wrap: wrap; }

@@ -7868,5 +7868,6 @@
   "call.paused": "The call paused while Tako was off the screen.",
   "call.resume": "Resume the call",
   "call.trouble.allowMicrophone": "Allow the microphone",
-  "call.trouble.homeComputer": "Can't reach your home computer. The call is on hold."
+  "call.trouble.homeComputer": "Can't reach your home computer. The call is on hold.",
+  "settings.voice.progressShort": "Spoken while a bot works"
 }

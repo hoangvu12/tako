@@ -6817,5 +6817,6 @@
   "call.paused": "Der Anruf wurde pausiert, während Tako nicht auf dem Bildschirm war.",
   "call.resume": "Anruf fortsetzen",
   "call.trouble.allowMicrophone": "Mikrofon erlauben",
-  "call.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar. Der Anruf wird gehalten."
+  "call.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar. Der Anruf wird gehalten.",
+  "settings.voice.progressShort": "Gesprochen, während ein Bot arbeitet"
 }

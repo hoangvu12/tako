@@ -21,6 +21,7 @@ import {
   type LocalVoice, type OwnAgents, type ServiceId, type VoiceSettingsPatch,
 } from "./services";
 import { moveBetweenRadios } from "./radio-keys";
+import { phoneApp } from "@/lib/store-app";
 
 const ADD = "voice-add";
 const MORE = "voice-more";
@@ -111,7 +112,7 @@ export function VoiceHome({ children }: { children: ReactNode }) {
           </SettingRow>
         </SettingsRows>
       </SettingsGroup>
-      <SettingsGroup label={t("voice.settings.services")} block="voice-services" actions={<span className={QUIET_NOTE}>{t("voice.services.lead")}</span>}>
+      <SettingsGroup label={t("voice.settings.services")} block="voice-services" {...(phoneApp() ? { footnote: t("voice.services.lead") } : { actions: <span className={QUIET_NOTE}>{t("voice.services.lead")}</span> })}>
         <SettingsRows>
           {setUp.map((service) => (
             <ServiceRow key={service.id} id={service.id} hint={serves(service)} value={<Done>{t("voice.key.added")}</Done>} onOpen={() => open(pageOf(service.id), t("settings.voice.title"))} />

@@ -4574,5 +4574,6 @@
   "call.paused": "Tako가 화면에 없는 동안 통화가 일시 중지됐어요.",
   "call.resume": "통화 다시 시작",
   "call.trouble.allowMicrophone": "마이크 허용",
-  "call.trouble.homeComputer": "집 컴퓨터에 연결할 수 없습니다. 통화가 대기 중입니다."
+  "call.trouble.homeComputer": "집 컴퓨터에 연결할 수 없습니다. 통화가 대기 중입니다.",
+  "settings.voice.progressShort": "봇이 작업하는 동안 말하는 내용"
 }

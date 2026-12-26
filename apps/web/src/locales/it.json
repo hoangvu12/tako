@@ -4194,5 +4194,6 @@
   "call.paused": "La chiamata è andata in pausa mentre Tako non era sullo schermo.",
   "call.resume": "Riprendi la chiamata",
   "call.trouble.allowMicrophone": "Consenti il microfono",
-  "call.trouble.homeComputer": "Impossibile raggiungere il computer di casa. La chiamata è in attesa."
+  "call.trouble.homeComputer": "Impossibile raggiungere il computer di casa. La chiamata è in attesa.",
+  "settings.voice.progressShort": "Detto mentre un bot lavora"
 }

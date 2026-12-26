@@ -3789,5 +3789,6 @@
   "call.paused": "Tako ekranda değilken arama duraklatıldı.",
   "call.resume": "Aramaya devam et",
   "call.trouble.allowMicrophone": "Mikrofona izin ver",
-  "call.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor. Arama beklemede."
+  "call.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor. Arama beklemede.",
+  "settings.voice.progressShort": "Bot çalışırken söylenen"
 }

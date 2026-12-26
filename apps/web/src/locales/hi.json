@@ -2692,5 +2692,6 @@
   "call.paused": "Tako के स्क्रीन पर न रहने के दौरान कॉल रुक गई।",
   "call.resume": "कॉल फिर शुरू करें",
   "call.trouble.allowMicrophone": "माइक्रोफ़ोन की अनुमति दें",
-  "call.trouble.homeComputer": "आपके घर के कंप्यूटर से संपर्क नहीं हो पा रहा है। कॉल होल्ड पर है।"
+  "call.trouble.homeComputer": "आपके घर के कंप्यूटर से संपर्क नहीं हो पा रहा है। कॉल होल्ड पर है।",
+  "settings.voice.progressShort": "बॉट के काम करते समय बोला जाता है"
 }

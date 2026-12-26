@@ -330,7 +330,7 @@ function VoicePage({ onClose }: { onClose: () => void }) {
   const nav = { at: pages.at(-1)?.id, stack: pages, back, open: (id: string, title: string) => setPages([...pages.filter((page) => page.id !== id), { id, title }]) };
   return (
     <Sheet open onClose={pages.length ? back : onClose} title={pages.at(-1)?.title ?? t("settings.voice.title")}>
-      <div data-settings-look="simple" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
+      <div data-settings-look="simple" data-phone-voice-page="" className={`flex flex-col gap-6 px-4 pt-2 ${SIMPLE_BUTTONS}`}>
         <SubPageContext.Provider value={nav}><VoiceInputSettings /></SubPageContext.Provider>
       </div>
     </Sheet>

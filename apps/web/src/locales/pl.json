@@ -4306,5 +4306,6 @@
   "call.paused": "Rozmowa została wstrzymana, gdy Tako nie było na ekranie.",
   "call.resume": "Wznów rozmowę",
   "call.trouble.allowMicrophone": "Zezwól na mikrofon",
-  "call.trouble.homeComputer": "Nie można połączyć się z komputerem w domu. Rozmowa jest wstrzymana."
+  "call.trouble.homeComputer": "Nie można połączyć się z komputerem w domu. Rozmowa jest wstrzymana.",
+  "settings.voice.progressShort": "Mówione, gdy bot pracuje"
 }

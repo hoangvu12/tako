@@ -3789,5 +3789,6 @@
   "call.paused": "Cuộc gọi đã tạm dừng khi Tako không ở trên màn hình.",
   "call.resume": "Tiếp tục cuộc gọi",
   "call.trouble.allowMicrophone": "Cho phép dùng micrô",
-  "call.trouble.homeComputer": "Không kết nối được với máy tính ở nhà. Cuộc gọi đang được giữ."
+  "call.trouble.homeComputer": "Không kết nối được với máy tính ở nhà. Cuộc gọi đang được giữ.",
+  "settings.voice.progressShort": "Nói trong lúc bot làm việc"
 }

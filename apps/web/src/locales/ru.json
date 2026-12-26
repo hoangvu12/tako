@@ -4302,5 +4302,6 @@
   "call.paused": "Звонок был приостановлен, пока Tako не было на экране.",
   "call.resume": "Продолжить звонок",
   "call.trouble.allowMicrophone": "Разрешить микрофон",
-  "call.trouble.homeComputer": "Нет связи с домашним компьютером. Звонок на удержании."
+  "call.trouble.homeComputer": "Нет связи с домашним компьютером. Звонок на удержании.",
+  "settings.voice.progressShort": "Говорится, пока бот работает"
 }
