@@ -78,17 +78,19 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     await mode("all");
     await expect.poll(() => scope()).toBeUndefined();
 
-    // A rejected save must leave the server and saved status unrestricted,
-    // while keeping the edit available for a successful retry.
-    await evaluate(`(() => {
+    const answerNextSave = (answer: string) => evaluate(`(() => {
       const fetch = window.fetch.bind(window);
+      const refuse = (error) => new Response(JSON.stringify({ error }), { status: 409, headers: { 'content-type': 'application/json' } });
       window.fetch = (input, init) => {
-        if (init?.method === 'PATCH' && typeof init.body === 'string' && Object.hasOwn(JSON.parse(init.body), 'toolScope')) {
-          window.fetch = fetch;
-          return Promise.resolve(new Response(JSON.stringify({error:'Fixture selection rejected'}), {status:409,headers:{'content-type':'application/json'}}));
-        } return fetch(input, init);
+        if (init?.method !== 'PATCH' || typeof init.body !== 'string' || !Object.hasOwn(JSON.parse(init.body), 'toolScope')) return fetch(input, init);
+        window.fetch = fetch;
+        return ${answer};
       }; return true;
     })()`);
+
+    // A rejected save must leave the server and saved status unrestricted,
+    // while keeping the edit available for a successful retry.
+    await answerNextSave("Promise.resolve(refuse('Fixture selection rejected'))");
     await mode("custom"); await fill("Allow (one per line)", "native:*");
     await click("Save tool selection");
     await expect.poll(snapshot).toContain("Fixture selection rejected");
@@ -99,15 +101,7 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
 
     // Hold a failure across a real bot switch. Its late error and draft
     // cannot populate the second bot's editor or write to that bot.
-    await evaluate(`(() => {
-      const fetch = window.fetch.bind(window);
-      window.fetch = (input, init) => {
-        if (init?.method === 'PATCH' && typeof init.body === 'string' && Object.hasOwn(JSON.parse(init.body), 'toolScope')) {
-          window.fetch = fetch;
-          return new Promise(resolve => { window.rejectSelection = () => resolve(new Response(JSON.stringify({error:'Late first-bot error'}), {status:409,headers:{'content-type':'application/json'}})); });
-        } return fetch(input, init);
-      }; return true;
-    })()`);
+    await answerNextSave("new Promise(resolve => { window.rejectSelection = () => resolve(refuse('Late first-bot error')); })");
     await fill("Allow (one per line)", ""); await click("Save tool selection");
     await expect.poll(snapshot).toContain("Saving tool selection…");
     // the settings sheet stays over the app until it is closed; a person closes it before going to another bot
