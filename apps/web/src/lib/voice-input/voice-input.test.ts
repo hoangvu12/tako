@@ -4,7 +4,6 @@ import { resolveEngine, systemEngineWhere, type VoiceDevice } from "./engines";
 import { DEFAULT_VOICE_PREFS, parseVoicePrefs, type VoicePrefs } from "./prefs";
 import { voiceShortcut } from "./shortcut";
 
-const prefs = (change: Partial<VoicePrefs> = {}): VoicePrefs => ({ ...DEFAULT_VOICE_PREFS, ...change });
 const mac: VoiceDevice = { kind: "desktop", os: "mac", system: "apple-speech" };
 const windows: VoiceDevice = { kind: "desktop", os: "windows", system: "windows-speech" };
 const iphone: VoiceDevice = { kind: "phone", os: "ios", system: "phone-native" };

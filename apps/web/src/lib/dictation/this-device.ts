@@ -7,7 +7,7 @@ import { phoneApp } from "../store-app";
 import type { VoiceBridge } from "../voice-input/bridge";
 import { currentVoiceDevice, onPhoneVoice, phoneVoice } from "../voice-input/device";
 import { dictationLocale } from "../voice-input/locale";
-import { voicePrefs, type VoicePrefs } from "../voice-input/prefs";
+import type { VoicePrefs } from "../voice-input/prefs";
 import { voiceBridgeFor } from "../voice-input/select";
 import { deviceKnownWord, mendTranscript, vocabularyHints, voiceVocabulary, type VocabTerm } from "../voice-input/vocabulary";
 import type { DictationTrouble, OpenTake } from "./link";
