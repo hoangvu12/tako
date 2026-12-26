@@ -29,7 +29,6 @@ export interface McpChatDeps {
   answerCardNode(threadId: string, messageId: string, text: string): boolean;
   followCard(threadId: string, from: string, to: string): void;
   fullAccessForSource(botId: string, threadId: string): boolean;
-  cloudGuestDriven(threadId: string): boolean;
   liveTurnByThread: ReadonlyMap<string, string>;
   broadcast(payload: Record<string, unknown>): void;
   publicOrigins(): ReadonlyArray<string | null | undefined>;
@@ -39,7 +38,7 @@ export interface McpChatDeps {
 type OpenedThread = { id: string; title: string };
 
 export function createMcpChat(deps: McpChatDeps) {
-  const { store, cfg, mcpOAuth, mcpServersHost, threadLanguage, answerCardNode, fullAccessForSource, cloudGuestDriven, liveTurnByThread, broadcast } = deps;
+  const { store, cfg, mcpOAuth, mcpServersHost, threadLanguage, answerCardNode, fullAccessForSource, liveTurnByThread, broadcast } = deps;
   const mcpRequests = new McpRequestService({
     store, language: threadLanguage,
     apply: async (request, fields) => {
@@ -72,7 +71,6 @@ export function createMcpChat(deps: McpChatDeps) {
     return {
       sender, threadId, ...(openedThread ? { openedThreadTitle: openedThread.title } : {}),
       fullAccess: () => fullAccessForSource(sender.id, threadId),
-      guestDriven: () => cloudGuestDriven(threadId),
       canUse: (name) => canUseMcpServer(sender.toolScope, name),
       config: deps.mcpConfig(), cfg: () => cfg,
       authState: (name, url) => mcpOAuth.authState(name, url),
