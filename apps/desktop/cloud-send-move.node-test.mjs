@@ -14,7 +14,7 @@ const stored = (value = null) => ({ read: () => value, write(next) { value = str
 
 const unscoped = (route) => (route.startsWith("/api/cloud-send/memory") ? route : route.replace(/[?&]bot=ember$/u, ""));
 
-function sides({ here = [], bots = {}, there = [], conversations = [], rowIds = {}, onCall = () => {} } = {}) {
+function sides({ here = [], bots = {}, there = [], conversations = [], onCall = () => {} } = {}) {
   const calls = [];
   const cloud = new Map(there.map((item) => [item.key, structuredClone(item)]));
   const session = {
@@ -60,7 +60,7 @@ function sides({ here = [], bots = {}, there = [], conversations = [], rowIds = 
       if (route === "/api/cloud-send/chats") return json({ v: 1, dataDir: "/desk/.tako", conversations });
       const listed = /^\/api\/cloud-send\/chats\/ids\?thread=([\w-]+)&from=(\d+)$/u.exec(route);
       if (listed) {
-        const all = Array.from({ length: rowIds[listed[1]] ?? 1 }, (_, i) => `${listed[1]}-${i + 1}`), from = Number(listed[2]);
+        const all = [`${listed[1]}-1`], from = Number(listed[2]);
         return json({ v: 1, ids: all.slice(from, from + 5_000), path: all.slice(from, from + 5_000), leaf: all.at(-1), more: from + 5_000 < all.length });
       }
       const rows = /^\/api\/cloud-send\/chats\/rows\?thread=([\w-]+)&after=(\d+)/u.exec(route);
