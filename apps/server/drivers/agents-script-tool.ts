@@ -6,6 +6,7 @@ import type { Json } from "./agents-client.ts";
 export const TAKO_SCRIPT_TOOL = "run_tako_script";
 export const TAKO_SCRIPT_PATH = "/api/internal/tako-script";
 export const TAKO_SCRIPT_TIME: ScriptTime = { defaultMs: 120_000, maxMs: 600_000 };
+export const TAKO_SCRIPT_WORDS = { titleChars: 80, steps: 5, stepChars: 60 };
 const INPUT = scriptInputSchema(TAKO_SCRIPT_TIME);
 
 export const SECRET_TOOL_NAMES: ReadonlySet<string> = new Set(["request_credential", "use_secret", "fill_login", "connect_ai_key"]);
@@ -29,8 +30,8 @@ export const TAKO_SCRIPT_DEFINITION = {
   inputSchema: {
     ...INPUT,
     properties: {
-      title: { type: "string", maxLength: 80, description: "What it does, in plain words: the person reads it on the card." },
-      steps: { type: "array", maxItems: 5, items: { type: "string", maxLength: 60 }, description: "Its steps, in plain words, for the same card." },
+      title: { type: "string", maxLength: TAKO_SCRIPT_WORDS.titleChars, description: "What it does, in plain words: the person reads it on the card." },
+      steps: { type: "array", maxItems: TAKO_SCRIPT_WORDS.steps, items: { type: "string", maxLength: TAKO_SCRIPT_WORDS.stepChars }, description: "Its steps, in plain words, for the same card." },
       ...INPUT.properties,
     },
     required: ["title", ...INPUT.required],

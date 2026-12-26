@@ -53,7 +53,7 @@ async function create(name: string, settings: Record<string, unknown> = {}): Pro
 }
 
 async function script(bot: Bot, code: string): Promise<{ ok: boolean; text: string }> {
-  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { script: code } }]));
+  writeFileSync(calls, JSON.stringify([{ server: "agents", name: "run_tako_script", input: { title: "Look around", script: code } }]));
   rmSync(results, { force: true });
   await runControlTako(["send", "--bot", bot.id, "--task", bot.threadId, "--text", "Run it.", "--url", server.url]);
   await expect.poll(() => existsSync(results), { timeout: 40_000 }).toBe(true);

@@ -79,7 +79,7 @@ describe("run_command in a script", () => {
   const scriptRows = async (threadId: string) => (await rows(threadId)).flatMap((row) => (row.tool?.name.endsWith("run_tako_script") && row.tool.ok !== undefined ? [row.tool] : []));
 
   async function runScript(bot: { id: string; threadId: string }, code: string, answer?: "allow" | "deny"): Promise<{ ok: boolean; text: string }> {
-    writeFileSync(toolsFile, JSON.stringify([{ server: "agents", tool: "run_tako_script", arguments: { script: code } }]));
+    writeFileSync(toolsFile, JSON.stringify([{ server: "agents", tool: "run_tako_script", arguments: { title: "Look around", script: code } }]));
     await api(desktopD, "POST", `/api/bots/${bot.id}/messages`, { text: "Run it." });
     if (answer) {
       await expect.poll(async () => (await openCards(bot.threadId)).length, { timeout: 60_000 }).toBe(1);

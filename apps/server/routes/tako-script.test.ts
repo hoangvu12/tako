@@ -39,10 +39,20 @@ beforeEach(async () => {
 
 afterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
-async function run(script: string): Promise<string> {
-  const answer = await fetch(`${base}/api/internal/tako-script`, { method: "POST", body: JSON.stringify({ title: "Look around", script }) });
+async function run(script: string, words: object = { title: "Look around" }): Promise<string> {
+  const answer = await fetch(`${base}/api/internal/tako-script`, { method: "POST", body: JSON.stringify({ ...words, script }) });
   return ((await answer.json()) as { content: Array<{ text: string }> }).content[0]!.text;
 }
+
+it.each([
+  ["no title", {}, "title"],
+  ["a title too long for the card", { title: "x".repeat(81) }, "title"],
+  ["six steps", { title: "Tidy up", steps: ["1", "2", "3", "4", "5", "6"] }, "steps"],
+])("runs nothing of a script with %s, and names what is wrong", async (_what, words, wrong) => {
+  const answer = await run(`await tako("set_status", { status: "Busy" });`, words);
+  expect(answer).toContain(`at ${wrong}`);
+  expect(answer).not.toContain("Steps:");
+});
 
 it("gives a script the whole of an answer too long for the model", async () => {
   expect(await run(`const text = await tako("recall_memory", { query: "tide" }); return [text.length, text.slice(-10)];`))

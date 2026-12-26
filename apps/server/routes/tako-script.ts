@@ -1,13 +1,19 @@
+import { z } from "zod";
+
 import type { ScriptWords } from "../../../packages/shared/script-list.ts";
 import { callScriptTool, type ToolResult } from "../computers/code-mode/script-tool.ts";
 import { callFromScript, type ScriptHost, type ScriptTurn } from "../drivers/agents-script-call.ts";
-import { TAKO_SCRIPT_PATH, TAKO_SCRIPT_TIME } from "../drivers/agents-script-tool.ts";
+import { TAKO_SCRIPT_PATH, TAKO_SCRIPT_TIME, TAKO_SCRIPT_WORDS } from "../drivers/agents-script-tool.ts";
 import { redactSecretsInText } from "../redact.ts";
 import type { HeldCall } from "../script-lists.ts";
 import { ScriptRun } from "../script-run.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
-interface ScriptCall { title: string; steps?: string[]; script: string; timeout_ms?: number }
+const scriptCall = z.looseObject({
+  title: z.string().trim().min(1).max(TAKO_SCRIPT_WORDS.titleChars),
+  steps: z.array(z.string().max(TAKO_SCRIPT_WORDS.stepChars)).max(TAKO_SCRIPT_WORDS.steps).optional(),
+  script: z.string(),
+});
 
 export interface TakoScriptDeps {
   turn: ScriptTurn | undefined;
@@ -18,7 +24,7 @@ export interface TakoScriptDeps {
   readBody(): Promise<unknown>;
 }
 
-const shown = ({ title, steps, script }: ScriptCall): ScriptWords =>
+const shown = ({ title, steps, script }: z.infer<typeof scriptCall>): ScriptWords =>
   ({ title: redactSecretsInText(title), ...(steps?.length ? { steps: steps.map(redactSecretsInText) } : {}), code: redactSecretsInText(script) });
 
 export function createTakoScriptRoute(deps: TakoScriptDeps): RouteHandler {
@@ -32,8 +38,10 @@ export function createTakoScriptRoute(deps: TakoScriptDeps): RouteHandler {
     if (method !== "POST" || path !== TAKO_SCRIPT_PATH) return PASS;
     const { turn } = deps;
     if (!turn) return json(res, 403, { error: "Scripts are not available in this conversation." });
-    const call = await deps.readBody() as ScriptCall, { title: _title, steps: _steps, ...args } = call;
-    const abort = new AbortController(), run = new ScriptRun(deps.botName, shown(call));
+    const call = scriptCall.safeParse(await deps.readBody());
+    if (!call.success) return json(res, 200, { content: [{ type: "text", text: z.prettifyError(call.error) }], isError: true } satisfies ToolResult);
+    const { title: _title, steps: _steps, ...args } = call.data;
+    const abort = new AbortController(), run = new ScriptRun(deps.botName, shown(call.data));
     res.once("close", () => { if (!res.writableEnded) abort.abort(); });
     try {
       const result = await callScriptTool(args, "tako", async (step, stop) =>
