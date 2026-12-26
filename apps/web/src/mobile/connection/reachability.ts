@@ -1,10 +1,8 @@
-
 type Listener = (at: number) => void;
 const listeners = new Set<Listener>();
 let answeredAt: number | null = null;
 
-/** An answer from the place itself: anything under 500. */
-export function placeAnswered(response: Pick<Response, "status" | "headers">): boolean {
+export function placeAnswered(response: Pick<Response, "status">): boolean {
   return response.status > 0 && response.status < 500;
 }
 
