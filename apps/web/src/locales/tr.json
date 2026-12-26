@@ -3765,5 +3765,6 @@
   "dictation.thisPhone.hint": "Evdeki bilgisayarın olmadan çalışır",
   "dictation.addHint": "Burada görmek için Voice altında bir hizmet ekle.",
   "dictation.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor.",
-  "dictation.useThisPhone": "Bu telefonu kullan"
+  "dictation.useThisPhone": "Bu telefonu kullan",
+  "voice.call.changeLanguage": "Dili değiştir"
 }

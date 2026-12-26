@@ -4546,5 +4546,6 @@
   "dictation.thisPhone.hint": "집 컴퓨터 없이도 작동해요",
   "dictation.addHint": "Voice에서 서비스를 추가하면 여기에 표시돼요.",
   "dictation.trouble.homeComputer": "집 컴퓨터에 연결할 수 없습니다.",
-  "dictation.useThisPhone": "이 휴대폰 사용"
+  "dictation.useThisPhone": "이 휴대폰 사용",
+  "voice.call.changeLanguage": "언어 변경"
 }

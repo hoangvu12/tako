@@ -4275,5 +4275,6 @@
   "dictation.thisPhone.hint": "Работает без домашнего компьютера",
   "dictation.addHint": "Добавьте сервис в разделе Voice, и он появится здесь.",
   "dictation.trouble.homeComputer": "Нет связи с домашним компьютером.",
-  "dictation.useThisPhone": "Использовать этот телефон"
+  "dictation.useThisPhone": "Использовать этот телефон",
+  "voice.call.changeLanguage": "Изменить язык"
 }

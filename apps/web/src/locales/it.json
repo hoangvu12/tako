@@ -4167,5 +4167,6 @@
   "dictation.thisPhone.hint": "Funziona senza il computer di casa",
   "dictation.addHint": "Aggiungi un servizio in Voice per vederlo qui.",
   "dictation.trouble.homeComputer": "Impossibile raggiungere il computer di casa.",
-  "dictation.useThisPhone": "Usa questo telefono"
+  "dictation.useThisPhone": "Usa questo telefono",
+  "voice.call.changeLanguage": "Cambia lingua"
 }

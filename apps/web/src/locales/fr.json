@@ -2677,5 +2677,6 @@
   "dictation.thisPhone.hint": "Fonctionne sans votre ordinateur à la maison",
   "dictation.addHint": "Ajoutez un service dans Voice pour le voir ici.",
   "dictation.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison.",
-  "dictation.useThisPhone": "Utiliser ce téléphone"
+  "dictation.useThisPhone": "Utiliser ce téléphone",
+  "voice.call.changeLanguage": "Changer la langue"
 }

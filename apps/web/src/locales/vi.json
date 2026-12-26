@@ -3765,5 +3765,6 @@
   "dictation.thisPhone.hint": "Hoạt động không cần máy tính ở nhà",
   "dictation.addHint": "Thêm dịch vụ trong Voice để thấy ở đây.",
   "dictation.trouble.homeComputer": "Không kết nối được với máy tính ở nhà.",
-  "dictation.useThisPhone": "Dùng điện thoại này"
+  "dictation.useThisPhone": "Dùng điện thoại này",
+  "voice.call.changeLanguage": "Đổi ngôn ngữ"
 }

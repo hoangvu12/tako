@@ -30,6 +30,7 @@ import { prefetchChat } from "@/state/push-prefetch";
 import { placeForTarget, readOpenChat, rememberOpenChat, rereadDue, restoredChat } from "./open-chat-restore";
 import { HomeScreen, lastAt, releasePressed } from "./HomeScreen";
 import { useSplitView } from "./split";
+import { usePanelLink } from "@/components/bot-panel/panel-link";
 import { panelOpenAction, SheetHost } from "./SheetHost";
 import { backLayerCount, closeTopSheet, Sheet, subscribeBackLayers } from "./Sheet";
 import { t } from "@/lib/i18n";
@@ -145,6 +146,16 @@ function Shell() {
     setSheetOpen(true);
   }, [dispatch]);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
+
+  const panelLink = usePanelLink();
+  const followedLink = useRef(panelLink?.nonce);
+  useEffect(() => {
+    if (!panelLink || panelLink.nonce === followedLink.current) return;
+    followedLink.current = panelLink.nonce;
+    if (panelLink.section !== "voice" || sheetOpen || !state.selectedId) return;
+    setSheet({ kind: "profile", id: state.selectedId });
+    setSheetOpen(true);
+  }, [panelLink, sheetOpen, state.selectedId]);
 
   const [browserTakeover, setBrowserTakeover] = useState<{
     botId: string;

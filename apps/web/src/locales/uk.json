@@ -2903,5 +2903,6 @@
   "dictation.thisPhone.hint": "Працює без домашнього комп'ютера",
   "dictation.addHint": "Додайте сервіс у розділі Voice, і він з'явиться тут.",
   "dictation.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером.",
-  "dictation.useThisPhone": "Використати цей телефон"
+  "dictation.useThisPhone": "Використати цей телефон",
+  "voice.call.changeLanguage": "Змінити мову"
 }

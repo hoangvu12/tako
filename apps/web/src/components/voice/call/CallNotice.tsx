@@ -11,6 +11,7 @@ import { api, liveCallFromFrame, nextLiveCallLookup, useStore, type Action, type
 import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
 import { VOICE_COMPANIES } from "../../../../../../packages/shared/voice-services";
 import type { LiveCallState, LiveClient } from "../../../../../../packages/shared/wire";
+import { openBotSettings } from "../../bot-panel/panel-link";
 import { useDesktopCapabilities } from "../../DesktopCapabilities";
 import { openKeySettings } from "../../keys/key-focus";
 import { CallFace, RoundButton } from "./CallBar";
@@ -47,7 +48,7 @@ function Notice({ bot, foldingAway, className, style, warns, text, fix, last, ..
 
 const closeButton = (run: () => void) => <RoundButton label={t("call.trouble.close")} onClick={run}><X size={18} /></RoundButton>;
 
-type Remedy = "again" | "voice-settings" | "key" | "microphone";
+type Remedy = "again" | "voice-settings" | "bot-language" | "key" | "microphone";
 const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: LocaleKey }> = {
   "nothing-set-up": { text: "call.trouble.nothingSetUp", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" },
   key: { text: "call.trouble.key", remedy: "key", label: "call.trouble.checkKey" },
@@ -61,6 +62,7 @@ const TROUBLES: Record<CallTrouble, { text: LocaleKey; remedy: Remedy; label: Lo
 const SERVICE_LINE_LOST: (typeof TROUBLES)[CallTrouble] = { ...TROUBLES.network, text: "call.trouble.serviceLine" };
 const NEVER_BEGAN: (typeof TROUBLES)[CallTrouble] = { ...TROUBLES.network, text: "call.trouble.networkAtStart" };
 const NO_LANGUAGE: (typeof TROUBLES)[CallTrouble] = { text: "voice.call.noLanguage", remedy: "voice-settings", label: "call.trouble.openVoiceSettings" };
+const NO_LANGUAGE_OF_THE_BOT: (typeof TROUBLES)[CallTrouble] = { text: "voice.call.noLanguage", remedy: "bot-language", label: "voice.call.changeLanguage" };
 const KEY_OF = { deepgram: "deepgram", gemini: "geminiTts", elevenlabs: "elevenlabs", openai: "openai", xai: "xai" } as const;
 const SYSTEM_SETTINGS: Partial<Record<string, LocaleKey>> = { win32: "call.trouble.openWindowsSettings", darwin: "permissions.openSystemSettings" };
 
@@ -68,7 +70,7 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const { dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const refused = call.refusedLanguage;
-  const { text, remedy, label } = refused ? NO_LANGUAGE : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
+  const { text, remedy, label } = refused ? ((placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
   const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const service = call.service ? VOICE_COMPANIES[call.service].name : t("call.trouble.theService");
   const openSystem = window.takoDesktop?.permOpenSettings;
@@ -80,6 +82,7 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const fix = systemLabel
     ? { label: t(systemLabel), run: () => void openSystem!("mic").catch(() => {}) }
     : remedy === "voice-settings" ? { label: t(label), run: () => leaveFor(openSettings("voice")) }
+    : remedy === "bot-language" ? { label: t(label), run: () => { currentLink()?.hangUp(); openBotSettings(dispatch, "voice", { botId: placed.bot.id }); } }
     : remedy === "key" ? { label: t(label), run: () => leaveFor(call.service ? openKeySettings(KEY_OF[call.service]) : openSettings("voice")) }
     : { label: t(label), icon: <RotateCw size={13} aria-hidden="true" />, run: () => currentLink()?.retry() };
   return <Notice {...placed} warns data-call-trouble={trouble} text={t(text, { service, name: placed.bot.name, language })} fix={fix} last={closeButton(() => currentLink()?.hangUp())} />;

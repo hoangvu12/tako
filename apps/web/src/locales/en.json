@@ -7821,5 +7821,6 @@
   "dictation.thisPhone.hint": "Works without your home computer",
   "dictation.addHint": "Add a service in Settings › Voice to see it here.",
   "dictation.trouble.homeComputer": "Can't reach your home computer.",
-  "dictation.useThisPhone": "Use this phone"
+  "dictation.useThisPhone": "Use this phone",
+  "voice.call.changeLanguage": "Change the language"
 }

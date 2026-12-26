@@ -4271,5 +4271,6 @@
   "dictation.thisPhone.hint": "不需要家裡的電腦也能用",
   "dictation.addHint": "在「語音」中新增服務後，會顯示在這裡。",
   "dictation.trouble.homeComputer": "無法連線到你家裡的電腦。",
-  "dictation.useThisPhone": "使用這支手機"
+  "dictation.useThisPhone": "使用這支手機",
+  "voice.call.changeLanguage": "變更語言"
 }

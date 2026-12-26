@@ -4289,5 +4289,6 @@
   "dictation.thisPhone.hint": "自宅のコンピューターがなくても使えます",
   "dictation.addHint": "Voice でサービスを追加すると、ここに表示されます。",
   "dictation.trouble.homeComputer": "自宅のコンピューターに接続できません。",
-  "dictation.useThisPhone": "このスマートフォンを使う"
+  "dictation.useThisPhone": "このスマートフォンを使う",
+  "voice.call.changeLanguage": "言語を変更"
 }

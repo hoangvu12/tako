@@ -6653,5 +6653,6 @@
   "dictation.thisPhone.hint": "Funciona sin tu ordenador de casa",
   "dictation.addHint": "Añade un servicio en Ajustes › Voz para verlo aquí.",
   "dictation.trouble.homeComputer": "No se puede conectar con tu ordenador de casa.",
-  "dictation.useThisPhone": "Usar este teléfono"
+  "dictation.useThisPhone": "Usar este teléfono",
+  "voice.call.changeLanguage": "Cambiar el idioma"
 }

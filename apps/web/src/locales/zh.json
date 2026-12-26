@@ -5135,5 +5135,6 @@
   "dictation.thisPhone.hint": "不需要家里的电脑也能用",
   "dictation.addHint": "在“语音”中添加服务后，会显示在这里。",
   "dictation.trouble.homeComputer": "无法连接到你家里的电脑。",
-  "dictation.useThisPhone": "使用此手机"
+  "dictation.useThisPhone": "使用此手机",
+  "voice.call.changeLanguage": "更改语言"
 }
