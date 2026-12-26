@@ -229,7 +229,7 @@ export function createXai({ realtimeUrl = REALTIME_URL, apiUrl = API_URL, trace 
     voices: (key, signal) => voicesOf(apiUrl, key, signal),
     checkKey: (key, signal) => askWithKey(`${apiUrl}/tts/voices`, { authorization: `Bearer ${key}` }, signal, verdictOf),
     open: async (input, on, signal) => {
-      const log = traceSince(trace), model = await modelToUse(ANSWERING, input.picks.answering, input.key, signal);
+      const log = traceSince(trace), model = modelToUse(ANSWERING, input.picks.answering, input.key);
       const notTaken = new ModelRefused("xai", "answering", model);
       return openSocket({
         url: `${realtimeUrl}?model=${encodeURIComponent(model.id)}`,

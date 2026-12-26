@@ -16,6 +16,7 @@ import { dispatchRoutes } from "../../routes/table.ts";
 import { createUpgrades } from "../../routes/upgrades.ts";
 import { removeTempDir } from "../../testing/cleanup.ts";
 import { ASSEMBLYAI_LANGUAGES, baseLanguage, ISO_639_1, NOVA_3_LANGUAGES, SARVAM_LANGUAGES, SCRIBE_LANGUAGES, SONIOX_LANGUAGES } from "../languages.ts";
+import { readPickedLists } from "../models.ts";
 import { STAND_IN_KEYS } from "../stand-in/call.ts";
 import { createDictationServices } from "./registry.ts";
 import { createDictationRoute, type DictationRouteDeps } from "./route.ts";
@@ -84,9 +85,10 @@ function serviceNamed(id: DictationServiceId) {
   }).find((one) => one.id === id)!;
 }
 
-function dictate(id: DictationServiceId, { key = STAND_IN_KEYS.good as string, language = "auto", vocabulary = [] as string[], personWroteWords = false, picked = undefined as string | undefined } = {}) {
+async function dictate(id: DictationServiceId, { listRead = false, key = STAND_IN_KEYS.good as string, language = "auto", vocabulary = [] as string[], personWroteWords = false, picked = undefined as string | undefined } = {}) {
   const service = serviceNamed(id);
-  return pageAt(() => ({ service, key, language, vocabulary, personWroteWords, picked })).then(take);
+  if (listRead) await service.models!.read(key, AbortSignal.timeout(5_000));
+  return take(await pageAt(() => ({ service, key, language, vocabulary, personWroteWords, picked })));
 }
 
 describe.each(LIVE)("dictation through %s", (id) => {
@@ -206,7 +208,7 @@ describe("dictation", () => {
     ["openai", "gpt-realtime-whisper", transcription, { model: "gpt-live-transcribe", delay: "low", keywords: ["Nova"] }, { model: "gpt-realtime-whisper", delay: "low" }, false],
   ])("asks %s for the picked model, %s, with what that model takes, and for the recommended one without a pick or once it is gone", async (id, picked, told, recommended, chosen, takesWords) => {
     for (const [pick, expected] of [[undefined, recommended], [picked, chosen], ["a-model-of-last-year", recommended]] as const) {
-      const page = await dictate(id, { picked: pick, vocabulary: ["Nova"], personWroteWords: true });
+      const page = await dictate(id, { listRead: true, picked: pick, vocabulary: ["Nova"], personWroteWords: true });
       await page.sees(() => page.frames).toEqual([{ type: "open" }]);
       expect(told(standIn.asked.at(-1)!), String(pick)).toEqual(expected);
     }
@@ -215,7 +217,7 @@ describe("dictation", () => {
 
   it.each([["deepgram", "nova-3-medical", "Nova-3 Medical"], ["elevenlabs", "scribe_v3_live", "Scribe v3 Live"], ["openai", "gpt-transcribe", "GPT Transcribe"]] as const)("names the model when %s lists it and still refuses it", async (id, picked, name) => {
     standIn.listedButRefused.add(picked);
-    const page = await dictate(id, { picked });
+    const page = await dictate(id, { listRead: true, picked });
     await page.sees(() => page.frames).toEqual([{ type: "failed", why: "service", refusedModel: { service: id, use: "hearing", id: picked, name } }]);
   });
 
@@ -224,11 +226,20 @@ describe("dictation", () => {
     await page.sees(() => page.frames.at(-1)).toMatchObject({ type: "failed", refusedModel: { id: "nova-3-medical" } });
   });
 
-  it("keeps to the picked model while Deepgram's list cannot be read", async () => {
-    standIn.deepgramListsModels = false;
+  it.each([false, "never-answers"] as const)("starts at once with the picked model while Deepgram's list does not come (%s)", async (lists) => {
+    standIn.deepgramListsModels = lists;
     const page = await dictate("deepgram", { picked: "nova-3-medical", language: "en" });
-    await page.sees(() => page.frames).toEqual([{ type: "open" }]);
+    await page.sees(() => page.frames, 2_000).toEqual([{ type: "open" }]);
     expect(standIn.asked[0]!.query.get("model")).toBe("nova-3-medical");
+  });
+
+  it("knows a picked model's languages from the list read when the server started", async () => {
+    const service = serviceNamed("deepgram"), key = STAND_IN_KEYS.good;
+    readPickedLists({ services: [{ id: "deepgram", models: {} }], dictation: [service], key: () => key, picks: () => ({ hearing: "nova-3-medical" }) });
+    await expect.poll(() => service.models!.find("nova-3-medical", key)).toHaveProperty("languages");
+    const page = await take(await pageAt(() => ({ service, key, language: "auto", vocabulary: [], personWroteWords: false, picked: "nova-3-medical" })));
+    await page.sees(() => page.frames).toEqual([{ type: "open" }]);
+    expect(standIn.asked[0]!.query.get("language")).toBe("en");
   });
 
   it("sends Deepgram, which bills extra for them, no names the person did not write", async () => {

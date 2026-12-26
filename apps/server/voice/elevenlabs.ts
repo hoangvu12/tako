@@ -282,8 +282,8 @@ export function createElevenLabs({ apiUrl, agent, trace }: ElevenLabsOptions): C
       const used = agent();
       if (!used) throw new CallRefused("service", "no agent");
       const models: AgentModels | null = used.whose === "own" ? null : {
-        answering: await modelToUse(answering, input.picks.answering, input.key, signal),
-        voice: await modelToUse(ELEVENLABS_VOICE, input.picks.voice, input.key, signal),
+        answering: modelToUse(answering, input.picks.answering, input.key),
+        voice: modelToUse(ELEVENLABS_VOICE, input.picks.voice, input.key),
       };
       const fromAgent = <Answer>(asked: Promise<Answer>): Promise<Answer> => asked.catch((error) => {
         if (!(error instanceof AgentTrouble)) throw error;

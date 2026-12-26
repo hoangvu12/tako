@@ -1,5 +1,5 @@
 import type { ListedModel, ModelShelf } from "./contract.ts";
-import { everyPage, type SeenFailing } from "./models.ts";
+import { everyPage, liveShelf, type SeenFailing } from "./models.ts";
 
 const MOST_ON_A_PAGE = 1_000;
 const HOLDS_CALLS = "bidiGenerateContent";
@@ -18,15 +18,12 @@ const FAIL_CALLS: SeenFailing = {
 const TAKE_WORDS = new Set(["gemini-live-1", "gemini-4-live"]);
 export const takesWords = (model: string): boolean => TAKE_WORDS.has(model);
 
-export const geminiAnswering = (apiUrl: string): ModelShelf => ({
-  recommended: { id: "gemini-live-1", name: "Gemini Live 1" },
-  list: async (key, signal) => {
-    type Page = { models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>; nextPageToken?: string };
-    const first = `${apiUrl}/models?pageSize=${MOST_ON_A_PAGE}`;
-    const pages = await everyPage<Page>(first, { "x-goog-api-key": key }, signal, ({ nextPageToken }) => nextPageToken && `${first}&pageToken=${encodeURIComponent(nextPageToken)}`);
-    return pages.flatMap(({ models = [] }) => models).flatMap(({ name = "", displayName, supportedGenerationMethods = [] }): ListedModel[] => {
-      const id = name.replace(/^models\//, "");
-      return supportedGenerationMethods.includes(HOLDS_CALLS) && !LACKS_WHAT_A_CALL_NEEDS.test(id) && !Object.hasOwn(FAIL_CALLS, id) ? [{ id, name: displayName || id }] : [];
-    });
-  },
-});
+export const geminiAnswering = (apiUrl: string): ModelShelf => liveShelf({ id: "gemini-live-1", name: "Gemini Live 1" }, async (key, signal) => {
+  type Page = { models?: Array<{ name?: string; displayName?: string; supportedGenerationMethods?: string[] }>; nextPageToken?: string };
+  const first = `${apiUrl}/models?pageSize=${MOST_ON_A_PAGE}`;
+  const pages = await everyPage<Page>(first, { "x-goog-api-key": key }, signal, ({ nextPageToken }) => nextPageToken && `${first}&pageToken=${encodeURIComponent(nextPageToken)}`);
+  return pages.flatMap(({ models = [] }) => models).flatMap(({ name = "", displayName, supportedGenerationMethods = [] }): ListedModel[] => {
+    const id = name.replace(/^models\//, "");
+    return supportedGenerationMethods.includes(HOLDS_CALLS) && !LACKS_WHAT_A_CALL_NEEDS.test(id) ? [{ id, name: displayName || id }] : [];
+  });
+}, FAIL_CALLS);

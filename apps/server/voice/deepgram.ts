@@ -338,7 +338,7 @@ export function createDeepgram({ agentUrl = AGENT_URL, apiUrl = API_URL, trace }
     async open(input, on, signal) {
       const log = traceSince(trace);
       const voice = voiceFor(input.voice, codeForCall(SPOKEN, input.language) ?? "auto");
-      const model = await modelToUse(answering, input.picks.answering, input.key, signal);
+      const model = modelToUse(answering, input.picks.answering, input.key);
       return openSocket<CallLine>({
         url: agentUrl,
         headers: { authorization: `Token ${input.key}` },

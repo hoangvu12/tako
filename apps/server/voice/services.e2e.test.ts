@@ -175,7 +175,7 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ picked: "nova-2-general", inUse: "nova-2-general" });
     expect(await modelsAt("deepgram/models/hearing")).not.toHaveProperty("dropped");
     dictation.deepgramListsModels = false;
-    expect(await modelsAt("deepgram/models/hearing")).toEqual({ trouble: "service", recommended: "nova-3", picked: "nova-2-general", inUse: "nova-2-general", models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-2-general", name: "nova-2-general" }] });
+    expect(await modelsAt("deepgram/models/hearing")).toEqual({ trouble: "service", recommended: "nova-3", picked: "nova-2-general", inUse: "nova-2-general", models: [{ id: "nova-3", name: "Nova-3" }, { id: "nova-2-general", name: "Nova-2 General" }] });
     dictation.deepgramListsModels = true;
     await settle({ models: { deepgram: { hearing: "nova-1-last-year" } } });
     expect(await modelsAt("deepgram/models/hearing")).toMatchObject({ dropped: true, picked: "nova-1-last-year", inUse: "nova-3" });
@@ -185,6 +185,16 @@ describe.skipIf(process.platform === "win32")("the voice services on the home se
     await request("PUT", "/api/config", { tts: { geminiKey: "a-wrong-key" } });
     expect(await modelsAt("gemini/models/answering")).toMatchObject({ trouble: "key", recommended: "gemini-live-1" });
     await request("PUT", "/api/config", { tts: { geminiKey: key } });
+  });
+
+  it("saves each word to know once, at its first place, and no more or longer ones than the limits", async () => {
+    expect((await settle({ words: ["Tako", "Nguyễn", "tako", " Tako ", "NGUYỄN", "Hà Nội"] })).words).toEqual(["Tako", "Nguyễn", "Hà Nội"]);
+    const most = Array.from({ length: 100 }, (_, at) => `word ${at}`), longest = "a".repeat(50);
+    expect((await settle({ words: [...most, "WORD 0"] })).words).toEqual(most);
+    for (const words of [[...most, "one more"], [`${longest}a`]]) expect((await request("PATCH", "/api/voice/settings", { words })).status).toBe(400);
+    expect((await request("GET", "/api/config")).body.voice.words).toEqual(most);
+    expect((await settle({ words: [longest] })).words).toEqual([longest]);
+    await settle({ words: [] });
   });
 
   it("says that the models belong to an ElevenLabs agent of the person's own, and where the shared settings act", async () => {

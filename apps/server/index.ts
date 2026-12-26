@@ -231,7 +231,7 @@ import {
 } from "./store.ts";
 import * as tts from "./tts/index.ts";
 import { CallController, CallSignedOutError } from "./voice/controller.ts"; import { callHistory, callInstructions, requestNote } from "./voice/opening.ts";
-import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts";
+import { createCallServices, elevenLabsApi } from "./voice/registry.ts"; import { agentInUse, createElevenLabsAgents } from "./voice/elevenlabs-agents.ts"; import { createElevenLabsAgentRoutes } from "./routes/elevenlabs-agent.ts"; import { callServiceOf, callSettingsFor, isSetUp, lacksAgent, ownAgent, picksFor, serviceKey, serviceKeyHint, serviceKeyIsAway, speedFor, voiceSettingsFor, withPicks } from "./voice/settings.ts"; import { wordsToHear } from "./voice/words.ts"; import { readPickedLists, shelfOf, type Shelves } from "./voice/models.ts";
 import type { VoiceConfig } from "./voice/config.ts"; import { createCallWords } from "./voice/call-words.ts"; import { gistOf } from "./voice/gist.ts"; import { createSoundSocket } from "./voice/sound-socket.ts";
 import { createDictationServices } from "./voice/dictation/registry.ts"; import { createDictationRoute } from "./voice/dictation/route.ts"; import { MODEL_USES } from "../../packages/shared/voice-services.ts";
 import { recordLiveCall, lineViaFields, titleLiveCall } from "./live-call-record.ts";
@@ -9522,6 +9522,8 @@ const saveVoice = async (patch: VoiceConfig) => {
   return voiceSettingsFor(cfg, callServices.map(({ id }) => id));
 };
 const elevenLabsKey = () => serviceKey(cfg, "elevenlabs");
+const voiceShelves: Shelves = { services: callServices, dictation: dictationServices, key: (id) => serviceKey(cfg, id), picks: (id) => picksFor(cfg, id) };
+readPickedLists(voiceShelves);
 ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElevenLabsAgents({ apiUrl: elevenLabsApi(process.env), key: elevenLabsKey, saved: () => cfg.voice ?? {}, save: saveVoice }) }), createSoundSocket({ upgrades, call: (callId, auth) => calls.soundOf(callId, auth) }), createDictationRoute({
   upgrades,
   now: () => {
@@ -9536,7 +9538,7 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
     };
   },
 }), createVoiceCallRoutes({
-  calls, services: callServices, dictation: dictationServices, sealer,
+  ...voiceShelves, services: callServices, dictation: dictationServices, calls, sealer,
   resolveTarget: (botId, threadId) => {
     const bot = store.bot(botId);
     if (!bot) return null;
@@ -9553,13 +9555,11 @@ ROUTES.push(createElevenLabsAgentRoutes({ key: elevenLabsKey, agents: createElev
         configured: isSetUp(cfg, id),
         ...(admin ? serviceKeyHint(cfg, id) : {}),
         ...(service ? { speeds: service.speeds({ language: cfg.voice?.language ?? "auto", voice: "" }), languages: service.languages() } : {}),
-        models: MODEL_USES.filter((use) => use === "hearing" ? hears?.models : service?.models[use]),
+        models: MODEL_USES.filter((use) => shelfOf(voiceShelves, id, use)),
         acts: { pause: acts?.pause ?? false, wordsInCalls: acts?.words ?? false, wordsInDictation: hears?.takesVocabulary(picks.hearing) ?? false },
       };
     });
   },
-  key: (id) => serviceKey(cfg, id),
-  picks: (id) => picksFor(cfg, id),
   ownAgent: (id) => ownAgent(cfg, id),
   saveSettings: ({ models, ...patch }) => saveVoice({ ...patch, ...(models ? { models: withPicks(cfg.voice?.models ?? {}, models) } : {}) }),
   words: (place) => callWords.read(place),

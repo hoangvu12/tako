@@ -68,7 +68,10 @@ apps/web/src/lib/call/                 apps/server/voice/
   `xai.ts`), where a new model is one more line. Deepgram's two price groups are written
   by hand too. Nothing picked means the recommended model. A picked model that left the list gives way to the recommended one and the
   answer says `dropped`; one that is listed and still refused ends the call or the
-  dictation with `refusedModel`. The pick stays saved in both cases.
+  dictation with `refusedModel`. The pick stays saved in both cases. A call and a dictation
+  never wait for a list: they go by the one last read with the same key, and read it again
+  beside them for the next. The server reads the lists of saved picks when it starts. A
+  pick no list has spoken for yet is sent as it is.
 - **The pause before an answer and the words to know** are set once for all services.
   Each adapter turns them into its service's own settings, and
   `GET /api/voice/services` says under `acts` where they do something. The agent Tako

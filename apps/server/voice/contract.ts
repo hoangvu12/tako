@@ -10,7 +10,9 @@ export interface ListedModel extends VoiceModel {
 
 export interface ModelShelf {
   readonly recommended: ListedModel;
-  list(key: string, signal: AbortSignal): Promise<readonly ListedModel[]>;
+  read(key: string, signal: AbortSignal): Promise<readonly ListedModel[]>;
+  /** By the list last read with this key, and at once; an id no list has spoken for yet is taken as it is. */
+  find(id: string, key: string): ListedModel | undefined;
 }
 
 /** A service that holds a spoken conversation. One adapter per service; nothing outside it knows the service's messages. */
