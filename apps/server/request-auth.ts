@@ -9,7 +9,6 @@ import type { Scope, SessionRecord, SessionRegistry } from "./sessions.ts";
 import { denyReason as companionDenial, isCompanionNotice } from "./device-link/companion-routes.ts";
 import { applyMobileCors, isMobileOrigin, takeSocketAccessToken } from "./mobile/request.ts";
 import { hasTokenPrefix } from "../desktop/app-names.mjs";
-export { answerMobilePreflight } from "./mobile/request.ts";
 
 /** `owner`: the machine's owner. `service`: a shared server where every bot's shell is a loopback caller too,
  * so loopback without a session may reach only SERVICE_ALLOW. */

@@ -25,9 +25,6 @@ import {
   VPS_VIEWER_LABEL,
   vpsComputerAction,
   vpsComputerJoin,
-  vpsDesktopConnection,
-  closeVpsDesktopTunnel,
-  closeAllVpsDesktopTunnels,
   vpsComputerScreenshot,
   vpsComputerStatus,
   vpsDesktop,
@@ -42,6 +39,7 @@ import {
   type VpsCommandOptions,
   type VpsCommandRunner,
 } from "./vps-computer.ts";
+import { closeAllVpsDesktopTunnels, closeVpsDesktopTunnel, vpsDesktopConnection } from "./vps-connections.ts";
 
 beforeAll(() => { vpsTransportTiming.retryDelays = [0, 0]; });
 

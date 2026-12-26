@@ -15,7 +15,7 @@ import { MAX_REMOTE_MCP_BYTES, McpHttpError, McpRpcError, REMOTE_MCP_STARTUP_MS,
 import { probeMcpServer, sendsCredentials } from "../mcp-probe.ts";
 import { isRemoteMcpServer, parseStoredMcpServer, type StoredStdioMcpServer } from "../mcp-registry.ts";
 import { ENGINE_THAT_ALWAYS_STARTS, type OwnMcpServers } from "../own-mcp-servers.ts";
-import { ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE, ownServerForBot, type OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
+import { ownServerForBot, type OwnMcpServerRow } from "../../../packages/shared/own-mcp-servers.ts";
 import { canUseMcpServer } from "../../../packages/shared/tool-scope.ts";
 
 type Bot = { id: string; name: string; mcpServers?: string[]; mcpServersOff?: string[]; toolScope?: unknown };
@@ -162,7 +162,6 @@ export function createMcpServersHost(deps: McpServersHostDeps) {
         return { ...row, on, ...(startedByItsEngine ? { startedByItsEngine } : {}) };
       });
     },
-    startsOwnFile: (engineKind: string): boolean => ENGINES_THAT_ALWAYS_READ_THEIR_MCP_FILE.has(engineKind),
     addedOrOwnServer(name: string): unknown {
       return deps.cfg().mcpServers?.[name] ?? ownSpecs()[name];
     },

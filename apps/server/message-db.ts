@@ -10,7 +10,7 @@ import type { Message } from "./store.ts";
 import type { UsageTrigger } from "./usage-ledger.ts";
 import { ensureTrackedTasks } from "./tracked-tasks-schema.ts";
 import { ensureThreadResultLog } from "./thread-result-log.ts";
-import { ensureFactStore, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
+import { ensureStandingRules, ensureLibraryStore, ensureMemoryIndex } from "./message-db-memory-index.ts";
 import { currentMessageDb, messageSearchWorker, preparedStatement } from "./message-db-connection.ts";
 import { readableJson, rowToMessage, threadPreviewRows, threadRowsBefore, type ThreadRows, type ThreadTailRows } from "./message-db-rows.ts";
 import { afterLatestReset, CLEARED_OR_DAMAGED_ROW, searchMessagesInDatabase, type SearchHit } from "./message-search-query.ts";
@@ -98,7 +98,7 @@ function schemaOn(db: DatabaseSync): DatabaseSync {
   ensureRecallIndex(db);
   ensureMessageSearchIndex(db);
   ensureMemoryIndex(db);
-  ensureFactStore(db);
+  ensureStandingRules(db);
   ensureTrackedTasks(db);
   ensureThreadResultLog(db);
   ensureLibraryStore(db);
@@ -116,7 +116,6 @@ function db(): DatabaseSync {
   return currentMessageDb(DB_FILE(), open);
 }
 
-/** The open database for the memory fact store (memory-facts.ts), which keeps its own statements. */
 export const phonePushDb = (): DatabaseSync => db();
 
 export function memoryStoreDb(): DatabaseSync {
@@ -918,8 +917,6 @@ export function removeMemoryFile(botId: string, path: string): void {
 
 export function deleteBotMemoryFiles(botId: string): void {
   db().prepare("DELETE FROM memory_files WHERE bot_id = ?").run(botId);
-  db().prepare("DELETE FROM memory_facts WHERE owner = ?").run(botId);
-  db().prepare("DELETE FROM memory_fact_files WHERE owner = ?").run(botId);
 }
 
 export function indexedMemoryFiles(botId: string): MemoryFileStat[] {

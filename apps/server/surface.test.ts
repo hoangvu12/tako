@@ -15,7 +15,7 @@ import {
   parseSurface,
   pickPrompt,
   pinSource,
-  placeUnavailable,
+  PlaceUnavailableError,
   resolveSurface,
   surfaceOfComputerKind,
   surfacePrompt,
@@ -364,21 +364,21 @@ describe("computerToolsRefusal", () => {
   });
 });
 
-describe("placeUnavailable", () => {
+describe("PlaceUnavailableError", () => {
   it("words a passing cause's way on by where the place came from", () => {
     const cause = (source: "works-on" | "pin" | "auto-pin" | "routine") =>
-      placeUnavailable("cloud", { state: "cc-no-start", params: { bot: "Scout" }, source }).message;
+      new PlaceUnavailableError("cloud", { state: "cc-no-start", params: { bot: "Scout" }, source }).message;
     expect(cause("works-on")).toBe("Scout's cloud desktop didn't start. Try again.");
     expect(cause("pin")).toBe("Scout's cloud desktop didn't start. Start a new conversation to continue.");
     expect(cause("auto-pin")).toBe("Scout's cloud desktop didn't start. The next try can use another computer. Send your message again.");
     expect(cause("routine")).toBe("Scout's cloud desktop didn't start. Change where this routine runs.");
-    expect(placeUnavailable("cloud", { state: "place-failed", params: { bot: "Scout", cause: "The desktop isn't ready." }, source: "works-on" }))
+    expect(new PlaceUnavailableError("cloud", { state: "place-failed", params: { bot: "Scout", cause: "The desktop isn't ready." }, source: "works-on" }))
       .toMatchObject({ name: "PlaceUnavailableError", place: "cloud", message: "The desktop isn't ready. Check it in its Computer tab." });
   });
 
   it("keeps the whole cause: no row cuts it", () => {
     const long = `${"x".repeat(400)}.`;
-    expect(placeUnavailable("cloud", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
+    expect(new PlaceUnavailableError("cloud", { state: "place-failed", params: { bot: "Scout", cause: long }, source: "works-on" }).message)
       .toBe(`${long} Check it in its Computer tab.`);
   });
 });

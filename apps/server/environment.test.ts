@@ -117,15 +117,14 @@ describe("environment identity", () => {
   it("describes the server for clients without leaking anything secret", () => {
     process.env.TAKO_APP_VERSION = "0.1.99";
     process.env.TAKO_ENVIRONMENT_LABEL = "cab mini";
-    const d = environmentDescriptor({ environmentId: "abc", desktopManaged: true });
+    const d = environmentDescriptor({ environmentId: "abc" });
     expect(d).toEqual({
       environmentId: "abc",
       label: "cab mini",
       platform: process.platform,
       version: "0.1.99",
-      capabilities: { api: SERVER_API_LEVEL, minMobile: MIN_MOBILE_APP_LEVEL, remoteSessions: true, move: 1, selfUpdate: "desktop-managed", jobs: true },
+      capabilities: { api: SERVER_API_LEVEL, minMobile: MIN_MOBILE_APP_LEVEL, remoteSessions: true, move: 1, jobs: true },
     });
-    expect(environmentDescriptor({ environmentId: "abc", desktopManaged: false }).capabilities.selfUpdate).toBe("operator");
   });
 
   it("falls back to the checkout's package.json version, then to unknown", () => {

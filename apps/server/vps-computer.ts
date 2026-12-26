@@ -5,7 +5,6 @@ import { pollVpsReadiness, readinessCanImprove } from "./vps-readiness.ts";
 import { ensureVpsScreenBrowser } from "./vps-browser-ready.ts";
 import { isManagedScreenViewerPort } from "./shared-desktop-screens.ts";
 import { boxChromes, desktopTunnels, evictVpsBoxChrome, NATIVE_VIEWER_LIFETIME_MS, REMOTE_VIEWER_GRACE_MS, requireLiveScreen, screenKey, stopDesktopTunnel, type VpsScreenConnection } from "./vps-connections.ts";
-export { closeVpsScreenConnections, closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, vpsDesktopConnection, type VpsScreenConnection } from "./vps-connections.ts";
 import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import type { Readable } from "node:stream";

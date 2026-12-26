@@ -2,7 +2,6 @@ export {
   VPS_MANAGED_LABEL, VPS_CONTAINER_LABEL, VPS_ENVIRONMENT_LABEL, VPS_VIEWER_LABEL, VPS_CONTAINER_PREFIX,
   vpsLifecycleBusy, vpsComputerPreparing, vpsStartsForTurn, vpsUnavailableHint, vpsContainerName,
   vpsDockerArgs, vpsSshTunnelArgs,
-  closeVpsDesktopTunnel, closeAllVpsDesktopTunnels, closeVpsScreenConnections, vpsDesktopConnection,
 } from '../vps-computer.ts?actual';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
