@@ -1210,7 +1210,7 @@ export class Store {
       const keepsCloud = options.canWorkOnCloud && options.keepCloud(bot);
       let botAsk = false;
       if (botMoved) {
-        if (needsAsk(bot)) { Object.assign(patch, structuredClone(askNow)); botAsk = true; }
+        if (needsAsk(bot)) { Object.assign(patch, structuredClone(ASK_NOW)); botAsk = true; }
         patch.modelSelection = structuredClone(replacement);
         patch.modelChosen = undefined;
       }

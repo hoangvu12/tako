@@ -16,7 +16,6 @@ const FAILURES: ReadonlyArray<{ test: RegExp; next: string }> = [
     next: "access was refused, so the same call will fail again. Take a route you can reach (another source, a read-only view, your own copy), or tell the person in one line which access is missing.",
   },
   {
-    kind: "timeout",
     test: /\btimed?[ -]out\b|(?<!\binvalid\b[^.\n]*)timed?out(?![^.\n]*\b(?:must|should|invalid|expected)\b)|deadline exceeded|\b504\b/i,
     next: "it took too long. Retry once with a smaller ask (fewer items, a narrower query, one page), or take another route; never a third try.",
   },

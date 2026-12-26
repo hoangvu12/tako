@@ -110,6 +110,7 @@ type Json = Record<string, unknown>;
 const isRecord = (value: unknown): value is Json => !!value && typeof value === "object" && !Array.isArray(value);
 
 export const LENIENT_SCHEMA_CHARS = 64_000;
+const SCHEMA_MAPS = ["properties", "$defs", "definitions", "dependentSchemas"];
 const SCHEMA_LISTS = ["anyOf", "oneOf", "allOf", "prefixItems"];
 const STRICTER_WHEN_LOOSENED = new Set(["oneOf", "not", "if"]);
 const SCHEMA_ONE = ["items", "additionalItems", "additionalProperties", "not", "if", "then", "else", "contains", "propertyNames", "unevaluatedItems", "unevaluatedProperties"];
