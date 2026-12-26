@@ -140,18 +140,20 @@ describe("a call's start and end", () => {
     expect(t.line().given.offer).toBe("offer-sdp");
   });
 
-  it("ends a call whose sound goes straight to the service a minute after its page is gone, and not while it is here", async () => {
+  it("holds a call whose sound goes straight to the service a minute after its page is gone, and not while it is here", async () => {
     const t = setup({}, { sound: "direct" });
     await t.start({ offer: "offer-sdp" });
+    const callId = t.controller.current()!.callId;
     const page = t.join();
     await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS + 1_000);
     page.call.gone(false);
     await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS - 1_000);
-    expect(t.controller.current()).toMatchObject({ status: "live" });
+    expect(t.controller.current()?.paused).toBeUndefined();
+    expect(t.line().closed).toBe(false);
     await vi.advanceTimersByTimeAsync(1_000);
-    expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "connection-lost", trouble: "network" });
+    expect(t.controller.current()).toMatchObject({ callId, status: "live", paused: true });
     expect(t.line().closed).toBe(true);
-    await expect(t.start({ offer: "offer-sdp" })).resolves.toMatchObject({ call: { status: "live" } });
+    await expect(t.start({ offer: "offer-sdp" })).resolves.toMatchObject({ call: { callId, status: "live" } });
   });
 
   it("ends a call whose sound goes straight to the service when its page never came", async () => {
@@ -198,7 +200,7 @@ describe("a call's start and end", () => {
     await expect(t.start()).rejects.toMatchObject({ trouble: "service", service: "deepgram", language: "ca" });
   });
 
-  it.each([["refused", "key", "error"], ["allowance", "allowance", "error"], ["network", "network", "connection-lost"], ["service", "service", "error"], ["expired", undefined, "expired"], ["done", undefined, "hung-up"]] as const)(
+  it.each([["refused", "key", "error"], ["allowance", "allowance", "error"], ["service", "service", "error"], ["expired", undefined, "expired"], ["done", undefined, "hung-up"]] as const)(
     "tells the page when the service ends a running call: %s", async (why, trouble, endReason) => {
       const t = await onCall();
       t.line().tell({ type: "closed", why });
@@ -229,17 +231,43 @@ describe("a call's start and end", () => {
     expect(t.controller.current()).toBeNull();
   });
 
-  it("holds a call whose page is gone for a minute, and goes on when it comes back", async () => {
+  it("holds a call whose page dropped: the service's line closes at once, and the same call goes on when the page asks again", async () => {
     const t = await onCall();
+    const callId = t.controller.current()!.callId;
     t.page.call.gone(false);
-    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS - 1_000);
-    expect(t.controller.current()?.status).toBe("live");
-    const back = t.join();
-    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
-    expect(t.controller.current()?.status).toBe("live");
-    back.call.gone(false);
-    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS);
-    expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "connection-lost", trouble: "network" });
+    expect(t.lines[0]!.closed).toBe(true);
+    expect(t.controller.current()).toMatchObject({ callId, status: "live", paused: true });
+    await vi.advanceTimersByTimeAsync(PAGE_RETURN_MS * 5);
+    expect(await t.start({ callId })).toMatchObject({ call: { callId, status: "live" } });
+    expect(t.join().joined).toBe(true);
+    t.controller.end(callId);
+    expect(t.recordCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds a running call whose line to the service dropped, tells the page, and writes one record for the call that went on", async () => {
+    const t = await onCall();
+    const callId = t.controller.current()!.callId;
+    t.line().tell({ type: "closed", why: "network" });
+    expect(t.page.frames.at(-1)).toEqual({ type: "ended", trouble: "network" });
+    expect(t.page.closed()).toBe(true);
+    expect(t.controller.current()).toMatchObject({ callId, status: "live", paused: true });
+    expect(t.recordCall).not.toHaveBeenCalled();
+    expect(await t.start({ callId })).toMatchObject({ call: { callId, status: "live" } });
+    expect(t.lines).toHaveLength(2);
+    t.controller.end(callId);
+    expect(t.recordCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets the page that names its call go on with it while its old connection still looks open, and nobody else", async () => {
+    const t = await onCall();
+    const callId = t.controller.current()!.callId;
+    await expect(t.start()).rejects.toBeInstanceOf(CallBusyError);
+    await expect(t.start({ callId, auth: session("other") })).rejects.toBeInstanceOf(CallBusyError);
+    expect(t.lines[0]!.closed).toBe(false);
+    expect(await t.start({ callId })).toMatchObject({ call: { callId, status: "live" } });
+    expect(t.lines[0]!.closed).toBe(true);
+    expect(t.page.closed()).toBe(true);
+    expect(t.lines).toHaveLength(2);
   });
 
   it("ends at once when the page was closed", async () => {
@@ -248,7 +276,7 @@ describe("a call's start and end", () => {
     expect(t.states.at(-1)).toMatchObject({ status: "ended", endReason: "hung-up" });
   });
 
-  it("closes the service's line when the page pauses the call, and keeps the call far longer than one whose page is only gone", async () => {
+  it("closes the service's line when the page pauses the call, and keeps the call for half an hour", async () => {
     const t = await onCall();
     const first = t.line();
     t.page.call.pause();

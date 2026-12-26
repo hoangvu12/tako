@@ -96,9 +96,9 @@ export function setCurrentLink(link: CallLink | null): void {
 
 const client = (): LiveClient => (window.takoDesktop ? "desktop" : "web");
 
-async function askToStart(target: CallTarget, offer?: string): Promise<CallStart> {
+async function askToStart(target: CallTarget, held: string | undefined, offer?: string): Promise<CallStart> {
   try {
-    return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
+    return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(held ? { callId: held } : {}), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
   } catch (error) {
     if (!(error instanceof ApiError)) throw new CallFailed("network");
     const { trouble, service, language } = (error.body ?? {}) as Partial<CallStartRefusal>;
@@ -119,7 +119,7 @@ export function openCall(target: CallTarget): CallLink {
   let sound: SoundPath | null = null;
   let started: CallStart | null = null;
   let attempt = 0;
-  let pausedAt = 0;
+  let heldAt = 0;
 
   const set = (patch: Partial<CallView>) => {
     view = { ...view, ...patch };
@@ -130,10 +130,17 @@ export function openCall(target: CallTarget): CallLink {
     sound?.close(pausing);
     sound = null;
   };
+  const hold = () => {
+    closeSound(true);
+    started = null;
+    heldAt ||= Date.now();
+  };
   const trouble = (why: CallTrouble, service = view.service, refusedLanguage?: string) => {
-    closeSound();
+    const held = why === "network" && view.callId !== undefined;
+    if (held) hold();
+    else closeSound();
     set({ phase: "trouble", trouble: why, refusedLanguage, ...(service ? { service } : {}) });
-    if (why !== "network" || !view.callId) endCall(target.botId);
+    if (!held) endCall(target.botId);
   };
   const backOnline = () => { if (view.trouble === "network") void reconnect(); };
   const leave = () => {
@@ -152,14 +159,18 @@ export function openCall(target: CallTarget): CallLink {
     const host: CallHost = {
       target,
       start: async (offer) => {
-        const answer = await askToStart(target, offer);
+        const answer = await askToStart(target, view.callId, offer);
         if (!("call" in answer)) return answer;
         if (!live()) {
           void endOnServer(answer.call.callId);
           return answer;
         }
         started = answer;
-        set({ callId: answer.call.callId, service: answer.call.service, ...(answer.call.callId === view.callId ? {} : { turns: [], startedAt: undefined }) });
+        if (answer.call.callId !== view.callId) {
+          heldAt = 0;
+          set({ turns: [], startedAt: undefined });
+        }
+        set({ callId: answer.call.callId, service: answer.call.service });
         return answer;
       },
       phase: (phase) => { if (live() && view.phase !== phase) set({ phase }); },
@@ -179,7 +190,8 @@ export function openCall(target: CallTarget): CallLink {
       if (!live()) return opened.close();
       sound = opened;
       opened.mute(view.muted);
-      set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt ?? Date.now() });
+      set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt === undefined ? Date.now() : view.startedAt + (heldAt && Date.now() - heldAt) });
+      heldAt = 0;
     } catch (error) {
       if (!live()) return;
       const failed = error instanceof CallFailed ? error : new CallFailed("service");
@@ -197,6 +209,7 @@ export function openCall(target: CallTarget): CallLink {
     try {
       if (view.callId && !await onServer(view.callId)) {
         started = null;
+        heldAt = 0;
         set({ callId: undefined, startedAt: undefined });
       }
     } catch { return; }
@@ -222,16 +235,10 @@ export function openCall(target: CallTarget): CallLink {
     retry: () => void reconnect(),
     pause: () => {
       if (!sound) return;
-      closeSound(true);
-      started = null;
-      pausedAt = Date.now();
+      hold();
       set({ phase: "paused" });
     },
-    resume: () => {
-      if (view.phase !== "paused") return;
-      if (view.startedAt !== undefined) set({ startedAt: view.startedAt + Date.now() - pausedAt });
-      void connect();
-    },
+    resume: () => { if (view.phase === "paused") void connect(); },
     hangUp: () => {
       if (view.callId) void endOnServer(view.callId);
       leave();

@@ -12,7 +12,7 @@ import type { LiveCallState, LiveClient } from "../../../packages/shared/wire.ts
 import { removeTempDir, waitForExit } from "../testing/cleanup.ts";
 import { freePortBlock } from "../testing/ports.ts";
 import { openSse } from "../testing/sse.ts";
-import { STAND_IN_KEYS, type StandIn, type StandInCall } from "./stand-in/call.ts";
+import { STAND_IN_KEYS, type StandIn } from "./stand-in/call.ts";
 import { startDeepgramStandIn, type DeepgramStandInCall } from "./stand-in/deepgram.ts";
 
 const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -372,16 +372,27 @@ posixOnly("a call through a voice service", () => {
     expect(output).not.toContain(phone.token);
   }, 30_000);
 
-  it.each([
-    ["the service breaks", (line: StandInCall) => line.giveUp(), "service", "error"],
-    ["the line drops", (line: StandInCall) => line.drop(), "network", "connection-lost"],
-  ] as const)("when %s during a call, the page hearsToTheEnd why and the chat keeps the call's row", async (_what, breaks, trouble, endReason) => {
+  it("when the service breaks during a call, the page hears why and the chat keeps the call's row", async () => {
     const bot = await createBot();
     const { call, line, page } = await startCall(bot);
-    breaks(line);
-    await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble }]);
+    line.giveUp();
+    await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble: "service" }]);
     expect(await current()).toBeNull();
-    await expect.poll(async () => (await lines(bot.threadId)).find(({ kind }) => kind === "call")?.call, { timeout: 5_000 }).toMatchObject({ callId: call.callId, endReason });
+    await expect.poll(async () => (await lines(bot.threadId)).find(({ kind }) => kind === "call")?.call, { timeout: 5_000 }).toMatchObject({ callId: call.callId, endReason: "error" });
+  }, 30_000);
+
+  it("when the line drops during a call, the page hears why, the call is held, and going on with it leaves one row in the chat", async () => {
+    const bot = await createBot();
+    const { call, line, page, hangUp } = await startCall(bot);
+    line.drop();
+    await expect.poll(() => page.of("ended"), { timeout: 5_000 }).toEqual([{ type: "ended", trouble: "network" }]);
+    expect(await current()).toMatchObject({ callId: call.callId, status: "live", paused: true });
+    expect((await lines(bot.threadId)).filter(({ kind }) => kind === "call")).toEqual([]);
+    const again = await post("/api/voice/call/start", { botId: bot.id, threadId: bot.threadId, client: "desktop", callId: call.callId });
+    expect(again.body).toMatchObject({ call: { callId: call.callId, status: "live" } });
+    expect((await current())?.paused).toBeUndefined();
+    await hangUp();
+    await expect.poll(async () => (await lines(bot.threadId)).filter(({ kind }) => kind === "call").map((row) => row.call?.callId), { timeout: 5_000 }).toEqual([call.callId]);
   }, 30_000);
 
   it("tells a working key from a refused and an empty one, saved or pasted", async () => {

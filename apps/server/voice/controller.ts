@@ -121,6 +121,7 @@ interface Call {
   say: ReturnType<typeof spokenIn>;
   choice: VoiceChoice;
   page: SoundPage | null;
+  pageCame: boolean;
   holdTimer: Timer | null;
   pausedAt: number | null;
   pausedMs: number;
@@ -188,21 +189,26 @@ export class CallController {
     return this.call ? { ...this.call.state } : null;
   }
 
-  async start(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; offer?: string }): Promise<CallStart> {
-    const paused = this.call?.state.paused ? this.call : null;
-    const resumes = paused !== null && sameCaller(paused.auth, input.auth) && paused.state.botId === input.botId && paused.state.threadId === input.threadId;
-    if (this.call && !resumes) throw new CallBusyError({ ...this.call.state });
+  async start(input: { auth: RequestAuth; device?: string; botId: string; botName: string; threadId: string; client: LiveClient; offer?: string; callId?: string }): Promise<CallStart> {
+    const running = this.call;
+    const resumes = running !== null && sameCaller(running.auth, input.auth) && running.state.botId === input.botId && running.state.threadId === input.threadId
+      && (running.state.paused === true || running.state.callId === input.callId);
+    if (running && !resumes) throw new CallBusyError({ ...running.state });
     if (input.device && this.revokedDevices.has(input.device)) throw new CallSignedOutError();
     const chosen = this.deps.service();
-    if (paused && (!("service" in chosen) || chosen.service !== paused.service)) this.finish(paused, "hung-up");
+    if (running && (!("service" in chosen) || chosen.service !== running.service)) this.finish(running, "hung-up");
     if ("next" in chosen) return chosen;
     if ("trouble" in chosen) throw new CallTroubleError(chosen.trouble);
     const { service, key } = chosen;
     if (service.sound === "direct" && !input.offer) return { next: "offer" };
     const resumed = this.call;
+    if (resumed) {
+      this.pause(resumed);
+      if (!resumed.state.paused) throw new CallBusyError({ ...resumed.state });
+      this.leavePause(resumed);
+    }
     const call = resumed ?? this.newCall(input, service);
     this.call = call;
-    if (resumed) this.leavePause(resumed);
     this.emit(call);
     const opening = call.opening;
     let line: CallLine;
@@ -253,6 +259,7 @@ export class CallController {
     return (page) => {
       call.page?.close();
       call.page = page;
+      call.pageCame = true;
       call.wentLive = true;
       if (call.holdTimer) this.clear(call, call.holdTimer);
       call.holdTimer = null;
@@ -265,8 +272,9 @@ export class CallController {
           if (call.page !== page) return;
           call.page = null;
           if (call.state.status === "ended") return;
-          if (left) this.finish(call, "hung-up");
-          else this.hold(call);
+          if (left) return this.finish(call, "hung-up");
+          this.hold(call);
+          if (call.service.sound === "relay") this.pause(call);
         },
       };
     };
@@ -314,6 +322,7 @@ export class CallController {
       say: spokenIn(this.deps.language(input.threadId, choice.language)),
       choice,
       page: null,
+      pageCame: false,
       holdTimer: null,
       pausedAt: null,
       pausedMs: 0,
@@ -359,7 +368,10 @@ export class CallController {
 
   private hold(call: Call): void {
     if (call.holdTimer) this.clear(call, call.holdTimer);
-    call.holdTimer = this.later(call, () => this.finish(call, "connection-lost", "network"), PAGE_RETURN_MS);
+    call.holdTimer = this.later(call, () => {
+      if (call.pageCame) this.pause(call);
+      if (!call.state.paused) this.finish(call, "connection-lost", "network");
+    }, PAGE_RETURN_MS);
   }
 
   private pause(call: Call): void {
@@ -373,6 +385,7 @@ export class CallController {
     call.activeJob = undefined;
     const page = call.page;
     call.page = null;
+    page?.tell({ type: "ended", trouble: "network" });
     page?.close();
     call.state.paused = true;
     call.pausedAt = this.now();
@@ -518,7 +531,8 @@ export class CallController {
       case "closed": {
         const { reason, trouble } = END_OF[event.why];
         if (event.detail) this.recordError(call, event.detail);
-        this.finish(call, call.goodbye ? "hung-up" : reason, call.goodbye ? undefined : trouble);
+        if (event.why === "network" && call.pageCame) this.pause(call);
+        if (!call.state.paused) this.finish(call, call.goodbye ? "hung-up" : reason, call.goodbye ? undefined : trouble);
       }
     }
   }
