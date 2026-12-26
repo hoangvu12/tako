@@ -485,8 +485,9 @@ html[data-mobile-app="android"] .tako-mobile [data-phone-call] [data-call-shape]
   width: auto;
   height: 40px;
 }
-.tako-mobile [data-mobile-chat] [data-chat-bubble]:has(> .call-card) {
+.tako-mobile [data-mobile-chat] [data-chat-bubble].chat-bubble-bot:has(> .call-card) {
   width: 100%;
+  padding: 0;
   border-radius: 20px;
 }
 .tako-mobile [data-mobile-chat] [data-chat-bubble]:has(> .call-card) > :first-child {

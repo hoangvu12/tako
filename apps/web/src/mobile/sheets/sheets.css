@@ -135,6 +135,7 @@ html[data-native-chrome] .tako-mobile .mobile-panel-sheet [data-panel-tabs] { po
 
 .tako-mobile .mobile-panel-sheet [data-select-pill]:not([data-system-popup]),
 .tako-mobile [data-phone-bot-page] [data-select-pill]:not([data-system-popup]),
+.tako-mobile [data-panel-row="voice"] [data-voice-open],
 .tako-mobile [data-settings-look="simple"] [data-settings-select]:not([data-segmented], [data-system-popup]) {
   height: auto;
   min-height: 28px;
@@ -748,4 +749,5 @@ html[data-mobile-glass] .tako-mobile [data-phone-bot-page="routine"] [data-routi
   rotate: -90deg;
   color: var(--color-ink-tertiary);
 }
-.tako-mobile [data-phone-bot-page] [data-panel-row="voice"] { flex-wrap: wrap; }
+.tako-mobile [data-panel-row="voice"] { flex-wrap: wrap; }
+.tako-mobile :is([data-panel-row="voice"], [data-panel-row="language"]) [data-row-hint] { display: none; }
