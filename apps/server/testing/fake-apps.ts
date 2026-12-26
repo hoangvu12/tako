@@ -13,7 +13,7 @@ const VERSION = "1.0.0";
 const LETTER = ["receiver[]", "cc[]", "bcc[]", "subject", "body", "body_type"];
 const RAW = "custom_api_call";
 
-const APPS: Record<string, { label: string; actions: Record<string, [label: string, effect: AppEffect, ...fields: string[]]> }> = {
+const APPS: Record<string, { label: string; account?: string | null; actions: Record<string, [label: string, effect: AppEffect, ...fields: string[]]> }> = {
   gmail: { label: "Gmail", actions: {
     gmail_search_email: ["Search Email", "read", "from", "to", "subject", "content", "after_date", "before_date", "has_attachment?", "max_results#"],
     gmail_list_threads: ["List Threads", "read", "query", "max_results#"],
@@ -33,14 +33,22 @@ const APPS: Record<string, { label: string; actions: Record<string, [label: stri
     google_calendar_create_event: ["Create Event", "write", "title", "attendees[]"],
     [RAW]: ["Custom API Call", "write"],
   } },
-  slack: { label: "Slack", actions: {
+  slack: { label: "Slack", account: "Harrow Studio", actions: {
     slack_list_channels: ["List Channels", "read"],
     slack_post_message: ["Post Message", "write", "channel", "text", "threadTs"],
     slack_delete_message: ["Delete Message", "delete", "ts"],
     [RAW]: ["Custom API Call", "write"],
   } },
-  twitter: { label: "X", actions: {
+  twitter: { label: "X", account: "@harrowstudio", actions: {
     "create-tweet": ["Create Tweet", "write", "text"],
+    [RAW]: ["Custom API Call", "write"],
+  } },
+  discord: { label: "Discord", account: null, actions: {
+    discord_send_message: ["Send Message", "write", "channel_id", "content"],
+    [RAW]: ["Custom API Call", "write"],
+  } },
+  bluesky: { label: "Bluesky", account: null, actions: {
+    bluesky_create_post: ["Create Post", "write", "text"],
     [RAW]: ["Custom API Call", "write"],
   } },
 };
@@ -59,12 +67,12 @@ export interface FakeApps {
 export async function startFakeApps(): Promise<FakeApps> {
   const folder = mkdtempSync(join(tmpdir(), "fake-apps-"));
   const archives = new Map<string, Buffer>();
-  for (const [id, { label, actions }] of Object.entries(APPS)) {
+  for (const [id, { label, account = "me@example.test", actions }] of Object.entries(APPS)) {
     const cwd = join(folder, id);
     mkdirSync(join(cwd, "package"), { recursive: true });
     copyFileSync(new URL("./fake-apps/index.cjs", import.meta.url), join(cwd, "package", "index.cjs"));
     writeFileSync(join(cwd, "package", "package.json"), JSON.stringify({ name: `fake-${id}`, version: VERSION, main: "index.cjs" }));
-    writeFileSync(join(cwd, "package", "actions.json"), JSON.stringify({ id, label, actions: Object.entries(actions).map(([name, [title, , ...fields]]) => ({ name, label: title, fields, raw: name === RAW })) }));
+    writeFileSync(join(cwd, "package", "actions.json"), JSON.stringify({ id, label, account, actions: Object.entries(actions).map(([name, [title, , ...fields]]) => ({ name, label: title, fields, raw: name === RAW })) }));
     await create({ cwd, file: join(cwd, "package.tgz"), gzip: true }, ["package"]);
     archives.set(`/${id}.tgz`, readFileSync(join(cwd, "package.tgz")));
   }

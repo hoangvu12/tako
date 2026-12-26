@@ -81,7 +81,7 @@ export interface AppCallTarget {
   account: string;
   /** The account's `connectedAt` when the call was made: another value means another sign-in stands behind the id. */
   connectedAt: number;
-  /** The account's own address, shown as "From" on a mail card. */
+  /** The connected account as the app names it: an address, a workspace or a handle. */
   from?: string;
   /** The package version the call was made for. */
   version: string;

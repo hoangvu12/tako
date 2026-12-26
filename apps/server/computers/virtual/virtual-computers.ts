@@ -6,7 +6,7 @@ import { trail, trailError } from "../../trail.ts";
 import type { ComputerTarget } from "../computer-tools.ts";
 import { inWords, openDesktopSession, type DesktopProgram, type DesktopSession } from "../device-control/desktop-session.ts";
 import { programCall, type DesktopTool } from "../device-control/desktop-tools.ts";
-import { pointerOf, type BotPointer } from "./bot-pointer.ts";
+import { pointedSteps, pointerOf, type BotPointer } from "./bot-pointer.ts";
 
 const CALL_LIMIT_MS = HARNESS_CALL_BUDGET_MS - 20_000;
 const KEPT_MS = 5 * 60_000;
@@ -121,8 +121,14 @@ export function createVirtualComputers({ budgetMs = HARNESS_CALL_BUDGET_MS }: { 
     try {
       const limit = AbortSignal.any([signal, AbortSignal.timeout(CALL_LIMIT_MS)]);
       const answer = session.call(asked, limit);
-      pointerOf(asked, answer, (ref) => session.call({ name: "desktop_get", arguments: { ref_id: ref, property: "bounds" }, headed: false }, limit))
-        .then((pointer) => { if (pointer) open.turn.pointed(pointer); }, () => {});
+      const boundsOf = (ref: string) => session.call({ name: "desktop_get", arguments: { ref_id: ref, property: "bounds" }, headed: false }, limit);
+      const showing = (async () => {
+        for (const step of pointedSteps(asked)) {
+          const pointer = await pointerOf(step, answer, boundsOf);
+          if (pointer) for (let press = 0; press < step.times; press++) open.turn.pointed(pointer);
+        }
+      })();
+      showing.catch(() => {});
       return await answer;
     } catch (error) {
       if (signal.aborted) return inWords(`Stopped. ${LOOK_FIRST}`);

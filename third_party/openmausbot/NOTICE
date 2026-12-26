@@ -71,6 +71,15 @@ The bots' browser (server/browser/) adapts T3 Code's server browser
 capture and the live view's surface, Copyright 2026 T3 Tools Inc., used under
 the MIT License (third_party/t3-code/LICENSE).
 
+The bot's mouse on a computer's screen and in its live view
+(desktop/computer-use/bot-mouse.mjs, bot-mouse-motion.mjs and mouse.js) adapts
+the look and motion of winuse's Agent Cursor,
+https://github.com/hoangvu12/winuse, Copyright (c) 2026 The winuse authors,
+used under the MIT License (third_party/winuse/LICENSE). Its soft shadow and
+its calm motion come from agent-desktop,
+https://github.com/vercel-labs/agent-desktop, used under the Apache License 2.0
+(third_party/agent-desktop/LICENSE).
+
 The social post previews template (skills/social-posts/posts.html) adapts the
 post card markup and platform styling of MiniMock,
 https://github.com/minianon/MiniMock, Copyright (c) 2026 Tushar Bhardwaj, used
