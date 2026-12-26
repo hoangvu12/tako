@@ -11,7 +11,7 @@ import { createUpgrades, type Upgrades } from "./upgrades.ts";
 import { isScreenFallbackReason, SCREEN_DIRECT_CONNECT_MS } from "../../../packages/shared/screen-direct.ts";
 import { bridgeScreen, DirectRefused, type ScreenChannel, type ScreenDirect } from "../screen-direct.ts";
 
-const ROUTE = /^\/api\/desktop-viewer\/(local\/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps\/[\w-]+)(\/websockify|\/direct)?$/;
+const ROUTE = /^\/api\/desktop-viewer\/(vps\/[\w-]+)(\/websockify|\/direct)?$/;
 /** How screens connected, direct or over the relay, as counters (apps/server/screen-direct.ts). */
 const TRANSPORT = "/api/desktop-viewer/transport";
 /** The RFB opening a viewer sends that the server already gave the desktop: version, security choice, ClientInit. */
@@ -67,7 +67,6 @@ function watchFrames(socket: Duplex, head: Buffer, onPayload: (payload: Buffer) 
 /** A desktop that just woke answers its viewer port a moment after the container runs: dial again until it does. */
 const REDIAL_MS = 100;
 const BOT_ID = /^[\w-]+$/;
-const CONTROL_LEASE = /^[A-Za-z0-9_-]{16,120}$/;
 
 /** Providers resolve a managed loopback endpoint, never a browser-supplied URL. */
 export interface DesktopConnection {
@@ -161,9 +160,6 @@ function dialDesktop(connection: DesktopConnection, serverHandshake: boolean, ok
 export function createDesktopViewer(deps: {
   target: (id: string, threadId?: string) => DesktopTarget | undefined;
   live: (auth: RequestAuth) => boolean;
-  /** Binds a viewer to a control lease: answers only while `controlLeaseId` holds `botId`'s computer and the target is
-   * that computer. Shared and pool targets are refused: a bot hold cannot reserve their desktop. */
-  lease?: (id: string, botId: string, controlLeaseId: string, threadId?: string) => (() => boolean) | undefined;
   /** The server's shared upgrade gate; a viewer made without one keeps its own. */
   upgrades?: Upgrades;
   /** The direct screen path (WebRTC); without it every screen rides the relay and `/direct` says so. */
@@ -191,22 +187,8 @@ export function createDesktopViewer(deps: {
     const direct = match[2] === "/direct";
     if (method !== (direct ? "POST" : "GET")) return json(res, 405, { error: "method not allowed" });
     if (!auth.scopes.includes("admin") || (isMobileOrigin(req.headers.origin) ? !mobileBearer(req, auth) : !isSameOrigin(req))) return json(res, 403, { error: "forbidden" });
-    // A lease-bound viewer: both names or neither, holding before anything is inspected, rechecked on every liveness pass.
-    const botId = url.searchParams.get("botId");
-    const controlLeaseId = url.searchParams.get("controlLeaseId");
     const threadId = url.searchParams.get("threadId") ?? undefined;
-    if ((botId === null) !== (controlLeaseId === null)) {
-      return json(res, 400, { error: "botId and controlLeaseId go together" });
-    }
-    if ((threadId !== undefined && !BOT_ID.test(threadId)) ||
-        (botId !== null && (!BOT_ID.test(botId) || !CONTROL_LEASE.test(controlLeaseId!) || !deps.lease))) {
-      return json(res, 400, { error: "botId, threadId or controlLeaseId is not valid" });
-    }
-    if (botId === null && threadId !== undefined && !match[1].startsWith("vps/")) return json(res, 400, { error: "threadId needs botId and controlLeaseId" });
-    // A saved or constructed socket URL must not bypass the join refusal: a bot's lease does not exclude other users of a shared desktop.
-    if (botId !== null && (match[1] === "local/shared" || match[1].startsWith("local/pool-"))) {
-      return json(res, 409, { error: "Phone control requires a per-bot Local VM. Choose Per bot under Isolation in Settings → Computer." });
-    }
+    if (threadId !== undefined && !BOT_ID.test(threadId)) return json(res, 400, { error: "threadId is not valid" });
     if (direct && (!deps.direct?.available() || stopped)) return json(res, 503, { error: "direct path is off", reason: "server-off" });
     if (direct && auth.kind === "loopback") return json(res, 409, { error: "direct path is for another machine", reason: "unsupported" });
     let offer: unknown;
@@ -215,9 +197,6 @@ export function createDesktopViewer(deps: {
       try { offer = await readBody(req, 128 * 1024); }
       catch { return json(res, 400, { error: "not a screen offer" }); }
     }
-    const bound = botId === null ? undefined : deps.lease!(match[1], botId, controlLeaseId!, threadId);
-    if (botId !== null && !bound) return json(res, 409, { error: "Take control of this computer first" });
-    const holds = () => bound?.() ?? true;
     const target = deps.target(match[1], threadId);
     if (!target) return json(res, 404, { error: "Desktop not found" });
     let connection: DesktopConnection;
@@ -230,12 +209,11 @@ export function createDesktopViewer(deps: {
     let upgrade: Viewer | undefined;
     const register = (viewer: Viewer, key: IncomingMessage) => {
       if (auth.kind === "session") viewer.owner = auth.session.id;
-      if (botId !== null) viewer.botId = botId;
-      else if (match[1].startsWith("vps/")) viewer.botId = match[1].slice(4);
+      viewer.botId = match[1].slice(4);
       viewers.set(key, viewer);
     };
     if (pending) {
-      const viewer: Viewer = { socket: pending.socket, close: () => pending.socket.destroy(), valid: () => live() && holds() };
+      const viewer: Viewer = { socket: pending.socket, close: () => pending.socket.destroy(), valid: live };
       register(viewer, req);
       pending.socket.once("close", () => viewers.delete(req));
       upgrade = viewer;
@@ -249,14 +227,12 @@ export function createDesktopViewer(deps: {
     // Inspection may outlive a closed tab or the handshake deadline.
     if (res.destroyed || upgrade?.socket?.destroyed) return;
     if (!live()) return json(res, 401, { error: "Viewer access expired" });
-    if (!holds()) return json(res, 409, { error: "Take control of this computer first" });
     if (!Number.isInteger(connection.port) || connection.port < 1 || connection.port > 65535) {
       return json(res, 409, { error: "The desktop viewer is not available." });
     }
     if (!match[2]) return json(res, 200, { password: connection.password });
-    // the viewer may ask the server to answer the desktop's handshake (see rfb-handshake.ts): VPS desktops only
-    const serverHandshake = url.searchParams.get("rfb") === "server" && match[1].startsWith("vps/");
-    if (direct) return answerDirect(deps.direct!, offer, connection, serverHandshake, () => live() && holds(), register, req, res, json);
+    const serverHandshake = url.searchParams.get("rfb") === "server";
+    if (direct) return answerDirect(deps.direct!, offer, connection, serverHandshake, live, register, req, res, json);
     if (!upgrade || !pending) return json(res, 426, { error: "WebSocket upgrade required" });
     const key = req.headers["sec-websocket-key"];
     if (req.headers.upgrade?.toLowerCase() !== "websocket" || req.headers["sec-websocket-version"] !== "13"
@@ -270,7 +246,7 @@ export function createDesktopViewer(deps: {
     const release = connection.retain?.();
     let closed = false;
     let counted = false;
-    const dialing = dialDesktop(connection, serverHandshake, () => !closed && !socket.destroyed && live() && holds(), key);
+    const dialing = dialDesktop(connection, serverHandshake, () => !closed && !socket.destroyed && live(), key);
     const timeout = setTimeout(() => fail(), HANDSHAKE_MS);
     timeout.unref();
     upgrade.close = () => {
@@ -319,7 +295,7 @@ export function createDesktopViewer(deps: {
       watchFrames(socket, head, (payload) => seen.bytes(payload));
       seen.tick();
       recheck = setInterval(() => {
-        if (!live() || !holds()) upgrade.close();
+        if (!live()) upgrade.close();
         else { connection.touch?.(); seen.tick(); }
       }, RECHECK_MS);
       recheck.unref();

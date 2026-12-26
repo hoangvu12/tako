@@ -84,10 +84,10 @@ describe("startAutoVmClaim", () => {
 
   it("keeps the rejection's message so the refusal can say why", async () => {
     const table: AutoVmClaimTable = new Map();
-    table.set("t1", slot(async () => { throw new Error("the Local VM is not ready (Settings → Computer)"); }));
+    table.set("t1", slot(async () => { throw new Error("the cloud computer is not ready"); }));
     startAutoVmClaim(table, "t1", "gen-1");
     await table.get("t1")!.begin;
-    expect(table.get("t1")!.failure).toBe("the Local VM is not ready (Settings → Computer)");
+    expect(table.get("t1")!.failure).toBe("the cloud computer is not ready");
     expect(table.get("t1")!.claimed).toBeUndefined();
   });
 
@@ -110,14 +110,14 @@ describe("startAutoVmClaim", () => {
     const onRejected = vi.fn();
     table.set("t1", {
       owner: { threadId: "t1", generation: "gen-1" },
-      claim: async () => { throw new Error("the Local VM died"); },
+      claim: async () => { throw new Error("the cloud computer died"); },
       onRejected,
     });
     startAutoVmClaim(table, "t1", "gen-1");
     await table.get("t1")!.begin;
-    expect(onRejected).toHaveBeenCalledExactlyOnceWith("the Local VM died", expect.objectContaining({ message: "the Local VM died" }));
+    expect(onRejected).toHaveBeenCalledExactlyOnceWith("the cloud computer died", expect.objectContaining({ message: "the cloud computer died" }));
     startAutoVmClaim(table, "t1", "gen-1");
-    expect(onRejected).toHaveBeenCalledExactlyOnceWith("the Local VM died", expect.objectContaining({ message: "the Local VM died" }));
+    expect(onRejected).toHaveBeenCalledExactlyOnceWith("the cloud computer died", expect.objectContaining({ message: "the cloud computer died" }));
   });
 
   it("lets a later screen call claim again after a network failure, without failing the turn", async () => {

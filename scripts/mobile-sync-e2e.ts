@@ -131,7 +131,7 @@ async function exercise(label: string, harness: string, phone: ReturnType<typeof
     } else check(label, "download it back from the chat", false, `attach ${attach.status}, message ${Boolean(withFile)}`);
   }
 
-  const ws = await phone.upgrade("/api/desktop-viewer/local/shared/websockify");
+  const ws = await phone.upgrade("/api/desktop-viewer/vps/scout/websockify");
   // the fixture has no desktop, so the harness's own viewer gate answers: proof the upgrade reached it with the phone's session
   check(label, "websocket upgrade reaches the harness viewer gate", /^(101|4\d\d)/.test(ws) && ws !== "401", ws);
 

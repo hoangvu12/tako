@@ -111,7 +111,7 @@ function openedLine(opened: WireOpenedThread): EventLine {
   }
 }
 
-const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.browserWaiting", cloud: "chat.line.cloudWaiting" } as const;
+const WAITING = { computer: "chat.line.computerWaiting", browser: "chat.line.browserWaiting" } as const;
 const WAITED = { computer: "chat.line.computerWaited", browser: "chat.line.browserWaited" } as const;
 const WAIT_STOPPED = { computer: "chat.line.computerStopped", browser: "chat.line.browserStopped" } as const;
 const APP = { added: "chat.line.appAdded", updated: "chat.line.appUpdated", removed: "chat.line.appRemoved" } as const;

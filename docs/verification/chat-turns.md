@@ -218,8 +218,8 @@ this POSIX group-based cancellation.
 
 ## Threads of one bot at the same time
 
-Different threads of one bot run at once. A saved `threads.maxConcurrentPerBot` sets how many. With none saved, a Cloud
-runs up to 16 and its memory gate decides; a machine without the gate runs one per 2 GB of memory, 3 to 16. The bot's main
+Different threads of one bot run at once. A saved `threads.maxConcurrentPerBot` sets how many. With none saved, a
+machine runs one per 2 GB of memory, 3 to 16. The bot's main
 chat always starts, and takes a slot. On a Starter Cloud a person's or routine's work runs one thread per bot whatever is
 saved; work a bot's own turn started goes through, so a turn can never wait on a child queued behind itself.
 `apps/server/parallel-threads.e2e.test.ts` holds a turn open in each thread with a gate only
@@ -230,5 +230,4 @@ engines. What stays one at a time, and what the person sees:
 - One bot's browser: a call from another thread waits, the row says who has it, and a holder quiet for a minute gives it
   to the waiter. The holder's next call is refused once, so nothing lands on a page it did not open.
 - One computer: a turn takes it at its first screen call, not when it starts, and keeps it until it ends.
-- Memory on a Linux Cloud: a turn that would run the machine out says "Waiting for memory", with what runs and what is ahead of it, and starts by itself. `TAKO_TEST_MEMORY_GATE=1` runs the gate in a fixture on any OS, on the memory `<data dir>/host-memory.json` says; `apps/server/memory-order.e2e.test.ts` shows whose turn goes next.
 - A Cloud that just woke: a hand-off starts at once. `TAKO_TEST_RESUME_CLOCK=1` lets a fixture move `Date.now()` on as a wake does, by writing milliseconds to `<data dir>/resume-clock-ms`; `apps/server/handoff-wake.e2e.test.ts` uses it.

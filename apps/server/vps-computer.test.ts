@@ -1231,7 +1231,7 @@ describe("VPS computer", () => {
     expect(vpsStartsForTurn({ wants: undefined, autoStartVps: true })).toBe(true);
     expect(vpsStartsForTurn({ wants: undefined, automationSource: "schedule" })).toBe(true);
     expect(vpsStartsForTurn({ wants: undefined, automationSource: "manual" })).toBe(true);
-    expect(vpsStartsForTurn({ wants: "vm", automationSource: "schedule" })).toBe(false);
+    expect(vpsStartsForTurn({ wants: "local", automationSource: "schedule" })).toBe(false);
     expect(vpsStartsForTurn({ wants: "off", autoStartVps: true })).toBe(false);
   });
 

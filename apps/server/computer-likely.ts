@@ -7,7 +7,7 @@ const likelyThisTurn = new Map<string, boolean>();
 
 export interface ComputerLikelyInput {
   botId?: string;
-  place: "cloud" | "auto" | "local" | "vm" | "off" | undefined;
+  place: "cloud" | "auto" | "local" | "off" | undefined;
   ownComputer: boolean;
   enabled: boolean;
   personMessage: string;

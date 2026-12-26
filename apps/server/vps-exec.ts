@@ -3,12 +3,21 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, relative, sep } from "node:path";
 import { guestWorkspaceToHost } from "./bot-attachment.ts";
-import { VM_WORKSPACE_GUEST, type ContainerExecResult } from "./container-computer.ts";
 import type { RunOnComputer } from "./computers/virtual/page-uploads.ts";
 import { onScreen } from "./computers/virtual/virtual-screen.ts";
-import { EXEC_WRAPPER, execStop, parseExecMarker } from "./exec-outcome.ts";
+import { EXEC_WRAPPER, execStop, parseExecMarker, type ExecStop } from "./exec-outcome.ts";
 import type { IndependentScreenTarget } from "./shared-desktop-screens.ts";
 import { defaultRunner, vpsDockerArgs, type VpsCommandRunner } from "./vps-computer.ts";
+
+const GUEST_WORKSPACE = "/home/cua/workspace";
+
+export interface ContainerExecResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+  stopped?: ExecStop; memoryLimitBytes?: number;
+}
 
 const CONTAINER_ID = /^[a-f0-9]{12,64}$/i;
 const DEFAULT_SECONDS = 60;
@@ -16,7 +25,7 @@ const MAX_SECONDS = 300;
 const MAX_COMMAND = 20_000;
 
 export const NO_EXEC_COMPUTER =
-  "You have no Local VM or VPS desktop in this turn, so this command did not run. For a command on this computer use your own shell tool (Bash, shell_run_command) if you have one; for a VM or VPS desktop call select_computer first; with neither, do the task another way and do not call vm_exec again this turn.";
+  "You have no VPS desktop in this turn, so this command did not run. For a command on this computer use your own shell tool (Bash, shell_run_command) if you have one; for a VPS desktop call select_computer first; with neither, do the task another way and do not call vm_exec again this turn.";
 export const VPS_EXEC_CHANGED = "Your VPS computer changed during this call, so the command did not run. Retry once.";
 
 function refusal(message: string, status: number): Error {
@@ -26,7 +35,7 @@ function refusal(message: string, status: number): Error {
 /** The argv for one shell command inside a bot's VPS desktop, as its desktop user, in its workspace. */
 export function vpsExecArgs(alias: string, containerId: string, command: string, opts: { seconds: number; marker: string; screen?: IndependentScreenTarget }): string[] {
   if (!CONTAINER_ID.test(containerId)) throw refusal("invalid VPS computer identity", 400);
-  return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "tako-exec", String(opts.seconds), command, opts.marker], ["-w", VM_WORKSPACE_GUEST]));
+  return vpsDockerArgs(alias, onScreen(containerId, opts.screen, ["sh", "-c", EXEC_WRAPPER, "tako-exec", String(opts.seconds), command, opts.marker], ["-w", GUEST_WORKSPACE]));
 }
 
 export function runOnVps(alias: string, containerId: string): RunOnComputer {

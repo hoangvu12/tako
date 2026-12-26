@@ -13,7 +13,7 @@ const noScans = { streamPorts: () => [], devToolsPorts: () => [] };
 describe("Tako's own listeners", () => {
   it("lists the default ports everywhere, and a server's edge, Caddy admin ports on servers", () => {
     const desktop = staticOwnPorts("desktop", {});
-    for (const port of [8799, 18799, 28799, 8800, 8810, 8811, 8812, 5199, 6080]) expect(desktop.has(port), String(port)).toBe(true);
+    for (const port of [8799, 18799, 28799, 8800, 8810, 8811, 8812, 5199]) expect(desktop.has(port), String(port)).toBe(true);
     for (const port of [8080, 2019, 8820, 8821]) expect(desktop.has(port), String(port)).toBe(false);
     const server = staticOwnPorts("server", { TAKO_PORT: "9100", TAKO_WEBHOOK_PORT: "9101", TAKO_COMPANION_PORT: "nope" });
     for (const port of [8080, 2019, 8810, 9100, 9101]) expect(server.has(port), String(port)).toBe(true);

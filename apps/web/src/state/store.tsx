@@ -72,7 +72,6 @@ import { duplicateBot } from "@/lib/bot-duplicate";
 import { botShowsUnread } from "@/lib/bot-unread";
 import { firstUnreadMessageId, threadOpensUnread, threadReadCursor } from "@/lib/unread-divider";
 import { botDividerPending, openedBot, reopensBot } from "./open-bot";
-import type { ComputerStart } from "@/lib/computer-start";
 import { browserPartFromFrame, type BrowserPart } from "@/lib/browser-part";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { answerResponse, dismissResponse } from "@/lib/card-answer";
@@ -134,7 +133,7 @@ export interface OptionCardData extends Pick<WireOptionCard, "fixedOptions" | "w
 
 export type ConnectorCardData = import("../../../../packages/shared/connector-card").ConnectorCardData;
 
-export type SecretRequestCardData = Omit<import("../../../../packages/shared/wire").SecretRequestCardData, "phoneOperationId" | "vm">;
+export type SecretRequestCardData = Omit<import("../../../../packages/shared/wire").SecretRequestCardData, "phoneOperationId">;
 
 export type ComputerControlState = { held: boolean; helpReason: string | null; help?: import("../../../../packages/shared/wire").ComputerHelpRef | null };
 
@@ -214,7 +213,7 @@ export interface Task extends Pick<WireTask, "setupRequest" | "backup" | "fallba
   unread?: boolean;
   lastReadMessageId?: string;
   pinnedMessageId?: string;
-  surface?: "cloud" | "vm" | "local" | "browser";
+  surface?: "cloud" | "local" | "browser";
   surfaceAuto?: true;
   openedBy?: ThreadOpener; side?: true;
   closedBy?: ThreadCloser;
@@ -399,7 +398,7 @@ const RECONCILE_RETRY_MAX_MS = 5 * 60_000;
 // A section left out here is wiped from state.config whenever a config frame lands.
 export type ConfigStatusFrame = Pick<
   ConfigStatus,
-  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "localVm" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "waitingForRoom" | "defaultModelSelection"
+  "configFile" | "xai" | "mistral" | "cerebras" | "groq" | "greenference" | "meta" | "deepseek" | "treg" | "anthropic" | "openai" | "openrouter" | "openaiCompat" | "box" | "vps" | "mcp" | "threads" | "automaticRecovery" | "opencodeGo" | "tts" | "voice" | "savedKeys" | "apiKeys" | "profile" | "language" | "talkingStyle" | "spokenProgress" | "voiceInput" | "newBots" | "features" | "onboarding" | "browserEngine" | "browserProfiles" | "references" | "defaultModelSelection"
 >;
 
 export type { EngineInstall } from "./engine-install";
@@ -475,7 +474,6 @@ export interface AppState {
   botSettingsExpandRemembered: boolean;
   /** Counts requests to show a bot's computer: the bot panel lands on its Computer tab again even when already open. */
   computerTabRequest: number;
-  computerStarts: Record<string, ComputerStart>;
   browserPart: BrowserPart | null;
   deletingBots: Record<string, true>;
   lostRows: Record<string, LostRow | undefined>;
@@ -637,7 +635,6 @@ export type Action =
   | { type: "messageAdded"; threadId: string; message: Message }
   | { type: "messagePatched"; threadId: string; message: Message }
   | { type: "optimisticMessageRemoved"; threadId: string; sendId: string; restoreLeafId?: string | null }
-  | { type: "computerStart"; botId: string; start: ComputerStart | null }
   | { type: "browserPart"; part: BrowserPart | null }
   | ({ type: "computerControl"; botId: string } & ComputerControlState)
   | { type: "modelVariantRuntime"; event: RuntimeEvent }
@@ -1049,9 +1046,7 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
             : action.bot.busy === false && before?.busy
               ? "celebrate"
               : null;
-      const motioned = kind ? withMascotMotion(state, action.bot.id, kind) : state;
-      const animated = action.bot.busy === false && before?.busy && motioned.computerStarts[action.bot.id]
-        ? reducer(motioned, { type: "computerStart", botId: action.bot.id, start: null }) : motioned;
+      const animated = kind ? withMascotMotion(state, action.bot.id, kind) : state;
       const next = action.bot.chiefOfStaff ? { ...animated, bots: withOneChief(animated.bots, action.bot.id) } : animated;
       const switchedThread =
         typeof action.bot.threadId === "string" && action.bot.threadId !== before.threadId &&
@@ -1173,13 +1168,6 @@ function reduceOpenChats(state: AppState, action: OpenChatsAction): AppState {
     }
     case "browserPart":
       return { ...state, browserPart: action.part };
-    case "computerStart": {
-      const { [action.botId]: _ended, ...others } = state.computerStarts;
-      return {
-        ...(action.start ? withMascotMotion(state, action.botId, "launch") : state),
-        computerStarts: action.start ? { ...others, [action.botId]: action.start } : others,
-      };
-    }
     case "computerControl":
       return {
         ...state,
@@ -1602,7 +1590,6 @@ export const initialState: AppState = {
   botSettingsSectionStored: false,
   botSettingsExpandRemembered: false,
   computerTabRequest: 0,
-  computerStarts: {},
   browserPart: null,
   deletingBots: {},
   lostRows: {},
@@ -2811,15 +2798,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (action) rawDispatch(action);
           break;
         }
-        case "screen":
-          if (stateRef.current.computerStarts[frame.botId]) {
-            rawDispatch({ type: "computerStart", botId: frame.botId, start: null });
-          }
-          break;
-        case "computer":
-          rawDispatch({ type: "computerStart", botId: frame.botId,
-            start: { state: frame.state, ...(frame.place ? { place: frame.place } : {}) } });
-          break;
         case "browser-part":
           rawDispatch({ type: "browserPart", part: frame.phase === "ready" ? null : browserPartFromFrame(frame) });
           break;

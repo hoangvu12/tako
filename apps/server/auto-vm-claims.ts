@@ -14,7 +14,6 @@ export interface AutoVmClaimSlot {
   claimed?: boolean;
   lazy?: boolean;
   label?: string;
-  localVm?: boolean;
   pendingReason?: string;
   boxId?: string;
   startsComputer?: true;

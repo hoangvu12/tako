@@ -14,7 +14,7 @@ let sessions: SessionRegistry;
 let phone: ReturnType<SessionRegistry["issue"]>;
 const origins = ["capacitor://localhost", "https://localhost", "http://localhost"];
 const cookieName = "fixture_session";
-const viewer = "/api/desktop-viewer/local/shared/websockify";
+const viewer = "/api/desktop-viewer/vps/scout/websockify";
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "tako-mobile-cors-"));

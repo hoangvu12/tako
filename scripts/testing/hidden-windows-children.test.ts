@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 const ROOT = join(import.meta.dirname, "..", "..");
 const STARTED_FROM_A_WINDOWLESS_PROCESS = [
   "apps/server/computers/device-control/desktop-session.ts",
-  "apps/server/container-computer.ts",
   "apps/server/device-link/network-addresses.ts",
   "apps/server/drivers/pi-mcp-extension.ts",
 ];
