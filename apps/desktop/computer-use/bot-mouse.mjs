@@ -145,7 +145,7 @@ export function openBotMouse(host, onFrame) {
       canvas.style.width = canvas.style.height = `${2 * half / devicePixelRatio}px`;
     } else ink.clearRect(0, 0, 2 * half, 2 * half);
     const corner = host.getBoundingClientRect();
-    const [x, y] = [[corner.x, place.x], [corner.y, place.y]].map(([from, at]) => (Math.round((from + at) * devicePixelRatio) - half) / devicePixelRatio - from);
+    const [x, y] = [[corner.left, place.x], [corner.top, place.y]].map(([from, at]) => (Math.round((from + at) * devicePixelRatio) - half) / devicePixelRatio - from);
     canvas.style.transform = `translate(${x}px, ${y}px)`;
     canvas.style.visibility = "visible";
     return half;
