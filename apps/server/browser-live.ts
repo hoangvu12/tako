@@ -13,9 +13,8 @@ import { browserDaemonFile, closeBrowserSession } from "./browser-engine.ts";
 import { PageWatch, localDevToolsUrl } from "./browser-dialogs.ts";
 import type { Cdp, CdpListeners } from "./browser-sites.ts";
 import { relay } from "./browser-relay.ts";
-import { HoldClock } from "./browser/hold.ts";
+import { HOLD_LIMITS, HoldClock, type HoldLimits } from "./browser/hold.ts";
 import { BROWSER_HELD_ELSEWHERE } from "../../packages/shared/browser-held.ts";
-import { asRecord } from "./plan-usage-types.ts";
 
 const execute = promisify(execFile);
 
@@ -80,6 +79,9 @@ class BrowserInputUnconfirmedError extends BrowserLiveError {
 }
 
 type ObjectValue = Record<string, unknown>;
+function object(value: unknown): ObjectValue | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as ObjectValue : null;
+}
 function number(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 }
@@ -100,7 +102,7 @@ function displayUrl(value: unknown): string {
 
 /** Project only the viewer protocol. Never relay engine commands, results or console output. */
 export function normalizeBrowserLiveMessage(value: unknown): ObjectValue | null {
-  const message = asRecord(value);
+  const message = object(value);
   if (!message) return null;
   if (message.type === "error") return { type: "error", retryable: true, message: "The browser stream was interrupted." };
   if (message.type === "url") return { type: "url", url: displayUrl(message.url) };
@@ -124,11 +126,16 @@ export function normalizeBrowserLiveMessage(value: unknown): ObjectValue | null 
   if (!meta || !number(meta.deviceWidth, 1, 8192) || !number(meta.deviceHeight, 1, 8192)
       || meta.deviceWidth * meta.deviceHeight > 16_777_216) return null;
   return { type: "frame", seq: message.seq, data: message.data, format: message.data.startsWith("/9j/") ? "jpeg" : "png",
-    metadata: { deviceWidth: meta.deviceWidth, deviceHeight: meta.deviceHeight } };
+    metadata: { deviceWidth: meta.deviceWidth, deviceHeight: meta.deviceHeight,
+      offsetTop: number(meta.offsetTop, 0, 8192) ? meta.offsetTop : 0,
+      pageScaleFactor: number(meta.pageScaleFactor, 0.01, 100) ? meta.pageScaleFactor : 1,
+      scrollOffsetX: number(meta.scrollOffsetX, -1e8, 1e8) ? meta.scrollOffsetX : 0,
+      scrollOffsetY: number(meta.scrollOffsetY, -1e8, 1e8) ? meta.scrollOffsetY : 0,
+      timestamp: number(meta.timestamp, 0, Number.MAX_SAFE_INTEGER) ? meta.timestamp : 0 } };
 }
 
 export function browserStreamPort(value: unknown): number {
-  const data = asRecord(value);
+  const data = object(value);
   if (!data || data.enabled !== true || !integer(data.port, 1, 65535)) {
     throw new BrowserLiveError("The browser did not provide a valid local stream. Update or reinstall the browser engine.", 503);
   }
@@ -149,7 +156,7 @@ function withoutReplacedMoves(messages: ObjectValue[]): ObjectValue[] {
 
 /** HTTP bodies can select a fixed action, never a CLI command, flag, port or CDP method. */
 export function parseBrowserLiveAction(value: unknown): Action {
-  const body = asRecord(value);
+  const body = object(value);
   const invalid = () => new BrowserLiveError("Invalid browser action.");
   if (!body) throw invalid();
   if (body.type === "take" || body.type === "release" || body.type === "copy") return { type: body.type };
@@ -265,6 +272,7 @@ export class BrowserLive {
   private readonly drivers = new Map<string, string>();
   private readonly left = new Map<string, Left>();
   private readonly clocks = new Map<string, HoldClock>();
+  private readonly holdLimits: HoldLimits;
   private readonly sessionResets = new Map<string, Promise<boolean>>();
   private readonly streamPorts = new Map<string, number>();
   /** Each watched browser's pages, and the views that watch them. */
@@ -272,9 +280,10 @@ export class BrowserLive {
   private readonly devTools?: BrowserLiveDevTools;
   private readonly hiddenPages = new Set<string>();
   private order = 0;
-  constructor({ runtime, devTools }: { runtime: BrowserRuntime; devTools?: BrowserLiveDevTools }) {
+  constructor({ runtime, devTools, holdLimits = HOLD_LIMITS }: { runtime: BrowserRuntime; devTools?: BrowserLiveDevTools; holdLimits?: HoldLimits }) {
     this.runtime = runtime;
     this.devTools = devTools;
+    this.holdLimits = holdLimits;
     runtime.onIdleClose((session) => this.asleep(session));
     runtime.onPageHidden((session, hidden) => {
       if (hidden) this.hiddenPages.add(session);
@@ -436,7 +445,7 @@ export class BrowserLive {
       clock = new HoldClock(() => {
         const person = this.runtime.heldBy(session);
         if (person) this.end(session, person);
-      });
+      }, this.holdLimits);
       this.clocks.set(session, clock);
     }
     return clock;
@@ -537,8 +546,8 @@ export class BrowserLive {
         signal: viewer.abort.signal,
       });
       if (!this.current(viewer)) throw new Error("stale viewer");
-      const result = asRecord(JSON.parse(stdout));
-      const data = asRecord(result?.data);
+      const result = object(JSON.parse(stdout));
+      const data = object(result?.data);
       if (result?.success !== true || !data) {
         // The engine's own error stays internal (logged, never sent).
         const detail = [result?.error, result?.message].filter((part): part is string => typeof part === "string").join(" ");
@@ -791,7 +800,7 @@ export class BrowserLive {
         if (!this.current(viewer)) { this.close(viewer, true, true); return; }
         if (typeof event.data !== "string" || event.data.length > MAX_BUFFER) { this.close(viewer); return; }
         let message: ObjectValue | null, raw: ObjectValue | null;
-        try { raw = asRecord(JSON.parse(event.data)); message = normalizeBrowserLiveMessage(raw); } catch { this.close(viewer); return; }
+        try { raw = object(JSON.parse(event.data)); message = normalizeBrowserLiveMessage(raw); } catch { this.close(viewer); return; }
         if (!message) { if (raw?.type === "frame") this.close(viewer); return; }
         if (message.type === "tabs") {
           viewer.lastTabsFromEngine = raw!.tabs as ObjectValue[];
@@ -844,7 +853,7 @@ export class BrowserLive {
     if (!viewer || viewer.botId !== botId || viewer.owner !== owner || !this.current(viewer)) {
       if (viewer && viewer.botId === botId && viewer.owner === owner) this.close(viewer, true, true);
       const left = [...this.left.values()].find((entry) => entry.viewer.id === viewerId);
-      if (left && left.viewer.botId === botId && left.viewer.owner === owner && asRecord(body)?.type === "release") {
+      if (left && left.viewer.botId === botId && left.viewer.owner === owner && object(body)?.type === "release") {
         this.end(left.viewer.session, left.viewer.person);
         return { ok: true };
       }
@@ -880,7 +889,12 @@ export class BrowserLive {
       if (!this.controlling(viewer)) throw this.refusal(viewer, "Browser control changed. Try again.");
     }
     this.clock(viewer.session).used();
-    if (action.type === "dialog") return this.answerDialog(viewer, action);
+    if (action.type === "dialog") {
+      const watch = this.pageWatches.get(viewer.session)?.watch;
+      if (!watch?.dialog) throw new BrowserLiveError("The page's question is no longer open.", 409);
+      if (!await watch.answer(action.accept, action.promptText)) throw new BrowserLiveError("The page did not take that answer. Try again.", 503);
+      return { ok: true };
+    }
     if (viewer.pendingActions >= 32) throw new BrowserLiveError("Too many browser actions are pending. Try again shortly.", 429);
     viewer.pendingActions += 1;
     let refused = false;
@@ -911,23 +925,23 @@ export class BrowserLive {
     }
   }
 
-  private async answerDialog(viewer: Viewer, action: Extract<Action, { type: "dialog" }>): Promise<unknown> {
-    const watch = this.pageWatches.get(viewer.session)?.watch;
-    if (!watch?.dialog) throw new BrowserLiveError("The page's question is no longer open.", 409);
-    if (!await watch.answer(action.accept, action.promptText)) throw new BrowserLiveError("The page did not take that answer. Try again.", 503);
-    return { ok: true };
-  }
-
   private async together(viewer: Viewer, action: Action): Promise<unknown> {
-    if (action.type === "dialog") return this.answerDialog(viewer, action);
+    if (action.type === "dialog") {
+      const watch = this.pageWatches.get(viewer.session)?.watch;
+      if (!watch?.dialog) throw new BrowserLiveError("The page's question is no longer open.", 409);
+      if (!await watch.answer(action.accept, action.promptText)) throw new BrowserLiveError("The page did not take that answer. Try again.", 503);
+      return { ok: true };
+    }
     if (action.type !== "input" && action.type !== "inputs" && action.type !== "command") return { ok: true };
     if (viewer.pendingActions >= 32) throw new BrowserLiveError("Too many browser actions are pending. Try again shortly.", 429);
     const messages = action.type === "input" ? [action.message] : action.type === "inputs" ? action.messages : [];
+    const acts = (message: ObjectValue) => message.type === "input_keyboard" ? message.eventType !== "keyUp"
+      : message.eventType === "mousePressed" || message.eventType === "mouseWheel";
     const typed = messages.some((message) => message.type === "input_keyboard" && (message.eventType === "char" || (message.eventType === "keyDown" && typeof message.text === "string")));
     viewer.pendingActions += 1;
     let refused = false;
     try {
-      await this.runtime.withSharedInput(viewer.session, personActs(action), async () => {
+      await this.runtime.withSharedInput(viewer.session, action.type === "command" || messages.some(acts), async () => {
         if (!this.current(viewer)) throw new BrowserLiveError("This browser view closed.", 409);
         for (const message of messages) {
           try { await this.input(viewer, message); }

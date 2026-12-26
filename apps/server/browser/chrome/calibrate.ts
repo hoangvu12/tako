@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { writeFileAtomic } from "../../atomic.ts";
 import { CdpConnection, type CdpSession } from "../cdp/connection.ts";
 import { DriverError } from "../cdp/errors.ts";
 import type { HostKind } from "./flags.ts";
@@ -20,6 +19,9 @@ const IDENTITY_PROBE = `(async () => ({
 
 export interface CalibratedIdentity extends ChromeIdentity {
   product: string;
+  /** The binary's fingerprint when it was read. */
+  fingerprint: string;
+  calibratedAt: string;
 }
 
 /** Changes when the browser is updated in place: Chrome's updater rewrites the bundle's Info.plist on macOS, the
@@ -92,11 +94,15 @@ export interface CalibrateOptions {
   host: HostKind;
   /** The browser's environment; its HOME is always the account's real one. */
   env?: NodeJS.ProcessEnv;
+  /** Where the throwaway profile goes. */
+  tmpRoot?: string;
   sandbox?: boolean;
+  handshakeTimeoutMs?: number;
 }
 
 export async function calibrateIdentity(options: CalibrateOptions): Promise<CalibratedIdentity> {
-  const userDataDir = mkdtempSync(join(tmpdir(), "tako-calibrate-"));
+  const fingerprint = chromeFingerprint(options.executablePath);
+  const userDataDir = mkdtempSync(join(options.tmpRoot ?? tmpdir(), "tako-calibrate-"));
   const page = await loopbackPage();
   const chrome = await launchChrome({
     executablePath: options.executablePath,
@@ -104,7 +110,7 @@ export async function calibrateIdentity(options: CalibrateOptions): Promise<Cali
     host: options.host,
     ...(options.env ? { env: options.env } : {}),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
-    handshakeTimeoutMs: FIRST_START_MS,
+    handshakeTimeoutMs: options.handshakeTimeoutMs ?? FIRST_START_MS,
   }).catch((error: unknown) => {
     page.close();
     rmSync(userDataDir, { recursive: true, force: true });
@@ -118,7 +124,7 @@ export async function calibrateIdentity(options: CalibrateOptions): Promise<Cali
     if (!result.value) throw new Error("the browser did not say what it is");
     const identity = headedIdentity(result.value);
     await browser.root.send("Browser.close", {}, { timeoutMs: 5_000 }).catch(() => undefined);
-    return { ...identity, product: chrome.version.product.replace("HeadlessChrome/", "Chrome/") };
+    return { ...identity, product: chrome.version.product.replace("HeadlessChrome/", "Chrome/"), fingerprint, calibratedAt: new Date().toISOString() };
   } finally {
     await chrome.close(3_000);
     page.close();
@@ -126,10 +132,10 @@ export async function calibrateIdentity(options: CalibrateOptions): Promise<Cali
   }
 }
 
-function readCalibration(file: string): CalibratedIdentity | null {
+function readCalibration(file: string, fingerprint: string): CalibratedIdentity | null {
   try {
     const stored = JSON.parse(readFileSync(file, "utf8")) as CalibratedIdentity;
-    const usable = typeof stored.product === "string"
+    const usable = stored.fingerprint === fingerprint && typeof stored.product === "string"
       && isChromeIdentity({ userAgent: stored.userAgent, userAgentMetadata: stored.userAgentMetadata });
     return usable ? stored : null;
   } catch {

@@ -33,7 +33,7 @@ import type { NotificationsElsewhere } from "../routes/tako-notifications.ts";
 import { bodyOf, createAnswers, mayHaveGoneThrough } from "./answers.ts";
 import { createRemoteAutomations, type AutomationsHere } from "./automations.ts";
 import { AT_ONCE_HEADER, createDeviceReads, READ_MS, within } from "./reads.ts";
-import { createPlaces, isRead, type Holders } from "./places.ts";
+import { createPlaces, type Holders } from "./places.ts";
 import { policyFor, type MergedAnswer, type NeededThere } from "./policy.ts";
 import { APP_DID_NOT_ANSWER, APP_STREAM, appEvents, appRequest, appStreamRequest, deviceSupports, LIVES_ON_HEADER, ownRequest, OWN_ONLY_HEADER, RELAYED_FIELD, relayAnswer, THREAD_ROUTED_HEADER, type Loopback } from "./serve.ts";
 
@@ -418,8 +418,8 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     const needs = policy?.to === "several" ? policy.needs : undefined;
     const refusal = needs && (await bodyOf(req))[needs.whenBodyHas] !== undefined ? await whyNotThere(deviceId, needs) : null;
     if (refusal) return ctx.json(res, refusal.status, { error: refusal.error });
-    const hasBody = !isRead(method);
     try {
+      const hasBody = method !== "GET" && method !== "HEAD";
       const message = hasBody && url.pathname.endsWith("/messages") && String(req.headers["content-type"]).startsWith("application/json");
       const raw = message ? await peekBody(req) : peekedBody(req);
       const sent = raw && message ? await withAttachmentsThere(deviceId, raw) : raw;
@@ -452,11 +452,12 @@ export function createDeviceBotRoutes(deps: { link: DeviceLink; broadcast: (payl
     } catch (error) {
       if (res.headersSent) throw error;
       if (req.destroyed && !req.complete) return void res.destroy();
-      if (hasBody) reads.changedThere(deviceId);
+      if (method !== "GET" && method !== "HEAD") reads.changedThere(deviceId);
       const status = Number(Reflect.get(Object(error), "status")) || 502;
       const why = whyNotOnline(link.devices().find((device) => device.id === deviceId) ?? { name: "That device" });
       const offline = status >= 502;
-      const offlineReason = !hasBody ? why : status === 504 ? mayHaveGoneThrough(nameOf(deviceId))
+      const read = method === "GET" || method === "HEAD";
+      const offlineReason = read ? why : status === 504 ? mayHaveGoneThrough(nameOf(deviceId))
         : `${why.slice(0, -1)}, so nothing was changed.`;
       res.writeHead(status === 413 ? 413 : offline ? 503 : 502, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: offline ? offlineReason : error instanceof Error ? error.message : String(error) }));
