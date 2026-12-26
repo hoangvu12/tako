@@ -81,7 +81,7 @@ describe.skipIf(process.platform === "win32")("taking control never waits for th
 
   it("the shared computer: the same", async () => {
     await apiOk("PUT", "/api/config", { vps: { mode: "shared" } });
-    const ada = await newBot("Ada");
+    const ada = await newBot("Ada", {});
     const status = await apiOk("GET", `/api/bots/${ada.id}/computer?threadId=${ada.threadId}`);
     expect(status.container_name).toBe(vpsContainerName(sharedComputerOwner(status.sharedComputer.id)));
     // each bot has its own screen on a shared computer: Ada's is woken before anyone watches it

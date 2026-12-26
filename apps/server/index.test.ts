@@ -1723,6 +1723,9 @@ describe("harness HTTP API", () => {
         botIds.push(bot.id);
       }
       expect((await api("PATCH", `/api/bots/${botIds[2]}`, { computer: "off" })).status).toBe(200);
+      const worksOnCloud = async (botId: string, threadId: string) =>
+        expect((await api("PATCH", `/api/bots/${botId}/tasks/${threadId}`, { surface: "cloud" })).status).toBe(200);
+      for (const bot of (await api("GET", "/api/bots?messages=0")).body.bots) if (botIds.slice(0, 2).includes(bot.id)) await worksOnCloud(bot.id, bot.threadId);
       expect((await api("POST", `/api/bots/${botIds[0]}/computer/provision`, {})).body.ready).toBe(true);
       expect((await api("GET", "/api/bots?messages=0")).body.bots.find((bot: { id: string }) => bot.id === botIds[2]).computer).toBe("off");
 
@@ -1753,6 +1756,7 @@ describe("harness HTTP API", () => {
       }
       const firstThread = (await api("GET", "/api/bots?messages=0")).body.bots.find((b: { id: string }) => b.id === botIds[0]).threadId;
       const sibling = (await api("POST", `/api/bots/${botIds[0]}/tasks`, { title: "Waiting sibling" })).body.task;
+      await worksOnCloud(botIds[0], sibling.threadId);
       rmSync(fakeClaudeDump, { force: true });
       expect((await api("POST", `/api/bots/${botIds[0]}/messages`, { text: "wait then cancel", threadId: sibling.threadId })).status).toBe(202);
       void reachForComputer();
