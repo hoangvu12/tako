@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot } from "@/state/store";
 import { PROACTIVE_LINE_CHARS, type ProactivePrefs, type QuietHours } from "../../../../../packages/shared/check-in";
-import { fieldCls, MemoryReadError, rowCls, TrashButton } from "../bot-panel/rows";
+import { BotSwitch, fieldCls, MemoryReadError, rowCls, TrashButton } from "../bot-panel/rows";
 import { pillCls, Row, SavedTime, Surface } from "../routines/RoutineRows";
 import { Heading } from "./Heading";
 import { useCheckIn, useTellMeChange } from "./use-check-in";
@@ -35,37 +35,37 @@ function Lines({ rule, lines, change }: { rule: "tell" | "never"; lines: string[
   );
 }
 
-function Quiet({ quiet, change }: { quiet: QuietHours | null; change: Change }) {
-  const [typed, setTyped] = useState<QuietHours>({ from: "", to: "" });
-  const hours = quiet ?? typed;
-  const save = (next: Partial<QuietHours>) => {
-    const { from, to } = { ...hours, ...next };
-    if (!quiet) setTyped({ from, to });
-    if (from && to) void change.add({ rule: "quiet", text: `${from} to ${to}` });
-  };
-  const hint = quiet ? "tellMe.quiet.hint" : !typed.from === !typed.to ? "tellMe.quiet.none" : "tellMe.quiet.oneTime";
+const FIRST_QUIET_HOURS: QuietHours = { from: "23:00", to: "07:00" };
+
+function Quiet({ quiet, bot, change }: { quiet: QuietHours | null; bot: Bot; change: Change }) {
+  const set = (hours: QuietHours) => void change.add({ rule: "quiet", text: `${hours.from} to ${hours.to}` });
   return (
-    <section aria-labelledby="tell-me-quiet">
-      <Heading id="tell-me-quiet">{t("tellMe.quiet")}</Heading>
-      <Surface className="mt-0">
-        <Row name="from" label={t("tellMe.quiet.from")} hint={t(hint)}>
-          <SavedTime key={quiet?.from} value={hours.from} mayBeEmpty={!quiet} label={t("tellMe.quiet.from")} onSave={(from) => save({ from: from ?? "" })} />
+    <section aria-label={t("tellMe.quiet")}>
+      <Surface className="mt-6">
+        <Row name="quiet" label={t("tellMe.quiet")} hint={t(quiet ? "tellMe.quiet.hint" : "tellMe.quiet.none")}>
+          <BotSwitch color={bot.color} checked={quiet !== null} disabled={change.busy} aria-label={t("tellMe.quiet")} onClick={() => (quiet ? void change.remove({ rule: "quiet" }) : set(FIRST_QUIET_HOURS))} />
         </Row>
-        <Row name="to" label={t("tellMe.quiet.to")}>
-          <button type="button" disabled={!quiet || change.busy} onClick={() => void change.remove({ rule: "quiet" })} className={pillCls}>{t("tellMe.quiet.clear")}</button>
-          <SavedTime key={quiet?.to} value={hours.to} mayBeEmpty={!quiet} label={t("tellMe.quiet.to")} onSave={(to) => save({ to: to ?? "" })} />
-        </Row>
+        {quiet && (
+          <>
+            <Row name="from" label={t("tellMe.quiet.from")}>
+              <SavedTime key={quiet.from} value={quiet.from} label={t("tellMe.quiet.from")} onSave={(from) => { if (from) set({ ...quiet, from }); }} />
+            </Row>
+            <Row name="to" label={t("tellMe.quiet.to")}>
+              <SavedTime key={quiet.to} value={quiet.to} label={t("tellMe.quiet.to")} onSave={(to) => { if (to) set({ ...quiet, to }); }} />
+            </Row>
+          </>
+        )}
       </Surface>
     </section>
   );
 }
 
-function Parts({ prefs, change }: { prefs: ProactivePrefs; change: Change }) {
+function Parts({ prefs, bot, change }: { prefs: ProactivePrefs; bot: Bot; change: Change }) {
   return (
     <>
       <Lines rule="tell" lines={prefs.tell} change={change} />
       <Lines rule="never" lines={prefs.never} change={change} />
-      <Quiet key={prefs.quiet ? "set" : "none"} quiet={prefs.quiet} change={change} />
+      <Quiet quiet={prefs.quiet} bot={bot} change={change} />
     </>
   );
 }
@@ -79,7 +79,7 @@ export function TellMePage({ bot }: { bot: Bot }) {
         <h2 className="m-0 text-[17px] font-semibold leading-6 text-ink">{t("checkIn.tell")}</h2>
         <p role={change.error ? "alert" : undefined} className={cn("m-0 text-pretty text-[13px] leading-[18px]", change.error ? "text-danger" : "text-ink-secondary")}>{change.error ?? t("tellMe.about", { name: bot.name })}</p>
       </header>
-      {view ? <Parts prefs={view.tellMe} change={change} /> : failed && <Surface><MemoryReadError readAgain={readAgain} /></Surface>}
+      {view ? <Parts prefs={view.tellMe} bot={bot} change={change} /> : failed && <Surface><MemoryReadError readAgain={readAgain} /></Surface>}
     </div>
   );
 }

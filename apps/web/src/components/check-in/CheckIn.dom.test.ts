@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { noteConnectedAccounts } from "@/lib/connected-apps";
 import { setLocale } from "@/lib/i18n";
+import { publishLiveFrame } from "@/lib/live-events";
 import { emptyRightSide, frontTab } from "@/state/right-side";
 import { BotEditorStore, initialState, reducer, type Action, type AppState, type Bot } from "@/state/store";
+import { LIST_CHANGED_FRAME } from "../../../../../packages/shared/list-changes";
 import type { CheckInLook, CheckInOutcome, CheckInStatus, CheckInView, ProactivePrefs } from "../../../../../packages/shared/check-in";
 import { CheckInTab } from "../right-side/CheckInTab";
 import { TellMeTab } from "../right-side/TellMeTab";
@@ -259,7 +261,9 @@ describe("What to tell me about", () => {
     });
     return one;
   };
-  const part = (name: string) => [...document.querySelectorAll("section")].find((one) => one.querySelector("h3")?.textContent === name)!.textContent!;
+  const part = (name: string) => [...document.querySelectorAll("section")].find((one) => (one.getAttribute("aria-label") ?? one.querySelector("h3")?.textContent) === name)!.textContent!;
+  const fields = () => [...document.querySelectorAll("input")].map((one) => one.getAttribute("aria-label") ?? document.getElementById(one.getAttribute("aria-labelledby")!)?.textContent);
+  const quietHoursOn = () => document.querySelector("[role=switch][aria-label='Quiet hours']")!.getAttribute("aria-checked") === "true";
   const openTellMe = async (tellMe: ProactivePrefs) => {
     answer = tellMe;
     kept = { ...view(ON), tellMe };
@@ -267,6 +271,7 @@ describe("What to tell me about", () => {
     await press("What to tell me about");
   };
   const NOTHING: ProactivePrefs = { tell: [], never: [], quiet: null };
+  const checkInChanged = async () => { await act(async () => publishLiveFrame({ kind: LIST_CHANGED_FRAME, list: "check-in" })); await settle(); };
 
   it("opens beside the chat from the check-in, saying what is empty and that no quiet hours are set", async () => {
     await openTellMe(NOTHING);
@@ -275,8 +280,8 @@ describe("What to tell me about", () => {
     expect(part("Tell me about")).toContain("Nothing here yet.");
     expect(part("Never tell me about")).toContain("Nothing here yet.");
     expect(part("Quiet hours")).toContain("None set");
-    expect([field("From").value, field("To").value]).toEqual(["", ""]);
-    expect((named("Clear") as HTMLButtonElement).disabled).toBe(true);
+    expect(quietHoursOn()).toBe(false);
+    expect(fields()).toEqual(["Tell me about", "Never tell me about"]);
   });
 
   it("adds a typed line and empties the field, or keeps the words and says why when it can't be saved", async () => {
@@ -305,25 +310,39 @@ describe("What to tell me about", () => {
     expect(part("Tell me about")).toContain("Emails from Dana");
   });
 
-  it("sets quiet hours once both times are typed, changes one of them, and clears them to none", async () => {
+  it("turns quiet hours on from 11 PM to 7 AM, saves a changed time, keeps the saved one when the typed time is none, and turns them off", async () => {
     await openTellMe(NOTHING);
     const leave = async (one: HTMLElement) => { await act(async () => one.blur()); await settle(); };
-    await leave(await type("From", ""));
-    expect(field("From").getAttribute("aria-invalid")).toBeNull();
-    await leave(await type("From", "9:30pm"));
-    expect(writes).toEqual([]);
-    expect(part("Quiet hours")).toContain("Fill in both times to set them");
+    answer = { ...NOTHING, quiet: { from: "23:00", to: "07:00" } };
+    await press("Quiet hours");
+    expect(writes).toEqual([["POST /api/check-in/tell-me", { rule: "quiet", text: "23:00 to 07:00" }]]);
+    expect(quietHoursOn()).toBe(true);
+    expect([field("From").value, field("To").value]).toEqual(["11:00 PM", "7:00 AM"]);
+    expect(part("Quiet hours")).toContain("Messages wait until they end");
     answer = { ...NOTHING, quiet: { from: "21:30", to: "07:00" } };
-    await leave(await type("To", "7"));
-    expect(writes).toEqual([["POST /api/check-in/tell-me", { rule: "quiet", text: "21:30 to 07:00" }]]);
+    await leave(await type("From", "9:30pm"));
+    expect(writes.at(-1)).toEqual(["POST /api/check-in/tell-me", { rule: "quiet", text: "21:30 to 07:00" }]);
     expect([field("From").value, field("To").value]).toEqual(["9:30 PM", "7:00 AM"]);
-    answer = { ...NOTHING, quiet: { from: "21:30", to: "08:00" } };
-    await leave(await type("To", "8"));
-    expect(writes.at(-1)).toEqual(["POST /api/check-in/tell-me", { rule: "quiet", text: "21:30 to 08:00" }]);
+    await leave(await type("To", "soon"));
+    expect(writes).toHaveLength(2);
+    expect(field("To").getAttribute("aria-invalid")).toBe("true");
     answer = NOTHING;
-    await press("Clear");
+    await press("Quiet hours");
     expect(writes.at(-1)).toEqual(["DELETE /api/check-in/tell-me", { rule: "quiet" }]);
-    expect([field("From").value, field("To").value]).toEqual(["", ""]);
+    expect(quietHoursOn()).toBe(false);
+    expect(fields()).toEqual(["Tell me about", "Never tell me about"]);
     expect(part("Quiet hours")).toContain("None set");
+  });
+
+  it("shows the quiet hours the server holds once it says the check-in changed", async () => {
+    await openTellMe(NOTHING);
+    kept = { ...kept, tellMe: { ...NOTHING, quiet: { from: "22:00", to: "06:30" } } };
+    await checkInChanged();
+    expect(quietHoursOn()).toBe(true);
+    expect([field("From").value, field("To").value]).toEqual(["10:00 PM", "6:30 AM"]);
+    kept = { ...kept, tellMe: NOTHING };
+    await checkInChanged();
+    expect(quietHoursOn()).toBe(false);
+    expect(fields()).toEqual(["Tell me about", "Never tell me about"]);
   });
 });

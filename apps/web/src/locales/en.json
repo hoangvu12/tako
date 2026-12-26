@@ -1450,8 +1450,6 @@
   "tellMe.quiet.to": "To",
   "tellMe.quiet.hint": "Messages wait until they end",
   "tellMe.quiet.none": "None set",
-  "tellMe.quiet.oneTime": "Fill in both times to set them",
-  "tellMe.quiet.clear": "Clear",
   "tellMe.changeFailed": "Couldn't save this",
   "checkIn.messages": "Messages a day",
   "checkIn.messages.hint": "The second only after you answer the first",
