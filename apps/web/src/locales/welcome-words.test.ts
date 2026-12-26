@@ -9,7 +9,7 @@ const INTERNAL = /\b(?:engines?|instances?|workspaces?)\b|(?<!MCP )\bservers?\b|
 
 it("the welcome's English copy uses none of the app's internal words", () => {
   const offending = Object.entries(en)
-    .filter(([key, value]) => /^onboarding\./.test(key) && INTERNAL.test(value))
+    .filter(([key, value]) => key.startsWith("onboarding.") && INTERNAL.test(value))
     .map(([key]) => key);
   expect(offending).toEqual([]);
 });
