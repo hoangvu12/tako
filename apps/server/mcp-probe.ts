@@ -46,6 +46,7 @@ export interface McpProbeOptions {
 const MAX_STDOUT_BYTES = MAX_REMOTE_MCP_BYTES;
 const MAX_TOOLS = 100;
 export const STDIO_PROBE_TIMEOUT_MS = 8_000;
+export const REMOTE_PROBE_TIMEOUT_MS = REMOTE_MCP_STARTUP_MS;
 
 export function probeEnvironment(server: Pick<StoredStdioMcpServer, "env">): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, PATH: augmentedPath() };
@@ -92,7 +93,7 @@ export function probeMcpServer(
   options: McpProbeOptions = {},
 ): Promise<McpProbeResult> {
   return isRemoteMcpServer(server)
-    ? probeRemoteMcpServer(server, timeoutMs ?? REMOTE_MCP_STARTUP_MS, signal, options)
+    ? probeRemoteMcpServer(server, timeoutMs ?? REMOTE_PROBE_TIMEOUT_MS, signal, options)
     : probeStdioMcpServer(server, timeoutMs ?? STDIO_PROBE_TIMEOUT_MS, signal, options);
 }
 
@@ -112,7 +113,8 @@ type RefusedAt = "connect" | "call";
  * discovery's origin fallback would flag any host that merely serves openid-configuration. */
 async function asksForSignIn(url: string, refusal: McpHttpError, at: RefusedAt, signal?: AbortSignal): Promise<boolean> {
   const bound = AbortSignal.timeout(DISCOVERY_MS);
-  const meta = await discoverMcpAuth(url, refusal.wwwAuthenticate ?? null, { signal: signal ? AbortSignal.any([signal, bound]) : bound });
+  const meta = await discoverMcpAuth(url, refusal.wwwAuthenticate ?? null, { signal: signal ? AbortSignal.any([signal, bound]) : bound })
+    .catch(() => null);
   return meta !== null && (at === "connect" || meta.source === "protected-resource");
 }
 
@@ -219,7 +221,11 @@ function probeStdioMcpServer(
       resolve(result);
     };
     const write = (frame: unknown) => {
-      child.stdin.write(`${JSON.stringify(frame)}\n`);
+      try {
+        child.stdin.write(`${JSON.stringify(frame)}\n`);
+      } catch {
+        finish({ ok: false, error: publicProbeError("closed") });
+      }
     };
     const splitter = createLineSplitter((line) => {
       if (settled || !line.trim()) return;
@@ -269,6 +275,11 @@ function probeStdioMcpServer(
     child.stderr.resume();
     child.once("error", () => finish({ ok: false, error: publicProbeError("spawn") }));
     child.once("close", () => finish({ ok: false, error: publicProbeError("closed") }));
+
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
 
     write({ jsonrpc: "2.0", id: 1, method: "initialize", params: options.extension ? withUiExtension(INITIALIZE) : INITIALIZE });
   });

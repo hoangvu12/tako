@@ -25,10 +25,10 @@ export function isTunnelReply(res: ServerResponse): boolean {
 }
 
 /** Whether Accept-Encoding takes gzip: named, or covered by `*`, with a q above 0. A named gzip outranks `*`. */
-export function acceptsGzip(header: string | undefined): boolean {
+export function acceptsGzip(header: string | string[] | undefined): boolean {
   let named: number | undefined;
   let wildcard: number | undefined;
-  for (const entry of (header ?? "").split(",")) {
+  for (const entry of [header ?? ""].flat().join(",").split(",")) {
     const [coding, ...params] = entry.split(";").map((part) => part.trim().toLowerCase());
     const q = params.find((param) => param.startsWith("q="));
     const weight = q === undefined ? 1 : Number(q.slice(2));

@@ -1,20 +1,28 @@
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { isRecord } from "../../packages/shared/json.ts";
-import { writeFileAtomic } from "./atomic.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { DRY_RUN_NAME_ENV, DRY_RUN_UPSTREAM_ENV } from "./dry-run-env.ts";
-import { toolUiResource } from "./mcp-app-observer.ts";
+import { toolUiResource, toolVisibility, uiMeta, type AppVisibility } from "./mcp-app-observer.ts";
 
 export const MCP_APP_CATALOG_STALE_MS = 7 * 24 * 60 * 60_000;
+const MAX_TOOLS = 500;
 
 export type UiExtensionState = "ok" | "refused" | "unknown";
+
+export interface McpAppCatalogTool {
+  title?: string;
+  visibility: AppVisibility[];
+  resourceUri?: string;
+  readOnly: boolean;
+  destructive: boolean;
+}
 
 export interface McpAppCatalogEntry {
   apps: boolean;
   uiExtension: UiExtensionState;
+  tools: Record<string, McpAppCatalogTool>;
   at: number;
 }
 
@@ -23,6 +31,9 @@ interface StoredEntry extends McpAppCatalogEntry {
 }
 
 type Json = Record<string, unknown>;
+function isRecord(value: unknown): value is Json {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
 
 export const MCP_RESTART_ENV = "TAKO_MCP_RESTART";
 
@@ -39,20 +50,36 @@ export function mcpServerConfigHash(server: McpServerSpec | Json): string {
   return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
 }
 
-const hasUi = (tool: unknown): boolean => isRecord(tool) && typeof tool.name === "string" && Boolean(toolUiResource(tool));
+export function catalogTool(tool: unknown): McpAppCatalogTool | null {
+  if (!isRecord(tool) || typeof tool.name !== "string") return null;
+  const resourceUri = toolUiResource(tool);
+  const ui = uiMeta(tool);
+  if (!resourceUri && !Array.isArray(ui?.visibility)) return null;
+  const annotations = isRecord(tool.annotations) ? tool.annotations : {};
+  const title = typeof tool.title === "string" ? tool.title : typeof annotations.title === "string" ? annotations.title : undefined;
+  return {
+    ...(title ? { title: title.slice(0, 200) } : {}),
+    visibility: toolVisibility(tool),
+    ...(resourceUri ? { resourceUri } : {}),
+    readOnly: annotations.readOnlyHint === true,
+    destructive: annotations.destructiveHint === true,
+  };
+}
 
 function isEntry(value: unknown): value is StoredEntry {
   return isRecord(value) && typeof value.hash === "string" && typeof value.apps === "boolean"
     && (value.uiExtension === "ok" || value.uiExtension === "refused" || value.uiExtension === "unknown")
-    && typeof value.at === "number";
+    && isRecord(value.tools) && typeof value.at === "number";
 }
 
 export class McpAppCatalog {
   private readonly file: string | null;
+  private readonly now: () => number;
   private entries: Map<string, StoredEntry> | null = null;
 
-  constructor(file: string | null) {
+  constructor(file: string | null, options: { now?: () => number } = {}) {
     this.file = file;
+    this.now = options.now ?? Date.now;
   }
 
   private load(): Map<string, StoredEntry> {
@@ -71,7 +98,9 @@ export class McpAppCatalog {
     if (!this.file) return;
     try {
       mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
-      writeFileAtomic(this.file, JSON.stringify({ v: 1, servers: Object.fromEntries(this.load()) }, null, 2), { mode: 0o600 });
+      const temp = `${this.file}.${randomBytes(6).toString("hex")}.tmp`;
+      writeFileSync(temp, JSON.stringify({ v: 1, servers: Object.fromEntries(this.load()) }, null, 2), { mode: 0o600 });
+      renameSync(temp, this.file);
     } catch (error) {
       console.error("mcp apps: could not save the app catalog", error);
     }
@@ -86,7 +115,7 @@ export class McpAppCatalog {
 
   stale(name: string, server: McpServerSpec | Json): boolean {
     const entry = this.get(name, server);
-    return !entry || Date.now() - entry.at > MCP_APP_CATALOG_STALE_MS;
+    return !entry || this.now() - entry.at > MCP_APP_CATALOG_STALE_MS;
   }
 
   private put(name: string, server: McpServerSpec | Json, update: (previous: McpAppCatalogEntry | undefined) => McpAppCatalogEntry): McpAppCatalogEntry {
@@ -102,19 +131,27 @@ export class McpAppCatalog {
   }
 
   recordList(name: string, server: McpServerSpec | Json, tools: unknown[], uiExtension?: UiExtensionState): McpAppCatalogEntry {
+    const known: Record<string, McpAppCatalogTool> = {};
+    for (const tool of tools) {
+      const entry = catalogTool(tool);
+      if (entry && Object.keys(known).length < MAX_TOOLS) known[(tool as { name: string }).name] = entry;
+    }
     return this.put(name, server, (previous) => ({
-      apps: tools.some(hasUi),
+      apps: Object.values(known).some((tool) => tool.resourceUri !== undefined),
       uiExtension: uiExtension ?? previous?.uiExtension ?? "unknown",
-      at: Date.now(),
+      tools: known,
+      at: this.now(),
     }));
   }
 
   recordTool(name: string, server: McpServerSpec | Json, definition: unknown): McpAppCatalogEntry | undefined {
-    if (!hasUi(definition)) return undefined;
+    const tool = catalogTool(definition);
+    if (!tool || !tool.resourceUri) return undefined;
     return this.put(name, server, (previous) => ({
       apps: true,
       uiExtension: previous?.uiExtension ?? "unknown",
-      at: previous?.at ?? Date.now(),
+      tools: { ...previous?.tools, [(definition as { name: string }).name]: tool },
+      at: previous?.at ?? this.now(),
     }));
   }
 

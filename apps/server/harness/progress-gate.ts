@@ -15,10 +15,14 @@ interface ThreadGate {
 export class ProgressGate {
   private readonly threads = new Map<string, ThreadGate>();
   private readonly send: (event: ProgressEvent) => void;
+  private readonly now: () => number;
+  private readonly frameMs: number;
 
   // No parameter properties: Node's type-stripping cannot transform them.
-  constructor(send: (event: ProgressEvent) => void) {
+  constructor(send: (event: ProgressEvent) => void, options: { now?: () => number; frameMs?: number } = {}) {
     this.send = send;
+    this.now = options.now ?? Date.now;
+    this.frameMs = options.frameMs ?? PROGRESS_FRAME_MS;
   }
 
   offer(event: ProgressEvent): void {
@@ -35,7 +39,7 @@ export class ProgressGate {
       gate.pending = null;
       return;
     }
-    const wait = gate.sentAt + PROGRESS_FRAME_MS - Date.now();
+    const wait = gate.sentAt + this.frameMs - this.now();
     if (wait <= 0) {
       this.release(gate);
       this.emit(gate, event);
@@ -69,7 +73,7 @@ export class ProgressGate {
 
   private emit(gate: ThreadGate, event: ProgressEvent): void {
     gate.shown = progressKey(event);
-    gate.sentAt = Date.now();
+    gate.sentAt = this.now();
     this.send(event);
   }
 }

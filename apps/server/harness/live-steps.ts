@@ -226,4 +226,11 @@ export class LiveSteps {
       call.sampling = false;
     }
   }
+
+  /** Tests only. */
+  stop(): void {
+    for (const calls of this.threads.values()) for (const call of calls.values()) this.drop(call);
+    this.threads.clear();
+    this.idleCheck();
+  }
 }

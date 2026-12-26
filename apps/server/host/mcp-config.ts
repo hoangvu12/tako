@@ -20,7 +20,7 @@ export interface McpConfigDeps {
   probeAs?(server: { bot?: string }): NonNullable<McpProbeOptions["asBot"]>;
 }
 
-export type McpConfigRefusal = { status: number; error: string };
+export type McpConfigRefusal = { status: number; error: string; code?: string };
 export type McpConfigResult = { status: number; body: Record<string, unknown> } | McpConfigRefusal;
 
 export interface McpConfig {

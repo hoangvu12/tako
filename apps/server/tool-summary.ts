@@ -41,6 +41,7 @@ export function toolDetailPreview(value: unknown): string | undefined {
 }
 
 export const COMMAND_SUMMARY_MAX = 200;
+const LIMIT = COMMAND_SUMMARY_MAX;
 
 const NOT_SHOWN = /\[(?:redacted|(?:binary|large) content omitted|additional (?:data|items|fields) omitted|… preview shortened)\]|«redacted \d+ chars»/;
 
@@ -59,15 +60,15 @@ const cut = (text: string, limit: number) => redactSecretsInText(text).trim().sl
 export function commandSummary(input: unknown, tool?: unknown): string | undefined {
   const command = fieldsOf(input)?.command, commandIsAnAction = namesDesktopTool(tool);
   if (typeof command !== "string" || commandIsAnAction) return undefined;
-  return cut(command.replace(/\s*[\r\n]+\s*/g, " "), COMMAND_SUMMARY_MAX);
+  return cut(command.replace(/\s*[\r\n]+\s*/g, " "), LIMIT);
 }
 
 export function askInputSummary(input: unknown): string | undefined {
   const fields = fieldsOf(input);
   if (!fields) return undefined;
   if (typeof fields.question === "string") return cut(fields.question, MAX_QUESTION_TEXT);
-  if (typeof fields.command === "string") return cut(fields.command, COMMAND_SUMMARY_MAX);
-  if (typeof fields.url === "string") return cut(fields.url, COMMAND_SUMMARY_MAX);
+  if (typeof fields.command === "string") return cut(fields.command, LIMIT);
+  if (typeof fields.url === "string") return cut(fields.url, LIMIT);
   const text = JSON.stringify(fields);
-  return text === "{}" ? undefined : cut(text, COMMAND_SUMMARY_MAX);
+  return text === "{}" ? undefined : cut(text, LIMIT);
 }

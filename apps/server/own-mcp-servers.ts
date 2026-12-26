@@ -2,8 +2,7 @@ import { statSync } from "node:fs";
 
 import type { SetupSource } from "../../packages/shared/setup-import.ts";
 import type { McpServerSpec } from "./contracts.ts";
-import { importedMcpServerName } from "../../packages/shared/mcp-name.ts";
-import { isRemoteMcpServer, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
+import { importedMcpServerName, isRemoteMcpServer, parseMcpServersImport, parseStoredMcpServer, type StoredMcpServer } from "./mcp-registry.ts";
 import { isRecord, setupPaths, thisMachine, topLevelJsonMember, utf8, withoutJsonComments, withoutTrailingCommas, type SetupMachine } from "./setup-import.ts";
 import { parseToml } from "./toml-lite.ts";
 
