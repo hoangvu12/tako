@@ -20,7 +20,7 @@ const CLAUDE_UPFRONT_TOOL_NAMES: ReadonlySet<string> = new Set([...BRIDGE_HOT_TO
 export function agentsToolList(env: NodeJS.ProcessEnv) {
   const available = availableTools(catalogProfileFromEnv(env));
   const bridge = env[TOOL_BRIDGE_ENV] === "1" ? createToolBridge(available) : undefined;
-  const listed = bridge ? bridge.listed : env[AGENTS_DEFER_ENV] === "1"
+  const listed = bridge ? bridge.listed : env[AGENTS_DEFER_ENV] === "1" && env.TAKO_CHECK_IN !== "1"
     ? available.map((tool) => CLAUDE_UPFRONT_TOOL_NAMES.has(tool.name) ? tool : { ...tool, _meta: { [ALWAYS_LOAD_META]: false } })
     : available;
   return { available, bridge, listed };

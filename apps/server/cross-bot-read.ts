@@ -9,6 +9,7 @@ export interface CrossReadTurn {
   outsideDriven: boolean;
   personStarted: boolean;
   ownScheduledRun: boolean;
+  checkIn: boolean;
 }
 
 export function isOwnScheduledRun({ run, turnTrigger, routine, ownerDriven, madeBetweenBots }: {
@@ -32,7 +33,7 @@ export function crossReadRefusal(input: { enabled: boolean; turn: CrossReadTurn;
   if (input.self) return CROSS_READ_REFUSALS.self;
   if (!input.enabled) return CROSS_READ_REFUSALS.off;
   const { turn } = input;
-  if (!turn.owned || turn.depth > 0 || turn.handedOff || turn.outsideDriven || !(turn.routineRun ? turn.ownScheduledRun : turn.personStarted)) return CROSS_READ_REFUSALS.turn;
+  if (!turn.owned || turn.depth > 0 || turn.handedOff || turn.outsideDriven || !(turn.checkIn || (turn.routineRun ? turn.ownScheduledRun : turn.personStarted))) return CROSS_READ_REFUSALS.turn;
   return null;
 }
 
