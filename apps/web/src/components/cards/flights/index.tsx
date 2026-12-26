@@ -16,7 +16,7 @@ import { RefreshPrices } from "../travel/RefreshPrices";
 import { clockTime, weekDay } from "../travel/when";
 import type { CardProps, DetailProps } from "../view";
 import { AirlineMark, durationText, Journey, stopsText } from "./Journey";
-import { FIRST_SHOWN, FOOTER, hasFareRow, HEADER, MORE, MORE_ADDS, NO_TABS, offersOf, ROW, SINGLE, singleTotalHeight, TABS, totalText, type FlightsLayout } from "./size";
+import { FIRST_SHOWN, FOOTER, hasFareRow, headerHeight, MORE, MORE_ADDS, NO_TABS, offersOf, ROW, SINGLE, singleTotalHeight, TABS, totalText, tripLines, type FlightsLayout } from "./size";
 
 const SOURCE_FITS = "flex min-w-0 [&>button]:min-w-0 [&>button]:max-w-full touch:[&>button]:py-1";
 const ONE_LINE = cn(SOURCE_FITS, "[&>button]:self-center [&>button]:truncate");
@@ -24,16 +24,9 @@ const TWO_LINES = cn(SOURCE_FITS, "[&>button]:line-clamp-2");
 const FACT_ROW = "flex min-w-0 items-start gap-5 px-4 pt-4";
 const FACT_LABEL = "w-[72px] shrink-0 text-[13px] leading-[18px] text-ink-secondary";
 const QUIET_BUTTON = "relative flex h-8 shrink-0 cursor-pointer items-center rounded-full px-3 text-[14px] font-medium leading-5 outline-none transition-colors duration-[120ms] hover:bg-ink/[0.08] active:bg-ink/[0.12] touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5";
+const FILLED_BUTTON = cn(QUIET_BUTTON, "bg-ink/[0.08] hover:bg-ink/[0.12]");
 
 const titleOf = ({ from, to }: FlightsCard): string => t("cards.flights.title", { from, to });
-
-function travelersText({ adults, children }: FlightsCard): string | undefined {
-  const count = (adults ?? 0) + (children ?? 0);
-  return count === 0 ? undefined : count === 1 ? t("cards.flights.travelers.one") : t("cards.flights.travelers", { count });
-}
-
-const tripLine = (card: FlightsCard, day: string | undefined): string =>
-  [day && weekDay(day), travelersText(card), card.cabin, (card.adults ?? 0) + (card.children ?? 0) > 1 && t("cards.flights.pricesAreTotals")].filter(Boolean).join(" · ");
 
 const differenceText = (total: Money, from: Money): string =>
   new Intl.NumberFormat(activeLocale(), { style: "currency", currency: total.currency, trailingZeroDisplay: "stripIfInteger", signDisplay: "always" }).format(total.amount - from.amount);
@@ -69,15 +62,15 @@ function Times({ offer, close = false, className }: { offer: FlightOffer; close?
   );
 }
 
-function Header({ from, to, line }: { from: string; to: string; line?: string }) {
+function Header({ from, to, lines, height }: { from: string; to: string; lines: string[]; height: number }) {
   return (
-    <div style={{ height: HEADER }} className="flex min-w-0 flex-col gap-0.5 px-4 pt-3.5">
+    <div style={{ height }} className="flex min-w-0 flex-col px-4 pt-3.5">
       <h3 aria-label={t("cards.flights.title", { from, to })} className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold leading-[22px]">
         <span dir="auto" className="truncate">{from}</span>
         <ArrowRight size={14} aria-hidden="true" className="shrink-0 rtl:rotate-180" />
         <span dir="auto" className="truncate">{to}</span>
       </h3>
-      {line && <p dir="auto" className="truncate text-[14px] leading-5 text-ink-secondary">{line}</p>}
+      {lines.map((line, index) => <p key={line} dir="auto" className={cn("truncate text-[14px] leading-5 text-ink-secondary", index === 0 && "mt-0.5")}>{line}</p>)}
     </div>
   );
 }
@@ -139,7 +132,7 @@ function Results({ card, sendAsPerson, layout, unfold }: Pick<CardProps<"flights
   return (
     <>
       <Box>
-        <Header from={returning ? card.to : card.from} to={returning ? card.from : card.to} line={tripLine(card, returning ? card.returnDate : card.date)} />
+        <Header from={returning ? card.to : card.from} to={returning ? card.from : card.to} lines={tripLines(card, returning ? card.returnDate : card.date, layout.totalsApart)} height={headerHeight(layout.totalsApart)} />
         {card.tabs ? (
           <div role="tablist" aria-label={titleOf(card)} style={{ height: TABS }} className="flex min-w-0 items-start gap-2 overflow-x-auto px-4 pt-3.5 [scrollbar-width:none]">
             {card.tabs.map(({ label }, index) => (
@@ -171,7 +164,7 @@ function Results({ card, sendAsPerson, layout, unfold }: Pick<CardProps<"flights
           </span>
           <span className="flex shrink-0 items-center justify-end gap-2">
             {layout.narrow && <span className="me-auto">{steps}</span>}
-            {returning && <button type="button" onClick={list(() => setReturning(false))} className={QUIET_BUTTON}>{t("cards.flights.back")}</button>}
+            {returning && <button type="button" onClick={list(() => setReturning(false))} className={FILLED_BUTTON}>{t("cards.flights.back")}</button>}
             {card.returns && !returning
               ? <button type="button" onClick={list(() => setReturning(true))} className="ui-button ui-button-primary ui-button-pill font-medium">{t("cards.flights.chooseReturn")}</button>
               : <BookButton label={t(returning ? "cards.flights.bookBoth" : "cards.flights.bookFlight")} url={chosen.url} />}
@@ -190,7 +183,7 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
   return (
     <>
       <Box>
-        <Header from={card.from} to={card.to} line={tripLine(card, card.date ?? firstOf(offer).depart)} />
+        <Header from={card.from} to={card.to} lines={tripLines(card, card.date ?? firstOf(offer).depart, layout.totalsApart)} height={headerHeight(layout.totalsApart)} />
         <div style={{ height: SINGLE.leg }} className="flex min-w-0 items-start gap-3 px-4 pt-[17px]">
           {layout.marked && <AirlineMark offer={offer} size={32} className="mt-0.5" />}
           <span className="flex min-w-0 flex-1 flex-col">
@@ -220,7 +213,7 @@ function Single({ card, openItem, sendAsPerson, layout, unfolded, unfold }: Card
         )}
         {unfolded && <div className="border-t-[0.5px] border-ink/[0.12] p-4"><Journey offer={offer} heading={t("cards.flights.departing")} /></div>}
         <div style={{ height: SINGLE.footer }} className="flex min-w-0 items-start justify-end gap-2 px-4 pt-3">
-          {!unfolded && <button type="button" onClick={() => { if (!openItem({ id: offer.id, name: titleOf(card) })) unfold(); }} className={cn(QUIET_BUTTON, "bg-ink/[0.08] hover:bg-ink/[0.12]")}>{t("cards.flights.fullDetails")}</button>}
+          {!unfolded && <button type="button" onClick={() => { if (!openItem({ id: offer.id, name: titleOf(card) })) unfold(); }} className={FILLED_BUTTON}>{t("cards.flights.fullDetails")}</button>}
           <BookButton label={t("cards.flights.book")} url={offer.url} />
         </div>
       </Box>

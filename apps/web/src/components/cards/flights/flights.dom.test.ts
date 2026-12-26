@@ -102,6 +102,15 @@ it("says that prices are totals only when more than one person travels", () => {
   expect(seen()).toContain("3 travelers · Economy · Prices are totals");
 });
 
+it("gives \"Prices are totals\" a line of its own on a phone, and the card the room for it", () => {
+  const [alone, together] = [cardOf(several(2)), cardOf(several(2), { adults: 2, children: 1 })];
+  expect(size(together, 288).height - size(alone, 288).height).toBe(20);
+  expect(size(together, 712).height).toBe(size(alone, 712).height);
+  show(together, true, 288);
+  expect(seen()).toContain("Prices are totals");
+  expect(seen()).not.toContain("· Prices are totals");
+});
+
 it("takes a round trip in two steps: the way out, then the way back, and back again", () => {
   const back = { ...nonstop(1), airline: "Return Air", segments: [{ from: "JFK", to: "LIS", depart: "2027-01-17T22:30", arrive: "2027-01-18T10:10" }] };
   show(cardOf(several(2), { return_date: "2027-01-17", returns: [back] }));
