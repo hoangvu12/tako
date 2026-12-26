@@ -145,7 +145,7 @@ try {
   };
   const wanted = (name: string) => !only || only.test(name);
   const withMyAnswers = ["setup", "settings", "bot", "gear"].some(wanted) ? await mount("/__voice-choose.html", standIn) : "";
-  const withTheServersAnswers = ["elevenlabs", "microphone"].some(wanted) ? await mount("/__voice-real.html", []) : "";
+  const withTheServersAnswers = ["elevenlabs", "gone", "microphone"].some(wanted) ? await mount("/__voice-real.html", []) : "";
   mkdirSync(shots, { recursive: true });
   const profile = mkdtempSync(join(tmpdir(), "tako-voice-choose-chrome-"));
   // Chrome 131 on Linux refuses to start as root with its sandbox on
@@ -473,6 +473,119 @@ try {
       seen.pickerTurnsCallsOn = { account: inTheAccount(), saved: await saved(), trouble: await page.evaluate(`document.querySelector("[data-voice-calls-trouble]")?.textContent ?? null`) };
     }
 
+    if (wanted("gone")) {
+      const { account } = elevenLabs;
+      const lacking = (name: string, ...lacks: ElevenLabsAgentNeed[]) => {
+        const id = addOwnAgent(account, name);
+        const agent = account.agents.get(id)!;
+        const mayBeSet = agent.platform_settings.overrides.conversation_config_override;
+        if (lacks.includes("private")) agent.platform_settings.auth.enable_auth = false;
+        if (lacks.includes("voice")) mayBeSet.tts.voice_id = false;
+        if (lacks.includes("instructions")) mayBeSet.agent.prompt.prompt = false;
+        if (lacks.includes("job-tool")) account.tools.set(agent.conversation_config.agent.prompt.tool_ids[0], { tool_config: { type: "client", name: "look_up", expects_response: true } });
+        if (lacks.includes("sound")) agent.conversation_config.tts.agent_output_audio_format = "ulaw_8000";
+        return id;
+      };
+      const reasons = {
+        one: lacking("Night line", "sound"),
+        two: lacking("Front desk", "private", "job-tool"),
+        three: lacking("Weekend line", "private", "job-tool", "sound"),
+        four: lacking("Spare line", "private", "voice", "job-tool", "sound"),
+        five: lacking("Old line", "private", "voice", "instructions", "job-tool", "sound"),
+      };
+      const takoAtTheService = () => [...account.agents].find(([, agent]) => agent.name === "Tako")?.[0];
+      const agentsNamedTako = () => [...account.agents.values()].filter((agent) => agent.name === "Tako").length;
+      const point = async (selector: string, text?: string) => {
+        const at = await measure(`(() => {
+          const all = [...document.querySelectorAll(${JSON.stringify(selector)})];
+          const el = ${text === undefined ? "all[0]" : `all.find((one) => one.textContent.trim() === ${JSON.stringify(text)})`};
+          if (!el) return null;
+          el.scrollIntoView({ block: "nearest" });
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+        if (!at) throw new Error(`nothing to point at: ${selector}${text ? ` "${text}"` : ""}`);
+        for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) {
+          await page.send("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
+        }
+        await delay(700);
+      };
+      const PICKER = '[data-settings-select="voice-calls"]';
+      const picker = () => page.evaluate(`document.querySelector(${JSON.stringify(PICKER)}).textContent`);
+      const inUse = `document.querySelector('[data-voice-use="calls"]').hasAttribute("data-in-use")`;
+      const openElevenLabs = async () => {
+        await open("settings", PICKER, "server");
+        await point('.settings-pane [data-voice-service="elevenlabs"]');
+        await page.until(`Boolean(document.querySelector('[data-voice-agent="tako"]'))`, 30_000);
+        await delay(800);
+      };
+      const CALLS = `(() => { const row = document.querySelector('[data-voice-use="calls"]'); const alert = row.querySelector('[role="alert"]');
+        const lines = (() => { if (!alert) return 0; const range = document.createRange(); range.selectNodeContents(alert); const tops = [...range.getClientRects()].filter((one) => one.width > 0).map((one) => one.top).sort((a, b) => a - b); return tops.filter((top, at) => at === 0 || top - tops[at - 1] > 6).length; })();
+        return { inUse: row.hasAttribute("data-in-use"), warns: alert?.textContent ?? null, lines, button: row.querySelector(".ui-button")?.textContent.trim() ?? null,
+          takoRow: document.querySelector('[data-voice-agent="tako"]').textContent, removeButtons: document.querySelectorAll("[data-voice-agent-remove]").length }; })()`;
+      const PLACES = `(() => { const scroll = document.querySelector("[data-settings-scroll]");
+        const place = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top + scroll.scrollTop, r.right, r.bottom + scroll.scrollTop]; };
+        const words = (el) => { const range = document.createRange(); range.selectNodeContents(el); return place(range); };
+        const calls = document.querySelector('[data-voice-use="calls"]'), dictation = document.querySelector('[data-voice-use="dictation"]');
+        return { "the Calls row": place(calls), "the word Calls": words(calls.firstElementChild.firstElementChild), "the Calls row's button": place(calls.querySelector(".ui-button")),
+          "the Dictation row": place(dictation), "the Dictation row's button": place(dictation.querySelector(".ui-button")),
+          ...Object.fromEntries([...document.querySelectorAll("[data-voice-agent]")].flatMap((row) => { const name = row.querySelector("[role=radio]").firstElementChild; return [["the radio of " + name.textContent, place(row.firstElementChild)], ["the name " + name.textContent, words(name)]]; })) }; })()`;
+      type Places = Record<string, [number, number, number, number]>;
+      const places: Record<string, Places> = {};
+      const said: Record<string, unknown> = {};
+      const gone: Record<string, unknown> = {};
+      report.callsRowPlaces = places;
+      report.callsRowSays = said;
+      report.agentGoneAtTheService = gone;
+      const look = async (state: string, picture: string) => {
+        places[state] = await measure(PLACES);
+        said[state] = await measure(CALLS);
+        await save(picture, PAGE);
+      };
+
+      await api("PUT", "/api/config", { tts: { key: STAND_IN_KEYS.good } });
+      await openElevenLabs();
+      await look("key saved", "steady-1-key-saved");
+      await point('[data-voice-use="calls"] .ui-button', "Use for calls");
+      await page.until(inUse, 30_000);
+      await delay(500);
+      await look("in use", "steady-2-in-use");
+      for (const [count, id] of Object.entries(reasons)) {
+        const before = await page.evaluate(`document.querySelector('[data-voice-use="calls"] [role="alert"]')?.textContent ?? ""`);
+        await point(`[data-voice-agent="${id}"] [role="radio"]`);
+        await page.until(`(document.querySelector('[data-voice-use="calls"] [role="alert"]')?.textContent ?? "") !== ${JSON.stringify(before)}`, 30_000);
+        await delay(500);
+        await look(`${count} reason${count === "one" ? "" : "s"}`, `steady-3-${count}`);
+      }
+
+      account.agents.delete(takoAtTheService()!);
+      await open("settings", PICKER, "server");
+      await delay(800);
+      gone.picker = await picker();
+      await save("gone-1-calls-picker", PAGE);
+      await point('.settings-pane [data-voice-service="elevenlabs"]');
+      await page.until(`Boolean(document.querySelector('[data-voice-agent="tako"]'))`, 30_000);
+      await delay(800);
+      await look("Tako's agent gone", "gone-2-elevenlabs-page");
+      await point('[data-voice-agent="tako"] [role="radio"]');
+      await page.until(inUse, 15_000).catch(() => {});
+      await delay(500);
+      gone.afterChoosingTako = { agentsNamedTako: agentsNamedTako(), tools: account.tools.size };
+      await look("Tako's agent made again", "gone-3-tako-chosen-again");
+
+      const takoNow = takoAtTheService();
+      if (takoNow) account.agents.delete(takoNow);
+      await open("settings", PICKER, "server");
+      await delay(800);
+      gone.pickerSecondTime = await picker();
+      await point(PICKER);
+      await point('[role="option"]', "ElevenLabs");
+      await page.until(`document.querySelector(${JSON.stringify(PICKER)}).textContent.includes("ElevenLabs")`, 15_000).catch(() => {});
+      await delay(500);
+      gone.afterChoosingElevenLabs = { picker: await picker(), agentsNamedTako: agentsNamedTako(), trouble: await page.evaluate(`document.querySelector("[data-voice-calls-trouble]")?.textContent ?? null`) };
+      await save("gone-4-calls-picker-made-it-again", PAGE);
+    }
+
     if (wanted("microphone")) {
       await page.send("Browser.grantPermissions", { permissions: ["audioCapture"] });
       await open("settings", "[data-voice-add]", "server");
@@ -504,6 +617,26 @@ try {
     expect(`a refused choice in the Calls picker saved something or showed no reason: ${JSON.stringify(real.pickerRefused)}`, real.pickerRefused.picker === "Not set" && real.pickerRefused.saved.agent === null && same(real.pickerRefused.account, { agents: OWN, tools: 3 }) && /credit/.test(real.pickerRefused.reason));
     expect(`with ElevenLabs saved for calls and no agent in use, the Calls picker says "${real.afterRemove.picker}"`, real.afterRemove.picker === "Not set" && real.afterRemove.saved.agent === null);
     expect("the Calls picker did not turn calls on with Tako's own agent", real.pickerTurnsCallsOn.saved.calls === "elevenlabs" && real.pickerTurnsCallsOn.saved.agent?.whose === "tako" && same(real.pickerTurnsCallsOn.account, { agents: [...OWN, "Tako"].sort(), tools: 5 }));
+  }
+  const placesOf = report.callsRowPlaces as Record<string, Record<string, number[]>> | undefined;
+  if (placesOf) {
+    const saidOf = report.callsRowSays as Record<string, { warns: string | null; lines: number; button: string; removeButtons: number; inUse: boolean; takoRow: string }>;
+    const gone = report.agentGoneAtTheService as Record<string, any>;
+    const movesFrom = (first: string, state: string) => Object.entries(placesOf[first]).map(([what, was]) => ({ what, px: Math.max(...was.map((edge, at) => Math.abs((placesOf[state][what]?.[at] ?? NaN) - edge))) })).filter(({ px }) => !(px < 0.01));
+    const moves: Record<string, unknown> = {};
+    report.callsRowMoves = moves;
+    for (const state of ["in use", "one reason", "two reasons", "Tako's agent gone", "Tako's agent made again"]) {
+      moves[state] = movesFrom("key saved", state);
+      for (const { what, px } of movesFrom("key saved", state)) wrong.push(`from key saved to ${state}, ${what} moved ${px} px`);
+    }
+    report.callsRowMovesWithMoreReasons = Object.fromEntries(["three", "four", "five"].map((count) => [count, { lines: saidOf[`${count} reasons`].lines, moved: movesFrom("key saved", `${count} reasons`) }]));
+    if (saidOf["one reason"].lines !== 1 || saidOf["two reasons"].lines !== 2) wrong.push(`the sentence takes ${saidOf["one reason"].lines} line(s) with one reason and ${saidOf["two reasons"].lines} with two, so the two-line case was not measured`);
+    if (saidOf["two reasons"].warns !== "“Front desk” can't take calls yet: it is public and has no tool that hands a job to your bot.") wrong.push(`sentence 84 reads: ${saidOf["two reasons"].warns}`);
+    const gonePage = saidOf["Tako's agent gone"], again = saidOf["Tako's agent made again"];
+    if (gone.picker !== "Not set") wrong.push(`with Tako's agent deleted at ElevenLabs itself, the Calls picker says "${gone.picker}"`);
+    if (gonePage.removeButtons || gonePage.button !== "Set up again" || gonePage.warns !== "The agent “Tako” is no longer in your ElevenLabs account.") wrong.push(`with Tako's agent deleted at ElevenLabs itself, its page shows ${JSON.stringify(gonePage)}`);
+    if (gone.afterChoosingTako.agentsNamedTako !== 1 || !again.inUse || again.removeButtons !== 1) wrong.push(`choosing “Tako (made for you)” did not make the agent again: ${JSON.stringify({ ...gone.afterChoosingTako, ...again })}`);
+    if (gone.pickerSecondTime !== "Not set" || gone.afterChoosingElevenLabs.picker !== "ElevenLabs" || gone.afterChoosingElevenLabs.agentsNamedTako !== 1) wrong.push(`choosing ElevenLabs in the Calls picker did not make the agent again: ${JSON.stringify(gone)}`);
   }
   const outside = report.outsideAddressesTried as string[];
   if (outside.length) wrong.push(`the server tried to reach ${outside.join(", ")}`);
