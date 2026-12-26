@@ -2695,5 +2695,6 @@
   "call.trouble.allowMicrophone": "Autoriser le micro",
   "call.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison. L'appel est en attente.",
   "settings.voice.progressShort": "Dit pendant qu'un bot travaille",
-  "voice.bot.ownVoice": "La voix propre à {name} pour les appels, depuis chaque appareil."
+  "voice.bot.ownVoice": "La voix propre à {name} pour les appels, depuis chaque appareil.",
+  "call.trouble.serviceLine": "La ligne avec {service} est coupée. L'appel est en attente."
 }

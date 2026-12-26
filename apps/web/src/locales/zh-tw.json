@@ -4316,5 +4316,6 @@
   "call.trouble.allowMicrophone": "允許使用麥克風",
   "call.trouble.homeComputer": "無法連線到你家裡的電腦。通話已保留。",
   "settings.voice.progressShort": "機器人工作時說的話",
-  "voice.bot.ownVoice": "{name} 在通話中的專屬聲音，所有裝置都適用。"
+  "voice.bot.ownVoice": "{name} 在通話中的專屬聲音，所有裝置都適用。",
+  "call.trouble.serviceLine": "與 {service} 的連線中斷。通話已保留。"
 }

@@ -3791,5 +3791,6 @@
   "call.trouble.allowMicrophone": "Cho phép dùng micrô",
   "call.trouble.homeComputer": "Không kết nối được với máy tính ở nhà. Cuộc gọi đang được giữ.",
   "settings.voice.progressShort": "Nói trong lúc bot làm việc",
-  "voice.bot.ownVoice": "Giọng riêng của {name} trong cuộc gọi, trên mọi thiết bị."
+  "voice.bot.ownVoice": "Giọng riêng của {name} trong cuộc gọi, trên mọi thiết bị.",
+  "call.trouble.serviceLine": "Mất đường truyền tới {service}. Cuộc gọi đang được giữ."
 }

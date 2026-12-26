@@ -3791,5 +3791,6 @@
   "call.trouble.allowMicrophone": "Mikrofona izin ver",
   "call.trouble.homeComputer": "Evdeki bilgisayarınıza ulaşılamıyor. Arama beklemede.",
   "settings.voice.progressShort": "Bot çalışırken söylenen",
-  "voice.bot.ownVoice": "{name} için aramalardaki kendi sesi, her cihazda."
+  "voice.bot.ownVoice": "{name} için aramalardaki kendi sesi, her cihazda.",
+  "call.trouble.serviceLine": "{service} ile hat koptu. Arama beklemede."
 }

@@ -21,6 +21,7 @@ export interface CallView extends CallTarget {
   service?: VoiceServiceId;
   phase: CallPhase;
   trouble?: CallTrouble;
+  serviceLineLost?: boolean;
   refusedLanguage?: string;
   startedAt?: number;
   muted: boolean;
@@ -52,7 +53,7 @@ export interface CallHost {
   start(offer?: string): Promise<CallStart>;
   phase(phase: "quiet" | "person" | "bot" | "your-turn"): void;
   words(turn: CallViewTurn): void;
-  ended(trouble?: CallTrouble): void;
+  ended(trouble?: CallTrouble, serviceLineLost?: boolean): void;
 }
 
 export interface SoundPath {
@@ -135,11 +136,11 @@ export function openCall(target: CallTarget): CallLink {
     started = null;
     heldAt ||= Date.now();
   };
-  const trouble = (why: CallTrouble, service = view.service, refusedLanguage?: string) => {
+  const trouble = (why: CallTrouble, service = view.service, refusedLanguage?: string, serviceLineLost?: boolean) => {
     const held = why === "network" && view.callId !== undefined;
     if (held) hold();
     else closeSound();
-    set({ phase: "trouble", trouble: why, refusedLanguage, ...(service ? { service } : {}) });
+    set({ phase: "trouble", trouble: why, serviceLineLost, refusedLanguage, ...(service ? { service } : {}) });
     if (!held) endCall(target.botId);
   };
   const backOnline = () => { if (view.trouble === "network") void reconnect(); };
@@ -155,7 +156,7 @@ export function openCall(target: CallTarget): CallLink {
     const mine = attempt;
     const live = () => mine === attempt;
     startCall(target.botId);
-    set({ phase: "connecting", trouble: undefined, refusedLanguage: undefined });
+    set({ phase: "connecting", trouble: undefined, serviceLineLost: undefined, refusedLanguage: undefined });
     const host: CallHost = {
       target,
       start: async (offer) => {
@@ -175,9 +176,9 @@ export function openCall(target: CallTarget): CallLink {
       },
       phase: (phase) => { if (live() && view.phase !== phase) set({ phase }); },
       words: (turn) => { if (live()) set({ turns: withTurn(view.turns, turn) }); },
-      ended: (why) => {
+      ended: (why, serviceLineLost) => {
         if (!live()) return;
-        if (why) trouble(why);
+        if (why) trouble(why, view.service, undefined, serviceLineLost);
         else leave();
       },
     };

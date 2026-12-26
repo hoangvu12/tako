@@ -6701,5 +6701,6 @@
   "call.trouble.allowMicrophone": "Permitir el micrófono",
   "call.trouble.homeComputer": "No se puede conectar con tu ordenador de casa. La llamada está en espera.",
   "settings.voice.progressShort": "Se dice mientras un bot trabaja",
-  "voice.bot.ownVoice": "La voz propia de {name} en las llamadas, desde cualquier dispositivo."
+  "voice.bot.ownVoice": "La voz propia de {name} en las llamadas, desde cualquier dispositivo.",
+  "call.trouble.serviceLine": "Se perdió la línea con {service}. La llamada está en espera."
 }

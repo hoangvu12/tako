@@ -6819,5 +6819,6 @@
   "call.trouble.allowMicrophone": "Mikrofon erlauben",
   "call.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar. Der Anruf wird gehalten.",
   "settings.voice.progressShort": "Gesprochen, während ein Bot arbeitet",
-  "voice.bot.ownVoice": "{name}s eigene Stimme bei Anrufen, auf jedem Gerät."
+  "voice.bot.ownVoice": "{name}s eigene Stimme bei Anrufen, auf jedem Gerät.",
+  "call.trouble.serviceLine": "Die Leitung zu {service} ist abgebrochen. Der Anruf wird gehalten."
 }

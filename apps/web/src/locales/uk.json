@@ -2921,5 +2921,6 @@
   "call.trouble.allowMicrophone": "Дозволити мікрофон",
   "call.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером. Дзвінок на утриманні.",
   "settings.voice.progressShort": "Говориться, поки бот працює",
-  "voice.bot.ownVoice": "Власний голос {name} у дзвінках, на будь-якому пристрої."
+  "voice.bot.ownVoice": "Власний голос {name} у дзвінках, на будь-якому пристрої.",
+  "call.trouble.serviceLine": "Зв'язок із {service} втрачено. Дзвінок на утриманні."
 }

@@ -7870,5 +7870,6 @@
   "call.trouble.allowMicrophone": "Allow the microphone",
   "call.trouble.homeComputer": "Can't reach your home computer. The call is on hold.",
   "settings.voice.progressShort": "Spoken while a bot works",
-  "voice.bot.ownVoice": "{name}'s own voice on calls, from every device."
+  "voice.bot.ownVoice": "{name}'s own voice on calls, from every device.",
+  "call.trouble.serviceLine": "Lost the line to {service}. The call is on hold."
 }

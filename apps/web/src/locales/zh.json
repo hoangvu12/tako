@@ -5184,5 +5184,6 @@
   "call.trouble.allowMicrophone": "允许使用麦克风",
   "call.trouble.homeComputer": "无法连接到你家里的电脑。通话已保留。",
   "settings.voice.progressShort": "机器人工作时说的话",
-  "voice.bot.ownVoice": "{name} 在通话中的专属声音，所有设备都适用。"
+  "voice.bot.ownVoice": "{name} 在通话中的专属声音，所有设备都适用。",
+  "call.trouble.serviceLine": "与 {service} 的连接已断开。通话已保持。"
 }

@@ -4304,5 +4304,6 @@
   "call.trouble.allowMicrophone": "Разрешить микрофон",
   "call.trouble.homeComputer": "Нет связи с домашним компьютером. Звонок на удержании.",
   "settings.voice.progressShort": "Говорится, пока бот работает",
-  "voice.bot.ownVoice": "Собственный голос {name} в звонках, на любом устройстве."
+  "voice.bot.ownVoice": "Собственный голос {name} в звонках, на любом устройстве.",
+  "call.trouble.serviceLine": "Связь с {service} потеряна. Звонок на удержании."
 }

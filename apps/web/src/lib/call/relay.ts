@@ -1,4 +1,4 @@
-import type { CallFrame, CallPageFrame } from "../../../../../packages/shared/voice-call";
+import { CALL_ALIVE_MS, type CallFrame, type CallPageFrame } from "../../../../../packages/shared/voice-call";
 import { openCallSocket } from "./call-socket";
 import { CallFailed, type OpenSound } from "./link";
 import { openMicrophone } from "./microphone";
@@ -32,9 +32,14 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
     tellHeard(turn, ms);
     if (player.silent) host.phase(speaking ? "person" : "quiet");
   });
+  let lostAfterSilence: ReturnType<typeof setTimeout> | undefined;
   const hear = (frame: CallFrame) => {
     switch (frame.type) {
       case "open": return;
+      case "alive":
+        clearTimeout(lostAfterSilence);
+        lostAfterSilence = setTimeout(() => host.ended("network"), 3 * CALL_ALIVE_MS);
+        return;
       case "person":
         speaking = frame.speaking;
         return host.phase(speaking ? "person" : "quiet");
@@ -46,7 +51,7 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
       case "stop":
         for (const { turn, ms } of player.stop()) tellHeard(turn, ms);
         return;
-      case "ended": return host.ended(frame.trouble);
+      case "ended": return host.ended(frame.trouble, frame.trouble === "network");
     }
   };
   line.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => {
@@ -58,6 +63,7 @@ export const openRelaySound: OpenSound = async (host, started, muted) => {
     levels: () => ({ person, bot: player.level() }),
     mute: (on) => mic.setMuted(on),
     close: (pausing) => {
+      clearTimeout(lostAfterSilence);
       line.onclose = null;
       line.onmessage = null;
       mic.close();
