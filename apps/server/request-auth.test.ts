@@ -199,6 +199,7 @@ describe("scopes", () => {
       ["PUT", "/api/config"], ["POST", "/api/auth/pairing"], ["GET", "/api/auth/sessions"], ["DELETE", "/api/auth/sessions/abc"],
       ["POST", "/api/voice/call/start"], ["POST", "/api/voice/call/end"], ["GET", "/api/voice/call"], ["GET", "/api/voice/call/c1/sound"], ["GET", "/api/voice/call/c1/words"],
       ["PATCH", "/api/voice/settings"], ["GET", "/api/voice/services"], ["POST", "/api/voice/services/deepgram/check"], ["GET", "/api/voice/dictation"],
+      ["GET", "/api/voice/elevenlabs/agents"], ["GET", "/api/voice/elevenlabs/agent"], ["PUT", "/api/voice/elevenlabs/agent"], ["DELETE", "/api/voice/elevenlabs/agent"], ["DELETE", "/api/voice/elevenlabs/tako-agent"],
       ["POST", "/api/voice/device-revoked"],
       ["POST", "/api/auth/pair"],
       ["GET", "/api/something-new"],
