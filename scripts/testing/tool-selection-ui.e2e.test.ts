@@ -1,39 +1,18 @@
 // Actual settings, store and HTTP persistence in the owned browser fixture.
-import { spawn, type ChildProcess } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 import { closeBotPanel, openBotSheet } from "./grok-nav.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const enabled = Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env })) || process.env.TAKO_UI_E2E === "1";
-if (!enabled) console.log("skipping tool selection UI: set TAKO_UI_E2E=1 to install the pinned browser");
+if (!UI_E2E_ENABLED) console.log("skipping tool selection UI: set TAKO_UI_E2E=1 to install the pinned browser");
 interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; deny?: string[] }; busy?: boolean }
 
-(enabled ? it : it.skip)("saves, clears, rejects and duplicates owner tool selections without crossing bots", async () => {
-  let child: ChildProcess | undefined;
+(UI_E2E_ENABLED ? it : it.skip)("saves, clears, rejects and duplicates owner tool selections without crossing bots", async () => {
+  let launched: LaunchedUi | undefined;
   try {
-    let stdout = "", stderr = "";
-    let info: { ui: string; url: string };
-    const launcher = new URL("./control-tako-ui.ts", import.meta.url).href;
-    child = spawn(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", `
-      import { launchUi } from ${JSON.stringify(launcher)};
-      process.on('message', message => { if (message === 'stop') process.emit('SIGINT'); });
-      try { await launchUi(['--entry', 'settings', '--mode', 'hang']); } finally { process.disconnect(); }
-    `], { cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe", "ipc"] });
-    child.stdout!.on("data", chunk => { stdout += String(chunk); });
-    child.stderr!.on("data", chunk => { stderr += String(chunk); });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(stderr);
-      try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: 600_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+    launched = await startUi(["--entry", "settings", "--mode", "hang"]);
+    const { info, ui, evaluate, snapshot } = launched;
     const click = (name: string) => ui("click", "--name", name);
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const bots = async (): Promise<SavedBot[]> => (await fetch(`${info.url}/api/bots?messages=0`).then(response => response.json())).bots;
     const initial = await bots();
     const first = initial.find(bot => bot.name === "Pepper")!;
@@ -170,7 +149,6 @@ interface SavedBot { id: string; name: string; toolScope?: { allow?: string[]; d
     await runControlTako(["wait", "--bot", first.id, "--timeout", "30", "--url", info.url]);
     await expect.poll(() => evaluate("document.querySelector('button[aria-label=\"Tool selection\"]')?.disabled")).toBe(false);
   } finally {
-    if (child?.connected) child.send("stop");
-    await waitForExit(child, { graceMs: 30_000 });
+    await launched?.close();
   }
 }, 900_000);

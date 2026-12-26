@@ -4,90 +4,23 @@
 // Needs the pinned agent-browser binary: runs when one resolves (tools
 // directory, TAKO_AGENT_BROWSER_PATH or PATH) or TAKO_UI_E2E=1 asks for the
 // verified download; otherwise skipped.
-import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, describe, expect, it } from "vite-plus/test";
 
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { removeTempDir, waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
+import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
 import { fixtureApi } from "./preview-fixture.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const CLI = join(ROOT, "scripts", "control-tako.ts");
-const forced = process.env.TAKO_UI_E2E === "1";
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const enabled = forced || Boolean(binary);
-if (!enabled) {
-  console.log(`skipping thinking-timer ui e2e: no agent-browser binary resolves (looked in ${UI_TOOLS_DIR}, TAKO_AGENT_BROWSER_PATH and PATH); set TAKO_UI_E2E=1 to install the pinned release`);
-}
-const run = enabled ? it : it.skip;
-// A cold run downloads the binary and Chrome; a warm one launches in seconds.
-const LAUNCH_TIMEOUT_MS = forced ? 600_000 : 180_000;
+if (!UI_E2E_ENABLED) console.log("skipping thinking-timer ui e2e: set TAKO_UI_E2E=1 to install the pinned browser");
+const run = UI_E2E_ENABLED ? it : it.skip;
 
 // TAKO_UI_EVIDENCE_DIR keeps the screenshot (CI uploads it); otherwise it is temporary.
 const evidenceDir = process.env.TAKO_UI_EVIDENCE_DIR ? resolve(ROOT, process.env.TAKO_UI_EVIDENCE_DIR) : mkdtempSync(join(tmpdir(), "tako-ui-evidence-"));
 const ownsEvidenceDir = !process.env.TAKO_UI_EVIDENCE_DIR;
-
-interface Launched {
-  child: ReturnType<typeof spawn>;
-  info: { ui: string; url: string; previewUrl: string; botId: string; dataDir: string; logPath: string };
-  stderr: () => string;
-}
-
-function launch(args: string[]): Promise<Launched> {
-  return new Promise((done, fail) => {
-    // Own process group: a timeout must also take down whatever it is running.
-    const child = spawn(process.execPath, ["--experimental-strip-types", CLI, "ui", "launch", ...args], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32",
-    });
-    const killGroup = (signal: NodeJS.Signals) => {
-      if (child.pid && process.platform !== "win32") {
-        try { process.kill(-child.pid, signal); return; } catch { /* group already gone */ }
-      }
-      child.kill(signal);
-    };
-    let stdout = "";
-    let stderr = "";
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      killGroup("SIGINT");
-      setTimeout(() => killGroup("SIGKILL"), 10_000).unref();
-      fail(new Error(`ui launch printed no handle within ${LAUNCH_TIMEOUT_MS}ms\nstderr:\n${stderr}`));
-    }, LAUNCH_TIMEOUT_MS);
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
-    child.stdout!.on("data", (chunk: Buffer) => {
-      stdout += String(chunk);
-      if (settled) return;
-      // A tool printing on stdout before the handle still parses from the
-      // first line that starts the object.
-      const start = stdout.startsWith("{") ? 0 : stdout.indexOf("\n{") + 1;
-      if (start <= 0 && !stdout.startsWith("{")) return;
-      try {
-        const info = JSON.parse(stdout.slice(start));
-        settled = true;
-        clearTimeout(timer);
-        done({ child, info, stderr: () => stderr });
-      } catch {
-      }
-    });
-    child.once("close", (code) => {
-      if (settled) return;
-      settled = true;
-      fail(new Error(`ui launch exited ${code} before printing a handle\nstdout:\n${stdout}\nstderr:\n${stderr}`));
-    });
-  });
-}
-
-const ui = (verb: string, handle: string, ...args: string[]) =>
-  runControlTako(["ui", verb, "--ui", handle, ...args]) as Promise<Record<string, any>>;
-
 
 /** In the page: clicks `click` (if given), then waits for the working line to have words, and says how long that took
  * and what the line and its tooltip read. A fresh turn's line is quiet for STATUS_QUIET_MS (1.8 s at least) first. */
@@ -117,22 +50,19 @@ async function waitUntil<T>(probe: () => Promise<T>, timeoutMs: number, what: st
 }
 
 describe("the thinking timer stays anchored across a thread switch", () => {
-  let launched: Launched | undefined;
+  let launched: LaunchedUi | undefined;
 
   afterEach(async () => {
     const current = launched;
     launched = undefined;
     if (!current) return;
     try {
-      if (current.child.exitCode === null && current.child.signalCode === null) {
-        const api = fixtureApi(current.info.url);
-        const state = await api("GET", "/api/bots").catch(error => ({ error: String(error) }));
-        const snapshot = await ui("snapshot", current.info.ui).catch(error => ({ error: String(error) }));
-        writeFileSync(`${current.info.logPath}.thinking-timer.json`, JSON.stringify({ info: current.info, state, snapshot }, null, 2), { mode: 0o600 });
-        console.log("Thinking timer fixture evidence saved.");
-      }
+      const state = await fixtureApi(current.info.url)("GET", "/api/bots").catch(error => ({ error: String(error) }));
+      const snapshot = await current.ui("snapshot").catch(error => ({ error: String(error) }));
+      writeFileSync(`${current.info.logPath}.thinking-timer.json`, JSON.stringify({ info: current.info, state, snapshot }, null, 2), { mode: 0o600 });
+      console.log("Thinking timer fixture evidence saved.");
     } finally {
-      await waitForExit(current.child, { signal: "SIGINT", graceMs: 30_000 });
+      await current.close();
       expect(existsSync(current.info.dataDir)).toBe(false);
     }
   });
@@ -142,10 +72,9 @@ describe("the thinking timer stays anchored across a thread switch", () => {
   });
 
   run("keeps the working line on the server's turn-start stamp across a re-selection, and never counts seconds", async () => {
-    launched = await launch(["--mode", "hang"]); // the turn never settles; the bot stays busy
-    const { info } = launched;
+    launched = await startUi(["--mode", "hang"]); // the turn never settles; the bot stays busy
+    const { info, ui, evaluate } = launched;
     const api = fixtureApi(info.url);
-    const evaluate = async (js: string) => (await ui("eval", info.ui, "--js", js)).result;
     // The simple sidebar lists bots, not threads: a person leaves Pepper's busy conversation by opening another bot
     // and comes back through Pepper's row, which reopens the same conversation.
     const rowOf = (botId: string) => `[data-sidebar-bot-row="${botId}"]`;
@@ -161,8 +90,8 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     await selectRow(info.botId);
     await waitUntil(() => isCurrent(info.botId), 10_000, "Pepper to become current");
 
-    await ui("type", info.ui, "--name", "Message Pepper", "--text", "hello");
-    await ui("press", info.ui, "--keys", "Enter");
+    await ui("type", "--name", "Message Pepper", "--text", "hello");
+    await ui("press", "--keys", "Enter");
     const sentAt = Date.now();
 
     const busy = await waitUntil(async () => {
@@ -190,12 +119,13 @@ describe("the thinking timer stays anchored across a thread switch", () => {
     expect(await taskOf(busyThread)).toMatchObject({ busy: true, turnStartedAt: stamp });
 
     mkdirSync(evidenceDir, { recursive: true });
-    await ui("screenshot", info.ui, "--out", join(evidenceDir, "thinking-timer-anchored.png"));
-    const logs = await ui("console", info.ui);
+    await ui("screenshot", "--out", join(evidenceDir, "thinking-timer-anchored.png"));
+    const logs = await ui("console");
     expect((logs.messages as Array<{ type: string; text: string }>).filter((message) => message.type === "error")).toEqual([]);
 
-    await waitForExit(launched.child, { signal: "SIGINT", graceMs: 30_000 });
-    expect(launched.child.exitCode).toBe(0);
+    const { close } = launched;
+    launched = undefined;
+    expect(await close()).toBe(0);
     expect(existsSync(info.dataDir)).toBe(false);
-  }, LAUNCH_TIMEOUT_MS + 120_000);
+  }, UI_LAUNCH_MS + 120_000);
 });

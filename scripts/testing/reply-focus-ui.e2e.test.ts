@@ -1,34 +1,13 @@
-import { spawn, type ChildProcess } from "node:child_process";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(binary);
-if (!enabled) console.info("skipping reply focus UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
+if (!UI_E2E_ENABLED) console.info("skipping reply focus UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
 
-(enabled ? it : it.skip)("puts the caret in the draft when a message is chosen to reply to", async () => {
-  let child: ChildProcess | undefined;
-  let info: { ui: string } | undefined;
+(UI_E2E_ENABLED ? it : it.skip)("puts the caret in the draft when a message is chosen to reply to", async () => {
+  let launched: LaunchedUi | undefined;
   try {
-    let stdout = "", stderr = "";
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
-    child.on("error", error => { stderr += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
-      try { info = JSON.parse(stdout); return Boolean(info?.ui); } catch { return false; }
-    }, { timeout: binary ? 180_000 : 600_000, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info!.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+    launched = await startUi();
+    const { ui, evaluate } = launched;
     const focused = () => evaluate("document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName");
 
     await expect.poll(() => evaluate("Boolean(document.querySelector('button[aria-label=\"Reply to message\"]'))"), { timeout: 15_000 }).toBe(true);
@@ -46,6 +25,6 @@ if (!enabled) console.info("skipping reply focus UI e2e: set TAKO_UI_E2E=1 to in
     await expect.poll(() => evaluate("/Replying to Pepper/.test(document.body.innerText)"), { timeout: 5_000 }).toBe(false);
     expect(await focused()).toBe("BODY");
   } finally {
-    await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 });
+    await launched?.close();
   }
-}, binary ? 240_000 : 720_000);
+}, UI_LAUNCH_MS + 60_000);
