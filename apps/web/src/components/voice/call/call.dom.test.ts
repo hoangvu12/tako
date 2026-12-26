@@ -1,0 +1,216 @@
+// @vitest-environment happy-dom
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+import type { Bot } from "@/state/store";
+import type { LiveCallState } from "../../../../../../packages/shared/wire";
+
+const { CallElsewhere, CallOnMessageBox } = await import("./places");
+const { BoxCallButton } = await import("../box/BoxCallButton");
+const { useOnCall } = await import("@/lib/call");
+const { currentLink } = await import("@/lib/call/link");
+const { openStandInCall } = await import("@/lib/call/stand-in");
+const { BotEditorStore, initialState } = await import("@/state/store");
+
+const bot = (id: string, name: string): Bot => ({
+  id, threadId: `thread-${id}`, name, title: "", description: "", color: "green",
+  notifications: true, unread: false, messages: [], modelSelection: { instanceId: "claude", model: "m" },
+});
+const ada = bot("ada", "Ada"), bea = bot("bea", "Bea");
+const CALL: LiveCallState = { callId: "c1", botId: "ada", threadId: "thread-ada", client: "web", service: "deepgram", startedAt: 1, status: "live" };
+const SAID = [{ id: "1", who: "person", text: "What is on today?", final: true }, { id: "2", who: "bot", text: "Two meetings.", final: false }] as const;
+
+let root: Root;
+let host: HTMLDivElement;
+let asked: Array<{ path: string; method: string; body: unknown }>;
+let answers: Record<string, () => Response | Promise<Response>>;
+const dispatch = vi.fn();
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const sent = (path: string) => asked.filter((request) => request.path === path && request.method === "POST").map(({ body }) => body);
+const text = () => host.textContent ?? "";
+const named = (label: string, within: ParentNode = host) => [...within.querySelectorAll("button")].find((each) => !each.closest("[inert]") && (each.getAttribute("aria-label") ?? each.textContent?.trim()) === label);
+const press = (label: string, within?: ParentNode) => {
+  const found = named(label, within);
+  if (!found) throw new Error(`no "${label}" button in: ${text()}`);
+  flushSync(() => found.click());
+};
+const said = () => host.querySelector("[role=status]")!;
+
+function CallButtonOfTheMessageBox({ bot }: { bot: Bot }) {
+  return createElement(BoxCallButton, { bot, fill: "#000000", ink: "#ffffff", plain: false, onCall: useOnCall() === bot.id });
+}
+
+function chat(open: Bot, liveCall: LiveCallState | null = null) {
+  const value = { state: { ...initialState, bots: [ada, bea], selectedId: open.id, liveCall }, dispatch, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
+  const children = [
+    createElement(CallElsewhere, { key: "elsewhere", bot: open }),
+    createElement(CallOnMessageBox, { key: "box", bot: open, messages: [] }),
+    createElement(CallButtonOfTheMessageBox, { key: "call", bot: open }),
+  ];
+  flushSync(() => root.render(createElement(BotEditorStore, { value, children })));
+}
+
+beforeEach(() => {
+  asked = [];
+  answers = {};
+  dispatch.mockClear();
+  vi.stubGlobal("fetch", async (path: string, init: RequestInit = {}) => {
+    const method = init.method ?? "GET";
+    asked.push({ path, method, body: typeof init.body === "string" ? JSON.parse(init.body) : undefined });
+    return await answers[path]?.() ?? json({});
+  });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  flushSync(() => { currentLink()?.hangUp(); });
+  flushSync(() => root.unmount());
+  host.remove();
+  vi.unstubAllGlobals();
+});
+
+describe("a call that cannot go on", () => {
+  it.each([
+    ["nothing-set-up", undefined, "Open Voice settings"],
+    ["key", "deepgram", "Check the key"],
+    ["allowance", "deepgram", "Pick another service"],
+    ["service", "deepgram", "Try again"],
+    ["busy", undefined, "Try again"],
+  ] as const)("says why and offers one thing to do: %s", async (trouble, service, remedy) => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble, service }, 409);
+    chat(ada);
+    press("Call Ada");
+    expect(sent("/api/voice/call/start")).toEqual([{ botId: "ada", threadId: "thread-ada", client: "web" }]);
+    await vi.waitFor(() => expect(named(remedy)).toBeDefined());
+    expect(text()).not.toMatch(/[{}]/);
+    if (service) expect(text()).toContain("Deepgram");
+    press(remedy);
+    if (remedy === "Try again") await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
+    else expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true }));
+  });
+
+  it("names the service and the language when the service holds no call in the chosen language, and leads to where both are chosen", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", service: "deepgram", language: "ar-EG" }, 409);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Open Voice settings")).toBeDefined());
+    expect(said().textContent).toContain("Deepgram can't speak Arabic (Egypt).");
+    expect(named("Try again")).toBeUndefined();
+    press("Open Voice settings");
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  });
+
+  it("closes by its own button and frees the line", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "nothing-set-up" }, 409);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Close")).toBeDefined());
+    press("Close");
+    expect(currentLink()).toBeNull();
+    await vi.waitFor(() => expect(text()).not.toContain("No voice service set up yet."));
+  });
+
+  it("says the computer cannot be reached when the start gets no answer, and the call button tries once more", async () => {
+    answers["/api/voice/call/start"] = () => Promise.reject(new TypeError("Failed to fetch"));
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Try again")).toBeDefined());
+    expect(currentLink()?.view().trouble).toBe("network");
+    press("Call Ada");
+    await vi.waitFor(() => expect(sent("/api/voice/call/start")).toHaveLength(2));
+  });
+
+  it("frees the line when this page has no microphone to give the call", async () => {
+    answers["/api/voice/call/start"] = () => json({ call: { ...CALL, status: "connecting" }, sound: { kind: "relay", outputRate: 24_000 } }, 201);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(currentLink()?.view().trouble).toBe("mic-refused"));
+    expect(sent("/api/voice/call/end")).toEqual([{ callId: "c1" }]);
+  });
+});
+
+describe("a running call", () => {
+  it("shows the call's time, turns the call button off, mutes, and goes on hang-up", async () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(ada);
+    flushSync(() => call.show({ phase: "bot", startedAt: Date.now() - 65_000, turns: SAID }));
+    expect(text()).toContain("1:05");
+    expect(named("On a call")).toHaveProperty("disabled", true);
+    press("Mute");
+    expect(call.view().muted).toBe(true);
+    press("Unmute");
+    expect(call.view().muted).toBe(false);
+    press("Hang up");
+    expect(currentLink()).toBeNull();
+    expect(named("Mute")).toBeUndefined();
+    await vi.waitFor(() => expect(named("Call Ada")).toHaveProperty("disabled", false));
+  });
+
+  it("says the bot is working while a call in turns waits for it, and not on a call where the voice goes on talking", () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(ada);
+    flushSync(() => call.show({ phase: "your-turn", startedAt: Date.now() }));
+    expect(host.querySelector("[role=status]")).toBeNull();
+    flushSync(() => call.show({ phase: "quiet" }));
+    expect(said().getAttribute("aria-label")).toBe("Working on it");
+    flushSync(() => call.show({ service: "deepgram" }));
+    expect(host.querySelector("[role=status]")).toBeNull();
+  });
+
+  it("opens what was said inside the bar, keeps it open beside the call's settings and through a press elsewhere, and closes it by its own button", () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(ada);
+    flushSync(() => call.show({ phase: "bot", startedAt: Date.now() - 65_000, turns: SAID }));
+    const words = () => host.querySelector("[role=group][aria-label='What was said']")!;
+    expect(words().closest("[role=region]")).toBe(named("Hang up")!.closest("[role=region]"));
+    expect(words().hasAttribute("inert")).toBe(true);
+    press("What was said");
+    expect(words().hasAttribute("inert")).toBe(false);
+    expect(words().textContent).toBe("What is on today?Two meetings.");
+    press("Call settings");
+    flushSync(() => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+    expect(words().hasAttribute("inert")).toBe(false);
+    expect(named("What was said")?.getAttribute("aria-expanded")).toBe("true");
+    expect(named("Call settings")?.getAttribute("aria-expanded")).toBe("false");
+    press("What was said");
+    expect(words().hasAttribute("inert")).toBe(true);
+  });
+
+  it("is a way back with the call's time in another bot's chat", () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(bea);
+    flushSync(() => call.show({ phase: "quiet", startedAt: Date.now() - 65_000 }));
+    expect(named("Mute")).toBeUndefined();
+    expect(named("Back to the call with Ada")?.textContent).toBe("1:05");
+    press("Back to the call with Ada");
+    expect(dispatch).toHaveBeenCalledWith({ type: "revealThread", threadId: "thread-ada" });
+  });
+
+  it("asks before another bot's call button ends it, and only calls the other bot on a yes", async () => {
+    const call = openStandInCall({ botId: "ada", threadId: "thread-ada" });
+    chat(bea);
+    flushSync(() => call.show({ phase: "quiet", startedAt: Date.now() }));
+    press("Call Bea");
+    expect(said().textContent).toContain("End the call with Ada and call Bea?");
+    expect(currentLink()).toBe(call);
+    press("Close", said());
+    expect(text()).not.toContain("End the call with Ada");
+    expect(currentLink()).toBe(call);
+    expect(sent("/api/voice/call/start")).toEqual([]);
+
+    press("Call Bea");
+    press("Call Bea", said());
+    expect(currentLink()).not.toBe(call);
+    expect(sent("/api/voice/call/start")).toEqual([{ botId: "bea", threadId: "thread-bea", client: "web" }]);
+  });
+
+  it("names the device another call runs on and hangs it up from here", () => {
+    chat(ada, { ...CALL, client: "desktop" });
+    expect(text()).toContain("Ada is on a live call from another window");
+    press("Hang up");
+    expect(sent("/api/voice/call/end")).toEqual([{ callId: "c1" }]);
+  });
+});

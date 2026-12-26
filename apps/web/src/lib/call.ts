@@ -35,13 +35,6 @@ export function endCall(targetId?: string): boolean {
   return true;
 }
 
-/** Deferred: StrictMode probes effects setup -> cleanup -> setup in development. */
-export function deferCallCleanup(targetId: string, isMounted: () => boolean): void {
-  queueMicrotask(() => {
-    if (!isMounted()) endCall(targetId);
-  });
-}
-
 export function useOnCall(): string | null {
   return useSyncExternalStore(
     (fn) => {
