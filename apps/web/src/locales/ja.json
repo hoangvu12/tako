@@ -4290,5 +4290,6 @@
   "dictation.addHint": "Voice でサービスを追加すると、ここに表示されます。",
   "dictation.trouble.homeComputer": "自宅のコンピューターに接続できません。",
   "dictation.useThisPhone": "このスマートフォンを使う",
-  "voice.call.changeLanguage": "言語を変更"
+  "voice.call.changeLanguage": "言語を変更",
+  "voice.local.englishOnly": "このコンピューター上の音声は英語だけを聞き取れます。"
 }

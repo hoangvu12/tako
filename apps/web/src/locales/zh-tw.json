@@ -4272,5 +4272,6 @@
   "dictation.addHint": "在「語音」中新增服務後，會顯示在這裡。",
   "dictation.trouble.homeComputer": "無法連線到你家裡的電腦。",
   "dictation.useThisPhone": "使用這支手機",
-  "voice.call.changeLanguage": "變更語言"
+  "voice.call.changeLanguage": "變更語言",
+  "voice.local.englishOnly": "這台電腦上的語音只聽得懂英語。"
 }

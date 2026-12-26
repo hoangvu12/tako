@@ -9,6 +9,7 @@ const FIX = "shrink-0 rounded text-[13px] leading-[18px] text-accent-text hover:
 function words({ why, service = t("call.trouble.theService") }: DictationProblem): string {
   switch (why) {
     case "nothing-set-up": return t("dictation.needsVoice");
+    case "english-only": return t("voice.local.englishOnly");
     case "mic-refused": return t("call.trouble.micRefused");
     case "mic-missing": return t("composer.voice.micMissing");
     case "refused": return phoneApp() ? t("call.trouble.key", { service }) : t("voice.key.refused", { service });
@@ -22,7 +23,7 @@ function words({ why, service = t("call.trouble.theService") }: DictationProblem
 }
 
 export function BoxTroubleLine({ problem, onLeave, onRetry, onThisDevice }: { problem: DictationProblem; onLeave(): void; onRetry?: () => void; onThisDevice?: () => void }) {
-  const fix = problem.why === "nothing-set-up" ? "call.trouble.openVoiceSettings" as const : problem.why === "refused" ? "call.trouble.checkKey" as const : null;
+  const fix = problem.why === "nothing-set-up" || problem.why === "english-only" ? "call.trouble.openVoiceSettings" as const : problem.why === "refused" ? "call.trouble.checkKey" as const : null;
   const unreachable = problem.why === "home-computer";
   const phoneSettings = problem.why === "mic-refused" && Boolean(phoneVoice()?.openSettings);
   return (

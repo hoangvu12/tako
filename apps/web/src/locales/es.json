@@ -6654,5 +6654,6 @@
   "dictation.addHint": "Añade un servicio en Ajustes › Voz para verlo aquí.",
   "dictation.trouble.homeComputer": "No se puede conectar con tu ordenador de casa.",
   "dictation.useThisPhone": "Usar este teléfono",
-  "voice.call.changeLanguage": "Cambiar el idioma"
+  "voice.call.changeLanguage": "Cambiar el idioma",
+  "voice.local.englishOnly": "La voz de este ordenador solo entiende inglés."
 }

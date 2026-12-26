@@ -70,7 +70,8 @@ export function TroubleNotice({ call, trouble, ...placed }: Placed & { call: Cal
   const { dispatch } = useStore();
   const { capabilities } = useDesktopCapabilities();
   const refused = call.refusedLanguage;
-  const { text, remedy, label } = refused ? ((placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
+  const noLanguage = (placed.bot.voiceLanguage ?? "auto") !== "auto" ? NO_LANGUAGE_OF_THE_BOT : NO_LANGUAGE;
+  const { text, remedy, label } = refused ? (call.service ? noLanguage : { ...noLanguage, text: "voice.local.englishOnly" as const }) : call.serviceLineLost ? SERVICE_LINE_LOST : trouble === "network" && call.callId === undefined ? NEVER_BEGAN : TROUBLES[trouble];
   const language = VOICE_LANGUAGES.find(([code]) => code === refused)?.[1] ?? refused ?? "";
   const service = call.service ? VOICE_COMPANIES[call.service].name : t("call.trouble.theService");
   const openSystem = window.takoDesktop?.permOpenSettings;

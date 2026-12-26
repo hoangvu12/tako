@@ -4168,5 +4168,6 @@
   "dictation.addHint": "Aggiungi un servizio in Voice per vederlo qui.",
   "dictation.trouble.homeComputer": "Impossibile raggiungere il computer di casa.",
   "dictation.useThisPhone": "Usa questo telefono",
-  "voice.call.changeLanguage": "Cambia lingua"
+  "voice.call.changeLanguage": "Cambia lingua",
+  "voice.local.englishOnly": "La voce su questo computer capisce solo l'inglese."
 }

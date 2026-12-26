@@ -2678,5 +2678,6 @@
   "dictation.addHint": "Ajoutez un service dans Voice pour le voir ici.",
   "dictation.trouble.homeComputer": "Impossible de joindre votre ordinateur à la maison.",
   "dictation.useThisPhone": "Utiliser ce téléphone",
-  "voice.call.changeLanguage": "Changer la langue"
+  "voice.call.changeLanguage": "Changer la langue",
+  "voice.local.englishOnly": "La voix de cet ordinateur ne comprend que l'anglais."
 }

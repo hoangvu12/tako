@@ -2904,5 +2904,6 @@
   "dictation.addHint": "Додайте сервіс у розділі Voice, і він з'явиться тут.",
   "dictation.trouble.homeComputer": "Немає зв'язку з домашнім комп'ютером.",
   "dictation.useThisPhone": "Використати цей телефон",
-  "voice.call.changeLanguage": "Змінити мову"
+  "voice.call.changeLanguage": "Змінити мову",
+  "voice.local.englishOnly": "Голос на цьому комп'ютері розуміє лише англійську."
 }

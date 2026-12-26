@@ -5136,5 +5136,6 @@
   "dictation.addHint": "在“语音”中添加服务后，会显示在这里。",
   "dictation.trouble.homeComputer": "无法连接到你家里的电脑。",
   "dictation.useThisPhone": "使用此手机",
-  "voice.call.changeLanguage": "更改语言"
+  "voice.call.changeLanguage": "更改语言",
+  "voice.local.englishOnly": "这台电脑上的语音只听得懂英语。"
 }

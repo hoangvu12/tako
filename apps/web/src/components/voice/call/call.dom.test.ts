@@ -115,6 +115,15 @@ describe("a call that cannot go on", () => {
     expect(currentLink()).toBeNull();
   });
 
+  it("says the voice on this computer hears English only when the refused language comes without a service", async () => {
+    answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "service", language: "es-ES" }, 502);
+    chat(ada);
+    press("Call Ada");
+    await vi.waitFor(() => expect(named("Open Voice settings")).toBeDefined());
+    expect(said().textContent).toContain("The voice on this computer hears English only.");
+    expect(named("Try again")).toBeUndefined();
+  });
+
   it("closes by its own button and frees the line", async () => {
     answers["/api/voice/call/start"] = () => json({ error: "no", trouble: "nothing-set-up" }, 409);
     chat(ada);

@@ -204,6 +204,15 @@ describe("dictation in the phone app's message box", () => {
     expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
   });
 
+  it("says when the voice on the home computer hears English only, with the way to Voice settings", () => {
+    mount();
+    click(button(t("dictation.hint")));
+    flushSync(() => service.take()!.failed("english-only"));
+    expect(trouble()?.textContent).toContain("The voice on this computer hears English only.");
+    click(named(t("call.trouble.openVoiceSettings")));
+    expect(fixture.dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "toggleAppSettings", open: true, section: "voice" }));
+  });
+
   it("opens the phone's settings from the line that says the microphone is off", async () => {
     setVoicePrefs({ dictateThrough: "this-device" });
     mount();

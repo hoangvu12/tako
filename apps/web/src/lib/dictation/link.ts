@@ -1,7 +1,7 @@
 import { loudness } from "../call/player";
 import { MicError, openMic, toPcm16, type MicCapture } from "../voice-input/mic-capture";
 
-export type DictationTrouble = "nothing-set-up" | "mic-refused" | "mic-missing" | "refused" | "allowance" | "network" | "service" | "home-computer" | "language" | "recogniser";
+export type DictationTrouble = "nothing-set-up" | "english-only" | "mic-refused" | "mic-missing" | "refused" | "allowance" | "network" | "service" | "home-computer" | "language" | "recogniser";
 
 /** The dictation socket's text frames to the page. Its binary frames from the page are the microphone: 16-bit mono PCM at 16 kHz. */
 export type DictationFrame =
@@ -9,7 +9,7 @@ export type DictationFrame =
   /** The whole take so far: the part that will not change, then the part that still may. */
   | { type: "words"; settled: string; loose: string }
   | { type: "done"; text: string }
-  | { type: "failed"; why: "refused" | "allowance" | "network" | "service" };
+  | { type: "failed"; why: "nothing-set-up" | "english-only" | "refused" | "allowance" | "network" | "service" };
 
 /** The page's one text frame: no more sound comes, the last words are wanted. Closing the socket instead drops the take. */
 export type DictationPageFrame = { type: "finish" };

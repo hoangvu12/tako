@@ -2677,5 +2677,6 @@
   "dictation.addHint": "इसे यहाँ देखने के लिए Voice में कोई सेवा जोड़ें।",
   "dictation.trouble.homeComputer": "आपके घर के कंप्यूटर से संपर्क नहीं हो पा रहा है।",
   "dictation.useThisPhone": "यह फ़ोन इस्तेमाल करें",
-  "voice.call.changeLanguage": "भाषा बदलें"
+  "voice.call.changeLanguage": "भाषा बदलें",
+  "voice.local.englishOnly": "इस कंप्यूटर की आवाज़ केवल अंग्रेज़ी समझती है."
 }

@@ -6772,5 +6772,6 @@
   "dictation.addHint": "Füge unter Einstellungen › Spracheingabe einen Dienst hinzu, dann erscheint er hier.",
   "dictation.trouble.homeComputer": "Dein Computer zu Hause ist nicht erreichbar.",
   "dictation.useThisPhone": "Dieses Handy verwenden",
-  "voice.call.changeLanguage": "Sprache ändern"
+  "voice.call.changeLanguage": "Sprache ändern",
+  "voice.local.englishOnly": "Die Stimme auf diesem Computer versteht nur Englisch."
 }
