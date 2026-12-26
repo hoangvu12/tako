@@ -1,12 +1,15 @@
 import type { Server } from "node:http";
 
-const AFTER_FIRST_PAINT_DELAY_MS = 2_500;
+export const AFTER_FIRST_PAINT_DELAY_MS = 2_500;
+
+/** The paths the app reads to paint its first screen: the start-up snapshot, and the chat list older clients read alone. */
+const FIRST_SNAPSHOT_PATHS = new Set(["/api/boot", "/api/bots"]);
 
 export function whenFirstSnapshotServed(server: Server): Promise<void> {
   return new Promise((resolve) => {
     const onRequest: Parameters<Server["on"]>[1] = (req, res) => {
       const path = (req.url ?? "").split("?")[0];
-      if (path !== "/api/boot") return;
+      if (!FIRST_SNAPSHOT_PATHS.has(path)) return;
       server.off("request", onRequest);
       res.once("close", resolve);
     };
