@@ -28,7 +28,6 @@ describe("secretRef", () => {
     const first = vault.redeem(body, ATLAS, MCP, "env and headers");
     expect(first.ok && first.value).toEqual({ ...body, headers: { Authorization: "Bearer ntn_canary_value" }, env: { NOTION: "ntn_canary_value" } });
     expect(body.headers.Authorization).toBe(`Bearer ${ref}`);
-    // Not committed: a refused save keeps it usable.
     expect(vault.redeem(body, ATLAS, MCP, "env and headers").ok).toBe(true);
     if (first.ok) first.commit();
     const again = vault.redeem(body, ATLAS, MCP, "env and headers");
@@ -66,7 +65,6 @@ describe("secretRef", () => {
     expect(vault.redeem({ args: [ref] }, ATLAS, MCP, "env and headers")).toEqual({ ok: false, error: "A secretRef works only in env and headers." });
     expect(vault.redeem({ env: { K: `/data/workspaces/atlas/${SECRET_FOLDER}/thread-1/card-2` } }, ATLAS, MCP, "env")).toEqual({ ok: false, error: NOT_A_REF_TEXT });
     expect(vault.redeem({ env: { K: { secretRef: "not-a-ref" } } }, ATLAS, MCP, "env").ok).toBe(false);
-    // Nothing above spent it.
     expect(vault.redeem({ env: { K: ref } }, ATLAS, MCP, "env").ok).toBe(true);
   });
 
@@ -121,7 +119,6 @@ posix("secret files", () => {
     const saved: Record<string, number> = { "card-1": now, "card-3": now };
     const savedAt = (_thread: string, card: string) => saved[card] ?? null;
     const exists = (thread: string) => thread === "thread-1";
-    // A touched file does not live longer: the card's time counts.
     utimesSync(join(base, "thread-1", "card-1"), new Date(now + SECRET_FILE_TTL_MS * 2), new Date(now + SECRET_FILE_TTL_MS * 2));
     vault.sweep([join(root, "workspaces", "atlas")], savedAt, exists);
     expect(existsSync(join(base, "thread-1", "card-1"))).toBe(true);

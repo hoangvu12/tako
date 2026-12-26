@@ -1,12 +1,8 @@
-// A bot's browser has one page and one set of refs, so one conversation drives it at a time. Another conversation's call
-// waits for it in plain sight instead of being refused, and a holder that has stopped browsing gives it up to a waiter.
 import { settledWithin } from "../auto-vm-claims.ts";
 import type { ComputerHolder } from "../computer-wait.ts";
 import type { TurnOwner, TurnResources } from "../turn-resources.ts";
 import { lineWithoutWhy, translatedLine, type AppLine } from "./app-line.ts";
 
-/** Longer than a model usually thinks between two browser calls. A holder quiet for this long, while another conversation
- * waits, gives the browser up; its next call is refused once, so nothing lands on a page it did not open. */
 export const BROWSER_IDLE_HANDOVER_MS = 60_000;
 const POLL_MS = 250;
 const WAITING = { kind: "wait", for: "browser", state: "waiting" } as const;
@@ -27,12 +23,10 @@ export interface BrowserSeatDeps {
   resources: Pick<TurnResources, "blocker" | "owns" | "releaseOne" | "startWaiting" | "stopWaiting">;
   claim(owner: TurnOwner, resource: string): boolean;
   active(owner: TurnOwner): boolean;
-  /** A bot call, or a person's hands, in this browser right now. */
   working(session: string): boolean;
   holderOf(owner: TurnOwner): { holder?: ComputerHolder; threadRef?: { botId: string; threadId: string; title: string } };
   row(threadId: string, line: AppLine, threadRef?: { botId: string; threadId: string; title: string }): void;
   language(threadId: string): string | undefined;
-  /** Why the watchdog does not read a long wait as a stall. */
   waitStarted(threadId: string, resource: string, position: number, holder?: ComputerHolder): void;
   waitEnded(threadId: string, resource: string, outcome: "acquired" | "stopped", waitedMs: number, holder?: ComputerHolder): void;
   callWaitMs: number;
@@ -93,7 +87,6 @@ export function createBrowserSeats(deps: BrowserSeatDeps) {
   };
 
   return {
-    /** Null when this call may go ahead; otherwise what the engine reads instead of the call's result. */
     async take(owner: TurnOwner, session: string, signal?: AbortSignal): Promise<string | null> {
       const resource = browserResource(session), askedAt = now();
       if (!deps.claim(owner, resource)) {
@@ -104,7 +97,6 @@ export function createBrowserSeats(deps: BrowserSeatDeps) {
       if (handedOver.delete(owner.generation)) return BROWSER_HANDED_OVER;
       return now() - askedAt > deps.actWithinMs ? BROWSER_WAITED : null;
     },
-    /** The call just answered: the quiet time a holder is allowed starts now. */
     used(owner: TurnOwner, session: string): void {
       lastUse.set(browserResource(session), { generation: owner.generation, at: now() });
     },

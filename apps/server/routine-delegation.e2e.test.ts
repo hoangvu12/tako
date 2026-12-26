@@ -71,7 +71,6 @@ describe("routine delegation through the isolated harness", () => {
     expect(result.next).toContain("Completion wakes this conversation.");
     return result;
   };
-  /** The isolated fake runs every bot: one slot per bot makes "busy" mean busy. */
   const oneSlotPerBot = () => api("PATCH", "/api/config", { threads: { maxConcurrentPerBot: 1 } });
   beforeEach(async () => {
     fixture = await launchVerificationServer();
@@ -86,7 +85,6 @@ describe("routine delegation through the isolated harness", () => {
       'const at = process.argv.indexOf("--mcp-config");',
       `import { agentsEnv } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "apps/server/testing/mounted-mcp.ts")).href)};`,
       'const thread = at < 0 ? "probe" : agentsEnv(JSON.parse(readFileSync(process.argv[at + 1], "utf8")).mcpServers?.agents).TAKO_THREAD_ID ?? "probe";',
-      // Every bot turn carries the agents server, so each is gated on its own thread's gate file.
       'process.env.FAKE_CLAUDE_MODE = thread === "probe" ? "happy" : "slow";',
       `process.env.FAKE_CLAUDE_SLOW_FINISH_GATE = join(${JSON.stringify(fixture.info.dataDir)}, thread + ".gate");`,
       `process.env.FAKE_CLAUDE_DUMP = join(${JSON.stringify(fixture.info.dataDir)}, thread + ".json");`,
@@ -135,7 +133,6 @@ describe("routine delegation through the isolated harness", () => {
   it("completes the routine when the person denies its hand-off, instead of leaving it waiting", async () => {
     await api("PATCH", `/api/bots/${source.id}`, { approvePeerComms: true, approvalMode: "ask" });
     const run = await start();
-    // The route asks the person before anything is queued, so the call stays open until the card is answered.
     const pending = raw("POST", "/api/internal/coordinate-bots", { title: "Work", botIds: [peer.id], message: "Produce the fixture report." }, await token(run.threadId));
     await expect.poll(async () => (await messages(run.threadId)).some((message) => message.card?.tool === "delegate_bot"), { timeout: 15_000 }).toBe(true);
     const card = (await messages(run.threadId)).find((message) => message.card?.tool === "delegate_bot");
@@ -249,7 +246,6 @@ describe("routine delegation through the isolated harness", () => {
     const { receipts } = await delegate(run.threadId, "queued");
     const work = await awaitPeerWork(run.threadId);
     expect(work).toMatchObject({ id: receipts[0].requestId, status: "queued" });
-    // A workspace Anthropic key reaches the fixture's Claude engine, so the save rebuilds it without a credential probe.
     await api("PUT", "/api/config", { anthropic: { key: "fixture-anthropic-key" } });
     await expect.poll(async () => (await runState(run.id))?.status).toBe("failed");
     const failed = await runState(run.id);
@@ -278,14 +274,12 @@ describe("routine delegation through the isolated harness", () => {
     await expect.poll(() => peerWork(run.threadId)?.status, { timeout: 15_000 }).toBe("running");
     await api("POST", `/api/routine-runs/${run.id}/cancel`);
     await expect.poll(() => rows().find((node) => node.id === work.parentId)?.status, { timeout: 10_000 }).toBe("cancelled");
-    // Stop means stop: the peer mid-turn ends with the cancelled run, its engine turn included.
     await expect.poll(() => peerWork(run.threadId)?.status, { timeout: 10_000 }).toBe("cancelled");
     await expect.poll(async () => Boolean((await botState(peer.id)).busy), { timeout: 15_000 }).toBe(false);
     unlinkSync(file(run.threadId, "gate"));
     unlinkSync(file(run.threadId, "json"));
     await api("POST", `/api/bots/${source.id}/messages`, { threadId: run.threadId, text: "A new independent request after cancellation." });
     await dump(run.threadId);
-    // Past the moment the peer would have answered, during the later user work.
     finish(work.threadId);
     finish(run.threadId);
     await control(["wait", "--bot", source.id, "--task", run.threadId]);

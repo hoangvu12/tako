@@ -196,7 +196,6 @@ describe("wait", () => {
     const stopped = harness([needs], { jobRead: () => job("needs-input", "v1", { nodes: reads++ === 0 ? before : after }) });
     const { code, result } = await stopped.run(["wait", "--bot", "lead", "--on-input", "stop", "--json"]);
     expect(code).toBe(3);
-    // Priya was at work and ended with the Stop; Lena never started and Kenji had ended before it.
     expect(result.stopped.map((node: Rec) => node.botName)).toEqual(["Priya", "Marcus"]);
     expect(stopped.requests.filter((request) => request.method === "POST")).toEqual([
       { path: "/api/bots/marcus/interrupt", method: "POST", body: { threadId: "m1" } },
@@ -214,7 +213,6 @@ describe("wait", () => {
     const failedTeammate = waited("settled", "completed", job("completed", "v1", { nodes: [{ id: "root", status: "completed" }, { id: "a1", status: "failed" }] }));
     expect((await harness([failedTeammate]).run(["wait", "--bot", "lead", "--json"])).code).toBe(0);
     expect((await harness([failedTeammate]).run(["wait", "--bot", "lead", "--strict", "--json"])).code).toBe(1);
-    // a part this session cannot see (or past the nodes shown) is in the counts
     const hiddenFailure = waited("settled", "completed", job("completed", "v1", { nodes: [{ id: "root", status: "completed" }], hidden: 1,
       counts: { queued: 0, running: 0, waiting: 0, needsInput: 0, completed: 1, failed: 1, cancelled: 0 } }));
     expect((await harness([hiddenFailure]).run(["wait", "--bot", "lead", "--json"])).code).toBe(0);
@@ -237,7 +235,6 @@ describe("wait", () => {
     const gone = harness([waited("settled", "completed", job("completed", "v1"))], { drops: [refused] });
     expect((await gone.run(["wait", "--thread", "t1", "--json"])).code).toBe(5);
     expect(gone.calls.filter((call) => call.name === "wait_for_conversation")).toHaveLength(1);
-    // a bug's TypeError is not a dropped connection: it fails at once
     const bug = harness([waited("settled", "completed", job("completed", "v1"))], { drops: [new TypeError("Cannot read properties of undefined (reading 'job')")] });
     expect((await bug.run(["wait", "--thread", "t1", "--json"])).code).toBe(1);
     expect(bug.calls.filter((call) => call.name === "wait_for_conversation")).toHaveLength(1);

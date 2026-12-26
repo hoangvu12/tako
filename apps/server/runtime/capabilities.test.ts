@@ -1,4 +1,3 @@
-// The expected table is written out in full so any change to an engine's flags is a visible diff here.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

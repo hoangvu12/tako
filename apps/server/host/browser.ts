@@ -53,7 +53,6 @@ export type BrowserTurn = { threadId: string; generation: string };
 
 export interface BrowserHostDeps {
   cfg: AppConfig;
-  /** The store is built after this host, so it is read when used. */
   store(): Pick<Store, "bots" | "bot" | "botByThread">;
   turnResources: Pick<TurnResources, "free" | "holder" | "onClaim" | "onRelease">;
   activeInternalGenerationByThread: ReadonlyMap<string, string>;
@@ -64,17 +63,13 @@ export interface BrowserHostDeps {
   DESKTOP_MANAGED: boolean;
   /** A shared company workspace: the server's network is the operator's, so the stored local-sites switch and allow-list are ignored. */
   PORT: number;
-  /** Chromium on this turn's assigned VPS computer. Null permits a host browser; false omits structured browsing on a
-   * selected desktop without CDP. An unavailable selected computer rejects. The turn pins shared-computer ownership. */
   boxChrome?(botId: string, turn?: BrowserTurn): Promise<string | false | null>;
   onVirtualComputer?(turn: BrowserTurn): boolean;
   /** The bot asked the person to sign in or pass a check in its browser and the card is still open: while they hold
    * that browser, its calls are refused rather than held back, because they may be typing a password. */
   signingIn?(botId: string): boolean;
-  /** Where a browser reaches Tako on the person's devices. */
   webAddresses(): WebAddresses;
   rememberSecret: FillLoginDeps["remember"];
-  /** The turn works on one of the person's own computers, so its calls go to the browser they have open there. */
   onDevice?(turn: BrowserTurn): boolean;
 }
 
@@ -126,7 +121,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   const store: Pick<Store, "bots" | "bot" | "botByThread"> = { get bots() { return deps.store().bots; }, bot: (id: string) => deps.store().bot(id),
     botByThread: (threadId: string) => deps.store().botByThread(threadId) };
 
-  // an idle close (or its bot stopped) says so just before it closes the browser; a restart never does
   const signingIn = (session: string) => Boolean(deps.signingIn) && store.bots.some((bot) => deps.signingIn!(bot.id) && browserSessionsOf(bot.id, bot.browserProfile).includes(session));
   const idleClosing = new Set<string>();
   const browserRuntime = new BrowserRuntime({
@@ -186,7 +180,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
   async function flushBrowsers(final: boolean): Promise<void> {
     await Promise.all([deviceBrowser.letGoOfAll(), ...(final ? [agentBrowserSweep.closeOwned(), extensionSetup.stop()] : [])]);
   }
-  // The viewer and the agent must address the SAME temporary browser.
   const temporaryBrowserSessions = new Map<string, string>();
   function currentBrowserSession(botId: string, profile: string | undefined): string {
     if (profile === "guest") {
@@ -296,7 +289,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     const inBox = onlyLists ? null : await boxChromeOf(botId, turn);
     assertCurrent();
     if (inBox === false) return null;
-    // tools that could only answer "Chrome not found" are not offered at all
     if (!inBox && !onlyLists && !(builtInBrowserEnabled(cfg) && hostBrowserUsable())) return null;
     const status = await agentBrowserProgram();
     if (status.kind !== "ready") {
@@ -313,7 +305,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     if (!onlyLists) usedBrowserSessions.set(session, spec);
     return { profile: partitionId, session, spec, integration: turn ? turnIntegration(botId, session, turn) : spec };
   }
-  /** A bot's browser as it runs or would run now, without preparing it; null while its engine is not installed. */
   async function currentBrowserSpec(botId: string, profile: string | undefined): Promise<{ session: string; spec: Spec } | null> {
     const inBox = await boxChromeOf(botId);
     if (inBox === false) return null;
@@ -381,7 +372,6 @@ export function createBrowserHost(deps: BrowserHostDeps) {
     }
     return { binaryPath: engine.binaryPath, session, env: browserSessionSpec(engine.binaryPath, session, profile, await browserEgress.open(session)).env, encryptionKey: browserEngineEncryptionKey() };
   }
-  /** What Settings shows of the engine that runs bots' browsers here. */
   function engineSummary<T extends object>(engine: T): T & { serverSites?: boolean } {
     return { ...engine, ...(sitesSwitch ? { serverSites: cfg.browserEngine?.egress?.localNetwork === true } : {}) };
   }

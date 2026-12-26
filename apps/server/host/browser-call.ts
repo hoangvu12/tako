@@ -26,7 +26,6 @@ import { maskHeld } from "./vault-placeholders.ts";
 
 export interface BrowserTurn extends TurnOwner { botId: string; depth: number; sharedComputerId?: string; browserSession?: string }
 
-/** One request of the browser's tool server, as the engine's proxy sends it. */
 export interface BrowserFrame { method?: unknown; params?: { name?: unknown; arguments?: Record<string, unknown> } }
 
 type BrowserHost = Pick<ReturnType<typeof createBrowserHost>, "browserToolCall" | "browserIntegration" | "currentBrowserSession" | "uploadPaths">;
@@ -46,7 +45,6 @@ export interface BrowserCallDeps<Turn extends BrowserTurn> extends BrowserHost {
   botComputerControlSnapshot(botId: string, computerId?: string): { held: boolean };
   claimTurnResource(turn: TurnOwner, resource: string): boolean;
   noteVpsTurnActivity(turn: TurnOwner): void;
-  /** The person's computer this turn works on, whose open browser its calls go to. */
   device(turn: Turn): ComputerTarget | null;
   uploadToDevice(turn: Turn, files: UploadInDevice[]): Promise<string[]>;
   computerOfBrowser(turn: Turn): Promise<RunOnComputer | null>;

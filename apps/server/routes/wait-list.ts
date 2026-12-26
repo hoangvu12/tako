@@ -1,4 +1,3 @@
-// The waits a bot set itself (wait_until), as a bot's Routines list shows them, and their Cancel.
 import { waitView, type WaitManager } from "../waits.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 

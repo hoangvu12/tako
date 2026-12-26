@@ -6,7 +6,6 @@ import type { WaitManager, WaitManagerOptions } from "./waits.ts";
 
 export interface WaitHostDeps {
   store: Pick<Store, "appendMessage" | "patchMessage" | "patchTask" | "messagesFor" | "bot">;
-  /** A one-to-one chat this bot owns. */
   directChat(botId: string, threadId: string): boolean;
   threadBusy(botId: string, threadId: string): boolean;
   wrote(bot: BotRecord, threadId: string): void;
@@ -26,7 +25,6 @@ function settleWaitCard(store: CardStore, threadId: string, messageId: string, h
   });
 }
 
-/** The card's Cancel: true once it stopped the wait. A wait that already ended settles its card instead, so Cancel goes. */
 export function cancelWaitFromCard(
   waits: Pick<WaitManager, "cancel">,
   store: CardStore,

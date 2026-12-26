@@ -1,5 +1,4 @@
 import { replaysTranscriptNatively } from "./runtime/capabilities.ts";
-// A chat bot never holds a resume cursor, so engineIsFresh is true on every later turn: the inline replay must not also ride the turn text.
 import { createServer, type Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 

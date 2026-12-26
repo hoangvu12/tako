@@ -5,24 +5,18 @@ export interface AutoVmClaimOwner {
 
 export interface AutoVmClaimSlot {
   owner: AutoVmClaimOwner;
-  /** Bind, lease, boot; again only after a network failure. */
   claim: () => Promise<void>;
-  /** Set by startAutoVmClaim; presence means the claim already fired. */
   begin?: Promise<void>;
-  /** The fired claim rejected; the slot stays so the gate keeps refusing screen calls instead of forwarding them to an unclaimed VM. */
   failed?: boolean;
   failure?: string;
-  /** The last claim failed on the network; the next screen call claims again. */
   retryReason?: string;
   attempts?: number;
   claimed?: boolean;
-  /** Dispatch mounted the computer tools without claiming, so the gate fires the claim on the first screen call. */
   lazy?: boolean;
   label?: string;
   pendingReason?: string;
   boxId?: string;
   startsComputer?: true;
-  /** Called once after the slot is marked failed, unless the person declined; the fail-closed refusal does not depend on it firing. */
   onRejected?: (failure: string, error?: unknown) => void;
 }
 
@@ -45,8 +39,6 @@ export function keepTransient(original: unknown, shown: unknown): unknown {
   return shown instanceof Error && transientClaimFailure(original) ? Object.assign(shown, { transient: true }) : shown;
 }
 
-/** Once per dispatch generation, or again after a network failure, at most MAX_CLAIM_ATTEMPTS times. Any other rejection keeps
- * its slot marked failed, and a rejection mutates only the slot it fired from, so a stale claim never touches a newer generation's. */
 export function startAutoVmClaim(table: AutoVmClaimTable, threadId: string, generation: string): void {
   const slot = table.get(threadId);
   if (!slot || slot.owner.threadId !== threadId || slot.owner.generation !== generation || slot.begin || slot.failed) return;
@@ -64,7 +56,6 @@ export function startAutoVmClaim(table: AutoVmClaimTable, threadId: string, gene
       }
       slot.failed = true;
       slot.failure = failure;
-      // A person's No is an answer, not a failure: the screen calls say so, and nothing reports a broken turn.
       if ((error as { declined?: unknown } | null)?.declined !== true) slot.onRejected?.(slot.failure, error);
     },
   );

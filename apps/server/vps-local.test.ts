@@ -67,7 +67,6 @@ describe("a server on its own linked VPS", () => {
     expect(boxChromeExecArgs("my-desktop")).toContain("my-desktop");
     expect(() => boxChromeExecArgs("bad name; echo hi")).toThrow(/invalid/);
     expect(() => boxChromeExecArgs("--privileged")).toThrow(/invalid/);
-    // each connection is its own exec: here `cat` stands in, so the bytes come straight back
     const relay = await boxChromeRelay(() => spawn("cat", [], { stdio: ["pipe", "pipe", "ignore"] }));
     expect(relay.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     const client = createConnection({ host: "127.0.0.1", port: Number(new URL(relay.url).port) });

@@ -17,7 +17,6 @@ export function noteTypedSend(threadId: string, sendId: string, text: string): v
   if (sends.size > KEPT) sends.delete(sends.values().next().value!);
 }
 
-/** What the person typed themselves among a turn's own lines; empty when they typed none of them. */
 export function typedWords(threadId: string, lines: ReadonlyArray<{ sendId?: string; text?: string }>): string {
   return lines
     .filter((line) => line.sendId !== undefined && line.text !== undefined && sends.has(proof(threadId, line.sendId, line.text)))

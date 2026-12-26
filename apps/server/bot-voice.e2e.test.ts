@@ -43,12 +43,10 @@ it("puts the person's talking style and the voice rules in every turn type, and 
     await api("PUT", "/api/config", { talkingStyle: "casual", profile: { name: "Sam" } });
     const basil = (await control("new-bot", "--name", "Basil")).bot as { id: string; activeTaskId: string };
 
-    // 1:1
     await control("send", "--bot", basil.id, "--text", "What's for dinner?");
     await control("wait", "--bot", basil.id, "--timeout", "30");
     expectVoice(dump()?.systemPrompt ?? "");
 
-    // a routine run
     const routine = (await api("POST", "/api/routines", { name: "Dinner check-in", prompt: "Dinner check-in: reply with one line.", botId: basil.id,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 } })).routine;
     const { run } = await api("POST", `/api/routines/${routine.id}/run`);

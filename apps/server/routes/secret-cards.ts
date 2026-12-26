@@ -170,7 +170,6 @@ export function createInternalCredentialRequestRoutes(deps: {
   };
 }
 
-/** The Vault's saved secrets: by label, bots and when last used. A value is never returned; one is only removed. */
 export function createSavedSecretRoutes(deps: { vault: Pick<Vault<VaultOps>, "secretList" | "secretRemove"> }): RouteHandler {
   return async ({ res, path, method, json }) => {
     if (path === "/api/saved-secrets" && method === "GET") {

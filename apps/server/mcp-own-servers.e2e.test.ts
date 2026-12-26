@@ -43,7 +43,6 @@ it("a server a bot adds is its own and kept in its own folder, one the person ke
     const first = await turnOf(iris);
     const token: string = agentsEnv(first.mounts.agents).TAKO_COMMS_TOKEN;
 
-    // Iris writes a server into this conversation's folder and adds it, as it did on the Cloud.
     const chatFolder = join(fixture.info.dataDir, "task-workspaces", iris.id, iris.threadId, "sketch");
     mkdirSync(chatFolder, { recursive: true });
     copyFileSync(FAKE_MCP, join(chatFolder, "server.ts"));

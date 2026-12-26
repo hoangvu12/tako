@@ -4,10 +4,8 @@ import ts from "typescript";
 import { expect, it } from "vite-plus/test";
 import { changedInstanceIds, engineLaunches } from "./config.ts";
 
-// Runs the real cleanup functions sliced from index.ts: importing index.ts would start a server.
 const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
 function section(start: string, end: string) {
-  // Line-anchored: `function bindTurnComputer(` also matches inside `async function bindTurnComputer(`.
   const lineStart = (marker: string, from: number) => {
     if (from === 0 && source.startsWith(marker)) return 0;
     const at = source.indexOf(`\n${marker}`, from);
@@ -18,7 +16,6 @@ function section(start: string, end: string) {
   return source.slice(from, to);
 }
 const code = ts.transpileModule([
-  // noteTeammatesLeftRunning lives in host/person-stop.ts now and is stubbed below, so the two interrupts are one slice.
   section("async function interruptDirectThread(", "async function interruptAllDirectThreads("),
   section("function releaseTurnResources(", "async function bindTurnComputer("),
 ].join("\n"), { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText;
@@ -40,12 +37,10 @@ function fixture(threadIds = ["first"]) {
   const directBots = new Map<string, Bot>();
   const approvals = new Set<string>(), screens = new Set<string>(), watched = new Set<string>();
   const autoVmClaims = new Map<string, { owner: { threadId: string; generation: string } }>();
-  // An open "may I use your computer?" question, by thread, for the generation that asked it.
   const yourComputerAsks = new Map<string, string>();
   const started = new Map<string, ReturnType<typeof deferred>>(), interrupted = new Map<string, ReturnType<typeof deferred>>();
   const interruptCalls: string[] = [], cancelled: string[] = [], revoked: string[] = [], messages: string[] = [], settled: string[] = [], detached: string[] = [];
   const causes: Array<{ threadId: string; cause: string; interrupted: boolean }> = [];
-  // What Stop does and a computer-wait park must not: stop the request, its teammates, the person's message.
   const directRequestOwners = new Map<string, { messageId?: string; stopped: boolean; generations: Set<string> }>();
   const stopAwaiting: string[] = [], patched: Array<[string, string, object]> = [];
   const stoppedCards: string[] = [];
@@ -89,7 +84,6 @@ function fixture(threadIds = ["first"]) {
     },
     cancelMacAsks() {},
     deviceComputers: { turnCutOff() {} },
-    // the slice now carries the desktop scratch notes that sit between releaseTurnResources and bindTurnComputer
     BoxDiskNotes: class { record() {} note() { return ""; } },
     turnResources: { release() {} }, cloudComputerPower: { released() {} }, settlingResourceOwners: new Map(), turnComputerResources: new Map(), sharedComputerTurns: new Map(), turnVpsTargets: new Map(), computerRelay: { close() {} },
     coordinator: { stopAwaitingDirect: (threadId: string) => { stopAwaiting.push(threadId); } },

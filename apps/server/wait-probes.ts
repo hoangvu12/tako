@@ -112,14 +112,9 @@ function decodeEntities(text: string): string {
   });
 }
 
-/** `<script` or `<style` as a whole tag name: an element whose text a page never shows. */
 const HIDDEN_OPEN = /<(script|style)(?!\w)/iy;
 const HIDDEN_CLOSE: Record<string, RegExp> = { script: /<\/script[\s/>]/gi, style: /<\/style[\s/>]/gi };
 
-/**
- * Where the markup starting with the `<` at `open` ends (just past it), or -1 when that `<` is text: no `>` follows
- * anywhere, so no later `<` starts a tag either. A comment, script or style left open runs to the end, as in a browser.
- */
 function markupEnd(body: string, open: number): number {
   if (body.startsWith("<!--", open)) {
     const close = body.indexOf("-->", open + 2);
@@ -137,10 +132,6 @@ function markupEnd(body: string, open: number): number {
   return after === -1 ? body.length : after + 1;
 }
 
-/**
- * A page's words: tags, comments, scripts and styles out, entities decoded, spaces collapsed. One linear pass, so a
- * hostile 2 MB page costs milliseconds (the patterns this replaced backtracked, and took minutes on a page of `<`).
- */
 export function pageText(body: string): string {
   const words: string[] = [];
   for (let at = 0; at < body.length;) {
@@ -167,7 +158,6 @@ export const PAGE_MAX_REDIRECTS = 3;
 
 type Failure = { ok: false; refused: boolean; error: string; status?: number };
 export type PageResult = { ok: true; text: string } | Failure;
-/** The 2xx answer a redirect chain ended on: its address, headers and at most `maxBytes` of its body. */
 export type PublicPage = { ok: true; url: URL; headers: IncomingHttpHeaders; body: Buffer } | Failure;
 
 export interface PageFetchOptions {
@@ -176,7 +166,6 @@ export interface PageFetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
-  /** Sent as the user agent; waits name themselves by default. */
   userAgent?: string;
   accept?: string;
 }

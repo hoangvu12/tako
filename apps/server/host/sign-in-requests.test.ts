@@ -67,7 +67,6 @@ describe("a human check or bot block, before anyone is asked", () => {
     expect(first).toMatchObject({ outcome: "other-routes", homeTried: false });
     expect((first as { hint: string }).hint).toMatch(/Pastebin has an API[\s\S]*GitHub gist[\s\S]*official API[\s\S]*connected app/);
     expect(cards(run.messages)).toEqual([]);
-    // the second call only looks once more: the wait already ran for this site in this task
     const made = await run.requestSignIn(bot, "t1", "pastebin.com", "", true, "the person asked for pastebin itself and has no API key");
     expect(run.recoveries).toEqual([{ site: "pastebin.com", quick: false }, { site: "pastebin.com", quick: true }]);
     expect(made).toMatchObject({ site: "pastebin.com", place: "browser", messageId: "m1" });
@@ -116,7 +115,6 @@ describe("one ask per site per task", () => {
     run.messages.find((message) => message.kind === "signin")!.signIn!.done = true;
     expect(await run.requestSignIn(bot, "t1", "pastebin.com", "", true, "none fits")).toMatchObject({ outcome: "asked-before" });
     expect(cards(run.messages)).toHaveLength(1);
-    // a check on another site in the same task is its own ask
     expect(await run.requestSignIn(bot, "t1", "dpaste.org", "", true, "none fits")).toMatchObject({ site: "dpaste.org", messageId: expect.any(String) });
     run.person("and another one");
     run.later(11 * 60_000);

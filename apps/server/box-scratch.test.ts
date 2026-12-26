@@ -22,7 +22,6 @@ function file(path: string, ageMs = 0): string {
   utimesSync(path, at, at);
   return path;
 }
-/** The script exactly as a desktop runs it, with its home moved into a temporary folder. */
 function run(home: string, mode: BoxScratchMode, limit = 100): string {
   return execFileSync("bash", ["-c", BOX_SCRATCH_SCRIPT.replaceAll("/home/cua", home), "tako-scratch", mode, String(limit)], { encoding: "utf8" });
 }

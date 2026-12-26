@@ -55,7 +55,6 @@ export class ThreadStarters {
     return moved;
   }
 
-  /** Record once; a thread keeps the person it was first opened for. */
   set(threadId: string, person: string | undefined): void {
     if (!person || !KEY.test(person) || !THREAD.test(threadId) || this.starters.has(threadId)) return;
     this.starters.set(threadId, person);

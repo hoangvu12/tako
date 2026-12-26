@@ -5,7 +5,6 @@
 import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
 import { roleToolEnv } from "./chief-level.ts";
 
-/** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
 export interface AgentsConversation {
   threadId: string;
   bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; readsOtherChats?: boolean };
@@ -23,7 +22,6 @@ const NATIVE_WEB_ENGINES: ReadonlySet<string> = new Set(["claudeAgent", "codex"]
 
 export const engineHasNativeWeb = (driverKind: string | undefined): boolean => driverKind !== undefined && NATIVE_WEB_ENGINES.has(driverKind);
 
-/** What one turn may do. Its bearer carries this to the harness, which checks it on every call. */
 export interface AgentsTurn {
   generation: string;
   depth: number;
@@ -59,7 +57,6 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
   };
 }
 
-/** What started a direct turn, in the words a refusal uses. */
 export type TurnKind = "person" | "routine" | "webhook" | "handoff" | "continuation";
 
 export function directTurnKind(turn: {
@@ -82,7 +79,6 @@ const THIS_TURN: Record<Exclude<TurnKind, "person">, string> = {
 
 export const COMPUTER_OFF_REFUSAL = "This bot's \"Use computer\" setting is Off, so it has no computer to pick. Work without one, or ask the person for it with tako_action bot.set-computer.";
 
-/** select_computer on a turn that may not pick, `kind` being what started it. */
 export function computerPickRefusal(kind: TurnKind | undefined): string {
   if (kind === undefined || kind === "person") return "Picking a computer works only once per request, on a person's own message. Carry on with the computer already in use.";
   return `Picking a computer works only on a person's own message. ${THIS_TURN[kind]}, so carry on with the computer already in use.`;

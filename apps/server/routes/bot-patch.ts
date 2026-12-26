@@ -187,14 +187,12 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (allowsMoreComputers(existingBot?.computer, requestedComputer) && !pressedByPerson(auth, req, deps.desktopManaged)) return json(res, 403, { error: ONLY_PERSON_ALLOWS_MORE_COMPUTERS });
       }
       if (normalizedSelection) Object.assign(patch, { modelSelection: normalizedSelection, modelChosen: true });
-      // null/"" clears; the id is not checked against the transcript.
       if (body.pinnedMessageId !== undefined) {
         if (body.pinnedMessageId === null || body.pinnedMessageId === "") patch.pinnedMessageId = undefined;
         else if (typeof body.pinnedMessageId === "string" && /^[\w-]+$/.test(body.pinnedMessageId)) {
           patch.pinnedMessageId = body.pinnedMessageId;
         } else return json(res, 400, { error: "pinnedMessageId must be a message id" });
       }
-      // null clears the choice; otherwise an open conversation the main-thread resolver may pick, never a routine run or archived.
       // Same 400 for unknown and ineligible ids, so a private thread's existence is not revealed.
       if (body.mainThreadChoice !== undefined) {
         const chosen = typeof body.mainThreadChoice === "string" ? deps.mainThreadTasks(m[1]).find((task) => task.threadId === body.mainThreadChoice) : null;
@@ -218,7 +216,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (!(THREADS_USE as readonly unknown[]).includes(body.threadsUse)) return json(res, 400, { error: "threadsUse must be engine or bot" });
         patch.threadsUse = body.threadsUse === "engine" ? undefined : body.threadsUse as ThreadsUse;
       }
-      // null clears back to every connected app.
       if (body.connectorScopes !== undefined) {
         if (body.connectorScopes === null) patch.connectorScopes = undefined;
         else {
@@ -257,7 +254,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (!voices.success) return json(res, 400, { error: "voices must name a voice for each service" });
         patch.voices = { ...existingBot?.voices, ...voices.data };
       }
-      // An admin decision, so not on the client-writable profile surface.
       if (body.voiceNotes !== undefined) {
         if (typeof body.voiceNotes !== "boolean") return json(res, 400, { error: "voiceNotes must be true or false" });
         patch.voiceNotes = body.voiceNotes;
@@ -275,7 +271,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         }
         patch.memoryEnabled = body.memoryEnabled;
       }
-      // null drops the per-tool grants; {} means no tools.
       if (body.connectorTools !== undefined) {
         if (body.connectorTools === null) {
           patch.connectorTools = undefined;
@@ -289,7 +284,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.parkDirectMessages !== "boolean") return json(res, 400, { error: "parkDirectMessages must be true or false" });
         patch.parkDirectMessages = body.parkDirectMessages;
       }
-      // Omitted keeps the selection; null restores all enabled servers; [] mounts none.
       let requestedMcpServers = existingBot?.mcpServers;
       if (Object.hasOwn(body, "toolScope")) {
         const parsed = parseToolScope(body.toolScope === null ? undefined : body.toolScope);
@@ -341,7 +335,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         if (typeof body.recordBrowserSteps !== "boolean") return json(res, 400, { error: "recordBrowserSteps must be true or false" });
         patch.recordBrowserSteps = body.recordBrowserSteps;
       }
-      // null/"" = the bot's own session.
       if (body.browserProfile !== undefined) {
         const requestedProfile = body.browserProfile === null || body.browserProfile === ""
           ? undefined
@@ -386,30 +379,21 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         const backendError = cloudBackendChangeError(Boolean(existingBot?.busy), activeVpsThreads.has(m[1]));
         if (backendError) return json(res, 409, { error: backendError, code: "bot_busy" });
       }
-      // Moving a bot to another server is refused while its own computer still lives on the old one.
-      // Resolved hosts, not raw text: pinning a bot to the server it already uses moves nothing.
       let vpsLeftOn: string | null = null;
       if (body.vpsAlias !== undefined && existingBot &&
           vpsSshAliasForBot(cfg, { ...existingBot, vpsAlias: patch.vpsAlias as string | undefined }) !== vpsSshAliasForBot(cfg, existingBot)) {
-        // The scan awaits on SSH; a turn can start or another PATCH can land mid-scan, so every attempt
-        // re-reads the bot first and the scan only counts when the re-read after it is unchanged.
         const VPS_ALIAS_MOVE_ATTEMPTS = 3;
         for (let attempt = 1; attempt <= VPS_ALIAS_MOVE_ATTEMPTS; attempt++) {
           const current = store.bot(m[1]);
           if (!current) return json(res, 404, { error: "no such bot" });
-          // A concurrent PATCH may have already made this move; persisting the same host moves nothing.
           if (vpsSshAliasForBot(cfg, { ...current, vpsAlias: patch.vpsAlias as string | undefined }) === vpsSshAliasForBot(cfg, current)) break;
           const aliasError = vpsBotAliasChangeError(Boolean(current.busy), activeVpsThreads.has(m[1]));
           if (aliasError) return json(res, 409, { error: aliasError, code: "bot_busy" });
-          // A Start or Remove still running on the old host would land after the scan, like the default alias's guard.
           if (vps.vpsLifecycleBusy()) return json(res, 409, { error: VPS_BOT_ALIAS_LIFECYCLE_ERROR, code: "server_busy" });
-          // Primitives, not the record: the store hands out its live object and patchBot mutates it in place.
           const scannedVpsAlias = current.vpsAlias;
           const scannedBusy = current.busy;
           const scannedName = current.name;
           const currentAlias = vpsSshAliasForBot(cfg, current);
-          // Scanned with this bot as the only owner: the guard only ever cares about its own container,
-          // and naming the owner keeps a legacy unlabeled container visible to the check.
           const inventory = currentAlias ? await vps.listManagedVpsComputers(
             { vps: { sshAlias: currentAlias } },
             [{ botId: current.id, name: scannedName, inUse: false }],
@@ -421,7 +405,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
             continue;
           }
           if (!inventory) break;
-          // A server that cannot answer never keeps the bot: it moves, and the answer says what may be left there.
           if (!inventory.available) vpsLeftOn = currentAlias;
           else if (inventory.instances.some((instance) => instance.name === vps.vpsContainerName(current.id))) {
             return json(res, 409, { error: VPS_BOT_ALIAS_RESOURCES_ERROR, code: "server_resources" });
@@ -437,7 +420,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       if (body.hidden === true && existingBot?.chiefOfStaff && body.chiefOfStaff !== false) {
         return json(res, 400, { error: "choose another Chief of Staff before hiding this bot" });
       }
-      // Type-checked, not copied: a string alwaysAllow would answer .includes() with substring matches.
       if (body.autoApprove !== undefined) {
         if (typeof body.autoApprove !== "boolean") return json(res, 400, { error: "autoApprove must be true or false" });
       }
@@ -553,7 +535,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         sectionKey(existingBot?.section) !== sectionKey(section);
       let bot: BotRecord | null;
       const freshBrowserBot = store.bot(m[1]);
-      // Rechecked: the awaits above can yield after the first memory check.
       if (freshBrowserBot && body.memoryEnabled !== undefined &&
           body.memoryEnabled !== (freshBrowserBot.memoryEnabled !== false) &&
           freshBrowserBot.busy) {
@@ -568,7 +549,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
           return json(res, 409, { error: "Stop this bot's turns before changing its tool selection.", code: "bot_busy" });
         }
       }
-      // A running turn cannot unmount custom servers; rechecked after the awaits above.
       if (body.mcpServers !== undefined || body.mcpServersOff !== undefined) {
         if (auth.kind === "session" && !sessions.isLive(auth.session.id)) {
           return json(res, 401, { error: "unauthorized: this session has expired or was revoked" });
@@ -593,7 +573,6 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
       }
       if (profile.patch.soul !== undefined) {
         if (freshBrowserBot) await assertComputerChangeIdle(freshBrowserBot, { ...freshBrowserBot, ...patch } as BotRecord);
-      // Runtime fields keep their fail-closed order; only the profile fields commit atomically.
         const runtimePatch = { ...patch };
         for (const field of Object.keys(profile.patch)) delete runtimePatch[field];
         if (Object.keys(runtimePatch).length) store.patchBot(m[1], runtimePatch);

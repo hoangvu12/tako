@@ -57,7 +57,6 @@ export function writeFrame(payload: Buffer, masked: boolean, opcode = 2): Buffer
   return out;
 }
 
-/** Reads WebSocket frames from one side as a byte stream of their binary payloads. */
 function frameStream(socket: Duplex, head: Buffer, onControl: (frame: Frame) => void) {
   let raw = head;
   let bytes = Buffer.alloc(0);

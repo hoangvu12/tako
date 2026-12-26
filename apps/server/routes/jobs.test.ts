@@ -130,7 +130,6 @@ describe("GET /api/threads/:id/job", () => {
     const timedOut = await get(base, `/api/threads/${f.threadId}/job?since=0&wait=300&version=${first.version}`);
     expect(timedOut.body.version).toBe(first.version);
     expect(f.subscribers()).toBe(0);
-    // a runtime-only transition (no store change): the recheck finds it
     const held = get(base, `/api/threads/${f.threadId}/job?since=0&wait=20000&version=${first.version}`);
     await expect.poll(() => f.subscribers()).toBe(1);
     f.rows = [f.root({ status: "completed" })];

@@ -1,4 +1,3 @@
-// No real engine, Chrome or user profile: the state file agent-browser saves, and a fake Chrome DevTools socket.
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -133,8 +132,6 @@ describe("signing a stopped browser out", () => {
   });
 });
 
-/** A fake running browser: the engine's `state save` and `get cdp-url`, and
- * a Chrome DevTools endpoint over one cookie jar and per-origin storage. */
 async function fakeChrome(cookies: Array<Record<string, unknown>>, storage: Record<string, string> = {}, pages = [{ type: "page", targetId: "page-1", url: "https://en.wikipedia.org/wiki/Main_Page" }, { type: "page", targetId: "page-2", url: "https://www.example.com/" }]) {
   const jar = [...cookies];
   const stored = new Map(Object.entries(storage));

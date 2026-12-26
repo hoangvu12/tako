@@ -1,6 +1,3 @@
-// Stop means stop, end to end on the scripted engine: the person's Stop in the chat that handed work out also stops the
-// teammates working for that request, not only the ones that had not started. Modelled on a real day, when a stop left
-// hand-offs running and their results kept arriving for minutes after it.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";

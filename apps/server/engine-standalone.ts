@@ -2,12 +2,6 @@
 // program SHA-256, size, hosts, macOS signer), downloaded over HTTPS from those hosts only, and checked before anything
 // is unpacked. The new build must start before it replaces anything, the old folder is moved aside rather than deleted
 // until the new one is in place, and a reused or boot-time copy is hashed again before it runs.
-//
-// tools/standalone/<engine>/
-//   <version>/      what the archive held, plus its install record
-//   bin/<program>   the only thing on PATH: a hard link to (or copy of) the current version's program
-//   current.json    which version bin/ holds
-// bin/ goes on PATH after the person's own PATH and the vendors' default folders, so their own copy always wins.
 import { downloadMeter, type ProgressSink } from "./install-progress.ts";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
@@ -44,7 +38,6 @@ const ENGINE_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 // No slash, and it cannot be "." or "..": the first character is a letter or digit.
 const VERSION_NAME = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/u;
 
-/** A version gets its own folder, so it can never be one of the names the engine folder already uses. */
 function usableVersionName(name: string): boolean {
   return VERSION_NAME.test(name) && name !== BIN && name !== CURRENT;
 }
@@ -53,7 +46,6 @@ const TEAM_ID = /^[A-Z0-9]{10}$/u;
 
 export interface StandaloneInstalled {
   version: string;
-  /** The stable bin/ entry, which is what runs. */
   executablePath: string;
   binDir: string;
 }
@@ -68,7 +60,6 @@ export interface StandaloneInstallOptions {
   fetchImpl?: typeof fetch;
   codesign?: CodesignRunner;
   timeoutMs?: number;
-  /** How long the download may go without a single byte. */
   stallMs?: number;
   onProgress?: ProgressSink;
 }
@@ -129,7 +120,6 @@ export function standaloneEngineDir(engine: string, baseDir = DATA_DIR): string 
   return join(standaloneRoot(baseDir), engine);
 }
 
-// Versions made current while this server runs may have live processes; only a later server prunes them.
 const activeVersions = new Set<string>();
 const running = new Map<string, Promise<StandaloneInstalled>>();
 
@@ -286,7 +276,6 @@ function verifiedCurrent(engineDir: string, release: StandaloneRelease): Standal
   return { version: pointer.version, executablePath, binDir };
 }
 
-/** The app's own checked copy of this engine's program, or null when it is not installed here. */
 export function appStandaloneProgram(release: StandaloneRelease, baseDir = DATA_DIR): string | null {
   try {
     return verifiedCurrent(standaloneEngineDir(release.engine, baseDir), release)?.executablePath ?? null;
@@ -295,7 +284,6 @@ export function appStandaloneProgram(release: StandaloneRelease, baseDir = DATA_
   }
 }
 
-/** At boot: the bin/ folder of each engine this app pins, once its program is checked, goes on PATH after everything else. */
 export function registerStandaloneBinDirs(baseDir = DATA_DIR, releases: readonly StandaloneRelease[] = []): void {
   // Never through a link: a linked folder could lead to the person's own files.
   if (!realDirectory(standaloneRoot(baseDir))) return;
@@ -303,7 +291,6 @@ export function registerStandaloneBinDirs(baseDir = DATA_DIR, releases: readonly
     if (!ENGINE_NAME.test(release.engine)) continue;
     const engineDir = standaloneEngineDir(release.engine, baseDir);
     if (!realDirectory(engineDir)) continue;
-    // At boot: a folder that can't be read leaves this copy off PATH, never stops the server.
     try {
       sweepLeftovers(engineDir);
       const current = verifiedCurrent(engineDir, release);
@@ -321,12 +308,10 @@ function resolvesInside(folder: string, cli: string, path?: string): boolean {
   return resolved !== undefined && inside(realOrResolved(folder), realOrResolved(resolved));
 }
 
-/** Whether `cli`, looked up on `path` (the app's PATH unless given), runs a copy the app installed. */
 export function isAppStandaloneCopy(cli: string, baseDir = DATA_DIR, path?: string): boolean {
   return resolvesInside(standaloneRoot(baseDir), cli, path);
 }
 
-/** The release's run settings when `cli` resolves to the app's own copy; a copy the person installed gets none. */
 export function standaloneRunEnv(release: StandaloneRelease | undefined, cli: string, baseDir = DATA_DIR, path?: string): Record<string, string> {
   if (!release?.runEnv) return {};
   return resolvesInside(standaloneEngineDir(release.engine, baseDir), cli, path) ? { ...release.runEnv } : {};
@@ -545,7 +530,6 @@ function probeVersion(executable: string, release: StandaloneRelease): Promise<s
   });
 }
 
-/** This version's installed program, when its bytes are the pinned ones (and, on macOS, still signed by its maker). */
 async function verifiedVersion(
   versionDir: string,
   release: StandaloneRelease,
@@ -615,7 +599,6 @@ async function checkBinFolder(binDir: string, release: StandaloneRelease): Promi
   }
 }
 
-/** Puts this version's program in bin/, points current.json at it and bin/ on PATH. */
 async function activate(engineDir: string, release: StandaloneRelease, asset: StandaloneAsset, programSha256: string): Promise<StandaloneInstalled> {
   const versionDir = join(engineDir, release.version);
   const binDir = join(engineDir, BIN);
@@ -651,8 +634,6 @@ async function activate(engineDir: string, release: StandaloneRelease, asset: St
   return { version: release.version, executablePath: target, binDir };
 }
 
-/** Keeps the current version and the newest other; anything older goes unless this server made it current. Only a real
- * folder whose own install record names this engine and its version counts: anything else is left alone. */
 async function prune(engineDir: string, currentDir: string, engine: string): Promise<void> {
   const versions: Array<{ dir: string; installedAt: number }> = [];
   for (const entry of await readdir(engineDir, { withFileTypes: true })) {
@@ -708,12 +689,10 @@ async function installOnce(release: StandaloneRelease, options: StandaloneInstal
     await realFolder(root, release);
     await realFolder(engineDir, release);
     await checkBinFolder(join(engineDir, BIN), release);
-    // Installs of one engine never overlap in this process, and the data folder lease keeps other servers out.
     sweepLeftovers(engineDir);
 
     const existing = await verifiedVersion(versionDir, release, asset, key, codesign);
     if (existing) {
-      // The bytes are the pinned ones, so downloading them again would not help: say so and change nothing.
       const failure = await probeVersion(existing.executable, release);
       if (failure !== null) {
         throw new StandaloneInstallError(`${release.name} is installed, but it doesn't start on this computer (${failure}). Nothing was changed.`);
@@ -747,8 +726,6 @@ async function installOnce(release: StandaloneRelease, options: StandaloneInstal
     };
     await writeFile(join(staging, RECORD), `${JSON.stringify(record)}\n`, { flag: "wx", mode: 0o600 });
 
-    // Proven, so it takes the version's folder. Whatever held it (a changed or partial copy) steps aside, and comes
-    // back if anything below fails.
     const aside = existsSync(versionDir) ? join(engineDir, `${OLD_PREFIX}${tag}`) : null;
     if (aside) await rename(versionDir, aside);
     try {
@@ -773,13 +750,11 @@ async function installOnce(release: StandaloneRelease, options: StandaloneInstal
   } catch (error) {
     throw plainInstallError(release, asset, error);
   } finally {
-    // Cleanup must never replace the real error.
     await rm(archivePath, { force: true }).catch(() => {});
     await removeDir(staging).catch(() => {});
   }
 }
 
-/** Install or reuse the pinned build for this computer. Installs of one engine that overlap share a single run. */
 export function installStandaloneEngine(release: StandaloneRelease, options: StandaloneInstallOptions = {}): Promise<StandaloneInstalled> {
   const key = standaloneEngineDir(release.engine, options.baseDir);
   const existing = running.get(key);

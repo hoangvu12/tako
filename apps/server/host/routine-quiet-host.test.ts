@@ -59,7 +59,6 @@ describe("free re-runs after an update was rolled back", () => {
     h.restart();
     const strip = h.manager.listRoutines().find((one) => one.id === routine.id)!.strip!;
     expect(strip.map((entry) => [entry.outcome, entry.rerun ?? false])).toEqual([["failed", false], ["ok", true]]);
-    // an ordinary run still waits for the allowance
     const ordinary = h.manager.runNow(routine.id)!;
     await h.manager.tick();
     await h.settle();

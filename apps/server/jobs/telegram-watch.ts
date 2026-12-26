@@ -34,20 +34,16 @@ export function messagesOf(updates: readonly Update[]): TelegramMessage[] {
   return out;
 }
 
-/** Only the chats and words the person cares about; an empty list keeps everything. Matched without case. */
 export function wanted(message: TelegramMessage, chats: readonly string[], keywords: readonly string[]): boolean {
   const lower = (value: string) => value.toLowerCase();
   if (chats.length && !chats.some((chat) => lower(message.chat).includes(lower(chat)) || String(message.chatId) === chat)) return false;
   return !keywords.length || keywords.some((word) => lower(message.text).includes(lower(word)));
 }
 
-/** One note to hand the bot, and the getUpdates offset that is safe to save once it is delivered. */
 export interface WatchNote { text: string; offset: number }
 
 const header = (count: number) => `New Telegram messages (${count}), each with all this watch knows of it: chat, sender, time, message id and text:\n`;
 
-/** Every wanted message of one poll as notes of at most `limit` characters, none left out: a message too long for one
- *  note goes out in parts. A note's offset never passes an update whose text is not in it or in an earlier note. */
 export function notesFor(updates: readonly Update[], chats: readonly string[], keywords: readonly string[], limit = 3_800): WatchNote[] {
   const pieces: Array<{ line: string; done: number | null }> = [];
   for (const update of updates) {
@@ -199,7 +195,6 @@ async function main(): Promise<void> {
     let taken = true;
     for (const note of notesFor(updates, chats, keywords)) {
       const sent = await sendJobNote(note.text, false);
-      // Not taken (Tako restarting, too many at once): what was not delivered is read again on the next poll.
       if (!sent.ok) { taken = false; console.error(`tako-notify: ${sent.body}`); break; }
       if (note.offset > (state.offset ?? 0)) { state.offset = note.offset; save(); }
     }

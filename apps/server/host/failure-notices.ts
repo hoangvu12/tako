@@ -14,13 +14,10 @@ export interface FailureNoticeDeps {
   notify(notification: Notification | null): void;
   threadBusy(botId: string, threadId: string): boolean;
   startTurn(botId: string, text: string, opts: { threadId: string; unattended?: boolean; peerAsk: PeerAsk }): Promise<unknown>;
-  /** The thread's last run has ended but is still shutting down. */
   threadSettling?(threadId: string): boolean;
-  /** The thread waits for a free slot and starts on its own. */
   threadQueued?(botId: string, threadId: string): boolean;
   /** Security invariant: a read-and-draft run's prompt and reply carry mail and invite text, so its failures stay quiet. */
   quietThread?(botId: string, threadId: string): boolean;
-  /** The language a line about this conversation is written in for its person (apps/server/server-lines.ts). */
   threadLanguage?(threadId: string): string | undefined;
 }
 
@@ -34,7 +31,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     const blocked = deps.threadBusy(botId, threadId) ? (deps.threadSettling?.(threadId) ? "settling" : "running")
       : deps.threadQueued?.(botId, threadId) ? "queued" : null;
     if (blocked) return RETRY_BLOCKED[blocked];
-    // A thread that finished a run since it last failed has nothing to resume: resuming would redo finished work.
     const failedAt = ledger.lastAt(threadId);
     if (failedAt !== undefined && store.activePath(threadId).some((line) => line.turnSucceeded === true && line.at > failedAt)) {
       return "that thread has finished a run since it failed, so there is nothing to retry; read what it did before deciding anything else";
@@ -42,8 +38,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
     return null;
   }
 
-  /** A Chief's retry_thread: starts a teammate's stopped thread again after the refusal checks. Throws the refusal, or why
-   * the start failed. */
   async function retryThread(input: { chief: BotRecord; bot: BotRecord; threadId: string; unattended: boolean; note?: string }): Promise<void> {
     const refused = retryRefusal(input.bot.id, input.threadId);
     if (refused) throw new Error(refused);
@@ -53,7 +47,6 @@ export function createFailureNotices(deps: FailureNoticeDeps) {
       { threadId: input.threadId, unattended: input.unattended, peerAsk: { botId: input.chief.id, name: input.chief.name, ...(input.unattended ? { unattended: true } : {}) } });
   }
 
-  /** `notified`: the person already heard of it another way (a usage limit's own notice), so nothing more is sent. */
   function reportIncident(input: { kind: IncidentKind; bot: BotRecord; threadId: string; detail: string; notified?: boolean }): void {
     const { bot, threadId } = input;
     if (deps.quietThread?.(bot.id, threadId)) return;

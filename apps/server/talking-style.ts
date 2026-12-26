@@ -19,8 +19,6 @@ function guide(style: TalkingStyle): string {
   return text;
 }
 
-/** The person's chosen guide (warm when none), then the rules every turn keeps, in the stable half: a change reaches
- * the next turn the way a SOUL.md edit does. */
 export function talkingStylePrompt(style: TalkingStyle | undefined): string {
   const text = guide(talkingStyleOf(style));
   if (!text) return VOICE_RULES;

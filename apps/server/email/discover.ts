@@ -1,7 +1,3 @@
-// Where a mailbox's mail servers are, from its address alone, the way a mail program finds them: the domain's own
-// autoconfig file, a few well-known hosts, Thunderbird's public list (by domain, then by the provider behind the domain's
-// MX record), RFC 6186 SRV records, and last the usual names. Only a list of places to try: nothing here sees a password,
-// and the client (client.ts) sends it only over TLS to a host whose certificate is valid for that name.
 import { resolveMx, resolveSrv } from "node:dns/promises";
 
 import type { EmailServer } from "./store.ts";
@@ -33,7 +29,6 @@ export function baseDomain(host: string): string {
   return parts.slice(two ? -3 : -2).join(".");
 }
 
-/** The places a well-known provider's mail is, by the address's domain or by the host of its MX record. */
 const KNOWN: ReadonlyArray<{ domain?: RegExp; mx?: RegExp; imap: string; smtp: string }> = [
   { domain: /^(?:gmail|googlemail)\.com$/u, mx: /\.google(?:mail)?\.com$/u, imap: "imap.gmail.com", smtp: "smtp.gmail.com" },
   { domain: /^(?:outlook|hotmail|live|msn)\.[a-z.]+$/u, mx: /\.protection\.outlook\.com$/u, imap: "outlook.office365.com", smtp: "smtp.office365.com" },
@@ -87,7 +82,6 @@ export const liveDiscoverDeps: DiscoverDeps = {
   srv: async (name) => (await resolveSrv(name).catch(() => [])).sort((a, b) => a.priority - b.priority).map((record) => ({ name: record.name.toLowerCase(), port: record.port })),
 };
 
-/** Every place to try for this address, likeliest first, each once. */
 export async function discoverMailServers(address: string, deps: DiscoverDeps): Promise<MailCandidates> {
   const domain = address.slice(address.lastIndexOf("@") + 1).trim().toLowerCase();
   const out: MailCandidates = { imap: [], smtp: [] };

@@ -6,7 +6,6 @@ import type { WireMessage } from "../../../packages/shared/wire.ts";
 
 export interface LineLabelDeps {
   userName(): string;
-  /** The routine whose run this conversation is, by name. */
   routineName(threadId: string): string | undefined;
 }
 

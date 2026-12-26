@@ -123,11 +123,9 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // The harness validates the live catalog and refuses changes mid-turn.
   { method: "PATCH", path: /^\/api\/bots\/[\w-]+\/model$/ },
   { method: "POST", path: /^\/api\/bots\/[\w-]+\/avatar\/generate$/ },
-  // The proxy applies a second, per-device capability check.
   CLOUD_DESKTOP_JOIN_ROUTE,
 
   CLOUD_DESKTOP_CONTROL_ROUTE,
-  // Behind a second per-device capability check in the proxy.
   BROWSER_LIVE_ROUTE,
   BROWSER_ACTION_ROUTE,
 
@@ -177,7 +175,6 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // dropped.
   { method: "POST", path: /^\/api\/presence\/active$/ },
 
-  // Webhook management stays denied below.
   { method: "GET", path: /^\/api\/routines$/ },
   { method: "POST", path: /^\/api\/routines$/ },
   { method: "PATCH", path: /^\/api\/routines\/[\w-]+$/ },
@@ -257,7 +254,5 @@ export function denyReason({ path, method, authenticated }: RouteRequest): Denia
   const explained = EXPLAINED.find((family) => family.path.test(path));
   if (explained) return { status: 403, error: explained.error };
 
-  // "No route" rather than "not allowed", so a stolen token cannot enumerate
-  // the API.
   return { status: 404, error: `no route: ${method} ${path}` };
 }

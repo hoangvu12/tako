@@ -26,7 +26,6 @@ export function skillCardCopy(staged: {
   };
 }
 
-/** The installed version an update replaces, for Undo; undefined when it cannot be restored exactly. */
 export function previousSkillVersion(staged: { action: "create" | "update"; name: string }): SkillRequestCardData["previous"] {
   const skill = staged.action === "update" ? appSkill(staged.name) : undefined, text = skill && appSkillText(skill.id);
   return text ? { preview: text.skillMd, source: skill.source, revision: skill.revision } : undefined;

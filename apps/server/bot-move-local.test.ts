@@ -18,7 +18,6 @@ function newHome() {
   return home;
 }
 
-/** Records every file opened and every folder listed. */
 function machineAt(home: string, env: Record<string, string> = {}): SetupMachine & { opened: string[]; listed: string[] } {
   const real = thisMachine();
   const opened: string[] = [];
@@ -67,17 +66,12 @@ describe("OpenClaw", () => {
     const [molty, scout] = app.bots;
     expect(molty).toMatchObject({ name: "Molty", title: "space lobster", description: "warm, a little dry" });
     expect(molty!.instructions).toContain("Have opinions.");
-    // AGENTS.md is still OpenClaw's template, and daily logs are history: neither is kept as memory
     expect(Object.keys(molty!.memoryFiles!).sort()).toEqual(["MEMORY.md", "memory/openclaw-setup.md", "memory/openclaw-tools.md"]);
-    // what it knew about the person is for About me, only the fields filled in; the rest of USER.md and the daily
-    // logs go to the bot's engine to condense
     expect(molty!.userFacts).toEqual(["Name: Sam", "Timezone: Europe/Lisbon"]);
     expect(molty!.distill!.join("\n")).toContain("Prefers short answers.");
     expect(molty!.distill!.join("\n")).toContain("Booked the dentist");
-    // its picture, from its own folder; Scout's points out of its folder and is left
     expect(molty!.avatar).toEqual({ mime: "image/png", data: PNG.toString("base64") });
     expect(scout!.avatar).toBeUndefined();
-    // the gateway's tools go with the main agent, a remote one with its address, a local one by name; no header or env value
     expect(molty!.apps).toEqual([
       { name: "linear", mcpUrl: "https://mcp.linear.app/mcp", transport: "", headerNames: ["Authorization"] },
       { name: "files", mcpUrl: "", transport: "stdio", headerNames: [] },
@@ -97,7 +91,6 @@ describe("OpenClaw", () => {
     expect(scout!.skills.map((skill) => skill.name)).toEqual(["sources", "weather"]);
     expect(scout!.routines[0]).toMatchObject({ name: "News sweep", paused: true, schedule: { type: "interval", everyMinutes: 60, anchorAt: NOW } });
 
-    // logins, keys, sessions and transcripts are never opened or listed, and nothing in the folder changes
     for (const secret of secrets) expect(machine.opened).not.toContain(secret);
     expect(machine.listed.some((path) => /credentials|sessions|agents[\\/]main/.test(path))).toBe(false);
     expect(JSON.stringify(look)).not.toContain(SENTINEL);
@@ -110,7 +103,6 @@ describe("OpenClaw", () => {
     const look = lookForBots(machineAt(home), { now: NOW });
     expect(look.apps).toHaveLength(1);
     const bots = look.apps[0]!.bots;
-    // named by its persona's own heading, since IDENTITY.md was never filled in
     expect(bots.map((bot) => bot.name)).toEqual(["Nova"]);
     const [nova] = bots;
     expect(nova!.instructions).toContain("You are Nova");
@@ -190,7 +182,6 @@ describe("Hermes Agent", () => {
       ["Standup", "30 13 * * 1-5", "Asia/Kolkata", false, ["standup"]], ["Ping", "", "", true, []],
     ]);
     expect(hermes!.routines[1]!.schedule).toEqual({ type: "interval", everyMinutes: 30, anchorAt: NOW });
-    // where a job sent its results, by app: the chat id stays there
     expect(hermes!.routines[0]!.details).toBe("sent to Telegram");
     expect(hermes!.apps).toEqual([
       { name: "github", mcpUrl: "", transport: "stdio", headerNames: [] },

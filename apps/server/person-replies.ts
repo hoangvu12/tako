@@ -17,9 +17,6 @@ export interface PersonReplyDeps {
     sender?: ResolvedSender, trigger?: UsageTrigger, via?: LineVia, callId?: string): Promise<{ queued?: true }>;
 }
 
-/** A person's answer to one message: it becomes their next message to the bot that wrote it. It
- * starts the bot's turn or waits behind the running one, and a retry with the same sendId never
- * sends it twice. */
 export interface PersonReply {
   auth: RequestAuth;
   threadId: string;
@@ -27,17 +24,14 @@ export interface PersonReply {
   target: ReplyTarget;
   answer: string;
   sendId: string;
-  /** What `target` is, as the refusals name it. */
   about: "question" | "message";
   via?: LineVia;
   callId?: string;
-  /** Checked once the reply holds its send slot: why it may no longer go, or null. */
   refusal?(): string | null;
 }
 
 const conflict = (message: string) => Object.assign(new Error(message), { status: 409 });
 
-/** A bot answered the question: the person's own answer still replaces it. */
 const decidedByBot = (card: NonNullable<Message["card"]>): boolean => card.answeredBy?.kind === "bot";
 
 export function createPersonReplies(deps: PersonReplyDeps) {

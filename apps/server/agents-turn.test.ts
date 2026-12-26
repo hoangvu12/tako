@@ -1,5 +1,3 @@
-// One conversation's agents tools on every kind of turn it gets. The tools/list a turn's server answers is the same bytes
-// whatever started the turn and whatever the turn may do, so the provider's cached prompt carries over from turn to turn.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vite-plus/test";
 import { TOOL_BRIDGE_ENV } from "./drivers/agents-bridge.ts";
@@ -9,7 +7,6 @@ import { agentsServerEnv, COMPUTER_OFF_REFUSAL, computerPickRefusal, directTurnK
 const HOST: AgentsConversation["host"] = { skillAuthoring: true, voiceNotes: true, x: true, research: true };
 const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1", chiefOfStaff: true }, host: HOST };
 
-/** Every kind of turn a direct chat gets and what that turn may do, as the harness hands it over. */
 const CHAT_TURNS: Record<string, AgentsTurn> = {
   "the person's own message, which may pick its computer": { generation: "person", depth: 0, skillAuthoring: true },
   "a routine run": { generation: "routine", depth: 0, skillAuthoring: true },
@@ -20,7 +17,6 @@ const CHAT_TURNS: Record<string, AgentsTurn> = {
   "a turn that delivers files saved outside its folders": { generation: "files", depth: 0, skillAuthoring: true, deliversSavedFiles: true },
 };
 
-/** A bearer per turn, as the harness mints them: a turn's grants ride it, never the list. */
 const bearer = (turn: AgentsTurn) => createHash("sha256").update(JSON.stringify(turn)).digest("hex").slice(0, 48);
 
 async function toolsList(env: Record<string, string>): Promise<string> {

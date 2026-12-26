@@ -21,10 +21,8 @@ import type { BotRecord, Store } from "./store.ts";
 import { turnWaitedOnPerson } from "./waiting-on-person.ts";
 import { PURCHASE_PASS_MS } from "./purchase-gate.ts";
 
-/** How long a "Send on your behalf?" card waits on the person before it times out. */
 export const OUTBOUND_HOLD_MS = 9 * 60_000;
 
-/** The bot fields the hold reads. */
 export type OutboundHoldBot = Pick<BotRecord, "id" | "name" | "color" | "outbound" | "emailReview" | "avatarUrl" | "notifications">;
 
 export interface OutboundHoldDeps {
@@ -33,7 +31,6 @@ export interface OutboundHoldDeps {
   outboundRequests: OutboundRequestService;
   outboundCounts: OutboundCounts;
   emailCards: Pick<EmailCards, "ask">;
-  /** How long a "Send on your behalf?" card waits before it times out. */
   holdMs: number;
   notify: (notification: Notification | null) => void;
 }
@@ -70,7 +67,6 @@ function sendingOf(calls: ConnectorCall[], nonSendingCalls = 0): Sending {
   return message ? { kind: "message", message } : { kind: "send" };
 }
 
-/** How many sends a day go out on their own, or null when each waits on the card. */
 function outboundDailyCap(bot: OutboundHoldBot, fullAccess: boolean, opaque: boolean, sending: Sending): { cap: number; fullAccess: boolean } | null {
   if (sending.kind === "purchase" || sending.kind === "email-with-other-calls") return null;
   if (sending.kind === "email" && (!sending.review || reviewsEmail(bot))) return null;
@@ -109,7 +105,6 @@ export function createOutboundHold(deps: OutboundHoldDeps): OutboundHold {
   const { store, outboundRequests, outboundCounts, notify } = deps;
   const DATA_DIR = deps.dataDir;
   const { holdMs } = deps;
-  /** Per conversation, until when a confirmed purchase lets one app call that buys go ahead. */
   const purchasePasses = new Map<string, number>();
 
   function patchCard(threadId: string, messageId: string, patch: Partial<OptionCardData>): void {

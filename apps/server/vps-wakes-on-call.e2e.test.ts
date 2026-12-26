@@ -1,5 +1,3 @@
-// a bot on Auto whose own VPS computer is asleep at turn start: its tools are mounted, and the first screen call and the
-// first vm_exec wake it and run in that same turn, with no select_computer switch and no continuation turn
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -138,7 +136,6 @@ describe("a bot's own VPS computer asleep at turn start", () => {
     expect(transcript).not.toContain("The computer selection is now");
     expect(transcript).not.toContain("is not running");
 
-    // the next turn finds the same relayed computer: its engine keeps running, and its proxy's bearer works again
     vpsState({ containers: { [bot.id]: "stopped" } });
     writeFileSync(callsFile, JSON.stringify([{ name: "desktop_observe", server: "computer", input: { command: "screenshot" } }]));
     rmSync(dumpFile, { force: true });

@@ -345,7 +345,6 @@ export class WebhookManager {
   private attempts: WebhookAttempt[] = [];
   private deleted: Array<z.output<typeof deletedWebhookSchema>> = [];
   private rate = new Map<string, number[]>();
-  /** Saves are refused while set, so an empty state never overwrites an unreadable file. */
   private unreadable = false;
 
   constructor(options: WebhookManagerOptions) {
@@ -423,9 +422,6 @@ export class WebhookManager {
     return secret && secretMatches(secret, trigger.secretHash) ? secret : null;
   }
 
-  /** From now on a delivery must carry the sender's signature. Stripe, Slack and Shopify make the secret, so the person
-   * sends theirs; for the rest one is made here. The secret comes back this once and is never shown again; setting it
-   * again replaces it. */
   setSigning(id: string, value: JsonValue): { webhook: WebhookTrigger; secret: string } | null {
     this.assertWritable();
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
@@ -564,7 +560,6 @@ export class WebhookManager {
     return true;
   }
 
-  /** Brings back a webhook deleted in the last week, with the same URL and secret. Null when it is gone for good. */
   restore(id: string): WebhookTrigger | null {
     this.assertWritable();
     const entry = this.deleted.find((candidate) => candidate.webhook.id === id && candidate.at >= this.now() - RESTORE_WINDOW_MS);
@@ -590,8 +585,6 @@ export class WebhookManager {
     return { webhook: publicTrigger(trigger), secret };
   }
 
-  /** The secret its address carries now, without replacing it; null for a webhook from before secrets were kept. With
-   * `mintIfUnreached`, such a webhook that nothing has ever reached gets a new one: no app can hold its old address. */
   currentSecret(id: string, mintIfUnreached: boolean): { webhook: WebhookTrigger; secret: string | null } | null {
     const trigger = this.webhooks.find((candidate) => candidate.id === id);
     if (!trigger) return null;
@@ -621,7 +614,6 @@ export class WebhookManager {
     for (const trigger of gone) this.options.emit?.({ kind: "webhook.deleted", webhookId: trigger.id });
   }
 
-  /** The address that runs this routine, if it has one. */
   forRoutine(routineId: string): WebhookTrigger | null {
     const trigger = this.webhooks.find((candidate) => candidate.routineId === routineId);
     return trigger ? publicTrigger(trigger) : null;
@@ -684,8 +676,6 @@ export class WebhookManager {
     return this.recordRejectedForTrigger(trigger, statusCode, reason, event);
   }
 
-  /** Everything a delivery must clear before it can touch anything: pause, bot, event type, duplicates, queue depth, rate.
-   *  An ignored or duplicate event comes back as its finished receipt. */
   private admit(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson: boolean, now: number): { deliveryId: string } | { receipt: WebhookReceiveResult } {
     if (!trigger.enabled && !byPerson) fail(409, "This webhook is paused");
     if (this.options.botState(trigger.botId) === "missing") fail(410, "The assigned bot no longer exists");
@@ -753,7 +743,6 @@ export class WebhookManager {
     return attempt;
   }
 
-  /** run and thread-post deliveries: synchronous, one receipt, no awaits. */
   private dispatch(trigger: StoredWebhookTrigger, event: WebhookEvent, byPerson = false): WebhookReceiveResult {
     const now = this.now();
     const routine = trigger.routineId ? this.options.routinePrompt?.(trigger.routineId) ?? null : null;
@@ -762,7 +751,6 @@ export class WebhookManager {
     if ("receipt" in admitted) return admitted.receipt;
     const { deliveryId } = admitted;
     if (trigger.delivery === "post") {
-      // Never fall through to a task run.
       if (!this.options.post) fail(503, "This server cannot post webhook messages to chat");
       const threadId = this.options.resolvePostThread?.(trigger, false);
       if (!threadId) fail(503, "This server could not resolve a destination thread for this delivery");

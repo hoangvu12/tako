@@ -1,5 +1,3 @@
-// A routine run that asks the person something waits for them: its run limit bounds active work only, and an
-// approval nobody answered ends the run with that reason. The engines' own prompts stay the only gates.
 import type { RuntimeEvent } from "../../packages/shared/runtime-events.ts";
 import { redactSecretsInText } from "./redact.ts";
 import type { RoutineRun } from "./routines.ts";
@@ -7,7 +5,6 @@ import type { RoutineRun } from "./routines.ts";
 type Opened = RuntimeEvent & { type: "request.opened" };
 type Resolved = RuntimeEvent & { type: "request.resolved" };
 
-/** The open request a run waits on, from when it opened. */
 export interface RoutineRunAsk {
   requestId?: string;
   approval: boolean;
@@ -71,12 +68,10 @@ export function loadAsk(value: unknown): RoutineRunAsk | undefined {
   return ask;
 }
 
-/** What the run's card and the Routines log show while it waits. */
 export function waitingFor(ask: RoutineRunAsk): string | undefined {
   return ask.approval ? `Waiting for your approval ${ask.subject}` : ask.subject || undefined;
 }
 
-/** Ends the run's wait on the person. Returns why the run stops when an approval closed with nobody's answer. */
 export function settleAsk(run: RoutineRun, event: Resolved | undefined, now: number): string | null {
   const ask = run.asked;
   if (!ask || event && !matchesAsk(run, event)) return null;
@@ -98,7 +93,6 @@ export function settleAsk(run: RoutineRun, event: Resolved | undefined, now: num
   return unanswered;
 }
 
-/** Time the run has worked: waiting on the person never counts toward its limit. */
 export function activeMs(run: Pick<RoutineRun, "startedAt" | "waitedMs" | "asked">, now: number): number {
   return now - (run.startedAt ?? now) - (run.waitedMs ?? 0) - (run.asked ? Math.max(0, now - run.asked.since) : 0);
 }
@@ -107,7 +101,6 @@ export const RUN_APPROVAL_WAIT_MS = 30 * 60_000;
 
 export const APPROVAL_TYPED_OVER = "Tako did not do this: the person wrote in the chat instead of answering the card. Read their message and do what it says; if they clearly said to go ahead, ask again on a new card.";
 
-/** How long a run waits on a question nobody answers before it stops. */
 export const QUESTION_WAIT_MS = 24 * 60 * 60_000;
 
 /** The person wrote in the run's chat: their words answer its questions, while an approval still waits for its card. */
@@ -128,13 +121,11 @@ export function answeredInChat(run: RoutineRun, now: number): boolean {
   return true;
 }
 
-/** Why the run stops when the question it waits on went unanswered for QUESTION_WAIT_MS. */
 export function unansweredQuestion(run: Pick<RoutineRun, "asked">, now: number): string | null {
   const ask = run.asked;
   return ask && !ask.approval && now - ask.since >= QUESTION_WAIT_MS ? `Stopped: nobody answered the question “${plain(ask.subject, 120)}”` : null;
 }
 
-/** Why a started run stops now: a question nobody answered, or its run limit. */
 export function stopDue(run: RoutineRun, now: number): { detail: string; status: "stopped" | "limit-reached" } | null {
   if (run.status !== "running" && run.status !== "waiting") return null;
   const unanswered = run.status === "waiting" ? unansweredQuestion(run, now) : null;

@@ -24,7 +24,6 @@ let dataDir: string;
 beforeEach(() => { dataDir = mkdtempSync(join(tmpdir(), "device-browser-")); });
 afterEach(() => { rmSync(dataDir, { recursive: true, force: true }); });
 
-/** As the app does it, one call at a time has the real mouse and keyboard, and a Stop is told before the call's end. */
 function appThatShowsBots(told: unknown[], stoppedOnBar: string[]) {
   let desk = Promise.resolve();
   let leaveDesk = () => {};

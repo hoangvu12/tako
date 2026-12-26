@@ -37,7 +37,6 @@ it("sends cross-bot work onward without resuming either sender", () => fixture(a
 }), 60_000);
 
 it("shows the asking bot's chat that a one-way message failed, and sends it once", () => fixture(async f => {
-  // The failed send reports an incident to Clive, the lead's Chief; answering it must not send the task again.
   f.plan[f.chief.id] = { steps: [{ arguments: {
     title: "Task", bot_ids: [f.lead.id], message: "Try the task", reply: "none",
   } }], reply: "Sent", byPrompt: [{ promptIncludes: "[From Tako · incident report", plan: { reply: "Noted the failed send" } }] };
@@ -49,7 +48,6 @@ it("shows the asking bot's chat that a one-way message failed, and sends it once
 }), 45_000);
 
 it("lets a bot ask a bot in another sidebar section directly, with nothing set up first", () => fixture(async f => {
-  // Engineering lead and Clive, the Chief in Leadership: different sidebar sections, no peers list, nothing set up.
   f.plan[f.lead.id] = {
     steps: [{ arguments: { title: "Work", bot_ids: ["Clive"], message: "Can we upgrade to the latest PHP version?", consult: true } }],
     reply: "Asked Clive", resumeReply: "Clive says yes: the latest PHP is fine for us.",
@@ -121,7 +119,6 @@ it("shows an ended job in the chat that asked, and notifies once, with the answe
     expect((await f.wait()).status).toBe("settled");
     // f.wait() resolves through the control CLI poll, independent of the SSE reader: until() proves the "done" is stored first.
     await stream.until(frame => frame.kind === "notify" && frame.notification?.kind === "done" && frame.notification.botId === f.chief.id);
-    // The results coming back to the bot that asked notify nobody: its answer, the one "done", is what the person needs.
     const notes = stream.frames.filter(frame => frame.kind === "notify").map(frame => frame.notification);
     expect(notes.map(note => [note.kind, note.botId]), JSON.stringify(notes)).toEqual([["done", f.chief.id]]);
     expect(notes[0]).toMatchObject({ threadId: f.chief.activeTaskId, title: "Clive finished" });
@@ -198,7 +195,6 @@ it.each(["resume", "stop", "failed resume", "failed root"] as const)("keeps a fo
       await api("POST", `${route}/interrupt`, { ...target, expectedExecutionId: null }, 409);
       expect(await api("POST", `${route}/interrupt`, target)).toEqual({ ok: true, outcome: "stopped" });
       await api("POST", `${route}/interrupt`, target, 409);
-      // Stop means stop: the teammate working for the request ends with it.
       expect(f.nodes().find((node: any) => node.botId === f.lead.id).status).toBe("cancelled");
     }
     writeFileSync(gate, "finish only the isolated teammate");

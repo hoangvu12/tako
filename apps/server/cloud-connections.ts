@@ -33,7 +33,6 @@ export function launcherOf(command: string): string {
   return basename(command.replaceAll("\\", "/")).toLowerCase().replace(/\.(?:exe|cmd|bat|ps1)$/u, "");
 }
 
-/** A sign-in's tokens in a digest: the same tokens give the same digest, so a sign-in that refreshed meanwhile is seen. */
 export function signInDigest(tokens: unknown): string {
   return createHash("sha256").update(canonicalJson(tokens ?? null)).digest("hex");
 }

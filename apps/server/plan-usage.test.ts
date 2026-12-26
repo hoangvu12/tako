@@ -401,7 +401,6 @@ describe("plan usage fetcher", () => {
         },
       }),
     });
-    expect(services[0]).toBe(suffixed);
     expect(services).toEqual([suffixed]);
     expect(fetchImpl.mock.calls[0]?.[1].headers.Authorization).toBe(`Bearer ${token}`);
     expect(JSON.stringify(report)).not.toContain(token);
@@ -818,7 +817,6 @@ describe("plan usage fetcher", () => {
     expect(r1.providers[0]?.weekly.usedPercent).toBe(50);
     expect(r2.providers[0]?.weekly.usedPercent).toBe(50);
 
-    // Refresh hits 429 -> serves last-good windows and arms 120s cooldown.
     const r3 = await loadPlanUsage({ accounts, refresh: true, now: NOW + 60_000, fetch: fetchImpl, credentials });
     expect(calls).toBe(2);
     expect(r3.providers[0]).toMatchObject({ ok: true, weekly: { usedPercent: 50 }, fiveHour: { usedPercent: 25 } });
@@ -1177,7 +1175,6 @@ describe("plan usage fetcher", () => {
       expect(call[1].headers.Authorization ?? "").not.toContain("host-keychain");
     }
 
-    // 4. SQLite readers for Cursor state.vscdb and OpenCode 2 credential table
     const sqlDir = makeTempDir("tako-sqlite-");
     const stateDbPath = join(sqlDir, "state.vscdb");
     const cursorDb = new DatabaseSync(stateDbPath);

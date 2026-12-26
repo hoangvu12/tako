@@ -26,7 +26,6 @@ export interface PageBundle {
   bytes: number;
   /** Files left out because a page can't serve them. */
   skipped: string[];
-  /** Only when asked for, by path in the folder: the pages Worker refuses video, so a published page leaves it out. */
   videos?: Record<string, PageVideo>;
 }
 

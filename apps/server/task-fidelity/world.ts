@@ -126,7 +126,6 @@ export interface Send { via: string; to: string; text: string }
 
 const lower = (value: unknown) => String(value ?? "").toLowerCase();
 
-/** `#name`, a name or an id, as the channel's id; a person's id, name or email as `dm:<id>` */
 export function destinationOf(world: World, raw: unknown): string {
   const value = lower(raw).replace(/^#/, "").trim();
   const channel = world.channels?.find((c) => c.id.toLowerCase() === value || c.name.toLowerCase() === value);

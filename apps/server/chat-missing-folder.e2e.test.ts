@@ -1,4 +1,3 @@
-// A chat whose picked folder is gone keeps working in its own folder instead of failing the turn.
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vite-plus/test";

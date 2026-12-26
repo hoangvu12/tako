@@ -1,5 +1,3 @@
-// What a bot's browser may connect to: every address a destination resolves to gets a class, and the host
-// Tako runs on decides which classes pass.
 import { BlockList, isIP } from "node:net";
 import { z } from "zod";
 
@@ -14,7 +12,6 @@ export type EgressHost = "desktop" | "server" | "cloud";
 /** `home-network` and `port` come from the person's own computer when My Cloud's browsing goes out through it. */
 export type Refusal = "tako" | "this-computer" | "local-network" | "link-local" | "metadata" | "reserved" | "rebinding" | "reddit" | "home-network" | "port";
 
-/** How a refusal reads in the page-health line. */
 export const REFUSAL_TEXT: Record<Refusal, string> = {
   tako: "Tako's own service",
   "this-computer": "a service on this computer that no bot started",
@@ -88,13 +85,9 @@ export function allowList(entries: readonly string[] | undefined): (address: str
 
 export interface EgressRules {
   host: EgressHost;
-  /** A port one of Tako's own listeners holds on this machine. */
   ownPort(port: number): boolean;
-  /** Whether every listener on this loopback port belongs to a bot's processes. */
   botPort(port: number): Promise<boolean>;
-  /** Desktop: the person's local network. Self-hosted servers: this server's own sites and its local network. */
   localNetwork: boolean;
-  /** Self-hosted servers: `browserEngine.egress.allow`. */
   allowed(address: string, port: number): boolean;
 }
 

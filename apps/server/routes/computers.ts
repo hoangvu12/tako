@@ -37,7 +37,6 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
     let m: RegExpMatchArray | null = null;
     if (method === "GET" && path === "/api/computers/vps") {
       res.setHeader("cache-control", "private, no-store");
-      // Computers live on the default server and on each bot's own: list them all, tagged by alias.
       return json(res, 200, await vps.listManagedVpsComputers(
         cfg,
         managedVpsOwners(),

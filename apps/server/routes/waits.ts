@@ -134,7 +134,6 @@ export function parseWaitRequest(body: unknown, home: string, now = Date.now()):
 
 const MAX_AHEAD_MS = WAIT_HOURS.max * 3_600_000;
 
-/** A time wait's moment from at (RFC3339 with an offset) or minutes from now; a sentence when it cannot be used. */
 function timeOf(at: unknown, minutes: unknown, now: number): number | string {
   if (absent(at) === absent(minutes)) return "time needs at (an RFC3339 date-time with its offset) or minutes from now, not both.";
   let when: number;

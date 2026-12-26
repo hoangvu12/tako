@@ -9,7 +9,6 @@ import { rebuiltSessionNotice } from "./resume-recovery.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 import { connectMcp, type McpConnection } from "./testing/mounted-mcp.ts";
 
-/** Pesto's account, as the CLI's rate_limit_event reported it on Oct 9. */
 const weekly = (resetsAt: number) => ({
   FAKE_CLAUDE_RATE_LIMIT: JSON.stringify({ status: "rejected", resetsAt, rateLimitType: "seven_day", overageStatus: "rejected", isUsingOverage: false }),
 });

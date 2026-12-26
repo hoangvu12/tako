@@ -80,7 +80,6 @@ export function exportVaultCopy(deps: {
 export function createVaultCopyRoutes(deps: {
   logins: Pick<LoginStore, "get" | "onePasswordToken" | "onePasswordGrants">;
   secrets: Pick<SavedSecretStore, "list" | "movable">;
-  /** Keeps a secret in the Vault on Home; HomeOffline while Home can't be reached. */
   keep(secret: { label: string; bots: string[]; value: string }): Promise<SavedSecretSummary>;
   sealer: CardSealer;
   botExists(id: string): boolean;

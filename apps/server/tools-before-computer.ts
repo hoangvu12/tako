@@ -28,7 +28,6 @@ export function connectedTools(bot: ToolsBot, sources: {
   return tools;
 }
 
-// a site goes by more than one name: a reader front end or an old domain is the same site
 const SITE_ALIASES: ReadonlyArray<{ asked: RegExp; names: RegExp }> = [
   { asked: /\b(?:x\.com|twitter(?:\.com)?|tweets?|nitter)\b/i, names: /(?:^|[^a-z0-9])(?:x|twitter|tweets?|nitter|xactions?)(?:$|[^a-z0-9])|x\.com|twitter\.com/i },
 ];
@@ -46,7 +45,6 @@ function siteMatchers(text: string): RegExp[] {
   return out;
 }
 
-/** The first connected tool that covers the site the person's message names, or null. */
 export function toolForTask(text: string, tools: readonly ConnectedTool[]): ConnectedTool | null {
   const matchers = siteMatchers(text);
   if (!matchers.length) return null;

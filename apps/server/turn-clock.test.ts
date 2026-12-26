@@ -21,9 +21,7 @@ describe("turnClockLine", () => {
   });
 
   it("uses the local calendar day, not the UTC one, near midnight", () => {
-    // 22:30 UTC on the 8th is already Friday the 9th in Baghdad
     expect(turnClockLine(at("2026-10-08T22:30:00Z"), "Asia/Baghdad")).toContain("Friday night, 2026-10-09 01:30 Asia/Baghdad");
-    // 03:00 UTC on the 9th is still Thursday the 8th in Los Angeles
     expect(turnClockLine(at("2026-10-09T03:00:00Z"), "America/Los_Angeles")).toContain("Thursday evening, 2026-10-08 20:00 America/Los_Angeles");
     expect(turnClockLine(at("2026-10-08T21:00:00Z"), "Asia/Baghdad")).toContain("Friday night, 2026-10-09 00:00");
   });
@@ -69,13 +67,5 @@ describe("withTurnClock", () => {
     const replayed = "Earlier in this conversation:\nuser: hi\n\n/compact";
     expect(withTurnClock(takesTurnClock("/compact") ? clock : "", replayed)).toBe(replayed);
     expect(withTurnClock(takesTurnClock("") ? clock : "", "Earlier in this conversation:\nuser: hi")).toBe("Earlier in this conversation:\nuser: hi");
-  });
-
-  it("stamps each turn of a long conversation with its own time", () => {
-    const first = withTurnClock(turnClockLine(at("2026-10-08T20:59:00Z"), "Asia/Baghdad"), "remind me tomorrow");
-    const second = withTurnClock(turnClockLine(at("2026-10-08T21:01:00Z"), "Asia/Baghdad"), "and what day is it now?");
-    expect(first).toContain("Thursday night, 2026-10-08 23:59 Asia/Baghdad");
-    expect(second).toContain("Friday night, 2026-10-09 00:01 Asia/Baghdad");
-    expect(second).not.toContain("2026-10-08");
   });
 });

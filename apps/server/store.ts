@@ -154,7 +154,6 @@ export interface HostedThreads {
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 const RETIRED_BOT_FIELDS = ["managedSections", "suggestions", "memoryUpkeep"] as const;
-/** Task fields every turn rewrites (store.saveBotsLater). */
 const TURN_MARKS = new Set(["unread", "lastReadMessageId", "cacheExpiresAt", "usage", "lastContextModel"]);
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
@@ -420,14 +419,12 @@ export class Store {
       const legacyFile = messagesFile(threadId);
       if (existsSync(legacyFile)) mdb.readThread(threadId, legacyFile);
     }
-    // After the transcript migration, so each stamp sees its thread's newest message.
     this.repairThreadUpdatedAts();
     if (fillAskedAts) this.fillTaskAskedAts();
     this.markThreadsBetweenBots();
     this.registeringInitialSections = false;
   }
 
-  /** In memory only: message writes must not rewrite bots.json. */
   private noteThreadActivity(threadId: string, at: number, forOrder = false, orderAt = at): void {
     if (!Number.isFinite(at)) return;
     for (const task of this.bots.map((owner) => owner.tasks?.find((candidate) => candidate.threadId === threadId))) {
@@ -437,7 +434,6 @@ export class Store {
     }
   }
 
-  /** Never moves a stamp backwards: a clock skew must not reshuffle the list on every boot. */
   private repairThreadUpdatedAts(): void {
     const botTasks = this.bots.flatMap((bot) => bot.tasks ?? []);
     const latest = mdb.latestMessageAts(botTasks.map((task) => task.threadId));
@@ -492,13 +488,11 @@ export class Store {
     if (changed) this.saveBots();
   }
 
-  /** `save`: "now" for what a person changed, "soon" at the end of the running pass, "later" for marks a crash may lose. */
   private commitBotChange(bot: BotRecord, action: string, change: () => void, onRollback?: () => void, save: "now" | "soon" | "later" = "now") {
     commitRegistryChange(bot, action, save === "later" ? () => this.saveBotsLater() : save === "soon" ? () => this.saveBotsSoon() : () => this.saveBots(), change, onRollback);
   }
 
   private saveBotsSoon() { saveSoon(this.botsFile, () => this.saveBots()); }
-  /** Per-turn marks (unread, usage, when a person last wrote): a busy server writes the whole registry once a second at most. */
   private saveBotsLater() { saveDeferred(this.botsFile, () => this.saveBots()); }
   private saveBots(bots: BotRecord[] = this.bots, registerSections = true) {
     if (registerSections) this.rememberSections([...this.bots, ...bots].map((bot) => bot.section));
@@ -535,14 +529,12 @@ export class Store {
     if (!members.length) return this.changeEmptySection(name, nextName);
     const nextBots = this.bots.map(bot => members.includes(bot) ? { ...bot, section: nextName } : bot);
     try {
-      // Register the new name only after saving, or the registry's duplicate-name check rejects this rename.
       this.saveBots(nextBots, false);
       this.sectionList.change(name, nextName);
     } catch (error) {
       this.saveBots(this.bots, false);
       throw error;
     }
-    // Mutate in place: schedulers and other consumers hold these objects.
     for (let i = 0; i < nextBots.length; i++) Object.assign(this.bots[i], nextBots[i]);
     for (const bot of members) this.emit({ type: "bot", botId: bot.id });
     this.emit({ type: "sections" });
@@ -583,7 +575,6 @@ export class Store {
     return undefined;
   }
 
-  /** Files this server's bots in `name` under `nextName`, or under none, as the section list already says. */
   followSection(name: string, nextName: string | null): void {
     const bots = this.bots.filter(bot => sectionKey(bot.section) === name);
     if (!bots.length) return;
@@ -687,8 +678,6 @@ export class Store {
     return this.thread(threadId).messages;
   }
 
-  /** `messages` with every picture size that can be measured filled in; a size found now is kept on the stored row
-   * (and the loaded copy) without a patch event, since it changes nothing a client already shows. */
   withMediaSizes<T extends Message>(threadId: string, messages: T[]): T[] {
     let out: T[] | null = null;
     messages.forEach((message, index) => {
@@ -759,8 +748,6 @@ export class Store {
   activePath(threadId: string): Message[] {
     const t = this.thread(threadId);
     const messages = t.messages;
-    // a message's parent is nearly always the row stored just before it: walk back by index, and build the id map only
-    // when a branch makes that guess miss (this runs several times per turn on chats of thousands of rows)
     let byId: Map<string, number> | null = null;
     const indexOf = (id: string, guess: number): number => {
       if (guess >= 0 && guess < messages.length && messages[guess]!.id === id) return guess;
@@ -825,7 +812,6 @@ export class Store {
     }
     this.noteThreadActivity(threadId, full.at, movesThreadToTop(full), full.turnCompletedAt ?? full.at);
     this.emit({ type: "message", threadId, message: full });
-    // After the insert, so no client ever sees two siblings claiming the same parent.
     for (const child of children) this.patchMessage(threadId, child.id, { parentId: full.id });
     return full;
   }
@@ -862,7 +848,6 @@ export class Store {
     t.activeLeafId = full.id;
     this.noteThreadActivity(threadId, full.at, true);
     this.emit({ type: "message", threadId, message: full });
-    // A client adopts a new message as its leaf only when it chains onto its leaf; a sibling needs this pointer.
     this.emit({ type: "thread", threadId, activeLeafId: full.id });
     return full;
   }
@@ -882,7 +867,6 @@ export class Store {
     return cur;
   }
 
-  /** Drop this message and everything after it from the visible branch, without descending into siblings. */
   truncateFrom(threadId: string, messageId: string): { activeLeafId: string } | null {
     const cut = truncateLeaf(this.activePath(threadId), messageId);
     if (!cut) return null;
@@ -988,7 +972,6 @@ export class Store {
     } catch (e) {
       console.warn(`[bot-folder] could not write SOUL.md mirror for ${bot.id}: ${(e as Error).message}`);
     }
-    // Before its transcript: clients need the bot/thread mapping to place either message.
     this.emit({ type: "bot", botId: bot.id });
     if (opts.seedMessages !== false) {
       this.appendMessage(bot.threadId, initialGreetingMessage(name, this.initialLanguage, !bot.soul?.trim() && !bot.description.trim(), this.personName()));
@@ -1349,7 +1332,6 @@ export class Store {
       };
       (bot.tasks ?? []).forEach((task, index) => {
         const taskPatch = tasks[index]!;
-        // Read before anything changes: a thread that follows the bot's level has it here.
         const before = this.projectBotForTask(bot.id, task.threadId)!;
         if (botAsk) {
           Object.assign(taskPatch, {
@@ -1532,14 +1514,11 @@ export class Store {
     return bot.projects;
   }
 
-  /** A stable partial reorder of the fleet (packages/shared/bot-order.ts): the listed bots take, in the order given, the positions
-   * they already share; every other bot stays put. Empty, repeated or unknown ids change nothing and give null. */
   reorderBots(botIds: string[]): BotRecord[] | null {
     if (!botIds.length || new Set(botIds).size !== botIds.length) return null;
     const byId = new Map(this.bots.map((bot) => [bot.id, bot]));
     if (botIds.some((id) => !byId.has(id))) return null;
     const next = reorderStable(this.bots, botIds);
-    // Mutate in place: schedulers and other consumers hold this array and its records.
     this.bots.splice(0, this.bots.length, ...next);
     this.saveBots();
     this.emit({ type: "bots.order" });

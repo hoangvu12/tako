@@ -46,8 +46,6 @@ export function computerSkippedNote(cause: string, incident = true, gone = false
   return ` This turn answers a Team incidents report and your computer could not be prepared for it (${why}), so no computer is mounted: you cannot open, click or check anything on it this turn. Act through your teammates, or tell the person what only they can fix, never claim to have checked that computer yourself.`;
 }
 
-/** Whether a turn goes on with no computer when its computer could not be prepared: an incident report always does, any
- * turn does when the computer was unreachable, and a cancelled or parked setup never does. */
 export function continuesWithoutComputer(input: { incident: boolean; unreachable: boolean; cancelled: boolean }): boolean {
   return !input.cancelled && (input.incident || input.unreachable);
 }
@@ -95,13 +93,10 @@ export function mountsBrowser(plan: SurfacePlan, mounted: Surface | null): boole
   return hasItsOwnBrowser(mounted) || (plan.browser && (plan.computer !== undefined || !mounted || plan.botOpened === true));
 }
 
-/** The conversation's pin as a person chose it: a pin a turn made on its own (auto) is none. */
 export function chosenPin(task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined): Surface | null | undefined {
   return task?.surfaceSource === "auto" ? null : task?.surface;
 }
 
-/** The pin a turn follows. On Auto a bot with its own cloud computer never keeps the built-in browser as its place: a turn
- * that found that computer asleep only worked beside it, and following that pin would leave the bot browser-only. */
 export function followedPin(
   task: { surface?: Surface; surfaceSource?: "user" | "auto" } | undefined, destination: Destination, ownCloud: boolean,
 ): Surface | undefined {
@@ -150,7 +145,6 @@ export function surfaceLabel(surface: Surface): string {
   }
 }
 
-/** Reading the web is quicker through search and fetch; acting on a site belongs where the person can watch and take over. */
 const browserFirst = (tabs: string) =>
   ` Find and read information with web search and page fetches: lookups, prices, summaries and comparisons need no browser. Use your browser for anything interactive: filling in forms, signing in, clicking through a site, pages that need JavaScript or a login, and anything the person may want to watch or take over. Never do interactive work in another browser, with curl scripts or with a Playwright, Puppeteer or Selenium script of your own, and never make local files or drafts in place of work the person asked for on a website you can reach. Do as much of the task as you can; ask the person only for what only they can do: a sign-in, approving a payment, or a real decision. ${tabs} Before saying what a page shows or that something is already open, read the current page once instead of trusting earlier in the chat; if it is not there, open it. Show what you did with pictures, not long descriptions: every agent_browser_screenshot you take is also posted in the chat for the person (up to four a turn), so take one at the moments that matter: a form filled in, just before you send or submit, the result, and when you stop at a sign-in. To have them sign in, call request_sign_in, which posts a sign-in card, instead of giving directions.`;
 
@@ -159,7 +153,6 @@ const OWN_BROWSER_TABS =
 const PERSONS_BROWSER_TABS =
   "You see only your own tabs there, never the person's, and they close by themselves some minutes after you stop using them; open a second one only to keep two pages side by side.";
 
-/** Where the person watches the built-in browser: a Browser tab shows it only in the app on the computer it runs on. */
 const BROWSER_IN_A_TAB =
   " The person sees your browser in a Browser tab beside this chat in the Tako app on this computer, with your tabs and the live page, where they can take control or open it big; name only that place, never another panel or menu. The iPhone app has no view of your browser: there, the screenshots you post are what they see.";
 const BROWSER_NOT_SHOWN =

@@ -3,7 +3,6 @@
 import { AUTO_PACKAGE_CACHES } from "./disk-clean.ts";
 import { vpsDockerArgs } from "./vps-computer.ts";
 
-/** Where a bot keeps screenshots, recordings, temp downloads and tool leftovers on its desktop. */
 export const BOX_SCRATCH_DIR = "/home/cua/scratch";
 
 export const DISK_GUARD_PERCENT = 80;
@@ -12,10 +11,6 @@ const CONTAINER_REF = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
 const BOX_HOME = "/home/cua";
 
-/** $1: "turn" empties the scratch folder, "sweep" deletes what is a day old, "idleSweep" is a sweep of a desktop nothing
- * uses, "clean" (the person asked to free space, nothing uses it) empties it and the package caches; all then hold the disk
- * under $2 percent with scratch, and an idle sweep with the package caches too. Chromium's crash dumps are swept and
- * guarded, never emptied at a turn's end. Prints "disk <percent> <full|ok>". */
 export const BOX_SCRATCH_SCRIPT = [
   "set -u",
   "mode=\"$1\"; limit=\"$2\"",
@@ -66,7 +61,6 @@ export function parseBoxScratch(stdout: string): BoxScratchResult | null {
 
 export type BoxRunner = (args: string[], options: { timeoutMs: number }) => Promise<{ stdout: string }>;
 
-/** Null when the desktop could not be reached (asleep, gone): there is nothing to clear then. */
 export async function clearBoxScratch(run: BoxRunner, alias: string, container: string, mode: BoxScratchMode): Promise<BoxScratchResult | null> {
   try {
     const { stdout } = await run(boxScratchArgs(alias, container, mode), { timeoutMs: 120_000 });
@@ -74,7 +68,6 @@ export async function clearBoxScratch(run: BoxRunner, alias: string, container: 
   } catch { return null; }
 }
 
-/** Remembers which desktops are still full after their scratch was cleared, for the turn's calm note. */
 export class BoxDiskNotes {
   readonly #full = new Set<string>();
   record(owner: string, result: BoxScratchResult | null): void {
@@ -88,8 +81,6 @@ export class BoxDiskNotes {
   }
 }
 
-/** The periodic sweep and the person's clean over every bot desktop: a desktop in use (a turn, a wake, an update) is only
- *  swept, never cleaned, and its package caches are never touched. Returns the owners skipped. */
 export async function clearDesktops<T extends { ownerId: string }>(targets: readonly T[], kind: "sweep" | "clean", inUse: (target: T) => boolean,
   clear: (target: T, mode: BoxScratchMode) => Promise<void>): Promise<string[]> {
   const skipped: string[] = [];

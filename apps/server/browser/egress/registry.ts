@@ -1,4 +1,3 @@
-// Tako's own listening ports, which no bot's browser may reach, and one egress gate per running browser.
 import { subscribe } from "node:diagnostics_channel";
 import type { Server } from "node:net";
 
@@ -90,13 +89,11 @@ export interface EgressSetup {
   config(): BrowserEgressConfig | undefined;
   listeners?: OwnListeners;
   ownership?: ListenerOwnership;
-  /** How a gate looks names up: the system's resolver unless a test passes one. */
   resolve?(host: string): Promise<ResolvedAddress[]>;
 }
 
 interface Blocked { target: string; reason: Refusal }
 
-/** One gate per browser session for the life of the server, so a Chrome keeps the port it launched with. */
 export class BrowserEgress {
   private setup: Required<EgressSetup> | null = null;
   private readonly gates = new Map<string, Promise<EgressGate>>();
@@ -153,7 +150,6 @@ export class BrowserEgress {
     };
   }
 
-  /** The gate port for `session`'s Chrome, opened on first use. */
   open(session: string): Promise<number> {
     if (!this.setup) return Promise.reject(new Error("The browser's network gate is not set up."));
     let gate = this.gates.get(session);
@@ -178,7 +174,6 @@ export class BrowserEgress {
     this.blocked.set(session, list);
   }
 
-  /** What the gate refused for `session` since the last call, as one page-health line. */
   takeNotice(session: string): string | null {
     const list = this.blocked.get(session);
     this.blocked.delete(session);

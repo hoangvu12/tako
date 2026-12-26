@@ -1,4 +1,3 @@
-// How many threads one bot runs at once.
 import { totalmem } from "node:os";
 
 export const MAX_CONCURRENT_BOT_THREADS = 16;

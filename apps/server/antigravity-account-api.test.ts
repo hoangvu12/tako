@@ -130,7 +130,6 @@ it("removes an unused added account but never the original Antigravity account",
   const saved = JSON.parse(readFileSync(join(home, "config.json"), "utf8"));
   expect(saved.instances).not.toHaveProperty(id);
   expect(saved.instances).toHaveProperty("google-original");
-  // The removed account's Google sign-in goes with it; the original account's stays.
   expect(existsSync(join(tokenPath(id), "..", ".."))).toBe(false);
   expect(existsSync(cliTokenPath("google-original"))).toBe(true);
 });
@@ -146,7 +145,6 @@ it("signs in via `--login` pasted code and signs out via ACP logout over HTTP wi
   expect(started.body.auth.authorizationUrl).toContain("https://accounts.google.com/o/oauth2/auth");
   expect(started.body.auth.authorizationUrl).toContain(encodeURIComponent("https://antigravity.google/oauth-callback"));
 
-  // Invalid paste returns 400 and keeps the flow open for retry.
   const bad = await api("POST", `/api/instances/${id}/auth/complete`, { flowId: started.body.auth.flowId, code: "https://evil.example/?code=no&state=bad" });
   expect(bad.status).toBe(400);
 

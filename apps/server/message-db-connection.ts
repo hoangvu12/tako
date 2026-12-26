@@ -38,7 +38,6 @@ export function messageSearchWorker(file: string): MessageSearchWorker {
   return searchWorker ??= new MessageSearchWorker(file);
 }
 
-/** Await before maintenance replaces the database or shutdown releases its lease. */
 export async function closeMessageSearch(): Promise<void> {
   const worker = searchWorker;
   searchWorker = null;

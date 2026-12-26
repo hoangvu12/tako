@@ -108,7 +108,6 @@ export async function verifySetupCompletion(url: string, key: string, model: str
   // eslint-disable-next-line no-control-regex
   if (!id || /[\u0000-\u001f\u007f]/u.test(id)) throw new SetupApiError("Choose a non-empty model ID without control characters.");
   const host = new URL(normalizeApiUrl(url)).hostname.toLowerCase();
-  // The same OpenRouter-only provider pin as OpenAICompatDriver, without its environment overrides.
   const pinProvider = provider && (host === "openrouter.ai" || host.endsWith(".openrouter.ai"));
   const json = record(await setupJson(url, key, {
     model: id,

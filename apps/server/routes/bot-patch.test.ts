@@ -1,5 +1,3 @@
-// The relocation guard's scan is the only VPS call this route makes; the mocked scan stands in for SSH
-// and lets each test mutate the store mid-scan deterministically.
 import { rmSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -46,7 +44,6 @@ function fixture() {
   const cfg = { vps: { sshAlias: "production-vps" } } as AppConfig;
   const activeVpsThreads = new Set<string>();
   const privateThreads = new Set<string>();
-  // Only what a vpsAlias patch touches; any other dependency is absent, and a route that reached for one would throw.
   const deps = {
     store,
     cfg,

@@ -65,7 +65,6 @@ describe("VPS bot desktops update themselves", () => {
     expect(most).toBe(1);
     expect(updater.failedAt("broken")).toBe(0);
     expect(log.some((line) => line.includes("broken") && line.includes("the old one is kept"))).toBe(true);
-    // the busy one is updated once it is free; the failed one waits out its retry
     statuses.busy = { daemonUp: true, outdated: true };
     const free = createVpsDesktopUpdater({
       targets: () => [{ ownerId: "busy", label: "busy" }],

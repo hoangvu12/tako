@@ -36,7 +36,6 @@ function fixtureHome() {
     writeFileSync(join(home, path), text);
   };
   put(".claude/CLAUDE.md", "I write TypeScript and prefer short answers.\n");
-  put(".cursor/mcp.json", JSON.stringify({ mcpServers: { notion: { url: "https://mcp.notion.com/mcp", disabled: true }, linear: { url: "https://mcp.linear.app/mcp" } } }));
   return home;
 }
 

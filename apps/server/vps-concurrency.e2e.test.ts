@@ -27,7 +27,6 @@ function leftFiles(dir: string): string {
 async function harness(options: Parameters<typeof createTeamVpsFixture>[0] = {}) {
   const vps = await createTeamVpsFixture(options);
   let fixture: VerificationServer;
-  // the fixture host is not measured; these checks are about screen sharing, not the memory cap
   try { fixture = await launchVerificationServer({ TAKO_VPS_MAX_DESKTOPS: "20" }, undefined, vps.localVm); }
   catch (error) { await vps.close(); throw error; }
   const evidence: Array<Record<string, unknown>> = [];
@@ -306,7 +305,6 @@ it.skipIf(process.platform === "win32")("runs a routine with no browser when the
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", autoStart: false } })).status).toBe(200);
     const bot = (await h.api("POST", "/api/bots", { name: "Routine beside a missing shared computer" })).body.bot;
     expect((await h.api("GET", `/api/bots/${bot.id}/computer`)).body.sharedComputer?.id).toBeTypeOf("string");
-    // an unattended run never defers the shared computer, so it tries to mount it and goes on without it
     const routine = await h.api("POST", "/api/routines", { name: "Morning check", prompt: "Do the morning check.", botId: bot.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 } });
     expect(routine.status).toBe(201);

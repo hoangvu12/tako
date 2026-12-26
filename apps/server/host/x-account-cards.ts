@@ -1,5 +1,3 @@
-// x_search's one question to a person: may it read X through their own x.com sign-in in the bot's browser. A card with
-// fixed options in the conversation the search was asked in; the search waits on the answer, the way a send waits on
 // its approval card. Security: only the person's tap (or their typed answer on the card) settles it, never the bot.
 import { randomUUID } from "node:crypto";
 
@@ -45,12 +43,10 @@ export function createXAccountCards(deps: XAccountCardsDeps) {
       });
     },
 
-    /** Answers one of these cards; null for any other card. */
     resolve(threadId: string, requestId: string, behavior: string, message: unknown): { status: number; body: unknown } | null {
       if (!requestId.startsWith(REQUEST_PREFIX)) return null;
       const entry = waiting.get(requestId);
       if (!entry || entry.threadId !== threadId) {
-        // The search that asked has ended (answered elsewhere, timed out, or the server restarted).
         const stale = deps.store.messagesFor(threadId).find((line) => line.card?.requestId === requestId);
         if (stale?.card && !stale.card.answered) deps.store.patchMessage(threadId, stale.id, { card: { ...stale.card, answered: "unavailable", dismissed: true } });
         return { status: 409, body: { error: "This question has closed. Ask for the X search again." } };
@@ -60,7 +56,6 @@ export function createXAccountCards(deps: XAccountCardsDeps) {
       return { status: 200, body: { ok: true, outcome: allow ? "allowed" : "declined" } };
     },
 
-    /** The person wrote in the conversation instead of answering: the search goes on without their account. */
     replied(threadId: string): void {
       for (const [requestId, entry] of waiting) if (entry.threadId === threadId) close(requestId, "replied");
     },

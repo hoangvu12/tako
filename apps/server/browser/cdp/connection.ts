@@ -6,7 +6,6 @@ export type Params = Record<string, unknown>;
 export type EventListener = (params: Params) => void;
 
 export interface SendOptions extends SendFlags {
-  /** 0 waits forever; the default is the connection's. */
   timeoutMs?: number;
 }
 
@@ -27,7 +26,6 @@ interface Message {
   sessionId?: string;
 }
 
-/** Ids, flat sessions, timeouts and the method guard over one transport. */
 export class CdpConnection {
   readonly root: CdpSession;
   readonly #transport: CdpTransport;
@@ -55,7 +53,6 @@ export class CdpConnection {
     this.#closed("closed by the driver");
   }
 
-  /** Sessions only send through here. */
   dispatch(session: CdpSession, method: string, params: Params, options: SendOptions): Promise<Params> {
     const refusal = methodRefusal(session.kind, method, params, options);
     if (refusal) return Promise.reject(new DriverError("forbidden-method", refusal, { method }));
@@ -172,7 +169,6 @@ export class CdpSession {
     return () => this.#detachListeners.delete(listener);
   }
 
-  /** The next `method` event that `match` accepts; rejects on timeout or when the session goes. */
   waitFor(method: string, { match = () => true, timeoutMs = 30_000 }: { match?: (params: Params) => boolean; timeoutMs?: number } = {}): Promise<Params> {
     const closed = () => new DriverError("closed", `The ${this.kind} closed while waiting for ${method}.`);
     if (this.#detached) return Promise.reject(closed());

@@ -1,4 +1,3 @@
-// Real server, fake Claude CLI that logs each status probe: an engine's CLI is probed once per answer, not once per reader.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -71,7 +70,6 @@ it("probes the engine's CLI once on a later start while the model lists arrive a
   const release = join(home, "release-auth");
   const server = await boot(home, { FAKE_CLAUDE_PROBE_LOG: probes, FAKE_CLAUDE_HOLD_AUTH: release });
   await expect.poll(() => probeCount(probes, "auth"), { timeout: 10_000 }).toBe(1);
-  // Like the page: its first engine list, and one more on each model list's config frame.
   const lists = [server.call("GET", "/api/instances"), server.call("GET", "/api/instances"), server.call("GET", "/api/instances")];
   // Every startup model list has answered by now, each asking for the new-bot default again.
   await new Promise((resolve) => setTimeout(resolve, 1_500));
@@ -131,7 +129,6 @@ it("probes again after a sign-out, a model refresh, a saved key and a Claude upd
   const probes = join(home, "probes.log");
   const server = await boot(home, { FAKE_CLAUDE_AUTH: "file", FAKE_CLAUDE_PROBE_LOG: probes });
   const engines = () => server.call("GET", "/api/instances");
-  // Each step reads the engines first: the read is reused, so the probe after it is the step's own.
   const reused = async () => {
     const before = probeCount(probes, "auth");
     const status = claudeStatus(await engines());
@@ -142,12 +139,10 @@ it("probes again after a sign-out, a model refresh, a saved key and a Claude upd
   expect(claudeStatus(await engines())).toMatchObject({ authenticated: true, account: { email: "fixture@example.test" } });
   let step = await reused();
 
-  // The sign-out confirms itself with its own `auth status`; the engine list it answers with is read after it.
   const signedOut = await server.call("POST", "/api/instances/claude/auth/sign-out", {});
   expect(claudeStatus(signedOut)).toMatchObject({ authenticated: false });
   expect(probeCount(probes, "auth")).toBeGreaterThan(step.before);
 
-  // Signed in again in a terminal: Settings' Check reads it at once.
   step = await reused();
   expect(step.status).toMatchObject({ authenticated: false });
   signIn();

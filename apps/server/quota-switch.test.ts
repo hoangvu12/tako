@@ -31,7 +31,6 @@ function engine(instanceId: string, driverKind: string, displayName: string, ove
 
 describe("quotaSwitchEnabled", () => {
   it("is on unless TAKO_QUOTA_SWITCH=0 switches it off", () => {
-    // On by default: the card is only an offer, and nothing changes until it is answered.
     expect(quotaSwitchEnabled({})).toBe(true);
     expect(quotaSwitchEnabled({ TAKO_QUOTA_SWITCH: "0" })).toBe(false);
     expect(quotaSwitchEnabled({ TAKO_QUOTA_SWITCH: " 0 " })).toBe(false);
@@ -51,28 +50,20 @@ describe("quota switch", () => {
   let quota: QuotaSwitch;
   let coordinator: Coordinator;
   let requests: Map<string, QuotaRequest>;
-  /** What TurnStops holds for the turn that is failing. */
   let cause: string;
   let turns: number;
-  /** What a teammate's turn says when the runtime runs it; none starts until a test sets this. */
   let teammateSays: HostTurnResult | undefined;
   let parked: () => void;
-  /** The injected clock: every wait the module starts, to fire by hand. */
   let timers: Array<{ ms: number; fire: () => void; cancelled: boolean }>;
-  /** An engine whose probe never answers. */
   const silent = (instanceId: string, displayName: string) => engine(instanceId, "codex", displayName, { snapshot: () => new Promise(() => {}) });
 
-  /** The thread as a turn sees it: its own model and approval level. */
   const thread = () => store.projectBotForTask(bot.id, bot.threadId)!;
-  /** A person's turn as startTurn admits it: a root of the job runtime, and
-   * the thread's request record naming the message it answers. */
   const begin = (threadId = bot.threadId, record: Partial<QuotaRequest> = {}) => {
     const id = `g${++turns}`;
     coordinator.beginTurn({ id, address: { botId: bot.id, threadId }, brief: "asked", level: "ask", origin: { kind: "user", request: "asked" } });
     requests.set(threadId, { generations: new Set([id]), turnId: `turn-${id}`, origin: { kind: "user", request: "asked" }, ...record });
     return { id, event: { threadId, turnId: `turn-${id}`, ok: false, stopReason: "quota" } };
   };
-  /** The fold's report of that turn, broken on `why`: the module decides what carries on. */
   const ranOut = (turn: ReturnType<typeof begin>, why = QUOTA, internal = false, on = thread()) => {
     cause = why;
     return quota.turnFailed(on, turn.event, internal);
@@ -98,7 +89,6 @@ describe("quota switch", () => {
       },
     });
   };
-  /** A turn that failed and handed nothing on (its own end settles its root), with the card left open for it. */
   const failed = (why = QUOTA, record: Partial<QuotaRequest> = {}) => {
     const turn = begin(bot.threadId, record);
     coordinator.endTurn(turn.id, { ok: false, text: why });
@@ -110,7 +100,6 @@ describe("quota switch", () => {
   const pending = () => cards().find((m) => !m.card!.answered && !m.card!.dismissed);
   const notices = () => store.messagesFor(bot.threadId).flatMap((m) => m.kind === "activity" && m.tool ? [m.tool] : []);
   const cardNow = (card: Message) => store.messagesFor(bot.threadId).find((m) => m.id === card.id)!.card!;
-  /** The person presses `label`; resolves with what the endpoint answers. */
   const answer = async (card: Message, label: string) => {
     const taken = quota.answer(bot.threadId, card.card!.requestId!, "answer", label);
     expect(taken).not.toBeNull();
@@ -131,7 +120,6 @@ describe("quota switch", () => {
     teammateSays = undefined;
     parked = () => {};
     timers = [];
-    // No teammate's turn starts until a test says what it answers.
     coordinator = createCoordinator({
       dataDir: ":memory:", log: () => {},
       host: {
@@ -147,7 +135,6 @@ describe("quota switch", () => {
       turnStops: { failureCause: () => cause },
       enabled: () => enabled,
       gate,
-      // index.ts's threadBusy; the store's own flag is what a turn's admission sets
       busy: (botId, threadId) => store.taskByThread(botId, threadId)?.busy === true,
       request: (threadId) => requests.get(threadId),
       resend,
@@ -183,7 +170,6 @@ describe("quota switch", () => {
       };
       quota = createQuotaSwitch(deps);
     });
-    /** The person's request that the AI's usage limit refused. */
     const limited = async (record: Partial<QuotaRequest> = {}, why = QUOTA) => {
       const turn = begin(bot.threadId, record);
       coordinator.endTurn(turn.id, { ok: false, text: why });
@@ -606,7 +592,6 @@ describe("quota switch", () => {
         };
         quota = createQuotaSwitch(deps);
       });
-      /** The person's request that met their AI signed out. */
       const signedOut = (record: Partial<QuotaRequest> = {}, why = SIGNED_OUT) => {
         const turn = begin(bot.threadId, record);
         coordinator.endTurn(turn.id, { ok: false, text: why });
@@ -742,7 +727,6 @@ describe("quota switch", () => {
       expect(notices()).toContainEqual({
         name: "notice: could not switch to Codex: the bot is working: stop it before changing models", ok: false,
       });
-      // Not spent: a transient refusal must not cost the person the offer.
       expect(pending()?.id).toBe(card.id);
       expect(sent.map((message) => message.card?.answered)).toEqual([undefined]);
 
@@ -774,7 +758,6 @@ describe("quota switch", () => {
       expect(thread().modelSelection).toEqual({ instanceId: "claude", model: "claude-default" });
       expect(resend).not.toHaveBeenCalled();
       expect(notices()).toContainEqual({ name: "notice: Codex is no longer available: nothing switched.", ok: false });
-      // the other engine on the card can still be chosen
       await answer(card, "Cursor");
       expect(thread().modelSelection.instanceId).toBe("cursor");
       expect(resend).toHaveBeenCalledTimes(1);
@@ -789,8 +772,6 @@ describe("quota switch", () => {
       expect(thread().modelSelection.instanceId).toBe("claude");
       expect(gate).not.toHaveBeenCalled();
       expect(resend).not.toHaveBeenCalled();
-      // It is the conversation's own engine that is gone, not Codex: no backup
-      // can be checked against it, now or on the next press.
       expect(notices()).toEqual([{
         name: "notice: this conversation's own AI is no longer configured here, so no other AI can be checked against it: nothing switched. Choose a model for this conversation instead.",
         ok: false,
@@ -833,7 +814,6 @@ describe("quota switch", () => {
       engines[1] = silent("codex", "Codex");
 
       const pressed = quota.answer(bot.threadId, card.card!.requestId!, "answer", "Codex")!;
-      // one wait is running, the one an engine probe gets elsewhere; it runs out
       const waiting = timers.filter((timer) => !timer.cancelled);
       expect(waiting.map((timer) => timer.ms)).toEqual([PROBE_TIMEOUT_MS]);
       waiting[0]!.fire();
@@ -843,15 +823,12 @@ describe("quota switch", () => {
       expect(gate).not.toHaveBeenCalled();
       expect(resend).not.toHaveBeenCalled();
       expect(notices()).toEqual([{ name: "notice: Codex did not answer in time: nothing switched. Try again in a moment.", ok: false }]);
-      // the card is free again: another engine on it can be chosen
       expect(pending()?.id).toBe(card.id);
       expect(await answer(card, "Cursor")).toBe("answered");
       expect(thread().modelSelection.instanceId).toBe("cursor");
     });
 
     it("sends nothing again into a thread that is already working on the chosen engine", async () => {
-      // The person changed the engine by hand and typed the message again.
-      // While that turn runs they press the same engine on the card, still open.
       const card = (await failed(QUOTA, { messageId: said("how's the weather") }))!;
       store.switchTaskModel(bot.id, bot.threadId, { instanceId: "codex", model: "codex-default" }, false, false);
       begin(bot.threadId, { messageId: said("how's the weather") });
@@ -891,12 +868,9 @@ describe("quota switch", () => {
 
     describe("a request the job runtime still holds", () => {
       const here = () => ({ botId: bot.id, threadId: bot.threadId });
-      /** A teammate with its own conversation. */
       const mate = () => { const made = store.createBot(); return { botId: made.id, threadId: made.threadId }; };
 
       it("switches but resends nothing while the failed turn's request waits on the teammates it handed work to", async () => {
-        // The turn asked a teammate, then ran out: its root waits on that work
-        // and the runtime resumes it. A resend would start the request twice.
         const turn = begin(bot.threadId, { messageId: said("ask the team for the numbers") });
         coordinator.enqueue(here(), turn.id, undefined, mate(), "Pull the quarter's numbers");
         coordinator.endTurn(turn.id, { ok: false, text: QUOTA });
@@ -952,8 +926,6 @@ describe("quota switch", () => {
 
       it("resends nothing a teammate's open question would take as its answer, and says so", async () => {
         const card = (await failed(QUOTA, { messageId: said("how's the weather") }))!;
-        // Afterwards a Chief hands this bot work here, and its turn ends on a
-        // question for the person: their next typed line in this thread answers it.
         const chief = mate();
         coordinator.beginTurn({ id: "chief-turn", address: chief, brief: "plan the week", level: "ask" });
         coordinator.enqueue(chief, "chief-turn", undefined, here(), "Which quarter do you need?");
@@ -1013,7 +985,6 @@ describe("quota switch", () => {
       const card = (await failed(QUOTA, { messageId: said("hi") }))!;
       for (const message of [undefined, 0, ["Codex"], { label: "Codex" }]) {
         const taken = quota.answer(bot.threadId, card.card!.requestId!, "answer", message);
-        // the first settles it; after that the card is no longer this module's
         if (message === undefined) expect(await taken).toBe("answered");
         else expect(taken).toBeNull();
       }
@@ -1027,7 +998,6 @@ describe("quota switch", () => {
       engines[1] = engine("codex", "codex", "Codex", { snapshot: () => new Promise((resolve) => { known = resolve; }) });
 
       const first = quota.answer(bot.threadId, card.card!.requestId!, "answer", "Codex")!;
-      // still open while Codex is being read; a second press does not go to the late-answer lane
       expect(pending()?.id).toBe(card.id);
       const second = quota.answer(bot.threadId, card.card!.requestId!, "answer", "Codex");
       expect(second).toBe(first);
@@ -1057,7 +1027,6 @@ describe("quota switch", () => {
     });
 
     it("reads an answer that names none of the offered engines as 'Not now'", async () => {
-      // A phone still shows a text box on this card: typed words never switch.
       const card = (await failed(QUOTA, { messageId: said("hi") }))!;
       await answer(card, "use whatever is fastest");
       expect(cardNow(card).answeredText).toBe(NOT_NOW);
@@ -1073,9 +1042,7 @@ describe("quota switch", () => {
       expect(quota.answer(bot.threadId, other.card!.requestId!, "answer", "a.ts")).toBeNull();
       const card = (await failed())!;
       await answer(card, NOT_NOW);
-      // answered once: a second press belongs to the settled-card path
       expect(quota.answer(bot.threadId, card.card!.requestId!, "answer", "Codex")).toBeNull();
-      // and a card is only ever answered in its own thread
       const again = (await failed())!;
       expect(quota.answer("another-thread", again.card!.requestId!, "answer", "Codex")).toBeNull();
     });
@@ -1113,13 +1080,11 @@ describe("quota switch", () => {
   describe("a conversation that went on without it", () => {
     it("closes the pending card when a later turn of the thread succeeds, so a stale offer resends nothing", async () => {
       const card = (await failed(QUOTA, { messageId: said("hi") }))!;
-      // the person changed the model by hand and sent the message again
       quota.turnSucceeded(thread(), bot.threadId);
 
       expect(cardNow(card)).toMatchObject({ answered: "unavailable", dismissed: true });
       expect(quota.answer(bot.threadId, card.card!.requestId!, "answer", "Codex")).toBeNull();
       expect(resend).not.toHaveBeenCalled();
-      // and the next limit raises a fresh one
       expect(await failed()).toBeTruthy();
     });
 
@@ -1134,7 +1099,6 @@ describe("quota switch", () => {
       const card = (await failed())!;
       vi.spyOn(store, "patchMessage").mockImplementationOnce(() => { throw new Error("SQLITE_BUSY: database is locked"); });
       expect(() => quota.turnSucceeded(thread(), bot.threadId)).not.toThrow();
-      // the card is still there to close on the next turn that works
       expect(pending()?.id).toBe(card.id);
       quota.turnSucceeded(thread(), bot.threadId);
       expect(pending()).toBeUndefined();
@@ -1172,7 +1136,6 @@ describe("quota switch", () => {
       await failedOn(OUTAGE, { messageId });
       expect(held).toEqual([defaultSelection()]);
       expect(thread().modelSelection).toEqual(CODEX);
-      // no reset time: the conversation's next turn goes back to its own model
       expect(moves).toEqual([{ to: CODEX }]);
       expect(resend).toHaveBeenCalledTimes(1);
       expect(resend.mock.calls[0]![2]).toMatchObject({ id: messageId });

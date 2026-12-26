@@ -3,7 +3,6 @@ import { greetingName } from "../../packages/shared/greeting-name.ts";
 
 type Greeting = (name: string, person?: string) => string;
 
-/** The first bot's seeded line is created by the server before the UI exists. */
 const GREETINGS: { en: Greeting } & Record<string, Greeting> = {
   en: (name, person) => `Hi${person ? ` ${person}` : ""}, I'm ${name}. What's on your plate?`,
   es: (name, person) => `Hola${person ? ` ${person}` : ""}, soy ${name}. ¿Qué tienes entre manos?`,
@@ -11,7 +10,6 @@ const GREETINGS: { en: Greeting } & Record<string, Greeting> = {
   ko: (name, person) => `안녕하세요${person ? `, ${person}님` : ""}. 저는 ${name}입니다. 오늘 뭐부터 할까요?`,
 };
 
-/** What the bot says the moment Set me up is pressed: no model is asked, so it is written here. */
 const SETUP_REQUEST_LINES: { en: string } & Record<string, string> = {
   en: "Great. Tell me what you'd like help with, in your own words, and I'll set myself up for it. For example: \"sort my inbox every morning\" or \"research our competitors every week\".",
   es: "Genial. Cuéntame con tus propias palabras en qué te gustaría que te ayude y me prepararé para ello. Por ejemplo: \"ordena mi bandeja de entrada cada mañana\" o \"investiga a nuestros competidores cada semana\".",
@@ -36,12 +34,10 @@ export function setupChoices(language?: string): string[] {
   return [...byLanguage(SETUP_CHOICES, language)];
 }
 
-/** The fixed answers exist in this language, not only the English stand-in. */
 export function hasSetupChoices(language?: string): boolean {
   return byLanguage(SETUP_CHOICES, language) !== SETUP_CHOICES.en || /^en(?:-|$)/i.test(language?.trim() || "en");
 }
 
-/** `person`: the name the person gave, greeted by greetingName; absent or blank, the greeting names no one. */
 export function initialGreeting(name: string, language?: string, person?: string): string {
   return byLanguage(GREETINGS, language)(name, greetingName(person) || undefined);
 }

@@ -139,7 +139,6 @@ interface SessionHealth {
   host: string | null;
   site: string | null;
   shown: Set<string>;
-  /** Another thread's leftovers in a shared browser are not this thread's news. */
   thread: string | null;
   /** A person took the browser: the next read moves past what they caused, reporting none of it. */
   discard: boolean;
@@ -173,7 +172,6 @@ export class PageHealthReader {
 
   pageSite(session: string): string | null { return this.sessions.get(session)?.site ?? null; }
 
-  /** Null when a read failed: unknown, never "nothing". */
   async read(session: string, read: RelayRead, thread: string | null, fresh = false): Promise<HealthDelta | null> {
     const state = this.state(session);
     if (fresh) {

@@ -1,5 +1,3 @@
-// The size of a bot's page on the agent-browser engine: the standard page while nobody watches, and the shape of the
-// watching person's panel, at a desktop's width, while someone does.
 import { fillPage } from "./browser/viewers/viewport.ts";
 
 export type PageSize = { width: number; height: number };
@@ -18,7 +16,6 @@ const ENLARGED_PICTURE = { format: "jpeg", quality: 80 } as const;
  * noise this large is about 2.8 MB of base64: a larger panel gets this many pixels in its shape, drawn larger. */
 export const MAX_PAGE_PIXELS = 1280 * 2560;
 
-/** The page that fills `panel` within MAX_PAGE_PIXELS, still at least a desktop wide. */
 export function streamedPage(panel: PageSize): PageSize {
   const page = fillPage(panel);
   const pixels = page.width * page.height;
@@ -30,19 +27,11 @@ export function streamedPage(panel: PageSize): PageSize {
 const key = (size: PageSize) => `${size.width}x${size.height}`;
 
 export interface PageSizeHost {
-  /** Sizes the session's running page; resolves once the engine answered or gave up. */
   apply(session: string, size: PageSize): Promise<unknown>;
-  /** Runs `work` in the session's browser lane, after the bot's call running now; null when that call outlasted the wait. */
   lane(session: string, work: () => Promise<void>): Promise<void | null>;
-  /** Someone watches the session's browser, and it is not closing. */
   watched(session: string): boolean;
 }
 
-/**
- * Each session's page size: the one its watchers' panels want, and the one its browser was last given. A change waits for
- * the bot's call running in the browser's lane, so no action sees the page change under it; while nobody watches, the
- * bot's next call applies it.
- */
 export class PageSizes {
   readonly #host: PageSizeHost;
   readonly #sessions = new Map<string, { wanted: PageSize; applied: string | null; applying: Promise<void> | null }>();
@@ -61,7 +50,6 @@ export class PageSizes {
     return this.#sessions.get(session)?.wanted ?? BROWSER_VIEWPORT;
   }
 
-  /** The browser may be a new one, sized as Chrome chose: the next call sizes it again. */
   forget(session: string): void {
     const entry = this.#sessions.get(session);
     if (!entry) return;
@@ -69,10 +57,6 @@ export class PageSizes {
     else entry.applied = null;
   }
 
-  /**
-   * The page a watching panel of `panel` CSS pixels needs, or the standard one (null). `fresh` sizes it even when this
-   * server sized it so before, for a browser a view just started.
-   */
   resize(session: string, panel: PageSize | null, fresh = false): Promise<void> {
     const entry = this.#entry(session);
     entry.wanted = panel ? streamedPage(panel) : BROWSER_VIEWPORT;
@@ -85,7 +69,6 @@ export class PageSizes {
     return this.#host.watched(session) && entry.applied !== key(entry.wanted);
   }
 
-  /** Applies the newest wanted size until the page has it; a size wanted meanwhile is picked up before this ends. */
   async #follow(session: string, entry: { wanted: PageSize; applied: string | null; applying: Promise<void> | null }): Promise<void> {
     try {
       while (this.#behind(session, entry)) {
@@ -101,7 +84,6 @@ export class PageSizes {
     }
   }
 
-  /** Before a bot's call, in its lane: true when the page had to be sized first. */
   async beforeCall(session: string): Promise<boolean> {
     const entry = this.#entry(session);
     const wanted = entry.wanted;
@@ -111,13 +93,11 @@ export class PageSizes {
     return true;
   }
 
-  /** A browser the engine relaunched under a call: sized again at once. */
   async again(session: string): Promise<void> {
     this.forget(session);
     await this.beforeCall(session);
   }
 
-  /** A call's arguments as the engine gets them: a screenshot of an enlarged page is a JPEG unless the bot chose. */
   callArguments(session: string, params: unknown): unknown {
     const call = params as { name?: unknown; arguments?: Record<string, unknown> } | null;
     const size = this.wanted(session);

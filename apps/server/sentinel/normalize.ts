@@ -8,14 +8,12 @@ const MAX_TEXT = 240;
 
 export function normalizeSignatureText(text: string): string {
   return text
-    // quoted values: "a.txt", 'Acme', `cmd`, not the apostrophe in "can't"
     .replace(/"[^"\n]*"|(?<![\w])'[^'\n]*'(?![\w])|`[^`\n]*`/g, "<q>")
     .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, "<url>")
     .replace(/\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/g, "<email>")
     .replace(/\b[A-Za-z]:\\[^\s:]+/g, "<path>")
     .replace(/(?:~|\.{1,2})?(?:\/[^\s/:'",)]+)+\/?/g, "<path>")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<id>")
-    // hex ids and prefixed ids (tu-123-4, bx_9f2c…): letters and digits mixed
     .replace(/\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8,}\b/gi, "<id>")
     .replace(/\b[a-z]{1,6}[_-](?=[\w-]*\d)[\w-]{4,}\b/gi, "<id>")
     .replace(/\b\d+(?:[.,:]\d+)*\b/g, "<n>")
@@ -30,7 +28,6 @@ export function capTitle(title: string): string {
   return title.slice(0, MAX_TITLE);
 }
 
-// Shell output names the files of the work in hand, so a failed command groups by error class and exit code.
 const SHELL_ERROR_CLASSES: ReadonlyArray<readonly [RegExp, string]> = [
   [/\btimed?[ -]?out\b|\btimeout\b/i, "timed out"],
   [/command not found|is not recognized as an internal or external command/i, "command not found"],
@@ -62,7 +59,6 @@ export function signatureOf(kind: string, ...parts: Array<string | undefined>): 
   return `${kind}:${hash.slice(0, 16)}`;
 }
 
-// Reserved: people cannot name their own MCP servers after these.
 const HARNESS_SERVERS = new Set([
   "tako", "computer", "agents", "apps", "browser", "dweb",
   "tako", "tako_apps", "tako_browser", "tako_computer",

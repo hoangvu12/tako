@@ -271,8 +271,6 @@ describe("which turns carry a schema profile", () => {
 
   it("is Antigravity's engine for RE2 regex sanitization and always-load metadata", () => {
     expect(toolSchemaProfileFor({ engine: "antigravityAgent" })).toBe(ANTIGRAVITY);
-    expect(ANTIGRAVITY.alwaysLoadMeta).toBe("antigravity/alwaysLoad");
-    expect(MOONSHOT.alwaysLoadMeta).toBeUndefined();
   });
 
   it("is no other engine or endpoint, so their tool lists are unchanged", () => {

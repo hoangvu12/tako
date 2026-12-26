@@ -29,10 +29,7 @@ export interface CloudSendSources {
   remembers?(botId: string): boolean;
   /** The person has written in one of the bot's chats. */
   talked?(bot: BotRecord): boolean;
-  /** The stored picture's bytes, or null when it is gone. */
   picture(avatarUrl: string): Uint8Array | null;
-  /** What only a move carries, of the bots it carries (cloud-send-kinds.ts), and a bot's parts only a move compares.
-   * `only`: a move of that one bot into a team. */
   move?: { items(bots: ReadonlySet<string>, only?: BotRecord): CloudSendItem[]; botParts(bot: BotRecord): Record<string, string> };
 }
 
@@ -56,7 +53,6 @@ export function partHash(value: unknown): string {
 
 const pictureHashes = new Map<string, string>();
 
-/** A stored picture never changes under its name: a new picture is a new attachment. */
 function pictureHash(avatarUrl: string, picture: (avatarUrl: string) => Uint8Array | null): string {
   const known = pictureHashes.get(avatarUrl);
   if (known) return known;

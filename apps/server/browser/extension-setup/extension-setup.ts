@@ -43,14 +43,12 @@ export class ExtensionSetup {
     this.#relay = relay;
   }
 
-  /** At the app's start. An extension an earlier version left in the browser reloads itself as this version's. */
   async start(): Promise<void> {
     if (!this.#folder.exists()) return;
     await this.#endRelays();
     this.#folder.write(this.#source, this.#relay);
   }
 
-  /** Before the app quits. */
   async stop(): Promise<void> {
     this.#folder.close();
     await Promise.all([this.#endRelays(), this.#lastIsOver]);
@@ -61,12 +59,6 @@ export class ExtensionSetup {
     return browser && this.#connected(browser);
   }
 
-  /**
-   * Only after the person's yes: it opens their browser if it is closed, and works in it for some twenty seconds if the
-   * extension is missing. An error's message is for the bot.
-   * It ends as soon as the signal does. What it opened and registered is taken back right after that, as after a failure,
-   * and the next one waits until then.
-   */
   setUp(signal: AbortSignal, desktop: PersonsDesktop): Promise<OpenBrowser> {
     const undo: Undo = {};
     const done = this.#lastIsOver.then(() => this.#setUp(signal, desktop, undo));

@@ -265,7 +265,6 @@ describe.skipIf(process.platform === "win32")("two threads wanting one bot's bro
   }, 90_000);
 });
 
-// one relay stands in for the admin's retired desktop provider proxy; a picture stands in for the desktop.
 describe("two threads of a bot on the shared computer", () => {
   let f: Fixture;
   let vps: Awaited<ReturnType<typeof createTeamVpsFixture>> | undefined;

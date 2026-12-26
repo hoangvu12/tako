@@ -6,7 +6,6 @@ import type { BotRecord } from "../store.ts";
 import type { SkillListing } from "./app-skills.ts";
 
 export interface SkillLearningDeps {
-  /** The text of the conversation's latest message from the person. */
   lastAsk: (threadId: string) => string;
   routineRun: (threadId: string) => boolean;
   skills: (bot: BotRecord) => SkillListing[];
@@ -20,7 +19,6 @@ export interface SkillDraft {
 
 export function createSkillLearning(deps: SkillLearningDeps) {
   return {
-    /** Why skill_manage may not save this draft in this conversation, said to the bot, or null when it may. */
     refusal(bot: BotRecord, threadId: string, draft: SkillDraft): string | null {
       if (draft.action === "create" && deps.routineRun(threadId)) return "A routine run saves no new skill. Finish the run without it.";
       const target = draft.action === "update" && draft.targetName ? appSkill(draft.targetName) : undefined;
