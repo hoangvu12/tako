@@ -130,6 +130,16 @@ export function parkUntilSignal(): Promise<void> {
   });
 }
 
+export async function untilFixture<T>(fixture: { info: { logPath: string } }, check: () => T | Promise<T>, timeoutMs: number, everyMs: number): Promise<NonNullable<T>> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`Fixture timed out; see ${fixture.info.logPath}`);
+    await new Promise((resolve) => setTimeout(resolve, everyMs));
+  }
+}
+
 export interface FixtureApiOptions {
   headers?: Record<string, string>;
   observe?: (call: { method: string; path: string; status: number }) => void;

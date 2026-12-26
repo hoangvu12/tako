@@ -1,45 +1,23 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
 import { request } from "../mcp-server.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, UI_LAUNCH_MS, type LaunchedUi } from "./launched-ui.ts";
 import { openTemplatesWhenFree } from "./grok-templates.ts";
 import { clickByName } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const binary = resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env });
-const forced = process.env.TAKO_UI_E2E === "1";
-const enabled = forced || Boolean(binary);
-const launchTimeout = forced && !binary ? 600_000 : 180_000;
-if (!enabled) console.log("skipping presets UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
+if (!UI_E2E_ENABLED) console.log("skipping presets UI e2e: set TAKO_UI_E2E=1 to install the pinned browser");
 const evidence = (name: string) => join(ROOT, ".tako-scratch", "verify-evidence", `presets-${name}.png`);
 
 describe("Preset bots in the real renderer", () => {
-  let child: ChildProcess | undefined;
-  afterAll(async () => { await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 }); });
+  let launched: LaunchedUi | undefined;
+  afterAll(async () => { await launched?.close(); });
 
-  (enabled ? it : it.skip)("imports a preset file with its skills and notes", async () => {
-    let stdout = "";
-    let stderr = "";
-    let info: { ui: string; url: string; botId: string; dataDir: string; logPath: string };
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe"],
-    });
-    child.stdout!.on("data", (chunk: Buffer) => { stdout += String(chunk); });
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += String(chunk); });
-    child.on("error", (error) => { stderr += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
-      try { info = JSON.parse(stdout); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: launchTimeout, interval: 250 }).toBe(true);
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
+  (UI_E2E_ENABLED ? it : it.skip)("imports a preset file with its skills and notes", async () => {
+    launched = await startUi();
+    const { info, ui, evaluate, snapshot } = launched;
     const click = (name: string) => ui("click", "--name", name).catch((error: Error) => { throw new Error(`clicking "${name}": ${error.message}`); });
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const api = (path: string, method = "GET", body?: unknown) => request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }, info.url);
 
     const presetText = JSON.stringify({ format: "tako.package", version: 2, package: {
@@ -67,6 +45,6 @@ describe("Preset bots in the real renderer", () => {
     await expect.poll(snapshot, { timeout: 10_000 }).toContain("Preset bots added to new bot: 1");
     const presets = (await api("/api/bot-presets")).presets as Array<{ id: string; name: string; source?: string }>;
     expect(presets).toEqual([expect.objectContaining({ name: "Sky" })]);
-    process.stdout.write(`${JSON.stringify({ fixture: info!, imported: presets.length })}\n`);
-  }, launchTimeout + 180_000);
+    process.stdout.write(`${JSON.stringify({ fixture: info, imported: presets.length })}\n`);
+  }, UI_LAUNCH_MS + 180_000);
 });

@@ -1,35 +1,17 @@
-import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { removeTempDir, waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
-import { UI_TOOLS_DIR } from "./control-tako-ui.ts";
+import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
+import { startUi, UI_E2E_ENABLED } from "./launched-ui.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-
-(enabled ? it : it.skip)("coordinates from the real composer and opens the job and its answer from the line that says who replied", async () => {
+(UI_E2E_ENABLED ? it : it.skip)("coordinates from the real composer and opens the job and its answer from the line that says who replied", async () => {
   const temporary = mkdtempSync(join(tmpdir(), "tako-direct-ui-plan-"));
   const planPath = join(temporary, "plan.json");
   writeFileSync(planPath, "{}");
-  const child = spawn(process.execPath, ["--experimental-strip-types", "scripts/control-tako.ts", "ui", "launch"], {
-    cwd: ROOT, env: { ...process.env, FAKE_CLAUDE_ROOM_PLAN: planPath }, stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  let error = "";
-  child.stdout.on("data", chunk => { output += String(chunk); });
-  child.stderr.on("data", chunk => { error += String(chunk); });
-  child.on("error", caught => { error += caught.message; });
-  let info: { ui: string; url: string; botId: string; logPath: string };
+  const launched = await startUi([], { launchMs: 180_000, env: { FAKE_CLAUDE_ROOM_PLAN: planPath } });
+  const { info, ui, snapshot } = launched;
   try {
-    await expect.poll(() => {
-      if (child.exitCode !== null || child.signalCode !== null) throw new Error(error);
-      try { info = JSON.parse(output); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: 180_000, interval: 250 }).toBe(true);
     const api = async (path: string, body?: unknown, method = "POST") => {
       const response = await fetch(info.url + path, body === undefined ? {} : {
         method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -38,8 +20,6 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
       if (!response.ok) throw new Error(JSON.stringify(result));
       return result;
     };
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<any>;
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const click = async (name: string) => {
       const role = "button";
       const refs = (await ui("snapshot")).refs as Record<string, { role: string; name: string }>;
@@ -65,16 +45,11 @@ const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBi
     writeFileSync(gateFile, "complete fixture work");
     await ui("wait-settle", "--timeout", "60");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("Engineer checked the fixture CSV export");
-    const screenshot = info.logPath + ".direct-coordination.png";
-    await ui("screenshot", "--out", screenshot);
     await click("Engineer replied");
     await expect.poll(snapshot, { timeout: 15_000 }).toContain("CSV export checked in my separate task");
     expect(await snapshot()).toContain("Check the fixture CSV export");
-    const evidence = { final: await snapshot(), screenshot };
-    writeFileSync(info.logPath + ".direct-coordination.json", JSON.stringify(evidence, null, 2));
-    console.log("Direct coordination UI evidence:", info.logPath + ".direct-coordination.json");
   } finally {
-    await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 });
+    await launched.close();
     await removeTempDir(temporary);
   }
 }, 240_000);

@@ -88,7 +88,7 @@ async function waitFor(url, label, timeoutMs, child) {
 function childEnv(extra) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (/^(TAKO_|TAKO_|TAKO_|FAKE_CLAUDE_|ELECTRON_)/.test(key)) continue;
+    if (/^(TAKO_|FAKE_CLAUDE_|ELECTRON_)/.test(key)) continue;
     env[key] = value;
   }
   return { ...env, ...extra };

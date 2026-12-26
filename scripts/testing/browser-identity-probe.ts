@@ -172,14 +172,12 @@ export async function startIdentityProbe(): Promise<IdentityProbe> {
   };
 }
 
-const PLATFORM_TOKENS: Partial<Record<NodeJS.Platform, string>> = {
+const PLATFORM_TOKENS = {
   darwin: "Macintosh; Intel Mac OS X 10_15_7",
   win32: "Windows NT 10.0; Win64; x64",
   linux: "X11; Linux x86_64",
 };
 
-/** Chrome's reduced user agent for a major version, which is what a headed Chrome sends; written out here, not read from the
- * browser, so the check does not grade the browser against itself. */
-export function expectedUserAgent(major: string, platform: NodeJS.Platform = process.platform): string {
-  return `Mozilla/5.0 (${PLATFORM_TOKENS[platform] ?? "X11; Linux x86_64"}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+export function expectedUserAgent(major: string, platform = process.platform as keyof typeof PLATFORM_TOKENS): string {
+  return `Mozilla/5.0 (${PLATFORM_TOKENS[platform]}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
 }
