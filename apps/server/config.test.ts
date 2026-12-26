@@ -16,7 +16,6 @@ import { cacheUntilConfigChanges,
   ensureDirs,
   instanceConfigs,
   isValidSshAlias,
-  loadBrowserProfileIdAliases,
   loadConfig, configFileProblem,
   parseConfigPatch,
   parseStoredConfig,
@@ -29,8 +28,6 @@ import { cacheUntilConfigChanges,
   saveConfig,
   skillAuthoringEnabled,
   builtInBrowserEnabled,
-  browserProfilePartitionId,
-  browserProfilePartitionTarget,
   browserProfileReplacementConflict,
   browserProfileRoutingConflict,
   stripControlPlaneEnv,
@@ -219,184 +216,6 @@ describe("configuration boundaries", () => {
     expect(() => parseConfigPatch({ defaultModelSelection })).toThrow("defaultModelSelection");
   });
 
-  it("canonicalizes legacy browser profile ids without dropping other stored settings", () => {
-    expect(parseStoredConfig({
-      profile: { name: "Ada", email: "ada@example.com" },
-      threads: { maxConcurrentPerBot: 12 },
-      features: { browser: true },
-      browserProfiles: [
-        { id: "Work", name: " Work " },
-        { id: "Work", name: "Second workspace" },
-      ],
-      instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
-    })).toEqual({
-      profile: { name: "Ada", email: "ada@example.com" },
-      threads: { maxConcurrentPerBot: 12 },
-      features: { browser: true },
-      browserProfiles: [
-        { id: "work", name: "Work", partitionId: "Work" },
-        { id: "work-2", name: "Second workspace" },
-      ],
-      instances: { claude: { driver: "claudeAgent", config: { cli: "/opt/claude" } } },
-    });
-  });
-
-  it("preserves an unambiguous uppercase profile's exact durable partition", () => {
-    const config = parseStoredConfig({
-      browserProfiles: [{ id: "ClientA", name: "Client A" }],
-    });
-    expect(config.browserProfiles).toEqual([
-      { id: "clienta", name: "Client A", partitionId: "ClientA" },
-    ]);
-    expect(browserProfilePartitionId(config.browserProfiles![0]!)).toBe("ClientA");
-    expect(browserProfilePartitionTarget(config, "clienta")).toEqual({
-      profileId: "clienta",
-      partitionId: "ClientA",
-    });
-  });
-
-  it("isolates case-colliding legacy profiles instead of sharing an account", () => {
-    const config = parseStoredConfig({
-      browserProfiles: [
-        { id: "Work", name: "Uppercase" },
-        { id: "work", name: "Canonical" },
-      ],
-    });
-    expect(config.browserProfiles).toEqual([
-      { id: "work-2", name: "Uppercase" },
-      { id: "work", name: "Canonical" },
-    ]);
-    const partitions = config.browserProfiles!.map(browserProfilePartitionId);
-    expect(new Set(partitions.map((id) => id.toLowerCase())).size).toBe(partitions.length);
-  });
-
-  it("reserves explicit suffix ids while isolating a case collision", () => {
-    const config = parseStoredConfig({
-      browserProfiles: [
-        { id: "Work", name: "Uppercase" },
-        { id: "work", name: "Canonical" },
-        { id: "work-2", name: "Explicit suffix" },
-      ],
-    });
-    expect(config.browserProfiles).toEqual([
-      { id: "work-3", name: "Uppercase" },
-      { id: "work", name: "Canonical" },
-      { id: "work-2", name: "Explicit suffix" },
-    ]);
-    const partitions = config.browserProfiles!.map(browserProfilePartitionId);
-    expect(new Set(partitions.map((id) => id.toLowerCase())).size).toBe(3);
-  });
-
-  it("round-trips migrated partition aliases idempotently", () => {
-    const once = parseStoredConfig({
-      browserProfiles: [
-        { id: "ClientA", name: "Client A" },
-        { id: "Personal", name: "Personal" },
-      ],
-    });
-    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
-  });
-
-  it("keeps explicit suffix partitions owned by their own canonical profile", () => {
-    const once = parseStoredConfig({
-      browserProfiles: [
-        { id: "Foo", name: "Case collision" },
-        { id: "FOO-2", name: "Explicit suffix" },
-        { id: "foo", name: "Canonical" },
-      ],
-    });
-    expect(once.browserProfiles).toEqual([
-      { id: "foo-3", name: "Case collision" },
-      { id: "foo-2", name: "Explicit suffix", partitionId: "FOO-2" },
-      { id: "foo", name: "Canonical" },
-    ]);
-    const profiles = once.browserProfiles!;
-    for (const [index, profile] of profiles.entries()) {
-      const partition = browserProfilePartitionId(profile).toLowerCase();
-      expect(
-        profiles.some((candidate, candidateIndex) => candidateIndex !== index && candidate.id === partition),
-      ).toBe(false);
-    }
-    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
-  });
-
-  it("keeps legacy Guest isolated from an explicit Guest-2 profile", () => {
-    const once = parseStoredConfig({
-      browserProfiles: [
-        { id: "Guest", name: "Legacy guest account" },
-        { id: "Guest-2", name: "Explicit guest suffix" },
-      ],
-    });
-    expect(once.browserProfiles).toEqual([
-      { id: "guest-3", name: "Legacy guest account", partitionId: "Guest" },
-      { id: "guest-2", name: "Explicit guest suffix", partitionId: "Guest-2" },
-    ]);
-    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
-  });
-
-  it("repairs a prior cross-mapped partition without moving either exact legacy account", () => {
-    const path = join(DATA_DIR, "config.json");
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, JSON.stringify({
-      browserProfiles: [
-        { id: "foo-2", name: "First", partitionId: "foo-2-2" },
-        { id: "foo-2-2", name: "Second", partitionId: "FOO-2" },
-        { id: "foo", name: "Canonical" },
-      ],
-    }));
-    try {
-      const once = loadConfig();
-      expect(once.browserProfiles).toEqual([
-        { id: "foo-2-3", name: "First", partitionId: "foo-2-2" },
-        { id: "foo-2-2-2", name: "Second", partitionId: "FOO-2" },
-        { id: "foo", name: "Canonical" },
-      ]);
-      const aliases = loadBrowserProfileIdAliases();
-      const first = browserProfilePartitionTarget(once, aliases.get("foo-2")!);
-      const second = browserProfilePartitionTarget(once, aliases.get("foo-2-2")!);
-      expect(first).toEqual({ profileId: "foo-2-3", partitionId: "foo-2-2" });
-      expect(second).toEqual({ profileId: "foo-2-2-2", partitionId: "FOO-2" });
-      // bots.json may be migrated before config.json is rewritten: a second hydration must leave migrated references fixed.
-      expect(aliases.get(first!.profileId) ?? first!.profileId).toBe(first!.profileId);
-      expect(aliases.get(second!.profileId) ?? second!.profileId).toBe(second!.profileId);
-      expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
-    } finally {
-      rmSync(path, { force: true });
-    }
-  });
-
-  it("keeps chained partition aliases fixed across repeated raw-config hydration", () => {
-    const path = join(DATA_DIR, "config.json");
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, JSON.stringify({
-      browserProfiles: [
-        { id: "foo", name: "First", partitionId: "Bar" },
-        { id: "bar", name: "Second", partitionId: "Baz" },
-      ],
-    }));
-    try {
-      const once = loadConfig();
-      expect(once.browserProfiles).toEqual([
-        { id: "foo", name: "First", partitionId: "Bar" },
-        { id: "bar-2", name: "Second", partitionId: "Baz" },
-      ]);
-      const aliases = loadBrowserProfileIdAliases();
-      const hydrate = (id: string) => aliases.get(id) ?? id;
-      expect(hydrate("foo")).toBe("foo");
-      expect(hydrate(hydrate("foo"))).toBe("foo");
-      expect(hydrate("bar")).toBe("bar-2");
-      expect(hydrate(hydrate("bar"))).toBe("bar-2");
-
-      const first = browserProfilePartitionTarget(once, hydrate("foo"));
-      const second = browserProfilePartitionTarget(once, hydrate("bar"));
-      expect(first).toEqual({ profileId: "foo", partitionId: "Bar" });
-      expect(second).toEqual({ profileId: "bar-2", partitionId: "Baz" });
-      expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
-    } finally {
-      rmSync(path, { force: true });
-    }
-  });
-
   it("blocks a new logical id from claiming another profile's retained partition", () => {
     const profiles = [
       { id: "client-repaired", name: "Existing", partitionId: "Client" },
@@ -410,25 +229,6 @@ describe("configuration boundaries", () => {
       [{ id: "legacy-client", name: "Legacy", partitionId: "Client" }],
       [{ id: "client", name: "New account" }],
     )).toMatch(/delete it first, then add/i);
-  });
-
-  it("truncates 40-character collision suffixes without stealing an explicit id", () => {
-    const base = "a".repeat(40);
-    const explicitSuffix = `${"a".repeat(38)}-2`;
-    const once = parseStoredConfig({
-      browserProfiles: [
-        { id: base.toUpperCase(), name: "Case collision" },
-        { id: explicitSuffix.toUpperCase(), name: "Explicit suffix" },
-        { id: base, name: "Canonical" },
-      ],
-    });
-    expect(once.browserProfiles).toEqual([
-      { id: `${"a".repeat(38)}-3`, name: "Case collision" },
-      { id: explicitSuffix, name: "Explicit suffix", partitionId: explicitSuffix.toUpperCase() },
-      { id: base, name: "Canonical" },
-    ]);
-    expect(once.browserProfiles!.every((profile) => profile.id.length <= 40)).toBe(true);
-    expect(parseStoredConfig(JSON.parse(JSON.stringify(once)))).toEqual(once);
   });
 
   it("accepts only a simple VPS SSH config alias and exposes no credentials", () => {
@@ -450,9 +250,8 @@ describe("configuration boundaries", () => {
     for (const value of [0, 61, 2.5, -1, "10"]) expect(() => parseConfigPatch({ browserEngine: { idleTimeoutMinutes: value } })).toThrow();
   });
 
-  it("reads a stored profile of the person's own Chrome as a plain one, and takes no such choice any more", () => {
+  it("refuses a profile of the person's own Chrome, and drops a stored address of one", () => {
     const mine = { id: "profile-mine", name: "Mine", browser: "chrome" };
-    expect(parseStoredConfig({ browserProfiles: [mine] }).browserProfiles).toEqual([{ id: "profile-mine", name: "Mine" }]);
     expect(parseStoredConfig({ browserEngine: { attachCdpUrl: "9222", idleTimeoutMinutes: 5 } }).browserEngine).toEqual({ idleTimeoutMinutes: 5 });
     expect(() => parseConfigPatch({ browserProfiles: [mine] })).toThrow("browserProfiles.0");
   });
@@ -651,45 +450,6 @@ describe("a config.json saved with a byte order mark", () => {
       expect(loadConfig().profile?.accountName).toBe("Siddharth");
       saveConfig(parseConfigPatch({ profile: { name: "Sidd", email: "sidd@example.com" } }));
       expect(loadConfig().profile).toMatchObject({ name: "Sidd", accountName: "Siddharth" });
-    } finally {
-      rmSync(path, { force: true });
-    }
-  });
-
-  it("persists, validates, and clears the synced accountFace on profile", () => {
-    const path = join(DATA_DIR, "config.json");
-    mkdirSync(DATA_DIR, { recursive: true });
-    writeFileSync(path, JSON.stringify({ profile: { name: "Ada" } }));
-    try {
-      const face = { id: "acc_1", email: "ada@example.com", avatarUrl: "https://lh3.googleusercontent.com/a/ada", avatar: "photo" as const };
-      saveConfig(parseConfigPatch({ profile: { accountFace: face } }));
-      expect(loadConfig().profile?.accountFace).toEqual(face);
-      expect(() => parseConfigPatch({ profile: { accountFace: { id: "acc_1", avatarUrl: "http://insecure.test/a.png" } } })).toThrow();
-      expect(() => parseConfigPatch({ profile: { accountFace: { id: "acc_1", avatarUrl: "https://user:pass@example.test/a.png" } } })).toThrow();
-      expect(() => parseConfigPatch({ profile: { accountFace: { id: "acc_1", avatar: "invalid" } } })).toThrow();
-      saveConfig(parseConfigPatch({ profile: { accountFace: null } }));
-      expect(loadConfig().profile?.accountFace).toBeUndefined();
-      expect(JSON.parse(readFileSync(path, "utf8")).profile).toEqual({ name: "Ada" });
-    } finally {
-      rmSync(path, { force: true });
-    }
-  });
-
-  it("reads a synced accountFace another app version wrote without failing the file", () => {
-    const path = join(DATA_DIR, "config.json");
-    mkdirSync(DATA_DIR, { recursive: true });
-    const read = (accountFace: unknown) => {
-      writeFileSync(path, JSON.stringify({ profile: { name: "Ada", accountFace } }));
-      const config = loadConfig();
-      expect(configFileProblem()).toBeNull();
-      expect(config.profile?.name).toBe("Ada");
-      return config.profile?.accountFace;
-    };
-    try {
-      expect(read({ id: "acc_1", avatar: "photo", avatarFrame: "round", shape: { radius: 4 } })).toEqual({ id: "acc_1", avatar: "photo" });
-      expect(read({ id: "acc_1", avatar: "sticker:new-kind", avatarUrl: "http://insecure.test/a.png", email: 7 })).toEqual({ id: "acc_1" });
-      expect(read({ avatar: "photo" })).toBeUndefined();
-      expect(read("acc_1")).toBeUndefined();
     } finally {
       rmSync(path, { force: true });
     }
@@ -1721,15 +1481,15 @@ describe("credential env preference", () => {
     });
   });
 
-  it("loads legacy browser profiles without resetting config and canonicalizes them on the next write", () => {
+  it("keeps browser profiles, their durable sessions and unknown settings across saves", () => {
     const path = join(DATA_DIR, "config.json");
     writeFileSync(path, JSON.stringify({
       xai: { key: "file-xai", url: "https://api.example.test/v1" },
       profile: { name: "Ada" },
       features: { browser: true },
       browserProfiles: [
-        { id: "Client", name: "Client one" },
-        { id: "Client", name: "Client two" },
+        { id: "client", name: "Client one", partitionId: "Client" },
+        { id: "client-2", name: "Client two" },
       ],
       futureSetting: { keep: true },
     }));

@@ -3,7 +3,7 @@ import type { BrowserCleanupCoordinator, BrowserCleanupRequest } from "../browse
 import { finalizeBrowserCleanupMutation, requireBrowserCleanupAcknowledged } from "../browser-lifecycle-cleanup.ts";
 import type { BrowserLive } from "../browser-live.ts";
 import type { BrowserRuntime } from "../browser-runtime.ts";
-import { vpsAliasResourceChangeError } from "../cloud-backend.ts";
+import { VPS_ALIAS_RESOURCES_ERROR } from "../cloud-backend.ts";
 import {
   browserProfilePartitionTarget,
   browserProfileReplacementConflict,
@@ -191,8 +191,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
               error: `${inventory.problem ?? "VPS computer inventory is unavailable"}. Keep the current SSH config alias and retry`,
             });
           }
-          const resourceError = vpsAliasResourceChangeError(inventory.instances.length);
-          if (resourceError) return json(res, 409, { error: resourceError });
+          if (inventory.instances.length) return json(res, 409, { error: VPS_ALIAS_RESOURCES_ERROR });
         }
 
       // Validated against each voice provider's own credential, so no service is ever sent another's key.
