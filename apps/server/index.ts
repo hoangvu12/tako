@@ -167,7 +167,7 @@ import {
 } from "./mcp-registry.ts"; import { sharedServerJoins } from "./mcp-shared-join.ts";
 import { attachCustomMcp } from "./mcp-result-budget.ts";
 import { MCP_OAUTH_CALLBACK_PATH, McpOAuthManager } from "./mcp-oauth.ts";
-import { parseGroupGoalDecision } from "./group-goal-run.ts";
+import { groupGoalCompletionTurnId, parseGroupGoalDecision } from "./group-goal-run.ts";
 import { createGoalTurns } from "./host/goal-turns.ts";
 import { createGoalCards } from "./host/goal-cards.ts";
 import { createOneOnOneGoals } from "./host/one-on-one-goals.ts";
@@ -5020,7 +5020,7 @@ bus.subscribe((event: RuntimeEvent) => {
   const ambiguousCoordinatorText = !event.turnId && goalTurns.count(event.threadId) > 1;
   const goalCoordinatorTurn = goalTurns.forEvent(event);
   const completedTurnId = event.type === "turn.completed"
-    ? event.turnId ?? goalCoordinatorTurn?.turnId
+    ? groupGoalCompletionTurnId(event.turnId, goalCoordinatorTurn?.turnId)
     : event.turnId;
   if (goalCoordinatorTurn?.discard && retiredProviderTurns.has(event.turnId)) {
     goalTurns.remove(event.threadId, goalCoordinatorTurn);
