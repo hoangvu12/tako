@@ -1,7 +1,8 @@
 import type { ActionKind } from "./action-kinds.ts";
-import { buysWithApp, changesApp, sendsWithApp, type AppCall } from "./app-calls.ts";
+import { buysWithApp, sendsWithApp, type AppCall } from "./app-calls.ts";
 import { appMailOf } from "./app-mail.ts";
 import type { WireEvent } from "./bot-work.ts";
+import type { AppEffect } from "./connected-apps.ts";
 import type { EmailToolName } from "./email.ts";
 import { messageReviewOf } from "./message-review.ts";
 import { nameIsCommand } from "./tool-name.ts";
@@ -16,7 +17,7 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   coordinate_bots: "message-bot",
   submit_output: "message-bot",
   assignment_status: "look",
-  assignment_control: "message-bot",
+  assignment_control: "by what it calls",
   list_bots: "look",
   get_bot: "look",
   usage_limits: "look",
@@ -30,7 +31,7 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   read_design: "look",
   export_design: "file",
   delete_design: "delete-data",
-  select_computer: "use-computer",
+  select_computer: "by what it calls",
   list_threads: "look",
   close_thread: "message-bot",
   start_thread: "start-work",
@@ -64,25 +65,25 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   x_search: "look",
   research_search: "look",
   research_endpoint: "look",
-  research_call: "look",
+  research_call: "spending",
   message_person: "words",
   check_in_message: "words",
   list_unread_notifications: "look",
   mark_notifications_read: "small-change",
   tell_me_about: "own-memory",
   commitment: "own-memory",
-  app_settings: "small-change",
+  app_settings: "by what it calls",
   manage_tako: "look",
   tako_action: "by what it calls",
-  manage_bot_skills: "own-work",
+  manage_bot_skills: "by what it calls",
   connect_ai_key: "connection",
-  chat_app_bots: "connection",
+  chat_app_bots: "by what it calls",
   list_devices: "look",
   run_command: "remote-command",
-  memory_update: "own-memory",
+  memory_update: "by what it calls",
   retry_thread: "message-bot",
   recall_memory: "look",
-  vault_contact: "small-change",
+  vault_contact: "by what it calls",
   session_search: "look",
   trigger_info: "look",
   trigger: "own-work",
@@ -90,13 +91,13 @@ export const BOT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   wait_until: "app-note",
   list_waits: "look",
   cancel_wait: "app-note",
-  background_job: "start-work",
+  background_job: "by what it calls",
   propose_profile: "own-work",
   propose_model: "small-change",
   read_skill: "look",
   skills_list: "look",
   skill_manage: "own-work",
-  mcp_server: "access-setting",
+  mcp_server: "by what it calls",
 };
 
 export const APP_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
@@ -119,6 +120,7 @@ export const EMAIL_TOOL_KINDS: Readonly<Record<EmailToolName, ActionKind>> = {
 
 export const BROWSER_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   agent_browser_skills_get: "look",
+  agent_browser_tools_profiles: "look",
   agent_browser_open: "browser-move",
   agent_browser_back: "browser-move",
   agent_browser_forward: "browser-move",
@@ -134,7 +136,6 @@ export const BROWSER_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   agent_browser_get_text: "browser-move",
   agent_browser_get_url: "browser-move",
   agent_browser_get_title: "browser-move",
-  agent_browser_console: "browser-move",
   agent_browser_wait_ms: "browser-move",
   agent_browser_wait_for_load: "browser-move",
   agent_browser_wait_for_selector: "browser-move",
@@ -149,7 +150,6 @@ export const BROWSER_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   agent_browser_select: "browser-commit",
   agent_browser_check: "browser-commit",
   agent_browser_uncheck: "browser-commit",
-  agent_browser_drag: "browser-commit",
   agent_browser_upload: "browser-commit",
   agent_browser_dialog: "browser-commit",
   agent_browser_eval: "browser-commit",
@@ -209,6 +209,37 @@ export const COMPUTER_COMMAND_KINDS: Readonly<Record<string, ActionKind>> = {
   "notification-action": "computer-commit",
 };
 
+export const COMPUTER_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
+  desktop_observe: "computer-move",
+  desktop_act: "by what it calls",
+  run_script: "by what it calls",
+};
+
+type Args = Readonly<Record<string, unknown>>;
+
+interface KindsByCall {
+  does(args: Args): unknown;
+  kinds: Readonly<Record<string, ActionKind>>;
+}
+
+const byAction = (kinds: KindsByCall["kinds"]): KindsByCall => ({ does: ({ action }) => action, kinds });
+
+export const KINDS_BY_CALL: Readonly<Record<string, KindsByCall>> = {
+  assignment_control: byAction({ read: "look", restart: "message-bot", cancel: "message-bot" }),
+  app_settings: { does: ({ action = "list" }) => action, kinds: { list: "look", set: "small-change" } },
+  manage_bot_skills: byAction({ list: "look", import: "own-work", add: "own-work", update: "own-work", enable: "own-work", disable: "own-work", remove: "own-work" }),
+  chat_app_bots: byAction({ status: "look", connect: "connection", allow: "connection", remove_access: "connection", disconnect: "connection", send: "words" }),
+  memory_update: byAction({ write: "own-memory", forget: "delete-data" }),
+  vault_contact: byAction({ save: "small-change", lookup: "look" }),
+  background_job: byAction({ start: "start-work", list: "look", logs: "look", stop: "small-change" }),
+  mcp_server: byAction({
+    list: "look", test: "look", add: "access-setting", update: "access-setting", enable: "access-setting", disable: "small-change",
+    remove: "access-setting", restart: "app-upkeep", sign_in: "connection", sign_out: "connection",
+  }),
+  select_computer: { does: ({ surface, computer }) => surface || computer ? "choose" : "list", kinds: { list: "look", choose: "use-computer" } },
+  desktop_act: { does: ({ command }) => command, kinds: COMPUTER_COMMAND_KINDS },
+};
+
 const ENGINE_TOOL_KINDS: Readonly<Record<string, ActionKind>> = {
   Bash: "command",
   PowerShell: "command",
@@ -230,16 +261,26 @@ const ENGINE_TOOL_KINDS: Readonly<Record<string, ActionKind>> = {
 };
 
 const RESERVED_SERVER_TOOLS: Readonly<Record<string, Readonly<Record<string, ToolKind>>>> = {
-  agents: BOT_TOOL_KINDS, apps: APP_TOOL_KINDS, browser: BROWSER_TOOL_KINDS,
+  agents: BOT_TOOL_KINDS, apps: APP_TOOL_KINDS, browser: BROWSER_TOOL_KINDS, computer: COMPUTER_TOOL_KINDS,
 };
 
 const kindIn = (kinds: Readonly<Record<string, ToolKind>>, name: string): ToolKind | undefined => Object.hasOwn(kinds, name) ? kinds[name] : undefined;
 
-export function toolKind(name: string): ToolKind {
+function kindOfCall(tool: string, args: Args): ToolKind {
+  const byCall = Object.hasOwn(KINDS_BY_CALL, tool) ? KINDS_BY_CALL[tool] : undefined;
+  if (!byCall) return "by what it calls";
+  const does = String(byCall.does(args));
+  return Object.hasOwn(byCall.kinds, does) ? byCall.kinds[does]! : "added-tool";
+}
+
+export function toolKind(name: string, args?: Args): ToolKind {
   const [, server = "", tool = ""] = /^mcp__([a-z]+)__(.+)$/.exec(name) ?? [];
   const known = server ? kindIn(RESERVED_SERVER_TOOLS[server] ?? {}, tool) : kindIn(ENGINE_TOOL_KINDS, name);
+  if (known === "by what it calls" && args) return kindOfCall(tool, args);
   return known ?? (nameIsCommand(name) ? "command" : "added-tool");
 }
+
+const KIND_BY_EFFECT: Readonly<Record<AppEffect, ActionKind>> = { read: "look", write: "app-change", delete: "app-delete" };
 
 export function appActionKind(call: AppCall): ActionKind {
   if (appMailOf(call)) return "message";
@@ -247,7 +288,7 @@ export function appActionKind(call: AppCall): ActionKind {
   if (call.app.effect === "delete") return "app-delete";
   if (messageReviewOf([call])) return "message";
   if (sendsWithApp(call)) return "app-send";
-  return changesApp(call) ? "app-change" : "look";
+  return call.app.raw ? "app-change" : KIND_BY_EFFECT[call.app.effect];
 }
 
 export const MESSAGE_KINDS: Readonly<Record<Exclude<WireMessage["kind"], "options">, ActionKind>> = {
@@ -295,8 +336,8 @@ export const CARD_KINDS: CardKinds = {
   scriptList: "script-list",
   computer: "use-computer",
   jobOffer: "job-offer",
-  routineRequest: "suggested-routine",
-  webhookRequest: "own-work",
+  routineRequest: ({ suggested, operation }) => suggested ? "suggested-routine" : operation.action === "delete" ? "delete-data" : "own-work",
+  webhookRequest: ({ operation }) => operation.action === "delete" ? "delete-data" : "own-work",
   skillRequest: "own-work",
   skillsChange: "own-work",
   profileRequest: "own-work",

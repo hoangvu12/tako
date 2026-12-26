@@ -44,7 +44,7 @@ const KEY_TYPED_BY_PERSON = "A key is typed by the person, in Settings, never se
 
 export function action(id: string, route: `${Method} /api/${string}`, title: string, fields: Record<string, z.ZodType>, options: Options): Action {
   const [method, path] = route.split(" ") as [Method, string];
-  const asks = asksToday(options.kind);
+  const asks = asksToday({ id, kind: options.kind });
   if (options.asksOnlyWhen && !asks) throw new Error(`${id} says when it asks, but its kind never asks`);
   if (options.asksEvenWithFullAccess && !asks) throw new Error(`${id} asks even with full access, but its kind never asks`);
   if (options.cannotUndo && !asks) throw new Error(`${id} can't be undone, but its kind never asks`);

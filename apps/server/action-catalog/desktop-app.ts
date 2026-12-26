@@ -27,7 +27,7 @@ export const DESKTOP_APP: readonly Action[] = [
   entry("desktop.set-outputs-here", C.sharedFilesOutputs, "Send bots' outputs to this computer", "small-change"),
   entry("desktop.answer-cloud-deletes", C.sharedFilesDeletes, "Answer files deleted on the server: remove here too, or keep", "delete-data"),
   entry("desktop.list-workspaces", C.workspaceList, "List the desktop app's workspaces, with their ids", "look"),
-  entry("desktop.add-workspace", C.workspaceAdd, "Connect the desktop app to a server by address or pairing link; the app asks the person before it connects", "small-change"),
+  entry("desktop.add-workspace", C.workspaceAdd, "Connect the desktop app to a server by address or pairing link; the app asks the person before it connects", "connection"),
   entry("desktop.recolor-workspace", C.workspaceRecolor, "Set the colour of any workspace in the desktop app's list", "small-change"),
   entry("desktop.open-workspace", C.workspaceOpen, "Switch the desktop app to another workspace", "small-change"),
   entry("desktop.remove-workspace", C.workspaceRemove, "Remove a server from the desktop app's workspaces", "connection"),

@@ -109,7 +109,7 @@ export function createEmailCards(deps: EmailCardsDeps) {
       const subtitle = review ? emailText(review) : summary;
       emails.show(threadId, {
         title: serverLine(undefined, "server.emailReview.title"), subtitle, options: ["Send email", "Don't send"], ...(review ? { email: review } : {}),
-        waits: true, revision: 1, requestId, tool: call.slug, outboundRequest: { tool: call.slug, app, calls }, send: { key },
+        waits: true, revision: 1, requestId, tool: call.slug, actionKind: "message", outboundRequest: { tool: call.slug, app, calls }, send: { key },
         held: HELD_NOTE["approval.held.outbound"], heldCode: "approval.held.outbound",
       }, (messageId) => ({ requestId, botId: bot.id, threadId, messageId, call: structuredClone(call), review, files, ...(ownMailbox ? { ownMailbox } : {}), ...(inReplyToId ? { inReplyToId } : {}), revision: 1, edited: false, state: "waiting" }));
       appendDecision(deps.dataDir, { threadId, requestId, botId: bot.id, botName: bot.name, tool: call.slug, summary: subtitle, decision: "card-shown", source: "outbound" });

@@ -2,8 +2,10 @@
 // kept per server configuration, so an approval can read "Create a page in Notion" and a plain read need not ask.
 // Security: annotations are the server's own claims. A read-only claim only skips the ask when the tool's name has no
 // write word in it and the server doesn't also call it destructive; anything unsure keeps asking.
+import type { ActionKind } from "../../packages/shared/action-kinds.ts";
 import { isRecord } from "../../packages/shared/json.ts";
 import { isOutboundTool } from "../../packages/shared/outbound.ts";
+import { isPurchaseTool } from "../../packages/shared/purchase.ts";
 import type { McpServerSpec } from "./contracts.ts";
 import { mcpServerConfigHash } from "./mcp-app-catalog.ts";
 import { redactSecretsInText } from "./redact.ts";
@@ -44,6 +46,8 @@ export function toolHint(tool: unknown): [string, McpToolHint] | null {
     destructive: annotations.destructiveHint === true,
   }];
 }
+
+const DELETE_WORDS = new Set(["delete", "remove", "trash", "destroy", "erase", "purge"]);
 
 export function readsByHint(tool: string, hint: McpToolHint | undefined): boolean {
   if (!hint?.readOnly || hint.destructive) return false;
@@ -178,3 +182,15 @@ export function appActionCard(tool: string, app: { id?: string; label: string; d
     : toolActionPhrase(tool, hint, app, facts.single);
   return { app: app.label, ...(app.domain ? { domain: app.domain } : {}), action, ...(facts.target ? { target: facts.target } : {}) };
 }
+
+function mcpAppToolKind(tool: string, appId: string | undefined, hint: McpToolHint | undefined, { method }: ToolCallFacts): ActionKind {
+  const words = nameWords(tool);
+  if (tool === "api_request") return method === "GET" ? "look" : method === "DELETE" ? "app-delete" : "app-change";
+  if (words.some((word) => DELETE_WORDS.has(word)) || (hint?.destructive && !words.some((word) => WRITE_WORDS.has(word)))) return "app-delete";
+  if (isPurchaseTool(tool)) return "buy";
+  if (isOutboundTool(`mcp__${appId ?? ""}__${tool}`)) return "app-send";
+  return readsByHint(tool, hint) ? "look" : "app-change";
+}
+
+export const mcpAppCard = (...[tool, app, hint, facts]: Parameters<typeof appActionCard>) =>
+  ({ actionKind: mcpAppToolKind(tool, app.id, hint, facts), appAction: appActionCard(tool, app, hint, facts) });

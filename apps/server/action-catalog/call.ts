@@ -64,7 +64,7 @@ export function describeAction(action: Action, reader: PlaceReader = { language:
     const options = choices(field);
     return `${name}${required.has(name) ? "" : "?"}${options ? ` = ${options.join("|")}` : ""}`;
   });
-  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : asksToday(action.kind) ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
+  const whoDecides = action.personOnly ? `the person's to do, in ${doneInWords(action.personOnly.doneIn, reader)}` : asksToday(action) ? `asks the person first${action.asksFirst({}) ? "" : " when it widens access"}` : "applies at once";
   return `${action.id}: ${action.title} (${whoDecides}; input: ${fields.join(", ") || "none"})${chosen.length ? `. For what you searched: ${chosen.join(", ")}` : ""}`;
 }
 

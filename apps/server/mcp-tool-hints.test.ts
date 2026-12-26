@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { autoVerdict } from "./auto-approve.ts";
-import { appActionCard, McpToolHints, toolActionPhrase, toolCallFacts, toolCallFactsFromSummary } from "./mcp-tool-hints.ts";
+import { appActionCard, mcpAppCard, McpToolHints, toolActionPhrase, toolCallFacts, toolCallFactsFromSummary } from "./mcp-tool-hints.ts";
 
 const notion = { type: "http" as const, url: "https://mcp.notion.com/mcp", headers: {} };
 const tools = [
@@ -107,5 +107,24 @@ describe("approval card words", () => {
       .toEqual({ app: "Notion", domain: "notion.so", action: "Create a page", target: "Launch checklist" });
     expect(appActionCard("api_request", { label: "Stripe" }, undefined, { method: "POST", target: "/v1/refunds" }))
       .toEqual({ app: "Stripe", action: "Make a change", target: "/v1/refunds" });
+  });
+});
+
+describe("the kind on an app's approval card", () => {
+  const kind = (tool: string, hint: { readOnly?: boolean; destructive?: boolean } = {}, method?: string) =>
+    mcpAppCard(tool, { id: "notes", label: "Notes" }, { readOnly: false, destructive: false, ...hint }, method ? { method } : {}).actionKind;
+
+  it("tells a deletion, a purchase, a send, a plain change and a read apart", () => {
+    expect(kind("notion-delete-pages")).toBe("app-delete");
+    expect(kind("wipe-workspace", { destructive: true })).toBe("app-delete");
+    expect(kind("notion-update-page", { destructive: true })).toBe("app-change");
+    expect(kind("create-order")).toBe("buy");
+    expect(kind("send-message")).toBe("app-send");
+    expect(kind("notion-search", { readOnly: true })).toBe("look");
+    expect(kind("notes-get-refund", { readOnly: true })).toBe("look");
+  });
+
+  it("follows the method of a direct API call", () => {
+    expect(["GET", "POST", "DELETE"].map((method) => kind("api_request", {}, method))).toEqual(["look", "app-change", "app-delete"]);
   });
 });

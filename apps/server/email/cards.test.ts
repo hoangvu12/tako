@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { flushDecisionLog } from "../decision-log.ts";
+import { cardKind } from "../../../packages/shared/kinds-of.ts";
 import { emailProblemText, type EmailReview } from "../../../packages/shared/email-review.ts";
 import type { OptionCardData } from "../../../packages/shared/wire.ts";
 import en from "../../web/src/locales/en.json" with { type: "json" };
@@ -76,6 +77,13 @@ describe("an email that waits on its card", () => {
     await at.settled();
     expect(cards.takeNews("t1")).toBe("");
     expect(at.turns).toHaveLength(1);
+  });
+
+  it("asks as a message to someone, also when it has no preview", () => {
+    const at = place(), cards = at.start();
+    at.ask(cards, { review: null });
+    expect(at.card().email).toBeUndefined();
+    expect(cardKind(at.card())).toBe("message");
   });
 
   it("goes out as the person edited it on another device, and the bot hears the text that went out", async () => {

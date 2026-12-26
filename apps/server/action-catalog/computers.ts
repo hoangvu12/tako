@@ -28,7 +28,7 @@ export const COMPUTERS: readonly Action[] = [
   action("computer.usage", "GET /api/computers/usage", "Count cloud computers", {}, { kind: "look" }),
   action("config.set-browser-feature", "PATCH /api/config", "Turn the built-in browser on or off for everyone", { features: z.strictObject({ browser: z.boolean() }) }, { kind: "access-setting", asksOnlyWhen: (input) => (input.features as { browser?: boolean } | undefined)?.browser === true }),
   action("config.set-browser-egress", "PATCH /api/config", "Let bots' browsers open sites on this server and the local network", { browserEngine: z.strictObject({ egress: z.strictObject({ localNetwork: z.boolean() }) }) }, { kind: "access-setting" }),
-  action("browser-engine.install", "POST /api/browser-engine/install", "Install the browser engine", {}, { kind: "small-change" }),
+  action("browser-engine.install", "POST /api/browser-engine/install", "Install the browser engine", {}, { kind: "app-upkeep" }),
   action("config.set-browser-engine", "PATCH /api/config", "Change browser engine settings", { browserEngine: z.strictObject({ idleTimeoutMinutes: z.number() }) }, { kind: "app-upkeep" }),
   action("browser.live", "GET /api/bots/:id/browser/live", "Watch a bot's live browser", { threadId: z.string().optional() }, { kind: "do-yourself", personOnly: { spot: "browser-panel" } }),
   action("browser.action", "POST /api/bots/:id/browser/action", "Take or hand back a bot's browser, or steer it", { viewerId: z.string(), type: z.string(), url: z.string().optional() }, { kind: "do-yourself", personOnly: { spot: "browser-take-control" } }),

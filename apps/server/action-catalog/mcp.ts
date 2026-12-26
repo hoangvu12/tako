@@ -16,7 +16,7 @@ export const MCP: readonly Action[] = [
   action("mcp.sign-in-finish", "POST /api/mcp/servers/:name/sign-in/:flowId", "Finish an MCP sign-in with the callback URL", { callbackUrl: z.string() }, { kind: "connection" }),
   action("mcp.sign-in-cancel", "DELETE /api/mcp/servers/:name/sign-in", "Cancel an MCP sign-in", {}, { kind: "small-change" }),
   action("mcp.sign-in-cancel-flow", "DELETE /api/mcp/servers/:name/sign-in/:flowId", "Cancel one MCP sign-in flow", {}, { kind: "small-change" }),
-  action("mcp.sign-out", "POST /api/mcp/servers/:name/sign-out", "Sign out of an MCP server", {}, { kind: "small-change" }),
+  action("mcp.sign-out", "POST /api/mcp/servers/:name/sign-out", "Sign out of an MCP server", {}, { kind: "connection" }),
   action("mcp.remove", "DELETE /api/mcp/servers/:name", "Remove an MCP server", {}, { kind: "access-setting" }),
   action("bot.mcp-servers", "GET /api/bots/:id/mcp-servers", "See one bot's MCP servers", {}, { kind: "look" }),
   action("bot.tool-budget", "GET /api/bots/:id/tool-budget", "See a bot's tool budget", {}, { kind: "look" }),

@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vite-plus/test";
+import { BROWSER_TOOL_KINDS } from "../../packages/shared/kinds-of.ts";
 import guide from "./browser/agent-browser-guide.json" with { type: "json" };
 import { browserGuide } from "./browser/guide.ts";
+import { withTakoTools } from "./browser/offered-tools.ts";
 import { AGENT_BROWSER_VERSION } from "./browser-engine-release.ts";
 import { BUILT_IN_BROWSER_SYSTEM_PROMPT } from "./browser-engine.ts";
 import { BROWSER_HOVER_TOOL, BROWSER_UPLOAD_TOOL } from "./browser-runtime.ts";
 import { DEFAULT_BROWSER_RESULT_BUDGET, describePageChange, HARNESS_OWNED_BROWSER_PARAMS, parsePageState, readsAroundBrowser, sanitizeUrl, scrubBrowserResult, shapeBrowserToolResult, slimBrowserToolList, stripHarnessOwnedArguments, withoutLifecycle } from "./browser-tool-shape.ts";
+
+// `agent-browser mcp --tools core` on the pinned 0.45.1, without its dialog and flow tools, plus Tako's own: guidance naming a tool the engine does not list costs a failed call.
+const ADVERTISED = new Set([
+  "agent_browser_tools_profiles", "agent_browser_open", "agent_browser_read", "agent_browser_snapshot", "agent_browser_click",
+  "agent_browser_fill", "agent_browser_type", "agent_browser_press", "agent_browser_check", "agent_browser_uncheck",
+  "agent_browser_select", "agent_browser_scroll", "agent_browser_wait_ms", "agent_browser_wait_for_selector",
+  "agent_browser_wait_for_text", "agent_browser_wait_for_load", "agent_browser_screenshot", "agent_browser_get_text",
+  "agent_browser_get_url", "agent_browser_get_title", "agent_browser_eval", "agent_browser_close", "agent_browser_back",
+  "agent_browser_forward", "agent_browser_reload", "agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch",
+  "agent_browser_tab_close", BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "agent_browser_dialog", "agent_browser_batch", "agent_browser_skills_get",
+]);
 
 const snapshotTool = {
   name: "agent_browser_snapshot",
@@ -86,24 +99,19 @@ describe("browser tool shaping", () => {
     expect(custom.content[0].text.length).toBeLessThan(1_600);
   });
 
+  it("offers no tool without a row in the table of kinds, and keeps no row for a tool it doesn't offer", () => {
+    const { tools } = withTakoTools({ tools: [...ADVERTISED].map((name) => ({ name })) }) as { tools: { name: string }[] };
+    expect(Object.keys(BROWSER_TOOL_KINDS).toSorted(), "give it a row in BROWSER_TOOL_KINDS, packages/shared/kinds-of.ts, or delete the row").toEqual(tools.map(({ name }) => name).toSorted());
+  });
+
   it("names only tools the pinned engine advertises", () => {
-    // `agent-browser mcp --tools core` on the pinned 0.45.1, without its dialog and flow tools, plus Tako's own: guidance naming a tool the engine does not list costs a failed call.
-    const advertised = new Set([
-      "agent_browser_tools_profiles", "agent_browser_open", "agent_browser_read", "agent_browser_snapshot", "agent_browser_click",
-      "agent_browser_fill", "agent_browser_type", "agent_browser_press", "agent_browser_check", "agent_browser_uncheck",
-      "agent_browser_select", "agent_browser_scroll", "agent_browser_wait_ms", "agent_browser_wait_for_selector",
-      "agent_browser_wait_for_text", "agent_browser_wait_for_load", "agent_browser_screenshot", "agent_browser_get_text",
-      "agent_browser_get_url", "agent_browser_get_title", "agent_browser_eval", "agent_browser_close", "agent_browser_back",
-      "agent_browser_forward", "agent_browser_reload", "agent_browser_tab_new", "agent_browser_tab_list", "agent_browser_tab_switch",
-      "agent_browser_tab_close", BROWSER_UPLOAD_TOOL, BROWSER_HOVER_TOOL, "agent_browser_dialog", "agent_browser_batch", "agent_browser_skills_get",
-    ]);
     const hint = (shapeBrowserToolResult({ content: [{ type: "text", text: "x\n".repeat(40_000) }] }) as { content: Array<{ text: string }> }).content[0].text;
     for (const text of [BUILT_IN_BROWSER_SYSTEM_PROMPT, browserGuide().content[0]!.text, hint]) {
       const names = text.match(/agent_browser_[a-z_]+/g) ?? [];
       expect(names.length).toBeGreaterThan(0);
       for (const name of names) {
         // "agent_browser_tab_*" names a family by its prefix.
-        const known = name.endsWith("_") ? [...advertised].some((tool) => tool.startsWith(name)) : advertised.has(name);
+        const known = name.endsWith("_") ? [...ADVERTISED].some((tool) => tool.startsWith(name)) : ADVERTISED.has(name);
         expect(known, name).toBe(true);
       }
     }

@@ -27,7 +27,7 @@ export const PEOPLE: readonly Action[] = [
   action("tts.speak", "POST /api/tts/speak", "Read a line aloud", { text: z.string(), voiceId: z.string().optional() }, { kind: "small-change" }),
   action("voice.local-speak", "POST /api/voice/local/speak", "Read a line aloud with the built-in voice", { text: z.string() }, { kind: "small-change" }),
   action("voice.local", "GET /api/voice/local", "See the built-in voice", {}, { kind: "look" }),
-  action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", {}, { kind: "small-change" }),
+  action("voice.local-prepare", "POST /api/voice/local/prepare", "Set up the built-in voice", {}, { kind: "app-upkeep" }),
   action("voice.local-cancel", "POST /api/voice/local/cancel", "Stop downloading the built-in voice", {}, { kind: "small-change" }),
   action("voice.local-remove", "DELETE /api/voice/local", "Remove the built-in voice", {}, { kind: "app-upkeep" }),
   action("live.end", "POST /api/voice/call/end", "End a live call", { callId: z.string() }, { kind: "call" }),

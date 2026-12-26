@@ -35,6 +35,9 @@ session named `tako-ui-<port>`, and prints a handle:
 }
 ```
 
+On a cold machine the first launch can fail because the page takes over 25
+seconds to open. Launch again: the second try finds everything warm.
+
 `--tool-calls`, `--script` and `--mode` script the fake engine
 (`FAKE_CLAUDE_TOOL_CALLS`, `FAKE_CLAUDE_SCRIPT` and `FAKE_CLAUDE_MODE` in
 `apps/server/testing/fake-claude-cli.ts`). `--script` plays one whole turn in order:
@@ -47,6 +50,23 @@ for what the other steps can't say, such as an `Agent` call and its subagents'
 frames with their `parent_tool_use_id`. Pass `ui.json`
 to every other verb as `--ui`; there is no discovery, so a recipe cannot drive
 a browser it did not launch.
+
+`--tool-calls` and `--script` only play pretend answers. To have the bot call a
+real Tako tool, launch with a plan file, which the fake engine reads on every turn:
+
+```sh
+echo '{}' > /tmp/plan.json
+FAKE_CLAUDE_ROOM_PLAN=/tmp/plan.json node --experimental-strip-types scripts/control-tako.ts ui launch
+```
+
+Then write the plan under the printed `botId` and send a message:
+
+```json
+{"BOT_ID": {"streamTools": true, "steps": [{"tool": "list_devices", "arguments": {}}], "reply": "Done"}}
+```
+
+The tools' real answers land in `/tmp/plan.json.evidence.jsonl`. The other plan
+fields are in `apps/server/testing/room-handoff-agent.ts`.
 
 ## Drive
 
