@@ -35,7 +35,6 @@ async function serve({ close }: { close?: BrowserViewerRouteDeps["close"] } = {}
       action: async () => ({ ok: true }),
     },
     browser: async (botId) => (botId === "pepper" ? { botId, session: "bot-pepper", spec: { command: "agent-browser", args: [], env: {} } } : { status: 404, error: "no such bot" }),
-    authorize: async () => null,
     current: () => true,
     ...(close ? { close } : {}),
   });

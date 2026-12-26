@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { chromeLaunchEnv } from "../../apps/server/testing/chrome-pipe.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
+import { connect, evaluateWith } from "./chat-gallery/cdp.ts";
 
 export const CHROME_PATH = process.env.TAKO_CDP_CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 
@@ -24,18 +25,30 @@ export interface HeadlessPage {
   close: () => void | Promise<void>;
 }
 
+export interface HeadlessOptions {
+  chromePath?: string;
+  gpu?: boolean;
+  lcdText?: boolean;
+  startMs?: number;
+  answerMs?: number | null;
+  pageErrors?: "ignore" | "throw";
+}
+
+export const PHOTO_RECIPE = { lcdText: true, startMs: 10_000, answerMs: 30_000, pageErrors: "throw" } as const satisfies HeadlessOptions;
+
 /** A cold /usr/bin/google-chrome on a GitHub ubuntu-24.04 runner took 4.4 to 12.6 s to write its DevTools port file
  * (December 2026), about 3 s of it failing to reach D-Bus. */
-const CHROME_START_MS = 45_000;
+const COLD_START_MS = 45_000;
 
-export async function openHeadlessChrome(profile: string, flags: readonly string[] = []): Promise<HeadlessPage> {
-  const chrome = spawn(CHROME_PATH, ["--headless=new", "--disable-gpu", "--disable-lcd-text", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",
+export async function openHeadlessChrome(profile: string, flags: readonly string[] = [],
+  { chromePath = CHROME_PATH, gpu = false, lcdText = false, startMs = COLD_START_MS, answerMs = null, pageErrors = "ignore" }: HeadlessOptions = {}): Promise<HeadlessPage> {
+  const chrome = spawn(chromePath, ["--headless=new", ...(gpu ? [] : ["--disable-gpu"]), ...(lcdText ? [] : ["--disable-lcd-text"]), "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", "--use-mock-keychain", "--password-store=basic",
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", ...flags, "about:blank"], { stdio: ["ignore", "ignore", "pipe"], env: chromeLaunchEnv() });
   let said = "";
   chrome.stderr!.on("data", (chunk) => { said = (said + String(chunk)).slice(-2_000); });
   const started = Date.now();
   let port = "";
-  while (!port && chrome.exitCode === null && chrome.signalCode === null && Date.now() - started < CHROME_START_MS) {
+  while (!port && chrome.exitCode === null && chrome.signalCode === null && Date.now() - started < startMs) {
     await delay(100);
     try { port = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]!.trim(); } catch {}
   }
@@ -47,27 +60,12 @@ export async function openHeadlessChrome(profile: string, flags: readonly string
     throw new Error(`Chrome did not start in ${Date.now() - started} ms (exit ${exit}): ${said.trim().split("\n").slice(-5).join(" | ")}`);
   }
   const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json() as Array<{ type: string; webSocketDebuggerUrl: string }>;
-  const socket = new WebSocket(targets.find((target) => target.type === "page")!.webSocketDebuggerUrl);
-  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = fail; });
-  let next = 0;
-  const waiting = new Map<number, { done: (value: any) => void; fail: (error: Error) => void }>();
-  const listeners = new Map<string, Set<(params: any) => void>>();
-  socket.onmessage = (event) => {
-    const message = JSON.parse(String(event.data));
-    if (message.method) for (const listener of listeners.get(message.method) ?? []) listener(message.params);
-    const call = waiting.get(message.id);
-    if (!call) return;
-    waiting.delete(message.id);
-    if (message.error) call.fail(new Error(message.error.message)); else call.done(message.result);
-  };
-  const send = (method: string, params: object = {}) => new Promise<any>((done, fail) => {
-    const id = ++next;
-    waiting.set(id, { done, fail });
-    socket.send(JSON.stringify({ id, method, params }));
-  });
-  const evaluate = async (expression: string) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
+  const cdp = await connect(targets.find((target) => target.type === "page")!.webSocketDebuggerUrl, { answerMs });
+  const evaluate = pageErrors === "throw"
+    ? (expression: string) => evaluateWith(cdp.request, expression)
+    : async (expression: string) => (await cdp.request("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
   return {
-    send,
+    send: cdp.request,
     evaluate,
     async until(condition, timeoutMs = 60_000) {
       const end = Date.now() + timeoutMs;
@@ -77,14 +75,10 @@ export async function openHeadlessChrome(profile: string, flags: readonly string
       }
     },
     async capture(clip) {
-      const { data } = await send("Page.captureScreenshot", { format: "png", ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
+      const { data } = await cdp.request("Page.captureScreenshot", { format: "png", ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
       return Buffer.from(data, "base64");
     },
-    on(method, listener) {
-      const set = listeners.get(method) ?? new Set();
-      listeners.set(method, set.add(listener));
-      return () => { set.delete(listener); };
-    },
-    close() { socket.close(); return waitForExit(chrome, { signal: "SIGTERM" }); },
+    on: (method, listener) => cdp.on((name, params) => { if (name === method) listener(params); }),
+    close() { cdp.close(); return waitForExit(chrome, { signal: "SIGTERM" }); },
   };
 }

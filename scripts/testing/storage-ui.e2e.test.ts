@@ -1,51 +1,35 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { runControlTako } from "../control-tako.ts";
-import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-tako-ui.ts";
+import { agentBrowser, sessionEnv, type UiHandle } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 import { openSettings, settled } from "./grok-nav.ts";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUT = join(ROOT, "check-out");
 const MB = 1024 * 1024;
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
-if (!enabled) console.log("skipping storage UI: set TAKO_UI_E2E=1 to install the pinned browser");
+if (!UI_E2E_ENABLED) console.log("skipping storage UI: set TAKO_UI_E2E=1 to install the pinned browser");
 
 function file(path: string, bytes: number): void {
   mkdirSync(join(path, ".."), { recursive: true });
   writeFileSync(path, Buffer.alloc(bytes, 7));
 }
 
-(enabled ? it : it.skip)("shows each bot's files biggest first, cleans up one chat's folder and refuses the rest", async () => {
-  let child: ChildProcess | undefined;
-  let info: { ui: string; url: string; botId: string; dataDir: string; previewUrl: string } | undefined;
+(UI_E2E_ENABLED ? it : it.skip)("shows each bot's files biggest first, cleans up one chat's folder and refuses the rest", async () => {
+  let launched: LaunchedUi | undefined;
   try {
-    let stdout = "", stderr = "";
-    child = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "scripts/control-tako.ts"), "ui", "launch"], {
-      cwd: ROOT, stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, FAKE_CLAUDE_SCRIPT: JSON.stringify([{ text: "On it." }, { waitMs: 900_000 }, { text: "Done." }]) },
-    });
-    child.stdout!.on("data", (chunk) => { stdout += String(chunk); });
-    child.stderr!.on("data", (chunk) => { stderr += String(chunk); });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${stderr}`);
-      try { info = JSON.parse(stdout); return Boolean(info?.ui); } catch { return false; }
-    }, { timeout: 600_000, interval: 250 }).toBe(true);
-    const handle = info!;
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", handle.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
-    const browser = JSON.parse(readFileSync(handle.ui, "utf8")) as UiHandle;
+    launched = await startUi([], { launchMs: 600_000, env: { FAKE_CLAUDE_SCRIPT: JSON.stringify([{ text: "On it." }, { waitMs: 900_000 }, { text: "Done." }]) } });
+    const { info, ui, evaluate } = launched;
+    const browser = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const request = async (method: string, path: string, body?: unknown) => {
-      const response = await fetch(`${handle.url}${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const response = await fetch(`${info.url}${path}`, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       return { status: response.status, body: await response.json() as Record<string, any> };
     };
 
-    const pepper = handle.botId;
-    const basilId = ((await runControlTako(["new-bot", "--name", "Basil", "--url", handle.url])) as { bot: { id: string } }).bot.id;
+    const pepper = info.botId;
+    const basilId = ((await runControlTako(["new-bot", "--name", "Basil", "--url", info.url])) as { bot: { id: string } }).bot.id;
     const bots = (await request("GET", "/api/bots")).body.bots as Array<{ id: string; threadId: string }>;
     const basil = bots.find((bot) => bot.id === basilId)!;
     const pepperMain = bots.find((bot) => bot.id === pepper)!.threadId;
@@ -55,7 +39,7 @@ function file(path: string, bytes: number): void {
     const digest = await newChat("Weekly repo digest");
     const changelog = await newChat("Tidy the changelog");
 
-    const chats = join(handle.dataDir, "task-workspaces"), own = join(handle.dataDir, "workspaces");
+    const chats = join(info.dataDir, "task-workspaces"), own = join(info.dataDir, "workspaces");
     file(join(chats, pepper, port, "billing-service", "app.bin"), 24 * MB);
     file(join(chats, pepper, port, "billing-rs", "target.bin"), 12 * MB);
     file(join(chats, pepper, port, "node_modules", "pkg.bin"), 3 * MB);
@@ -67,14 +51,14 @@ function file(path: string, bytes: number): void {
     file(join(own, pepper, "notes.bin"), 3 * MB);
     file(join(chats, basil.id, basil.threadId, "report.bin"), 6 * MB);
     file(join(chats, basil.id, "chat-that-was-deleted", "leftover.bin"), 5 * MB);
-    const outside = join(handle.dataDir, "not-a-chat-folder");
+    const outside = join(info.dataDir, "not-a-chat-folder");
     file(join(outside, "keep.bin"), MB);
     symlinkSync(outside, join(chats, pepper, "linked-elsewhere"), "junction");
 
     await ui("type", "--name", "Message Pepper", "--text", "Keep working on this for a while");
     await ui("press", "--keys", "Enter");
     await expect.poll(async () => (await request("GET", "/api/bots")).body.bots.some((bot: { id: string; busy?: boolean; tasks?: Array<{ busy?: boolean }> }) => bot.id === pepper && (bot.busy === true || bot.tasks?.some((task) => task.busy) === true)), { timeout: 60_000 }).toBe(true);
-    const scratchRoots = join(handle.dataDir, "tmp", "takodachi-scratch");
+    const scratchRoots = join(info.dataDir, "tmp", "takodachi-scratch");
     const turnScratchFolder = () => (existsSync(scratchRoots) ? readdirSync(scratchRoots) : []).map((root) => join(scratchRoots, root, pepper, pepperMain)).find(existsSync);
     await expect.poll(turnScratchFolder, { timeout: 60_000 }).toBeTruthy();
     file(join(turnScratchFolder()!, "probe.bin"), 4 * MB);
@@ -118,7 +102,6 @@ function file(path: string, bytes: number): void {
       await evaluate("[...document.querySelectorAll('[role=alertdialog] button')].find((button) => button.textContent.trim().startsWith('Delete')).click(); true");
       await expect.poll(() => evaluate("Boolean(document.querySelector('[role=alertdialog]'))"), { timeout: 10_000 }).toBe(false);
     };
-    const seen: Record<string, unknown> = {};
 
     for (const skin of ["grok", "grok-dark"] as const) {
       const tag = skin === "grok" ? "light" : "dark";
@@ -136,7 +119,6 @@ function file(path: string, bytes: number): void {
       await openBot(pepper);
       const opened = await measured();
       await shot(`storage-${tag}-2-bot-opened`);
-      seen[`${tag}.opened`] = opened;
 
       const target = skin === "grok" ? { chatId: compare, size: "8 MB" } : { chatId: port, size: "40 MB" };
       if (skin === "grok") {
@@ -152,7 +134,6 @@ function file(path: string, bytes: number): void {
 
       const dialog = await askCleanUp(target.chatId);
       await shot(`storage-${tag}-3-confirm`);
-      seen[`${tag}.confirm`] = dialog;
       expect(dialog).toContain(`Delete ${target.size} of work files?`);
       expect(dialog).toContain("This can't be undone.");
       expect(dialog).toContain("The chat, its messages and what Pepper remembers stay.");
@@ -163,7 +144,6 @@ function file(path: string, bytes: number): void {
       await expect.poll(() => evaluate(`Boolean(document.querySelector('[data-storage-chat="${target.chatId}"]'))`), { timeout: 30_000 }).toBe(false);
       const after = await measured();
       await shot(`storage-${tag}-4-after-clean-up`);
-      seen[`${tag}.after`] = after;
       const pepperRow = expect.stringMatching(skin === "grok" ? /^Pepper (4[7-9]|5[01]) MB$/ : /^Pepper ([7-9]|1[01]) MB$/), basilRow = expect.stringMatching(/^Basil 1[1-5] MB$/);
       expect(after.bots.slice(0, 2), "rows keep their places while the page is open").toEqual([pepperRow, basilRow]);
       expect(await evaluate("document.querySelector('[data-storage-status]')?.textContent")).toBe(`Deleted ${target.size} of work files.`);
@@ -182,7 +162,6 @@ function file(path: string, bytes: number): void {
     }
 
     const listing = (await request("GET", "/api/storage/bot-files")).body;
-    seen.listing = listing;
     expect(listing.scratchBytes).toBeGreaterThanOrEqual(4 * MB);
     expect(listing.scratchBytes).toBeLessThan(4 * MB + MB / 4);
     const basilChats = listing.bots.find((bot: { botId: string }) => bot.botId === basil.id).chats as Array<{ chatId: string; title?: string }>;
@@ -196,17 +175,15 @@ function file(path: string, bytes: number): void {
       ownFolder: await request("DELETE", `/api/storage/bot-files/..%2Fworkspaces/${pepper}`),
       deeper: await request("DELETE", `/api/storage/bot-files/${pepper}/${digest}/digest.bin`),
     };
-    seen.refusals = refusals;
     expect(refusals.working).toMatchObject({ status: 409, body: { code: "working" } });
     expect(refusals.linked).toMatchObject({ status: 409, body: { code: "linked" } });
     expect(refusals.missing).toMatchObject({ status: 404, body: { code: "missing" } });
     for (const refused of [refusals.dots, refusals.ownFolder, refusals.deeper]) expect(refused.status).toBeGreaterThanOrEqual(400);
-    for (const kept of [join(chats, pepper, pepperMain, "scratchpad.bin"), join(outside, "keep.bin"), join(chats, pepper, digest, "digest.bin"), join(own, pepper, "notes.bin"), join(handle.dataDir, "bots.json")]) {
+    for (const kept of [join(chats, pepper, pepperMain, "scratchpad.bin"), join(outside, "keep.bin"), join(chats, pepper, digest, "digest.bin"), join(own, pepper, "notes.bin"), join(info.dataDir, "bots.json")]) {
       expect(existsSync(kept), kept).toBe(true);
     }
 
     const orphan = await request("DELETE", `/api/storage/bot-files/${basil.id}/chat-that-was-deleted`);
-    seen.orphan = orphan;
     expect(orphan.status).toBe(200);
     expect(orphan.body.freedBytes).toBeGreaterThanOrEqual(5 * MB);
     expect(existsSync(join(chats, basil.id, "chat-that-was-deleted"))).toBe(false);
@@ -216,19 +193,12 @@ function file(path: string, bytes: number): void {
     expect((await request("DELETE", `/api/storage/bot-files/${basil.id}/${basil.threadId}`)).status).toBe(200);
     expect(existsSync(basilFolder)).toBe(false);
     const nextMessage = await request("POST", `/api/bots/${basil.id}/messages`, { threadId: basil.threadId, text: "Carry on from where you were" });
-    seen.messageAfterCleanUp = nextMessage.status;
     expect(nextMessage.status).toBeLessThan(300);
     await expect.poll(() => existsSync(basilFolder), { timeout: 60_000 }).toBe(true);
-    seen.folderAfterNextMessage = readdirSync(basilFolder);
 
     const chatsAfter = (await request("GET", `/api/threads/${compare}/messages`)).status;
-    seen.cleanedChatStillOpens = chatsAfter;
     expect(chatsAfter).toBe(200);
-    const consoleResult = await ui("console");
-    seen.consoleErrors = (consoleResult.messages ?? []).filter((row: { type?: string }) => row.type === "error");
-    mkdirSync(OUT, { recursive: true });
-    writeFileSync(join(OUT, "storage-run.json"), JSON.stringify(seen, null, 2));
   } finally {
-    if (child && child.exitCode === null && child.signalCode === null) await waitForExit(child, { signal: "SIGINT", graceMs: 30_000 });
+    await launched?.close();
   }
 }, 900_000);

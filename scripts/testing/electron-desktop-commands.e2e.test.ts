@@ -9,7 +9,7 @@ import { expect, it } from "vite-plus/test";
 import { findAction } from "../../apps/server/action-catalog/index.ts";
 import { waitForExit } from "../../apps/server/testing/cleanup.ts";
 import { freePortBlock } from "../../apps/server/testing/ports.ts";
-import { connect } from "./chat-gallery/cdp.ts";
+import { connect, evaluateWith } from "./chat-gallery/cdp.ts";
 import { REPO_ROOT } from "./preview-fixture.ts";
 
 const enabled = process.env.TAKO_ELECTRON_E2E === "1";
@@ -62,12 +62,7 @@ if (!enabled) console.log("skipping the hidden desktop run: set TAKO_ELECTRON_E2
     const dock = findAction("desktop.set-island-and-dock")!;
     const change = (input: object) => ({ method: dock.method, headers: { "content-type": "application/json" }, body: JSON.stringify(input) });
     const call = async (input: object) => {
-      const reply = await devtools!.request("Runtime.evaluate", {
-        expression: `fetch(${JSON.stringify(base + dock.path)}, ${JSON.stringify(change(input))}).then(async (response) => ({ status: response.status, body: await response.json() }))`,
-        awaitPromise: true, returnByValue: true,
-      });
-      if (reply.exceptionDetails) throw new Error(reply.exceptionDetails.exception?.description ?? reply.exceptionDetails.text);
-      return reply.result.value as { status: number; body: { state?: unknown; error?: string } };
+      return await evaluateWith(devtools!.request, `fetch(${JSON.stringify(base + dock.path)}, ${JSON.stringify(change(input))}).then(async (response) => ({ status: response.status, body: await response.json() }))`) as { status: number; body: { state?: unknown; error?: string } };
     };
     const answer = await call({ dock: false });
     expect(answer, log.slice(-3000)).toMatchObject({ status: 200 });

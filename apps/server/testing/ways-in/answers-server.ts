@@ -121,7 +121,6 @@ export const API_ANSWERS = answers(
     POST /api/cloud-send/chats/
     POST /api/cloud-send/chats/attachment/([^/]+)
     POST /api/cloud-send/chats/attachments
-    POST /api/cloud-send/chats/owner
     POST /api/cloud-send/chats/settings
     POST /api/cloud-send/chats/verify
     POST /api/cloud-send/files

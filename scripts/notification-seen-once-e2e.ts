@@ -39,8 +39,8 @@ async function main(): Promise<boolean> {
       }
     }, () => {});
 
-    const bot = await (await owner("/api/bots", { method: "POST", body: JSON.stringify({ name: "Probe" }) })).json() as { id?: string; bot?: { id: string } };
-    const botId = bot.bot?.id ?? bot.id!;
+    const bot = await (await owner("/api/bots", { method: "POST", body: JSON.stringify({ name: "Probe" }) })).json() as { bot: { id: string } };
+    const botId = bot.bot.id;
     const pairing = await (await owner("/api/mobile/pairing", { method: "POST", body: JSON.stringify({ companion: [{ url: "http://192.168.1.4:8810", kind: "lan", priority: 30 }] }) })).json() as MobilePairingResponse;
     const phone = await (await owner("/api/mobile/redeem", { method: "POST", body: JSON.stringify({ secret: pairing.payload.grant.secret, attemptId: "e2e-seen-0001", device: { name: "Test phone", platform: "android" } }) })).json() as MobileRedeemResponse;
     const asPhone = (path: string, init: RequestInit = {}) => fetch(`${harness}${path}`, { ...init, headers: { authorization: `Bearer ${phone.token}`, "content-type": "application/json" } });

@@ -1,17 +1,10 @@
-// Real renderer, disposable fake engine and browser profile only.
-import { spawn, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vite-plus/test";
-import { resolveAgentBrowserBinary } from "../../apps/server/browser-engine.ts";
-import { waitForExit } from "../../apps/server/testing/cleanup.ts";
-import { runControlTako } from "../control-tako.ts";
 import type { AppActionListing, AppListing, ConnectedAccount } from "../../packages/shared/connected-apps.ts";
-import { agentBrowser, sessionEnv, UI_TOOLS_DIR, type UiHandle } from "./control-tako-ui.ts";
+import { agentBrowser, sessionEnv, type UiHandle } from "./control-tako-ui.ts";
+import { startUi, UI_E2E_ENABLED, type LaunchedUi } from "./launched-ui.ts";
 import { clickByName, openBotSheet, refWithin, settled, sheetPage } from "./grok-nav.ts";
 
-const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const enabled = process.env.TAKO_UI_E2E === "1" || Boolean(resolveAgentBrowserBinary({ dataDir: UI_TOOLS_DIR, env: process.env }));
 const GMAIL: AppListing = { id: "gmail", label: "Gmail", about: "Read, search and send mail", categories: ["Communication"], logo: "", actions: 2, ways: [{ kind: "sign-in", fields: [] }] };
 const WORK: ConnectedAccount = { id: "acc_1", app: "gmail", label: "Work", way: "sign-in", connectedAt: 1 };
 const GMAIL_ACTIONS: AppActionListing[] = [
@@ -23,40 +16,18 @@ const APP_ANSWERS = {
   "**/api/connectors/apps": [GMAIL],
   "**/api/connectors/apps/gmail/actions": GMAIL_ACTIONS,
 };
-interface FixtureInfo { ui: string; url: string; logPath: string }
 interface SavedBot { id: string; name: string; modelSelection: { instanceId: string; model: string }; outbound?: unknown; connectorScopes?: unknown; fallback?: unknown }
 
 describe("trust controls in the real renderer", () => {
-  let child: ChildProcess | undefined;
-  afterAll(async () => {
-    if (child?.connected) child.send("stop");
-    await waitForExit(child, { graceMs: 30_000 });
-  });
+  let launched: LaunchedUi | undefined;
+  afterAll(async () => { await launched?.close(); });
 
-  (enabled ? it : it.skip)("saves outbound limits, app limits and backup AIs from the bot's settings pages", async () => {
-    let output = "", errors = "";
-    let info!: FixtureInfo;
-    const launcher = new URL("./control-tako-ui.ts", import.meta.url).href;
-    const bootstrap = `import { launchUi } from ${JSON.stringify(launcher)};
-      process.on('message', message => { if (message === 'stop') process.emit('SIGINT'); });
-      try { await launchUi(['--tool-calls', '[{"name":"Bash","input":{"command":"echo fixture"},"ok":true}]']); } finally { process.disconnect(); }`;
-    child = spawn(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", bootstrap], {
-      cwd: ROOT, env: process.env, stdio: ["ignore", "pipe", "pipe", "ipc"],
-    });
-    child.stdout!.on("data", (chunk: Buffer) => { output += String(chunk); });
-    child.stderr!.on("data", (chunk: Buffer) => { errors += String(chunk); });
-    child.on("error", error => { errors += error.message; });
-    await expect.poll(() => {
-      if (child!.exitCode !== null || child!.signalCode !== null) throw new Error(`UI launcher exited: ${errors}`);
-      try { info = JSON.parse(output); return Boolean(info.ui); } catch { return false; }
-    }, { timeout: 300_000, interval: 250 }).toBe(true);
+  (UI_E2E_ENABLED ? it : it.skip)("saves outbound limits, app limits and backup AIs from the bot's settings pages", async () => {
+    launched = await startUi([], { launchMs: 300_000 });
+    const { info, ui, evaluate, snapshot } = launched;
 
-    const ui = (verb: string, ...args: string[]) => runControlTako(["ui", verb, "--ui", info.ui, ...args]) as Promise<Record<string, any>>;
-    const evaluate = async (js: string) => (await ui("eval", "--js", js)).result;
     const click = (name: string) => ui("click", "--name", name);
     const type = async (name: string, text: string) => {
-      // The mapped browser "type" appends and refocuses the field. Clear
-      // through the native input setter first, including React's input event.
       await evaluate(`(() => {
         const input = [...document.querySelectorAll('input')].find(el => el.getAttribute('aria-label') === ${JSON.stringify(name)});
         if (!input) throw new Error('No input to clear');
@@ -78,16 +49,10 @@ describe("trust controls in the real renderer", () => {
       await evaluate(`${page}.querySelector('[data-settings-back]').click(); true`);
       await settled(ui);
     };
-    const snapshot = async () => (await ui("snapshot")).snapshot as string;
     const bots = async (): Promise<SavedBot[]> => (await fetch(`${info.url}/api/bots`).then(response => response.json())).bots;
     const bot = (await bots()).find(candidate => candidate.name === "Pepper")!;
     expect(bot).toBeDefined();
     const saved = async () => (await bots()).find(candidate => candidate.id === bot.id)!;
-
-    // the bot runs a harmless fixture tool first. Its Activity panel, which showed that run, left the Share menu on
-    // purpose in 65902595e, so the run is not read back on screen here.
-    await runControlTako(["send", "--bot", bot.id, "--text", "Run the harmless fixture tool.", "--url", info.url]);
-    await runControlTako(["wait", "--bot", bot.id, "--timeout", "20", "--url", info.url]);
 
     const handle = JSON.parse(readFileSync(info.ui, "utf8")) as UiHandle;
     const browser = (...args: string[]) => agentBrowser(handle.binary, sessionEnv(handle), args);

@@ -10,17 +10,9 @@ export const SHARD_WEIGHTS_FILE = "scripts/testing/vitest-shard-weights.json";
 const UNLISTED_SECONDS = 1;
 
 export type ShardWeights = Readonly<Record<string, number>>;
-/** Each CI platform's own seconds: a file's share of a Windows run is not its share of a Linux run. */
-export type PlatformShardWeights = Readonly<Partial<Record<"linux" | "win32" | "darwin", ShardWeights>>>;
 
-export function loadPlatformShardWeights(root: string): PlatformShardWeights {
-  return JSON.parse(readFileSync(path.join(root, SHARD_WEIGHTS_FILE), "utf8")) as PlatformShardWeights;
-}
-
-/** A platform without seconds of its own is weighed by Linux's. */
-export function loadShardWeights(root: string, platform: NodeJS.Platform = process.platform): ShardWeights {
-  const weights = loadPlatformShardWeights(root);
-  return (platform === "linux" || platform === "win32" || platform === "darwin" ? weights[platform] : undefined) ?? weights.linux ?? {};
+export function loadShardWeights(root: string): ShardWeights {
+  return JSON.parse(readFileSync(path.join(root, SHARD_WEIGHTS_FILE), "utf8")) as ShardWeights;
 }
 
 // Weights are keyed by POSIX path from the repo root. On Windows vitest hands
@@ -40,9 +32,13 @@ function unlistedE2eSeconds(weights: ShardWeights): number {
   return e2e.length % 2 ? e2e[middle] : (e2e[middle - 1] + e2e[middle]) / 2;
 }
 
-export function planShards(keys: readonly string[], weights: ShardWeights, count: number) {
+function secondsBy(weights: ShardWeights) {
   const e2eSeconds = unlistedE2eSeconds(weights);
-  const seconds = keys.map((key) => Object.hasOwn(weights, key) ? weights[key] : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS);
+  return (key: string): number => Object.hasOwn(weights, key) ? weights[key]! : E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS;
+}
+
+export function planShards(keys: readonly string[], weights: ShardWeights, count: number) {
+  const seconds = keys.map(secondsBy(weights));
   const order = keys.map((_, i) => i)
     .sort((a, b) => seconds[b] - seconds[a] || (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0));
   const loads = Array.from({ length: count }, () => 0);
@@ -60,12 +56,8 @@ export class DurationSequencer extends BaseSequencer {
   override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { root, shard } = this.ctx.config;
     if (!shard) return super.sort(files);
-    const weights = loadShardWeights(root);
-    const e2eSeconds = unlistedE2eSeconds(weights);
-    const seconds = (spec: TestSpecification) => {
-      const key = weightKey(root, spec.moduleId) ?? spec.moduleId;
-      return weights[key] ?? (E2E.test(key) ? e2eSeconds : UNLISTED_SECONDS);
-    };
+    const secondsOf = secondsBy(loadShardWeights(root));
+    const seconds = (spec: TestSpecification) => secondsOf(weightKey(root, spec.moduleId) ?? spec.moduleId);
     return files.sort((a, b) => seconds(b) - seconds(a));
   }
 
