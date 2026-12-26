@@ -53,15 +53,15 @@ function remote<T>(read: () => Promise<T>): Remote<T> {
   };
 }
 
-function useRemote<T>(store: Remote<T>, wanted = true): T | null {
+function useRemote<T>(store: Remote<T>, wanted = true, readAgainWhenThisChanges = ""): T | null {
   const value = useSyncExternalStore(store.subscribe, store.get, () => null);
-  useEffect(() => { if (wanted) void store.refresh().catch(() => undefined); }, [store, wanted]);
+  useEffect(() => { if (wanted) void store.refresh().catch(() => undefined); }, [store, wanted, readAgainWhenThisChanges]);
   return wanted ? value : null;
 }
 
 const services = remote(() => api<{ services: VoiceServiceStatus[] }>("/api/voice/services").then((answer) => answer.services));
 
-export const useVoiceServices = (): readonly VoiceServiceStatus[] | null => useRemote(services);
+export const useVoiceServices = (): readonly VoiceServiceStatus[] | null => useRemote(services, true, JSON.stringify(useStore().state.config?.voice?.models));
 export const refreshVoiceServices = (): Promise<void> => services.refresh().catch(() => undefined);
 
 const KEY_PATCH: Readonly<Record<KeyedServiceId, (key: string) => Record<string, unknown>>> = {
@@ -127,16 +127,8 @@ export function useVoiceSettings(): { voice: VoiceSettings | undefined; save(pat
     save: async (patch) => {
       const voice = await saveVoiceSettings(patch);
       if (config) dispatch({ type: "configStatus", config: { ...config, voice } });
-      if (patch.models) await refreshVoiceServices();
     },
   };
-}
-
-export function showModelPicked(id: VoiceServiceId, use: ModelUse, model: string | null): void {
-  const list = modelList(id, use), shown = list.get();
-  if (!shown || "setInAgent" in shown) return;
-  const { models, recommended, trouble } = shown;
-  list.set({ models, recommended, picked: model, inUse: model ?? recommended, ...(trouble ? { trouble } : {}) });
 }
 
 export type VoiceList = { voices: readonly Voice[] } | { trouble: "key" | "network" | "service" | "nothing-set-up" };

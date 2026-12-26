@@ -28,12 +28,14 @@ interface Home {
   services: VoiceServiceStatus[];
   offered: Partial<Record<`${VoiceServiceId}/${ModelUse}`, VoiceModel[]>>;
   unreadable: Set<string>;
+  listWaitsFor?: Promise<void>;
   agent: ElevenLabsAgentState;
   saved: unknown[];
 }
 
 let home: Home;
 let root: Root;
+let tellThePage: (config: ConfigStatus) => void;
 
 const service = (id: VoiceServiceStatus["id"], calls: boolean, dictation: boolean, models: ModelUse[], acts: Acts = EVERYWHERE): VoiceServiceStatus =>
   ({ id, calls, dictation, configured: true, last4: "9f2c", models, acts });
@@ -86,7 +88,7 @@ function saveSettings(patch: Partial<VoiceSettings> & { models?: Record<string, 
 function answer(path: string, init?: RequestInit): Response | Promise<Response> {
   const method = init?.method ?? "GET";
   const models = /^\/api\/voice\/services\/([\w-]+)\/models\/(\w+)$/.exec(path);
-  if (models) return Response.json(modelsAnswer(models[1] as VoiceServiceId, models[2] as ModelUse));
+  if (models) return (home.listWaitsFor ?? Promise.resolve()).then(() => Response.json(modelsAnswer(models[1] as VoiceServiceId, models[2] as ModelUse)));
   if (path === "/api/voice/services") return Response.json({ services: home.services });
   if (path === "/api/voice/settings" && method === "PATCH") {
     saveSettings(JSON.parse(String(init!.body)));
@@ -104,7 +106,10 @@ const settle = () => act(async () => { for (let turn = 0; turn < 6; turn++) awai
 
 function Shown({ at }: { at: string | undefined }) {
   const { state, dispatch } = useStore();
-  useEffect(() => { dispatch({ type: "configStatus", config: { voice: home.voice } as ConfigStatus }); }, [dispatch]);
+  useEffect(() => {
+    tellThePage = (config) => dispatch({ type: "configStatus", config });
+    tellThePage({ voice: home.voice } as ConfigStatus);
+  }, [dispatch]);
   if (!state.config) return null;
   return createElement(SubPageContext.Provider, { value: { at, open: () => {}, back: () => {} } }, at ? voiceSubPage(at) : createElement(VoiceHome, null, null));
 }
@@ -112,6 +117,12 @@ function Shown({ at }: { at: string | undefined }) {
 async function show(page: "home" | VoiceServiceId): Promise<void> {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(createElement(StoreProvider, null, createElement(Shown, { at: page === "home" ? undefined : `voice-service:${page}` }))));
+  await settle();
+}
+
+async function savedElsewhere(change: Partial<VoiceSettings>): Promise<void> {
+  home.voice = { ...home.voice, ...change };
+  await act(async () => tellThePage({ voice: home.voice } as ConfigStatus));
   await settle();
 }
 
@@ -207,6 +218,35 @@ describe("a service's model rows", () => {
     expect([...row().querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Try again");
   });
 
+  it("show the list that Try again read, also when the person picked from the short list before it arrived", async () => {
+    home.voice.models = { gemini: { answering: "gemini-4-live" } };
+    home.unreadable.add("gemini/answering");
+    await show("gemini");
+    const row = () => rowOf("voice-model-answering");
+    home.unreadable.clear();
+    let arrive!: () => void;
+    home.listWaitsFor = new Promise<void>((resolve) => { arrive = resolve; });
+    await press([...row().querySelectorAll("button")].find((button) => button.textContent === "Try again")!);
+    await choose("voice-model-answering", "Gemini Live 1");
+    expect(home.voice.models).toEqual({ gemini: {} });
+    arrive();
+    await settle();
+    expect(says(row())).toBe("Hears you and answers out loud.");
+    expect(select("voice-model-answering").textContent).toBe("Gemini Live 1");
+    expect([...row().querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Try again");
+  });
+
+  it("follow a model saved in another window or by a bot, and say so when that one is not offered", async () => {
+    await show("deepgram");
+    await savedElsewhere({ models: { deepgram: { answering: "gpt-6-luna" } } });
+    expect(select("voice-model-answering").textContent).toBe("GPT-6 Luna");
+    await savedElsewhere({ models: { deepgram: { answering: "gpt-4o-mini" } } });
+    expect(select("voice-model-answering").textContent).toBe("Claude Haiku 5.5");
+    expect(says(rowOf("voice-model-answering"))).toBe("gpt-4o-mini is no longer offered. Calls use the recommended model.");
+    await savedElsewhere({ models: {} });
+    expect(says(rowOf("voice-model-answering"))).toBe("Answers on the call and hands work to your bot.");
+  });
+
   it("offer no picker for the two call models of a person's own ElevenLabs agent, and say where they are set", async () => {
     home.agent = { agent: { whose: "own", id: "front-desk", name: "Front desk" }, check: { ok: true }, takoAgent: false };
     home.voice.callService = "elevenlabs";
@@ -250,7 +290,7 @@ describe("the settings for every service", () => {
     expect(row().querySelector("[data-voice-words-count]")).toBeNull();
     await press(edit());
     expect(edit().textContent).toBe("Done");
-    expect(says(row())).toBe("Press Enter or a comma after each one.");
+    expect(says(row())).toBe("Press enter or a comma after each one.");
     await type(box(), "Marlow,");
     expect(chips()).toEqual(["Marlow"]);
     expect(box().value).toBe("");
@@ -272,6 +312,23 @@ describe("the settings for every service", () => {
     expect(says(row())).toBe("Names and words to get right.");
   });
 
+  it("take a list saved elsewhere into the open box, keep the half-typed word, and add the next word to that list", async () => {
+    home.voice.words = ["Marlow", "Pell Street"];
+    await show("home");
+    const row = () => rowTitled("Words to know");
+    const box = () => row().querySelector<HTMLInputElement>("[data-voice-words-box] input")!;
+    const chips = () => [...row().querySelectorAll("[data-voice-word]")].map((chip) => chip.textContent);
+    await press(row().querySelector("[data-voice-words-edit]")!);
+    await type(box(), "Kest");
+    await savedElsewhere({ words: ["Nova", "Quill", "Brightwater"] });
+    expect(chips()).toEqual(["Nova", "Quill", "Brightwater"]);
+    expect(row().querySelector("[data-voice-words-count]")!.textContent).toBe("3 words");
+    expect(box().value).toBe("Kest");
+    await type(box(), "Kestrel CI,");
+    expect(home.voice.words).toEqual(["Nova", "Quill", "Brightwater", "Kestrel CI"]);
+    expect(chips()).toEqual(["Nova", "Quill", "Brightwater", "Kestrel CI"]);
+  });
+
   it("say plainly when a word is over 50 letters or the list holds 100 words, and save neither", async () => {
     home.voice.words = Array.from({ length: 99 }, (_, at) => `word ${at}`);
     await show("home");
@@ -285,7 +342,7 @@ describe("the settings for every service", () => {
     expect(home.saved).toEqual([]);
     await type(box(), `${"x".repeat(50)},`);
     expect(row().querySelector("[data-voice-words-count]")!.textContent).toBe("100 words");
-    expect(says(row())).toBe("Press Enter or a comma after each one.");
+    expect(says(row())).toBe("Press enter or a comma after each one.");
     await type(box(), "one more");
     expect(says(row())).toBe("That's 100 words, the most Tako keeps. Remove one to add another.");
     await act(async () => { box().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
@@ -307,6 +364,16 @@ describe("the settings for every service", () => {
     await choose("voice-calls", "Deepgram");
     expect(pause()).toBe("How long a call waits after you stop talking.");
     expect(words()).toBe("Names and words to get right.");
+  });
+
+  it("follow a model picked elsewhere that does not take the words", async () => {
+    home.voice.callService = "gemini";
+    await show("home");
+    const words = () => says(rowTitled("Words to know"));
+    expect(words()).toBe("Names and words to get right.");
+    home.services = home.services.map((one) => (one.id === "gemini" ? { ...one, acts: { ...one.acts, wordsInCalls: false } } : one));
+    await savedElsewhere({ models: { gemini: { answering: "gemini-4-live" } } });
+    expect(words()).toBe("Names and words to get right. No effect on Google Gemini calls.");
   });
 
   it("say it in one note when neither the calls nor the dictation in use take the words", async () => {

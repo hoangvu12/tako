@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { VOICE_LANGUAGES } from "../../../../../../packages/shared/voice-chat";
 import { LONGEST_WORD_TO_KNOW, MOST_WORDS_TO_KNOW, type PauseStep, type VoiceServiceStatus } from "../../../../../../packages/shared/voice-services";
@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { SettingRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
 import { SettingsSelect } from "../../SettingsSelect";
 import { SteadyLabel } from "../../ui/SteadyLabel";
-import { Warning } from "./ModelRow";
+import { secondLine } from "./ModelRow";
 import { serviceName, useVoiceSettings, type CallChoice, type ServiceId } from "./services";
 
 const PAUSES = [["eager", "voice.every.pause.short"], ["normal", "voice.every.pause.normal"], ["patient", "voice.every.pause.long"]] as const satisfies ReadonlyArray<readonly [PauseStep, string]>;
@@ -29,34 +29,36 @@ function wordsWith(words: readonly string[], typed: string, finished: boolean): 
   return { words: next, left: waiting, limit: waiting.trim() ? limitOn(waiting.trim()) : null };
 }
 
-function WordsRow({ words, note, onSave }: { words: readonly string[]; note: string; onSave: (words: readonly string[]) => void }) {
-  const [edited, setEdited] = useState<readonly string[] | null>(null);
+function WordsRow({ words, note, onSave }: { words: readonly string[]; note: string; onSave: (words: readonly string[]) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [beingSaved, setBeingSaved] = useState<readonly string[] | null>(null);
+  const saves = useRef(0);
   const [typed, setTyped] = useState("");
   const [limit, setLimit] = useState<Limit | null>(null);
-  const shown = edited ?? words;
+  const shown = beingSaved ?? words;
   const title = t("voice.every.words");
+  const keep = (next: readonly string[]) => {
+    const mine = ++saves.current;
+    setBeingSaved(next);
+    void onSave(next).finally(() => { if (mine === saves.current) setBeingSaved(null); });
+  };
   const take = (text: string, finished: boolean): boolean => {
     const next = wordsWith(shown, text, finished);
     setTyped(next.left);
     setLimit(next.limit);
-    if (next.words.length !== shown.length) {
-      setEdited(next.words);
-      onSave(next.words);
-    }
+    if (next.words.length !== shown.length) keep(next.words);
     return next.limit === null;
   };
   const remove = (word: string) => {
-    const left = shown.filter((one) => one !== word);
-    setEdited(left);
     setLimit(null);
-    onSave(left);
+    keep(shown.filter((one) => one !== word));
   };
-  const hint = edited === null ? note
-    : limit === "full" ? <Warning>{t("voice.every.words.full", { count: MOST_WORDS_TO_KNOW })}</Warning>
-      : limit === "long" ? <Warning>{t("voice.every.words.long", { count: LONGEST_WORD_TO_KNOW })}</Warning>
-        : t("voice.every.words.how");
+  const hint = !open ? secondLine(note)
+    : limit === "full" ? secondLine(t("voice.every.words.full", { count: MOST_WORDS_TO_KNOW }), true)
+      : limit === "long" ? secondLine(t("voice.every.words.long", { count: LONGEST_WORD_TO_KNOW }), true)
+        : secondLine(t("voice.every.words.how"));
   return (
-    <SettingRow title={title} subtitle={hint} message={edited !== null && (
+    <SettingRow title={title} subtitle={hint} message={open && (
       <div data-voice-words-box="" className="flex min-h-[68px] cursor-text flex-wrap content-start gap-1.5 rounded-[10px] bg-app p-1.5 text-[13px] leading-[18px] tracking-[0.015em] shadow-[inset_0_0_0_1px_var(--color-edge)] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-focus)]"
         onClick={(event) => event.currentTarget.querySelector("input")?.focus()}>
         {shown.map((word) => (
@@ -75,10 +77,10 @@ function WordsRow({ words, note, onSave }: { words: readonly string[]; note: str
       </div>
     )}>
       {shown.length > 0 && <span data-voice-words-count="" className="text-[13px] leading-[18px] tabular-nums text-ink-secondary">{t(shown.length === 1 ? "voice.every.words.one" : "voice.every.words.count", { count: shown.length })}</span>}
-      <button type="button" data-voice-words-edit="" aria-expanded={edited !== null} className="ui-button ui-button-pill shrink-0"
-        onClick={() => { if (edited === null) setEdited(words); else if (take(typed, true)) setEdited(null); }}>
+      <button type="button" data-voice-words-edit="" aria-expanded={open} className="ui-button ui-button-pill shrink-0"
+        onClick={() => { if (!open) setOpen(true); else if (take(typed, true)) setOpen(false); }}>
         <SteadyLabel words={[t("voice.every.words.edit"), t("voice.every.words.add"), t("common.done")]}>
-          {edited !== null ? t("common.done") : words.length ? t("voice.every.words.edit") : t("voice.every.words.add")}
+          {open ? t("common.done") : shown.length ? t("voice.every.words.edit") : t("voice.every.words.add")}
         </SteadyLabel>
       </button>
     </SettingRow>
@@ -101,15 +103,15 @@ export function ForEveryService({ services, callsUse }: { services: readonly Voi
   return (
     <SettingsGroup label={t("voice.every.title")} block="voice-every">
       <SettingsRows>
-        <SettingRow title={t("settings.voice.language")} subtitle={t("settings.voice.languageHint")}>
+        <SettingRow title={t("settings.voice.language")} subtitle={secondLine(t("settings.voice.languageHint"))}>
           <SettingsSelect data-settings-select="voice-language" aria-label={t("settings.voice.language")} value={voice?.language ?? "auto"}
             options={languages} onChange={(event) => void save({ language: event.target.value })} />
         </SettingRow>
-        <SettingRow title={t("voice.every.pause")} subtitle={withItsNote(t("voice.every.pauseHint"), noEffectOnCalls(calls?.pause))}>
+        <SettingRow title={t("voice.every.pause")} subtitle={secondLine(withItsNote(t("voice.every.pauseHint"), noEffectOnCalls(calls?.pause)))}>
           <SettingsSelect data-settings-select="voice-pause" aria-label={t("voice.every.pause")} value={voice?.pause ?? "normal"}
             options={PAUSES.map(([value, label]) => ({ value, label: t(label) }))} onChange={(event) => void save({ pause: event.target.value as PauseStep })} />
         </SettingRow>
-        <WordsRow words={words} note={withItsNote(t("voice.every.wordsHint"), wordsInCalls && noEffectOnDictation ? t("voice.every.noEffect.both") : wordsInCalls ?? noEffectOnDictation)} onSave={(next) => void save({ words: next })} />
+        <WordsRow words={words} note={withItsNote(t("voice.every.wordsHint"), wordsInCalls && noEffectOnDictation ? t("voice.every.noEffect.both") : wordsInCalls ?? noEffectOnDictation)} onSave={(next) => save({ words: next })} />
       </SettingsRows>
     </SettingsGroup>
   );

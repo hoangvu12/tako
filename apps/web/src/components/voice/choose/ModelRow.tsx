@@ -2,10 +2,11 @@ import { useState, type ReactNode } from "react";
 
 import type { ModelUse, VoiceModel, VoiceModels, VoiceServiceId } from "../../../../../../packages/shared/voice-services";
 import { TriangleAlert } from "../../../icons";
+import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
 import { SettingRow } from "../../SettingsPrimitives";
 import { SettingsSelect, type SettingsSelectOption } from "../../SettingsSelect";
-import { readModelsAgain, showModelPicked, useModels, useVoiceSettings } from "./services";
+import { readModelsAgain, useModels, useVoiceSettings } from "./services";
 
 const ONE_MODEL_HEARS_AND_SPEAKS = { deepgram: false, elevenlabs: false, gemini: true, openai: true, xai: true } as const satisfies Record<VoiceServiceId, boolean>;
 
@@ -27,9 +28,24 @@ export function Warning({ children }: { children: ReactNode }) {
   );
 }
 
+const CUT_AFTER = { 1: "line-clamp-1", 2: "line-clamp-2" } as const;
+
+export function CutOnDesktop({ text, lines }: { text: string; lines: keyof typeof CUT_AFTER }) {
+  const [cut, setCut] = useState(false);
+  return <span ref={(el) => { if (el) setCut(el.scrollHeight > el.clientHeight); }} title={cut ? text : undefined} className={cn(CUT_AFTER[lines], "min-w-0 max-sm:line-clamp-none")}>{text}</span>;
+}
+
+export const secondLine = (text: string, warns = false): ReactNode =>
+  (warns ? <Warning><CutOnDesktop text={text} lines={1} /></Warning> : <CutOnDesktop text={text} lines={1} />);
+
 type Listed = Extract<VoiceModels, { models: unknown }>;
 
-function optionsOf({ models, recommended }: Listed): SettingsSelectOption[] {
+function rowWith({ models, recommended, trouble }: Listed, saved: string | undefined): { models: readonly VoiceModel[]; inUse: string; dropped: string | null } {
+  if (!saved || saved === recommended || models.some(({ id }) => id === saved)) return { models, inUse: saved || recommended, dropped: null };
+  return trouble ? { models: [...models, { id: saved, name: saved }], inUse: saved, dropped: null } : { models, inUse: recommended, dropped: saved };
+}
+
+function optionsOf(models: readonly VoiceModel[], recommended: string): SettingsSelectOption[] {
   const groups = [...new Set(models.flatMap((model) => (model.price ? [model.price.group] : [])))];
   const place = (model: VoiceModel) => (model.price ? groups.indexOf(model.price.group) : groups.length);
   const grouped = groups.length ? [...models].sort((one, two) => place(one) - place(two)) : models;
@@ -45,37 +61,33 @@ function optionsOf({ models, recommended }: Listed): SettingsSelectOption[] {
 
 export function ModelRow({ id, use }: { id: VoiceServiceId; use: ModelUse }) {
   const list = useModels(id, use);
-  const { save } = useVoiceSettings();
+  const { voice, save } = useVoiceSettings();
   const [reading, setReading] = useState(false);
   const words = WORDS[use === "answering" && ONE_MODEL_HEARS_AND_SPEAKS[id] ? "whole" : use];
   const title = t(words.title);
   const forDictation = use === "hearing";
-  if (!list) return <SettingRow title={title} subtitle={t(words.hint)}>{null}</SettingRow>;
+  if (!list) return <SettingRow title={title} subtitle={secondLine(t(words.hint))}>{null}</SettingRow>;
   if ("setInAgent" in list) {
     return (
-      <SettingRow title={title} subtitle={t(words.hint)}>
+      <SettingRow title={title} subtitle={secondLine(t(words.hint))}>
         <span data-voice-model-set-in="" className="text-[13px] leading-[18px] text-ink-secondary">{t("voice.models.setIn", { agent: list.setInAgent.name })}</span>
       </SettingRow>
     );
   }
-  const pick = async (model: string) => {
-    const saved = model === list.recommended ? null : model;
-    await save({ models: { [id]: { [use]: saved } } });
-    showModelPicked(id, use, saved);
-  };
+  const { models, inUse, dropped } = rowWith(list, voice?.models[id]?.[use]);
   const readAgain = async () => {
     setReading(true);
     await readModelsAgain(id, use);
     setReading(false);
   };
-  const warning = list.dropped
-    ? t(forDictation ? "voice.models.droppedDictation" : "voice.models.droppedCalls", { model: list.picked ?? "" })
+  const warning = dropped
+    ? t(forDictation ? "voice.models.droppedDictation" : "voice.models.droppedCalls", { model: dropped })
     : list.trouble && t(forDictation ? "voice.models.unreadDictation" : "voice.models.unreadCalls");
   return (
-    <SettingRow title={title} subtitle={warning ? <Warning>{warning}</Warning> : t(words.hint)}>
+    <SettingRow title={title} subtitle={warning ? secondLine(warning, true) : secondLine(t(words.hint))}>
       {list.trouble && <button type="button" data-voice-models-again="" className="ui-button ui-button-pill shrink-0" disabled={reading} aria-busy={reading || undefined} onClick={() => void readAgain()}>{t("common.tryAgain")}</button>}
-      <SettingsSelect data-settings-select={`voice-model-${use}`} aria-label={title} value={list.inUse} options={optionsOf(list)} reportsSamePick={list.dropped}
-        className={list.trouble ? "opacity-50" : undefined} onChange={(event) => void pick(event.target.value)} />
+      <SettingsSelect data-settings-select={`voice-model-${use}`} aria-label={title} value={inUse} options={optionsOf(models, list.recommended)} reportsSamePick={dropped !== null}
+        className={list.trouble ? "opacity-50" : undefined} onChange={(event) => void save({ models: { [id]: { [use]: event.target.value === list.recommended ? null : event.target.value } } })} />
     </SettingRow>
   );
 }

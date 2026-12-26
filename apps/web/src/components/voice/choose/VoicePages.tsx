@@ -15,7 +15,7 @@ import { textFieldCls } from "../../ui/GrokDialog";
 import { SteadyLabel } from "../../ui/SteadyLabel";
 import { ForEveryService } from "./EveryService";
 import { GetKeyLink, KeyForm, SavedKey, useKeyEntry } from "./KeyBox";
-import { ModelRow, Warning } from "./ModelRow";
+import { CutOnDesktop, ModelRow, Warning } from "./ModelRow";
 import { ServiceLogo, ServiceTile } from "./ServiceLogo";
 import {
   agentTakingCalls, cancelLocalVoice, choiceOf, downloadedSoFar, downloadLocalVoice, downloadSize, removeLocalVoice, removeServiceKey, removeTakoAgent, saveOwnServer, serves, serviceName, stopTakingCalls,
@@ -239,11 +239,6 @@ function KeyGroup({ service, agentStays }: { service: VoiceServiceStatus & { id:
   );
 }
 
-function TwoLines({ text }: { text: string }) {
-  const [cut, setCut] = useState(false);
-  return <span ref={(el) => { if (el) setCut(el.scrollHeight > el.clientHeight); }} title={cut ? text : undefined} className="line-clamp-2 min-w-0 max-sm:line-clamp-none">{text}</span>;
-}
-
 function UseGroup({ kind, inUse, action, actions, busy, onAct, onStop, rows = [], footnote }: {
   kind: "calls" | "dictation";
   inUse: boolean;
@@ -395,7 +390,7 @@ function ElevenLabsCalls({ state, own, modelRows, dictationGroup, fallback }: {
         actions={[t("voice.settings.useForCalls"), t("common.checkAgain"), t("voice.settings.agent.setUpAgain"), t("voice.settings.stopUsing")]}
         onAct={() => void change(picked, () => turnCallsOn(picked))} onStop={() => void change(picked, stopTakingCalls)}
         rows={modelRows}
-        footnote={<span className="block min-h-[2lh]">{failing ? <Warning><TwoLines text={failing} /></Warning> : modelRows.length > 0 && whereTheModelsAreSet}</span>} />
+        footnote={<span className="block min-h-[2lh]">{failing ? <Warning><CutOnDesktop text={failing} lines={2} /></Warning> : modelRows.length > 0 && whereTheModelsAreSet}</span>} />
       {dictationGroup}
       <SettingsGroup label={t("voice.settings.agent.title")} block="voice-agent" actions={<span className={QUIET_NOTE}>{t("voice.settings.agent.never")}</span>}
         footnote={own && ("trouble" in own
