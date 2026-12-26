@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { DATA_DIR } from "./config.ts";
 import type { ModelSelection, ProviderSnapshot } from "./contracts.ts";
-import { Store, toWireTask, type type TaskRecord } from "./store.ts";
+import { Store, toWireTask, type TaskRecord } from "./store.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
 import type { TeamSetupRequest } from "../../packages/shared/team-setup.ts";
 
