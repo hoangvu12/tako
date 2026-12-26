@@ -35,8 +35,17 @@ Both whole-server tests are POSIX-only: their fakes are shebang scripts.
 ## The page
 
 ```sh
-pnpm exec vp test run apps/web/src/components/LiveCallBar.dom.test.ts apps/web/src/lib/call-record.test.ts apps/web/src/components/ChatView.via-call.test.ts
+pnpm exec vp test run apps/web/src/components/voice/call/call.dom.test.ts apps/web/src/components/CallRecordRow.test.ts apps/web/src/components/ChatView.via-call.test.ts
 ```
+
+```sh
+TAKO_UI_E2E=1 pnpm exec vp test run scripts/testing/call-bar.e2e.test.ts --maxWorkers=1
+```
+
+The bar on the message box in the whole app, in headless Chrome with a real mouse and wheel and a
+stand-in call: what was said can be scrolled back and follows the newest line again from the
+bottom, and from hang-up to the call's line in the chat the bar fades where it is and the last
+message moves once, with its position read on every frame.
 
 ## Sound, in Google Chrome
 
@@ -44,14 +53,21 @@ pnpm exec vp test run apps/web/src/components/LiveCallBar.dom.test.ts apps/web/s
 node --experimental-strip-types scripts/voice-call-check.ts
 ```
 
-Builds the page with calls on, opens it in headless Chrome with a recording as its
+Builds the page, opens it in headless Chrome with a recording as its
 microphone (spoken by `espeak-ng`, or `--recording FILE.wav`), and holds one call of
 about a minute: a greeting, a job for the bot, a question while it works whose answer
-ends just before the person speaks again, a long story that is talked over, and the
-job's result. It prints when each message came and fails when the voice is audible more
-than 200 ms after the server said stop, a voice is stopped after its end, or the
-milliseconds the page says were heard are more than 100 off what left its speaker.
-`--ui DIR` takes a page already built with `VITE_TAKO_LIVE_CALL=1`.
+ends just before the person speaks again, a long story, and the job's result. Two seconds
+after the answer to the recording's last line can be heard, the person speaks over it. A
+voice that ends within a second of that by itself counts as "not tried". It prints when
+each message came and fails when the voice is audible more than 200 ms after the server
+said stop, a voice is stopped after its end, or what left the speaker does not fit the
+milliseconds the page says were heard, give or take 100. Those count all the sound that
+played, the near silence around speech too.
+`--ui DIR` takes a page that is already built, and `--service deepgram|gemini|elevenlabs`
+picks the service (Deepgram without it). `--natural-voice DIR` has the person speak every
+line in a natural voice, Tako's own on this computer, whose files (about 205 MB) are
+downloaded to DIR when they are not there yet. Use it to check a talk-over against
+a real service, which may not take the robot voice for a person speaking.
 
 ```sh
 node --experimental-strip-types scripts/voice-sound-check.ts
@@ -64,22 +80,25 @@ reaches it; a refused microphone; one that is unplugged and plugged in again (ne
 `pulseaudio`, so Linux only); and the voice on this computer, before and, with
 `--models DIR`, after its download. Words after the options pick situations by name.
 
-## One call through the real Deepgram
+## One call through the real service
 
 ```sh
-TAKO_DEEPGRAM_API_KEY=… node --experimental-strip-types scripts/voice-call-check.ts --real
+TAKO_VOICE_REAL_KEY=… node --experimental-strip-types scripts/voice-call-check.ts --real --service gemini
 ```
 
-The same call and the same printout, billed to that key. The bot is still a stand-in.
-The key is used from that setting only, and the printout holds neither the key nor a
-word that was said. `TAKO_VOICE_TRACE=FILE` writes the same list of the service's
-messages in any Tako server.
+The same call and the same printout, billed to that key; the setting has this one name for
+every service. The bot is still a stand-in. The printout holds neither the key nor a word
+that was said, and ends with the seconds the call was connected and how often the key's text
+is in what the run wrote; more than 0 fails it. For ElevenLabs the run makes Tako's agent in
+the account and removes it after the call. It makes no call when the account already has an
+agent named Tako, and fails with the agent's id when one is left.
+`TAKO_VOICE_TRACE=FILE` writes the same list of the service's messages in any Tako server.
 
 ## By hand
 
 ```sh
-# terminal 1: a server and a page with calls on
-VITE_TAKO_LIVE_CALL=1 node --experimental-strip-types scripts/control-tako.ts ui launch
+# terminal 1: a server and a page
+node --experimental-strip-types scripts/control-tako.ts ui launch
 ```
 
 Without a key, pressing the call button says nothing is set up, with a way to the keys. With

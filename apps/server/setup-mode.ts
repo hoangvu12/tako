@@ -16,8 +16,8 @@ export function expandSetupTurnText(userText: string): string {
     : "Set yourself up. Ask me what you need to know, then propose your configuration.";
 }
 
-export function setupModeActive(input: { soul?: string; description?: string; text: string }): boolean {
-  return parseSetupCommand(input.text) !== null;
+export function setupModeActive(text: string): boolean {
+  return parseSetupCommand(text) !== null;
 }
 
 // skill_manage is mounted only with skill authoring on: never name a tool the model cannot call.

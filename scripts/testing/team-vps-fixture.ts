@@ -43,7 +43,6 @@ if (${JSON.stringify(options.holdScreenshots === true)} && args[0] === 'exec' &&
   while(fs.existsSync(${JSON.stringify(screenshotHold)}))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,25);
 }
 const rows = () => fs.readdirSync(records).filter(name => name.endsWith('.json')).map(name => JSON.parse(fs.readFileSync(path.join(records,name),'utf8')));
-// written whole, then renamed: a test or another docker call reading the records never sees a half-written row
 const save = row => { const tmp = path.join(records,'.'+row.Id+'.'+process.pid+'.tmp'); fs.writeFileSync(tmp,JSON.stringify(row)); fs.renameSync(tmp,path.join(records,row.Id+'.json')); };
 const make = name => JSON.parse(${JSON.stringify(JSON.stringify(fakeBotDesktop("__NAME__", "__ID__")))}.replaceAll('__NAME__',name).replaceAll('__ID__',crypto.createHash('sha256').update(name).digest('hex')));
 const find = ref => rows().find(row => row.Id === ref || row.Name === '/'+ref);

@@ -1,3 +1,4 @@
+import type { CallPageFrame } from "../../../../../packages/shared/voice-call";
 import { CallFailed } from "./link";
 
 const OPEN_MS = 10_000;
@@ -21,7 +22,7 @@ export function openCallSocket(callId: string): Promise<WebSocket> {
   });
 }
 
-export function keepCallSocketOpen(open: () => Promise<WebSocket>): { leave(): void } {
+export function keepCallSocketOpen(open: () => Promise<WebSocket>): { leave(last?: CallPageFrame): void } {
   let socket: WebSocket | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let left = false;
@@ -33,9 +34,10 @@ export function keepCallSocketOpen(open: () => Promise<WebSocket>): { leave(): v
   }, rejoin);
   join();
   return {
-    leave: () => {
+    leave: (last) => {
       left = true;
       clearTimeout(timer);
+      if (last && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(last));
       socket?.close();
     },
   };

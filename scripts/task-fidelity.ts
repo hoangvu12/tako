@@ -118,7 +118,7 @@ function claudeTurn(cwd: string, argv: string[]): Promise<string[]> {
         try {
           const event = JSON.parse(line) as { type?: string; message?: { content?: Array<{ type: string; text?: string }> } };
           if (event.type === "assistant") for (const block of event.message?.content ?? []) if (block.type === "text" && block.text?.trim()) texts.push(block.text.trim());
-        } catch { /* a partial line waits for the rest */ }
+        } catch { errors += `${line}\n`; }
       }
     });
     child.stderr.on("data", (chunk: Buffer) => { errors += chunk.toString(); });

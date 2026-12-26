@@ -203,7 +203,6 @@ export const ACTION_LABELS = {
   "computer-host.add-ssh": ["settings.computers.add"],
   "computer-host.add-e2b": ["settings.computers.addE2b"],
   "computer-host.remove": [["settings.computers.title", "settings.computers.remove"]],
-  "egress.set": { noControl: "no screen has this switch" },
   "config.set-browser-feature": ["settings.experimental.browser"],
   "config.set-browser-egress": ["settings.browser.serverSites"],
   "browser-engine.install": ["chat.browserPart.retry"],

@@ -26,6 +26,11 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { threadRefUrl } from "@/lib/thread-refs";
 import { RoundButton } from "./RoundButton";
+import { PhoneCallOnHome } from "./call/PhoneCall";
+import { botColorOf } from "@/components/voice/call/CallBar";
+import { useBotOnCall } from "@/components/voice/call/places";
+import { useCallClock, useShownCall } from "@/components/voice/call/shown-call";
+import { Icon } from "@/components/Icon";
 import { ContextMenu, useLongPress, type ContextAction } from "./ContextMenu";
 import { PullToRefresh } from "./PullToRefresh";
 import { revealOnce, useListFlip } from "./list-motion";
@@ -59,6 +64,7 @@ function sameEntry(a: Entry, b: Entry): boolean {
 
 const BAR_TOP = "var(--m-safe-top)";
 const LIST_TOP = "calc(var(--m-safe-top) + 58px)";
+const CALL_PILL_ROOM = 48;
 export function lastAt(owner: Bot): number {
   return lastPreviewable(sidebarPreviewMessages(owner))?.at ?? owner.tasks?.reduce((max, task) => task.chatGroup ? max : Math.max(max, task.createdAt ?? 0), 0) ?? 0;
 }
@@ -73,6 +79,8 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
   const compat = usePlaceCompat(connection);
   const failedCard = loadFailedCard(compat, offline);
   const liveNotice = useSteadyNotice(live.notice);
+  const callShown = useShownCall() !== null;
+  const listTop = callShown ? `calc(${LIST_TOP} + ${CALL_PILL_ROOM}px)` : LIST_TOP;
   const you = useYou();
   const face = you?.face ?? null;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -163,10 +171,10 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
         <PullToRefresh
           scrollRef={scrollRef}
           onRefresh={() => refreshSnapshot(state, dispatch)}
-          top={LIST_TOP}
+          top={listTop}
           indicator={(progress, refreshing) => <RefreshMark bot={primary} progress={progress} refreshing={refreshing} />}
         >
-          <div ref={listRef} style={{ paddingTop: LIST_TOP }} className="pb-[calc(var(--m-safe-bottom)+24px)]">
+          <div ref={listRef} style={{ paddingTop: listTop }} className="pb-[calc(var(--m-safe-bottom)+24px)]">
             {state.hydrated && <ConnectionProblemCard notice={live.notice} place={live.place} trying={live.trying} onRetry={live.retry} />}
             {state.hydrated && <PhoneUpdateLine connection={connection} compat={compat} />}
             {state.sharedList && <p role="status" data-home-shared-list={state.sharedList} className="px-6 pb-3 pt-1 text-center text-[13px] leading-[18px] text-balance text-ink-secondary">{t(`sidebar.sharedList.${state.sharedList}`)}</p>}
@@ -277,6 +285,7 @@ export function HomeScreen({ onOpenChat, onOpenSheet, activeId = null }: { onOpe
         <RoundButton floating glass data-home-glass="search" label={t("mobile.home.search")} onClick={() => onOpenSheet({ kind: "search" })} className="pointer-events-auto"><Search size={19} strokeWidth={1.9} /></RoundButton>
         <RoundButton floating glass data-home-glass="newBot" label={t("mobile.home.newBot")} onClick={() => onOpenSheet({ kind: "create" })} className="pointer-events-auto"><Plus size={21} strokeWidth={1.9} /></RoundButton>
       </header>
+      <PhoneCallOnHome top={`calc(${LIST_TOP} - 6px)`} onOpenChat={onOpenChat} />
 
       <ContextMenu
         open={Boolean(menu)}
@@ -372,18 +381,22 @@ function RowFace({ entry }: { entry: Entry }) {
   const { bot } = entry;
   const { deviceOffline: offline, device } = bot;
   const working = busyOnRow(bot), waiting = bot.activity === "waiting-on-you";
+  const onCall = useBotOnCall(bot.id, null);
+  const callStartedAt = useShownCall()?.call.startedAt;
+  const callClock = useCallClock(onCall ? callStartedAt : undefined);
   return (
     <span className="flex min-h-[80px] items-center gap-3.5 px-3 py-3">
       <FadedWhenOffline bot={bot}><BotAvatar bot={bot} size={48} state={working ? "working" : stateForBot(bot) === "failed" ? "failed" : "idle"} animated={working} label="" /></FadedWhenOffline>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[17px] leading-[22px] text-ink", entry.unread ? "font-semibold" : "font-normal")}>{bot.name}</span>
-          {entry.at > 0 && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{listTime(entry.at)}</span>}
+          {(callClock || entry.at > 0) && <span className={cn("shrink-0 text-[13px] tabular-nums leading-[22px]", entry.unread ? "font-semibold text-ink" : "text-ink-tertiary")}>{callClock ?? listTime(entry.at)}</span>}
           {(waiting || entry.unread) && <span aria-hidden data-home-mark={waiting ? "waiting" : "unread"} className={cn("size-2.5 shrink-0 self-center rounded-full", waiting ? WAITING_TONE : "bg-ink")} />}
         </span>
         <span className="mt-0.5 flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-[15px] leading-5", entry.unread ? "text-ink" : "text-ink-secondary")}>
-            {offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
+            {onCall ? <span data-home-on-call="" className="flex items-center gap-1.5" style={{ color: botColorOf(bot) }}><Icon name="waveform" variant="filled" size={14} />{t("call.onCall")}</span>
+              : offline ? t("otherDevice.offline.row", { device: device?.name ?? "" }) : working && !bot.waitingForTeammates && !waiting
               ? <SidebarWorkingWord bot={bot} last={lastPreviewable(sidebarPreviewMessages(bot))} />
               : entry.preview || " "}
           </span>

@@ -19,11 +19,9 @@ export const vpsLifecycleSchema = z.object({
   screenIdleMinutes: lifecycleMinutes.optional(),
   computerIdleMinutes: lifecycleMinutes.optional(),
 });
-export function vpsLifecyclePolicy(vps: Pick<VpsConfig, "idleTimeoutMinutes" | "lifecycle"> = {}): VpsLifecyclePolicy {
-  // a legacy 0 came from older setups and migrations, not a choice anyone can see; only a nested 0 keeps a stage awake
-  const legacy = vps.idleTimeoutMinutes || undefined;
+export function vpsLifecyclePolicy(vps: Pick<VpsConfig, "lifecycle"> = {}): VpsLifecyclePolicy {
   let floor = 0;
-  const stage = (explicit: number | undefined, fallback: number) => { const value = explicit ?? Math.max(legacy ?? fallback, floor); if (value > 0) floor = value; return value; };
+  const stage = (explicit: number | undefined, fallback: number) => { const value = explicit ?? Math.max(fallback, floor); if (value > 0) floor = value; return value; };
   const policy = { browserIdleMinutes: stage(vps.lifecycle?.browserIdleMinutes, DEFAULT_BROWSER_IDLE), screenIdleMinutes: stage(vps.lifecycle?.screenIdleMinutes, DEFAULT_SCREEN_IDLE),
     computerIdleMinutes: stage(vps.lifecycle?.computerIdleMinutes, DEFAULT_COMPUTER_IDLE) };
   const enabled = Object.values(policy).filter(value => value > 0);
@@ -42,14 +40,8 @@ export interface VpsConfig {
   independentScreens?: boolean;
   /** Maximum active bot displays, from 1 to 20; default 20. Screens are allocated on demand. */
   maxScreens?: number;
-  /** Compatibility choice supplying unspecified lifecycle stages; zero means unset (the defaults apply). */
-  idleTimeoutMinutes?: 0 | 5 | 10 | 30;
   /** Idle minutes before closing browsers, screens and the owned computer container; zero disables a stage. */
   lifecycle?: Partial<VpsLifecyclePolicy>;
-  /** The bot computers' browsers reach the web through the person's linked computer while it is online; default true. */
-  routeThroughComputer?: boolean;
-  /** A site that blocks a bot computer's browser on this server's network goes through the person's computer instead; default true. */
-  routeBlockedSites?: boolean;
 }
 
 export const vpsConfigSchema = z.object({
@@ -58,10 +50,7 @@ export const vpsConfigSchema = z.object({
   autoStart: z.boolean().optional(),
   independentScreens: z.boolean().optional(),
   maxScreens: z.number().int().min(1).max(20).optional(),
-  idleTimeoutMinutes: z.union([z.literal(0), z.literal(5), z.literal(10), z.literal(30)]).optional(),
   lifecycle: vpsLifecycleSchema.optional(),
-  routeThroughComputer: z.boolean().optional(),
-  routeBlockedSites: z.boolean().optional(),
 }).superRefine((value, context) => {
   const enabled = (["browserIdleMinutes", "screenIdleMinutes", "computerIdleMinutes"] as const).map(key => value.lifecycle?.[key]).filter((minutes): minutes is number => minutes !== undefined && minutes > 0);
   if (enabled.some((minutes, index) => index > 0 && minutes < enabled[index - 1]!)) context.addIssue({ code: "custom", path: ["lifecycle"], message: "enabled lifecycle stages must be ordered from browser to screen to computer" });

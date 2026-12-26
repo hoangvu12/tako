@@ -89,7 +89,7 @@ async function setup(options: { origins?: string[]; lifetimeMs?: number } = {}) 
     const deps = {
       readBody: async () => ({ action: "sign_in", name }),
       sender: { id: "kiwi" }, threadId,
-      fullAccess: () => true, guestDriven: () => false,
+      fullAccess: () => true,
       canUse: () => true, cfg: () => cfg, ownServers: () => [],
       authState: (server: string, at: string) => mcpOAuth.authState(server, at),
       activity: () => {}, language: () => undefined,

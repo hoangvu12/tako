@@ -121,7 +121,6 @@ export const API_ANSWERS = answers(
     POST /api/cloud-send/chats/
     POST /api/cloud-send/chats/attachment/([^/]+)
     POST /api/cloud-send/chats/attachments
-    POST /api/cloud-send/chats/owner
     POST /api/cloud-send/chats/settings
     POST /api/cloud-send/chats/verify
     POST /api/cloud-send/files
@@ -131,8 +130,7 @@ export const API_ANSWERS = answers(
     GET /api/connector-sync
     GET /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
     POST /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
-    PUT /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?
-    POST /api/computer/egress/agent`)],
+    PUT /api/connector-sync/servers/([a-z][a-z0-9_-]{0,31})(?:/(lent|sign-in|sign-out|lend|definition|take|release))?`)],
   [no("the last step of an app's sign-in, in the browser page it opened"), each(String.raw`
     GET /api/app-tokens/callback
     GET /api/connectors/sign-in-page/([\w-]{43})
@@ -152,8 +150,7 @@ export const API_ANSWERS = answers(
     GET /api/threads/([\w-]+)/messages/([\w-]+)/pull-request
     POST /api/bots/([\w-]+)/apps/([\w-]+)/(rpc|context)
     POST /api/bots/([\w-]+)/computer-use/picture
-    POST /api/threads/([\w-]+)/messages/([\w-]+)/app
-    GET /api/team-map`)],
+    POST /api/threads/([\w-]+)/messages/([\w-]+)/app`)],
   [action("backup.make"), each(String.raw`
     GET /api/chat-backup/([\w-]+)
     GET /api/workspace-backup/download/([\w-]+)
@@ -169,7 +166,6 @@ export const API_ANSWERS = answers(
     POST /api/bots/([\w-]+)/intro`)],
   [no("the app, while the person types, dictates or sends"), each(String.raw`
     POST /api/bots/([\w-]+)/ui-input
-    POST /api/stop-line
     POST /api/tts/transcribe
     POST /api/voice/clean
     POST /api/voice/local/transcribe`)],

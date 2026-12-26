@@ -13,6 +13,7 @@ import { BrowserRuntime, browserRuntimeEnv, type BrowserSpawnSpec, type BrowserT
 import { BrowserSteps, type StepContext } from "../../apps/server/browser-steps.ts";
 import { openGate, type EgressGate } from "../../apps/server/browser/egress/gate.ts";
 import { refusalFor } from "../../apps/server/browser/egress/policy.ts";
+import { imageDimensions } from "../../apps/server/media-size.ts";
 import { removeTempDir } from "../../apps/server/testing/cleanup.ts";
 import { launchVerificationServer, runControlTako } from "../control-tako.ts";
 import { ensureUiBrowser, UI_TOOLS_DIR } from "./control-tako-ui.ts";
@@ -41,18 +42,6 @@ const PAGE = `<!doctype html><title>Signup fixture</title><body style="margin:0;
 <button id="conceal" onclick="document.getElementById('shadow-host').shadowRoot.getElementById('inner-pw').type='password'">Hide password</button>
 <div style="height:3000px"></div><button id="far" onclick="document.title='far'">Far button</button>
 </body>`;
-
-/** A JPEG's width and height, from its start-of-frame marker. */
-function jpegSize(bytes: Buffer): { width: number; height: number } | null {
-  for (let offset = 2; offset + 9 < bytes.length;) {
-    if (bytes[offset] !== 0xff) return null;
-    const marker = bytes[offset + 1]!;
-    const length = bytes.readUInt16BE(offset + 2);
-    if (marker >= 0xc0 && marker <= 0xc3) return { height: bytes.readUInt16BE(offset + 5), width: bytes.readUInt16BE(offset + 7) };
-    offset += 2 + length;
-  }
-  return null;
-}
 
 const texts = (result: unknown) => ((result as { content?: Array<{ text?: string }> }).content ?? []).map((part) => part.text ?? "");
 
@@ -130,7 +119,7 @@ describe("page health and browser steps on the real engine", () => {
     const opened = await call("open", { url: `${base}/` });
     expect(opened.join("\n")).toContain('1 console error: "Boom on load: x is undefined"');
     expect(opened.at(-1)).toMatch(/^Recorded as step \d+\.$/u);
-    expect(jpegSize(picture(last()))).toEqual({ width: 1280, height: 720 });
+    expect(imageDimensions(picture(last()))).toEqual({ w: 1280, h: 720 });
     expect(last().page).toMatchObject({ url: `${base}/`, viewport: { w: 1280, h: 720, dpr: 1 } });
 
     const clicked = (await call("click", { selector: "#signup" })).join("\n");
@@ -272,7 +261,7 @@ describe("recorded browser steps through the real server", () => {
       expect(listed.body.steps[1]).toMatchObject({ botId: bot.id, botName: "Visitor", threadId: bot.threadId, action: 'Clicked the element "#signup"' });
       const image = await api("GET", listed.body.steps[1].imageUrl);
       expect(image).toMatchObject({ status: 200, type: "image/jpeg" });
-      expect(jpegSize(image.body as Buffer)).toEqual({ width: 1280, height: 720 });
+      expect(imageDimensions(image.body as Buffer)).toEqual({ w: 1280, h: 720 });
       const archive = await api("GET", `/api/threads/${bot.threadId}/evidence.tar`);
       expect(archive).toMatchObject({ status: 200, type: "application/x-tar" });
       const folder = join(fixture.info.dataDir, "evidence", bot.threadId);

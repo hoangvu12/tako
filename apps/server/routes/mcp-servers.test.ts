@@ -31,12 +31,10 @@ async function serve(options: { bots?: Bot[]; listed?: Record<string, Record<str
   const mcpServerResponse = () => ({ servers: listMcpServers(cfg.mcpServers).map((server) => ({ ...server, ...options.listed?.[server.name] })) });
   const sessions = { isLive: () => true };
   const config = createMcpConfig({
-    cfg, sessions, mcpOAuth,
-    fallbackPublicUrl: null,
+    cfg, mcpOAuth,
     mcpConfigBusy: { get: () => busy, set: (value) => { busy = value; } },
     mcpServerResponse,
     persistMcpServers: (next) => { cfg.mcpServers = next; },
-    savedCustomDomain: () => null,
     changed: () => {},
     ...(options.probeAs ? { probeAs: options.probeAs } : {}),
   });

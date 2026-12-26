@@ -258,7 +258,7 @@ export function LiveDesktop({ target, threadId, botId, bot, name, poster, expand
           <img src={poster} alt="" aria-hidden="true" className={cn("absolute inset-0 h-full w-full object-contain", !phoneApp() && "opacity-50")} />
         )}
         <div ref={screen} role="application" aria-label={label} data-live-desktop-screen="" data-watching={viewOnly ? "" : undefined} className="absolute inset-0" />
-        {botId && viewOnly && connection === "connected" && <BotPointer host={screen} botId={botId} />}
+        {botId && bot && viewOnly && connection === "connected" && <BotPointer host={screen} botId={botId} color={bot.color} />}
         {phoneTrackpad && <ScreenTrackpad screen={screen} input={remoteInput} keyboard={phoneKeyboard} haptic={platform?.haptic} label={label} mode={trackpadMode ? "trackpad" : "direct"} recenterNonce={recenterNonce} />}
         {launching && (
           <span data-launch-spinner="" aria-hidden="true" className="pointer-events-none absolute z-[3] size-7 -translate-x-1/2 -translate-y-1/2" style={{ left: launching.x, top: launching.y }}>

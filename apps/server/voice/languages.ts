@@ -17,10 +17,8 @@ export const GEMINI_LANGUAGES = codes("af ak sq am ar hy as az eu be bn bs bg my
 /** docs.grok.com/developers/model-capabilities/audio/speech-to-speech, read 2026-12-25. Other languages are heard too, but take no code. */
 export const XAI_LANGUAGES = codes("en ar-EG ar-SA ar-AE bn zh fr de hi id it ja ko pt-BR pt-PT ru es-MX es-ES tr vi");
 
-/** Flash v2.5 (elevenlabs.io/docs/overview/models, read 2026-12-25). */
-export const ELEVENLABS_FLASH_LANGUAGES = codes("en ja zh de hi fr ko pt it es id nl tr fil pl sv bg ro ar cs el fi hr ms sk da ta uk ru hu no vi");
 /** Eleven v4 Turbo speaks all of these and more (elevenlabs.io/docs/overview/models#supported-languages, read 2026-12-25). */
-export const ELEVENLABS_LANGUAGES = [...ELEVENLABS_FLASH_LANGUAGES, "bn", "ca", "th"] as const;
+export const ELEVENLABS_LANGUAGES = codes("en ja zh de hi fr ko pt it es id nl tr fil pl sv bg ro ar cs el fi hr ms sk da ta uk ru hu no vi bn ca th");
 
 /** Scribe v2 Realtime's languages that have an ISO 639-1 code, one of the two forms it takes (elevenlabs.io/docs/overview/capabilities/speech-to-text and /docs/eleven-api/guides/how-to/speech-to-text/realtime/language-options, read 2026-12-25). */
 export const SCRIBE_LANGUAGES = codes("af am ar hy as az be bn bs bg my ca ny hr cs da nl en et fi fr ff gl lg ka de el gu ha he hi hu is ig id ga it ja jv kn kk km ko ku ky lo lv ln lt lb mk ms ml mt zh mi mr mn ne no oc or ps fa pl pt pa ro ru sr sn sd si sk sl so es sw sv ta tg te th tr uk ur uz vi cy wo xh zu");

@@ -103,10 +103,10 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "GET /api/cloud-send",
       "GET /api/cloud-send/chats", "POST /api/cloud-send/chats",
       "GET /api/cloud-send/chats/", "POST /api/cloud-send/chats/",
-      "POST /api/cloud-send/chats/(?:attachments|settings|owner|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
+      "POST /api/cloud-send/chats/(?:attachments|settings|verify)", "GET /api/cloud-send/chats/attachment/([^/]+)", "POST /api/cloud-send/chats/attachment/([^/]+)",
       "GET /api/cloud-send/chats/attachment/", "POST /api/cloud-send/chats/attachment/", "PUT /api/cloud-send/chats/attachment/", "PATCH /api/cloud-send/chats/attachment/", "DELETE /api/cloud-send/chats/attachment/",
       "POST /api/cloud-send/chats/attachment/[A-Za-z0-9-]{1,80}\\.[A-Za-z0-9]{1,10}", "POST /api/cloud-send/chats/attachments", "GET /api/cloud-send/chats/ids",
-      "POST /api/cloud-send/chats/owner", "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
+      "GET /api/cloud-send/chats/rows", "POST /api/cloud-send/chats/settings", "POST /api/cloud-send/chats/verify",
       "GET /api/cloud-send/files", "POST /api/cloud-send/files", "GET /api/cloud-send/kind", "PUT /api/cloud-send/kind",
       "GET /api/cloud-send/manifest", "GET /api/cloud-send/memory", "POST /api/cloud-send/memory",
     ],
@@ -117,12 +117,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
       "POST /api/command", "POST /api/opencode/models", "GET /api/opencode/run", "POST /api/opencode/run", "PUT /api/opencode/run", "PATCH /api/opencode/run",
       "DELETE /api/opencode/run", "POST /api/repo/status", "GET /api/v1/key", "POST /api/v1/key", "PUT /api/v1/key", "PATCH /api/v1/key", "DELETE /api/v1/key",
       "GET /api/v1/models", "POST /api/v1/models", "PUT /api/v1/models", "PATCH /api/v1/models", "DELETE /api/v1/models",
-    ],
-  },
-  {
-    because: "this device's connection",
-    routes: [
-      "GET /api/computer/egress", "PUT /api/computer/egress", "POST /api/computer/egress/agent",
     ],
   },
   {
@@ -356,12 +350,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     ],
   },
   {
-    because: "it only reads the words sent to it",
-    routes: [
-      "POST /api/stop-line",
-    ],
-  },
-  {
     because: "this device's shared folders",
     routes: [
       "GET /api/sync/changes", "POST /api/sync/changes",
@@ -371,12 +359,6 @@ export const ANSWERED_WHERE_ASKED: ReadonlyArray<{ because: string; whyNamedIdsS
     because: "public setups from the internet",
     routes: [
       "POST /api/team-library/github", "POST /api/team-library/grok",
-    ],
-  },
-  {
-    because: "this device's own history, which no screen shows",
-    routes: [
-      "GET /api/team-map",
     ],
   },
   {

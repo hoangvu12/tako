@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,11 +6,9 @@ import path from "node:path";
 import { readTrail } from "../apps/desktop/trail.mjs";
 import { defaultLogDirs, parseWhen } from "./trail.mjs";
 
-const HELP = `usage: node scripts/log-doctor.mjs [--since 2d] [--remote | --oracle | --contabo] [--dir <folder>]... [--grep <regex>]
+const HELP = `usage: node scripts/log-doctor.mjs [--since 2d] [--dir <folder>]... [--grep <regex>]
   [--top 40] [--min 1] [--samples 1] [--all] [--json] [--state <file>] [--no-save]`;
 
-export const ORACLE_UNITS = Object.freeze(["tako", "tako-link", "tako-docker-gate", "tako-link-node"]);
-export const CONTABO_PROJECTS = Object.freeze(["tako-account", "tako-account-prod", "tako-link", "tako-preview", "tako-landing"]);
 /** a request slower than this is a signature of its own (streams and long polls excepted) */
 export const SLOW_MS = 3000;
 const LEVEL_WEIGHT = { error: 3, warn: 2, info: 1 };
@@ -21,31 +18,18 @@ const LEVEL_WEIGHT = { error: 3, warn: 2, info: 1 };
  * cause is found; take it out once the fix shipped and the signature is gone.
  */
 export const KNOWN = Object.freeze([
-  { re: /NGHTTP2_INTERNAL_ERROR|the relay closed the stream|node \S+ is reachable/, note: "link service restarted by a deploy: relay agent, 6cfc7d6cc restarts only on a changed file" },
   { re: /local ui: could not answer \S+ \(Invalid InterceptionId/, note: "a reload cancelled the request: quiet since 2026-11-14" },
   { re: /egress: the home's public address is unknown/, note: "asked over a bare fetch: fixed 2026-11-14, asks the tunnel's node" },
-  { re: /two places: this computer was not told .*fetch failed/, note: "app starting or quitting: fixed 2026-11-14" },
-  { re: /one home: the top-up waits \(/, note: "waited an hour for a server still starting: fixed 2026-11-14" },
-  { re: /holds the writer lease; waiting/, note: "a crashed start kept the lease: fixed 2026-11-14 (taken from a dead holder)" },
-  { re: /docker gate: refused POST \/grpc|pulling docker\.io\/moby\/buildkit/, note: "a computer image build through the gate (BuildKit is refused): follows an unpublished image" },
   { re: /computer update: .* could not update yet/, note: "image tag shipped before it was published: guarded since f4a6e70bf" },
-  { re: /New commit detected|Reinstalling and restarting|Restarting\.\.\./, note: "prozessor restarts the service on every deploy (a second or two of 502)" },
-  { re: /pulling ghcr\.io\/takoai\/tako-desktop is not allowed|could not pull ghcr\.io\/takoai\/tako-desktop/, note: "gate older than the image rename: d31ddbf2f, lands with the next signed server build" },
   { re: /startup HTTP cache cleared \(no-persisted-version/, note: "another app copy shares this userData and rewrites last-run-version.json: not the app" },
-  { re: /^http 503 POST \/v1\/channels\/<id>\/to-vps$/, note: "server_away: a phone wrote to a computer that is asleep or offline; the phone shows it, by design" },
-  { re: /step failed \(attempt <n>\): RetryableCloudError: Cloud provider temporarily unavailable\./, note: "InstaBox errors thrown without a cause: handed to fix/cloud-freeze-backup" },
-  { re: /direct path did not connect \(connect ENETUNREACH/, note: "this network has no ipv4 route to the server (nat64): expected" },
 ]);
 
 export function parseArgs(argv) {
-  const out = { since: "2d", dirs: [], oracle: false, contabo: false, grep: null, top: 40, min: 1, samples: 1, all: false, json: false, state: null, save: true, help: false };
+  const out = { since: "2d", dirs: [], grep: null, top: 40, min: 1, samples: 1, all: false, json: false, state: null, save: true, help: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i], next = () => argv[++i];
     if (arg === "--since") out.since = next();
     else if (arg === "--dir") out.dirs.push(next());
-    else if (arg === "--remote") { out.oracle = true; out.contabo = true; }
-    else if (arg === "--oracle") out.oracle = true;
-    else if (arg === "--contabo") out.contabo = true;
     else if (arg === "--grep") out.grep = next();
     else if (arg === "--top") out.top = Number(next()) || 40;
     else if (arg === "--min") out.min = Number(next()) || 1;
@@ -102,68 +86,6 @@ export function parseBracketed(line) {
   return match ? { at: Date.parse(match[1]), text: match[2] } : null;
 }
 
-/** a service's own trail event, printed as one JSON line; null for any other text */
-function trailEvent(text) {
-  if (!text.startsWith('{"ts":"')) return null;
-  try {
-    const event = JSON.parse(text);
-    return typeof event?.ev === "string" ? event : null;
-  } catch { return null; }
-}
-
-/** "iso OUT|ERR message" (prozessor's per-project logs); a trail event in it counts as on this computer: only what went wrong or slowly */
-export function parseProzessor(line) {
-  const match = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s+(OUT|ERR)\s?(.*)$/.exec(line);
-  if (!match) return null;
-  const at = Date.parse(match[1]), event = trailEvent(match[3]);
-  if (event) {
-    const said = trailLine(event);
-    return said ? { ...said, at } : null;
-  }
-  return { at, text: match[3], hint: match[2] === "ERR" ? "error" : null };
-}
-
-/** nginx's error.log: "2026/11/14 00:18:24 [error] pid#tid: *conn message, client: ..., server: host, ..." */
-export function parseNginxError(line) {
-  const match = /^(\d{4})\/(\d\d)\/(\d\d) (\d\d:\d\d:\d\d) \[(\w+)\] [^:]*: (?:\*\d+ )?(.*?)(?:, client: [^,]*)?(, server: [^,]*)?(?:, request: "(\S+) (\S+)[^"]*")?(?:,.*)?$/.exec(line);
-  if (!match) return null;
-  const [, y, mo, d, time, level, what, server, method, url] = match;
-  const at = Date.parse(`${y}-${mo}-${d}T${time}Z`);
-  const route = url ? ` ${method} ${url.split("?")[0]}` : "";
-  return { at, text: `nginx ${level}: ${what}${server ?? ""}${route}`, hint: level === "error" || level === "crit" ? "error" : null };
-}
-
-const MONTHS = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
-/**
- * contabo's access log is shared by every site on the box and has no host field: another app's answers (make.design's
- * api, a demo) are left out by their referrer or by paths Tako does not serve
- */
-const OTHER_SITE_REFERRER = /^https?:\/\/(?![^/]*\btako\.example\b)[^/"]+/;
-const OTHER_SITE_PATH = /^\/(?:api\/(?:generations|projects|analytics|billing|account\/preferences|auth\/(?:session|signup|login|logout|oauth))|wittyr)(?:[/?]|$)/;
-
-/** nginx's access log (combined): only 5xx answers count; load tests and other sites are left out */
-export function parseNginxAccess(line) {
-  const match = /^\S+ \S+ \S+ \[(\d\d)\/(\w{3})\/(\d{4}):(\d\d):(\d\d):(\d\d) ([+-]\d{4})\] "(\S+) (\S+)[^"]*" (\d{3}) \S+ "([^"]*)" "([^"]*)"/.exec(line);
-  if (!match) return null;
-  const [, d, mon, y, h, mi, s, zone, method, url, status, referrer, agent] = match;
-  if (!status.startsWith("5") || /loadtest|stress/i.test(agent)) return null;
-  if (OTHER_SITE_REFERRER.test(referrer) || OTHER_SITE_PATH.test(url)) return null;
-  const offset = (zone[0] === "-" ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(3, 5)));
-  const at = Date.UTC(Number(y), MONTHS[mon] ?? 0, Number(d), Number(h), Number(mi), Number(s)) - offset * 60_000;
-  return { at, text: `http ${status} ${method} ${url.split("?")[0]}${/uptime/.test(agent) ? " (uptime check)" : ""}`, hint: "error" };
-}
-
-/** one journald json record (journalctl -o json) */
-export function parseJournal(line) {
-  let record;
-  try { record = JSON.parse(line); } catch { return null; }
-  let text = record.MESSAGE;
-  if (Array.isArray(text)) text = Buffer.from(text).toString("utf8");
-  if (typeof text !== "string") return null;
-  const unit = String(record._SYSTEMD_UNIT ?? record.UNIT ?? "?").replace(/\.service$/, "");
-  return { at: Math.floor(Number(record.__REALTIME_TIMESTAMP) / 1000), text, unit };
-}
-
 /** a trail event that says something went wrong or slowly, as a line; null for the rest */
 export function trailLine(event) {
   const where = String(event.path ?? "").split("?")[0].replace(/\/[0-9a-f-]{16,}(?=\/|$)/gi, "/:id");
@@ -212,15 +134,6 @@ export function append(into, items) {
   return into;
 }
 
-function linesOf(text, parse, source, since, extra = () => ({})) {
-  const out = [];
-  for (const raw of text.split("\n")) {
-    const line = parse(raw);
-    if (line && Number.isFinite(line.at) && line.at >= since) out.push({ ...line, source, ...extra(line) });
-  }
-  return out;
-}
-
 /** this computer: the app's logs folder (or --dir), plain logs and the trail */
 export async function readLocal(dirs, since) {
   const lines = [];
@@ -228,48 +141,12 @@ export async function readLocal(dirs, since) {
     const names = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
     for (const name of names.filter((one) => /^(?:server|desktop-crashes|main)\.log(?:\.\d+)?$/.test(one))) {
       const text = fs.readFileSync(path.join(dir, name), "utf8");
-      append(lines, linesOf(text, parseBracketed, `mac:${name.replace(/\.\d+$/, "")}`, since));
+      append(lines, text.split("\n").map(parseBracketed).filter((line) => line?.at >= since).map((line) => ({ ...line, source: `mac:${name.replace(/\.\d+$/, "")}` })));
     }
     for (const event of await readTrail(dir, { sinceMs: since, untilMs: Infinity }).catch(() => [])) {
       const line = trailLine(event);
       if (line) lines.push({ ...line, at: Date.parse(event.ts), source: `mac:trail-${event.src ?? "?"}` });
     }
-  }
-  return lines;
-}
-
-function ssh(host, command, { timeoutMs = 120_000 } = {}) {
-  return new Promise((resolve, reject) => {
-    execFile("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, command], { timeout: timeoutMs, maxBuffer: 512 * 1024 * 1024 }, (error, stdout) => {
-      if (error && !stdout) reject(error); else resolve(stdout);
-    });
-  });
-}
-
-/** the Oracle server: its services' journal, read only */
-export async function readOracle(since, run = ssh) {
-  const units = ORACLE_UNITS.map((unit) => `-u ${unit}`).join(" ");
-  const text = await run("oracle", `journalctl ${units} --since @${Math.floor(since / 1000)} --no-pager -o json --output-fields=MESSAGE,_SYSTEMD_UNIT,UNIT,__REALTIME_TIMESTAMP 2>/dev/null | tail -n 200000`);
-  return linesOf(text, parseJournal, "oracle", since, (line) => ({ source: `oracle:${line.unit}` }));
-}
-
-/** Contabo: prozessor's logs of the account, link and site services, nginx's errors and its 5xx answers, read only */
-export async function readContabo(since, run = ssh) {
-  const day = new Date(since - 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
-  const marker = (name) => `echo "@@ ${name}";`;
-  const projects = CONTABO_PROJECTS.map((name) => `${marker(name)} for f in /root/autorunner/logs/${name}.log-*; do d=\${f##*-}; d=\${d%.gz}; [ "$d" \\< "${day}" ] || zcat -f "$f"; done 2>/dev/null; cat /root/autorunner/logs/${name}.log 2>/dev/null;`).join(" ");
-  // every rotation that holds lines from the window (nginx rotates daily, so .1 alone was a day and a half of a week),
-  // at the lowest priority: contabo serves prod
-  const rotated = (name) => `$(find /var/log/nginx -maxdepth 1 -name '${name}*' -newermt @${Math.floor(since / 1000)} 2>/dev/null)`;
-  const nginx = `${marker("nginx-error")} nice -n 19 zcat -f ${rotated("error.log")} 2>/dev/null | tail -n 200000; ${marker("nginx-access")} nice -n 19 zcat -f ${rotated("access.log")} 2>/dev/null | awk '$9 ~ /^5/';`;
-  // a week of nginx rotations takes a few minutes to read at low priority
-  const text = await run("contabo", `${projects} ${nginx}`, { timeoutMs: 900_000 });
-  const lines = [];
-  for (const part of text.split(/^@@ /m).slice(1)) {
-    const at = part.indexOf("\n");
-    const name = part.slice(0, at).trim(), body = part.slice(at + 1);
-    const parse = name === "nginx-error" ? parseNginxError : name === "nginx-access" ? parseNginxAccess : parseProzessor;
-    append(lines, linesOf(body, parse, `contabo:${name}`, since));
   }
   return lines;
 }
@@ -310,14 +187,9 @@ async function main() {
   if (args.help) { console.log(HELP); return; }
   const since = parseWhen(args.since);
   const dirs = args.dirs.length ? args.dirs : defaultLogDirs();
-  const sources = [["this computer", () => readLocal(dirs, since)]];
-  if (args.oracle) sources.push(["oracle", () => readOracle(since)]);
-  if (args.contabo) sources.push(["contabo", () => readContabo(since)]);
-  const lines = [];
-  const read = await Promise.all(sources.map(async ([name, load]) => {
-    try { const got = await load(); append(lines, got); return `${name}: ${got.length} lines`; }
-    catch (error) { return `${name}: could not be read (${String(error?.message ?? error).split("\n")[0].slice(0, 120)})`; }
-  }));
+  let lines = [], read;
+  try { lines = await readLocal(dirs, since); read = `${lines.length} lines`; }
+  catch (error) { read = `could not be read (${String(error?.message ?? error).split("\n")[0].slice(0, 120)})`; }
   const stateFile = args.state ?? DEFAULT_STATE();
   const previous = readSeen(stateFile);
   const grep = args.grep ? new RegExp(args.grep, "i") : null;
@@ -325,7 +197,7 @@ async function main() {
   if (args.save) writeSeen(stateFile, groups, previous);
   groups = groups.filter((entry) => (args.all || entry.level !== "info") && entry.count >= args.min && (!grep || grep.test(entry.signature) || entry.samples.some((one) => grep.test(one))));
   if (args.json) { console.log(JSON.stringify(groups.slice(0, args.top), null, 2)); return; }
-  console.log(`log doctor, since ${new Date(since).toISOString()}: ${read.join("; ")}`);
+  console.log(`log doctor, since ${new Date(since).toISOString()}: this computer: ${read}`);
   console.log(previous ? `new since the last run (${new Date(previous.lastRun).toISOString()}) are marked NEW` : "first run: nothing to compare with yet");
   console.log(`${groups.length} signatures${groups.length > args.top ? `, the top ${args.top}` : ""}:\n`);
   console.log(formatTable(groups.slice(0, args.top), { samples: args.samples }));

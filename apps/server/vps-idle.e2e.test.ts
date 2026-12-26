@@ -28,7 +28,7 @@ async function harness(slow = false) {
     if (method !== "GET") evidence.push({ method, path, status: response.status });
     return result;
   };
-  const configured = await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot", idleTimeoutMinutes: 0 } });
+  const configured = await api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "per-bot" } });
   expect(configured.status).toBe(200);
   const bot = (await api("POST", "/api/bots", { name: "Idle fixture" })).body.bot;
   expect((await api("PATCH", `/api/bots/${bot.id}`, { browser: false, approvalMode: "full" })).status).toBe(200);
@@ -44,7 +44,7 @@ async function harness(slow = false) {
   });
   const mutations = () => commands().filter((args) => ["start", "stop", "rm"].includes(args[0]!) && args.at(-1) === row()?.Id).map((args) => args[0]);
   const enable = async () => {
-    const result = await api("PUT", "/api/config", { vps: { idleTimeoutMinutes: 10 } });
+    const result = await api("PUT", "/api/config", { vps: { lifecycle: { browserIdleMinutes: 10, screenIdleMinutes: 10, computerIdleMinutes: 10 } } });
     expect(result.status, JSON.stringify(result.body)).toBe(200);
   };
   const wake = async () => {

@@ -22,13 +22,12 @@ const VERIFYING = html("Just a moment...", `<div id="challenge-running"><h1>veri
 <iframe src="https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2/av0"></iframe>
 <script>setTimeout(() => { document.cookie = "cf_clearance=ok; path=/"; location.reload(); }, 4000);</script>`);
 
-type Where = "datacenter" | "home";
-function answer(where: Where, request: IncomingMessage, response: ServerResponse): void {
+function answer(request: IncomingMessage, response: ServerResponse): void {
   const host = (request.headers.host ?? "").split(":")[0];
   const send = (status: number, body: string) => { response.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }); response.end(body); };
   switch (host) {
     case "verify.test": return send(/cf_clearance=ok/.test(request.headers.cookie ?? "") ? 200 : 403, /cf_clearance=ok/.test(request.headers.cookie ?? "") ? CONTENT : VERIFYING);
-    case "blocked.test": return where === "home" ? send(200, CONTENT) : send(403, html("Access denied", "<h1>Access denied</h1><p>Your request was blocked.</p>"));
+    case "blocked.test": return send(403, html("Access denied", "<h1>Access denied</h1><p>Your request was blocked.</p>"));
     case "hold.test": return send(403, html("Before we continue", "<p>Press &amp; Hold to confirm you are a human (and not a bot).</p><button>Press &amp; Hold</button>"));
     case "traffic.test": return send(429, html("Sorry", `<p>Our systems have detected unusual traffic from your computer network.</p><iframe src="https://www.google.com/recaptcha/api2/anchor?k=1"></iframe>`));
     case "busy.test": return send(429, html("429 Too Many Requests", "<h1>Too Many Requests</h1>"));
@@ -40,8 +39,6 @@ function answer(where: Where, request: IncomingMessage, response: ServerResponse
 suite("bot walls on real Chrome", () => {
   const servers: Array<Server | NetServer> = [];
   const sockets = new Set<Socket>();
-  const ports = { datacenter: 0, home: 0 };
-  const routedHome = new Set<string>();
   let chrome: PipeChrome;
   let page: ChromePage;
 
@@ -53,10 +50,8 @@ suite("bot walls on real Chrome", () => {
   }
 
   beforeAll(async () => {
-    ports.datacenter = await listen(createHttpServer((req, res) => answer("datacenter", req, res)));
-    ports.home = await listen(createHttpServer((req, res) => answer("home", req, res)));
-    // a minimal SOCKS5 CONNECT: .test hosts go to the datacenter listener, or home once routed; anything else is refused
-    const gatePort = await listen(createServer((client) => {
+    const sitePort = await listen(createHttpServer(answer));
+    const testSitesSocks5Port = await listen(createServer((client) => {
       client.on("error", () => client.destroy());
       client.once("data", (hello: Buffer) => {
         if (hello[0] !== 5) return client.destroy();
@@ -65,7 +60,7 @@ suite("bot walls on real Chrome", () => {
           const host = ask[3] === 3 ? ask.subarray(5, 5 + ask[4]!).toString() : "";
           const refuse = () => client.end(Buffer.from([5, 2, 0, 1, 0, 0, 0, 0, 0, 0]));
           if (!host.endsWith(".test")) return refuse();
-          const upstream = connect(routedHome.has(host) ? ports.home : ports.datacenter, "127.0.0.1", () => {
+          const upstream = connect(sitePort, "127.0.0.1", () => {
             client.write(Buffer.from([5, 0, 0, 1, 127, 0, 0, 1, 0, 0]));
             upstream.pipe(client).pipe(upstream);
           });
@@ -74,7 +69,7 @@ suite("bot walls on real Chrome", () => {
         });
       });
     }));
-    chrome = await launchPipeChrome(CHROME!, gateChromeFlags(gatePort));
+    chrome = await launchPipeChrome(CHROME!, gateChromeFlags(testSitesSocks5Port));
     page = await chrome.page();
   }, hostTimeout(180_000));
 
@@ -110,11 +105,10 @@ suite("bot walls on real Chrome", () => {
         appendMessage: ((_t: string, row: Partial<Message>) => { const message = { id: `m${messages.length + 1}`, at: Date.now(), ...row } as Message; messages.push(message); return message; }) as never,
         activePath: () => messages, patchMessage: (() => null) as never,
       },
-      connectorThread: () => ({ bot: nova, group: undefined }), signInPlace: () => "cloud", threadLanguage: () => undefined, followCard: () => undefined,
+      connectorThread: () => ({ bot: nova, group: undefined }), signInPlace: () => "cloud", computerInUse: () => ({ deviceId: "d1", name: "Laptop" }), threadLanguage: () => undefined, followCard: () => undefined,
       computerControl: { requestHelp: () => ({ held: false, helpReason: null, heldSinceMs: null }), settleHelp: () => [] }, signInControlKey: () => "b1",
-      recoverCheck: (ref, { quick }) => runSiteBlockLadder({
+      recoverCheck: (_ref, { quick }) => runSiteBlockLadder({
         read, reload: () => page.evaluate(RELOAD_PAGE).catch(() => null),
-        homeRoute: async () => { routedHome.add(ref.site); return true; },
       }, { quick }),
     });
     return { ask: (site: string) => flow.requestSignIn(nova, "t1", site, "", true), cards: () => messages.filter((message) => message.kind === "signin") };
@@ -133,20 +127,8 @@ suite("bot walls on real Chrome", () => {
     await open("verify.test");
     expect(wallState((await read())!)).toBe("checking");
     const nova = bot();
-    expect(await nova.ask("verify.test")).toMatchObject({ outcome: "cleared", via: "wait" });
+    expect(await nova.ask("verify.test")).toMatchObject({ outcome: "cleared" });
     expect(nova.cards()).toEqual([]);
     expect(await page.evaluate("document.title")).toBe("New paste");
   }, hostTimeout(90_000));
-
-  it("a site that blocks the datacenter and lets the home route through: cleared through the person's connection, no ask", async () => {
-    await open("blocked.test");
-    expect(wallState((await read())!)).toBe("blocked");
-    const nova = bot();
-    expect(await nova.ask("blocked.test")).toMatchObject({ outcome: "cleared", via: "home" });
-    expect(routedHome).toEqual(new Set(["blocked.test"]));
-    expect(nova.cards()).toEqual([]);
-    expect(await page.evaluate("document.title")).toBe("New paste");
-    await open("hold.test");
-    expect(wallState((await read())!)).toBe("check");
-  }, hostTimeout(120_000));
 });

@@ -175,8 +175,6 @@ const isGone = ({ check }: ElevenLabsAgentState): boolean => check?.ok === false
 
 export const agentTakingCalls = (state: ElevenLabsAgentState): ElevenLabsAgentState["agent"] => (isGone(state) ? null : state.agent);
 
-export const takoAgentIsThere = (state: ElevenLabsAgentState): boolean => state.takoAgent && !(state.agent?.whose === "tako" && isGone(state));
-
 export async function takeCallsWithChosenAgent(): Promise<ElevenLabsAgentState> {
   const { agent } = await api<ElevenLabsAgentState>(AGENT);
   return takeCallsWith(agent ? choiceOf(agent) : { whose: "tako" });

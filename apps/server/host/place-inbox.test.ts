@@ -161,7 +161,7 @@ describe("the inbox", () => {
   it("counts news until it is read, and a routine's report notifies only through the notification it came with", () => {
     const f = setup();
     const note: Notification = { kind: "done", botId: "eli", botName: "Eli", threadId: "eli-main", title: "Daily digest", body: "3 new leads" };
-    expect(f.inbox.route(note, { routine: true })).toBe(note);
+    f.inbox.route(note, { routine: true });
     expect(f.sent).toEqual([]);
     const [row] = f.inbox.view(OWNER).rows;
     expect(row).toMatchObject({ kind: "result", text: "3 new leads", tab: "info", unread: true });

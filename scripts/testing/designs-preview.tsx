@@ -1,3 +1,4 @@
+import type { Frame, Mark } from "./designs-app";
 import { createRoot } from "react-dom/client";
 import App from "../../apps/web/src/App";
 import { setEmailGateDone } from "../../apps/web/src/lib/email-gate";
@@ -29,9 +30,6 @@ window.EventSource = new Proxy(EventSource, {
     return source;
   },
 });
-
-type Mark = { x: number; y: number; w: number; inView: boolean };
-type Frame = { at: number; marks: Record<string, Mark> };
 
 function marks(): Record<string, Mark> {
   const found: Record<string, Mark> = {};

@@ -115,7 +115,7 @@ describe("settling a page before it is read", () => {
     const turnstile = await settle(fakePage([check], ["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2"]));
     expect(turnstile.challenge).toMatchObject({ state: "needs-user", cleared: false });
     expect(settleNote(turnstile)).toMatch(/still shows a Cloudflare bot check after 15 s\. Never click it/);
-    expect(settleNote(turnstile)).toMatch(/waits it out, reloads once and tries the person's own connection before anyone is asked/);
+    expect(settleNote(turnstile)).toMatch(/waits it out and reloads once before anyone is asked/);
   });
 
   it("starts every read that met a check with its status and vendor", async () => {

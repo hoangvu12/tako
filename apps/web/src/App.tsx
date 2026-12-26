@@ -12,7 +12,6 @@ import { IslandIntroHost } from "@/components/onboarding/IslandIntroHost";
 import { useWarmChatImages } from "@/components/use-warm-chat-images";
 import { useBehindWelcome, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
-import { liveCallEnabled } from "@/lib/feature-flags";
 import { AmbientPublisher } from "@/ambient/AmbientPublisher";
 import { MacEmptyMain, useMacEmptyPrompt } from "@/components/MacEmptyMain";
 import { PlaceSetupHost } from "@/components/PlaceSetupHost";
@@ -33,7 +32,6 @@ import { KeyboardShortcutsModal, preloadScreens, SettingsModal } from "@/compone
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
 import { AppNotices } from "@/components/AppNotices";
 import { FailedAnswerToast } from "@/components/FailedAnswerToast";
-import { EgressFallbackNotice } from "@/components/EgressFallbackNotice";
 import { ConfigFileStrip } from "@/components/ConfigFileStrip";
 import { useInboxLoader } from "@/state/inbox";
 import { needsYouVersion } from "@/lib/needs-you-version";
@@ -240,7 +238,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const strips = <>
     <ConfigFileStrip />
     <AppNotices quiet={paletteOpen || drawerOpen} viewer={viewer} />
-    <EgressFallbackNotice />
   </>;
   return (
     <div className="flex h-full flex-col">
@@ -329,7 +326,7 @@ function Application({ children }: { children?: ReactNode }) {
         <WelcomeGate viewer={viewer} />
         <BotsElsewhere />
         <IslandIntroHost />
-        {liveCallEnabled() && <LiveCallHost />}
+        <LiveCallHost />
         <AmbientPublisher />
         {children}
       </StoreProvider>

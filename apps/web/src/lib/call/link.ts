@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { CallStart, CallTrouble } from "../../../../../packages/shared/voice-call";
+import type { CallStart, CallStartRefusal, CallTrouble } from "../../../../../packages/shared/voice-call";
 import type { VoiceServiceId } from "../../../../../packages/shared/voice-services";
 import type { LiveCallState, LiveClient } from "../../../../../packages/shared/wire";
 import { api, ApiError } from "@/state/api";
@@ -9,7 +9,7 @@ import { SOUND_PATHS } from "./sound-paths";
 
 export type { CallTrouble };
 
-export type CallPhase = "connecting" | "quiet" | "person" | "bot" | "your-turn" | "ending" | "trouble";
+export type CallPhase = "connecting" | "quiet" | "person" | "bot" | "your-turn" | "ending" | "trouble" | "paused";
 
 export interface CallTarget {
   botId: string;
@@ -21,6 +21,8 @@ export interface CallView extends CallTarget {
   service?: VoiceServiceId;
   phase: CallPhase;
   trouble?: CallTrouble;
+  serviceLineLost?: boolean;
+  refusedLanguage?: string;
   startedAt?: number;
   muted: boolean;
   turns: readonly CallViewTurn[];
@@ -40,6 +42,8 @@ export interface CallLink {
   mute(on: boolean): void;
   change(patch: { voice?: string; speed?: number; language?: string }): void;
   retry(): void;
+  pause(): void;
+  resume(): void;
   hangUp(): void;
 }
 
@@ -48,19 +52,19 @@ export interface CallHost {
   start(offer?: string): Promise<CallStart>;
   phase(phase: "quiet" | "person" | "bot" | "your-turn"): void;
   words(turn: CallViewTurn): void;
-  ended(trouble?: CallTrouble): void;
+  ended(trouble?: CallTrouble, serviceLineLost?: boolean): void;
 }
 
 export interface SoundPath {
   levels(): { person: number; bot: number };
   mute(on: boolean): void;
-  close(): void;
+  close(pausing?: boolean): void;
 }
 
 export type OpenSound = (host: CallHost, started: CallStart, muted: boolean) => Promise<SoundPath>;
 
 export class CallFailed extends Error {
-  constructor(readonly trouble: CallTrouble, readonly service?: VoiceServiceId) {
+  constructor(readonly trouble: CallTrouble, readonly service?: VoiceServiceId, readonly refusedLanguage?: string) {
     super(trouble);
   }
 }
@@ -92,13 +96,13 @@ export function setCurrentLink(link: CallLink | null): void {
 
 const client = (): LiveClient => (window.takoDesktop ? "desktop" : "web");
 
-async function askToStart(target: CallTarget, offer?: string): Promise<CallStart> {
+async function askToStart(target: CallTarget, held: string | undefined, offer?: string): Promise<CallStart> {
   try {
-    return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
+    return await api<CallStart>("/api/voice/call/start", { method: "POST", body: JSON.stringify({ ...target, client: client(), ...(held ? { callId: held } : {}), ...(offer ? { offer } : {}) }), timeoutMs: START_MS });
   } catch (error) {
     if (!(error instanceof ApiError)) throw new CallFailed("network");
-    const { trouble, service } = (error.body ?? {}) as { trouble?: CallTrouble; service?: VoiceServiceId };
-    throw new CallFailed(trouble ?? "service", service);
+    const { trouble, service, language } = (error.body ?? {}) as Partial<CallStartRefusal>;
+    throw new CallFailed(trouble ?? "service", service, language);
   }
 }
 
@@ -115,22 +119,30 @@ export function openCall(target: CallTarget): CallLink {
   let sound: SoundPath | null = null;
   let started: CallStart | null = null;
   let attempt = 0;
+  let heldAt = 0;
 
   const set = (patch: Partial<CallView>) => {
     view = { ...view, ...patch };
     if (current === link) notify();
   };
-  const closeSound = () => {
+  const closeSound = (pausing = false) => {
     attempt += 1;
-    sound?.close();
+    sound?.close(pausing);
     sound = null;
   };
-  const trouble = (why: CallTrouble, service = view.service) => {
-    closeSound();
-    set({ phase: "trouble", trouble: why, ...(service ? { service } : {}) });
-    if (why !== "network" || !view.callId) endCall(target.botId);
+  const hold = () => {
+    closeSound(true);
+    started = null;
+    heldAt ||= Date.now();
   };
-  const backOnline = () => { if (view.trouble === "network") void reconnect(); };
+  const trouble = (why: CallTrouble, service = view.service, refusedLanguage?: string, serviceLineLost?: boolean) => {
+    const held = why === "network" && view.callId !== undefined;
+    if (held) hold();
+    else closeSound();
+    set({ phase: "trouble", trouble: why, serviceLineLost, refusedLanguage, ...(service ? { service } : {}) });
+    if (!held) endCall(target.botId);
+  };
+  const backOnline = () => { if (view.trouble === "network" && view.callId !== undefined) void reconnect(); };
   const leave = () => {
     window.removeEventListener("online", backOnline);
     closeSound();
@@ -143,25 +155,29 @@ export function openCall(target: CallTarget): CallLink {
     const mine = attempt;
     const live = () => mine === attempt;
     startCall(target.botId);
-    set({ phase: "connecting", trouble: undefined });
+    set({ phase: "connecting", trouble: undefined, serviceLineLost: undefined, refusedLanguage: undefined });
     const host: CallHost = {
       target,
       start: async (offer) => {
-        const answer = await askToStart(target, offer);
+        const answer = await askToStart(target, view.callId, offer);
         if (!("call" in answer)) return answer;
         if (!live()) {
           void endOnServer(answer.call.callId);
           return answer;
         }
         started = answer;
-        set({ callId: answer.call.callId, service: answer.call.service, turns: [] });
+        if (answer.call.callId !== view.callId) {
+          heldAt = 0;
+          set({ turns: [], startedAt: undefined });
+        }
+        set({ callId: answer.call.callId, service: answer.call.service });
         return answer;
       },
       phase: (phase) => { if (live() && view.phase !== phase) set({ phase }); },
       words: (turn) => { if (live()) set({ turns: withTurn(view.turns, turn) }); },
-      ended: (why) => {
+      ended: (why, serviceLineLost) => {
         if (!live()) return;
-        if (why) trouble(why);
+        if (why) trouble(why, view.service, undefined, serviceLineLost);
         else leave();
       },
     };
@@ -174,7 +190,8 @@ export function openCall(target: CallTarget): CallLink {
       if (!live()) return opened.close();
       sound = opened;
       opened.mute(view.muted);
-      set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt ?? Date.now() });
+      set({ ...(view.phase === "connecting" ? { phase: "quiet" as const } : {}), startedAt: view.startedAt === undefined ? Date.now() : view.startedAt + (heldAt && Date.now() - heldAt) });
+      heldAt = 0;
     } catch (error) {
       if (!live()) return;
       const failed = error instanceof CallFailed ? error : new CallFailed("service");
@@ -183,7 +200,7 @@ export function openCall(target: CallTarget): CallLink {
         started = null;
         set({ callId: undefined });
       }
-      trouble(failed.trouble, failed.service);
+      trouble(failed.trouble, failed.service, failed.refusedLanguage);
     }
   }
 
@@ -192,6 +209,7 @@ export function openCall(target: CallTarget): CallLink {
     try {
       if (view.callId && !await onServer(view.callId)) {
         started = null;
+        heldAt = 0;
         set({ callId: undefined, startedAt: undefined });
       }
     } catch { return; }
@@ -215,6 +233,12 @@ export function openCall(target: CallTarget): CallLink {
       void api(`/api/bots/${target.botId}`, { method: "PATCH", body: JSON.stringify(patch) }).catch(() => undefined);
     },
     retry: () => void reconnect(),
+    pause: () => {
+      if (!sound) return;
+      hold();
+      set({ phase: "paused" });
+    },
+    resume: () => { if (view.phase === "paused") void connect(); },
     hangUp: () => {
       if (view.callId) void endOnServer(view.callId);
       leave();

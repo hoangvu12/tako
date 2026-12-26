@@ -129,6 +129,7 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
   let callId: string | null = null;
   let onCall: ReturnType<typeof keepCallSocketOpen> | undefined;
   let endTimer: ReturnType<typeof setTimeout> | undefined;
+  let connectedOnce = false;
   const mic = await openMicrophone(host, muted, (frame) => {
     person = loudness(frame);
     talk.frame(frame, ear.level(), performance.now());
@@ -141,7 +142,9 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
   const events = peer.createDataChannel("oai-events");
   const stopWatching = watchCallChat(() => {
     const call = callChat()?.state().liveCall;
-    if (callId && call?.callId === callId && call.status === "ended") host.ended(call.trouble);
+    if (!callId || call?.callId !== callId) return;
+    if (call.status === "ended") host.ended(call.trouble);
+    else if (connectedOnce && call.paused) host.ended("network");
   });
   events.onmessage = ({ data }: MessageEvent<string>) => {
     const event = JSON.parse(data) as { type: string; delta?: string };
@@ -149,16 +152,16 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
     else if (event.type === "session.output_transcript.delta") talk.words("bot", event.delta ?? "", performance.now());
     else if (event.type === "session.closed") endTimer ??= setTimeout(() => host.ended(), END_REASON_MS);
   };
-  const close = () => {
+  const close = (pausing = false) => {
     clearTimeout(endTimer);
-    onCall?.leave();
+    onCall?.leave(pausing ? { type: "pause" } : undefined);
     stopWatching();
     events.onmessage = null;
-    if (events.readyState === "open") events.send(JSON.stringify({ type: "session.close" }));
+    if (!pausing && events.readyState === "open") events.send(JSON.stringify({ type: "session.close" }));
     mic.close();
     ear.close();
     peer.close();
-    if (callId) void endOnServer(callId);
+    if (callId && !pausing) void endOnServer(callId);
   };
   try {
     await peer.setLocalDescription();
@@ -166,11 +169,12 @@ export const openDirectSound: OpenSound = async (host, started, muted) => {
     const answer = await host.start(peer.localDescription!.sdp);
     if (!("sound" in answer) || answer.sound.kind !== "direct") throw new CallFailed("service");
     const joinedCall = callId = answer.call.callId;
-    onCall = keepCallSocketOpen(() => openCallSocket(joinedCall));
     await peer.setRemoteDescription({ type: "answer", sdp: answer.sound.answer });
     await connected(peer);
+    connectedOnce = true;
+    onCall = keepCallSocketOpen(() => openCallSocket(joinedCall));
   } catch (error) {
-    close();
+    close(error instanceof CallFailed && error.trouble === "network");
     throw error;
   }
   peer.addEventListener("connectionstatechange", () => { if (peer.connectionState === "failed") host.ended("network"); });

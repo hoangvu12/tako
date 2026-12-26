@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 
 import { statDisk } from "./disk-room.ts";
-import type { CloudOwner } from "./cloud-owner-lines.ts";
 import type { RequestAuth } from "./request-auth.ts";
 import type { RouteContext } from "./routes/table.ts";
 import { omittedFromWorkspaceBackup } from "./workspace-backup.ts";
@@ -24,7 +23,7 @@ export interface BotFile { path: string; size: number; sha256: string }
 export interface MoveFilesDeps {
   dataDir: string;
   bots(): ReadonlyArray<{ id: string }>;
-  owner(auth: RequestAuth): CloudOwner | null;
+  owner(auth: RequestAuth): boolean;
 }
 
 export function movedFilePath(path: string): boolean {

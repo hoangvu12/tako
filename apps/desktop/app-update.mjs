@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
-import { accessSync, constants, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, createReadStream, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -24,71 +24,9 @@ const slowUnpack = (error) => error instanceof UpdateError && error.stage === "i
 export const RELEASE_KEYS = Object.freeze([{ kid: "nightly-2026-12", x: "YoWj-lmUhEIsImxR8izZQK3mQ2mMr6HvuloIYwmMprQ" }]);
 const CHECK_EVERY_MS = 30 * 60_000;
 const JITTER_MS = 10 * 60_000;
-export const POLICY_SOURCES = Object.freeze([]);
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const RELEASE_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 
-/** `{ serial, floor, blocked, paused, rollout }` from a `{ body, signature }` policy a pinned key signed, or null */
-export function verifiedPolicy(doc, keys = RELEASE_KEYS) {
-  if (typeof doc?.body !== "string" || typeof doc?.signature !== "string" || doc.body.length > 64_000) return null;
-  const parts = doc.signature.trim().split(".");
-  if (parts.length !== 4 || parts[0] !== "r1" || !/^[A-Za-z0-9_-]+$/.test(parts[2]) || !/^[A-Za-z0-9_-]+$/.test(parts[3])) return null;
-  const key = keys.find((item) => item.kid === parts[1]);
-  if (!key) return null;
-  try {
-    const publicKey = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: key.x }, format: "jwk" });
-    if (!verify(null, Buffer.from(parts.slice(0, 3).join(".")), publicKey, Buffer.from(parts[3], "base64url"))) return null;
-    const m = JSON.parse(Buffer.from(parts[2], "base64url").toString("utf8"));
-    if (m.v !== 1 || m.kind !== "update-policy" || m.name !== "update-policy" || m.sha256 !== createHash("sha256").update(doc.body).digest("hex")) return null;
-    const p = JSON.parse(doc.body);
-    if (!Number.isSafeInteger(p.serial) || m.version !== String(p.serial) || (p.floor !== null && !SEMVER.test(p.floor ?? "")) || !Array.isArray(p.blocked)) return null;
-    const rollout = p.rollout && typeof p.rollout === "object" ? Object.fromEntries(Object.entries(p.rollout).filter(([v, share]) => SEMVER.test(v) && Number.isInteger(share))) : {};
-    return { serial: p.serial, floor: p.floor, blocked: p.blocked.filter((v) => typeof v === "string"), paused: p.paused === true, rollout };
-  } catch {
-    return null;
-  }
-}
-
-/** why the policy holds `version` back from this install (`bucket`: 0 to 99, fixed per install), or null; a staged
- * rollout never holds back a version the person's own linked server (`serverRuns`) already runs */
-export function policyHolds(policy, version, bucket, serverRuns = () => null) {
-  if (!policy) return null;
-  if (policy.paused) return "paused";
-  if (policy.blocked.includes(version)) return "blocked";
-  if (policy.floor && newer(policy.floor, version)) return "below_floor";
-  const share = policy.rollout?.[version];
-  if (share === undefined || bucket() < share) return null;
-  const server = serverRuns();
-  return typeof server === "string" && SEMVER.test(server) && !newer(version, server) ? null : "rollout";
-}
-
-/** this install's fixed rollout bucket, 0 to 99, kept beside the update folder */
-export function storedBucket(file, random = Math.random) {
-  try { const n = JSON.parse(readFileSync(file, "utf8")).bucket; if (Number.isInteger(n) && n >= 0 && n < 100) return n; } catch { /* first time */ }
-  const bucket = Math.floor(random() * 100);
-  try { writeFileSync(file, JSON.stringify({ bucket })); } catch { /* a new one next launch */ }
-  return bucket;
-}
-/** the signed policy as the updater reads it, for anything else that would tell of a release (apps/desktop/update-notice.mjs):
- * `held(version)` reads the newest policy and says why it holds that version back from this install, or null */
-export function createPolicyGuard({ fetchImpl = fetch, keys = RELEASE_KEYS, sources = POLICY_SOURCES, bucket, serverRuns = () => null }) {
-  let policy = null, mine = null;
-  /** the newest signed policy any source gives; one that fails or is older than the one held changes nothing */
-  async function refresh() {
-    for (const url of sources) {
-      try {
-        const answer = await fetchImpl(url, { signal: AbortSignal.timeout(15_000), cache: "no-store" });
-        if (!answer.ok) { await answer.body?.cancel?.().catch(() => {}); continue; }
-        const text = await answer.text();
-        const found = text.length <= 64 * 1024 ? verifiedPolicy(JSON.parse(text), keys) : null;
-        if (found && found.serial > (policy?.serial ?? 0)) policy = found;
-        if (found) return;
-      } catch { /* the next source */ }
-    }
-  }
-  const holds = (version) => policyHolds(policy, version, () => (mine ??= bucket()), serverRuns);
-  return { refresh, holds, async held(version) { await refresh(); return holds(version); } };
-}
 export const QUIET_IDLE_MS = 10 * 60_000;
 export const SKEWED_IDLE_MS = 2 * 60_000;
 
@@ -287,8 +225,6 @@ export function deltaBase(dir, name, version, others = [], list = readdirSync) {
 }
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export const setupSources = (version, name) => [zipUrl(version, name)];
-
 export function installerIn(sums, version, platform, { appImage = false } = {}) {
   const end = platform === "win32" ? "setup.exe" : platform === "linux" ? (appImage ? "x86_64.AppImage" : "amd64.deb") : null;
   if (!end) return null;
@@ -306,7 +242,7 @@ export async function installerUrl(version, name, fetchImpl = fetch) {
 
 export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys = RELEASE_KEYS, installs = true, platform = "darwin", appImage = false, signed, blocked = async () => null,
   asset = (sums, version) => zipIn(sums, version, arch), sources = zipSources, keep = [], bases = () => [], installer, quiet, fallback, onState = () => {}, onFailed = () => {}, log = () => {}, firstDelayMs = 20_000, intervalMs = CHECK_EVERY_MS, jitterMs = JITTER_MS, random = Math.random,
-  quietEveryMs = 60_000, timers = globalThis, download = {}, awake = () => () => {}, policySources = POLICY_SOURCES, bucket = () => storedBucket(join(dirname(dir), "update-bucket.json")), serverRuns = () => null }) {
+  quietEveryMs = 60_000, timers = globalThis, download = {}, awake = () => () => {}, serverRuns = () => null }) {
   let ready = null, available = null, progress = null, timer = null, quietTimer = null, checking = null, installing = false, failed = false, retrying = false, stuck = null, manual = null, kick = null, again = false;
   const toldBlocked = new Set();
   const state = () => ({ ready, available, progress, checking: checking !== null, failed, retrying, blocked: stuck, manual });
@@ -360,11 +296,8 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     return { version: release.version, sums };
   }
 
-  let heldBack = null;
-  const { refresh: refreshPolicy, holds } = createPolicyGuard({ fetchImpl, keys, sources: policySources, bucket, serverRuns });
-
   async function run() {
-    if (ready) { await refreshPolicy(); return ready; }
+    if (ready) return ready;
     const release = await lookup();
     if (!release) { available = manual = stuck = null; return null; }
     const { version, sums } = release;
@@ -378,13 +311,6 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
     if (where === "portable") { stuck = null; manual = { version, url: await byHand() }; report(version, "portable"); return null; }
     if (installer.failed?.(version) && !again) { stuck = null; manual = { version, url: await byHand() }; report(version, "did_not_install"); return null; }
     stuck = manual = null;
-    await refreshPolicy();
-    const hold = holds(version);
-    if (hold) {
-      if (heldBack !== `${version}:${hold}`) { heldBack = `${version}:${hold}`; log(`app update: ${version} is held back (${hold})`); }
-      available = null;
-      return null;
-    }
     const zip = asset(sums, version);
     if (!zip) throw new UpdateError("manifest", "no_zip", `release ${version} has no update for ${platform} ${arch}`);
     mkdirSync(dir, { recursive: true });
@@ -444,7 +370,7 @@ export function createAppUpdater({ current, arch, dir, fetchImpl = fetch, keys =
       if (installing) return;
       const server = serverRuns();
       const skewed = typeof server === "string" && SEMVER.test(server) && !newer(ready, server);
-      if (!holds(ready) && await quiet({ skewed }).catch(() => false)) return restart();
+      if (await quiet({ skewed }).catch(() => false)) return restart();
       quietTimer = timers.setTimeout(look, quietEveryMs);
       quietTimer?.unref?.();
     };

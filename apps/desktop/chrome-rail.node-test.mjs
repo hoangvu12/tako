@@ -112,27 +112,6 @@ test("the sheet's own page keeps its size at any zoom of this app's page (Chromi
   }
 });
 
-test("an older page's rail and frame calls are answered without main, and nothing leaves room for a rail", async () => {
-  const remote = pageWithPreload("https://bots.example.test");
-  assert.deepEqual(Object.keys(remote.bridge.rail), ["state", "drawsFrame", "setHidden", "onState"]);
-  const plain = (value) => JSON.parse(JSON.stringify(value));
-  remote.navigator.userActivation.isActive = true;
-  assert.deepEqual(plain([await remote.bridge.rail.state(), await remote.bridge.rail.setHidden(true)]), [{ available: false, hidden: false }, { available: false, hidden: false }],
-    "an older page's button never shows, and a click asks main nothing");
-  const heard = [];
-  remote.bridge.rail.onState((state) => heard.push(state))();
-  remote.hear("rail:state", { available: true, hidden: false });
-  assert.deepEqual(heard, []);
-  await remote.bridge.rail.drawsFrame();
-  await remote.bridge.rail.drawsFrame(false);
-  assert.deepEqual(plain(remote.invoked), [], "nothing reaches main");
-  remote.hear("rail:beside", 36);
-  remote.resize();
-  assert.deepEqual(remote.head.children, [], "nothing moves the page over, whatever main might send");
-  const local = pageWithPreload("http://127.0.0.1:8799");
-  assert.deepEqual(Object.keys(local.bridge.rail), ["state", "drawsFrame", "setHidden", "onState", "expand", "onSkin", "onFramed"]);
-});
-
 test("the sheet's page that couldn't load (this app's server was restarting) loads again at the next refresh, so the sheet isn't left blank", () => {
   const w = world();
   w.rail.attach(w.win);

@@ -53,7 +53,7 @@ it("counts the facts it kept from both the profile library and About me", async 
   let answered: { status: number; body: unknown } | undefined;
   const row = { type: "user_profile", kind: null, name: null, text: "Allergic to peanuts", learnedAt: 1, writer: null, writerName: null, messageId: null, state: "live" };
   const learned = { id: randomUUID(), text: "Plays the cello", line: "- 2026-10-03 · learned by Nova · Plays the cello", botId: "b1", botName: "Nova", at: 1 };
-  await moveMemoryRoute({ bot: () => undefined, aboutMe: () => "", saveAboutMe: () => {}, owner: () => ({ person: "p_owner", name: "Amit" }), profileScope: () => "user:p_owner" }, {
+  await moveMemoryRoute({ bot: () => undefined, aboutMe: () => "", saveAboutMe: () => {}, owner: () => true, profileScope: () => "user:p_owner" }, {
     path: "/api/cloud-send/memory", method: "POST", url: new URL("http://127.0.0.1/api/cloud-send/memory"), auth: {} as never, req: {} as never, res: { setHeader() {} } as never,
     json: ((_res: unknown, status: number, body: unknown) => { answered = { status, body }; }) as never, readBody: (async () => ({ v: 1, profile: [row], about: { learned: [learned], removed: [] } })) as never,
   });

@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 import { parseSkillMd, scanSkillText, withSkillName } from "../../../packages/shared/skill-md.ts";
 import { DATA_DIR } from "../config.ts";
-import { sha256Hex } from "../package-parts.ts";
 
 export interface SkillFile {
   path: string;
@@ -19,6 +18,8 @@ export interface SkillText {
 
 export const APP_SKILLS_DIR = join(DATA_DIR, "app-skills");
 const FILES_DIR = join(APP_SKILLS_DIR, "files");
+
+export const sha256Hex = (bytes: Uint8Array | string): string => createHash("sha256").update(bytes).digest("hex");
 
 const revisionOfHashes = (hashes: ReadonlyArray<{ path: string; sha256: string }>) =>
   sha256Hex([...hashes].sort((a, b) => (a.path < b.path ? -1 : 1)).map((file) => `${file.path}\0${file.sha256}\n`).join(""));

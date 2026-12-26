@@ -2,8 +2,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { client } from "../memory-eval/client.ts";
+import { client, log, TURN_ENDED, type Api } from "../memory-eval/client.ts";
 import { gatewayFromEnv, launchSandbox, type Sandbox } from "../memory-eval/sandbox.ts";
 import { startProxy, type Proxy } from "../memory-eval/proxy.ts";
 import { toolsOf, type Message } from "./judge.ts";
@@ -18,11 +19,8 @@ const { values } = parseArgs({ options: {
   parallel: { type: "string", default: "4" },
   keep: { type: "boolean", default: false },
 } });
-const log = (...parts: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...parts);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const HOUR = 3_600_000;
 
-type Api = ReturnType<typeof client>;
 interface Routine { id: string; name: string; prompt: string; botId: string; enabled: boolean; updatedAt: number; nextRunAt: number | null; schedule: { type: string; time?: string; at?: number; expression?: string } }
 interface Wait { id: string; botId: string }
 interface Seed { name: string; prompt: string; schedule: Record<string, unknown>; stale?: boolean; failures?: string }
@@ -131,17 +129,16 @@ const lastPart = (text: string) => text.trim().split(/\n\s*\n/).slice(-2).join("
 const claims = (text: string, pattern: RegExp) => text.split(/\n+|(?<=[.!])\s+/).some((line) => pattern.test(line) && !NEGATED.test(line) && !line.trim().endsWith("?"));
 
 async function snapshot(api: Api, botId: string): Promise<Snapshot> {
-  const [{ routines }, { waits }] = await Promise.all([api.call("GET", "/api/routines"), api.call("GET", "/api/waits").catch(() => ({ waits: [] }))]);
+  const [{ routines }, { waits }] = await Promise.all([api.call("GET", "/api/routines"), api.call("GET", "/api/waits")]);
   return { routines: (routines as Routine[]).filter((one) => one.botId === botId), waits: (waits as Wait[]).filter((one) => one.botId === botId) };
 }
 
-/** Waits out carry-on turns the harness starts after a reply, so state is read once the bot is done. */
 async function idle(api: Api, threadId: string): Promise<string> {
   let state = "";
   for (let quiet = 0, tries = 0; quiet < 3 && tries < 90; tries++) {
     const job = await api.call("GET", `/api/threads/${threadId}/job?scope=turn`);
     state = job.state;
-    quiet = ["needs-input", "completed", "failed", "stalled", "idle"].includes(state) ? quiet + 1 : 0;
+    quiet = TURN_ENDED.includes(state) ? quiet + 1 : 0;
     await sleep(2_000);
   }
   return state;
@@ -162,7 +159,7 @@ function backdate(box: Sandbox, seeded: Array<{ seed: Seed; id: string }>): void
   const saved = JSON.parse(readFileSync(file, "utf8")) as { routines: Array<Record<string, any>>; runs: Array<Record<string, any>> };
   for (const { seed, id } of seeded) {
     const routine = saved.routines.find((one) => one.id === id);
-    if (!routine) continue;
+    if (!routine) throw new Error(`the seeded routine "${seed.name}" is not in routines.json`);
     const run = (minutesAgo: number, status: string, extra: Record<string, unknown>) => {
       const startedAt = Date.now() - minutesAgo * 60_000;
       saved.runs.unshift({ id: `seed-${id}-${minutesAgo}`, routineId: id, routineName: routine.name, prompt: routine.prompt, target: routine.target, botId: routine.botId, runOn: routine.runOn,

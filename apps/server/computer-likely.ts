@@ -7,8 +7,6 @@ const likelyThisTurn = new Map<string, boolean>();
 
 export interface ComputerLikelyInput {
   botId?: string;
-  place: "cloud" | "auto" | "local" | "off" | undefined;
-  ownComputer: boolean;
   enabled: boolean;
   personMessage: string;
   history: readonly HistoryRow[];
@@ -36,12 +34,10 @@ export function rememberComputerTurn(botId: string, history: readonly HistoryRow
   lastComputerTurns.set(botId, history.some(row => row.turnId === turnId && row.role === "bot" && row.tool && toolSurfaceKind(row.tool.name) === "computer"));
 }
 
-const ownComputerHere = (input: ComputerLikelyInput) =>
-  input.enabled && input.ownComputer && (input.place === undefined || input.place === "auto" || input.place === "cloud");
 const asksForComputer = (message: string) => /\b(?:computer|desktop|screen|screenshot)\b/i.test(message);
 
 export function computerLikely(input: ComputerLikelyInput): boolean {
-  const likely = ownComputerHere(input) && (asksForComputer(input.personMessage)
+  const likely = input.enabled && (asksForComputer(input.personMessage)
     || ((input.botId ? lastComputerTurns.get(input.botId) : undefined) ?? lastTurnUsedComputer(input.history, input.currentMessageId)));
   if (input.botId) likelyThisTurn.set(input.botId, likely);
   return likely;

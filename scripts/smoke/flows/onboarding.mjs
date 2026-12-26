@@ -3,10 +3,8 @@ import { join } from "node:path";
 import { createFlow, flowArgs, runFlow, sleep } from "./lib.mjs";
 import { walkthrough } from "./recorder.mjs";
 
-const { option, flag, root, out, profile } = flowArgs("onb");
-const path = option("--path", "mac");
-if (!["mac", "server"].includes(path)) throw new Error("--path is mac or server");
-const flow = createFlow({ name: `onboarding-${path}`, title: `onboarding (${path === "mac" ? "this Mac" : "own server"})`, root, out, profile });
+const { flag, root, out, profile } = flowArgs("onb");
+const flow = createFlow({ name: "onboarding", title: "onboarding (this Mac)", root, out, profile });
 
 /** the app's main window sizes (apps/desktop/window-state.cjs): the default and the smallest it can be */
 const SIZES = walkthrough.enabled ? [["normal", 1040, 760]] : [["normal", 1040, 760], ["min", 768, 520]];
@@ -92,12 +90,12 @@ await runFlow(flow, async () => {
   }, { critical: true });
 
   if (flag("--tour")) await flow.step("ai-cards", "opens an AI's card and the full list, as a curious person would", async () => {
-    await walkthrough.capture("app");
+    await walkthrough.capture();
     const card = await flow.evaluate(`(() => { const b = [...document.querySelectorAll("button[data-funnel-ai]")].find((e) => e.getClientRects().length); if (!b) return null; b.click(); return b.getAttribute("data-funnel-ai"); })()`);
     if (card) {
       walkthrough.did(`clicks the ${card} card`);
       await sleep(2000);
-      await walkthrough.capture("app");
+      await walkthrough.capture();
       await flow.evaluate(`document.querySelector('button[data-funnel-ai][aria-pressed="true"]')?.click(); true`);
       await sleep(800);
     }
@@ -105,7 +103,7 @@ await runFlow(flow, async () => {
     if (more) {
       await flow.waitFor(`Boolean(document.querySelector("[data-connect-ai]"))`, "the list of AIs", 10_000).catch(() => {});
       await sleep(1500);
-      await walkthrough.capture("app");
+      await walkthrough.capture();
       await flow.escape();
       await sleep(1000);
     }
@@ -149,11 +147,6 @@ await runFlow(flow, async () => {
     if (/I'm new here/i.test(preview)) flow.friction("confusing", "sidebar", "the sidebar quotes an older intro than the chat shows");
     return starters.join(" | ");
   });
-
-  if (path === "server") {
-    await flow.step("server", "your own server", async () => { throw flow.skip("your own server is not part of the first run"); });
-    return;
-  }
 
   await flow.step("first-reply", "the first bot answers on this Mac", () => firstReply("this Mac"));
 });

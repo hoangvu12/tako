@@ -150,14 +150,8 @@ function readCatalog(file, directory = LOCALES_DIR) {
   return readJson(join(directory, file), file);
 }
 
-function emptySourceHashes() {
-  return { version: 1, locales: {} };
-}
-
 function readSourceHashes(directory = LOCALES_DIR) {
-  const path = join(directory, SOURCE_HASH_FILE);
-  if (!existsSync(path)) return emptySourceHashes();
-  const value = readJson(path, SOURCE_HASH_FILE);
+  const value = readCatalog(SOURCE_HASH_FILE, directory);
   if (value?.version !== 1 || !isRecord(value.locales)) {
     throw new Error(`${SOURCE_HASH_FILE}: expected { "version": 1, "locales": { ... } }`);
   }
@@ -169,38 +163,16 @@ function readSourceHashes(directory = LOCALES_DIR) {
   return value;
 }
 
-function tryRemove(path) {
+export function writeTextAtomically(path, contents) {
+  const temp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);
   try {
-    rmSync(path, { force: true });
-  } catch {
-  }
-}
-
-/** Same-directory replacement. Windows cannot rename over an existing file,
- * so it gets a short-lived backup and restores it if installation fails. */
-export function writeTextAtomically(path, contents, platform = process.platform) {
-  const token = randomUUID();
-  const temp = join(dirname(path), `.${basename(path)}.${token}.tmp`);
-  const backup = join(dirname(path), `.${basename(path)}.${token}.bak`);
-  let movedOriginal = false;
-  let installed = false;
-  writeFileSync(temp, contents, { flag: "wx" });
-  try {
-    if (platform === "win32" && existsSync(path)) {
-      renameSync(path, backup);
-      movedOriginal = true;
-    }
+    writeFileSync(temp, contents, { flag: "wx" });
     renameSync(temp, path);
-    installed = true;
-    if (movedOriginal) tryRemove(backup);
-  } catch (error) {
-    if (!installed && movedOriginal && !existsSync(path) && existsSync(backup)) {
-      renameSync(backup, path);
-    }
-    throw error;
   } finally {
-    tryRemove(temp);
-    if (installed) tryRemove(backup);
+    try {
+      rmSync(temp, { force: true });
+    } catch {
+    }
   }
 }
 
@@ -208,7 +180,7 @@ function writeJsonAtomically(path, value) {
   writeTextAtomically(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-function readSourceCatalog(directory) {
+function readSourceCatalog(directory = LOCALES_DIR) {
   const source = readCatalog(SOURCE_FILE, directory);
   const sourceProblems = validateSourceCatalog(source);
   if (sourceProblems.length > 0) {
@@ -247,7 +219,7 @@ export function checkCatalogs(directory = LOCALES_DIR) {
     const translated = isRecord(catalog)
       ? sourceKeys.filter((key) => Object.hasOwn(catalog, key)).length
       : 0;
-    const percent = sourceKeys.length === 0 ? 0 : Math.round((translated / sourceKeys.length) * 100);
+    const percent = Math.round((translated / sourceKeys.length) * 100);
     console.log(`${file}: ${percent}% (${translated}/${sourceKeys.length})`);
   }
 
@@ -441,7 +413,7 @@ export function modelInvocation(platform = process.platform, comSpec = process.e
       "/d",
       "/s",
       "/c",
-      'claude -p --output-format text --safe-mode --restricted --strict-mcp-config --disable-slash-commands --tools "" --no-session-persistence',
+      ["claude", ...args.map((arg) => arg || '""')].join(" "),
     ],
   };
 }
@@ -522,9 +494,7 @@ export function main(argv = process.argv.slice(2)) {
   const code = normalizeLocaleCode(positional[0]);
   if (code === "en") throw new Error("English is the source catalog and cannot be model-generated or accepted");
   const label = positional[1] ?? code;
-  const source = readCatalog(SOURCE_FILE);
-  const sourceProblems = validateSourceCatalog(source);
-  if (sourceProblems.length > 0) throw new Error(sourceProblems.join("\n"));
+  const source = readSourceCatalog();
   if (accept) {
     acceptCatalog(code, source);
     return;

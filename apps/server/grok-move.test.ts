@@ -39,7 +39,7 @@ async function installation() {
   const move = (bot: Record<string, unknown>) => {
     const parsed = parseGrokExport(`Here you go:\n\`\`\`json\n${JSON.stringify({ format: GROK_EXPORT_FORMAT, version: 1, bots: [bot] })}\n\`\`\``);
     const plan = grokMovePlan(parsed[0]!, { timeZone: "UTC" });
-    const result = importer.importPackageDocument(plan.document, { trust: "file", mode: "add" }, deps);
+    const result = importer.importPackageDocument(plan.document, { mode: "add" }, deps);
     if (result.alreadyAdded) throw new Error("unexpected");
     return { ...result, facts: plan.facts };
   };

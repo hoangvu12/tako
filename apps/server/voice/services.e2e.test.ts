@@ -27,7 +27,7 @@ const OFFER = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 
 const { good: key } = STAND_IN_KEYS;
 const TURN_SETTLES_MS = 1_500, CUT_VOICE_LINGERS_MS = 300;
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const SPEEDS: Record<VoiceServiceId, string> = { deepgram: "range", gemini: "words", elevenlabs: "range", openai: "words", xai: "range" };
+const SPEEDS: Record<VoiceServiceId, string> = { deepgram: "range", gemini: "words", elevenlabs: "words", openai: "words", xai: "range" };
 
 describe.skipIf(process.platform === "win32")("the voice services on the home server", () => {
   let child: ChildProcess, elevenLabs: Awaited<ReturnType<typeof startElevenLabsStandIn>>, dictation: DictationStandIn;

@@ -1,5 +1,5 @@
 // A webhook automation's private address, given to the bot that owns it (or a Chief of Staff that manages that bot) so
-// it can set up the app that sends to it. Never in a turn a guest or an outside event drives: event data must not be able
+// it can set up the app that sends to it. Never in a turn an outside event drives: event data must not be able
 // to fetch the address and send it on. It travels only in that tool result; transcripts and logs mask it (packages/shared/redact.ts).
 import { canReach, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
 import { webhookCredential } from "./webhook-ingress.ts";
@@ -8,7 +8,6 @@ import type { WebhookManager } from "./webhooks.ts";
 export interface AddressAsk {
   from: RosterMember;
   owner: RosterMember;
-  guestDriven: boolean;
   /** A run a webhook or app event started, or work one handed on. */
   outsideDriven: boolean;
 }
@@ -19,7 +18,6 @@ const LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//u;
 const TAILNET = /^http:\/\/100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}(?::\d+)?\//u;
 
 export function addressRefusal(ask: AddressAsk): string | null {
-  if (ask.guestDriven) return "Only the Cloud's owner gets an automation's address. Tell the person to ask from their own conversation.";
   if (ask.outsideDriven) return "A run that an outside event started never gets an automation's address. If it is needed, the person can ask in their own chat.";
   if (ask.from.id === ask.owner.id || (chiefLevel(ask.from) && canReach(ask.from, ask.owner))) return null;
   return `Only ${ask.owner.name}, which owns this automation, or a Chief of Staff gets its address.`;

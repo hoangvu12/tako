@@ -169,7 +169,7 @@ run does not look. A Tako cloud the desktop app set up gets the same offer as a 
 | Hermes Agent | `~/.hermes` (`$HERMES_HOME`) and each real `profiles/<name>` | one bot per profile: SOUL.md plus the chosen personality as its soul, `memories/MEMORY.md` and `USER.md` (§ entries) as memory, its own skills (not the bundled ones in `.bundled_manifest`), `cron/jobs.json` |
 | Grok Bot | exports in `~/Downloads`, its roster's names | exports move as before; bots without one are named with a link to the move in Grok bot itself |
 
-Every bot moves as a package (`trust: "file"`): new bots beside any already here (a taken name is numbered), skills
+Every bot moves as a package: new bots beside any already here (a taken name is numbered), skills
 off until the scan passes them, routines paused, no keys, no connected apps. A bot already moved (its package id is on
 a bot here) is named as already here, so a second run adds nothing. Each app's bots land together in one sidebar
 section named after it. Logins, keys, sessions, transcripts and chat history (`.env`, `auth*.json`, `credentials/`,

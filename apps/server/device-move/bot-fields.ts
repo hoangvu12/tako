@@ -4,7 +4,7 @@ type Where = "parcel" | "cloud-send part" | "own step" | "named beforehand" | "t
 
 export const BOT_FIELDS: Record<keyof BotRecord, Where> = {
   autoStartVps: "parcel", cloudBackend: "parcel", createdAt: "parcel", limitMode: "parcel", mainThreadChoice: "parcel", mascotFaceColor: "parcel",
-  modelChosen: "parcel", packageBase: "parcel", peers: "parcel", readsOtherChats: "parcel",
+  modelChosen: "parcel", peers: "parcel", readsOtherChats: "parcel",
   alwaysAllow: "cloud-send part", approvalMode: "cloud-send part", approvePeerComms: "parcel", avatarCrop: "parcel", avatarFocusX: "parcel", avatarFocusY: "parcel", avatarUrl: "cloud-send part", avatarZoom: "parcel",
   browser: "parcel", cacheKeepWarm: "parcel", chiefOfStaff: "cloud-send part", color: "parcel", composio: "parcel", connectorScopes: "parcel", connectorTools: "parcel", defaultBot: "cloud-send part", description: "parcel",
   fallback: "cloud-send part", helperModel: "parcel", hidden: "cloud-send part", installedPackage: "cloud-send part", look: "parcel", mascotBody: "parcel", mascotExpression: "parcel", mcpServers: "cloud-send part", mcpServersOff: "parcel", memoryEnabled: "parcel",

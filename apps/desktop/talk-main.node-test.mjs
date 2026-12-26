@@ -5,7 +5,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDesktopPrefs } from "./desktop-prefs.mjs";
-import { installTalk, isTalkPanel } from "./talk-main.mjs";
+import { installTalk } from "./talk-main.mjs";
+import { isTalkPanel } from "./talk-panel.mjs";
 import { TALK_SHORTCUT_UNAVAILABLE } from "./talk-shortcut.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));

@@ -56,7 +56,6 @@ function recording(name: string, { questionAtSecond, chatterFromSecond }: { ques
 }
 
 async function buildPage(): Promise<string> {
-  process.env.VITE_TAKO_LIVE_CALL = "1";
   const { build } = await import("vite");
   const outDir = join(work, "ui");
   await build({ configFile: join(ROOT, "vite.config.ts"), logLevel: "error", mode: "production", build: { outDir, emptyOutDir: true, reportCompressedSize: false, chunkSizeWarningLimit: 100_000 } });

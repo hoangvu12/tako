@@ -29,20 +29,12 @@ a preset can never widen what a bot may do. Every stored preset is read
 through the same package parser as every import, so a hand-edited preset
 still says only what a file may.
 
-## Where it came from decides the skills
+## Its skills arrive switched off
 
-- **From a file:** the preset's skills are added **switched off**, like every
-  skill in a shared file. Switch them on in Settings > Skills after
-  reading them.
-- **From your organization:** the skills are added **switched on**, because
-  your organization's Admin published them. Each also carries the install's
-  skill stamp (contract §3.2: the install, the skill's name, the release, and
-  the `SKILL.md` hashes as released and as written), marked `via: "preset"`,
-  so a later automatic update can tell your own edits from the publisher's
-  changes. The bot is still yours, not part of the package: it never keeps
-  the package added, so a team you deleted can be added again.
+The preset's skills are added **switched off**, like every skill in a shared
+file. Switch them on in Settings > Skills after reading them.
 
-The review says which applies before you create the bot. A preset's
+The review says so before you create the bot. A preset's
 skills and starter notes win over your New bot defaults' own skill or note of
 the same name. The bot records where it came from (`installedPackage` with
 `presetKey`).
@@ -64,17 +56,16 @@ sentence. Adding the same file twice offers its presets once.
 came from, which install it belongs to, the package name and version, and the
 preset exactly as the file carried it), plus the skill and playbook
 definitions those presets use, so a bot can be made from a preset after the
-file or the organization's release is gone.
+file is gone.
 
 ## HTTP
 
 All admin scope.
 
-- `GET /api/bot-presets` → `{presets: [{id, source: "file"|"org", key, name,
-  description?, packageName, release, publisherName?, bot, skills: [{name,
+- `GET /api/bot-presets` → `{presets: [{id, source: "file", key, name,
+  description?, packageName, release, bot, skills: [{name,
   description}], skillsEnabled, playbooks, notes}]}`.
-- `DELETE /api/bot-presets/:id` removes an imported preset; an organization's
-  answers `409`.
+- `DELETE /api/bot-presets/:id` removes an imported preset.
 - `POST /api/bots` with `preset: "<id>"` adds the preset's playbooks, skills
   and starter notes to the new bot and stamps it. Name, look and instructions
   are the request's own fields, as for any bot.

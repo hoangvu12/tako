@@ -45,20 +45,15 @@ describe("expandSetupTurnText", () => {
 });
 
 describe("setupModeActive", () => {
-  it("does not turn an ordinary request into onboarding for a blank bot", () => {
+  it("does not turn an ordinary request into onboarding", () => {
     for (const text of ["hello", "Summarize this report", "Run the daily check", "A teammate asked you to review this diff"]) {
-      expect(setupModeActive({ soul: "", description: "", text })).toBe(false);
-      expect(setupModeActive({ soul: "  \n", description: undefined, text })).toBe(false);
-      expect(setupModeActive({ text })).toBe(false);
+      expect(setupModeActive(text)).toBe(false);
     }
   });
 
-  it("requires /setup whether or not the profile has been filled in", () => {
-    expect(setupModeActive({ text: "/setup" })).toBe(true);
-    expect(setupModeActive({ soul: "Be brief.", description: "", text: "hello" })).toBe(false);
-    expect(setupModeActive({ soul: "", description: "Files bugs.", text: "hello" })).toBe(false);
-    expect(setupModeActive({ soul: "Be brief.", description: "Files bugs.", text: "/setup" })).toBe(true);
-    expect(setupModeActive({ soul: "Be brief.", description: "", text: "/setup change my job" })).toBe(true);
+  it("starts on /setup, alone or with a request", () => {
+    expect(setupModeActive("/setup")).toBe(true);
+    expect(setupModeActive("/setup change my job")).toBe(true);
   });
 });
 

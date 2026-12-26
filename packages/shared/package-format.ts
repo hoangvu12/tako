@@ -29,7 +29,6 @@ const BOTMRR_MARKDOWN_MAX_BYTES = 1_000_000;
 
 export const NEWER_PACKAGE_MESSAGE = "This file was made by a newer version of Tako. Update the app, then import it again.";
 
-export type PackageTrust = "file" | "org";
 export type PackageFormatErrorCode = "not_a_package" | "unsupported_version" | "newer_version" | "invalid" | "too_large";
 
 export class PackageFormatError extends Error {
@@ -415,7 +414,7 @@ export const packageDocumentSchema = z.object({
     tags: z.array(requiredText(80)).max(30).optional(),
     outcomes: z.array(requiredText(240)).min(1).max(12),
     setupMinutes: z.number().int().min(1).max(240),
-    /** Stamped by Admin only; a file never chooses it (trust "file" drops it). */
+    /** Accepted in a file and dropped: a file cannot claim who published it. */
     publisher: z.object({ organization: orgSlug, name: requiredText(100) }).optional(),
     requirements: requirementsSchema,
     team: z.object({
@@ -688,10 +687,8 @@ export function upgradeV1(document: PackageDocumentV1): PackageDocument {
 }
 
 /** Accepts v1 (object or BotMRR Markdown string) and v2 (object). Always
- * returns v2. trust "file" (the default) deletes package.publisher: only
- * Admin may stamp who published a release. */
-export function parsePackageDocument(value: unknown, options: { trust?: PackageTrust } = {}): PackageDocument {
-  const trust = options.trust ?? "file";
+ * returns v2, without package.publisher: a file cannot claim who published it. */
+export function parsePackageDocument(value: unknown): PackageDocument {
   let document: PackageDocument;
   if (typeof value === "string") {
     document = upgradeV1(parsePackageV1(value));
@@ -711,68 +708,9 @@ export function parsePackageDocument(value: unknown, options: { trust?: PackageT
     if (packageBytes(value) > PACKAGE_MAX_BYTES) throw tooLarge();
     document = version === PACKAGE_V1_VERSION ? upgradeV1(parsePackageV1(value)) : validateV2(value);
   }
-  if (trust === "file") delete document.package.publisher;
+  delete document.package.publisher;
   if (packageBytes(document) > PACKAGE_MAX_BYTES) throw tooLarge();
   return document;
-}
-
-
-/** A v1 document for apps older than v2 support. Refuses what v1 cannot
- * represent; lists what it had to leave out. */
-export function downgradeToV1(document: PackageDocument):
-  { document: PackageDocumentV1; dropped: string[] } | { error: string } {
-  const pkg = document.package;
-  if (!pkg.agents.length || !pkg.team) return { error: "Packages without bots cannot be opened by older versions of Tako." };
-  const referenced = new Set(pkg.agents.flatMap((agent) => agent.skills ?? []));
-  const skills = (pkg.skills?.entries ?? []).filter((skill) => referenced.has(skill.name));
-  if (skills.length > PACKAGE_V1_MAX_SKILLS) {
-    return { error: `Older versions of Tako accept at most ${PACKAGE_V1_MAX_SKILLS} skills in a package.` };
-  }
-  const crowded = pkg.agents.find((agent) => (agent.skills?.length ?? 0) > PACKAGE_V1_MAX_SKILLS);
-  if (crowded) return { error: `Older versions of Tako accept at most ${PACKAGE_V1_MAX_SKILLS} skills per bot (${crowded.key} has more).` };
-  const outOfRange = (pkg.routines ?? []).find((routine) => routine.timeoutMinutes !== undefined && (routine.timeoutMinutes < 5 || routine.timeoutMinutes > 240));
-  if (outOfRange) return { error: `Older versions of Tako accept run limits from 5 to 240 minutes (${outOfRange.key} has ${outOfRange.timeoutMinutes}).` };
-
-  const dropped: string[] = [];
-  if (pkg.publisher) dropped.push("package.publisher");
-  if (pkg.notes !== undefined) dropped.push("package.notes");
-  if (pkg.team.name !== pkg.name.slice(0, 60).trim()) dropped.push("team.name");
-  if (pkg.team.brief !== undefined) dropped.push("team.brief");
-  for (const skill of pkg.skills?.entries ?? []) if (!referenced.has(skill.name)) dropped.push(`skills[${skill.name}]`);
-  for (const preset of pkg.presets ?? []) dropped.push(`presets[${preset.key}]`);
-  for (const connection of pkg.connections ?? []) dropped.push(`connections[${connection.key}]`);
-  const agents = pkg.agents.map((agent) => {
-    const { approval, connections, seed, appearance, ...kept } = agent;
-    const { avatar, ...look } = appearance;
-    if (avatar) dropped.push(`agents[${agent.key}].appearance.avatar`);
-    if (approval !== undefined) dropped.push(`agents[${agent.key}].approval`);
-    if (connections?.length) dropped.push(`agents[${agent.key}].connections`);
-    if (seed) dropped.push(`agents[${agent.key}].seed`);
-    return { ...kept, appearance: look };
-  });
-  const routines = (pkg.routines ?? []).map((routine) => {
-    const { continuity, runOnStartup, catchUpMinutes, ...kept } = routine;
-    if (continuity !== undefined) dropped.push(`routines[${routine.key}].continuity`);
-    if (catchUpMinutes !== undefined) dropped.push(`routines[${routine.key}].catchUpMinutes`);
-    if (runOnStartup !== undefined) dropped.push(`routines[${routine.key}].runOnStartup`);
-    return { ...kept, enabledAfterInstall: false as const };
-  });
-  const {
-    team, publisher: _publisher, notes: _notes, presets: _presets, connections: _connections,
-    skills: _skills, agents: _agents, routines: _routines, ...rest
-  } = pkg;
-  const v1: Record<string, unknown> = {
-    ...rest,
-    agents,
-    ...(team.leader ? { chiefOfStaff: team.leader } : {}),
-    ...(routines.length ? { routines } : {}),
-    ...(skills.length ? { skills: { version: 1, entries: skills } } : {}),
-  };
-  try {
-    return { document: parsePackageV1({ format: PACKAGE_FORMAT, version: PACKAGE_V1_VERSION, package: v1 }), dropped };
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : "This package cannot be written for older versions of Tako." };
-  }
 }
 
 

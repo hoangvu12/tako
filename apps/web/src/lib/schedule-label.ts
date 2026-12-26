@@ -1,30 +1,29 @@
 import { atLocalTime } from "@/lib/routine-calendar";
 import type { RoutineSchedule } from "@/lib/routines";
 import { cronCadence, cronScheduleLabel, type CronCadence } from "../../../../packages/shared/cron-label";
-import { t } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { limitResetWhen } from "@/lib/limit-resets";
 import { formatTime } from "@/lib/format-time";
 
-export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-const FULL_DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+export const dayName = (day: number, style: "long" | "short") => new Date(2026, 0, 4 + day).toLocaleDateString(activeLocale(), { weekday: style });
 
 export function niceDate(at: number): string {
-  return new Date(at).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  return new Date(at).toLocaleDateString(activeLocale(), { weekday: "long", month: "long", day: "numeric" });
 }
 
 export function intervalLabel(minutes: number): string {
-  if (minutes < 60) return `every ${minutes} min`;
-  if (minutes === 60) return "every hour";
-  if (minutes % 60 === 0) return `every ${minutes / 60} hr`;
-  return `every ${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+  if (minutes < 60) return t("automations.when.everyMinutes", { count: minutes });
+  if (minutes === 60) return t("automations.when.everyHour");
+  if (minutes % 60 === 0) return t("automations.when.everyHours", { count: minutes / 60 });
+  return t("automations.when.everyHoursMinutes", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
 }
 
 function intervalRestrictions(schedule: Extract<RoutineSchedule, { type: "interval" }>): string[] {
   const details: string[] = [];
   if (schedule.weekdays && schedule.weekdays.length < 7) {
     details.push(schedule.weekdays.join(",") === "1,2,3,4,5"
-      ? "weekdays"
-      : schedule.weekdays.map((day) => DAY_NAMES[day]).join(", "));
+      ? t("routines.repeat.weekdays")
+      : schedule.weekdays.map((day) => dayName(day, "short")).join(", "));
   }
   if (schedule.window) {
     const wallTime = (time: string) => {
@@ -34,7 +33,7 @@ function intervalRestrictions(schedule: Extract<RoutineSchedule, { type: "interv
     details.push(`${wallTime(schedule.window.start)}–${wallTime(schedule.window.end)}`);
   }
   if (schedule.endsAt != null) {
-    details.push(`until ${new Date(schedule.endsAt).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })}`);
+    details.push(t("automations.when.until", { date: new Date(schedule.endsAt).toLocaleDateString(activeLocale(), { month: "short", day: "numeric", year: "numeric" }) }));
   }
   return details;
 }
@@ -60,13 +59,12 @@ export function scheduleLabel(schedule: RoutineSchedule | { type: "once"; at: nu
   if (schedule.type === "interval") {
     return [intervalLabel(schedule.everyMinutes), ...intervalRestrictions(schedule)].join(" · ");
   }
-  const days = schedule.weekdays;
-  const label = days.length === 7
-    ? "every day"
-    : days.join(",") === "1,2,3,4,5"
-      ? "every weekday"
-      : days.length === 1
-        ? `weekly on ${FULL_DAY_NAMES[days[0]!]}`
-        : days.map((day) => DAY_NAMES[day]).join(", ");
-  return `${label} at ${formatTime(atLocalTime(Date.now(), schedule.time))}`;
+  return dailyWhen(formatTime(atLocalTime(Date.now(), schedule.time)), schedule.weekdays);
+}
+
+export function dailyWhen(time: string, days: number[]): string {
+  if (days.length === 7) return t("automations.when.everyDay", { time });
+  if (days.join(",") === "1,2,3,4,5") return t("automations.when.everyWeekday", { time });
+  const names = days.map((day) => dayName(day, days.length === 1 ? "long" : "short"));
+  return t("automations.when.everyDays", { days: new Intl.ListFormat(activeLocale(), { type: "conjunction" }).format(names), time });
 }

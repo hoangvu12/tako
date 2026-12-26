@@ -327,16 +327,6 @@ function render(s) {
   if (s.pairing) el("left").textContent = Math.max(0, Math.round((s.pairing.expiresAt - Date.now()) / 1000));
 }
 
-// Two cadences, keyed to what the page is actually waiting for.
-//
-// While a code is on screen it has to count down, and the same tick is what
-// notices the phone on the other end finishing the handshake, one second.
-// With no pairing open there is nothing moving faster than the user, and a
-// fixed one-second poll is a request every second for as long as the tab
-// stays open, which on a page people leave sitting there is most of them.
-//
-// Self-scheduling rather than setInterval: a slow reply cannot stack up
-// another poll behind it.
 const poll = async () => {
   let wait = 1000;
   try {

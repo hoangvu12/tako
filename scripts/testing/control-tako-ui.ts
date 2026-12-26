@@ -243,7 +243,7 @@ async function resolveTarget(handle: UiHandle, values: Record<string, unknown>, 
 
 function parseFlagPatch(raw: unknown): { features: Record<string, boolean | number | string> } {
   const assignments = Array.isArray(raw) ? raw.filter((value): value is string => typeof value === "string") : [];
-  if (!assignments.length) throw new ControlTakoError("ui flag requires --set features.NAME=VALUE", "example: --set features.showToolCalls=true");
+  if (!assignments.length) throw new ControlTakoError("ui flag requires --set features.NAME=VALUE", "example: --set features.advancedMode=true");
   const features: Record<string, boolean | number | string> = {};
   for (const assignment of assignments) {
     const separator = assignment.indexOf("=");
@@ -251,7 +251,7 @@ function parseFlagPatch(raw: unknown): { features: Record<string, boolean | numb
     const value = separator === -1 ? "" : assignment.slice(separator + 1);
     const [scope, name, ...rest] = path.split(".");
     if (scope !== "features" || !name || rest.length || !/^[A-Za-z][\w-]*$/.test(name) || separator === -1) {
-      throw new ControlTakoError(`--set must be features.NAME=VALUE, got ${JSON.stringify(assignment)}`, "example: --set features.showToolCalls=true");
+      throw new ControlTakoError(`--set must be features.NAME=VALUE, got ${JSON.stringify(assignment)}`, "example: --set features.advancedMode=true");
     }
     features[name] = value === "true" ? true : value === "false" ? false : /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : value;
   }
@@ -399,12 +399,7 @@ function parkUntilSignalOrExit(child: ChildProcess, stopRequested: () => boolean
   });
 }
 
-export async function launchUi(
-  args: string[],
-  parentEnv: NodeJS.ProcessEnv = process.env,
-  io: { stdout: NodeJS.WritableStream; stderr: NodeJS.WritableStream } = process,
-  fixtureOptions: { localVm?: Parameters<typeof launchVerificationServer>[2] } = {},
-): Promise<void> {
+export async function launchUi(args: string[]): Promise<void> {
   const values = parse("ui launch", args, { entry: { type: "string" }, "tool-calls": { type: "string" }, script: { type: "string" }, mode: { type: "string" }, engine: { type: "string" } });
   if (values.engine !== undefined && values.engine !== "codex") {
     throw new ControlTakoError(`unknown --engine ${JSON.stringify(values.engine)}`, "the fake Claude CLI always runs; --engine codex adds the fake Codex app-server beside it");
@@ -441,7 +436,7 @@ export async function launchUi(
     if (!FAKE_MODES.includes(String(values.mode))) throw new ControlTakoError(`unknown --mode ${JSON.stringify(values.mode)}`, `fake engine modes: ${FAKE_MODES.join(", ")}`);
     fakeEnv.FAKE_CLAUDE_MODE = String(values.mode);
   }
-  const note = (line: string) => io.stderr.write(`ui launch: ${line}\n`);
+  const note = (line: string) => process.stderr.write(`ui launch: ${line}\n`);
 
   let stopRequested = false;
   const startup = new AbortController();
@@ -454,9 +449,9 @@ export async function launchUi(
   let preview: MountedPreview | undefined;
   let opened: { binary: string; env: NodeJS.ProcessEnv } | undefined;
   try {
-    const { binary, chrome } = await ensureUiBrowser(parentEnv, note);
+    const { binary, chrome } = await ensureUiBrowser(process.env, note);
     checkpoint();
-    fixture = await launchVerificationServer({ ...parentEnv, ...fakeEnv }, startup.signal, fixtureOptions.localVm,
+    fixture = await launchVerificationServer({ ...process.env, ...fakeEnv }, startup.signal, undefined,
       { binaryPath: binary, executablePath: chrome ?? "" }, undefined, values.engine === "codex" ? ["codex"] : []);
     checkpoint();
     const api = fixtureApi(fixture.info.url);
@@ -470,7 +465,7 @@ export async function launchUi(
     preview = await mountPreview(fixture, { ...entry, logLevel: "warn" });
     checkpoint();
     const session: SessionEnv = { home: fixture.info.dataDir, session: `tako-ui-${new URL(fixture.info.url).port}`, chrome };
-    const env = sessionEnv(session, parentEnv);
+    const env = sessionEnv(session);
     opened = { binary, env };
     await agentBrowser(binary, env, ["open", preview.previewUrl], 120_000);
     checkpoint();
@@ -486,7 +481,7 @@ export async function launchUi(
     };
     const handlePath = join(fixture.info.dataDir, "ui.json");
     writeFileSync(handlePath, `${JSON.stringify(handle, null, 2)}\n`, { mode: 0o600 });
-    io.stdout.write(`${JSON.stringify({
+    process.stdout.write(`${JSON.stringify({
       ok: true, ui: handlePath, url: handle.url, previewUrl: handle.previewUrl, botId: handle.botId, dataDir: handle.home, logPath: handle.logPath,
     }, null, 2)}\n`);
     process.off("SIGINT", requestStop);
@@ -494,7 +489,7 @@ export async function launchUi(
     const reason = await parkUntilSignalOrExit(fixture.child, () => stopRequested);
     if (reason === "exit") {
       process.exitCode = 1;
-      io.stderr.write(`${JSON.stringify({ ok: false, error: `verification server exited unexpectedly; see ${fixture.info.logPath}` }, null, 2)}\n`);
+      process.stderr.write(`${JSON.stringify({ ok: false, error: `verification server exited unexpectedly; see ${fixture.info.logPath}` }, null, 2)}\n`);
     }
   } finally {
     process.off("SIGINT", requestStop);
