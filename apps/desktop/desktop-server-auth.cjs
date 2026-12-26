@@ -2,6 +2,7 @@
 
 const DESKTOP_MUTATION_HEADER = "X-Tako-Desktop-Owner";
 
+/** Chromium's webRequest hook cannot see Node fetch, so main-process requests add the owner header here. */
 function desktopServerHeaders(headers, { packaged, token }) {
   const next = { ...headers };
   if (!packaged) return next;
