@@ -338,7 +338,7 @@ function UseRow({ title, hint, warn, twoLines, inUse, action, actions, busy, onA
       <div className={cn("min-w-0 flex-1", twoLines && "min-h-[54px]")}>
         <div className="text-[13px] leading-[18px] tracking-[0.015em] text-ink">{title}</div>
         {warn
-          ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{twoLines ? <TwoLines text={warn} /> : warn}</div>
+          ? <div role="alert" className="flex items-start gap-1.5 text-[13px] leading-[18px] text-ink"><TriangleAlert size={13} fill="currentColor" aria-hidden="true" className="mt-0.5 shrink-0 text-warning" />{twoLines && !phoneApp() ? <TwoLines text={warn} /> : warn}</div>
           : hint && <div className={QUIET_NOTE}>{hint}</div>}
       </div>
       {inUse && <span className={cn("flex shrink-0 items-center gap-1.5", QUIET_NOTE)}><Done>{t("voice.use.title")}</Done></span>}
