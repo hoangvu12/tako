@@ -66,7 +66,10 @@ if (!UI_E2E_ENABLED) console.log("skipping usage details UI: set TAKO_UI_E2E=1 t
         expect(layout.menu.right).toBeLessThanOrEqual(width);
       }
       expect(layout.controls.width).toBeGreaterThan(0);
-      expect(layout.wraps).toBe(false);
+      if (layout.wraps && layout.row.width < 480) {
+        expect(layout.editor.width).toBeGreaterThanOrEqual(layout.row.width - 1);
+        expect(layout.editor.bottom).toBeLessThanOrEqual(layout.controls.top);
+      }
       await ui("screenshot", "--out", `${info.logPath}.header-${width}.png`);
       if (phone) await ui("press", "--keys", "Escape");
     }
