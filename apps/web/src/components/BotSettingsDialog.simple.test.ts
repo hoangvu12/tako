@@ -478,9 +478,10 @@ describe("the Details tab", () => {
     expect(switches(rendered.html)).toBe(0);
   });
 
-  it("says what routines are while the bot has none, and lists them once it has some", () => {
+  it("offers to add a routine, with examples, while the bot has none, and lists them once it has some", () => {
     const empty = botTab(makeBot());
-    expect(empty.html).toContain(">Routines are recurring tasks this bot runs on a schedule. Ask it in chat to set one up.<");
+    expect(empty.html).toContain(">Runs on a schedule, or when something happens in an app<");
+    expect(empty.html).toContain(">For example:<");
     expect(empty.html).not.toContain("data-empty-picture");
     fixture.storeState = { ...fixture.storeState, routines: [routine()] };
     const some = botTab(makeBot());
