@@ -76,14 +76,14 @@ it("wakes once for a promise whose day has come", async () => {
 
 it("asks any other connected app from its own starting point, leaves out events that need a choice, and goes on when one app fails", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  const tasks: string[] = ["old task"];
+  const tasks: string[] = ["old task"], asked = new Set<string>();
   const { news } = world({
     accounts: async () => [account("todo-1", "todo"), account("broken-1", "broken")],
     events: (app) => [{ name: "new_task", label: "", about: "", way: "check" }, { name: "in_project", label: "", about: "", way: "check" }, { name: "told", label: "", about: "", way: "push" }].map((event) => ({ ...event, name: `${app}_${event.name}`, way: event.way as "check" })),
     eventInput: async (_app, name) => (name.endsWith("in_project") ? { required: ["project"] } : {}),
     runEvent: async (_bot, { app, name }, { step, memory }) => {
+      asked.add(name);
       if (app === "broken") throw new AppReadError("failed", "down");
-      expect(name).toBe("todo_new_task");
       const items = step === "start" ? [] : tasks.slice(Number(memory.read));
       return { ok: true, items, memory: { read: tasks.length }, account: "todo-1" };
     },
@@ -95,4 +95,5 @@ it("asks any other connected app from its own starting point, leaves out events 
   const woken = await news.since("tako", quiet.seen, NOW + HOUR);
   expect(woken.wokeBy).toEqual([{ kind: "app", app: "todo", name: "TODO", at: NOW + HOUR }]);
   expect((await news.since("tako", woken.seen, NOW + 2 * HOUR)).wokeBy).toEqual([]);
+  expect([...asked].sort()).toEqual(["broken_new_task", "todo_new_task"]);
 });

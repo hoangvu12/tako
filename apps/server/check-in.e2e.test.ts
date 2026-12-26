@@ -165,7 +165,7 @@ it("writes a second time only after an answer, and never a third time on one day
   expect((await said()).filter((text) => text === "Second.")).toHaveLength(1);
 }, 120_000);
 
-it("stops a look at once when it is switched off", async () => {
+it("stops a look at once when it is switched off, and starts no other", async () => {
   inALook([tell("Too late.", "Too late"), { name: "Read", input: {}, hold: "idle" }]);
   const before = await threadsOfMain();
   await write(planner, "Cancel the room.");
@@ -175,4 +175,8 @@ it("stops a look at once when it is switched off", async () => {
   await expect.poll(async () => (await view()).looks[0]!.outcome, { timeout: 10_000 }).toEqual({ kind: "failed", error: "The check-in was turned off while it was looking." });
   expect(await said()).not.toContain("Too late.");
   expect(await threadsOfMain()).toEqual(before);
+  const looks = (await view()).looks;
+  await restart();
+  await new Promise((resolve) => setTimeout(resolve, 2_000));
+  expect((await view()).looks).toEqual(looks);
 }, 90_000);
