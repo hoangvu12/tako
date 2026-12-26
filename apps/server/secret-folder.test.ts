@@ -50,7 +50,7 @@ describe("a bot's private secret files", () => {
 
   it("are never published, read by the extract helper, or uploaded to a page", async () => {
     await expect(readPageBundle(secret, [workspace])).rejects.toMatchObject({ status: 403, message: SECRET_FILE_REFUSAL });
-    await expect(botFileSource(secret, async () => ({ roots: [workspace], vmWorkspace: null }))).rejects.toMatchObject({ status: 403 });
+    await expect(botFileSource(secret, async () => [workspace])).rejects.toMatchObject({ status: 403 });
     expect(uploadableFiles([secret], [workspace])).toEqual({ error: SECRET_FILE_REFUSAL });
     expect(uploadableFiles([join(workspace, "notes.txt")], [workspace])).toMatchObject({ files: [expect.stringContaining("notes.txt")] });
   });

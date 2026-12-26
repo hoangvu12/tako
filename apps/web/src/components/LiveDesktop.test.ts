@@ -63,7 +63,7 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   props = {
-    target: "local/shared", threadId: "thread", name: "Scout", poster: null, expanded: false,
+    target: "vps/scout", threadId: "thread", name: "Scout", poster: null, expanded: false,
     onExpandedChange: vi.fn(), onHandBack: vi.fn(), handingBack: false, onUnreachable: vi.fn(),
   };
   draw();

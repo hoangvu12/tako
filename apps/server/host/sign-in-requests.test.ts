@@ -91,7 +91,7 @@ describe("a human check or bot block, before anyone is asked", () => {
     expect(cards(run.messages)).toEqual([]);
   });
 
-  it("asks where the page cannot be read (the Local VM), still after the other routes", async () => {
+  it("asks where the page cannot be read, still after the other routes", async () => {
     const run = harness([{ outcome: "unreadable" }]);
     expect(await run.requestSignIn(bot, "t1", "shop.example", "", true)).toMatchObject({ outcome: "other-routes" });
     expect(await run.requestSignIn(bot, "t1", "shop.example", "", true, "no API")).toMatchObject({ messageId: "m1" });

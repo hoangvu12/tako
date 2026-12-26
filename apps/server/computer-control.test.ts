@@ -225,7 +225,7 @@ describe("computer control", () => {
 
     it("keeps an open sign-in plea, and never touches a plain take or another lease's heartbeat", () => {
       const { control, at } = clocked();
-      control.requestHelp("b1", "sign in", { botId: "b1", threadId: "t1", messageId: "card-1", site: "example.com", place: "vm" });
+      control.requestHelp("b1", "sign in", { botId: "b1", threadId: "t1", messageId: "card-1", site: "example.com", place: "cloud" });
       control.acquireLease("b1", lease);
       control.take("b2");
       control.acquireLease("b3", "another-lease-0000000");

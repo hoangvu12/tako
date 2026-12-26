@@ -304,7 +304,7 @@ it.skipIf(process.platform === "win32")("runs a routine with no browser when the
   try {
     expect((await h.api("PUT", "/api/config", { vps: { sshAlias: "fixture-vps", mode: "shared", autoStart: false } })).status).toBe(200);
     const bot = (await h.api("POST", "/api/bots", { name: "Routine beside a missing shared computer" })).body.bot;
-    expect((await h.api("GET", `/api/bots/${bot.id}/computer`)).body.teamComputer?.id).toBeTypeOf("string");
+    expect((await h.api("GET", `/api/bots/${bot.id}/computer`)).body.sharedComputer?.id).toBeTypeOf("string");
     const routine = await h.api("POST", "/api/routines", { name: "Morning check", prompt: "Do the morning check.", botId: bot.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 } });
     expect(routine.status).toBe(201);

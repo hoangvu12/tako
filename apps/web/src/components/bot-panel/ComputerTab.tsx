@@ -14,10 +14,10 @@ import { useComputerChoices } from "./use-computer-choices";
 export function ComputerTab({ bot }: { bot: Bot }) {
   const { state, dispatch } = useStore();
   const { chosenLabel } = useComputerChoices(bot);
-  const setTo = effectivePlace(bot), surface = bot.tasks?.find((task) => task.threadId === bot.threadId)?.surface;
+  const setTo = effectivePlace(bot);
   const otherServer = useOtherServerName();
   const local = !otherServer;
-  const ownScreen = surface === "vm" || hasOwnComputer(bot, state.config) || !local;
+  const ownScreen = hasOwnComputer(bot, state.config) || !local;
   const signInBrowser = state.signInFocus?.botId === bot.id && !state.signInFocus.consumed && state.signInFocus.place === "browser";
   const helpBrowser = state.computerControl[bot.id]?.help?.place === "browser";
   const [hasComputer, setHasComputer] = useState(true);

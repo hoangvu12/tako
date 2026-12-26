@@ -7,7 +7,7 @@ const APP_ORIGINS = new Set(["capacitor://localhost", "https://localhost", "http
 const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
 // cache-control: phone builds up to 1.0.1 send it on the live stream, and a refused preflight left them "Reconnecting" forever
 const HEADERS = ["Accept", "Authorization", "Cache-Control", "Content-Type", "Last-Event-ID", "X-Tako-Background", "X-Tako-Sha256"];
-const VIEWER_SOCKET = /^\/api\/desktop-viewer\/(?:local\/(?:shared|bot-[a-f0-9]{64}|pool-\d+)|vps\/[\w-]+)\/websockify$/;
+const VIEWER_SOCKET = /^\/api\/desktop-viewer\/vps\/[\w-]+\/websockify$/;
 
 export function isMobileOrigin(origin: string | string[] | undefined): origin is string {
   return typeof origin === "string" && APP_ORIGINS.has(origin);

@@ -36,7 +36,6 @@ function writeSectionContext(section: string, text: string) {
   writeFileSync(SECTION_CONTEXTS_FILE, JSON.stringify(file));
 }
 const readSectionContext = (section: string): { text: string } | null => legacyFile().contexts?.[section] ?? null;
-import { TeamComputers } from "./team-computers.ts";
 import { allowsTool } from "../../packages/shared/tool-scope.ts";
 
 const selection = (): ModelSelection => ({ instanceId: "claude", model: "claude-sonnet-5" });
@@ -156,7 +155,7 @@ describe("Store", () => {
     expect(allowsTool((restored as unknown as { toolScope: unknown }).toolScope, { kind: "native", name: "read" })).toBe(false);
   });
 
-  it("renames populated teams without changing members, conversations, the Chief or computer identity", () => {
+  it("renames populated teams without changing members, conversations, or the Chief", () => {
     const store = new Store(selection);
     const chief = store.createBot({ section: "Delivery" });
     store.setChiefOfStaff(chief.id);
@@ -164,16 +163,12 @@ describe("Store", () => {
     store.patchBot(archived.id, { hidden: true });
     const message = store.appendMessage(chief.threadId, { role: "user", kind: "text", text: "Keep this conversation" });
     writeSectionContext("Delivery", "Shared team instructions");
-    const computers = new TeamComputers(join(DATA_DIR, "team-computers.json"), "5c57ceec-f5aa-4d79-a9c7-0e1f93875e70");
-    const computer = computers.create("Shared desktop");
-    computers.assign(computer.id, "Delivery");
-    expect(store.renameSection("Delivery", "Launch", computers)).toBeUndefined();
+    expect(store.renameSection("Delivery", "Launch")).toBeUndefined();
     expect(store.bot(chief.id)).toBe(chief);
     expect(chief).toMatchObject({ section: "Launch", chiefOfStaff: true });
     expect(archived).toMatchObject({ section: "Launch", hidden: true });
     expect(readSectionContext("Launch")?.text).toBe("Shared team instructions");
     expect(readSectionContext("Delivery")).toBeNull();
-    expect(computers.forSection("Launch")?.id).toBe(computer.id);
     const restored = new Store(selection);
     expect(restored.bot(chief.id)?.section).toBe("Launch");
     expect(restored.bot(chief.id)?.chiefOfStaff).toBe(true);

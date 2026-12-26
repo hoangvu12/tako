@@ -13,7 +13,6 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Readable, Writable } from "node:stream";
 import { basename } from "node:path";
-import { engineMemory } from "./engine-memory.ts";
 import { resolveCliSpawn, type ResolvedSpawn } from "./env-path.ts";
 import { spawnBotWork } from "./oom-score.ts";
 
@@ -186,10 +185,7 @@ export function spawnCli(
     } catch {}
     linuxTrees.set(child, tree);
   }
-  if (process.platform !== "win32" && owner === "bot") {
-    rememberEngineSession(child);
-    engineMemory.track(child);
-  }
+  if (process.platform !== "win32" && owner === "bot") rememberEngineSession(child);
 
   // On Windows a stdin write between taskkill and pipe close errors asynchronously; unlistened, that crashes the harness.
   child.stdin?.on("error", () => {});
