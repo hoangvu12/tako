@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { dropRetiredCredentials, readSecureCredentials } from "./secure-credentials.mjs";
+import { readSecureCredentials } from "./secure-credentials.mjs";
 
 const transient = () =>
   new Error("safeStorage.decryptStringAsync is temporarily unavailable. Please try again.");
@@ -82,23 +82,5 @@ describe("readSecureCredentials", () => {
     expect(result.status).toBe("unavailable");
     const throws = await readSecureCredentials(deps({ decrypt: vi.fn().mockRejectedValue(transient()), roundTrips: async () => { throw transient(); } }));
     expect(throws.status).toBe("unavailable");
-  });
-});
-
-describe("dropRetiredCredentials", () => {
-  const credentials = {
-    composioApiKey: "ak_old", assemblyAiApiKey: "aai_old", jevApiKey: "jev_old", openrouterDeciderKey: "sk-or-old", gatewayDeciderKey: "vck_old", workersAiToken: "cf_old", xaiApiKey: "xai",
-  };
-
-  it("saves the store without the retired keys and keeps the others", async () => {
-    let stored = credentials;
-    const save = async (next) => { stored = next; };
-    expect(await dropRetiredCredentials({ credentials, save, log: () => {} })).toEqual({ xaiApiKey: "xai" });
-    expect(stored).toEqual({ xaiApiKey: "xai" });
-  });
-
-  it("keeps what is loaded when the store refuses the save, so the next start tries again", async () => {
-    const save = async () => { throw new Error("keychain locked"); };
-    expect(await dropRetiredCredentials({ credentials, save, log: () => {} })).toBe(credentials);
   });
 });

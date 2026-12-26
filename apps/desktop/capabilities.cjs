@@ -4,15 +4,6 @@ function normalizedPlatform(platform) {
   return DESKTOP_PLATFORMS.has(platform) ? platform : "other";
 }
 
-function nativeDesktopActions(platform) {
-  const appleNative = normalizedPlatform(platform) === "darwin";
-  return Object.freeze({
-    appleMediaPermissions: appleNative,
-    applePrivacySettings: appleNative,
-    appleSpeech: appleNative,
-  });
-}
-
 function linuxSession(platform, env) {
   if (platform !== "linux") return "unknown";
   const declared = String(env.XDG_SESSION_TYPE ?? "").toLowerCase();
@@ -73,5 +64,4 @@ function desktopCapabilities({
 module.exports = {
   desktopCapabilities,
   linuxSession,
-  nativeDesktopActions,
 };
