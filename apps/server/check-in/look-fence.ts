@@ -17,7 +17,6 @@ import { COMMITMENTS_TOPIC } from "../host/commitments.ts";
 import type { AllLookNotes } from "./look-notes.ts";
 
 type RequestOpened = Extract<RuntimeEvent, { type: "request.opened" }>;
-type Say = (message: { role: "bot"; kind: "activity"; tool: { name: string; ok: boolean } }) => unknown;
 type Bot = { id: string; name: string; modelSelection: { instanceId: string } };
 
 export const LOOK_TOOLS: ReadonlySet<string> = new Set(["agents", "apps", "hooks", "email"]);
@@ -68,10 +67,9 @@ export function createLookFence(deps: LookFenceDeps) {
     if (!deps.stale(event)) deps.release(event.threadId);
   }
 
-  function answers(event: RequestOpened, asker: Bot, say: Say): boolean {
+  function answers(event: RequestOpened, asker: Bot): boolean {
     if (!confines(event.threadId)) return false;
     const summary = event.summary.slice(0, 120);
-    say({ role: "bot", kind: "activity", tool: { name: `Refused (a check-in only reads): ${summary}`, ok: false } });
     refuse(asker, event.threadId, event.tool ?? summary, { app: TAKO, action: summary });
     void deny(event, deps.adapter(event.providerInstanceId ?? asker.modelSelection.instanceId)).catch(() => console.error("[check-in] Could not refuse a request."));
     return true;
