@@ -5,7 +5,6 @@ const FILL_LIMIT_MS = 10_000;
 
 export interface FillHelp {
   get(url: URL, options: Omit<RequestOptions, "signal">): Promise<Fetched>;
-  signal: AbortSignal;
 }
 
 export type Fill<Card, Asked> = (asked: Asked, help: FillHelp) => Promise<Card>;
@@ -18,8 +17,14 @@ export function cardFilledByApp<Card extends CardBase<CardKind>, Asked>(shape: C
     if (fields === undefined || fields === null) return { ok: false, error: shape.fieldsHelp };
     try {
       const asked = shape.parse(fields, Date.now());
-      const signal = AbortSignal.timeout(FILL_LIMIT_MS);
-      const card = await fill(asked, { signal, get: (url, options) => guardedGet(url, { ...options, signal }) });
+      const limit = new AbortController();
+      const tookTooLong = new Promise<never>((_, reject) => {
+        limit.signal.addEventListener("abort", () => reject(new CardRefusal("What this card needs took too long to read. Try once more, or answer in text.")));
+      });
+      const stop = setTimeout(() => limit.abort(), FILL_LIMIT_MS);
+      const filling = fill(asked, { get: (url, options) => guardedGet(url, { ...options, signal: limit.signal }) });
+      filling.catch(() => {});
+      const card = await Promise.race([filling, tookTooLong]).finally(() => clearTimeout(stop));
       return { ok: true, card, text: shape.text(card) };
     } catch (error) {
       if (!(error instanceof CardRefusal)) throw error;

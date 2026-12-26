@@ -90,14 +90,17 @@ function priceOf(amount: unknown, currency: unknown): LinkProduct["price"] {
   return read !== null && typeof currency === "string" && /^[a-z]{3}$/i.test(currency.trim()) ? { amount: read, currency: currency.trim().toUpperCase() } : null;
 }
 
-function offeredPrice(offers: unknown): LinkProduct["price"] {
-  for (const offer of list(offers).map(record)) {
-    const priced = [offer, ...list(offer.priceSpecification).map(record)]
+type PricedOffer = Pick<LinkProduct, "price" | "soldOut">;
+
+const NOT_FOR_SALE = /(?:OutOfStock|SoldOut|Discontinued)$/i;
+
+function pricedOffers(offers: unknown): PricedOffer[] {
+  return list(offers).map(record).flatMap((offer) => {
+    const price = [offer, ...list(offer.priceSpecification).map(record)]
       .map((one) => priceOf(one.price ?? one.lowPrice, one.priceCurrency ?? offer.priceCurrency))
       .find(Boolean);
-    if (priced) return priced;
-  }
-  return null;
+    return price ? [{ price, soldOut: typeof offer.availability === "string" && NOT_FOR_SALE.test(offer.availability.trim()) }] : [];
+  });
 }
 
 function ratingOf(value: unknown): LinkProduct["rating"] {
@@ -121,12 +124,12 @@ function productInJsonLd(uncommented: string, base: URL): LinkProduct | null {
     }
     const product = list(data).flatMap((node) => [node, ...list(record(node)["@graph"])]).map(record).find(isProduct);
     if (!product) continue;
-    const variants = list(product.hasVariant).map(record);
+    const offers = [product, ...list(product.hasVariant).map(record)].flatMap((one) => pricedOffers(one.offers));
     const photo = absoluteUrl(list(product.image).map((image) => (typeof image === "string" ? image : record(image).url)).find((url) => typeof url === "string") as string | undefined, base);
     return {
       name: cleanText(product.name, TITLE_MAX),
       photo: photo?.startsWith("https:") ? photo : null,
-      price: [product, ...variants].map((one) => offeredPrice(one.offers)).find(Boolean) ?? null,
+      ...(offers.find(({ soldOut }) => !soldOut) ?? offers[0] ?? { price: null, soldOut: false }),
       rating: ratingOf(product.aggregateRating),
     };
   }
@@ -203,7 +206,7 @@ export function parsePageMeta(html: string, page: URL): PageMeta {
   const video = type.startsWith("video") || card === "player"
     || ["og:video", "og:video:url", "og:video:secure_url", "twitter:player"].some((key) => meta.has(key));
   const taggedPrice = priceOf(meta.get("product:price:amount") ?? meta.get("og:price:amount") ?? meta.get("price"), meta.get("product:price:currency") ?? meta.get("og:price:currency") ?? meta.get("pricecurrency"));
-  const product = productInJsonLd(uncommented, canonicalBase) ?? (taggedPrice && { name: title, photo: null, price: taggedPrice, rating: null });
+  const product = productInJsonLd(uncommented, canonicalBase) ?? (taggedPrice && { name: title, photo: null, price: taggedPrice, rating: null, soldOut: /out\s*of\s*stock|sold\s*out|discontinued|^oos$/i.test(meta.get("product:availability") ?? meta.get("og:availability") ?? "") });
   return { title, description, siteName, image: images[0] ?? null, video, oembed, product };
 }
 

@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft, ExternalLink } from "@/icons";
-import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
+import { siteOf } from "../../../../../../packages/shared/cards/card";
 import type { Product } from "../../../../../../packages/shared/cards/shopping";
 import { List, ListRow, MoreRow } from "../frame/List";
+import { OpenPage, Page, PageTitle, RESULTS_GRID } from "../frame/Page";
 import { Photo } from "../frame/Photo";
+import { reviewsText } from "../frame/rating";
 import { SourceLine } from "../frame/SourceLine";
-import { reviewsText, Score } from "../frame/Score";
+import { Score } from "../frame/Score";
 import { CardRoot } from "../frame/Shell";
-import { SiteLine, siteOf } from "../frame/SiteLine";
+import { SiteLine } from "../frame/SiteLine";
 import { Strip } from "../frame/Strip";
 import { Tile, TileOpener } from "../frame/Tile";
 import type { CardItem, CardProps, DetailProps } from "../view";
@@ -20,10 +21,11 @@ const ALL = "all";
 const storeOf = ({ store, url }: Product): string => store ?? siteOf(url);
 const itemOf = ({ id, title, url }: Product): CardItem => ({ id, name: title, url });
 
-function buyMessage(product: Product): string {
+function askMessage(product: Product): string {
   const order = { item: product.title, store: storeOf(product) };
   const price = priceText(product);
-  return `${price ? t("cards.shopping.buyMessage", { ...order, price }) : t("cards.shopping.buyMessageNoPrice", order)}\n${product.url}`;
+  const ask = product.soldOut ? t("cards.shopping.notifyMessage", order) : price ? t("cards.shopping.buyMessage", { ...order, price }) : t("cards.shopping.buyMessageNoPrice", order);
+  return `${ask}\n${product.url}`;
 }
 
 function OldPrice({ product }: { product: Product }) {
@@ -32,7 +34,7 @@ function OldPrice({ product }: { product: Product }) {
 }
 
 function Badge({ children }: { children: string }) {
-  return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[#000000a3] px-2 text-[12px] font-semibold leading-[22px] text-white backdrop-blur-[4px]">{children}</span>;
+  return <span dir="auto" className="absolute start-2 top-2 max-w-[calc(100%-16px)] truncate rounded-full bg-[#00000073] px-2 text-[12px] font-semibold leading-[22px] text-white backdrop-blur-[4px]">{children}</span>;
 }
 
 function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { product: Product; photoHeight?: number; priceLines: 1 | 2; onOpen: () => void; children?: ReactNode }) {
@@ -60,9 +62,9 @@ function ProductTile({ product, photoHeight, priceLines, onOpen, children }: { p
 
 function BuyButton({ product, sendAsPerson, className }: { product: Product; sendAsPerson?(text: string): void; className?: string }) {
   return (
-    <button type="button" disabled={!sendAsPerson} onClick={() => sendAsPerson?.(buyMessage(product))}
+    <button type="button" disabled={!sendAsPerson} onClick={() => sendAsPerson?.(askMessage(product))}
       className={cn("ui-button ui-button-primary ui-button-pill relative font-medium touch:after:absolute touch:after:inset-x-0 touch:after:-inset-y-1.5", className)}>
-      {t("cards.shopping.buy")}
+      {t(product.soldOut ? "cards.shopping.notify" : "cards.shopping.buy")}
     </button>
   );
 }
@@ -106,7 +108,7 @@ export function Card({ card: { verdict, products }, openItem, sendAsPerson, layo
 
 function Results({ products, onPick }: { products: Product[]; onPick(id: string): void }) {
   return (
-    <ul role="list" aria-label={t("cards.shopping.label")} className="mx-auto grid max-w-[828px] grid-cols-2 gap-3 @[600px]:grid-cols-[repeat(auto-fill,minmax(176px,1fr))] @[600px]:gap-x-5 @[600px]:gap-y-7">
+    <ul role="list" aria-label={t("cards.shopping.label")} className={RESULTS_GRID}>
       {products.map((product) => <li key={product.id} className="flex min-w-0"><ProductTile product={product} priceLines={2} onOpen={() => onPick(product.id)} /></li>)}
     </ul>
   );
@@ -116,28 +118,22 @@ function ProductPage({ product, sendAsPerson, onBack }: { product: Product; send
   const { title, url, photo, note, rating } = product;
   const source = product.price?.source ?? rating?.source;
   return (
-    <article className="mx-auto flex w-full min-w-0 max-w-[912px] flex-col gap-4">
-      {onBack && <button type="button" onClick={onBack} className="ui-button ui-button-pill gap-1.5 self-start ps-2.5"><ArrowLeft size={16} aria-hidden="true" />{t("cards.shopping.backToAll")}</button>}
-      <div className="flex min-w-0 flex-col gap-4 @[640px]:grid @[640px]:grid-cols-[468fr_minmax(280px,380fr)] @[640px]:items-start @[640px]:gap-8">
-        <Photo src={photo} fit="whole" className="aspect-[4/3] w-full rounded-[16px]" />
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <SiteLine name={storeOf(product)} url={url} />
-              {rating && <span className="flex shrink-0 items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary"><Score rating={rating} />{rating.count !== undefined && <span aria-hidden="true">{reviewsText(rating.count)}</span>}</span>}
-            </div>
-            <h2 dir="auto" className="break-words text-[26px] font-semibold leading-8">{title}</h2>
-            {note && <p dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">{note}</p>}
-            {product.price && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(product)}<span className="text-[17px] leading-6"><OldPrice product={product} /></span></p>}
-          </div>
-          <div className="flex flex-col gap-2">
-            {sendAsPerson && <BuyButton product={product} sendAsPerson={sendAsPerson} className="ui-button-lg" />}
-            <button type="button" onClick={() => void openExternalLink(url)} className="ui-button ui-button-pill ui-button-lg gap-1.5">{t("cards.openPage")}<ExternalLink size={14} aria-hidden="true" /></button>
-          </div>
-          {source && <SourceLine source={source} />}
+    <Page back={onBack && { label: t("cards.shopping.backToAll"), go: onBack }} photo={<Photo src={photo} fit="whole" className="aspect-[4/3] w-full rounded-[16px]" />}>
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <SiteLine name={storeOf(product)} url={url} />
+          {rating && <span className="flex shrink-0 items-center gap-1.5 text-[13px] leading-[18px] text-ink-secondary"><Score rating={rating} />{rating.count !== undefined && <span aria-hidden="true">{reviewsText(rating.count)}</span>}</span>}
         </div>
+        <PageTitle>{title}</PageTitle>
+        {note && <p dir="auto" className="text-[13px] leading-[18px] text-ink-secondary">{note}</p>}
+        {product.price && <p className="mt-1 text-[22px] font-medium leading-7 tabular-nums">{priceText(product)}<span className="text-[17px] leading-6"><OldPrice product={product} /></span></p>}
       </div>
-    </article>
+      <div className="flex flex-col gap-2">
+        {sendAsPerson && <BuyButton product={product} sendAsPerson={sendAsPerson} className="ui-button-lg" />}
+        <OpenPage url={url} />
+      </div>
+      {source && <SourceLine source={source} />}
+    </Page>
   );
 }
 

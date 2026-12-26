@@ -60,6 +60,20 @@ it("sends nothing from Buy now where the person cannot write", () => {
   expect(button("Buy now").disabled).toBe(true);
 });
 
+it("offers to say when a sold-out product is back, in place of buying it", () => {
+  const card = shopping.parse({ source: { name: "shop.example", url: "https://shop.example" }, products: [{ ...product(0), sold_out: true }] }, 1);
+  act(() => root.render(createElement(Card, { card, layout: size(card, 700), unfolded: false, unfold: () => {}, openItem: () => true, sendAsPerson: (text) => sent.push(text) })));
+  expect(document.body.textContent).not.toContain("Buy now");
+  act(() => button("Notify me").click());
+  expect(sent).toEqual(["Tell me when the Pack 0 is back in stock at Shop.\nhttps://shop.example/pack-0"]);
+});
+
+it("takes the whole room on a phone, and four fifths of a wide chat", () => {
+  expect(size(cardOf(12), 288).width).toBe(288);
+  expect(size(cardOf(12), 358).width).toBe(358);
+  expect(size(cardOf(12), 500).width).toBe(400);
+});
+
 it("shows no crossed-out old price when the saving rounds to nothing", () => {
   const sale = (was: number) => shopping.parse({ source: { name: "shop.example", url: "https://shop.example" }, products: [{ ...product(0), old_price: { amount: was, currency: "USD" } }] }, 1);
   act(() => root.render(createElement(Detail, { card: sale(10.01), itemId: "0" })));

@@ -7109,6 +7109,8 @@
   "cards.shopping.buy": "Buy now",
   "cards.shopping.buyMessage": "Buy the {item} from {store} for {price}",
   "cards.shopping.buyMessageNoPrice": "Buy the {item} from {store}. Check its price first.",
+  "cards.shopping.notify": "Notify me",
+  "cards.shopping.notifyMessage": "Tell me when the {item} is back in stock at {store}.",
   "cards.shopping.all": "See all {total}",
   "cards.shopping.backToAll": "Back to all products",
   "cards.places.label": "Places",

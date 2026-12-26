@@ -60,17 +60,30 @@ it("shows the first four of seven, and the rest in place once asked", async () =
   expect(document.activeElement).toBe(link("Page 4"));
 });
 
+it("shows four links whole, with nothing more to ask for", async () => {
+  await show(read(4));
+  expect(document.body.textContent).toContain("Page 3");
+  expect(document.body.textContent).not.toContain("more links");
+  expect(size(read(4), 712)).toMatchObject({ width: 520, height: 280 });
+});
+
+it("takes the whole room on a phone", () => {
+  expect(size(read(1), 288).width).toBe(288);
+  expect(size(read(3), 288).width).toBe(288);
+  expect(size(read(7), 288).width).toBe(288);
+});
+
 it("shows a link's note and price", async () => {
   await show(read(3, (index) => ({ note: `Note ${index}`, price: { amount: 84 + index, currency: "USD", source: { name: "site", url: address(index), readAt: 1 } } })));
   expect(link("Page 1").textContent).toContain("Note 1");
   expect(link("Page 1").textContent).toContain("$85.00");
 });
 
-it.each([1, 3, 7])("shows a page nobody has read by its site and address, then by its title once read, among %i", async (count) => {
+it.each([1, 3, 4, 7])("shows a page nobody has read by its site and address, then by its title once read, among %i", async (count) => {
   let answer!: (response: Response) => void;
   preview = (url) => url === address(0) ? new Promise((resolve) => { answer = resolve; }) : new Response("{}", { status: 500 });
   await show(unread(count));
-  expect(link("site0.example").textContent).toContain(count > 1 && count <= 5 ? "site0.example" : address(0));
+  expect(link("site0.example").textContent).toContain(count > 1 && count <= 3 ? "site0.example" : address(0));
   await act(async () => answer(Response.json({ preview: { url: address(0), title: "Read at last", description: null, siteName: null, image: null, video: false } })));
   expect(link("Read at last").textContent).toContain("site0.example");
   expect(document.body.textContent).toContain("site1.example".slice(0, count > 1 ? 13 : 0));
