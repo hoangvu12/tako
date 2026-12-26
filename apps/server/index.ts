@@ -205,7 +205,7 @@ import type { McpServerSpec, ProviderInstance } from "./contracts.ts";
 import { rankAis } from "../../packages/shared/ai-ranking.ts"; import type { ProviderSnapshot } from "./contracts.ts";
 import { connectedOnly, freeBackupOverConnected, leavesFreeBackup, readyToRun, selectDefaultModelSelection, withInstanceConfig, withNewBotEffort, type SelectableInstance } from "./default-model-selection.ts"; import { configIdentity, createTestedAi } from "./tested-ai.ts"; import { instanceIcon } from "./provider-icon.ts";
 import { threadModelFallback, type ThreadEngine } from "./thread-model.ts";
-import { removedComputerInstanceIds, writeComputerEngineMoveLines } from "./computer-engine-removal.ts"; import { moveOffRemovedPlaces } from "./removed-places.ts"; import { buildOffersPlace } from "../../packages/shared/removed-places.ts";
+import { moveOffRemovedPlaces } from "./removed-places.ts"; import { buildOffersPlace } from "../../packages/shared/removed-places.ts";
 import { cancelPeerApprovalsFor, cancelPeerApprovalsForThread, dismissStalePeerCards, peerApprovalFailure, peerReviewRequired as peerReviewNeeded, requestPeerApproval, resolvePeerComms, type ApprovalBus } from "./peer-approval.ts";
 import { createAwayJobs } from "./host/away-jobs.ts";
 import { createBotJobs, type JobTurn as RequestingTurn } from "./host/bot-jobs.ts"; import { worksInBotChat } from "./host/opened-from.ts";
@@ -1955,52 +1955,6 @@ function recheckUnsetModelSelections(): Promise<void> {
   return unsetRecheck;
 }
 
-function saveNewBotModel(replacement: ModelSelection): void {
-  const newBotDefaults = cfg.newBotDefaults && newBotDefaultsSchema.parse({
-    ...cfg.newBotDefaults, profile: { ...cfg.newBotDefaults.profile, modelSelection: replacement },
-  });
-  saveConfig(newBotDefaults ? { newBotDefaults } : { defaultModelSelection: replacement });
-  cfg.defaultModelSelection = replacement;
-  if (newBotDefaults) cfg.newBotDefaults = newBotDefaults;
-}
-
-async function moveOffComputerEngine(): Promise<void> {
-  const removed = removedComputerInstanceIds(cfg.instances);
-  const named = (selection?: { instanceId: string }) => Boolean(selection && removed.has(selection.instanceId));
-  if (named(cfg.automaticRecovery?.backup)) {
-    saveConfig({ automaticRecovery: { enabled: false } });
-    cfg.automaticRecovery = { enabled: false };
-  }
-  const defaults = named(cfg.defaultModelSelection) || named(cfg.newBotDefaults?.profile.modelSelection);
-  if (!defaults && !store.bots.some(bot => named(bot.modelSelection) || bot.fallback?.some(named) ||
-    store.tasks(bot.id).some(task => named(task.modelSelection)))) return;
-  let replacement = named(cfg.defaultModelSelection) ? { instanceId: "", model: "" } : await defaultSelection();
-  if (!replacement.instanceId) replacement = await defaultSelection(null);
-  if (!replacement.instanceId) {
-    console.warn("[engines] the Computer engine was removed and no other engine is available yet; its bots move when one is");
-    return;
-  }
-  if (defaults) saveNewBotModel(replacement);
-  const instance = registry.get(replacement.instanceId);
-  const engine = instance?.displayName ?? instance?.driverKind ?? replacement.instanceId;
-  const moves = store.retireInstances(removed, replacement, {
-    driverKind: instance?.driverKind,
-    canWorkOnCloud: canWorkOnCloud(cloudEngine(instance)),
-    keepCloud: (bot) => Boolean(vpsSshAliasForBot(cfg, bot)) && !sharedComputerOf(bot),
-  });
-  writeComputerEngineMoveLines(moves, (move) => {
-    const bot = store.bot(move.botId);
-    if (bot) appLines.movedOffAi(move, bot.name, engine);
-  });
-}
-let computerEngineMoveRunning: Promise<void> | null = null;
-function retryComputerEngineMove(): Promise<void> {
-  computerEngineMoveRunning ??= moveOffComputerEngine()
-    .catch((error) => console.warn(`[engines] moving bots off the removed Computer engine failed: ${error instanceof Error ? error.message : String(error)}`))
-    .finally(() => { computerEngineMoveRunning = null; });
-  return computerEngineMoveRunning;
-}
-
 function checkedModelSelection(
   raw: unknown,
   current?: { selection: ModelSelection; busy: boolean },
@@ -2203,8 +2157,7 @@ const sharedComputers = new SharedComputers(join(DATA_DIR, "team-computers.json"
 }
 let followupsReady = false;
 const sendSequencer = new SendSequencer();
-// Before the new-bot default is read: a saved default may name the engine.
-moveOffRemovedPlaces(store, builtInBrowserEnabled(cfg), appLanguage()); await retryComputerEngineMove(); mcpServersHost.boot();
+moveOffRemovedPlaces(store, builtInBrowserEnabled(cfg), appLanguage()); mcpServersHost.boot();
 if (store.needsSeed()) {
   firstEngineRead();
   const firstRead = refreshUnsetModelSelections().catch((error) => console.warn(`[engines] reading the engines at the first start failed: ${error instanceof Error ? error.message : String(error)}`));
@@ -6497,7 +6450,6 @@ async function beginTurn(
   const plan = turnSurfacePlan(bot, opts?.runOn, threadId);
   const instance = registry.get(bot.modelSelection.instanceId);
   if (!instance) {
-    if (removedComputerInstanceIds(cfg.instances).has(bot.modelSelection.instanceId)) void retryComputerEngineMove();
     throw bot.modelSelection.instanceId ? Object.assign(new Error(`provider instance "${bot.modelSelection.instanceId}" is unavailable: pick another model in settings`), { status: 409 }) : noAiRefusal(threadId);
   }
   let toolScope = toolScopeForTurn(bot.id, threadId);
@@ -7459,7 +7411,7 @@ async function stopBotForEmergencyApprovalDowngrade(botId: string): Promise<void
 
 const engineName = (engine: string) => engineLabel(engine, registry.get(engine) ?? undefined);
 const limitClock = new LimitResetClock({ file: join(DATA_DIR, "limit-holds.json"), usageFile: join(DATA_DIR, "limit-usage.json"), accounts: () => planAccountsFromInstances(instanceConfigs(cfg)), onChange: () => routines?.retimeLimitResets(),
-  waiting: () => Boolean(routines?.listRoutines().some((routine) => routine.enabled && routine.schedule.type === "limit_reset")) }); const goneModel = createGoneModel({ store, registry, selectable: selectableInstances, context: selectionContext, recovery: () => cfg.automaticRecovery, held: (id) => limitClock.blockedUntil(id) !== null, modelName, settling: (botId, threadId, id) => !apiKeys.sealedKeysRead() || threadBusy(botId, threadId) || providerInstancesChanging.has(id) || removedComputerInstanceIds(cfg.instances).has(id), withEffort: (pick) => withNewBotEffort(pick, cfg.newBots?.effort, registry.get(pick.instanceId)?.adapter.capabilities.effortLevels) }); const limitTakeover = createLimitTakeover({ file: join(DATA_DIR, "limit-notices.json"), limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", holdsFile: join(DATA_DIR, "limit-takeover-holds.json"), configs: () => instanceConfigs(cfg), context: selectionContext, blockedUntil: (engine) => limitClock.blockedUntil(engine), resetAt: (engine) => limitClock.resetAt(engine), rateLimited: (engine) => rateLimits.until(engine) !== null, rateStretchEnd: (engine) => rateLimits.stretchEnd(engine), enabled: () => quotaSwitchEnabled(), where: "on this computer", signedOutNow: (id) => registry.knownSnapshot(id)?.authenticated === false, signedOutNoticed: () => registry.forgetSnapshots(), engineName, engines: goneModel.engines, chosen: (botId, threadId) => [...(backupsHolder(botId, threadId)?.fallback ?? []), ...(cfg.automaticRecovery?.backup ? [cfg.automaticRecovery.backup] : [])], automatic: (botId, from, engines, threadId) => { const bot = backupsHolder(botId, threadId); return bot && !cfg.automaticRecovery?.backup ? automaticBackups(bot, engines, from) : []; }, signedOutChosen: (botId, threadId) => { const bot = backupsHolder(botId, threadId); if (!bot) return []; const pick = testedAi.appPick(botId); return [...startupBackups(bot, cfg.automaticRecovery), ...(pick ? [pick] : [])]; }, tell: (about, text) => notify(buildNoticeNotification(about, store.bot(about.id)?.threadId ?? "", text)), record: (failover) => limitFailovers.record(failover) });
+  waiting: () => Boolean(routines?.listRoutines().some((routine) => routine.enabled && routine.schedule.type === "limit_reset")) }); const goneModel = createGoneModel({ store, registry, selectable: selectableInstances, context: selectionContext, recovery: () => cfg.automaticRecovery, held: (id) => limitClock.blockedUntil(id) !== null, modelName, settling: (botId, threadId, id) => !apiKeys.sealedKeysRead() || threadBusy(botId, threadId) || providerInstancesChanging.has(id), withEffort: (pick) => withNewBotEffort(pick, cfg.newBots?.effort, registry.get(pick.instanceId)?.adapter.capabilities.effortLevels) }); const limitTakeover = createLimitTakeover({ file: join(DATA_DIR, "limit-notices.json"), limitMode: (botId) => store.bot(botId)?.limitMode ?? "wait", holdsFile: join(DATA_DIR, "limit-takeover-holds.json"), configs: () => instanceConfigs(cfg), context: selectionContext, blockedUntil: (engine) => limitClock.blockedUntil(engine), resetAt: (engine) => limitClock.resetAt(engine), rateLimited: (engine) => rateLimits.until(engine) !== null, rateStretchEnd: (engine) => rateLimits.stretchEnd(engine), enabled: () => quotaSwitchEnabled(), where: "on this computer", signedOutNow: (id) => registry.knownSnapshot(id)?.authenticated === false, signedOutNoticed: () => registry.forgetSnapshots(), engineName, engines: goneModel.engines, chosen: (botId, threadId) => [...(backupsHolder(botId, threadId)?.fallback ?? []), ...(cfg.automaticRecovery?.backup ? [cfg.automaticRecovery.backup] : [])], automatic: (botId, from, engines, threadId) => { const bot = backupsHolder(botId, threadId); return bot && !cfg.automaticRecovery?.backup ? automaticBackups(bot, engines, from) : []; }, signedOutChosen: (botId, threadId) => { const bot = backupsHolder(botId, threadId); if (!bot) return []; const pick = testedAi.appPick(botId); return [...startupBackups(bot, cfg.automaticRecovery), ...(pick ? [pick] : [])]; }, tell: (about, text) => notify(buildNoticeNotification(about, store.bot(about.id)?.threadId ?? "", text)), record: (failover) => limitFailovers.record(failover) });
 const limitHold = createLimitHold({ file: join(DATA_DIR, "limit-held-turns.json"), rateLimited: (engine) => rateLimits.until(engine) !== null, blockedUntil: (engine) => limitClock.blockedUntil(engine), resetAt: (engine) => limitClock.resetAt(engine), refreshUsage: () => limitClock.refresh(true), canProbe: (engine) => limitClock.heldByGuess(engine) && Boolean(registry.get(engine)?.generateText), usageUnreadable: (engine) => limitClock.usageUnreadable(engine), release: (engine) => void limitClock.release(engine), probe: (turn) => { const selection = store.projectBotForTask(turn.botId, turn.threadId)?.modelSelection, instance = registry.get(turn.engine); return selection?.instanceId === turn.engine && instance?.generateText ? probeEngine(instance.generateText.bind(instance), selection.model) : Promise.resolve(null); },
   threadEngine: (botId, threadId) => (store.taskByThread(botId, threadId) ? store.projectBotForTask(botId, threadId)?.modelSelection.instanceId : undefined),
   busy: (botId, threadId) => threadBusy(botId, threadId) || hasQueuedSteeredMessages(botId, threadId),
@@ -8770,7 +8722,7 @@ function configStatus() {
     savedKeys: nestedKeyStatus(cfg), apiKeys: apiKeys.status(),
     voice: voiceSettingsFor(cfg, callServices.map(({ id }) => id)),
     profile: { name: cfg.profile?.name ?? "", email: cfg.profile?.email ?? "", aboutMe: cfg.profile?.aboutMe ?? "", ...(cfg.profile?.avatarUrl ? { avatarUrl: cfg.profile.avatarUrl } : {}),
-      ...(cfg.profile?.accountName ? { accountName: cfg.profile.accountName } : {}), ...(cfg.profile?.accountFace ? { accountFace: cfg.profile.accountFace } : {}) },
+      ...(cfg.profile?.accountName ? { accountName: cfg.profile.accountName } : {}) },
     language: appLanguage() ?? "", talkingStyle: talkingStyleOf(cfg.talkingStyle), spokenProgress: spokenProgressOf(cfg.spokenProgress), voiceInput: cfg.voiceInput ?? null,
     mcp: { callTimeoutMinutes: mcpCallTimeoutMinutes(cfg) },
     automaticRecovery: cfg.automaticRecovery ?? { enabled: false },
@@ -8846,7 +8798,6 @@ function persistMcpServers(next: Record<string, unknown>, newServers: "join-ever
 
 async function describeInstances() {
   const configs = instanceConfigs(cfg);
-  void retryComputerEngineMove();
   const read = testedAi.read(), engines = selectableInstances(await registry.describe({ known: true, reuse: { ms: ENGINE_LIST_REUSE_MS, changed: () => broadcast({ kind: "config", ...configStatus() }) } }));
   await refreshUnsetModelSelections(engines, read);
   return engines.map((instance) => {
@@ -10878,9 +10829,9 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       }
       const parsed = parseBotProfilePatch({ soul: drift.fileText });
       if (!parsed.ok) return json(res, 400, { error: parsed.error });
-      // store.bot() returns the live record and setSoul mutates it in place: snapshot before the call.
+      // store.bot() returns the live record and patchBotProfile mutates it in place: snapshot before the call.
       const beforeProfile = profileSnapshot(bot);
-      const updated = store.setSoul(bot.id, parsed.patch.soul ?? "");
+      const updated = store.patchBotProfile(bot.id, { soul: parsed.patch.soul ?? "" });
       if (!updated) return json(res, 404, { error: "no such bot" });
       recordProfileChange(bot.id, "file", "ui", beforeProfile, profileSnapshot(updated));
       const visible = wireBot(updated);
@@ -10957,7 +10908,7 @@ const handleRequestInner = async (req: IncomingMessage, res: ServerResponse) => 
       const parsed = parseBotProfilePatch({ soul: row.before });
       if (!parsed.ok) return json(res, 400, { error: parsed.error });
       const before = profileSnapshot(bot);
-      const updated = store.setSoul(bot.id, parsed.patch.soul ?? "");
+      const updated = store.patchBotProfile(bot.id, { soul: parsed.patch.soul ?? "" });
       if (!updated) return json(res, 404, { error: "no such bot" });
       recordProfileChange(bot.id, "user", "rollback", before, profileSnapshot(updated));
       const visible = wireBot(updated);

@@ -21,7 +21,3 @@ export function cloudBackendChangeError(botBusy: boolean, activeVpsThread: boole
 export function vpsBotAliasChangeError(botBusy: boolean, activeVpsThread: boolean): string | null {
   return botBusy || activeVpsThread ? VPS_BOT_ALIAS_CHANGE_ERROR : null;
 }
-
-export function vpsAliasResourceChangeError(instanceCount: number): string | null {
-  return instanceCount > 0 ? VPS_ALIAS_RESOURCES_ERROR : null;
-}
